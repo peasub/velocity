@@ -38,7 +38,7 @@ SI2601 value clock (weekly runs) ───────────────�
 - **Week 1 (S0):**
   - inventory the iMac read-only (the old bot keeps running untouched);
   - create the Velocity repo;
-  - copy in the research pack and attach the code library (`resources/`, 284 tests);
+  - copy in the research pack and attach the code library (`resources/`, 286 tests);
   - create the Scrum files (`PROJECT_STATE.json`, dashboard, backlog, handoff).
 - **Weeks 2–3 (S1, S2):**
   - turn the V1 research into the formal audit docs (mostly done already);

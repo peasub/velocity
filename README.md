@@ -12,7 +12,7 @@ Velocity swing-trades stocks from the operator's **SI2601** research list throug
 | `AGENTS.md` | rules for every AI session (Claude Code reads it through `CLAUDE.md`) |
 | `docs/instructions/` | the operator's governing instruction (master prompt) and Scrum templates |
 | `docs/research/` | the research pack: lessons from the previous bot, SI2601, IBKR, strategy |
-| `resources/` | proven, tested building blocks (`velocity_resources`, 284 tests) |
+| `resources/` | proven, tested building blocks (`velocity_resources`, 286 tests) |
 
 **Private repository.** No secrets, credentials, account numbers or licensed market data are committed (see `.gitignore`).
 

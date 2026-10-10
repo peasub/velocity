@@ -5,6 +5,23 @@ unless a module says otherwise. Each **bug fix** below names the test that fails
 unchanged V1 code and passes on the port; the V1 outputs quoted here were reproduced by
 running the original V1 functions in an isolated scratch copy (V1 itself was never touched).
 
+## 0.1.2 - 2026-10-10 - Linux portability fix (found by CI)
+
+### ops.process_supervisor
+
+- **Bug fix - truncated command lines on Linux.** `_pid_cmdline` used
+  `ps -p PID -o command=` (as V1 did). Linux procps truncates piped output to 80 columns, so a
+  safety marker at the end of a long command line was cut off. The PID-reuse guard then
+  correctly refused to reap a genuine stale child: `reap_stale_children()` returned 0 instead
+  of 1 on GitHub Actions (Ubuntu), Python 3.11 and 3.12. macOS `ps` does not truncate piped
+  output, so the bug was invisible locally and in V1, which ran only on macOS.
+  - The port now reads the exact argv from `/proc/<pid>/cmdline` on Linux and uses
+    `ps -ww` (unlimited width) elsewhere.
+  - `iter_processes` (the opt-in duplicate sweep) also uses `ps -ww`.
+  - Tests: `test_pid_cmdline_is_not_truncated_for_long_command_lines`,
+    `test_pid_cmdline_unknown_pid_is_empty`; the failing CI test
+    `test_v1_pid_reuse_guard_and_stale_reap` now passes on Linux.
+
 ## 0.1.1 - 2026-10-10 - review fix
 
 ### stats.study_stats

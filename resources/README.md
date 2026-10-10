@@ -11,7 +11,7 @@ Proven, tested, asset-independent building blocks extracted from the V1 crypto b
 > not importable) or excluded (see `EXTRACTION_REPORT.md`). V1 is evidence, not architecture:
 > nothing here decides what Velocity trades.
 
-284 tests pass (`python -m pytest tests -q`). Nothing in this package contacts a broker, an
+286 tests pass (`python -m pytest tests -q`). Nothing in this package contacts a broker, an
 exchange or the network.
 
 ## Catalogue
@@ -104,7 +104,7 @@ if not store.save(alloc.to_state()):
 
 ```
 velocity_resources/   stats/ ml/ indicators/ data/ persistence/ identity/ money/ ops/ ui/
-tests/                284 pytest tests (V1 ports + known answers + regressions)
+tests/                286 pytest tests (V1 ports + known answers + regressions)
 examples/ui_demo.py   Streamlit demo of the UI kit on sample data
 reference_only/       verbatim V1 files kept for their patterns (not importable), one README each
 CHANGELOG.md          every change vs V1, bug fixes with their failing-before tests

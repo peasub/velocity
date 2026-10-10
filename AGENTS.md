@@ -8,7 +8,7 @@
 1. `START_HERE.md` → `PRODUCT.md` → `docs/instructions/velocity_v2_master_prompt_v3.txt` (the governing instruction; it wins on conflicts).
 2. `PROJECT_STATE.json`, `SESSION_HANDOFF.md`, `SPRINT_DASHBOARD.md` once they exist (Sprint 0 creates them). Until then: `docs/instructions/velocity_project_state.json`, `docs/instructions/velocity_sprint_workplan.md`, `docs/instructions/velocity_sprint_dashboard.csv`.
 3. `docs/research/V1_RESEARCH_2026-10-04/00_README.md`, then only the appendix relevant to the package.
-4. `resources/README.md` before writing new code: proven, tested modules (284 tests, v0.1.1) may already exist.
+4. `resources/README.md` before writing new code: proven, tested modules (286 tests, v0.1.2) may already exist.
 
 ## Non-negotiable rules
 - **Swing trading, not day trading.** Daily decisions; holds of days to weeks. Universe = the SI2601 list only.

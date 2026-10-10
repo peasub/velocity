@@ -322,3 +322,25 @@ def test_monitor_thread_respawns_and_stops(tmp_path):
     assert wait_dead(sup.children[0].pid)
     assert not sup._monitor.is_alive()
     assert first > 0
+
+
+def test_pid_cmdline_is_not_truncated_for_long_command_lines(tmp_path):
+    """Regression (fix 2026-10-10, found by Linux CI): V1 read the command line with
+    `ps -p PID -o command=`, which Linux procps truncates to 80 columns when piped, so a
+    marker at the end of a long command line vanished and the PID-reuse guard refused to
+    reap a genuine stale child. The marker must survive however long the line is."""
+    from velocity_resources.ops.process_supervisor import _pid_cmdline, iter_processes
+    marker = "--velocity-test-instance=" + "long-cmdline-" * 12          # >150 characters
+    child = default_spawn(sleeper(tmp_path, "long", marker=marker))
+    try:
+        assert len(_pid_cmdline(child.pid)) > 200
+        assert marker in _pid_cmdline(child.pid)
+        assert any(pid == child.pid and marker in cmd for pid, cmd in iter_processes())
+    finally:
+        child.kill()
+        child.wait(timeout=5)
+
+
+def test_pid_cmdline_unknown_pid_is_empty():
+    from velocity_resources.ops.process_supervisor import _pid_cmdline
+    assert _pid_cmdline("not-a-pid") == ""

@@ -4,7 +4,7 @@
 
 - **Included:** 11 attachable modules in 9 subpackages (`stats`, `ml`, `indicators`, `data`,
   `persistence`, `identity`, `money`, `ops`, `ui`) plus a Streamlit demo.
-  **284 tests pass**; all 54 Python files in the folder compile (`py_compile`).
+  **286 tests pass**; all 54 Python files in the folder compile (`py_compile`).
 - **Bugs fixed:** 19 behaviour defects, every one reproduced by running the original V1 code
   in a scratch copy before it was fixed, and each guarded by a test that fails on the V1
   behaviour (list below and in `CHANGELOG.md`).
@@ -54,7 +54,7 @@
 V1 had no direct unit tests for `indicators.py`, the `utils.py` quantisers or the dashboard
 helpers; those modules get their first known-answer tests here.
 
-## After - this package (`python -m pytest tests -q`: 282 passed at extraction; 284 after the 2026-10-10 fix)
+## After - this package (`python -m pytest tests -q`: 282 passed at extraction; 286 after the 2026-10-10 fixes)
 
 | Test file | Tests | Highlights |
 |---|---|---|

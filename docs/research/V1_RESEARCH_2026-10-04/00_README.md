@@ -26,7 +26,7 @@ It is research input for the build sessions. It is **not** an approval for anyth
 
 ## Related folders
 
-- `../../../resources/`: proven V1 code, **copied** (never moved: V1 is still live), decoupled, fixed and tested so the modules can be attached to Velocity. **Done:** 11 modules, 284 tests passing (v0.1.1), plus `reference_only/` patterns; see its `README.md` and `EXTRACTION_REPORT.md`.
+- `../../../resources/`: proven V1 code, **copied** (never moved: V1 is still live), decoupled, fixed and tested so the modules can be attached to Velocity. **Done:** 11 modules, 286 tests passing (v0.1.2), plus `reference_only/` patterns; see its `README.md` and `EXTRACTION_REPORT.md`.
 - `../../../PRODUCT.md`: Velocity's product definition. `../../../AGENTS.md` and `../../../CLAUDE.md`: the project's own rules for AI sessions.
 - `../../../.claude/agents/`: the Velocity agent team, ready for the new project. Open a Claude Code session in `~/Documents/velocity/`, or copy the folder into the Velocity repo:
   - `velocity-researcher`

@@ -47,7 +47,8 @@ CHANGES MADE IN EXTRACTION (see CHANGELOG; each has a failing-before test)
       ``SupervisorPolicy`` replaces the knobs; logging is an injected ``log(level, msg)``.
 
 KNOWN LIMITATIONS
-    * POSIX only (process groups, ``ps``). Tested on macOS.
+    * POSIX only (process groups; command lines from /proc on Linux, else ``ps -ww``).
+      Tested on macOS and on Linux (GitHub Actions CI).
     * Restart policy is per child and in-memory; give-up lasts until the next ``start()``.
     * The monitor runs in a daemon thread of the parent: if the parent dies hard
       (SIGKILL), children survive until the next ``start()`` with a pidfile reaps them.
@@ -136,9 +137,13 @@ class RunningChild:
 
 
 def iter_processes() -> Iterator[Tuple[int, str]]:
-    """Yield ``(pid, command)`` for every process (``ps -eo pid=,command=``). Best effort."""
+    """Yield ``(pid, command)`` for every process (``ps -ww -eo pid=,command=``). Best effort.
+
+    ``-ww`` (unlimited width) matters: Linux procps truncates piped output to 80 columns,
+    which would cut off markers at the end of long command lines.
+    """
     try:
-        out = subprocess.run(["ps", "-eo", "pid=,command="], capture_output=True, text=True, timeout=10)
+        out = subprocess.run(["ps", "-ww", "-eo", "pid=,command="], capture_output=True, text=True, timeout=10)
     except Exception:
         return
     for line in (out.stdout or "").splitlines():
@@ -160,8 +165,25 @@ def _pid_alive(pid: int) -> bool:
 
 
 def _pid_cmdline(pid: int) -> str:
+    """Full command line of ``pid`` ('' if unknown).
+
+    [FIX 2026-10-10] V1 used ``ps -p PID -o command=``. On Linux, procps truncates piped
+    output to 80 columns, so a marker at the end of a long command line was cut off and the
+    PID-reuse guard refused to reap a genuine stale child (found by CI on Ubuntu).
+    Linux: read the exact argv from /proc; elsewhere ``ps -ww`` (unlimited width).
+    """
     try:
-        out = subprocess.run(["ps", "-p", str(int(pid)), "-o", "command="], capture_output=True, text=True, timeout=5)
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return ""
+    proc_cmdline = Path(f"/proc/{pid}/cmdline")
+    try:
+        if proc_cmdline.exists():
+            return proc_cmdline.read_bytes().replace(b"\0", b" ").decode("utf-8", "replace").strip()
+    except OSError:
+        pass
+    try:
+        out = subprocess.run(["ps", "-ww", "-p", str(pid), "-o", "command="], capture_output=True, text=True, timeout=5)
         return (out.stdout or "").strip()
     except Exception:
         return ""

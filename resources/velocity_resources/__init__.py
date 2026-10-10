@@ -13,4 +13,4 @@ Subpackages: stats, ml, indicators, data, persistence, identity, money, executio
 ops, ui (the ui subpackage needs the ``ui`` extra: streamlit, altair, pandas).
 """
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"

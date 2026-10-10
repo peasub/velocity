@@ -151,7 +151,7 @@ Dashboard (V1 design, rebuilt for equities) + daily summary + weekly review
   - small typed modules;
   - Decimal money;
   - tests on every change;
-  - proven V1 code reused only from `resources/` (282 tests).
+  - proven V1 code reused only from `resources/` (286 tests).
 - **Security:** secrets in the macOS Keychain; no credentials in files or logs.
 
 ## 11. Timeline (target; shifts with the kickoff date)
