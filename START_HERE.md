@@ -36,7 +36,7 @@ What this means for the design (each point follows the master prompt and the V1 
 | `.claude/agents/` | the **agent team**: researcher, designer, thinker, pm, reviewer, extractor | Claude Code sessions opened in this repo |
 | `README.md` | the GitHub landing page: what Velocity is and where to start | anyone opening the repo |
 | `.github/workflows/tests.yml` | CI: runs the `resources/` test suite on every push | everyone (a red CI blocks merging) |
-| `.githooks/`, `scripts/git_push_pending.sh` | automatic push after every commit, plus a daily catch-up push at 21:00 | runs on its own |
+| `.githooks/`, `scripts/git_push_pending.sh`, `.claude/settings.json` | automatic push after every commit, plus a catch-up push at the start of every Claude Code session | runs on its own |
 
 ## How to start the first build session
 

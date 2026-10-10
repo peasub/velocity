@@ -50,7 +50,9 @@
   - end AI-made commits with the agent's attribution line.
 - **Push schedule** (operator rule, 2026-10-10):
   1. **Every commit is pushed immediately** by `.githooks/post-commit` (enable once per clone: `git config core.hooksPath .githooks`).
-  2. **A daily catch-up push at 21:00** (LaunchAgent `com.velocity.git-push` → `scripts/git_push_pending.sh`) pushes anything the hook missed, for example when offline. It never commits, stages or forces, and it logs to `~/Library/Logs/velocity-git-push.log`.
+  2. **A catch-up push at the start of every Claude Code session** (`.claude/settings.json` SessionStart hook → `scripts/git_push_pending.sh`, run in the background) pushes anything the commit hook missed, for example when offline. It never commits, stages or forces, and it logs to `.git/velocity-catchup.log`.
+     - Codex and other tools: run `sh scripts/git_push_pending.sh` at session start.
+     - A clock-based macOS LaunchAgent was tried and removed (2026-10-10): macOS privacy protection blocks background jobs from reading `~/Documents` unless they are granted disk access.
   3. **End every work session** with a commit, so nothing lives only on disk.
 - **Tags at milestones** (master prompt §57): `v0.1-discovery`, `v0.2-forensic-audit`, `v0.3-architecture`, `v0.4-data`, `v0.5-backtest`, `v0.6-models`, `v0.7-si2601`, `v0.8-shadow`, `v0.9-paper`, `v1.0-live-ready`. Push tags with `git push origin <tag>`.
 - **CI:** `.github/workflows/tests.yml` runs the `resources/` tests on Python 3.11 and 3.12 for every push. Add each new test suite to CI when it is created.
