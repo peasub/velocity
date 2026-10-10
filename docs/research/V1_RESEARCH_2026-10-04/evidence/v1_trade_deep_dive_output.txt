@@ -1,0 +1,208 @@
+## Per version (gross bps)
+V7.14.8 [2026-05-29..2026-05-29]       n=  2 gross_mean=  -11.5 median=  -11.5 win%= 50 sum=    -23
+V7.14.9 [2026-05-30..2026-05-30]       n=  1 gross_mean=    9.1 median=    9.1 win%=100 sum=      9
+V8.3.2 [2026-06-01..2026-06-01]        n=  2 gross_mean=   -2.1 median=   -2.1 win%= 50 sum=     -4
+V8.5.1 [2026-06-02..2026-06-06]        n= 61 gross_mean=   -3.2 median=   -5.4 win%= 46 sum=   -196
+V8.6 [2026-06-07..2026-06-07]          n= 23 gross_mean=   -3.5 median=    1.5 win%= 52 sum=    -81
+V8.6.1.1 [2026-06-09..2026-06-09]      n=  2 gross_mean=   14.7 median=   14.7 win%= 50 sum=     29
+V8.7 [2026-06-09..2026-06-09]          n=  6 gross_mean=    1.2 median=   -6.3 win%= 50 sum=      7
+V8.7.2 [2026-06-09..2026-06-09]        n= 13 gross_mean=   -8.1 median=  -17.5 win%= 31 sum=   -105
+V8.7.3 [2026-06-09..2026-06-09]        n=  1 gross_mean=  -22.5 median=  -22.5 win%=  0 sum=    -23
+V8.7.4 [2026-06-09..2026-06-09]        n=  3 gross_mean=  -20.9 median=  -21.0 win%=  0 sum=    -63
+V8.8 [2026-06-10..2026-06-12]          n= 26 gross_mean=  -11.5 median=  -21.6 win%= 23 sum=   -298
+V8.9.8 [2026-06-18..2026-06-18]        n=  2 gross_mean=  -34.8 median=  -34.8 win%=  0 sum=    -70
+V8.10 [2026-06-22..2026-06-23]         n=  3 gross_mean=  -66.7 median=  -72.3 win%=  0 sum=   -200
+V8.11.2 [2026-06-25..2026-06-25]       n=  1 gross_mean=  -43.5 median=  -43.5 win%=  0 sum=    -43
+V8.12 [2026-06-26..2026-06-26]         n= 16 gross_mean=  -14.9 median=  -23.7 win%= 31 sum=   -238
+V8.13 [2026-06-27..2026-06-27]         n=  2 gross_mean=   -6.0 median=   -6.0 win%=  0 sum=    -12
+V8.14 [2026-06-27..2026-06-27]         n=  6 gross_mean=    3.5 median=   -8.0 win%= 33 sum=     21
+V8.14.1 [2026-06-27..2026-06-27]       n=  5 gross_mean=  -11.8 median=  -33.1 win%= 20 sum=    -59
+V8.14.2 [2026-06-28..2026-06-28]       n=  2 gross_mean=  -19.8 median=  -19.8 win%=  0 sum=    -40
+V8.14.3 [2026-06-28..2026-06-29]       n=  3 gross_mean=  -47.0 median=  -53.0 win%=  0 sum=   -141
+V8.14.4 [2026-06-29..2026-06-29]       n=  2 gross_mean=    9.5 median=    9.5 win%= 50 sum=     19
+V8.15.1 [2026-07-02..2026-07-02]       n=  2 gross_mean=   -9.7 median=   -9.7 win%= 50 sum=    -19
+V8.16 [2026-07-02..2026-07-03]         n= 13 gross_mean=    8.6 median=   -5.7 win%= 46 sum=    112
+V8.17 [2026-07-03..2026-07-03]         n=  1 gross_mean=  -64.3 median=  -64.3 win%=  0 sum=    -64
+V8.17.1 [2026-07-03..2026-07-03]       n=  2 gross_mean=  -13.2 median=  -13.2 win%= 50 sum=    -26
+V8.18.1 [2026-07-07..2026-07-08]       n=  7 gross_mean=    7.5 median=   12.1 win%= 57 sum=     53
+V8.20 [2026-07-11..2026-07-11]         n=  1 gross_mean=   89.1 median=   89.1 win%=100 sum=     89
+V8.21 [2026-07-12..2026-07-13]         n=  4 gross_mean=  -30.1 median=  -18.8 win%=  0 sum=   -120
+V8.22 [2026-07-13..2026-07-14]         n= 10 gross_mean=   14.5 median=    8.8 win%= 50 sum=    145
+V8.23 [2026-07-15..2026-07-15]         n=  1 gross_mean=  -18.4 median=  -18.4 win%=  0 sum=    -18
+V8.24 [2026-07-17..2026-07-17]         n=  1 gross_mean=  -41.6 median=  -41.6 win%=  0 sum=    -42
+V8.25 [2026-07-20..2026-07-20]         n=  7 gross_mean=    2.1 median=  -20.1 win%= 29 sum=     15
+V8.27 [2026-07-22..2026-07-22]         n=  1 gross_mean=  -24.5 median=  -24.5 win%=  0 sum=    -24
+V8.33 [2026-07-27..2026-07-28]         n=  4 gross_mean=    6.7 median=  -12.8 win%= 25 sum=     27
+V8.35 [2026-07-28..2026-07-31]         n=  6 gross_mean=  -12.9 median=   -8.2 win%= 33 sum=    -77
+V8.41 [2026-08-19..2026-08-23]         n= 35 gross_mean=   -1.9 median=  -10.0 win%= 46 sum=    -65
+V9.6 [2026-09-03..2026-09-04]          n=  5 gross_mean=  -17.0 median=  -21.3 win%= 20 sum=    -85
+V9.14 [2026-09-10..2026-09-10]         n=  1 gross_mean=  -77.0 median=  -77.0 win%=  0 sum=    -77
+V9.15 [2026-09-15..2026-09-17]         n=  3 gross_mean=  -57.8 median=  -47.8 win%=  0 sum=   -173
+V9.16 [2026-09-20..2026-09-20]         n=  2 gross_mean=   28.2 median=   28.2 win%= 50 sum=     56
+V9.17 [2026-09-21..2026-09-21]         n=  1 gross_mean=  -21.4 median=  -21.4 win%=  0 sum=    -21
+V9.20 [2026-09-23..2026-09-23]         n=  1 gross_mean=  -81.6 median=  -81.6 win%=  0 sum=    -82
+V9.22 [2026-09-24..2026-09-24]         n=  1 gross_mean=   -7.8 median=   -7.8 win%=  0 sum=     -8
+V9.35 [2026-09-27..2026-09-27]         n=  8 gross_mean=   -4.2 median=   -4.7 win%= 38 sum=    -33
+V9.36 [2026-09-27..2026-09-27]         n=  2 gross_mean=    1.9 median=    1.9 win%= 50 sum=      4
+V9.37 [2026-09-27..2026-09-27]         n=  1 gross_mean=  -25.4 median=  -25.4 win%=  0 sum=    -25
+V9.42 [2026-09-28..2026-09-28]         n=  2 gross_mean=  -11.8 median=  -11.8 win%=  0 sum=    -24
+V9.45 [2026-09-28..2026-09-28]         n=  1 gross_mean=   35.0 median=   35.0 win%=100 sum=     35
+V9.46 [2026-09-28..2026-09-28]         n=  8 gross_mean=    1.6 median=  -10.7 win%= 38 sum=     12
+V9.47 [2026-09-29..2026-09-30]         n= 19 gross_mean=   -9.8 median=   -7.4 win%= 32 sum=   -186
+V9.48 [2026-09-30..2026-10-01]         n=  8 gross_mean=  -15.3 median=  -13.1 win%= 38 sum=   -123
+V9.49 [2026-10-01..2026-10-01]         n=  6 gross_mean=   -9.4 median=  -14.9 win%= 17 sum=    -56
+V9.51 [2026-10-03..2026-10-03]         n=  3 gross_mean=   -4.2 median=   -6.1 win%= 33 sum=    -13
+V9.52 [2026-10-03..2026-10-04]         n=  4 gross_mean=   -2.5 median=   -3.0 win%= 25 sum=    -10
+
+## Hour of entry (UTC, 4h buckets)
+00-03h                                 n= 47 gross_mean=  -11.0 median=  -15.9 win%= 28 sum=   -518
+04-07h                                 n= 65 gross_mean=   -2.8 median=   -8.6 win%= 40 sum=   -181
+08-11h                                 n= 55 gross_mean=   -0.6 median=   -5.8 win%= 38 sum=    -34
+12-15h                                 n= 80 gross_mean=  -10.1 median=  -18.4 win%= 34 sum=   -807
+16-19h                                 n= 51 gross_mean=   -6.8 median=  -15.9 win%= 37 sum=   -347
+20-23h                                 n= 55 gross_mean=   -8.1 median=  -10.4 win%= 38 sum=   -447
+
+## Weekday (UTC)
+1-Mon                                  n= 32 gross_mean=   -3.0 median=  -16.1 win%= 31 sum=    -95
+2-Tue                                  n= 77 gross_mean=   -5.7 median=   -7.8 win%= 39 sum=   -439
+3-Wed                                  n= 35 gross_mean=  -13.3 median=  -20.5 win%= 29 sum=   -464
+4-Thu                                  n= 64 gross_mean=  -10.5 median=  -15.7 win%= 28 sum=   -674
+5-Fri                                  n= 65 gross_mean=   -2.8 median=  -15.2 win%= 43 sum=   -182
+6-Sat                                  n= 31 gross_mean=   -2.9 median=   -6.8 win%= 39 sum=    -90
+7-Sun                                  n= 49 gross_mean=   -8.0 median=   -7.1 win%= 39 sum=   -390
+
+## Holding time
+1) <5m                                 n=113 gross_mean=   -8.7 median=  -13.0 win%= 35 sum=   -986
+2) 5-15m                               n= 62 gross_mean=  -10.6 median=  -18.4 win%= 35 sum=   -657
+3) 15-30m                              n=102 gross_mean=   -7.8 median=  -10.2 win%= 29 sum=   -794
+4) 30-60m                              n= 32 gross_mean=    2.9 median=    8.2 win%= 53 sum=     92
+5) 1-4h                                n= 40 gross_mean=   -1.1 median=  -17.0 win%= 40 sum=    -45
+6) >4h                                 n=  4 gross_mean=   14.1 median=   -5.9 win%= 50 sum=     56
+
+## Regime x side
+CHOP/buy                               n= 47 gross_mean=   -3.9 median=   -9.2 win%= 38 sum=   -183
+CHOP/sell                              n= 22 gross_mean=   -8.5 median=  -13.5 win%= 32 sum=   -187
+MIXED/buy                              n= 25 gross_mean=   -3.3 median=  -11.5 win%= 36 sum=    -82
+MIXED/sell                             n= 29 gross_mean=  -11.7 median=  -21.4 win%= 38 sum=   -339
+SQUEEZE/buy                            n= 28 gross_mean=   -7.0 median=  -10.1 win%= 32 sum=   -197
+SQUEEZE/sell                           n= 33 gross_mean=   -7.4 median=  -13.7 win%= 36 sum=   -244
+TREND/buy                              n= 83 gross_mean=    0.8 median=   -6.9 win%= 42 sum=     65
+TREND/sell                             n= 86 gross_mean=  -13.6 median=  -17.8 win%= 30 sum=  -1168
+
+## Worker x side
+?/buy                                  n=  3 gross_mean=   33.3 median=   35.0 win%=100 sum=    100
+DIP/buy                                n= 30 gross_mean=   -3.0 median=  -11.3 win%= 40 sum=    -89
+DIP/sell                               n= 21 gross_mean=  -16.3 median=  -17.2 win%= 24 sum=   -342
+EXPL/buy                               n=  4 gross_mean=  -26.9 median=  -48.7 win%= 25 sum=   -108
+EXPL/sell                              n=  6 gross_mean=  -25.2 median=  -15.4 win%=  0 sum=   -151
+MOMO/buy                               n= 50 gross_mean=   -6.9 median=  -19.5 win%= 32 sum=   -343
+MOMO/sell                              n= 34 gross_mean=  -22.4 median=  -30.7 win%= 26 sum=   -763
+ORCHV2/buy                             n= 12 gross_mean=    1.6 median=    6.0 win%= 58 sum=     19
+ORCHV2/sell                            n= 11 gross_mean=   -8.5 median=  -19.9 win%= 36 sum=    -93
+OX10/buy                               n=  3 gross_mean=  -57.1 median=  -43.5 win%=  0 sum=   -171
+OX10/sell                              n=  3 gross_mean=  -47.3 median=  -53.3 win%=  0 sum=   -142
+SFOL/sell                              n= 76 gross_mean=   -5.5 median=   -8.5 win%= 38 sum=   -419
+SQMR/buy                               n= 17 gross_mean=    5.4 median=   -7.0 win%= 41 sum=     92
+SQMR/sell                              n=  1 gross_mean=  -21.6 median=  -21.6 win%=  0 sum=    -22
+TPB/buy                                n= 37 gross_mean=   -0.1 median=   -6.1 win%= 38 sum=     -4
+TPB/sell                               n= 18 gross_mean=   -0.3 median=   -2.3 win%= 50 sum=     -6
+VBRK/buy                               n= 27 gross_mean=    4.0 median=   -2.9 win%= 41 sum=    108
+
+## P5 overall alignment at entry
+aligned                                n= 63 gross_mean=   -8.0 median=   -5.5 win%= 40 sum=   -505
+none                                   n=200 gross_mean=   -8.2 median=  -18.4 win%= 32 sum=  -1650
+opposed                                n= 61 gross_mean=   -4.5 median=   -7.0 win%= 41 sum=   -276
+p5_flat                                n= 29 gross_mean=    3.3 median=   -4.9 win%= 48 sum=     96
+
+## P5 news alignment
+aligned                                n= 43 gross_mean=    2.7 median=   -2.1 win%= 47 sum=    115
+none                                   n=200 gross_mean=   -8.2 median=  -18.4 win%= 32 sum=  -1650
+opposed                                n= 37 gross_mean=   -8.4 median=  -12.2 win%= 32 sum=   -311
+p5_flat                                n= 73 gross_mean=   -6.7 median=   -5.2 win%= 44 sum=   -489
+
+## MiroFish alignment
+mf_aligned                             n=  2 gross_mean=    8.2 median=    8.2 win%=100 sum=     16
+mf_base                                n=137 gross_mean=   -4.5 median=   -7.0 win%= 43 sum=   -616
+mf_opposed                             n=  1 gross_mean=   -5.4 median=   -5.4 win%=  0 sum=     -5
+none                                   n=213 gross_mean=   -8.1 median=  -17.5 win%= 31 sum=  -1729
+
+## Month
+2026-05                                n=  3 gross_mean=   -4.6 median=    8.7 win%= 67 sum=    -14
+2026-06                                n=179 gross_mean=   -8.4 median=  -16.2 win%= 36 sum=  -1495
+2026-07                                n= 60 gross_mean=    0.8 median=   -8.7 win%= 38 sum=     49
+2026-08                                n= 35 gross_mean=   -1.9 median=  -10.0 win%= 46 sum=    -65
+2026-09                                n= 60 gross_mean=  -10.6 median=  -11.3 win%= 30 sum=   -634
+2026-10                                n= 16 gross_mean=  -11.0 median=   -6.0 win%= 25 sum=   -175
+
+## Adverse excursion (worst_bps, as recorded)
+p5: -72.3
+p10: -56.4
+p25: -36.5
+p50: -20.5
+p75: -8.4
+p90: -2.7
+losers that went below -50 at some point: 53
+
+## Tails (gross)
+p1: -89.6
+p5: -67.9
+p10: -53.3
+p25: -29.4
+p50: -12.2
+p75: 15.7
+p90: 42.0
+p95: 90.0
+p99: 92.0
+top-10 trades gross sum: 911.1 | book gross sum: -2334.1
+trades >= +50 gross: 26  <= -50: 44
+
+## Streaks / drawdown (net@20, trade order)
+cumulative net@20 bps: -9394 max drawdown bps: -9394 longest losing streak: 20
+trades/day: mean 6.1 median 4.0 max 25
+first half (trade order)               n=176 gross_mean=   -7.8 median=  -15.9 win%= 37 sum=  -1366
+second half                            n=177 gross_mean=   -5.5 median=  -10.4 win%= 35 sum=   -968
+
+## Exit reason x era (A V7.14, B V8.0-8.8, C OX, D V8.14-8.42, E V9.0-9.34, F V9.35+)
+A:SIDECAR_EXIT                         n=  1 gross_mean=  -31.6 median=  -31.6 win%=  0 sum=    -32
+A:TRAIL                                n=  2 gross_mean=    8.9 median=    8.9 win%=100 sum=     18
+B:MODE_DEMOTE                          n=  1 gross_mean=   54.4 median=   54.4 win%=100 sum=     54
+B:SIDECAR_EXIT                         n= 30 gross_mean=  -20.6 median=  -18.8 win%=  0 sum=   -619
+B:STOP                                 n= 43 gross_mean=  -32.7 median=  -27.3 win%=  0 sum=  -1407
+B:THESIS_DEAD                          n=  2 gross_mean=    2.8 median=    2.8 win%= 50 sum=      6
+B:THESIS_STALE                         n=  1 gross_mean=  -42.3 median=  -42.3 win%=  0 sum=    -42
+B:TP1                                  n= 24 gross_mean=   34.0 median=   30.0 win%=100 sum=    815
+B:TRAIL                                n= 36 gross_mean=   12.8 median=    9.2 win%= 81 sum=    461
+C:SIDECAR_EXIT                         n=  7 gross_mean=  -41.0 median=  -38.1 win%=  0 sum=   -287
+C:STOP                                 n=  9 gross_mean=  -42.0 median=  -37.4 win%=  0 sum=   -378
+C:THESIS_DEAD                          n=  1 gross_mean=   -0.9 median=   -0.9 win%=  0 sum=     -1
+C:TRAIL                                n=  5 gross_mean=   32.5 median=   27.9 win%=100 sum=    162
+C:WRONG_SIDE                           n=  2 gross_mean=  -29.9 median=  -29.9 win%=  0 sum=    -60
+D:GIVEBACK                             n= 18 gross_mean=   25.4 median=   25.7 win%=100 sum=    458
+D:OX07_FLIP                            n=  3 gross_mean=  -40.8 median=  -26.0 win%=  0 sum=   -122
+D:SIDECAR_EXIT                         n= 27 gross_mean=  -51.6 median=  -54.0 win%=  0 sum=  -1392
+D:STALL_CUT                            n= 23 gross_mean=  -17.6 median=  -15.6 win%=  4 sum=   -404
+D:STOP                                 n=  5 gross_mean=  -23.1 median=  -21.7 win%=  0 sum=   -115
+D:THESIS_DEAD                          n=  9 gross_mean=  -23.8 median=  -18.6 win%= 11 sum=   -214
+D:THESIS_STALE                         n=  1 gross_mean=  -33.1 median=  -33.1 win%=  0 sum=    -33
+D:TIME                                 n=  1 gross_mean=  -18.4 median=  -18.4 win%=  0 sum=    -18
+D:TP1                                  n=  5 gross_mean=   36.0 median=   35.0 win%=100 sum=    180
+D:TP2                                  n= 16 gross_mean=   90.6 median=   90.0 win%=100 sum=   1450
+D:TRAIL                                n=  2 gross_mean=   42.6 median=   42.6 win%=100 sum=     85
+D:WRONG_SIDE                           n=  3 gross_mean=  -30.0 median=  -30.4 win%=  0 sum=    -90
+E:GIVEBACK                             n=  2 gross_mean=  -34.6 median=  -34.6 win%=  0 sum=    -69
+E:SIDECAR_EXIT                         n=  4 gross_mean=  -75.8 median=  -80.6 win%=  0 sum=   -303
+E:STALL_CUT                            n=  4 gross_mean=  -26.1 median=  -27.5 win%=  0 sum=   -105
+E:THESIS_DEAD                          n=  1 gross_mean=  -77.0 median=  -77.0 win%=  0 sum=    -77
+E:TP2                                  n=  2 gross_mean=   90.0 median=   90.0 win%=100 sum=    180
+E:WRONG_SIDE                           n=  1 gross_mean=  -16.2 median=  -16.2 win%=  0 sum=    -16
+F:GIVEBACK                             n=  3 gross_mean=   23.6 median=   17.6 win%=100 sum=     71
+F:OX07_FLIP                            n=  3 gross_mean=  -36.1 median=  -13.2 win%=  0 sum=   -108
+F:SIDECAR_EXIT                         n= 15 gross_mean=  -24.8 median=  -13.6 win%=  0 sum=   -372
+F:STALL_CUT                            n= 18 gross_mean=   -5.7 median=   -2.4 win%= 33 sum=   -103
+F:STOP                                 n=  3 gross_mean=  -21.0 median=  -21.1 win%=  0 sum=    -63
+F:THESIS_DEAD                          n=  8 gross_mean=  -17.3 median=  -16.5 win%= 12 sum=   -139
+F:THESIS_STALE                         n=  1 gross_mean=  -30.2 median=  -30.2 win%=  0 sum=    -30
+F:TIME                                 n=  1 gross_mean=    6.7 median=    6.7 win%=100 sum=      7
+F:TP1                                  n=  3 gross_mean=   38.4 median=   35.0 win%=100 sum=    115
+F:TP2                                  n=  2 gross_mean=   90.0 median=   90.0 win%=100 sum=    180
+F:TRAIL                                n=  5 gross_mean=    4.8 median=    6.9 win%= 80 sum=     24

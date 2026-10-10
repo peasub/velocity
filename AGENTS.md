@@ -1,0 +1,73 @@
+# AGENTS.md: Velocity (project instructions for AI sessions: Claude Code, Codex)
+
+**Velocity** is the project name; the master prompt calls it "Velocity 2.0". It swing-trades stocks from the SI2601 list through Interactive Brokers Canada. The **Orchestrator** decides buy level, size and sell levels from each stock's analysis and the market's condition. An **independent risk engine** can always veto. Product definition: `PRODUCT.md`.
+
+> This is a seed. Sprint 4 turns it into the Velocity repo's authoritative `AGENTS.md` (master prompt §59). Keep it lean: knowledge goes into `docs/` and research notes, not here.
+
+## Read first, every session
+1. `START_HERE.md` → `PRODUCT.md` → `docs/instructions/velocity_v2_master_prompt_v3.txt` (the governing instruction; it wins on conflicts).
+2. `PROJECT_STATE.json`, `SESSION_HANDOFF.md`, `SPRINT_DASHBOARD.md` once they exist (Sprint 0 creates them). Until then: `docs/instructions/velocity_project_state.json`, `docs/instructions/velocity_sprint_workplan.md`, `docs/instructions/velocity_sprint_dashboard.csv`.
+3. `docs/research/V1_RESEARCH_2026-10-04/00_README.md`, then only the appendix relevant to the package.
+4. `resources/README.md` before writing new code: proven, tested modules (284 tests, v0.1.1) may already exist.
+
+## Non-negotiable rules
+- **Swing trading, not day trading.** Daily decisions; holds of days to weeks. Universe = the SI2601 list only.
+- **Only US-listed stocks can be automated.** IBKR Canada does not allow API orders for Canadian-exchange products (CIRO DMR 3200; `docs/research/V1_RESEARCH_2026-10-04/10_…` §1). Never route an automated order to a Canadian exchange. Canadian-only names wait for operator decision D1 (manual ticket or exclusion).
+- **SI2601 never places an order.** Its levels are advisory hints that the Orchestrator re-checks against current data.
+- **Risk is independent and final.** Nothing bypasses it. Startup reconciliation with IBKR before any order. IBKR is truth for holdings; Velocity's decision ledger is truth for intent.
+- **Modes DEV / BACKTEST / SHADOW / PAPER / LIVE.** LIVE is never the default. Ambiguity fails closed.
+- **Live trading only after gates A–I pass AND the operator explicitly approves (Gate J).** V1's standing rules do not apply here: "never shadow", "approve always approved" deploys, "trade to learn".
+- **Evidence before trust:**
+  - pre-register studies (hypothesis, controls, independent unit, pass/kill bar);
+  - controls are "buy at next open" and "hold to horizon";
+  - all results net of costs;
+  - clustered statistics;
+  - deflated Sharpe / PBO, and a trial budget;
+  - purged walk-forward only for any model;
+  - never claim profit, validation or readiness beyond the evidence.
+- **Evidence labels on conclusions:** PROVEN (with source) · INFERRED · PROPOSED · UNVERIFIED.
+- **Engineering:**
+  - one engine for backtest, shadow, paper and live;
+  - small typed modules;
+  - Decimal money math;
+  - UTC plus exchange calendars;
+  - telemetry with no side effects on decision state;
+  - a knob budget (every setting has owner, evidence and rollback);
+  - tests with every change;
+  - no secrets in files or logs (macOS Keychain).
+- **One AI session = one major package, or 2–4 small ones.** End every substantial session with tests, updated state/dashboard/handoff files, and a logical commit (master prompt §§83–89).
+- **Attribute decisions honestly.** Never write "the operator approved" without the operator's words.
+
+## Git and GitHub
+- **Repo:** `~/Documents/velocity`, a private GitHub repo `peasub/velocity` (origin, HTTPS, macOS Keychain credentials). Default branch `main`.
+- **Branches:**
+  - Commit small, logical steps to `main`, which must always pass CI.
+  - Use a short-lived branch `vel/<package-id>-<slug>` only for risky or multi-session work. Merge it fast-forward and delete it.
+  - Never rewrite pushed history; never force-push.
+- **Commit messages:**
+  - `VEL-S00-P01: <what changed>` (the package ID first, master prompt §86), or `docs:` / `resources:` / `ci:` for housekeeping;
+  - a body explaining why;
+  - end AI-made commits with the agent's attribution line.
+- **Push schedule** (operator rule, 2026-10-10):
+  1. **Every commit is pushed immediately** by `.githooks/post-commit` (enable once per clone: `git config core.hooksPath .githooks`).
+  2. **A daily catch-up push at 21:00** (LaunchAgent `com.velocity.git-push` → `scripts/git_push_pending.sh`) pushes anything the hook missed, for example when offline. It never commits, stages or forces, and it logs to `~/Library/Logs/velocity-git-push.log`.
+  3. **End every work session** with a commit, so nothing lives only on disk.
+- **Tags at milestones** (master prompt §57): `v0.1-discovery`, `v0.2-forensic-audit`, `v0.3-architecture`, `v0.4-data`, `v0.5-backtest`, `v0.6-models`, `v0.7-si2601`, `v0.8-shadow`, `v0.9-paper`, `v1.0-live-ready`. Push tags with `git push origin <tag>`.
+- **CI:** `.github/workflows/tests.yml` runs the `resources/` tests on Python 3.11 and 3.12 for every push. Add each new test suite to CI when it is created.
+- **Never commit:**
+  - secrets (`.env`, keys, IBKR usernames or account numbers);
+  - licensed market data (`/data/`);
+  - runtime logs, state or ledgers.
+  The `.gitignore` enforces most of this; check `git status` before committing.
+
+## V1 is evidence, not code to run
+- V1 (`~/Documents/kucoin_bot_project`, the iMac runtime, `~/kucoin-runtime-mirror`, the Obsidian vault "VELOCITY BOT") is a **live trading system owned by another workstream**. Read only. Never edit, run, ssh, deploy, or copy secrets from it.
+- Reuse V1 code only through `resources/` (copied, decoupled, tested, provenance recorded).
+
+## The agent team (`.claude/agents/`)
+`velocity-researcher` · `velocity-designer` · `velocity-thinker` · `velocity-pm` · `velocity-reviewer` · `velocity-extractor`.
+
+Use them on demand inside a session. Run at most **two agents in parallel**: larger waves exhausted the account's usage limits on 2026-10-04.
+
+## Communicating with the operator
+Short, plain English. What changed, what is blocked, what decision is needed: one line each. No long tables unless asked.

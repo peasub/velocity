@@ -1,0 +1,7 @@
+# The deprecated use_container_width is fully migrated to width="stretch", so the
+# announced removal can no longer take the desk down.  The floor is the version
+# the width= call sites are verified against (1.57.0); the major cap stays because
+# an unbounded `pip install -U` is what created the exposure in the first place.
+streamlit>=1.57,<2
+streamlit-autorefresh>=1.0
+pandas>=2.0

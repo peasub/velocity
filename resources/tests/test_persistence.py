@@ -1,0 +1,214 @@
+"""Tests for velocity_resources.persistence (durable_json + fenced_store).
+
+Generic behaviours ported from V1 tests/test_state_durability.py (commit a454538f):
+roundtrip + mode 0600, disk failure keeps the last durable bytes and leaves no temp file,
+file and directory fsync failures are failures, corrupt/unreadable loads are latched and
+preserved, non-finite money cannot be saved, malformed persisted flags cannot become
+permission. New: Decimal encoding, strict reader, symlinks, duplicate keys, quarantine.
+"""
+from __future__ import annotations
+
+import json
+import os
+from datetime import datetime, timezone
+from decimal import Decimal
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+
+from velocity_resources.persistence import durable_json as J
+from velocity_resources.persistence.durable_json import read_json_strict, write_json
+from velocity_resources.persistence.fenced_store import DurableJsonStore, validate_finite_numbers
+
+
+@pytest.fixture()
+def path(tmp_path: Path) -> Path:
+    return tmp_path / "state.json"
+
+
+def _require_bool_flag(data):
+    if "exit_inflight" in data and type(data["exit_inflight"]) is not bool:
+        raise ValueError("invalid_exit_inflight")
+
+
+# ---------------------------------------------------------------- durable_json
+
+
+def test_write_json_roundtrip_mode_0600_and_sorted(path):
+    write_json(path, {"b": 1, "a": Decimal("1.10"), "c": [1.5, "x"]})
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert read_json_strict(path) == {"a": "1.10", "b": 1, "c": [1.5, "x"]}
+    assert list(json.loads(path.read_text())) == ["a", "b", "c"]
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), Decimal("NaN"), Decimal("Infinity")])
+def test_write_json_refuses_nonfinite_and_writes_nothing(path, bad):
+    with pytest.raises(ValueError):
+        write_json(path, {"qty": bad})
+    assert not path.exists()
+    assert list(path.parent.glob("*.tmp.*")) == []
+
+
+def test_write_json_refuses_unserialisable(path):
+    with pytest.raises(TypeError):
+        write_json(path, {"x": object()})
+
+
+def test_symlink_target_refused(path, tmp_path):
+    real = tmp_path / "real.json"
+    real.write_text("{}")
+    path.symlink_to(real)
+    with pytest.raises(ValueError, match="journal_symlink"):
+        write_json(path, {"a": 1})
+    with pytest.raises(ValueError, match="journal_symlink"):
+        read_json_strict(path)
+    assert real.read_text() == "{}"
+
+
+@pytest.mark.parametrize(
+    "text, reason",
+    [("{broken", "invalid_json"), ("[]", "invalid_top_level"), ('{"x": NaN}', "nonfinite_json_constant"),
+     ('{"x": Infinity}', "nonfinite_json_constant"), ('{"a": 1, "a": 2}', "duplicate_json_key")],
+)
+def test_read_json_strict_rejects(path, text, reason):
+    path.write_text(text)
+    with pytest.raises(ValueError, match=reason):
+        read_json_strict(path)
+
+
+def test_read_json_strict_missing_file(path):
+    with pytest.raises(FileNotFoundError):
+        read_json_strict(path)
+
+
+# ---------------------------------------------------------------- fenced store (V1 ports)
+
+
+def test_v1_roundtrip_preserves_values_and_identity(path):
+    store = DurableJsonStore(path)
+    payload = {"daily_pnl_bps": Decimal("-100"), "consecutive_losses": 2, "active_trade_id": "TEST-T001"}
+    assert store.save(payload)
+    restored = DurableJsonStore(path).load()
+    assert restored == {"daily_pnl_bps": "-100", "consecutive_losses": 2, "active_trade_id": "TEST-T001"}
+    assert store.entry_blocker() == ""
+    assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_v1_disk_failure_blocks_then_recovers_without_erasing_last_save(path):
+    store = DurableJsonStore(path)
+    assert store.save({"losses": 1})
+    original = path.read_bytes()
+    with patch.object(J.os, "replace", side_effect=OSError("disk")):
+        assert not store.save({"losses": 3})
+    assert store.entry_blocker() == "state_save_failed:OSError"
+    assert path.read_bytes() == original
+    assert list(path.parent.glob("*.tmp.*")) == []
+    assert store.save({"losses": 3})
+    assert store.entry_blocker() == ""
+    assert DurableJsonStore(path).load() == {"losses": 3}
+
+
+@pytest.mark.parametrize("failing_call", [1, 2], ids=["file_fsync", "directory_fsync"])
+def test_v1_file_and_directory_fsync_required(path, failing_call):
+    store = DurableJsonStore(path)
+    count = 0
+    real = J.os.fsync
+
+    def sync(fd):
+        nonlocal count
+        count += 1
+        if count == failing_call:
+            raise OSError("fsync failed")
+        return real(fd)
+
+    with patch.object(J.os, "fsync", side_effect=sync):
+        assert not store.save({"a": 1})
+    assert store.entry_blocker().startswith("state_save_failed")
+
+
+@pytest.mark.parametrize("payload", ["{broken", "[]", '{"position_qty": NaN}', '{"cooldown_until": Infinity}'])
+def test_v1_corrupt_load_is_latched_and_preserved(path, payload):
+    path.write_text(payload)
+    store = DurableJsonStore(path)
+    assert store.load() is None
+    assert store.entry_blocker().startswith("state_load_failed")
+    assert not store.save({"fresh": "default"})          # never overwrite the evidence
+    assert path.read_text() == payload
+
+
+def test_v1_unreadable_file_is_latched(path):
+    path.write_text("{}")
+    store = DurableJsonStore(path)
+    with patch.object(Path, "read_text", side_effect=PermissionError):
+        assert store.load() is None
+    assert store.entry_blocker().startswith("state_load_failed:PermissionError")
+
+
+def test_v1_fresh_start_is_valid_and_bad_money_cannot_be_saved(path):
+    store = DurableJsonStore(path)
+    assert store.load() is None and store.entry_blocker() == ""
+    assert not store.save({"position_qty": Decimal("NaN")})
+    assert not path.exists()
+    assert store.entry_blocker() == "state_save_failed:ValueError"
+
+
+@pytest.mark.parametrize("payload", ['{"exit_inflight": null}', '{"exit_inflight": "false"}'])
+def test_v1_malformed_persisted_flags_cannot_turn_into_permission(path, payload):
+    path.write_text(payload)
+    store = DurableJsonStore(path, validator=_require_bool_flag)
+    assert store.load() is None
+    assert "invalid_exit_inflight" in store.entry_blocker()
+    assert not store.save({"exit_inflight": False})
+    assert path.read_text() == payload
+
+
+# ---------------------------------------------------------------- fenced store (new)
+
+
+def test_validator_also_guards_save(path):
+    store = DurableJsonStore(path, validator=_require_bool_flag)
+    assert not store.save({"exit_inflight": "no"})
+    assert not path.exists()
+    assert store.save({"exit_inflight": True})
+
+
+def test_quarantine_moves_evidence_aside_and_clears_latch(path):
+    path.write_text("{broken")
+    store = DurableJsonStore(path)
+    assert store.load() is None
+    moved = store.quarantine_unreadable(now=datetime(2026, 10, 9, 12, 0, tzinfo=timezone.utc))
+    assert moved is not None and moved.name == "state.json.unreadable.20261009T120000Z"
+    assert moved.read_text() == "{broken" and not path.exists()
+    assert store.entry_blocker() == ""
+    assert store.save({"fresh": True})
+
+
+def test_quarantine_is_a_no_op_without_a_latch(path):
+    store = DurableJsonStore(path)
+    assert store.quarantine_unreadable() is None
+
+
+def test_save_rejects_non_mapping(path):
+    store = DurableJsonStore(path)
+    assert not store.save(["not", "an", "object"])  # type: ignore[arg-type]
+    assert store.entry_blocker() == "state_save_failed:ValueError"
+
+
+def test_validate_finite_numbers_walks_nested_values():
+    validate_finite_numbers({"a": [1, 2.5, {"b": Decimal("3")}]})
+    with pytest.raises(ValueError):
+        validate_finite_numbers({"a": [1, {"b": float("nan")}]})
+    with pytest.raises(ValueError):
+        validate_finite_numbers((Decimal("-Infinity"),))
+
+
+def test_concurrent_reader_never_sees_partial_file(path):
+    """os.replace is atomic: the file is either the old or the new document."""
+    store = DurableJsonStore(path)
+    assert store.save({"v": 1})
+    big = {"v": 2, "blob": "x" * 200_000}
+    assert store.save(big)
+    assert read_json_strict(path) == big
+    assert sorted(p.name for p in path.parent.iterdir()) == ["state.json"]
+    assert os.access(path, os.R_OK)

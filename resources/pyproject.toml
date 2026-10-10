@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "velocity-resources"
+version = "0.1.1"
+description = "Proven, tested, asset-independent building blocks extracted from the V1 trading bot for Velocity 2.0."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Proprietary - internal use" }
+dependencies = []
+
+[project.optional-dependencies]
+stats = ["numpy>=1.26"]
+ui = ["streamlit>=1.40", "altair>=5", "pandas>=2.1"]
+dev = ["pytest>=8", "numpy>=1.26", "pandas>=2.1", "streamlit>=1.40", "altair>=5"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["velocity_resources*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-p no:cacheprovider"

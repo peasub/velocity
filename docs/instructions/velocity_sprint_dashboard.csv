@@ -1,0 +1,29 @@
+Sprint,Package ID,Package,Status,Deliverable,Tests,Dependency/Blocker,Next Action
+S0,VEL-S00-P01,iMac environment inventory,NOT STARTED,PROJECT_MAP.md,,,Inspect machine
+S0,VEL-S00-P02,V1 repository discovery,NOT STARTED,Project map input,,,Locate repo(s)
+S0,VEL-S00-P03,Obsidian vault discovery,NOT STARTED,Project map input,,,Locate vault
+S0,VEL-S00-P04,SI2601 / Drive access discovery,NOT STARTED,Project map input,,,Locate research sources
+S1,VEL-S01-P01,V1 architecture reverse engineering,NOT STARTED,V1_FORENSIC_AUDIT.md,,S0,Map architecture
+S2,VEL-S02-P01,Inspect Report Access,NOT STARTED,SI2601_ARCHIVE_AUDIT.md,,S0,Open sheet
+S2,VEL-S02-P02,Review linked PDF reports,NOT STARTED,SI2601_ARCHIVE_AUDIT.md,,VEL-S02-P01,Open historical sample
+S2,VEL-S02-P03,Review Drive AGENTS/manuals,NOT STARTED,SI2601_ARCHIVE_AUDIT.md,,S0,Inspect Drive
+S2,VEL-S02-P04,Review Weekly Order history,NOT STARTED,SI2601_ARCHIVE_AUDIT.md,,S0,Reconstruct weekly timeline
+S3,VEL-S03-P01,Velocity requirements,NOT STARTED,VELOCITY_REQUIREMENTS.md,,"S1,S2",Draft requirements
+S4,VEL-S04-P01,Core architecture,NOT STARTED,ARCHITECTURE.md,,S3,Design modules
+S5,VEL-S05-P01,Equity data foundation,NOT STARTED,Data layer,,S4,Implement schemas
+S6,VEL-S06-P01,SI2601 candidate contract,NOT STARTED,ResearchProvider,,"S2,S4,S5",Define schema
+S7,VEL-S07-P01,Backtesting engine,NOT STARTED,Backtest engine,,S5,Build event simulation
+S8,VEL-S08-P01,Baseline strategies,NOT STARTED,Baseline report,,S7,Implement benchmarks
+S9,VEL-S09-P01,Feature engine,NOT STARTED,FeaturePipeline,,"S5,S6",Build features
+S10,VEL-S10-P01,Model research,NOT STARTED,Model registry,,"S8,S9",Run challengers
+S11,VEL-S11-P01,Strategy engine,NOT STARTED,Strategy engine,,S10,Implement trade intents
+S12,VEL-S12-P01,Portfolio and risk,NOT STARTED,RiskManager,,S11,Implement controls
+S13,VEL-S13-P01,IBKR Canada API evaluation,NOT STARTED,IBKR_EXECUTION.md,,S4,Compare official APIs
+S13,VEL-S13-P02,IBKR broker adapter,NOT STARTED,InteractiveBrokersBroker,,"S13-P01,S12",Build paper path
+S14,VEL-S14-P01,Reconciliation/recovery,NOT STARTED,Recovery subsystem,,S13,Implement startup reconcile
+S15,VEL-S15-P01,Operator dashboard,NOT STARTED,Local dashboard,,S14,Build health view
+S16,VEL-S16-P01,Shadow trading,NOT STARTED,Shadow report,,S10-S15,Forward test
+S17,VEL-S17-P01,IBKR paper trading,NOT STARTED,Paper validation report,,S16,Run paper
+S18,VEL-S18-P01,Production hardening,NOT STARTED,DEPLOYMENT.md,,S17,Harden iMac
+S19,VEL-S19-P01,Live readiness,NOT STARTED,LIVE_READINESS_REPORT.md,,"S17,S18",Aggregate evidence
+S20,VEL-S20-P01,Limited live pilot,BLOCKED,Pilot report,,Explicit human approval,Do not start automatically

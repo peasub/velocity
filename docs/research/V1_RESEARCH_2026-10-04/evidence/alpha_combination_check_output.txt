@@ -1,0 +1,5 @@
+N=    5 M= 250 rank(Lambda)=   4 residual_dof=    1 residual_constant=True weights==sign*invvol=True eps_std=6.85e-17
+N=   20 M= 250 rank(Lambda)=  19 residual_dof=    1 residual_constant=True weights==sign*invvol=True eps_std=2.67e-16
+N=   30 M=  40 rank(Lambda)=  29 residual_dof=    1 residual_constant=True weights==sign*invvol=True eps_std=2.30e-16
+N=  500 M=  60 rank(Lambda)=  59 residual_dof=  441 residual_constant=False weights==sign*invvol=False eps_std=1.21e-01
+N= 5000 M=  60 rank(Lambda)=  59 residual_dof= 4941 residual_constant=False weights==sign*invvol=False eps_std=1.33e-01

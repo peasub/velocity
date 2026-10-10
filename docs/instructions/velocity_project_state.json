@@ -1,0 +1,13 @@
+{
+  "project": "Velocity 2.0",
+  "current_sprint": "S0 - Environment Discovery & Project Protection",
+  "current_package": "VEL-S00-P01 - iMac environment inventory",
+  "current_mode": "DEVELOPMENT",
+  "last_completed_sprint": null,
+  "last_completed_package": null,
+  "latest_commit": null,
+  "tests_status": "NOT RUN",
+  "known_blockers": [],
+  "next_action": "Inventory the iMac and locate V1, Obsidian, SI2601/Drive sources, runtime services, logs, data and model artifacts.",
+  "updated_at": "TEMPLATE - replace when project begins"
+}

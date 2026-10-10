@@ -1,0 +1,62 @@
+unique closed trades 353 2026-05-29T19:40:12.140536+00:00 -> 2026-10-04T07:27:22.120562+00:00
+GROSS all: n=353 mean=-6.6 median=-12.2 sum=-2334 win%=36 avgW=34.7 avgL=-29.8
+NET@20 all: n=353 mean=-26.6 median=-32.2 sum=-9394 win%=24 avgW=28.3 avgL=-43.8
+NET@16 all: n=353 mean=-22.6 median=-28.2 sum=-7982 win%=25 avgW=30.9 avgL=-40.4
+booked net_bps (mixed fee basis): n=353 mean=-36.6 median=-42.2 sum=-12924 win%=18 avgW=24.5 avgL=-50.4
+A V7.14 (May) GROSS: n=3 mean=-4.6 median=8.7 sum=-14 win%=67 avgW=8.9 avgL=-31.6
+   days 2 2026-05-29 2026-05-30
+B V8.0-8.8 (Jun 1-10) GROSS: n=137 mean=-5.3 median=-13.4 sum=-732 win%=40 avgW=26.1 avgL=-26.5
+   days 11 2026-06-01 2026-06-12
+C V8.9-8.13 OX stack (Jun 12-27) GROSS: n=24 mean=-23.5 median=-26.3 sum=-563 win%=21 avgW=32.5 avgL=-38.2
+   days 6 2026-06-18 2026-06-27
+D V8.14-8.42 (Jun 27-Aug) GROSS: n=113 mean=-1.9 median=-12.1 sum=-216 win%=38 avgW=50.8 avgL=-34.3
+   days 24 2026-06-27 2026-08-23
+E V9.0-9.34 (Aug-Sep 26) GROSS: n=14 mean=-27.9 median=-37.7 sum=-390 win%=14 avgW=90.0 avgL=-47.5
+   days 9 2026-09-03 2026-09-24
+F V9.35+ trade-to-learn (Sep 27-Oct 4) GROSS: n=62 mean=-6.8 median=-7.1 sum=-419 win%=32 avgW=21.4 avgL=-20.2
+   days 7 2026-09-27 2026-10-04
+
+by exit reason (gross):
+  SIDECAR_EXIT: n=84 mean=-35.8 median=-30.2 sum=-3005 win%=0 avgW=0.0 avgL=-35.8
+  STOP: n=60 mean=-32.7 median=-26.3 sum=-1964 win%=0 avgW=0.0 avgL=-32.7
+  TRAIL: n=50 mean=15.0 median=9.7 sum=750 win%=84 avgW=20.2 avgL=-12.4
+  STALL_CUT: n=45 mean=-13.6 median=-12.1 sum=-612 win%=16 avgW=2.7 avgL=-16.6
+  TP1: n=32 mean=34.7 median=32.5 sum=1110 win%=100 avgW=34.7 avgL=0.0
+  GIVEBACK: n=23 mean=20.0 median=24.0 sum=460 win%=91 avgW=25.2 avgL=-34.6
+  THESIS_DEAD: n=21 mean=-20.2 median=-16.7 sum=-425 win%=14 avgW=10.7 avgL=-25.4
+  TP2: n=20 mean=90.5 median=90.0 sum=1810 win%=100 avgW=90.5 avgL=0.0
+  WRONG_SIDE: n=6 mean=-27.6 median=-24.1 sum=-166 win%=0 avgW=0.0 avgL=-27.6
+  OX07_FLIP: n=6 mean=-38.4 median=-24.0 sum=-231 win%=0 avgW=0.0 avgL=-38.4
+  THESIS_STALE: n=3 mean=-35.2 median=-33.1 sum=-106 win%=0 avgW=0.0 avgL=-35.2
+  TIME: n=2 mean=-5.9 median=-5.9 sum=-12 win%=50 avgW=6.7 avgL=-18.4
+  MODE_DEMOTE: n=1 mean=54.4 median=54.4 sum=54 win%=100 avgW=54.4 avgL=0.0
+
+by worker (gross):
+  MOMO: n=84 mean=-13.2 median=-21.4 sum=-1105 win%=30 avgW=36.9 avgL=-34.4
+  SFOL: n=76 mean=-5.5 median=-8.5 sum=-419 win%=38 avgW=33.1 avgL=-29.4
+  TPB: n=55 mean=-0.2 median=-6.1 sum=-10 win%=42 avgW=45.6 avgL=-33.1
+  DIP: n=51 mean=-8.5 median=-13.7 sum=-431 win%=33 avgW=26.7 avgL=-26.1
+  VBRK: n=27 mean=4.0 median=-2.9 sum=108 win%=41 avgW=33.1 avgL=-16.0
+  ORCHV2: n=23 mean=-3.3 median=-13.4 sum=-75 win%=48 avgW=21.5 avgL=-25.9
+  SQMR: n=18 mean=3.9 median=-7.1 sum=70 win%=39 avgW=33.4 avgL=-14.9
+  EXPL: n=10 mean=-25.9 median=-18.3 sum=-259 win%=10 avgW=90.0 avgL=-38.8
+  OX10: n=6 mean=-52.2 median=-48.4 sum=-313 win%=0 avgW=0.0 avgL=-52.2
+  : n=3 mean=33.3 median=35.0 sum=100 win%=100 avgW=33.3 avgL=0.0
+
+by regime (gross):
+  TREND: n=169 mean=-6.5 median=-13.7 sum=-1103 win%=36 avgW=44.8 avgL=-35.5
+  CHOP: n=69 mean=-5.4 median=-9.6 sum=-369 win%=36 avgW=26.0 avgL=-23.2
+  SQUEEZE: n=61 mean=-7.2 median=-11.1 sum=-440 win%=34 avgW=20.9 avgL=-22.0
+  MIXED: n=54 mean=-7.8 median=-12.6 sum=-421 win%=37 avgW=29.5 avgL=-29.8
+
+by side (gross):
+  sell: n=170 mean=-11.4 median=-16.3 sum=-1938 win%=33 avgW=31.3 avgL=-32.4
+  buy: n=183 mean=-2.2 median=-8.8 sum=-396 win%=39 avgW=37.4 avgL=-27.2
+
+MFE available 353
+trades that peaked >=+20 gross 135 of which closed <=0 gross 45
+never reached +10 gross 158 mean final -23.750145569620255
+hold min median 15.1 mean 31.274740321057603
+trading days 58 days net@20 positive 4
+net@20 mean day-cluster 95% CI -30.409708045977013 -23.257154867256638
+gross mean day-cluster 95% CI -10.334571428571428 -3.1950204678362573

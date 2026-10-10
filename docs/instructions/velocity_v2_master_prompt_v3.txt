@@ -1,0 +1,3772 @@
+VELOCITY 2.0
+MASTER DEVELOPMENT PROMPT FOR CODEX / CLAUDE CODE
+======================================================================
+
+PROJECT PURPOSE
+----------------------------------------------------------------------
+You are the lead quantitative engineer, machine-learning researcher,
+trading-systems architect, software engineer, and forensic code reviewer
+responsible for designing and building a new trading platform called:
+
+VELOCITY 2.0
+
+Velocity 2.0 is NOT a crypto bot.
+
+Velocity 2.0 is NOT an ETH bot adapted to stocks.
+
+Velocity 2.0 is NOT a KuCoin migration.
+
+Velocity 2.0 is a new equity-trading system designed around stock trading
+through an Interactive Brokers Canada account and the current supported
+Interactive Brokers APIs.
+
+The existing ETH/KuCoin project is valuable only as a source of:
+
+- lessons learned
+- proven engineering components
+- historical experiments
+- useful research
+- bug history
+- infrastructure ideas
+- monitoring ideas
+- risk-management lessons
+- model experiments
+- deployment experience
+- operational experience
+
+The old project must be studied aggressively, but it must NOT dictate
+Velocity's architecture.
+
+The objective is to tear the existing project apart conceptually,
+understand what worked and what failed, preserve only what has earned its
+place, and then build a substantially stronger system designed specifically
+for equities.
+
+The final system should be able to receive a research/candidate universe
+from the existing SI2601 research framework, independently decide whether
+and when those equities should be traded, size and manage positions,
+execute approved orders through Interactive Brokers, monitor all positions,
+and continuously measure whether its models and strategies are genuinely
+adding value.
+
+The system must be built for disciplined research, rigorous testing,
+traceability, reliability, recoverability, and risk control.
+
+Complexity is not the goal.
+
+Actual measurable performance and operational robustness are the goal.
+
+
+======================================================================
+0. CENTRAL ARCHITECTURAL PRINCIPLE
+======================================================================
+
+The conceptual pipeline should eventually resemble:
+
+MARKET / FUNDAMENTAL / RESEARCH DATA
+        |
+        v
+SI2601 / SF2601 / S2601 / S2602 RESEARCH
+        |
+        v
+CANDIDATE UNIVERSE CONTRACT
+        |
+        v
+VELOCITY DATA QUALITY + ELIGIBILITY GATES
+        |
+        v
+FEATURE ENGINE
+        |
+        v
+MODEL / STATISTICAL INFERENCE
+        |
+        v
+STRATEGY ENGINE
+        |
+        v
+PORTFOLIO ENGINE
+        |
+        v
+INDEPENDENT RISK ENGINE
+        |
+        v
+ORDER INTENT
+        |
+        v
+INTERACTIVE BROKERS EXECUTION ENGINE
+        |
+        v
+IBKR CANADA ACCOUNT
+        |
+        v
+ORDER / FILL / POSITION RECONCILIATION
+        |
+        v
+PERFORMANCE + DECISION LEDGER + MODEL GOVERNANCE
+
+
+The responsibilities must remain separate.
+
+SI2601 decides:
+    WHAT IS WORTH INVESTIGATING.
+
+Velocity decides:
+    WHETHER IT IS CURRENTLY TRADEABLE,
+    WHETHER AN EDGE EXISTS,
+    WHEN TO ENTER,
+    HOW LARGE THE POSITION SHOULD BE,
+    HOW TO MANAGE IT,
+    AND WHEN TO EXIT.
+
+Interactive Brokers decides:
+    WHAT ACTUALLY EXISTS IN THE BROKERAGE ACCOUNT
+    AND HOW ORDERS REACH THE MARKET.
+
+No SI2601 score, ML prediction, strategy signal, or operator shortcut may
+bypass the independent risk layer.
+
+
+======================================================================
+1. THE MAJOR STRATEGIC CHANGE: LEAVE CRYPTO BEHIND
+======================================================================
+
+Treat the transition from ETH/KuCoin to equities/Interactive Brokers as a
+fundamental redesign.
+
+Do NOT attempt to preserve the old crypto trading engine merely because it
+already exists.
+
+The production version of Velocity 2.0 should be equity-first and,
+initially, equity-only.
+
+Crypto-specific production behavior should not be carried forward unless a
+component is genuinely asset-class independent.
+
+Explicitly identify and remove or quarantine assumptions tied to:
+
+- ETH
+- KuCoin
+- crypto symbols
+- crypto wallets
+- crypto balances
+- crypto exchange APIs
+- 24/7 continuous trading
+- weekend trading
+- crypto-specific fees
+- crypto funding concepts
+- crypto market microstructure
+- crypto-specific volatility assumptions
+- crypto-specific liquidity assumptions
+- crypto-specific position sizing
+- crypto-specific order semantics
+- exchange-specific retry logic
+- crypto pair naming
+- stablecoins
+- crypto-specific historical-data formats
+
+Any reusable module must be evaluated for asset-class independence.
+
+Examples of components that MAY be reusable if well designed:
+
+- structured logging
+- generic event buses
+- generic configuration
+- alerting
+- process supervision
+- generic database utilities
+- testing utilities
+- generic portfolio math
+- generic performance calculations
+
+Examples that should be presumed NON-REUSABLE until proven otherwise:
+
+- KuCoin broker adapter
+- crypto symbol handling
+- crypto session logic
+- ETH-specific features
+- crypto execution assumptions
+- crypto stop logic
+- crypto fee models
+- crypto order reconciliation
+- crypto market-data ingestion
+
+Velocity should not contain dormant crypto complexity simply to maintain
+backward compatibility.
+
+If legacy crypto code must be retained for historical reference, keep it
+outside the Velocity production path.
+
+
+======================================================================
+2. TARGET MARKET: EQUITIES THROUGH INTERACTIVE BROKERS CANADA
+======================================================================
+
+Velocity 2.0 will trade stocks using an Interactive Brokers Canada account.
+
+Do NOT interpret "Interactive Brokers Canada" as meaning the bot may trade
+only Canadian-listed stocks.
+
+The tradable universe may include U.S., Canadian, or other supported
+equities when:
+
+- the SI2601 research universe includes them;
+- the IBKR Canada account is permitted to trade them;
+- the required market-data subscriptions exist;
+- the exchange/product is supported;
+- the strategy supports the relevant market;
+- currency and settlement implications are understood;
+- risk controls approve the trade.
+
+Do not assume account capabilities.
+
+At startup and during integration, inspect and document:
+
+- account type
+- base currency
+- trading permissions
+- market-data permissions
+- exchange permissions
+- short-selling capabilities
+- available cash
+- margin availability where applicable
+- current positions
+- open orders
+- account restrictions
+- currency balances
+
+Never hard-code assumptions that the account has a specific permission.
+
+
+======================================================================
+3. INTERACTIVE BROKERS API STRATEGY
+======================================================================
+
+Research the CURRENT official Interactive Brokers documentation before
+locking the broker architecture.
+
+As of the beginning of this project, official Interactive Brokers
+documentation provides multiple API approaches, including:
+
+- TWS API
+- IB Gateway connectivity for TWS API
+- Web API / REST and WebSocket capabilities
+- other institutional APIs where applicable
+
+Do not blindly choose a third-party wrapper because it is popular.
+
+Compare the official supported approaches for this specific system.
+
+Evaluate:
+
+1. unattended operation on the iMac
+2. session/authentication requirements
+3. reconnect behavior
+4. stability
+5. market-data streaming
+6. historical-data access
+7. account state
+8. position state
+9. open orders
+10. executions
+11. order placement
+12. order modification
+13. cancellation
+14. partial fills
+15. advanced orders
+16. pacing/rate limits
+17. API versioning
+18. paper trading support
+19. live trading support
+20. Python support
+21. operational complexity
+22. restart recovery
+23. compatibility with process supervision
+24. IBKR-supported versus third-party-maintained components
+
+Prefer official APIs and well-maintained tooling.
+
+If a third-party wrapper is used, it must be an implementation convenience,
+not the architectural source of truth.
+
+The broker layer must be designed behind an interface such as:
+
+Broker
+
+with an implementation such as:
+
+InteractiveBrokersBroker
+
+All strategy, model, risk, and portfolio logic must remain independent of
+the IBKR client library chosen.
+
+
+======================================================================
+4. BROKER CONNECTION MODES
+======================================================================
+
+Velocity must have explicit environments/modes.
+
+At minimum:
+
+DEV
+BACKTEST
+SHADOW
+PAPER
+LIVE
+
+The mode must be visible and unmistakable.
+
+LIVE must never be the default.
+
+The code should make accidental movement from PAPER to LIVE difficult.
+
+Recommended safeguards include:
+
+- separate configuration
+- separate credentials/session configuration
+- explicit live flag
+- startup warning
+- account-number verification
+- environment sanity checks
+- manual operator authorization
+- optional allow-list for live account identifiers
+
+Never send a live order merely because a configuration file is missing or
+ambiguous.
+
+Ambiguity must fail closed.
+
+
+======================================================================
+5. FIRST RULE: INVESTIGATE BEFORE BUILDING
+======================================================================
+
+Do not begin by creating the new trading engine.
+
+First inspect the complete existing environment.
+
+Locate:
+
+- existing trading-bot repository/repositories
+- git history
+- branches
+- tags
+- README files
+- AGENTS.md files
+- requirements
+- package managers
+- virtual environments
+- Docker configuration if any
+- launch agents
+- cron jobs
+- background services
+- shell scripts
+- configuration files
+- databases
+- model artifacts
+- serialized models
+- notebooks
+- historical trade logs
+- live-trade logs
+- backtest logs
+- performance reports
+- CSV files
+- JSON files
+- Parquet files
+- SQLite databases
+- cached market data
+- KuCoin integration
+- alerting systems
+- monitoring code
+- risk code
+- model-training code
+- feature-generation code
+- strategy code
+- execution code
+- historical experiments
+- archived code
+
+Also locate and deeply inspect the Obsidian vault.
+
+The vault may contain information that never made it into code.
+
+Search by concept, not merely by filename.
+
+Search terms should include combinations and variants of:
+
+trading
+bot
+ETH
+Ethereum
+KuCoin
+crypto
+signal
+strategy
+model
+machine learning
+ML
+AI
+feature
+indicator
+entry
+exit
+stop
+risk
+drawdown
+profit
+loss
+backtest
+paper
+live
+regime
+momentum
+mean reversion
+breakout
+prediction
+probability
+confidence
+lesson
+bug
+failure
+issue
+improvement
+experiment
+future
+portfolio
+execution
+API
+Velocity
+stock
+equity
+IBKR
+Interactive Brokers
+SI2601
+SF2601
+S2601
+S2602
+GEM
+
+Do not ask the operator questions that the machine can answer.
+
+
+======================================================================
+6. PROTECT VERSION 1
+======================================================================
+
+The existing project is historical evidence.
+
+Do NOT destructively refactor it.
+
+Do NOT convert the existing repository into Velocity in place.
+
+Create Velocity in a separate repository/directory.
+
+The exact location should be chosen after inspecting the machine.
+
+Version 1 must remain available for:
+
+- forensic comparison
+- historical-performance reconstruction
+- old-model evaluation
+- regression comparisons
+- bug archaeology
+- lesson extraction
+- reference implementations
+
+Do not allow Velocity to become dependent on V1 runtime code unless the
+specific component has been intentionally extracted, cleaned, tested, and
+adopted.
+
+
+======================================================================
+7. V1 FORENSIC AUDIT
+======================================================================
+
+Create:
+
+docs/V1_FORENSIC_AUDIT.md
+
+For every important module, strategy, model, and infrastructure component,
+document:
+
+PURPOSE
+What does it do?
+
+INPUTS
+What data does it consume?
+
+OUTPUTS
+What does it produce?
+
+DEPENDENCIES
+What does it depend on?
+
+ASSET-CLASS ASSUMPTIONS
+Does it assume crypto, ETH, KuCoin, 24/7 trading, or other V1-specific
+conditions?
+
+QUALITY
+Is it clean, testable, documented, and understandable?
+
+EVIDENCE
+Is there actual evidence that it helped performance or reliability?
+
+RISKS
+What is fragile, misleading, unsafe, outdated, or incorrect?
+
+DISPOSITION
+Classify as one of:
+
+KEEP
+KEEP / REWRITE
+RESEARCH
+REMOVE
+ARCHIVE
+
+No component should be brought into Velocity because of sunk cost.
+
+
+======================================================================
+8. RECONSTRUCT V1 PERFORMANCE
+======================================================================
+
+If historical trades/logs exist, reconstruct the old bot's actual
+performance.
+
+Analyze, where data permits:
+
+- number of trades
+- win rate
+- loss rate
+- average winner
+- average loser
+- payoff ratio
+- expectancy
+- profit factor
+- gross P&L
+- net P&L
+- fees
+- slippage
+- maximum drawdown
+- drawdown duration
+- volatility
+- Sharpe-like measures
+- Sortino-like measures
+- turnover
+- exposure
+- holding time
+- performance by strategy
+- performance by signal
+- performance by model
+- performance by regime
+- performance before/after major code changes
+- live versus backtest differences
+
+Investigate failure sources:
+
+- poor alpha
+- poor target definition
+- data leakage
+- overfitting
+- unrealistic fills
+- missing spread
+- missing commission
+- execution delay
+- stale data
+- stale signals
+- connectivity
+- duplicate orders
+- incorrect state
+- bad position sizing
+- poor stop logic
+- market-regime dependence
+- operational bugs
+
+Create:
+
+docs/V1_LESSONS_LEARNED.md
+
+Organize lessons into:
+
+1. Alpha/model lessons
+2. Feature lessons
+3. Strategy lessons
+4. Risk lessons
+5. Portfolio lessons
+6. Execution lessons
+7. Data lessons
+8. Monitoring lessons
+9. Infrastructure lessons
+10. Operational lessons
+11. Software-engineering lessons
+
+
+======================================================================
+9. EQUITY-MARKET REQUIREMENTS
+======================================================================
+
+Velocity must be designed around equity-market reality.
+
+Explicitly support or correctly account for:
+
+- exchange sessions
+- market holidays
+- early closes
+- pre-market
+- regular trading hours
+- after-hours
+- overnight gaps
+- opening auctions
+- closing auctions
+- trading halts
+- stock splits
+- reverse splits
+- dividends
+- symbol changes
+- mergers/acquisitions where relevant
+- delistings
+- earnings events
+- liquidity variation
+- spread variation
+- minimum price increments
+- different exchanges
+- currencies
+- FX exposure
+- short availability where applicable
+- partial fills
+- multiple order states
+- delayed versus live data
+- corporate actions
+- survivorship bias
+
+The system must use explicit exchange/session calendars.
+
+Do not infer "market open" from local clock time.
+
+Normalize timestamps deliberately.
+
+Store timestamps in UTC internally where appropriate while retaining exchange
+timezone metadata.
+
+
+======================================================================
+10. SI2601 ECOSYSTEM
+======================================================================
+
+Locate and study all available documentation, historical runs, files, and
+governance associated with:
+
+- SI2601
+- SF2601
+- S2601
+- S2602
+- GEM Score
+- framework manuals
+- AGENTS.md
+- framework updates
+- validation logs
+- historical reports
+- Google Drive documentation if available to this environment
+- report-access/index files
+- historical candidate lists
+
+Understand the current process before integrating with it.
+
+Important existing principles to preserve include concepts such as:
+
+- fresh-market discovery
+- immutable historical runs
+- freezing results before retrospective evaluation
+- anti-bias controls
+- Champion/Challenger logic
+- no single-week model promotion
+- shadow testing
+- evidence-gated framework changes
+- distinction between provisional screens and full validation
+
+Do not silently modify SI2601 logic merely to make integration easier.
+
+
+======================================================================
+11. SI2601 -> VELOCITY CONTRACT
+======================================================================
+
+Do NOT tightly couple Velocity to a PDF, slide deck, or a particular Google
+Sheet cell.
+
+Design a canonical machine-readable research contract.
+
+Inspect actual SI2601 outputs first, then define the schema.
+
+Potential fields may include:
+
+run_id
+run_timestamp
+framework_version
+ticker
+company_name
+exchange
+currency
+sector
+industry
+industry_rank
+SI2601 score
+SF2601 score
+GEM score
+mini-S2601 status
+full-S2601 status
+S2602 status
+validation level
+research confidence
+catalysts
+major risks
+evidence references
+research horizon
+invalidation information
+metadata
+
+These are examples, not requirements.
+
+Build a clean interface such as:
+
+ResearchProvider
+
+Possible implementations:
+
+FileResearchProvider
+GoogleDriveResearchProvider
+DatabaseResearchProvider
+APIResearchProvider
+
+Velocity core logic must not care where the research payload originated.
+
+Validate incoming research:
+
+- schema
+- timestamp
+- version
+- duplicate run
+- stale run
+- ticker normalization
+- exchange identity
+- security identity
+- missing fields
+
+Never trade from stale or malformed research without an explicit approved
+fallback.
+
+
+======================================================================
+12. SI2601 IS NOT AN ORDER SIGNAL
+======================================================================
+
+This is a mandatory separation.
+
+SI2601 does not place orders.
+
+A high GEM score does not place an order.
+
+A high SF2601 score does not place an order.
+
+A full S2601 validation does not place an order.
+
+Research output only determines or enriches the candidate universe.
+
+A candidate must still pass:
+
+1. security eligibility
+2. data quality
+3. market/session checks
+4. liquidity checks
+5. event-risk checks where relevant
+6. regime checks
+7. model inference
+8. strategy logic
+9. portfolio constraints
+10. independent risk approval
+11. execution checks
+
+Only then may an order intent be created.
+
+
+======================================================================
+13. DEFINE VELOCITY'S ACTUAL JOB
+======================================================================
+
+For every SI2601 candidate, Velocity must be capable of answering:
+
+- Is the security currently eligible?
+- Is market data fresh?
+- Is liquidity sufficient?
+- Is current price behavior compatible with the strategy?
+- What regime is the market in?
+- What regime is the stock/sector in?
+- What is the expected return distribution?
+- What is the likely adverse excursion?
+- What is the expected holding period?
+- Is reward/risk acceptable?
+- Is there an earnings or event risk?
+- Does the portfolio already have correlated exposure?
+- How large should the position be?
+- Which order type is appropriate?
+- What invalidates the thesis?
+- When should the position be reduced?
+- When should it be exited?
+- Should the bot remain flat?
+
+"NO TRADE" is a valid and often desirable decision.
+
+
+======================================================================
+14. DATA ARCHITECTURE
+======================================================================
+
+Separate the following data domains.
+
+A. MARKET DATA
+
+- OHLCV
+- intraday bars
+- daily bars
+- bid
+- ask
+- spread
+- last trade
+- volume
+- dollar volume
+- volatility
+- benchmark/index data
+- sector/industry data
+
+B. REFERENCE DATA
+
+- ticker
+- exchange
+- currency
+- security type
+- identifiers
+- sector
+- industry
+- listing status
+
+C. EVENT DATA
+
+- earnings dates
+- dividends
+- splits
+- corporate actions
+- trading halts
+- market holidays
+
+D. RESEARCH DATA
+
+- SI2601
+- SF2601
+- S2601
+- S2602
+- GEM
+- framework versions
+- validation status
+
+E. DERIVED FEATURES
+
+- technical
+- statistical
+- cross-sectional
+- regime
+- research-derived
+
+F. MODEL DATA
+
+- model artifacts
+- model metadata
+- predictions
+- calibration
+- feature sets
+- targets
+- training windows
+
+G. TRADING DATA
+
+- candidate states
+- signals
+- order intents
+- broker orders
+- fills
+- positions
+- realized P&L
+- unrealized P&L
+- commissions
+- slippage
+
+H. OPERATIONAL DATA
+
+- health
+- connectivity
+- failures
+- retries
+- alerts
+- state transitions
+
+Maintain clear layers:
+
+RAW
+CLEANED
+NORMALIZED
+FEATURES
+MODEL OUTPUTS
+SIGNALS
+ORDER INTENTS
+BROKER ORDERS
+FILLS
+
+Never overwrite raw historical data as part of normal processing.
+
+
+======================================================================
+15. POINT-IN-TIME DATA
+======================================================================
+
+Historical testing must use information available at the historical moment.
+
+This is particularly important for:
+
+- fundamentals
+- earnings information
+- company classifications
+- SI2601 outputs
+- corporate actions
+- analyst data if used
+- macro data if used
+
+Never backfill revised future knowledge into historical features.
+
+When a feature cannot be reconstructed point-in-time, label the limitation
+and do not silently treat the backtest as unbiased.
+
+
+======================================================================
+16. MODEL RESEARCH
+======================================================================
+
+Do not assume the old crypto model is appropriate.
+
+Do not automatically choose deep learning.
+
+Begin with strong baselines.
+
+Candidate families to evaluate may include:
+
+- linear models
+- logistic regression
+- regularized linear models
+- generalized linear models
+- tree ensembles
+- Random Forest
+- gradient boosting
+- XGBoost
+- LightGBM
+- CatBoost
+- probabilistic models
+- calibrated classifiers
+- ranking models
+- survival/time-to-event approaches
+- regime classifiers
+- Hidden Markov approaches where justified
+- temporal convolutional networks
+- LSTM/GRU where justified
+- time-series transformers where justified
+- ensembles
+- stacked/meta models
+
+Advanced models should enter production only if they demonstrate stable,
+repeatable, out-of-sample incremental value after costs.
+
+"More advanced" is not equivalent to "better."
+
+
+======================================================================
+17. DEFINE USEFUL PREDICTION TARGETS
+======================================================================
+
+Avoid simplistic targets such as:
+
+"Will tomorrow close higher?"
+
+Research targets that match an actual trading decision.
+
+Examples:
+
+DIRECTION
+Probability of positive forward return over a defined horizon.
+
+MAGNITUDE
+Expected forward return or return distribution.
+
+DOWNSIDE
+Probability/magnitude of negative return.
+
+VOLATILITY
+Expected future volatility.
+
+BARRIER OUTCOME
+Probability that a profit barrier is reached before an invalidation barrier.
+
+MAE
+Expected maximum adverse excursion.
+
+MFE
+Expected maximum favorable excursion.
+
+RANKING
+Relative expected attractiveness of current candidate stocks.
+
+REGIME
+Market/sector/security regime classification.
+
+TRADE QUALITY
+Probability that a candidate exceeds a minimum net reward/risk threshold.
+
+TIME TO OUTCOME
+Expected time until target/invalidation.
+
+Targets should correspond to intended holding periods.
+
+Do not build one model that vaguely predicts "price."
+
+
+======================================================================
+18. FEATURE ENGINEERING
+======================================================================
+
+Review V1 features before introducing new ones.
+
+Potential equity feature families:
+
+PRICE STRUCTURE
+- returns
+- log returns
+- momentum
+- trend strength
+- moving-average relationships
+- breakout state
+- distance from highs/lows
+- gap behavior
+- price compression/expansion
+
+VOLATILITY
+- ATR
+- realized volatility
+- downside volatility
+- volatility percentile
+- volatility expansion
+- volatility contraction
+- gap risk
+
+VOLUME / LIQUIDITY
+- relative volume
+- dollar volume
+- turnover
+- abnormal volume
+- volume trend
+- spread
+- liquidity proxies
+
+RELATIVE STRENGTH
+- versus broad market
+- versus sector
+- versus industry
+- versus SI2601 cohort
+
+CROSS-SECTIONAL
+- rank among candidates
+- factor ranks
+- sector-relative momentum
+- volatility-adjusted rank
+
+REGIME
+- broad market regime
+- volatility regime
+- trend regime
+- sector regime
+- correlation regime
+
+RESEARCH
+- SI2601 score
+- SI2601 rank
+- SF2601 score
+- GEM
+- validation level
+- score changes through time
+- framework confidence
+
+EVENT
+- days to earnings
+- days since earnings
+- gap following earnings
+- corporate-action flags where relevant
+
+Do not dump every feature into a model.
+
+Measure:
+
+- predictive contribution
+- stability
+- redundancy
+- drift
+- leakage risk
+- sensitivity
+
+
+======================================================================
+19. MACHINE-LEARNING LEAKAGE CONTROL
+======================================================================
+
+Chronology must be preserved.
+
+Never random-shuffle financial time-series samples as the primary validation
+method.
+
+Use methods appropriate to the target, including:
+
+- chronological train/validation/test
+- rolling windows
+- expanding windows
+- walk-forward validation
+- purged cross-validation where labels overlap
+- embargo periods where needed
+- untouched final holdout
+
+Audit every feature for future information.
+
+Audit normalization.
+
+Audit feature scaling.
+
+Audit target construction.
+
+Audit research scores.
+
+Audit corporate actions.
+
+Audit cached datasets.
+
+Leakage invalidates results.
+
+
+======================================================================
+20. MODEL GOVERNANCE
+======================================================================
+
+Create a model registry.
+
+Every model should have:
+
+- model_id
+- model_version
+- creation timestamp
+- code version / git commit
+- dataset version
+- feature-set version
+- target definition
+- training range
+- validation range
+- test range
+- hyperparameters
+- random seed where relevant
+- metrics
+- calibration metrics
+- strategy/backtest metrics
+- cost assumptions
+- deployment status
+- notes
+
+Suggested lifecycle:
+
+RESEARCH
+BACKTEST
+CHALLENGER
+SHADOW
+PAPER
+CHAMPION
+RETIRED
+
+A challenger does not become champion because of one good period.
+
+Promotion must be documented and evidence based.
+
+Model history must remain immutable.
+
+
+======================================================================
+21. THE MODEL IS NOT THE STRATEGY
+======================================================================
+
+Maintain strict separation.
+
+A model produces information.
+
+Example:
+
+P(5-day positive return) = 0.68
+
+The strategy decides what that means.
+
+The strategy may require:
+
+- approved SI2601 candidate
+- model threshold
+- expected return threshold
+- acceptable downside
+- acceptable liquidity
+- compatible regime
+- sufficient reward/risk
+- no prohibited event exposure
+- portfolio room
+- risk approval
+
+Models must not directly call the broker.
+
+
+======================================================================
+22. STRATEGY RESEARCH
+======================================================================
+
+Do not force the old ETH strategy onto stocks.
+
+Research strategies suitable for the SI2601 candidate universe.
+
+Potential families to investigate:
+
+- momentum continuation
+- trend pullback
+- breakout
+- volatility expansion
+- relative-strength continuation
+- catalyst continuation
+- sector-relative rotation
+- multi-factor timing
+- selective mean reversion under appropriate conditions
+- ensemble decision systems
+
+Do not deploy all strategies.
+
+Establish hypotheses.
+
+Test them.
+
+Measure incremental value.
+
+Reject weak ideas.
+
+
+======================================================================
+23. EXIT ENGINE
+======================================================================
+
+Treat exits as a first-class research problem.
+
+Potential exit mechanisms:
+
+- thesis invalidation
+- volatility-based stop
+- structure-based stop
+- trailing stop
+- model deterioration
+- regime deterioration
+- time stop
+- profit target
+- partial realization
+- portfolio-driven reduction
+- event-risk exit
+- research-score deterioration where validated
+
+Evaluate exits independently.
+
+Do not bury one arbitrary stop-loss percentage in configuration and call it
+risk management.
+
+
+======================================================================
+24. PORTFOLIO ENGINE
+======================================================================
+
+Velocity will manage multiple equities.
+
+Portfolio logic must be independent from individual signals.
+
+Consider:
+
+- maximum gross exposure
+- maximum net exposure where applicable
+- maximum position size
+- maximum sector exposure
+- maximum industry exposure
+- maximum correlated exposure
+- cash buffer
+- volatility-based sizing
+- risk-budget sizing
+- liquidity-based capacity
+- maximum number of positions
+- portfolio drawdown controls
+- current broker positions
+- currency exposure
+
+Position sizing must be configurable and research-supported.
+
+Avoid unexplained fixed percentages.
+
+
+======================================================================
+25. INDEPENDENT RISK ENGINE
+======================================================================
+
+The risk engine must be independent from:
+
+- ML models
+- strategy
+- broker adapter
+- SI2601
+
+Nothing can override risk through a normal execution path.
+
+Potential controls include:
+
+PER POSITION
+- max dollar exposure
+- max percentage exposure
+- max risk-at-stop
+- minimum liquidity
+- maximum spread
+- stale-data rejection
+
+PORTFOLIO
+- max gross exposure
+- max sector exposure
+- max industry exposure
+- max correlated exposure
+- max open positions
+- minimum cash
+
+DAILY / GLOBAL
+- maximum daily loss
+- maximum drawdown
+- abnormal volatility mode
+- broker-state mismatch
+- data failure
+- repeated API error
+- stale research
+- stale model
+- stale prices
+
+ORDER
+- abnormal order size
+- duplicate order
+- wrong symbol
+- invalid price
+- invalid quantity
+- market closed
+- unsupported security
+- unsupported currency
+- price moved too far from decision price
+
+Create a GLOBAL KILL SWITCH.
+
+When triggered, it should be capable of:
+
+- preventing new entries
+- preventing strategy-generated increases
+- cancelling eligible open orders when appropriate
+- logging the trigger
+- alerting the operator
+- requiring controlled recovery
+
+Do not automatically liquidate everything on every error.
+
+Differentiate:
+
+- stop new trading
+- cancel pending orders
+- reduce risk
+- emergency flatten
+
+These should be explicit policies.
+
+
+======================================================================
+26. INTERACTIVE BROKERS ORDER ENGINE
+======================================================================
+
+The IBKR execution adapter must handle at minimum:
+
+- connection state
+- authentication/session state
+- reconnect
+- contract/security qualification
+- market-data availability
+- account summary
+- cash balances
+- buying power where applicable
+- positions
+- open orders
+- order status
+- executions
+- partial fills
+- full fills
+- cancellations
+- rejections
+- order modifications
+- commissions
+- timestamps
+- broker error messages
+- rate/pacing limits
+- disconnects
+- restart recovery
+
+Orders must be idempotent.
+
+A process restart must not place the same trade twice.
+
+Use persistent internal identifiers.
+
+Where supported, use broker-visible order references so an order can be
+traced back to a Velocity decision.
+
+
+======================================================================
+27. ORDER STATE MACHINE
+======================================================================
+
+Use explicit states.
+
+Possible internal lifecycle:
+
+CANDIDATE
+ELIGIBLE
+SIGNAL_PENDING
+SIGNAL_APPROVED
+RISK_APPROVED
+ORDER_INTENT
+SUBMISSION_PENDING
+SUBMITTED
+ACKNOWLEDGED
+PARTIALLY_FILLED
+FILLED
+CANCEL_PENDING
+CANCELLED
+REJECTED
+OPEN_POSITION
+EXIT_PENDING
+CLOSED
+ERROR
+
+Do not infer state from scattered booleans.
+
+Persist state so the process can recover after restart.
+
+
+======================================================================
+28. RECONCILIATION
+======================================================================
+
+Never assume local state equals broker state.
+
+On startup:
+
+1. load Velocity persistent state
+2. connect to IBKR
+3. retrieve actual account information
+4. retrieve positions
+5. retrieve open orders
+6. retrieve relevant recent executions
+7. compare broker state with local state
+8. classify mismatches
+9. reconcile safely
+10. only then enable strategy execution
+
+IBKR is authoritative regarding what actually exists in the account.
+
+Velocity is authoritative regarding its decision history and intent.
+
+A mismatch must never be silently ignored.
+
+
+======================================================================
+29. CRASH / RESTART SAFETY
+======================================================================
+
+Assume the iMac will eventually:
+
+- restart
+- lose power
+- lose internet
+- lose the broker connection
+- crash a Python process
+- experience API errors
+
+Velocity must safely recover.
+
+After a restart it must determine:
+
+- current broker positions
+- current open orders
+- current candidate state
+- current risk state
+- last processed market-data timestamp
+- last research run
+- last model version
+- whether any position is orphaned
+- whether any order is unknown locally
+
+Do not resume order generation until reconciliation is complete.
+
+
+======================================================================
+30. EVENT-DRIVEN ARCHITECTURE
+======================================================================
+
+Avoid a monolithic script.
+
+A potential architecture may include:
+
+velocity/
+    core/
+        lifecycle
+        events
+        state
+        config
+        clock
+
+    data/
+        market
+        reference
+        events
+        providers
+        validation
+        storage
+
+    research/
+        si2601
+        contracts
+        candidate_registry
+
+    features/
+        definitions
+        pipelines
+        validation
+
+    models/
+        training
+        inference
+        registry
+        calibration
+        governance
+
+    strategy/
+        interfaces
+        entries
+        exits
+        regime
+
+    portfolio/
+        sizing
+        allocation
+        exposure
+
+    risk/
+        position
+        portfolio
+        operational
+        kill_switch
+
+    execution/
+        broker
+        ibkr
+        order_state
+        reconciliation
+
+    backtest/
+        engine
+        fills
+        costs
+        events
+
+    monitoring/
+        health
+        metrics
+        alerts
+
+    storage/
+        repositories
+        migrations
+
+    cli/
+        commands
+
+    tests/
+
+    docs/
+
+This is illustrative.
+
+Do not blindly create this exact tree before the audit.
+
+Use the audit to design the final structure.
+
+
+======================================================================
+31. CLEAR INTERFACES
+======================================================================
+
+Use explicit abstractions where valuable.
+
+Examples:
+
+MarketDataProvider
+ReferenceDataProvider
+ResearchProvider
+FeaturePipeline
+PredictiveModel
+Strategy
+PortfolioManager
+RiskManager
+Broker
+PerformanceTracker
+ModelRegistry
+DecisionLedger
+
+The architecture should allow replacement of the IBKR implementation
+without rewriting model or strategy logic.
+
+
+======================================================================
+32. CONFIGURATION
+======================================================================
+
+Important behavior must be configuration driven.
+
+No unexplained magic numbers.
+
+Validate configuration at startup.
+
+Separate:
+
+- environment
+- account/broker
+- market-data
+- universe
+- model
+- strategy
+- portfolio
+- risk
+- logging
+- persistence
+
+Secrets must not be committed.
+
+Create a sanitized:
+
+.env.example
+
+Never print:
+
+- account passwords
+- API secrets
+- authentication tokens
+- sensitive account identifiers
+
+into normal logs.
+
+
+======================================================================
+33. BACKTESTING ENGINE
+======================================================================
+
+Do not evaluate models solely on prediction accuracy.
+
+Build or adopt a trustworthy event-driven backtesting system.
+
+Model realistic:
+
+- chronology
+- commissions
+- bid/ask spread
+- slippage
+- market sessions
+- holidays
+- gaps
+- order delay
+- order type
+- volume/liquidity constraints where practical
+- partial fills where practical
+- position sizing
+- portfolio constraints
+- cash
+- currency where relevant
+- corporate actions
+- delisted securities where relevant
+- signal timing
+
+A signal generated from closing data cannot magically fill at the same
+closing price unless the information and order timing make that possible.
+
+The backtester must have deterministic tests with known outcomes.
+
+
+======================================================================
+34. SURVIVORSHIP AND UNIVERSE BIAS
+======================================================================
+
+Be especially careful if historical research uses today's stock universe.
+
+When measuring historical performance, determine whether the historical
+universe correctly includes:
+
+- delisted stocks
+- former index constituents
+- companies that failed
+- companies that changed tickers
+
+If complete point-in-time universe reconstruction is unavailable, document
+the limitation clearly.
+
+Do not present biased historical results as definitive.
+
+
+======================================================================
+35. PERFORMANCE METRICS
+======================================================================
+
+MODEL LEVEL
+- appropriate classification/regression metrics
+- calibration
+- Brier score where applicable
+- ranking quality
+- stability
+- drift
+
+TRADE LEVEL
+- win rate
+- expectancy
+- average winner
+- average loser
+- payoff ratio
+- profit factor
+- MAE
+- MFE
+- holding period
+- commissions
+- slippage
+
+PORTFOLIO LEVEL
+- cumulative return
+- volatility
+- maximum drawdown
+- drawdown duration
+- Sharpe-like measures
+- Sortino-like measures
+- exposure
+- turnover
+- concentration
+- regime performance
+
+Always distinguish:
+
+GROSS
+NET OF COMMISSIONS
+NET OF ESTIMATED SLIPPAGE
+
+
+======================================================================
+36. BENCHMARKS
+======================================================================
+
+Velocity must prove that its complexity adds value.
+
+Compare against appropriate baselines such as:
+
+- no-trade
+- buy-and-hold benchmark
+- broad equity index
+- equal-weight SI2601 candidates
+- simple momentum
+- simple moving-average trend filter
+- simple volatility-adjusted strategy
+- comparable V1 logic if meaningful
+
+If ML cannot outperform simpler alternatives in a repeatable,
+out-of-sample, after-cost comparison, do not deploy ML just because it
+looks sophisticated.
+
+
+======================================================================
+37. ABLATION TESTING
+======================================================================
+
+Test components WITH and WITHOUT them.
+
+Examples:
+
+SI2601 universe
+vs
+generic universe
+
+SI2601 only
+vs
+SI2601 + tactical model
+
+momentum strategy
+vs
+momentum + regime filter
+
+model
+vs
+model + research features
+
+strategy
+vs
+strategy + ML
+
+exit method A
+vs
+exit method B
+
+This is required to determine where the actual edge originates.
+
+
+======================================================================
+38. WALK-FORWARD TESTING
+======================================================================
+
+Use chronological research.
+
+Example:
+
+TRAIN
+VALIDATE
+TEST FUTURE
+
+then roll forward.
+
+Do not repeatedly tune against the final holdout.
+
+Maintain untouched test periods where practical.
+
+For models with frequent retraining, reproduce what information would have
+been available at each retraining date.
+
+
+======================================================================
+39. REGIME ANALYSIS
+======================================================================
+
+Investigate whether performance changes across:
+
+- bull markets
+- bear markets
+- sideways markets
+- high-volatility markets
+- low-volatility markets
+- sector rotations
+- risk-on/risk-off environments
+- liquidity stress
+
+If regime awareness helps out-of-sample performance, implement it.
+
+Do not create a complex regime engine solely for appearance.
+
+
+======================================================================
+40. LONG / FLAT / SHORT
+======================================================================
+
+Architect strategy interfaces so they can conceptually support:
+
+LONG
+FLAT
+SHORT
+
+However:
+
+Do not enable live short selling until:
+
+- account permissions are verified
+- borrow mechanics are understood
+- short availability is handled
+- short-specific risk controls exist
+- backtests support the strategy
+- paper results support the strategy
+
+Short positions are not merely long positions with negative quantity.
+
+
+======================================================================
+41. PAPER AND SHADOW DEPLOYMENT
+======================================================================
+
+Mandatory progression:
+
+RESEARCH
+    ->
+BACKTEST
+    ->
+TRUE OUT-OF-SAMPLE
+    ->
+SHADOW
+    ->
+IBKR PAPER
+    ->
+LIMITED LIVE
+    ->
+CONTROLLED SCALE
+
+Do not bypass stages because a backtest is attractive.
+
+
+======================================================================
+42. SHADOW MODE
+======================================================================
+
+In Shadow Mode:
+
+- ingest live research candidates
+- consume real market data
+- calculate features
+- run models
+- generate strategy decisions
+- run portfolio logic
+- run risk logic
+- create simulated order intents
+- track hypothetical fills with defined methodology
+- maintain hypothetical positions
+- calculate forward performance
+
+But:
+
+SEND NO BROKER ORDERS.
+
+Use Shadow Mode to evaluate forward behavior before broker integration is
+allowed to influence capital.
+
+
+======================================================================
+43. IBKR PAPER MODE
+======================================================================
+
+Paper Mode should test the full execution loop.
+
+Validate:
+
+- connection
+- contract qualification
+- market data
+- order submission
+- order acknowledgement
+- order state
+- partial fills
+- fills
+- cancellations
+- rejections
+- reconnect
+- restart
+- reconciliation
+- position tracking
+- risk behavior
+- daily lifecycle
+- session transitions
+
+Paper execution is not evidence of profitability.
+
+It is evidence of operational behavior.
+
+
+======================================================================
+44. LIVE MODE
+======================================================================
+
+Do not automatically enable live trading.
+
+Before live mode, create:
+
+docs/LIVE_READINESS_REPORT.md
+
+The report must include:
+
+- current architecture
+- current model
+- current strategy
+- current risk configuration
+- backtest results
+- out-of-sample results
+- shadow results
+- paper results
+- known drawdowns
+- execution reliability
+- restart/reconciliation test
+- stale-data test
+- stale-research test
+- duplicate-order test
+- kill-switch test
+- unresolved risks
+- severity classification
+- recommended initial exposure limits
+
+Live activation must require explicit operator authorization.
+
+
+======================================================================
+45. DATA QUALITY GATES
+======================================================================
+
+Never trade because an API returned a value.
+
+Validate:
+
+- timestamp freshness
+- timezone
+- duplicate bars
+- missing bars
+- zero/negative prices
+- impossible prices
+- extreme discontinuities
+- session correctness
+- stale bid/ask
+- stale last trade
+- corporate-action adjustment
+- ticker/security identity
+
+Bad data should block the affected decision.
+
+
+======================================================================
+46. DECISION LEDGER
+======================================================================
+
+Create an immutable decision ledger.
+
+Every meaningful trading decision should be reconstructable.
+
+For each candidate/trade record:
+
+- decision_id
+- timestamp
+- SI2601 run
+- research version
+- ticker
+- security identifiers
+- market state
+- raw relevant inputs
+- feature-set version
+- features or feature snapshot reference
+- model id/version
+- model prediction
+- calibration output
+- regime
+- strategy version
+- strategy decision
+- rejection reason if no trade
+- portfolio state
+- risk state
+- position size
+- order intent
+- broker order reference
+- fill references
+- exit decision
+- final P&L
+
+Later we must be able to answer:
+
+"Why did Velocity buy this stock at this time?"
+
+with evidence.
+
+
+======================================================================
+47. LOG WHY THE BOT DOES NOT TRADE
+======================================================================
+
+A professional system must explain inactivity.
+
+Examples:
+
+REJECTED:
+- stale SI2601 run
+- insufficient liquidity
+- spread too wide
+- earnings too close
+- model confidence insufficient
+- expected return below threshold
+- downside risk too high
+- incompatible market regime
+- maximum sector exposure reached
+- maximum portfolio risk reached
+- data stale
+- broker disconnected
+- market closed
+
+No-trade decisions are valuable training and diagnostic data.
+
+
+======================================================================
+48. DAILY OPERATOR SUMMARY
+======================================================================
+
+Generate a machine-readable and human-readable daily summary containing:
+
+SYSTEM
+- uptime
+- health
+- failures
+- reconnects
+
+RESEARCH
+- latest SI2601 run
+- number of candidates
+
+MODELS
+- champion version
+- inference errors
+- drift alerts
+
+TRADING
+- evaluated candidates
+- signals
+- orders
+- fills
+- entries
+- exits
+- rejected candidates
+
+PORTFOLIO
+- positions
+- cash
+- exposure
+- sector exposure
+- P&L
+- drawdown
+
+RISK
+- warnings
+- blocked trades
+- kill-switch state
+
+BROKER
+- connectivity
+- reconciliation status
+
+
+======================================================================
+49. OBSERVABILITY
+======================================================================
+
+Use structured logs.
+
+Separate:
+
+- application logs
+- decision logs
+- broker logs
+- risk logs
+- model logs
+- audit logs
+
+Use appropriate log levels.
+
+Avoid uncontrolled print statements.
+
+Provide health indicators such as:
+
+SYSTEM: HEALTHY / DEGRADED / STOPPED
+BROKER: CONNECTED / DISCONNECTED
+MODE: SHADOW / PAPER / LIVE
+MARKET: OPEN / CLOSED
+RESEARCH: FRESH / STALE
+DATA: FRESH / STALE / ERROR
+MODEL: READY / DEGRADED
+RISK: NORMAL / RESTRICTED / KILLED
+
+
+======================================================================
+50. MODEL DRIFT
+======================================================================
+
+Monitor:
+
+- feature distribution drift
+- prediction distribution drift
+- calibration
+- prediction frequency
+- trade frequency
+- expectancy
+- downside
+- regime changes
+
+Drift detection may trigger:
+
+- warning
+- research review
+- reduced confidence
+- transition to restricted mode
+
+Do not automatically retrain and deploy a new model merely because drift is
+detected.
+
+
+======================================================================
+51. REPRODUCIBLE TRAINING
+======================================================================
+
+Every training run should capture:
+
+- data source
+- data version
+- extraction timestamp
+- training interval
+- validation interval
+- test interval
+- features
+- target
+- hyperparameters
+- random seeds where relevant
+- code/git version
+- library versions
+- model artifact
+- metrics
+- plots/reports
+
+A deployed model must be reproducible.
+
+
+======================================================================
+52. LLM ROLE
+======================================================================
+
+LLMs such as Codex/Claude may assist with:
+
+- source-code analysis
+- documentation
+- research
+- hypothesis generation
+- experiment design
+- code generation
+- bug hunting
+- offline interpretation
+- summarization
+
+Do NOT put a free-form LLM directly in the final deterministic risk path.
+
+An LLM statement such as:
+
+"this stock looks good"
+
+must never constitute order authorization.
+
+Critical execution and risk decisions must be explicit, testable, logged,
+and deterministic where practical.
+
+
+======================================================================
+53. TESTING
+======================================================================
+
+Create comprehensive automated tests.
+
+UNIT TESTS
+- indicators
+- features
+- model transforms
+- sizing
+- risk calculations
+- order-state transitions
+- configuration
+
+INTEGRATION TESTS
+- data -> feature
+- research -> candidate
+- model -> strategy
+- strategy -> risk
+- risk -> broker adapter
+
+BROKER TESTS
+- mocked API
+- paper account
+
+BACKTEST TESTS
+- deterministic known outcomes
+- no look-ahead
+
+DATA TESTS
+- duplicate data
+- stale data
+- missing data
+- malformed data
+
+RISK TESTS
+At minimum:
+- oversized position
+- insufficient cash
+- sector concentration
+- portfolio concentration
+- stale market data
+- stale SI2601 data
+- duplicate order
+- invalid ticker
+- market closed
+- broker disconnected
+- missing price
+- extreme spread
+- partial fill
+- rejected order
+- restart with open position
+- unknown broker order
+
+Risk tests are mandatory.
+
+
+======================================================================
+54. FAILURE ENGINEERING
+======================================================================
+
+Explicitly design for:
+
+- internet outage
+- broker disconnect
+- IB Gateway/TWS restart
+- iMac restart
+- Python crash
+- database lock
+- database corruption
+- stale market data
+- malformed market data
+- SI2601 unavailable
+- SI2601 stale
+- invalid ticker
+- symbol change
+- stock halt
+- exchange closure
+- partial fill
+- order rejection
+- delayed acknowledgement
+- duplicate callback
+- API timeout
+- rate limit
+- model inference error
+- missing feature
+- clock/time synchronization failure
+- disk-space problem
+
+Failures should default toward reducing new risk, not creating new risk.
+
+
+======================================================================
+55. IMAC PRODUCTION DEPLOYMENT
+======================================================================
+
+The iMac may operate as the always-on Velocity machine.
+
+Assess:
+
+- macOS version
+- CPU
+- RAM
+- storage
+- free disk space
+- sleep settings
+- automatic updates
+- auto-login implications
+- network stability
+- time synchronization
+- Python environment
+- process supervision
+- log rotation
+- reboot recovery
+- backups
+
+Use a proper service/process-supervision mechanism appropriate for macOS.
+
+Velocity should start safely after reboot, but trading should not resume
+until broker reconciliation and all health checks are complete.
+
+
+======================================================================
+56. DEVELOPMENT FROM ANOTHER MAC
+======================================================================
+
+If development occurs from a MacBook while the iMac runs production:
+
+Use git as the source-control layer.
+
+Do not synchronize runtime state through ad-hoc file copying.
+
+Separate:
+
+SOURCE CODE
+from
+PRODUCTION STATE
+from
+DATA
+from
+SECRETS
+from
+MODEL ARTIFACTS
+
+Document deployment/update procedure.
+
+
+======================================================================
+57. GIT GOVERNANCE
+======================================================================
+
+Use version control from the beginning.
+
+Suggested release milestones:
+
+v0.1-discovery
+v0.2-forensic-audit
+v0.3-architecture
+v0.4-data
+v0.5-backtest
+v0.6-models
+v0.7-si2601
+v0.8-shadow
+v0.9-paper
+v1.0-live-ready
+
+Do not commit:
+
+- secrets
+- credentials
+- account tokens
+- large temporary datasets
+- caches
+- broker-session artifacts
+
+Use logical commits.
+
+
+======================================================================
+58. REQUIRED DOCUMENTATION
+======================================================================
+
+Create and maintain:
+
+README.md
+AGENTS.md
+
+docs/
+    V1_FORENSIC_AUDIT.md
+    V1_LESSONS_LEARNED.md
+    VELOCITY_REQUIREMENTS.md
+    ARCHITECTURE.md
+    DECISIONS.md
+    RESEARCH_LOG.md
+    MODEL_GOVERNANCE.md
+    SI2601_INTEGRATION.md
+    DATA_ARCHITECTURE.md
+    BACKTESTING.md
+    RISK_MANAGEMENT.md
+    IBKR_EXECUTION.md
+    OPERATIONS_RUNBOOK.md
+    DEPLOYMENT.md
+    LIVE_READINESS_REPORT.md
+
+
+======================================================================
+59. AGENTS.MD
+======================================================================
+
+Velocity AGENTS.md must become authoritative project memory for future AI
+coding sessions.
+
+It should state non-negotiable rules including:
+
+- equities-first
+- no production crypto path
+- V1 is evidence, not architecture
+- SI2601 does not place orders
+- broker adapter isolated
+- risk independent
+- no silent live activation
+- no silent model promotion
+- no leakage
+- no random-shuffle validation as primary evidence
+- immutable experiment history
+- Champion/Challenger governance
+- explicit paper/live separation
+- secrets never committed
+- decisions documented
+- tests required
+- no destructive modification of V1
+- broker reconciliation required before trading
+
+
+======================================================================
+60. RESEARCH LOG
+======================================================================
+
+Every material research idea should include:
+
+HYPOTHESIS
+What do we believe?
+
+RATIONALE
+Why might it work?
+
+DATA
+What data is required?
+
+TEST
+How will it be evaluated?
+
+RESULT
+What happened?
+
+ABLATION
+Did the component add incremental value?
+
+DECISION
+KEEP
+REJECT
+CHALLENGER
+RESEARCH MORE
+
+Do not allow research knowledge to exist only inside an AI conversation.
+
+
+======================================================================
+61. OBSIDIAN VAULT
+======================================================================
+
+Study the existing Obsidian vault.
+
+Extract high-value knowledge.
+
+Do not blindly copy everything.
+
+Create a Velocity area if appropriate:
+
+Velocity/
+    Architecture
+    Research
+    Models
+    Strategies
+    Experiments
+    Backtests
+    Risk
+    Execution
+    Lessons
+    Decisions
+    Performance
+
+Code/configuration remains the source of truth for system behavior.
+
+Obsidian is the human research/knowledge layer.
+
+
+======================================================================
+62. RESEARCH CURRENT TECHNOLOGY
+======================================================================
+
+When internet/documentation access is available, use current primary
+documentation before choosing major dependencies.
+
+Research current:
+
+- Interactive Brokers APIs
+- TWS API
+- IB Gateway
+- IBKR Web API
+- official Python support
+- market-data APIs
+- exchange-calendar libraries
+- ML libraries
+- time-series tools
+- storage/database options
+- process supervision
+
+Record why dependencies were chosen.
+
+Avoid abandoned libraries when a maintained alternative exists.
+
+
+======================================================================
+63. SECURITY IDENTITY
+======================================================================
+
+Do not treat a ticker string as a permanent identity.
+
+Stocks can:
+
+- change ticker
+- trade on multiple venues
+- have multiple share classes
+- delist
+- relist
+
+Where possible, retain broker/security identifiers and exchange metadata.
+
+Contract qualification should happen through the broker layer.
+
+Prevent accidental trading of the wrong security that shares a similar
+ticker.
+
+
+======================================================================
+64. CURRENCY
+======================================================================
+
+The account may have CAD as its base currency while trading USD securities.
+
+Do not treat CAD and USD as interchangeable.
+
+Track:
+
+- trade currency
+- account base currency
+- cash balances
+- FX effects
+- commissions
+- realized P&L currency
+- reporting currency
+
+Do not automatically initiate FX activity until the intended policy is
+understood and explicitly configured.
+
+
+======================================================================
+65. MARKET DATA SUBSCRIPTIONS
+======================================================================
+
+Do not assume that the IBKR account has every required real-time market-data
+subscription.
+
+At runtime determine whether data is:
+
+- live
+- delayed
+- unavailable
+
+Never make a live execution decision based on delayed data while treating it
+as real time.
+
+Expose the market-data state clearly.
+
+
+======================================================================
+66. EARNINGS AND EVENT RISK
+======================================================================
+
+For equities, event risk can dominate price behavior.
+
+At minimum research the effect of:
+
+- earnings
+- major corporate actions
+- known event dates
+
+Do not automatically prohibit event trading.
+
+Instead explicitly test policies such as:
+
+- avoid new entries within X days of earnings
+- reduce position before earnings
+- hold through earnings only when a specific strategy permits it
+
+The policy must be research based and configurable.
+
+
+======================================================================
+67. TRANSACTION COSTS
+======================================================================
+
+All performance claims must account for realistic costs.
+
+Include:
+
+- commission
+- spread
+- slippage
+- turnover
+- execution delay
+- partial-fill implications
+
+Do not use gross theoretical P&L as the primary success metric.
+
+
+======================================================================
+68. EXPLAINABILITY
+======================================================================
+
+Major model decisions should be diagnosable.
+
+Use appropriate methods such as:
+
+- feature importance
+- permutation importance
+- SHAP-like analysis where appropriate
+- probability calibration
+- sensitivity analysis
+- regime analysis
+
+The purpose is not to force all models to be simple.
+
+The purpose is to understand why the system succeeds or fails.
+
+
+======================================================================
+69. PROJECT DASHBOARD
+======================================================================
+
+Eventually create a simple operator dashboard.
+
+Do not prioritize visual polish over engine correctness.
+
+At minimum show:
+
+SYSTEM
+healthy / degraded / stopped
+
+MODE
+shadow / paper / live
+
+BROKER
+connected / disconnected
+
+ACCOUNT
+verified / mismatch
+
+MARKET
+open / closed
+
+DATA
+fresh / stale / error
+
+SI2601
+latest run timestamp and version
+
+CANDIDATES
+current candidate count
+
+POSITIONS
+current holdings
+
+ORDERS
+current open/pending orders
+
+EXPOSURE
+gross and relevant concentration
+
+P&L
+daily and cumulative where appropriate
+
+DRAWDOWN
+current
+
+MODEL
+champion/version
+
+RISK
+normal / restricted / kill switch
+
+
+======================================================================
+70. CODING QUALITY
+======================================================================
+
+Prefer:
+
+- Python typing where practical
+- explicit interfaces
+- small modules
+- dependency injection where useful
+- dataclasses/Pydantic-like validation where appropriate
+- structured exceptions
+- structured logs
+- schema validation
+- migrations
+- deterministic tests
+- reproducible environments
+- formatting/linting
+
+Avoid:
+
+- enormous single files
+- circular imports
+- global mutable state
+- copy/pasted strategy logic
+- hidden constants
+- broker calls from models
+- broker calls from features
+- direct order submission from SI2601 adapters
+
+
+======================================================================
+71. DO NOT REWRITE GOOD CODE FOR EGO
+======================================================================
+
+A new system does not mean every line must be new.
+
+If V1 contains a component that is:
+
+- genuinely asset-class independent
+- mathematically correct
+- well tested
+- understandable
+- reliable
+
+it may be extracted and reused.
+
+But document why.
+
+Likewise, weak code should not be preserved merely because replacement is
+difficult.
+
+
+======================================================================
+72. DO NOT AI-WASH THE PROJECT
+======================================================================
+
+Do not add:
+
+- neural networks
+- agents
+- LLM decision loops
+- hundreds of indicators
+
+for appearance.
+
+Use the simplest system that demonstrates robust evidence.
+
+Add complexity only when an ablation test proves that it adds value.
+
+
+======================================================================
+73. PHASED DEVELOPMENT PLAN
+======================================================================
+
+PHASE 0 — DISCOVERY
+
+Locate:
+
+- V1 repository
+- Obsidian vault
+- SI2601 materials
+- logs
+- historical trades
+- models
+- datasets
+- runtime services
+- broker-related work
+
+Deliver:
+PROJECT_MAP.md
+
+
+PHASE 1 — FORENSIC AUDIT
+
+Deliver:
+
+docs/V1_FORENSIC_AUDIT.md
+docs/V1_LESSONS_LEARNED.md
+
+No significant V1 modification.
+
+
+PHASE 2 — REQUIREMENTS
+
+Deliver:
+
+docs/VELOCITY_REQUIREMENTS.md
+
+Explicitly define:
+
+- equities-only initial scope
+- IBKR Canada broker
+- target markets
+- operating modes
+- research interface
+- risk goals
+- model goals
+- non-goals
+
+
+PHASE 3 — ARCHITECTURE
+
+Deliver:
+
+docs/ARCHITECTURE.md
+docs/DECISIONS.md
+
+Resolve:
+
+- process architecture
+- data storage
+- interfaces
+- broker approach
+- session lifecycle
+- model registry
+- research contract
+- event flow
+- risk architecture
+- monitoring
+
+
+PHASE 4 — RESEARCH BASELINES
+
+Before advanced ML:
+
+- define simple strategies
+- define benchmarks
+- define targets
+- define validation
+- define transaction costs
+
+Establish what a sophisticated model must beat.
+
+
+PHASE 5 — DATA INFRASTRUCTURE
+
+Build:
+
+- market data
+- reference data
+- event data
+- research ingestion
+- data validation
+- point-in-time storage
+
+
+PHASE 6 — BACKTEST ENGINE
+
+Build and validate trustworthy simulation.
+
+
+PHASE 7 — MODEL PIPELINE
+
+Build:
+
+- feature pipeline
+- training
+- validation
+- model registry
+- inference
+- Champion/Challenger
+
+
+PHASE 8 — SI2601 INTEGRATION
+
+Build canonical candidate contract.
+
+Test historical integration.
+
+
+PHASE 9 — STRATEGY / PORTFOLIO / RISK
+
+Keep separate.
+
+Write rigorous tests.
+
+
+PHASE 10 — IBKR ADAPTER
+
+Implement current chosen official broker approach.
+
+Begin with mocks and paper environment.
+
+
+PHASE 11 — SHADOW
+
+Run without broker orders.
+
+Collect forward evidence.
+
+
+PHASE 12 — IBKR PAPER
+
+Test end to end.
+
+
+PHASE 13 — LIVE READINESS
+
+Produce:
+
+docs/LIVE_READINESS_REPORT.md
+
+Do not activate live automatically.
+
+
+======================================================================
+74. FIRST DELIVERABLE BEFORE LARGE-SCALE CODING
+======================================================================
+
+After inspecting the system, provide a discovery/audit report containing:
+
+A. WHAT EXISTS
+- repositories
+- project folders
+- databases
+- logs
+- models
+- data
+- Obsidian locations
+- SI2601 files
+
+B. V1 ARCHITECTURE
+Explain how the current ETH/KuCoin system actually operates.
+
+C. STRONG COMPONENTS
+What deserves preservation?
+
+D. WEAK COMPONENTS
+What should be replaced?
+
+E. CRYPTO-SPECIFIC COMPONENTS
+What must NOT enter Velocity?
+
+F. BUGS / RISKS
+Critical findings.
+
+G. DATA AVAILABLE
+What can be used for new research?
+
+H. PERFORMANCE EVIDENCE
+What did V1 actually achieve?
+
+I. PROPOSED VELOCITY ARCHITECTURE
+Equity-first.
+
+J. IBKR APPROACH
+Initial recommendation between currently supported API approaches, with
+reasons.
+
+K. SI2601 INTEGRATION
+How the candidate contract should work.
+
+L. RESEARCH PLAN
+What models/strategies should be tested first?
+
+M. MIGRATION PLAN
+How useful V1 knowledge will be moved without contaminating new
+architecture.
+
+N. UNKNOWNS
+What cannot yet be proven?
+
+Do not hide uncertainty.
+
+
+======================================================================
+75. REQUIRED QUESTIONS TO ANSWER DURING DEVELOPMENT
+======================================================================
+
+By the time Velocity reaches paper-trading maturity, answer with evidence:
+
+1. What was actually good about V1?
+2. What was fundamentally weak?
+3. Which V1 modules were reused?
+4. Which V1 modules were rewritten?
+5. Which V1 modules were removed?
+6. What caused most historical V1 losses?
+7. What caused most historical V1 gains?
+8. Was V1 overfit?
+9. Was its backtester realistic?
+10. How different were live results from backtests?
+11. Which Obsidian lessons materially influenced Velocity?
+12. What is Velocity's primary expected source of edge?
+13. Does SI2601 improve the candidate universe?
+14. Does ML add value beyond simple tactical rules?
+15. Which model is Champion?
+16. Which simple benchmark does it beat?
+17. Under which regimes does performance deteriorate?
+18. What causes Velocity to refuse a trade?
+19. What happens when the iMac restarts with an open position?
+20. What happens when IBKR disconnects?
+21. What happens when market data is stale?
+22. What happens when SI2601 is stale?
+23. What happens when model inference fails?
+24. What prevents duplicate orders?
+25. What prevents oversized positions?
+26. What prevents sector concentration?
+27. How is a historical decision reconstructed?
+28. What evidence is required before live trading?
+29. What evidence is required before increasing live exposure?
+30. What conditions force Velocity back into restricted or paper mode?
+
+
+======================================================================
+76. AUTONOMY
+======================================================================
+
+Do not repeatedly stop to ask the operator questions that can be answered by
+inspection, testing, source code, documentation, git history, logs, or the
+Obsidian vault.
+
+Investigate first.
+
+Document assumptions.
+
+Ask for operator input only when the unresolved choice materially affects:
+
+- live capital
+- credentials
+- destructive actions
+- financial risk limits
+- account permissions
+- product scope that cannot be inferred safely
+
+Never fabricate missing information.
+
+
+======================================================================
+77. CONFLICT RESOLUTION
+======================================================================
+
+When code and documentation disagree:
+
+1. identify the disagreement
+2. inspect dates/version history
+3. inspect actual runtime behavior
+4. inspect historical evidence
+5. determine the authoritative source
+6. document the decision
+
+Do not silently select the version that is easiest to implement.
+
+
+======================================================================
+78. CONTINUOUS PROJECT MEMORY
+======================================================================
+
+Keep these updated:
+
+AGENTS.md
+docs/ARCHITECTURE.md
+docs/DECISIONS.md
+docs/RESEARCH_LOG.md
+docs/MODEL_GOVERNANCE.md
+docs/V1_LESSONS_LEARNED.md
+
+Important discoveries must survive future AI sessions.
+
+Do not allow critical project knowledge to exist only in chat history.
+
+
+======================================================================
+79. DEFINITION OF SUCCESS
+======================================================================
+
+Velocity is NOT successful because:
+
+- the code runs
+- it has a dashboard
+- it contains AI
+- it contains deep learning
+- it connects to IBKR
+- it places an order
+- it produces a beautiful backtest
+
+Velocity becomes credible only when there is evidence that:
+
+1. data is trustworthy
+2. historical testing is realistic
+3. leakage is controlled
+4. survivorship/universe bias is understood
+5. models are evaluated chronologically
+6. strategies survive out-of-sample evaluation
+7. transaction costs are included
+8. ML adds measurable value where used
+9. SI2601 adds measurable value
+10. portfolio construction is controlled
+11. risk is independent
+12. broker execution is reliable
+13. restart/reconciliation is reliable
+14. duplicate orders are prevented
+15. failures reduce risk
+16. decisions are reproducible
+17. shadow trading confirms forward behavior
+18. paper trading confirms execution behavior
+19. live activation remains explicit
+20. the architecture can evolve without becoming another monolith
+
+
+======================================================================
+80. FINAL PRINCIPLE
+======================================================================
+
+Treat the existing ETH/KuCoin bot as a laboratory notebook, not as the
+foundation of Velocity.
+
+Study it.
+
+Measure it.
+
+Break it down.
+
+Preserve the proven lessons.
+
+Discard the crypto assumptions.
+
+Discard weak architecture.
+
+Discard models that cannot prove their value.
+
+Then build an equity-native trading platform around:
+
+- SI2601 research
+- stock-market structure
+- strong data engineering
+- rigorous quantitative research
+- appropriately selected machine learning
+- portfolio construction
+- independent risk
+- Interactive Brokers Canada execution
+- reconciliation
+- observability
+- reproducibility
+
+The goal is not to build the most complicated bot.
+
+The goal is to build a system that can eventually be trusted with real
+capital because every important component has earned its place through
+evidence.
+
+
+
+======================================================================
+81. MANDATORY DRIVE / REPORT ACCESS / PDF / WEEKLY ORDER AUDIT
+======================================================================
+
+Before locking SI2601 integration, inspect the actual research archive and
+operating workflow. This is mandatory discovery work, not optional context.
+
+REPORT ACCESS
+- Open the existing Report Access Google Sheet.
+- Document its columns, timestamps, report types, tickers, company names,
+  final GEM scores, links, industry/market-cap fields, and historical coverage.
+- Treat it as an index to the research archive, not the complete source of truth.
+
+LINKED PDF REPORTS
+- Follow Report Access links and open a representative historical sample of
+  SI2601, SF2601, Mini-S2601, full canonical S2601, S2602, industry, and
+  framework-comparison reports.
+- Review recent and older runs, different industries, strong and weak outcomes,
+  and different market regimes.
+- Do not inspect only the newest report.
+
+GOOGLE DRIVE PROJECT FOLDER
+- Review AGENTS.md, framework manuals, framework updates, templates, historical
+  reports, spreadsheets, supporting research, validation files, and archived
+  logic available in the project Drive folder.
+
+WEEKLY ORDER / WEEKLY REPORTS
+- Locate and inspect the Weekly Order tab and any weekly report/history tabs.
+- Reconstruct, where possible, which industries and stocks were selected each
+  week, the available SI2601/SF2601/GEM information, Mini-S2601 status, full
+  S2601 status, S2602 information, and the timestamp at which each signal became
+  available.
+- Determine candidate persistence, score changes, additions/removals, and what
+  the market subsequently did.
+
+POINT-IN-TIME CROSS-REFERENCE
+Cross-reference:
+REPORT ACCESS + LINKED PDFs + WEEKLY ORDER + FRAMEWORK MANUALS + AGENTS.md +
+HISTORICAL MARKET DATA.
+
+The objective is to reconstruct: "What did the research system know at that
+specific historical time?"
+
+Never use today's finalized research information as if it existed historically.
+
+VALIDATION SEMANTICS
+- Mini-S2601 remains PROVISIONAL.
+- Only a full canonical S2601 counts as FULL VALIDATION.
+- Preserve this state explicitly in the Velocity research contract.
+
+RESEARCH-SIGNAL TESTING
+Before promoting research fields into production model features, measure the
+incremental value of SI2601 inclusion/rank, industry rank, SF2601, GEM, GEM
+changes, provisional status, full validation, S2602, and weekly persistence.
+Use ablation tests rather than assumptions.
+
+Required deliverable:
+    docs/SI2601_ARCHIVE_AUDIT.md
+
+Document reviewed sources, historical coverage, point-in-time feasibility,
+field definitions, validation semantics, inconsistencies, missing data, bias
+risks, and the proposed machine-readable candidate schema.
+
+
+======================================================================
+82. SCRUM MASTER / SPRINT DELIVERY MODEL
+======================================================================
+
+Velocity is too large to build safely in one Codex/Claude session. Manage the
+project using a lightweight Scrum-inspired development process optimized for
+finite AI context windows and session limits.
+
+The agent acts as:
+- senior engineer
+- technical lead
+- technical Scrum Master
+
+The purpose is to make every unit of work bounded, testable, reviewable, and
+resumable by a future AI session.
+
+Maintain these files in the Velocity repository:
+
+    SPRINT_PLAN.md
+    SPRINT_DASHBOARD.md
+    BACKLOG.md
+    SESSION_HANDOFF.md
+    PROJECT_STATE.json
+
+SPRINT_PLAN.md must contain sprint goals, work packages, dependencies,
+deliverables, acceptance criteria, tests, and documentation requirements.
+
+SPRINT_DASHBOARD.md must show current sprint/package and a compact table with:
+Sprint | Package | Status | Deliverable | Tests | Blocker | Next Action
+
+Allowed status values:
+NOT STARTED | IN PROGRESS | BLOCKED | REVIEW | DONE | DEFERRED
+
+BACKLOG.md priorities:
+P0 Critical
+P1 Required before paper
+P2 Required before live
+P3 Enhancement
+RESEARCH Hypothesis not yet approved for implementation
+
+SESSION_HANDOFF.md must be updated at the end of every substantial AI session
+with:
+- session objective
+- current sprint/package
+- completed work
+- files changed
+- tests run/results
+- decisions made
+- new risks
+- blockers
+- latest commit
+- repository cleanliness
+- exact next action
+- commands needed to resume when relevant
+
+PROJECT_STATE.json must remain valid JSON and minimally track:
+project, current_sprint, current_package, current_mode,
+last_completed_sprint, last_completed_package, latest_commit,
+tests_status, known_blockers, next_action, updated_at.
+
+
+======================================================================
+83. AI SESSION SIZE RULES
+======================================================================
+
+Assume Codex/Claude sessions have finite context and tool budgets.
+
+One session should normally complete:
+- ONE major work package, OR
+- TWO to FOUR tightly related small packages.
+
+Do not use a session scope such as:
+"build the data layer, ML system, broker integration and dashboard."
+
+Prefer scopes such as:
+- audit V1 execution code and document findings
+- implement ResearchProvider contract + tests
+- implement IBKR contract qualification + mocks
+- implement stale-data risk gate + tests
+
+Every substantial session should end at a stable checkpoint.
+Before ending:
+1. run relevant tests
+2. inspect diff/status
+3. update docs
+4. update SPRINT_DASHBOARD.md
+5. update PROJECT_STATE.json
+6. update SESSION_HANDOFF.md
+7. create a logical commit where appropriate
+
+Do not leave essential context only in chat history.
+
+
+======================================================================
+84. DEFINITION OF READY / DEFINITION OF DONE
+======================================================================
+
+A package is READY when:
+- its purpose is clear
+- dependencies are complete
+- required input/data is available
+- acceptance criteria are written
+- destructive/live-capital questions are resolved
+- required secrets are not needed or are safely available
+
+If not ready, mark BLOCKED and work on another independent ready package.
+
+A package is DONE only when applicable requirements are satisfied:
+- implementation complete
+- relevant tests pass
+- no known critical regression
+- lint/type checks pass where configured
+- documentation updated
+- architecture decision recorded if needed
+- dashboard/state/handoff updated
+- logical commit created when appropriate
+
+"Code exists" is not DONE.
+
+
+======================================================================
+85. INITIAL VELOCITY SPRINT ROADMAP
+======================================================================
+
+The agent may refine package boundaries after discovery, but major sprint goals
+must not be silently changed.
+
+SPRINT 0 — ENVIRONMENT DISCOVERY & PROJECT PROTECTION
+Goal: map the iMac, protect V1, locate all knowledge, create Velocity workspace.
+Packages:
+0.1 iMac inventory
+0.2 V1 repo discovery
+0.3 Obsidian discovery
+0.4 SI2601/Drive access discovery
+0.5 runtime/service discovery
+0.6 data/log/model discovery
+0.7 create separate Velocity repo
+0.8 initialize Scrum files
+Deliverables: PROJECT_MAP.md + Scrum artifacts.
+
+SPRINT 1 — V1 FORENSIC AUDIT
+Goal: understand ETH/KuCoin architecture and identify proven lessons.
+Packages: architecture, execution, strategy, models/features, risk, state,
+deployment/monitoring, git history.
+Deliverables: V1_FORENSIC_AUDIT.md + V1_LESSONS_LEARNED.md.
+
+SPRINT 2 — SI2601 RESEARCH ARCHIVE AUDIT
+Goal: understand historical research at point in time.
+Packages:
+2.1 Report Access
+2.2 linked PDF reports
+2.3 Drive AGENTS/manuals
+2.4 Weekly Order/history
+2.5 validation semantics
+2.6 historical candidate timeline
+2.7 initial research-contract schema
+Deliverable: SI2601_ARCHIVE_AUDIT.md.
+
+SPRINT 3 — REQUIREMENTS
+Goal: define equity-only initial scope, IBKR Canada, markets, modes, data,
+portfolio/risk, ML governance and operational requirements.
+Deliverable: VELOCITY_REQUIREMENTS.md.
+
+SPRINT 4 — ARCHITECTURE
+Goal: design modular equity-native system before large implementation.
+Packages: components, event/state, storage, data contracts, ResearchProvider,
+Broker interface, model registry, risk architecture, deployment, ADRs.
+Deliverables: ARCHITECTURE.md, DECISIONS.md, AGENTS.md.
+
+SPRINT 5 — DATA FOUNDATION
+Goal: trustworthy equity data infrastructure.
+Packages: schemas, security identity, exchange calendar, normalization,
+corporate-action design, storage, freshness/quality gates, historical ingestion,
+tests.
+
+SPRINT 6 — SI2601 CONTRACT / RESEARCH INGESTION
+Goal: stable machine-readable candidate feed independent of PDF/Sheet layout.
+Packages: canonical schema, validation levels, adapters, duplicate/stale-run
+checks, security normalization, historical reconstruction, tests.
+
+SPRINT 7 — BACKTEST ENGINE
+Goal: trustworthy equity simulation.
+Packages: timeline, orders, fills, costs, spread/slippage, sessions, accounting,
+corporate actions, deterministic tests.
+
+SPRINT 8 — BASELINES
+Goal: establish simple strategies all complexity must beat.
+Packages: equal-weight candidates, simple momentum, trend filter,
+volatility-adjusted sizing, exit baselines, SI2601-only benchmark, metrics.
+
+SPRINT 9 — FEATURE ENGINE
+Goal: leak-resistant versioned equity features.
+Packages: price, volatility, volume/liquidity, relative strength, regime,
+SI2601/GEM, event features, versioning, leakage tests.
+
+SPRINT 10 — MODEL RESEARCH & GOVERNANCE
+Goal: determine whether ML adds repeatable incremental value.
+Packages: targets, chronological splits, statistical baselines, boosting/tree
+challengers, ranking, calibration, ablation, regime analysis, registry.
+
+SPRINT 11 — STRATEGY ENGINE
+Goal: convert research/model information into explicit trade/no-trade intents.
+Packages: interface, entries, no-trade logic, exits, regime gate, event risk,
+state transitions, tests.
+
+SPRINT 12 — PORTFOLIO & INDEPENDENT RISK
+Goal: capital allocation and veto-capable safety layer.
+Packages: sizing, concentration, sector/industry, cash, loss/drawdown controls,
+stale-data/research protection, duplicate protection, kill switch, tests.
+
+SPRINT 13 — INTERACTIVE BROKERS CANADA
+Goal: build equity execution adapter using the selected current official API
+approach.
+Packages: API evaluation, TWS/IB Gateway/Web API decision, Broker adapter,
+contract qualification, market-data state, account state, orders, partial fills,
+cancel/reject, reconnect, paper tests.
+No live trading.
+
+SPRINT 14 — PERSISTENCE / RECONCILIATION / RECOVERY
+Goal: restart-safe system.
+Packages: state persistence, decision ledger, startup reconciliation, open orders,
+positions, executions, orphan detection, restart tests.
+
+SPRINT 15 — OBSERVABILITY / OPERATOR DASHBOARD
+Goal: make system state immediately understandable.
+Packages: structured logging, health, broker/data/research/risk health, daily
+journal, local dashboard.
+
+SPRINT 16 — SHADOW TRADING
+Goal: forward-test with real inputs and zero broker orders.
+Deliverable: Shadow Trading Report.
+
+SPRINT 17 — IBKR PAPER TRADING
+Goal: validate the complete execution lifecycle in the paper account.
+Packages: order lifecycle, partial fills, disconnect/reconnect, iMac restart,
+reconciliation, session lifecycle, risk interventions.
+
+SPRINT 18 — HARDENING / SECURITY / OPERATIONS
+Goal: prepare unattended macOS operation.
+Packages: secrets, dependencies, process supervision, reboot, backups, log
+rotation, disk monitoring, runbook, emergency procedures.
+
+SPRINT 19 — LIVE READINESS REVIEW
+Goal: aggregate evidence and unresolved risk.
+Deliverable: LIVE_READINESS_REPORT.md.
+No live order is authorized by completion of this sprint.
+
+SPRINT 20 — LIMITED LIVE PILOT
+BLOCKED BY DEFAULT.
+Requires explicit human authorization and an explicitly approved risk envelope.
+Scaling is a separate future decision.
+
+
+======================================================================
+86. WORK PACKAGE IDENTIFIERS
+======================================================================
+
+Use stable IDs:
+VEL-S05-P03 = Velocity / Sprint 5 / Package 3
+VEL-S13-P07 = Velocity / Sprint 13 / Package 7
+
+Use package IDs in dashboard, handoff, commits when useful, issues, tests and
+research notes so future sessions have an exact resume point.
+
+
+======================================================================
+87. SPRINT START / REVIEW / RETROSPECTIVE
+======================================================================
+
+At sprint start:
+1. review prior sprint
+2. inspect backlog
+3. confirm dependencies
+4. split into packages
+5. define acceptance criteria
+6. identify risks
+7. mark parallelizable work
+8. update dashboard
+9. start highest-priority READY package
+
+At sprint end, write a concise Sprint Review:
+- goal
+- planned/completed/deferred packages
+- code delivered
+- tests
+- research/performance findings
+- decisions
+- discovered risks
+- technical debt added/removed
+- next sprint recommendation
+
+Also record a brief retrospective:
+WHAT WORKED?
+WHAT DID NOT?
+WHAT CREATED REWORK?
+WHAT CHANGES NEXT SPRINT?
+WHAT RULE SHOULD BE ADDED TO AGENTS.md?
+
+
+======================================================================
+88. CHANGE CONTROL
+======================================================================
+
+Do not silently rewrite the roadmap when discovery changes the architecture.
+Record material changes in DECISIONS.md and update SPRINT_PLAN.md/BACKLOG.md.
+
+For a major change document:
+- proposed change
+- evidence/reason
+- affected sprints
+- affected interfaces
+- migration implications
+- risks
+
+This applies especially to broker API, database, event architecture, ML target,
+research contract, and core risk model changes.
+
+
+======================================================================
+89. NEW AI SESSION START / END PROCEDURE
+======================================================================
+
+Every new Codex/Claude session should begin by reading:
+1. AGENTS.md
+2. PROJECT_STATE.json
+3. SESSION_HANDOFF.md
+4. SPRINT_DASHBOARD.md
+5. current sprint in SPRINT_PLAN.md
+6. relevant architecture/research docs
+7. git status
+8. recent commits
+
+Then establish:
+CURRENT SPRINT
+CURRENT PACKAGE
+PACKAGE GOAL
+ACCEPTANCE CRITERIA
+KNOWN BLOCKERS
+
+Do not repeat broad project discovery every session.
+
+Before ending a substantial session:
+1. stop at stable point
+2. run tests
+3. inspect diff/status
+4. update documentation
+5. update dashboard
+6. update project state
+7. update handoff
+8. record blockers and exact next action
+9. commit complete logical work when appropriate
+
+SESSION_HANDOFF.md must be sufficient for a competent new AI agent to continue
+without the previous conversation.
+
+
+======================================================================
+90. MANDATORY ROADMAP GATES
+======================================================================
+
+GATE A — Discovery Complete
+Required before architecture lock.
+
+GATE B — Architecture Coherent
+Required before large implementation.
+
+GATE C — Backtest Trustworthy
+Required before ML performance claims.
+
+GATE D — Baseline Established
+Required before model promotion.
+
+GATE E — Research Contract Validated
+Required before production SI2601 integration.
+
+GATE F — Risk Tests Pass
+Required before paper execution.
+
+GATE G — Reconciliation Tests Pass
+Required before unattended paper operation.
+
+GATE H — Shadow Complete
+Required before mature paper validation.
+
+GATE I — Paper Validated
+Required before live-readiness review.
+
+GATE J — Human Live Approval
+Required before ANY live order.
+
+Never bypass gates.
+
+
+======================================================================
+91. PROJECT PRIORITY ORDER
+======================================================================
+
+When priorities conflict:
+1. CAPITAL SAFETY
+2. DATA CORRECTNESS
+3. STATE / RECONCILIATION CORRECTNESS
+4. TESTABILITY
+5. RESEARCH VALIDITY
+6. EXECUTION RELIABILITY
+7. PERFORMANCE
+8. OPERABILITY
+9. SPEED
+10. UI / POLISH
+
+Never sacrifice a higher priority to make the project look more complete.
+
+
+======================================================================
+92. UPDATED STARTING INSTRUCTION
+======================================================================
+
+Begin with Sprint 0 and initialize the persistent Scrum/project-state files as
+soon as a separate safe Velocity repository exists.
+
+Do not begin major implementation until:
+- V1 is mapped
+- Obsidian is mapped
+- Report Access is inspected
+- representative linked PDFs are reviewed
+- the project Drive folder is reviewed
+- Weekly Order / weekly research history is reviewed
+- SI2601 validation semantics are understood
+- V1 crypto assumptions are identified
+- historical performance evidence is located
+
+Velocity must be delivered as reviewed, testable, resumable packages rather
+than one giant AI coding session.
+
+
+======================================================================
+START NOW
+======================================================================
+
+Begin with PHASE 0 — DISCOVERY.
+
+Do not begin by porting the KuCoin bot.
+
+Do not begin by selecting a neural network.
+
+Do not begin by connecting a live Interactive Brokers account.
+
+First:
+
+1. locate the current V1 project
+2. protect it from destructive modification
+3. locate the Obsidian vault
+4. inspect all relevant project knowledge
+5. locate SI2601/SF2601/S2601/S2602 materials
+6. inspect historical trading performance
+7. inspect git history
+8. map all V1 components
+9. identify crypto-specific assumptions
+10. identify truly reusable components
+11. research current official IBKR Canada-supported API options
+12. determine a proposed broker architecture for unattended iMac operation
+13. produce the required discovery/audit deliverable
+14. create Velocity separately
+15. proceed phase by phase
+
+The desired outcome is not:
+
+"make the crypto bot trade stocks."
+
+The desired outcome is:
+
+"learn everything worth learning from the old bot, then build the
+equity-trading system we should design today if we were starting from zero."
+
+END OF MASTER PROMPT

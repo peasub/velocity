@@ -1,0 +1,44 @@
+# --- secrets: never commit (master prompt §32) ---
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+secrets/
+credentials*
+
+# --- market / research data: licensed and large; lives outside git ---
+/data/
+*.parquet
+*.duckdb
+*.duckdb.wal
+*.sqlite
+*.sqlite3
+*.db
+
+# --- runtime output: logs, state, ledgers belong to the runtime host, not the repo ---
+/logs/
+/runtime/
+*.log
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+
+# --- OS / editor ---
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# --- Claude Code local settings (personal, not shared) ---
+.claude/settings.local.json

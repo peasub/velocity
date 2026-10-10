@@ -1,0 +1,1286 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:velocity2:research-candidate-contract:0.1.0-draft",
+  "title": "Velocity 2.0 research candidate contract (DRAFT 0.1.0)",
+  "description": "Canonical, machine-readable record of what the SI2601 / SF2601 / S2601 / S2602 research ecosystem said about industries and stocks, and WHEN Velocity could have known it. It is research input only: nothing in this payload is an order, and every price level is advisory (master prompt section 12). Companion to 09_SI2601_ECOSYSTEM_DEEP_DIVE.md. Draft for Sprint 2 (archive audit) and Sprint 6 (VEL-S06-P01); field names, enums and defaults must be re-checked against Google Drive before they are locked.",
+  "$comment": "ANNOTATIONS used on fields (ignored by validators, read by humans and tooling): x-status = OBSERVED (field seen in the local manuals, Apps Script code or sample reports), OBSERVED_RENAMED (seen under a different native name, given in x-native), DERIVED (computed by Velocity from observed data), PROPOSED (new; needed by Velocity). x-source = where the field was seen (file:line, page or slide). x-drive-verify = true when Sprint 2 must confirm the field, its format or its vocabulary in Google Drive (Report Access, weekly tabs, Weekly Order, AGENTS.md). Source keys: SI = SI2601_Full_Codebase_Logic_Rebuild_Manual_UPDATED.txt; MM = SF2601_S2601_S2602_Master_Rebuild_Manual_UPDATED.txt; FM = SF2601_S2601_S2602_Framework_Manual.docx; SB10 = StockBro_v5_10_tpm_safe.gs; TPL = Stock_Bro_Canonical_Institutional_Report_Template_v1.pptx; R-ARRY / R-ABUS / R-SMR / R-SFABUS / R-SFSMR = the sample PDFs; MP = velocity_v2_master_prompt_v3.txt. JSON Schema cannot compare two fields (e.g. price_low <= price_high, probabilities summing to 100); those rules are listed in $comment and must be enforced by the Velocity validator.",
+  "x-contract-rules": [
+    "R1 Research never places orders. advisory_only is const true on trade_guidance and on every price level (MP section 12).",
+    "R2 Every number carries framework, framework_version, formula_id and scale. Scores from different formula_id values are never pooled or compared without a mapping study.",
+    "R3 Only archived outputs with known_at <= decision time are valid history. Re-scored past dates must set quality_flags RECONSTRUCTED and are excluded from performance evidence (MP section 15).",
+    "R4 Records are append-only. Corrections are new records with supersedes_*; nothing is overwritten or deleted.",
+    "R5 Mini-SF2601 (manual name) / Mini-S2601 (master prompt name) is PROVISIONAL; only a full canonical S2601 is FULL (MP section 81). S2602 is an orthogonal flag.",
+    "R6 A research stance can only restrict the orchestrator (a permission ceiling); it never triggers an entry.",
+    "R7 Never trade from stale or malformed research without an explicit approved fallback (MP section 11)."
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_schema_version", "run", "candidates"],
+  "properties": {
+    "contract_schema_version": {
+      "description": "Semantic version of THIS contract (not of any framework).",
+      "const": "0.1.0-draft",
+      "x-status": "PROPOSED"
+    },
+    "run": {
+      "description": "Run-level metadata: one SI2601 weekly run, or one single-ticker report run (SF2601/S2601/S2602).",
+      "$ref": "#/$defs/research_run"
+    },
+    "industries": {
+      "description": "SI2601 industry rows of this run (empty for single-ticker runs).",
+      "type": "array",
+      "items": { "$ref": "#/$defs/industry_entry" },
+      "x-status": "OBSERVED",
+      "x-source": "SI:1401-1434 (top-10 industry table), SI:934-978 (industry object)"
+    },
+    "candidates": {
+      "description": "Stock-level candidates produced or enriched by this run.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/research_candidate" },
+      "x-status": "OBSERVED",
+      "x-source": "SI:497-529 (mini-SF2601), SB10 schemas 1671-2138, sample PDFs"
+    },
+    "validation_report": {
+      "description": "Result of Velocity's ingestion validation for this payload.",
+      "$ref": "#/$defs/validation_report"
+    }
+  },
+
+  "$defs": {
+
+    "iso_datetime": {
+      "type": "string",
+      "format": "date-time",
+      "$comment": "RFC 3339 with an explicit UTC offset. Source times are Vancouver local (America/Los_Angeles or America/Vancouver, SI:8, SB10:19) or US Eastern (report covers, e.g. 'LIVE PRICE 12:32 ET'); convert at ingest and keep the raw label."
+    },
+    "nullable_datetime": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "nullable_date": {
+      "type": ["string", "null"],
+      "format": "date"
+    },
+    "currency_code": {
+      "type": ["string", "null"],
+      "pattern": "^[A-Z]{3}$",
+      "description": "ISO 4217. Absent from every local research output (UNVERIFIED in Drive); inferred from the listing at ingest.",
+      "x-status": "PROPOSED",
+      "x-drive-verify": true
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+
+    "framework_id": {
+      "description": "Research framework. Aliases observed: 'S26-01' = S2601 (SB1:3,168; SB10:2804); 'SF2501 anti-chase discipline' is referenced inside the SF2601 prompt (SB10:1455). 'MINI_SF2601' is the stock-validation layer inside an SI2601 weekly run (SI:497-529), which the master prompt calls 'Mini-S2601' (MP:3281).",
+      "enum": ["SI2601", "MINI_SF2601", "SF2601", "S2601", "S2602", "DESK_EDGE"],
+      "x-status": "OBSERVED"
+    },
+
+    "formula_id": {
+      "description": "Exact scoring definition behind a score. Sub-scores that are not composites use NOT_A_COMPOSITE.",
+      "enum": [
+        "SI2601_V2_1_CHAMPION",
+        "SI2601_MINI_SF2601_UNSPECIFIED",
+        "SF2601_F1_MM_COMPOSITE_2026_09_01",
+        "SF2601_F2_STOCKBRO_V4_TO_V5_10",
+        "SF2601_F3_LLM_DIRECT_STOCKBRO_V1",
+        "S2601_11_FACTOR_ADAPTIVE_100",
+        "S2602_OPPORTUNITY60_ENTRY40_FM_2026_08",
+        "S2602_12_FACTOR_COMMON_EQUITY_MM_2026_09_01",
+        "DESK_EDGE_DES_V1_0",
+        "GEM_PURITY_CORE_V2_0_UNDOCUMENTED",
+        "NOT_A_COMPOSITE",
+        "UNKNOWN"
+      ],
+      "$comment": "SI2601_V2_1_CHAMPION = 15/15/15/15/10/10/10/10 weights, penalties 0-3 and 0-1.5, bonus 0-0.8, gates Entry>=7.5 & Protection>=6.0 for >=8, cap 7.9 (SI:180-421). SF2601_F1 = 25% Parabolic + 20% AdjEntry + 15% Protection + 15% Proof + 15% Catalyst + 10% Valuation, AdjEntry = Entry - 0.35*PPP - 0.15*max(Trap-5,0), +/-0.5 override (MM:400-424). SF2601_F2 = 0.30 Parabolic + 0.30 Entry + 0.15 Proof + 0.10 Catalyst + 0.08 Valuation + 0.07 Protection - 0.06*max(Trap-5,0) - 0.10*PPP + reset(0-0.3), caps Entry<6 -> 6.9 and Protection<4.5 -> 7.4 (SB10:2736-2772). SF2601_F3 = model-written final_score (SB1). S2601 = 11 LLM-weighted factors normalized to 100 (SB10:2808-2829; MM:825-859). S2602 has two definitions (FM section 4 vs MM:1150-1174). DES = Desk Edge 9-component 0-10 (SI:2015-2033). Gem Purity Core v2.0 is named only in TPL notes slide 1.",
+      "x-status": "PROPOSED",
+      "x-drive-verify": true
+    },
+
+    "producer": {
+      "description": "What generated the output. Never assume a single producer: Stock Bro (Apps Script, OpenAI) produces SF2601/S2601 PDFs; SI2601 weekly tabs, S2602 and the 'Institutional Report' PDFs come from another path (INFERRED: an LLM project session).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["system"],
+      "properties": {
+        "system": {
+          "enum": ["STOCK_BRO_APPS_SCRIPT", "SI2601_WORKBOOK_RUN", "LLM_PROJECT_SESSION", "HUMAN", "UNKNOWN"],
+          "x-status": "PROPOSED",
+          "x-drive-verify": true
+        },
+        "producer_version": {
+          "type": ["string", "null"],
+          "description": "e.g. 'StockBro v5.10 TPM-SAFE' (SB10:3), 'SI2601 v2.1 Adaptive' (SI:4).",
+          "x-status": "OBSERVED"
+        },
+        "llm_provider": {
+          "enum": ["OPENAI", "ANTHROPIC", "OTHER", "UNKNOWN", null],
+          "x-status": "OBSERVED",
+          "x-source": "SB10:20 (api.openai.com/v1/responses)"
+        },
+        "llm_model": {
+          "type": ["string", "null"],
+          "description": "Stock Bro default 'gpt-5', user-changeable via User Properties and NOT written into any output (SB10:18, 99-112, 3782-3784). Null when unknown.",
+          "x-status": "OBSERVED",
+          "x-drive-verify": true
+        },
+        "reasoning_effort": {
+          "enum": ["low", "medium", "high", null],
+          "description": "Stock Bro desks and synthesis use 'high' (SB10:869, 966); the legacy synchronous call uses 'medium' (SB10:1555).",
+          "x-status": "OBSERVED"
+        },
+        "web_search_used": {
+          "type": ["boolean", "null"],
+          "x-status": "OBSERVED",
+          "x-source": "SB10:867 tools:[web_search]"
+        },
+        "prompt_sha256": {
+          "type": ["string", "null"],
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Hash of the exact prompt/framework lock text, so that prompt drift (changed at Stock Bro v5, v5.1, v5.3) is visible.",
+          "x-status": "PROPOSED"
+        },
+        "llm_response_ids": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "OpenAI background response IDs (store:true). Not logged by Stock Bro today; needed for audit.",
+          "x-status": "PROPOSED"
+        },
+        "quant_snapshot_source_raw": {
+          "type": ["string", "null"],
+          "description": "e.g. 'Stooq daily history (best-effort)' (SB10:3892) or 'Unavailable'.",
+          "x-status": "OBSERVED"
+        },
+        "market_data_vendors_cited": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Vendors named in the report, e.g. Longbridge, Alpaca IEX, TradingCursor, Reuters (R-ABUS p.10; R-SMR pp.7-8).",
+          "x-status": "OBSERVED"
+        }
+      }
+    },
+
+    "source_artifact": {
+      "description": "Byte-level provenance of one captured artifact. Captured write-once before parsing.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifact_kind", "sha256", "retrieved_at", "parse_method"],
+      "properties": {
+        "artifact_kind": {
+          "enum": ["GOOGLE_SHEET_TAB", "LEDGER_ROW", "REPORT_ACCESS_ROW", "CONSOLE_HISTORY_ROW", "PDF", "JSON", "PPTX", "OTHER"],
+          "x-status": "PROPOSED"
+        },
+        "file_name": {
+          "type": ["string", "null"],
+          "description": "Observed patterns: '{FW}-{TICKER}-yyyy-MM-dd-HHmm.pdf' (SB10:2951, 3005, 3048); '{TICKER}_{FW}_Institutional_Report_{date}.pdf' (sample PDFs); '__TEMP_StockBro_SF2601_{TICKER}_PDF.pdf'.",
+          "x-status": "OBSERVED",
+          "x-drive-verify": true
+        },
+        "drive_file_id": { "type": ["string", "null"], "x-status": "PROPOSED", "x-drive-verify": true },
+        "drive_revision_id": { "type": ["string", "null"], "x-status": "PROPOSED", "x-drive-verify": true },
+        "spreadsheet_id": {
+          "type": ["string", "null"],
+          "description": "Observed: 19SYuYQwOWj8XDm5O4cviyxY_sSZuu5f5MVaDbDeNOV0 (SI:6; MM:1512).",
+          "x-status": "OBSERVED"
+        },
+        "drive_folder_id": {
+          "type": ["string", "null"],
+          "description": "Observed: 1pDUcXdubutif-5GhbYt3On3mLGXEa-uE (SI:7; MM:1509; SB10:35).",
+          "x-status": "OBSERVED"
+        },
+        "sheet_tab_name": {
+          "type": ["string", "null"],
+          "description": "e.g. '2026-08-30', 'SI2601 PERFORMANCE LEDGER', 'Report Access', 'RESEARCH CONSOLE'.",
+          "x-status": "OBSERVED"
+        },
+        "sheet_row": { "type": ["integer", "null"], "minimum": 1, "x-status": "PROPOSED" },
+        "url": { "type": ["string", "null"], "format": "uri", "x-status": "OBSERVED", "x-source": "MM:1530-1532 (Report Link)" },
+        "sha256": { "$ref": "#/$defs/sha256", "x-status": "PROPOSED" },
+        "byte_size": { "type": ["integer", "null"], "minimum": 0, "x-status": "PROPOSED" },
+        "drive_created_time": { "$ref": "#/$defs/nullable_datetime", "x-status": "PROPOSED", "x-drive-verify": true },
+        "drive_modified_time": { "$ref": "#/$defs/nullable_datetime", "x-status": "PROPOSED", "x-drive-verify": true },
+        "retrieved_at": { "$ref": "#/$defs/iso_datetime", "x-status": "PROPOSED" },
+        "parse_method": {
+          "enum": ["NATIVE_JSON", "SHEET_CELLS", "PDF_TEXT_EXTRACTION", "MANUAL_TRANSCRIPTION"],
+          "description": "PDF_TEXT_EXTRACTION is last resort: Stock Bro renderers synthesize values (single target -> +/-5% band, unparseable probability -> 50%) and truncate rows (SB10:3755-3757, 3270-3274, 3209-3220).",
+          "x-status": "PROPOSED"
+        }
+      }
+    },
+
+    "timestamps": {
+      "description": "The four clocks. Backtests may only use a record at or after known_at (plus one bar).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["published_at", "published_at_basis", "known_at", "known_at_basis", "ingested_at"],
+      "properties": {
+        "published_at": {
+          "$ref": "#/$defs/iso_datetime",
+          "description": "When the producer finalized the output (weekly tab date + run time; Stock Bro runTime; Report Access Timestamp; PDF cover date).",
+          "x-status": "OBSERVED_RENAMED",
+          "x-native": "Forecast Date (SI:572) / runTime (SB10:229) / Timestamp (MM:1517) / cover date",
+          "x-drive-verify": true
+        },
+        "published_at_basis": {
+          "enum": ["TAB_DATE_PLUS_SCHEDULE", "STOCKBRO_RUNTIME", "REPORT_ACCESS_TIMESTAMP", "PDF_COVER_DATE", "DRIVE_CREATED_TIME", "UNKNOWN"],
+          "x-status": "PROPOSED"
+        },
+        "as_of": {
+          "$ref": "#/$defs/nullable_datetime",
+          "description": "Market-data anchor of the prices and levels (e.g. 'FRIDAY CLOSE AUG 28' R-ARRY p.1; 'LIVE PRICE 12:32 ET' R-ABUS p.1; '26 Aug 2026 close' R-SFSMR p.1; Stock Bro as_of string SB10:1685; weekly tab 'market-close anchor' SI:1410). Null = unknown -> price guidance validity UNKNOWN.",
+          "x-status": "OBSERVED",
+          "x-drive-verify": true
+        },
+        "as_of_label_raw": { "type": ["string", "null"], "x-status": "OBSERVED" },
+        "known_at": {
+          "$ref": "#/$defs/iso_datetime",
+          "description": "Earliest time Velocity could have known the output: max(published_at, drive_created_time, Report Access row time); for live operation, ingested_at. A Sunday-evening SI2601 run is tradable no earlier than Monday's open.",
+          "x-status": "PROPOSED"
+        },
+        "known_at_basis": {
+          "enum": ["MAX_OF_PUBLISHED_AND_DRIVE_CREATED", "REPORT_ACCESS_ROW_TIME", "LIVE_INGEST_TIME", "OPERATOR_ATTESTED", "RECONSTRUCTED_ESTIMATE"],
+          "description": "RECONSTRUCTED_ESTIMATE forces quality flag RECONSTRUCTED (excluded from evidence).",
+          "x-status": "PROPOSED"
+        },
+        "ingested_at": { "$ref": "#/$defs/iso_datetime", "x-status": "PROPOSED" },
+        "source_timezone": {
+          "type": ["string", "null"],
+          "description": "IANA zone of the producer's clock: 'America/Los_Angeles' (SI:8) or 'America/Vancouver' (SB10:19).",
+          "x-status": "OBSERVED"
+        }
+      }
+    },
+
+    "score": {
+      "description": "One score with its scale and provenance. value is null when absent; never invent a neutral number (MM:1696-1700).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "scale", "framework", "formula_id", "computed_by"],
+      "properties": {
+        "value": { "type": ["number", "null"], "x-status": "OBSERVED" },
+        "scale": {
+          "enum": [
+            "SCORE_0_10",
+            "SCORE_0_100",
+            "PENALTY_0_3",
+            "PENALTY_0_1_5",
+            "BONUS_0_0_8",
+            "BONUS_0_0_3",
+            "WEIGHT_0_100",
+            "SIGNED_DELTA",
+            "RATIO",
+            "OTHER"
+          ],
+          "description": "SCORE_0_10: SI2601 factors/Gem, mini-SF2601, SF2601, DES, S2601 factor scores. SCORE_0_100: S2601/S2602 Gem. Penalties are stored POSITIVE and subtracted by the formula (SI:1037). BONUS_0_0_3 = Stock Bro SF2601 reset bonus (SB10:2748); BONUS_0_0_8 = SI2601 reset+proof (SI:350).",
+          "x-status": "PROPOSED"
+        },
+        "higher_is_better": {
+          "type": ["boolean", "null"],
+          "description": "False for Trap/Crowding Risk (MM:389-391) and for penalties. For S2601 Fragility the factor is inverted: 10 = LOW fragility (SB10:1478).",
+          "x-status": "OBSERVED"
+        },
+        "native_field_name": {
+          "type": ["string", "null"],
+          "description": "Exact name in the source, e.g. 'FINAL GEM SCORE', 'scores.entry', 'gem_factors[3].score_0_10', 'Original Gem'.",
+          "x-status": "OBSERVED"
+        },
+        "framework": { "$ref": "#/$defs/framework_id" },
+        "framework_version": { "type": ["string", "null"], "x-status": "OBSERVED", "x-drive-verify": true },
+        "formula_id": { "$ref": "#/$defs/formula_id" },
+        "computed_by": {
+          "enum": ["LLM_JUDGMENT", "APPS_SCRIPT_FORMULA", "LLM_THEN_SCRIPT", "HUMAN", "VELOCITY_DERIVED", "UNKNOWN"],
+          "description": "Sub-scores are LLM judgments; Stock Bro composites are LLM_THEN_SCRIPT (SB10:1362-1363). Judgment scores cannot be regenerated point-in-time.",
+          "x-status": "PROPOSED"
+        },
+        "weight_pct": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Weight of this factor in its composite when known (S2601 weights are returned by the LLM and normalized to 100, SB10:2810-2815).",
+          "x-status": "OBSERVED"
+        },
+        "rationale_raw": { "type": ["string", "null"], "x-status": "OBSERVED", "x-source": "SB10:2086 gem_factors[].rationale" },
+        "raw_text": { "type": ["string", "null"], "description": "Original text, e.g. '6.5/10', '87 / 100'.", "x-status": "OBSERVED" },
+        "missing_reason": {
+          "enum": ["NOT_IN_SOURCE", "NOT_APPLICABLE", "PARSE_FAILED", "NA_RENORMALIZED", "NOT_YET_DEFINED", null],
+          "x-status": "PROPOSED"
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "scale": { "const": "SCORE_0_10" }, "value": { "type": "number" } }, "required": ["value"] },
+          "then": { "properties": { "value": { "minimum": 0, "maximum": 10 } } } },
+        { "if": { "properties": { "scale": { "const": "SCORE_0_100" }, "value": { "type": "number" } }, "required": ["value"] },
+          "then": { "properties": { "value": { "minimum": 0, "maximum": 100 } } } },
+        { "if": { "properties": { "scale": { "const": "PENALTY_0_3" }, "value": { "type": "number" } }, "required": ["value"] },
+          "then": { "properties": { "value": { "minimum": 0, "maximum": 3 } } } },
+        { "if": { "properties": { "scale": { "const": "PENALTY_0_1_5" }, "value": { "type": "number" } }, "required": ["value"] },
+          "then": { "properties": { "value": { "minimum": 0, "maximum": 1.5 } } } },
+        { "if": { "properties": { "scale": { "const": "BONUS_0_0_8" }, "value": { "type": "number" } }, "required": ["value"] },
+          "then": { "properties": { "value": { "minimum": 0, "maximum": 0.8 } } } },
+        { "if": { "properties": { "scale": { "const": "BONUS_0_0_3" }, "value": { "type": "number" } }, "required": ["value"] },
+          "then": { "properties": { "value": { "minimum": 0, "maximum": 0.3 } } } }
+      ]
+    },
+
+    "score_map": {
+      "description": "Named scores. Keys are snake_case native names (e.g. parabolic, entry, protection, proof, trap, catalyst, valuation for SF2601; the 11 factor names for S2601).",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/score" }
+    },
+
+    "research_stance": {
+      "description": "Normalized research verdict = a PERMISSION CEILING for the orchestrator (contract rule R6), never a trigger. Mapping (PROPOSED): AVOID / REJECT / AVOID FOR INSTITUTIONAL CAPITAL / WATCH / NO DEPLOY / Desk grade D or RED -> NO_NEW_ENTRY; LATE / NO CHASE, STRUCTURAL GEM / DO NOT CHASE -> NO_CHASE; WATCH, WATCH / SELECTIVE, SPECULATIVE WATCH ONLY, EMERGING GEM -> WATCH; BUY PULLBACK -> BUY_PULLBACK; ACCUMULATE, ACCUMULATE - STAGED/SMALL, ENTER SMALL / RESEARCH NOW -> ACCUMULATE_STAGED; ENTER NOW, ENTER / BUY, ENTER / RESEARCH NOW -> ENTER_ALLOWED.",
+      "enum": ["NO_NEW_ENTRY", "NO_CHASE", "WATCH", "BUY_PULLBACK", "ACCUMULATE_STAGED", "ENTER_ALLOWED", "UNKNOWN"],
+      "x-status": "PROPOSED",
+      "x-source": "SI:427-446, 999, 2045, 2180; MM:498-505, 883-894, 1223-1230; FM section 4.18; SB10:1462"
+    },
+
+    "evidence_ref": {
+      "description": "One cited source behind a research claim.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title"],
+      "properties": {
+        "ref_id": { "type": ["string", "null"], "x-status": "PROPOSED" },
+        "title": { "type": "string", "x-status": "OBSERVED", "x-source": "SB10:1835-1840, 1858-1868 sources[]" },
+        "date_raw": { "type": ["string", "null"], "x-status": "OBSERVED" },
+        "date": { "$ref": "#/$defs/nullable_date", "x-status": "DERIVED" },
+        "url": { "type": ["string", "null"], "x-status": "OBSERVED" },
+        "source_tier": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 10,
+          "description": "Rank in the framework's source hierarchy (1 = filings).",
+          "x-status": "OBSERVED",
+          "x-source": "SB10:1866 source_tier (S2601 only); MM:110-119; SI:913-922"
+        },
+        "source_tier_raw": { "type": ["string", "null"], "x-status": "OBSERVED" },
+        "tier_hierarchy": {
+          "enum": ["SI2601_9_TIER", "SF_S2601_S2602_10_TIER", "UNKNOWN"],
+          "description": "The two hierarchies differ (conflict K15).",
+          "x-status": "PROPOSED"
+        },
+        "kind": {
+          "enum": ["SEC_OR_REGULATORY_FILING", "COMPANY_FINANCIALS_OR_RELEASE", "TRANSCRIPT", "MARKET_DATA", "CORPORATE_ACTION", "OWNERSHIP_FILING", "PROFESSIONAL_RESEARCH", "COMPANY_PRESENTATION", "NEWS", "INDUSTRY_BODY", "AGGREGATOR", "SOCIAL", "FRAMEWORK_CALCULATION", "OTHER"],
+          "x-status": "DERIVED"
+        },
+        "used_for": { "type": ["string", "null"], "x-status": "OBSERVED", "x-source": "R-SFSMR p.3 'Use' column" }
+      }
+    },
+
+    "price_level": {
+      "description": "One ADVISORY price level for swing-trade entry/exit planning. The orchestrator must re-validate it against its own market data before any use (deep dive section 14.3). Rules the validator enforces outside JSON Schema: price_low <= price_high; both within +/-60% of reference_price; currency equals the listing currency; a stop lies below the entry zone for a long.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "advisory_only", "source_framework", "raw_text", "parse_method", "validity"],
+      "properties": {
+        "level_id": { "type": ["string", "null"], "x-status": "PROPOSED" },
+        "kind": {
+          "enum": [
+            "ENTRY_ZONE",
+            "SECONDARY_ENTRY_ZONE",
+            "BREAKOUT_TRIGGER",
+            "CONFIRMATION_ADD",
+            "DO_NOT_CHASE_ABOVE",
+            "SUPPORT",
+            "RESISTANCE",
+            "PIVOT",
+            "FIBONACCI",
+            "INVALIDATION_CLOSE_BELOW",
+            "HARD_STOP",
+            "TARGET",
+            "BULL_SCENARIO_RANGE",
+            "BASE_SCENARIO_RANGE",
+            "BEAR_SCENARIO_RANGE",
+            "OTHER"
+          ],
+          "description": "Observed sources: S2601 timing_overlay.preferred_entry / secondary_entry / breakout_entry / invalidation and playbook.stop / target_1..3 (SB10:2103-2133); SF2601 key_levels[] level/price/meaning and playbook[].level/risk_control (SB10:1769-1826); report rows such as ARRY 'Staged value entry $4.45-$4.70 | Close <$4.35 | $5.10 / $6.30 / $7.15' (R-ARRY p.9), ABUS 'DO NOT CHASE >$5.50' (R-ABUS p.9), SF2601 ABUS 'Line in sand $3.50' (R-SFABUS p.3).",
+          "x-status": "OBSERVED_RENAMED"
+        },
+        "price_low": { "type": ["number", "null"], "x-status": "DERIVED" },
+        "price_high": { "type": ["number", "null"], "description": "Equal to price_low for a single price. Never widen a single price into a band (Stock Bro's renderer does, SB10:3757).", "x-status": "DERIVED" },
+        "currency": { "$ref": "#/$defs/currency_code" },
+        "condition": {
+          "enum": ["ZONE", "TOUCH", "DAILY_CLOSE_ABOVE", "DAILY_CLOSE_BELOW", "INTRADAY_ABOVE", "INTRADAY_BELOW", "UNSPECIFIED"],
+          "description": "e.g. '>$5.10 close' -> DAILY_CLOSE_ABOVE; 'Close <$4.35' -> DAILY_CLOSE_BELOW.",
+          "x-status": "DERIVED"
+        },
+        "action_hint": {
+          "enum": ["START_POSITION", "ADD", "TRIM", "EXIT_REVIEW", "WAIT", "NONE"],
+          "description": "What the research text suggests (e.g. 'start small', 'add only after reclaim'). A hint only; the orchestrator decides.",
+          "x-status": "DERIVED"
+        },
+        "sequence": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 5,
+          "description": "Tranche order when the text implies staging (SF2601 '1/3 initial at support, 1/3 on confirmation, 1/3 on catalyst', MM:507-514).",
+          "x-status": "OBSERVED_RENAMED"
+        },
+        "target_rank": { "type": ["integer", "null"], "minimum": 1, "maximum": 5, "description": "T1/T2/T3.", "x-status": "OBSERVED" },
+        "horizon_raw": { "type": ["string", "null"], "description": "e.g. '14 days', '6 months', '>6 months' (S2601 forecast layers). SF2601 scenarios carry NO horizon.", "x-status": "OBSERVED" },
+        "horizon_days": { "type": ["integer", "null"], "minimum": 1, "x-status": "DERIVED" },
+        "raw_text": { "type": "string", "x-status": "OBSERVED" },
+        "source_framework": { "$ref": "#/$defs/framework_id" },
+        "source_assessment_id": { "type": ["string", "null"], "x-status": "PROPOSED" },
+        "source_field_path": {
+          "type": ["string", "null"],
+          "description": "JSON path or report location, e.g. 'timing_overlay.preferred_entry', 'key_levels[2]', 'R-ARRY p.9 playbook row 1'.",
+          "x-status": "PROPOSED"
+        },
+        "parse_method": {
+          "enum": ["NATIVE_NUMBER", "REGEX_FROM_STRING", "PDF_TEXT_EXTRACTION", "MANUAL_TRANSCRIPTION", "VELOCITY_COMPUTED"],
+          "x-status": "PROPOSED"
+        },
+        "parse_confidence": { "enum": ["HIGH", "MEDIUM", "LOW", null], "x-status": "PROPOSED" },
+        "level_origin": {
+          "enum": ["LLM_JUDGMENT", "QUANT_SNAPSHOT_CODE", "HUMAN", "VELOCITY_DERIVED", "UNKNOWN"],
+          "description": "QUANT_SNAPSHOT_CODE for deterministic levels such as Stock Bro fib_* from the 52-week range (SB10:3926-3931); most report levels are LLM_JUDGMENT.",
+          "x-status": "PROPOSED"
+        },
+        "reference_price": { "type": ["number", "null"], "exclusiveMinimum": 0, "description": "Price the level was set against (report cover price).", "x-status": "OBSERVED" },
+        "reference_price_time": { "$ref": "#/$defs/nullable_datetime", "x-status": "OBSERVED", "x-drive-verify": true },
+        "advisory_only": {
+          "const": true,
+          "description": "A research level is never an order parameter by itself (MP section 12).",
+          "x-status": "PROPOSED"
+        },
+        "validity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status"],
+          "properties": {
+            "status": {
+              "enum": ["VALID", "EXPIRED_TIME", "EXPIRED_PRICE_DRIFT", "EXPIRED_EVENT", "SUPERSEDED", "CONFLICTING", "UNKNOWN"],
+              "description": "PROPOSED defaults: expires 10 trading days after as_of, or when price moves > 2 x ATR14 (or > 10%) from reference_price, or after earnings / corporate action / material news, or when a newer assessment of the same framework arrives.",
+              "x-status": "PROPOSED"
+            },
+            "expires_at": { "$ref": "#/$defs/nullable_datetime", "x-status": "PROPOSED" },
+            "checked_at": { "$ref": "#/$defs/nullable_datetime", "x-status": "PROPOSED" },
+            "drift_atr_multiple": { "type": ["number", "null"], "x-status": "DERIVED" }
+          }
+        },
+        "orchestrator_check": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": { "enum": ["NOT_CHECKED", "CONFIRMED", "ADJUSTED", "REJECTED"], "x-status": "PROPOSED" },
+            "velocity_level_low": { "type": ["number", "null"], "x-status": "DERIVED" },
+            "velocity_level_high": { "type": ["number", "null"], "x-status": "DERIVED" },
+            "reason": { "type": ["string", "null"], "x-status": "PROPOSED" }
+          },
+          "description": "Filled by Velocity, never by the research producer.",
+          "x-status": "PROPOSED"
+        }
+      }
+    },
+
+    "scenario": {
+      "description": "One bull/base/bear (or other) case. Probabilities are uncalibrated judgments. Validator rule outside JSON Schema: probabilities of one framework + horizon sum to 100 +/- 0.5 BEFORE producer renormalization; record if the producer renormalized (SB10:2840-2847).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["framework", "case", "horizon_label"],
+      "properties": {
+        "framework": { "$ref": "#/$defs/framework_id" },
+        "horizon_label": {
+          "enum": ["14D", "6M", "GT_6M", "1W", "1M", "3M", "UNSPECIFIED"],
+          "description": "S2601 uses exactly 14D / 6M / >6M (MM:807-823). SF2601 scenarios have no horizon -> UNSPECIFIED (SB10:1752-1767).",
+          "x-status": "OBSERVED"
+        },
+        "horizon_raw": { "type": ["string", "null"], "x-status": "OBSERVED" },
+        "case": {
+          "enum": ["BULL", "BASE", "BEAR", "FAILURE", "EXTREME", "OTHER"],
+          "description": "FAILURE/EXTREME observed in R-SFSMR p.1 (four-case map).",
+          "x-status": "OBSERVED"
+        },
+        "case_raw": { "type": ["string", "null"], "x-status": "OBSERVED" },
+        "probability_pct": { "type": ["number", "null"], "minimum": 0, "maximum": 100, "x-status": "OBSERVED", "x-source": "SB10:2061-2069 (numbers for S2601); SB10:1762 (string for SF2601)" },
+        "probability_raw": { "type": ["string", "null"], "x-status": "OBSERVED" },
+        "renormalized_by_producer": { "type": ["boolean", "null"], "x-status": "PROPOSED" },
+        "target_low": { "type": ["number", "null"], "x-status": "DERIVED" },
+        "target_high": { "type": ["number", "null"], "x-status": "DERIVED" },
+        "target_raw": { "type": ["string", "null"], "x-status": "OBSERVED" },
+        "upside_downside_raw": { "type": ["string", "null"], "x-status": "OBSERVED", "x-source": "SB10:1763" },
+        "triggers_raw": { "type": ["string", "null"], "x-status": "OBSERVED" },
+        "risks_raw": { "type": ["string", "null"], "x-status": "OBSERVED" },
+        "invalidation_raw": { "type": ["string", "null"], "x-status": "OBSERVED", "x-source": "SB10:2069 forecast_layers[].invalidation" },
+        "momentum_zone_raw": { "type": ["string", "null"], "x-status": "OBSERVED", "x-source": "SB10:2071" }
+      }
+    },
+
+    "catalyst": {
+      "description": "A catalyst with its timing window; feeds the event-risk calendar (avoid entering before binary events; size on gap loss).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "class", "source_framework"],
+      "properties": {
+        "event": { "type": "string", "x-status": "OBSERVED" },
+        "class": {
+          "enum": ["CONFIRMED", "PROBABLE", "SPECULATIVE", "UNCLASSIFIED"],
+          "x-status": "OBSERVED",
+          "x-source": "MM:775-783; SB10:2017-2040"
+        },
+        "window_raw": { "type": ["string", "null"], "description": "e.g. 'Q3 2026', 'H2 2026-H1 2027 (uncertain)'.", "x-status": "OBSERVED" },
+        "window_start": { "$ref": "#/$defs/nullable_date", "x-status": "DERIVED" },
+        "window_end": { "$ref": "#/$defs/nullable_date", "x-status": "DERIVED" },
+        "probability_raw": { "type": ["string", "null"], "x-status": "OBSERVED" },
+        "probability_pct": { "type": ["number", "null"], "minimum": 0, "maximum": 100, "x-status": "DERIVED" },
+        "financial_impact_raw": { "type": ["string", "null"], "x-status": "OBSERVED" },
+        "market_awareness_raw": { "type": ["string", "null"], "x-status": "OBSERVED", "x-source": "SB10:2022" },
+        "binary_event": { "type": ["boolean", "null"], "x-status": "PROPOSED" },
+        "confirmed_date_from_vendor": { "$ref": "#/$defs/nullable_date", "description": "Filled by Velocity from an earnings/event calendar.", "x-status": "DERIVED" },
+        "source_framework": { "$ref": "#/$defs/framework_id" }
+      }
+    },
+
+    "risk_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["risk"],
+      "properties": {
+        "risk": { "type": "string", "x-status": "OBSERVED", "x-source": "SB10:1798-1811" },
+        "likelihood_raw": { "type": ["string", "null"], "x-status": "OBSERVED" },
+        "impact_raw": { "type": ["string", "null"], "x-status": "OBSERVED" },
+        "mitigation_raw": { "type": ["string", "null"], "x-status": "OBSERVED" },
+        "severity_raw": { "type": ["string", "null"], "description": "e.g. HIGH / MED-HIGH (R-SMR p.10 failure-state register).", "x-status": "OBSERVED" },
+        "is_thesis_killer": { "type": ["boolean", "null"], "x-status": "OBSERVED_RENAMED", "x-native": "Primary thesis killer (R-ARRY p.10)" }
+      }
+    },
+
+    "ibkr_contract": {
+      "description": "Resolution of the research ticker to one IBKR contract. Exactly one match with currency and name agreement, or quarantine; no guessing.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["resolution_status"],
+      "properties": {
+        "con_id": { "type": ["integer", "null"], "minimum": 1, "x-status": "PROPOSED" },
+        "sec_type": { "enum": ["STK", null], "x-status": "PROPOSED" },
+        "exchange": { "type": ["string", "null"], "description": "Routing exchange, normally 'SMART'.", "x-status": "PROPOSED" },
+        "primary_exchange": { "type": ["string", "null"], "description": "e.g. NASDAQ, NYSE, TSE (Toronto).", "x-status": "PROPOSED" },
+        "currency": { "$ref": "#/$defs/currency_code" },
+        "local_symbol": { "type": ["string", "null"], "description": "IBKR form, e.g. 'BRK B' (space for share classes).", "x-status": "PROPOSED" },
+        "long_name": { "type": ["string", "null"], "x-status": "PROPOSED" },
+        "resolution_status": {
+          "enum": ["PENDING", "RESOLVED", "AMBIGUOUS", "NOT_FOUND", "CURRENCY_MISMATCH", "NAME_MISMATCH", "ISSUER_CHANGED"],
+          "x-status": "PROPOSED"
+        },
+        "resolution_method": { "enum": ["REQ_CONTRACT_DETAILS", "SECURITY_MASTER_CACHE", "MANUAL", null], "x-status": "PROPOSED" },
+        "matches_considered": { "type": ["integer", "null"], "minimum": 0, "x-status": "PROPOSED" },
+        "resolved_at": { "$ref": "#/$defs/nullable_datetime", "x-status": "PROPOSED" },
+        "security_master_valid_from": { "$ref": "#/$defs/nullable_date", "description": "Dated ticker <-> conId mapping so historical runs resolve to the issuer at that time.", "x-status": "PROPOSED" },
+        "security_master_valid_to": { "$ref": "#/$defs/nullable_date", "x-status": "PROPOSED" }
+      }
+    },
+
+    "security_identity": {
+      "description": "Who the candidate is. Only ticker, an exchange string, company name and (sometimes) a market hint are observed; ISIN/CUSIP/FIGI/currency are absent from every local output.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ticker_raw", "ticker", "company_name", "ibkr"],
+      "properties": {
+        "ticker_raw": {
+          "type": "string",
+          "description": "As written, e.g. 'ARRY', 'NYSE: SMR' (R-SFSMR p.1).",
+          "x-status": "OBSERVED",
+          "x-source": "SI:504 'Ticker / Exchange'; SB10:222 console B5"
+        },
+        "ticker": { "type": "string", "pattern": "^[A-Z0-9][A-Z0-9 .\\-]{0,11}$", "x-status": "DERIVED" },
+        "exchange_raw": { "type": ["string", "null"], "description": "e.g. 'NASDAQ' (SI:987) or the Stock Bro market hint (console B6, SB10:223).", "x-status": "OBSERVED" },
+        "exchange_mic": { "type": ["string", "null"], "pattern": "^[A-Z0-9]{4}$", "x-status": "PROPOSED" },
+        "country": { "type": ["string", "null"], "pattern": "^[A-Z]{2}$", "x-status": "PROPOSED" },
+        "currency": { "$ref": "#/$defs/currency_code" },
+        "company_name": { "type": "string", "x-status": "OBSERVED" },
+        "legal_issuer": {
+          "type": ["string", "null"],
+          "description": "Current legal issuer after mergers/SPACs/reorganizations (MM:232-240, 982-992).",
+          "x-status": "OBSERVED_RENAMED"
+        },
+        "share_class": { "type": ["string", "null"], "x-status": "PROPOSED" },
+        "isin": { "type": ["string", "null"], "pattern": "^[A-Z]{2}[A-Z0-9]{9}[0-9]$", "x-status": "PROPOSED", "x-drive-verify": true },
+        "cusip": { "type": ["string", "null"], "pattern": "^[A-Z0-9]{9}$", "x-status": "PROPOSED", "x-drive-verify": true },
+        "figi": { "type": ["string", "null"], "x-status": "PROPOSED" },
+        "ibkr": { "$ref": "#/$defs/ibkr_contract" }
+      }
+    },
+
+    "desk_edge": {
+      "description": "Desk Edge Core v1.0 overlay (from 2026-09-01). Absent for older runs: never backfill (SI:2384).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "des": { "$ref": "#/$defs/score" },
+        "des_confidence": { "enum": ["HIGH", "MEDIUM", "LOW", null], "x-status": "OBSERVED", "x-source": "SI:2276-2278" },
+        "deployment_grade": {
+          "enum": ["A_STRONG", "B_DEPLOYABLE", "C_PARTIAL_WATCH", "D_DO_NOT_DEPLOY", "RED_VETO", "UNSCORABLE", null],
+          "x-status": "OBSERVED_RENAMED",
+          "x-native": "'A / STRONG', 'B / DEPLOYABLE', 'C / PARTIAL-WATCH', 'D / DO NOT DEPLOY', 'RED / VETO', 'UNSCORABLE' (SI:2272, 2288-2294)"
+        },
+        "hard_veto": { "type": ["boolean", "null"], "x-status": "OBSERVED", "x-source": "SI:2296-2307; MM:2087-2101" },
+        "crowding_state": {
+          "enum": ["UNDEROWNED", "BALANCED", "CROWDED_LONG", "CROWDED_SHORT", "SUPPLY_OVERHANG", "EVENT_TWO_SIDED", "UNKNOWN", null],
+          "x-status": "OBSERVED_RENAMED",
+          "x-source": "SI:2115-2122; MM:1847-1854"
+        },
+        "components": { "$ref": "#/$defs/score_map" },
+        "market_hurdle_raw": { "type": ["string", "null"], "x-status": "OBSERVED", "x-source": "SI:2371" },
+        "adv20": { "type": ["number", "null"], "x-status": "OBSERVED", "x-source": "SI:2376", "x-drive-verify": true },
+        "atr14": { "type": ["number", "null"], "x-status": "OBSERVED", "x-source": "SI:2377", "x-drive-verify": true },
+        "event_gap_estimate_raw": { "type": ["string", "null"], "x-status": "OBSERVED", "x-source": "SI:2378", "x-drive-verify": true },
+        "options_implied_move_raw": { "type": ["string", "null"], "x-status": "OBSERVED", "x-source": "SI:2379", "x-drive-verify": true },
+        "signal_completeness": { "type": ["number", "null"], "minimum": 0, "maximum": 1, "x-status": "OBSERVED", "x-source": "SI:2380" }
+      },
+      "x-status": "OBSERVED"
+    },
+
+    "framework_assessment": {
+      "description": "One framework's view of one stock at one time (one report or one mini-SF2601 row). A candidate holds all of them side by side; disagreement is data, not an error.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assessment_id", "framework", "formula_id", "producer", "source_artifact", "timestamps", "headline_score", "verdict_raw", "research_stance"],
+      "properties": {
+        "assessment_id": { "type": "string", "x-status": "PROPOSED" },
+        "framework": { "$ref": "#/$defs/framework_id" },
+        "framework_version": { "type": ["string", "null"], "x-status": "OBSERVED", "x-drive-verify": true },
+        "core_versions": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "e.g. 'Desk Edge Core v1.0' (MM:4), 'Gem Purity Core v2.0' (TPL notes slide 1).",
+          "x-status": "OBSERVED",
+          "x-drive-verify": true
+        },
+        "formula_id": { "$ref": "#/$defs/formula_id" },
+        "origin": {
+          "enum": ["SI2601_WEEKLY_SYSTEMATIC", "OPERATOR_AD_HOC", "UNKNOWN"],
+          "description": "Selection-bias control: only SI2601_WEEKLY_SYSTEMATIC assessments enter the 'does SI2601 add value' evidence.",
+          "x-status": "PROPOSED"
+        },
+        "producer": { "$ref": "#/$defs/producer" },
+        "source_artifact": { "$ref": "#/$defs/source_artifact" },
+        "timestamps": { "$ref": "#/$defs/timestamps" },
+        "report_type_raw": { "type": ["string", "null"], "x-status": "OBSERVED", "x-source": "MM:1518 Report Type", "x-drive-verify": true },
+        "reference_price": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "value": { "type": ["number", "null"], "exclusiveMinimum": 0, "x-status": "OBSERVED" },
+            "currency": { "$ref": "#/$defs/currency_code" },
+            "label_raw": { "type": ["string", "null"], "description": "e.g. 'FRIDAY CLOSE AUG 28', 'LIVE PRICE 12:32 ET'.", "x-status": "OBSERVED" },
+            "time": { "$ref": "#/$defs/nullable_datetime", "x-status": "OBSERVED" },
+            "raw_text": { "type": ["string", "null"], "description": "Stock Bro current_price is a STRING (SB10:1686).", "x-status": "OBSERVED" }
+          },
+          "x-status": "OBSERVED"
+        },
+        "market_cap_snapshot": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "value": { "type": ["number", "null"], "minimum": 0, "x-status": "OBSERVED" },
+            "currency": { "$ref": "#/$defs/currency_code" },
+            "basis": {
+              "enum": ["BASIC", "ECONOMIC", "TREASURY_DILUTED", "FULLY_DILUTED", "UNKNOWN"],
+              "description": "Reports mix bases (e.g. SMR 'economic market cap' R-SMR p.2).",
+              "x-status": "OBSERVED"
+            },
+            "raw_text": { "type": ["string", "null"], "x-status": "OBSERVED" }
+          },
+          "description": "Snapshot at report time; never replaced retroactively (MM:1526-1528).",
+          "x-status": "OBSERVED",
+          "x-drive-verify": true
+        },
+        "headline_score": { "$ref": "#/$defs/score" },
+        "scores": { "$ref": "#/$defs/score_map" },
+        "verdict_raw": {
+          "type": "string",
+          "description": "Exact verdict text, e.g. 'ACCUMULATE - STAGED', 'BUY PULLBACK', 'ENTER SMALL / RESEARCH NOW', 'WATCH'.",
+          "x-status": "OBSERVED"
+        },
+        "research_stance": { "$ref": "#/$defs/research_stance" },
+        "timing_classification_raw": {
+          "type": ["string", "null"],
+          "description": "S2601 Enter-Now overlay (timing_overlay.classification, SB10:2106; MM:883-894) or 'Timing: Early' (R-ARRY p.2).",
+          "x-status": "OBSERVED"
+        },
+        "gem_stability": {
+          "enum": ["HIGH", "MEDIUM_HIGH", "MEDIUM", "MEDIUM_LOW", "LOW", "UNKNOWN", null],
+          "description": "Code emits High/Medium/Low only (SB10:2835); reports also print Medium-High / Medium-Low (R-ABUS p.2, R-SMR p.2).",
+          "x-status": "OBSERVED"
+        },
+        "gem_stress": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "bull": { "type": ["number", "null"], "x-status": "OBSERVED" },
+            "base": { "type": ["number", "null"], "x-status": "OBSERVED" },
+            "conservative": { "type": ["number", "null"], "x-status": "OBSERVED" },
+            "key_sensitivity_raw": { "type": ["string", "null"], "x-status": "OBSERVED" }
+          },
+          "x-status": "OBSERVED",
+          "x-source": "SB10:2092-2101 gem_stress"
+        },
+        "risk_level": { "enum": ["LOW", "MODERATE", "HIGH", "VERY_HIGH", "UNKNOWN", null], "x-status": "OBSERVED", "x-source": "MM:913-920; SB10:1889" },
+        "asymmetry_rating": { "enum": ["POOR", "FAIR", "ATTRACTIVE", "EXCEPTIONAL", "UNKNOWN", null], "x-status": "OBSERVED", "x-source": "FL:597; SB10:1890" },
+        "asymmetry_raw": { "type": ["string", "null"], "description": "e.g. 'Exceptional near the tender floor'.", "x-status": "OBSERVED" },
+        "company_type_raw": { "type": ["string", "null"], "x-status": "OBSERVED", "x-source": "SB10:1887; MM:290-307" },
+        "desk_edge": { "$ref": "#/$defs/desk_edge" },
+        "thesis_raw": { "type": ["string", "null"], "x-status": "OBSERVED" },
+        "strongest_bear_case_raw": { "type": ["string", "null"], "x-status": "OBSERVED", "x-source": "SB10:2046" },
+        "what_changes_view_raw": { "type": ["string", "null"], "x-status": "OBSERVED" },
+        "upgrade_trigger_raw": { "type": ["string", "null"], "x-status": "OBSERVED", "x-source": "R-ABUS p.2; R-SMR p.2" },
+        "evidence_refs": { "type": "array", "items": { "$ref": "#/$defs/evidence_ref" } },
+        "quality_flags": { "$ref": "#/$defs/quality_flags" },
+        "supersedes_assessment_id": { "type": ["string", "null"], "x-status": "PROPOSED" }
+      }
+    },
+
+    "quality_flags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "STALE_PRICE",
+          "STALE_FACT",
+          "URL_IN_NARRATIVE",
+          "AGGREGATOR_SOURCED",
+          "SCALE_AMBIGUOUS",
+          "FORMULA_UNKNOWN",
+          "LEVELS_INCONSISTENT",
+          "FRAMEWORK_CONFLICT",
+          "PDF_ONLY_SOURCE",
+          "PARSED_FROM_PROSE",
+          "RENDERER_SYNTHETIC_VALUE",
+          "PROBABILITIES_RENORMALIZED",
+          "RECONSTRUCTED",
+          "PRODUCER_UNKNOWN",
+          "MODEL_UNKNOWN",
+          "TIMESTAMP_AMBIGUOUS",
+          "IDENTITY_UNRESOLVED",
+          "MUTATED_SOURCE",
+          "BENCHMARK_IMPERFECT"
+        ]
+      },
+      "description": "Examples observed: STALE_FACT (R-SFABUS missed the Aug 24 tender), LEVELS_INCONSISTENT (R-SFABUS: $3.50 / $4.10 / $5.10 invalidations), URL_IN_NARRATIVE (pre-v5.3 Stock Bro), AGGREGATOR_SOURCED (R-SFABUS returns), BENCHMARK_IMPERFECT (XLV, XBI per SI:631-632).",
+      "x-status": "PROPOSED"
+    },
+
+    "validation_state": {
+      "description": "Validation semantics required by MP section 81. The local manuals never use the words PROVISIONAL / FULL VALIDATION / Mini-S2601 (conflict K1): label_semantics_source records where the rule came from.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level", "s2602_status", "label_semantics_source"],
+      "properties": {
+        "level": {
+          "enum": ["UNVALIDATED", "PROVISIONAL", "FULL"],
+          "description": "UNVALIDATED = industry-only or ad-hoc screen; PROVISIONAL = mini-SF2601 ('Mini-S2601') row or SF2601 without S2601; FULL = a full canonical S2601 with known_at <= decision time and not expired.",
+          "x-status": "OBSERVED_RENAMED",
+          "x-source": "MP:3279-3283; SI:497-529",
+          "x-drive-verify": true
+        },
+        "basis_assessment_ids": { "type": "array", "items": { "type": "string" }, "x-status": "PROPOSED" },
+        "provisional_reason": {
+          "enum": ["MINI_LAYER_ONLY", "SF2601_ONLY", "INDUSTRY_ONLY", "FULL_S2601_EXPIRED", "NONE", null],
+          "x-status": "PROPOSED"
+        },
+        "full_s2601_assessment_id": { "type": ["string", "null"], "x-status": "PROPOSED" },
+        "s2602_status": {
+          "enum": ["NOT_RUN", "CONVERGENT", "DIVERGENT", "VETO", "DEFINITION_UNKNOWN"],
+          "description": "DIVERGENT when |S2601 - S2602| > 8-10 points (MM:96-99); VETO on S2602 verdict overrides (MM:1187-1192). DEFINITION_UNKNOWN when the S2602 version (FM vs MM) cannot be established.",
+          "x-status": "PROPOSED"
+        },
+        "s2601_s2602_gap_points": { "type": ["number", "null"], "x-status": "DERIVED" },
+        "desk_edge_grade": { "enum": ["A_STRONG", "B_DEPLOYABLE", "C_PARTIAL_WATCH", "D_DO_NOT_DEPLOY", "RED_VETO", "UNSCORABLE", null], "x-status": "OBSERVED_RENAMED" },
+        "label_semantics_source": {
+          "enum": ["MASTER_PROMPT_SECTION_81", "DRIVE_AGENTS_MD", "OPERATOR_DECISION", "UNVERIFIED"],
+          "x-status": "PROPOSED",
+          "x-drive-verify": true
+        }
+      }
+    },
+
+    "invalidation": {
+      "description": "Thesis and price invalidation, plus the record's own invalidation state.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "thesis_invalidation_raw": {
+          "type": ["string", "null"],
+          "description": "e.g. mini-SF2601 'Invalidation / Main Risk' (SI:514), S2601 'what_breaks_thesis' (SB10:2048), 'Primary thesis killer' (R-ARRY p.10).",
+          "x-status": "OBSERVED"
+        },
+        "event_invalidations_raw": { "type": "array", "items": { "type": "string" }, "x-status": "OBSERVED" },
+        "price_invalidation_level_ids": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Pointers to price_level entries of kind INVALIDATION_CLOSE_BELOW / HARD_STOP.",
+          "x-status": "PROPOSED"
+        },
+        "status": {
+          "enum": ["ACTIVE", "INVALIDATED", "EXPIRED", "SUPERSEDED"],
+          "x-status": "PROPOSED"
+        },
+        "invalidated_at": { "$ref": "#/$defs/nullable_datetime", "x-status": "PROPOSED" },
+        "invalidated_reason": {
+          "enum": ["PRICE_BREACH", "THESIS_EVENT", "NEWER_RESEARCH", "STALE", "CORPORATE_ACTION", "DATA_ERROR", "IDENTITY_CHANGE", "OPERATOR", null],
+          "x-status": "PROPOSED"
+        },
+        "invalidated_by": { "enum": ["VELOCITY_MARKET_CHECK", "RESEARCH_PRODUCER", "OPERATOR", null], "x-status": "PROPOSED" },
+        "ledger_call_outcome": {
+          "enum": ["HIT", "PARTIAL_HIT", "FLAT_INCONCLUSIVE", "FALSE_POSITIVE", "FALSE_NEGATIVE", "INVALIDATED", null],
+          "description": "SI2601 ledger Call Outcome when matured (SI:664-671). Outcome data: never join into decision-time features.",
+          "x-status": "OBSERVED_RENAMED"
+        }
+      }
+    },
+
+    "trade_guidance": {
+      "description": "ADVISORY swing-trade guidance distilled from the research (entry zones, invalidation, targets, anti-chase, scenarios, staging, holding window). The orchestrator owns every decision and must validate each item against its own market data (deep dive section 14). Nothing here is an order.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["advisory_only", "aggregate_stance", "levels", "guidance_status"],
+      "properties": {
+        "advisory_only": { "const": true, "x-status": "PROPOSED" },
+        "aggregate_stance": {
+          "$ref": "#/$defs/research_stance",
+          "description": "Most restrictive stance across current, non-expired assessments (MM:1310-1313, 1595: the stricter framework constrains size)."
+        },
+        "stance_basis_assessment_ids": { "type": "array", "items": { "type": "string" }, "x-status": "PROPOSED" },
+        "reference_price": { "type": ["number", "null"], "exclusiveMinimum": 0, "x-status": "OBSERVED" },
+        "reference_price_time": { "$ref": "#/$defs/nullable_datetime", "x-status": "OBSERVED" },
+        "levels": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/price_level" },
+          "x-status": "OBSERVED_RENAMED"
+        },
+        "tranche_plan": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "enum": ["THIRDS", "SINGLE", "CUSTOM", "NONE_STATED"], "x-status": "OBSERVED_RENAMED", "x-source": "MM:507-514; R-ARRY p.9 '1/3 starter'; R-SFABUS p.5" },
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["sequence", "trigger_raw"],
+                "properties": {
+                  "sequence": { "type": "integer", "minimum": 1, "maximum": 5 },
+                  "fraction": { "type": ["number", "null"], "exclusiveMinimum": 0, "maximum": 1 },
+                  "trigger_raw": { "type": "string" },
+                  "level_id": { "type": ["string", "null"] }
+                }
+              }
+            },
+            "source_framework": { "$ref": "#/$defs/framework_id" }
+          },
+          "x-status": "OBSERVED_RENAMED"
+        },
+        "anti_chase": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "post_parabolic_penalty": { "$ref": "#/$defs/score" },
+            "trap_crowding": { "$ref": "#/$defs/score" },
+            "reset_bonus": { "$ref": "#/$defs/score" },
+            "stage_raw": {
+              "type": ["string", "null"],
+              "description": "SI2601 stage (e.g. 'Early / Reset', 'Late / Confirmed', SI:280-292) or SF2601 anti_chase.stage (SB10:1719), or FM rerating stage (pre/early/mid/late/post-parabolic, FM section 4.11).",
+              "x-status": "OBSERVED"
+            },
+            "rerating_stage": {
+              "enum": ["PRE_RERATING", "EARLY", "MID", "LATE", "POST_PARABOLIC", "RESET", "UNKNOWN", null],
+              "x-status": "DERIVED"
+            },
+            "return_6m_pct": { "type": ["number", "null"], "x-status": "OBSERVED", "x-source": "SB10:1713 (string), SB10:3896 (quant number)" },
+            "return_1y_pct": { "type": ["number", "null"], "x-status": "OBSERVED" },
+            "return_3y_pct": { "type": ["number", "null"], "x-status": "OBSERVED" },
+            "drawdown_from_peak_pct": { "type": ["number", "null"], "x-status": "OBSERVED", "x-source": "SB10:1716" },
+            "values_source": { "enum": ["LLM_STRING", "QUANT_SNAPSHOT", "VELOCITY_COMPUTED", null], "description": "Velocity recomputes these; research values are only discrepancy checks.", "x-status": "PROPOSED" }
+          },
+          "x-status": "OBSERVED"
+        },
+        "scenarios": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/scenario" },
+          "x-status": "OBSERVED"
+        },
+        "expected_holding_window": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "min_days": { "type": ["integer", "null"], "minimum": 1 },
+            "max_days": { "type": ["integer", "null"], "minimum": 1 },
+            "basis_raw": { "type": ["string", "null"], "description": "e.g. S2601 14D layer, SI2601 1W/1M ledger horizons." }
+          },
+          "description": "Research horizons that bound a swing trade (days to weeks). Not an exit rule.",
+          "x-status": "DERIVED"
+        },
+        "sizing_guidance_raw": {
+          "type": ["string", "null"],
+          "description": "Prose such as 'start small', 'staged', '1/3 starter'. Sizing belongs to the portfolio and risk engines.",
+          "x-status": "OBSERVED"
+        },
+        "do_not_chase_level_id": { "type": ["string", "null"], "x-status": "PROPOSED" },
+        "guidance_valid_until": { "$ref": "#/$defs/nullable_datetime", "x-status": "PROPOSED" },
+        "guidance_status": {
+          "enum": ["VALID", "STALE", "CONFLICTING", "UNKNOWN"],
+          "x-status": "PROPOSED"
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "description"],
+            "properties": {
+              "kind": { "enum": ["STANCE_DISAGREEMENT", "LEVEL_DISAGREEMENT", "SCORE_DIVERGENCE", "FACT_DISAGREEMENT"] },
+              "description": { "type": "string" },
+              "assessment_ids": { "type": "array", "items": { "type": "string" } }
+            }
+          },
+          "description": "e.g. ABUS 2026-08-27: SF2601 hard stop < $5.10 sits above the S2601 accumulation zone $4.95-$5.15.",
+          "x-status": "PROPOSED"
+        }
+      }
+    },
+
+    "industry_entry": {
+      "description": "One SI2601 industry row of a weekly run.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["industry_entry_id", "run_id", "rank", "industry_name", "final_gem", "action_raw", "research_stance"],
+      "properties": {
+        "industry_entry_id": { "type": "string", "x-status": "PROPOSED" },
+        "run_id": { "type": "string", "x-status": "PROPOSED" },
+        "rank": { "type": "integer", "minimum": 1, "x-status": "OBSERVED_RENAMED", "x-native": "Original Rank (SI:579)" },
+        "industry_name": { "type": "string", "x-status": "OBSERVED", "x-source": "SI:1416 column A" },
+        "industry_key": { "type": ["string", "null"], "description": "Stable slug across weeks so persistence can be measured.", "x-status": "PROPOSED" },
+        "tam_text": { "type": ["string", "null"], "x-status": "OBSERVED", "x-source": "SI:941, 1417" },
+        "tam_scope": { "enum": ["FULL_MARKET", "NARROW_CORE", "ADJACENT_SPEND", "UNKNOWN", null], "x-status": "OBSERVED_RENAMED", "x-source": "SI:490" },
+        "factor_scores": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The eight Champion factors, each 0-10 (SI:186-197). Possibly not visible on the weekly tab (only diagnostics are, SI:1415-1433).",
+          "properties": {
+            "structural_tam": { "$ref": "#/$defs/score" },
+            "fundamental_inflection": { "$ref": "#/$defs/score" },
+            "entry_quality": { "$ref": "#/$defs/score" },
+            "downside_protection": { "$ref": "#/$defs/score" },
+            "catalyst_timing": { "$ref": "#/$defs/score" },
+            "supply_demand_cycle": { "$ref": "#/$defs/score" },
+            "underownership_breadth": { "$ref": "#/$defs/score" },
+            "regime_fit": { "$ref": "#/$defs/score" }
+          },
+          "x-status": "OBSERVED",
+          "x-drive-verify": true
+        },
+        "horizon_scores": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "h3m": { "$ref": "#/$defs/score" },
+            "h1y": { "$ref": "#/$defs/score" },
+            "h3y": { "$ref": "#/$defs/score" },
+            "long_term": { "$ref": "#/$defs/score" }
+          },
+          "description": "Forward opportunity quality per horizon, 'not simply trailing returns' (SI:245-249).",
+          "x-status": "OBSERVED"
+        },
+        "parabolic_opportunity": { "$ref": "#/$defs/score" },
+        "entry": { "$ref": "#/$defs/score" },
+        "protection": { "$ref": "#/$defs/score" },
+        "proof": { "$ref": "#/$defs/score" },
+        "stage_raw": { "type": ["string", "null"], "x-status": "OBSERVED", "x-source": "SI:280-292" },
+        "modifiers": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "post_parabolic_penalty": { "$ref": "#/$defs/score" },
+            "crash_funding_penalty": { "$ref": "#/$defs/score" },
+            "reset_proof_bonus": { "$ref": "#/$defs/score" }
+          },
+          "x-status": "OBSERVED",
+          "x-source": "SI:295-370"
+        },
+        "raw_opportunity": { "$ref": "#/$defs/score" },
+        "pre_gate_gem": { "$ref": "#/$defs/score" },
+        "final_gem": { "$ref": "#/$defs/score" },
+        "gates": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entry_protection_gate": { "enum": ["PASS", "FAIL", "NOT_APPLICABLE", "UNKNOWN"] },
+            "implementation_gate": { "enum": ["PASS", "FAIL", "NOT_APPLICABLE", "UNKNOWN"] },
+            "future_payoff_gate": { "enum": ["PASS", "FAIL", "NOT_APPLICABLE", "UNKNOWN"] },
+            "payoff_ratio": { "type": ["number", "null"], "minimum": 0 },
+            "failed_gate_cap_applied": { "type": ["boolean", "null"] }
+          },
+          "description": "Gem >= 8.0 needs Entry >= 7.5 and Protection >= 6.0; >= 2 credible stocks; payoff >= 2x; failed gate caps at 7.9 (SI:389-421).",
+          "x-status": "OBSERVED",
+          "x-drive-verify": true
+        },
+        "action_raw": { "type": "string", "description": "e.g. 'ENTER / RESEARCH NOW', 'LATE / NO CHASE', 'STRUCTURAL GEM / DO NOT CHASE'.", "x-status": "OBSERVED" },
+        "research_stance": { "$ref": "#/$defs/research_stance" },
+        "history": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "last_week": { "type": ["number", "null"] },
+            "one_month_ago": { "type": ["number", "null"] },
+            "one_year_ago": { "type": ["number", "null"], "description": "A 1Y-ago Gem for a system that started in Aug 2026 cannot be point-in-time: flag RECONSTRUCTED unless an archived run exists." },
+            "delta_week": { "type": ["number", "null"] },
+            "gem_velocity": { "type": ["number", "null"] },
+            "gem_velocity_method": { "enum": ["MODEL_OUTPUT", "PROXY_FORMULA", "UNKNOWN", null], "description": "No visible formula in production (SI:550-553)." }
+          },
+          "x-status": "OBSERVED",
+          "x-source": "SI:532-563, 1427-1433"
+        },
+        "benchmark": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ticker": { "type": ["string", "null"] },
+            "quality": { "enum": ["GOOD", "IMPERFECT_FLAGGED", "MISSING", null] }
+          },
+          "x-status": "OBSERVED",
+          "x-source": "SI:625-643, 1115-1128"
+        },
+        "desk_edge": { "$ref": "#/$defs/desk_edge" },
+        "thesis_raw": { "type": ["string", "null"], "x-status": "OBSERVED" },
+        "strongest_contrary_evidence_raw": { "type": ["string", "null"], "x-status": "OBSERVED", "x-source": "SI:1031" },
+        "risks_raw": { "type": "array", "items": { "type": "string" }, "x-status": "OBSERVED" },
+        "evidence_refs": { "type": "array", "items": { "$ref": "#/$defs/evidence_ref" } },
+        "ledger_record_ids": { "$ref": "#/$defs/ledger_record_ids" },
+        "mini_sf2601_candidate_ids": { "type": "array", "items": { "type": "string" }, "x-status": "PROPOSED" },
+        "quality_flags": { "$ref": "#/$defs/quality_flags" }
+      }
+    },
+
+    "ledger_record_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9]{8}-(IND|STK)[0-9]{2}-(1W|1M|3M|6M)$"
+      },
+      "description": "SI2601 Performance Ledger record IDs, e.g. 20260830-IND01-1W, 20260830-STK04-3M (SI:602-610). Join keys for OUTCOMES only; outcome columns never become decision-time features.",
+      "x-status": "OBSERVED",
+      "x-drive-verify": true
+    },
+
+    "research_run": {
+      "description": "Run-level record.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run_id", "run_kind", "framework", "producer", "source_artifacts", "timestamps", "run_status", "immutability"],
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "pattern": "^(SI2601|SF2601|S2601|S2602|MIXED):[0-9]{4}-[0-9]{2}-[0-9]{2}:[A-Z0-9_]+:[a-f0-9]{8}$",
+          "description": "Deterministic: {framework}:{published_date}:{producer_code}:{first 8 hex of the content sha256}. Idempotent ingestion keys on it.",
+          "x-status": "PROPOSED"
+        },
+        "run_kind": {
+          "enum": ["SI2601_WEEKLY", "SF2601_REPORT", "S2601_REPORT", "S2602_REPORT", "STOCKBRO_CONSOLE_RUN", "OPERATOR_MANUAL_IMPORT"],
+          "x-status": "PROPOSED"
+        },
+        "framework": { "$ref": "#/$defs/framework_id" },
+        "framework_version": {
+          "type": ["string", "null"],
+          "description": "e.g. 'SI2601 v2.1 Adaptive' (SI:4, 1067).",
+          "x-status": "OBSERVED",
+          "x-drive-verify": true
+        },
+        "core_versions": { "type": "array", "items": { "type": "string" }, "x-status": "OBSERVED", "x-drive-verify": true },
+        "producer": { "$ref": "#/$defs/producer" },
+        "source_artifacts": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/source_artifact" },
+          "x-status": "PROPOSED"
+        },
+        "timestamps": { "$ref": "#/$defs/timestamps" },
+        "market_close_anchor_raw": {
+          "type": ["string", "null"],
+          "description": "Weekly tab row 2 'market-close anchor' (SI:1410).",
+          "x-status": "OBSERVED",
+          "x-drive-verify": true
+        },
+        "regime": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "label_raw": { "type": ["string", "null"], "description": "e.g. 'Risk-on / fragile transition' (SI:171)." },
+            "confidence": { "enum": ["HIGH", "MEDIUM", "LOW", "UNKNOWN", null] },
+            "supportive_evidence_raw": { "type": "array", "items": { "type": "string" } },
+            "fragility_evidence_raw": { "type": "array", "items": { "type": "string" } },
+            "overlay_raw": { "type": ["string", "null"], "description": "Bounded weight overlay, total within +/-5 pp (SI:746, 1349)." }
+          },
+          "description": "Research regime label. Velocity computes its own regime; this is context only.",
+          "x-status": "OBSERVED",
+          "x-source": "SI:880-907"
+        },
+        "champion_state": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "model_version": { "type": ["string", "null"] },
+            "weights": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "structural_tam": { "type": "number", "minimum": 0, "maximum": 1 },
+                "fundamental_inflection": { "type": "number", "minimum": 0, "maximum": 1 },
+                "entry_quality": { "type": "number", "minimum": 0, "maximum": 1 },
+                "downside_protection": { "type": "number", "minimum": 0, "maximum": 1 },
+                "catalyst_timing": { "type": "number", "minimum": 0, "maximum": 1 },
+                "supply_demand_cycle": { "type": "number", "minimum": 0, "maximum": 1 },
+                "underownership_breadth": { "type": "number", "minimum": 0, "maximum": 1 },
+                "regime_fit": { "type": "number", "minimum": 0, "maximum": 1 }
+              },
+              "$comment": "Validator rule: weights sum to 1.00 +/- 0.005 (SI:218)."
+            },
+            "learning_mode_raw": { "type": ["string", "null"], "description": "e.g. 'ACTIVE - evidence-gated / walk-forward' (SI:168)." },
+            "last_weekly_calibration": { "$ref": "#/$defs/nullable_datetime" },
+            "last_monthly_audit": { "$ref": "#/$defs/nullable_datetime" },
+            "change_log_entries_since_previous_run": { "type": ["integer", "null"], "minimum": 0 }
+          },
+          "description": "SI2601 MODEL STATE at the time of the run (SI:137-140, 1534-1555).",
+          "x-status": "OBSERVED",
+          "x-drive-verify": true
+        },
+        "learning_audit_summary_raw": { "type": ["string", "null"], "description": "'SI2601 Engine / Learning Audit' section of the weekly tab (SI:1447).", "x-status": "OBSERVED" },
+        "run_status": {
+          "enum": ["COMPLETE", "PARTIAL", "FAILED", "SUPERSEDED", "QUARANTINED_MUTATED", "STALE"],
+          "description": "FAILED keeps Stock Bro console ERROR rows in the denominator (SB10:305-308, 549-552).",
+          "x-status": "PROPOSED"
+        },
+        "failure_message_raw": { "type": ["string", "null"], "x-status": "OBSERVED", "x-source": "SB10:295-309" },
+        "supersedes_run_id": { "type": ["string", "null"], "x-status": "PROPOSED" },
+        "duplicate_of_run_id": { "type": ["string", "null"], "x-status": "PROPOSED" },
+        "immutability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["source_declares_immutable", "sha256_at_first_ingest", "mutation_detected"],
+          "properties": {
+            "source_declares_immutable": { "type": "boolean", "description": "True for SI2601 dated tabs and ledger prediction fields (SI:118-120, 620-623)." },
+            "sha256_at_first_ingest": { "$ref": "#/$defs/sha256" },
+            "last_verified_sha256": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" },
+            "last_verified_at": { "$ref": "#/$defs/nullable_datetime" },
+            "mutation_detected": { "type": "boolean" },
+            "drive_revision_ids": { "type": "array", "items": { "type": "string" } }
+          },
+          "description": "Immutability is a source POLICY, not a mechanism; Velocity proves it by hashing (deep dive section 2.2).",
+          "x-status": "PROPOSED",
+          "x-drive-verify": true
+        },
+        "quality_flags": { "$ref": "#/$defs/quality_flags" }
+      }
+    },
+
+    "research_candidate": {
+      "description": "One stock as seen by the research ecosystem. Holds every framework assessment side by side; Velocity decides whether, when, how much and when to exit.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["candidate_id", "run_id", "entity_type", "security", "assessments", "validation", "invalidation", "trade_guidance", "lifecycle"],
+      "properties": {
+        "candidate_id": {
+          "type": "string",
+          "description": "{run_id}:{ticker}. Stable within a run.",
+          "x-status": "PROPOSED"
+        },
+        "run_id": { "type": "string", "x-status": "PROPOSED" },
+        "entity_type": {
+          "const": "STOCK",
+          "description": "Industry rows live in industries[]; ledger Entity Type is 'Industry Proxy' or 'Stock' (SI:1259-1263).",
+          "x-status": "OBSERVED_RENAMED"
+        },
+        "security": { "$ref": "#/$defs/security_identity" },
+        "industry": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "industry_name": { "type": ["string", "null"], "x-status": "OBSERVED" },
+            "si2601_industry_rank": { "type": ["integer", "null"], "minimum": 1, "x-status": "OBSERVED_RENAMED", "x-native": "GEM #1/#2/#3 industry (SI:1438-1442)" },
+            "si2601_industry_entry_id": { "type": ["string", "null"], "x-status": "PROPOSED" },
+            "sector_raw": { "type": ["string", "null"], "x-status": "OBSERVED", "x-source": "MM:318 sector" },
+            "industry_benchmark": { "type": ["string", "null"], "description": "Industry proxy ETF used for stock excess returns (SI:640-641).", "x-status": "OBSERVED" }
+          }
+        },
+        "assessments": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/framework_assessment" },
+          "description": "All framework assessments known at ingest (mini-SF2601, SF2601, S2601, S2602, Desk Edge). Never collapse them into one score.",
+          "x-status": "OBSERVED"
+        },
+        "validation": { "$ref": "#/$defs/validation_state" },
+        "research_confidence": {
+          "enum": ["HIGH", "MEDIUM", "LOW", "UNKNOWN"],
+          "description": "Producer's own confidence tag (MM:128-135; S2601 data_integrity.confidence SB10:1906).",
+          "x-status": "OBSERVED_RENAMED"
+        },
+        "catalysts": { "type": "array", "items": { "$ref": "#/$defs/catalyst" }, "x-status": "OBSERVED" },
+        "risks": { "type": "array", "items": { "$ref": "#/$defs/risk_item" }, "x-status": "OBSERVED" },
+        "invalidation": { "$ref": "#/$defs/invalidation" },
+        "trade_guidance": { "$ref": "#/$defs/trade_guidance" },
+        "evidence_refs": { "type": "array", "items": { "$ref": "#/$defs/evidence_ref" } },
+        "ledger_record_ids": { "$ref": "#/$defs/ledger_record_ids" },
+        "quality_flags": { "$ref": "#/$defs/quality_flags" },
+        "lifecycle": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "first_known_at"],
+          "properties": {
+            "status": {
+              "enum": ["ACTIVE", "WATCH_ONLY", "STALE", "EXPIRED", "INVALIDATED", "SUPERSEDED", "QUARANTINED"],
+              "description": "PROPOSED freshness: an SI2601 run is current for 8 calendar days; stock thesis for 30 days or until the next earnings/corporate action; price levels per price_level.validity.",
+              "x-status": "PROPOSED"
+            },
+            "first_known_at": { "$ref": "#/$defs/iso_datetime" },
+            "last_known_at": { "$ref": "#/$defs/nullable_datetime" },
+            "weeks_on_list": { "type": ["integer", "null"], "minimum": 0, "description": "Weekly persistence (an ablation feature in MP section 81).", "x-status": "DERIVED" },
+            "supersedes_candidate_id": { "type": ["string", "null"], "x-status": "PROPOSED" }
+          },
+          "x-status": "PROPOSED"
+        },
+        "notes": { "type": ["string", "null"] }
+      }
+    },
+
+    "validation_report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["validated_at", "validator_version", "outcome"],
+      "properties": {
+        "validated_at": { "$ref": "#/$defs/iso_datetime" },
+        "validator_version": { "type": "string" },
+        "outcome": {
+          "enum": ["ACCEPTED", "ACCEPTED_WITH_WARNINGS", "QUARANTINED", "REJECTED"],
+          "description": "QUARANTINED/REJECTED payloads never reach the candidate universe (fail closed).",
+          "x-status": "PROPOSED"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["check", "result"],
+            "properties": {
+              "check": {
+                "enum": ["SCHEMA", "TIMESTAMP", "VERSION", "DUPLICATE_RUN", "STALE_RUN", "TICKER_NORMALIZATION", "EXCHANGE_IDENTITY", "SECURITY_IDENTITY", "MISSING_FIELDS", "SCALE_BOUNDS", "PROBABILITY_SUM", "LEVEL_GEOMETRY", "IMMUTABILITY_HASH", "CROSS_FRAMEWORK_CONFLICT"],
+                "description": "First nine are mandated by MP section 11 (MP:745-754)."
+              },
+              "result": { "enum": ["PASS", "WARN", "FAIL", "SKIPPED"] },
+              "path": { "type": ["string", "null"] },
+              "message": { "type": ["string", "null"] }
+            }
+          }
+        }
+      },
+      "x-status": "PROPOSED"
+    }
+  }
+}

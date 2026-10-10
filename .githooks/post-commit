@@ -1,0 +1,26 @@
+#!/bin/sh
+# Velocity: push every commit to GitHub right after it is made (operator rule, 2026-10-10).
+# - Fast-forward only: a plain `git push` never forces; a rejected push is logged, not retried.
+# - Runs in the background so a slow network never blocks the commit.
+# - Skipped during rebase/merge sequences, or when VELOCITY_NO_AUTOPUSH=1.
+# - The daily catch-up job (scripts/git_push_pending.sh) pushes anything this hook missed.
+# Enable once per clone:  git config core.hooksPath .githooks
+
+[ "${VELOCITY_NO_AUTOPUSH:-0}" = "1" ] && exit 0
+case "${GIT_REFLOG_ACTION:-}" in *rebase*|*merge*|*cherry-pick*) exit 0 ;; esac
+git rev-parse -q --verify REBASE_HEAD >/dev/null 2>&1 && exit 0
+
+branch=$(git symbolic-ref --quiet --short HEAD) || exit 0      # detached HEAD: nothing to push
+git remote get-url origin >/dev/null 2>&1 || exit 0              # no remote yet
+
+log="$(git rev-parse --git-dir)/velocity-autopush.log"
+(
+  echo "[$(date '+%Y-%m-%d %H:%M:%S')] push $branch $(git rev-parse --short HEAD)"
+  if git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+    git push --quiet origin "$branch"
+  else
+    git push --quiet --set-upstream origin "$branch"
+  fi
+  echo "  exit $?"
+) >>"$log" 2>&1 &
+exit 0
