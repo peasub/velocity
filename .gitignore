@@ -37,7 +37,9 @@ dist/
 # --- OS / editor ---
 .DS_Store
 .idea/
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
 *.swp
 
 # --- Claude Code local settings (personal, not shared) ---

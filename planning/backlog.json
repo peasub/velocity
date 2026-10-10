@@ -1,0 +1,1370 @@
+{
+  "schema": "velocity.backlog.v1",
+  "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
+  "updated": "2026-10-10",
+  "kickoff": "2026-10-12",
+  "current_sprints": [
+    "S00"
+  ],
+  "repo": "https://github.com/peasub/velocity",
+  "stages": {
+    "1": "1 Foundation",
+    "2": "2 Research engine",
+    "3": "3 Edge test (go/no-go)",
+    "4": "4 Orchestrator & risk",
+    "5": "5 Prove it runs safely",
+    "6": "6 Readiness & pilot"
+  },
+  "sprints": [
+    {
+      "id": "S00",
+      "name": "Environment discovery & project setup",
+      "stage": "1",
+      "start": "2026-10-12",
+      "end": "2026-10-18",
+      "detail": "package",
+      "packages": [
+        {
+          "id": "S00-P01",
+          "title": "iMac environment inventory (read-only)",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Know exactly what runs on the iMac before Velocity ever runs there; change nothing.",
+          "tasks": [
+            "Read-only SSH inventory: macOS version, CPU, RAM, disk, sleep and update settings",
+            "List V1 processes, launchd jobs and schedules (no changes)",
+            "Record time sync, backups, power/UPS status",
+            "Write the iMac section of PROJECT_MAP.md"
+          ],
+          "acceptance": [
+            "PROJECT_MAP.md has an iMac section",
+            "Zero changes made on the iMac (V1 is live)"
+          ]
+        },
+        {
+          "id": "S00-P02",
+          "title": "V1 repository discovery",
+          "status": "IN PROGRESS",
+          "owner": "AI dev",
+          "estimate": "0.5 session",
+          "goal": "Map the old bot's code and history as evidence (already researched).",
+          "tasks": [
+            {
+              "t": "Map repo structure, size and core trading path (research 01, 05)",
+              "done": true
+            },
+            {
+              "t": "Map git history and versions (research 13)",
+              "done": true
+            },
+            "Summarise in PROJECT_MAP.md with links to the research pack"
+          ],
+          "acceptance": [
+            "PROJECT_MAP.md V1 section links to the research pack"
+          ]
+        },
+        {
+          "id": "S00-P03",
+          "title": "Obsidian vault discovery",
+          "status": "IN PROGRESS",
+          "owner": "AI dev",
+          "estimate": "0.5 session",
+          "goal": "Map the old bot's knowledge vault (371 pages) as evidence.",
+          "tasks": [
+            {
+              "t": "Read key doctrine, studies, versions and agent pages (research 01, 07, 08)",
+              "done": true
+            },
+            "Record vault location, structure and key pages in PROJECT_MAP.md"
+          ],
+          "acceptance": [
+            "PROJECT_MAP.md vault section"
+          ]
+        },
+        {
+          "id": "S00-P04",
+          "title": "SI2601 / Google Drive access discovery",
+          "status": "BLOCKED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "depends": [
+            "D11"
+          ],
+          "goal": "Locate every SI2601 source: local manuals (done) and the Drive archive (needs access).",
+          "tasks": [
+            {
+              "t": "Analyse local SI2601/SF2601/S2601/S2602 manuals, Stock Bro scripts, sample reports (research 09)",
+              "done": true
+            },
+            "Open the Drive folder, Report Access sheet and Weekly Order tab (needs D11)",
+            "Record source locations in PROJECT_MAP.md"
+          ],
+          "acceptance": [
+            "Drive sources listed in PROJECT_MAP.md"
+          ],
+          "blocked_reason": "Google Drive is not authorized for Claude yet (decision D11)."
+        },
+        {
+          "id": "S00-P05",
+          "title": "Runtime and service discovery",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "0.5 session",
+          "goal": "Know which services, ports and schedules exist so Velocity never collides with V1.",
+          "tasks": [
+            "List launchd agents, cron, evidence sync, dashboard processes (read-only)",
+            "Note what Velocity must not disturb or reuse",
+            "Write the runtime section of PROJECT_MAP.md"
+          ],
+          "acceptance": [
+            "Runtime section in PROJECT_MAP.md"
+          ]
+        },
+        {
+          "id": "S00-P06",
+          "title": "Data, log and model artifact discovery",
+          "status": "IN PROGRESS",
+          "owner": "AI dev",
+          "estimate": "0.5 session",
+          "goal": "Know what data exists and what is reusable for equities (very little).",
+          "tasks": [
+            {
+              "t": "Review V1 trade ledgers, ML archive, reports (research 04, 07)",
+              "done": true
+            },
+            "Inventory SI2601 data sources and sizes",
+            "Record reusable vs crypto-only data in PROJECT_MAP.md"
+          ],
+          "acceptance": [
+            "Artifact section in PROJECT_MAP.md"
+          ]
+        },
+        {
+          "id": "S00-P07",
+          "title": "Initialize the Velocity repo",
+          "status": "DONE",
+          "owner": "AI dev",
+          "estimate": "done",
+          "goal": "A separate, safe home for Velocity.",
+          "tasks": [
+            {
+              "t": "Move project to ~/Documents/velocity with docs/, resources/, planning/",
+              "done": true
+            },
+            {
+              "t": "Private GitHub repo peasub/velocity",
+              "done": true
+            },
+            {
+              "t": "CI tests on every push; auto-push after every commit",
+              "done": true
+            }
+          ],
+          "acceptance": [
+            "Repo on GitHub, CI green"
+          ]
+        },
+        {
+          "id": "S00-P08",
+          "title": "Initialize Scrum files and the Trello board",
+          "status": "IN PROGRESS",
+          "owner": "AI dev + Operator",
+          "estimate": "1 session",
+          "goal": "One planning source that a new AI session (and the operator) can resume from.",
+          "tasks": [
+            {
+              "t": "ROADMAP.md",
+              "done": true
+            },
+            {
+              "t": "planning/backlog.json (this file) and generated SPRINT_DASHBOARD.md",
+              "done": true
+            },
+            {
+              "t": "PROJECT_STATE.json and SESSION_HANDOFF.md",
+              "done": true
+            },
+            {
+              "t": "Trello sync script and GitHub Action",
+              "done": true
+            },
+            "Operator adds Trello key/token as GitHub secrets (see SESSION_HANDOFF.md)",
+            "First board sync verified"
+          ],
+          "acceptance": [
+            "Board mirrors this file after a push",
+            "A new session can resume from PROJECT_STATE.json + SESSION_HANDOFF.md"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S01",
+      "name": "V1 forensic audit (formal documents)",
+      "stage": "1",
+      "start": "2026-10-19",
+      "end": "2026-11-01",
+      "detail": "package",
+      "packages": [
+        {
+          "id": "S01-P01",
+          "title": "Write docs/V1_FORENSIC_AUDIT.md",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Turn the research pack into the formal audit the master prompt requires (§7).",
+          "tasks": [
+            "Per component: purpose, inputs, outputs, assumptions, evidence, risks",
+            "Disposition table: KEEP / REWRITE / RESEARCH / REMOVE / ARCHIVE",
+            "Link each row to research pack evidence"
+          ],
+          "acceptance": [
+            "Every major V1 component has a disposition with evidence"
+          ]
+        },
+        {
+          "id": "S01-P02",
+          "title": "Write docs/V1_LESSONS_LEARNED.md",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "The 11 lesson categories (master prompt §8), each tied to evidence.",
+          "tasks": [
+            "Alpha, feature, strategy, risk, portfolio lessons",
+            "Execution, data, monitoring, infrastructure, operational, engineering lessons",
+            "Each lesson names the Velocity rule it creates"
+          ],
+          "acceptance": [
+            "11 categories covered, each lesson cited"
+          ]
+        },
+        {
+          "id": "S01-P03",
+          "title": "Re-derive V1 performance through the managed audit runner",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Replace the descriptive numbers with a formal, read-only re-derivation.",
+          "tasks": [
+            "Run the V1 managed audit runner read-only",
+            "Reconcile with research 04 (353 trades, gross -6.6 bps)",
+            "Record any differences"
+          ],
+          "acceptance": [
+            "Numbers reconcile or differences are explained"
+          ]
+        },
+        {
+          "id": "S01-P04",
+          "title": "Crypto-assumption quarantine list and reuse list",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "0.5 session",
+          "goal": "Make sure nothing crypto-specific leaks into Velocity.",
+          "tasks": [
+            "List crypto-only assumptions (24/7, margin, ETH fees, symbols)",
+            "Confirm resources/ modules are asset-independent"
+          ],
+          "acceptance": [
+            "Lists recorded in the forensic audit"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S02",
+      "name": "SI2601 research archive audit",
+      "stage": "1",
+      "start": "2026-10-19",
+      "end": "2026-11-01",
+      "detail": "package",
+      "packages": [
+        {
+          "id": "S02-P01",
+          "title": "Report Access sheet audit",
+          "status": "BLOCKED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "depends": [
+            "D11"
+          ],
+          "goal": "Know what the report index contains and how far back it goes.",
+          "tasks": [
+            "Document columns, timestamps, report types, score scales",
+            "Count rows, date range, tickers",
+            "Check for edits after creation (version history)"
+          ],
+          "acceptance": [
+            "Section in SI2601_ARCHIVE_AUDIT.md"
+          ],
+          "blocked_reason": "Needs Google Drive access (D11)."
+        },
+        {
+          "id": "S02-P02",
+          "title": "Sample the linked PDF reports",
+          "status": "BLOCKED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "depends": [
+            "D11"
+          ],
+          "goal": "Representative sample across frameworks, months, industries, outcomes.",
+          "tasks": [
+            "SI2601, SF2601, S2601, S2602 samples",
+            "Recent and older runs",
+            "Field inventory per report type"
+          ],
+          "acceptance": [
+            "Sample table with findings"
+          ],
+          "blocked_reason": "Needs Google Drive access (D11)."
+        },
+        {
+          "id": "S02-P03",
+          "title": "Drive manuals, AGENTS.md and naming questions",
+          "status": "BLOCKED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "depends": [
+            "D11"
+          ],
+          "goal": "Resolve 'Mini-S2601 vs mini-SF2601', score scales (/10 vs /100), S2602 versions.",
+          "tasks": [
+            "Read Drive AGENTS.md, framework updates, validation logs",
+            "Resolve naming and scale conflicts with the operator (D14)"
+          ],
+          "acceptance": [
+            "Conflicts resolved or listed for the operator"
+          ],
+          "blocked_reason": "Needs Google Drive access (D11)."
+        },
+        {
+          "id": "S02-P04",
+          "title": "Weekly Order and weekly history timeline",
+          "status": "BLOCKED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "depends": [
+            "D11"
+          ],
+          "goal": "Reconstruct which industries and stocks were selected each week, and when.",
+          "tasks": [
+            "Find the earliest unedited weekly run",
+            "Candidate persistence, additions, removals",
+            "Does Weekly Order record real trades? (D14)"
+          ],
+          "acceptance": [
+            "Point-in-time candidate timeline"
+          ],
+          "blocked_reason": "Needs Google Drive access (D11)."
+        },
+        {
+          "id": "S02-P05",
+          "title": "Finalize SI2601_ARCHIVE_AUDIT.md and the candidate contract draft",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "depends": [
+            "S02-P01",
+            "S02-P02",
+            "S02-P03",
+            "S02-P04"
+          ],
+          "goal": "One audited picture of SI2601 and an updated machine-readable contract.",
+          "tasks": [
+            {
+              "t": "Local deep dive and draft contract schema (research 09, 09a)",
+              "done": true
+            },
+            "Merge Drive findings",
+            "Update the contract draft; mark validation levels"
+          ],
+          "acceptance": [
+            "SI2601_ARCHIVE_AUDIT.md complete",
+            "Contract draft validates"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S03",
+      "name": "Requirements",
+      "stage": "1",
+      "start": "2026-11-02",
+      "end": "2026-11-08",
+      "detail": "package",
+      "packages": [
+        {
+          "id": "S03-P01",
+          "title": "Write docs/VELOCITY_REQUIREMENTS.md",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Lock scope from PRODUCT.md: US-listed swing trading of SI2601 picks, long/flat, modes, non-goals.",
+          "tasks": [
+            "Functional requirements (Orchestrator decisions, levels, exits)",
+            "Non-functional (safety, reconciliation, observability)",
+            "Non-goals and constraints (IBKR Canada rules)"
+          ],
+          "acceptance": [
+            "Operator approves the requirements"
+          ]
+        },
+        {
+          "id": "S03-P02",
+          "title": "Decision rights and evidence policy",
+          "status": "NOT STARTED",
+          "owner": "AI dev + Operator",
+          "estimate": "0.5 session",
+          "depends": [
+            "D12"
+          ],
+          "goal": "Agree up front what may change, who decides, and the shadow -> paper -> live path.",
+          "tasks": [
+            "What changes need the operator",
+            "What a failed study means (no silent retunes)",
+            "Operator signs off"
+          ],
+          "acceptance": [
+            "Written and approved by the operator"
+          ]
+        },
+        {
+          "id": "S03-P03",
+          "title": "Draft risk envelope (placeholders)",
+          "status": "NOT STARTED",
+          "owner": "AI dev + Operator",
+          "estimate": "0.5 session",
+          "goal": "Initial limits to design against; final numbers come before the pilot.",
+          "tasks": [
+            "Position, sector and portfolio limits",
+            "Daily loss and drawdown limits",
+            "Kill-switch policies"
+          ],
+          "acceptance": [
+            "Draft recorded; marked not final"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S04",
+      "name": "Architecture",
+      "stage": "1",
+      "start": "2026-11-02",
+      "end": "2026-11-15",
+      "detail": "package",
+      "packages": [
+        {
+          "id": "S04-P01",
+          "title": "Component architecture and event flow",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "One engine for backtest, shadow, paper and live (V1's parity lesson).",
+          "tasks": [
+            "Modules and boundaries",
+            "Event flow from SI2601 list to order",
+            "docs/ARCHITECTURE.md"
+          ],
+          "acceptance": [
+            "Architecture document reviewed"
+          ]
+        },
+        {
+          "id": "S04-P02",
+          "title": "Data contracts and storage",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Daily bars, corporate actions, research runs and the decision ledger, with known-at times.",
+          "tasks": [
+            "Schemas",
+            "Storage choice (e.g. Parquet/DuckDB) as an ADR",
+            "Retention and backup"
+          ],
+          "acceptance": [
+            "ADR recorded"
+          ]
+        },
+        {
+          "id": "S04-P03",
+          "title": "Interfaces",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "ResearchProvider, Broker, Orchestrator, RiskManager, DecisionLedger as typed interfaces.",
+          "tasks": [
+            "Interface definitions",
+            "Which resources/ modules plug in where"
+          ],
+          "acceptance": [
+            "Interfaces documented"
+          ]
+        },
+        {
+          "id": "S04-P04",
+          "title": "Order and position state machine, reconciliation design",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Make double fills, leftovers and unknown orders impossible by design (V1's incidents).",
+          "tasks": [
+            "States and transitions",
+            "Write intent before every broker call",
+            "Startup reconciliation before any order"
+          ],
+          "acceptance": [
+            "State machine documented with failure cases"
+          ]
+        },
+        {
+          "id": "S04-P05",
+          "title": "Config schema, knob budget and secrets",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "0.5 session",
+          "goal": "Few settings, each with owner, evidence and rollback; secrets in the Keychain.",
+          "tasks": [
+            "Config schema",
+            "Knob budget rule",
+            "Secrets approach"
+          ],
+          "acceptance": [
+            "ADR recorded"
+          ]
+        },
+        {
+          "id": "S04-P06",
+          "title": "ADRs and authoritative AGENTS.md",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "0.5 session",
+          "goal": "Record every architecture decision; make AGENTS.md authoritative (master prompt §59).",
+          "tasks": [
+            "docs/DECISIONS.md entries",
+            "AGENTS.md update"
+          ],
+          "acceptance": [
+            "Decisions recorded"
+          ]
+        },
+        {
+          "id": "S13-P01",
+          "title": "IBKR connection decision (TWS API via IB Gateway)",
+          "status": "NOT STARTED",
+          "owner": "AI dev + Operator",
+          "estimate": "1 session",
+          "goal": "Confirm the broker path from research 10: US-listed only, stops resting at IBKR, weekly 2FA login.",
+          "tasks": [
+            "Verify the Canadian API restriction also applies to paper",
+            "Verify stops keep working with the Gateway shut down",
+            "Weekly login runbook",
+            "ADR recorded"
+          ],
+          "acceptance": [
+            "Broker ADR approved"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S05",
+      "name": "Data foundation",
+      "stage": "2",
+      "start": "2026-11-16",
+      "end": "2026-12-06",
+      "detail": "package",
+      "packages": [
+        {
+          "id": "S05-P01",
+          "title": "Buy and load the research history",
+          "status": "NOT STARTED",
+          "owner": "AI dev + Operator",
+          "estimate": "1 session",
+          "depends": [
+            "D6"
+          ],
+          "goal": "Survivorship-free daily history for US stocks, stored outside git.",
+          "tasks": [
+            "Operator buys the chosen data (D6)",
+            "Loader with checksums",
+            "Coverage report (delisted names included)"
+          ],
+          "acceptance": [
+            "Data loads; coverage report reviewed"
+          ]
+        },
+        {
+          "id": "S05-P02",
+          "title": "Security identity and the US-listed universe",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Map symbols to stable IDs; know which SI2601 names are tradable.",
+          "tasks": [
+            "Symbol to IBKR contract ID design",
+            "Flag Canadian-only names (D1)",
+            "Cross-listed handling"
+          ],
+          "acceptance": [
+            "Universe table with identity checks"
+          ]
+        },
+        {
+          "id": "S05-P03",
+          "title": "Exchange calendars and timestamps",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "0.5 session",
+          "goal": "Sessions, holidays, early closes; UTC storage with exchange time zone.",
+          "tasks": [
+            "Calendar library choice",
+            "Tests for holidays and early closes"
+          ],
+          "acceptance": [
+            "Calendar tests pass"
+          ]
+        },
+        {
+          "id": "S05-P04",
+          "title": "Corporate actions and survivorship checks",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Splits, dividends, symbol changes and delistings handled correctly.",
+          "tasks": [
+            "Adjusted vs raw prices",
+            "Known-answer tests on real splits"
+          ],
+          "acceptance": [
+            "Tests pass"
+          ]
+        },
+        {
+          "id": "S05-P05",
+          "title": "Daily-bar store and data quality gates",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Bad data blocks decisions (master prompt §45); reuse closed_bars and freshness from resources/.",
+          "tasks": [
+            "Store and query daily bars",
+            "Gates: stale, missing, duplicate, impossible prices",
+            "Tests"
+          ],
+          "acceptance": [
+            "Quality gates tested"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S06",
+      "name": "SI2601 contract and weekly archive",
+      "stage": "2",
+      "start": "2026-11-30",
+      "end": "2026-12-13",
+      "detail": "package",
+      "packages": [
+        {
+          "id": "S06-P01",
+          "title": "Candidate contract v1 and validation",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Machine-readable SI2601 candidates from the draft schema (research 09a).",
+          "tasks": [
+            "Finalize schema",
+            "Validator with tests (stale, duplicate, malformed)"
+          ],
+          "acceptance": [
+            "Contract validates real samples"
+          ]
+        },
+        {
+          "id": "S06-P02",
+          "title": "File-based ResearchProvider",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Velocity reads SI2601 runs without caring where they came from.",
+          "tasks": [
+            "Provider interface implementation",
+            "Stale and duplicate run handling",
+            "Tests"
+          ],
+          "acceptance": [
+            "Provider tests pass"
+          ]
+        },
+        {
+          "id": "S06-P03",
+          "title": "Weekly archive of SI2601 outputs (start the evidence clock)",
+          "status": "NOT STARTED",
+          "owner": "AI dev + Operator",
+          "estimate": "1 session",
+          "depends": [
+            "D13"
+          ],
+          "goal": "Every weekly SI2601 output saved with its timestamp; this is SI2601's track record.",
+          "tasks": [
+            "Archive format and location",
+            "Stock Bro JSON saved next to each PDF (D13)",
+            "Weekly check that a new run arrived"
+          ],
+          "acceptance": [
+            "First archived run recorded"
+          ]
+        },
+        {
+          "id": "S06-P04",
+          "title": "Point-in-time reconstruction of past runs",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Use only research that existed at the time (no re-scoring the past).",
+          "tasks": [
+            "Rebuild past runs from archived files only",
+            "Document gaps"
+          ],
+          "acceptance": [
+            "History table with known-at dates"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S07",
+      "name": "Backtest engine",
+      "stage": "2",
+      "start": "2026-12-07",
+      "end": "2027-01-03",
+      "detail": "package",
+      "packages": [
+        {
+          "id": "S07-P01",
+          "title": "Event timeline and clock (no look-ahead)",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Daily decisions use only data known at the time.",
+          "tasks": [
+            "Simulation clock",
+            "Look-ahead tests"
+          ],
+          "acceptance": [
+            "Look-ahead tests pass"
+          ]
+        },
+        {
+          "id": "S07-P02",
+          "title": "Orders and fills",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Next-open, limit at a level, stop and trailing stop; partial-fill assumptions.",
+          "tasks": [
+            "Fill rules per order type",
+            "Known-answer tests"
+          ],
+          "acceptance": [
+            "Fill tests pass"
+          ]
+        },
+        {
+          "id": "S07-P03",
+          "title": "Realistic costs",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "IBKR per-share commission with minimums, spread, slippage, FX (research 10).",
+          "tasks": [
+            "Cost model per share and per order",
+            "Tests against IBKR's published schedule"
+          ],
+          "acceptance": [
+            "Cost tests pass"
+          ]
+        },
+        {
+          "id": "S07-P04",
+          "title": "Portfolio accounting",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Cash, positions and P&L in Decimal; matches a hand calculation.",
+          "tasks": [
+            "Accounting engine",
+            "Known-answer tests"
+          ],
+          "acceptance": [
+            "Accounting tests pass"
+          ]
+        },
+        {
+          "id": "S07-P05",
+          "title": "Backtest/live parity hooks",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "0.5 session",
+          "goal": "The same strategy code will run in shadow and paper (V1's replay-vs-live lesson).",
+          "tasks": [
+            "Shared engine entry points",
+            "Parity test design"
+          ],
+          "acceptance": [
+            "Parity design documented"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S08",
+      "name": "Edge test: does the Orchestrator's logic beat simple controls?",
+      "stage": "3",
+      "start": "2027-01-04",
+      "end": "2027-01-24",
+      "detail": "package",
+      "packages": [
+        {
+          "id": "S08-P01",
+          "title": "Baselines and controls",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Buy at next open, hold to horizon, SPY and sector benchmarks: what everything must beat.",
+          "tasks": [
+            "Baseline runs",
+            "Baseline report"
+          ],
+          "acceptance": [
+            "Baselines measured net of costs"
+          ]
+        },
+        {
+          "id": "S08-P02",
+          "title": "Study VH-01: trend permission",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Does only buying stocks in an uptrend help? Pre-registered.",
+          "tasks": [
+            "Pre-register (hash)",
+            "Run on long history",
+            "Measure overlap with SI2601 picks"
+          ],
+          "acceptance": [
+            "Verdict: PASS / FAIL / INCONCLUSIVE"
+          ]
+        },
+        {
+          "id": "S08-P03",
+          "title": "Study VH-02: exit shape",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "ATR trailing stop + time limit vs fixed targets vs holding. Let winners run.",
+          "tasks": [
+            "Pre-register",
+            "Run",
+            "Report"
+          ],
+          "acceptance": [
+            "Verdict recorded"
+          ]
+        },
+        {
+          "id": "S08-P04",
+          "title": "Study VH-03: 'right level' entry vs buying at the next open",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Does waiting for a pullback level add value, counting the trades it never fills?",
+          "tasks": [
+            "Pre-register",
+            "Run (intention-to-treat)",
+            "Report"
+          ],
+          "acceptance": [
+            "Verdict recorded"
+          ]
+        },
+        {
+          "id": "S08-P05",
+          "title": "Study VH-04: market-condition risk filter",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Does a market filter cut drawdowns without hurting return?",
+          "tasks": [
+            "Pre-register",
+            "Run",
+            "Report"
+          ],
+          "acceptance": [
+            "Verdict recorded"
+          ]
+        },
+        {
+          "id": "S08-P06",
+          "title": "Study VH-05: does SI2601 pick better stocks? (start)",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "0.5 session",
+          "goal": "Start the slow measurement: SI2601 picks vs matched stocks with the rules held constant.",
+          "tasks": [
+            "Pre-register",
+            "Start the measurement in shadow"
+          ],
+          "acceptance": [
+            "Study registered and running"
+          ]
+        },
+        {
+          "id": "S08-P07",
+          "title": "Overfitting checks and the go/no-go report",
+          "status": "NOT STARTED",
+          "owner": "AI dev + Operator",
+          "estimate": "1 session",
+          "goal": "Deflated Sharpe, PBO, trial budget; a plain-English go/no-go for Gate D.",
+          "tasks": [
+            "Overfitting checks",
+            "Go/no-go report",
+            "Operator decision"
+          ],
+          "acceptance": [
+            "Gate D decision recorded"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S09",
+      "name": "Feature engine",
+      "stage": "4",
+      "start": "2027-01-18",
+      "end": "2027-01-31",
+      "detail": "epic",
+      "status": "NOT STARTED",
+      "goal": "Only the features the passing studies need, versioned and leak-tested.",
+      "packages": [
+        "Trend and price-structure features",
+        "Volatility / ATR features",
+        "Relative strength vs market and sector",
+        "Market regime features",
+        "SI2601 fields as features (archived only)",
+        "Feature versioning and leakage tests"
+      ]
+    },
+    {
+      "id": "S10",
+      "name": "Rule locking and model governance",
+      "stage": "4",
+      "start": "2027-01-25",
+      "end": "2027-02-14",
+      "detail": "epic",
+      "status": "NOT STARTED",
+      "goal": "Lock the rules that passed; ML stays parked unless it honestly beats them.",
+      "packages": [
+        "Lock passing rules with parameters",
+        "Model registry",
+        "Walk-forward gate (from resources/ml)",
+        "Calibration and ablation",
+        "Champion / challenger records"
+      ]
+    },
+    {
+      "id": "S11",
+      "name": "Orchestrator",
+      "stage": "4",
+      "start": "2027-02-08",
+      "end": "2027-02-21",
+      "detail": "epic",
+      "status": "NOT STARTED",
+      "goal": "Per SI2601 stock: NO TRADE / WATCH / BUY (level, size, stop, exit plan) / HOLD / TRIM / EXIT, every reason logged.",
+      "packages": [
+        "Decision types and interface",
+        "Buy-zone and stop logic",
+        "Exit plan (trail, time limit)",
+        "Earnings and event policy",
+        "Decision ledger with reasons for every NO TRADE",
+        "Orchestrator tests"
+      ]
+    },
+    {
+      "id": "S12",
+      "name": "Portfolio and independent risk",
+      "stage": "4",
+      "start": "2027-02-15",
+      "end": "2027-02-28",
+      "detail": "epic",
+      "status": "NOT STARTED",
+      "goal": "A risk engine that can veto anything; kill switch with explicit policies.",
+      "packages": [
+        "Position sizing",
+        "Position, sector and portfolio limits",
+        "Daily loss and drawdown controls",
+        "Stale data / stale research guards",
+        "Duplicate-order protection",
+        "Kill switch policies",
+        "All mandatory risk tests (master prompt §53)"
+      ]
+    },
+    {
+      "id": "S13",
+      "name": "IBKR adapter (paper)",
+      "stage": "5",
+      "start": "2027-02-22",
+      "end": "2027-03-14",
+      "detail": "epic",
+      "status": "NOT STARTED",
+      "goal": "Paper-only broker adapter: orders, fills, stops resting at IBKR, no duplicates.",
+      "packages": [
+        "Gateway connection and reconnect",
+        "Contract qualification",
+        "Market-data state (live / delayed / none)",
+        "Orders with order reference + pre-send log",
+        "Resting GTC stops + daily stop-presence check",
+        "Executions, commissions, Flex reports",
+        "Paper account tests"
+      ]
+    },
+    {
+      "id": "S14",
+      "name": "Reconciliation and recovery",
+      "stage": "5",
+      "start": "2027-03-08",
+      "end": "2027-03-21",
+      "detail": "epic",
+      "status": "NOT STARTED",
+      "goal": "Restart-safe: IBKR's view and Velocity's view always match; no leftovers.",
+      "packages": [
+        "Startup reconciliation before any order",
+        "Orphan and unknown order detection",
+        "Partial-fill and reject handling",
+        "Restart and disconnect drills"
+      ]
+    },
+    {
+      "id": "S15",
+      "name": "Operator dashboard",
+      "stage": "5",
+      "start": "2027-03-15",
+      "end": "2027-03-28",
+      "detail": "epic",
+      "status": "NOT STARTED",
+      "goal": "The V1 dashboard design rebuilt for stocks (research 12, resources/ui).",
+      "packages": [
+        "Hero bar: mode, broker, account, market, data, SI2601, risk",
+        "Portfolio and positions",
+        "Candidates and decision flow",
+        "Orders and fills",
+        "Daily summary"
+      ]
+    },
+    {
+      "id": "S16",
+      "name": "Shadow run (real data, no orders)",
+      "stage": "5",
+      "start": "2027-03-01",
+      "end": "2027-05-30",
+      "detail": "epic",
+      "status": "NOT STARTED",
+      "goal": "13 weeks of daily decisions on real SI2601 picks without sending orders.",
+      "packages": [
+        "Daily shadow runs",
+        "Weekly review with the operator",
+        "Parity checks vs backtest",
+        "Shadow report for Gate H"
+      ]
+    },
+    {
+      "id": "S17",
+      "name": "IBKR paper trading",
+      "stage": "5",
+      "start": "2027-03-22",
+      "end": "2027-05-30",
+      "detail": "epic",
+      "status": "NOT STARTED",
+      "goal": "The full order lifecycle in the paper account; operations, not profit.",
+      "packages": [
+        "Full lifecycle runs",
+        "Disconnect and restart drills",
+        "Commission truth vs model",
+        "Paper report for Gate I"
+      ]
+    },
+    {
+      "id": "S18",
+      "name": "Hardening and operations",
+      "stage": "5",
+      "start": "2027-03-29",
+      "end": "2027-05-09",
+      "detail": "epic",
+      "status": "NOT STARTED",
+      "goal": "Unattended macOS operation.",
+      "packages": [
+        "Runtime outside ~/Documents (macOS blocks background jobs there)",
+        "launchd service and auto-restart",
+        "Keychain secrets",
+        "Backups and log rotation",
+        "Disk and health monitoring",
+        "Weekly Sunday login runbook"
+      ]
+    },
+    {
+      "id": "S19",
+      "name": "Live-readiness review",
+      "stage": "6",
+      "start": "2027-05-31",
+      "end": "2027-06-06",
+      "detail": "epic",
+      "status": "NOT STARTED",
+      "goal": "All the evidence in one report so the operator can decide.",
+      "packages": [
+        "LIVE_READINESS_REPORT.md",
+        "Final risk envelope for approval"
+      ]
+    },
+    {
+      "id": "S20",
+      "name": "Limited live pilot",
+      "stage": "6",
+      "start": "2027-06-07",
+      "end": "2027-06-30",
+      "detail": "epic",
+      "status": "NOT STARTED",
+      "goal": "A small live pilot, only after Gate J and the operator's explicit written approval. Never starts automatically.",
+      "packages": [
+        "Operator approval with written risk limits",
+        "Pilot monitoring"
+      ],
+      "depends": [
+        "GATE-J",
+        "D17"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "GATE-A",
+      "title": "Gate A: discovery complete",
+      "due": "2026-11-01",
+      "stage": "1",
+      "status": "NOT STARTED",
+      "criteria": "V1 mapped, vault mapped, SI2601 archive audited, crypto assumptions identified."
+    },
+    {
+      "id": "GATE-B",
+      "title": "Gate B: architecture coherent",
+      "due": "2026-11-15",
+      "stage": "1",
+      "status": "NOT STARTED",
+      "criteria": "Requirements approved; architecture, interfaces and broker ADRs recorded."
+    },
+    {
+      "id": "GATE-C",
+      "title": "Gate C: backtest trustworthy",
+      "due": "2027-01-03",
+      "stage": "2",
+      "status": "NOT STARTED",
+      "criteria": "Known-answer tests pass; no look-ahead; realistic costs."
+    },
+    {
+      "id": "GATE-D",
+      "title": "Gate D: GO / NO-GO, does the logic beat simple controls?",
+      "due": "2027-01-24",
+      "stage": "3",
+      "status": "NOT STARTED",
+      "criteria": "Pre-registered studies beat their controls net of costs, after overfitting checks. If not: stop and rethink."
+    },
+    {
+      "id": "GATE-E",
+      "title": "Gate E: research contract validated",
+      "due": "2027-01-24",
+      "stage": "3",
+      "status": "NOT STARTED",
+      "criteria": "SI2601 contract validates archived runs; point-in-time rules hold."
+    },
+    {
+      "id": "GATE-F",
+      "title": "Gate F: risk tests pass",
+      "due": "2027-02-28",
+      "stage": "4",
+      "status": "NOT STARTED",
+      "criteria": "All mandatory risk tests pass; kill switch tested."
+    },
+    {
+      "id": "GATE-G",
+      "title": "Gate G: reconciliation tests pass",
+      "due": "2027-03-21",
+      "stage": "5",
+      "status": "NOT STARTED",
+      "criteria": "Restart, disconnect, partial-fill and unknown-order drills pass."
+    },
+    {
+      "id": "GATE-H",
+      "title": "Gate H: shadow complete",
+      "due": "2027-05-30",
+      "stage": "5",
+      "status": "NOT STARTED",
+      "criteria": "Shadow behaviour within pre-registered tolerance of the backtest."
+    },
+    {
+      "id": "GATE-I",
+      "title": "Gate I: paper validated",
+      "due": "2027-05-30",
+      "stage": "5",
+      "status": "NOT STARTED",
+      "criteria": "Full paper lifecycle with zero duplicate orders and zero lasting mismatches."
+    },
+    {
+      "id": "GATE-J",
+      "title": "Gate J: operator approves a live pilot",
+      "due": "2027-06-13",
+      "stage": "6",
+      "status": "NOT STARTED",
+      "criteria": "Explicit written approval with a risk envelope. Never automatic."
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "title": "Canadian-only SI2601 stocks: skip them or manual order tickets?",
+      "due": "2026-11-08",
+      "status": "NOT STARTED",
+      "blocks": "S05-P02, S06",
+      "detail": "IBKR Canada does not allow automated (API) orders for Canadian-listed stocks. Options: US listings only, manual tickets for TSX-only names, or exclude them (research 10 §3.1)."
+    },
+    {
+      "id": "D2",
+      "title": "Account set-up: cash or margin, base currency, taxable or registered",
+      "due": "2026-11-08",
+      "status": "NOT STARTED",
+      "blocks": "S03-P03",
+      "detail": "Cash account recommended for the first releases. Ask an accountant about the tax side (research 11 §7.6)."
+    },
+    {
+      "id": "D3",
+      "title": "Commit to a weekly 2-minute Sunday login for IBKR",
+      "due": "2027-02-22",
+      "status": "NOT STARTED",
+      "blocks": "S13, S17",
+      "detail": "IBKR requires a phone-2FA Gateway login about once a week, plus after any iMac restart; it cannot be automated. Velocity blocks new entries until the login is done."
+    },
+    {
+      "id": "D4",
+      "title": "IBKR paper account with API access and a second username for Velocity",
+      "due": "2027-02-22",
+      "status": "NOT STARTED",
+      "blocks": "S13",
+      "detail": "A separate username stops your own logins from disconnecting the bot."
+    },
+    {
+      "id": "D5",
+      "title": "Market-data subscription",
+      "due": "2027-02-22",
+      "status": "NOT STARTED",
+      "blocks": "S13, S16",
+      "detail": "About USD 0-14.50 a month (options in research 10 §12)."
+    },
+    {
+      "id": "D6",
+      "title": "Choose and buy the research data",
+      "due": "2026-11-16",
+      "status": "NOT STARTED",
+      "blocks": "S05-P01, S08",
+      "detail": "Survivorship-free daily history: Norgate (about USD 630 + CAD 630 a year, needs Windows) or Sharadar + EODHD (about USD 498 a year, Mac-friendly)."
+    },
+    {
+      "id": "D7",
+      "title": "FX policy",
+      "due": "2027-02-22",
+      "status": "NOT STARTED",
+      "blocks": "S17",
+      "detail": "Keep a USD balance and convert in blocks, or accept automatic conversion (about 3 bps)."
+    },
+    {
+      "id": "D8",
+      "title": "Commission plan: Fixed or Tiered",
+      "due": "2027-02-22",
+      "status": "NOT STARTED",
+      "blocks": "S17",
+      "detail": "Fixed is predictable (proposed for the pilot); Tiered is cheaper on small orders."
+    },
+    {
+      "id": "D9",
+      "title": "iMac policy: never sleep, restart after power loss, OS-update window, optional UPS",
+      "due": "2027-03-29",
+      "status": "NOT STARTED",
+      "blocks": "S18",
+      "detail": "Needed before unattended operation."
+    },
+    {
+      "id": "D10",
+      "title": "Paper account size equal to the planned live capital",
+      "due": "2027-02-22",
+      "status": "NOT STARTED",
+      "blocks": "S17",
+      "detail": "So sizing and minimum-commission effects in paper trading are realistic."
+    },
+    {
+      "id": "D11",
+      "title": "Authorize Google Drive for Claude",
+      "due": "2026-10-11",
+      "status": "NOT STARTED",
+      "blocks": "S00-P04, S02",
+      "detail": "In claude.ai connector settings. Needed to audit the SI2601 archive (Report Access, PDFs, Weekly Order)."
+    },
+    {
+      "id": "D12",
+      "title": "Confirm the old bot's standing rules do not apply to Velocity",
+      "due": "2026-10-11",
+      "status": "NOT STARTED",
+      "blocks": "S03",
+      "detail": "'Never shadow', automatic deploys and 'trade to learn' were V1 rules. Velocity follows shadow, then paper, then an approved live pilot."
+    },
+    {
+      "id": "D13",
+      "title": "Let Stock Bro save its JSON next to each PDF",
+      "due": "2026-10-11",
+      "status": "NOT STARTED",
+      "blocks": "S06-P03",
+      "detail": "Archive step only; scoring unchanged. Starts SI2601's evidence clock now."
+    },
+    {
+      "id": "D14",
+      "title": "Answer the SI2601 scoring questions",
+      "due": "2026-11-08",
+      "status": "NOT STARTED",
+      "blocks": "S02-P03, S06-P01",
+      "detail": "SF2601 out of 10 or 100? Which formula is canonical? Which S2602 version is current? Do one-off reports feed the list? Does Weekly Order record real trades?"
+    },
+    {
+      "id": "D15",
+      "title": "Does the old bot keep running on the iMac during the build?",
+      "due": "2026-10-18",
+      "status": "NOT STARTED",
+      "blocks": "S00-P01, S18",
+      "detail": "Affects iMac resources and where Velocity's runtime will live."
+    },
+    {
+      "id": "D16",
+      "title": "Make this Trello board private",
+      "due": "2026-10-11",
+      "status": "NOT STARTED",
+      "blocks": "-",
+      "detail": "The board is public: anyone with the link can see it. Board menu, Visibility, Private."
+    },
+    {
+      "id": "D17",
+      "title": "Approve (or not) a small live pilot with written risk limits",
+      "due": "2027-06-13",
+      "status": "NOT STARTED",
+      "blocks": "S20",
+      "detail": "Gate J. Nothing goes live without this."
+    }
+  ]
+}

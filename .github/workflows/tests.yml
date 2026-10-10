@@ -30,3 +30,19 @@ jobs:
       - name: Test
         working-directory: resources
         run: python -m pytest tests -q
+
+  planning:
+    name: planning backlog and Trello sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: python -m pip install pytest
+      - name: Validate the backlog and dashboard
+        run: python scripts/trello_sync.py --check
+      - name: Test
+        run: python -m pytest tests -q

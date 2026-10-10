@@ -6,7 +6,7 @@
 
 ## Read first, every session
 1. `START_HERE.md` → `PRODUCT.md` → `docs/instructions/velocity_v2_master_prompt_v3.txt` (the governing instruction; it wins on conflicts).
-2. `PROJECT_STATE.json`, `SESSION_HANDOFF.md`, `SPRINT_DASHBOARD.md` once they exist (Sprint 0 creates them). Until then: `docs/instructions/velocity_project_state.json`, `docs/instructions/velocity_sprint_workplan.md`, `docs/instructions/velocity_sprint_dashboard.csv`.
+2. `SESSION_HANDOFF.md`, `PROJECT_STATE.json` and `SPRINT_DASHBOARD.md`. The dashboard is generated from `planning/backlog.json`, the plan's single source of truth. Then run `.venv/bin/python scripts/trello_sync.py --report` to see what the operator added or changed on the Trello board.
 3. `docs/research/V1_RESEARCH_2026-10-04/00_README.md`, then only the appendix relevant to the package.
 4. `resources/README.md` before writing new code: proven, tested modules (286 tests, v0.1.2) may already exist.
 
@@ -55,19 +55,33 @@
      - A clock-based macOS LaunchAgent was tried and removed (2026-10-10): macOS privacy protection blocks background jobs from reading `~/Documents` unless they are granted disk access.
   3. **End every work session** with a commit, so nothing lives only on disk.
 - **Tags at milestones** (master prompt §57): `v0.1-discovery`, `v0.2-forensic-audit`, `v0.3-architecture`, `v0.4-data`, `v0.5-backtest`, `v0.6-models`, `v0.7-si2601`, `v0.8-shadow`, `v0.9-paper`, `v1.0-live-ready`. Push tags with `git push origin <tag>`.
-- **CI:** `.github/workflows/tests.yml` runs the `resources/` tests on Python 3.11 and 3.12 for every push. Add each new test suite to CI when it is created.
+- **CI:** `.github/workflows/tests.yml` runs the `resources/` tests on Python 3.11 and 3.12, plus the planning checks and `tests/`, on every push. Add each new test suite to CI when it is created.
 - **Never commit:**
   - secrets (`.env`, keys, IBKR usernames or account numbers);
   - licensed market data (`/data/`);
   - runtime logs, state or ledgers.
   The `.gitignore` enforces most of this; check `git status` before committing.
 
+## Planning and the Trello board
+- **`planning/backlog.json` is the plan:** sprints, packages, tasks, acceptance criteria, gates and the operator's decisions.
+  - `SPRINT_DASHBOARD.md` is generated from it (`python scripts/trello_sync.py --dashboard`). CI fails when the dashboard is stale or the backlog is invalid (`--check`).
+- **The Trello board is a one-way view:** https://trello.com/b/tDdOy0Ng/velocity-bot.
+  - Every push to `main` runs `.github/workflows/trello-sync.yml`, which makes the board match the backlog.
+  - It needs the repo secrets `TRELLO_KEY` and `TRELLO_TOKEN`, and skips without them.
+  - Managed cards carry a `velocity-id:` line. The operator's own cards are never touched.
+- **The operator's channel back:**
+  - ideas go in the Inbox list;
+  - decisions are answered by commenting on the decision card.
+  Sessions read both with `--report` and record accepted items in the backlog.
+  - A decision answer is recorded only in the operator's own words.
+- **End every session** by updating the backlog. The `velocity-board-keeper` agent does this. Never write to Trello from a local session unless asked, and never print or commit Trello credentials.
+
 ## V1 is evidence, not code to run
 - V1 (`~/Documents/kucoin_bot_project`, the iMac runtime, `~/kucoin-runtime-mirror`, the Obsidian vault "VELOCITY BOT") is a **live trading system owned by another workstream**. Read only. Never edit, run, ssh, deploy, or copy secrets from it.
 - Reuse V1 code only through `resources/` (copied, decoupled, tested, provenance recorded).
 
 ## The agent team (`.claude/agents/`)
-`velocity-researcher` · `velocity-designer` · `velocity-thinker` · `velocity-pm` · `velocity-reviewer` · `velocity-extractor`.
+`velocity-researcher` · `velocity-designer` · `velocity-thinker` · `velocity-pm` · `velocity-reviewer` · `velocity-extractor` · `velocity-board-keeper` (keeps the backlog and the board current).
 
 Use them on demand inside a session. Run at most **two agents in parallel**: larger waves exhausted the account's usage limits on 2026-10-04.
 

@@ -1,0 +1,843 @@
+#!/usr/bin/env python3
+"""Mirror planning/backlog.json onto the Velocity Trello board.
+
+The repo is the single source of truth; the board is a view of it. A sync
+creates missing lists, labels and cards, corrects cards that drifted, and
+archives (never deletes) managed cards whose ID left the backlog. A card is
+"managed" when its description ends with a ``velocity-id:`` line. Cards without
+one, such as the operator's ideas in the Inbox list, are never touched.
+
+    python scripts/trello_sync.py --check       validate the backlog and dashboard (no network)
+    python scripts/trello_sync.py --dashboard   regenerate SPRINT_DASHBOARD.md
+    python scripts/trello_sync.py --dry-run     show what a sync would change (writes nothing)
+    python scripts/trello_sync.py --apply       sync the board
+    python scripts/trello_sync.py --report      read-only: Inbox ideas, comments, moved cards
+
+Credentials: TRELLO_KEY and TRELLO_TOKEN from the environment, or from the
+macOS Keychain items ``velocity-trello-key`` / ``velocity-trello-token``. They
+are sent only in the Authorization header and never printed. Without them,
+--dry-run and --report read the board's public JSON (while the board is public).
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import ssl
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+ROOT = Path(__file__).resolve().parent.parent
+BACKLOG_PATH = ROOT / "planning" / "backlog.json"
+DASHBOARD_PATH = ROOT / "SPRINT_DASHBOARD.md"
+BOARD_ID = "tDdOy0Ng"
+BOARD_URL = "https://trello.com/b/tDdOy0Ng/velocity-bot"
+API = "https://api.trello.com/1"
+SCHEMA = "velocity.backlog.v1"
+
+STATUSES = ("NOT STARTED", "IN PROGRESS", "REVIEW", "BLOCKED", "DONE", "DEFERRED")
+
+INBOX = "Inbox (your ideas)"
+DECISIONS = "Your decisions"
+GATES = "Gates"
+BACKLOG = "Backlog"
+THIS_SPRINT = "This sprint"
+IN_PROGRESS = "In progress"
+REVIEW = "Review"
+BLOCKED = "Blocked"
+DONE = "Done"
+LIST_ORDER = (INBOX, DECISIONS, GATES, BACKLOG, THIS_SPRINT, IN_PROGRESS, REVIEW, BLOCKED, DONE)
+
+STAGE_COLORS = {"1": "green", "2": "yellow", "3": "orange", "4": "red", "5": "purple", "6": "blue"}
+LABEL_GATE = ("Gate", "black")
+LABEL_DECISION = ("Your decision", "pink")
+LABEL_EPIC = ("Sprint epic", "sky")
+LABEL_NEEDS_YOU = ("Needs you", "lime")
+
+CHECKLIST_TASKS = "Tasks"
+CHECKLIST_ACCEPTANCE = "Acceptance criteria"
+CHECKLIST_PACKAGES = "Packages (split into cards when the sprint starts)"
+MANAGED_CHECKLISTS = frozenset({CHECKLIST_TASKS, CHECKLIST_ACCEPTANCE, CHECKLIST_PACKAGES})
+
+ID_LINE = re.compile(r"^velocity-id:\s*([A-Za-z0-9-]+)\s*$", re.MULTILINE)
+DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+FOOTER = (
+    "---\n"
+    "*Managed from `planning/backlog.json` in the Velocity repo. The title, description, "
+    "list and checklists are reset on every sync; comments are kept. To change the plan, "
+    "tell your AI session or edit the backlog.*"
+)
+MAX_TEXT = 16384
+
+
+class TrelloError(RuntimeError):
+    """A Trello request failed. Messages never contain credentials."""
+
+
+# --------------------------------------------------------------------------- backlog
+
+
+def load_backlog(path: Path = BACKLOG_PATH) -> dict[str, Any]:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def item(entry: Any) -> tuple[str, bool]:
+    """A checklist entry is a string (open) or {"t": text, "done": bool}."""
+    if isinstance(entry, dict):
+        return str(entry.get("t", "")), bool(entry.get("done", False))
+    return str(entry), False
+
+
+def all_ids(backlog: dict[str, Any]) -> list[str]:
+    ids: list[str] = []
+    for sprint in backlog.get("sprints", []):
+        ids.append(sprint.get("id", ""))
+        for pkg in sprint.get("packages", []):
+            if isinstance(pkg, dict):
+                ids.append(pkg.get("id", ""))
+    ids += [g.get("id", "") for g in backlog.get("gates", [])]
+    ids += [d.get("id", "") for d in backlog.get("decisions", [])]
+    return ids
+
+
+def validate(backlog: dict[str, Any]) -> list[str]:
+    """Return every problem found; an empty list means the backlog is valid."""
+    errors: list[str] = []
+    if backlog.get("schema") != SCHEMA:
+        errors.append(f"schema must be {SCHEMA!r}")
+    for key in ("updated", "kickoff"):
+        if not DATE.match(str(backlog.get(key, ""))):
+            errors.append(f"{key} must be YYYY-MM-DD")
+    ids = all_ids(backlog)
+    known = set(ids)
+    for dup in sorted({i for i in ids if ids.count(i) > 1}):
+        errors.append(f"duplicate id {dup!r}")
+    if "" in known:
+        errors.append("an entry has no id")
+    stages = backlog.get("stages", {})
+    sprint_ids = {s.get("id") for s in backlog.get("sprints", [])}
+    for current in backlog.get("current_sprints", []):
+        if current not in sprint_ids:
+            errors.append(f"current_sprints names unknown sprint {current!r}")
+
+    def check_dates(owner: str, entry: dict[str, Any], *keys: str) -> None:
+        for key in keys:
+            value = str(entry.get(key, ""))
+            if not DATE.match(value):
+                errors.append(f"{owner}: {key} must be YYYY-MM-DD, got {value!r}")
+                continue
+            try:
+                dt.date.fromisoformat(value)
+            except ValueError:
+                errors.append(f"{owner}: {key} is not a real date: {value!r}")
+
+    def check_status(owner: str, entry: dict[str, Any]) -> None:
+        status = entry.get("status")
+        if status not in STATUSES:
+            errors.append(f"{owner}: status {status!r} is not one of {', '.join(STATUSES)}")
+        if status == "BLOCKED" and not entry.get("blocked_reason"):
+            errors.append(f"{owner}: BLOCKED needs a blocked_reason")
+
+    def check_checklist(owner: str, name: str, entries: Any) -> None:
+        if not isinstance(entries, list) or not entries:
+            errors.append(f"{owner}: {name} must be a non-empty list")
+            return
+        texts = [item(e)[0].strip() for e in entries]
+        if any(not t for t in texts):
+            errors.append(f"{owner}: {name} has an empty entry")
+        for dup in sorted({t for t in texts if texts.count(t) > 1}):
+            errors.append(f"{owner}: {name} repeats {dup!r}")
+        for text in texts:
+            if len(text) > MAX_TEXT:
+                errors.append(f"{owner}: {name} entry is too long")
+
+    def check_depends(owner: str, entry: dict[str, Any]) -> None:
+        for dep in entry.get("depends", []):
+            if dep not in known:
+                errors.append(f"{owner}: depends on unknown id {dep!r}")
+
+    for sprint in backlog.get("sprints", []):
+        sid = sprint.get("id", "?")
+        check_dates(sid, sprint, "start", "end")
+        if str(sprint.get("start", "")) > str(sprint.get("end", "")):
+            errors.append(f"{sid}: start is after end")
+        if str(sprint.get("stage")) not in stages:
+            errors.append(f"{sid}: unknown stage {sprint.get('stage')!r}")
+        check_depends(sid, sprint)
+        detail = sprint.get("detail")
+        if detail == "package":
+            for pkg in sprint.get("packages", []):
+                if not isinstance(pkg, dict):
+                    errors.append(f"{sid}: package entries must be objects")
+                    continue
+                pid = pkg.get("id", "?")
+                for key in ("title", "goal", "owner", "estimate"):
+                    if not pkg.get(key):
+                        errors.append(f"{pid}: missing {key}")
+                check_status(pid, pkg)
+                check_depends(pid, pkg)
+                check_checklist(pid, "tasks", pkg.get("tasks"))
+                check_checklist(pid, "acceptance", pkg.get("acceptance"))
+        elif detail == "epic":
+            check_status(sid, sprint)
+            if not sprint.get("goal"):
+                errors.append(f"{sid}: missing goal")
+            entries = sprint.get("packages")
+            if isinstance(entries, list) and any(not isinstance(p, str) for p in entries):
+                errors.append(f"{sid}: epic packages must be plain strings")
+            check_checklist(sid, "packages", entries)
+        else:
+            errors.append(f"{sid}: detail must be 'package' or 'epic'")
+    for gate in backlog.get("gates", []):
+        gid = gate.get("id", "?")
+        check_dates(gid, gate, "due")
+        check_status(gid, gate)
+        if str(gate.get("stage")) not in stages:
+            errors.append(f"{gid}: unknown stage {gate.get('stage')!r}")
+        for key in ("title", "criteria"):
+            if not gate.get(key):
+                errors.append(f"{gid}: missing {key}")
+    for decision in backlog.get("decisions", []):
+        did = decision.get("id", "?")
+        check_dates(did, decision, "due")
+        check_status(did, decision)
+        for key in ("title", "detail"):
+            if not decision.get(key):
+                errors.append(f"{did}: missing {key}")
+        if decision.get("status") == "DONE" and not decision.get("answer"):
+            errors.append(f"{did}: a DONE decision needs the operator's answer")
+    return errors
+
+
+# --------------------------------------------------------------------------- desired board
+
+
+@dataclass
+class Card:
+    key: str
+    name: str
+    list_name: str
+    desc: str
+    labels: list[str]
+    due: str
+    due_complete: bool
+    checklists: dict[str, list[tuple[str, bool]]] = field(default_factory=dict)
+    pos: float = 0.0
+
+
+@dataclass
+class Desired:
+    labels: list[tuple[str, str]]
+    cards: list[Card]
+
+
+def stage_label(backlog: dict[str, Any], stage: str) -> str:
+    return f"Stage {backlog['stages'][str(stage)]}"
+
+
+def due_iso(day: str) -> str:
+    """Noon UTC shows the same calendar day in every North American time zone."""
+    return f"{day}T12:00:00.000Z"
+
+
+def package_list(status: str, current: bool) -> str:
+    if status == "DONE":
+        return DONE
+    if status == "BLOCKED":
+        return BLOCKED
+    if status == "REVIEW":
+        return REVIEW
+    if status == "IN PROGRESS":
+        return IN_PROGRESS
+    return THIS_SPRINT if current and status == "NOT STARTED" else BACKLOG
+
+
+def with_footer(body: str, key: str) -> str:
+    return f"{body.strip()}\n\n{FOOTER}\n\nvelocity-id: {key}"
+
+
+def facts(rows: list[tuple[str, str]]) -> str:
+    return "\n".join(f"- **{label}:** {value}" for label, value in rows if value)
+
+
+def desired_board(backlog: dict[str, Any]) -> Desired:
+    stage_names = [(stage_label(backlog, s), STAGE_COLORS.get(s, "green")) for s in sorted(backlog["stages"])]
+    labels = stage_names + [LABEL_GATE, LABEL_DECISION, LABEL_EPIC, LABEL_NEEDS_YOU]
+    current = set(backlog.get("current_sprints", []))
+    cards: list[Card] = []
+
+    decisions = sorted(backlog.get("decisions", []), key=lambda d: (d["due"], int(re.sub(r"\D", "", d["id"]) or 0)))
+    for d in decisions:
+        body = f"{d['detail']}\n\n" + facts([
+            ("Decide by", d["due"]),
+            ("Blocks", d.get("blocks", "")),
+            ("Status", d["status"]),
+            ("Your answer", d.get("answer", "")),
+        ])
+        body += "\n\n**How to answer:** write a comment on this card, or tell your AI session. The next session records your answer in the repo and moves this card to Done."
+        cards.append(Card(
+            key=d["id"], name=f"{d['id']} · {d['title']}",
+            list_name=DONE if d["status"] == "DONE" else DECISIONS,
+            desc=with_footer(body, d["id"]), labels=[LABEL_DECISION[0]],
+            due=due_iso(d["due"]), due_complete=d["status"] == "DONE",
+        ))
+
+    for g in backlog.get("gates", []):
+        body = f"**Pass criteria:** {g['criteria']}\n\n" + facts([
+            ("Due", g["due"]), ("Stage", backlog["stages"][str(g["stage"])]), ("Status", g["status"]),
+        ])
+        cards.append(Card(
+            key=g["id"], name=g["title"], list_name=DONE if g["status"] == "DONE" else GATES,
+            desc=with_footer(body, g["id"]), labels=[stage_label(backlog, g["stage"]), LABEL_GATE[0]],
+            due=due_iso(g["due"]), due_complete=g["status"] == "DONE",
+        ))
+
+    for s in backlog["sprints"]:
+        sprint_line = f"{s['id']} · {s['name']} ({s['start']} → {s['end']})"
+        stage = stage_label(backlog, s["stage"])
+        if s["detail"] == "epic":
+            body = f"**Goal:** {s['goal']}\n\n" + facts([
+                ("Sprint", sprint_line), ("Stage", backlog["stages"][str(s["stage"])]),
+                ("Status", s["status"]), ("Depends on", ", ".join(s.get("depends", []))),
+                ("Blocked because", s.get("blocked_reason", "")),
+            ])
+            body += "\n\nThis sprint is planned at epic level. Its packages become their own cards when the sprint is next up."
+            done = s["status"] == "DONE"
+            cards.append(Card(
+                key=s["id"], name=f"{s['id']} · {s['name']} (sprint)",
+                list_name=package_list(s["status"], s["id"] in current),
+                desc=with_footer(body, s["id"]), labels=[stage, LABEL_EPIC[0]],
+                due=due_iso(s["end"]), due_complete=done,
+                checklists={CHECKLIST_PACKAGES: [(p, done) for p in s["packages"]]},
+            ))
+            continue
+        for p in s["packages"]:
+            body = f"**Goal:** {p['goal']}\n\n" + facts([
+                ("Sprint", sprint_line), ("Stage", backlog["stages"][str(s["stage"])]),
+                ("Owner", p["owner"]), ("Estimate", p["estimate"]), ("Status", p["status"]),
+                ("Depends on", ", ".join(p.get("depends", []))),
+                ("Blocked because", p.get("blocked_reason", "")),
+            ])
+            done = p["status"] == "DONE"
+            card_labels = [stage] + ([LABEL_NEEDS_YOU[0]] if "operator" in p["owner"].lower() else [])
+            cards.append(Card(
+                key=p["id"], name=f"{p['id']} · {p['title']}",
+                list_name=package_list(p["status"], s["id"] in current),
+                desc=with_footer(body, p["id"]), labels=card_labels,
+                due=due_iso(s["end"]), due_complete=done,
+                checklists={
+                    CHECKLIST_TASKS: [item(t) for t in p["tasks"]],
+                    CHECKLIST_ACCEPTANCE: [(a, done) for a in p["acceptance"]],
+                },
+            ))
+
+    for index, card in enumerate(cards):
+        card.pos = float((index + 1) * 1024)
+    return Desired(labels=labels, cards=cards)
+
+
+# --------------------------------------------------------------------------- Trello access
+
+
+Opener = Callable[..., Any]
+
+
+def ssl_context() -> ssl.SSLContext:
+    """Verified TLS. python.org builds for macOS ship without CA certificates, so fall
+    back to certifi or the system bundle instead of failing (never to unverified TLS)."""
+    try:
+        import certifi  # type: ignore[import-not-found]
+
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        pass
+    paths = ssl.get_default_verify_paths()
+    if not (paths.cafile or paths.capath) and Path("/etc/ssl/cert.pem").exists():
+        return ssl.create_default_context(cafile="/etc/ssl/cert.pem")
+    return ssl.create_default_context()
+
+
+def urlopen(req: urllib.request.Request, timeout: float = 30) -> Any:
+    return urllib.request.urlopen(req, timeout=timeout, context=ssl_context())
+
+
+class TrelloClient:
+    """Minimal Trello REST client: JSON in and out, throttled, credentials in a header."""
+
+    def __init__(self, key: str, token: str, *, base: str = API, min_interval: float = 0.11,
+                 opener: Opener = urlopen, sleep: Callable[[float], None] = time.sleep) -> None:
+        self._auth = f'OAuth oauth_consumer_key="{key}", oauth_token="{token}"'
+        self._base = base
+        self._min_interval = min_interval
+        self._opener = opener
+        self._sleep = sleep
+        self._last = 0.0
+        self.calls = 0
+
+    def __repr__(self) -> str:
+        return "TrelloClient(<credentials hidden>)"
+
+    def request(self, method: str, path: str, params: dict[str, Any] | None = None,
+                body: dict[str, Any] | None = None) -> Any:
+        url = self._base + path + ("?" + urllib.parse.urlencode(params) if params else "")
+        data = json.dumps(body).encode("utf-8") if body is not None else None
+        headers = {"Authorization": self._auth, "Accept": "application/json"}
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        for attempt in range(6):
+            wait = self._min_interval - (time.monotonic() - self._last)
+            if wait > 0:
+                self._sleep(wait)
+            self._last = time.monotonic()
+            self.calls += 1
+            req = urllib.request.Request(url, data=data, method=method, headers=headers)
+            try:
+                with self._opener(req, timeout=30) as resp:
+                    raw = resp.read()
+                return json.loads(raw) if raw else None
+            except urllib.error.HTTPError as exc:
+                # 429 means the request was not processed, so any method may retry.
+                retry = exc.code == 429 or (method == "GET" and exc.code >= 500)
+                if retry and attempt < 5:
+                    self._sleep(2.0 ** (attempt + 1))
+                    continue
+                detail = exc.read()[:300].decode("utf-8", "replace") if hasattr(exc, "read") else ""
+                raise TrelloError(f"{method} {path} failed with HTTP {exc.code}: {detail}") from None
+            except urllib.error.URLError as exc:
+                if method == "GET" and attempt < 5:
+                    self._sleep(2.0 ** (attempt + 1))
+                    continue
+                raise TrelloError(f"{method} {path} failed: {exc.reason}") from None
+        raise TrelloError(f"{method} {path} failed after retries")
+
+    def get(self, path: str, **params: Any) -> Any:
+        return self.request("GET", path, params or None)
+
+    def post(self, path: str, body: dict[str, Any]) -> Any:
+        return self.request("POST", path, None, body)
+
+    def put(self, path: str, body: dict[str, Any]) -> Any:
+        return self.request("PUT", path, None, body)
+
+    def delete(self, path: str) -> Any:
+        return self.request("DELETE", path)
+
+
+def keychain(service: str) -> str:
+    if sys.platform != "darwin":
+        return ""
+    try:
+        out = subprocess.run(["security", "find-generic-password", "-s", service, "-w"],
+                             capture_output=True, text=True, timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return out.stdout.strip() if out.returncode == 0 else ""
+
+
+def credentials() -> tuple[str, str] | None:
+    key = os.environ.get("TRELLO_KEY", "").strip() or keychain("velocity-trello-key")
+    token = os.environ.get("TRELLO_TOKEN", "").strip() or keychain("velocity-trello-token")
+    return (key, token) if key and token else None
+
+
+@dataclass
+class Board:
+    id: str
+    lists: dict[str, dict[str, Any]]
+    labels: list[dict[str, Any]]
+    cards: list[dict[str, Any]]
+    checklists: dict[str, list[dict[str, Any]]]
+    comments: list[dict[str, Any]] = field(default_factory=list)
+
+    @classmethod
+    def build(cls, board_id: str, lists: list[dict[str, Any]], labels: list[dict[str, Any]],
+              cards: list[dict[str, Any]], checklists: list[dict[str, Any]],
+              actions: list[dict[str, Any]] | None = None) -> "Board":
+        by_name: dict[str, dict[str, Any]] = {}
+        for lst in sorted((x for x in lists if not x.get("closed")), key=lambda x: x.get("pos", 0)):
+            by_name.setdefault(lst["name"], lst)
+        by_card: dict[str, list[dict[str, Any]]] = {}
+        for checklist in checklists:
+            by_card.setdefault(checklist["idCard"], []).append(checklist)
+        comments = [a for a in (actions or []) if a.get("type") == "commentCard"]
+        return cls(board_id, by_name, list(labels), list(cards), by_card, comments)
+
+    @classmethod
+    def from_api(cls, client: TrelloClient, board_id: str, *, with_comments: bool = False) -> "Board":
+        info = client.get(f"/boards/{board_id}", fields="name,url")
+        full_id = info["id"]
+        actions = None
+        if with_comments:
+            actions = client.get(f"/boards/{full_id}/actions", filter="commentCard", limit=100)
+        return cls.build(
+            full_id,
+            client.get(f"/boards/{full_id}/lists", filter="open", fields="name,pos,closed"),
+            client.get(f"/boards/{full_id}/labels", fields="name,color", limit=1000),
+            client.get(f"/boards/{full_id}/cards/all",
+                       fields="name,desc,idList,idLabels,due,dueComplete,closed,pos,shortUrl,dateLastActivity"),
+            client.get(f"/boards/{full_id}/checklists", fields="name,idCard,pos",
+                       checkItems="all", checkItem_fields="name,state,pos"),
+            actions,
+        )
+
+    @classmethod
+    def from_export(cls, data: dict[str, Any]) -> "Board":
+        return cls.build(data["id"], data.get("lists", []), data.get("labels", []),
+                         data.get("cards", []), data.get("checklists", []), data.get("actions", []))
+
+    def managed(self) -> dict[str, list[dict[str, Any]]]:
+        found: dict[str, list[dict[str, Any]]] = {}
+        for card in self.cards:
+            match = ID_LINE.search(card.get("desc") or "")
+            if match:
+                found.setdefault(match.group(1), []).append(card)
+        return found
+
+
+def read_public(board_id: str, opener: Opener = urlopen) -> Board:
+    try:
+        with opener(urllib.request.Request(f"https://trello.com/b/{board_id}.json"), timeout=30) as resp:
+            return Board.from_export(json.loads(resp.read()))
+    except (urllib.error.URLError, ValueError, KeyError) as exc:
+        raise TrelloError(f"cannot read the public board ({exc}); it may be private, so set the credentials") from None
+
+
+# --------------------------------------------------------------------------- sync
+
+
+class Writer:
+    """Routes board writes to Trello, or only records them in a dry run."""
+
+    def __init__(self, client: TrelloClient | None, dry_run: bool) -> None:
+        self.client = client
+        self.dry_run = dry_run
+        self.log: list[str] = []
+        self._fake = 0
+
+    def write(self, note: str, method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+        self.log.append(note)
+        if self.dry_run or self.client is None:
+            self._fake += 1
+            return {"id": f"dry-run-{self._fake}"}
+        return self.client.request(method, path, None, body) or {}
+
+
+def same_time(left: str | None, right: str | None) -> bool:
+    if not left or not right:
+        return left == right
+    parse = lambda value: dt.datetime.fromisoformat(value.replace("Z", "+00:00"))  # noqa: E731
+    return parse(left) == parse(right)
+
+
+def ensure_lists(board: Board, w: Writer) -> dict[str, str]:
+    ids = {name: lst["id"] for name, lst in board.lists.items()}
+    for name in LIST_ORDER:
+        if name not in ids:
+            ids[name] = w.write(f"create list '{name}'", "POST", "/lists",
+                                {"name": name, "idBoard": board.id, "pos": "bottom"})["id"]
+    return ids
+
+
+def ensure_labels(board: Board, desired: Desired, w: Writer) -> dict[str, str]:
+    ids: dict[str, str] = {}
+    labels = [dict(lbl) for lbl in board.labels]
+    for name, color in desired.labels:
+        existing = next((lbl for lbl in labels if lbl.get("name") == name), None)
+        if existing is not None:
+            if existing.get("color") != color:
+                w.write(f"recolor label '{name}' to {color}", "PUT", f"/labels/{existing['id']}", {"color": color})
+            ids[name] = existing["id"]
+            continue
+        spare = next((lbl for lbl in labels if not lbl.get("name") and lbl.get("color") == color), None)
+        if spare is not None:
+            w.write(f"name the {color} label '{name}'", "PUT", f"/labels/{spare['id']}", {"name": name})
+            spare["name"] = name
+            ids[name] = spare["id"]
+            continue
+        ids[name] = w.write(f"create label '{name}' ({color})", "POST", "/labels",
+                            {"name": name, "color": color, "idBoard": board.id})["id"]
+    return ids
+
+
+def sync_checklists(card: Card, card_id: str, existing: list[dict[str, Any]], w: Writer) -> None:
+    by_name: dict[str, dict[str, Any]] = {}
+    for checklist in existing:
+        by_name.setdefault(checklist["name"], checklist)
+    for name, entries in card.checklists.items():
+        current = by_name.get(name)
+        if current is None:
+            checklist_id = w.write(f"{card.key}: add checklist '{name}'", "POST", "/checklists",
+                                   {"idCard": card_id, "name": name, "pos": "bottom"})["id"]
+            for j, (text, checked) in enumerate(entries):
+                w.write(f"{card.key}: add item '{text}'", "POST", f"/checklists/{checklist_id}/checkItems",
+                        {"name": text, "checked": checked, "pos": float((j + 1) * 1024)})
+            continue
+        items: dict[str, dict[str, Any]] = {}
+        for entry in current.get("checkItems", []):
+            if entry["name"] in items:
+                w.write(f"{card.key}: remove repeated item '{entry['name']}'", "DELETE",
+                        f"/checklists/{current['id']}/checkItems/{entry['id']}")
+            else:
+                items[entry["name"]] = entry
+        wanted = {text for text, _ in entries}
+        for text, entry in items.items():
+            if text not in wanted:
+                w.write(f"{card.key}: remove item '{text}'", "DELETE",
+                        f"/checklists/{current['id']}/checkItems/{entry['id']}")
+        for j, (text, checked) in enumerate(entries):
+            pos = float((j + 1) * 1024)
+            entry = items.get(text)
+            if entry is None:
+                w.write(f"{card.key}: add item '{text}'", "POST", f"/checklists/{current['id']}/checkItems",
+                        {"name": text, "checked": checked, "pos": pos})
+                continue
+            change: dict[str, Any] = {}
+            state = "complete" if checked else "incomplete"
+            if entry.get("state") != state:
+                change["state"] = state
+            if float(entry.get("pos", 0)) != pos:
+                change["pos"] = pos
+            if change:
+                what = "tick" if change.get("state") == "complete" else "untick" if "state" in change else "reorder"
+                w.write(f"{card.key}: {what} '{text}'", "PUT", f"/cards/{card_id}/checkItem/{entry['id']}", change)
+
+
+def sync(board: Board, desired: Desired, w: Writer, client: TrelloClient | None = None) -> list[str]:
+    """Make the board match the backlog. Returns the change log (empty when already in sync)."""
+    list_ids = ensure_lists(board, w)
+    label_ids = ensure_labels(board, desired, w)
+    managed = board.managed()
+    wanted = {card.key for card in desired.cards}
+
+    for card in desired.cards:
+        fields = {
+            "name": card.name, "desc": card.desc, "idList": list_ids[card.list_name],
+            "idLabels": ",".join(label_ids[name] for name in card.labels),
+            "due": card.due, "dueComplete": card.due_complete, "pos": card.pos,
+        }
+        matches = sorted(managed.get(card.key, []), key=lambda c: (bool(c.get("closed")), c.get("id", "")))
+        if not matches:
+            created = w.write(f"create card '{card.name}' in '{card.list_name}'", "POST", "/cards", fields)
+            sync_checklists(card, created["id"], [], w)
+            continue
+        current, extras = matches[0], matches[1:]
+        for extra in extras:
+            if not extra.get("closed"):
+                w.write(f"{card.key}: archive a duplicate card", "PUT", f"/cards/{extra['id']}", {"closed": True})
+        change: dict[str, Any] = {}
+        for key in ("name", "desc", "idList"):
+            if (current.get(key) or "").strip() != str(fields[key]).strip():
+                change[key] = fields[key]
+        if set(current.get("idLabels") or []) != set(fields["idLabels"].split(",")):
+            change["idLabels"] = fields["idLabels"]
+        if not same_time(current.get("due"), card.due):
+            change["due"] = card.due
+        if bool(current.get("dueComplete")) != card.due_complete:
+            change["dueComplete"] = card.due_complete
+        if float(current.get("pos") or 0) != card.pos:
+            change["pos"] = card.pos
+        if current.get("closed"):
+            change["closed"] = False
+        if change:
+            moved = f" -> '{card.list_name}'" if "idList" in change else ""
+            w.write(f"update '{card.name}'{moved} ({', '.join(sorted(change))})", "PUT",
+                    f"/cards/{current['id']}", change)
+        checklists = board.checklists.get(current["id"], [])
+        if current.get("closed") and client is not None and not w.dry_run:
+            checklists = client.get(f"/cards/{current['id']}/checklists")
+        sync_checklists(card, current["id"], [c for c in checklists if c["name"] in MANAGED_CHECKLISTS], w)
+
+    for key, cards in sorted(managed.items()):
+        if key in wanted:
+            continue
+        for stale in cards:
+            if not stale.get("closed"):
+                w.write(f"archive '{stale['name']}' (no longer in the backlog)", "PUT",
+                        f"/cards/{stale['id']}", {"closed": True})
+    return w.log
+
+
+# --------------------------------------------------------------------------- report
+
+
+def report(board: Board, desired: Desired, since: str | None = None) -> str:
+    """Read-only summary for an AI session: what the operator added or changed on the board."""
+    list_names = {lst["id"]: name for name, lst in board.lists.items()}
+    lines = [f"# Trello board report ({BOARD_URL})", ""]
+    inbox_id = board.lists.get(INBOX, {}).get("id")
+    managed_ids = {c["id"] for cards in board.managed().values() for c in cards}
+    inbox = [c for c in board.cards if not c.get("closed") and c.get("idList") == inbox_id]
+    lines.append(f"## Inbox ideas ({len(inbox)})")
+    for card in inbox:
+        desc = " ".join((card.get("desc") or "").split())[:300]
+        lines.append(f"- {card['name']} ({card.get('shortUrl', '')})" + (f": {desc}" if desc else ""))
+    if not inbox:
+        lines.append("- none")
+    loose = [c for c in board.cards if not c.get("closed") and c["id"] not in managed_ids
+             and c.get("idList") != inbox_id and c.get("idList") in list_names]
+    lines += ["", f"## Cards you added outside the Inbox ({len(loose)})"]
+    lines += [f"- {c['name']} in '{list_names[c['idList']]}' ({c.get('shortUrl', '')})" for c in loose] or ["- none"]
+    wanted = {card.key: card for card in desired.cards}
+    moved = []
+    for key, cards in board.managed().items():
+        for card in cards:
+            if card.get("closed") or key not in wanted:
+                continue
+            where = list_names.get(card.get("idList"), "?")
+            if where != wanted[key].list_name:
+                moved.append(f"- {card['name']}: on the board in '{where}', the backlog says '{wanted[key].list_name}'")
+    lines += ["", f"## Cards moved on the board ({len(moved)}; the next sync moves them back unless the backlog changes)"]
+    lines += moved or ["- none"]
+    comments = [a for a in board.comments if not since or str(a.get("date", "")) >= since]
+    lines += ["", f"## Comments ({len(comments)}{' since ' + since if since else ''})"]
+    for action in comments:
+        data = action.get("data", {})
+        who = (action.get("memberCreator") or {}).get("fullName", "someone")
+        text = " ".join(str(data.get("text", "")).split())[:500]
+        lines.append(f"- {str(action.get('date', ''))[:10]} {who} on '{data.get('card', {}).get('name', '?')}': {text}")
+    if not comments:
+        lines.append("- none")
+    return "\n".join(lines) + "\n"
+
+
+# --------------------------------------------------------------------------- dashboard
+
+
+def sprint_status(sprint: dict[str, Any]) -> tuple[str, str]:
+    if sprint["detail"] == "epic":
+        return sprint["status"], "epic"
+    statuses = [p["status"] for p in sprint["packages"]]
+    done = statuses.count("DONE")
+    progress = f"{done}/{len(statuses)} done"
+    if done == len(statuses):
+        return "DONE", progress
+    if any(s in ("IN PROGRESS", "REVIEW", "DONE") for s in statuses):
+        return "IN PROGRESS", progress
+    if "BLOCKED" in statuses:
+        return f"NOT STARTED ({statuses.count('BLOCKED')} blocked)", progress
+    return "NOT STARTED", progress
+
+
+def render_dashboard(backlog: dict[str, Any]) -> str:
+    current = [s for s in backlog["sprints"] if s["id"] in backlog.get("current_sprints", [])]
+    out = [
+        "# Velocity sprint dashboard",
+        "",
+        f"Generated from `planning/backlog.json` (updated {backlog['updated']}) by "
+        "`python scripts/trello_sync.py --dashboard`. Do not edit by hand.",
+        f"Board: {BOARD_URL}",
+        "",
+    ]
+    for sprint in current:
+        status, progress = sprint_status(sprint)
+        out += [f"## Current sprint: {sprint['id']} {sprint['name']}",
+                f"{sprint['start']} → {sprint['end']} · {status} · {progress}", ""]
+        if sprint["detail"] == "package":
+            out += ["| Package | Status | Owner |", "|---|---|---|"]
+            out += [f"| {p['id']} {p['title']} | {p['status']} | {p['owner']} |" for p in sprint["packages"]]
+            out.append("")
+    open_decisions = sorted((d for d in backlog.get("decisions", []) if d["status"] != "DONE"),
+                            key=lambda d: (d["due"], int(re.sub(r"\D", "", d["id"]) or 0)))
+    out += ["## Open decisions (soonest first)", "", "| ID | Decision | Decide by | Blocks |", "|---|---|---|---|"]
+    out += [f"| {d['id']} | {d['title']} | {d['due']} | {d.get('blocks', '')} |" for d in open_decisions]
+    out += ["", "## Sprints", "", "| Sprint | Dates | Stage | Status | Progress |", "|---|---|---|---|---|"]
+    for sprint in backlog["sprints"]:
+        status, progress = sprint_status(sprint)
+        out.append(f"| {sprint['id']} {sprint['name']} | {sprint['start']} → {sprint['end']} | "
+                   f"{backlog['stages'][str(sprint['stage'])]} | {status} | {progress} |")
+    out += ["", "## Gates", "", "| Gate | Due | Status |", "|---|---|---|"]
+    out += [f"| {g['title']} | {g['due']} | {g['status']} |" for g in backlog.get("gates", [])]
+    return "\n".join(out) + "\n"
+
+
+# --------------------------------------------------------------------------- command line
+
+
+def read_board(board_id: str, creds: tuple[str, str] | None, *, with_comments: bool = False) -> tuple[Board, TrelloClient | None]:
+    if creds:
+        client = TrelloClient(*creds)
+        return Board.from_api(client, board_id, with_comments=with_comments), client
+    return read_public(board_id), None
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true", help="validate the backlog and the dashboard (no network)")
+    mode.add_argument("--dashboard", action="store_true", help="regenerate SPRINT_DASHBOARD.md")
+    mode.add_argument("--dry-run", action="store_true", help="show what a sync would change")
+    mode.add_argument("--apply", action="store_true", help="sync the board (needs credentials)")
+    mode.add_argument("--report", action="store_true", help="read-only report of operator activity on the board")
+    parser.add_argument("--backlog", type=Path, default=BACKLOG_PATH)
+    parser.add_argument("--dashboard-path", type=Path, default=DASHBOARD_PATH)
+    parser.add_argument("--board", default=BOARD_ID)
+    parser.add_argument("--since", help="--report: only comments on or after YYYY-MM-DD")
+    args = parser.parse_args(argv)
+
+    backlog = load_backlog(args.backlog)
+    errors = validate(backlog)
+    if errors:
+        print("planning/backlog.json is invalid:", file=sys.stderr)
+        for error in errors:
+            print(f"  - {error}", file=sys.stderr)
+        return 1
+
+    if args.dashboard:
+        args.dashboard_path.write_text(render_dashboard(backlog), encoding="utf-8")
+        print(f"wrote {args.dashboard_path}")
+        return 0
+    if args.check:
+        expected = render_dashboard(backlog)
+        actual = args.dashboard_path.read_text(encoding="utf-8") if args.dashboard_path.exists() else ""
+        if actual != expected:
+            print(f"{args.dashboard_path.name} is out of date: run python scripts/trello_sync.py --dashboard",
+                  file=sys.stderr)
+            return 1
+        desired = desired_board(backlog)
+        print(f"backlog OK: {len(desired.cards)} cards, {len(desired.labels)} labels")
+        return 0
+
+    desired = desired_board(backlog)
+    creds = credentials()
+    try:
+        if args.report:
+            board, _ = read_board(args.board, creds, with_comments=True)
+            print(report(board, desired, args.since), end="")
+            return 0
+        if args.apply and not creds:
+            print("No Trello credentials: set TRELLO_KEY and TRELLO_TOKEN, or add the Keychain items "
+                  "velocity-trello-key and velocity-trello-token (see SESSION_HANDOFF.md).", file=sys.stderr)
+            return 2
+        try:
+            board, client = read_board(args.board, creds)
+        except TrelloError as exc:
+            if not args.dry_run:
+                raise
+            print(f"note: {exc}; planning against an empty board", file=sys.stderr)
+            board, client = Board.build("dry-run-board", [], [], [], []), None
+        writer = Writer(client, dry_run=not args.apply)
+        log = sync(board, desired, writer, client)
+    except TrelloError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    verb = "applied" if args.apply else "would apply"
+    print(f"{verb} {len(log)} change(s) to {BOARD_URL}")
+    for line in log:
+        print(f"  {line}")
+    if client is not None:
+        print(f"Trello API calls: {client.calls}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

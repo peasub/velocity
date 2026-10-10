@@ -33,16 +33,19 @@ What this means for the design (each point follows the master prompt and the V1 
 | `docs/instructions/hedge.JPG` | the alpha-combination framework image (assessed in `docs/research/V1_RESEARCH_…/03_…`) | thinker |
 | `docs/research/V1_RESEARCH_2026-10-04/` | **the research pack**: lessons from the old ETH bot (V1), performance, functions, ML, agents, dashboard, history, SI2601, IBKR, strategy research, timeline and program plan. Start with its `00_README.md` | every session |
 | `resources/` | **proven V1 code**, copied (never moved), decoupled, fixed and tested, ready to attach as the `velocity_resources` package. See its `README.md` | designer / extractor / builder |
-| `.claude/agents/` | the **agent team**: researcher, designer, thinker, pm, reviewer, extractor | Claude Code sessions opened in this repo |
+| `.claude/agents/` | the **agent team**: researcher, designer, thinker, pm, reviewer, extractor, board-keeper | Claude Code sessions opened in this repo |
 | `README.md` | the GitHub landing page: what Velocity is and where to start | anyone opening the repo |
 | `.github/workflows/tests.yml` | CI: runs the `resources/` test suite on every push | everyone (a red CI blocks merging) |
 | `.githooks/`, `scripts/git_push_pending.sh`, `.claude/settings.json` | automatic push after every commit, plus a catch-up push at the start of every Claude Code session | runs on its own |
+| `SESSION_HANDOFF.md`, `PROJECT_STATE.json` | where things stand, how to resume from this folder's VS Code window, and the Trello setup steps | the operator and every session |
+| `planning/backlog.json` → `SPRINT_DASHBOARD.md` and the Trello board | **the plan**: sprints, packages, tasks, gates, decisions. The dashboard and the board (https://trello.com/b/tDdOy0Ng/velocity-bot) are generated from it by `scripts/trello_sync.py` and `.github/workflows/trello-sync.yml` | everyone |
+| `.vscode/` | VS Code settings: the `.venv` interpreter, the test panel, recommended extensions | the operator |
 
 ## How to start the first build session
 
-Open Claude Code in `~/Documents/velocity/` (so the agents load) and paste:
+Open `~/Documents/velocity/` in VS Code and start Claude Code there, so the project rules and agents load. `SESSION_HANDOFF.md` explains this and has the paste-ready first message. For the first build session, paste:
 
-> Start Velocity, package VEL-S00-P01/P02/P03. Read `START_HERE.md`, `PRODUCT.md`, `ROADMAP.md`, `docs/instructions/velocity_v2_master_prompt_v3.txt`, and `docs/research/V1_RESEARCH_2026-10-04/00_README.md` plus `02_VELOCITY_DEVELOPMENT_TIMELINE.md` first. V1 is live on the iMac: inventory it read-only and change nothing. Produce `PROJECT_MAP.md`, then initialize the Scrum files.
+> Start Velocity, package VEL-S00-P01/P02/P03. Read `SESSION_HANDOFF.md`, `START_HERE.md`, `PRODUCT.md`, `ROADMAP.md`, `docs/instructions/velocity_v2_master_prompt_v3.txt`, and `docs/research/V1_RESEARCH_2026-10-04/00_README.md` plus `02_VELOCITY_DEVELOPMENT_TIMELINE.md` first. V1 is live on the iMac: inventory it read-only and change nothing. Produce `PROJECT_MAP.md`, then update the backlog.
 
 The next two prompts are in `docs/research/V1_RESEARCH_2026-10-04/02_VELOCITY_DEVELOPMENT_TIMELINE.md` §10.
 

@@ -1,0 +1,39 @@
+name: trello-sync
+
+# Mirrors planning/backlog.json onto the Trello board after every push to main.
+# Needs the repository secrets TRELLO_KEY and TRELLO_TOKEN; without them the
+# job validates the backlog and skips the sync (see SESSION_HANDOFF.md).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trello-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate the backlog
+        run: python scripts/trello_sync.py --check
+      - name: Sync the board
+        env:
+          TRELLO_KEY: ${{ secrets.TRELLO_KEY }}
+          TRELLO_TOKEN: ${{ secrets.TRELLO_TOKEN }}
+        run: |
+          if [ -z "$TRELLO_KEY" ] || [ -z "$TRELLO_TOKEN" ]; then
+            echo "::notice title=Trello sync skipped::Add the TRELLO_KEY and TRELLO_TOKEN repository secrets to turn the board sync on."
+            exit 0
+          fi
+          python scripts/trello_sync.py --apply

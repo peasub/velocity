@@ -115,7 +115,11 @@ SI2601 value clock (weekly runs) ───────────────�
 | AI usage limits | about 20–40% slower | at most two agents at once; save work often |
 | Holidays, your availability | slips at decision points | decisions are batched and listed early |
 
+## Sprints and tasks
+
+Each sprint is broken into packages and tasks in `planning/backlog.json`, which is shown on the Trello board https://trello.com/b/tDdOy0Ng/velocity-bot and in `SPRINT_DASHBOARD.md`. The decision IDs follow `PRODUCT.md` (D1–D10), plus D11–D17 for the items in the table above.
+
 ## The next three work sessions (ready to paste)
 1. *"Start Velocity, package VEL-S00-P01/P02/P03. Read `START_HERE.md`, `PRODUCT.md`, `ROADMAP.md` and `docs/instructions/velocity_v2_master_prompt_v3.txt` first. V1 is live on the iMac: inventory it read-only and change nothing. Produce `PROJECT_MAP.md`."*
-2. *"Continue Velocity, VEL-S00-P04 to P08: SI2601/Drive discovery, runtime and data inventory; create the Velocity repo; attach `resources/`; initialize `PROJECT_STATE.json`, `SPRINT_DASHBOARD.md`, `BACKLOG.md`, `SESSION_HANDOFF.md` and `SPRINT_PLAN.md` from `ROADMAP.md`."*
+2. *"Continue Velocity, VEL-S00-P04 to P06: SI2601/Drive discovery (needs D11), runtime and data inventory, into `PROJECT_MAP.md`; then update the backlog."* (The repo, `resources/` and the Scrum files already exist.)
 3. *"Continue Velocity, Sprint 1: formalize `docs/V1_FORENSIC_AUDIT.md` and `docs/V1_LESSONS_LEARNED.md` from the research pack."*

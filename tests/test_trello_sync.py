@@ -1,0 +1,361 @@
+"""Tests for scripts/trello_sync.py against an in-memory Trello."""
+
+from __future__ import annotations
+
+import copy
+import importlib.util
+import io
+import itertools
+import json
+import sys
+import urllib.error
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+_spec = importlib.util.spec_from_file_location("trello_sync", ROOT / "scripts" / "trello_sync.py")
+ts = importlib.util.module_from_spec(_spec)
+sys.modules["trello_sync"] = ts
+_spec.loader.exec_module(ts)
+
+
+class FakeTrello:
+    """The subset of the Trello REST API the sync uses, kept in memory."""
+
+    def __init__(self) -> None:
+        self._ids = itertools.count(1)
+        self.board = {"id": "board000000000000000001", "shortLink": ts.BOARD_ID, "name": "VELOCITY BOT"}
+        self.lists: dict[str, dict[str, Any]] = {}
+        self.labels: dict[str, dict[str, Any]] = {}
+        self.cards: dict[str, dict[str, Any]] = {}
+        self.checklists: dict[str, dict[str, Any]] = {}
+        self.actions: list[dict[str, Any]] = []
+        self.writes: list[tuple[str, str]] = []
+        self.calls = 0
+        for color in ("green", "yellow", "orange", "red", "purple", "blue"):
+            self._add(self.labels, {"name": "", "color": color, "idBoard": self.board["id"]})
+
+    def _add(self, table: dict[str, dict[str, Any]], row: dict[str, Any]) -> dict[str, Any]:
+        row = {"id": f"id{next(self._ids):06d}", **row}
+        table[row["id"]] = row
+        return row
+
+    def _pos(self, value: Any, rows: list[dict[str, Any]]) -> float:
+        if value in (None, "bottom"):
+            return max((r.get("pos", 0) for r in rows), default=0) + 16384.0
+        return float(value)
+
+    # -- public helpers used by the tests
+    def add_list(self, name: str) -> dict[str, Any]:
+        return self._add(self.lists, {"name": name, "closed": False, "pos": self._pos(None, list(self.lists.values()))})
+
+    def add_card(self, list_name: str, name: str, desc: str = "") -> dict[str, Any]:
+        lst = next(x for x in self.lists.values() if x["name"] == list_name)
+        return self._add(self.cards, {"name": name, "desc": desc, "idList": lst["id"], "idLabels": [],
+                                      "due": None, "dueComplete": False, "closed": False, "pos": 1.0,
+                                      "shortUrl": "https://trello.com/c/x"})
+
+    def card(self, key: str) -> dict[str, Any]:
+        found = [c for c in self.cards.values() if f"velocity-id: {key}" in c["desc"]]
+        assert len(found) == 1, (key, len(found))
+        return found[0]
+
+    def list_name(self, card: dict[str, Any]) -> str:
+        return self.lists[card["idList"]]["name"]
+
+    def items(self, card: dict[str, Any], checklist: str) -> list[tuple[str, str]]:
+        cl = next(c for c in self.checklists.values() if c["idCard"] == card["id"] and c["name"] == checklist)
+        return [(i["name"], i["state"]) for i in sorted(cl["checkItems"], key=lambda i: i["pos"])]
+
+    # -- HTTP surface
+    def request(self, method: str, path: str, params: dict[str, Any] | None = None,
+                body: dict[str, Any] | None = None) -> Any:
+        self.calls += 1
+        body = body or {}
+        parts = path.strip("/").split("/")
+        if method != "GET":
+            self.writes.append((method, path))
+        if method == "GET":
+            return self._get(parts)
+        if method == "POST" and parts == ["lists"]:
+            return self._add(self.lists, {"name": body["name"], "closed": False,
+                                          "pos": self._pos(body.get("pos"), list(self.lists.values()))})
+        if method == "POST" and parts == ["labels"]:
+            return self._add(self.labels, {"name": body["name"], "color": body["color"]})
+        if method == "PUT" and parts[0] == "labels":
+            self.labels[parts[1]].update(body)
+            return self.labels[parts[1]]
+        if method == "POST" and parts == ["cards"]:
+            row = {k: body[k] for k in ("name", "desc", "idList", "due", "dueComplete")}
+            row.update(idLabels=[x for x in body["idLabels"].split(",") if x], closed=False,
+                       pos=float(body["pos"]), shortUrl="https://trello.com/c/new")
+            return self._add(self.cards, row)
+        if method == "PUT" and parts[0] == "cards" and len(parts) == 2:
+            card = self.cards[parts[1]]
+            for key, value in body.items():
+                card[key] = [x for x in value.split(",") if x] if key == "idLabels" else value
+            return card
+        if method == "POST" and parts == ["checklists"]:
+            return self._add(self.checklists, {"name": body["name"], "idCard": body["idCard"],
+                                               "checkItems": [], "pos": 1.0})
+        if method == "POST" and parts[0] == "checklists" and parts[2] == "checkItems":
+            cl = self.checklists[parts[1]]
+            entry = {"id": f"it{next(self._ids):06d}", "name": body["name"],
+                     "state": "complete" if body.get("checked") else "incomplete",
+                     "pos": self._pos(body.get("pos"), cl["checkItems"])}
+            cl["checkItems"].append(entry)
+            return entry
+        if method == "PUT" and parts[0] == "cards" and parts[2] == "checkItem":
+            for cl in self.checklists.values():
+                for entry in cl["checkItems"]:
+                    if entry["id"] == parts[3]:
+                        entry.update(body)
+                        return entry
+            raise AssertionError("unknown check item")
+        if method == "DELETE" and parts[0] == "checklists" and parts[2] == "checkItems":
+            cl = self.checklists[parts[1]]
+            cl["checkItems"] = [i for i in cl["checkItems"] if i["id"] != parts[3]]
+            return {}
+        raise AssertionError(f"unexpected {method} {path}")
+
+    def _get(self, parts: list[str]) -> Any:
+        if parts[0] == "cards" and parts[2:] == ["checklists"]:
+            return [copy.deepcopy(c) for c in self.checklists.values() if c["idCard"] == parts[1]]
+        if parts[0] == "boards" and len(parts) == 2:
+            return {"id": self.board["id"], "name": self.board["name"]}
+        tail = parts[2:]
+        if tail == ["lists"]:
+            return [copy.deepcopy(x) for x in self.lists.values() if not x["closed"]]
+        if tail == ["labels"]:
+            return [copy.deepcopy(x) for x in self.labels.values()]
+        if tail == ["cards", "all"]:
+            return [copy.deepcopy(x) for x in self.cards.values()]
+        if tail == ["checklists"]:
+            return [copy.deepcopy(c) for c in self.checklists.values() if not self.cards[c["idCard"]]["closed"]]
+        if tail == ["actions"]:
+            return copy.deepcopy(self.actions)
+        raise AssertionError(f"unexpected GET {'/'.join(parts)}")
+
+    # TrelloClient-compatible helpers used by Board.from_api
+    def get(self, path: str, **params: Any) -> Any:
+        return self.request("GET", path, params)
+
+
+def run_sync(fake: FakeTrello, backlog: dict[str, Any], *, dry_run: bool = False) -> list[str]:
+    board = ts.Board.from_api(fake, ts.BOARD_ID)
+    writer = ts.Writer(fake, dry_run=dry_run)
+    return ts.sync(board, ts.desired_board(backlog), writer, fake)
+
+
+@pytest.fixture()
+def backlog() -> dict[str, Any]:
+    return ts.load_backlog()
+
+
+def package(backlog: dict[str, Any], pid: str) -> dict[str, Any]:
+    for sprint in backlog["sprints"]:
+        for pkg in sprint["packages"]:
+            if isinstance(pkg, dict) and pkg["id"] == pid:
+                return pkg
+    raise KeyError(pid)
+
+
+# --------------------------------------------------------------------------- backlog
+
+
+def test_repo_backlog_is_valid_and_dashboard_is_current(backlog: dict[str, Any]) -> None:
+    assert ts.validate(backlog) == []
+    assert (ROOT / "SPRINT_DASHBOARD.md").read_text(encoding="utf-8") == ts.render_dashboard(backlog)
+
+
+def test_validation_reports_each_problem(backlog: dict[str, Any]) -> None:
+    broken = copy.deepcopy(backlog)
+    first = broken["sprints"][0]["packages"][0]
+    first["status"] = "STARTED"
+    first["depends"] = ["NOPE"]
+    broken["sprints"][0]["packages"][1]["id"] = first["id"]
+    broken["sprints"][1]["start"] = "2026-13-01"
+    broken["decisions"][0]["status"] = "DONE"
+    package(broken, "S00-P04")["blocked_reason"] = ""
+    errors = "\n".join(ts.validate(broken))
+    assert "status 'STARTED'" in errors
+    assert "unknown id 'NOPE'" in errors
+    assert f"duplicate id '{first['id']}'" in errors
+    assert "not a real date" in errors
+    assert "needs the operator's answer" in errors
+    assert "BLOCKED needs a blocked_reason" in errors
+
+
+def test_every_card_carries_its_id_and_a_known_list(backlog: dict[str, Any]) -> None:
+    desired = ts.desired_board(backlog)
+    keys = [c.key for c in desired.cards]
+    assert len(keys) == len(set(keys))
+    for card in desired.cards:
+        assert ts.ID_LINE.search(card.desc).group(1) == card.key
+        assert card.list_name in ts.LIST_ORDER and card.list_name != ts.INBOX
+        assert len(card.name) < 200 and len(card.desc) < ts.MAX_TEXT
+
+
+# --------------------------------------------------------------------------- sync
+
+
+def test_first_sync_builds_the_board_and_second_sync_changes_nothing(backlog: dict[str, Any]) -> None:
+    fake = FakeTrello()
+    log = run_sync(fake, backlog)
+    desired = ts.desired_board(backlog)
+    assert [x["name"] for x in sorted(fake.lists.values(), key=lambda x: x["pos"])] == list(ts.LIST_ORDER)
+    assert len(fake.labels) == 10, "the six default colour labels are reused, not duplicated"
+    assert len(fake.cards) == len(desired.cards) and len(log) == len(fake.writes)
+    s00_p01 = fake.card("S00-P01")
+    assert fake.list_name(s00_p01) == ts.THIS_SPRINT
+    assert fake.list_name(fake.card("S00-P07")) == ts.DONE and fake.card("S00-P07")["dueComplete"] is True
+    assert fake.list_name(fake.card("S00-P04")) == ts.BLOCKED
+    assert fake.list_name(fake.card("S01-P01")) == ts.BACKLOG
+    assert fake.list_name(fake.card("D11")) == ts.DECISIONS
+    assert fake.list_name(fake.card("GATE-D")) == ts.GATES
+    assert fake.items(s00_p01, ts.CHECKLIST_TASKS)[0] == (package(backlog, "S00-P01")["tasks"][0], "incomplete")
+    assert ("Map repo structure, size and core trading path (research 01, 05)", "complete") in \
+        fake.items(fake.card("S00-P02"), ts.CHECKLIST_TASKS)
+
+    fake.writes.clear()
+    assert run_sync(fake, backlog) == []
+    assert fake.writes == []
+
+
+def test_status_and_task_changes_move_the_card_and_tick_items(backlog: dict[str, Any]) -> None:
+    fake = FakeTrello()
+    run_sync(fake, backlog)
+    changed = copy.deepcopy(backlog)
+    pkg = package(changed, "S00-P01")
+    pkg["status"] = "IN PROGRESS"
+    pkg["tasks"][0] = {"t": pkg["tasks"][0], "done": True}
+    pkg["tasks"].append("A brand new task")
+    fake.writes.clear()
+    log = run_sync(fake, changed)
+    card = fake.card("S00-P01")
+    assert fake.list_name(card) == ts.IN_PROGRESS
+    assert fake.items(card, ts.CHECKLIST_TASKS)[0][1] == "complete"
+    assert fake.items(card, ts.CHECKLIST_TASKS)[-1] == ("A brand new task", "incomplete")
+    assert len(log) == 3, log  # one card update (list and status line), one tick, one new item
+    pkg["status"] = "DONE"
+    run_sync(fake, changed)
+    assert fake.list_name(card) == ts.DONE and card["dueComplete"] is True
+    assert all(state == "complete" for _, state in fake.items(card, ts.CHECKLIST_ACCEPTANCE))
+
+
+def test_removed_item_is_deleted_and_removed_card_is_archived_not_deleted(backlog: dict[str, Any]) -> None:
+    fake = FakeTrello()
+    run_sync(fake, backlog)
+    changed = copy.deepcopy(backlog)
+    package(changed, "S01-P01")["tasks"].pop()
+    sprint = next(s for s in changed["sprints"] if s["id"] == "S01")
+    gone = sprint["packages"].pop()
+    run_sync(fake, changed)
+    stale = fake.card(gone["id"])
+    assert stale["closed"] is True and stale["id"] in fake.cards
+    assert len(fake.items(fake.card("S01-P01"), ts.CHECKLIST_TASKS)) == len(package(changed, "S01-P01")["tasks"])
+    # Putting it back reopens the same card instead of creating a duplicate.
+    run_sync(fake, backlog)
+    assert fake.card(gone["id"])["closed"] is False
+
+
+def test_operator_cards_and_checklists_are_never_touched(backlog: dict[str, Any]) -> None:
+    fake = FakeTrello()
+    run_sync(fake, backlog)
+    idea = fake.add_card(ts.INBOX, "Idea: look at earnings drift", "my note")
+    loose = fake.add_card(ts.BACKLOG, "Call IBKR about API access")
+    target = fake.card("S00-P01")
+    notes = fake._add(fake.checklists, {"name": "My notes", "idCard": target["id"], "pos": 9.0,
+                                        "checkItems": [{"id": "mine1", "name": "ask about UPS",
+                                                        "state": "incomplete", "pos": 1.0}]})
+    before = copy.deepcopy([idea, loose, notes])
+    fake.writes.clear()
+    assert run_sync(fake, backlog) == []
+    assert [idea, loose, notes] == before
+
+
+def test_operator_moves_are_reported_then_reset(backlog: dict[str, Any]) -> None:
+    fake = FakeTrello()
+    run_sync(fake, backlog)
+    fake.add_card(ts.INBOX, "Idea: sector rotation filter", "maybe for VH-04")
+    card = fake.card("D11")
+    done_list = next(x for x in fake.lists.values() if x["name"] == ts.DONE)
+    card["idList"] = done_list["id"]
+    fake.actions.append({"type": "commentCard", "date": "2026-10-11T15:00:00.000Z",
+                         "memberCreator": {"fullName": "Operator"},
+                         "data": {"text": "Drive is authorized", "card": {"name": card["name"]}}})
+    text = ts.report(ts.Board.from_api(fake, ts.BOARD_ID, with_comments=True), ts.desired_board(backlog))
+    assert "Idea: sector rotation filter" in text and "maybe for VH-04" in text
+    assert "D11 · Authorize Google Drive for Claude: on the board in 'Done'" in text
+    assert "Drive is authorized" in text
+    run_sync(fake, backlog)
+    assert fake.list_name(fake.card("D11")) == ts.DECISIONS
+
+
+def test_duplicate_managed_cards_are_archived(backlog: dict[str, Any]) -> None:
+    fake = FakeTrello()
+    run_sync(fake, backlog)
+    original = fake.card("GATE-A")
+    copy_card = fake._add(fake.cards, {k: v for k, v in copy.deepcopy(original).items() if k != "id"})
+    run_sync(fake, backlog)
+    assert sum(1 for c in fake.cards.values()
+               if "velocity-id: GATE-A" in c["desc"] and not c["closed"]) == 1
+    assert copy_card["id"] in fake.cards
+
+
+def test_dry_run_writes_nothing(backlog: dict[str, Any]) -> None:
+    fake = FakeTrello()
+    log = run_sync(fake, backlog, dry_run=True)
+    assert len(log) > 100 and fake.writes == []
+
+
+# --------------------------------------------------------------------------- client
+
+
+class _Response(io.BytesIO):
+    def __enter__(self) -> "_Response":
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        self.close()
+
+
+def test_client_sends_credentials_only_in_the_header_and_retries_429() -> None:
+    seen: list[Any] = []
+    attempts = iter([429, 200])
+
+    def opener(req: Any, timeout: float = 30) -> _Response:
+        seen.append(req)
+        code = next(attempts)
+        if code == 429:
+            raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", {}, io.BytesIO(b"slow down"))
+        return _Response(json.dumps({"id": "x"}).encode())
+
+    sleeps: list[float] = []
+    client = ts.TrelloClient("KEY123", "TOKEN456", opener=opener, sleep=sleeps.append, min_interval=0)
+    assert client.post("/cards", {"name": "n"}) == {"id": "x"}
+    assert len(seen) == 2 and sleeps == [2.0]
+    for req in seen:
+        assert "TOKEN456" not in req.full_url and "KEY123" not in req.full_url
+        assert 'oauth_token="TOKEN456"' in req.get_header("Authorization")
+    assert "TOKEN456" not in repr(client)
+
+
+def test_client_errors_never_include_credentials() -> None:
+    def opener(req: Any, timeout: float = 30) -> _Response:
+        raise urllib.error.HTTPError(req.full_url, 401, "Unauthorized", {}, io.BytesIO(b"invalid token"))
+
+    client = ts.TrelloClient("KEY123", "TOKEN456", opener=opener, sleep=lambda _: None, min_interval=0)
+    with pytest.raises(ts.TrelloError) as err:
+        client.get("/boards/x")
+    assert "401" in str(err.value) and "TOKEN456" not in str(err.value) and "KEY123" not in str(err.value)
+
+
+def test_apply_without_credentials_refuses(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.delenv("TRELLO_KEY", raising=False)
+    monkeypatch.delenv("TRELLO_TOKEN", raising=False)
+    monkeypatch.setattr(ts, "keychain", lambda service: "")
+    assert ts.main(["--apply"]) == 2
+    assert "No Trello credentials" in capsys.readouterr().err
