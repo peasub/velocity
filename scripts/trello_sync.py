@@ -238,6 +238,10 @@ def validate(backlog: dict[str, Any]) -> list[str]:
     for note in backlog.get("session_notes", []):
         if not isinstance(note, dict) or not note.get("text") or not DATE.match(str(note.get("date", ""))):
             errors.append("session_notes entries need a YYYY-MM-DD date and text")
+    for reply in backlog.get("inbox_replies", []):
+        if not isinstance(reply, dict) or not re.match(r"^[A-Za-z0-9]{8}$", str(reply.get("card", ""))) \
+                or not reply.get("text") or not DATE.match(str(reply.get("date", ""))):
+            errors.append("inbox_replies entries need card (8-character short link), date and text")
     seen = str(backlog.get("comments_read_through", ""))
     if seen and not re.match(r"^\d{4}-\d{2}-\d{2}(T[0-9:.]+Z)?$", seen):
         errors.append("comments_read_through must be YYYY-MM-DD or an ISO UTC time")
@@ -264,6 +268,7 @@ class Card:
 class Desired:
     labels: list[tuple[str, str]]
     cards: list[Card]
+    inbox_replies: dict[str, list[str]] = field(default_factory=dict)  # card short link -> comments
 
 
 def latest_notes(backlog: dict[str, Any]) -> list[dict[str, Any]]:
@@ -403,7 +408,10 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
                 comments=claude_comments(p.get("notes", [])),
             ))
 
-    return Desired(labels=labels, cards=cards)
+    replies: dict[str, list[str]] = {}
+    for reply in backlog.get("inbox_replies", []):
+        replies.setdefault(reply["card"], []).append(f"{CLAUDE_PREFIX} ({reply['date']}): {reply['text']}")
+    return Desired(labels=labels, cards=cards, inbox_replies=replies)
 
 
 # --------------------------------------------------------------------------- Trello access
@@ -786,6 +794,15 @@ def sync(board: Board, desired: Desired, w: Writer, client: TrelloClient | None 
                   if a.get("data", {}).get("card", {}).get("id") in {c["id"] for c in matches}}
         post_comments(card, current["id"], posted, w)
 
+    for short, texts in desired.inbox_replies.items():
+        target = next((c for c in board.cards if str(c.get("shortUrl", "")).endswith(f"/c/{short}")), None)
+        if target is None:
+            continue  # the operator archived or deleted it; nothing to answer
+        posted = {str(a.get("data", {}).get("text", "")).strip() for a in board.comments
+                  if a.get("data", {}).get("card", {}).get("id") == target["id"]}
+        post_comments(Card(key=f"inbox {short}", name=target["name"], list_name=INBOX, desc="", labels=[],
+                           due="", due_complete=False, comments=texts), target["id"], posted, w)
+
     for key, cards in sorted(managed.items()):
         if key in wanted:
             continue
@@ -809,7 +826,9 @@ def report(board: Board, desired: Desired, since: str | None = None) -> str:
     lines.append(f"## Inbox ideas ({len(inbox)})")
     for card in inbox:
         desc = " ".join((card.get("desc") or "").split())[:300]
-        lines.append(f"- {card['name']} ({card.get('shortUrl', '')})" + (f": {desc}" if desc else ""))
+        short = str(card.get("shortUrl", "")).rsplit("/", 1)[-1]
+        mark = " [answered]" if short in desired.inbox_replies else " [NEW]"
+        lines.append(f"- {card['name']} ({card.get('shortUrl', '')}){mark}" + (f": {desc}" if desc else ""))
     if not inbox:
         lines.append("- none")
     loose = [c for c in board.cards if not c.get("closed") and c["id"] not in managed_ids

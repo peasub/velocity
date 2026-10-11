@@ -197,6 +197,7 @@ def test_validation_reports_each_problem(backlog: dict[str, Any]) -> None:
     broken["sprints"][0]["packages"][1]["id"] = first["id"]
     broken["sprints"][1]["start"] = "2026-13-01"
     broken["decisions"][0]["status"] = "DONE"
+    broken["decisions"][0].pop("answer", None)
     package(broken, "S00-P04").update(status="BLOCKED", blocked_reason="")
     errors = "\n".join(ts.validate(broken))
     assert "status 'STARTED'" in errors
@@ -486,3 +487,25 @@ def test_claude_notes_are_posted_as_comments_once_and_not_reported_back(backlog:
     assert run_sync(fake, changed) == [] and fake.writes == []
     text = ts.report(ts.Board.from_api(fake, ts.BOARD_ID), ts.desired_board(changed), None)
     assert "## New comments (0)" in text
+
+
+def test_inbox_replies_are_posted_once_and_mark_the_idea_answered(backlog: dict[str, Any]) -> None:
+    fake = FakeTrello()
+    run_sync(fake, backlog)
+    idea = fake.add_card(ts.INBOX, "Connect IBKR please")
+    idea["shortUrl"] = "https://trello.com/c/AbCd1234"
+    before = {k: v for k, v in idea.items()}
+    changed = copy.deepcopy(backlog)
+    changed["inbox_replies"] = [{"card": "AbCd1234", "date": "2026-10-12", "text": "Steps are on S00-P09."}]
+    assert ts.validate(changed) == []
+    run_sync(fake, changed)
+    on_idea = [a["data"]["text"] for a in fake.actions if a["data"]["card"]["id"] == idea["id"]]
+    assert on_idea == [f"{ts.CLAUDE_PREFIX} (2026-10-12): Steps are on S00-P09."]
+    assert idea == before, "a reply never edits the operator's card"
+    fake.writes.clear()
+    assert run_sync(fake, changed) == []
+    text = ts.report(ts.Board.from_api(fake, ts.BOARD_ID), ts.desired_board(changed), None)
+    assert "Connect IBKR please (https://trello.com/c/AbCd1234) [answered]" in text
+    broken = copy.deepcopy(changed)
+    broken["inbox_replies"][0]["card"] = "https://trello.com/c/AbCd1234"
+    assert any("inbox_replies" in e for e in ts.validate(broken))

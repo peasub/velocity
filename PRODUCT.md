@@ -85,7 +85,8 @@ Dashboard (V1 design, rebuilt for equities) + daily summary + weekly review
   - For those names Velocity can only analyse and produce a manual order ticket that the operator places, or skip them. **Operator decision D1.**
 - **long / flat** only;
 - a cash account unless the operator decides otherwise;
-- modes DEV, BACKTEST, PAPER and LIVE (LIVE never by default). There is no shadow stage (operator decision D12, 2026-10-11: "NO SHADOW WE WILL TEST WITH A FEW TEST DOLLARS FIST").
+- modes DEV, BACKTEST, LIVE-READ-ONLY and LIVE (LIVE never by default). There is no shadow and no paper stage (operator decisions D12 and D4, 2026-10-11); IBKR is connected read-only first.
+- free public data only and no subscriptions (D5, D6); the only fees are IBKR commissions and currency conversion.
 
 **Not in scope (non-goals):**
 - day trading or scalping;
@@ -108,7 +109,7 @@ Dashboard (V1 design, rebuilt for equities) + daily summary + weekly review
 | **B. Does the SI2601 list pick better stocks?** | SI2601 picks vs matched non-SI2601 stocks, with the rules held constant, using only research that was archived at the time | slow: about 1.7 years of weekly runs for a modest effect. It is computed offline from the weekly SI2601 archive, starting with the first archived run |
 
 **Then:**
-- A short **paper check** (IBKR paper account), then a **small-dollar live test** under a hard cap the operator sets, prove the system behaves as tested and runs safely with real fills and costs (no shadow stage, D12).
+- A **read-only IBKR connection**, then a **small-dollar live test** under a hard cap the operator sets, prove the system behaves as tested and runs safely with real fills and costs (no shadow or paper stage, D12 and D4).
 - They **cannot** prove profit within months; a small account makes perhaps 50–100 swing trades a year. Live readiness rests on A, on operational proof, and on the operator's approval.
 
 ## 9. Success measures (by release)
@@ -116,7 +117,7 @@ Dashboard (V1 design, rebuilt for equities) + daily summary + weekly review
 | Release | Done when |
 |---|---|
 | **Research Desk** (backtest + data, no orders) | survivorship-aware daily data and calendars in place; backtester passes known-answer tests; baselines measured; the first five pre-registered studies run |
-| **Paper check** (IBKR paper account, about 2 weeks) | full order lifecycle; zero duplicate orders; zero unreconciled positions lasting more than one cycle; restart, disconnect and partial-fill tests passed |
+| **IBKR read-only** (live account, orders blocked) | account, positions and prices read correctly; reconciliation runs on real data |
 | **Test dollars** (small live, hard cap, D18) | the Orchestrator runs daily on SI2601 candidates with real orders inside the cap; 100% of decisions in the ledger with reasons; real fills and costs within pre-registered tolerance of the backtest; zero leftovers; dashboard live |
 | **Scale-up** (approval required) | `LIVE_READINESS_REPORT.md` accepted; risk envelope written and approved by the operator (Gate J) |
 
@@ -138,7 +139,6 @@ Dashboard (V1 design, rebuilt for equities) + daily summary + weekly review
     - a check of open, completed and filled orders before placing anything;
     - IBKR's Flex reports for multi-day history.
     IBKR does not enforce unique order references, and the API returns only today's executions.
-  - **Paper fills are simulated from best bid/ask:** good for operations, not evidence of real slippage.
 - **Data:**
   - daily bars with corporate actions and exchange calendars;
   - a survivorship-free research history;
@@ -147,7 +147,7 @@ Dashboard (V1 design, rebuilt for equities) + daily summary + weekly review
 - **Risk:** per position, per portfolio and daily/global limits; kill switch with explicit policies (stop new entries, cancel pending, reduce, flatten) (§25).
 - **Observability:** the V1 dashboard design (`12_…`), a decision ledger, a daily summary, health states (§§46–49, 69).
 - **Engineering:**
-  - one engine for backtest, paper and live;
+  - one engine for backtest and live;
   - small typed modules;
   - Decimal money;
   - tests on every change;
@@ -162,7 +162,7 @@ From kickoff, about mid-October 2026 (see `docs/research/V1_RESEARCH_2026-10-04/
 |---|---|
 | 1–5 | discovery, V1 and SI2601 audits, requirements, architecture |
 | 6–20 | data, backtester, baselines, features, rule research, strategy, risk |
-| 20–24 | IBKR adapter, reconciliation, dashboard; **paper check around week 24, then test dollars from about week 26** |
+| 20–24 | IBKR adapter (read-only first), reconciliation, dashboard; **test dollars from about week 24** |
 | ~34 | live-readiness review (earliest about late May / June 2027). The pilot needs explicit approval |
 
 ## 12. Top risks
@@ -184,15 +184,13 @@ From kickoff, about mid-October 2026 (see `docs/research/V1_RESEARCH_2026-10-04/
 1. Authorize **Google Drive** for Claude (the SI2601 archive, Report Access, Weekly Order).
 2. ~~Confirm that V1's standing rules do not apply.~~ **Answered 2026-10-11 (D12):** "NO SHADOW WE WILL TEST WITH A FEW TEST DOLLARS FIST". Still open: the test-dollar cap (D18).
 3. **IBKR account facts and set-up** (options and costs in `10_…` §12):
-   - **D1, Canadian-listed names:** US-listed only, manual tickets for TSX names, or exclude them.
+   - ~~**D1, Canadian-listed names**~~ answered 2026-10-11: US-listed only.
    - **D2, the account:** cash (recommended) or margin; CAD or USD base; taxable or TFSA/RRSP.
    - **D3, the weekly login:** accept a weekly phone-2FA Gateway login of about 2 minutes on Sundays.
    - **D4, a separate username:** a second IBKR username just for Velocity, so your own logins don't knock the bot off.
-   - **D5, market data:** about USD 0–14.50/month.
+   - ~~**D5, market data**~~ answered: free data only.
    - **D7–D8, FX and commissions:** FX conversion policy; Fixed or Tiered commissions.
-4. **A research data source and budget** (survivorship-free daily data, D6):
-   - Norgate US + Canada: about USD 630 + CAD 630 a year, and it needs a Windows virtual machine; or
-   - Sharadar + EODHD: about USD 498 a year, Mac-friendly.
+4. ~~**A research data source and budget** (D6)~~ answered 2026-10-11: "i am not paying for this or any other fees. we will use what is avaialbe public for free". Free history usually lacks delisted stocks; the edge test states that bias.
 5. **SI2601 questions** (`09_…` §18):
    - Can Stock Bro save its JSON next to each PDF?
    - Is SF2601 scored /10 or /100, and which formula is canonical?
@@ -210,7 +208,6 @@ From kickoff, about mid-October 2026 (see `docs/research/V1_RESEARCH_2026-10-04/
 - **Orchestrator:** Velocity's decision layer (strategy + portfolio decision). It decides; risk can veto.
 - **Swing trade:** a position held for days to weeks.
 - **Test dollars:** a small live test with real orders under a hard cap the operator sets (replaces the shadow stage, D12).
-- **Paper:** IBKR's simulated account.
 - **Gates A–J:** the master prompt's evidence checkpoints; J is the operator's approval to scale beyond the test dollars.
 
 ## 15. Where everything is

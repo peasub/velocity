@@ -21,18 +21,29 @@
   - research pack;
   - `PRODUCT.md` and `ROADMAP.md`;
   - the tested code library in `resources/` (286 tests);
-  - private GitHub repo with CI and push-after-every-commit;
-  - the sprint backlog and the Trello board. The board has been live since 2026-10-10; every push updates it.
-- **Your answers recorded on 2026-10-11:**
-  - D11: Google Drive authorized.
-  - D12: no shadow stage; test with a few real dollars first. The plan changed: a 2-week paper check (proposed), then a small-dollar live test from about April 5, 2027, after the edge, risk and reconciliation gates.
-  - D13: verified in Drive. The BOT DATA folder holds 16 Stock Bro JSON reports for 11 stocks since Sep 26, under your locked contract `stockbro.botdata.v1`. Velocity adopts that contract (S06-P01); three small questions are on card D13. Details: `docs/research/SI2601_BOT_DATA_REVIEW_2026-10-11.md`.
-  - D16: yes, the sync still works on a private board.
-- **Next:** S00-P01 iMac inventory, read-only (the old bot keeps running untouched). S00-P04 continues with the Report Access sheet and the Weekly Order tab (Drive works now).
+  - GitHub repo with CI;
+  - the Trello board (live, private), with Claude's replies posted as comments;
+  - BOT DATA verified in Drive: Velocity adopts the operator's `stockbro.botdata.v1` contract.
+- **Your decisions so far (2026-10-11):**
+  - US-listed only (D1).
+  - No shadow and no paper stage: live from the start, IBKR read-only first, then test dollars under a cap (D12, D4, D10).
+  - Free data only and no subscriptions (D5, D6).
+  - FX: one manual CAD→USD conversion, and the bot never converts (D7).
+  - Weekly IBKR login with a reminder (D3).
+  - The iMac policy is handled (D9).
+  - The old bot is a separate project (D15).
+  - The board is private (D16).
+  - Scale-up approved in principle, with the numbers still needed (D17).
+- **In progress:** S00-P09, connect IBKR read-only. The operator follows `docs/setup/IBKR_CONNECTION.md`; then a session runs the read-only test.
+- **Next:**
+  - S00-P01, host inventory, read-only;
+  - S00-P04, continued: Report Access and Weekly Order;
+  - S02-P06, framework cleanup: list the versions, post the list on D14, archive old versions (operator asked).
 - **Waiting on you:**
-  - make the board private (D16);
-  - D15 by Oct 18: does the old bot keep running on the iMac during the build?
-  - D18 by Mar 1: the test-dollar cap.
+  - D2: TFSA or regular cash account (answered on the card; ask an accountant about the tax risk);
+  - D8: Tiered recommended;
+  - D18: test-dollar cap;
+  - D19: notification channel.
 
 ## The Trello board
 

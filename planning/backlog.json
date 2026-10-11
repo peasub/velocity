@@ -26,20 +26,20 @@
       "packages": [
         {
           "id": "S00-P01",
-          "title": "iMac environment inventory (read-only)",
+          "title": "Velocity host machine inventory (read-only)",
           "status": "NOT STARTED",
           "owner": "AI dev",
           "estimate": "1 session",
-          "goal": "Know exactly what runs on the iMac before Velocity ever runs there; change nothing.",
+          "goal": "Know the machine Velocity will run on (the iMac). The old bot is a separate project (D15); change nothing that belongs to it.",
           "tasks": [
-            "Read-only SSH inventory: macOS version, CPU, RAM, disk, sleep and update settings",
-            "List V1 processes, launchd jobs and schedules (no changes)",
-            "Record time sync, backups, power/UPS status",
-            "Write the iMac section of PROJECT_MAP.md"
+            "Read-only: macOS version, CPU, RAM, disk, sleep and update settings",
+            "Confirm the iMac policy you set up (D9)",
+            "Note ports and services Velocity must not collide with",
+            "Write the host section of PROJECT_MAP.md"
           ],
           "acceptance": [
-            "PROJECT_MAP.md has an iMac section",
-            "Zero changes made on the iMac (V1 is live)"
+            "PROJECT_MAP.md has a host section",
+            "Zero changes made on the iMac"
           ]
         },
         {
@@ -208,6 +208,26 @@
           "acceptance": [
             "Board mirrors this file after a push",
             "A new session can resume from PROJECT_STATE.json + SESSION_HANDOFF.md"
+          ]
+        },
+        {
+          "id": "S00-P09",
+          "title": "Connect the IBKR account (read-only API)",
+          "status": "IN PROGRESS",
+          "owner": "Operator + AI dev",
+          "estimate": "1 session",
+          "goal": "Your request (Inbox, 2026-10-11): start connecting Interactive Brokers. Read-only first: Velocity can see the account, and IBKR blocks every order.",
+          "tasks": [
+            {
+              "t": "Write the step-by-step instructions (docs/setup/IBKR_CONNECTION.md)",
+              "done": true
+            },
+            "Operator: US stock permission, second username, IB Gateway installed with Read-Only API on",
+            "Read-only connection test: account summary, positions, one delayed US price (no orders possible)"
+          ],
+          "acceptance": [
+            "Read-only connection test passes on the live account",
+            "Read-Only API confirmed on"
           ]
         }
       ]
@@ -392,6 +412,24 @@
           "acceptance": [
             "SI2601_ARCHIVE_AUDIT.md complete",
             "Contract draft validates"
+          ]
+        },
+        {
+          "id": "S02-P06",
+          "title": "SI2601 framework cleanup: newest by date is canonical, archive old versions",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Operator (D14): find the current version of each framework by date, archive the old ones and clean up.",
+          "tasks": [
+            "List every SI2601/SF2601/S2601/S2602 framework file and version (Drive and Mac)",
+            "Post the keep/archive list on D14",
+            "Move old versions into an archive folder (move, never delete; IDs unchanged)",
+            "Answer the D14 scoring questions from the current versions"
+          ],
+          "acceptance": [
+            "One current version per framework; old ones archived",
+            "D14 questions answered with evidence"
           ]
         }
       ]
@@ -588,21 +626,19 @@
       "packages": [
         {
           "id": "S05-P01",
-          "title": "Buy and load the research history",
+          "title": "Load free research history",
           "status": "NOT STARTED",
           "owner": "AI dev + Operator",
           "estimate": "1 session",
-          "depends": [
-            "D6"
-          ],
-          "goal": "Survivorship-free daily history for US stocks, stored outside git.",
+          "depends": [],
+          "goal": "Free public daily history for US stocks (operator: no paid data, D6), with its survivorship bias measured and stated.",
           "tasks": [
-            "Operator buys the chosen data (D6)",
+            "Compare free sources (e.g. Stooq, Alpaca free tier, SEC EDGAR for fundamentals): coverage, delisted names, terms of use",
             "Loader with checksums",
-            "Coverage report (delisted names included)"
+            "Coverage and survivorship-bias report"
           ],
           "acceptance": [
-            "Data loads; coverage report reviewed"
+            "Data loads; the bias report is reviewed with the operator"
           ]
         },
         {
@@ -1026,21 +1062,21 @@
     },
     {
       "id": "S13",
-      "name": "IBKR adapter (paper)",
+      "name": "IBKR adapter (live account, read-only first)",
       "stage": "5",
       "start": "2027-02-22",
       "end": "2027-03-14",
       "detail": "epic",
       "status": "NOT STARTED",
-      "goal": "Paper-only broker adapter: orders, fills, stops resting at IBKR, no duplicates.",
+      "goal": "Live-account broker adapter. Read-only until the gates pass; then orders only inside the test-dollar cap. Stops rest at IBKR; no duplicates.",
       "packages": [
-        "Gateway connection and reconnect",
-        "Contract qualification",
-        "Market-data state (live / delayed / none)",
-        "Orders with order reference + pre-send log",
-        "Resting GTC stops + daily stop-presence check",
-        "Executions, commissions, Flex reports",
-        "Paper account tests"
+        "Gateway connection, reconnect and weekly-login reminder (D3, D19)",
+        "Read-Only API mode until Gates D, F and G pass",
+        "Contract qualification (ISIN/CUSIP to IBKR contract)",
+        "Market-data state: free delayed data",
+        "Orders with order reference and pre-send log",
+        "Resting GTC stops and a daily stop-presence check",
+        "Executions, commissions and Flex reports"
       ]
     },
     {
@@ -1080,14 +1116,16 @@
       "id": "S16",
       "name": "Small-dollar live test (replaces shadow)",
       "stage": "5",
-      "start": "2027-04-05",
+      "start": "2027-03-22",
       "end": "2027-05-30",
       "detail": "epic",
       "status": "NOT STARTED",
-      "goal": "Real orders with a few test dollars under a hard cap the operator sets (D18). Proves the full order lifecycle and measures real fills and costs against the backtest. No shadow stage (operator, D12, 2026-10-11).",
+      "goal": "Real orders with a few test dollars under a hard cap the operator sets (D18), from the first IBKR order onward: no shadow and no paper stage (operator, D12, D4, D10). Proves the full order lifecycle and measures real fills and costs against the backtest.",
       "packages": [
         "Hard dollar cap and kill switch in place before the first order",
-        "Daily runs on SI2601 picks with real orders inside the cap",
+        "Read-only connection checks pass first",
+        "Smallest real orders: lifecycle, restart and disconnect drills",
+        "Daily runs on SI2601 picks inside the cap",
         "Weekly review with the operator",
         "Real fills and costs vs the backtest (parity check)",
         "Test report for Gate H"
@@ -1096,24 +1134,7 @@
         "GATE-D",
         "GATE-F",
         "GATE-G",
-        "GATE-I",
         "D18"
-      ]
-    },
-    {
-      "id": "S17",
-      "name": "IBKR paper check (2 weeks, before real money)",
-      "stage": "5",
-      "start": "2027-03-22",
-      "end": "2027-04-04",
-      "detail": "epic",
-      "status": "NOT STARTED",
-      "goal": "A short, free check in the IBKR paper account that the full order lifecycle works before any real dollar is used. Proposed with D18; the operator can drop it.",
-      "packages": [
-        "Full order lifecycle in paper",
-        "Disconnect and restart drills",
-        "Commission truth vs the model",
-        "Paper check report for Gate I"
       ]
     },
     {
@@ -1131,7 +1152,7 @@
         "Keychain secrets",
         "Backups and log rotation",
         "Disk and health monitoring",
-        "Weekly Sunday login runbook"
+        "Operator notifications (D19): weekly login, Gateway down, kill switch"
       ]
     },
     {
@@ -1230,15 +1251,7 @@
       "due": "2027-05-30",
       "stage": "5",
       "status": "NOT STARTED",
-      "criteria": "The test-dollar run stayed inside the cap; real fills and costs within pre-registered tolerance of the backtest; zero duplicate orders and zero leftover positions."
-    },
-    {
-      "id": "GATE-I",
-      "title": "Gate I: paper check passed (before real money)",
-      "due": "2027-04-04",
-      "stage": "5",
-      "status": "NOT STARTED",
-      "criteria": "Full paper lifecycle with zero duplicate orders and zero lasting mismatches; restart and disconnect drills passed."
+      "criteria": "The test-dollar run stayed inside the cap; zero duplicate orders and zero leftover positions; restart and disconnect drills passed; real fills and costs within pre-registered tolerance of the backtest."
     },
     {
       "id": "GATE-J",
@@ -1254,81 +1267,199 @@
       "id": "D1",
       "title": "Canadian-only SI2601 stocks: skip them or manual order tickets?",
       "due": "2026-11-08",
-      "status": "NOT STARTED",
+      "status": "DONE",
       "blocks": "S05-P02, S06",
-      "detail": "IBKR Canada does not allow automated (API) orders for Canadian-listed stocks. Options: US listings only, manual tickets for TSX-only names, or exclude them (research 10 §3.1)."
+      "detail": "IBKR Canada does not allow automated (API) orders for Canadian-listed stocks. Options: US listings only, manual tickets for TSX-only names, or exclude them (research 10 §3.1).",
+      "answer": "\"lets just do us only for now. find out the trading fees\" (operator, Trello comment, 2026-10-11)",
+      "notes": [
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "lets just do us only for now. find out the trading fees"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "US-listed only. Fees at IBKR Canada for US stocks: Fixed plan USD 0.005 per share, minimum USD 1.00 per order. Tiered plan USD 0.0035 per share, minimum USD 0.35, plus small exchange fees. Converting CAD to USD costs 0.2 bps, minimum about USD 2. Market data: none needed (free delayed). Example: a USD 120 order costs USD 1.00 on Fixed but about USD 0.36 on Tiered. Full table: docs/setup/IBKR_CONNECTION.md"
+        }
+      ]
     },
     {
       "id": "D2",
       "title": "Account set-up: cash or margin, base currency, taxable or registered",
       "due": "2026-11-08",
-      "status": "NOT STARTED",
+      "status": "IN PROGRESS",
       "blocks": "S03-P03",
-      "detail": "Cash account recommended for the first releases. Ask an accountant about the tax side (research 11 §7.6)."
+      "detail": "Cash account recommended for the first releases. Ask an accountant about the tax side (research 11 §7.6).",
+      "notes": [
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "can we buy us stock using api auotamted and have tfsa account interacitve borker?"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Mostly yes. IBKR Canada's TFSA allows US-listed stocks and USD/CAD conversion, but no margin, no short selling and no other FX trading. IBKR's API ban covers only Canadian-exchange products, and I found no TFSA-specific API rule; a one-line question to IBKR support would confirm it. Two tax cautions: frequent automated trading in a TFSA can be treated by CRA as a business (then taxable), and US dividends in a TFSA lose 15% to US withholding. Ask an accountant before choosing. Still open: TFSA or a regular cash account?"
+        }
+      ]
     },
     {
       "id": "D3",
       "title": "Commit to a weekly 2-minute Sunday login for IBKR",
       "due": "2027-02-22",
-      "status": "NOT STARTED",
+      "status": "DONE",
       "blocks": "S13, S17",
-      "detail": "IBKR requires a phone-2FA Gateway login about once a week, plus after any iMac restart; it cannot be automated. Velocity blocks new entries until the login is done."
+      "detail": "IBKR requires a phone-2FA Gateway login about once a week, plus after any iMac restart; it cannot be automated. Velocity blocks new entries until the login is done.",
+      "answer": "\"oks you got send me a notification for it\" (operator, Trello comment, 2026-10-11)",
+      "notes": [
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "oks you got send me a notification for it"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Agreed: Velocity will remind you before each weekly login and alert you if the Gateway drops. How should it reach you? See new card D19."
+        }
+      ]
     },
     {
       "id": "D4",
       "title": "IBKR paper account with API access and a second username for Velocity",
       "due": "2027-02-22",
-      "status": "NOT STARTED",
+      "status": "DONE",
       "blocks": "S13",
-      "detail": "A separate username stops your own logins from disconnecting the bot."
+      "detail": "A separate username stops your own logins from disconnecting the bot.",
+      "answer": "\"no paper account we go live from begining\" (operator, Trello comment, 2026-10-11)",
+      "notes": [
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "no paper account we go live from begining"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Recorded: no paper stage. Every IBKR test runs on the live account, read-only first (orders blocked by IBKR's Read-Only API switch), then with the smallest orders inside your test-dollar cap (D18). The second username for Velocity is still recommended; it is free and stops your own logins from disconnecting the bot."
+        }
+      ]
     },
     {
       "id": "D5",
       "title": "Market-data subscription",
       "due": "2027-02-22",
-      "status": "NOT STARTED",
+      "status": "DONE",
       "blocks": "S13, S16",
-      "detail": "About USD 0-14.50 a month (options in research 10 §12)."
+      "detail": "About USD 0-14.50 a month (options in research 10 §12).",
+      "answer": "\"no fees will be paid we will use free data\" (operator, Trello comment, 2026-10-11)",
+      "notes": [
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "no fees will be paid we will use free data"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Free data only: IBKR's free delayed prices plus free public sources. For daily swing decisions that is enough; real-time data is not needed."
+        }
+      ]
     },
     {
       "id": "D6",
       "title": "Choose and buy the research data",
       "due": "2026-11-16",
-      "status": "NOT STARTED",
+      "status": "DONE",
       "blocks": "S05-P01, S08",
-      "detail": "Survivorship-free daily history: Norgate (about USD 630 + CAD 630 a year, needs Windows) or Sharadar + EODHD (about USD 498 a year, Mac-friendly)."
+      "detail": "Survivorship-free daily history: Norgate (about USD 630 + CAD 630 a year, needs Windows) or Sharadar + EODHD (about USD 498 a year, Mac-friendly).",
+      "answer": "\"i am not paying for this or any other fees. we will use what is avaialbe public for free\" (operator, Trello comment, 2026-10-11)",
+      "notes": [
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "i am not paying for this or any other fees. we will use what is avaialbe public for free"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Free public data only. The honest catch: free stock history usually leaves out delisted companies, which makes backtests look better than reality (survivorship bias). The edge test will say so plainly and use conservative cost and bias haircuts. Candidate free sources are reviewed in S05-P01. Trading commissions still apply; IBKR has no free plan in Canada."
+        }
+      ]
     },
     {
       "id": "D7",
       "title": "FX policy",
       "due": "2027-02-22",
-      "status": "NOT STARTED",
+      "status": "DONE",
       "blocks": "S17",
-      "detail": "Keep a USD balance and convert in blocks, or accept automatic conversion (about 3 bps)."
+      "detail": "Keep a USD balance and convert in blocks, or accept automatic conversion (about 3 bps).",
+      "answer": "\"find the best practice wwe will do it\" (operator, Trello comment, 2026-10-11)",
+      "notes": [
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "find the best practice wwe will do it"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Best practice chosen: convert the test budget from CAD to USD once, by hand, in one block (about 0.2 bps plus a minimum of about USD 2). Keep it as USD cash. Velocity never converts currency itself and never spends more USD than the account holds."
+        }
+      ]
     },
     {
       "id": "D8",
       "title": "Commission plan: Fixed or Tiered",
       "due": "2027-02-22",
-      "status": "NOT STARTED",
+      "status": "IN PROGRESS",
       "blocks": "S17",
-      "detail": "Fixed is predictable (proposed for the pilot); Tiered is cheaper on small orders."
+      "detail": "Fixed is predictable (proposed for the pilot); Tiered is cheaper on small orders.",
+      "notes": [
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "ok"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Correction to my own proposal: I suggested Fixed, but with small test orders Tiered is cheaper (minimum USD 0.35 instead of USD 1.00 per order). I now recommend Tiered. Reply 'tiered' or 'fixed'."
+        }
+      ]
     },
     {
       "id": "D9",
       "title": "iMac policy: never sleep, restart after power loss, OS-update window, optional UPS",
       "due": "2027-03-29",
-      "status": "NOT STARTED",
+      "status": "DONE",
       "blocks": "S18",
-      "detail": "Needed before unattended operation."
+      "detail": "Needed before unattended operation.",
+      "answer": "\"done. you will be notified in case\" (operator, Trello comment, 2026-10-11)",
+      "notes": [
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "done. you will be notified in case"
+        }
+      ]
     },
     {
       "id": "D10",
       "title": "Paper account size equal to the planned live capital",
       "due": "2027-02-22",
-      "status": "NOT STARTED",
+      "status": "DONE",
       "blocks": "S17",
-      "detail": "So sizing and minimum-commission effects in paper trading are realistic."
+      "detail": "Moot: no paper stage (operator, D4 and D10).",
+      "answer": "\"no paper trading only live\" (operator, Trello comment, 2026-10-11)",
+      "notes": [
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "no paper trading only live"
+        }
+      ]
     },
     {
       "id": "D11",
@@ -1412,23 +1543,49 @@
       "id": "D14",
       "title": "Answer the SI2601 scoring questions",
       "due": "2026-11-08",
-      "status": "NOT STARTED",
+      "status": "DONE",
       "blocks": "S02-P03, S06-P01",
-      "detail": "SF2601 out of 10 or 100? Which formula is canonical? Which S2602 version is current? Do one-off reports feed the list? Does Weekly Order record real trades?"
+      "detail": "SF2601 out of 10 or 100? Which formula is canonical? Which S2602 version is current? Do one-off reports feed the list? Does Weekly Order record real trades?",
+      "answer": "\"find out. it should be based on date . archive the old version clean up the framworks and archive them\" (operator, Trello comment, 2026-10-11)",
+      "notes": [
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "find out. it should be based on date . archive the old version clean up the framworks and archive them"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Will do: the newest dated version of each framework is canonical. Next step (new package S02-P06): list every framework file and version, post the list here, then move old versions into an archive folder. Moving keeps file IDs, so Stock Bro links keep working."
+        }
+      ]
     },
     {
       "id": "D15",
       "title": "Does the old bot keep running on the iMac during the build?",
       "due": "2026-10-18",
-      "status": "NOT STARTED",
+      "status": "DONE",
       "blocks": "S00-P01, S18",
-      "detail": "Affects iMac resources and where Velocity's runtime will live."
+      "detail": "Affects iMac resources and where Velocity's runtime will live.",
+      "answer": "\"the old bot is complete differnt project it has nothing to do with this. this project is the version 2.0 with totaly differnt approach. only lesson leanred and good tools will be transfred from the old bot\" (operator, Trello comment, 2026-10-11)",
+      "notes": [
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "the old bot is complete differnt project it has nothing to do with this. this project is the version 2.0 with totaly differnt approach. only lesson leanred and good tools will be transfred from the old bot"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Understood. Velocity is its own project; from the old bot it takes only the lessons and the tested tools (resources/). S00-P01 no longer inventories the old bot, only the machine Velocity will run on."
+        }
+      ]
     },
     {
       "id": "D16",
       "title": "Make this Trello board private",
       "due": "2026-10-11",
-      "status": "NOT STARTED",
+      "status": "DONE",
       "blocks": "-",
       "detail": "The board is public: anyone with the link can see it. Board menu, Visibility, Private.",
       "notes": [
@@ -1441,16 +1598,34 @@
           "date": "2026-10-11",
           "from": "Claude",
           "text": "Yes. The sync uses your token, which works on private boards, and local sessions read it through your Mac's Keychain. Safe to make it private now."
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Verified: the board is private, and the sync still works."
         }
-      ]
+      ],
+      "answer": "Board made private by the operator (verified in the board settings, 2026-10-11)."
     },
     {
       "id": "D17",
       "title": "Approve (or not) scaling beyond the test dollars, with written risk limits",
       "due": "2027-06-13",
-      "status": "NOT STARTED",
+      "status": "IN PROGRESS",
       "blocks": "S20",
-      "detail": "Gate J. Nothing beyond the test-dollar cap goes live without this."
+      "detail": "Gate J. Nothing beyond the test-dollar cap goes live without this.",
+      "notes": [
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "approve"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Recorded as approval in principle. Gate J still needs the numbers before any scale-up: how much to scale to, and the largest loss you accept. I will ask when the test-dollar results are in."
+        }
+      ]
     },
     {
       "id": "D18",
@@ -1466,9 +1641,17 @@
           "text": "Proposed: the paper check first (free, catches order bugs), then test dollars from about April 5, 2027, after the edge, risk and reconciliation gates."
         }
       ]
+    },
+    {
+      "id": "D19",
+      "title": "How should Velocity notify you? (weekly IBKR login, alerts)",
+      "due": "2026-11-08",
+      "status": "NOT STARTED",
+      "blocks": "S13, S18",
+      "detail": "All free options: Telegram (a bot message), the ntfy app (push notifications), or email. Proposed: Telegram, which is instant, free and works on any phone."
     }
   ],
-  "comments_read_through": "2026-10-11T03:29:33.278Z",
+  "comments_read_through": "2026-10-11T03:58:08.658Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -1477,6 +1660,17 @@
     {
       "date": "2026-10-11",
       "text": "Checked your BOT DATA folder in Drive. It holds 16 JSON reports for 11 stocks since Sep 26, plus a locked contract, schema and template. Velocity will use your contract as its research input, and SI2601's track record counts from Sep 26. I asked three small questions on card D13. My replies now also appear as comments on the cards (marked 🤖 Claude)."
+    },
+    {
+      "date": "2026-10-11",
+      "text": "Read your 13 comments and the Inbox idea. Recorded: US-only, free data only, no paper (live from the start, read-only first), FX practice, weekly login with notifications, the iMac policy, the old bot as a separate project, and D17 as approval in principle. The plan changed: the paper stage and Gate I are removed, and test dollars can start from March 22, 2027, after the edge, risk and order-matching gates. Open for you: D2 (TFSA or cash; I answered your question on the card), D8 (I now recommend Tiered), D18 (test-dollar cap), D19 (how to notify you). IBKR connection steps are on your Inbox card and in package S00-P09."
+    }
+  ],
+  "inbox_replies": [
+    {
+      "card": "DMxxpyEp",
+      "date": "2026-10-11",
+      "text": "Instructions are ready; this is now package S00-P09. In short:\n1. Client Portal → Settings → Trading Permissions: enable Stocks – United States.\n2. Settings → Users & Access Rights: add a free second username for Velocity, with its own phone 2FA.\n3. Subscribe to no market data; answer the non-professional questionnaire truthfully.\n4. Install IB Gateway (Stable) on the iMac and log in with the Velocity username (IB API, Live).\n5. Configure → Settings → API → Settings: Read-Only API ON, port 4001, localhost only.\n6. Tell me it's running; the next session runs a read-only test. IBKR blocks every order while Read-Only is on.\nFull guide with fees: docs/setup/IBKR_CONNECTION.md in the repo. You can archive this card."
     }
   ]
 }

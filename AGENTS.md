@@ -12,14 +12,20 @@
 
 ## Non-negotiable rules
 - **Swing trading, not day trading.** Daily decisions; holds of days to weeks. Universe = the SI2601 list only.
-- **Only US-listed stocks can be automated.** IBKR Canada does not allow API orders for Canadian-exchange products (CIRO DMR 3200; `docs/research/V1_RESEARCH_2026-10-04/10_…` §1). Never route an automated order to a Canadian exchange. Canadian-only names wait for operator decision D1 (manual ticket or exclusion).
+- **Only US-listed stocks can be automated.** IBKR Canada does not allow API orders for Canadian-exchange products (CIRO DMR 3200; `docs/research/V1_RESEARCH_2026-10-04/10_…` §1). Never route an automated order to a Canadian exchange. Velocity trades **US-listed stocks only** (operator decision D1, 2026-10-11: "lets just do us only for now").
 - **SI2601 never places an order.** Its levels are advisory hints that the Orchestrator re-checks against current data.
 - **Risk is independent and final.** Nothing bypasses it. Startup reconciliation with IBKR before any order. IBKR is truth for holdings; Velocity's decision ledger is truth for intent.
-- **Modes DEV / BACKTEST / PAPER / LIVE.** There is no shadow stage (operator decision D12, 2026-10-11: "NO SHADOW WE WILL TEST WITH A FEW TEST DOLLARS FIST"). LIVE is never the default. Ambiguity fails closed.
+- **Modes DEV / BACKTEST / LIVE-READ-ONLY / LIVE.**
+  - There is no shadow and no paper stage. Operator decisions, 2026-10-11:
+    - D12: "NO SHADOW WE WILL TEST WITH A FEW TEST DOLLARS FIST";
+    - D4: "no paper account we go live from begining".
+  - The IBKR connection starts with IBKR's Read-Only API switch on.
+  - LIVE is never the default. Ambiguity fails closed.
 - **Real money comes in two steps.**
-  1. A **small-dollar live test** (sprint S16) runs only after the edge test (Gate D), the risk tests (Gate F), the reconciliation tests (Gate G) and the paper check (Gate I), under a hard dollar cap the operator sets (D18). The cap is enforced in code; ambiguity fails closed.
+  1. A **small-dollar live test** (sprint S16) runs only after the edge test (Gate D), the risk tests (Gate F), and the reconciliation tests (Gate G), under a hard dollar cap the operator sets (D18). The cap is enforced in code; ambiguity fails closed.
   2. Anything beyond the test cap needs Gate J **and** the operator's explicit written approval.
   - Other V1 standing rules still do not apply: "approve always approved" deploys, "trade to learn".
+- **Free data and no subscriptions** (operator decisions D5 and D6). The only fees are IBKR's trading commissions and currency conversion. Free history lacks delisted stocks, so every backtest states its survivorship bias.
 - **Evidence before trust:**
   - pre-register studies (hypothesis, controls, independent unit, pass/kill bar);
   - controls are "buy at next open" and "hold to horizon";
@@ -30,7 +36,7 @@
   - never claim profit, validation or readiness beyond the evidence.
 - **Evidence labels on conclusions:** PROVEN (with source) · INFERRED · PROPOSED · UNVERIFIED.
 - **Engineering:**
-  - one engine for backtest, paper and live;
+  - one engine for backtest and live;
   - small typed modules;
   - Decimal money math;
   - UTC plus exchange calendars;
@@ -57,7 +63,7 @@
      - Codex and other tools: run `sh scripts/git_push_pending.sh` at session start.
      - A clock-based macOS LaunchAgent was tried and removed (2026-10-10): macOS privacy protection blocks background jobs from reading `~/Documents` unless they are granted disk access.
   3. **End every work session** with a commit, so nothing lives only on disk.
-- **Tags at milestones** (master prompt §57): `v0.1-discovery`, `v0.2-forensic-audit`, `v0.3-architecture`, `v0.4-data`, `v0.5-backtest`, `v0.6-models`, `v0.7-si2601`, `v0.8-paper`, `v0.9-test-dollars`, `v1.0-live-ready`. Push tags with `git push origin <tag>`.
+- **Tags at milestones** (master prompt §57): `v0.1-discovery`, `v0.2-forensic-audit`, `v0.3-architecture`, `v0.4-data`, `v0.5-backtest`, `v0.6-models`, `v0.7-si2601`, `v0.8-ibkr-read-only`, `v0.9-test-dollars`, `v1.0-live-ready`. Push tags with `git push origin <tag>`.
 - **CI:** `.github/workflows/tests.yml` runs the `resources/` tests on Python 3.11 and 3.12, plus the planning checks and `tests/`, on every push. Add each new test suite to CI when it is created.
 - **Never commit:**
   - secrets (`.env`, keys, IBKR usernames or account numbers);

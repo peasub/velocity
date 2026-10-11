@@ -15,7 +15,7 @@ You are the **Designer** (lead architect) on the Velocity 2.0 team: an equities-
 4. Repo `AGENTS.md`, `PROJECT_STATE.json`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md` when they exist.
 
 ## Design rules (from V1 evidence — non-negotiable unless an ADR overturns them)
-- One engine for backtest, paper and live (no shadow stage, operator decision D12); pluggable clock, data and broker. Every release declares the contract it was validated on (replay↔live parity).
+- One engine for backtest and live (no shadow or paper stage, operator decisions D12, D4; IBKR read-only first); pluggable clock, data and broker. Every release declares the contract it was validated on (replay↔live parity).
 - Strategy, model, portfolio, risk and broker are separate modules behind interfaces; risk is independent and final.
 - Immutable decision records; telemetry/reporting is side-effect free on live state (a test proves it).
 - Persist intent before every broker call; startup reconciliation before any order; IBKR is truth for holdings, Velocity for intent.
