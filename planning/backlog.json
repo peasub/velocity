@@ -417,13 +417,19 @@
         {
           "id": "S02-P06",
           "title": "SI2601 framework cleanup: newest by date is canonical, archive old versions",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "AI dev",
           "estimate": "1 session",
           "goal": "Operator (D14): find the current version of each framework by date, archive the old ones and clean up.",
           "tasks": [
-            "List every SI2601/SF2601/S2601/S2602 framework file and version (Drive and Mac)",
-            "Post the keep/archive list on D14",
+            {
+              "t": "List every SI2601/SF2601/S2601/S2602 framework file and version (Drive and Mac)",
+              "done": true
+            },
+            {
+              "t": "Post the keep/archive list on D14",
+              "done": true
+            },
             "Move old versions into an archive folder (move, never delete; IDs unchanged)",
             "Answer the D14 scoring questions from the current versions"
           ],
@@ -1579,6 +1585,11 @@
           "date": "2026-10-11",
           "from": "Claude",
           "text": "Will do: the newest dated version of each framework is canonical. Next step (new package S02-P06): list every framework file and version, post the list here, then move old versions into an archive folder. Moving keeps file IDs, so Stock Bro links keep working."
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Framework list ready. Nothing has been moved yet.\n\nKEEP (12 current files): AGENTS.md, the SF2601/S2601/S2602 Master Manual, the SI2601 manual (v2.3), the five S2601 files v1.2 to v1.4.2, S2602 Core v1.1, the two Joint control files and the report design manual.\nWhy the five S2601 files stay: they look like old versions, but your AGENTS.md says v1.4.2 \"inherits v1.4.1/v1.4/v1.3/v1.2\" and your Oct 5 audit protects them. They are layers of the current version.\n\nARCHIVE in Drive (new folder \"ARCHIVE - old framework versions\"): the old SI2601 manual \"v2.3_CanonicalWorkflow\", 5 loose release and audit files (Sep 6 to Oct 3), and 4 release folders (Oct 2 to Oct 5) that hold 21 backup copies of older versions.\nARCHIVE on your laptop: 16 old copies from Aug 26 to Sep 2 (manuals, Stock Bro scripts v1 to v5.10, an old template) into one Desktop folder.\n\nNot touched: BOT DATA, Templates, the SI2601 workbook and every report PDF. Moving keeps each file's ID, so links keep working.\n\nReply \"go\" here or in chat and I'll move them. Full list with file IDs: docs/research/SI2601_FRAMEWORK_INVENTORY_2026-10-11.md.\n\nCurrent versions: S2601 v1.4.2, S2602 v1.1, SI2601 v2.3. SF2601 now looks like /100 (it was /10 in the August code); I'll confirm that in the master manual next."
         }
       ]
     },
@@ -1724,6 +1735,10 @@
     {
       "date": "2026-10-11",
       "text": "Recorded your 5 new answers: regular cash account (D2), Telegram (D19), Fixed commissions (D8), the $300 test budget (D18) and $5–10 loss per trade (D17). As you asked, I set the test rules: $300 total, at most 2 positions of at most $150, planned loss at most $5 per trade, and a stop with a Telegram message at $50 total or $15 in a day losses. From now on we continue in the Velocity window in VS Code."
+    },
+    {
+      "date": "2026-10-11",
+      "text": "IB Gateway wasn't confirmed as running, and this session ran on your laptop while the Gateway only accepts connections from the iMac itself, so I started the framework cleanup (S02-P06) instead. I listed every SI2601 framework file in Drive and on your laptop and posted the keep/archive list on card D14. Nothing has been moved: reply \"go\" on D14 or in chat. Current versions: S2601 v1.4.2 (with its v1.2 to v1.4.1 layers), S2602 v1.1, SI2601 v2.3."
     }
   ],
   "inbox_replies": [

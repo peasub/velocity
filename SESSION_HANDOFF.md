@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-10-11 · **Next package:** VEL-S00-P01, iMac inventory (read-only), from Mon Oct 12.
+**Updated:** 2026-10-11 · **Next:** the S02-P06 move step once the operator says "go"; VEL-S00-P01, iMac inventory (read-only), from Mon Oct 12.
 
 ## Working on Velocity from its own VS Code window
 
@@ -40,12 +40,18 @@
     - at most 2 positions of at most $150 each;
     - a planned loss of at most $5 per trade;
     - halt and a Telegram message at $50 total or $15 in one day.
-- **In progress:** S00-P09, connect IBKR read-only. The operator follows `docs/setup/IBKR_CONNECTION.md`; then a session runs the read-only test.
+- **In progress:**
+  - S00-P09, connect IBKR read-only. The operator follows `docs/setup/IBKR_CONNECTION.md`; then a session runs the read-only test on the machine that runs IB Gateway, which accepts localhost only.
+  - S02-P06, framework cleanup. Every framework file in Drive and on the laptop is listed in `docs/research/SI2601_FRAMEWORK_INVENTORY_2026-10-11.md`, and the keep/archive list is posted on D14. Nothing has been moved yet.
 - **Next:**
+  - S02-P06, after the operator's "go": move 6 files and 4 release folders into a new Drive folder "ARCHIVE - old framework versions", then move 16 old laptop copies into one Desktop folder. Then answer the rest of D14: the SF2601 scale and formula, whether one-off reports feed the list, and Weekly Order;
   - S00-P01, host inventory, read-only;
-  - S00-P04, continued: Report Access and Weekly Order;
-  - S02-P06, framework cleanup: list the versions, post the list on D14, archive old versions (operator asked).
-- **Waiting on you:** the IBKR read-only setup (`docs/setup/IBKR_CONNECTION.md`). No decision cards are urgent; D17's scale-up size comes after the test results.
+  - S00-P04, continued: Report Access and Weekly Order.
+- **Waiting on you:**
+  - "go" on D14 (or in chat) to move the old framework files;
+  - the IBKR read-only setup (`docs/setup/IBKR_CONNECTION.md`).
+
+  No decision cards are urgent; D17's scale-up size comes after the test results.
 
 ## Continuing the conversation (read this first in a new window)
 
@@ -61,8 +67,12 @@ The project moved here from a long Claude conversation held in the old bot's fol
 - **Limits:** at most two agents at once (usage limits). Never touch the old bot (separate project, D15); reuse only `resources/` and the lessons in `docs/research/`.
 - **Google Drive works** through the claude.ai connector. SI2601 data is in the Drive folder BOT DATA (`docs/research/SI2601_BOT_DATA_REVIEW_2026-10-11.md`).
 - **Suggested first moves:**
-  1. If the operator says IB Gateway is running read-only, run the read-only connection test (S00-P09).
-  2. Otherwise do S02-P06, the framework cleanup the operator asked for on D14. List the versions in Drive and post the keep/archive list on D14 **before** moving anything.
+  1. If the operator says IB Gateway is running read-only, run the read-only connection test (S00-P09) from a session on the machine that runs the Gateway. It accepts localhost only, and the 2026-10-11 session ran on the laptop (Mac15,13), which has no Gateway.
+  2. If the operator said "go" on D14 or in chat, do the S02-P06 move step from the inventory file:
+     - create the archive folder and move items with the Drive connector's `update_file` (`parentId`);
+     - never delete;
+     - then check that each ID still opens.
+     - Keep list: the 12 current files. The five S2601 files v1.2 to v1.4.2 are layers of the current version, not old versions (Drive `AGENTS.md` §0G).
   3. Then S00-P01 and the rest of S00-P04.
 
 ## The Trello board

@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-11:** IB Gateway wasn't confirmed as running, and this session ran on your laptop while the Gateway only accepts connections from the iMac itself, so I started the framework cleanup (S02-P06) instead. I listed every SI2601 framework file in Drive and on your laptop and posted the keep/archive list on card D14. Nothing has been moved: reply "go" on D14 or in chat. Current versions: S2601 v1.4.2 (with its v1.2 to v1.4.1 layers), S2602 v1.1, SI2601 v2.3.
 - **2026-10-11:** Recorded your 5 new answers: regular cash account (D2), Telegram (D19), Fixed commissions (D8), the $300 test budget (D18) and $5–10 loss per trade (D17). As you asked, I set the test rules: $300 total, at most 2 positions of at most $150, planned loss at most $5 per trade, and a stop with a Telegram message at $50 total or $15 in a day losses. From now on we continue in the Velocity window in VS Code.
 - **2026-10-11:** Read your 13 comments and the Inbox idea. Recorded: US-only, free data only, no paper (live from the start, read-only first), FX practice, weekly login with notifications, the iMac policy, the old bot as a separate project, and D17 as approval in principle. The plan changed: the paper stage and Gate I are removed, and test dollars can start from March 22, 2027, after the edge, risk and order-matching gates. Open for you: D2 (TFSA or cash; I answered your question on the card), D8 (I now recommend Tiered), D18 (test-dollar cap), D19 (how to notify you). IBKR connection steps are on your Inbox card and in package S00-P09.
-- **2026-10-11:** Checked your BOT DATA folder in Drive. It holds 16 JSON reports for 11 stocks since Sep 26, plus a locked contract, schema and template. Velocity will use your contract as its research input, and SI2601's track record counts from Sep 26. I asked three small questions on card D13. My replies now also appear as comments on the cards (marked 🤖 Claude).
 
 ## Current sprint: S00 Environment discovery & project setup
 2026-10-12 → 2026-10-18 · IN PROGRESS · 2/9 done
@@ -36,7 +36,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 |---|---|---|---|---|
 | S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 2/9 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | NOT STARTED | 0/4 done |
-| S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | NOT STARTED | 0/6 done |
+| S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | IN PROGRESS | 0/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | NOT STARTED | 0/3 done |
 | S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | NOT STARTED | 0/7 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | NOT STARTED | 0/5 done |
