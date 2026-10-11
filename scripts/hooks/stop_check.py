@@ -1,22 +1,31 @@
 #!/usr/bin/env python3
-"""Claude Code Stop hook: no Velocity work ends without updated notes and a pushed plan.
+"""Claude Code Stop hook: no Velocity work ends without updated notes and an updated board.
 
-If this session changed project files after the plan was last updated, Claude
-is asked (once per stop) to run the board-keeper routine: update
-planning/backlog.json and its session notes, SESSION_HANDOFF.md and
-PROJECT_STATE.json, then commit, so that the push updates the Trello board.
+Checked in this order; the first problem is raised, once per stop:
+1. Project files changed after the plan was last updated: run the board-keeper
+   routine (planning/backlog.json and its session notes, SESSION_HANDOFF.md,
+   PROJECT_STATE.json).
+2. Files this session changed are not committed: commit (the post-commit hook pushes).
+3. This session's commits are not pushed: push, because the push updates the board.
+4. After the push, the hook waits for the GitHub sync and runs
+   ``trello_sync.py --verify``: the token reaches the board and the board matches
+   the plan. A failure is raised once per commit (operator, 2026-10-11: "make sure
+   update is done at each conversation").
 """
 
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PLAN = ("planning/backlog.json", "SESSION_HANDOFF.md")
 BOOKKEEPING = set(PLAN) | {"PROJECT_STATE.json", "SPRINT_DASHBOARD.md"}
+OUT_OF_SYNC = 3  # trello_sync.py --verify: the board does not match the plan yet
 
 
 def git(*args: str) -> str:
@@ -35,6 +44,45 @@ def block(reason: str) -> None:
     print(json.dumps({"decision": "block", "reason": reason}))
 
 
+def verify() -> tuple[int, str]:
+    try:
+        out = subprocess.run([sys.executable, str(ROOT / "scripts" / "trello_sync.py"), "--verify"],
+                             capture_output=True, text=True, timeout=40)
+    except (OSError, subprocess.SubprocessError):
+        return 1, "the Trello check did not finish within 40 seconds."
+    return out.returncode, out.stdout.strip() or out.stderr.strip()[:300] or f"exit code {out.returncode}"
+
+
+def check_board(record_path: Path, record: dict) -> None:
+    """After this session's commits are pushed, confirm the board shows them (once per commit)."""
+    head = git("rev-parse", "HEAD").strip()
+    if not head or head == record.get("head") or head == record.get("board_checked"):
+        return
+    ahead = subprocess.run(["git", "-C", str(ROOT), "rev-list", "--count", "@{u}..HEAD"],
+                           capture_output=True, text=True, timeout=10)
+    if ahead.returncode == 0 and ahead.stdout.strip() not in ("", "0"):
+        block(f"{ahead.stdout.strip()} commit(s) are not pushed, so the Trello board does not show them. "
+              "Run sh scripts/git_push_pending.sh, then finish. If GitHub cannot be reached, tell the "
+              "operator in one line.")
+        return
+    deadline = time.monotonic() + float(os.environ.get("VELOCITY_BOARD_WAIT", "100"))
+    while True:
+        code, text = verify()
+        if code != OUT_OF_SYNC or time.monotonic() >= deadline:
+            break
+        time.sleep(10)  # the trello-sync Action usually finishes within 30 seconds of the push
+    record["board_checked"] = head
+    try:
+        record_path.write_text(json.dumps(record))
+    except OSError:
+        pass
+    if code != 0:
+        block("The Trello check after the push did not pass: " + text + " Fix it before finishing: "
+              "see the latest run with gh run list --workflow trello-sync.yml -L 3; if it failed, re-run it "
+              "with gh run rerun <id> or run .venv/bin/python scripts/trello_sync.py --apply; then confirm with "
+              "--verify. If it cannot be fixed now, tell the operator in one line.")
+
+
 def main() -> None:
     try:
         payload = json.loads(sys.stdin.read() or "{}")
@@ -42,36 +90,38 @@ def main() -> None:
         payload = {}
     if payload.get("stop_hook_active"):
         return
+    record_path = ROOT / ".git" / "velocity-sessions" / f"{payload.get('session_id')}.json"
     try:
-        start = json.loads((ROOT / ".git" / "velocity-sessions" / f"{payload.get('session_id')}.json").read_text())
+        record = json.loads(record_path.read_text())
     except (OSError, ValueError):
         return
-    baseline = set(start.get("dirty", []))
-    changed = set(filter(None, git("diff", "--name-only", "-z", start.get("head", "HEAD")).split("\0")))
+    baseline = set(record.get("dirty", []))
+    changed = set(filter(None, git("diff", "--name-only", "-z", record.get("head", "HEAD")).split("\0")))
     changed |= set(filter(None, git("ls-files", "--others", "--exclude-standard", "-z").split("\0")))
     work = sorted(p for p in changed - BOOKKEEPING - baseline if mtime(p))
-    if not work:
-        return
-    newest_work = max(mtime(p) for p in work)
-    stale = [p for p in PLAN if mtime(p) < newest_work]
-    if stale:
-        shown = ", ".join(work[:8]) + (" …" if len(work) > 8 else "")
-        block(
-            f"This session changed {len(work)} file(s) ({shown}) after the plan was last updated "
-            f"({', '.join(stale)} not updated since). Before finishing, run the velocity-board-keeper "
-            "routine: update planning/backlog.json (statuses, ticks, notes, a session_notes entry "
-            "in plain English for the operator), SESSION_HANDOFF.md 'Where things stand' and "
-            "PROJECT_STATE.json; run scripts/trello_sync.py --dashboard and --check; then commit "
-            "so that the push updates the Trello board. If the work is mid-task and the operator "
-            "is answering a question, say so in one line instead."
-        )
-        return
+    if work:
+        newest_work = max(mtime(p) for p in work)
+        stale = [p for p in PLAN if mtime(p) < newest_work]
+        if stale:
+            shown = ", ".join(work[:8]) + (" …" if len(work) > 8 else "")
+            block(
+                f"This session changed {len(work)} file(s) ({shown}) after the plan was last updated "
+                f"({', '.join(stale)} not updated since). Before finishing, run the velocity-board-keeper "
+                "routine: update planning/backlog.json (statuses, ticks, notes, a session_notes entry "
+                "in plain English for the operator), SESSION_HANDOFF.md 'Where things stand' and "
+                "PROJECT_STATE.json; run scripts/trello_sync.py --dashboard and --check; then commit "
+                "so that the push updates the Trello board. If the work is mid-task and the operator "
+                "is answering a question, say so in one line instead."
+            )
+            return
     dirty = [entry[3:] for entry in git("status", "--porcelain", "-z").split("\0")
              if len(entry) > 3 and entry[3:] not in baseline]
     if dirty:
-        block(f"The plan is updated but {len(dirty)} file(s) are not committed. Commit now "
+        block(f"{len(dirty)} file(s) changed in this session are not committed. Commit now "
               "(the post-commit hook pushes, and the push updates the Trello board), "
               "or say in one line why the work must stay uncommitted.")
+        return
+    check_board(record_path, record)
 
 
 if __name__ == "__main__":

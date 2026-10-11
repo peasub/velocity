@@ -7,11 +7,20 @@ archives (never deletes) managed cards whose ID left the backlog. A card is
 "managed" when its description ends with a ``velocity-id:`` line. Cards without
 one, such as the operator's ideas in the Inbox list, are never touched.
 
+Board policy for questions: a Claude note marked ``"needs_reply": true`` puts
+its card at the top of "Your decisions" with the "Needs you" label, whatever
+its status, until a later note from the operator records the answer. Then the
+card returns to the list its status gives it. Done holds only finished work.
+``--check`` rejects a Claude note that asks something (a question mark, "reply",
+"tell me" …) without saying ``needs_reply`` true or false, unless the operator
+has answered after it.
+
     python scripts/trello_sync.py --check       validate the backlog and dashboard (no network)
     python scripts/trello_sync.py --dashboard   regenerate SPRINT_DASHBOARD.md
     python scripts/trello_sync.py --dry-run     show what a sync would change (writes nothing)
     python scripts/trello_sync.py --apply       sync the board
     python scripts/trello_sync.py --report      read-only: Inbox ideas, comments, moved cards
+    python scripts/trello_sync.py --verify      read-only: the connection works and the board matches the plan
 
 Credentials: TRELLO_KEY and TRELLO_TOKEN from the environment, or from the
 macOS Keychain items ``velocity-trello-key`` / ``velocity-trello-token``. They
@@ -75,6 +84,9 @@ CLAUDE_PREFIX = "🤖 Claude"
 NOTES_SHOWN = 10
 ID_LINE = re.compile(r"^velocity-id:\s*([A-Za-z0-9-]+)\s*$", re.MULTILINE)
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# Wording that asks the operator for something; such a note must say whether it needs a reply.
+ASKS = re.compile(r"\?|\b(?:reply|respond|tell me|let me know)\b|\bsay [\"“]?go\b|\byour (?:call|go|ok|okay)\b",
+                  re.IGNORECASE)
 FOOTER = (
     "---\n"
     "*Managed from `planning/backlog.json` in the Velocity repo. The title, description, "
@@ -170,11 +182,18 @@ def validate(backlog: dict[str, Any]) -> list[str]:
         if not isinstance(notes, list):
             errors.append(f"{owner}: notes must be a list")
             return
-        for note in notes:
+        for i, note in enumerate(notes):
             if not isinstance(note, dict) or not note.get("text") or not note.get("from"):
                 errors.append(f"{owner}: each note needs from and text")
             elif not DATE.match(str(note.get("date", ""))):
                 errors.append(f"{owner}: note date must be YYYY-MM-DD")
+            elif "needs_reply" in note:
+                if note.get("from") != "Claude" or not isinstance(note["needs_reply"], bool):
+                    errors.append(f"{owner}: needs_reply must be true or false, and only on Claude's notes")
+            elif note.get("from") == "Claude" and ASKS.search(str(note["text"])) and not any(
+                    isinstance(n, dict) and n.get("from") == "You" for n in notes[i + 1:]):
+                errors.append(f"{owner}: Claude's note of {note['date']} asks the operator something; set "
+                              "needs_reply to true (the card waits in 'Your decisions') or false (no answer needed)")
 
     def check_depends(owner: str, entry: dict[str, Any]) -> None:
         for dep in entry.get("depends", []):
@@ -269,6 +288,24 @@ class Desired:
     labels: list[tuple[str, str]]
     cards: list[Card]
     inbox_replies: dict[str, list[str]] = field(default_factory=dict)  # card short link -> comments
+    waiting: list[tuple[str, str]] = field(default_factory=list)  # (card name, date asked), in board order
+
+
+def open_question(entry: dict[str, Any]) -> dict[str, Any] | None:
+    """Claude's latest note that needs the operator's answer, or None once a later note of theirs answers it."""
+    waiting = None
+    for note in entry.get("notes", []):
+        if note.get("from") == "You":
+            waiting = None
+        elif note.get("from") == "Claude" and note.get("needs_reply") is True:
+            waiting = note
+    return waiting
+
+
+def waiting_block(note: dict[str, Any], home: str) -> str:
+    after = "the 'Needs you' label comes off" if home == DECISIONS else f"the card goes back to '{home}'"
+    return (f"**⏳ Waiting on you** (asked {note['date']}): see the latest {CLAUDE_PREFIX} comment and answer "
+            f"with a comment on this card. Once your answer is recorded, {after}.\n\n")
 
 
 def latest_notes(backlog: dict[str, Any]) -> list[dict[str, Any]]:
@@ -348,9 +385,25 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
             comments=[f"{CLAUDE_PREFIX} ({n['date']}): {n['text']}" for n in reversed(notes[:NOTES_SHOWN])],
         ))
 
+    waiting: dict[str, tuple[str, str]] = {}  # card key -> (card name, date asked)
+
+    def place(key: str, name: str, entry: dict[str, Any], home: str,
+              card_labels: list[str]) -> tuple[str, list[str], str]:
+        """A card's list, labels and opening text: its home list, or 'Your decisions' with the
+        'Needs you' label while one of Claude's questions waits for the operator's answer."""
+        asked = open_question(entry)
+        if asked is None:
+            return home, card_labels, ""
+        waiting[key] = (name, asked["date"])
+        extra = [] if LABEL_NEEDS_YOU[0] in card_labels else [LABEL_NEEDS_YOU[0]]
+        return DECISIONS, card_labels + extra, waiting_block(asked, home)
+
     decisions = sorted(backlog.get("decisions", []), key=lambda d: (d["due"], int(re.sub(r"\D", "", d["id"]) or 0)))
     for d in decisions:
-        body = f"{d['detail']}\n\n" + facts([
+        name = f"{d['id']} · {d['title']}"
+        list_name, card_labels, opening = place(d["id"], name, d, DONE if d["status"] == "DONE" else DECISIONS,
+                                                [LABEL_DECISION[0]])
+        body = opening + f"{d['detail']}\n\n" + facts([
             ("Decide by", d["due"]),
             ("Blocks", d.get("blocks", "")),
             ("Status", d["status"]),
@@ -360,20 +413,21 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
         if d["status"] != "DONE":
             body += "\n\n**How to answer:** write a comment on this card, or tell your AI session. The next session records your answer in the repo and moves this card to Done."
         cards.append(Card(
-            key=d["id"], name=f"{d['id']} · {d['title']}",
-            list_name=DONE if d["status"] == "DONE" else DECISIONS,
-            desc=with_footer(body, d["id"]), labels=[LABEL_DECISION[0]],
+            key=d["id"], name=name, list_name=list_name,
+            desc=with_footer(body, d["id"]), labels=card_labels,
             due=due_iso(d["due"]), due_complete=d["status"] == "DONE",
             comments=claude_comments(d.get("notes", [])),
         ))
 
     for g in backlog.get("gates", []):
-        body = f"**Pass criteria:** {g['criteria']}\n\n" + facts([
+        list_name, card_labels, opening = place(g["id"], g["title"], g, DONE if g["status"] == "DONE" else GATES,
+                                                [stage_label(backlog, g["stage"]), LABEL_GATE[0]])
+        body = opening + f"**Pass criteria:** {g['criteria']}\n\n" + facts([
             ("Due", g["due"]), ("Stage", backlog["stages"][str(g["stage"])]), ("Status", g["status"]),
         ]) + conversation(g)
         cards.append(Card(
-            key=g["id"], name=g["title"], list_name=DONE if g["status"] == "DONE" else GATES,
-            desc=with_footer(body, g["id"]), labels=[stage_label(backlog, g["stage"]), LABEL_GATE[0]],
+            key=g["id"], name=g["title"], list_name=list_name,
+            desc=with_footer(body, g["id"]), labels=card_labels,
             due=due_iso(g["due"]), due_complete=g["status"] == "DONE",
             comments=claude_comments(g.get("notes", [])),
         ))
@@ -382,7 +436,10 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
         sprint_line = f"{s['id']} · {s['name']} ({s['start']} → {s['end']})"
         stage = stage_label(backlog, s["stage"])
         if s["detail"] == "epic":
-            body = f"**Goal:** {s['goal']}\n\n" + facts([
+            name = f"{s['id']} · {s['name']} (sprint)"
+            list_name, card_labels, opening = place(s["id"], name, s, package_list(s["status"], s["id"] in current),
+                                                    [stage, LABEL_EPIC[0]])
+            body = opening + f"**Goal:** {s['goal']}\n\n" + facts([
                 ("Sprint", sprint_line), ("Stage", backlog["stages"][str(s["stage"])]),
                 ("Status", s["status"]), ("Depends on", ", ".join(s.get("depends", []))),
                 ("Blocked because", s.get("blocked_reason", "")),
@@ -391,26 +448,27 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
             body += conversation(s)
             done = s["status"] == "DONE"
             cards.append(Card(
-                key=s["id"], name=f"{s['id']} · {s['name']} (sprint)",
-                list_name=package_list(s["status"], s["id"] in current),
-                desc=with_footer(body, s["id"]), labels=[stage, LABEL_EPIC[0]],
+                key=s["id"], name=name, list_name=list_name,
+                desc=with_footer(body, s["id"]), labels=card_labels,
                 due=due_iso(s["end"]), due_complete=done,
                 checklists={CHECKLIST_PACKAGES: [(p, done) for p in s["packages"]]},
                 comments=claude_comments(s.get("notes", [])),
             ))
             continue
         for p in s["packages"]:
-            body = f"**Goal:** {p['goal']}\n\n" + facts([
+            name = f"{p['id']} · {p['title']}"
+            list_name, card_labels, opening = place(
+                p["id"], name, p, package_list(p["status"], s["id"] in current),
+                [stage] + ([LABEL_NEEDS_YOU[0]] if "operator" in p["owner"].lower() else []))
+            body = opening + f"**Goal:** {p['goal']}\n\n" + facts([
                 ("Sprint", sprint_line), ("Stage", backlog["stages"][str(s["stage"])]),
                 ("Owner", p["owner"]), ("Estimate", p["estimate"]), ("Status", p["status"]),
                 ("Depends on", ", ".join(p.get("depends", []))),
                 ("Blocked because", p.get("blocked_reason", "")),
             ]) + conversation(p)
             done = p["status"] == "DONE"
-            card_labels = [stage] + ([LABEL_NEEDS_YOU[0]] if "operator" in p["owner"].lower() else [])
             cards.append(Card(
-                key=p["id"], name=f"{p['id']} · {p['title']}",
-                list_name=package_list(p["status"], s["id"] in current),
+                key=p["id"], name=name, list_name=list_name,
                 desc=with_footer(body, p["id"]), labels=card_labels,
                 due=due_iso(s["end"]), due_complete=done,
                 checklists={
@@ -420,10 +478,12 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
                 comments=claude_comments(p.get("notes", [])),
             ))
 
+    cards.sort(key=lambda card: card.key not in waiting)  # stable: waiting cards lead 'Your decisions'
     replies: dict[str, list[str]] = {}
     for reply in backlog.get("inbox_replies", []):
         replies.setdefault(reply["card"], []).append(f"{CLAUDE_PREFIX} ({reply['date']}): {reply['text']}")
-    return Desired(labels=labels, cards=cards, inbox_replies=replies)
+    return Desired(labels=labels, cards=cards, inbox_replies=replies,
+                   waiting=[waiting[card.key] for card in cards if card.key in waiting])
 
 
 # --------------------------------------------------------------------------- Trello access
@@ -455,12 +515,14 @@ class TrelloClient:
     """Minimal Trello REST client: JSON in and out, throttled, credentials in a header."""
 
     def __init__(self, key: str, token: str, *, base: str = API, min_interval: float = 0.11,
-                 opener: Opener = urlopen, sleep: Callable[[float], None] = time.sleep) -> None:
+                 opener: Opener = urlopen, sleep: Callable[[float], None] = time.sleep,
+                 attempts: int = 6) -> None:
         self._auth = f'OAuth oauth_consumer_key="{key}", oauth_token="{token}"'
         self._base = base
         self._min_interval = min_interval
         self._opener = opener
         self._sleep = sleep
+        self._attempts = attempts
         self._last = 0.0
         self.calls = 0
 
@@ -474,7 +536,8 @@ class TrelloClient:
         headers = {"Authorization": self._auth, "Accept": "application/json"}
         if data is not None:
             headers["Content-Type"] = "application/json"
-        for attempt in range(6):
+        last = self._attempts - 1
+        for attempt in range(self._attempts):
             wait = self._min_interval - (time.monotonic() - self._last)
             if wait > 0:
                 self._sleep(wait)
@@ -488,13 +551,13 @@ class TrelloClient:
             except urllib.error.HTTPError as exc:
                 # 429 means the request was not processed, so any method may retry.
                 retry = exc.code == 429 or (method == "GET" and exc.code >= 500)
-                if retry and attempt < 5:
+                if retry and attempt < last:
                     self._sleep(2.0 ** (attempt + 1))
                     continue
                 detail = exc.read()[:300].decode("utf-8", "replace") if hasattr(exc, "read") else ""
                 raise TrelloError(f"{method} {path} failed with HTTP {exc.code}: {detail}") from None
             except urllib.error.URLError as exc:
-                if method == "GET" and attempt < 5:
+                if method == "GET" and attempt < last:
                     self._sleep(2.0 ** (attempt + 1))
                     continue
                 raise TrelloError(f"{method} {path} failed: {exc.reason}") from None
@@ -832,6 +895,10 @@ def report(board: Board, desired: Desired, since: str | None = None) -> str:
     """Read-only summary for an AI session: what the operator added or changed on the board."""
     list_names = {lst["id"]: name for name, lst in board.lists.items()}
     lines = [f"# Trello board report ({BOARD_URL})", ""]
+    lines.append(f"## Waiting on you ({len(desired.waiting)}; Claude asked, no answer recorded yet; "
+                 f"these cards lead '{DECISIONS}')")
+    lines += [f"- {name} (asked {asked})" for name, asked in desired.waiting] or ["- none"]
+    lines.append("")
     inbox_id = board.lists.get(INBOX, {}).get("id")
     managed_ids = {c["id"] for cards in board.managed().values() for c in cards}
     inbox = [c for c in board.cards if not c.get("closed") and c.get("idList") == inbox_id]
@@ -904,6 +971,12 @@ def render_dashboard(backlog: dict[str, Any]) -> str:
         out += ["## Latest session notes", ""]
         out += [f"- **{n['date']}:** {n['text']}" for n in notes[:3]]
         out.append("")
+    waiting = desired_board(backlog).waiting
+    if waiting:
+        out += ["## Waiting on you", "",
+                f"Claude asked on these cards and needs your answer. They lead the '{DECISIONS}' list on the board.", ""]
+        out += [f"- {name} (asked {asked})" for name, asked in waiting]
+        out.append("")
     for sprint in current:
         status, progress = sprint_status(sprint)
         out += [f"## Current sprint: {sprint['id']} {sprint['name']}",
@@ -929,6 +1002,30 @@ def render_dashboard(backlog: dict[str, Any]) -> str:
 # --------------------------------------------------------------------------- command line
 
 
+def verify_board(board_id: str, desired: Desired, creds: tuple[str, str] | None) -> int:
+    """Read-only end-to-end check: the token works and the board already matches the plan.
+    Exit codes: 0 in sync, 1 the board cannot be read, 2 no credentials, 3 changes still pending."""
+    if not creds:
+        print("Trello check FAILED: no credentials. Add the Keychain items velocity-trello-key and "
+              "velocity-trello-token, or set TRELLO_KEY and TRELLO_TOKEN (see SESSION_HANDOFF.md).")
+        return 2
+    try:
+        board = Board.from_api(TrelloClient(*creds, attempts=3), board_id)
+    except TrelloError as exc:
+        print(f"Trello check FAILED: cannot read the board ({exc}).")
+        return 1
+    pending = sync(board, desired, Writer(None, dry_run=True))
+    if pending:
+        print(f"Trello connection OK, but the board does not match the plan yet: {len(pending)} change(s) pending.")
+        print("\n".join(f"  {line}" for line in pending[:8]))
+        if len(pending) > 8:
+            print(f"  … and {len(pending) - 8} more")
+        return 3
+    print(f"Trello connection OK: the board matches the plan ({len(desired.cards)} cards, every note posted, "
+          f"{len(desired.waiting)} waiting on you).")
+    return 0
+
+
 def read_board(board_id: str, creds: tuple[str, str] | None, *, with_comments: bool = True) -> tuple[Board, TrelloClient | None]:
     if creds:
         client = TrelloClient(*creds)
@@ -944,6 +1041,8 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--dry-run", action="store_true", help="show what a sync would change")
     mode.add_argument("--apply", action="store_true", help="sync the board (needs credentials)")
     mode.add_argument("--report", action="store_true", help="read-only report of operator activity on the board")
+    mode.add_argument("--verify", action="store_true",
+                      help="read-only: the Trello connection works and the board matches the plan (exit 3 if not)")
     parser.add_argument("--backlog", type=Path, default=BACKLOG_PATH)
     parser.add_argument("--dashboard-path", type=Path, default=DASHBOARD_PATH)
     parser.add_argument("--board", default=BOARD_ID)
@@ -976,6 +1075,8 @@ def main(argv: list[str] | None = None) -> int:
 
     desired = desired_board(backlog)
     creds = credentials()
+    if args.verify:
+        return verify_board(args.board, desired, creds)
     try:
         if args.report:
             board, _ = read_board(args.board, creds, with_comments=True)

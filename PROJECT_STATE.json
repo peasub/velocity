@@ -2,16 +2,17 @@
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S00 - Environment discovery & project setup",
-  "current_package": "VEL-S02-P06 - SI2601 framework cleanup: keep/archive list posted on D14, waiting for the operator's go before moving anything. VEL-S00-P09 (IBKR read-only) still waits for the operator's setup",
+  "current_package": "VEL-S02-P06 - SI2601 framework cleanup: keep/archive list posted on D14, waiting for the operator's go. VEL-S00-P09 (IBKR read-only) still waits for the operator's setup",
   "next_package": "VEL-S02-P06 move step after the go; VEL-S00-P01 host inventory; S00-P04 Report Access/Weekly Order",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": null,
   "last_completed_package": "VEL-S00-P08 - Initialize Scrum files and the Trello board",
-  "last_verified_commit": "1b82db7 (CI green); this file is committed together with the work it describes",
-  "tests_status": "PASS locally 2026-10-11: resources 286, planning and hooks 26",
+  "last_verified_commit": "da8b819 (CI green); this file is committed together with the work it describes",
+  "tests_status": "PASS locally 2026-10-11: resources 286, planning and hooks 35",
   "known_blockers": [],
   "decisions_due_soon": [
-    "None urgent; D17 scale-up size after the test results"
+    "Waiting on the operator: D14 go (archive old framework files), D13 three BOT DATA questions",
+    "D17 scale-up size after the test results"
   ],
   "next_action": "Brief the operator. If they said go (on D14 or in chat): create the Drive folder 'ARCHIVE - old framework versions', move the 6 files and 4 folders listed in docs/research/SI2601_FRAMEWORK_INVENTORY_2026-10-11.md, check IDs and AGENTS.md references, then archive the 16 laptop copies and update research 09's source paths. If IB Gateway runs read-only, run the S00-P09 test from a session on the machine that runs the Gateway (it accepts localhost only).",
   "planning_source": "planning/backlog.json",

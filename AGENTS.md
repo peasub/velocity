@@ -83,19 +83,29 @@
   - decisions are answered by commenting on the decision card.
   Sessions read both with `--report` and record accepted items in the backlog.
   - A decision answer is recorded only in the operator's own words.
+- **Questions wait in "Your decisions"** (operator, 2026-10-11: "the trello agent job is to make sure if reposnses need they would be moved back to decision section"). This follows the Kanban practice of explicit board rules, with Done holding only finished work.
+  - A Claude note that needs the operator's answer gets `"needs_reply": true`.
+  - Its card (decision, gate, package or sprint) then sits at the top of "Your decisions" with the "Needs you" label, until the operator's answer is recorded as a later note.
+  - `--check`, which runs in CI, rejects a Claude note that asks something but does not set `needs_reply` to true or false.
 - **Hooks enforce the routine** (`.claude/settings.json`):
   - **At session start**, `scripts/hooks/session_start.py` puts into the session's context:
     - where things stand;
     - the latest session notes;
-    - the board report: new comments after `comments_read_through`, Inbox ideas, and cards whose board state differs from the backlog.
-  - **Your first reply** is a short brief to the operator from those notes. Record each comment as a note on its entry in the operator's own words, and move `comments_read_through` forward.
-  - **At every stop**, `scripts/hooks/stop_check.py` asks once to finish the routine if this session changed files after the plan was last updated, or left them uncommitted.
+    - a live Trello check (`trello_sync.py --verify`): the token reaches the board, and the board matches the plan;
+    - the board report: what waits on the operator, new comments after `comments_read_through`, Inbox ideas, and cards whose board state differs from the backlog.
+  - **Your first reply** is a short brief to the operator from those notes, including the Trello check. Record each comment as a note on its entry in the operator's own words, and move `comments_read_through` forward.
+  - **At every stop**, `scripts/hooks/stop_check.py` asks once:
+    - to finish the routine if this session changed files after the plan was last updated, or left them uncommitted;
+    - to push unpushed commits.
+  - **After each new commit is pushed**, the same hook waits for the sync and runs `--verify`.
+    - If the board does not match the plan, the session fixes it before finishing: re-run the `trello-sync` Action, or run `--apply` locally.
+    - The operator asked for this on 2026-10-11: "put the trello to check the connection and make sure update is done at each conversation".
 - **End every session** by updating the backlog. The `velocity-board-keeper` agent does this:
   - update statuses, ticks and notes;
   - add a plain-English `session_notes` entry for the operator, shown on the board's "Notes from Claude" card and on the dashboard;
   - update `SESSION_HANDOFF.md` and `PROJECT_STATE.json`;
   - commit.
-- Never write to Trello from a local session unless asked, and never print or commit Trello credentials.
+- Never write to Trello from a local session unless asked, or unless you are repairing a failed sync that the end-of-session check found. Never print or commit Trello credentials.
 
 ## V1 is evidence, not code to run
 - V1 (`~/Documents/kucoin_bot_project`, the iMac runtime, `~/kucoin-runtime-mirror`, the Obsidian vault "VELOCITY BOT") is a **live trading system owned by another workstream**. Read only. Never edit, run, ssh, deploy, or copy secrets from it.

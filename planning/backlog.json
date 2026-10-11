@@ -208,6 +208,23 @@
           "acceptance": [
             "Board mirrors this file after a push",
             "A new session can resume from PROJECT_STATE.json + SESSION_HANDOFF.md"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-11",
+              "from": "You",
+              "text": "trello failed to update check again and also put the trello to check the connection and make sure update is done at each conversation"
+            },
+            {
+              "date": "2026-10-11",
+              "from": "You",
+              "text": "the trello agent job is to make sure if reposnses need they would be moved back to decision section. find the best practice for this and appl it"
+            },
+            {
+              "date": "2026-10-11",
+              "from": "Claude",
+              "text": "Done, as you asked in chat. The board did update at 16:40, but your framework list was on card D14, which sat in Done, so it was easy to miss. Two changes: (1) every session now checks the Trello connection at the start, and before it ends it waits for the board update and checks that the board matches the plan; (2) when I need your answer, the card moves to the top of Your decisions with the Needs you label until your answer is recorded, even if it was in Done. D13 and D14 are there now. This follows the Kanban practice of writing the board's rules down and keeping Done for finished work."
+            }
           ]
         },
         {
@@ -1338,7 +1355,8 @@
         {
           "date": "2026-10-11",
           "from": "Claude",
-          "text": "Agreed: Velocity will remind you before each weekly login and alert you if the Gateway drops. How should it reach you? See new card D19."
+          "text": "Agreed: Velocity will remind you before each weekly login and alert you if the Gateway drops. How should it reach you? See new card D19.",
+          "needs_reply": false
         }
       ]
     },
@@ -1563,7 +1581,8 @@
         {
           "date": "2026-10-11",
           "from": "Claude",
-          "text": "Checked BOT DATA: it works, and it is better than I expected. There are 16 JSON reports for 11 stocks since Sep 26 (latest AIRO, Oct 8), plus your locked contract, schema and template. Each report has what the Orchestrator needs: numeric support, resistance and targets, scenario odds, the verdict, timestamps, and ISIN/CUSIP to find the stock at IBKR. SI2601's track record therefore started Sep 26. Velocity will use your contract instead of my draft. Three small questions: (1) files since Oct 5 use a different name pattern than the contract's rule; Velocity reads both, but which is standard? (2) The entry zone and stop are text ('$5.72-$6.35'); numeric entry_low, entry_high and stop_price fields in a future schema version would help. (3) AIRO's Gem score has two decimals (62.85) while the contract says one; worth a look. Details: docs/research/SI2601_BOT_DATA_REVIEW_2026-10-11.md"
+          "text": "Checked BOT DATA: it works, and it is better than I expected. There are 16 JSON reports for 11 stocks since Sep 26 (latest AIRO, Oct 8), plus your locked contract, schema and template. Each report has what the Orchestrator needs: numeric support, resistance and targets, scenario odds, the verdict, timestamps, and ISIN/CUSIP to find the stock at IBKR. SI2601's track record therefore started Sep 26. Velocity will use your contract instead of my draft. Three small questions: (1) files since Oct 5 use a different name pattern than the contract's rule; Velocity reads both, but which is standard? (2) The entry zone and stop are text ('$5.72-$6.35'); numeric entry_low, entry_high and stop_price fields in a future schema version would help. (3) AIRO's Gem score has two decimals (62.85) while the contract says one; worth a look. Details: docs/research/SI2601_BOT_DATA_REVIEW_2026-10-11.md",
+          "needs_reply": true
         }
       ]
     },
@@ -1589,7 +1608,8 @@
         {
           "date": "2026-10-11",
           "from": "Claude",
-          "text": "Framework list ready. Nothing has been moved yet.\n\nKEEP (12 current files): AGENTS.md, the SF2601/S2601/S2602 Master Manual, the SI2601 manual (v2.3), the five S2601 files v1.2 to v1.4.2, S2602 Core v1.1, the two Joint control files and the report design manual.\nWhy the five S2601 files stay: they look like old versions, but your AGENTS.md says v1.4.2 \"inherits v1.4.1/v1.4/v1.3/v1.2\" and your Oct 5 audit protects them. They are layers of the current version.\n\nARCHIVE in Drive (new folder \"ARCHIVE - old framework versions\"): the old SI2601 manual \"v2.3_CanonicalWorkflow\", 5 loose release and audit files (Sep 6 to Oct 3), and 4 release folders (Oct 2 to Oct 5) that hold 21 backup copies of older versions.\nARCHIVE on your laptop: 16 old copies from Aug 26 to Sep 2 (manuals, Stock Bro scripts v1 to v5.10, an old template) into one Desktop folder.\n\nNot touched: BOT DATA, Templates, the SI2601 workbook and every report PDF. Moving keeps each file's ID, so links keep working.\n\nReply \"go\" here or in chat and I'll move them. Full list with file IDs: docs/research/SI2601_FRAMEWORK_INVENTORY_2026-10-11.md.\n\nCurrent versions: S2601 v1.4.2, S2602 v1.1, SI2601 v2.3. SF2601 now looks like /100 (it was /10 in the August code); I'll confirm that in the master manual next."
+          "text": "Framework list ready. Nothing has been moved yet.\n\nKEEP (12 current files): AGENTS.md, the SF2601/S2601/S2602 Master Manual, the SI2601 manual (v2.3), the five S2601 files v1.2 to v1.4.2, S2602 Core v1.1, the two Joint control files and the report design manual.\nWhy the five S2601 files stay: they look like old versions, but your AGENTS.md says v1.4.2 \"inherits v1.4.1/v1.4/v1.3/v1.2\" and your Oct 5 audit protects them. They are layers of the current version.\n\nARCHIVE in Drive (new folder \"ARCHIVE - old framework versions\"): the old SI2601 manual \"v2.3_CanonicalWorkflow\", 5 loose release and audit files (Sep 6 to Oct 3), and 4 release folders (Oct 2 to Oct 5) that hold 21 backup copies of older versions.\nARCHIVE on your laptop: 16 old copies from Aug 26 to Sep 2 (manuals, Stock Bro scripts v1 to v5.10, an old template) into one Desktop folder.\n\nNot touched: BOT DATA, Templates, the SI2601 workbook and every report PDF. Moving keeps each file's ID, so links keep working.\n\nReply \"go\" here or in chat and I'll move them. Full list with file IDs: docs/research/SI2601_FRAMEWORK_INVENTORY_2026-10-11.md.\n\nCurrent versions: S2601 v1.4.2, S2602 v1.1, SI2601 v2.3. SF2601 now looks like /100 (it was /10 in the August code); I'll confirm that in the master manual next.",
+          "needs_reply": true
         }
       ]
     },
@@ -1739,6 +1759,10 @@
     {
       "date": "2026-10-11",
       "text": "IB Gateway wasn't confirmed as running, and this session ran on your laptop while the Gateway only accepts connections from the iMac itself, so I started the framework cleanup (S02-P06) instead. I listed every SI2601 framework file in Drive and on your laptop and posted the keep/archive list on card D14. Nothing has been moved: reply \"go\" on D14 or in chat. Current versions: S2601 v1.4.2 (with its v1.2 to v1.4.1 layers), S2602 v1.1, SI2601 v2.3."
+    },
+    {
+      "date": "2026-10-11",
+      "text": "The board did update earlier, but your framework list was on card D14, which sat in the Done list, so it was easy to miss. Fixed two ways. First, any card where I need your answer now moves to the top of Your decisions with the Needs you label until your answer is recorded. D14 (say go to move the old framework files) and D13 (three small BOT DATA questions from earlier today that you hadn't seen) are there now. Second, every session now checks the Trello connection at the start and, before it ends, checks that the board really shows the update."
     }
   ],
   "inbox_replies": [

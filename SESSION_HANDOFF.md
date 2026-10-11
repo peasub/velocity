@@ -47,8 +47,9 @@
   - S02-P06, after the operator's "go": move 6 files and 4 release folders into a new Drive folder "ARCHIVE - old framework versions", then move 16 old laptop copies into one Desktop folder. Then answer the rest of D14: the SF2601 scale and formula, whether one-off reports feed the list, and Weekly Order;
   - S00-P01, host inventory, read-only;
   - S00-P04, continued: Report Access and Weekly Order.
-- **Waiting on you:**
-  - "go" on D14 (or in chat) to move the old framework files;
+- **Waiting on you.** These cards are at the top of "Your decisions" with the "Needs you" label:
+  - D14: "go" to move the old framework files;
+  - D13: three small questions about your BOT DATA files (asked 2026-10-11; the card sat in Done until this fix);
   - the IBKR read-only setup (`docs/setup/IBKR_CONNECTION.md`).
 
   No decision cards are urgent; D17's scale-up size comes after the test results.
@@ -87,9 +88,10 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
   The next AI session reads both and records them in the repo.
 - **Please don't drag the plan's cards.** The next sync moves them back. Comment instead, or tell the session.
 - **Notes for you:** every session leaves a plain-English note, and Claude's replies are also posted as comments on the cards, starting with "🤖 Claude". Find it on the **Notes from Claude** card (the board's first list), at the top of `SPRINT_DASHBOARD.md`, and in replies under "Conversation" on the cards you commented on.
+- **When Claude needs your answer, the card comes to you.** Any card with a question for you goes to the top of **Your decisions** with the "Needs you" label, even a card that was in Done. It goes back once your answer is recorded. The dashboard lists these under "Waiting on you".
 - **This is enforced, not remembered.** Claude Code hooks in `.claude/settings.json` run in every session opened in this folder:
-  - at the start, the session reads your new comments and ideas and opens with a short brief for you;
-  - at the end, it may not stop until the plan, the notes and this file are updated and committed. The commit is what updates the board.
+  - **At the start,** the session checks the Trello connection: the saved token reaches the board, and the board matches the plan. It then reads your new comments and ideas, and opens with a short brief for you that includes that check.
+  - **At the end,** it may not stop until the plan, the notes and this file are updated, committed and pushed. Then it waits for the board update and checks that the board matches the plan. If it doesn't, the session fixes it before finishing.
 
 ### One-time setup (your part, about 5 minutes)
 

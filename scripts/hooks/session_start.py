@@ -2,7 +2,8 @@
 """Claude Code SessionStart hook: give every Velocity session the operator's notes.
 
 Prints (into the session's context) where things stand, the latest session
-notes, and what the operator added on the Trello board since the last session.
+notes, a live Trello check (the token reaches the board and the board matches
+the plan), and what the operator added on the board since the last session.
 It also records the starting commit so the Stop hook can tell what this session
 changed. It never fails the session: every problem becomes a one-line note.
 """
@@ -32,6 +33,16 @@ def section(text: str, heading: str) -> str:
         if keep:
             lines.append(line)
     return "\n".join(lines).strip()
+
+
+def trello_check() -> tuple[bool, str]:
+    """Read-only: does the saved token reach the board, and does the board match the plan?"""
+    try:
+        out = subprocess.run([sys.executable, str(ROOT / "scripts" / "trello_sync.py"), "--verify"],
+                             capture_output=True, text=True, timeout=40)
+    except (OSError, subprocess.SubprocessError):
+        return False, "Trello check FAILED: it did not finish within 40 seconds."
+    return out.returncode == 0, out.stdout.strip() or out.stderr.strip()[:300] or f"exit code {out.returncode}"
 
 
 def main() -> None:
@@ -69,16 +80,24 @@ def main() -> None:
                 print(f"- {note['date']}: {note['text']}")
     except (OSError, ValueError, KeyError):
         print("\nplanning/backlog.json could not be read.")
+    ok, status = trello_check()
+    print("\n## Trello connection (checked now)\n" + status)
+    if not ok:
+        print("ACTION: the Trello check did not pass. Say so in your first reply and fix it before other work "
+              "(AGENTS.md, 'Planning and the Trello board'). If the only differences are cards the operator "
+              "moved (see the report below), ask them first: the next sync moves those cards back.")
     try:
         report = subprocess.run([sys.executable, str(ROOT / "scripts" / "trello_sync.py"), "--report"],
                                 capture_output=True, text=True, timeout=30)
         print("\n" + (report.stdout.strip() or "Board report failed: " + report.stderr.strip()[:300]))
     except subprocess.TimeoutExpired:
         print("\nBoard report timed out; run scripts/trello_sync.py --report later.")
-    print("\nFIRST: give the operator a short brief from these notes (new comments and ideas, "
-          "what changed, what is next). Record any comment as a note in planning/backlog.json, "
-          "with the operator's own words, and move comments_read_through forward. "
-          "LAST: before you finish, update the plan and leave notes (velocity-board-keeper routine).")
+    print("\nFIRST: give the operator a short brief from these notes: the Trello check, what is waiting on "
+          "them, new comments and ideas, what changed, what is next. Record any comment as a note in "
+          "planning/backlog.json, with the operator's own words, and move comments_read_through forward. "
+          "When a note of yours asks the operator something, give it \"needs_reply\": true so its card moves "
+          "to 'Your decisions'. LAST: before you finish, update the plan and leave notes "
+          "(velocity-board-keeper routine).")
 
 
 if __name__ == "__main__":

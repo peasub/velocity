@@ -13,6 +13,13 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+# Stands in for scripts/trello_sync.py so that no test talks to Trello.
+STUB = """import os, sys
+if "--verify" in sys.argv:
+    print(os.environ.get("FAKE_VERIFY_TEXT", "Trello connection OK: the board matches the plan."))
+    sys.exit(int(os.environ.get("FAKE_VERIFY_CODE", "0")))
+print("# Trello board report (stub)")
+"""
 
 
 def sh(repo: Path, *args: str) -> None:
@@ -24,6 +31,7 @@ def repo(tmp_path: Path) -> Path:
     (tmp_path / "scripts" / "hooks").mkdir(parents=True)
     for name in ("session_start.py", "stop_check.py"):
         shutil.copy(ROOT / "scripts" / "hooks" / name, tmp_path / "scripts" / "hooks" / name)
+    (tmp_path / "scripts" / "trello_sync.py").write_text(STUB)
     (tmp_path / "planning").mkdir()
     (tmp_path / "planning" / "backlog.json").write_text(json.dumps(
         {"session_notes": [{"date": "2026-10-11", "text": "a note for you"}]}))
@@ -35,11 +43,21 @@ def repo(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def hook(repo: Path, name: str, payload: dict) -> str:
+def hook(repo: Path, name: str, payload: dict, **env: str) -> str:
     out = subprocess.run([sys.executable, str(repo / "scripts" / "hooks" / name)],
-                         input=json.dumps(payload), capture_output=True, text=True, timeout=60)
+                         input=json.dumps(payload), capture_output=True, text=True, timeout=60,
+                         env={**os.environ, "VELOCITY_BOARD_WAIT": "0", **env})
     assert out.returncode == 0, out.stderr
     return out.stdout
+
+
+def commit(repo: Path, message: str) -> None:
+    sh(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qam", message)
+
+
+def touch_plan(repo: Path) -> None:
+    plan = repo / "planning" / "backlog.json"
+    later(plan, plan.read_text() + "\n")
 
 
 def later(path: Path, text: str) -> None:
@@ -86,3 +104,46 @@ def test_stop_ignores_files_that_were_dirty_before_the_session(repo: Path) -> No
 
 def test_stop_without_a_start_record_allows(repo: Path) -> None:
     assert hook(repo, "stop_check.py", {"session_id": "never-started"}) == ""
+
+
+def test_start_shows_the_trello_check_and_flags_a_failure(repo: Path) -> None:
+    good = hook(repo, "session_start.py", {"session_id": "t1"})
+    assert "## Trello connection (checked now)" in good and "matches the plan" in good and "ACTION:" not in good
+    bad = hook(repo, "session_start.py", {"session_id": "t2"}, FAKE_VERIFY_CODE="1",
+               FAKE_VERIFY_TEXT="Trello check FAILED: cannot read the board (HTTP 401).")
+    assert "Trello check FAILED" in bad and "ACTION:" in bad
+
+
+def test_stop_asks_to_commit_a_plan_only_change(repo: Path) -> None:
+    hook(repo, "session_start.py", {"session_id": "t3"})
+    touch_plan(repo)
+    reply = json.loads(hook(repo, "stop_check.py", {"session_id": "t3"}))
+    assert reply["decision"] == "block" and "not committed" in reply["reason"]
+
+
+def test_stop_checks_the_board_after_each_new_commit(repo: Path) -> None:
+    hook(repo, "session_start.py", {"session_id": "t4"})
+    touch_plan(repo)
+    commit(repo, "plan")
+    reply = json.loads(hook(repo, "stop_check.py", {"session_id": "t4"}, FAKE_VERIFY_CODE="3",
+                            FAKE_VERIFY_TEXT="Trello connection OK, but the board does not match the plan yet."))
+    assert reply["decision"] == "block" and "does not match the plan" in reply["reason"]
+    assert "gh run list --workflow trello-sync.yml" in reply["reason"]
+    assert hook(repo, "stop_check.py", {"session_id": "t4"}, FAKE_VERIFY_CODE="3") == "", "asked once per commit"
+    touch_plan(repo)
+    commit(repo, "plan again")
+    assert hook(repo, "stop_check.py", {"session_id": "t4"}) == "", "a matching board lets the session end"
+
+
+def test_stop_asks_to_push_before_checking_the_board(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    remote = tmp_path_factory.mktemp("remote") / "origin.git"
+    sh(repo, "init", "-q", "--bare", str(remote))
+    sh(repo, "remote", "add", "origin", str(remote))
+    sh(repo, "push", "-q", "-u", "origin", "HEAD")
+    hook(repo, "session_start.py", {"session_id": "t5"})
+    touch_plan(repo)
+    commit(repo, "plan")
+    reply = json.loads(hook(repo, "stop_check.py", {"session_id": "t5"}))
+    assert reply["decision"] == "block" and "1 commit(s) are not pushed" in reply["reason"]
+    sh(repo, "push", "-q")
+    assert hook(repo, "stop_check.py", {"session_id": "t5"}) == ""

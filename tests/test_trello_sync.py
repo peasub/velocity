@@ -531,3 +531,111 @@ def test_trello_lowercasing_mentions_does_not_cause_repeat_updates(backlog: dict
     assert "@botfather" in fake.card(decision["id"])["desc"]
     fake.writes.clear()
     assert run_sync(fake, changed) == [] and fake.writes == []
+
+
+# --------------------------------------------------------------------------- questions wait in 'Your decisions'
+
+
+def waiting_free_done_decision(backlog: dict[str, Any]) -> dict[str, Any]:
+    return next(d for d in backlog["decisions"] if d["status"] == "DONE" and ts.open_question(d) is None)
+
+
+def test_a_question_waits_in_your_decisions_until_the_operator_answers(backlog: dict[str, Any]) -> None:
+    changed = copy.deepcopy(backlog)
+    decision = waiting_free_done_decision(changed)
+    decision["notes"].append({"date": "2026-10-12", "from": "Claude", "text": "Reply go and I'll move the files.",
+                              "needs_reply": True})
+    assert ts.validate(changed) == []
+    card = next(c for c in ts.desired_board(changed).cards if c.key == decision["id"])
+    assert card.list_name == ts.DECISIONS and ts.LABEL_NEEDS_YOU[0] in card.labels
+    assert "Waiting on you** (asked 2026-10-12)" in card.desc and "goes back to 'Done'" in card.desc
+    fake = FakeTrello()
+    run_sync(fake, changed)
+    assert fake.list_name(fake.card(decision["id"])) == ts.DECISIONS
+    waiting = {c.key for c in ts.desired_board(changed).cards if c.key in
+               {d["id"] for d in changed["decisions"] if ts.open_question(d)}}
+    leading = ordered_keys(fake, ts.DECISIONS)[:len(waiting)]
+    assert set(leading) == waiting and decision["id"] in leading, "waiting cards lead the list"
+    decision["notes"].append({"date": "2026-10-12", "from": "You", "text": "go"})
+    run_sync(fake, changed)
+    back = fake.card(decision["id"])
+    assert fake.list_name(back) == ts.DONE
+    assert fake.labels and not any(fake.labels[i]["name"] == ts.LABEL_NEEDS_YOU[0] for i in back["idLabels"])
+    fake.writes.clear()
+    assert run_sync(fake, changed) == [] and fake.writes == []
+
+
+def test_a_question_on_a_package_or_gate_also_waits_in_your_decisions(backlog: dict[str, Any]) -> None:
+    changed = copy.deepcopy(backlog)
+    pkg = package(changed, "S00-P08")
+    pkg.setdefault("notes", []).append({"date": "2026-10-12", "from": "Claude",
+                                        "text": "Should notes also go to Telegram?", "needs_reply": True})
+    gate = changed["gates"][0]
+    gate.setdefault("notes", []).append({"date": "2026-10-12", "from": "Claude",
+                                         "text": "Tell me the pass bar you want.", "needs_reply": True})
+    assert ts.validate(changed) == []
+    cards = {c.key: c for c in ts.desired_board(changed).cards}
+    for key in ("S00-P08", gate["id"]):
+        assert cards[key].list_name == ts.DECISIONS and ts.LABEL_NEEDS_YOU[0] in cards[key].labels
+    assert cards["S00-P08"].labels.count(ts.LABEL_NEEDS_YOU[0]) == 1
+
+
+def test_a_question_must_say_whether_it_needs_a_reply(backlog: dict[str, Any]) -> None:
+    changed = copy.deepcopy(backlog)
+    decision = waiting_free_done_decision(changed)
+    notes = decision["notes"]
+    notes.append({"date": "2026-10-12", "from": "Claude", "text": "Which name pattern is the standard?"})
+    assert any("asks the operator something" in e for e in ts.validate(changed))
+    notes[-1]["needs_reply"] = False
+    assert ts.validate(changed) == []
+    notes[-1]["needs_reply"] = "yes"
+    assert any("needs_reply must be true or false" in e for e in ts.validate(changed))
+    del notes[-1]["needs_reply"]
+    notes.append({"date": "2026-10-12", "from": "You", "text": "the new one"})
+    assert ts.validate(changed) == [], "an answered question needs no flag"
+    notes[-1]["needs_reply"] = True
+    assert any("only on Claude's notes" in e for e in ts.validate(changed))
+
+
+def test_dashboard_and_report_list_what_waits(backlog: dict[str, Any]) -> None:
+    changed = copy.deepcopy(backlog)
+    decision = waiting_free_done_decision(changed)
+    decision["notes"].append({"date": "2026-10-12", "from": "Claude", "text": "Your call?", "needs_reply": True})
+    name = f"{decision['id']} · {decision['title']} (asked 2026-10-12)"
+    assert "## Waiting on you" in ts.render_dashboard(changed) and name in ts.render_dashboard(changed)
+    fake = FakeTrello()
+    run_sync(fake, changed)
+    desired = ts.desired_board(changed)
+    text = ts.report(ts.Board.from_api(fake, ts.BOARD_ID), desired, None)
+    assert f"## Waiting on you ({len(desired.waiting)};" in text and name in text
+
+
+# --------------------------------------------------------------------------- --verify
+
+
+def test_verify_reports_the_connection_and_whether_the_board_matches(
+        monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], backlog: dict[str, Any]) -> None:
+    fake = FakeTrello()
+    run_sync(fake, backlog)
+    monkeypatch.setattr(ts, "credentials", lambda: ("KEY", "TOKEN"))
+    monkeypatch.setattr(ts, "TrelloClient", lambda *args, **kwargs: fake)
+    assert ts.main(["--verify"]) == 0
+    assert "Trello connection OK: the board matches the plan" in capsys.readouterr().out
+    writes = len(fake.writes)
+    moved = fake.card(backlog["decisions"][0]["id"])
+    moved["idList"] = next(i for i, x in fake.lists.items() if x["name"] == ts.BACKLOG)
+    assert ts.main(["--verify"]) == 3
+    out = capsys.readouterr().out
+    assert "does not match the plan yet: 1 change(s) pending" in out and backlog["decisions"][0]["id"] in out
+    assert len(fake.writes) == writes, "--verify never writes"
+
+    class Down:
+        def get(self, path: str, **params: Any) -> Any:
+            raise ts.TrelloError("GET /boards/x failed with HTTP 401: invalid token")
+
+    monkeypatch.setattr(ts, "TrelloClient", lambda *args, **kwargs: Down())
+    assert ts.main(["--verify"]) == 1
+    assert "Trello check FAILED: cannot read the board" in capsys.readouterr().out
+    monkeypatch.setattr(ts, "credentials", lambda: None)
+    assert ts.main(["--verify"]) == 2
+    assert "no credentials" in capsys.readouterr().out
