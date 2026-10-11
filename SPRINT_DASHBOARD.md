@@ -4,7 +4,7 @@ Generated from `planning/backlog.json` (updated 2026-10-10) by `python scripts/t
 Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 1/8 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 2/8 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -15,7 +15,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | S00-P05 Runtime and service discovery | NOT STARTED | AI dev |
 | S00-P06 Data, log and model artifact discovery | IN PROGRESS | AI dev |
 | S00-P07 Initialize the Velocity repo | DONE | AI dev |
-| S00-P08 Initialize Scrum files and the Trello board | IN PROGRESS | AI dev + Operator |
+| S00-P08 Initialize Scrum files and the Trello board | DONE | AI dev + Operator |
 
 ## Open decisions (soonest first)
 
@@ -43,7 +43,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 1/8 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 2/8 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | NOT STARTED | 0/4 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | NOT STARTED (4 blocked) | 0/5 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | NOT STARTED | 0/3 done |

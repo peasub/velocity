@@ -2,16 +2,15 @@
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S00 - Environment discovery & project setup",
-  "current_package": "VEL-S00-P08 - Initialize Scrum files and the Trello board",
-  "next_package": "VEL-S00-P01 - iMac environment inventory (read-only)",
+  "current_package": "VEL-S00-P01 - iMac environment inventory (read-only), from 2026-10-12",
+  "next_package": "VEL-S00-P02/P03/P05/P06 - finish the V1, vault, runtime and data maps in PROJECT_MAP.md",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": null,
-  "last_completed_package": "VEL-S00-P07 - Initialize the Velocity repo",
-  "last_verified_commit": "ac2dafd (CI green); this file is committed together with the work it describes",
+  "last_completed_package": "VEL-S00-P08 - Initialize Scrum files and the Trello board",
+  "last_verified_commit": "b128081 (CI green); this file is committed together with the work it describes",
   "tests_status": "PASS locally 2026-10-10: resources 286, planning 13",
   "known_blockers": [
-    "D11 Google Drive not authorized: blocks S00-P04 and the S02 archive audit",
-    "Trello secrets not set: the board sync skips until TRELLO_KEY and TRELLO_TOKEN exist"
+    "D11 Google Drive not authorized: blocks S00-P04 and the S02 archive audit"
   ],
   "decisions_due_soon": [
     "D11, D12, D13, D16 by 2026-10-11",
@@ -19,6 +18,6 @@
   ],
   "next_action": "Start VEL-S00-P01: read-only iMac inventory into PROJECT_MAP.md. Change nothing on the iMac; the old bot is live.",
   "planning_source": "planning/backlog.json",
-  "board": "https://trello.com/b/tDdOy0Ng/velocity-bot",
+  "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by GitHub Actions on every push; secrets set 2026-10-10)",
   "updated_at": "2026-10-10"
 }

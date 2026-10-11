@@ -22,7 +22,7 @@
   - `PRODUCT.md` and `ROADMAP.md`;
   - the tested code library in `resources/` (286 tests);
   - private GitHub repo with CI and push-after-every-commit;
-  - the sprint backlog and the Trello sync.
+  - the sprint backlog and the Trello board. The board has been live since 2026-10-10: the key and token are in GitHub secrets and the Keychain, and every push updates it.
 - **Next:** S00-P01 iMac inventory, read-only. The old bot keeps running untouched.
 - **Blocked:** S00-P04 and the S02 archive audit wait for Google Drive access (decision D11).
 - **Your decisions due this weekend:** D11 Google Drive, D12 old-bot rules don't carry over, D13 Stock Bro JSON, D16 make the board private. All are on the board under "Your decisions".
@@ -41,7 +41,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ### One-time setup (your part, about 5 minutes)
 
-The board stays empty until GitHub has a Trello key and token. Don't paste them into a chat.
+Done on 2026-10-10. Repeat these steps only if you need a new token. Don't paste the token into a chat.
 
 1. Go to https://trello.com/power-ups/admin and open (or create) your Power-Up.
 2. Open its **API key** tab and click **Generate a new API key**. Copy the key.

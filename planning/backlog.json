@@ -168,7 +168,7 @@
         {
           "id": "S00-P08",
           "title": "Initialize Scrum files and the Trello board",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "AI dev + Operator",
           "estimate": "1 session",
           "goal": "One planning source that a new AI session (and the operator) can resume from.",
@@ -189,8 +189,14 @@
               "t": "Trello sync script and GitHub Action",
               "done": true
             },
-            "Operator adds Trello key/token as GitHub secrets (see SESSION_HANDOFF.md)",
-            "First board sync verified"
+            {
+              "t": "Operator adds Trello key/token as GitHub secrets (see SESSION_HANDOFF.md)",
+              "done": true
+            },
+            {
+              "t": "First board sync verified",
+              "done": true
+            }
           ],
           "acceptance": [
             "Board mirrors this file after a push",
