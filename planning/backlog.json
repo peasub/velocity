@@ -98,7 +98,7 @@
               "done": true
             },
             "Confirm the Google Drive tools load in a Velocity session (authorized 2026-10-11)",
-            "Check the Stock Bro JSON files in the PDF Library folder and report back on D13",
+            "Check the Stock Bro JSON files in the Drive folder BOT DATA and report back on D13",
             "Open the Drive folder, Report Access sheet and Weekly Order tab",
             "Record source locations in PROJECT_MAP.md"
           ],
@@ -1381,6 +1381,16 @@
           "date": "2026-10-11",
           "from": "Claude",
           "text": "Good news if so. The newest Stock Bro copy on your Mac (v5.10, Aug 28) saves only the PDF into the PDF Library folder, so the version you run must be newer. I could not open Drive from this session yet. The next session checks the JSON files (S00-P04) and reports what they contain: score, quant numbers, desk memos, model."
+        },
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "you got check the drive the folder BOT DATA"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Will do. The JSON files are in the Drive folder BOT DATA. This window cannot reach Google Drive yet; the check runs as soon as the Drive connector loads."
         }
       ]
     },
