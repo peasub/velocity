@@ -40,13 +40,7 @@ KEY=${TRELLO_KEY:-}
 if [ -z "$KEY" ]; then
     KEY=$(ask "Paste your Trello API key") || { echo "Cancelled; nothing saved." >&2; exit 1; }
 fi
-if [ "${OPEN_AUTHORIZE:-0}" = 1 ]; then
-    open "https://trello.com/1/authorize?expiration=never&name=Velocity%20sync&scope=read,write&response_type=token&key=$(printf '%s' "$KEY" | tr -d '[:space:]')"
-fi
-TOKEN=$(ask "Paste your Trello token (shown after you click Allow)") || { echo "Cancelled; nothing saved." >&2; exit 1; }
 KEY=$(printf '%s' "$KEY" | tr -d '[:space:]')
-TOKEN=$(printf '%s' "$TOKEN" | tr -d '[:space:]')
-
 case "$KEY" in
     "" | *[!0-9a-fA-F]*)
         echo "That key doesn't look like a Trello API key (32 letters and digits, 0-9 and a-f)." >&2
@@ -57,13 +51,13 @@ if [ "${#KEY}" -ne 32 ]; then
     echo "The API key should be 32 characters; got ${#KEY}. Nothing saved." >&2
     exit 1
 fi
-case "$TOKEN" in
-    "" | *[!0-9A-Za-z]*)
-        echo "That token doesn't look like a Trello token (letters and digits only). Nothing saved." >&2
-        exit 1 ;;
-esac
+if [ "${OPEN_AUTHORIZE:-0}" = 1 ]; then
+    open "https://trello.com/1/authorize?expiration=never&name=Velocity%20sync&scope=read,write&response_type=token&key=$KEY"
+fi
 
-TRELLO_KEY="$KEY" TRELLO_TOKEN="$TOKEN" python3 - "$ROOT/scripts" <<'EOF'
+# Prints nothing on success; on failure prints the reason (never the values).
+check_token() {
+    TRELLO_KEY="$KEY" TRELLO_TOKEN="$TOKEN" python3 - "$ROOT/scripts" <<'EOF'
 import os
 import sys
 
@@ -75,9 +69,27 @@ try:
     me = client.get("/members/me", fields="username")
     board = client.get(f"/boards/{ts.BOARD_ID}", fields="name")
 except ts.TrelloError as exc:
-    sys.exit(f"Trello rejected the key or token ({exc}). Nothing saved.")
-print(f"Trello accepted them: user @{me['username']}, board '{board['name']}'.")
+    sys.exit(f"Trello rejected the token ({exc}).")
+print(f"Trello accepted the token: user @{me['username']}, board '{board['name']}'.")
 EOF
+}
+
+PROMPT="Paste your Trello token: the long code starting with ATTA that Trello shows after you click Allow. (Not the Secret from the API key page.)"
+attempt=1
+while :; do
+    TOKEN=$(ask "$PROMPT") || { echo "Cancelled; nothing saved." >&2; exit 1; }
+    TOKEN=$(printf '%s' "$TOKEN" | tr -d '[:space:]')
+    case "$TOKEN" in
+        "" | *[!0-9A-Za-z]*) echo "Attempt $attempt: that is not a Trello token (letters and digits only)." >&2 ;;
+        *) if check_token; then break; fi ;;
+    esac
+    attempt=$((attempt + 1))
+    if [ "$attempt" -gt 3 ]; then
+        echo "Three tries failed. Nothing saved." >&2
+        exit 1
+    fi
+    PROMPT="Trello rejected that token (try $attempt of 3). Paste the code starting with ATTA shown after you click Allow, not the Secret."
+done
 
 printf '%s' "$KEY" | gh secret set TRELLO_KEY -R "$REPO"
 printf '%s' "$TOKEN" | gh secret set TRELLO_TOKEN -R "$REPO"
