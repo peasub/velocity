@@ -49,6 +49,13 @@ class FakeTrello:
             return max((r.get("pos", 0) for r in rows), default=0) + 16384.0
         return float(value)
 
+    def _nudge(self, card: dict[str, Any]) -> dict[str, Any]:
+        """Like Trello: a position another card in the list already holds gets moved."""
+        while any(c is not card and c["idList"] == card["idList"] and c["pos"] == card["pos"]
+                  for c in self.cards.values()):
+            card["pos"] = float(card["pos"]) + 512.0
+        return card
+
     # -- public helpers used by the tests
     def add_list(self, name: str) -> dict[str, Any]:
         return self._add(self.lists, {"name": name, "closed": False, "pos": self._pos(None, list(self.lists.values()))})
@@ -94,11 +101,12 @@ class FakeTrello:
             row = {k: body[k] for k in ("name", "desc", "idList", "due", "dueComplete")}
             row.update(idLabels=[x for x in body["idLabels"].split(",") if x], closed=False,
                        pos=float(body["pos"]), shortUrl="https://trello.com/c/new")
-            return self._add(self.cards, row)
+            return self._nudge(self._add(self.cards, row))
         if method == "PUT" and parts[0] == "cards" and len(parts) == 2:
             card = self.cards[parts[1]]
             for key, value in body.items():
                 card[key] = [x for x in value.split(",") if x] if key == "idLabels" else value
+            self._nudge(card)
             return card
         if method == "POST" and parts == ["checklists"]:
             return self._add(self.checklists, {"name": body["name"], "idCard": body["idCard"],
@@ -410,3 +418,42 @@ def test_bad_notes_are_rejected(backlog: dict[str, Any]) -> None:
     assert "note date must be YYYY-MM-DD" in errors
     assert "session_notes entries need" in errors
     assert "comments_read_through must be" in errors
+
+
+# --------------------------------------------------------------------------- ordering
+
+
+def test_placements_move_only_what_is_out_of_order() -> None:
+    assert ts.placements(["a", "b", "c"], {"a": 1.0, "b": 2.0, "c": 3.0}) == {}
+    assert ts.placements(["a", "x", "b"], {"a": 1.0, "b": 2.0}) == {"x": 1.5}
+    assert ts.placements(["x", "a"], {"a": 4.0}) == {"x": 2.0}
+    assert ts.placements(["a", "x"], {"a": 4.0}) == {"x": 4.0 + ts.STEP}
+    swapped = ts.placements(["a", "b", "c", "d"], {"b": 1.0, "a": 2.0, "c": 3.0, "d": 4.0})
+    assert len(swapped) == 1
+    final = {"a": 2.0, "b": 1.0, "c": 3.0, "d": 4.0, **swapped}
+    assert sorted(final, key=final.get) == ["a", "b", "c", "d"]
+
+
+def ordered_keys(fake: FakeTrello, list_name: str) -> list[str]:
+    cards = [c for c in fake.cards.values() if not c["closed"] and fake.list_name(c) == list_name]
+    return [ts.ID_LINE.search(c["desc"]).group(1) for c in sorted(cards, key=lambda c: c["pos"])]
+
+
+def test_inserting_cards_settles_in_one_sync(backlog: dict[str, Any]) -> None:
+    plain = copy.deepcopy(backlog)
+    plain.pop("session_notes", None)
+    fake = FakeTrello()
+    run_sync(fake, plain)
+    changed = copy.deepcopy(plain)
+    changed["session_notes"] = [{"date": "2026-10-12", "text": "first note"}]
+    changed["decisions"].append({"id": "D99", "title": "Earliest decision", "due": "2026-10-01",
+                                 "status": "NOT STARTED", "detail": "x"})
+    fake.writes.clear()
+    log = run_sync(fake, changed)
+    creates = [line for line in log if line.startswith("create card")]
+    assert len(creates) == 2 and len(log) == 2, log  # the notes card and D99 at the top; nothing else moves
+    desired = ts.desired_board(changed)
+    for list_name in ts.LIST_ORDER:
+        assert ordered_keys(fake, list_name) == [c.key for c in desired.cards if c.list_name == list_name]
+    fake.writes.clear()
+    assert run_sync(fake, changed) == [] and fake.writes == []

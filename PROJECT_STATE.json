@@ -8,7 +8,7 @@
   "last_completed_sprint": null,
   "last_completed_package": "VEL-S00-P08 - Initialize Scrum files and the Trello board",
   "last_verified_commit": "b128081 (CI green); this file is committed together with the work it describes",
-  "tests_status": "PASS locally 2026-10-11: resources 286, planning and hooks 21",
+  "tests_status": "PASS locally 2026-10-11: resources 286, planning and hooks 23",
   "known_blockers": [],
   "decisions_due_soon": [
     "D16 make the board private (now)",

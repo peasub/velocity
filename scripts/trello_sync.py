@@ -256,7 +256,6 @@ class Card:
     due: str
     due_complete: bool
     checklists: dict[str, list[tuple[str, bool]]] = field(default_factory=dict)
-    pos: float = 0.0
 
 
 @dataclass
@@ -386,8 +385,6 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
                 },
             ))
 
-    for index, card in enumerate(cards):
-        card.pos = float((index + 1) * 1024)
     return Desired(labels=labels, cards=cards)
 
 
@@ -615,6 +612,50 @@ def ensure_labels(board: Board, desired: Desired, w: Writer) -> dict[str, str]:
     return ids
 
 
+STEP = 65536.0
+
+
+def placements(order: list[str], current: dict[str, float]) -> dict[str, float]:
+    """New positions for the items of ``order`` that are missing or out of order.
+
+    ``current`` maps the items already in place to their positions. The longest run
+    already in the right relative order stays put; every other item gets the midpoint
+    between its neighbours, so a sync writes the fewest positions and never reuses a
+    position another item holds (Trello nudges colliding positions, which made an
+    absolute numbering scheme drift on every run).
+    """
+    rank = {key: i for i, key in enumerate(order)}
+    present = [key for key in sorted(current, key=lambda k: current[k]) if key in rank]
+    best: list[int] = [1] * len(present)
+    back: list[int] = [-1] * len(present)
+    for i in range(len(present)):
+        for j in range(i):
+            if rank[present[j]] < rank[present[i]] and best[j] + 1 > best[i]:
+                best[i], back[i] = best[j] + 1, j
+    keep: set[str] = set()
+    i = max(range(len(present)), key=lambda k: best[k], default=-1)
+    while i >= 0:
+        keep.add(present[i])
+        i = back[i]
+    placed = {key: current[key] for key in keep}
+    moves: dict[str, float] = {}
+    for i, key in enumerate(order):
+        if key in placed:
+            continue
+        before = next((placed[order[j]] for j in range(i - 1, -1, -1) if order[j] in placed), None)
+        after = next((placed[order[j]] for j in range(i + 1, len(order)) if order[j] in placed), None)
+        if before is None and after is None:
+            pos = STEP
+        elif before is None:
+            pos = after / 2
+        elif after is None:
+            pos = before + STEP
+        else:
+            pos = (before + after) / 2
+        placed[key] = moves[key] = pos
+    return moves
+
+
 def sync_checklists(card: Card, card_id: str, existing: list[dict[str, Any]], w: Writer) -> None:
     by_name: dict[str, dict[str, Any]] = {}
     for checklist in existing:
@@ -626,7 +667,7 @@ def sync_checklists(card: Card, card_id: str, existing: list[dict[str, Any]], w:
                                    {"idCard": card_id, "name": name, "pos": "bottom"})["id"]
             for j, (text, checked) in enumerate(entries):
                 w.write(f"{card.key}: add item '{text}'", "POST", f"/checklists/{checklist_id}/checkItems",
-                        {"name": text, "checked": checked, "pos": float((j + 1) * 1024)})
+                        {"name": text, "checked": checked, "pos": (j + 1) * STEP})
             continue
         items: dict[str, dict[str, Any]] = {}
         for entry in current.get("checkItems", []):
@@ -640,19 +681,20 @@ def sync_checklists(card: Card, card_id: str, existing: list[dict[str, Any]], w:
             if text not in wanted:
                 w.write(f"{card.key}: remove item '{text}'", "DELETE",
                         f"/checklists/{current['id']}/checkItems/{entry['id']}")
-        for j, (text, checked) in enumerate(entries):
-            pos = float((j + 1) * 1024)
+        moves = placements([text for text, _ in entries],
+                           {text: float(entry.get("pos") or 0) for text, entry in items.items() if text in wanted})
+        for text, checked in entries:
             entry = items.get(text)
             if entry is None:
                 w.write(f"{card.key}: add item '{text}'", "POST", f"/checklists/{current['id']}/checkItems",
-                        {"name": text, "checked": checked, "pos": pos})
+                        {"name": text, "checked": checked, "pos": moves[text]})
                 continue
             change: dict[str, Any] = {}
             state = "complete" if checked else "incomplete"
             if entry.get("state") != state:
                 change["state"] = state
-            if float(entry.get("pos", 0)) != pos:
-                change["pos"] = pos
+            if text in moves:
+                change["pos"] = moves[text]
             if change:
                 what = "tick" if change.get("state") == "complete" else "untick" if "state" in change else "reorder"
                 w.write(f"{card.key}: {what} '{text}'", "PUT", f"/cards/{card_id}/checkItem/{entry['id']}", change)
@@ -664,14 +706,26 @@ def sync(board: Board, desired: Desired, w: Writer, client: TrelloClient | None 
     label_ids = ensure_labels(board, desired, w)
     managed = board.managed()
     wanted = {card.key for card in desired.cards}
+    chosen = {key: sorted(cards, key=lambda c: (bool(c.get("closed")), c.get("id", "")))
+              for key, cards in managed.items()}
+    moves: dict[str, float] = {}
+    for list_name in LIST_ORDER:
+        order = [card.key for card in desired.cards if card.list_name == list_name]
+        here = {card.key: float(chosen[card.key][0].get("pos") or 0) for card in desired.cards
+                if card.list_name == list_name and card.key in chosen
+                and not chosen[card.key][0].get("closed")
+                and chosen[card.key][0].get("idList") == list_ids[list_name]}
+        moves.update(placements(order, here))
 
     for card in desired.cards:
         fields = {
             "name": card.name, "desc": card.desc, "idList": list_ids[card.list_name],
             "idLabels": ",".join(label_ids[name] for name in card.labels),
-            "due": card.due or None, "dueComplete": card.due_complete, "pos": card.pos,
+            "due": card.due or None, "dueComplete": card.due_complete,
         }
-        matches = sorted(managed.get(card.key, []), key=lambda c: (bool(c.get("closed")), c.get("id", "")))
+        if card.key in moves:
+            fields["pos"] = moves[card.key]
+        matches = chosen.get(card.key, [])
         if not matches:
             created = w.write(f"create card '{card.name}' in '{card.list_name}'", "POST", "/cards", fields)
             sync_checklists(card, created["id"], [], w)
@@ -690,8 +744,8 @@ def sync(board: Board, desired: Desired, w: Writer, client: TrelloClient | None 
             change["due"] = card.due or None
         if bool(current.get("dueComplete")) != card.due_complete:
             change["dueComplete"] = card.due_complete
-        if float(current.get("pos") or 0) != card.pos:
-            change["pos"] = card.pos
+        if "pos" in fields:
+            change["pos"] = fields["pos"]
         if current.get("closed"):
             change["closed"] = False
         if change:
