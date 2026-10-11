@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-10-11 · **Next:** S02-P04 candidate timeline from the ledger; S00-P01 iMac inventory (read-only, needs a session on the iMac); S02-P06 last 4 Drive moves once allowed.
+**Updated:** 2026-10-11 · **Next:** S01-P05, a systematic review of GitHub repos and the old bot's RAP folder (operator idea; start in a fresh session); then S02-P02, the PDF sample; then S00-P01, the iMac inventory (needs a session on the iMac).
 
 ## Working on Velocity from its own VS Code window
 
@@ -46,15 +46,18 @@
     - Moved: 6 of the 10 Drive items, into `ARCHIVE - old framework versions`, and all 16 laptop copies, into `~/Desktop/Files/ARCHIVE_old_frameworks/`.
     - Not moved: 4 Drive items. Claude Code's permission check blocked those moves, so they wait for the operator: drag them in, or allow `mcp__claude_ai_Google_Drive__update_file`.
     - The D14 questions are answered in `docs/research/SI2601_ARCHIVE_AUDIT.md`.
-  - S02-P01, S02-P03 and S02-P04, the SI2601 archive audit, are started in `docs/research/SI2601_ARCHIVE_AUDIT.md`.
+  - S02-P01 and S02-P03, the SI2601 archive audit, are started in `docs/research/SI2601_ARCHIVE_AUDIT.md`.
+  - S02-P04, the point-in-time timeline of the 7 weekly runs, is done; see §3.1 of the same file.
+    - Still open: the earliest unedited run, which needs Sheets version history; the Drive connector cannot read it.
+    - Main findings: the Sep 6 break was an engine change (v2.1 → v2.3); the top 10 has been unchanged since Sep 13; SI2601's own numbers show no edge yet.
 - **Done today:**
   - S00-P04: Drive sources are listed in `PROJECT_MAP.md`.
   - D13 answered: Velocity reads BOT DATA in any format.
   - D17: "ok".
 - **Next:**
-  - S02-P04: the candidate persistence timeline from the performance ledger (475 records, 7 weekly runs);
-  - S00-P01, host inventory, read-only. It needs a Claude session on the iMac;
-  - S02-P02, sample the linked PDF reports.
+  - S01-P05, the operator's Inbox idea: a systematic review of GitHub repositories and the old bot's RAP folder (questions and rubric first). Start it in a fresh session;
+  - S02-P02, sample the linked PDF reports;
+  - S00-P01, host inventory, read-only. It needs a Claude session on the iMac.
 - **Waiting on you.** These cards are at the top of "Your decisions" with the "Needs you" label:
   - D14: drag the last 4 old Drive items into the archive folder, or allow Drive moves;
   - the IBKR read-only setup (`docs/setup/IBKR_CONNECTION.md`).

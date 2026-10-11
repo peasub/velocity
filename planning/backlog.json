@@ -333,6 +333,33 @@
           "acceptance": [
             "Lists recorded in the forensic audit"
           ]
+        },
+        {
+          "id": "S01-P05",
+          "title": "Systematic research: GitHub repositories and the old bot's RAP folder",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1-2 sessions",
+          "goal": "Operator idea (Inbox, 2026-10-11): learn from open-source trading projects and the old bot's RAP research folder, systematically, before the architecture is set.",
+          "tasks": [
+            "Write the research questions and a scoring rubric first (fit for IBKR swing trading, backtests with costs, validation statistics, risk and reconciliation, license, tests, maintenance)",
+            "RAP folder: list and read the research prompts and notes (read-only; leave out the personal 'reprint' shipping labels)",
+            "Search GitHub with a fixed query list and log every candidate with its license and activity",
+            "Score the shortlist with the rubric and read the best few in depth",
+            "Write docs/research/GITHUB_AND_RAP_REVIEW.md: adopt, learn from, or avoid, with sources"
+          ],
+          "acceptance": [
+            "Every candidate logged with its rubric score and license",
+            "RAP lessons mapped to Velocity packages",
+            "Nothing copied without a license check and provenance (resources/ rules)"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-11",
+              "from": "You",
+              "text": "research on git hub repositories and also the RAP folder on the old kukoin bot project. use a systematic approach"
+            }
+          ]
         }
       ]
     },
@@ -421,7 +448,10 @@
           "goal": "Reconstruct which industries and stocks were selected each week, and when.",
           "tasks": [
             "Find the earliest unedited weekly run",
-            "Candidate persistence, additions, removals",
+            {
+              "t": "Candidate persistence, additions, removals",
+              "done": true
+            },
             {
               "t": "Does Weekly Order record real trades? (D14)",
               "done": true
@@ -429,6 +459,13 @@
           ],
           "acceptance": [
             "Point-in-time candidate timeline"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-11",
+              "from": "Claude",
+              "text": "Timeline built from your SI2601 workbook: 7 weekly runs, Aug 26 to Oct 4, each with 10 industries and 9 stocks. The big break on Sep 6 came from the engine change (v2.1 to v2.3), not from the market. The top-10 industries have not changed since Sep 13; HII and LHX were picked in 5 of 7 runs. By SI2601's own numbers, its top-3 industries trailed their benchmark in 5 of 6 measured weeks. That is far too few weeks to judge, and Velocity will measure this independently. Details: docs/research/SI2601_ARCHIVE_AUDIT.md section 3.1."
+            }
           ]
         },
         {
@@ -1827,6 +1864,10 @@
     {
       "date": "2026-10-11",
       "text": "You said go on D14, so the old framework files are archived. In Drive, 6 of 10 items moved into 'ARCHIVE - old framework versions'; Claude Code's permission check blocked the other 4, so please drag them in (names on D14) or allow Drive moves. All 16 old laptop copies are in Desktop/Files/ARCHIVE_old_frameworks. I recorded your D13 answer (Velocity will read BOT DATA in any format) and your ok on D17. I also opened your SI2601 workbook and answered the D14 questions: SF2601 is out of 10, one-off reports don't feed the weekly list, and there is no Weekly Order tab, so nothing there records real trades. SI2601's own audit says its rankings are for research, not timing (top-3 hit 3 of 18 so far). Package S00-P04 is done."
+    },
+    {
+      "date": "2026-10-11",
+      "text": "Built the SI2601 timeline (S02-P04): 7 weekly runs from Aug 26 to Oct 4. The big change on Sep 6 came from an engine update, the top-10 industries have been stable since Sep 13, and HII and LHX are the most repeated picks. SI2601's own numbers do not show an edge yet (too few weeks to judge). Your new Inbox idea is now package S01-P05: a systematic review of GitHub projects and the old bot's RAP folder. I suggest starting it in a fresh session."
     }
   ],
   "inbox_replies": [
@@ -1834,6 +1875,11 @@
       "card": "DMxxpyEp",
       "date": "2026-10-11",
       "text": "Instructions are ready; this is now package S00-P09. In short:\n1. Client Portal → Settings → Trading Permissions: enable Stocks – United States.\n2. Settings → Users & Access Rights: add a free second username for Velocity, with its own phone 2FA.\n3. Subscribe to no market data; answer the non-professional questionnaire truthfully.\n4. Install IB Gateway (Stable) on the iMac and log in with the Velocity username (IB API, Live).\n5. Configure → Settings → API → Settings: Read-Only API ON, port 4001, localhost only.\n6. Tell me it's running; the next session runs a read-only test. IBKR blocks every order while Read-Only is on.\nFull guide with fees: docs/setup/IBKR_CONNECTION.md in the repo. You can archive this card."
+    },
+    {
+      "card": "CvqEnq2v",
+      "date": "2026-10-11",
+      "text": "Added as package S01-P05. Approach: first write the questions and a scoring rubric (fit for IBKR swing trading, backtests with costs, validation statistics, risk and reconciliation, license, tests, maintenance). Then search GitHub with a fixed query list, log every candidate, score the shortlist and read the best few in depth. For RAP I read the research prompts and notes; its 'reprint' folder holds personal shipping labels, so I leave that out. The result is one report: adopt, learn from, or avoid, with sources. It starts in the next session; you can archive this card."
     }
   ]
 }

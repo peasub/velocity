@@ -74,9 +74,63 @@ All 9 stocks of 2026-10-04 are NYSE-listed.
 
 INFERRED: by its own numbers, SI2601 has no demonstrated timing edge yet. The samples are tiny and the horizons overlap. This supports Velocity's rule that SI2601 levels are advisory and re-checked (master prompt; `PRODUCT.md`), and it is a baseline for the Gate D study.
 
-Still open (S02-P04):
-- the earliest unedited weekly run, which needs version history;
-- candidate persistence and additions and removals across the 7 runs (the data is all in the ledger; the analysis is not yet done).
+### 3.1 Point-in-time candidate timeline (S02-P04)
+
+How this was built:
+- one row per forecast from the ledger (133 forecasts = 7 runs × (10 industries + 9 stocks));
+- spreadsheet date numbers converted to dates;
+- industries matched across runs by their proxy ETF, because their names were reworded between runs;
+- data cutoffs and engine versions taken from row 2 of each weekly tab.
+
+**Runs.** All facts are PROVEN from the workbook. Stock scores are SF2601 Gem out of 10.
+
+| Run | Engine and data cutoff (as written) | Top-3 industries (proxy) | Stocks (SF2601 Gem /10) |
+|---|---|---|---|
+| 2026-08-26 | first build; no header row, cutoff not stated | Medical Devices (IHI); Solar (TAN); Water (PHO) | PODD 9.2, TMDX 8.9, BSX 8.7, ARRY 9.1, SHLS 8.9, SEDG 8.7, XYL 8.9, VLTO 8.7, PNR 8.5 |
+| 2026-08-30 | SI2601 v2.1 Adaptive; "Friday Aug 28 close anchor" | Medical Devices (IHI); Solar (TAN); Water (PHO) | PODD 9.1, TMDX 8.8, BSX 8.4, ARRY 9.2, SHLS 9.0, SEDG 8.6, XYL 9.0, VLTO 8.8, MWA 8.6 |
+| 2026-09-06 | v2.3 "FRESH BLIND RUN … frozen pre-score"; "Data cutoff: Sep 6, 2026" | Defense (ITA); Uranium (URA); Oil & Gas Upstream (XLE) | LHX 8.8, HII 8.5, BWXT 8.4, LEU 8.8, NXE 8.5, CCJ 8.2, COP 8.5, CVX 8.3, CRK 8.1 |
+| 2026-09-13 | v2.3; "Data cutoff: Sep 13, 2026" | Defense (ITA); U.S. LNG (FCG); Uranium (URA) | LHX 9.1, HII 8.8, BWXT 8.4, LNG 8.9, VG 8.7, EQT 8.2, LEU 8.6, NXE 8.4, CCJ 8.2 |
+| 2026-09-20 | v2.3; "Data cutoff: Sep 20, 2026" | U.S. LNG (FCG); Defense (ITA); Cybersecurity (HACK) | LNG 9.0, VG 8.7, SRE 8.3, LHX 9.1, HII 8.7, BWXT 8.5, ZS 8.7, PANW 8.4, FTNT 8.2 |
+| 2026-09-27 | v2.3 + Statistical Validation Gate v1.1; "Data cutoff: Sep 25, 2026 close" | Data-Center Power (GRID); Defense (ITA); Cybersecurity (HACK) | VRT 8.8, ETN 8.6, PWR 8.5, LHX 9.0, HII 8.8, BWXT 8.4, ZS 8.8, PANW 8.4, FTNT 8.0 |
+| 2026-10-04 | v2.3 + Validation Gate v1.1; "Data cutoff: Oct 2, 2026 close" | Defense (ITA); U.S. LNG (FCG); Data-Center Power (GRID) | LHX 9.2, HII 9.0, RTX 8.8, LNG 8.9, VG 8.7, SRE 8.4, ETN 8.6, PWR 8.5, VRT 8.3 |
+
+**Changes from week to week.** Industries are matched by proxy ETF.
+
+| Run | Top 10 kept | Top 3 kept | Stocks kept | What changed |
+|---|---|---|---|---|
+| 08-30 | 8 | 3/3 | 8/9 | +Copper, +Cybersecurity, −Semiconductor Equipment; stocks +MWA, −PNR |
+| 09-06 | 6 | 0/3 | 0/9 | Engine change v2.1 → v2.3: +Defense, +Uranium, +Oil & Gas; −Copper, −Advanced Nuclear, −Grid Equipment, −Healthcare IT; all 9 stocks replaced |
+| 09-13 | 6 | 2/3 | 6/9 | +Tankers, +Copper, +U.S. LNG, +Data-Center Power; −Medical Devices, −Industrial Automation, −Solar |
+| 09-20 | 10 | 2/3 | 5/9 | stocks +FTNT, +PANW, +SRE, +ZS |
+| 09-27 | 10 | 2/3 | 6/9 | stocks +ETN, +PWR, +VRT |
+| 10-04 | 10 | 2/3 | 5/9 | stocks +LNG, +RTX, +SRE, +VG |
+
+**Persistence:**
+- 30 distinct stocks in 7 runs; 7 of them were picked only once.
+- The most persistent picks are HII and LHX (5 of 7 runs each), then BWXT (4), then LNG and VG (3 each).
+- Water (PHO) and Biotechnology (XBI) were in the top 10 in every run.
+- The top-10 set has not changed since the 09-13 run; only the order and the top 3 moved.
+
+INFERRED: the 09-06 break is an engine change, not market news. Persistence and outcome studies must split runs by engine version (v2.1: 08-26 and 08-30; v2.3: 09-06 onward), as with S2601 versions.
+
+**What the market did next.** Each figure is the average 1-week excess return against the run's benchmark. These are SI2601's own ledger numbers, PROVEN as recorded and not recomputed.
+
+| Run | Top-3 industries | Other industries | The 9 stocks |
+|---|---|---|---|
+| 2026-08-26 | −2.30 pp (n=3) | −2.53 pp (n=7) | −0.45 pp (n=9) |
+| 2026-08-30 | −2.11 pp (n=3) | −0.97 pp (n=7) | +2.54 pp (n=9) |
+| 2026-09-06 | −1.46 pp (n=3) | −2.32 pp (n=7) | −1.57 pp (n=9) |
+| 2026-09-13 | −3.34 pp (n=3) | +3.73 pp (n=7) | −0.84 pp (n=9) |
+| 2026-09-20 | −2.78 pp (n=3) | −5.39 pp (n=7) | −1.23 pp (n=9) |
+| 2026-09-27 | +1.33 pp (n=3) | +3.34 pp (n=7) | +0.63 pp (n=9) |
+| 2026-10-04 | not measured yet | not measured yet | not measured yet |
+
+INFERRED, with heavy caution:
+- The top-3 industries trailed their benchmark in 5 of 6 measured weeks, and the 9 stocks in 4 of 6.
+- The samples are tiny, overlapping and correlated, so this proves neither edge nor its absence. It agrees with SI2601's own audit (§3).
+- Velocity's Gate D study recomputes outcomes independently from price data, net of costs, with the controls the master prompt sets.
+
+Still open (S02-P04): the earliest unedited weekly run. That needs Sheets version history, which the Drive connector cannot read, so it is UNVERIFIED until the operator or a later tool can export it.
 
 ## 4. D14 scoring questions (answered from the current files)
 
