@@ -302,6 +302,18 @@ def with_footer(body: str, key: str) -> str:
     return f"{body.strip()}\n\n{FOOTER}\n\nvelocity-id: {key}"
 
 
+MENTION = re.compile(r"@[A-Za-z0-9_]+")
+
+
+def as_stored(text: str) -> str:
+    """Text as Trello stores it: it lower-cases @mentions, so compare in that form."""
+    return MENTION.sub(lambda m: m.group(0).lower(), text).strip()
+
+
+def comment_key(text: str) -> str:
+    return " ".join(as_stored(text).split()).casefold()
+
+
 def claude_comments(notes: list[dict[str, Any]]) -> list[str]:
     """Claude's notes, posted as Trello comments so the operator sees them in the card's activity."""
     return [f"{CLAUDE_PREFIX} ({n['date']}): {n['text']}" for n in notes if n.get("from") == "Claude"]
@@ -729,7 +741,7 @@ def sync_checklists(card: Card, card_id: str, existing: list[dict[str, Any]], w:
 def post_comments(card: Card, card_id: str, posted: set[str], w: Writer) -> None:
     """Post each of Claude's notes once. Comments are never edited or deleted."""
     for text in card.comments:
-        if text.strip() not in posted:
+        if comment_key(text) not in posted:
             w.write(f"{card.key}: comment '{text[:60]}'", "POST", f"/cards/{card_id}/actions/comments", {"text": text})
 
 
@@ -770,7 +782,7 @@ def sync(board: Board, desired: Desired, w: Writer, client: TrelloClient | None 
                 w.write(f"{card.key}: archive a duplicate card", "PUT", f"/cards/{extra['id']}", {"closed": True})
         change: dict[str, Any] = {}
         for key in ("name", "desc", "idList"):
-            if (current.get(key) or "").strip() != str(fields[key]).strip():
+            if as_stored(current.get(key) or "") != as_stored(str(fields[key])):
                 change[key] = fields[key]
         if set(current.get("idLabels") or []) != set(filter(None, fields["idLabels"].split(","))):
             change["idLabels"] = fields["idLabels"]
@@ -790,7 +802,7 @@ def sync(board: Board, desired: Desired, w: Writer, client: TrelloClient | None 
         if current.get("closed") and client is not None and not w.dry_run:
             checklists = client.get(f"/cards/{current['id']}/checklists")
         sync_checklists(card, current["id"], [c for c in checklists if c["name"] in MANAGED_CHECKLISTS], w)
-        posted = {str(a.get("data", {}).get("text", "")).strip() for a in board.comments
+        posted = {comment_key(str(a.get("data", {}).get("text", ""))) for a in board.comments
                   if a.get("data", {}).get("card", {}).get("id") in {c["id"] for c in matches}}
         post_comments(card, current["id"], posted, w)
 
@@ -798,7 +810,7 @@ def sync(board: Board, desired: Desired, w: Writer, client: TrelloClient | None 
         target = next((c for c in board.cards if str(c.get("shortUrl", "")).endswith(f"/c/{short}")), None)
         if target is None:
             continue  # the operator archived or deleted it; nothing to answer
-        posted = {str(a.get("data", {}).get("text", "")).strip() for a in board.comments
+        posted = {comment_key(str(a.get("data", {}).get("text", ""))) for a in board.comments
                   if a.get("data", {}).get("card", {}).get("id") == target["id"]}
         post_comments(Card(key=f"inbox {short}", name=target["name"], list_name=INBOX, desc="", labels=[],
                            due="", due_complete=False, comments=texts), target["id"], posted, w)

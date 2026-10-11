@@ -7,6 +7,7 @@ import importlib.util
 import io
 import itertools
 import json
+import re
 import sys
 import urllib.error
 from pathlib import Path
@@ -48,6 +49,11 @@ class FakeTrello:
         if value in (None, "bottom"):
             return max((r.get("pos", 0) for r in rows), default=0) + 16384.0
         return float(value)
+
+    @staticmethod
+    def _mentions(text: str) -> str:
+        """Like Trello: @mentions are stored lower-case."""
+        return re.sub(r"@[A-Za-z0-9_]+", lambda m: m.group(0).lower(), text)
 
     def _nudge(self, card: dict[str, Any]) -> dict[str, Any]:
         """Like Trello: a position another card in the list already holds gets moved."""
@@ -99,6 +105,7 @@ class FakeTrello:
             return self.labels[parts[1]]
         if method == "POST" and parts == ["cards"]:
             row = {k: body[k] for k in ("name", "desc", "idList", "due", "dueComplete")}
+            row["desc"] = self._mentions(row["desc"])
             row.update(idLabels=[x for x in body["idLabels"].split(",") if x], closed=False,
                        pos=float(body["pos"]), shortUrl="https://trello.com/c/new")
             return self._nudge(self._add(self.cards, row))
@@ -106,6 +113,8 @@ class FakeTrello:
             card = self.cards[parts[1]]
             for key, value in body.items():
                 card[key] = [x for x in value.split(",") if x] if key == "idLabels" else value
+            if "desc" in body:
+                card["desc"] = self._mentions(card["desc"])
             self._nudge(card)
             return card
         if method == "POST" and parts == ["checklists"]:
@@ -130,7 +139,7 @@ class FakeTrello:
             action = {"id": f"ac{next(self._ids):06d}", "type": "commentCard",
                       "date": f"2026-10-12T00:00:{len(self.actions):02d}.000Z",
                       "memberCreator": {"fullName": "Operator"},
-                      "data": {"text": body["text"], "card": {"id": card["id"], "name": card["name"]}}}
+                      "data": {"text": self._mentions(body["text"]), "card": {"id": card["id"], "name": card["name"]}}}
             self.actions.append(action)
             return action
         if method == "DELETE" and parts[0] == "checklists" and parts[2] == "checkItems":
@@ -511,3 +520,14 @@ def test_inbox_replies_are_posted_once_and_mark_the_idea_answered(backlog: dict[
     broken = copy.deepcopy(changed)
     broken["inbox_replies"][0]["card"] = "https://trello.com/c/AbCd1234"
     assert any("inbox_replies" in e for e in ts.validate(broken))
+
+
+def test_trello_lowercasing_mentions_does_not_cause_repeat_updates(backlog: dict[str, Any]) -> None:
+    changed = copy.deepcopy(backlog)
+    decision = next(d for d in changed["decisions"] if d["status"] != "DONE")
+    decision["notes"] = [{"date": "2026-10-12", "from": "Claude", "text": "Create a bot with @BotFather first."}]
+    fake = FakeTrello()
+    run_sync(fake, changed)
+    assert "@botfather" in fake.card(decision["id"])["desc"]
+    fake.writes.clear()
+    assert run_sync(fake, changed) == [] and fake.writes == []
