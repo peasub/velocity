@@ -235,8 +235,10 @@ def test_first_sync_builds_the_board_and_second_sync_changes_nothing(backlog: di
     assert fake.list_name(fake.card("S00-P07")) == ts.DONE and fake.card("S00-P07")["dueComplete"] is True
     assert fake.list_name(fake.card("S00-P04")) == ts.BLOCKED
     assert fake.list_name(fake.card("S01-P01")) == ts.BACKLOG
-    assert fake.list_name(fake.card("D18")) == ts.DECISIONS
-    assert fake.list_name(fake.card("D12")) == ts.DONE
+    open_id = next(d["id"] for d in backlog["decisions"] if d["status"] != "DONE")
+    done_id = next(d["id"] for d in backlog["decisions"] if d["status"] == "DONE")
+    assert fake.list_name(fake.card(open_id)) == ts.DECISIONS
+    assert fake.list_name(fake.card(done_id)) == ts.DONE
     assert fake.list_name(fake.card("GATE-D")) == ts.GATES
     assert fake.items(s00_p01, ts.CHECKLIST_TASKS)[0] == (package(backlog, "S00-P01")["tasks"][0], "incomplete")
     assert ("Map repo structure, size and core trading path (research 01, 05)", "complete") in \
