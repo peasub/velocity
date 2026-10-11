@@ -35,8 +35,15 @@ ask() {
     fi
 }
 
-KEY=$(ask "Paste your Trello API key") || { echo "Cancelled; nothing saved." >&2; exit 1; }
-TOKEN=$(ask "Paste your Trello token") || { echo "Cancelled; nothing saved." >&2; exit 1; }
+# The API key may come from TRELLO_KEY; it identifies the app and is not the secret part.
+KEY=${TRELLO_KEY:-}
+if [ -z "$KEY" ]; then
+    KEY=$(ask "Paste your Trello API key") || { echo "Cancelled; nothing saved." >&2; exit 1; }
+fi
+if [ "${OPEN_AUTHORIZE:-0}" = 1 ]; then
+    open "https://trello.com/1/authorize?expiration=never&name=Velocity%20sync&scope=read,write&response_type=token&key=$(printf '%s' "$KEY" | tr -d '[:space:]')"
+fi
+TOKEN=$(ask "Paste your Trello token (shown after you click Allow)") || { echo "Cancelled; nothing saved." >&2; exit 1; }
 KEY=$(printf '%s' "$KEY" | tr -d '[:space:]')
 TOKEN=$(printf '%s' "$TOKEN" | tr -d '[:space:]')
 
