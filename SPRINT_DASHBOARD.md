@@ -5,26 +5,25 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-11:** You said go on D14, so the old framework files are archived. In Drive, 6 of 10 items moved into 'ARCHIVE - old framework versions'; Claude Code's permission check blocked the other 4, so please drag them in (names on D14) or allow Drive moves. All 16 old laptop copies are in Desktop/Files/ARCHIVE_old_frameworks. I recorded your D13 answer (Velocity will read BOT DATA in any format) and your ok on D17. I also opened your SI2601 workbook and answered the D14 questions: SF2601 is out of 10, one-off reports don't feed the weekly list, and there is no Weekly Order tab, so nothing there records real trades. SI2601's own audit says its rankings are for research, not timing (top-3 hit 3 of 18 so far). Package S00-P04 is done.
 - **2026-10-11:** The board did update earlier, but your framework list was on card D14, which sat in the Done list, so it was easy to miss. Fixed two ways. First, any card where I need your answer now moves to the top of Your decisions with the Needs you label until your answer is recorded. D14 (say go to move the old framework files) and D13 (three small BOT DATA questions from earlier today that you hadn't seen) are there now. Second, every session now checks the Trello connection at the start and, before it ends, checks that the board really shows the update.
 - **2026-10-11:** IB Gateway wasn't confirmed as running, and this session ran on your laptop while the Gateway only accepts connections from the iMac itself, so I started the framework cleanup (S02-P06) instead. I listed every SI2601 framework file in Drive and on your laptop and posted the keep/archive list on card D14. Nothing has been moved: reply "go" on D14 or in chat. Current versions: S2601 v1.4.2 (with its v1.2 to v1.4.1 layers), S2602 v1.1, SI2601 v2.3.
-- **2026-10-11:** Recorded your 5 new answers: regular cash account (D2), Telegram (D19), Fixed commissions (D8), the $300 test budget (D18) and $5–10 loss per trade (D17). As you asked, I set the test rules: $300 total, at most 2 positions of at most $150, planned loss at most $5 per trade, and a stop with a Telegram message at $50 total or $15 in a day losses. From now on we continue in the Velocity window in VS Code.
 
 ## Waiting on you
 
 Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
 
-- D13 · Let Stock Bro save its JSON next to each PDF (asked 2026-10-11)
 - D14 · Answer the SI2601 scoring questions (asked 2026-10-11)
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 2/9 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 3/9 done
 
 | Package | Status | Owner |
 |---|---|---|
 | S00-P01 Velocity host machine inventory (read-only) | NOT STARTED | AI dev |
 | S00-P02 V1 repository discovery | IN PROGRESS | AI dev |
 | S00-P03 Obsidian vault discovery | IN PROGRESS | AI dev |
-| S00-P04 SI2601 / Google Drive access discovery | IN PROGRESS | AI dev |
+| S00-P04 SI2601 / Google Drive access discovery | DONE | AI dev |
 | S00-P05 Runtime and service discovery | NOT STARTED | AI dev |
 | S00-P06 Data, log and model artifact discovery | IN PROGRESS | AI dev |
 | S00-P07 Initialize the Velocity repo | DONE | AI dev |
@@ -41,7 +40,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 2/9 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 3/9 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | NOT STARTED | 0/4 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | IN PROGRESS | 0/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | NOT STARTED | 0/3 done |

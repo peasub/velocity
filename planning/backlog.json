@@ -85,7 +85,7 @@
         {
           "id": "S00-P04",
           "title": "SI2601 / Google Drive access discovery",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "AI dev",
           "estimate": "1 session",
           "depends": [
@@ -105,8 +105,14 @@
               "t": "Check the Stock Bro JSON files in the Drive folder BOT DATA and report back on D13",
               "done": true
             },
-            "Open the Drive folder, Report Access sheet and Weekly Order tab",
-            "Record source locations in PROJECT_MAP.md"
+            {
+              "t": "Open the Drive folder, Report Access sheet and Weekly Order tab",
+              "done": true
+            },
+            {
+              "t": "Record source locations in PROJECT_MAP.md",
+              "done": true
+            }
           ],
           "acceptance": [
             "Drive sources listed in PROJECT_MAP.md"
@@ -341,7 +347,7 @@
         {
           "id": "S02-P01",
           "title": "Report Access sheet audit",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "AI dev",
           "estimate": "1 session",
           "depends": [
@@ -349,8 +355,14 @@
           ],
           "goal": "Know what the report index contains and how far back it goes.",
           "tasks": [
-            "Document columns, timestamps, report types, score scales",
-            "Count rows, date range, tickers",
+            {
+              "t": "Document columns, timestamps, report types, score scales",
+              "done": true
+            },
+            {
+              "t": "Count rows, date range, tickers",
+              "done": true
+            },
             "Check for edits after creation (version history)"
           ],
           "acceptance": [
@@ -379,7 +391,7 @@
         {
           "id": "S02-P03",
           "title": "Drive manuals, AGENTS.md and naming questions",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "AI dev",
           "estimate": "1 session",
           "depends": [
@@ -388,7 +400,10 @@
           "goal": "Resolve 'Mini-S2601 vs mini-SF2601', score scales (/10 vs /100), S2602 versions.",
           "tasks": [
             "Read Drive AGENTS.md, framework updates, validation logs",
-            "Resolve naming and scale conflicts with the operator (D14)"
+            {
+              "t": "Resolve naming and scale conflicts with the operator (D14)",
+              "done": true
+            }
           ],
           "acceptance": [
             "Conflicts resolved or listed for the operator"
@@ -397,7 +412,7 @@
         {
           "id": "S02-P04",
           "title": "Weekly Order and weekly history timeline",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "AI dev",
           "estimate": "1 session",
           "depends": [
@@ -407,7 +422,10 @@
           "tasks": [
             "Find the earliest unedited weekly run",
             "Candidate persistence, additions, removals",
-            "Does Weekly Order record real trades? (D14)"
+            {
+              "t": "Does Weekly Order record real trades? (D14)",
+              "done": true
+            }
           ],
           "acceptance": [
             "Point-in-time candidate timeline"
@@ -456,7 +474,10 @@
               "done": true
             },
             "Move old versions into an archive folder (move, never delete; IDs unchanged)",
-            "Answer the D14 scoring questions from the current versions"
+            {
+              "t": "Answer the D14 scoring questions from the current versions",
+              "done": true
+            }
           ],
           "acceptance": [
             "One current version per framework; old ones archived",
@@ -1591,6 +1612,16 @@
           "from": "Claude",
           "text": "Checked BOT DATA: it works, and it is better than I expected. There are 16 JSON reports for 11 stocks since Sep 26 (latest AIRO, Oct 8), plus your locked contract, schema and template. Each report has what the Orchestrator needs: numeric support, resistance and targets, scenario odds, the verdict, timestamps, and ISIN/CUSIP to find the stock at IBKR. SI2601's track record therefore started Sep 26. Velocity will use your contract instead of my draft. Three small questions: (1) files since Oct 5 use a different name pattern than the contract's rule; Velocity reads both, but which is standard? (2) The entry zone and stop are text ('$5.72-$6.35'); numeric entry_low, entry_high and stop_price fields in a future schema version would help. (3) AIRO's Gem score has two decimals (62.85) while the contract says one; worth a look. Details: docs/research/SI2601_BOT_DATA_REVIEW_2026-10-11.md",
           "needs_reply": true
+        },
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "since codex is preparing these files i am not sure how we can standarize this. i would say feel free to use any format and gret creative on this but all reports are good and other improvements may be implemneted i will let codex know about this"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Understood. Velocity will read BOT DATA as it comes: both file-name patterns, entry and stop levels written as text (it parses the numbers and keeps the original wording), and scores with any number of decimals. Nothing has to change on your side; if Codex adds typed fields later, Velocity uses them first."
         }
       ]
     },
@@ -1618,6 +1649,22 @@
           "from": "Claude",
           "text": "Framework list ready. Nothing has been moved yet.\n\nKEEP (12 current files): AGENTS.md, the SF2601/S2601/S2602 Master Manual, the SI2601 manual (v2.3), the five S2601 files v1.2 to v1.4.2, S2602 Core v1.1, the two Joint control files and the report design manual.\nWhy the five S2601 files stay: they look like old versions, but your AGENTS.md says v1.4.2 \"inherits v1.4.1/v1.4/v1.3/v1.2\" and your Oct 5 audit protects them. They are layers of the current version.\n\nARCHIVE in Drive (new folder \"ARCHIVE - old framework versions\"): the old SI2601 manual \"v2.3_CanonicalWorkflow\", 5 loose release and audit files (Sep 6 to Oct 3), and 4 release folders (Oct 2 to Oct 5) that hold 21 backup copies of older versions.\nARCHIVE on your laptop: 16 old copies from Aug 26 to Sep 2 (manuals, Stock Bro scripts v1 to v5.10, an old template) into one Desktop folder.\n\nNot touched: BOT DATA, Templates, the SI2601 workbook and every report PDF. Moving keeps each file's ID, so links keep working.\n\nReply \"go\" here or in chat and I'll move them. Full list with file IDs: docs/research/SI2601_FRAMEWORK_INVENTORY_2026-10-11.md.\n\nCurrent versions: S2601 v1.4.2, S2602 v1.1, SI2601 v2.3. SF2601 now looks like /100 (it was /10 in the August code); I'll confirm that in the master manual next.",
           "needs_reply": true
+        },
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "go"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "needs_reply": true,
+          "text": "Done, except 4 Drive items. Moved into the new Drive folder \"ARCHIVE - old framework versions\": the old SI2601 manual v2.3_CanonicalWorkflow, Framework_Logic_Release_2026-09-06.zip, S2601_Audit_2026-09-30.md, S2601_v1.4_math_validation.txt, and the folders \"S2601 v1.3 Calibration Release - 2026-10-02\" and \"S2601_S2602_Execution_Path_Audit_2026-10-05\". All 16 laptop copies are in Desktop/Files/ARCHIVE_old_frameworks. File IDs did not change. My permission to move Drive files was blocked partway, so these 4 are still in place: Framework_Logic_Update_2026-09-06.md, S2601_Release_2026-09-30.zip, and the folders \"S2601 v1.4.1 Independence Audit Release - 2026-10-04\" and \"S2601 S2602 Robustness Release - 2026-10-04\". Please drag them into the archive folder in Drive, or tell me to finish once you allow Drive moves for Claude Code."
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Answers from your current files (details in docs/research/SI2601_ARCHIVE_AUDIT.md): (1) SF2601 is scored out of 10. Your master manual says to convert to /100 only when applying /100 caps, and never to mix scales. (2) The canonical SF2601 formula is the master manual's composite: 25% Parabolic, 20% Adjusted Entry, 15% Downside Protection, 15% Proof, 15% Catalyst, 10% Valuation. The August Stock Bro code used a different formula, so old and new SF2601 scores are not comparable. (3) S2602 is v1.1 and S2601 is v1.4.2. (4) One-off reports do not feed the weekly list or the ledger; they go to Report Access and BOT DATA only. (5) There is no Weekly Order tab. The weekly tabs and the performance ledger record picks and their market results, not real trades. Also worth knowing: SI2601's own audit on Oct 4 reads \"cumulative Top-3 hit 3/18 (16.7%)\" and says to use the rankings \"for research prioritization, not deterministic timing\". Velocity treats SI2601 the same way: advice it re-checks, never an order."
         }
       ]
     },
@@ -1695,6 +1742,11 @@
           "date": "2026-10-11",
           "from": "Claude",
           "text": "Recorded, and used for the test rules on D18: $5 planned loss per trade to start. For scaling up later (Gate J), I will still ask how large to go once the test results are in."
+        },
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "ok"
         }
       ]
     },
@@ -1746,7 +1798,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-11T16:01:26.642Z",
+  "comments_read_through": "2026-10-11T18:30:27.792Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -1771,6 +1823,10 @@
     {
       "date": "2026-10-11",
       "text": "The board did update earlier, but your framework list was on card D14, which sat in the Done list, so it was easy to miss. Fixed two ways. First, any card where I need your answer now moves to the top of Your decisions with the Needs you label until your answer is recorded. D14 (say go to move the old framework files) and D13 (three small BOT DATA questions from earlier today that you hadn't seen) are there now. Second, every session now checks the Trello connection at the start and, before it ends, checks that the board really shows the update."
+    },
+    {
+      "date": "2026-10-11",
+      "text": "You said go on D14, so the old framework files are archived. In Drive, 6 of 10 items moved into 'ARCHIVE - old framework versions'; Claude Code's permission check blocked the other 4, so please drag them in (names on D14) or allow Drive moves. All 16 old laptop copies are in Desktop/Files/ARCHIVE_old_frameworks. I recorded your D13 answer (Velocity will read BOT DATA in any format) and your ok on D17. I also opened your SI2601 workbook and answered the D14 questions: SF2601 is out of 10, one-off reports don't feed the weekly list, and there is no Weekly Order tab, so nothing there records real trades. SI2601's own audit says its rankings are for research, not timing (top-3 hit 3 of 18 so far). Package S00-P04 is done."
     }
   ],
   "inbox_replies": [

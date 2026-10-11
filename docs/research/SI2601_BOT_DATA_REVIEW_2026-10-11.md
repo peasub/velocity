@@ -51,3 +51,13 @@
 1. Files after 2026-10-05 are named `BOT_DATA_<TICKER>_S2601_v1.4.2_<time>.json`. The contract's §4 pattern is `<TICKER>_S2601_BOTDATA_<time>.json`. Velocity reads both; is the new pattern the standard now?
 2. Entry zone and stop are prose. Typed fields such as `entry_low`, `entry_high` and `stop_price`, in a future schema version per the contract's §12, would let the Orchestrator use them without parsing text.
 3. AIRO's Gem score is 62.85 (two decimals). The contract's §§14 and 16 say it equals the one-decimal PDF headline. UNVERIFIED: the PDF was not opened, so this may be fine.
+
+## Operator's answer (D13, Trello, 2026-10-11)
+
+> "since codex is preparing these files i am not sure how we can standarize this. i would say feel free to use any format and gret creative on this but all reports are good and other improvements may be implemneted i will let codex know about this"
+
+**What this means for Velocity's ingest (S06-P01). PROPOSED, following the operator's answer:** read BOT DATA as it comes, and never require a format change.
+- Accept both file-name patterns, `<TICKER>_S2601_BOTDATA_<time>.json` and `BOT_DATA_<TICKER>_S2601_v<version>_<time>.json`, and identify a file by its content (`run_id`, ticker, `generated_at_utc`), not by its name.
+- Parse numeric levels out of the text fields (entry zone, stop). Keep the original wording next to the parsed numbers, and mark a level UNVERIFIED when parsing is ambiguous.
+- Keep scores exactly as given, with any number of decimals. Compare scores only within one engine version.
+- When Codex adds typed fields such as `entry_low`, `entry_high` or `stop_price` in a later schema version, use them first and fall back to parsing.

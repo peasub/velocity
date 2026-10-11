@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-10-11 · **Next:** the S02-P06 move step once the operator says "go"; VEL-S00-P01, iMac inventory (read-only), from Mon Oct 12.
+**Updated:** 2026-10-11 · **Next:** S02-P04 candidate timeline from the ledger; S00-P01 iMac inventory (read-only, needs a session on the iMac); S02-P06 last 4 Drive moves once allowed.
 
 ## Working on Velocity from its own VS Code window
 
@@ -42,14 +42,21 @@
     - halt and a Telegram message at $50 total or $15 in one day.
 - **In progress:**
   - S00-P09, connect IBKR read-only. The operator follows `docs/setup/IBKR_CONNECTION.md`; then a session runs the read-only test on the machine that runs IB Gateway, which accepts localhost only.
-  - S02-P06, framework cleanup. Every framework file in Drive and on the laptop is listed in `docs/research/SI2601_FRAMEWORK_INVENTORY_2026-10-11.md`, and the keep/archive list is posted on D14. Nothing has been moved yet.
+  - S02-P06, framework cleanup. The operator said "go" on D14.
+    - Moved: 6 of the 10 Drive items, into `ARCHIVE - old framework versions`, and all 16 laptop copies, into `~/Desktop/Files/ARCHIVE_old_frameworks/`.
+    - Not moved: 4 Drive items. Claude Code's permission check blocked those moves, so they wait for the operator: drag them in, or allow `mcp__claude_ai_Google_Drive__update_file`.
+    - The D14 questions are answered in `docs/research/SI2601_ARCHIVE_AUDIT.md`.
+  - S02-P01, S02-P03 and S02-P04, the SI2601 archive audit, are started in `docs/research/SI2601_ARCHIVE_AUDIT.md`.
+- **Done today:**
+  - S00-P04: Drive sources are listed in `PROJECT_MAP.md`.
+  - D13 answered: Velocity reads BOT DATA in any format.
+  - D17: "ok".
 - **Next:**
-  - S02-P06, after the operator's "go": move 6 files and 4 release folders into a new Drive folder "ARCHIVE - old framework versions", then move 16 old laptop copies into one Desktop folder. Then answer the rest of D14: the SF2601 scale and formula, whether one-off reports feed the list, and Weekly Order;
-  - S00-P01, host inventory, read-only;
-  - S00-P04, continued: Report Access and Weekly Order.
+  - S02-P04: the candidate persistence timeline from the performance ledger (475 records, 7 weekly runs);
+  - S00-P01, host inventory, read-only. It needs a Claude session on the iMac;
+  - S02-P02, sample the linked PDF reports.
 - **Waiting on you.** These cards are at the top of "Your decisions" with the "Needs you" label:
-  - D14: "go" to move the old framework files;
-  - D13: three small questions about your BOT DATA files (asked 2026-10-11; the card sat in Done until this fix);
+  - D14: drag the last 4 old Drive items into the archive folder, or allow Drive moves;
   - the IBKR read-only setup (`docs/setup/IBKR_CONNECTION.md`).
 
   No decision cards are urgent; D17's scale-up size comes after the test results.

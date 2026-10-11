@@ -99,3 +99,27 @@ Proposed target: one folder, `~/Desktop/Files/ARCHIVE_old_frameworks/`.
   5. full S2601 stays outside the weekly loop.
 
   PROVEN (`AGENTS.md` §8 self-check). PROVISIONAL / FULL VALIDATION were not looked up in this pass.
+
+## Move log (2026-10-11, after the operator's "go" on D14)
+
+- **Drive archive folder:** `ARCHIVE - old framework versions` (ID `1IyBYoxCSMvYRtrLoFuD2naLFuyy5Cndl`), inside "Stock Bro Research Reports".
+- **Moved (6 of 10).** Each was checked afterwards: same ID, new parent, `modifiedTime` unchanged.
+  - `SI2601_Full_Codebase_Logic_Rebuild_Manual_v2.3_CanonicalWorkflow.txt`
+  - `Framework_Logic_Release_2026-09-06.zip`
+  - `S2601_Audit_2026-09-30.md`
+  - `S2601_v1.4_math_validation.txt`
+  - folder `S2601 v1.3 Calibration Release - 2026-10-02`
+  - folder `S2601_S2602_Execution_Path_Audit_2026-10-05`
+- **Not moved yet (4).** Claude Code's permission check blocked these Drive moves partway through, so they are still at the top level, unchanged:
+  - `Framework_Logic_Update_2026-09-06.md`
+  - `S2601_Release_2026-09-30.zip`
+  - folder `S2601 v1.4.1 Independence Audit Release - 2026-10-04`
+  - folder `S2601 S2602 Robustness Release - 2026-10-04`
+
+  The operator can drag them into the archive folder, or allow Drive moves so that a session can finish (asked on D14).
+- **Laptop:** all 16 copies are now in `~/Desktop/Files/ARCHIVE_old_frameworks/`, with names unchanged. Report PDFs stayed where they were.
+- **Not touched:**
+  - the 12 current files;
+  - BOT DATA, Templates and the SI2601 workbook;
+  - every report PDF;
+  - the 12 protected files.

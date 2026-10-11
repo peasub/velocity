@@ -1,5 +1,7 @@
 # 09 — SI2601 ecosystem deep dive (SI2601 · SF2601 · S2601 · S2602 · Stock Bro · GEM)
 
+> **Update 2026-10-11 (S02-P06):** the local framework copies cited here from `~/Desktop/Files/` and `~/Desktop/VEDIA TUNNEL/` (manuals, `S2601_Framework_Logic.txt`, the Stock Bro `.gs` scripts and the old report template) now live in `~/Desktop/Files/ARCHIVE_old_frameworks/`, with the same file names. Report PDFs did not move. See `docs/research/SI2601_FRAMEWORK_INVENTORY_2026-10-11.md`.
+
 > **Update 2026-10-11:** the operator's Stock Bro now writes a JSON companion for every report into the Drive folder BOT DATA. It has done so since 2026-09-26, under a locked contract (`stockbro.botdata.v1`). Statements below that Stock Bro keeps only the PDF describe the v5.10 copy on the Mac (Aug 28) and are superseded. See `../SI2601_BOT_DATA_REVIEW_2026-10-11.md`.
 
 **Prepared:** 2026-10-09 (started 2026-10-04), by Claude (Opus 5.5) on the MacBook Air, read-only.

@@ -1,5 +1,7 @@
 # Velocity: V1 research pack (started 2026-10-04)
 
+> **Update 2026-10-11 (S02-P06):** the local framework copies cited here from `~/Desktop/Files/` and `~/Desktop/VEDIA TUNNEL/` (manuals, `S2601_Framework_Logic.txt`, the Stock Bro `.gs` scripts and the old report template) now live in `~/Desktop/Files/ARCHIVE_old_frameworks/`, with the same file names. Report PDFs did not move. See `docs/research/SI2601_FRAMEWORK_INVENTORY_2026-10-11.md`.
+
 **What this is:** everything worth carrying from the old KuCoin ETH-USDT bot (V1) into Velocity 2.0. Velocity 2.0 is a multi-asset stock-market system executing through Interactive Brokers, fed by the SI2601 research framework. The pack is cross-referenced with the Velocity instructions in the parent folder.
 
 It is research input for the build sessions. It is **not** an approval for anything.
