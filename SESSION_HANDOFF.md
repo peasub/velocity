@@ -41,23 +41,18 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ### One-time setup (your part, about 5 minutes)
 
-The board stays empty until GitHub has a Trello key and token. Don't paste them into a chat. Steps:
+The board stays empty until GitHub has a Trello key and token. Don't paste them into a chat.
 
-1. Go to https://trello.com/power-ups/admin and click **New**. Name it "Velocity sync", pick your workspace, and create it.
+1. Go to https://trello.com/power-ups/admin and open (or create) your Power-Up.
 2. Open its **API key** tab and click **Generate a new API key**. Copy the key.
-3. On the same page, click the **Token** link next to the key and allow access. Copy the token.
-4. In Terminal, run these two commands. Each one asks for the value, so paste it at that prompt:
-   ```
-   gh secret set TRELLO_KEY -R peasub/velocity
-   gh secret set TRELLO_TOKEN -R peasub/velocity
-   ```
-5. Fill the board: `gh workflow run trello-sync.yml -R peasub/velocity`. You can also just tell the next session it's done.
-6. Then make the board private (D16): board menu → Visibility → Private.
-7. Optional: let local sessions read the private board. Run these two commands; each asks for the value:
-   ```
-   security add-generic-password -U -a "$USER" -s velocity-trello-key -w
-   security add-generic-password -U -a "$USER" -s velocity-trello-token -w
-   ```
+   - Use the API key tab, **not the OAuth 2.0 page**.
+   - Atlassian says API tokens remain the right choice for bots and unattended automations, and OAuth 2.0 tokens expire.
+3. Click the **Token** link next to the key, allow access, and copy the token.
+4. Run `sh scripts/setup_trello_secrets.sh`, or ask Claude to run it. Either way it asks for the key and then the token in hidden boxes, and then it:
+   - checks both with Trello;
+   - saves them as GitHub secrets and in your Mac's Keychain;
+   - fills the board.
+5. Then make the board private (D16): board menu → Visibility → Private.
 
 The token can read and change all of your Trello boards. Keep it only in GitHub and the Keychain. To revoke it: Trello → your profile → Settings → Applications.
 
