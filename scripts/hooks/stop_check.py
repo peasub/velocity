@@ -4,7 +4,8 @@
 Checked in this order; the first problem is raised, once per stop:
 1. Project files changed after the plan was last updated: run the board-keeper
    routine (planning/backlog.json and its session notes, SESSION_HANDOFF.md,
-   PROJECT_STATE.json).
+   PROJECT_STATE.json). Committed files are compared by commit time, so work and
+   plan committed together pass; uncommitted files by their time on disk.
 2. Files this session changed are not committed: commit (the post-commit hook pushes).
 3. This session's commits are not pushed: push, because the push updates the board.
 4. After the push, the hook waits for the GitHub sync and runs
@@ -38,6 +39,14 @@ def mtime(path: str) -> float:
         return (ROOT / path).stat().st_mtime
     except OSError:
         return 0.0
+
+
+def changed_at(path: str, start: str, dirty: set[str]) -> float:
+    """When this session last changed a file: its mtime while uncommitted, else its last commit time."""
+    if path in dirty:
+        return mtime(path)
+    stamp = git("log", "-1", "--format=%ct", f"{start}..HEAD", "--", path).strip()
+    return float(stamp) if stamp else 0.0
 
 
 def block(reason: str) -> None:
@@ -96,12 +105,16 @@ def main() -> None:
     except (OSError, ValueError):
         return
     baseline = set(record.get("dirty", []))
-    changed = set(filter(None, git("diff", "--name-only", "-z", record.get("head", "HEAD")).split("\0")))
+    start = record.get("head", "HEAD")
+    changed = set(filter(None, git("diff", "--name-only", "-z", start).split("\0")))
     changed |= set(filter(None, git("ls-files", "--others", "--exclude-standard", "-z").split("\0")))
+    porcelain = [entry for entry in git("status", "--porcelain", "-z").split("\0") if len(entry) > 3]
+    uncommitted = {entry[3:] for entry in porcelain}
     work = sorted(p for p in changed - BOOKKEEPING - baseline if mtime(p))
     if work:
-        newest_work = max(mtime(p) for p in work)
-        stale = [p for p in PLAN if mtime(p) < newest_work]
+        # The plan must change with the newest work: in the same commit, a later one, or later on disk.
+        newest_work = max(changed_at(p, start, uncommitted) for p in work)
+        stale = [p for p in PLAN if changed_at(p, start, uncommitted) < newest_work]
         if stale:
             shown = ", ".join(work[:8]) + (" …" if len(work) > 8 else "")
             block(
@@ -114,8 +127,7 @@ def main() -> None:
                 "is answering a question, say so in one line instead."
             )
             return
-    dirty = [entry[3:] for entry in git("status", "--porcelain", "-z").split("\0")
-             if len(entry) > 3 and entry[3:] not in baseline]
+    dirty = [path for path in sorted(uncommitted) if path not in baseline]
     if dirty:
         block(f"{len(dirty)} file(s) changed in this session are not committed. Commit now "
               "(the post-commit hook pushes, and the push updates the Trello board), "

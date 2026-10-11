@@ -203,6 +203,14 @@
             {
               "t": "First board sync verified",
               "done": true
+            },
+            {
+              "t": "Every session checks the Trello connection at the start and the board after each push (--verify in the hooks)",
+              "done": true
+            },
+            {
+              "t": "Cards that need the operator's answer wait at the top of 'Your decisions' (needs_reply)",
+              "done": true
             }
           ],
           "acceptance": [

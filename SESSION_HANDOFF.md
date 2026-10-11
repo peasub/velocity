@@ -115,7 +115,7 @@ The token can read and change all of your Trello boards. Keep it only in GitHub 
 - **Start:**
   - `git pull`;
   - read `PROJECT_STATE.json` and this file;
-  - run `.venv/bin/python scripts/trello_sync.py --report`, which lists Inbox ideas, comments, and cards the operator moved;
+  - run `.venv/bin/python scripts/trello_sync.py --verify` (the Trello connection works and the board matches the plan), then `--report`, which lists what waits on the operator, Inbox ideas, comments, and cards the operator moved;
   - bring anything new to the operator before acting on it.
 - **End:** use the `velocity-board-keeper` agent, or do it yourself:
   - update statuses and ticks in `planning/backlog.json`;
@@ -123,4 +123,5 @@ The token can read and change all of your Trello boards. Keep it only in GitHub 
   - run `--dashboard`, then `--check`;
   - update `PROJECT_STATE.json` and "Where things stand" above;
   - run the tests;
-  - commit. The push syncs the board.
+  - commit. The push syncs the board;
+  - confirm with `--verify` that the board matches the plan. The Stop hook also runs this check after each new commit.

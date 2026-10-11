@@ -56,8 +56,8 @@ def commit(repo: Path, message: str) -> None:
 
 
 def touch_plan(repo: Path) -> None:
-    plan = repo / "planning" / "backlog.json"
-    later(plan, plan.read_text() + "\n")
+    for plan in (repo / "planning" / "backlog.json", repo / "SESSION_HANDOFF.md"):
+        later(plan, plan.read_text() + "\n")
 
 
 def later(path: Path, text: str) -> None:
@@ -147,3 +147,23 @@ def test_stop_asks_to_push_before_checking_the_board(repo: Path, tmp_path_factor
     assert reply["decision"] == "block" and "1 commit(s) are not pushed" in reply["reason"]
     sh(repo, "push", "-q")
     assert hook(repo, "stop_check.py", {"session_id": "t5"}) == ""
+
+
+def commit_at(repo: Path, message: str, when: int) -> None:
+    stamp = f"@{when} +0000"
+    subprocess.run(["git", "-C", str(repo), "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qam", message],
+                   check=True, capture_output=True,
+                   env={**os.environ, "GIT_AUTHOR_DATE": stamp, "GIT_COMMITTER_DATE": stamp})
+
+
+def test_stop_wants_the_plan_in_the_same_or_a_later_commit_than_the_work(repo: Path) -> None:
+    hook(repo, "session_start.py", {"session_id": "t6"})
+    now = int(time.time())
+    touch_plan(repo)
+    later(repo / "work.txt", "edited after the plan, committed with it\n")
+    commit_at(repo, "work and plan", now)
+    assert hook(repo, "stop_check.py", {"session_id": "t6"}) == ""
+    later(repo / "work.txt", "more work\n")
+    commit_at(repo, "more work, plan untouched", now + 60)
+    reply = json.loads(hook(repo, "stop_check.py", {"session_id": "t6"}))
+    assert reply["decision"] == "block" and "board-keeper" in reply["reason"]

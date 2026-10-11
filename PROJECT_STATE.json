@@ -7,8 +7,8 @@
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": null,
   "last_completed_package": "VEL-S00-P08 - Initialize Scrum files and the Trello board",
-  "last_verified_commit": "da8b819 (CI green); this file is committed together with the work it describes",
-  "tests_status": "PASS locally 2026-10-11: resources 286, planning and hooks 35",
+  "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
+  "tests_status": "PASS locally 2026-10-11: resources 286, planning and hooks 36",
   "known_blockers": [],
   "decisions_due_soon": [
     "Waiting on the operator: D14 go (archive old framework files), D13 three BOT DATA questions",
