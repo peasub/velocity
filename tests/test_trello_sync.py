@@ -125,6 +125,14 @@ class FakeTrello:
                         entry.update(body)
                         return entry
             raise AssertionError("unknown check item")
+        if method == "POST" and parts[0] == "cards" and parts[2:] == ["actions", "comments"]:
+            card = self.cards[parts[1]]
+            action = {"id": f"ac{next(self._ids):06d}", "type": "commentCard",
+                      "date": f"2026-10-12T00:00:{len(self.actions):02d}.000Z",
+                      "memberCreator": {"fullName": "Operator"},
+                      "data": {"text": body["text"], "card": {"id": card["id"], "name": card["name"]}}}
+            self.actions.append(action)
+            return action
         if method == "DELETE" and parts[0] == "checklists" and parts[2] == "checkItems":
             cl = self.checklists[parts[1]]
             cl["checkItems"] = [i for i in cl["checkItems"] if i["id"] != parts[3]]
@@ -451,9 +459,30 @@ def test_inserting_cards_settles_in_one_sync(backlog: dict[str, Any]) -> None:
     fake.writes.clear()
     log = run_sync(fake, changed)
     creates = [line for line in log if line.startswith("create card")]
-    assert len(creates) == 2 and len(log) == 2, log  # the notes card and D99 at the top; nothing else moves
+    assert len(creates) == 2 and len(log) == 3, log  # notes card + its comment, D99 at the top; nothing else moves
     desired = ts.desired_board(changed)
     for list_name in ts.LIST_ORDER:
         assert ordered_keys(fake, list_name) == [c.key for c in desired.cards if c.list_name == list_name]
     fake.writes.clear()
     assert run_sync(fake, changed) == [] and fake.writes == []
+
+
+# --------------------------------------------------------------------------- comments
+
+
+def test_claude_notes_are_posted_as_comments_once_and_not_reported_back(backlog: dict[str, Any]) -> None:
+    changed = copy.deepcopy(backlog)
+    decision = next(d for d in changed["decisions"] if d["status"] != "DONE")
+    decision["notes"] = [{"date": "2026-10-12", "from": "You", "text": "What about TSX names?"},
+                         {"date": "2026-10-12", "from": "Claude", "text": "Manual tickets or skip them."}]
+    fake = FakeTrello()
+    run_sync(fake, changed)
+    card = fake.card(decision["id"])
+    on_card = [a["data"]["text"] for a in fake.actions if a["data"]["card"]["id"] == card["id"]]
+    assert on_card == [f"{ts.CLAUDE_PREFIX} (2026-10-12): Manual tickets or skip them."]
+    expected = sum(len(c.comments) for c in ts.desired_board(changed).cards)
+    assert len(fake.actions) == expected
+    fake.writes.clear()
+    assert run_sync(fake, changed) == [] and fake.writes == []
+    text = ts.report(ts.Board.from_api(fake, ts.BOARD_ID), ts.desired_board(changed), None)
+    assert "## New comments (0)" in text

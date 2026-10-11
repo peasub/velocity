@@ -85,7 +85,7 @@
         {
           "id": "S00-P04",
           "title": "SI2601 / Google Drive access discovery",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "AI dev",
           "estimate": "1 session",
           "depends": [
@@ -97,8 +97,14 @@
               "t": "Analyse local SI2601/SF2601/S2601/S2602 manuals, Stock Bro scripts, sample reports (research 09)",
               "done": true
             },
-            "Confirm the Google Drive tools load in a Velocity session (authorized 2026-10-11)",
-            "Check the Stock Bro JSON files in the Drive folder BOT DATA and report back on D13",
+            {
+              "t": "Confirm the Google Drive tools load in a Velocity session (authorized 2026-10-11)",
+              "done": true
+            },
+            {
+              "t": "Check the Stock Bro JSON files in the Drive folder BOT DATA and report back on D13",
+              "done": true
+            },
             "Open the Drive folder, Report Access sheet and Weekly Order tab",
             "Record source locations in PROJECT_MAP.md"
           ],
@@ -673,14 +679,16 @@
       "packages": [
         {
           "id": "S06-P01",
-          "title": "Candidate contract v1 and validation",
+          "title": "Adopt the stockbro.botdata.v1 contract and validate it",
           "status": "NOT STARTED",
           "owner": "AI dev",
           "estimate": "1 session",
-          "goal": "Machine-readable SI2601 candidates from the draft schema (research 09a).",
+          "goal": "Velocity's research contract is the operator's stockbro.botdata.v1 (BOT DATA folder), not the 09a draft.",
           "tasks": [
-            "Finalize schema",
-            "Validator with tests (stale, duplicate, malformed)"
+            "Adopt the BOT DATA contract and schema (stockbro.botdata.v1)",
+            "Validator with tests (stale, duplicate, malformed, wrong engine version)",
+            "Read both file-name patterns; pick the active run by supersedes_run_id or latest time",
+            "Map ISIN/CUSIP to IBKR contracts"
           ],
           "acceptance": [
             "Contract validates real samples"
@@ -704,21 +712,22 @@
         },
         {
           "id": "S06-P03",
-          "title": "Weekly archive of SI2601 outputs (start the evidence clock)",
+          "title": "Mirror the BOT DATA archive (evidence clock running since 2026-09-26)",
           "status": "NOT STARTED",
           "owner": "AI dev + Operator",
           "estimate": "1 session",
-          "depends": [
-            "D13"
-          ],
-          "goal": "Every weekly SI2601 output saved with its timestamp; this is SI2601's track record.",
+          "goal": "Every SI2601 JSON copied into Velocity's archive with a hash on arrival; this is SI2601's track record.",
           "tasks": [
-            "Archive format and location",
-            "Stock Bro JSON saved next to each PDF (D13)",
+            {
+              "t": "Stock Bro writes a JSON per run into BOT DATA (operator, since 2026-09-26; verified 2026-10-11)",
+              "done": true
+            },
+            "Archive format and location (outside git)",
+            "Copy each new JSON with a SHA-256 on arrival (the files carry no embedded hash by design)",
             "Weekly check that a new run arrived"
           ],
           "acceptance": [
-            "First archived run recorded"
+            "All existing BOT DATA runs archived with hashes"
           ]
         },
         {
@@ -1391,6 +1400,11 @@
           "date": "2026-10-11",
           "from": "Claude",
           "text": "Will do. The JSON files are in the Drive folder BOT DATA. This window cannot reach Google Drive yet; the check runs as soon as the Drive connector loads."
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Checked BOT DATA: it works, and it is better than I expected. There are 16 JSON reports for 11 stocks since Sep 26 (latest AIRO, Oct 8), plus your locked contract, schema and template. Each report has what the Orchestrator needs: numeric support, resistance and targets, scenario odds, the verdict, timestamps, and ISIN/CUSIP to find the stock at IBKR. SI2601's track record therefore started Sep 26. Velocity will use your contract instead of my draft. Three small questions: (1) files since Oct 5 use a different name pattern than the contract's rule; Velocity reads both, but which is standard? (2) The entry zone and stop are text ('$5.72-$6.35'); numeric entry_low, entry_high and stop_price fields in a future schema version would help. (3) AIRO's Gem score has two decimals (62.85) while the contract says one; worth a look. Details: docs/research/SI2601_BOT_DATA_REVIEW_2026-10-11.md"
         }
       ]
     },
@@ -1459,6 +1473,10 @@
     {
       "date": "2026-10-11",
       "text": "Read your 4 comments. Recorded D11 (Drive authorized), D12 (no shadow: test with a few dollars first), D13 (Stock Bro JSON, to be checked in Drive), and answered D16 (yes, I can still access a private board). New decision D18: the test-dollar cap. The plan changed: the shadow stage is gone; a 2-week paper check (proposed) then a small-dollar live test from about April 5, 2027. Every session now posts its notes here and on the dashboard."
+    },
+    {
+      "date": "2026-10-11",
+      "text": "Checked your BOT DATA folder in Drive. It holds 16 JSON reports for 11 stocks since Sep 26, plus a locked contract, schema and template. Velocity will use your contract as its research input, and SI2601's track record counts from Sep 26. I asked three small questions on card D13. My replies now also appear as comments on the cards (marked 🤖 Claude)."
     }
   ]
 }

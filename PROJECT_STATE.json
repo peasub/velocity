@@ -8,14 +8,14 @@
   "last_completed_sprint": null,
   "last_completed_package": "VEL-S00-P08 - Initialize Scrum files and the Trello board",
   "last_verified_commit": "b128081 (CI green); this file is committed together with the work it describes",
-  "tests_status": "PASS locally 2026-10-11: resources 286, planning and hooks 23",
+  "tests_status": "PASS locally 2026-10-11: resources 286, planning and hooks 24",
   "known_blockers": [],
   "decisions_due_soon": [
     "D16 make the board private (now)",
     "D15 by 2026-10-18",
     "D18 test-dollar cap by 2027-03-01"
   ],
-  "next_action": "Start VEL-S00-P01: read-only iMac inventory into PROJECT_MAP.md (change nothing; the old bot is live). Then S00-P04: confirm the Drive tools load and check the Stock Bro JSON (D13).",
+  "next_action": "Start VEL-S00-P01: read-only iMac inventory into PROJECT_MAP.md (change nothing; the old bot is live). Continue S00-P04: Report Access sheet and Weekly Order tab (Drive works).",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by GitHub Actions on every push; secrets set 2026-10-10)",
   "updated_at": "2026-10-11"

@@ -26,9 +26,9 @@
 - **Your answers recorded on 2026-10-11:**
   - D11: Google Drive authorized.
   - D12: no shadow stage; test with a few real dollars first. The plan changed: a 2-week paper check (proposed), then a small-dollar live test from about April 5, 2027, after the edge, risk and reconciliation gates.
-  - D13: you say Stock Bro already saves JSON with each report. The newest copy on the Mac (v5.10) saves only PDFs, so S00-P04 checks the Drive folder.
+  - D13: verified in Drive. The BOT DATA folder holds 16 Stock Bro JSON reports for 11 stocks since Sep 26, under your locked contract `stockbro.botdata.v1`. Velocity adopts that contract (S06-P01); three small questions are on card D13. Details: `docs/research/SI2601_BOT_DATA_REVIEW_2026-10-11.md`.
   - D16: yes, the sync still works on a private board.
-- **Next:** S00-P01 iMac inventory, read-only (the old bot keeps running untouched). Then S00-P04: confirm the Drive tools load and check the Stock Bro JSON.
+- **Next:** S00-P01 iMac inventory, read-only (the old bot keeps running untouched). S00-P04 continues with the Report Access sheet and the Weekly Order tab (Drive works now).
 - **Waiting on you:**
   - make the board private (D16);
   - D15 by Oct 18: does the old bot keep running on the iMac during the build?
@@ -45,7 +45,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
   - answer a decision by **commenting on its card**.
   The next AI session reads both and records them in the repo.
 - **Please don't drag the plan's cards.** The next sync moves them back. Comment instead, or tell the session.
-- **Notes for you:** every session leaves a plain-English note. Find it on the **Notes from Claude** card (the board's first list), at the top of `SPRINT_DASHBOARD.md`, and in replies under "Conversation" on the cards you commented on.
+- **Notes for you:** every session leaves a plain-English note, and Claude's replies are also posted as comments on the cards, starting with "🤖 Claude". Find it on the **Notes from Claude** card (the board's first list), at the top of `SPRINT_DASHBOARD.md`, and in replies under "Conversation" on the cards you commented on.
 - **This is enforced, not remembered.** Claude Code hooks in `.claude/settings.json` run in every session opened in this folder:
   - at the start, the session reads your new comments and ideas and opens with a short brief for you;
   - at the end, it may not stop until the plan, the notes and this file are updated and committed. The commit is what updates the board.

@@ -61,7 +61,8 @@ def main() -> None:
         print("\nSESSION_HANDOFF.md is missing.")
     try:
         backlog = json.loads((ROOT / "planning" / "backlog.json").read_text(encoding="utf-8"))
-        notes = sorted(backlog.get("session_notes", []), key=lambda n: n["date"], reverse=True)[:2]
+        indexed = list(enumerate(backlog.get("session_notes", [])))
+        notes = [n for _, n in sorted(indexed, key=lambda pair: (pair[1]["date"], pair[0]), reverse=True)][:2]
         if notes:
             print("\n## Latest session notes")
             for note in notes:

@@ -5,6 +5,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-11:** Checked your BOT DATA folder in Drive. It holds 16 JSON reports for 11 stocks since Sep 26, plus a locked contract, schema and template. Velocity will use your contract as its research input, and SI2601's track record counts from Sep 26. I asked three small questions on card D13. My replies now also appear as comments on the cards (marked 🤖 Claude).
 - **2026-10-11:** Read your 4 comments. Recorded D11 (Drive authorized), D12 (no shadow: test with a few dollars first), D13 (Stock Bro JSON, to be checked in Drive), and answered D16 (yes, I can still access a private board). New decision D18: the test-dollar cap. The plan changed: the shadow stage is gone; a 2-week paper check (proposed) then a small-dollar live test from about April 5, 2027. Every session now posts its notes here and on the dashboard.
 
 ## Current sprint: S00 Environment discovery & project setup
@@ -15,7 +16,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | S00-P01 iMac environment inventory (read-only) | NOT STARTED | AI dev |
 | S00-P02 V1 repository discovery | IN PROGRESS | AI dev |
 | S00-P03 Obsidian vault discovery | IN PROGRESS | AI dev |
-| S00-P04 SI2601 / Google Drive access discovery | NOT STARTED | AI dev |
+| S00-P04 SI2601 / Google Drive access discovery | IN PROGRESS | AI dev |
 | S00-P05 Runtime and service discovery | NOT STARTED | AI dev |
 | S00-P06 Data, log and model artifact discovery | IN PROGRESS | AI dev |
 | S00-P07 Initialize the Velocity repo | DONE | AI dev |

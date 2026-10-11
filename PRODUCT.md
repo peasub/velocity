@@ -170,7 +170,7 @@ From kickoff, about mid-October 2026 (see `docs/research/V1_RESEARCH_2026-10-04/
 | Risk | Mitigation |
 |---|---|
 | No edge found (V1's outcome) | stop rules at Gate D (baselines); never go live without A passing; NO TRADE is a valid outcome |
-| SI2601 history too short or not point-in-time | archive structured outputs from now on (the operator says Stock Bro now saves JSON with each report, 2026-10-11; to be checked in Drive); measure B offline from the weekly archive |
+| SI2601 history too short or not point-in-time | archive structured outputs from now on (PROVEN 2026-10-11: since 2026-09-26 Stock Bro writes a `stockbro.botdata.v1` JSON per run into the Drive folder BOT DATA; 16 runs, 11 tickers by Oct 8; `docs/research/SI2601_BOT_DATA_REVIEW_2026-10-11.md`); measure B offline from that archive |
 | SI2601 favours "reset" stocks while trend rules favour strength, so the rules may reject many picks | measure the overlap early (study VH-01) |
 | Overfitting through too many backtest variants | trial budget (≤30 variants on broad history, ≤5 confirmatory on SI2601); deflated Sharpe, PBO, a single-look holdout |
 | Part of the SI2601 list is Canadian-listed and cannot be automated at IBKR Canada | D1: trade US listings where they exist; manual tickets or exclusion for TSX-only names; measure how many picks this affects (Sprint 6) |

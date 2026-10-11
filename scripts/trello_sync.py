@@ -71,6 +71,7 @@ CHECKLIST_PACKAGES = "Packages (split into cards when the sprint starts)"
 MANAGED_CHECKLISTS = frozenset({CHECKLIST_TASKS, CHECKLIST_ACCEPTANCE, CHECKLIST_PACKAGES})
 
 NOTES_KEY = "SESSION-NOTES"
+CLAUDE_PREFIX = "🤖 Claude"
 NOTES_SHOWN = 10
 ID_LINE = re.compile(r"^velocity-id:\s*([A-Za-z0-9-]+)\s*$", re.MULTILINE)
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -256,12 +257,19 @@ class Card:
     due: str
     due_complete: bool
     checklists: dict[str, list[tuple[str, bool]]] = field(default_factory=dict)
+    comments: list[str] = field(default_factory=list)
 
 
 @dataclass
 class Desired:
     labels: list[tuple[str, str]]
     cards: list[Card]
+
+
+def latest_notes(backlog: dict[str, Any]) -> list[dict[str, Any]]:
+    """Session notes, newest first; notes from the same day keep the order they were added."""
+    notes = list(enumerate(backlog.get("session_notes", [])))
+    return [n for _, n in sorted(notes, key=lambda pair: (pair[1]["date"], pair[0]), reverse=True)]
 
 
 def stage_label(backlog: dict[str, Any], stage: str) -> str:
@@ -289,6 +297,11 @@ def with_footer(body: str, key: str) -> str:
     return f"{body.strip()}\n\n{FOOTER}\n\nvelocity-id: {key}"
 
 
+def claude_comments(notes: list[dict[str, Any]]) -> list[str]:
+    """Claude's notes, posted as Trello comments so the operator sees them in the card's activity."""
+    return [f"{CLAUDE_PREFIX} ({n['date']}): {n['text']}" for n in notes if n.get("from") == "Claude"]
+
+
 def conversation(entry: dict[str, Any]) -> str:
     notes = entry.get("notes", [])
     if not notes:
@@ -307,7 +320,7 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
     current = set(backlog.get("current_sprints", []))
     cards: list[Card] = []
 
-    notes = sorted(backlog.get("session_notes", []), key=lambda n: n["date"], reverse=True)
+    notes = latest_notes(backlog)
     if notes:
         shown = "\n\n".join(f"**{n['date']}**\n\n{n['text']}" for n in notes[:NOTES_SHOWN])
         body = ("What each work session did, newest first. The full history is in "
@@ -315,6 +328,7 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
         cards.append(Card(
             key=NOTES_KEY, name=f"Latest session notes ({notes[0]['date']})", list_name=NOTES,
             desc=with_footer(body, NOTES_KEY), labels=[], due="", due_complete=False,
+            comments=[f"{CLAUDE_PREFIX} ({n['date']}): {n['text']}" for n in reversed(notes[:NOTES_SHOWN])],
         ))
 
     decisions = sorted(backlog.get("decisions", []), key=lambda d: (d["due"], int(re.sub(r"\D", "", d["id"]) or 0)))
@@ -333,6 +347,7 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
             list_name=DONE if d["status"] == "DONE" else DECISIONS,
             desc=with_footer(body, d["id"]), labels=[LABEL_DECISION[0]],
             due=due_iso(d["due"]), due_complete=d["status"] == "DONE",
+            comments=claude_comments(d.get("notes", [])),
         ))
 
     for g in backlog.get("gates", []):
@@ -343,6 +358,7 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
             key=g["id"], name=g["title"], list_name=DONE if g["status"] == "DONE" else GATES,
             desc=with_footer(body, g["id"]), labels=[stage_label(backlog, g["stage"]), LABEL_GATE[0]],
             due=due_iso(g["due"]), due_complete=g["status"] == "DONE",
+            comments=claude_comments(g.get("notes", [])),
         ))
 
     for s in backlog["sprints"]:
@@ -363,6 +379,7 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
                 desc=with_footer(body, s["id"]), labels=[stage, LABEL_EPIC[0]],
                 due=due_iso(s["end"]), due_complete=done,
                 checklists={CHECKLIST_PACKAGES: [(p, done) for p in s["packages"]]},
+                comments=claude_comments(s.get("notes", [])),
             ))
             continue
         for p in s["packages"]:
@@ -383,6 +400,7 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
                     CHECKLIST_TASKS: [item(t) for t in p["tasks"]],
                     CHECKLIST_ACCEPTANCE: [(a, done) for a in p["acceptance"]],
                 },
+                comments=claude_comments(p.get("notes", [])),
             ))
 
     return Desired(labels=labels, cards=cards)
@@ -515,12 +533,12 @@ class Board:
         return cls(board_id, by_name, list(labels), list(cards), by_card, comments)
 
     @classmethod
-    def from_api(cls, client: TrelloClient, board_id: str, *, with_comments: bool = False) -> "Board":
+    def from_api(cls, client: TrelloClient, board_id: str, *, with_comments: bool = True) -> "Board":
         info = client.get(f"/boards/{board_id}", fields="name,url")
         full_id = info["id"]
         actions = None
         if with_comments:
-            actions = client.get(f"/boards/{full_id}/actions", filter="commentCard", limit=100)
+            actions = client.get(f"/boards/{full_id}/actions", filter="commentCard", limit=1000)
         return cls.build(
             full_id,
             client.get(f"/boards/{full_id}/lists", filter="open", fields="name,pos,closed"),
@@ -700,6 +718,13 @@ def sync_checklists(card: Card, card_id: str, existing: list[dict[str, Any]], w:
                 w.write(f"{card.key}: {what} '{text}'", "PUT", f"/cards/{card_id}/checkItem/{entry['id']}", change)
 
 
+def post_comments(card: Card, card_id: str, posted: set[str], w: Writer) -> None:
+    """Post each of Claude's notes once. Comments are never edited or deleted."""
+    for text in card.comments:
+        if text.strip() not in posted:
+            w.write(f"{card.key}: comment '{text[:60]}'", "POST", f"/cards/{card_id}/actions/comments", {"text": text})
+
+
 def sync(board: Board, desired: Desired, w: Writer, client: TrelloClient | None = None) -> list[str]:
     """Make the board match the backlog. Returns the change log (empty when already in sync)."""
     list_ids = ensure_lists(board, w)
@@ -729,6 +754,7 @@ def sync(board: Board, desired: Desired, w: Writer, client: TrelloClient | None 
         if not matches:
             created = w.write(f"create card '{card.name}' in '{card.list_name}'", "POST", "/cards", fields)
             sync_checklists(card, created["id"], [], w)
+            post_comments(card, created["id"], set(), w)
             continue
         current, extras = matches[0], matches[1:]
         for extra in extras:
@@ -756,6 +782,9 @@ def sync(board: Board, desired: Desired, w: Writer, client: TrelloClient | None 
         if current.get("closed") and client is not None and not w.dry_run:
             checklists = client.get(f"/cards/{current['id']}/checklists")
         sync_checklists(card, current["id"], [c for c in checklists if c["name"] in MANAGED_CHECKLISTS], w)
+        posted = {str(a.get("data", {}).get("text", "")).strip() for a in board.comments
+                  if a.get("data", {}).get("card", {}).get("id") in {c["id"] for c in matches}}
+        post_comments(card, current["id"], posted, w)
 
     for key, cards in sorted(managed.items()):
         if key in wanted:
@@ -798,7 +827,8 @@ def report(board: Board, desired: Desired, since: str | None = None) -> str:
                 moved.append(f"- {card['name']}: on the board in '{where}', the backlog says '{wanted[key].list_name}'")
     lines += ["", f"## Cards where the board and the backlog differ ({len(moved)}; you moved them, or plan changes are not pushed yet. The next sync applies the backlog)"]
     lines += moved or ["- none"]
-    comments = [a for a in board.comments if not since or str(a.get("date", "")) > since]
+    comments = [a for a in board.comments if (not since or str(a.get("date", "")) > since)
+                and not str(a.get("data", {}).get("text", "")).startswith(CLAUDE_PREFIX)]
     lines += ["", f"## New comments ({len(comments)}{' after ' + since if since else ''})"]
     for action in comments:
         data = action.get("data", {})
@@ -838,7 +868,7 @@ def render_dashboard(backlog: dict[str, Any]) -> str:
         f"Board: {BOARD_URL}",
         "",
     ]
-    notes = sorted(backlog.get("session_notes", []), key=lambda n: n["date"], reverse=True)
+    notes = latest_notes(backlog)
     if notes:
         out += ["## Latest session notes", ""]
         out += [f"- **{n['date']}:** {n['text']}" for n in notes[:3]]
@@ -868,7 +898,7 @@ def render_dashboard(backlog: dict[str, Any]) -> str:
 # --------------------------------------------------------------------------- command line
 
 
-def read_board(board_id: str, creds: tuple[str, str] | None, *, with_comments: bool = False) -> tuple[Board, TrelloClient | None]:
+def read_board(board_id: str, creds: tuple[str, str] | None, *, with_comments: bool = True) -> tuple[Board, TrelloClient | None]:
     if creds:
         client = TrelloClient(*creds)
         return Board.from_api(client, board_id, with_comments=with_comments), client
