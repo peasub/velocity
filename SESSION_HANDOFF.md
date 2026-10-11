@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-10-11 · **Next:** S01-P05, a systematic review of GitHub repos and the old bot's RAP folder (operator idea; start in a fresh session); then S02-P02, the PDF sample; then S00-P01, the iMac inventory (needs a session on the iMac).
+**Updated:** 2026-10-11 · **Next:** S02-P02, the PDF sample; then S00-P01, the iMac inventory (needs a session on the iMac); the NautilusTrader spike before S07 (S01-P05 finding).
 
 ## Working on Velocity from its own VS Code window
 
@@ -52,12 +52,18 @@
     - Main findings: the Sep 6 break was an engine change (v2.1 → v2.3); the top 10 has been unchanged since Sep 13; SI2601's own numbers show no edge yet.
 - **Done today:**
   - S00-P04: Drive sources are listed in `PROJECT_MAP.md`.
+  - S01-P05, a systematic review of GitHub repositories and the old bot's RAP folder (`docs/research/GITHUB_AND_RAP_REVIEW.md`):
+    - adopt `exchange_calendars`, DuckDB, a purged-CV library and `alphalens-reloaded`, plus `ib_async` for the read-only test;
+    - spike NautilusTrader for 2–3 days before S07;
+    - build the deflated Sharpe and PBO checks in-house;
+    - OpenBB's repository moved to an unverified owner: do not use it.
+  - The operator's idea of Velocity's own research database and CI2601/C2601 is now planned as S06-P05 and S06-P06. The operator reviews the design first.
   - D13 answered: Velocity reads BOT DATA in any format.
   - D17: "ok".
 - **Next:**
-  - S01-P05, the operator's Inbox idea: a systematic review of GitHub repositories and the old bot's RAP folder (questions and rubric first). Start it in a fresh session;
   - S02-P02, sample the linked PDF reports;
-  - S00-P01, host inventory, read-only. It needs a Claude session on the iMac.
+  - S00-P01, host inventory, read-only. It needs a Claude session on the iMac;
+  - before S07: a time-boxed NautilusTrader spike against the home-built daily engine (S01-P05, research 10).
 - **Waiting on you.** These cards are at the top of "Your decisions" with the "Needs you" label:
   - D14: drag the last 4 old Drive items into the archive folder, or allow Drive moves;
   - the IBKR read-only setup (`docs/setup/IBKR_CONNECTION.md`).

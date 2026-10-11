@@ -337,16 +337,31 @@
         {
           "id": "S01-P05",
           "title": "Systematic research: GitHub repositories and the old bot's RAP folder",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "AI dev",
           "estimate": "1-2 sessions",
           "goal": "Operator idea (Inbox, 2026-10-11): learn from open-source trading projects and the old bot's RAP research folder, systematically, before the architecture is set.",
           "tasks": [
-            "Write the research questions and a scoring rubric first (fit for IBKR swing trading, backtests with costs, validation statistics, risk and reconciliation, license, tests, maintenance)",
-            "RAP folder: list and read the research prompts and notes (read-only; leave out the personal 'reprint' shipping labels)",
-            "Search GitHub with a fixed query list and log every candidate with its license and activity",
-            "Score the shortlist with the rubric and read the best few in depth",
-            "Write docs/research/GITHUB_AND_RAP_REVIEW.md: adopt, learn from, or avoid, with sources"
+            {
+              "t": "Write the research questions and a scoring rubric first (fit for IBKR swing trading, backtests with costs, validation statistics, risk and reconciliation, license, tests, maintenance)",
+              "done": true
+            },
+            {
+              "t": "RAP folder: list and read the research prompts and notes (read-only; leave out the personal 'reprint' shipping labels)",
+              "done": true
+            },
+            {
+              "t": "Search GitHub with a fixed query list and log every candidate with its license and activity",
+              "done": true
+            },
+            {
+              "t": "Score the shortlist with the rubric and read the best few in depth",
+              "done": true
+            },
+            {
+              "t": "Write docs/research/GITHUB_AND_RAP_REVIEW.md: adopt, learn from, or avoid, with sources",
+              "done": true
+            }
           ],
           "acceptance": [
             "Every candidate logged with its rubric score and license",
@@ -358,6 +373,11 @@
               "date": "2026-10-11",
               "from": "You",
               "text": "research on git hub repositories and also the RAP folder on the old kukoin bot project. use a systematic approach"
+            },
+            {
+              "date": "2026-10-11",
+              "from": "Claude",
+              "text": "Done. Report: docs/research/GITHUB_AND_RAP_REVIEW.md, with all 207 repositories logged. Adopt: exchange_calendars (market calendars), DuckDB (research database), a purged cross-validation library, alphalens-reloaded (to test SI2601's ranking), and ib_async for the read-only IBKR test. Try NautilusTrader for 2-3 days before the backtest sprint. Build ourselves: the deflated Sharpe and overfitting checks. The RAP lessons are mapped to packages: log every rejected trade with its reason, protection rules, an order state machine, few knobs. Warning: the OpenBB repository now points to a new, unverified owner, so Velocity will not use it."
             }
           ]
         }
@@ -868,6 +888,62 @@
           ],
           "acceptance": [
             "History table with known-at dates"
+          ]
+        },
+        {
+          "id": "S06-P05",
+          "title": "Velocity research database built from every Stock Bro report",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "2 sessions",
+          "goal": "Operator idea (Inbox, 2026-10-11): Velocity keeps its own database of every Stock Bro report and builds its research on it.",
+          "depends": [
+            "S06-P03"
+          ],
+          "tasks": [
+            "One DuckDB file holding BOT DATA JSON, Report Access rows, the weekly SI2601 runs and the ledger, each with source, hash and first-seen time",
+            "Point-in-time queries: what Velocity knew on any date",
+            "Normalise score scales, engine versions and tickers (US listing and exchange)",
+            "Weekly refresh, read-only on Drive"
+          ],
+          "acceptance": [
+            "Every report and weekly run since 2026-08-26 is in the database with its source and hash",
+            "A point-in-time query reproduces a past week's candidates exactly"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-11",
+              "from": "You",
+              "text": "working on further development of the framworks and maybe develop you own database and research based on the reports. elevate the Si2601 and S2601 maybe call it CI2601 and C2601 this is specially backend engine setup"
+            }
+          ]
+        },
+        {
+          "id": "S06-P06",
+          "title": "Design CI2601 and C2601: Velocity's own backend versions of SI2601 and S2601",
+          "status": "NOT STARTED",
+          "owner": "AI dev",
+          "estimate": "1-2 sessions",
+          "goal": "Operator idea (Inbox, 2026-10-11): elevate SI2601 (industries) and S2601 (single stock) into Velocity's own backend engines, CI2601 and C2601.",
+          "depends": [
+            "S06-P05"
+          ],
+          "tasks": [
+            "Requirements from the archive audit: one score scale, versioned engines, typed price levels, frozen and hashed outputs",
+            "Design doc: inputs (free data and the research database), scoring, and outputs to the Orchestrator",
+            "Pre-register how CI2601 and C2601 are tested against SI2601, S2601 and simple controls",
+            "Operator reviews the design before anything is built"
+          ],
+          "acceptance": [
+            "Design doc reviewed by the operator",
+            "Test plan pre-registered (Gate D style)"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-11",
+              "from": "You",
+              "text": "working on further development of the framworks and maybe develop you own database and research based on the reports. elevate the Si2601 and S2601 maybe call it CI2601 and C2601 this is specially backend engine setup"
+            }
           ]
         }
       ]
@@ -1868,6 +1944,10 @@
     {
       "date": "2026-10-11",
       "text": "Built the SI2601 timeline (S02-P04): 7 weekly runs from Aug 26 to Oct 4. The big change on Sep 6 came from an engine update, the top-10 industries have been stable since Sep 13, and HII and LHX are the most repeated picks. SI2601's own numbers do not show an edge yet (too few weeks to judge). Your new Inbox idea is now package S01-P05: a systematic review of GitHub projects and the old bot's RAP folder. I suggest starting it in a fresh session."
+    },
+    {
+      "date": "2026-10-11",
+      "text": "S01-P05 done: I searched GitHub systematically (25 searches plus 24 known projects; 207 repositories logged and scored) and read the old bot's RAP research folder. Velocity will use a few proven free tools (exchange calendars, DuckDB as its research database, a purged cross-validation library), build its own overfitting checks, and try NautilusTrader for 2-3 days before the backtest sprint. Your idea for Velocity's own research database and CI2601/C2601 is now in the plan as S06-P05 and S06-P06; you review the design before anything is built."
     }
   ],
   "inbox_replies": [
@@ -1880,6 +1960,16 @@
       "card": "CvqEnq2v",
       "date": "2026-10-11",
       "text": "Added as package S01-P05. Approach: first write the questions and a scoring rubric (fit for IBKR swing trading, backtests with costs, validation statistics, risk and reconciliation, license, tests, maintenance). Then search GitHub with a fixed query list, log every candidate, score the shortlist and read the best few in depth. For RAP I read the research prompts and notes; its 'reprint' folder holds personal shipping labels, so I leave that out. The result is one report: adopt, learn from, or avoid, with sources. It starts in the next session; you can archive this card."
+    },
+    {
+      "card": "8lXLtcpI",
+      "date": "2026-10-11",
+      "text": "Added to the plan as two packages. S06-P05: Velocity's own research database holding every Stock Bro report (BOT DATA, Report Access, the weekly runs and the ledger), stored so it can answer what Velocity knew on any date. S06-P06: design CI2601 and C2601, Velocity's own backend versions of SI2601 and S2601, built on what the archive audit found (one score scale, versioned engines, typed levels, frozen outputs) and tested against SI2601, S2601 and simple controls before Velocity relies on them. You review the design before anything is built. Today's GitHub review already picked DuckDB for the database and found useful designs in qlib and TradingAgents."
+    },
+    {
+      "card": "CvqEnq2v",
+      "date": "2026-10-11",
+      "text": "Done (S01-P05). Report: docs/research/GITHUB_AND_RAP_REVIEW.md, 207 repositories logged and scored, the RAP lessons mapped to Velocity packages. Short version: use a few proven free tools (market calendars, DuckDB, a purged cross-validation library), build our own overfitting checks, and try NautilusTrader for 2-3 days before building the backtest engine."
     }
   ]
 }

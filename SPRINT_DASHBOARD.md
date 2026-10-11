@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-11:** S01-P05 done: I searched GitHub systematically (25 searches plus 24 known projects; 207 repositories logged and scored) and read the old bot's RAP research folder. Velocity will use a few proven free tools (exchange calendars, DuckDB as its research database, a purged cross-validation library), build its own overfitting checks, and try NautilusTrader for 2-3 days before the backtest sprint. Your idea for Velocity's own research database and CI2601/C2601 is now in the plan as S06-P05 and S06-P06; you review the design before anything is built.
 - **2026-10-11:** Built the SI2601 timeline (S02-P04): 7 weekly runs from Aug 26 to Oct 4. The big change on Sep 6 came from an engine update, the top-10 industries have been stable since Sep 13, and HII and LHX are the most repeated picks. SI2601's own numbers do not show an edge yet (too few weeks to judge). Your new Inbox idea is now package S01-P05: a systematic review of GitHub projects and the old bot's RAP folder. I suggest starting it in a fresh session.
 - **2026-10-11:** You said go on D14, so the old framework files are archived. In Drive, 6 of 10 items moved into 'ARCHIVE - old framework versions'; Claude Code's permission check blocked the other 4, so please drag them in (names on D14) or allow Drive moves. All 16 old laptop copies are in Desktop/Files/ARCHIVE_old_frameworks. I recorded your D13 answer (Velocity will read BOT DATA in any format) and your ok on D17. I also opened your SI2601 workbook and answered the D14 questions: SF2601 is out of 10, one-off reports don't feed the weekly list, and there is no Weekly Order tab, so nothing there records real trades. SI2601's own audit says its rankings are for research, not timing (top-3 hit 3 of 18 so far). Package S00-P04 is done.
-- **2026-10-11:** The board did update earlier, but your framework list was on card D14, which sat in the Done list, so it was easy to miss. Fixed two ways. First, any card where I need your answer now moves to the top of Your decisions with the Needs you label until your answer is recorded. D14 (say go to move the old framework files) and D13 (three small BOT DATA questions from earlier today that you hadn't seen) are there now. Second, every session now checks the Trello connection at the start and, before it ends, checks that the board really shows the update.
 
 ## Waiting on you
 
@@ -41,12 +41,12 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
 | S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 3/9 done |
-| S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | NOT STARTED | 0/5 done |
+| S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | IN PROGRESS | 1/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | IN PROGRESS | 0/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | NOT STARTED | 0/3 done |
 | S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | NOT STARTED | 0/7 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | NOT STARTED | 0/5 done |
-| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | NOT STARTED | 0/4 done |
+| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | NOT STARTED | 0/6 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | NOT STARTED | 0/5 done |
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | NOT STARTED | 0/7 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | NOT STARTED | epic |
