@@ -85,7 +85,7 @@ Dashboard (V1 design, rebuilt for equities) + daily summary + weekly review
   - For those names Velocity can only analyse and produce a manual order ticket that the operator places, or skip them. **Operator decision D1.**
 - **long / flat** only;
 - a cash account unless the operator decides otherwise;
-- modes DEV, BACKTEST, SHADOW, PAPER and LIVE (LIVE never by default).
+- modes DEV, BACKTEST, PAPER and LIVE (LIVE never by default). There is no shadow stage (operator decision D12, 2026-10-11: "NO SHADOW WE WILL TEST WITH A FEW TEST DOLLARS FIST").
 
 **Not in scope (non-goals):**
 - day trading or scalping;
@@ -105,10 +105,10 @@ Dashboard (V1 design, rebuilt for equities) + daily summary + weekly review
 | Question | How it is answered | When |
 |---|---|---|
 | **A. Do the Orchestrator's buy, sell, filter and sizing rules add value on stocks like these?** | backtests on 20–30 years of survivorship-free history, pre-registered, against controls ("buy at next open", "hold to horizon", benchmark), with a strict limit on trials (deflated Sharpe, PBO, a held-out period) | build phase (data needed first) |
-| **B. Does the SI2601 list pick better stocks?** | SI2601 picks vs matched non-SI2601 stocks, with the rules held constant, using only research that was archived at the time | slow: about 1.7 years of weekly runs for a modest effect. It starts in shadow from the first archived run |
+| **B. Does the SI2601 list pick better stocks?** | SI2601 picks vs matched non-SI2601 stocks, with the rules held constant, using only research that was archived at the time | slow: about 1.7 years of weekly runs for a modest effect. It is computed offline from the weekly SI2601 archive, starting with the first archived run |
 
 **Then:**
-- **Shadow** (real data, no orders) and **paper** (IBKR paper account) prove the system behaves as tested and runs safely.
+- A short **paper check** (IBKR paper account), then a **small-dollar live test** under a hard cap the operator sets, prove the system behaves as tested and runs safely with real fills and costs (no shadow stage, D12).
 - They **cannot** prove profit within months; a small account makes perhaps 50–100 swing trades a year. Live readiness rests on A, on operational proof, and on the operator's approval.
 
 ## 9. Success measures (by release)
@@ -116,9 +116,9 @@ Dashboard (V1 design, rebuilt for equities) + daily summary + weekly review
 | Release | Done when |
 |---|---|
 | **Research Desk** (backtest + data, no orders) | survivorship-aware daily data and calendars in place; backtester passes known-answer tests; baselines measured; the first five pre-registered studies run |
-| **Shadow** (live data, no orders) | the Orchestrator runs daily on SI2601 candidates; 100% of decisions in the ledger with reasons; behaviour within pre-registered tolerance of the backtest; dashboard live |
-| **Paper** (IBKR paper account) | full order lifecycle; zero duplicate orders; zero unreconciled positions lasting more than one cycle; restart, disconnect and partial-fill tests passed over 8+ weeks |
-| **Pilot** (tiny live, approval required) | `LIVE_READINESS_REPORT.md` accepted; risk envelope written and approved by the operator |
+| **Paper check** (IBKR paper account, about 2 weeks) | full order lifecycle; zero duplicate orders; zero unreconciled positions lasting more than one cycle; restart, disconnect and partial-fill tests passed |
+| **Test dollars** (small live, hard cap, D18) | the Orchestrator runs daily on SI2601 candidates with real orders inside the cap; 100% of decisions in the ledger with reasons; real fills and costs within pre-registered tolerance of the backtest; zero leftovers; dashboard live |
+| **Scale-up** (approval required) | `LIVE_READINESS_REPORT.md` accepted; risk envelope written and approved by the operator (Gate J) |
 
 **Guardrails throughout:**
 - no V1-style silent wiring defects (a replay ↔ live parity check runs every release);
@@ -147,7 +147,7 @@ Dashboard (V1 design, rebuilt for equities) + daily summary + weekly review
 - **Risk:** per position, per portfolio and daily/global limits; kill switch with explicit policies (stop new entries, cancel pending, reduce, flatten) (§25).
 - **Observability:** the V1 dashboard design (`12_…`), a decision ledger, a daily summary, health states (§§46–49, 69).
 - **Engineering:**
-  - one engine for backtest, shadow, paper and live;
+  - one engine for backtest, paper and live;
   - small typed modules;
   - Decimal money;
   - tests on every change;
@@ -161,8 +161,8 @@ From kickoff, about mid-October 2026 (see `docs/research/V1_RESEARCH_2026-10-04/
 | Weeks | Phase |
 |---|---|
 | 1–5 | discovery, V1 and SI2601 audits, requirements, architecture |
-| 6–20 | data, backtester, baselines, features, rule research, strategy, risk; **shadow starts around week 21** |
-| 20–24 | IBKR adapter, reconciliation, dashboard; **paper starts around week 24** |
+| 6–20 | data, backtester, baselines, features, rule research, strategy, risk |
+| 20–24 | IBKR adapter, reconciliation, dashboard; **paper check around week 24, then test dollars from about week 26** |
 | ~34 | live-readiness review (earliest about late May / June 2027). The pilot needs explicit approval |
 
 ## 12. Top risks
@@ -170,7 +170,7 @@ From kickoff, about mid-October 2026 (see `docs/research/V1_RESEARCH_2026-10-04/
 | Risk | Mitigation |
 |---|---|
 | No edge found (V1's outcome) | stop rules at Gate D (baselines); never go live without A passing; NO TRADE is a valid outcome |
-| SI2601 history too short or not point-in-time | archive structured outputs from now on (Stock Bro saves only PDFs today); measure B slowly in shadow |
+| SI2601 history too short or not point-in-time | archive structured outputs from now on (the operator says Stock Bro now saves JSON with each report, 2026-10-11; to be checked in Drive); measure B offline from the weekly archive |
 | SI2601 favours "reset" stocks while trend rules favour strength, so the rules may reject many picks | measure the overlap early (study VH-01) |
 | Overfitting through too many backtest variants | trial budget (≤30 variants on broad history, ≤5 confirmatory on SI2601); deflated Sharpe, PBO, a single-look holdout |
 | Part of the SI2601 list is Canadian-listed and cannot be automated at IBKR Canada | D1: trade US listings where they exist; manual tickets or exclusion for TSX-only names; measure how many picks this affects (Sprint 6) |
@@ -182,7 +182,7 @@ From kickoff, about mid-October 2026 (see `docs/research/V1_RESEARCH_2026-10-04/
 ## 13. Decisions needed from the operator
 
 1. Authorize **Google Drive** for Claude (the SI2601 archive, Report Access, Weekly Order).
-2. Confirm that V1's standing rules **do not apply** to Velocity: "never shadow", "approve always approved", "trade to learn".
+2. ~~Confirm that V1's standing rules do not apply.~~ **Answered 2026-10-11 (D12):** "NO SHADOW WE WILL TEST WITH A FEW TEST DOLLARS FIST". Still open: the test-dollar cap (D18).
 3. **IBKR account facts and set-up** (options and costs in `10_…` §12):
    - **D1, Canadian-listed names:** US-listed only, manual tickets for TSX names, or exclude them.
    - **D2, the account:** cash (recommended) or margin; CAD or USD base; taxable or TFSA/RRSP.
@@ -209,9 +209,9 @@ From kickoff, about mid-October 2026 (see `docs/research/V1_RESEARCH_2026-10-04/
 - **S2602:** common-equity false-positive check.
 - **Orchestrator:** Velocity's decision layer (strategy + portfolio decision). It decides; risk can veto.
 - **Swing trade:** a position held for days to weeks.
-- **Shadow:** live data with no orders.
+- **Test dollars:** a small live test with real orders under a hard cap the operator sets (replaces the shadow stage, D12).
 - **Paper:** IBKR's simulated account.
-- **Gates A–J:** the master prompt's evidence checkpoints; J is the operator's live approval.
+- **Gates A–J:** the master prompt's evidence checkpoints; J is the operator's approval to scale beyond the test dollars.
 
 ## 15. Where everything is
 

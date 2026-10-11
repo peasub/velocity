@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-10-10 · **Next package:** VEL-S00-P01, iMac inventory (read-only), from Mon Oct 12.
+**Updated:** 2026-10-11 · **Next package:** VEL-S00-P01, iMac inventory (read-only), from Mon Oct 12.
 
 ## Working on Velocity from its own VS Code window
 
@@ -22,10 +22,17 @@
   - `PRODUCT.md` and `ROADMAP.md`;
   - the tested code library in `resources/` (286 tests);
   - private GitHub repo with CI and push-after-every-commit;
-  - the sprint backlog and the Trello board. The board has been live since 2026-10-10: the key and token are in GitHub secrets and the Keychain, and every push updates it.
-- **Next:** S00-P01 iMac inventory, read-only. The old bot keeps running untouched.
-- **Blocked:** S00-P04 and the S02 archive audit wait for Google Drive access (decision D11).
-- **Your decisions due this weekend:** D11 Google Drive, D12 old-bot rules don't carry over, D13 Stock Bro JSON, D16 make the board private. All are on the board under "Your decisions".
+  - the sprint backlog and the Trello board. The board has been live since 2026-10-10; every push updates it.
+- **Your answers recorded on 2026-10-11:**
+  - D11: Google Drive authorized.
+  - D12: no shadow stage; test with a few real dollars first. The plan changed: a 2-week paper check (proposed), then a small-dollar live test from about April 5, 2027, after the edge, risk and reconciliation gates.
+  - D13: you say Stock Bro already saves JSON with each report. The newest copy on the Mac (v5.10) saves only PDFs, so S00-P04 checks the Drive folder.
+  - D16: yes, the sync still works on a private board.
+- **Next:** S00-P01 iMac inventory, read-only (the old bot keeps running untouched). Then S00-P04: confirm the Drive tools load and check the Stock Bro JSON.
+- **Waiting on you:**
+  - make the board private (D16);
+  - D15 by Oct 18: does the old bot keep running on the iMac during the build?
+  - D18 by Mar 1: the test-dollar cap.
 
 ## The Trello board
 
@@ -38,6 +45,10 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
   - answer a decision by **commenting on its card**.
   The next AI session reads both and records them in the repo.
 - **Please don't drag the plan's cards.** The next sync moves them back. Comment instead, or tell the session.
+- **Notes for you:** every session leaves a plain-English note. Find it on the **Notes from Claude** card (the board's first list), at the top of `SPRINT_DASHBOARD.md`, and in replies under "Conversation" on the cards you commented on.
+- **This is enforced, not remembered.** Claude Code hooks in `.claude/settings.json` run in every session opened in this folder:
+  - at the start, the session reads your new comments and ideas and opens with a short brief for you;
+  - at the end, it may not stop until the plan, the notes and this file are updated and committed. The commit is what updates the board.
 
 ### One-time setup (your part, about 5 minutes)
 

@@ -1,7 +1,7 @@
 {
   "schema": "velocity.backlog.v1",
   "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
-  "updated": "2026-10-10",
+  "updated": "2026-10-11",
   "kickoff": "2026-10-12",
   "current_sprints": [
     "S00"
@@ -85,7 +85,7 @@
         {
           "id": "S00-P04",
           "title": "SI2601 / Google Drive access discovery",
-          "status": "BLOCKED",
+          "status": "NOT STARTED",
           "owner": "AI dev",
           "estimate": "1 session",
           "depends": [
@@ -97,13 +97,14 @@
               "t": "Analyse local SI2601/SF2601/S2601/S2602 manuals, Stock Bro scripts, sample reports (research 09)",
               "done": true
             },
-            "Open the Drive folder, Report Access sheet and Weekly Order tab (needs D11)",
+            "Confirm the Google Drive tools load in a Velocity session (authorized 2026-10-11)",
+            "Check the Stock Bro JSON files in the PDF Library folder and report back on D13",
+            "Open the Drive folder, Report Access sheet and Weekly Order tab",
             "Record source locations in PROJECT_MAP.md"
           ],
           "acceptance": [
             "Drive sources listed in PROJECT_MAP.md"
-          ],
-          "blocked_reason": "Google Drive is not authorized for Claude yet (decision D11)."
+          ]
         },
         {
           "id": "S00-P05",
@@ -289,7 +290,7 @@
         {
           "id": "S02-P01",
           "title": "Report Access sheet audit",
-          "status": "BLOCKED",
+          "status": "NOT STARTED",
           "owner": "AI dev",
           "estimate": "1 session",
           "depends": [
@@ -303,13 +304,12 @@
           ],
           "acceptance": [
             "Section in SI2601_ARCHIVE_AUDIT.md"
-          ],
-          "blocked_reason": "Needs Google Drive access (D11)."
+          ]
         },
         {
           "id": "S02-P02",
           "title": "Sample the linked PDF reports",
-          "status": "BLOCKED",
+          "status": "NOT STARTED",
           "owner": "AI dev",
           "estimate": "1 session",
           "depends": [
@@ -323,13 +323,12 @@
           ],
           "acceptance": [
             "Sample table with findings"
-          ],
-          "blocked_reason": "Needs Google Drive access (D11)."
+          ]
         },
         {
           "id": "S02-P03",
           "title": "Drive manuals, AGENTS.md and naming questions",
-          "status": "BLOCKED",
+          "status": "NOT STARTED",
           "owner": "AI dev",
           "estimate": "1 session",
           "depends": [
@@ -342,13 +341,12 @@
           ],
           "acceptance": [
             "Conflicts resolved or listed for the operator"
-          ],
-          "blocked_reason": "Needs Google Drive access (D11)."
+          ]
         },
         {
           "id": "S02-P04",
           "title": "Weekly Order and weekly history timeline",
-          "status": "BLOCKED",
+          "status": "NOT STARTED",
           "owner": "AI dev",
           "estimate": "1 session",
           "depends": [
@@ -362,8 +360,7 @@
           ],
           "acceptance": [
             "Point-in-time candidate timeline"
-          ],
-          "blocked_reason": "Needs Google Drive access (D11)."
+          ]
         },
         {
           "id": "S02-P05",
@@ -919,10 +916,10 @@
           "status": "NOT STARTED",
           "owner": "AI dev",
           "estimate": "0.5 session",
-          "goal": "Start the slow measurement: SI2601 picks vs matched stocks with the rules held constant.",
+          "goal": "Start the slow measurement: SI2601 picks vs matched stocks with the rules held constant, computed offline from the weekly archive.",
           "tasks": [
             "Pre-register",
-            "Start the measurement in shadow"
+            "Start the measurement from the weekly SI2601 archive"
           ],
           "acceptance": [
             "Study registered and running"
@@ -1072,34 +1069,42 @@
     },
     {
       "id": "S16",
-      "name": "Shadow run (real data, no orders)",
+      "name": "Small-dollar live test (replaces shadow)",
       "stage": "5",
-      "start": "2027-03-01",
+      "start": "2027-04-05",
       "end": "2027-05-30",
       "detail": "epic",
       "status": "NOT STARTED",
-      "goal": "13 weeks of daily decisions on real SI2601 picks without sending orders.",
+      "goal": "Real orders with a few test dollars under a hard cap the operator sets (D18). Proves the full order lifecycle and measures real fills and costs against the backtest. No shadow stage (operator, D12, 2026-10-11).",
       "packages": [
-        "Daily shadow runs",
+        "Hard dollar cap and kill switch in place before the first order",
+        "Daily runs on SI2601 picks with real orders inside the cap",
         "Weekly review with the operator",
-        "Parity checks vs backtest",
-        "Shadow report for Gate H"
+        "Real fills and costs vs the backtest (parity check)",
+        "Test report for Gate H"
+      ],
+      "depends": [
+        "GATE-D",
+        "GATE-F",
+        "GATE-G",
+        "GATE-I",
+        "D18"
       ]
     },
     {
       "id": "S17",
-      "name": "IBKR paper trading",
+      "name": "IBKR paper check (2 weeks, before real money)",
       "stage": "5",
       "start": "2027-03-22",
-      "end": "2027-05-30",
+      "end": "2027-04-04",
       "detail": "epic",
       "status": "NOT STARTED",
-      "goal": "The full order lifecycle in the paper account; operations, not profit.",
+      "goal": "A short, free check in the IBKR paper account that the full order lifecycle works before any real dollar is used. Proposed with D18; the operator can drop it.",
       "packages": [
-        "Full lifecycle runs",
+        "Full order lifecycle in paper",
         "Disconnect and restart drills",
-        "Commission truth vs model",
-        "Paper report for Gate I"
+        "Commission truth vs the model",
+        "Paper check report for Gate I"
       ]
     },
     {
@@ -1128,7 +1133,7 @@
       "end": "2027-06-06",
       "detail": "epic",
       "status": "NOT STARTED",
-      "goal": "All the evidence in one report so the operator can decide.",
+      "goal": "All the evidence, including the test-dollar results, in one report so the operator can decide whether to scale up.",
       "packages": [
         "LIVE_READINESS_REPORT.md",
         "Final risk envelope for approval"
@@ -1136,16 +1141,16 @@
     },
     {
       "id": "S20",
-      "name": "Limited live pilot",
+      "name": "Scale up beyond test dollars",
       "stage": "6",
       "start": "2027-06-07",
       "end": "2027-06-30",
       "detail": "epic",
       "status": "NOT STARTED",
-      "goal": "A small live pilot, only after Gate J and the operator's explicit written approval. Never starts automatically.",
+      "goal": "A larger, approved live allocation, only after Gate J and the operator's explicit written approval. Never starts automatically.",
       "packages": [
         "Operator approval with written risk limits",
-        "Pilot monitoring"
+        "Staged size increase with monitoring"
       ],
       "depends": [
         "GATE-J",
@@ -1212,23 +1217,23 @@
     },
     {
       "id": "GATE-H",
-      "title": "Gate H: shadow complete",
+      "title": "Gate H: small-dollar test complete",
       "due": "2027-05-30",
       "stage": "5",
       "status": "NOT STARTED",
-      "criteria": "Shadow behaviour within pre-registered tolerance of the backtest."
+      "criteria": "The test-dollar run stayed inside the cap; real fills and costs within pre-registered tolerance of the backtest; zero duplicate orders and zero leftover positions."
     },
     {
       "id": "GATE-I",
-      "title": "Gate I: paper validated",
-      "due": "2027-05-30",
+      "title": "Gate I: paper check passed (before real money)",
+      "due": "2027-04-04",
       "stage": "5",
       "status": "NOT STARTED",
-      "criteria": "Full paper lifecycle with zero duplicate orders and zero lasting mismatches."
+      "criteria": "Full paper lifecycle with zero duplicate orders and zero lasting mismatches; restart and disconnect drills passed."
     },
     {
       "id": "GATE-J",
-      "title": "Gate J: operator approves a live pilot",
+      "title": "Gate J: operator approves scaling beyond test dollars",
       "due": "2027-06-13",
       "stage": "6",
       "status": "NOT STARTED",
@@ -1320,25 +1325,64 @@
       "id": "D11",
       "title": "Authorize Google Drive for Claude",
       "due": "2026-10-11",
-      "status": "NOT STARTED",
+      "status": "DONE",
       "blocks": "S00-P04, S02",
-      "detail": "In claude.ai connector settings. Needed to audit the SI2601 archive (Report Access, PDFs, Weekly Order)."
+      "detail": "In claude.ai connector settings. Needed to audit the SI2601 archive (Report Access, PDFs, Weekly Order).",
+      "answer": "\"AUTORIZED\" (operator, Trello comment, 2026-10-11)",
+      "notes": [
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "AUTORIZED"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Thank you. The Drive tools did not load in the session that read this; they should appear in a fresh session opened in the Velocity folder. The first S00-P04 task is to confirm that."
+        }
+      ]
     },
     {
       "id": "D12",
       "title": "Confirm the old bot's standing rules do not apply to Velocity",
       "due": "2026-10-11",
-      "status": "NOT STARTED",
+      "status": "DONE",
       "blocks": "S03",
-      "detail": "'Never shadow', automatic deploys and 'trade to learn' were V1 rules. Velocity follows shadow, then paper, then an approved live pilot."
+      "detail": "'Never shadow', automatic deploys and 'trade to learn' were V1 rules. Velocity follows shadow, then paper, then an approved live pilot.",
+      "answer": "\"NO SHADOW WE WILL TEST WITH A FEW TEST DOLLARS FIST\" (operator, Trello comment, 2026-10-11)",
+      "notes": [
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "NO SHADOW WE WILL TEST WITH A FEW TEST DOLLARS FIST"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Recorded. The shadow stage is removed: S16 is now a small-dollar live test under a hard cap you set (D18). Real money still comes only after the edge test (Gate D), the risk tests (Gate F) and the reconciliation tests (Gate G), because those protect the test dollars too. My proposal, yours to change on D18: a free 2-week IBKR paper check first to catch order bugs, then the test dollars from about April 5, 2027."
+        }
+      ]
     },
     {
       "id": "D13",
       "title": "Let Stock Bro save its JSON next to each PDF",
       "due": "2026-10-11",
-      "status": "NOT STARTED",
+      "status": "DONE",
       "blocks": "S06-P03",
-      "detail": "Archive step only; scoring unchanged. Starts SI2601's evidence clock now."
+      "detail": "Archive step only; scoring unchanged. Starts SI2601's evidence clock now.",
+      "answer": "\"its already there in the bot data folder. every-time a report run a jason version is automatically is made too check and feedback me\" (operator, Trello comment, 2026-10-11)",
+      "notes": [
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "its already there in the bot data folder. every-time a report run a jason version is automatically is made too check and feedback me"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Good news if so. The newest Stock Bro copy on your Mac (v5.10, Aug 28) saves only the PDF into the PDF Library folder, so the version you run must be newer. I could not open Drive from this session yet. The next session checks the JSON files (S00-P04) and reports what they contain: score, quant numbers, desk memos, model."
+        }
+      ]
     },
     {
       "id": "D14",
@@ -1362,15 +1406,49 @@
       "due": "2026-10-11",
       "status": "NOT STARTED",
       "blocks": "-",
-      "detail": "The board is public: anyone with the link can see it. Board menu, Visibility, Private."
+      "detail": "The board is public: anyone with the link can see it. Board menu, Visibility, Private.",
+      "notes": [
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "will you be able to access it?"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Yes. The sync uses your token, which works on private boards, and local sessions read it through your Mac's Keychain. Safe to make it private now."
+        }
+      ]
     },
     {
       "id": "D17",
-      "title": "Approve (or not) a small live pilot with written risk limits",
+      "title": "Approve (or not) scaling beyond the test dollars, with written risk limits",
       "due": "2027-06-13",
       "status": "NOT STARTED",
       "blocks": "S20",
-      "detail": "Gate J. Nothing goes live without this."
+      "detail": "Gate J. Nothing beyond the test-dollar cap goes live without this."
+    },
+    {
+      "id": "D18",
+      "title": "Test-dollar cap: how much money, per trade and in total?",
+      "due": "2027-03-01",
+      "status": "NOT STARTED",
+      "blocks": "S16",
+      "detail": "You decided on no shadow stage; Velocity tests with a few real dollars first (D12). Set the hard cap: total dollars at risk, and the maximum per trade. Also say whether you want the free 2-week IBKR paper check first (proposed).",
+      "notes": [
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Proposed: the paper check first (free, catches order bugs), then test dollars from about April 5, 2027, after the edge, risk and reconciliation gates."
+        }
+      ]
+    }
+  ],
+  "comments_read_through": "2026-10-11T03:29:33.278Z",
+  "session_notes": [
+    {
+      "date": "2026-10-11",
+      "text": "Read your 4 comments. Recorded D11 (Drive authorized), D12 (no shadow: test with a few dollars first), D13 (Stock Bro JSON, to be checked in Drive), and answered D16 (yes, I can still access a private board). New decision D18: the test-dollar cap. The plan changed: the shadow stage is gone; a 2-week paper check (proposed) then a small-dollar live test from about April 5, 2027. Every session now posts its notes here and on the dashboard."
     }
   ]
 }

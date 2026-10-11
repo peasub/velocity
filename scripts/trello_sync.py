@@ -47,6 +47,7 @@ SCHEMA = "velocity.backlog.v1"
 
 STATUSES = ("NOT STARTED", "IN PROGRESS", "REVIEW", "BLOCKED", "DONE", "DEFERRED")
 
+NOTES = "Notes from Claude"
 INBOX = "Inbox (your ideas)"
 DECISIONS = "Your decisions"
 GATES = "Gates"
@@ -56,7 +57,7 @@ IN_PROGRESS = "In progress"
 REVIEW = "Review"
 BLOCKED = "Blocked"
 DONE = "Done"
-LIST_ORDER = (INBOX, DECISIONS, GATES, BACKLOG, THIS_SPRINT, IN_PROGRESS, REVIEW, BLOCKED, DONE)
+LIST_ORDER = (NOTES, INBOX, DECISIONS, GATES, BACKLOG, THIS_SPRINT, IN_PROGRESS, REVIEW, BLOCKED, DONE)
 
 STAGE_COLORS = {"1": "green", "2": "yellow", "3": "orange", "4": "red", "5": "purple", "6": "blue"}
 LABEL_GATE = ("Gate", "black")
@@ -69,6 +70,8 @@ CHECKLIST_ACCEPTANCE = "Acceptance criteria"
 CHECKLIST_PACKAGES = "Packages (split into cards when the sprint starts)"
 MANAGED_CHECKLISTS = frozenset({CHECKLIST_TASKS, CHECKLIST_ACCEPTANCE, CHECKLIST_PACKAGES})
 
+NOTES_KEY = "SESSION-NOTES"
+NOTES_SHOWN = 10
 ID_LINE = re.compile(r"^velocity-id:\s*([A-Za-z0-9-]+)\s*$", re.MULTILINE)
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FOOTER = (
@@ -161,6 +164,17 @@ def validate(backlog: dict[str, Any]) -> list[str]:
             if len(text) > MAX_TEXT:
                 errors.append(f"{owner}: {name} entry is too long")
 
+    def check_notes(owner: str, entry: dict[str, Any]) -> None:
+        notes = entry.get("notes", [])
+        if not isinstance(notes, list):
+            errors.append(f"{owner}: notes must be a list")
+            return
+        for note in notes:
+            if not isinstance(note, dict) or not note.get("text") or not note.get("from"):
+                errors.append(f"{owner}: each note needs from and text")
+            elif not DATE.match(str(note.get("date", ""))):
+                errors.append(f"{owner}: note date must be YYYY-MM-DD")
+
     def check_depends(owner: str, entry: dict[str, Any]) -> None:
         for dep in entry.get("depends", []):
             if dep not in known:
@@ -174,6 +188,7 @@ def validate(backlog: dict[str, Any]) -> list[str]:
         if str(sprint.get("stage")) not in stages:
             errors.append(f"{sid}: unknown stage {sprint.get('stage')!r}")
         check_depends(sid, sprint)
+        check_notes(sid, sprint)
         detail = sprint.get("detail")
         if detail == "package":
             for pkg in sprint.get("packages", []):
@@ -186,6 +201,7 @@ def validate(backlog: dict[str, Any]) -> list[str]:
                         errors.append(f"{pid}: missing {key}")
                 check_status(pid, pkg)
                 check_depends(pid, pkg)
+                check_notes(pid, pkg)
                 check_checklist(pid, "tasks", pkg.get("tasks"))
                 check_checklist(pid, "acceptance", pkg.get("acceptance"))
         elif detail == "epic":
@@ -202,6 +218,7 @@ def validate(backlog: dict[str, Any]) -> list[str]:
         gid = gate.get("id", "?")
         check_dates(gid, gate, "due")
         check_status(gid, gate)
+        check_notes(gid, gate)
         if str(gate.get("stage")) not in stages:
             errors.append(f"{gid}: unknown stage {gate.get('stage')!r}")
         for key in ("title", "criteria"):
@@ -211,11 +228,18 @@ def validate(backlog: dict[str, Any]) -> list[str]:
         did = decision.get("id", "?")
         check_dates(did, decision, "due")
         check_status(did, decision)
+        check_notes(did, decision)
         for key in ("title", "detail"):
             if not decision.get(key):
                 errors.append(f"{did}: missing {key}")
         if decision.get("status") == "DONE" and not decision.get("answer"):
             errors.append(f"{did}: a DONE decision needs the operator's answer")
+    for note in backlog.get("session_notes", []):
+        if not isinstance(note, dict) or not note.get("text") or not DATE.match(str(note.get("date", ""))):
+            errors.append("session_notes entries need a YYYY-MM-DD date and text")
+    seen = str(backlog.get("comments_read_through", ""))
+    if seen and not re.match(r"^\d{4}-\d{2}-\d{2}(T[0-9:.]+Z)?$", seen):
+        errors.append("comments_read_through must be YYYY-MM-DD or an ISO UTC time")
     return errors
 
 
@@ -266,6 +290,14 @@ def with_footer(body: str, key: str) -> str:
     return f"{body.strip()}\n\n{FOOTER}\n\nvelocity-id: {key}"
 
 
+def conversation(entry: dict[str, Any]) -> str:
+    notes = entry.get("notes", [])
+    if not notes:
+        return ""
+    lines = [f"- {n['date']} · **{n['from']}:** {n['text']}" for n in notes]
+    return "\n\n**Conversation**\n\n" + "\n".join(lines)
+
+
 def facts(rows: list[tuple[str, str]]) -> str:
     return "\n".join(f"- **{label}:** {value}" for label, value in rows if value)
 
@@ -276,6 +308,16 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
     current = set(backlog.get("current_sprints", []))
     cards: list[Card] = []
 
+    notes = sorted(backlog.get("session_notes", []), key=lambda n: n["date"], reverse=True)
+    if notes:
+        shown = "\n\n".join(f"**{n['date']}**\n\n{n['text']}" for n in notes[:NOTES_SHOWN])
+        body = ("What each work session did, newest first. The full history is in "
+                "`planning/backlog.json`; `SESSION_HANDOFF.md` has the current state.\n\n" + shown)
+        cards.append(Card(
+            key=NOTES_KEY, name=f"Latest session notes ({notes[0]['date']})", list_name=NOTES,
+            desc=with_footer(body, NOTES_KEY), labels=[], due="", due_complete=False,
+        ))
+
     decisions = sorted(backlog.get("decisions", []), key=lambda d: (d["due"], int(re.sub(r"\D", "", d["id"]) or 0)))
     for d in decisions:
         body = f"{d['detail']}\n\n" + facts([
@@ -284,7 +326,9 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
             ("Status", d["status"]),
             ("Your answer", d.get("answer", "")),
         ])
-        body += "\n\n**How to answer:** write a comment on this card, or tell your AI session. The next session records your answer in the repo and moves this card to Done."
+        body += conversation(d)
+        if d["status"] != "DONE":
+            body += "\n\n**How to answer:** write a comment on this card, or tell your AI session. The next session records your answer in the repo and moves this card to Done."
         cards.append(Card(
             key=d["id"], name=f"{d['id']} · {d['title']}",
             list_name=DONE if d["status"] == "DONE" else DECISIONS,
@@ -295,7 +339,7 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
     for g in backlog.get("gates", []):
         body = f"**Pass criteria:** {g['criteria']}\n\n" + facts([
             ("Due", g["due"]), ("Stage", backlog["stages"][str(g["stage"])]), ("Status", g["status"]),
-        ])
+        ]) + conversation(g)
         cards.append(Card(
             key=g["id"], name=g["title"], list_name=DONE if g["status"] == "DONE" else GATES,
             desc=with_footer(body, g["id"]), labels=[stage_label(backlog, g["stage"]), LABEL_GATE[0]],
@@ -312,6 +356,7 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
                 ("Blocked because", s.get("blocked_reason", "")),
             ])
             body += "\n\nThis sprint is planned at epic level. Its packages become their own cards when the sprint is next up."
+            body += conversation(s)
             done = s["status"] == "DONE"
             cards.append(Card(
                 key=s["id"], name=f"{s['id']} · {s['name']} (sprint)",
@@ -327,7 +372,7 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
                 ("Owner", p["owner"]), ("Estimate", p["estimate"]), ("Status", p["status"]),
                 ("Depends on", ", ".join(p.get("depends", []))),
                 ("Blocked because", p.get("blocked_reason", "")),
-            ])
+            ]) + conversation(p)
             done = p["status"] == "DONE"
             card_labels = [stage] + ([LABEL_NEEDS_YOU[0]] if "operator" in p["owner"].lower() else [])
             cards.append(Card(
@@ -543,8 +588,9 @@ def ensure_lists(board: Board, w: Writer) -> dict[str, str]:
     ids = {name: lst["id"] for name, lst in board.lists.items()}
     for name in LIST_ORDER:
         if name not in ids:
+            pos = "top" if name == LIST_ORDER[0] else "bottom"
             ids[name] = w.write(f"create list '{name}'", "POST", "/lists",
-                                {"name": name, "idBoard": board.id, "pos": "bottom"})["id"]
+                                {"name": name, "idBoard": board.id, "pos": pos})["id"]
     return ids
 
 
@@ -623,7 +669,7 @@ def sync(board: Board, desired: Desired, w: Writer, client: TrelloClient | None 
         fields = {
             "name": card.name, "desc": card.desc, "idList": list_ids[card.list_name],
             "idLabels": ",".join(label_ids[name] for name in card.labels),
-            "due": card.due, "dueComplete": card.due_complete, "pos": card.pos,
+            "due": card.due or None, "dueComplete": card.due_complete, "pos": card.pos,
         }
         matches = sorted(managed.get(card.key, []), key=lambda c: (bool(c.get("closed")), c.get("id", "")))
         if not matches:
@@ -638,10 +684,10 @@ def sync(board: Board, desired: Desired, w: Writer, client: TrelloClient | None 
         for key in ("name", "desc", "idList"):
             if (current.get(key) or "").strip() != str(fields[key]).strip():
                 change[key] = fields[key]
-        if set(current.get("idLabels") or []) != set(fields["idLabels"].split(",")):
+        if set(current.get("idLabels") or []) != set(filter(None, fields["idLabels"].split(","))):
             change["idLabels"] = fields["idLabels"]
-        if not same_time(current.get("due"), card.due):
-            change["due"] = card.due
+        if not same_time(current.get("due"), card.due or None):
+            change["due"] = card.due or None
         if bool(current.get("dueComplete")) != card.due_complete:
             change["dueComplete"] = card.due_complete
         if float(current.get("pos") or 0) != card.pos:
@@ -696,15 +742,15 @@ def report(board: Board, desired: Desired, since: str | None = None) -> str:
             where = list_names.get(card.get("idList"), "?")
             if where != wanted[key].list_name:
                 moved.append(f"- {card['name']}: on the board in '{where}', the backlog says '{wanted[key].list_name}'")
-    lines += ["", f"## Cards moved on the board ({len(moved)}; the next sync moves them back unless the backlog changes)"]
+    lines += ["", f"## Cards where the board and the backlog differ ({len(moved)}; you moved them, or plan changes are not pushed yet. The next sync applies the backlog)"]
     lines += moved or ["- none"]
-    comments = [a for a in board.comments if not since or str(a.get("date", "")) >= since]
-    lines += ["", f"## Comments ({len(comments)}{' since ' + since if since else ''})"]
+    comments = [a for a in board.comments if not since or str(a.get("date", "")) > since]
+    lines += ["", f"## New comments ({len(comments)}{' after ' + since if since else ''})"]
     for action in comments:
         data = action.get("data", {})
         who = (action.get("memberCreator") or {}).get("fullName", "someone")
         text = " ".join(str(data.get("text", "")).split())[:500]
-        lines.append(f"- {str(action.get('date', ''))[:10]} {who} on '{data.get('card', {}).get('name', '?')}': {text}")
+        lines.append(f"- {action.get('date', '')} {who} on '{data.get('card', {}).get('name', '?')}': {text}")
     if not comments:
         lines.append("- none")
     return "\n".join(lines) + "\n"
@@ -738,6 +784,11 @@ def render_dashboard(backlog: dict[str, Any]) -> str:
         f"Board: {BOARD_URL}",
         "",
     ]
+    notes = sorted(backlog.get("session_notes", []), key=lambda n: n["date"], reverse=True)
+    if notes:
+        out += ["## Latest session notes", ""]
+        out += [f"- **{n['date']}:** {n['text']}" for n in notes[:3]]
+        out.append("")
     for sprint in current:
         status, progress = sprint_status(sprint)
         out += [f"## Current sprint: {sprint['id']} {sprint['name']}",
@@ -781,7 +832,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--backlog", type=Path, default=BACKLOG_PATH)
     parser.add_argument("--dashboard-path", type=Path, default=DASHBOARD_PATH)
     parser.add_argument("--board", default=BOARD_ID)
-    parser.add_argument("--since", help="--report: only comments on or after YYYY-MM-DD")
+    parser.add_argument("--since", help="--report: only comments after this time (default: comments_read_through)")
+    parser.add_argument("--all", action="store_true", help="--report: show every comment")
     args = parser.parse_args(argv)
 
     backlog = load_backlog(args.backlog)
@@ -812,7 +864,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.report:
             board, _ = read_board(args.board, creds, with_comments=True)
-            print(report(board, desired, args.since), end="")
+            since = None if args.all else (args.since or backlog.get("comments_read_through"))
+            print(report(board, desired, since), end="")
             return 0
         if args.apply and not creds:
             print("No Trello credentials: set TRELLO_KEY and TRELLO_TOKEN, or add the Keychain items "

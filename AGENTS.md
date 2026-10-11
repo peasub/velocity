@@ -15,8 +15,11 @@
 - **Only US-listed stocks can be automated.** IBKR Canada does not allow API orders for Canadian-exchange products (CIRO DMR 3200; `docs/research/V1_RESEARCH_2026-10-04/10_…` §1). Never route an automated order to a Canadian exchange. Canadian-only names wait for operator decision D1 (manual ticket or exclusion).
 - **SI2601 never places an order.** Its levels are advisory hints that the Orchestrator re-checks against current data.
 - **Risk is independent and final.** Nothing bypasses it. Startup reconciliation with IBKR before any order. IBKR is truth for holdings; Velocity's decision ledger is truth for intent.
-- **Modes DEV / BACKTEST / SHADOW / PAPER / LIVE.** LIVE is never the default. Ambiguity fails closed.
-- **Live trading only after gates A–I pass AND the operator explicitly approves (Gate J).** V1's standing rules do not apply here: "never shadow", "approve always approved" deploys, "trade to learn".
+- **Modes DEV / BACKTEST / PAPER / LIVE.** There is no shadow stage (operator decision D12, 2026-10-11: "NO SHADOW WE WILL TEST WITH A FEW TEST DOLLARS FIST"). LIVE is never the default. Ambiguity fails closed.
+- **Real money comes in two steps.**
+  1. A **small-dollar live test** (sprint S16) runs only after the edge test (Gate D), the risk tests (Gate F), the reconciliation tests (Gate G) and the paper check (Gate I), under a hard dollar cap the operator sets (D18). The cap is enforced in code; ambiguity fails closed.
+  2. Anything beyond the test cap needs Gate J **and** the operator's explicit written approval.
+  - Other V1 standing rules still do not apply: "approve always approved" deploys, "trade to learn".
 - **Evidence before trust:**
   - pre-register studies (hypothesis, controls, independent unit, pass/kill bar);
   - controls are "buy at next open" and "hold to horizon";
@@ -27,7 +30,7 @@
   - never claim profit, validation or readiness beyond the evidence.
 - **Evidence labels on conclusions:** PROVEN (with source) · INFERRED · PROPOSED · UNVERIFIED.
 - **Engineering:**
-  - one engine for backtest, shadow, paper and live;
+  - one engine for backtest, paper and live;
   - small typed modules;
   - Decimal money math;
   - UTC plus exchange calendars;
@@ -54,7 +57,7 @@
      - Codex and other tools: run `sh scripts/git_push_pending.sh` at session start.
      - A clock-based macOS LaunchAgent was tried and removed (2026-10-10): macOS privacy protection blocks background jobs from reading `~/Documents` unless they are granted disk access.
   3. **End every work session** with a commit, so nothing lives only on disk.
-- **Tags at milestones** (master prompt §57): `v0.1-discovery`, `v0.2-forensic-audit`, `v0.3-architecture`, `v0.4-data`, `v0.5-backtest`, `v0.6-models`, `v0.7-si2601`, `v0.8-shadow`, `v0.9-paper`, `v1.0-live-ready`. Push tags with `git push origin <tag>`.
+- **Tags at milestones** (master prompt §57): `v0.1-discovery`, `v0.2-forensic-audit`, `v0.3-architecture`, `v0.4-data`, `v0.5-backtest`, `v0.6-models`, `v0.7-si2601`, `v0.8-paper`, `v0.9-test-dollars`, `v1.0-live-ready`. Push tags with `git push origin <tag>`.
 - **CI:** `.github/workflows/tests.yml` runs the `resources/` tests on Python 3.11 and 3.12, plus the planning checks and `tests/`, on every push. Add each new test suite to CI when it is created.
 - **Never commit:**
   - secrets (`.env`, keys, IBKR usernames or account numbers);
@@ -74,7 +77,19 @@
   - decisions are answered by commenting on the decision card.
   Sessions read both with `--report` and record accepted items in the backlog.
   - A decision answer is recorded only in the operator's own words.
-- **End every session** by updating the backlog. The `velocity-board-keeper` agent does this. Never write to Trello from a local session unless asked, and never print or commit Trello credentials.
+- **Hooks enforce the routine** (`.claude/settings.json`):
+  - **At session start**, `scripts/hooks/session_start.py` puts into the session's context:
+    - where things stand;
+    - the latest session notes;
+    - the board report: new comments after `comments_read_through`, Inbox ideas, and cards whose board state differs from the backlog.
+  - **Your first reply** is a short brief to the operator from those notes. Record each comment as a note on its entry in the operator's own words, and move `comments_read_through` forward.
+  - **At every stop**, `scripts/hooks/stop_check.py` asks once to finish the routine if this session changed files after the plan was last updated, or left them uncommitted.
+- **End every session** by updating the backlog. The `velocity-board-keeper` agent does this:
+  - update statuses, ticks and notes;
+  - add a plain-English `session_notes` entry for the operator, shown on the board's "Notes from Claude" card and on the dashboard;
+  - update `SESSION_HANDOFF.md` and `PROJECT_STATE.json`;
+  - commit.
+- Never write to Trello from a local session unless asked, and never print or commit Trello credentials.
 
 ## V1 is evidence, not code to run
 - V1 (`~/Documents/kucoin_bot_project`, the iMac runtime, `~/kucoin-runtime-mirror`, the Obsidian vault "VELOCITY BOT") is a **live trading system owned by another workstream**. Read only. Never edit, run, ssh, deploy, or copy secrets from it.

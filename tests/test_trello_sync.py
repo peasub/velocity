@@ -43,6 +43,8 @@ class FakeTrello:
         return row
 
     def _pos(self, value: Any, rows: list[dict[str, Any]]) -> float:
+        if value == "top":
+            return min((r.get("pos", 0) for r in rows), default=16384.0) / 2
         if value in (None, "bottom"):
             return max((r.get("pos", 0) for r in rows), default=0) + 16384.0
         return float(value)
@@ -58,7 +60,8 @@ class FakeTrello:
                                       "shortUrl": "https://trello.com/c/x"})
 
     def card(self, key: str) -> dict[str, Any]:
-        found = [c for c in self.cards.values() if f"velocity-id: {key}" in c["desc"]]
+        found = [c for c in self.cards.values()
+                 if (m := ts.ID_LINE.search(c["desc"])) and m.group(1) == key]
         assert len(found) == 1, (key, len(found))
         return found[0]
 
@@ -178,7 +181,7 @@ def test_validation_reports_each_problem(backlog: dict[str, Any]) -> None:
     broken["sprints"][0]["packages"][1]["id"] = first["id"]
     broken["sprints"][1]["start"] = "2026-13-01"
     broken["decisions"][0]["status"] = "DONE"
-    package(broken, "S00-P04")["blocked_reason"] = ""
+    package(broken, "S00-P04").update(status="BLOCKED", blocked_reason="")
     errors = "\n".join(ts.validate(broken))
     assert "status 'STARTED'" in errors
     assert "unknown id 'NOPE'" in errors
@@ -202,6 +205,8 @@ def test_every_card_carries_its_id_and_a_known_list(backlog: dict[str, Any]) -> 
 
 
 def test_first_sync_builds_the_board_and_second_sync_changes_nothing(backlog: dict[str, Any]) -> None:
+    backlog = copy.deepcopy(backlog)
+    package(backlog, "S00-P04").update(status="BLOCKED", blocked_reason="waiting for access")
     fake = FakeTrello()
     log = run_sync(fake, backlog)
     desired = ts.desired_board(backlog)
@@ -213,7 +218,8 @@ def test_first_sync_builds_the_board_and_second_sync_changes_nothing(backlog: di
     assert fake.list_name(fake.card("S00-P07")) == ts.DONE and fake.card("S00-P07")["dueComplete"] is True
     assert fake.list_name(fake.card("S00-P04")) == ts.BLOCKED
     assert fake.list_name(fake.card("S01-P01")) == ts.BACKLOG
-    assert fake.list_name(fake.card("D11")) == ts.DECISIONS
+    assert fake.list_name(fake.card("D18")) == ts.DECISIONS
+    assert fake.list_name(fake.card("D12")) == ts.DONE
     assert fake.list_name(fake.card("GATE-D")) == ts.GATES
     assert fake.items(s00_p01, ts.CHECKLIST_TASKS)[0] == (package(backlog, "S00-P01")["tasks"][0], "incomplete")
     assert ("Map repo structure, size and core trading path (research 01, 05)", "complete") in \
@@ -280,7 +286,8 @@ def test_operator_moves_are_reported_then_reset(backlog: dict[str, Any]) -> None
     fake = FakeTrello()
     run_sync(fake, backlog)
     fake.add_card(ts.INBOX, "Idea: sector rotation filter", "maybe for VH-04")
-    card = fake.card("D11")
+    open_decision = next(d for d in backlog["decisions"] if d["status"] != "DONE")
+    card = fake.card(open_decision["id"])
     done_list = next(x for x in fake.lists.values() if x["name"] == ts.DONE)
     card["idList"] = done_list["id"]
     fake.actions.append({"type": "commentCard", "date": "2026-10-11T15:00:00.000Z",
@@ -288,10 +295,10 @@ def test_operator_moves_are_reported_then_reset(backlog: dict[str, Any]) -> None
                          "data": {"text": "Drive is authorized", "card": {"name": card["name"]}}})
     text = ts.report(ts.Board.from_api(fake, ts.BOARD_ID, with_comments=True), ts.desired_board(backlog))
     assert "Idea: sector rotation filter" in text and "maybe for VH-04" in text
-    assert "D11 · Authorize Google Drive for Claude: on the board in 'Done'" in text
+    assert f"{card['name']}: on the board in 'Done'" in text
     assert "Drive is authorized" in text
     run_sync(fake, backlog)
-    assert fake.list_name(fake.card("D11")) == ts.DECISIONS
+    assert fake.list_name(fake.card(open_decision["id"])) == ts.DECISIONS
 
 
 def test_duplicate_managed_cards_are_archived(backlog: dict[str, Any]) -> None:
@@ -359,3 +366,47 @@ def test_apply_without_credentials_refuses(monkeypatch: pytest.MonkeyPatch, caps
     monkeypatch.setattr(ts, "keychain", lambda service: "")
     assert ts.main(["--apply"]) == 2
     assert "No Trello credentials" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------- notes and comments
+
+
+def test_notes_reach_the_cards_and_the_session_notes_card(backlog: dict[str, Any]) -> None:
+    fake = FakeTrello()
+    changed = copy.deepcopy(backlog)
+    decision = next(d for d in changed["decisions"] if d["status"] != "DONE")
+    decision["notes"] = [{"date": "2026-10-12", "from": "You", "text": "Use the US listing"}]
+    changed["session_notes"] = [{"date": "2026-10-11", "text": "older note"},
+                                {"date": "2026-10-12", "text": "newest note"}]
+    run_sync(fake, changed)
+    desc = fake.card(decision["id"])["desc"]
+    assert "**Conversation**" in desc and "**You:** Use the US listing" in desc
+    notes_card = fake.card(ts.NOTES_KEY)
+    assert fake.list_name(notes_card) == ts.NOTES
+    assert notes_card["name"] == "Latest session notes (2026-10-12)"
+    assert notes_card["desc"].index("newest note") < notes_card["desc"].index("older note")
+    assert notes_card["due"] is None and notes_card["idLabels"] == []
+    fake.writes.clear()
+    assert run_sync(fake, changed) == [] and fake.writes == []
+
+
+def test_report_shows_only_comments_after_the_watermark(backlog: dict[str, Any]) -> None:
+    fake = FakeTrello()
+    run_sync(fake, backlog)
+    for when, text in (("2026-10-11T03:00:00.000Z", "already recorded"), ("2026-10-12T09:00:00.000Z", "brand new")):
+        fake.actions.append({"type": "commentCard", "date": when, "memberCreator": {"fullName": "Operator"},
+                             "data": {"text": text, "card": {"name": "D1 · x"}}})
+    board = ts.Board.from_api(fake, ts.BOARD_ID, with_comments=True)
+    text = ts.report(board, ts.desired_board(backlog), "2026-10-11T03:29:33.278Z")
+    assert "brand new" in text and "already recorded" not in text
+
+
+def test_bad_notes_are_rejected(backlog: dict[str, Any]) -> None:
+    broken = copy.deepcopy(backlog)
+    broken["decisions"][0]["notes"] = [{"date": "yesterday", "from": "You", "text": "x"}]
+    broken["session_notes"] = [{"text": "no date"}]
+    broken["comments_read_through"] = "soon"
+    errors = "\n".join(ts.validate(broken))
+    assert "note date must be YYYY-MM-DD" in errors
+    assert "session_notes entries need" in errors
+    assert "comments_read_through must be" in errors

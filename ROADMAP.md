@@ -15,8 +15,8 @@
 | **2. Research engine** | Nov 16 → Jan 3 | buy and load the stock-history data; SI2601 data pipeline; the backtester (daily bars, limit orders, real IBKR costs) | **Gate C** Jan 3 |
 | **3. Does it have an edge?** | Jan 4 → Jan 24 | test the Orchestrator's buy/sell rules on 20–30 years of stock history against simple controls (studies VH-01…VH-05) | **Gate D, the big go/no-go**, Jan 24 |
 | **4. Build the Orchestrator and risk** | Jan 18 → Feb 28 | features, lock the winning rules, the Orchestrator itself, the independent risk engine and kill switch | **Gate F** Feb 28 |
-| **5. Prove it runs safely** | Mar 1 → May 30 | **shadow** (real data, no orders) on SI2601 picks every day; IBKR adapter, reconciliation, dashboard; **paper trading** at IBKR; hardening | **Gate G** Mar 21 · **Gates H/I** May 30 |
-| **6. Readiness and pilot** | May 31 → | live-readiness report; a small live pilot **only if you approve it** | **Gate J**, earliest Jun 7–13, 2027 |
+| **5. Prove it runs safely** | Mar 1 → May 30 | IBKR adapter, reconciliation, dashboard, hardening; a 2-week **paper check** (proposed); then a **small-dollar live test** under your hard cap (no shadow stage, your decision D12) | **Gate G** Mar 21 · **Gate I** Apr 4 · **Gate H** May 30 |
+| **6. Readiness and scale-up** | May 31 → | readiness report; scaling beyond the test dollars **only if you approve it** | **Gate J**, earliest Jun 7–13, 2027 |
 | **Ongoing** | from the first archived SI2601 run | measure whether SI2601's picks beat similar stocks (slow: about 1.7 years for a clear answer) | quarterly report |
 
 ```
@@ -26,8 +26,8 @@
                 |Research engine (data, SI2601 pipe, backtester)=|C      |          |          |
                                       |Edge?=|D   |          |          |          |          |
                                             |Orchestrator + risk===|F   |          |          |
-                                                              |SHADOW run (no orders)=============|H
-                                                              |IBKR+recon+dash|G  |PAPER trading=|I
+                                                              |IBKR+recon+dash|G|PAPER|I            |
+                                                                              |TEST DOLLARS (cap D18)=|H
                                                                                         |Ready|J?
 SI2601 value clock (weekly runs) ──────────────────────────────────────────────────────────────→ 2028
 ```
@@ -46,7 +46,7 @@ SI2601 value clock (weekly runs) ───────────────�
   - **Gate A**, Nov 1.
 - **Weeks 4–5 (S3, S4):**
   - lock the requirements from `PRODUCT.md`;
-  - design the architecture: one engine for backtest, shadow, paper and live;
+  - design the architecture: one engine for backtest, paper and live;
   - IBKR connection through IB Gateway;
   - **Gate B**, Nov 15.
 - **You will see:** a project map, a requirements document to approve, an architecture you can read in plain English.
@@ -75,7 +75,6 @@ SI2601 value clock (weekly runs) ───────────────�
 - **Gate F**, Feb 28.
 
 ### Stage 5: Prove it runs safely (Mar 1 → May 30)
-- **Shadow (13 weeks):** Velocity runs every day on real SI2601 picks and real prices, sends **no orders**, and logs what it would do. You watch it on the dashboard.
 - **IBKR adapter (S13):**
   - paper account first;
   - protective stops held at IBKR, so an iMac outage can't leave a position unprotected;
@@ -83,20 +82,23 @@ SI2601 value clock (weekly runs) ───────────────�
   - duplicate-order protection.
 - **Reconciliation (S14):** IBKR's view and Velocity's view must always match. **Gate G**, Mar 21.
 - **Dashboard (S15):** the old bot's design, rebuilt for stocks.
-- **Paper trading (S17, about 10 weeks)** and **hardening (S18):** the weekly login routine, auto-restart, backups. **Gates H and I**, May 30.
+- **Paper check (S17, 2 weeks, proposed):** the full order lifecycle in IBKR's free paper account before any real dollar. **Gate I**, Apr 4.
+- **Small-dollar live test (S16, Apr 5 → May 30):** real orders on SI2601 picks with a few test dollars, under the hard cap you set (D18). It checks real fills and costs against the backtest. There is no shadow stage (your decision D12, 2026-10-11). **Gate H**, May 30.
+- **Hardening (S18):** the weekly login routine, auto-restart, backups.
 
-### Stage 6: Readiness and pilot (from May 31)
-- **S19:** a live-readiness report with all the evidence, written so you can decide.
-- **S20:** a small live pilot, **only if you explicitly approve it** with a written risk limit. Earliest about June 7–13, 2027.
+### Stage 6: Readiness and scale-up (from May 31)
+- **S19:** a readiness report with all the evidence, including the test-dollar results, written so you can decide.
+- **S20:** scaling beyond the test dollars, **only if you explicitly approve it** with a written risk limit. Earliest about June 7–13, 2027.
 
 ## What I need from you, and when
 
 | When | Decision or action |
 |---|---|
-| **Before kickoff** (this weekend) | 1. Authorize Google Drive in your claude.ai connector settings (Stage 1 needs it). 2. Confirm the old bot's rules don't carry over ("never shadow", automatic deploys). 3. Canadian-only names: skip them, or get manual order tickets (IBKR Canada blocks automated orders for Canadian-listed stocks). 4. Let Stock Bro save its JSON next to each PDF: this starts SI2601's evidence clock now |
+| **Before kickoff** (this weekend) | 1. ~~Authorize Google Drive~~ done 2026-10-11 (D11). 2. ~~Old-bot rules~~ answered 2026-10-11 (D12: no shadow; test with a few dollars first). 3. Canadian-only names: skip them, or get manual order tickets (IBKR Canada blocks automated orders for Canadian-listed stocks). 4. ~~Stock Bro JSON next to each PDF~~ you say it already does (D13); the next session checks it in Drive. 5. Make the Trello board private (D16) |
 | **By Nov 8** (week 4) | approve the requirements; account type (cash recommended; CAD or USD base); the other SI2601 questions (scoring scale, S2602 version, one-off reports, Weekly Order) |
 | **By Nov 16** (week 6) | buy the research data (about USD 500–1,300 a year; options in `10_…`) |
 | **By Feb 22** (week 20) | IBKR paper account with API access; a second IBKR username for Velocity; market data (about USD 0–15 a month) |
+| **By Mar 1** (week 21) | the test-dollar cap: how much in total and per trade (D18) |
 | **From March** | about 2 minutes every Sunday to log the IBKR Gateway in with your phone; a short weekly review |
 | **June 2027** | yes or no on a small live pilot |
 

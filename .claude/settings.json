@@ -5,9 +5,25 @@
         "hooks": [
           {
             "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/hooks/session_start.py\"",
+            "timeout": 45
+          },
+          {
+            "type": "command",
             "command": "sh \"$CLAUDE_PROJECT_DIR/scripts/git_push_pending.sh\" >> \"$CLAUDE_PROJECT_DIR/.git/velocity-catchup.log\" 2>&1 || true",
             "async": true,
             "timeout": 120
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/hooks/stop_check.py\"",
+            "timeout": 30
           }
         ]
       }
