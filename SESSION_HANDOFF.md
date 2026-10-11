@@ -33,17 +33,37 @@
   - The iMac policy is handled (D9).
   - The old bot is a separate project (D15).
   - The board is private (D16).
-  - Scale-up approved in principle, with the numbers still needed (D17).
+  - Scale-up approved in principle, with the numbers still needed (D17). The operator accepts a loss of $5–10 per trade to start.
+  - Regular cash account (D2), Fixed commissions (D8), Telegram for notifications (D19).
+  - Test-dollar rules (D18, set by Claude as delegated):
+    - $300 total;
+    - at most 2 positions of at most $150 each;
+    - a planned loss of at most $5 per trade;
+    - halt and a Telegram message at $50 total or $15 in one day.
 - **In progress:** S00-P09, connect IBKR read-only. The operator follows `docs/setup/IBKR_CONNECTION.md`; then a session runs the read-only test.
 - **Next:**
   - S00-P01, host inventory, read-only;
   - S00-P04, continued: Report Access and Weekly Order;
   - S02-P06, framework cleanup: list the versions, post the list on D14, archive old versions (operator asked).
-- **Waiting on you:**
-  - D2: TFSA or regular cash account (answered on the card; ask an accountant about the tax risk);
-  - D8: Tiered recommended;
-  - D18: test-dollar cap;
-  - D19: notification channel.
+- **Waiting on you:** the IBKR read-only setup (`docs/setup/IBKR_CONNECTION.md`). No decision cards are urgent; D17's scale-up size comes after the test results.
+
+## Continuing the conversation (read this first in a new window)
+
+The project moved here from a long Claude conversation held in the old bot's folder (2026-10-04 → 10-11). Claude's memory is per folder, so this section carries that conversation's context.
+
+- **Who decides:** the operator owns the decisions, made on Trello decision cards and quoted verbatim in `planning/backlog.json`. Claude records them exactly, never strengthens them, and says plainly when it disagrees once. Example: D8, where the operator chose Fixed after Claude recommended Tiered.
+- **How to talk:** short, plain English. No long reports or tables unless asked. One line each for what changed, what is blocked, and what decision is needed. The operator is not a coder.
+- **Communication channel:** the Trello board.
+  - The operator comments on cards and drops ideas in the Inbox.
+  - Claude replies through `notes` in the backlog, which post as comments starting "🤖 Claude".
+  - Trello does not notify the operator about those comments (they post under the operator's account). Also say the important things in the chat.
+- **Every session:** the hooks run the routine. Start by briefing the operator from the start notes; end by updating the plan, leaving a session note and committing. Every commit is pushed automatically.
+- **Limits:** at most two agents at once (usage limits). Never touch the old bot (separate project, D15); reuse only `resources/` and the lessons in `docs/research/`.
+- **Google Drive works** through the claude.ai connector. SI2601 data is in the Drive folder BOT DATA (`docs/research/SI2601_BOT_DATA_REVIEW_2026-10-11.md`).
+- **Suggested first moves:**
+  1. If the operator says IB Gateway is running read-only, run the read-only connection test (S00-P09).
+  2. Otherwise do S02-P06, the framework cleanup the operator asked for on D14. List the versions in Drive and post the keep/archive list on D14 **before** moving anything.
+  3. Then S00-P01 and the rest of S00-P04.
 
 ## The Trello board
 

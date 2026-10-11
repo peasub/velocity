@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-11:** Recorded your 5 new answers: regular cash account (D2), Telegram (D19), Fixed commissions (D8), the $300 test budget (D18) and $5–10 loss per trade (D17). As you asked, I set the test rules: $300 total, at most 2 positions of at most $150, planned loss at most $5 per trade, and a stop with a Telegram message at $50 total or $15 in a day losses. From now on we continue in the Velocity window in VS Code.
 - **2026-10-11:** Read your 13 comments and the Inbox idea. Recorded: US-only, free data only, no paper (live from the start, read-only first), FX practice, weekly login with notifications, the iMac policy, the old bot as a separate project, and D17 as approval in principle. The plan changed: the paper stage and Gate I are removed, and test dollars can start from March 22, 2027, after the edge, risk and order-matching gates. Open for you: D2 (TFSA or cash; I answered your question on the card), D8 (I now recommend Tiered), D18 (test-dollar cap), D19 (how to notify you). IBKR connection steps are on your Inbox card and in package S00-P09.
 - **2026-10-11:** Checked your BOT DATA folder in Drive. It holds 16 JSON reports for 11 stocks since Sep 26, plus a locked contract, schema and template. Velocity will use your contract as its research input, and SI2601's track record counts from Sep 26. I asked three small questions on card D13. My replies now also appear as comments on the cards (marked 🤖 Claude).
-- **2026-10-11:** Read your 4 comments. Recorded D11 (Drive authorized), D12 (no shadow: test with a few dollars first), D13 (Stock Bro JSON, to be checked in Drive), and answered D16 (yes, I can still access a private board). New decision D18: the test-dollar cap. The plan changed: the shadow stage is gone; a 2-week paper check (proposed) then a small-dollar live test from about April 5, 2027. Every session now posts its notes here and on the dashboard.
 
 ## Current sprint: S00 Environment discovery & project setup
 2026-10-12 → 2026-10-18 · IN PROGRESS · 2/9 done
@@ -28,10 +28,6 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 | ID | Decision | Decide by | Blocks |
 |---|---|---|---|
-| D2 | Account set-up: cash or margin, base currency, taxable or registered | 2026-11-08 | S03-P03 |
-| D19 | How should Velocity notify you? (weekly IBKR login, alerts) | 2026-11-08 | S13, S18 |
-| D8 | Commission plan: Fixed or Tiered | 2027-02-22 | S17 |
-| D18 | Test-dollar cap: how much money, per trade and in total? | 2027-03-01 | S16 |
 | D17 | Approve (or not) scaling beyond the test dollars, with written risk limits | 2027-06-13 | S20 |
 
 ## Sprints

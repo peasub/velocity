@@ -11,12 +11,9 @@
   "tests_status": "PASS locally 2026-10-11: resources 286, planning and hooks 25",
   "known_blockers": [],
   "decisions_due_soon": [
-    "D2 TFSA or cash account",
-    "D8 commission plan (Tiered recommended)",
-    "D19 notification channel by 2026-11-08",
-    "D18 test-dollar cap by 2027-03-01"
+    "None urgent; D17 scale-up size after the test results"
   ],
-  "next_action": "When the operator says IB Gateway runs read-only: run the read-only connection test (S00-P09). Otherwise start S02-P06 (framework inventory, list on D14) or S00-P01.",
+  "next_action": "In the new VS Code window: brief the operator from the start notes. If IB Gateway is running read-only, run the read-only connection test (S00-P09); otherwise S02-P06 framework inventory (post the list on D14 before moving anything).",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by GitHub Actions on every push; secrets set 2026-10-10)",
   "updated_at": "2026-10-11"

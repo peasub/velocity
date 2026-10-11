@@ -1120,7 +1120,7 @@
       "end": "2027-05-30",
       "detail": "epic",
       "status": "NOT STARTED",
-      "goal": "Real orders with a few test dollars under a hard cap the operator sets (D18), from the first IBKR order onward: no shadow and no paper stage (operator, D12, D4, D10). Proves the full order lifecycle and measures real fills and costs against the backtest.",
+      "goal": "Real orders with test dollars from the first IBKR order onward: no shadow and no paper stage (operator: D12, D4, D10). Rules (D18): $300 total, at most 2 positions of at most $150, planned loss at most $5 per trade, halt at $50 total or $15 in a day. Proves the full order lifecycle and measures real fills and costs against the backtest.",
       "packages": [
         "Hard dollar cap and kill switch in place before the first order",
         "Read-only connection checks pass first",
@@ -1288,7 +1288,7 @@
       "id": "D2",
       "title": "Account set-up: cash or margin, base currency, taxable or registered",
       "due": "2026-11-08",
-      "status": "IN PROGRESS",
+      "status": "DONE",
       "blocks": "S03-P03",
       "detail": "Cash account recommended for the first releases. Ask an accountant about the tax side (research 11 §7.6).",
       "notes": [
@@ -1301,8 +1301,19 @@
           "date": "2026-10-11",
           "from": "Claude",
           "text": "Mostly yes. IBKR Canada's TFSA allows US-listed stocks and USD/CAD conversion, but no margin, no short selling and no other FX trading. IBKR's API ban covers only Canadian-exchange products, and I found no TFSA-specific API rule; a one-line question to IBKR support would confirm it. Two tax cautions: frequent automated trading in a TFSA can be treated by CRA as a business (then taxable), and US dividends in a TFSA lose 15% to US withholding. Ask an accountant before choosing. Still open: TFSA or a regular cash account?"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "lets do regular cash account"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Recorded: a regular (non-registered) cash account. No margin, so Velocity can never spend money the account does not hold."
         }
-      ]
+      ],
+      "answer": "\"lets do regular cash account\" (operator, Trello comment, 2026-10-11)"
     },
     {
       "id": "D3",
@@ -1413,7 +1424,7 @@
       "id": "D8",
       "title": "Commission plan: Fixed or Tiered",
       "due": "2027-02-22",
-      "status": "IN PROGRESS",
+      "status": "DONE",
       "blocks": "S17",
       "detail": "Fixed is predictable (proposed for the pilot); Tiered is cheaper on small orders.",
       "notes": [
@@ -1426,8 +1437,19 @@
           "date": "2026-10-11",
           "from": "Claude",
           "text": "Correction to my own proposal: I suggested Fixed, but with small test orders Tiered is cheaper (minimum USD 0.35 instead of USD 1.00 per order). I now recommend Tiered. Reply 'tiered' or 'fixed'."
+        },
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "lets do fixed"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Recorded: Fixed. One number to keep in mind with a $300 budget: each buy and each sell costs at least $1, so a round trip costs at least $2, about 1.3% of a $150 position. Velocity counts this in every result. You can switch to Tiered any time in Client Portal."
         }
-      ]
+      ],
+      "answer": "\"lets do fixed\" (operator, Trello comment, 2026-10-11)"
     },
     {
       "id": "D9",
@@ -1624,6 +1646,16 @@
           "date": "2026-10-11",
           "from": "Claude",
           "text": "Recorded as approval in principle. Gate J still needs the numbers before any scale-up: how much to scale to, and the largest loss you accept. I will ask when the test-dollar results are in."
+        },
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "i can accept loss of $5-10 per trade as start"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Recorded, and used for the test rules on D18: $5 planned loss per trade to start. For scaling up later (Gate J), I will still ask how large to go once the test results are in."
         }
       ]
     },
@@ -1631,7 +1663,7 @@
       "id": "D18",
       "title": "Test-dollar cap: how much money, per trade and in total?",
       "due": "2027-03-01",
-      "status": "NOT STARTED",
+      "status": "DONE",
       "blocks": "S16",
       "detail": "You decided on no shadow stage; Velocity tests with a few real dollars first (D12). Set the hard cap: total dollars at risk, and the maximum per trade. Also say whether you want the free 2-week IBKR paper check first (proposed).",
       "notes": [
@@ -1639,19 +1671,43 @@
           "date": "2026-10-11",
           "from": "Claude",
           "text": "Proposed: the paper check first (free, catches order bugs), then test dollars from about April 5, 2027, after the edge, risk and reconciliation gates."
+        },
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "you decide on that but the test buget is only $300."
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Test-dollar rules (set by Claude, as you asked): 1) Total budget $300 in the cash account, never more and never borrowed. 2) At most 2 positions open, at most $150 each; fewer, larger orders keep the $1 commission small. 3) Planned loss per trade at most $5 to start (the stop distance times the shares, plus commissions), within your $5–10 (D17). A price gap can still make a loss bigger than planned. 4) Velocity stops opening new trades and messages you on Telegram if test losses reach $50 in total or $15 in one day. 5) Only US-listed stocks from the SI2601 list, long only, and every stop rests at IBKR."
         }
-      ]
+      ],
+      "answer": "\"you decide on that but the test buget is only $300.\" (operator, Trello comment, 2026-10-11); rules set by Claude as delegated: $300 total, at most 2 positions of at most $150, planned loss at most $5 per trade, halt at $50 total or $15 in a day"
     },
     {
       "id": "D19",
       "title": "How should Velocity notify you? (weekly IBKR login, alerts)",
       "due": "2026-11-08",
-      "status": "NOT STARTED",
+      "status": "DONE",
       "blocks": "S13, S18",
-      "detail": "All free options: Telegram (a bot message), the ntfy app (push notifications), or email. Proposed: Telegram, which is instant, free and works on any phone."
+      "detail": "All free options: Telegram (a bot message), the ntfy app (push notifications), or email. Proposed: Telegram, which is instant, free and works on any phone.",
+      "answer": "\"telegram works for me\" (operator, Trello comment, 2026-10-11)",
+      "notes": [
+        {
+          "date": "2026-10-11",
+          "from": "You",
+          "text": "telegram works for me"
+        },
+        {
+          "date": "2026-10-11",
+          "from": "Claude",
+          "text": "Telegram it is. Velocity will message you before each weekly IBKR login and when something needs you (Gateway down, kill switch). Setup comes with S13/S18: you create a Telegram bot with @BotFather in two minutes; I'll send the steps then."
+        }
+      ]
     }
   ],
-  "comments_read_through": "2026-10-11T03:58:08.658Z",
+  "comments_read_through": "2026-10-11T16:01:26.642Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -1664,6 +1720,10 @@
     {
       "date": "2026-10-11",
       "text": "Read your 13 comments and the Inbox idea. Recorded: US-only, free data only, no paper (live from the start, read-only first), FX practice, weekly login with notifications, the iMac policy, the old bot as a separate project, and D17 as approval in principle. The plan changed: the paper stage and Gate I are removed, and test dollars can start from March 22, 2027, after the edge, risk and order-matching gates. Open for you: D2 (TFSA or cash; I answered your question on the card), D8 (I now recommend Tiered), D18 (test-dollar cap), D19 (how to notify you). IBKR connection steps are on your Inbox card and in package S00-P09."
+    },
+    {
+      "date": "2026-10-11",
+      "text": "Recorded your 5 new answers: regular cash account (D2), Telegram (D19), Fixed commissions (D8), the $300 test budget (D18) and $5–10 loss per trade (D17). As you asked, I set the test rules: $300 total, at most 2 positions of at most $150, planned loss at most $5 per trade, and a stop with a Telegram message at $50 total or $15 in a day losses. From now on we continue in the Velocity window in VS Code."
     }
   ],
   "inbox_replies": [
