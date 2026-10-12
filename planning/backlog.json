@@ -1259,6 +1259,25 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Easier now: Double-click 'Velocity Dashboard' on your Desktop. A Terminal window opens and the dashboard appears in your browser; close the Terminal window to stop it."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "text": "Follow-up review: my 7 earlier points are closed. The Desktop launcher could stall on a hidden Streamlit 'Email:' prompt and failed silently without the Python setup; fixes required (docs/reviews/S04-P07_REVIEW_2026-10-12.md)."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "text": "Launcher fixed: no hidden prompt, opens on this Mac only, never changes the repo, and says plainly what to do if something is missing. 3 new tests."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": true,
+              "text": "Please pull, then double-click 'Velocity Dashboard' on your Desktop again. Does it open in your browser now?"
             }
           ]
         },
@@ -3631,7 +3650,7 @@
       "status": "NOT STARTED",
       "goal": "The V1 dashboard design rebuilt for stocks (research 12, resources/ui).",
       "packages": [
-        "Hero bar: mode, broker, account, market, data, SI2601, risk",
+        "Hero bar: mode, broker, account, market, data, SI2601, risk. The mode is read from the active mode file (S04-P08, S04-P10) as a plain string; a missing or ambiguous mode shows UNKNOWN in red, never DEV by default (S04-P07 review)",
         "Portfolio and positions",
         "Candidates and decision flow",
         "Orders and fills",
@@ -4676,6 +4695,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "New: a one-minute project report on the Dream Team card and the dashboard (sprints done, packages done, each member's activity, what is blocked). The team now holds a short blocker meeting every day, and Atlas checks that the board shows the truth."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "The dashboard launcher is fixed: it no longer stalls on a hidden prompt and tells you plainly if something is missing. Please double-click 'Velocity Dashboard' on your Desktop again and say if it opens."
     }
   ],
   "inbox_replies": [
@@ -5491,6 +5515,23 @@
         "by": "nova",
         "item": "S00-P11",
         "did": "Blocker meeting: S00-P01/P05 need a Claude session on the iMac (operator, next step: open one); S08-P08 + S05-P08 wait on the local Gateway/download (Kai, local run resumes); Quinn's S08-P02..P06 wait on S08-P08; Kai holds 4 packages in REVIEW, so Juno clears reviews before new builds (WIP limit)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "juno",
+        "item": "S04-P07",
+        "did": "Follow-up review: earlier 7 points closed; 2 launcher must-fixes; also caught red CI from S00-P11's ticked acceptance list."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S04-P07",
+        "did": "Fixed the dashboard launcher (no email prompt, 127.0.0.1 only, no git pull, plain error messages) with 3 tests; Risk line reworded."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "did": "Fixed red CI on main (board crashed on ticked acceptance entries, from my S00-P11 close); green again on 80f5e03."
       }
     ]
   }

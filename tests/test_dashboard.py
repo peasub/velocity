@@ -226,3 +226,52 @@ def test_pm_report_matches_the_dashboard_summary() -> None:
     assert r.activity == (("Kai", 2), ("Vera", 0))
     assert [i.id for i in r.blocked] == ["S01-P03"] and r.blocked[0].owner == "no owner yet"
     assert [i.id for i in r.waiting] == [w.id for w in p.waiting]
+
+
+# --------------------------------------------------------------------- Desktop launcher
+
+LAUNCHER = ROOT / "scripts" / "velocity_dashboard.command"
+
+
+def test_launcher_is_local_silent_and_read_only() -> None:
+    """The double-click launcher (S04-P07 follow-up review, must-fix 1 and should-fix 2-3)."""
+    import re
+    import shutil
+    import stat
+    import subprocess
+
+    text = LAUNCHER.read_text(encoding="utf-8")
+    assert LAUNCHER.stat().st_mode & stat.S_IXUSR
+    for flag in ("--server.showEmailPrompt false", "--server.address 127.0.0.1",
+                 "--browser.gatherUsageStats false"):
+        assert flag in text, flag
+    assert "0.0.0.0" not in text
+    code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    # A read-only double-click must not change the repo (a "git clone" hint in a message is fine).
+    assert not re.search(r"^\s*(exec\s+)?git\s", code, re.M), "launcher runs git"
+    assert not re.search(r"git\s+(pull|fetch|merge|checkout|reset|commit|push)", text)
+    bash = shutil.which("bash")
+    if bash:
+        assert subprocess.run([bash, "-n", str(LAUNCHER)], check=False).returncode == 0
+
+
+@pytest.mark.parametrize("make_repo", [False, True])
+def test_launcher_explains_a_missing_repo_or_venv(tmp_path: Path, make_repo: bool) -> None:
+    """Missing folder or .venv: a plain-English message and a fix, then it waits (must-fix 2)."""
+    import shutil
+    import subprocess
+
+    bash = shutil.which("bash")
+    if not bash:
+        pytest.skip("bash not available")
+    repo = tmp_path / "velocity"
+    if make_repo:
+        repo.mkdir()
+    env = {"PATH": os.environ.get("PATH", ""), "HOME": str(tmp_path), "VELOCITY_REPO": str(repo)}
+    out = subprocess.run([bash, str(LAUNCHER)], env=env, input="\n", capture_output=True,
+                         text=True, timeout=30, check=False)
+    assert out.returncode == 1
+    expected = ".venv" if make_repo else "folder is missing"
+    assert "cannot start" in out.stdout and expected in out.stdout and "To fix it:" in out.stdout
+    assert "Press Return" in out.stdout
+    assert not (tmp_path / ".streamlit").exists()

@@ -56,7 +56,7 @@ right = HeroPanel(
     sub=f"Waiting on you: {len(p.waiting)} · Built: data layer, SI2601 archive reader, backtest engine. "
         "No broker order code exists.",
     rows=((("Data", "layer built, not wired here"), ("SI2601", "archive reader built, not wired here"),
-           ("Risk", NOT_YET)),),
+           ("Risk", "test-dollar ceiling in code; risk engine not built yet")),),
 )
 render_html(hero_html(left, right, pills_html=pill("Mode UNKNOWN", "amber") + pill("Broker not checked", "grey")))
 
