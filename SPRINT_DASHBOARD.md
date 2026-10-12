@@ -20,7 +20,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 56 of 86 planned packages
-- **Activity** (finished steps in team.log): Nova 22 · Atlas 13 · Sage 3 · Quinn 5 · Rowan 13 · Kai 32 · Vera 14 · Juno 20 · Piper 4 · Finch 0
+- **Activity** (finished steps in team.log): Nova 22 · Atlas 13 · Sage 3 · Quinn 5 · Rowan 13 · Kai 33 · Vera 14 · Juno 20 · Piper 4 · Finch 0
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (3):** S04-P06 (asked 2026-10-12), S04-P07 (asked 2026-10-12), S08-P08 (asked 2026-10-12)
 
@@ -33,7 +33,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S05-P08: Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample). |
 | 📐 Rowan | Architect | 2026-10-12 · S04-P09: Applied Juno's S04-P09 review: M1 UNEXPLAINED_QTY + security block, M2 stop price rule P with escalation, M3 amend compare-and-set (AMEND_STALE, from_stop/from_quantity) with Juno's reproduction as a test; F4-F8 and nits 9-11, 13 closed, nit 12 planning parts to Atlas; broker fake tests 33 -> 39; back to REVIEW. |
-| 🔧 Kai | Senior developer | 2026-10-12 · S11-P07: Ledger head anchor, intent/approval/fill cross-checks, account and time guards, one-file layout, repair runbook. |
+| 🔧 Kai | Senior developer | 2026-10-12 · S08-P08: Broad universe complete: 5,493 US stocks; 20-year history loading. |
 | 🧪 Vera | Tester | 2026-10-12 · S11-P01: 11 seam tests (veto path, approvals only, stub never on an account, import and approval-builder AST checks); parity still to the cent. |
 | ✅ Juno | Reviewer | 2026-10-12 · S04-P09: Reviewed S04-P09: PASS WITH FIXES, 3 must-fix (unexplained quantity adopted/REDUCEd, no stop price sanity after corporate actions, stale amend re-send oversizes the stop: reproduced on the fake), 5 should-fix, 5 nits; status back to IN PROGRESS with 3 tasks. |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P06: Recorded 9 comments (keys hidden), saved two API keys to the Keychain, and stopped key-like text from reaching the board report. |

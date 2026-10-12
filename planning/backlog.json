@@ -2740,10 +2740,22 @@
           "where": "local",
           "goal": "A fair, rules-based universe for the edge studies, so results are not inflated by hand-picked survivors (S08-P01 finding).",
           "tasks": [
-            "List current NYSE, NASDAQ and AMEX common stocks from the Nasdaq symbol directory (free; ETFs and test issues out)",
-            "Resolve each to its IBKR contract on paper (read-only) and load up to 20 years of daily bars, paced",
-            "Apply the liquidity floor per day (price >= $5, 20-day dollar volume >= $5M; ADR-009), point in time",
-            "Coverage report; state the survivorship bias (S05-P08 measures it)"
+            {
+              "t": "List current NYSE, NASDAQ and AMEX common stocks from the Nasdaq symbol directory (free; ETFs and test issues out)",
+              "done": true
+            },
+            {
+              "t": "Resolve each to its IBKR contract on paper (read-only) and load up to 20 years of daily bars, paced",
+              "done": true
+            },
+            {
+              "t": "Apply the liquidity floor per day (price >= $5, 20-day dollar volume >= $5M; ADR-009), point in time",
+              "done": false
+            },
+            {
+              "t": "Coverage report; state the survivorship bias (S05-P08 measures it)",
+              "done": false
+            }
           ],
           "acceptance": [
             "At least 1,000 stocks with history in the local store, with a coverage report",
@@ -2775,6 +2787,13 @@
               "by": "kai",
               "needs_reply": true,
               "text": "Progress: 5,068 stocks found before the Gateway lost its IBKR connection again (about 18:05 UTC). Please log the Gateway in once more on the iMac and reply 'done'. The job then finishes the list and loads 20 years of prices by itself, picking up where it stopped."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "The Gateway is back: the list is complete, 5,493 US stocks (4,946 common, 364 ADRs, 183 REITs). The 20-year price download is running (about 10 stocks a minute, so done in some hours). A few names lack IBKR data permission and are skipped."
             }
           ]
         },
@@ -5715,6 +5734,12 @@
         "by": "nova",
         "item": "S04-P09",
         "did": "Rowan closed the 3 must-fix and should-fix 4-8; all suites pass on Python 3.12 (velocity 463, tests 67+16, resources 286); back in REVIEW for Juno. Flag for Atlas/Quinn: TRIM as market-on-open narrows OR-1 (PROPOSED)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S08-P08",
+        "did": "Broad universe complete: 5,493 US stocks; 20-year history loading."
       }
     ]
   }

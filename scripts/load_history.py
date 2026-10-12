@@ -70,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
                 batch = fetch(ib, contract, r["security_id"], args.years, cal, pacer)
             empty_streak = 0 if batch.bars else empty_streak + 1
             if empty_streak >= 3:  # three empty answers in a row look like pacing: back off for 10 minutes
-                print("  three empty answers in a row: pausing 10 minutes")
+                print("  three empty answers in a row: pausing 10 minutes", flush=True)
                 ib.sleep(600)
                 empty_streak = 0
             issues = check_bars(batch.bars, cal, expected_last)
@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
             first = batch.bars[0].session if batch.bars else None
             report.append({"security_id": r["security_id"], "bars": stored, "first": first, "last": batch.bars[-1].session if batch.bars else None,
                            "issues": ";".join(f"{k}={v}" for k, v in sorted(gates.items())) or "none", "sha256": batch.sha256[:16]})
-            print(f"{r['security_id']:14} {stored:5} bars  {first} -> {report[-1]['last']}  {report[-1]['issues']}")
+            print(f"{r['security_id']:14} {stored:5} bars  {first} -> {report[-1]['last']}  {report[-1]['issues']}", flush=True)
     finally:
         ib.disconnect()
         store.close()
