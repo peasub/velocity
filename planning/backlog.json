@@ -5064,6 +5064,11 @@
       "date": "2026-10-12",
       "by": "orion",
       "text": "Hello from Orion, the new CEO. The team is now 15 members in 7 departments, as on your 'Pouria Notes' card. Every day Ari checks that nobody is idle; every week I run a review (this week: clear the reviews, finish the stock history for the edge tests, then the trading rules). Minutes are in docs/team/."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "kai",
+      "text": "The 20-year price download had stopped: one stock's adjusted old prices were impossibly large ($62 trillion, after many reverse splits). Those bars are now skipped and counted, and the download is running again."
     }
   ],
   "inbox_replies": [

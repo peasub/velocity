@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** The 20-year price download had stopped: one stock's adjusted old prices were impossibly large ($62 trillion, after many reverse splits). Those bars are now skipped and counted, and the download is running again.
 - **2026-10-12:** Hello from Orion, the new CEO. The team is now 15 members in 7 departments, as on your 'Pouria Notes' card. Every day Ari checks that nobody is idle; every week I run a review (this week: clear the reviews, finish the stock history for the edge tests, then the trading rules). Minutes are in docs/team/.
 - **2026-10-12:** Your answers are in: no separate 'go' for the $300 test (the safety checks and the $300 cap still apply), and the dashboard is done. Your Agent Resources idea is now S00-P12 and starts now. The cloud team was paused by the usage limit from 21:40 to 23:00 UTC; it is running again.
-- **2026-10-12:** Rowan finished the research-report fixes from Juno's review: report names, ids and dates are now cross-checked, and two companies with the same ticker can't overwrite each other's research. All 16 of your real reports still pass. The 20-year stock history keeps loading in the background.
 
 ## Project manager's report
 

@@ -2,13 +2,13 @@
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S04 - Architecture (P01-P06 reviewed; P06 reopened; P07 fixed, waits on the operator's look; S04-P08 and P10 done; S04-P09 in REVIEW (round 2)); S05-P09 and S05-P10 done, S05-P11 done (S05-P12 small leftovers); S11-P02 ledger done (S11-P07 follow-ups); S06-P01 done (S06-P07 follow-ups); S08/S09 building",
-  "current_package": "S00-P12 Agent Resources department in REVIEW (local); S06-P07 in REVIEW; S08-P08 history load running (local, detached); the cloud cycle started 23:07 UTC works through the reviews",
+  "current_package": "S00-P12 Agent Resources department in REVIEW (local); S06-P07 in REVIEW; S08-P08 history load running again after the OUT_OF_RANGE fix (local, detached); the cloud cycle started 23:07 UTC is on S04-P06 (Rowan, ADR-012 with the operator's 'go' answer)",
   "next_package": "S06 SI2601 contract and archive (team); S13 IBKR items in local sessions",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
   "last_completed_package": "VEL-S00-P11 - PM report on the Dream Team card and dashboard, daily blocker meeting (team_queue.py blockers), Atlas board check; Juno pass with fixes, all fixed",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
-  "tests_status": "PASS 2026-10-12 local (Python 3.14): tests 611, resources 291",
+  "tests_status": "PASS 2026-10-12 local (Python 3.14): tests 622, resources 291",
   "known_blockers": [],
   "decisions_due_soon": [
     "Security: delete the Trello comment on S05-P06 holding the API keys"
