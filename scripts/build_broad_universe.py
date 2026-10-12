@@ -60,12 +60,26 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{len(names)} candidate common stocks from the Nasdaq symbol directory")
     if args.limit:
         names = names[:args.limit]
+    fields = ["symbol", "status", "security_id", "con_id", "type", "ibkr_name", "reason"]
+    done = set()
+    if args.out.exists():  # resume: every row is written as soon as it is found
+        done = {r["symbol"] for r in csv.DictReader(args.out.open())}
+        done |= {line.strip() for line in (args.out.with_suffix(".skipped")).open()} \
+            if args.out.with_suffix(".skipped").exists() else set()
+    names = [c for c in names if c["symbol"] not in done]
+    print(f"{len(names)} left to check ({len(done)} already done)")
     from ib_async import IB, Stock
     import ibkr_check
     ib = IB()
     ib.RequestTimeout = 20
     ib.connect(args.host, args.port, clientId=27, readonly=True, timeout=15)
     rows, dropped = [], {}
+    new_file = not args.out.exists()
+    out = args.out.open("a", newline="")
+    skipped = args.out.with_suffix(".skipped").open("a")
+    writer = csv.DictWriter(out, fieldnames=fields)
+    if new_file:
+        writer.writeheader()
     try:
         if {ibkr_check.account_kind(a) for a in ib.managedAccounts()} != {"paper"}:
             print("FAIL  not a paper account: stopping")
@@ -73,32 +87,36 @@ def main(argv: list[str] | None = None) -> int:
         for i, c in enumerate(names, 1):
             try:
                 details = ib.reqContractDetails(Stock(c["symbol"], "SMART", "USD"))
-            except Exception as exc:  # a timeout on one name never stops the run
+            except Exception as exc:  # a timeout on one name never stops the run; it is retried on resume
                 dropped["error"] = dropped.get("error", 0) + 1
                 print(f"  {c['symbol']}: {type(exc).__name__}")
                 continue
             us = [d for d in details if d.contract.currency == "USD" and d.contract.primaryExchange in
                   {"NYSE", "NASDAQ", "AMEX", "ARCA", "BATS"}]
+            reason = None
             if len(us) != 1:
-                key = "not found" if not us else "ambiguous"
-                dropped[key] = dropped.get(key, 0) + 1
+                reason = "not found" if not us else "ambiguous"
+            elif us[0].stockType not in KEEP_TYPES:
+                reason = us[0].stockType or "no type"
+            if reason:
+                dropped[reason] = dropped.get(reason, 0) + 1
+                skipped.write(c["symbol"] + "\n")
+                skipped.flush()
                 continue
             d = us[0]
-            if d.stockType not in KEEP_TYPES:
-                dropped[d.stockType or "no type"] = dropped.get(d.stockType or "no type", 0) + 1
-                continue
-            rows.append({"symbol": c["symbol"], "status": "US", "security_id": f"{d.contract.primaryExchange}:{c['symbol']}",
-                         "con_id": d.contract.conId, "type": d.stockType, "ibkr_name": d.longName,
-                         "reason": f"Nasdaq directory ({c['listed']}); IBKR {d.stockType}"})
+            row = {"symbol": c["symbol"], "status": "US", "security_id": f"{d.contract.primaryExchange}:{c['symbol']}",
+                   "con_id": d.contract.conId, "type": d.stockType, "ibkr_name": d.longName,
+                   "reason": f"Nasdaq directory ({c['listed']}); IBKR {d.stockType}"}
+            writer.writerow(row)
+            out.flush()
+            rows.append(row)
             if i % 250 == 0:
-                print(f"  {i}/{len(names)} checked, {len(rows)} kept")
+                print(f"  {i}/{len(names)} checked, {len(rows)} kept", flush=True)
     finally:
         ib.disconnect()
-    with args.out.open("w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=["symbol", "status", "security_id", "con_id", "type", "ibkr_name", "reason"])
-        w.writeheader()
-        w.writerows(rows)
-    print(f"kept {len(rows)}; dropped {dict(sorted(dropped.items()))}; wrote {args.out}")
+        out.close()
+        skipped.close()
+    print(f"kept {len(rows)} more; dropped {dict(sorted(dropped.items()))}; wrote {args.out}")
     return 0
 
 
