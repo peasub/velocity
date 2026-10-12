@@ -75,10 +75,14 @@
   - VH-01 to VH-04 pre-registrations and runs on the broad universe;
   - cloud cycles: Juno reviews S04-P04 to P07 and S06; Rowan does S04-P08; Kai does S05-P09.
 - **Waiting on you:**
-  - **S00-P08:** do you want the agents as real Trello members?
-  - **S05-P06:** may your email be the SEC contact? Will you make free FRED, Alpha Vantage and Tiingo keys?
-  - **S06-P03:** install Google Drive for desktop on the iMac?
+  - **S08-P08:** the paper IB Gateway on the iMac stopped answering. Log it in again; the stock download then restarts by itself (`scripts/broad_load_when_ready.sh`, running detached).
+  - **S05-P06:** save free FRED, Alpha Vantage and Tiingo keys in the Keychain (links and steps are on the card). The SEC part is done (S05-P07).
   - D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
+- **Also done (2026-10-12, later):**
+  - S06-P03: BOT DATA is archived from the synced Drive (MacBook Air) with hashes; all 16 runs pass the contract.
+  - S05-P07: SEC EDGAR fundamentals and events for the 23 names (ADR-011);
+  - S09-P01, P02, P03, P05 and P06: features with a generic leakage test;
+  - the cloud team reviewed S04-P01 to P03.
 
   Plan change (2026-10-12, D4): a 4-week paper stage (S17, Gate I) comes before the $300 test, so the real-money test moves from Mar 22 to Apr 19, 2027 (Gate H Jun 27, Gate J earliest Jul 5–11). D17 is approved and done (2026-10-12). The scale-up size and loss limit are set at Gate J after the test results. CI2601/C2601 (S06-P05/P06) is deferred: research side only, per the operator.
 
