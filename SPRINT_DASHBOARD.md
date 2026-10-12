@@ -13,9 +13,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
 
-- S00-P08 · Initialize Scrum files and the Trello board (asked 2026-10-12)
 - S05-P06 · More free data sources, plugins and skills (asked 2026-10-12)
-- S06-P03 · Mirror the BOT DATA archive (evidence clock running since 2026-09-26) (asked 2026-10-12)
 
 ## Dream Team
 
@@ -29,11 +27,11 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔧 Kai | Senior developer | 2026-10-12 · S09-P03: Built relative strength vs SPY and sector ETFs, with an IBKR-based sector map for the SI2601 names. |
 | 🧪 Vera | Tester | 2026-10-12 · S09-P06: Built the feature registry and the generic leakage test; every registered feature is now tested for look-ahead in CI. |
 | ✅ Juno | Reviewer | 2026-10-12 · S04-P03: Reviewed interfaces: pass with fixes; reproduced a time-zone look-ahead leak; 4 doc fixes; findings routed to S04-P08 and S05-P09. |
-| 📋 Piper | Board keeper | 2026-10-12 · S05-P01: Recorded your OK on the free-data caveat; card moved to Done. |
+| 📋 Piper | Board keeper | 2026-10-12 · S05-P06: Recorded your three answers (names on comments, SEC permission, Drive installed) and the new team asks; posted the key links. |
 | 📦 Finch | Code curator | no activity yet |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 7/9 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 7/10 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -46,6 +44,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S00-P07 Initialize the Velocity repo | DONE | AI dev |
 | S00-P08 Initialize Scrum files and the Trello board | DONE | AI dev + Operator |
 | S00-P09 Connect the IBKR account (read-only API) | DONE | Operator + AI dev |
+| S00-P10 Dream Team skills and plugins, per member | NOT STARTED | Sage (researcher) |
 
 ## Open decisions (soonest first)
 
@@ -56,7 +55,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 7/9 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 7/10 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | IN PROGRESS | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |

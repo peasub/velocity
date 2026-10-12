@@ -298,6 +298,18 @@
               "by": "nova",
               "needs_reply": true,
               "text": "Done: the Dream Team works every hour, comments under its own names, logs its activity on the 'Dream Team' card, and runs a daily loop (stand-up, skills, assignments). Real board members need one Trello account (email) per agent, which I can't create. Want them? Reply yes or no."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "no need to creat real real account use a name at the beginig of the comment or something in that thinking"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Done that way: every comment starts with the member's emoji and name."
             }
           ]
         },
@@ -374,6 +386,32 @@
               "date": "2026-10-12",
               "from": "You",
               "text": "done"
+            }
+          ]
+        },
+        {
+          "id": "S00-P10",
+          "title": "Dream Team skills and plugins, per member",
+          "status": "NOT STARTED",
+          "owner": "Sage (researcher)",
+          "estimate": "1 session",
+          "where": "local",
+          "goal": "Give each team member the skills and plugins its job needs (operator, Inbox, 2026-10-12).",
+          "tasks": [
+            "List per member what helps: e.g. Anthropic's financial-services equity-research skills for Sage and Quinn (S05-P06)",
+            "Install only official or reviewed plugins and skills; licence and safety check each (Juno)",
+            "Record each member's tools in its agent file and docs/TEAM.md",
+            "Make the same tools available to the cloud routine where it supports them"
+          ],
+          "acceptance": [
+            "Every member's agent file lists its skills and plugins",
+            "Nothing unreviewed installed; nothing in the trading path"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "- call them dream teeam - donalod each indivisual team memebr skills and plugins required for thier job - make sure they are looping - have them work like team and work on the Trello sheet like a real team and i like to see indivisual comments from each team mememver related to thier task -"
             }
           ]
         }
@@ -1299,14 +1337,25 @@
               "by": "sage",
               "needs_reply": true,
               "text": "Found 10 free data sources and 10 tools, each scored out of 10 (docs/research/FREE_DATA_AND_TOOLS_2026-10-12.md). Best: SEC EDGAR (company results as filed, earnings dates, delistings). Free IBKR news works on paper. Two asks: 1) SEC requires a contact email on every request: OK to use yours? 2) Will you make free keys for FRED, Alpha Vantage and Tiingo (5 min each; I store them in the Keychain)? Reply yes/no to each."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "yes you have full permission. i will do it give me the link and instructions"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "sage",
+              "needs_reply": true,
+              "text": "Thanks. SEC: your email is the contact, kept on this Mac only. Keys, 5 min each: 1) FRED: https://fredaccount.stlouisfed.org/apikeys (sign in, Request API Key). 2) Alpha Vantage: https://www.alphavantage.co/support/#api-key. 3) Tiingo: https://www.tiingo.com (sign up, then Account > API > Token). To save each one, open Terminal, paste: security add-generic-password -a velocity -s velocity-fred-key -w   then press Enter and paste the key when asked. Repeat with velocity-alphavantage-key and velocity-tiingo-key. Reply 'done' when saved."
             }
           ]
         },
         {
           "id": "S05-P07",
           "title": "SEC EDGAR loader: results as filed, earnings dates, delistings",
-          "status": "BLOCKED",
-          "blocked_reason": "Waiting on the operator: a contact email for SEC requests (asked on S05-P06).",
+          "status": "NOT STARTED",
           "owner": "Kai (senior developer)",
           "estimate": "1-2 sessions",
           "goal": "Point-in-time company data from the SEC, free: fundamentals as filed with their filing dates, earnings-release dates (8-K item 2.02), delisting notices (Form 25-NSE) and insider trades (Form 4).",
@@ -1324,6 +1373,16 @@
           ],
           "depends": [
             "S05-P06"
+          ],
+          "where": "local",
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Unblocked: you gave permission to use your email as the SEC contact (S05-P06). It stays in a local file on this Mac, never in the repo."
+            }
           ]
         },
         {
@@ -1484,7 +1543,7 @@
           "id": "S06-P03",
           "title": "Mirror the BOT DATA archive (evidence clock running since 2026-09-26)",
           "status": "NOT STARTED",
-          "owner": "Kai (senior developer) + Operator",
+          "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Every SI2601 JSON copied into Velocity's archive with a hash on arrival; this is SI2601's track record.",
           "tasks": [
@@ -1507,6 +1566,18 @@
               "by": "atlas",
               "needs_reply": true,
               "text": "To copy BOT DATA files exactly (with a hash on arrival), Velocity needs them on disk; the Drive connector only hands over text. Can you install Google Drive for desktop (free) on the iMac and sync the 'Stock Bro Research Reports' folder? Reply yes or no."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "of course bro, installing on may macbook air now"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Thanks: Drive is synced on the MacBook Air and all 16 BOT DATA files are there. Kai now copies them into Velocity's archive with a hash each."
             }
           ]
         },
@@ -3147,7 +3218,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-12T04:31:45.854Z",
+  "comments_read_through": "2026-10-12T07:04:43.954Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -3359,6 +3430,12 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Done. The Dream Team: Nova (scrum master), Atlas (project manager), Sage (researcher), Quinn (quant), Rowan (architect), Kai (senior developer), Vera (tester), Juno (reviewer), Piper (board keeper) and Finch (code curator). They work every hour; the 'Dream Team' card shows who is doing what. You can archive this card."
+    },
+    {
+      "card": "IH34dDLq",
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Got it. The Dream Team loops every hour (cloud) and here while this Mac's session is open; each member comments on its own cards by name. Skills and plugins per member: package S00-P10, starting now."
     }
   ],
   "team": {
@@ -3704,6 +3781,12 @@
         "by": "nova",
         "item": "S04-P03",
         "did": "Closed the review; routed design fixes to Rowan (S04-P08) and the time-zone fix to Kai (S05-P09)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "piper",
+        "item": "S05-P06",
+        "did": "Recorded your three answers (names on comments, SEC permission, Drive installed) and the new team asks; posted the key links."
       }
     ]
   }
