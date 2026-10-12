@@ -37,7 +37,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import trello_sync as ts  # noqa: E402
 
-CLAIM_HOURS = 2
+CLAIM_HOURS = 1.5  # a cycle that hit the usage limit stops blocking after 90 minutes (2026-10-12 lesson)
 READY = ("IN PROGRESS", "NOT STARTED", "REVIEW")
 LOW_WATER = 3  # fewer ready cloud packages than this: the project manager plans the next sprint
 

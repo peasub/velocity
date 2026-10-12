@@ -1220,6 +1220,15 @@
           ],
           "acceptance": [
             "Findings 1-6 of the S04-P01 review and 1-5, 7-8 of the S04-P03 review closed, checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "The 11:40 cloud cycle hit the account's 5-hour usage limit mid-way and its draft was lost. The next cloud cycle redoes it; from now on work in progress is pushed after every step so nothing is lost again."
+            }
           ]
         },
         {
@@ -4390,6 +4399,12 @@
         "by": "atlas",
         "item": "S12",
         "did": "Added the config loader and the settled-cash rule to the S12 build list."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S04-P08",
+        "did": "Found a cloud cycle lost to the usage limit; claims now expire after 90 minutes and work in progress is pushed to a wip branch after each step."
       }
     ]
   }

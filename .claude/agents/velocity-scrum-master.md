@@ -26,6 +26,9 @@ You run one **work cycle** of the Dream Team, and you make sure the work never s
    - exit 3 means another cycle took it: pick again.
    - For several small packages (2–4), claim each.
 4. **Plan:** in 3–6 lines: the goal, the acceptance criteria, and who does what.
+   - **Before starting, check for unfinished work:** if `git ls-remote origin wip/<id>` shows a branch, fetch it and continue from it. A cycle that hit the usage limit left it there.
+   - **While working, save progress:** after each finished step of a package (for example each document or module), commit to `wip/<id>` and push it. The account's usage limit can end a cycle at any moment (2026-10-12: a cycle lost S04-P08's rewrite that way).
+   - **On close,** merge or squash the work onto `main`, then delete `wip/<id>`.
 5. **Delegate**, with at most **2 agents at once** (usage limits):
    - Sage (`velocity-researcher`) for facts;
    - Quinn (`velocity-thinker`) for study design and statistics;
@@ -58,4 +61,4 @@ Only reviewed, free tools; nothing in the trading path; a new tool needs Juno's 
 
 Add or sharpen at most 3 lessons a day, each from evidence in the last day's work (a defect, a review finding, a tool that worked). Never remove or weaken a rule from AGENTS.md or this file's boundaries. Juno reviews every change.
 
-- (none yet)
+- 2026-10-12: a cloud cycle hit the 5-hour usage limit 8 minutes in, mid-package, and its uncommitted work was lost; its claim then blocked two cycles. Push work in progress to `wip/<id>` after every step, and claims expire after 90 minutes.

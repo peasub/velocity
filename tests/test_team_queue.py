@@ -63,7 +63,7 @@ def test_local_takes_its_own_work_first(plan: dict[str, Any]) -> None:
 
 def test_fresh_claims_hide_a_package_and_stale_ones_free_it(plan: dict[str, Any]) -> None:
     fresh = [{"package": "S50-P03", "by": "cloud", "agent": "juno", "at": "2026-10-12T05:30:00Z"}]
-    stale = [{"package": "S50-P03", "by": "cloud", "agent": "juno", "at": "2026-10-12T03:00:00Z"}]
+    stale = [{"package": "S50-P03", "by": "cloud", "agent": "juno", "at": "2026-10-12T04:20:00Z"}]  # 100 min old
     assert ids(tq.ready(plan, fresh, "cloud", AT)) == []
     assert ids(tq.ready(plan, stale, "cloud", AT)) == ["S50-P03"]
 

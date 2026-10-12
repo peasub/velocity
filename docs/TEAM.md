@@ -34,6 +34,9 @@ At most **2 agents at once** (AGENTS.md: usage limits).
   - `status` lists who is working on what, what is ready, and whether the daily loop is due;
   - `next` gives the next ready package;
   - `claim --push` takes it, so two cycles never build the same package (`planning/claims/<id>.json`).
+- **Usage limits:** a cycle can stop mid-package when the account's 5-hour usage limit is reached.
+  - Its claim expires after 90 minutes.
+  - Work in progress is pushed to `wip/<id>` after each step, so the next cycle continues it instead of starting over.
 - **Atlas keeps it full:** at least 3 packages ready, each with an owner. When fewer are ready, the queue says PLAN NEEDED and Atlas splits the next sprint into packages.
 
 ## One cycle

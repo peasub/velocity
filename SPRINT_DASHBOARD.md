@@ -24,7 +24,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-12 · Cloud cycle: S05-P09 closed after Juno's review; S04-P07 fixed and waits on the operator's look; S05-P10 planned. |
+| 🧭 Nova | Scrum master | 2026-10-12 · S04-P08: Found a cloud cycle lost to the usage limit; claims now expire after 90 minutes and work in progress is pushed to a wip branch after each step. |
 | 📅 Atlas | Project manager | 2026-10-12 · S12: Added the config loader and the settled-cash rule to the S12 build list. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S08-P02: Pre-registered VH-01 to VH-04 (trend, exits, entry level, market filter) with pass and kill bars, before any data. |
