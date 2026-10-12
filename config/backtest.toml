@@ -1,0 +1,21 @@
+# BACKTEST settings (ADR-002, docs/CONFIG_SCHEMA.md). Backtests; settings here never reach an account.
+# Unknown or missing keys refuse to start. Account numbers never go here (machine-local settings only).
+
+[environment]
+mode = "BACKTEST"
+data_dir = "~/velocity-data"
+
+[portfolio]
+max_positions = 8
+
+[risk]
+total_capital_usd = "100000"
+max_position_usd = "10000"
+max_position_pct = "0.10"
+planned_loss_per_trade_usd = "500"
+daily_halt_usd = "2000"
+total_halt_usd = "10000"
+
+[persistence]
+ledger_path = "~/velocity-data/ledger/backtest"
+journal_path = "~/velocity-data/journal/backtest"

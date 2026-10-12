@@ -1,0 +1,29 @@
+# PAPER settings (ADR-002, docs/CONFIG_SCHEMA.md). IBKR paper account (D4: paper first). Risk numbers inside requirements §7 (owner RISK).
+# Unknown or missing keys refuse to start. Account numbers never go here (machine-local settings only).
+
+[environment]
+mode = "PAPER"
+data_dir = "~/velocity-data"
+
+[broker]
+host = "10.0.0.238"
+port = 4002
+client_id = 21
+
+[notify]
+telegram = true
+
+[portfolio]
+max_positions = 8
+
+[risk]
+total_capital_usd = "300000"
+max_position_usd = "30000"
+max_position_pct = "0.10"
+planned_loss_per_trade_usd = "1500"
+daily_halt_usd = "6000"
+total_halt_usd = "30000"
+
+[persistence]
+ledger_path = "~/velocity-data/ledger/paper"
+journal_path = "~/velocity-data/journal/paper"

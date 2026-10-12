@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Atlas planned the risk engine (S12, 7 packages) and Kai built its first part: settings that stop the bot on any mistake instead of loosening a limit, with your $300 test limits locked in code. Paper trading will also need the Telegram keys later (for halt alerts).
 - **2026-10-12:** Settings and secrets design is done (S04-P10): your live account number stays only on your Mac, risk settings can only be loaded by the risk engine, and logs hide account numbers and tokens without breaking record hashes. No decision needed beyond the open D18 question.
 - **2026-10-12:** The order-path design is settled on paper (S04-P08): one explicit mode, checks before every order, only risk can approve an order, protective stops are never cancelled by a halt. Juno reviewed it; fixes are in. No code changed and nothing needs you.
-- **2026-10-12:** Kai closed the last data gaps Juno found (time zones in studies, the split warning now printed on every study result, safer company matching). Juno checked it. Study rules are unchanged.
 
 ## Waiting on you
 
@@ -29,8 +29,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S08-P02: Recorded the VH_COMMON.md hash trail on VH-01 to VH-04; result headers now print the registration hashes. |
 | 📐 Rowan | Architect | 2026-10-12 · S04-P10: Applied Juno's doc fixes M1, M2, M4 and S1, S3, S4, S7, S8 in ADR-002, CONFIG_SCHEMA, ARCHITECTURE and DATA_CONTRACTS. |
-| 🔧 Kai | Senior developer | 2026-10-12 · S04-P10: Rewrote redact (hashes survive, more account/token shapes), stricter knob test, mirror_botdata tests; 550 tests pass. |
-| 🧪 Vera | Tester | 2026-10-12 · S05-P07: 3 SEC tests on recorded responses: contact header, back-off, acceptance-time known_at, restatements invisible before filing. |
+| 🔧 Kai | Senior developer | 2026-10-12 · S12-P01: Built the config loader: closed schema, mode agreement, D18 ceiling in velocity.risk, receipts with hashes. |
+| 🧪 Vera | Tester | 2026-10-12 · S12-P01: 22 refuse-to-start tests: typos, missing keys, D18 +$0.01, mode matrix, account numbers in files, secrets, receipts. |
 | ✅ Juno | Reviewer | 2026-10-12 · S04-P10: Reviewed config and secrets fixes: PASS WITH FIXES, 4 must-fixes (allow-list, risk-only loading, redact erasing hashes, read_only flag). |
 | 📋 Piper | Board keeper | 2026-10-12 · S08-P02: Recorded the VH_COMMON.md hash chain on S08-P02 to P05; reworded the S04-P02 backup tick; ADR-009 mapping task added to S13. |
 | 📦 Finch | Code curator | no activity yet |
@@ -72,7 +72,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | NOT STARTED | epic |
-| S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | NOT STARTED | 0/7 done |
+| S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 0/7 done |
 | S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | NOT STARTED | epic |
 | S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | NOT STARTED | epic |
 | S15 Operator dashboard | 2027-03-15 → 2027-03-28 | 5 Prove it runs safely | NOT STARTED | epic |

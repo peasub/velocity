@@ -2878,20 +2878,44 @@
         {
           "id": "S12-P01",
           "title": "Config loader (velocity.config) per ADR-002",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Settings that fail closed: a closed schema, owner classes, five mode files that must agree, a config_loaded receipt.",
           "tasks": [
-            "Typed, frozen settings from config/<mode>.toml plus ~/velocity-data/settings.toml; nothing else (docs/CONFIG_SCHEMA.md)",
-            "Unknown, missing, mistyped or out-of-range keys refuse to start, naming the key; no defaults for mode, account, broker or risk keys",
-            "Mode agreement: file mode, command line, --live flag; the port, account kind and allow-list are checked by risk after connect",
-            "config_hash of the effective settings plus the git commit; config_loaded and config_changed records",
-            "Named tests (S04-P10 review S5): D18 +$0.01 refuses, the mode-disagreement matrix, an account-shaped value in a committed file, a missing safety secret blocks entries, captured logs hold no account or token"
+            {
+              "t": "Typed, frozen settings from config/<mode>.toml plus ~/velocity-data/settings.toml; nothing else (docs/CONFIG_SCHEMA.md)",
+              "done": true
+            },
+            {
+              "t": "Unknown, missing, mistyped or out-of-range keys refuse to start, naming the key; no defaults for mode, account, broker or risk keys",
+              "done": true
+            },
+            {
+              "t": "Mode agreement: file mode, command line, --live flag; the port, account kind and allow-list are checked by risk after connect",
+              "done": true
+            },
+            {
+              "t": "config_hash of the effective settings plus the git commit; config_loaded and config_changed records",
+              "done": true
+            },
+            {
+              "t": "Named tests (S04-P10 review S5): D18 +$0.01 refuses, the mode-disagreement matrix, an account-shaped value in a committed file, a missing safety secret blocks entries, captured logs hold no account or token",
+              "done": true
+            }
           ],
           "acceptance": [
             "Every refuse-to-start case has a test",
             "CI checks OPERATOR values against the recorded answers"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built velocity/config: five mode files (config/*.toml) that must agree with the start command; any unknown, missing or wrong setting stops the bot and names it; the $300 test limits live in code and can only be tightened; paper blocks new trades until the Telegram and Flex keys exist. 22 tests. One design point for Juno: in the live test one position may be up to 50% of equity, because your $150 of $300 is half; the $150 cap still binds."
+            }
           ]
         },
         {
@@ -4057,6 +4081,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Settings and secrets design is done (S04-P10): your live account number stays only on your Mac, risk settings can only be loaded by the risk engine, and logs hide account numbers and tokens without breaking record hashes. No decision needed beyond the open D18 question."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Atlas planned the risk engine (S12, 7 packages) and Kai built its first part: settings that stop the bot on any mistake instead of loosening a limit, with your $300 test limits locked in code. Paper trading will also need the Telegram keys later (for halt alerts)."
     }
   ],
   "inbox_replies": [
@@ -4717,6 +4746,18 @@
         "by": "atlas",
         "item": "S12",
         "did": "Split sprint S12 (independent risk) into 7 packages with owners and order: config loader, risk core, sizing, limits, halts, guards, mandatory tests."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S12-P01",
+        "did": "Built the config loader: closed schema, mode agreement, D18 ceiling in velocity.risk, receipts with hashes."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "vera",
+        "item": "S12-P01",
+        "did": "22 refuse-to-start tests: typos, missing keys, D18 +$0.01, mode matrix, account numbers in files, secrets, receipts."
       }
     ]
   }

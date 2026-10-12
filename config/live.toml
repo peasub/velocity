@@ -1,0 +1,29 @@
+# LIVE settings (ADR-002, docs/CONFIG_SCHEMA.md). Real money: the $300 test (D18). Every value here is OPERATOR-owned and at or under the D18 ceiling in code.
+# Unknown or missing keys refuse to start. Account numbers never go here (machine-local settings only).
+
+[environment]
+mode = "LIVE"
+data_dir = "~/velocity-data"
+
+[broker]
+host = "127.0.0.1"
+port = 4001
+client_id = 31
+
+[notify]
+telegram = true
+
+[portfolio]
+max_positions = 2
+
+[risk]
+total_capital_usd = "300"
+max_position_usd = "150"
+max_position_pct = "0.50"
+planned_loss_per_trade_usd = "5"
+daily_halt_usd = "15"
+total_halt_usd = "50"
+
+[persistence]
+ledger_path = "~/velocity-data/ledger/live"
+journal_path = "~/velocity-data/journal/live"

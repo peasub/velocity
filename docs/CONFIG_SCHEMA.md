@@ -25,7 +25,7 @@
 | research | stale_days | days | 1–60 | RESEARCH | `config/knobs.toml` | all | no |
 | strategy | (rules locked in S10) | — | — | RESEARCH | none until a study passes | all | no |
 | portfolio | max_positions | integer | 1–20; ≤ 2 in LIVE and LIVE_READ_ONLY (D18) | RISK / OPERATOR in LIVE | none | all | yes |
-| risk | max_position_pct | fraction | > 0 and ≤ 0.10 | RISK / OPERATOR in LIVE | none | all | yes |
+| risk | max_position_pct | fraction | > 0 and ≤ 0.10; in LIVE and LIVE_READ_ONLY ≤ 0.50, because D18 allows $150 of $300 and the $150 ceiling still binds (S12-P01, PROPOSED for Juno's check) | RISK / OPERATOR in LIVE | none | all | yes |
 | risk | max_position_usd | USD | > 0; ≤ `total_capital_usd`; LIVE ≤ $150 (D18) | RISK / OPERATOR in LIVE | none | all | yes |
 | risk | planned_loss_per_trade_usd | USD | > 0; ≤ `max_position_usd`; LIVE ≤ $5 | OPERATOR | none | all | yes |
 | risk | daily_halt_usd, total_halt_usd | USD | > 0; `daily_halt_usd` ≤ `total_halt_usd`; LIVE ≤ $15 and ≤ $50 | OPERATOR | none | all | yes |
