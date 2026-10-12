@@ -2014,16 +2014,31 @@
         {
           "id": "S09-P02",
           "title": "Volatility and ATR features",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Volatility measures for stops, sizing and filters: ATR(14), realised volatility, gap size.",
           "tasks": [
-            "ATR(14) (simple and Wilder), 20/60-day realised volatility, overnight gap size",
-            "Reuse resources/indicators where it already matches (resources/README.md)"
+            {
+              "t": "ATR(14) (simple and Wilder), 20/60-day realised volatility, overnight gap size",
+              "done": true
+            },
+            {
+              "t": "Reuse resources/indicators where it already matches (resources/README.md)",
+              "done": true
+            }
           ],
           "acceptance": [
             "Feature tests pass against hand-computed values and resources/indicators"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built velocity/features/volatility.py (vol.v1): ATR(14) Wilder and simple (reusing the tested resources code), 20/60-day volatility, overnight gap. Only closed sessions are used; missing history gives 'none', never zero. 3 tests."
+            }
           ]
         },
         {
@@ -3442,6 +3457,12 @@
         "by": "atlas",
         "item": "S09",
         "did": "Split sprint S09 (feature engine) into six packages with owners; S08-P07 now waits for the four studies."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S09-P02",
+        "did": "Built the volatility features (ATR, realised volatility, gaps) on the point-in-time view."
       }
     ]
   }
