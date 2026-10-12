@@ -3581,6 +3581,15 @@
           ],
           "depends": [
             "S11-P01"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "remy",
+              "needs_reply": false,
+              "text": "Evidence for this policy (S11-P08 review, finding 1): small SI2601 names opened 10%+ lower on 13.5% of earnings sessions against 0.5% of other days. Until this study decides, the safe default is no entry before earnings and no holding through it. Please run this before S11-P03's rules trade in paper."
+            }
           ]
         },
         {
@@ -3655,22 +3664,22 @@
         {
           "id": "S11-P08",
           "title": "Senior trader's review of the fill rules and the decision seam",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Remy (senior trader)",
           "estimate": "1 session",
           "goal": "Before the Orchestrator's rules are written (S11-P03 to P06), a trading-desk view checks that the engine's fills, costs and order legs match how US small caps really trade.",
           "tasks": [
             {
               "t": "Review velocity/engine/fills.py, costs.py and the Proposal and Leg types against real trading: gaps, spreads, thin names, LULD halts, opening auctions, GTC stops, OCA brackets",
-              "done": false
+              "done": true
             },
             {
               "t": "Each gap becomes a fix (Rowan or Kai) or a hypothesis to pre-register (Quinn)",
-              "done": false
+              "done": true
             },
             {
               "t": "A one-page entry, stop and exit playbook draft for S11-P03, marked PROPOSED",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -3685,6 +3694,13 @@
               "by": "ari",
               "needs_reply": false,
               "text": "First job for Remy, our new senior trader. Reviews only: Remy never places an order."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "remy",
+              "needs_reply": false,
+              "text": "Trader's review done (docs/reviews/S11-P08_TRADER_REVIEW_2026-10-12.md). The backtest's fill rules are cautious. Two risks matter for the $300 test. First, on earnings days the small names opened 10%+ lower 13% of the time, and one such gap costs more than the $15 daily limit. Second, the $1 minimum commission eats about half of a $5 planned loss. Six findings, each with an owner, plus a draft playbook. Juno checks next."
             }
           ]
         }
@@ -3824,6 +3840,15 @@
           ],
           "depends": [
             "S12-P02"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "remy",
+              "needs_reply": false,
+              "text": "From the S11-P08 review (finding 2): at $150 a trade, IBKR's $1 minimum commission makes the round trip about 46% of the $5 planned loss. Sizing should refuse trades whose costs are too large a share of their planned loss (a PROPOSED setting)."
+            }
           ]
         },
         {
@@ -5125,6 +5150,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Finch checked the old bot's safety code for anything worth reusing. Nothing to copy, but three lessons are now in the plan for Velocity's loss limits: count losses after fees, stop new trades if a result is unknown, and use the stock market's day for the daily limit."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Remy, the new senior trader, reviewed how the backtest fills trades. It is cautious, but two risks matter for the $300 test: earnings-day price drops (in the smaller stocks, one in seven opens 10% or more lower) and IBKR's $1 minimum fee on small trades. Both are now in the plan. Every team member has now done real work."
     }
   ],
   "inbox_replies": [
@@ -6198,6 +6228,18 @@
         "by": "nova",
         "item": "S12-P08",
         "did": "Definition of Done checked (research package: note with sources and labels, tasks routed); review moves to the cloud (Juno)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "remy",
+        "item": "S11-P08",
+        "did": "First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S11-P08",
+        "did": "Definition of Done checked: review note with evidence labels and a reproducible method; findings routed (S11-P05, S12-P03, S11-P03); Juno checks next (cloud)."
       }
     ],
     "last_weekly": "2026-W42"

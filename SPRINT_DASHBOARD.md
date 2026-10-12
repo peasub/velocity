@@ -5,14 +5,14 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Remy, the new senior trader, reviewed how the backtest fills trades. It is cautious, but two risks matter for the $300 test: earnings-day price drops (in the smaller stocks, one in seven opens 10% or more lower) and IBKR's $1 minimum fee on small trades. Both are now in the plan. Every team member has now done real work.
 - **2026-10-12:** Finch checked the old bot's safety code for anything worth reusing. Nothing to copy, but three lessons are now in the plan for Velocity's loss limits: count losses after fees, stop new trades if a result is unknown, and use the stock market's day for the daily limit.
 - **2026-10-12:** Ellis, the new financial analyst, checked your 11 research reports against official SEC filings: the numbers agree, and the four gaps are all explained in the reports (newer events such as a buyback tender and an acquisition). One small formatting bug: CODX's report prints a dollar amount as a very long number.
-- **2026-10-12:** The 20-year price download had stopped: one stock's adjusted old prices were impossibly large ($62 trillion, after many reverse splits). Those bars are now skipped and counted, and the download is running again.
 
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 57 of 90 planned packages
-- **Activity** (finished steps in team.log): Nova 26 · Atlas 18 · Sage 3 · Quinn 5 · Rowan 14 · Kai 34 · Vera 14 · Juno 20 · Piper 5 · Finch 1 · Orion 1 · Iris 1 · Ari 2 · Ellis 1 · Remy 0
+- **Activity** (finished steps in team.log): Nova 27 · Atlas 18 · Sage 3 · Quinn 5 · Rowan 14 · Kai 34 · Vera 14 · Juno 20 · Piper 5 · Finch 1 · Orion 1 · Iris 1 · Ari 2 · Ellis 1 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -20,7 +20,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-12 · S12-P08: Definition of Done checked (research package: note with sources and labels, tasks routed); review moves to the cloud (Juno). |
+| 🧭 Nova | Scrum master | 2026-10-12 · S11-P08: Definition of Done checked: review note with evidence labels and a reproducible method; findings routed (S11-P05, S12-P03, S11-P03); Juno checks next (cloud). |
 | 📅 Atlas | Project manager | 2026-10-12 · S12-P05: Added 3 tasks from Finch's scout: net-of-fees halts, unknown P&L blocks entries, exchange-session day with no in-day recovery. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S05-P08: Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample). |
@@ -34,7 +34,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 📝 Iris | Secretary | 2026-10-12 · S00-P12: Minutes of the 2026-W42 weekly review: docs/team/WEEKLY_2026-W42.md (priorities, keep/change, training, 9 action items with owners). |
 | 🤝 Ari | Agent Resources | 2026-10-12 · S00-P12: First activation check: idle Finch (never active) and the 5 new members. Jobs: Finch S12-P08, Ellis S06-P08, Remy S11-P08 (packages from Atlas); Orion, Iris and Ari run the weekly review now. |
 | 💹 Ellis | Financial analyst | 2026-10-12 · S06-P08: First job: 11 active runs vs SEC filings, point in time (velocity/research/report_check.py, scripts/check_report_numbers.py, 6 tests). Same-date figures agree within 1%; 4 flags all explained in the reports' own text; 2 non-SEC filers; financing filings per company; 2 hypotheses proposed to Quinn. |
-| 🎯 Remy | Senior trader | no activity yet |
+| 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 
 ## Current sprint: S00 Environment discovery & project setup
 2026-10-12 → 2026-10-18 · IN PROGRESS · 9/12 done
