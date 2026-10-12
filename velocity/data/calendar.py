@@ -55,6 +55,8 @@ class MarketCalendar:
 
     def last_closed_session(self, now: dt.datetime) -> dt.date:
         """The newest session whose close is at or before `now` (UTC): the newest bar a decision may use."""
+        from velocity.data.bars import as_utc
+        now = as_utc(now, "now")
         d = now.astimezone(dt.timezone.utc).date() + dt.timedelta(days=1)
         while not (self.is_session(d) and self.close_utc(d) <= now):
             d -= dt.timedelta(days=1)

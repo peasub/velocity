@@ -19,8 +19,9 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
-from typing import Callable, Mapping, Protocol
+from typing import Callable, Iterable, Mapping, Protocol
 
+from velocity.data.bars import as_utc
 from velocity.research import botdata as bd
 
 ARRIVALS = "arrivals.json"
@@ -59,6 +60,7 @@ class Candidate:
     ticker: str
     isin: str | None  # normalized and checksum-valid (botdata.normalize_isin), else None
     company_key: str  # ISIN, or "TICKER:<ticker>" when the report gives no valid one
+    security_id: str | None  # the resolved US listing, or None when it could not be confirmed (never guessed)
     company_name: str | None
     exchange: str | None
     generated_at: dt.datetime
@@ -97,11 +99,13 @@ class ResearchProvider(Protocol):
 class FileResearchProvider:
     def __init__(self, folder: Path, *, clock: Callable[[], dt.datetime] = utc_now,
                  stale_days: int = bd.STALE_DAYS, operator_selected: bool = True,
-                 published: Mapping[str, dt.datetime] | None = None) -> None:
+                 published: Mapping[str, dt.datetime] | None = None,
+                 securities: Mapping[str, str] | None = None) -> None:
         """``published`` (file name -> Drive creation time, S06-P04) replays the past: a file counts from the
         moment it reached Drive instead of the moment this provider first saw it."""
         self.folder = Path(folder)
         self.published = dict(published or {})
+        self.securities = dict(securities or {})  # company_key -> security_id (securities_from_universe)
         self.clock = clock
         self.stale_days = stale_days
         self.operator_selected = operator_selected
@@ -133,6 +137,7 @@ class FileResearchProvider:
 
     def candidates(self, as_of: dt.datetime) -> list[Candidate]:
         """Active, valid, fresh runs that Velocity knew at ``as_of``, newest first."""
+        as_of = as_utc(as_of, "as_of")
         reports = self.scan()
         known = [r for r in reports if r.known_at is not None and r.known_at <= as_of
                  and (r.generated_at is None or r.generated_at <= as_of)]
@@ -147,7 +152,8 @@ class FileResearchProvider:
         assert report.generated_at is not None and report.known_at is not None  # a valid report has both
         return Candidate(
             run_id=report.run_id, framework=report.framework, engine_key=report.engine_key, ticker=report.ticker,
-            isin=bd.normalize_isin(inst.get("isin")), company_key=report.company_key, company_name=inst.get("company_name"),
+            isin=bd.normalize_isin(inst.get("isin")), company_key=report.company_key,
+            security_id=self.securities.get(report.company_key), company_name=inst.get("company_name"),
             exchange=inst.get("exchange"),
             generated_at=report.generated_at, known_at=report.known_at, status=report.status,
             provisional=report.provisional, operator_selected=self.operator_selected,
@@ -174,3 +180,17 @@ class FileResearchProvider:
         with path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(entry, sort_keys=True) + "\n")
         return ReportRequest(symbol, reason, now, repeated=False)
+
+
+def securities_from_universe(rows: Iterable[Mapping[str, str]], reports: Iterable[bd.Report]) -> dict[str, str]:
+    """company_key -> security_id: a report's ticker is looked up in the universe file and kept only when the
+    company names agree (ADR-009). "TLX" maps Telix's runs to NASDAQ:TLX and leaves Talanx's unmapped."""
+    from velocity.data.universe import _same_name
+    by_symbol = {r["symbol"]: r for r in rows if r.get("status") == "US"}
+    out: dict[str, str] = {}
+    for report in reports:
+        row = by_symbol.get(report.ticker)
+        name = (report.data.get("instrument") or {}).get("company_name") or ""
+        if row and name and _same_name(name, row.get("ibkr_name", "")):
+            out[report.company_key] = row["security_id"]
+    return out

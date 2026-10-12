@@ -12,7 +12,10 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
   - **Market data:** daily bars in a single DuckDB file (`velocity/data/store.py`, `~/velocity-data/bars.duckdb`; the broad universe in `broad.duckdb`).
     - Inserts are append-only and atomic per batch.
     - Bars loaded since S05-P09 carry their IBKR `con_id`; the column is nullable, and rows loaded earlier read `NULL` (no backfill yet).
-    - Every point-in-time read refuses a naive time and runs its DuckDB session in UTC (`as_utc`, S05-P10).
+    - Every point-in-time read refuses a naive time through `as_utc` (S05-P10, S05-P11):
+      - the bar and fundamentals stores, which also run their DuckDB sessions in UTC;
+      - `MarketView`, the research provider's `candidates`, `research_features`;
+      - the calendar's `last_closed_session`.
     - Loads are full pulls of `--years` per security (`scripts/load_history.py`, with `--skip-loaded`); there is no incremental mode yet.
   - **SEC facts and events:** `velocity/data/fundamentals.py`, `~/velocity-data/fundamentals.duckdb`.
   - **Research:** BOT DATA files are copied byte for byte into `~/velocity-data/botdata/archive/`, with an append-only `manifest.jsonl` of hashes and `arrivals.json`, Velocity's first-seen times (`velocity/research/archive.py`).
@@ -162,6 +165,8 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
   - the "TLX" ticker is shared by Talanx and Telix; it resolves to Telix's NASDAQ ADR;
   - VRT has a Canadian depositary receipt beside the NYSE share; it resolves to the NYSE share.
 - **Rollback:** the rules are one pure function (`velocity/data/universe.py`), so they are easy to change.
+
+- **conId map (S05-P11):** bars stored before conIds were added are never rewritten; the append-only `security_map` table records each security's conId with its `known_at` (`scripts/backfill_con_ids.py`).
 
 ## ADR-010 · Research contract: BOT DATA as it comes (S06-P01) · ACCEPTED (follows the operator's D13 answer)
 

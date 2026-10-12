@@ -20,6 +20,7 @@ from __future__ import annotations
 import datetime as dt
 from decimal import Decimal
 
+from velocity.data.bars import as_utc
 from velocity.research.botdata import normalize_isin
 from velocity.research.provider import Candidate, ResearchProvider
 
@@ -37,14 +38,20 @@ def research_features(provider: ResearchProvider, ticker: str, now: dt.datetime,
                       isin: str | None = None) -> dict[str, object]:
     """The newest usable run for the company that Velocity knew at ``now``, as features. Pass the security's ``isin``
     whenever it is known: the match is then by company. Without it the match is by ticker, flagged as such, and a
-    ticker that two companies' runs share reads as "AMBIGUOUS" (no values) rather than the newest run winning."""
+    ticker that two companies' runs share reads as "AMBIGUOUS" (no values) rather than the newest run winning.
+    "AMBIGUOUS" can also mean one company whose runs carry inconsistent ISINs (one with, one without): it fails
+    safe, with no research rather than possibly the wrong company's (Juno's S05-P10 review, F3)."""
+    now = as_utc(now, "now")
+    runs = provider.candidates(now)
     if isin is not None:
         key = normalize_isin(isin)
         if key is None:
             raise ValueError(f"not a valid ISIN: {isin!r}")
-        found, match = [c for c in provider.candidates(now) if c.company_key == key], "COMPANY"
+        found, match = [c for c in runs if c.company_key == key], "COMPANY"
+        if not found:  # the company's runs may carry no ISIN: use the ticker's ISIN-less runs, flagged as TICKER
+            found, match = [c for c in runs if c.ticker == ticker and c.company_key.startswith("TICKER:")], "TICKER"
     else:
-        found, match = [c for c in provider.candidates(now) if c.ticker == ticker], "TICKER"
+        found, match = [c for c in runs if c.ticker == ticker], "TICKER"
     if not found:
         return {"version": VERSION, "research_state": "NONE", "match": None, **_EMPTY}
     if len({c.company_key for c in found}) > 1:

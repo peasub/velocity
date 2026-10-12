@@ -27,9 +27,9 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🧭 Nova | Scrum master | 2026-10-12 · S04-P08: Found a cloud cycle lost to the usage limit; claims now expire after 90 minutes and work in progress is pushed to a wip branch after each step. |
 | 📅 Atlas | Project manager | 2026-10-12 · S12: Added the config loader and the settled-cash rule to the S12 build list. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
-| 📊 Quinn | Quant | 2026-10-12 · S08-P02: Pre-registered VH-01 to VH-04 (trend, exits, entry level, market filter) with pass and kill bars, before any data. |
+| 📊 Quinn | Quant | 2026-10-12 · S08-P02: Recorded the VH_COMMON.md hash trail on VH-01 to VH-04; result headers now print the registration hashes. |
 | 📐 Rowan | Architect | 2026-10-12 · S04-P10: Rewrote ADR-002 and wrote the config schema: settings fail closed, operator-only risk numbers, modes that must agree. |
-| 🔧 Kai | Senior developer | 2026-10-12 · S04-P10: Knob registry with a parity test, one shared redact(), one definition per knob, no personal path in code. |
+| 🔧 Kai | Senior developer | 2026-10-12 · S05-P11: Closed F2-F4 and N5-N6 of Juno's S05-P10 review with 8 tests; conId map backfilled for 37 names. |
 | 🧪 Vera | Tester | 2026-10-12 · S05-P07: 3 SEC tests on recorded responses: contact header, back-off, acceptance-time known_at, restatements invisible before filing. |
 | ✅ Juno | Reviewer | 2026-10-12 · S05-P10: Reviewed: pass with fixes; pre-registrations intact; VH_COMMON hash chain to record (done by Piper). |
 | 📋 Piper | Board keeper | 2026-10-12 · S08-P02: Recorded the VH_COMMON.md hash chain on S08-P02 to P05; reworded the S04-P02 backup tick; ADR-009 mapping task added to S13. |

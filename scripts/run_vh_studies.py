@@ -207,7 +207,8 @@ def main(argv: list[str] | None = None) -> int:
     up = sig[sig["up"]]
     spy = add_features(load_panel(args.spy_db, dt.date(2005, 1, 1), dt.date(2026, 12, 31), VINTAGE, ["ARCA:SPY"]))
     head = lambda n, prereg: [f"# {n}: {args.period} period ({start} to {end})", "",  # noqa: E731
-                              f"Run {dt.date.today()} by `scripts/run_vh_studies.py`. Pre-registration: `docs/studies/{prereg}`.",
+                              f"Run {dt.date.today()} by `scripts/run_vh_studies.py`. Pre-registration: `docs/studies/{prereg}` "
+                              f"(SHA-256 {sha(prereg)}); shared design `VH_COMMON.md` (SHA-256 {sha('VH_COMMON.md')}).",
                               f"{sig['security_id'].nunique():,} stocks; {len(sig):,} eligible weekly signals ({len(up):,} in an uptrend) in {sig['week'].nunique():,} weeks.",
                               CAVEAT, ""]
     reports = {"VH01": head("VH-01 trend permission", "VH01_PREREG.md") + vh01(sig, args.period),

@@ -32,6 +32,8 @@ class BarStore:
         self._db.execute(_SCHEMA)
         self._db.execute("ALTER TABLE daily_bar ADD COLUMN IF NOT EXISTS con_id BIGINT")  # stores made before con_id
         self.duplicates_dropped: list[tuple[str, dt.date]] = []
+        self._db.execute("""CREATE TABLE IF NOT EXISTS security_map (security_id TEXT NOT NULL, con_id BIGINT NOT NULL,
+            source TEXT NOT NULL, known_at TIMESTAMPTZ NOT NULL, PRIMARY KEY (security_id, con_id, known_at))""")
 
     def add(self, bars: Iterable[Bar]) -> int:
         """Appends one batch atomically: all of it or none of it. A row with the same security, session and known_at
@@ -79,6 +81,24 @@ class BarStore:
     def loaded_ids(self) -> set[str]:
         """Securities that already have at least one bar stored."""
         return {r[0] for r in self._db.execute("SELECT DISTINCT security_id FROM daily_bar").fetchall()}
+
+    def add_mapping(self, security_id: str, con_id: int, source: str, known_at: dt.datetime) -> bool:
+        """Record that ``security_id`` is IBKR contract ``con_id`` (ADR-009). Append-only: bars are never rewritten;
+        a later mapping (a ticker change) is a new row. Returns False when that mapping is already the current one."""
+        if self.con_id(security_id, known_at) == con_id:
+            return False
+        self._db.execute("INSERT INTO security_map VALUES (?,?,?,?)",
+                         [security_id, con_id, source, as_utc(known_at, "known_at")])
+        return True
+
+    def con_id(self, security_id: str, as_of: dt.datetime) -> int | None:
+        """The IBKR contract id known for ``security_id`` at ``as_of``: the newest from the bars or the map."""
+        row = self._db.execute(
+            """SELECT con_id FROM (SELECT con_id, known_at FROM daily_bar WHERE security_id = ? AND con_id IS NOT NULL
+                   UNION ALL SELECT con_id, known_at FROM security_map WHERE security_id = ?)
+               WHERE known_at <= ? ORDER BY known_at DESC LIMIT 1""",
+            [security_id, security_id, as_utc(as_of, "as_of")]).fetchone()
+        return int(row[0]) if row else None
 
     def close(self) -> None:
         self._db.close()

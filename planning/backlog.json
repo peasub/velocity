@@ -1738,30 +1738,30 @@
         {
           "id": "S05-P11",
           "title": "Data leftovers from Juno's S05-P10 review",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Close the P3 notes of docs/reviews/S05-P10_REVIEW_2026-10-12.md and the deferred S05-P09 items.",
           "tasks": [
             {
               "t": "F2: split-already-in-bars check uses the New York date, with a boundary test",
-              "done": false
+              "done": true
             },
             {
               "t": "F3: research.py v2 reads one company with and without a valid ISIN correctly (no false AMBIGUOUS, flagged ticker match instead of NONE)",
-              "done": false
+              "done": true
             },
             {
               "t": "F4: research provider and calendar refuse naive times via as_utc, or DECISIONS.md says exactly which reads do",
-              "done": false
+              "done": true
             },
             {
               "t": "Candidate.security_id (resolved against the universe) and con_id backfill from the universe CSV",
-              "done": false
+              "done": true
             },
             {
               "t": "run_vh_studies.py prints the pre-registration hashes in each report header",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -1774,6 +1774,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "New package from Juno's review of S05-P10. Not urgent: nothing uses these paths yet."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Closed Juno's leftovers: split timing now uses the New York clock (a pull the evening before a split stops and asks for a re-pull); research falls back to a flagged ticker match; every time-based read refuses times without a zone; each report gets its US listing only when the company names agree; IBKR contract numbers are recorded for all 37 stored names without rewriting any price. 8 new tests. Juno checks next."
             }
           ]
         }
@@ -2362,6 +2369,13 @@
               "by": "piper",
               "needs_reply": false,
               "text": "docs/studies/VH_COMMON.md hash chain: 67f42b83… (registered) → 2f52e575… (commit b8d7032) → 709c9ab8b778535a8b942838ec53954ed14e213c63631b0d4fc79e24c3f57e3c (S05-P10). Only disclosure text was added (split caveat, dated Changes section); hypotheses, controls, universe and pass/kill bars unchanged (Juno checked against 9ff5da8). No VH result exists yet."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Hash trail for the shared design, VH_COMMON.md, amended before any outcome: 67f42b83 (commit 9ff5da8, registration) -> 2f52e575 (b8d7032, the 252-session clarification) -> 709c9ab8 (70f4e19, the split-basis caveat, disclosure only). The hypotheses, controls and pass/kill bars are unchanged. Every result now prints the hashes it ran under."
             }
           ]
         },
@@ -2406,6 +2420,13 @@
               "by": "piper",
               "needs_reply": false,
               "text": "docs/studies/VH_COMMON.md hash chain: 67f42b83… (registered) → 2f52e575… (commit b8d7032) → 709c9ab8b778535a8b942838ec53954ed14e213c63631b0d4fc79e24c3f57e3c (S05-P10). Only disclosure text was added (split caveat, dated Changes section); hypotheses, controls, universe and pass/kill bars unchanged (Juno checked against 9ff5da8). No VH result exists yet."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Hash trail for the shared design, VH_COMMON.md, amended before any outcome: 67f42b83 (commit 9ff5da8, registration) -> 2f52e575 (b8d7032, the 252-session clarification) -> 709c9ab8 (70f4e19, the split-basis caveat, disclosure only). The hypotheses, controls and pass/kill bars are unchanged. Every result now prints the hashes it ran under."
             }
           ]
         },
@@ -2450,6 +2471,13 @@
               "by": "piper",
               "needs_reply": false,
               "text": "docs/studies/VH_COMMON.md hash chain: 67f42b83… (registered) → 2f52e575… (commit b8d7032) → 709c9ab8b778535a8b942838ec53954ed14e213c63631b0d4fc79e24c3f57e3c (S05-P10). Only disclosure text was added (split caveat, dated Changes section); hypotheses, controls, universe and pass/kill bars unchanged (Juno checked against 9ff5da8). No VH result exists yet."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Hash trail for the shared design, VH_COMMON.md, amended before any outcome: 67f42b83 (commit 9ff5da8, registration) -> 2f52e575 (b8d7032, the 252-session clarification) -> 709c9ab8 (70f4e19, the split-basis caveat, disclosure only). The hypotheses, controls and pass/kill bars are unchanged. Every result now prints the hashes it ran under."
             }
           ]
         },
@@ -2494,6 +2522,13 @@
               "by": "piper",
               "needs_reply": false,
               "text": "docs/studies/VH_COMMON.md hash chain: 67f42b83… (registered) → 2f52e575… (commit b8d7032) → 709c9ab8b778535a8b942838ec53954ed14e213c63631b0d4fc79e24c3f57e3c (S05-P10). Only disclosure text was added (split caveat, dated Changes section); hypotheses, controls, universe and pass/kill bars unchanged (Juno checked against 9ff5da8). No VH result exists yet."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Hash trail for the shared design, VH_COMMON.md, amended before any outcome: 67f42b83 (commit 9ff5da8, registration) -> 2f52e575 (b8d7032, the 252-session clarification) -> 709c9ab8 (70f4e19, the split-basis caveat, disclosure only). The hypotheses, controls and pass/kill bars are unchanged. Every result now prints the hashes it ran under."
             }
           ]
         },
@@ -4405,6 +4440,18 @@
         "by": "nova",
         "item": "S04-P08",
         "did": "Found a cloud cycle lost to the usage limit; claims now expire after 90 minutes and work in progress is pushed to a wip branch after each step."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S05-P11",
+        "did": "Closed F2-F4 and N5-N6 of Juno's S05-P10 review with 8 tests; conId map backfilled for 37 names."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "quinn",
+        "item": "S08-P02",
+        "did": "Recorded the VH_COMMON.md hash trail on VH-01 to VH-04; result headers now print the registration hashes."
       }
     ]
   }

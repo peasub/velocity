@@ -49,12 +49,28 @@ class CorporateAction:
             raise ValueError("value must be positive")
 
 
+def pull_side(known_at: dt.datetime, ex_date: dt.date) -> str:
+    """Whether a pull at ``known_at`` saw the split with ``ex_date`` already applied, on the exchange clock (Juno's
+    S05-P10 review, F2): "before" up to the close of the session before the ex-date, "after" from the ex-date's
+    open, and "ambiguous" in between (the evening and night before), when a restatement may or may not be in."""
+    from velocity.data.calendar import MarketCalendar  # exchange_calendars is pinned in requirements/data.txt
+    cal = MarketCalendar("XNYS")
+    when = known_at.astimezone(dt.timezone.utc)
+    ex_open = cal.open_utc(ex_date) if cal.is_session(ex_date) else cal.open_utc(cal.next_session(ex_date))
+    prev_close = cal.close_utc(cal.previous_session(ex_date))
+    if when >= ex_open:
+        return "after"
+    if when <= prev_close:
+        return "before"
+    return "ambiguous"
+
+
 def _splits_in_bar(bar: Bar, splits: list[CorporateAction]) -> Decimal:
     """The split ratio a split-adjusted source has already divided ``bar`` by: every split after the bar's session
-    whose ex-date had come when the bar was pulled (the source restates its whole history after each split)."""
+    whose ex-date had opened when the bar was pulled (the source restates its whole history after each split)."""
     ratio = Decimal(1)
     for split in splits:
-        if bar.session < split.ex_date <= bar.known_at.astimezone(dt.timezone.utc).date():
+        if bar.session < split.ex_date and pull_side(bar.known_at, split.ex_date) == "after":
             ratio *= split.value
     return ratio
 
@@ -80,8 +96,11 @@ def adjustment_factors(bars: Iterable[Bar], actions: Iterable[CorporateAction], 
     already_in_bars: list[CorporateAction] = []
     if splits_done:
         for split in splits:
-            pulled_after = {b.known_at.astimezone(dt.timezone.utc).date() >= split.ex_date
-                            for b in bars if b.session < split.ex_date}
+            sides = {pull_side(b.known_at, split.ex_date) for b in bars if b.session < split.ex_date}
+            if "ambiguous" in sides:
+                raise ValueError(f"bars before the {split.ex_date} split were pulled between the close before it and "
+                                 "its open, when the source may or may not have restated; re-pull the series")
+            pulled_after = {side == "after" for side in sides}
             if len(pulled_after) > 1:
                 raise ValueError(f"split-adjusted bars before the {split.ex_date} split were pulled both before and "
                                  "after it, so they mix price scales; re-pull the series")
