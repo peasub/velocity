@@ -1998,17 +1998,35 @@
         {
           "id": "S09-P01",
           "title": "Trend and price-structure features",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Daily trend and structure features for each stock, known at the close: moving averages, distance from highs and lows, breakouts.",
           "tasks": [
-            "SMA/EMA 20/50/200 and slopes; distance to 52-week high and low; N-day breakout flags",
-            "Built on velocity/engine/view.py so a feature can never see a later bar",
-            "Decimal in, float features out (ADR-007); unit tests with hand values"
+            {
+              "t": "SMA/EMA 20/50/200 and slopes; distance to 52-week high and low; N-day breakout flags",
+              "done": true
+            },
+            {
+              "t": "Built on velocity/engine/view.py so a feature can never see a later bar",
+              "done": true
+            },
+            {
+              "t": "Decimal in, float features out (ADR-007); unit tests with hand values",
+              "done": true
+            }
           ],
           "acceptance": [
             "Feature tests pass, including a look-ahead test that changes the last bar"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built velocity/features/trend.py (trend.v1): moving averages and slope, above/below the 200-day, distance from the 52-week high and low, 20/55-day breakouts, 12-1 momentum. Same definitions the studies use, checked by a test."
+            }
           ]
         },
         {
@@ -3463,6 +3481,12 @@
         "by": "kai",
         "item": "S09-P02",
         "did": "Built the volatility features (ATR, realised volatility, gaps) on the point-in-time view."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S09-P01",
+        "did": "Built the trend features; a test proves they match the study definitions."
       }
     ]
   }
