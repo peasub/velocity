@@ -24,7 +24,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🧭 Nova | Scrum master | 2026-10-12 · Stand-up. Yesterday: data foundation (S05) built, free history loaded. Today: Sage on S05-P06 (free data and tools), Juno reviews S04. Blocked: S00-P01 and the iMac part of S00-P05 need an iMac session. |
 | 📅 Atlas | Project manager | 2026-10-12 · S08-P08: Added S08-P08 (broad universe); VH-01 to VH-04 now wait for it. |
 | 🔎 Sage | Researcher | 2026-10-12 · S05-P06: Scored 10 free data sources and 10 tools; tested SEC, VIX, FINRA, Ken French, Nasdaq files and IBKR free news on paper. |
-| 📊 Quinn | Quant | 2026-10-12 · S08-P06: Pre-registered VH-05 (SI2601 picks vs matched stocks) with the 63 weekly picks so far. |
+| 📊 Quinn | Quant | 2026-10-12 · S08-P02: Pre-registered VH-01 to VH-04 (trend, exits, entry level, market filter) with pass and kill bars, before any data. |
 | 📐 Rowan | Architect | 2026-10-12 · S07-P05: Designed the shared daily loop and the parity tests (docs/PARITY.md). |
 | 🔧 Kai | Senior developer | 2026-10-12 · S08-P01: Loaded 20 years of SPY, QQQ, IWM and 11 sector ETFs from IBKR paper; built the baseline tools. |
 | 🧪 Vera | Tester | 2026-10-12 · S07-P05: Parity test: the runner and an independent loop give the same fills and cash to the cent. |

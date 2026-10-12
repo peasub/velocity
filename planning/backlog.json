@@ -1785,77 +1785,149 @@
         {
           "id": "S08-P02",
           "title": "Study VH-01: trend permission",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "Does only buying stocks in an uptrend help? Pre-registered.",
           "tasks": [
-            "Pre-register (hash)",
-            "Run on long history",
-            "Measure overlap with SI2601 picks"
+            {
+              "t": "Pre-register (hash)",
+              "done": true
+            },
+            {
+              "t": "Run on long history",
+              "done": false
+            },
+            {
+              "t": "Measure overlap with SI2601 picks",
+              "done": false
+            }
           ],
           "acceptance": [
             "Verdict: PASS / FAIL / INCONCLUSIVE"
           ],
           "depends": [
             "S08-P08"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Pre-registered before any result: docs/studies/VH01_PREREG.md (SHA-256 741b3316156373f10a1e4723c5e0c2c515cc3fb1f88545f801d8383e381df4a9), with the shared design docs/studies/VH_COMMON.md (SHA-256 67f42b833b81fa8839fa5fc9bb3b45b11713d82f10c4f9bcbb58e380761117f6). Runs start when the broad universe (S08-P08) is loaded."
+            }
           ]
         },
         {
           "id": "S08-P03",
           "title": "Study VH-02: exit shape",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "ATR trailing stop + time limit vs fixed targets vs holding. Let winners run.",
           "tasks": [
-            "Pre-register",
-            "Run",
-            "Report"
+            {
+              "t": "Pre-register",
+              "done": true
+            },
+            {
+              "t": "Run",
+              "done": false
+            },
+            {
+              "t": "Report",
+              "done": false
+            }
           ],
           "acceptance": [
             "Verdict recorded"
           ],
           "depends": [
             "S08-P08"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Pre-registered before any result: docs/studies/VH02_PREREG.md (SHA-256 a634809d225304c144bda0354f7bcd4fecfbf2e621b12a01a61346394d9ddb06), with the shared design docs/studies/VH_COMMON.md (SHA-256 67f42b833b81fa8839fa5fc9bb3b45b11713d82f10c4f9bcbb58e380761117f6). Runs start when the broad universe (S08-P08) is loaded."
+            }
           ]
         },
         {
           "id": "S08-P04",
           "title": "Study VH-03: 'right level' entry vs buying at the next open",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "Does waiting for a pullback level add value, counting the trades it never fills?",
           "tasks": [
-            "Pre-register",
-            "Run (intention-to-treat)",
-            "Report"
+            {
+              "t": "Pre-register",
+              "done": true
+            },
+            {
+              "t": "Run (intention-to-treat)",
+              "done": false
+            },
+            {
+              "t": "Report",
+              "done": false
+            }
           ],
           "acceptance": [
             "Verdict recorded"
           ],
           "depends": [
             "S08-P08"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Pre-registered before any result: docs/studies/VH03_PREREG.md (SHA-256 32b40648e96f6efaee977cd8a308cb4e7816412a572ad9f69f23d5e55acec0f9), with the shared design docs/studies/VH_COMMON.md (SHA-256 67f42b833b81fa8839fa5fc9bb3b45b11713d82f10c4f9bcbb58e380761117f6). Runs start when the broad universe (S08-P08) is loaded."
+            }
           ]
         },
         {
           "id": "S08-P05",
           "title": "Study VH-04: market-condition risk filter",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "Does a market filter cut drawdowns without hurting return?",
           "tasks": [
-            "Pre-register",
-            "Run",
-            "Report"
+            {
+              "t": "Pre-register",
+              "done": true
+            },
+            {
+              "t": "Run",
+              "done": false
+            },
+            {
+              "t": "Report",
+              "done": false
+            }
           ],
           "acceptance": [
             "Verdict recorded"
           ],
           "depends": [
             "S08-P08"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Pre-registered before any result: docs/studies/VH04_PREREG.md (SHA-256 1f8eea8c31c5b8da0c24d080c7882c54c5e4d89a38fa2f4f8ec00dec6f6c2fb9), with the shared design docs/studies/VH_COMMON.md (SHA-256 67f42b833b81fa8839fa5fc9bb3b45b11713d82f10c4f9bcbb58e380761117f6). Runs start when the broad universe (S08-P08) is loaded."
+            }
           ]
         },
         {
@@ -3266,6 +3338,12 @@
         "by": "quinn",
         "item": "S08-P06",
         "did": "Pre-registered VH-05 (SI2601 picks vs matched stocks) with the 63 weekly picks so far."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "quinn",
+        "item": "S08-P02",
+        "did": "Pre-registered VH-01 to VH-04 (trend, exits, entry level, market filter) with pass and kill bars, before any data."
       }
     ]
   }
