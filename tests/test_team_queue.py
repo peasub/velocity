@@ -70,6 +70,7 @@ def test_fresh_claims_hide_a_package_and_stale_ones_free_it(plan: dict[str, Any]
 
 def test_a_short_queue_asks_the_project_manager_to_plan_the_next_sprint(plan: dict[str, Any]) -> None:
     assert tq.next_epic(plan)["id"] == "S51"
+    plan["team"]["last_daily"] = "2026-10-11"
     text = tq.status_text(plan, [], AT)
     assert "PLAN NEEDED" in text and "S51 Later" in text
     assert "Daily loop: DUE" in text

@@ -1199,20 +1199,87 @@
         {
           "id": "S05-P06",
           "title": "More free data sources, plugins and skills",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Sage (researcher)",
           "estimate": "1 session",
           "goal": "Find every free, legitimate source and tool that can add to Velocity's research (operator, 2026-10-12: \"find othe plugin and skills to add from other free data on the web too\").",
           "tasks": [
-            "Free data: SEC EDGAR (filings, XBRL fundamentals, insider trades), FRED macro series, exchange symbol and delisting lists, IBKR fundamentals and news on the paper API",
-            "Delisted-stock sources that shrink the survivorship bias stated in S05-P01",
-            "Free tools: Python packages, Claude Code plugins and skills, MCP servers for market data; licence and safety check for each",
-            "Score each candidate out of 10 (coverage, history, point-in-time, licence, reliability, effort) and pick the top ones"
+            {
+              "t": "Free data: SEC EDGAR (filings, XBRL fundamentals, insider trades), FRED macro series, exchange symbol and delisting lists, IBKR fundamentals and news on the paper API",
+              "done": true
+            },
+            {
+              "t": "Delisted-stock sources that shrink the survivorship bias stated in S05-P01",
+              "done": true
+            },
+            {
+              "t": "Free tools: Python packages, Claude Code plugins and skills, MCP servers for market data; licence and safety check for each",
+              "done": true
+            },
+            {
+              "t": "Score each candidate out of 10 (coverage, history, point-in-time, licence, reliability, effort) and pick the top ones",
+              "done": true
+            }
           ],
           "acceptance": [
             "docs/research/FREE_DATA_AND_TOOLS_2026-10-12.md lists sources and tools with licences and scores out of 10",
             "Each pick has an evidence label and a planned package, or a reason to skip",
             "Nothing paid and nothing scraped against a site's terms (D5, D6)"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "sage",
+              "needs_reply": true,
+              "text": "Found 10 free data sources and 10 tools, each scored out of 10 (docs/research/FREE_DATA_AND_TOOLS_2026-10-12.md). Best: SEC EDGAR (company results as filed, earnings dates, delistings). Free IBKR news works on paper. Two asks: 1) SEC requires a contact email on every request: OK to use yours? 2) Will you make free keys for FRED, Alpha Vantage and Tiingo (5 min each; I store them in the Keychain)? Reply yes/no to each."
+            }
+          ]
+        },
+        {
+          "id": "S05-P07",
+          "title": "SEC EDGAR loader: results as filed, earnings dates, delistings",
+          "status": "BLOCKED",
+          "blocked_reason": "Waiting on the operator: a contact email for SEC requests (asked on S05-P06).",
+          "owner": "Kai (senior developer)",
+          "estimate": "1-2 sessions",
+          "goal": "Point-in-time company data from the SEC, free: fundamentals as filed with their filing dates, earnings-release dates (8-K item 2.02), delisting notices (Form 25-NSE) and insider trades (Form 4).",
+          "tasks": [
+            "Fair-access client: contact email in the User-Agent, at most 10 requests a second, retries on 429/403",
+            "Map SI2601 names to SEC CIKs (company_tickers_exchange.json, checked against conId/ISIN)",
+            "Load XBRL facts with filed dates into the point-in-time store (known_at = filing time)",
+            "Earnings dates from 8-K item 2.02; delistings from Form 25-NSE",
+            "Tests with recorded responses (no network in CI); ADR for edgartools or direct HTTPS"
+          ],
+          "acceptance": [
+            "Facts for the 23 US names load with known_at and pass the quality gates",
+            "An as_of read never returns a fact filed after as_of",
+            "Earnings and delisting dates for the 23 names in docs/research with a coverage table"
+          ],
+          "depends": [
+            "S05-P06"
+          ]
+        },
+        {
+          "id": "S05-P08",
+          "title": "Measure the survivorship bias with delisted stocks",
+          "status": "BLOCKED",
+          "blocked_reason": "Waiting on the operator: free Alpha Vantage and Tiingo keys (asked on S05-P06).",
+          "owner": "Quinn (quant)",
+          "estimate": "1-2 sessions",
+          "goal": "Put a number on how much free, survivors-only data flatters a backtest (S05-P01 caveat), using delisted names and their prices from free sources.",
+          "tasks": [
+            "Delisted US names and dates from SEC Form 25-NSE and Alpha Vantage LISTING_STATUS",
+            "Daily prices for a sample of delisted names from Tiingo's free plan (personal use, within its limits)",
+            "Same simple rule run with and without the delisted names; report the gap",
+            "Pre-register the comparison before running it (Quinn)"
+          ],
+          "acceptance": [
+            "A pre-registered study card and a result note with the bias in percentage points",
+            "Every later backtest report cites this number next to its survivorship caveat"
+          ],
+          "depends": [
+            "S05-P06"
           ]
         }
       ]
@@ -2582,6 +2649,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Meet the Dream Team: 10 named agents, each signing its own comments. They now work every hour, take turns through a shared queue, and start each day with a stand-up, a skills update and Atlas assigning the day's work. One question on card S00-P08."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Sage finished the free-data search: 10 sources and 10 tools scored out of 10. The SEC's free company data is the best find, and IBKR's free news works on paper. Two quick yes/no questions on card S05-P06."
     }
   ],
   "inbox_replies": [
@@ -2745,6 +2817,18 @@
         "by": "atlas",
         "item": "S00-P01",
         "did": "Marked blocked until a Claude session runs on the iMac; same for the iMac part of S00-P05."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "sage",
+        "item": "S05-P06",
+        "did": "Scored 10 free data sources and 10 tools; tested SEC, VIX, FINRA, Ken French, Nasdaq files and IBKR free news on paper."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "atlas",
+        "item": "S05-P07",
+        "did": "Planned S05-P07 (SEC loader) and S05-P08 (survivorship check); both wait on two answers from you."
       }
     ]
   }
