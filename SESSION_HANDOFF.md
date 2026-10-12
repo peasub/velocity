@@ -50,6 +50,7 @@
     - S04-P02 reviewed by Juno: pass with fixes (`docs/reviews/S04-P02_REVIEW_2026-10-12.md`). IBKR bars are already split-adjusted, so `corporate.py` would adjust twice (latent). Fixes: new package S05-P09, owner Kai.
     - S04-P03 reviewed by Juno: pass with fixes (`docs/reviews/S04-P03_REVIEW_2026-10-12.md`). Interface gaps go to S04-P08; a reproduced time-zone look-ahead (naive times read as local) goes to S05-P09.
     - S04-P04 reviewed by Juno: pass with fixes (`docs/reviews/S04-P04_REVIEW_2026-10-12.md`). Double fills are not yet impossible by design (crash just after a send, two sellers on one position, halts that cancel the stop). Fixes: new package S04-P09, owner Rowan, before S13; it asks the operator whether Velocity gets its own IBKR account.
+    - S04-P05 reviewed by Juno: pass with fixes (`docs/reviews/S04-P05_REVIEW_2026-10-12.md`). ADR-002 is right, but no config schema exists yet (a typo could silently drop a limit; read-only could become live with one flag). Fixes: new package S04-P10, owner Rowan; question to the operator on D18 (lock the test numbers as theirs?).
   - Operator Inbox idea "dashboard like the old bot": a first shell is in `dashboard/app.py` (S04-P07), V1 look via `resources/ui`, read-only, with a build-progress page. Run: `.venv/bin/streamlit run dashboard/app.py`. The full trading dashboard stays S15.
   - The paper IBKR connection works: `scripts/ibkr_check.py --host 10.0.0.238`.
 - **Done today (2026-10-12):**
@@ -74,7 +75,7 @@
 - **Next:**
   - finish S08-P08: build the universe file, then load its history into `~/velocity-data/broad.duckdb` (hours, in the background);
   - VH-01 to VH-04 pre-registrations and runs on the broad universe;
-  - cloud cycles: Juno reviews S04-P05 to P07 and S06; Rowan does S04-P08 and S04-P09; Kai does S05-P09.
+  - cloud cycles: Juno reviews S04-P06, P07 and S06; Rowan does S04-P08 to P10; Kai does S05-P09.
 - **Waiting on you:**
   - **S08-P08:** the paper IB Gateway on the iMac stopped answering. Log it in again; the stock download then restarts by itself (`scripts/broad_load_when_ready.sh`, running detached).
   - **S05-P06:** save free FRED, Alpha Vantage and Tiingo keys in the Keychain (links and steps are on the card). The SEC part is done (S05-P07).
@@ -83,7 +84,7 @@
   - S06-P03: BOT DATA is archived from the synced Drive (MacBook Air) with hashes; all 16 runs pass the contract.
   - S05-P07: SEC EDGAR fundamentals and events for the 23 names (ADR-011);
   - S09-P01, P02, P03, P05 and P06: features with a generic leakage test;
-  - the cloud team reviewed S04-P01 to P04.
+  - the cloud team reviewed S04-P01 to P05.
 
   Plan change (2026-10-12, D4): a 4-week paper stage (S17, Gate I) comes before the $300 test, so the real-money test moves from Mar 22 to Apr 19, 2027 (Gate H Jun 27, Gate J earliest Jul 5–11). D17 is approved and done (2026-10-12). The scale-up size and loss limit are set at Gate J after the test results. CI2601/C2601 (S06-P05/P06) is deferred: research side only, per the operator.
 

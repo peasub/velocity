@@ -1027,13 +1027,13 @@
         {
           "id": "S04-P05",
           "title": "Config schema, knob budget and secrets",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Juno (reviewer)",
           "estimate": "0.5 session",
           "goal": "Few settings, each with owner, evidence and rollback; secrets in the Keychain.",
           "tasks": [
             {
-              "t": "Config schema",
+              "t": "Config schema rules (ADR-002); the schema itself moved to S04-P10",
               "done": true
             },
             {
@@ -1046,7 +1046,16 @@
             }
           ],
           "acceptance": [
-            "ADR recorded"
+            "ADR recorded (ADR-002 in docs/DECISIONS.md); reviewed in docs/reviews/S04-P05_REVIEW_2026-10-12.md"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed: pass with fixes. ADR-002's rules are right, but no schema exists yet: a typo could silently drop the $150 limit, and read-only could turn live with one flag. 3 must-fix items go to S04-P10 before any config or risk code."
+            }
           ]
         },
         {
@@ -1188,6 +1197,47 @@
               "needs_reply": true,
               "text": "Question: will Velocity have its own IBKR account? If not, the rule is: Velocity never trades a stock you also hold yourself in that account. Which do you want?"
             }
+          ]
+        },
+        {
+          "id": "S04-P10",
+          "title": "Config and secrets fixes from Juno's S04-P05 review",
+          "status": "NOT STARTED",
+          "owner": "Rowan (architect)",
+          "estimate": "0.5 session",
+          "goal": "A closed config schema that fails closed, risk numbers only risk can load, and modes that cannot drift into LIVE (docs/reviews/S04-P05_REVIEW_2026-10-12.md).",
+          "tasks": [
+            {
+              "t": "F1: closed schema: unknown, missing, mistyped or out-of-range keys refuse to start; no defaults for mode, account allow-list, broker port/client ID, risk limits or the D18 cap; write the schema",
+              "done": false
+            },
+            {
+              "t": "F2: owner classes OPERATOR / RISK / RESEARCH; D18 ceiling a constant in velocity.risk that config can only tighten; absolute-dollar checks in LIVE; risk section loaded only by risk; no hot reload",
+              "done": false
+            },
+            {
+              "t": "F3: five mode files incl. LIVE-READ-ONLY; start only if file mode, CLI mode, flag, port and account kind agree; live account allow-list kept out of git (with S04-P08 task 1)",
+              "done": false
+            },
+            {
+              "t": "F4-F5: one source per mode, no overrides; config_hash = effective settings + git commit; config_loaded/config_changed ledger records; knob registry with budget, evidence, previous value, review date; note the duplicated liquidity floor (velocity/data/universe.py, velocity/studies/panel.py) and TAF_HOLIDAY for Kai",
+              "done": false
+            },
+            {
+              "t": "F6-F7: secrets inventory (Flex, Telegram token/chat id, account numbers); missing Telegram/Flex secret blocks new entries in PAPER/LIVE; one shared redact() with a test; Keychain-locked reboot drill (S18); settings file locations and .gitignore rule",
+              "done": false
+            },
+            {
+              "t": "F8-F9: move the committed email path in scripts/mirror_botdata.py to local settings (no history rewrite); fill ADR-002's Why and its rollback",
+              "done": false
+            },
+            {
+              "t": "Hand Atlas the config-loader build list for when the S12 epic is split (loader + tests)",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Findings 1-3 of docs/reviews/S04-P05_REVIEW_2026-10-12.md closed in docs/DECISIONS.md ADR-002 and docs/ARCHITECTURE.md, the rest closed or deferred with a reason, checked by Juno"
           ]
         },
         {
@@ -3302,6 +3352,13 @@
           "date": "2026-10-11",
           "from": "Claude",
           "text": "Test-dollar rules (set by Claude, as you asked): 1) Total budget $300 in the cash account, never more and never borrowed. 2) At most 2 positions open, at most $150 each; fewer, larger orders keep the $1 commission small. 3) Planned loss per trade at most $5 to start (the stop distance times the shares, plus commissions), within your $5–10 (D17). A price gap can still make a loss bigger than planned. 4) Velocity stops opening new trades and messages you on Telegram if test losses reach $50 in total or $15 in one day. 5) Only US-listed stocks from the SI2601 list, long only, and every stop rests at IBKR."
+        },
+        {
+          "date": "2026-10-12",
+          "from": "Claude",
+          "by": "juno",
+          "needs_reply": true,
+          "text": "Only the $300 total is in your words; the rest (2 positions, $150 each, $5 loss, $15/$50 halts) Claude set. Lock them as yours so only you can change them, or may the team adjust them inside $300?"
         }
       ],
       "answer": "\"you decide on that but the test buget is only $300.\" (operator, Trello comment, 2026-10-11); rules set by Claude as delegated: $300 total, at most 2 positions of at most $150, planned loss at most $5 per trade, halt at $50 total or $15 in a day"
@@ -3492,6 +3549,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Order design checked by Juno: written up well, but a crash or two sell orders could still double-sell. No order code exists yet, so nothing is at risk; Rowan fixes it in S04-P09. One question for you on that card."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Settings design checked by Juno: the rules are right, but the settings file itself is not written yet, and a typo could drop a limit. Rowan fixes it in S04-P10. One question for you on D18."
     }
   ],
   "inbox_replies": [
@@ -3949,6 +4011,18 @@
         "by": "nova",
         "item": "S04-P04",
         "did": "Closed the review; opened S04-P09 for Rowan with the account question for the operator."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "juno",
+        "item": "S04-P05",
+        "did": "Reviewed config, knob budget and secrets: pass with fixes; reproduced a misspelled limit being silently dropped; 3 must-fix findings routed to new S04-P10; D18 ownership question."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S04-P05",
+        "did": "Closed the review; opened S04-P10 for Rowan; asked the operator on D18."
       }
     ]
   }

@@ -1,17 +1,18 @@
 {
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
-  "current_sprint": "S04 - Architecture (P01-P04 reviewed; P05-P07 with Juno; fixes in S04-P08, S04-P09 and S05-P09); S08/S09 building",
+  "current_sprint": "S04 - Architecture (P01-P05 reviewed; P06-P07 with Juno; fixes in S04-P08 to P10 and S05-P09); S08/S09 building",
   "current_package": "S08 edge test: baselines done, VH-05 registered, S08-P08 broad universe loading (local); S07 engine done; Dream Team hourly",
   "next_package": "S06 SI2601 contract and archive (team); S13 IBKR items in local sessions",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
-  "last_completed_package": "VEL-S04-P04 - order state machine reviewed by Juno (pass with fixes; S04-P09 opened)",
+  "last_completed_package": "VEL-S04-P05 - config, knob budget and secrets reviewed by Juno (pass with fixes; S04-P10 opened)",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
   "tests_status": "PASS 2026-10-12 cloud (Python 3.12): resources 291, tests 194",
   "known_blockers": [],
   "decisions_due_soon": [
-    "S04-P09: own IBKR account for Velocity, or never trade a stock the operator also holds"
+    "S04-P09: own IBKR account for Velocity, or never trade a stock the operator also holds",
+    "D18: lock the test-dollar numbers as the operator's, or let the team adjust them inside $300"
   ],
   "next_action": "Cloud agent: pick the next package per its prompt. Local sessions: short bullet brief; check routine runs with RemoteTrigger list_runs.",
   "planning_source": "planning/backlog.json",
