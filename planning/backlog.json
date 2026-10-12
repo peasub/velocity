@@ -642,52 +642,98 @@
         {
           "id": "S03-P01",
           "title": "Write docs/VELOCITY_REQUIREMENTS.md",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "AI dev",
           "estimate": "1 session",
           "goal": "Lock scope from PRODUCT.md: US-listed swing trading of SI2601 picks, long/flat, modes, non-goals.",
           "tasks": [
-            "Functional requirements (Orchestrator decisions, levels, exits)",
-            "Non-functional (safety, reconciliation, observability)",
-            "Non-goals and constraints (IBKR Canada rules)"
+            {
+              "t": "Functional requirements (Orchestrator decisions, levels, exits)",
+              "done": true
+            },
+            {
+              "t": "Non-functional (safety, reconciliation, observability)",
+              "done": true
+            },
+            {
+              "t": "Non-goals and constraints (IBKR Canada rules)",
+              "done": true
+            }
           ],
           "acceptance": [
             "Operator approves the requirements"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "needs_reply": true,
+              "text": "Requirements ready: docs/VELOCITY_REQUIREMENTS.md (it also covers S03-P02 and S03-P03). Short version: US stocks from SI2601 only, long or flat; paper first; SI2601 levels are hints; every rule must beat 'buy at next open'; risk can always say no; draft limits (marked not final). Reply OK, or name what to change."
+            }
           ]
         },
         {
           "id": "S03-P02",
           "title": "Decision rights and evidence policy",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "AI dev + Operator",
           "estimate": "0.5 session",
           "depends": [
             "D12"
           ],
-          "goal": "Agree up front what may change, who decides, and the shadow -> paper -> live path.",
+          "goal": "Agree up front what may change, who decides, and the paper -> live read-only -> $300 test -> scale-up path.",
           "tasks": [
-            "What changes need the operator",
-            "What a failed study means (no silent retunes)",
+            {
+              "t": "What changes need the operator",
+              "done": true
+            },
+            {
+              "t": "What a failed study means (no silent retunes)",
+              "done": true
+            },
             "Operator signs off"
           ],
           "acceptance": [
             "Written and approved by the operator"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "text": "Written in docs/VELOCITY_REQUIREMENTS.md; one OK on S03-P01 approves it."
+            }
           ]
         },
         {
           "id": "S03-P03",
           "title": "Draft risk envelope (placeholders)",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "AI dev + Operator",
           "estimate": "0.5 session",
           "goal": "Initial limits to design against; final numbers come before the pilot.",
           "tasks": [
-            "Position, sector and portfolio limits",
-            "Daily loss and drawdown limits",
-            "Kill-switch policies"
+            {
+              "t": "Position, sector and portfolio limits",
+              "done": true
+            },
+            {
+              "t": "Daily loss and drawdown limits",
+              "done": true
+            },
+            {
+              "t": "Kill-switch policies",
+              "done": true
+            }
           ],
           "acceptance": [
             "Draft recorded; marked not final"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "text": "Written in docs/VELOCITY_REQUIREMENTS.md; one OK on S03-P01 approves it."
+            }
           ]
         }
       ]
@@ -2226,6 +2272,10 @@
     {
       "date": "2026-10-12",
       "text": "Sprint S02 (the SI2601 archive audit) is done. Findings are in docs/research/SI2601_ARCHIVE_AUDIT.md. Next: S03, the requirements for the trading system."
+    },
+    {
+      "date": "2026-10-12",
+      "text": "S03: requirements written (docs/VELOCITY_REQUIREMENTS.md). One OK needed on card S03-P01. Next: S04 architecture."
     }
   ],
   "inbox_replies": [
