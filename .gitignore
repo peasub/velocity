@@ -46,3 +46,7 @@ dist/
 
 # --- Claude Code local settings (personal, not shared) ---
 .claude/settings.local.json
+
+# --- tools that add machine-local links (Streamlit installs an agent-skill symlink into .venv on first run) ---
+/.agents/
+/.claude/skills/developing-with-streamlit

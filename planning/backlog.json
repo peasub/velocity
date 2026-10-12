@@ -4761,6 +4761,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Rowan wrote the order-safety rules into the design: a stop can always be placed or raised, and anything Velocity did not create in your dedicated account is reported, never traded. Juno found 3 must-fix holes (stale stop changes, unexplained share counts, re-placed stops after a split); Rowan fixes them next."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Kai finished the decision ledger's safety fixes (a damaged or rolled-back ledger stops new orders; an order needs a recorded risk approval first). The cloud team is on the order-safety fixes. Still waiting: the IB Gateway login for the big stock download."
     }
   ],
   "inbox_replies": [

@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Kai finished the decision ledger's safety fixes (a damaged or rolled-back ledger stops new orders; an order needs a recorded risk approval first). The cloud team is on the order-safety fixes. Still waiting: the IB Gateway login for the big stock download.
 - **2026-10-12:** Rowan wrote the order-safety rules into the design: a stop can always be placed or raised, and anything Velocity did not create in your dedicated account is reported, never traded. Juno found 3 must-fix holes (stale stop changes, unexplained share counts, re-placed stops after a split); Rowan fixes them next.
 - **2026-10-12:** Fixed a data risk before it could bite: the stock-name check would have matched different companies (for example Intel with Axiom Intelligence). Now only a cut-off IBKR name may be shortened, and the true matches still work.
-- **2026-10-12:** The dashboard launcher is fixed: it no longer stalls on a hidden prompt and tells you plainly if something is missing. Please double-click 'Velocity Dashboard' on your Desktop again and say if it opens.
 
 ## Waiting on you
 

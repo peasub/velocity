@@ -2,7 +2,7 @@
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S04 - Architecture (P01-P06 reviewed; P06 reopened; P07 fixed, waits on the operator's look; S04-P08 and P10 done; S04-P09 reopened (3 must-fix)); S05-P09 and S05-P10 done, S05-P11 done (S05-P12 small leftovers); S11-P02 ledger done (S11-P07 follow-ups); S06-P01 done (S06-P07 follow-ups); S08/S09 building",
-  "current_package": "Cloud 2026-10-12: S04-P09 reviewed by Juno (pass with fixes, 3 must-fix: AMEND_STALE, unexplained qty class, stop price check); Rowan fixes",
+  "current_package": "S11-P07 ledger fixes in review; cloud on S04-P09; local waits on the Gateway (S08-P08) and the delisted download (S05-P08)",
   "next_package": "S06 SI2601 contract and archive (team); S13 IBKR items in local sessions",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
