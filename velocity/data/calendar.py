@@ -10,7 +10,7 @@ from typing import Any
 @lru_cache(maxsize=4)
 def _calendar(code: str) -> Any:
     import exchange_calendars as xc  # pinned in requirements/data.txt
-    return xc.get_calendar(code)
+    return xc.get_calendar(code, start="1990-01-01")  # explicit: the library's default starts ~20 years back (S05-P12)
 
 
 def _utc(ts: Any) -> dt.datetime:

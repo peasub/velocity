@@ -25,7 +25,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S05-P08: Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample). |
 | 📐 Rowan | Architect | 2026-10-12 · S13-P01: ADR-017 (broker path, PROPOSED) and docs/runbooks/IBKR_WEEKLY_LOGIN.md; evidence labelled from research 10 (live IBKR pages blocked by the network policy); found the missing stop-amend operation in ADR-016 |
-| 🔧 Kai | Senior developer | 2026-10-12 · S08-P08: Universe 5,068 of ~5,500 stocks resolved; made the load job retry until done after the Gateway dropped. |
+| 🔧 Kai | Senior developer | 2026-10-12 · S05-P12: Closed Juno's S05-P11 findings 5-7: calendar from 1990, naive-time guards, truncated-name matching with an unmatched list. |
 | 🧪 Vera | Tester | 2026-10-12 · S11-P02: 9 ledger tests: torn last line, edited line, reused intent, approval leg, repeated exec, missing §46 fields, floats, naive times. |
 | ✅ Juno | Reviewer | 2026-10-12 · S06-P01: Reviewed the BOT DATA contract: pass with fixes; probes crashed read() and misparsed prices. |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P06: Recorded 9 comments (keys hidden), saved two API keys to the Keychain, and stopped key-like text from reaching the board report. |

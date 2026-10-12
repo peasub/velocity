@@ -15,7 +15,8 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
     - Every point-in-time read refuses a naive time through `as_utc` (S05-P10, S05-P11):
       - the bar and fundamentals stores, which also run their DuckDB sessions in UTC;
       - `MarketView`, the research provider's `candidates`, `research_features`;
-      - the calendar's `last_closed_session`.
+      - the calendar's `last_closed_session`;
+      - `corporate.adjustment_factors` and `history.known_by` (S05-P12): with these, every point-in-time read is covered.
     - Loads are full pulls of `--years` per security (`scripts/load_history.py`, with `--skip-loaded`); there is no incremental mode yet.
   - **SEC facts and events:** `velocity/data/fundamentals.py`, `~/velocity-data/fundamentals.duckdb`.
   - **Research:** BOT DATA files are copied byte for byte into `~/velocity-data/botdata/archive/`, with an append-only `manifest.jsonl` of hashes and `arrivals.json`, Velocity's first-seen times (`velocity/research/archive.py`).

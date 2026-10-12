@@ -56,9 +56,15 @@ def _words(name: str) -> frozenset[str]:
     return frozenset(w for w in raw if w not in _NOISE and len(w) > 1)
 
 
+def _covers(small: frozenset[str], large: frozenset[str]) -> bool:
+    """Every word of ``small`` is in ``large``, or is a truncation (4+ letters) of one of its words: IBKR cuts long
+    names ("PACIFIC BIOSCIENCES OF CALIF", "HUNTINGTON INGALLS INDUSTRIE"; Juno's S05-P11 review, F7)."""
+    return all(w in large or (len(w) >= 4 and any(o.startswith(w) for o in large)) for w in small)
+
+
 def _same_name(a: str, b: str) -> bool:
     wa, wb = _words(a), _words(b)
-    return bool(wa and wb) and (wa <= wb or wb <= wa)
+    return bool(wa and wb) and (_covers(wa, wb) or _covers(wb, wa))
 
 
 def resolve(symbol: str, listings: Iterable[Listing], isin: str | None = None, name: str | None = None) -> Resolution:

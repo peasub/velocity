@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Iterable
 
-from velocity.data.bars import Bar, to_decimal
+from velocity.data.bars import Bar, as_utc, to_decimal
 
 # Every bar source must be named in exactly one set; an unknown label fails closed (Juno's S05-P09 review, N4), so a
 # label such as "IBKR:TRADES:broad" can never be treated as raw and split-adjusted a second time.
@@ -85,6 +85,7 @@ def adjustment_factors(bars: Iterable[Bar], actions: Iterable[CorporateAction], 
     review, N3). On a split-adjusted source a split is skipped only when every earlier bar was pulled on or after its
     ex-date (so the source has applied it); bars all pulled before it are adjusted like raw bars. Earlier bars pulled
     partly before and partly after a split mix two price scales and are refused."""
+    as_of = as_utc(as_of, "as_of")
     bars = sorted(bars, key=lambda b: b.session)
     conventions = {_split_adjusted(b.source) for b in bars}
     if len(conventions) > 1:

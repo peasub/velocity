@@ -91,6 +91,8 @@ def weeks_without_runs(rows: list[HistoryRow], start: dt.date, end: dt.date) -> 
 
 def known_by(rows: list[HistoryRow], as_of: dt.datetime) -> list[HistoryRow]:
     """The runs a decision at ``as_of`` may use: published at or before that moment."""
+    from velocity.data.bars import as_utc
+    as_of = as_utc(as_of, "as_of")
     return [r for r in rows if r.known_at <= as_of]
 
 
