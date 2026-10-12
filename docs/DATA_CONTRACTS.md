@@ -33,6 +33,15 @@ security_id · symbol · name · exchange (US venues only) · currency (`USD`) �
 
 ## 2. Research (DuckDB / Parquet; raw files kept as received)
 
+### Input: BOT DATA (`stockbro.botdata.v1`, the operator's contract; ADR-010)
+- **Read by:** `velocity/research/botdata.py`, as the files come (D13).
+- **Identity:**
+  - `run.run_id`, `run.framework` and `instrument.ticker`, plus `isin`/`cusip` for security resolution;
+  - clocks `run.generated_at_utc` and `run.source_cutoff_utc`;
+  - `run.engine_version`, whose first part ("S2601 v1.4.2") is the comparison key (RI-6).
+- **Scores:** every `*_0_100`, `*_0_10` and factor score becomes a `Score` (out of 10, raw value and scale, D14).
+- **Levels:** entries and the stop are parsed from the `tactical_plan` text and keep their wording; targets and support/resistance are taken as given.
+
 ### `research_run` · `velocity.research_run.v1`
 | Field | Type | Notes |
 |---|---|---|
@@ -47,7 +56,7 @@ security_id · symbol · name · exchange (US venues only) · currency (`USD`) �
 | raw_path, raw_sha256 | text | the original file, unchanged |
 
 ### `research_candidate` · `velocity.candidate.v1`
-run_id · security_id · symbol · rank · score_10 (decimal, out of 10, RI-2) · score_raw and score_scale (originals kept) · levels (entry, stop, targets as decimals, each with its original text, RI-1) · industry · notes_raw. The levels are hints, never orders (RI-3). Field names follow `stockbro.botdata.v1`; the draft schema is `docs/research/V1_RESEARCH_2026-10-04/09a_DRAFT_RESEARCH_CANDIDATE_CONTRACT.schema.json`, locked in S06-P01.
+run_id · security_id · symbol · rank · score_10 (decimal, out of 10, RI-2) · score_raw and score_scale (originals kept) · levels (entry, stop, targets as decimals, each with its original text, RI-1) · industry · notes_raw. The levels are hints, never orders (RI-3). Field names follow `stockbro.botdata.v1` (adopted in S06-P01, ADR-010); the draft `09a_…` schema is retired.
 
 ## 3. Decision ledger (append-only JSON Lines)
 

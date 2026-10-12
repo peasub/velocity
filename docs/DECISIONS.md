@@ -78,3 +78,25 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
   - the "TLX" ticker is shared by Talanx and Telix; it resolves to Telix's NASDAQ ADR;
   - VRT has a Canadian depositary receipt beside the NYSE share; it resolves to the NYSE share.
 - **Rollback:** the rules are one pure function (`velocity/data/universe.py`), so they are easy to change.
+
+## ADR-010 · Research contract: BOT DATA as it comes (S06-P01) · ACCEPTED (follows the operator's D13 answer)
+
+- **Operator (D13, 2026-10-11):** "feel free to use any format and gret creative on this but all reports are good".
+- **Decision:**
+  - Velocity's research contract is the operator's `stockbro.botdata.v1` (BOT DATA folder). The draft `09a_…` schema is retired.
+  - `velocity/research/botdata.py` reads both file-name patterns and identifies a run by its content.
+  - **Rejected (errors):** the wrong schema, missing identity or clocks, a missing "reference only" flag, an evidence cutoff after generation (look-ahead), and out-of-range scores.
+  - **Kept with a warning:** a provisional status, an unknown engine version, forecast probabilities that do not sum to 100, and a file name that disagrees with the content.
+  - Scores are stored out of 10, with the raw value and scale (D14).
+  - Entry and stop levels are parsed from the plan's text, keeping the original wording. A level whose text names more than one price is marked uncertain and needs the Orchestrator's own check.
+  - **The active run per ticker and framework:**
+    1. a run named in another run's `supersedes_run_id` is set aside;
+    2. otherwise the latest `generated_at_utc` wins;
+    3. a copy of an already-seen `run_id` is a duplicate.
+- **Knob (ADR-002):** a report older than 14 days does not support a new entry (`STALE_DAYS`). PROPOSED; to be tested in S08.
+- **Evidence:**
+  - the operator's template from Drive, kept byte for byte as a test fixture;
+  - a test report filled with the real AIRO run's values (2026-10-08).
+  - All 16 real files are checked once they are mirrored to disk (S06-P03).
+- **Rollback:** a single module; the raw files are kept unchanged.
+

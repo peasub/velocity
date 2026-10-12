@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Rowan and Vera built Velocity's reader for your BOT DATA reports (scores out of 10, entry and stop levels, reruns handled). Juno reviews it next. One yes/no on card S06-P03: Google Drive for desktop on the iMac.
 - **2026-10-12:** Sage finished the free-data search: 10 sources and 10 tools scored out of 10. The SEC's free company data is the best find, and IBKR's free news works on paper. Two quick yes/no questions on card S05-P06.
 - **2026-10-12:** Meet the Dream Team: 10 named agents, each signing its own comments. They now work every hour, take turns through a shared queue, and start each day with a stand-up, a skills update and Atlas assigning the day's work. One question on card S00-P08.
-- **2026-10-12:** Your agent team is set up: scrum master, project manager, researcher, quant, architect, senior developer, tester, reviewer and board keeper. They run a work cycle every 3 hours and retire when every sprint is done.
 
 ## Waiting on you
 
@@ -15,18 +15,19 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 - S00-P08 · Initialize Scrum files and the Trello board (asked 2026-10-12)
 - S05-P06 · More free data sources, plugins and skills (asked 2026-10-12)
+- S06-P03 · Mirror the BOT DATA archive (evidence clock running since 2026-09-26) (asked 2026-10-12)
 
 ## Dream Team
 
 | Member | Role | Latest activity |
 |---|---|---|
 | 🧭 Nova | Scrum master | 2026-10-12 · Stand-up. Yesterday: data foundation (S05) built, free history loaded. Today: Sage on S05-P06 (free data and tools), Juno reviews S04. Blocked: S00-P01 and the iMac part of S00-P05 need an iMac session. |
-| 📅 Atlas | Project manager | 2026-10-12 · S05-P07: Planned S05-P07 (SEC loader) and S05-P08 (survivorship check); both wait on two answers from you. |
+| 📅 Atlas | Project manager | 2026-10-12 · S06-P03: S06-P03 needs the files on disk: asked you about Google Drive for desktop on the iMac. |
 | 🔎 Sage | Researcher | 2026-10-12 · S05-P06: Scored 10 free data sources and 10 tools; tested SEC, VIX, FINRA, Ken French, Nasdaq files and IBKR free news on paper. |
 | 📊 Quinn | Quant | no activity yet |
-| 📐 Rowan | Architect | no activity yet |
+| 📐 Rowan | Architect | 2026-10-12 · S06-P01: Adopted the BOT DATA contract: reader, validator, scores out of 10, levels from text, active-run rules; ADR-010. |
 | 🔧 Kai | Senior developer | no activity yet |
-| 🧪 Vera | Tester | no activity yet |
+| 🧪 Vera | Tester | 2026-10-12 · S06-P01: 19 tests: template, AIRO-shaped report, contract breaches, warnings, file names, reruns, stale, ISIN resolution. All suites pass. |
 | ✅ Juno | Reviewer | no activity yet |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P01: Recorded your OK on the free-data caveat; card moved to Done. |
 | 📦 Finch | Code curator | no activity yet |
@@ -61,7 +62,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
 | S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 0/8 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 6/8 done |
-| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | NOT STARTED | 0/6 done |
+| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 0/6 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | NOT STARTED | 0/5 done |
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | NOT STARTED | 0/7 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | NOT STARTED | epic |

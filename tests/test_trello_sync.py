@@ -629,6 +629,7 @@ def test_verify_reports_the_connection_and_whether_the_board_matches(
     backlog = ts.load_backlog()  # --verify reads the repo's plan, so the fake board must mirror that exact plan
     fake = FakeTrello()
     run_sync(fake, backlog)
+    monkeypatch.setattr(ts, "load_claims", lambda *args, **kwargs: [])  # live claims would change the team card
     monkeypatch.setattr(ts, "credentials", lambda: ("KEY", "TOKEN"))
     monkeypatch.setattr(ts, "TrelloClient", lambda *args, **kwargs: fake)
     assert ts.main(["--verify"]) == 0

@@ -1,0 +1,182 @@
+"""BOT DATA contract (S06-P01): the operator's template, and a report shaped like the real AIRO run of 2026-10-08."""
+
+from __future__ import annotations
+
+import copy
+import datetime as dt
+import json
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from velocity.data.universe import Listing, resolve
+from velocity.research import botdata as bd
+
+FIXTURES = Path(__file__).parent / "fixtures" / "botdata"
+TEMPLATE = FIXTURES / "BOT_DATA_TEMPLATE_v1.json"  # the operator's file from Drive, byte for byte (5,100 bytes)
+UTC = dt.timezone.utc
+AIRO_NAME = "BOT_DATA_AIRO_S2601_v1.4.2_20261008T012535Z.json"
+
+
+def airo() -> dict[str, Any]:
+    """The template filled with values copied from the real AIRO report (BOT DATA, 2026-10-08)."""
+    data = json.loads(TEMPLATE.read_text(encoding="utf-8"))
+    data["run"].update({
+        "run_id": "20261008T012535Z_AIRO_S2601", "generated_at_utc": "2026-10-08T01:25:35.208360Z",
+        "report_date": "2026-10-07", "analysis_status": "FULL_REPORT", "source_cutoff_utc": "2026-10-07T23:59:59Z",
+        "engine_version": "S2601 v1.4.2 | Repeatability v1.4.1 | Absolute Evidence v1.4 | Orthogonality v1.3 | "
+                          "Math v1.2 | Gem Purity v2.0 | Joint Math v1.0",
+    })
+    data["instrument"].update({"ticker": "AIRO", "company_name": "AIRO Group Holdings, Inc.", "exchange": "NASDAQ",
+                               "isin": "US0094221068", "cusip": "009422106"})
+    data["scores"].update({"gem_score_0_100": 62.85, "business_quality_0_100": 77, "desk_edge_0_10": 6.3,
+                           "confidence_0_100": 87, "verdict": "WATCH",
+                           "factor_scores": [{"name": "Business / Tech", "weight": 12, "score_0_10": 7.5},
+                                             {"name": "Technical Structure", "weight": 10, "score_0_10": 3.0}]})
+    data["framework_specific"].update({"entry_quality_0_10": 3.5, "proof_0_10": 7.5})
+    data["technicals"].update({"support_levels": [6.18, 5.72], "resistance_levels": [7.13, 7.55]})
+    data["tactical_plan"].update({
+        "preferred_entry": "WATCH; structural allocation 0% until cash-generation proof. Observational reset "
+                           "$5.72-$6.35 only; not a blind buy.",
+        "secondary_entry": "Higher-quality entry only after favorable Q3 cash bridge + reclaim $7.13 then $7.55 "
+                           "with follow-through.",
+        "invalidation_stop": "After fundamental upgrade: closing below ~$5.70 or failure of cash/AR thesis; "
+                             "contract/event gaps can bypass stops.",
+        "targets": [{"label": "50D repair", "price": 7.55, "condition": "Sustained close"}],
+    })
+    data["forecasts"] = {"short_term_14d": {"bull": {"probability_pct": 20}, "base": {"probability_pct": 55},
+                                            "bear": {"probability_pct": 25}}}
+    return data
+
+
+def read(data: Any, name: str = AIRO_NAME) -> bd.Report:
+    return bd.read(json.dumps(data).encode("utf-8"), name, dt.datetime(2026, 10, 12, tzinfo=UTC))
+
+
+def codes(report: bd.Report) -> set[str]:
+    return {issue.code for issue in report.issues}
+
+
+def test_the_operators_template_reads_as_a_provisional_draft() -> None:
+    report = bd.read_file(TEMPLATE)
+    assert report.ok, report.issues
+    assert codes(report) == {"ENGINE_VERSION", "PROVISIONAL", "UNKNOWN_NAME"}
+    assert report.provisional and report.engine_key is None
+    assert report.sha256 == bd.read(TEMPLATE.read_bytes(), TEMPLATE.name).sha256
+
+
+def test_a_full_report_validates_and_keeps_its_identity_and_clocks() -> None:
+    report = read(airo())
+    assert report.ok and codes(report) == set()
+    assert (report.run_id, report.ticker, report.framework) == ("20261008T012535Z_AIRO_S2601", "AIRO", "S2601")
+    assert report.generated_at == dt.datetime(2026, 10, 8, 1, 25, 35, 208360, tzinfo=UTC)
+    assert report.engine_key == "S2601 v1.4.2" and not report.provisional
+    assert report.identity["isin"] == "US0094221068"
+
+
+def test_every_score_is_out_of_10_with_the_original_kept() -> None:
+    scores = {s.name: s for s in read(airo()).scores()}
+    gem = scores["scores.gem_score"]
+    assert (gem.out_of_10, gem.raw, gem.scale) == (Decimal("6.285"), Decimal("62.85"), 100)
+    assert scores["scores.desk_edge"].out_of_10 == Decimal("6.3")
+    assert scores["scores.confidence"].out_of_10 == Decimal("8.7")
+    assert scores["factor.Technical Structure"].out_of_10 == Decimal("3.0")
+    assert scores["framework_specific.entry_quality"].out_of_10 == Decimal("3.5")
+
+
+def test_levels_are_parsed_from_text_and_ambiguity_is_flagged() -> None:
+    levels = {lvl.name: lvl for lvl in read(airo()).levels()}
+    entry = levels["preferred_entry"]
+    assert (entry.low, entry.high, entry.certain) == (Decimal("5.72"), Decimal("6.35"), True)
+    assert "Observational reset" in entry.text  # the original wording travels with the numbers
+    stop = levels["invalidation_stop"]
+    assert (stop.low, stop.high, stop.certain) == (Decimal("5.70"), Decimal("5.70"), True)
+    second = levels["secondary_entry"]
+    assert second.low == Decimal("7.13") and not second.certain  # "$7.13 then $7.55": two prices
+    assert levels["target.50D repair"].low == Decimal("7.55")
+    assert [lvl.low for lvl in read(airo()).levels() if lvl.name == "support"] == [Decimal("6.18"), Decimal("5.72")]
+
+
+@pytest.mark.parametrize("change, code", [
+    (lambda d: d.update(schema_version="stockbro.botdata.v2"), "WRONG_SCHEMA"),
+    (lambda d: d["run"].update(run_id=None), "MISSING"),
+    (lambda d: d["run"].update(do_not_treat_as_direct_order=False), "NOT_REFERENCE_ONLY"),
+    (lambda d: d["run"].update(generated_at_utc="2026-10-08 01:25"), "BAD_TIME"),
+    (lambda d: d["run"].update(source_cutoff_utc="2026-10-09T00:00:00Z"), "BAD_TIME"),
+    (lambda d: d["scores"].update(gem_score_0_100=162.85), "SCORE_RANGE"),
+    (lambda d: d["scores"]["factor_scores"][0].update(score_0_10=11), "SCORE_RANGE"),
+])
+def test_contract_breaches_reject_the_report(change: Any, code: str) -> None:
+    data = airo()
+    change(data)
+    report = read(data)
+    assert not report.ok and code in codes(report)
+
+
+def test_malformed_files_are_rejected_without_raising() -> None:
+    report = bd.read(b"{not json", AIRO_NAME)
+    assert not report.ok and codes(report) == {"MALFORMED"}
+    assert not read([1, 2, 3]).ok
+
+
+@pytest.mark.parametrize("change, code", [
+    (lambda d: d["run"].update(engine_version=None), "ENGINE_VERSION"),
+    (lambda d: d["run"].update(analysis_status="PROVISIONAL"), "PROVISIONAL"),
+    (lambda d: d["forecasts"]["short_term_14d"]["bull"].update(probability_pct=30), "BAD_PROBABILITIES"),
+])
+def test_doubts_are_kept_as_warnings(change: Any, code: str) -> None:
+    data = airo()
+    change(data)
+    report = read(data)
+    assert report.ok and code in codes(report)
+
+
+def test_both_file_name_patterns_are_read_and_content_decides_identity() -> None:
+    old = bd.parse_name("TLX_S2601_BOTDATA_2026-09-26T082128Z.json")
+    new = bd.parse_name(AIRO_NAME)
+    assert (old.pattern, old.ticker, old.version) == ("contract", "TLX", None)
+    assert (new.pattern, new.ticker, new.version) == ("versioned", "AIRO", "1.4.2")
+    assert old.stamp == dt.datetime(2026, 9, 26, 8, 21, 28, tzinfo=UTC)
+    assert "NAME_MISMATCH" in codes(read(airo(), "BOT_DATA_PACB_S2601_v1.4.2_20261008T012535Z.json"))
+    assert "UNKNOWN_NAME" in codes(read(airo(), "airo-final.json"))
+
+
+def run(ticker: str, stamp: str, supersedes: str | None = None) -> bd.Report:
+    data = airo()
+    run_id = f"{stamp}_{ticker}_S2601"
+    data["run"].update(run_id=run_id, supersedes_run_id=supersedes,
+                       generated_at_utc=f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}T{stamp[9:11]}:{stamp[11:13]}:{stamp[13:15]}Z",
+                       source_cutoff_utc=None)
+    data["instrument"]["ticker"] = ticker
+    return read(data, f"BOT_DATA_{ticker}_S2601_v1.4.2_{stamp}.json")
+
+
+def test_the_active_run_is_the_superseding_or_latest_one() -> None:
+    first = run("PACB", "20261005T001336Z")
+    rerun = run("PACB", "20261005T031416Z")
+    atlx_new = run("ATLX", "20260930T164114Z")
+    atlx_old = run("ATLX", "20260930T174340Z")  # later in time, but the earlier run says it replaces this one
+    atlx_new.supersedes = atlx_old.run_id
+    copy_of_first = copy.copy(first)
+    copy_of_first.issues = []
+    broken = bd.read(b"[]", "BOT_DATA_UMAC_S2601_v1.4.2_20260929T010105Z.json")
+    active, aside = bd.active_runs([first, rerun, atlx_new, atlx_old, copy_of_first, broken])
+    assert active[("PACB", "S2601")] is rerun
+    assert active[("ATLX", "S2601")] is atlx_new
+    assert {r.run_id for r in aside if "SUPERSEDED" in codes(r)} == {first.run_id, atlx_old.run_id}
+    assert "DUPLICATE" in codes(copy_of_first) and broken in aside
+
+
+def test_stale_reports_do_not_support_a_new_entry() -> None:
+    report = read(airo())
+    assert not bd.is_stale(report, dt.datetime(2026, 10, 12, tzinfo=UTC))
+    assert bd.is_stale(report, dt.datetime(2026, 10, 30, tzinfo=UTC))
+
+
+def test_a_report_resolves_to_its_us_listing_by_isin() -> None:
+    listing = Listing(1, "AIRO", "NASDAQ", "USD", "COMMON", "AIRO GROUP HOLDINGS INC", "US0094221068")
+    identity = read(airo()).identity
+    found = resolve(identity["symbol"], [listing], isin=identity["isin"], name=identity["name"])
+    assert found.tradable and found.listing == listing and "ISIN" in found.reason

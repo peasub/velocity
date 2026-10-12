@@ -1,0 +1,173 @@
+{
+  "schema_version": "stockbro.botdata.v1",
+  "run": {
+    "run_id": "YYYYMMDDTHHMMSSZ_TICKER_FRAMEWORK",
+    "framework": "S2601",
+    "generated_at_utc": "2026-09-26T07:51:00Z",
+    "generated_at_local": "2026-09-26T00:51:00-07:00",
+    "report_date": "2026-09-26",
+    "engine_version": null,
+    "analysis_status": "PROVISIONAL",
+    "source_cutoff_utc": null,
+    "supersedes_run_id": null,
+    "intended_use": "research_context_for_trading_agent",
+    "reference_only": true,
+    "do_not_treat_as_direct_order": true
+  },
+  "instrument": {
+    "ticker": "TICKER",
+    "company_name": "COMPANY",
+    "exchange": null,
+    "asset_type": "equity",
+    "currency": "USD",
+    "isin": null,
+    "cusip": null,
+    "industry": null,
+    "sector": null
+  },
+  "market_snapshot": {
+    "price": null,
+    "price_timestamp_utc": null,
+    "price_basis": null,
+    "market_cap": null,
+    "enterprise_value": null,
+    "adjusted_enterprise_claims": null,
+    "shares_basic": null,
+    "shares_economic": null,
+    "shares_diluted": null,
+    "shares_fully_diluted": null,
+    "cash_and_investments": null,
+    "debt": null,
+    "net_cash": null,
+    "short_interest_pct_float": null,
+    "days_to_cover": null,
+    "borrow_cost_pct": null
+  },
+  "scores": {
+    "gem_score_0_100": null,
+    "gem_class": null,
+    "gem_stability": null,
+    "business_quality_0_100": null,
+    "desk_edge_0_10": null,
+    "verdict": null,
+    "risk": null,
+    "asymmetry": null,
+    "confidence_0_100": null,
+    "factor_scores": []
+  },
+  "thesis": {
+    "one_line": null,
+    "bull_case": [],
+    "bear_case": [],
+    "expectations_gap": null,
+    "strongest_bear_argument": null,
+    "bull_rebuttal": null,
+    "thesis_killer": null,
+    "upgrade_triggers": [],
+    "downgrade_triggers": []
+  },
+  "capital_structure": {
+    "dilution_risk": null,
+    "financing_dependency": null,
+    "atm_shelf": null,
+    "convertibles": null,
+    "warrants_options_rsus": null,
+    "preferred_or_senior_claims": null,
+    "maturities_covenants": null,
+    "common_equity_waterfall_summary": null,
+    "notes": []
+  },
+  "fundamentals": {
+    "revenue_ttm": null,
+    "revenue_growth_yoy_pct": null,
+    "gross_margin_pct": null,
+    "operating_margin_pct": null,
+    "free_cash_flow_ttm": null,
+    "cash_burn_runway_months": null,
+    "normalized_economics": null,
+    "quality_summary": null
+  },
+  "technicals": {
+    "trend_state": null,
+    "ma20": null,
+    "ma50": null,
+    "ma200": null,
+    "rsi_14": null,
+    "atr_14": null,
+    "realized_volatility_pct": null,
+    "support_levels": [],
+    "resistance_levels": [],
+    "momentum_zone": null,
+    "breakout_trigger": null,
+    "technical_invalidation": null,
+    "fibonacci_levels": {},
+    "wavelet_entropy_summary": null
+  },
+  "positioning": {
+    "institutional_summary": null,
+    "insider_summary": null,
+    "short_summary": null,
+    "options_summary": null,
+    "crowding_state": null
+  },
+  "catalysts": [],
+  "forecasts": {},
+  "tactical_plan": {
+    "preferred_entry": null,
+    "secondary_entry": null,
+    "breakout_entry": null,
+    "invalidation_stop": null,
+    "targets": [],
+    "position_sizing": null,
+    "var_or_gap_risk": null,
+    "hedging": null,
+    "no_chase_zone": null
+  },
+  "risks": [],
+  "framework_specific": {
+    "parabolic_opportunity_0_10": null,
+    "entry_quality_0_10": null,
+    "downside_protection_0_10": null,
+    "proof_0_10": null,
+    "variant_edge_0_10": null,
+    "post_parabolic_penalty": null,
+    "trap_crowding_risk": null,
+    "discovery_state": null,
+    "common_equity_survival_probability_pct": null,
+    "common_equity_recovery_summary": null,
+    "retained_per_share_economics": null,
+    "financing_reflexivity": null
+  },
+  "sources": [],
+  "data_quality": {
+    "confidence": null,
+    "missing_critical_fields": [
+      "run identity, actual generation/source/price clocks and engine_version",
+      "current source evidence and independence validation",
+      "typed current-common valuation, payoff and joint stress",
+      "complete canonical factor ledger, applicable caps and eligibility gates",
+      "forecasts.short_term_14d",
+      "forecasts.medium_term_6m",
+      "forecasts.long_term_gt6m",
+      "final report/BOT DATA parity and immutable publication receipts"
+    ],
+    "stale_fields": [],
+    "conflicts": [],
+    "notes": [
+      "PROVISIONAL DRAFT SCAFFOLD ONLY: identity and dated clocks are illustrative placeholders, not an issuer analysis.",
+      "Fill independently verified evidence and all framework controls before FULL_REPORT/FULL_VALIDATION. Missing horizons are omitted, never neutralized with invented probabilities.",
+      "Final Gem/class/verdict remain null until certified; schema validity alone does not authorize publication."
+    ]
+  },
+  "integrity": {
+    "pdf_filename": null,
+    "pdf_drive_id": null,
+    "pdf_drive_url": null,
+    "botdata_filename": "TICKER_FRAMEWORK_BOTDATA_YYYY-MM-DDTHHMMSSZ.json",
+    "botdata_drive_id": null,
+    "botdata_drive_url": null,
+    "cross_artifact_match": false,
+    "schema_validated": false,
+    "sha256": null
+  }
+}

@@ -1295,19 +1295,43 @@
         {
           "id": "S06-P01",
           "title": "Adopt the stockbro.botdata.v1 contract and validate it",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "Velocity's research contract is the operator's stockbro.botdata.v1 (BOT DATA folder), not the 09a draft.",
           "tasks": [
-            "Adopt the BOT DATA contract and schema (stockbro.botdata.v1)",
-            "Validator with tests (stale, duplicate, malformed, wrong engine version)",
-            "Read both file-name patterns; pick the active run by supersedes_run_id or latest time",
-            "Map ISIN/CUSIP to IBKR contracts",
-            "Normalise every score to out of 10 and keep the original value and scale (operator, D14, 2026-10-12)"
+            {
+              "t": "Adopt the BOT DATA contract and schema (stockbro.botdata.v1)",
+              "done": true
+            },
+            {
+              "t": "Validator with tests (stale, duplicate, malformed, wrong engine version)",
+              "done": true
+            },
+            {
+              "t": "Read both file-name patterns; pick the active run by supersedes_run_id or latest time",
+              "done": true
+            },
+            {
+              "t": "Map ISIN/CUSIP to IBKR contracts",
+              "done": true
+            },
+            {
+              "t": "Normalise every score to out of 10 and keep the original value and scale (operator, D14, 2026-10-12)",
+              "done": true
+            }
           ],
           "acceptance": [
             "Contract validates real samples"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Built: velocity/research/botdata.py reads BOT DATA as it comes (both file names, scores out of 10, entry/stop parsed from text, active run by supersedes or latest). 19 tests; ADR-010. Checked on your template (byte-exact) and the AIRO run's values. All 16 real files get checked when S06-P03 copies them to disk. Juno reviews next."
+            }
           ]
         },
         {
@@ -1352,6 +1376,16 @@
           ],
           "acceptance": [
             "All existing BOT DATA runs archived with hashes"
+          ],
+          "where": "local",
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": true,
+              "text": "To copy BOT DATA files exactly (with a hash on arrival), Velocity needs them on disk; the Drive connector only hands over text. Can you install Google Drive for desktop (free) on the iMac and sync the 'Stock Bro Research Reports' folder? Reply yes or no."
+            }
           ]
         },
         {
@@ -2654,6 +2688,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Sage finished the free-data search: 10 sources and 10 tools scored out of 10. The SEC's free company data is the best find, and IBKR's free news works on paper. Two quick yes/no questions on card S05-P06."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Rowan and Vera built Velocity's reader for your BOT DATA reports (scores out of 10, entry and stop levels, reruns handled). Juno reviews it next. One yes/no on card S06-P03: Google Drive for desktop on the iMac."
     }
   ],
   "inbox_replies": [
@@ -2829,6 +2868,24 @@
         "by": "atlas",
         "item": "S05-P07",
         "did": "Planned S05-P07 (SEC loader) and S05-P08 (survivorship check); both wait on two answers from you."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "rowan",
+        "item": "S06-P01",
+        "did": "Adopted the BOT DATA contract: reader, validator, scores out of 10, levels from text, active-run rules; ADR-010."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "vera",
+        "item": "S06-P01",
+        "did": "19 tests: template, AIRO-shaped report, contract breaches, warnings, file names, reruns, stale, ISIN resolution. All suites pass."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "atlas",
+        "item": "S06-P03",
+        "did": "S06-P03 needs the files on disk: asked you about Google Drive for desktop on the iMac."
       }
     ]
   }
