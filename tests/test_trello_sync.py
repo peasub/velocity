@@ -651,3 +651,49 @@ def test_verify_reports_the_connection_and_whether_the_board_matches(
     monkeypatch.setattr(ts, "credentials", lambda: None)
     assert ts.main(["--verify"]) == 2
     assert "no credentials" in capsys.readouterr().out
+
+
+# --------------------------------------------------------------------------- the Dream Team
+
+
+def test_team_notes_are_signed_by_the_member_and_not_reported_back(backlog: dict[str, Any]) -> None:
+    changed = copy.deepcopy(backlog)
+    decision = next(d for d in changed["decisions"] if d["status"] != "DONE")
+    decision["notes"] = [{"date": "2026-10-12", "from": "Claude", "by": "kai", "text": "Built and tested."}]
+    fake = FakeTrello()
+    run_sync(fake, changed)
+    card = fake.card(decision["id"])
+    on_card = [a["data"]["text"] for a in fake.actions if a["data"]["card"]["id"] == card["id"]]
+    assert on_card == ["🔧 Kai · Senior developer (2026-10-12): Built and tested."]
+    assert "**Kai:** Built and tested." in card["desc"]
+    text = ts.report(ts.Board.from_api(fake, ts.BOARD_ID), ts.desired_board(changed), None)
+    assert "## New comments (0)" in text  # the team's own comments are never read back as the operator's
+
+
+def test_team_card_shows_members_activity_and_claims(backlog: dict[str, Any]) -> None:
+    changed = copy.deepcopy(backlog)
+    changed["team"]["log"] = [{"date": "2026-10-12", "by": "vera", "item": "S05-P05", "did": "All checks pass."}]
+    claims = [{"package": "S06-P01", "by": "cloud", "agent": "rowan", "at": "2026-10-12T05:40:00Z"}]
+    card = next(c for c in ts.desired_board(changed, claims).cards if c.key == ts.TEAM_KEY)
+    assert card.list_name == ts.NOTES
+    assert "- S06-P01: Rowan (cloud run, since 2026-10-12 05:40 UTC)" in card.desc
+    assert "🧪 **Vera**, Tester: 2026-10-12 · S05-P05: All checks pass." in card.desc
+    assert "**Juno**, Reviewer: no activity yet" in card.desc
+    assert card.comments == ["🧪 Vera · Tester (2026-10-12): S05-P05: All checks pass."]
+    assert "| 🧪 Vera | Tester | 2026-10-12 · S05-P05: All checks pass. |" in ts.render_dashboard(changed)
+
+
+def test_team_entries_are_validated(backlog: dict[str, Any]) -> None:
+    bad = copy.deepcopy(backlog)
+    bad["team"]["members"].append(dict(bad["team"]["members"][0]))
+    bad["team"]["log"].append({"date": "2026-10-12", "by": "nobody", "did": "x"})
+    bad["team"]["log"].append({"date": "2026-10-12", "by": "kai", "item": "S99-P99", "did": "x"})
+    bad["session_notes"].append({"date": "2026-10-12", "by": "ghost", "text": "x"})
+    pkg = package(bad, "S06-P01")
+    pkg["notes"] = [{"date": "2026-10-12", "from": "You", "by": "kai", "text": "mine"}]
+    errors = "\n".join(ts.validate(bad))
+    assert "duplicate member 'nova'" in errors
+    assert "team.log entries need date, by (a member id) and did" in errors
+    assert "unknown item 'S99-P99'" in errors
+    assert "session note of 2026-10-12: by must be a team member id" in errors
+    assert "S06-P01: by must be a team member id, and only on Claude's notes" in errors

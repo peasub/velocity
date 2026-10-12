@@ -1,48 +1,76 @@
-# The Velocity team (Scrum)
+# The Dream Team (Scrum)
 
-**Setup:** set up 2026-10-12 at the operator's request:
+**Setup:** 2026-10-12, at the operator's request:
 
 > "setup a develop agent team project manager, researcher, excuter, senior programers, testers … like a scrum master team and have them aciated to work on this project ujtil its complete and tehy can retire once the project is done"
 
-## Roles (`.claude/agents/`)
+> "do not stop keep working on tht poroject sprints. one of the agents should be assigned ot make sure we are always working on this project … the project manager should assign the task and work continiues"
 
-| Role | Agent | Does |
-|---|---|---|
-| Scrum master | `velocity-scrum-master` | runs each cycle: picks, plans, delegates, enforces Done, escalates, retires the team |
-| Project manager | `velocity-pm` | sprints, packages, gates, risks, dates |
-| Researcher | `velocity-researcher` | sourced facts (IBKR, data, literature, SI2601) |
-| Quant | `velocity-thinker` | hypotheses, pre-registration, statistics |
-| Architect | `velocity-designer` | interfaces, contracts, ADRs |
-| Senior developer (executor) | `velocity-developer` | builds the package with tests |
-| Tester / QA | `velocity-tester` | acceptance tests, edge cases, defects |
-| Reviewer | `velocity-reviewer` | independent check of anything substantial |
-| Board keeper | `velocity-board-keeper` | backlog, notes, board sync |
-| Extractor | `velocity-extractor` | V1 code into `resources/`, when needed |
+> "name the agnet team dream team and i want to see comments from them indivisually give them name … lete keep tracing thei acitviry and make sure they have aloop of task on daily bais … the update thier skills and take care of the sprints and projects"
+
+## Members (`.claude/agents/`; roster in `planning/backlog.json` → `team`)
+
+| Member | Role | Agent | Does |
+|---|---|---|---|
+| 🧭 Nova | Scrum master | `velocity-scrum-master` | runs every cycle, keeps work going, enforces Done, escalates, retires the team |
+| 📅 Atlas | Project manager | `velocity-pm` | assigns packages, keeps the queue full, splits the next sprint, gates, risks, dates |
+| 🔎 Sage | Researcher | `velocity-researcher` | sourced facts (IBKR, data, tools, literature, SI2601) |
+| 📊 Quinn | Quant | `velocity-thinker` | hypotheses, pre-registration, statistics |
+| 📐 Rowan | Architect | `velocity-designer` | interfaces, contracts, ADRs |
+| 🔧 Kai | Senior developer | `velocity-developer` | builds the package with tests |
+| 🧪 Vera | Tester | `velocity-tester` | acceptance tests, edge cases, defects |
+| ✅ Juno | Reviewer | `velocity-reviewer` | independent checks; reviews packages in REVIEW; checks skills updates |
+| 📋 Piper | Board keeper | `velocity-board-keeper` | backlog, operator comments, notes, board sync |
+| 📦 Finch | Code curator | `velocity-extractor` | V1 code into `resources/`, when needed |
 
 At most **2 agents at once** (AGENTS.md: usage limits).
 
-## Cadence
+## How the work never stops
 
-- **Every 3 hours,** the scheduled cloud routine runs one cycle with the Scrum master in charge. Local sessions run the same cycle for work that needs this laptop or the iMac (IBKR paper, the old bot's files).
-- **One cycle:**
-  1. board;
-  2. pick one package (or 2–4 small ones);
-  3. plan;
-  4. build;
-  5. test;
-  6. review (if substantial);
-  7. close;
-  8. push.
+- **Every hour**, the cloud routine starts a cycle led by Nova. If the previous cloud cycle is still working (a fresh claim), the new one stops at once. A cycle that died stops blocking after 2 hours.
+- **Local sessions** run the same cycle for work that needs the laptop, the iMac or IBKR paper (`"where": "local"`), then take any other ready package.
+- **The queue** (`scripts/team_queue.py`):
+  - `status` lists who is working on what, what is ready, and whether the daily loop is due;
+  - `next` gives the next ready package;
+  - `claim --push` takes it, so two cycles never build the same package (`planning/claims/<id>.json`).
+- **Atlas keeps it full:** at least 3 packages ready, each with an owner. When fewer are ready, the queue says PLAN NEEDED and Atlas splits the next sprint into packages.
+
+## One cycle
+
+1. Board: the operator's comments and ideas first.
+2. Daily loop, if due.
+3. Pick and claim.
+4. Plan.
+5. Build.
+6. Test.
+7. Review (if substantial).
+8. Close: release the claim, update the plan, log, push.
+
+## Daily loop (the first cycle of each UTC day)
+
+1. **Stand-up:** Nova logs yesterday, today and blockers.
+2. **Skills:**
+   - each member who worked adds or sharpens at most 3 lessons in its own agent file (`## Lessons`), from evidence only;
+   - Juno checks that nothing in AGENTS.md or a file's boundaries is weakened.
+3. **Assign:** Atlas refreshes the queue and the owners.
+4. `team_queue.py daily --done`; commit and push.
+
+## Names on the board
+
+- Each member signs its notes with `"by": "<id>"`. On Trello the comment opens with the member's emoji, name and role, e.g. "🔧 Kai · Senior developer (2026-10-12): …".
+- The **"Dream Team: who is doing what"** card (in "Notes from Claude") shows who is working now, each member's latest activity, and the last 30 activity lines as comments.
+- Every finished step adds one `team.log` line: `{"date", "by", "item", "did"}`.
+- All comments are posted through the operator's own Trello token. Real board members would need one Trello account per agent.
 
 ## Definition of Done
 
 1. Every acceptance criterion is met and has a test or a cited document.
 2. All suites pass locally, and CI is green after the push.
 3. No secrets, no orders, no live connection, nothing from V1 run.
-4. The backlog, dashboard, handoff and state are updated, with one short plain-English session note.
+4. The backlog, dashboard, handoff and state are updated, with signed notes, `team.log` lines and one short session note.
 5. Anything the operator must decide is on a card with `needs_reply`.
 
 ## Retirement
 
-- **When every sprint is DONE:** the Scrum master writes `planning/TEAM_STATUS.md` (RETIRED) and asks the operator to delete the routine (https://claude.ai/code/routines).
+- **When every sprint is DONE:** Nova writes `planning/TEAM_STATUS.md` (RETIRED) and asks the operator to delete the routine (https://claude.ai/code/routines).
 - **When only operator-blocked work remains:** a cycle changes nothing.

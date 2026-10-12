@@ -7,6 +7,12 @@ archives (never deletes) managed cards whose ID left the backlog. A card is
 "managed" when its description ends with a ``velocity-id:`` line. Cards without
 one, such as the operator's ideas in the Inbox list, are never touched.
 
+The team: notes, replies and session notes may carry ``"by": "<member id>"``
+from the ``team`` roster (the Dream Team). Their comments then open with that
+member's emoji, name and role instead of "🤖 Claude", and the "Dream Team" card
+shows who is working on what (``planning/claims/``) and each member's activity
+(``team.log``).
+
 Board policy for questions: a Claude note marked ``"needs_reply": true`` puts
 its card at the top of "Your decisions" with the "Needs you" label, whatever
 its status, until a later note from the operator records the answer. Then the
@@ -81,6 +87,10 @@ MANAGED_CHECKLISTS = frozenset({CHECKLIST_TASKS, CHECKLIST_ACCEPTANCE, CHECKLIST
 
 NOTES_KEY = "SESSION-NOTES"
 CLAUDE_PREFIX = "🤖 Claude"
+TEAM_KEY = "DREAM-TEAM"
+TEAM_LOG_SHOWN = 30
+CLAIMS_DIR = ROOT / "planning" / "claims"
+MEMBER_ID = re.compile(r"^[a-z]+$")
 NOTES_SHOWN = 10
 ID_LINE = re.compile(r"^velocity-id:\s*([A-Za-z0-9-]+)\s*$", re.MULTILINE)
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -126,6 +136,35 @@ def all_ids(backlog: dict[str, Any]) -> list[str]:
     return ids
 
 
+def check_team(backlog: dict[str, Any], known: set[str], errors: list[str]) -> set[str]:
+    """Validate the optional team roster and activity log; return the member ids."""
+    team = backlog.get("team")
+    if team is None:
+        return set()
+    if not isinstance(team, dict) or not team.get("name") or not isinstance(team.get("members"), list) \
+            or not team["members"]:
+        errors.append("team needs a name and a non-empty members list")
+        return set()
+    members: set[str] = set()
+    for member in team["members"]:
+        if not isinstance(member, dict) or not MEMBER_ID.match(str(member.get("id", ""))) \
+                or not all(member.get(key) for key in ("name", "role", "emoji", "agent")):
+            errors.append("team members need id (lower-case letters), name, role, emoji and agent")
+            continue
+        if member["id"] in members:
+            errors.append(f"team: duplicate member {member['id']!r}")
+        members.add(member["id"])
+    if team.get("last_daily") and not DATE.match(str(team["last_daily"])):
+        errors.append("team.last_daily must be YYYY-MM-DD")
+    for entry in team.get("log", []):
+        if not isinstance(entry, dict) or entry.get("by") not in members or not entry.get("did") \
+                or not DATE.match(str(entry.get("date", ""))):
+            errors.append("team.log entries need date, by (a member id) and did")
+        elif entry.get("item") and entry["item"] not in known:
+            errors.append(f"team.log names unknown item {entry['item']!r}")
+    return members
+
+
 def validate(backlog: dict[str, Any]) -> list[str]:
     """Return every problem found; an empty list means the backlog is valid."""
     errors: list[str] = []
@@ -140,6 +179,7 @@ def validate(backlog: dict[str, Any]) -> list[str]:
         errors.append(f"duplicate id {dup!r}")
     if "" in known:
         errors.append("an entry has no id")
+    members = check_team(backlog, known, errors)
     stages = backlog.get("stages", {})
     sprint_ids = {s.get("id") for s in backlog.get("sprints", [])}
     for current in backlog.get("current_sprints", []):
@@ -187,6 +227,8 @@ def validate(backlog: dict[str, Any]) -> list[str]:
                 errors.append(f"{owner}: each note needs from and text")
             elif not DATE.match(str(note.get("date", ""))):
                 errors.append(f"{owner}: note date must be YYYY-MM-DD")
+            elif "by" in note and (note.get("from") != "Claude" or note["by"] not in members):
+                errors.append(f"{owner}: by must be a team member id, and only on Claude's notes")
             elif "needs_reply" in note:
                 if note.get("from") != "Claude" or not isinstance(note["needs_reply"], bool):
                     errors.append(f"{owner}: needs_reply must be true or false, and only on Claude's notes")
@@ -257,10 +299,14 @@ def validate(backlog: dict[str, Any]) -> list[str]:
     for note in backlog.get("session_notes", []):
         if not isinstance(note, dict) or not note.get("text") or not DATE.match(str(note.get("date", ""))):
             errors.append("session_notes entries need a YYYY-MM-DD date and text")
+        elif "by" in note and note["by"] not in members:
+            errors.append(f"session note of {note['date']}: by must be a team member id")
     for reply in backlog.get("inbox_replies", []):
         if not isinstance(reply, dict) or not re.match(r"^[A-Za-z0-9]{8}$", str(reply.get("card", ""))) \
                 or not reply.get("text") or not DATE.match(str(reply.get("date", ""))):
             errors.append("inbox_replies entries need card (8-character short link), date and text")
+        elif "by" in reply and reply["by"] not in members:
+            errors.append(f"inbox reply on {reply['card']}: by must be a team member id")
     seen = str(backlog.get("comments_read_through", ""))
     if seen and not re.match(r"^\d{4}-\d{2}-\d{2}(T[0-9:.]+Z)?$", seen):
         errors.append("comments_read_through must be YYYY-MM-DD or an ISO UTC time")
@@ -289,6 +335,7 @@ class Desired:
     cards: list[Card]
     inbox_replies: dict[str, list[str]] = field(default_factory=dict)  # card short link -> comments
     waiting: list[tuple[str, str]] = field(default_factory=list)  # (card name, date asked), in board order
+    prefixes: tuple[str, ...] = (CLAUDE_PREFIX,)  # how the team's own comments open
 
 
 def open_question(entry: dict[str, Any]) -> dict[str, Any] | None:
@@ -304,7 +351,7 @@ def open_question(entry: dict[str, Any]) -> dict[str, Any] | None:
 
 def waiting_block(note: dict[str, Any], home: str) -> str:
     after = "the 'Needs you' label comes off" if home == DECISIONS else f"the card goes back to '{home}'"
-    return (f"**⏳ Waiting on you** (asked {note['date']}): see the latest {CLAUDE_PREFIX} comment and answer "
+    return (f"**⏳ Waiting on you** (asked {note['date']}): see the team's latest comment and answer "
             f"with a comment on this card. Once your answer is recorded, {after}.\n\n")
 
 
@@ -351,16 +398,31 @@ def comment_key(text: str) -> str:
     return " ".join(as_stored(text).split()).casefold()
 
 
-def claude_comments(notes: list[dict[str, Any]]) -> list[str]:
-    """Claude's notes, posted as Trello comments so the operator sees them in the card's activity."""
-    return [f"{CLAUDE_PREFIX} ({n['date']}): {n['text']}" for n in notes if n.get("from") == "Claude"]
+def team_members(backlog: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {m["id"]: m for m in backlog.get("team", {}).get("members", [])}
 
 
-def conversation(entry: dict[str, Any]) -> str:
+def speaker(team: dict[str, dict[str, Any]], by: str | None) -> str:
+    """How a comment from the team opens: the member's emoji, name and role, or 🤖 Claude."""
+    member = team.get(by or "")
+    return f"{member['emoji']} {member['name']} · {member['role']}" if member else CLAUDE_PREFIX
+
+
+def said(team: dict[str, dict[str, Any]], entry: dict[str, Any]) -> str:
+    return f"{speaker(team, entry.get('by'))} ({entry['date']}): {entry['text']}"
+
+
+def claude_comments(notes: list[dict[str, Any]], team: dict[str, dict[str, Any]]) -> list[str]:
+    """The team's notes, posted as Trello comments so the operator sees them in the card's activity."""
+    return [said(team, n) for n in notes if n.get("from") == "Claude"]
+
+
+def conversation(entry: dict[str, Any], team: dict[str, dict[str, Any]]) -> str:
     notes = entry.get("notes", [])
     if not notes:
         return ""
-    lines = [f"- {n['date']} · **{n['from']}:** {n['text']}" for n in notes]
+    who = {n_id: m["name"] for n_id, m in team.items()}
+    lines = [f"- {n['date']} · **{who.get(n.get('by', ''), n['from'])}:** {n['text']}" for n in notes]
     return "\n\n**Conversation**\n\n" + "\n".join(lines)
 
 
@@ -368,22 +430,70 @@ def facts(rows: list[tuple[str, str]]) -> str:
     return "\n".join(f"- **{label}:** {value}" for label, value in rows if value)
 
 
-def desired_board(backlog: dict[str, Any]) -> Desired:
+def load_claims(folder: Path = CLAIMS_DIR) -> list[dict[str, Any]]:
+    """Who is working on what right now (``planning/claims/<package>.json``, written by scripts/team_queue.py)."""
+    claims = []
+    for path in sorted(Path(folder).glob("*.json")):
+        try:
+            claim = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(claim, dict) and claim.get("package") and claim.get("at"):
+            claims.append(claim)
+    return claims
+
+
+def team_card(backlog: dict[str, Any], team: dict[str, dict[str, Any]], claims: list[dict[str, Any]]) -> Card:
+    info = backlog["team"]
+    log = info.get("log", [])
+    latest = {entry["by"]: entry for entry in log}  # log order is the order added: the last one wins
+
+    def did(entry: dict[str, Any]) -> str:
+        return (f"{entry['item']}: " if entry.get("item") else "") + entry["did"]
+
+    members = []
+    for m in info["members"]:
+        entry = latest.get(m["id"])
+        members.append(f"- {m['emoji']} **{m['name']}**, {m['role']}: "
+                       + (f"{entry['date']} · {did(entry)}" if entry else "no activity yet"))
+    working = [f"- {c['package']}: {team[c['agent']]['name'] if c.get('agent') in team else 'the team'} "
+               f"({c.get('by', '?')} run, since {str(c['at'])[:16].replace('T', ' ')} UTC)" for c in claims]
+    body = (f"The {info['name']}: the AI agents that build Velocity. Each member's comments open with their "
+            "emoji and name. Details: `docs/TEAM.md`.\n\n"
+            "**Working now**\n\n" + ("\n".join(working) or "- nobody (between work cycles)")
+            + "\n\n**Members and their latest activity**\n\n" + "\n".join(members)
+            + f"\n\n**Daily loop** (first cycle of each day): stand-up, each member updates its skills, the project "
+            f"manager assigns the day's packages. Last daily loop: {info.get('last_daily') or 'not yet'}.")
+    return Card(
+        key=TEAM_KEY, name=f"{info['name']}: who is doing what", list_name=NOTES,
+        desc=with_footer(body, TEAM_KEY), labels=[], due="", due_complete=False,
+        comments=[f"{speaker(team, e['by'])} ({e['date']}): {did(e)}" for e in log[-TEAM_LOG_SHOWN:]],
+    )
+
+
+def desired_board(backlog: dict[str, Any], claims: list[dict[str, Any]] | None = None) -> Desired:
     stage_names = [(stage_label(backlog, s), STAGE_COLORS.get(s, "green")) for s in sorted(backlog["stages"])]
     labels = stage_names + [LABEL_GATE, LABEL_DECISION, LABEL_EPIC, LABEL_NEEDS_YOU]
     current = set(backlog.get("current_sprints", []))
     cards: list[Card] = []
+    team = team_members(backlog)
+
+    def signed(n: dict[str, Any]) -> str:
+        member = team.get(n.get("by", ""))
+        return f"**{n['date']}**" + (f" · {member['name']}" if member else "")
 
     notes = latest_notes(backlog)
     if notes:
-        shown = "\n\n".join(f"**{n['date']}**\n\n{n['text']}" for n in notes[:NOTES_SHOWN])
+        shown = "\n\n".join(f"{signed(n)}\n\n{n['text']}" for n in notes[:NOTES_SHOWN])
         body = ("What each work session did, newest first. The full history is in "
                 "`planning/backlog.json`; `SESSION_HANDOFF.md` has the current state.\n\n" + shown)
         cards.append(Card(
             key=NOTES_KEY, name=f"Latest session notes ({notes[0]['date']})", list_name=NOTES,
             desc=with_footer(body, NOTES_KEY), labels=[], due="", due_complete=False,
-            comments=[f"{CLAUDE_PREFIX} ({n['date']}): {n['text']}" for n in reversed(notes[:NOTES_SHOWN])],
+            comments=[said(team, n) for n in reversed(notes[:NOTES_SHOWN])],
         ))
+    if team:
+        cards.append(team_card(backlog, team, claims or []))
 
     waiting: dict[str, tuple[str, str]] = {}  # card key -> (card name, date asked)
 
@@ -409,14 +519,14 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
             ("Status", d["status"]),
             ("Your answer", d.get("answer", "")),
         ])
-        body += conversation(d)
+        body += conversation(d, team)
         if d["status"] != "DONE":
             body += "\n\n**How to answer:** write a comment on this card, or tell your AI session. The next session records your answer in the repo and moves this card to Done."
         cards.append(Card(
             key=d["id"], name=name, list_name=list_name,
             desc=with_footer(body, d["id"]), labels=card_labels,
             due=due_iso(d["due"]), due_complete=d["status"] == "DONE",
-            comments=claude_comments(d.get("notes", [])),
+            comments=claude_comments(d.get("notes", []), team),
         ))
 
     for g in backlog.get("gates", []):
@@ -424,12 +534,12 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
                                                 [stage_label(backlog, g["stage"]), LABEL_GATE[0]])
         body = opening + f"**Pass criteria:** {g['criteria']}\n\n" + facts([
             ("Due", g["due"]), ("Stage", backlog["stages"][str(g["stage"])]), ("Status", g["status"]),
-        ]) + conversation(g)
+        ]) + conversation(g, team)
         cards.append(Card(
             key=g["id"], name=g["title"], list_name=list_name,
             desc=with_footer(body, g["id"]), labels=card_labels,
             due=due_iso(g["due"]), due_complete=g["status"] == "DONE",
-            comments=claude_comments(g.get("notes", [])),
+            comments=claude_comments(g.get("notes", []), team),
         ))
 
     for s in backlog["sprints"]:
@@ -445,14 +555,14 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
                 ("Blocked because", s.get("blocked_reason", "")),
             ])
             body += "\n\nThis sprint is planned at epic level. Its packages become their own cards when the sprint is next up."
-            body += conversation(s)
+            body += conversation(s, team)
             done = s["status"] == "DONE"
             cards.append(Card(
                 key=s["id"], name=name, list_name=list_name,
                 desc=with_footer(body, s["id"]), labels=card_labels,
                 due=due_iso(s["end"]), due_complete=done,
                 checklists={CHECKLIST_PACKAGES: [(p, done) for p in s["packages"]]},
-                comments=claude_comments(s.get("notes", [])),
+                comments=claude_comments(s.get("notes", []), team),
             ))
             continue
         for p in s["packages"]:
@@ -465,7 +575,7 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
                 ("Owner", p["owner"]), ("Estimate", p["estimate"]), ("Status", p["status"]),
                 ("Depends on", ", ".join(p.get("depends", []))),
                 ("Blocked because", p.get("blocked_reason", "")),
-            ]) + conversation(p)
+            ]) + conversation(p, team)
             done = p["status"] == "DONE"
             cards.append(Card(
                 key=p["id"], name=name, list_name=list_name,
@@ -475,15 +585,16 @@ def desired_board(backlog: dict[str, Any]) -> Desired:
                     CHECKLIST_TASKS: [item(t) for t in p["tasks"]],
                     CHECKLIST_ACCEPTANCE: [(a, done) for a in p["acceptance"]],
                 },
-                comments=claude_comments(p.get("notes", [])),
+                comments=claude_comments(p.get("notes", []), team),
             ))
 
     cards.sort(key=lambda card: card.key not in waiting)  # stable: waiting cards lead 'Your decisions'
     replies: dict[str, list[str]] = {}
     for reply in backlog.get("inbox_replies", []):
-        replies.setdefault(reply["card"], []).append(f"{CLAUDE_PREFIX} ({reply['date']}): {reply['text']}")
+        replies.setdefault(reply["card"], []).append(said(team, reply))
     return Desired(labels=labels, cards=cards, inbox_replies=replies,
-                   waiting=[waiting[card.key] for card in cards if card.key in waiting])
+                   waiting=[waiting[card.key] for card in cards if card.key in waiting],
+                   prefixes=(CLAUDE_PREFIX,) + tuple(speaker(team, member) for member in team))
 
 
 # --------------------------------------------------------------------------- Trello access
@@ -926,7 +1037,7 @@ def report(board: Board, desired: Desired, since: str | None = None) -> str:
     lines += ["", f"## Cards where the board and the backlog differ ({len(moved)}; you moved them, or plan changes are not pushed yet. The next sync applies the backlog)"]
     lines += moved or ["- none"]
     comments = [a for a in board.comments if (not since or str(a.get("date", "")) > since)
-                and not str(a.get("data", {}).get("text", "")).startswith(CLAUDE_PREFIX)]
+                and not str(a.get("data", {}).get("text", "")).startswith(desired.prefixes)]
     lines += ["", f"## New comments ({len(comments)}{' after ' + since if since else ''})"]
     for action in comments:
         data = action.get("data", {})
@@ -976,6 +1087,16 @@ def render_dashboard(backlog: dict[str, Any]) -> str:
         out += ["## Waiting on you", "",
                 f"Claude asked on these cards and needs your answer. They lead the '{DECISIONS}' list on the board.", ""]
         out += [f"- {name} (asked {asked})" for name, asked in waiting]
+        out.append("")
+    team = backlog.get("team")
+    if team:
+        latest = {entry["by"]: entry for entry in team.get("log", [])}
+        out += [f"## {team['name']}", "", "| Member | Role | Latest activity |", "|---|---|---|"]
+        for m in team["members"]:
+            entry = latest.get(m["id"])
+            activity = (f"{entry['date']} · " + (f"{entry['item']}: " if entry.get("item") else "") + entry["did"]
+                        if entry else "no activity yet")
+            out.append(f"| {m['emoji']} {m['name']} | {m['role']} | {activity.replace('|', '/')} |")
         out.append("")
     for sprint in current:
         status, progress = sprint_status(sprint)
@@ -1073,7 +1194,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"backlog OK: {len(desired.cards)} cards, {len(desired.labels)} labels")
         return 0
 
-    desired = desired_board(backlog)
+    desired = desired_board(backlog, load_claims())
     creds = credentials()
     if args.verify:
         return verify_board(args.board, desired, creds)

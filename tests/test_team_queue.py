@@ -1,0 +1,108 @@
+"""Tests for scripts/team_queue.py: the Dream Team's shared work queue."""
+
+from __future__ import annotations
+
+import copy
+import datetime as dt
+import importlib.util
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+_spec = importlib.util.spec_from_file_location("team_queue", ROOT / "scripts" / "team_queue.py")
+tq = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(tq)
+ts = tq.ts
+
+AT = dt.datetime(2026, 10, 12, 6, 0, tzinfo=dt.timezone.utc)
+
+
+@pytest.fixture()
+def plan() -> dict[str, Any]:
+    """A small plan: one sprint with four packages, a later sprint at epic level."""
+    data = copy.deepcopy(ts.load_backlog())
+    data["sprints"] = [
+        {"id": "S50", "name": "Test sprint", "stage": "1", "start": "2026-10-12", "end": "2026-10-19",
+         "detail": "package", "packages": [
+             {"id": "S50-P01", "title": "Done one", "status": "DONE", "owner": "Kai", "estimate": "1",
+              "goal": "g", "tasks": ["t"], "acceptance": ["a"]},
+             {"id": "S50-P02", "title": "Local one", "status": "NOT STARTED", "owner": "Sage", "estimate": "1",
+              "goal": "g", "tasks": ["t"], "acceptance": ["a"], "where": "local"},
+             {"id": "S50-P03", "title": "Review one", "status": "REVIEW", "owner": "Juno", "estimate": "1",
+              "goal": "g", "tasks": ["t"], "acceptance": ["a"], "depends": ["S50-P01"]},
+             {"id": "S50-P04", "title": "Waits on you", "status": "IN PROGRESS", "owner": "Kai", "estimate": "1",
+              "goal": "g", "tasks": ["t"], "acceptance": ["a"],
+              "notes": [{"date": "2026-10-12", "from": "Claude", "needs_reply": True, "text": "OK?"}]},
+             {"id": "S50-P05", "title": "Blocked by P02", "status": "NOT STARTED", "owner": "Kai", "estimate": "1",
+              "goal": "g", "tasks": ["t"], "acceptance": ["a"], "depends": ["S50-P02"]},
+         ]},
+        {"id": "S51", "name": "Later", "stage": "1", "start": "2026-10-20", "end": "2026-10-27", "detail": "epic",
+         "status": "NOT STARTED", "goal": "g", "packages": ["one", "two"]},
+    ]
+    data["current_sprints"] = ["S50"]
+    return data
+
+
+def ids(packages: list[dict[str, Any]]) -> list[str]:
+    return [p["id"] for p in packages]
+
+
+def test_cloud_skips_local_work_and_questions_waiting_on_the_operator(plan: dict[str, Any]) -> None:
+    assert ids(tq.ready(plan, [], "cloud", AT)) == ["S50-P03"]
+    assert tq.job(tq.ready(plan, [], "cloud", AT)[0]) == "review"
+
+
+def test_local_takes_its_own_work_first(plan: dict[str, Any]) -> None:
+    assert ids(tq.ready(plan, [], "local", AT)) == ["S50-P02", "S50-P03"]
+
+
+def test_fresh_claims_hide_a_package_and_stale_ones_free_it(plan: dict[str, Any]) -> None:
+    fresh = [{"package": "S50-P03", "by": "cloud", "agent": "juno", "at": "2026-10-12T05:30:00Z"}]
+    stale = [{"package": "S50-P03", "by": "cloud", "agent": "juno", "at": "2026-10-12T03:00:00Z"}]
+    assert ids(tq.ready(plan, fresh, "cloud", AT)) == []
+    assert ids(tq.ready(plan, stale, "cloud", AT)) == ["S50-P03"]
+
+
+def test_a_short_queue_asks_the_project_manager_to_plan_the_next_sprint(plan: dict[str, Any]) -> None:
+    assert tq.next_epic(plan)["id"] == "S51"
+    text = tq.status_text(plan, [], AT)
+    assert "PLAN NEEDED" in text and "S51 Later" in text
+    assert "Daily loop: DUE" in text
+
+
+def test_daily_loop_is_due_once_a_day(plan: dict[str, Any]) -> None:
+    plan["team"]["last_daily"] = "2026-10-11"
+    assert tq.daily_due(plan, AT)
+    plan["team"]["last_daily"] = "2026-10-12"
+    assert not tq.daily_due(plan, AT)
+
+
+def test_claim_files_round_trip_and_release(tmp_path: Path, plan: dict[str, Any],
+                                           capsys: pytest.CaptureFixture[str]) -> None:
+    backlog = tmp_path / "backlog.json"
+    backlog.write_text(json.dumps(plan), encoding="utf-8")
+    claims = tmp_path / "claims"
+    common = ["--backlog", str(backlog), "--claims", str(claims)]
+    assert tq.main([*common, "claim", "S50-P03", "--by", "cloud", "--agent", "juno"]) == 0
+    saved = ts.load_claims(claims)
+    assert [(c["package"], c["by"], c["agent"]) for c in saved] == [("S50-P03", "cloud", "juno")]
+    assert tq.main([*common, "busy", "--by", "cloud"]) == 0
+    assert tq.main([*common, "busy", "--by", "local"]) == 1
+    assert tq.main([*common, "next", "--where", "cloud"]) == 1  # the only cloud package is taken
+    assert tq.main([*common, "release", "S50-P03"]) == 0
+    assert ts.load_claims(claims) == []
+    assert tq.main([*common, "claim", "S50-P03", "--by", "cloud", "--agent", "nobody"]) == 1
+
+
+def test_daily_done_records_today(tmp_path: Path, plan: dict[str, Any]) -> None:
+    backlog = tmp_path / "backlog.json"
+    backlog.write_text(json.dumps(plan), encoding="utf-8")
+    common = ["--backlog", str(backlog), "--claims", str(tmp_path / "claims")]
+    assert tq.main([*common, "daily", "--done"]) == 0
+    assert tq.main([*common, "daily"]) == 1
+    assert json.loads(backlog.read_text(encoding="utf-8"))["team"]["last_daily"] == tq.now().date().isoformat()

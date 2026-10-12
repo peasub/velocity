@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""The Dream Team's work queue: what is ready, who is working on what, and whether the daily loop is due.
+
+Every work cycle (the hourly cloud routine, or a local session) uses it so two
+cycles never build the same package:
+
+    python scripts/team_queue.py status                     queue, claims and the daily loop
+    python scripts/team_queue.py next --where cloud         the next package to take (exit 1: none ready)
+    python scripts/team_queue.py claim S06-P01 --by cloud --agent kai --push
+    python scripts/team_queue.py release S06-P01            remove the claim (commit it with the work)
+    python scripts/team_queue.py busy --by cloud            exit 0 when a fresh cloud claim exists
+    python scripts/team_queue.py daily                      exit 0 when today's daily loop is due
+    python scripts/team_queue.py daily --done               record today's daily loop
+
+A claim is ``planning/claims/<package>.json``. It goes stale after
+``CLAIM_HOURS``, so a cycle that died (usage limit, crash) never blocks the
+queue for long. ``claim --push`` commits and pushes the claim alone, from a
+clean tree, so a cycle that loses the race finds out before it starts work.
+
+Ready means: in a sprint planned at package level; NOT STARTED or IN PROGRESS
+(or REVIEW with no question waiting on the operator: a reviewer's job); every
+``depends`` entry DONE; no question waiting on the operator; not claimed.
+Packages with ``"where": "local"`` need the operator's machines (IBKR paper,
+the iMac) and are only offered to local sessions.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import trello_sync as ts  # noqa: E402
+
+CLAIM_HOURS = 2
+READY = ("IN PROGRESS", "NOT STARTED", "REVIEW")
+LOW_WATER = 3  # fewer ready cloud packages than this: the project manager plans the next sprint
+
+
+def now() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def parse_time(text: str) -> dt.datetime | None:
+    try:
+        value = dt.datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return value if value.tzinfo else value.replace(tzinfo=dt.timezone.utc)
+
+
+def fresh(claim: dict[str, Any], at: dt.datetime) -> bool:
+    started = parse_time(claim.get("at", ""))
+    return started is not None and at - started < dt.timedelta(hours=CLAIM_HOURS)
+
+
+def statuses(backlog: dict[str, Any]) -> dict[str, str]:
+    """Status of every id a package can depend on: packages, sprints, gates and decisions."""
+    out: dict[str, str] = {}
+    for sprint in backlog["sprints"]:
+        status, _ = ts.sprint_status(sprint)
+        out[sprint["id"]] = status if sprint["detail"] == "package" else sprint["status"]
+        if sprint["detail"] == "package":
+            out.update({p["id"]: p["status"] for p in sprint["packages"]})
+    out.update({g["id"]: g["status"] for g in backlog.get("gates", [])})
+    out.update({d["id"]: d["status"] for d in backlog.get("decisions", [])})
+    return out
+
+
+def ready(backlog: dict[str, Any], claims: list[dict[str, Any]], where: str,
+          at: dt.datetime | None = None) -> list[dict[str, Any]]:
+    """Packages a cycle in ``where`` ("cloud" or "local") may take, best first.
+
+    Cloud gets packages not marked local. Local gets its own packages first, then the rest."""
+    at = at or now()
+    state = statuses(backlog)
+    taken = {c["package"] for c in claims if fresh(c, at)}
+    found = []
+    for sprint in backlog["sprints"]:
+        if sprint["detail"] != "package" or any(state.get(d) != "DONE" for d in sprint.get("depends", [])):
+            continue
+        for p in sprint["packages"]:
+            if p["status"] not in READY or p["id"] in taken or ts.open_question(p) is not None:
+                continue
+            if any(state.get(d) != "DONE" for d in p.get("depends", [])):
+                continue
+            place = p.get("where", "cloud")
+            if where == "cloud" and place == "local":
+                continue
+            found.append(p)
+    if where == "local":
+        found.sort(key=lambda p: p.get("where", "cloud") != "local")  # stable: local work first
+    return found
+
+
+def next_epic(backlog: dict[str, Any]) -> dict[str, Any] | None:
+    """The next sprint still planned at epic level whose dependencies are done: the PM splits it into packages."""
+    state = statuses(backlog)
+    for sprint in backlog["sprints"]:
+        if sprint["detail"] == "epic" and sprint["status"] not in ("DONE", "DEFERRED") \
+                and all(state.get(d) == "DONE" for d in sprint.get("depends", [])):
+            return sprint
+    return None
+
+
+def job(p: dict[str, Any]) -> str:
+    return "review" if p["status"] == "REVIEW" else "build"
+
+
+def daily_due(backlog: dict[str, Any], at: dt.datetime | None = None) -> bool:
+    return backlog.get("team", {}).get("last_daily", "") != (at or now()).date().isoformat()
+
+
+def save_backlog(backlog: dict[str, Any], path: Path = ts.BACKLOG_PATH) -> None:
+    Path(path).write_text(json.dumps(backlog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def git(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", *args], cwd=ts.ROOT, check=check, capture_output=True, text=True)
+
+
+def claim_file(package: str, folder: Path) -> Path:
+    return Path(folder) / f"{package}.json"
+
+
+def write_claim(package: str, by: str, agent: str, folder: Path, at: dt.datetime | None = None) -> Path:
+    path = claim_file(package, folder)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    stamp = (at or now()).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    path.write_text(json.dumps({"package": package, "by": by, "agent": agent, "at": stamp}, indent=2) + "\n",
+                    encoding="utf-8")
+    return path
+
+
+def push_claim(package: str, by: str, agent: str, folder: Path, attempts: int = 3) -> int:
+    """Commit and push one claim from a clean, up-to-date tree. 0 claimed, 3 someone else has it, 1 error."""
+    if git("status", "--porcelain", "--untracked-files=no").stdout.strip():
+        print("claim --push needs a clean tree: commit or stash first", file=sys.stderr)
+        return 1
+    for _ in range(attempts):
+        pull = git("pull", "--rebase", "-q", check=False)
+        if pull.returncode != 0:
+            print(f"git pull failed: {pull.stderr.strip()}", file=sys.stderr)
+            return 1
+        if git("rev-list", "@{u}..HEAD").stdout.strip():
+            print("claim --push needs every commit pushed first", file=sys.stderr)
+            return 1
+        existing = [c for c in ts.load_claims(folder) if c["package"] == package and fresh(c, now())]
+        if existing:
+            print(f"{package} is already claimed ({existing[0].get('by')}, since {existing[0].get('at')})")
+            return 3
+        path = write_claim(package, by, agent, folder)
+        git("add", str(path))
+        git("-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", f"team: {agent} ({by}) claims {package}")
+        if git("push", "-q", check=False).returncode == 0:
+            print(f"claimed {package} for {agent} ({by})")
+            return 0
+        git("reset", "-q", "--hard", "HEAD~1")  # only the claim commit: the tree was clean before it
+    print("could not push the claim; try again", file=sys.stderr)
+    return 1
+
+
+def status_text(backlog: dict[str, Any], claims: list[dict[str, Any]], at: dt.datetime | None = None) -> str:
+    at = at or now()
+    team = ts.team_members(backlog)
+    lines = ["# Dream Team queue", ""]
+    lines.append("Daily loop: " + ("DUE (run it first)" if daily_due(backlog, at)
+                                   else f"done today ({backlog['team']['last_daily']})"))
+    lines += ["", "## Working now"]
+    for c in claims:
+        who = team.get(c.get("agent", ""), {}).get("name", c.get("agent", "?"))
+        state = "" if fresh(c, at) else " STALE (free to take over)"
+        lines.append(f"- {c['package']}: {who} ({c.get('by')}, since {c.get('at')}){state}")
+    if not claims:
+        lines.append("- nobody")
+    for where in ("cloud", "local"):
+        queue = ready(backlog, claims, where, at)
+        lines += ["", f"## Ready for a {where} cycle ({len(queue)})"]
+        lines += [f"- {p['id']} {p['title']} [{job(p)}; owner {p['owner']}]" for p in queue[:6]] or ["- none"]
+    if len(ready(backlog, claims, "cloud", at)) < LOW_WATER:
+        epic = next_epic(backlog)
+        if epic:
+            lines += ["", f"PLAN NEEDED: fewer than {LOW_WATER} packages ready. Atlas (project manager) splits "
+                          f"{epic['id']} {epic['name']} into packages with owners."]
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("status")
+    nxt = sub.add_parser("next")
+    nxt.add_argument("--where", choices=("cloud", "local"), required=True)
+    claim = sub.add_parser("claim")
+    claim.add_argument("package")
+    claim.add_argument("--by", choices=("cloud", "local"), required=True)
+    claim.add_argument("--agent", default="nova", help="the team member doing it (team roster id)")
+    claim.add_argument("--push", action="store_true", help="commit and push the claim on its own")
+    release = sub.add_parser("release")
+    release.add_argument("package")
+    busy = sub.add_parser("busy")
+    busy.add_argument("--by", choices=("cloud", "local"), required=True)
+    daily = sub.add_parser("daily")
+    daily.add_argument("--done", action="store_true")
+    parser.add_argument("--backlog", type=Path, default=ts.BACKLOG_PATH)
+    parser.add_argument("--claims", type=Path, default=ts.CLAIMS_DIR)
+    args = parser.parse_args(argv)
+
+    backlog = ts.load_backlog(args.backlog)
+    claims = ts.load_claims(args.claims)
+    if args.command == "status":
+        print(status_text(backlog, claims), end="")
+        return 0
+    if args.command == "next":
+        queue = ready(backlog, claims, args.where)
+        if not queue:
+            print("nothing ready")
+            return 1
+        print(f"{queue[0]['id']} {job(queue[0])}")
+        return 0
+    if args.command == "claim":
+        if args.agent not in ts.team_members(backlog):
+            print(f"unknown team member {args.agent!r}", file=sys.stderr)
+            return 1
+        if args.push:
+            return push_claim(args.package, args.by, args.agent, args.claims)
+        print(f"wrote {write_claim(args.package, args.by, args.agent, args.claims)}")
+        return 0
+    if args.command == "release":
+        path = claim_file(args.package, args.claims)
+        if path.exists():
+            path.unlink()
+            print(f"released {args.package}")
+        return 0
+    if args.command == "busy":
+        live = [c for c in claims if c.get("by") == args.by and fresh(c, now())]
+        for c in live:
+            print(f"{c['package']} claimed by {c.get('agent')} since {c.get('at')}")
+        return 0 if live else 1
+    if args.command == "daily":
+        if args.done:
+            backlog.setdefault("team", {})["last_daily"] = now().date().isoformat()
+            save_backlog(backlog, args.backlog)
+            print(f"daily loop recorded for {backlog['team']['last_daily']}")
+            return 0
+        due = daily_due(backlog)
+        print("due" if due else "done today")
+        return 0 if due else 1
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

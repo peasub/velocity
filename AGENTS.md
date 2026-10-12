@@ -116,14 +116,19 @@
 - V1 (`~/Documents/kucoin_bot_project`, the iMac runtime, `~/kucoin-runtime-mirror`, the Obsidian vault "VELOCITY BOT") is a **live trading system owned by another workstream**. Read only. Never edit, run, ssh, deploy, or copy secrets from it.
 - Reuse V1 code only through `resources/` (copied, decoupled, tested, provenance recorded).
 
-## The agent team (`.claude/agents/`, `docs/TEAM.md`)
-Scrum team:
-- `velocity-scrum-master`, which leads every cycle;
-- `velocity-pm`, `velocity-researcher`, `velocity-thinker` and `velocity-designer`;
-- `velocity-developer` and `velocity-tester`;
-- `velocity-reviewer`, `velocity-board-keeper` and `velocity-extractor`.
+## The Dream Team (`.claude/agents/`, `docs/TEAM.md`)
+Ten named agents, led by 🧭 Nova (`velocity-scrum-master`):
+- 📅 Atlas (`velocity-pm`), 🔎 Sage (`velocity-researcher`), 📊 Quinn (`velocity-thinker`) and 📐 Rowan (`velocity-designer`);
+- 🔧 Kai (`velocity-developer`) and 🧪 Vera (`velocity-tester`);
+- ✅ Juno (`velocity-reviewer`), 📋 Piper (`velocity-board-keeper`) and 📦 Finch (`velocity-extractor`).
 
-The scheduled cloud routine runs one cycle every 3 hours and retires the team when every sprint is DONE. Run at most **two agents in parallel**: larger waves exhausted the account's usage limits on 2026-10-04.
+How they work:
+- The cloud routine starts a cycle every hour. Every session, cloud or local, takes work through `scripts/team_queue.py` (`next`, then `claim --push`), so two cycles never build the same package.
+- The first cycle of each day runs the daily loop: stand-up, skills update, Atlas assigns.
+- Every note an agent writes is signed `"by": "<id>"` (it shows on Trello under that name), and every finished step adds a `team.log` line.
+- The team retires when every sprint is DONE.
+
+Run at most **two agents in parallel**: larger waves exhausted the account's usage limits on 2026-10-04.
 
 ## Communicating with the operator
 Short, plain English. What changed, what is blocked, what decision is needed: one line each. No long tables unless asked.

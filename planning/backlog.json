@@ -28,7 +28,7 @@
           "id": "S00-P01",
           "title": "Velocity host machine inventory (read-only)",
           "status": "NOT STARTED",
-          "owner": "AI dev",
+          "owner": "Sage (researcher) + Operator",
           "estimate": "1 session",
           "goal": "Know the machine Velocity will run on (the iMac). The old bot is a separate project (D15); change nothing that belongs to it.",
           "tasks": [
@@ -40,7 +40,8 @@
           "acceptance": [
             "PROJECT_MAP.md has a host section",
             "Zero changes made on the iMac"
-          ]
+          ],
+          "where": "local"
         },
         {
           "id": "S00-P02",
@@ -128,7 +129,7 @@
           "id": "S00-P05",
           "title": "Runtime and service discovery",
           "status": "IN PROGRESS",
-          "owner": "AI dev",
+          "owner": "Sage (researcher)",
           "estimate": "0.5 session",
           "goal": "Know which services, ports and schedules exist so Velocity never collides with V1.",
           "tasks": [
@@ -147,7 +148,8 @@
           ],
           "acceptance": [
             "Runtime section in PROJECT_MAP.md"
-          ]
+          ],
+          "where": "local"
         },
         {
           "id": "S00-P06",
@@ -277,6 +279,23 @@
               "date": "2026-10-12",
               "from": "You",
               "text": "lets setup a develop agent team project manager, researcher, excuter, senior programers, testers and etc as researech like a scrum master team and have them aciated to work on this project ujtil its complete and tehy can retire once the project is done"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "do not stop keep working on tht poroject sprints. one of the agents should be assigned ot make sure we are always working on this project you dont need me to tell you to to continue if you have usage the agnets should activated the project manager should assign the task and work continiues"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "name the agnet team dream team and i want to see comments from them indivisually give them name so the comments on trello comes from these agents add them to the board as memebers and lete keep tracing thei acitviry and make sure they have aloop of task on daily bais when there is a sprint the dream comes first the update thier skills and take care of the sprints and projects"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": true,
+              "text": "Done: the Dream Team works every hour, comments under its own names, logs its activity on the 'Dream Team' card, and runs a daily loop (stand-up, skills, assignments). Real board members need one Trello account (email) per agent, which I can't create. Want them? Reply yes or no."
             }
           ]
         },
@@ -831,7 +850,7 @@
           "id": "S04-P01",
           "title": "Component architecture and event flow",
           "status": "REVIEW",
-          "owner": "AI dev",
+          "owner": "Juno (reviewer)",
           "estimate": "1 session",
           "goal": "One engine for backtest, shadow, paper and live (V1's parity lesson).",
           "tasks": [
@@ -856,7 +875,7 @@
           "id": "S04-P02",
           "title": "Data contracts and storage",
           "status": "REVIEW",
-          "owner": "AI dev",
+          "owner": "Juno (reviewer)",
           "estimate": "1 session",
           "goal": "Daily bars, corporate actions, research runs and the decision ledger, with known-at times.",
           "tasks": [
@@ -889,7 +908,7 @@
           "id": "S04-P03",
           "title": "Interfaces",
           "status": "REVIEW",
-          "owner": "AI dev",
+          "owner": "Juno (reviewer)",
           "estimate": "1 session",
           "goal": "ResearchProvider, Broker, Orchestrator, RiskManager, DecisionLedger as typed interfaces.",
           "tasks": [
@@ -910,7 +929,7 @@
           "id": "S04-P04",
           "title": "Order and position state machine, reconciliation design",
           "status": "REVIEW",
-          "owner": "AI dev",
+          "owner": "Juno (reviewer)",
           "estimate": "1 session",
           "goal": "Make double fills, leftovers and unknown orders impossible by design (V1's incidents).",
           "tasks": [
@@ -935,7 +954,7 @@
           "id": "S04-P05",
           "title": "Config schema, knob budget and secrets",
           "status": "REVIEW",
-          "owner": "AI dev",
+          "owner": "Juno (reviewer)",
           "estimate": "0.5 session",
           "goal": "Few settings, each with owner, evidence and rollback; secrets in the Keychain.",
           "tasks": [
@@ -960,7 +979,7 @@
           "id": "S04-P06",
           "title": "ADRs and authoritative AGENTS.md",
           "status": "REVIEW",
-          "owner": "AI dev",
+          "owner": "Juno (reviewer)",
           "estimate": "0.5 session",
           "goal": "Record every architecture decision; make AGENTS.md authoritative (master prompt §59).",
           "tasks": [
@@ -981,7 +1000,7 @@
           "id": "S04-P07",
           "title": "Dashboard shell, started early (your Inbox idea)",
           "status": "REVIEW",
-          "owner": "AI dev",
+          "owner": "Juno (reviewer)",
           "estimate": "1 session",
           "goal": "Operator Inbox idea, 2026-10-12: \"start setup up the dashabord like the one from the old bot.\" A first shell in the V1 design (resources/ui) now; the full trading dashboard stays S15.",
           "tasks": [
@@ -1014,7 +1033,7 @@
           "id": "S13-P01",
           "title": "IBKR connection decision (TWS API via IB Gateway)",
           "status": "NOT STARTED",
-          "owner": "AI dev + Operator",
+          "owner": "Rowan (architect) + Operator",
           "estimate": "1 session",
           "goal": "Confirm the broker path from research 10: US-listed only, stops resting at IBKR, weekly 2FA login.",
           "tasks": [
@@ -1040,8 +1059,8 @@
         {
           "id": "S05-P01",
           "title": "Load free research history",
-          "status": "REVIEW",
-          "owner": "AI dev + Operator",
+          "status": "DONE",
+          "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "depends": [],
           "goal": "Free public daily history for US stocks (operator: no paid data, D6), with its survivorship bias measured and stated.",
@@ -1068,6 +1087,18 @@
               "from": "Claude",
               "needs_reply": true,
               "text": "Free price history works: IBKR's own data, 20 years for 23 US names, no subscription. Catch: it has no delisted stocks, so backtests look better than reality; every result will say so. Reply OK, or say if you want to pay for survivorship-free data."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "ok yes of course fidn othe plugin and skills to add from other free data on the web too. find anything you can to help you"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Recorded, thanks. Sage is now looking for more free data, plugins and skills: new card S05-P06."
             }
           ]
         },
@@ -1162,6 +1193,25 @@
           "acceptance": [
             "Quality gates tested"
           ]
+        },
+        {
+          "id": "S05-P06",
+          "title": "More free data sources, plugins and skills",
+          "status": "NOT STARTED",
+          "owner": "Sage (researcher)",
+          "estimate": "1 session",
+          "goal": "Find every free, legitimate source and tool that can add to Velocity's research (operator, 2026-10-12: \"find othe plugin and skills to add from other free data on the web too\").",
+          "tasks": [
+            "Free data: SEC EDGAR (filings, XBRL fundamentals, insider trades), FRED macro series, exchange symbol and delisting lists, IBKR fundamentals and news on the paper API",
+            "Delisted-stock sources that shrink the survivorship bias stated in S05-P01",
+            "Free tools: Python packages, Claude Code plugins and skills, MCP servers for market data; licence and safety check for each",
+            "Score each candidate out of 10 (coverage, history, point-in-time, licence, reliability, effort) and pick the top ones"
+          ],
+          "acceptance": [
+            "docs/research/FREE_DATA_AND_TOOLS_2026-10-12.md lists sources and tools with licences and scores out of 10",
+            "Each pick has an evidence label and a planned package, or a reason to skip",
+            "Nothing paid and nothing scraped against a site's terms (D5, D6)"
+          ]
         }
       ]
     },
@@ -1177,7 +1227,7 @@
           "id": "S06-P01",
           "title": "Adopt the stockbro.botdata.v1 contract and validate it",
           "status": "NOT STARTED",
-          "owner": "AI dev",
+          "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "Velocity's research contract is the operator's stockbro.botdata.v1 (BOT DATA folder), not the 09a draft.",
           "tasks": [
@@ -1195,7 +1245,7 @@
           "id": "S06-P02",
           "title": "File-based ResearchProvider",
           "status": "NOT STARTED",
-          "owner": "AI dev",
+          "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Velocity reads SI2601 runs without caring where they came from.",
           "tasks": [
@@ -1219,7 +1269,7 @@
           "id": "S06-P03",
           "title": "Mirror the BOT DATA archive (evidence clock running since 2026-09-26)",
           "status": "NOT STARTED",
-          "owner": "AI dev + Operator",
+          "owner": "Kai (senior developer) + Operator",
           "estimate": "1 session",
           "goal": "Every SI2601 JSON copied into Velocity's archive with a hash on arrival; this is SI2601's track record.",
           "tasks": [
@@ -1239,7 +1289,7 @@
           "id": "S06-P04",
           "title": "Point-in-time reconstruction of past runs",
           "status": "NOT STARTED",
-          "owner": "AI dev",
+          "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Use only research that existed at the time (no re-scoring the past).",
           "tasks": [
@@ -1254,7 +1304,7 @@
           "id": "S06-P05",
           "title": "Velocity research database built from every Stock Bro report",
           "status": "DEFERRED",
-          "owner": "AI dev",
+          "owner": "Rowan (architect)",
           "estimate": "2 sessions",
           "goal": "Operator idea (Inbox, 2026-10-11): Velocity keeps its own database of every Stock Bro report and builds its research on it.",
           "depends": [
@@ -1287,7 +1337,7 @@
           "id": "S06-P06",
           "title": "Design CI2601 and C2601: Velocity's own backend versions of SI2601 and S2601",
           "status": "DEFERRED",
-          "owner": "AI dev",
+          "owner": "Rowan (architect)",
           "estimate": "1-2 sessions",
           "goal": "Operator idea (Inbox, 2026-10-11): elevate SI2601 (industries) and S2601 (single stock) into Velocity's own backend engines, CI2601 and C2601.",
           "depends": [
@@ -1330,7 +1380,7 @@
           "id": "S07-P01",
           "title": "Event timeline and clock (no look-ahead)",
           "status": "NOT STARTED",
-          "owner": "AI dev",
+          "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Daily decisions use only data known at the time.",
           "tasks": [
@@ -1345,7 +1395,7 @@
           "id": "S07-P02",
           "title": "Orders and fills",
           "status": "NOT STARTED",
-          "owner": "AI dev",
+          "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Next-open, limit at a level, stop and trailing stop; partial-fill assumptions.",
           "tasks": [
@@ -1360,7 +1410,7 @@
           "id": "S07-P03",
           "title": "Realistic costs",
           "status": "NOT STARTED",
-          "owner": "AI dev",
+          "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "IBKR per-share commission with minimums, spread, slippage, FX (research 10).",
           "tasks": [
@@ -1375,7 +1425,7 @@
           "id": "S07-P04",
           "title": "Portfolio accounting",
           "status": "NOT STARTED",
-          "owner": "AI dev",
+          "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Cash, positions and P&L in Decimal; matches a hand calculation.",
           "tasks": [
@@ -1390,7 +1440,7 @@
           "id": "S07-P05",
           "title": "Backtest/live parity hooks",
           "status": "NOT STARTED",
-          "owner": "AI dev",
+          "owner": "Kai (senior developer)",
           "estimate": "0.5 session",
           "goal": "The same strategy code will run in shadow and paper (V1's replay-vs-live lesson).",
           "tasks": [
@@ -1415,7 +1465,7 @@
           "id": "S08-P01",
           "title": "Baselines and controls",
           "status": "NOT STARTED",
-          "owner": "AI dev",
+          "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "Buy at next open, hold to horizon, SPY and sector benchmarks: what everything must beat.",
           "tasks": [
@@ -1430,7 +1480,7 @@
           "id": "S08-P02",
           "title": "Study VH-01: trend permission",
           "status": "NOT STARTED",
-          "owner": "AI dev",
+          "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "Does only buying stocks in an uptrend help? Pre-registered.",
           "tasks": [
@@ -1446,7 +1496,7 @@
           "id": "S08-P03",
           "title": "Study VH-02: exit shape",
           "status": "NOT STARTED",
-          "owner": "AI dev",
+          "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "ATR trailing stop + time limit vs fixed targets vs holding. Let winners run.",
           "tasks": [
@@ -1462,7 +1512,7 @@
           "id": "S08-P04",
           "title": "Study VH-03: 'right level' entry vs buying at the next open",
           "status": "NOT STARTED",
-          "owner": "AI dev",
+          "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "Does waiting for a pullback level add value, counting the trades it never fills?",
           "tasks": [
@@ -1478,7 +1528,7 @@
           "id": "S08-P05",
           "title": "Study VH-04: market-condition risk filter",
           "status": "NOT STARTED",
-          "owner": "AI dev",
+          "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "Does a market filter cut drawdowns without hurting return?",
           "tasks": [
@@ -1494,7 +1544,7 @@
           "id": "S08-P06",
           "title": "Study VH-05: does SI2601 pick better stocks? (start)",
           "status": "NOT STARTED",
-          "owner": "AI dev",
+          "owner": "Quinn (quant)",
           "estimate": "0.5 session",
           "goal": "Start the slow measurement: SI2601 picks vs matched stocks with the rules held constant, computed offline from the weekly archive.",
           "tasks": [
@@ -1509,7 +1559,7 @@
           "id": "S08-P07",
           "title": "Overfitting checks and the go/no-go report",
           "status": "NOT STARTED",
-          "owner": "AI dev + Operator",
+          "owner": "Quinn (quant) + Operator",
           "estimate": "1 session",
           "goal": "Deflated Sharpe, PBO, trial budget; a plain-English go/no-go for Gate D.",
           "tasks": [
@@ -2416,7 +2466,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-12T03:39:10.073Z",
+  "comments_read_through": "2026-10-12T04:31:45.854Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -2525,6 +2575,11 @@
     {
       "date": "2026-10-12",
       "text": "Your agent team is set up: scrum master, project manager, researcher, quant, architect, senior developer, tester, reviewer and board keeper. They run a work cycle every 3 hours and retire when every sprint is done."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Meet the Dream Team: 10 named agents, each signing its own comments. They now work every hour, take turns through a shared queue, and start each day with a stand-up, a skills update and Atlas assigning the day's work. One question on card S00-P08."
     }
   ],
   "inbox_replies": [
@@ -2577,6 +2632,107 @@
       "card": "MHGIZYJj",
       "date": "2026-10-12",
       "text": "Started. A first dashboard in the old bot's look is in the repo (package S04-P07): status bar plus a build-progress page. To open: cd ~/Documents/velocity, then .venv/bin/streamlit run dashboard/app.py. Trading parts fill in from S15. You can archive this card."
+    },
+    {
+      "card": "IH34dDLq",
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Done. The Dream Team: Nova (scrum master), Atlas (project manager), Sage (researcher), Quinn (quant), Rowan (architect), Kai (senior developer), Vera (tester), Juno (reviewer), Piper (board keeper) and Finch (code curator). They work every hour; the 'Dream Team' card shows who is doing what. You can archive this card."
     }
-  ]
+  ],
+  "team": {
+    "name": "Dream Team",
+    "members": [
+      {
+        "id": "nova",
+        "name": "Nova",
+        "role": "Scrum master",
+        "emoji": "🧭",
+        "agent": "velocity-scrum-master"
+      },
+      {
+        "id": "atlas",
+        "name": "Atlas",
+        "role": "Project manager",
+        "emoji": "📅",
+        "agent": "velocity-pm"
+      },
+      {
+        "id": "sage",
+        "name": "Sage",
+        "role": "Researcher",
+        "emoji": "🔎",
+        "agent": "velocity-researcher"
+      },
+      {
+        "id": "quinn",
+        "name": "Quinn",
+        "role": "Quant",
+        "emoji": "📊",
+        "agent": "velocity-thinker"
+      },
+      {
+        "id": "rowan",
+        "name": "Rowan",
+        "role": "Architect",
+        "emoji": "📐",
+        "agent": "velocity-designer"
+      },
+      {
+        "id": "kai",
+        "name": "Kai",
+        "role": "Senior developer",
+        "emoji": "🔧",
+        "agent": "velocity-developer"
+      },
+      {
+        "id": "vera",
+        "name": "Vera",
+        "role": "Tester",
+        "emoji": "🧪",
+        "agent": "velocity-tester"
+      },
+      {
+        "id": "juno",
+        "name": "Juno",
+        "role": "Reviewer",
+        "emoji": "✅",
+        "agent": "velocity-reviewer"
+      },
+      {
+        "id": "piper",
+        "name": "Piper",
+        "role": "Board keeper",
+        "emoji": "📋",
+        "agent": "velocity-board-keeper"
+      },
+      {
+        "id": "finch",
+        "name": "Finch",
+        "role": "Code curator",
+        "emoji": "📦",
+        "agent": "velocity-extractor"
+      }
+    ],
+    "last_daily": "",
+    "log": [
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S00-P08",
+        "did": "Dream Team named and set up: hourly cycles, a shared work queue, a daily loop."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "atlas",
+        "did": "Assigned owners to the S04-S08 packages; added S05-P06 (more free data and tools)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "piper",
+        "item": "S05-P01",
+        "did": "Recorded your OK on the free-data caveat; card moved to Done."
+      }
+    ]
+  }
 }

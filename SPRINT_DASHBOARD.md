@@ -5,26 +5,41 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Meet the Dream Team: 10 named agents, each signing its own comments. They now work every hour, take turns through a shared queue, and start each day with a stand-up, a skills update and Atlas assigning the day's work. One question on card S00-P08.
 - **2026-10-12:** Your agent team is set up: scrum master, project manager, researcher, quant, architect, senior developer, tester, reviewer and board keeper. They run a work cycle every 3 hours and retire when every sprint is done.
 - **2026-10-12:** Free 20-year price history loaded from IBKR for 23 US names. One question on card S05-P01 (OK the survivorship caveat).
-- **2026-10-12:** Checked 27 SI2601 names on IBKR (read-only): 23 are US-tradable; GREY, METX, RKV (Canada) and OBI (London) are not (D1). Shared tickers like TLX are matched to the right company.
 
 ## Waiting on you
 
 Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
 
-- S05-P01 · Load free research history (asked 2026-10-12)
+- S00-P08 · Initialize Scrum files and the Trello board (asked 2026-10-12)
+
+## Dream Team
+
+| Member | Role | Latest activity |
+|---|---|---|
+| 🧭 Nova | Scrum master | 2026-10-12 · S00-P08: Dream Team named and set up: hourly cycles, a shared work queue, a daily loop. |
+| 📅 Atlas | Project manager | 2026-10-12 · Assigned owners to the S04-S08 packages; added S05-P06 (more free data and tools). |
+| 🔎 Sage | Researcher | no activity yet |
+| 📊 Quinn | Quant | no activity yet |
+| 📐 Rowan | Architect | no activity yet |
+| 🔧 Kai | Senior developer | no activity yet |
+| 🧪 Vera | Tester | no activity yet |
+| ✅ Juno | Reviewer | no activity yet |
+| 📋 Piper | Board keeper | 2026-10-12 · S05-P01: Recorded your OK on the free-data caveat; card moved to Done. |
+| 📦 Finch | Code curator | no activity yet |
 
 ## Current sprint: S00 Environment discovery & project setup
 2026-10-12 → 2026-10-18 · IN PROGRESS · 7/9 done
 
 | Package | Status | Owner |
 |---|---|---|
-| S00-P01 Velocity host machine inventory (read-only) | NOT STARTED | AI dev |
+| S00-P01 Velocity host machine inventory (read-only) | NOT STARTED | Sage (researcher) + Operator |
 | S00-P02 V1 repository discovery | DONE | AI dev |
 | S00-P03 Obsidian vault discovery | DONE | AI dev |
 | S00-P04 SI2601 / Google Drive access discovery | DONE | AI dev |
-| S00-P05 Runtime and service discovery | IN PROGRESS | AI dev |
+| S00-P05 Runtime and service discovery | IN PROGRESS | Sage (researcher) |
 | S00-P06 Data, log and model artifact discovery | DONE | AI dev |
 | S00-P07 Initialize the Velocity repo | DONE | AI dev |
 | S00-P08 Initialize Scrum files and the Trello board | DONE | AI dev + Operator |
@@ -44,7 +59,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
 | S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 0/8 done |
-| S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 4/5 done |
+| S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 5/6 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | NOT STARTED | 0/6 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | NOT STARTED | 0/5 done |
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | NOT STARTED | 0/7 done |

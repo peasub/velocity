@@ -41,7 +41,7 @@
     - a planned loss of at most $5 per trade;
     - halt and a Telegram message at $50 total or $15 in one day.
 - **In progress:**
-  - **The Scrum agent team** (`docs/TEAM.md`) runs one cycle every 3 hours: routine `trig_01C2P462T36xHb5abH2JHpmn`, Opus 5.5, led by `velocity-scrum-master`. It retires when every sprint is DONE.
+  - **The Dream Team** (`docs/TEAM.md`): 10 named agents led by Nova (scrum master). The cloud routine `trig_01C2P462T36xHb5abH2JHpmn` (Opus 5.5) starts a cycle every hour; each cycle takes work through `scripts/team_queue.py` (claims in `planning/claims/`). The first cycle of each day runs the daily loop (stand-up, skills, Atlas assigns). Agents sign notes (`"by"`), so Trello shows their names; the "Dream Team" card shows who is doing what. It retires when every sprint is DONE.
     - It reads `planning/BOARD_REPORT.md`, which the GitHub Action `board-report.yml` refreshes hourly.
     - Each run commits and pushes.
   - S03 (requirements) is DONE: the operator said "ok" on S03-P01 (2026-10-12).
@@ -62,7 +62,7 @@
   - S02-P02, sample the linked PDF reports;
   - S00-P01, host inventory, read-only. It needs a Claude session on the iMac;
   - before S07: a time-boxed NautilusTrader spike against the home-built daily engine (S01-P05, research 10).
-- **Waiting on you:** nothing. D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
+- **Waiting on you:** S00-P08: do you want the agents as real Trello members (one Trello account each)? D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 
   Plan change (2026-10-12, D4): a 4-week paper stage (S17, Gate I) comes before the $300 test, so the real-money test moves from Mar 22 to Apr 19, 2027 (Gate H Jun 27, Gate J earliest Jul 5–11). D17 is approved and done (2026-10-12). The scale-up size and loss limit are set at Gate J after the test results. CI2601/C2601 (S06-P05/P06) is deferred: research side only, per the operator.
 

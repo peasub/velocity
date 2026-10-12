@@ -2,7 +2,7 @@
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S04 - Architecture (in review); S05 data next",
-  "current_package": "S05 data foundation done except S05-P01 review (operator OK); Scrum team cycles every 3h",
+  "current_package": "S05 data foundation done (S05-P06 free data and tools next); the Dream Team works hourly through scripts/team_queue.py",
   "next_package": "S06 SI2601 contract and archive (team); S13 IBKR items in local sessions",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
