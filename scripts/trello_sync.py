@@ -578,7 +578,7 @@ def desired_board(backlog: dict[str, Any], claims: list[dict[str, Any]] | None =
                 due=due_iso(s["end"]), due_complete=done,
                 checklists={
                     CHECKLIST_TASKS: [item(t) for t in p["tasks"]],
-                    CHECKLIST_ACCEPTANCE: [(a, done) for a in p["acceptance"]],
+                    CHECKLIST_ACCEPTANCE: [(text, done or ticked) for text, ticked in map(item, p["acceptance"])],
                 },
                 comments=claude_comments(p.get("notes", []), team),
             ))

@@ -750,3 +750,13 @@ def test_pm_report_on_an_empty_plan_says_so() -> None:
     assert lines[0] == "- **Done:** 0 of 0 sprints · 0 of 0 planned packages (no sprint split into packages yet)"
     assert lines[1].endswith("no team yet")
     assert lines[2:] == ["- **Blocked (0):** nothing", "- **Waiting on you (0):** nothing"]
+
+
+def test_acceptance_entries_may_be_ticked_objects(backlog: dict[str, Any]) -> None:
+    """--check accepts {"t", "done"} acceptance entries, so the board must render them too (CI broke on 82bf2c9)."""
+    pkg = next(p for s in backlog["sprints"] for p in s["packages"]
+               if isinstance(p, dict) and p["status"] != "DONE")
+    pkg["acceptance"] = [{"t": "ticked one", "done": True}, "open one"]
+    assert ts.validate(backlog) == []
+    card = next(c for c in ts.desired_board(backlog).cards if c.key == pkg["id"])
+    assert card.checklists[ts.CHECKLIST_ACCEPTANCE] == [("ticked one", True), ("open one", False)]
