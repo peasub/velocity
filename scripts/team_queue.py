@@ -37,7 +37,8 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import trello_sync as ts  # noqa: E402
 
-CLAIM_HOURS = 1.5  # a cycle that hit the usage limit stops blocking after 90 minutes (2026-10-12 lesson)
+CLAIM_HOURS = 50 / 60  # a claim goes stale 50 minutes after its last sign of life (the claim or a wip/<id> push), so
+#                        the next hourly cycle can resume a cycle that hit the usage limit (2026-10-12 lesson)
 READY = ("IN PROGRESS", "NOT STARTED", "REVIEW")
 LOW_WATER = 3  # fewer ready cloud packages than this: the project manager plans the next sprint
 
@@ -56,7 +57,28 @@ def parse_time(text: str) -> dt.datetime | None:
 
 def fresh(claim: dict[str, Any], at: dt.datetime) -> bool:
     started = parse_time(claim.get("at", ""))
-    return started is not None and at - started < dt.timedelta(hours=CLAIM_HOURS)
+    if started is None:
+        return False
+    wip = WIP_TIMES.get(claim.get("package", ""))
+    latest = max(started, wip) if wip else started
+    return at - latest < dt.timedelta(hours=CLAIM_HOURS)
+
+
+WIP_TIMES: dict[str, dt.datetime] = {}  # package -> time of the last push to wip/<package> (the heartbeat)
+
+
+def load_wip_times() -> None:
+    """Fetch the wip/<package> branches and note each one's last commit time. Best effort: offline, no heartbeats."""
+    WIP_TIMES.clear()
+    if git("fetch", "-q", "origin", "+refs/heads/wip/*:refs/remotes/origin/wip/*", check=False).returncode != 0:
+        return
+    out = git("for-each-ref", "--format=%(refname:strip=4) %(committerdate:iso-strict)", "refs/remotes/origin/wip",
+              check=False).stdout
+    for line in out.splitlines():
+        name, _, stamp = line.partition(" ")
+        when = parse_time(stamp)
+        if name and when:
+            WIP_TIMES[name] = when
 
 
 def statuses(backlog: dict[str, Any]) -> dict[str, str]:
@@ -76,7 +98,7 @@ def ready(backlog: dict[str, Any], claims: list[dict[str, Any]], where: str,
           at: dt.datetime | None = None) -> list[dict[str, Any]]:
     """Packages a cycle in ``where`` ("cloud" or "local") may take, best first.
 
-    Cloud gets packages not marked local. Local gets its own packages first, then the rest."""
+    Cloud gets packages not marked local; local gets only packages marked local (the usage budget is shared)."""
     at = at or now()
     state = statuses(backlog)
     taken = {c["package"] for c in claims if fresh(c, at)}
@@ -90,11 +112,9 @@ def ready(backlog: dict[str, Any], claims: list[dict[str, Any]], where: str,
             if any(state.get(d) != "DONE" for d in p.get("depends", [])):
                 continue
             place = p.get("where", "cloud")
-            if where == "cloud" and place == "local":
+            if place != where:  # usage is shared: local cycles take local work only, the cloud does the rest
                 continue
             found.append(p)
-    if where == "local":
-        found.sort(key=lambda p: p.get("where", "cloud") != "local")  # stable: local work first
     return found
 
 
@@ -213,6 +233,8 @@ def main(argv: list[str] | None = None) -> int:
 
     backlog = ts.load_backlog(args.backlog)
     claims = ts.load_claims(args.claims)
+    if args.command in ("status", "next", "busy", "claim"):
+        load_wip_times()
     if args.command == "status":
         print(status_text(backlog, claims), end="")
         return 0

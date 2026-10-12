@@ -88,6 +88,7 @@
   - **S04-P07 (Nova):** try the dashboard (`.venv/bin/streamlit run dashboard/app.py`): is it a good start?
   - D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 - **Also done (2026-10-12, later):**
+  - **Shared usage:** the cloud hit the 5-hour limit twice (11:48 and 17:43 UTC), partly because of heavy local work. Local cycles now take only `where: local` packages (enforced by `team_queue.py`). A claim stays fresh while its `wip/<id>` branch keeps moving and expires after 50 silent minutes.
   - S05-P12: Juno's S05-P11 findings 5-7 closed (calendar from 1990, naive-time guards, truncated IBKR names match). In REVIEW.
   - **S05-P08:**
     - pre-registered (`docs/studies/SURVIVORSHIP_PREREG.md`);

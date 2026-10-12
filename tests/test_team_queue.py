@@ -57,13 +57,13 @@ def test_cloud_skips_local_work_and_questions_waiting_on_the_operator(plan: dict
     assert tq.job(tq.ready(plan, [], "cloud", AT)[0]) == "review"
 
 
-def test_local_takes_its_own_work_first(plan: dict[str, Any]) -> None:
-    assert ids(tq.ready(plan, [], "local", AT)) == ["S50-P02", "S50-P03"]
+def test_local_cycles_take_only_local_work(plan: dict[str, Any]) -> None:
+    assert ids(tq.ready(plan, [], "local", AT)) == ["S50-P02"]
 
 
 def test_fresh_claims_hide_a_package_and_stale_ones_free_it(plan: dict[str, Any]) -> None:
     fresh = [{"package": "S50-P03", "by": "cloud", "agent": "juno", "at": "2026-10-12T05:30:00Z"}]
-    stale = [{"package": "S50-P03", "by": "cloud", "agent": "juno", "at": "2026-10-12T04:20:00Z"}]  # 100 min old
+    stale = [{"package": "S50-P03", "by": "cloud", "agent": "juno", "at": "2026-10-12T05:05:00Z"}]  # 55 min old
     assert ids(tq.ready(plan, fresh, "cloud", AT)) == []
     assert ids(tq.ready(plan, stale, "cloud", AT)) == ["S50-P03"]
 
@@ -107,3 +107,13 @@ def test_daily_done_records_today(tmp_path: Path, plan: dict[str, Any]) -> None:
     assert tq.main([*common, "daily", "--done"]) == 0
     assert tq.main([*common, "daily"]) == 1
     assert json.loads(backlog.read_text(encoding="utf-8"))["team"]["last_daily"] == tq.now().date().isoformat()
+
+
+def test_a_recent_wip_push_keeps_an_old_claim_alive(plan: dict[str, Any]) -> None:
+    old = [{"package": "S50-P03", "by": "cloud", "agent": "juno", "at": "2026-10-12T04:00:00Z"}]
+    assert ids(tq.ready(plan, old, "cloud", AT)) == ["S50-P03"]  # two hours old, no heartbeat: free
+    tq.WIP_TIMES["S50-P03"] = AT - dt.timedelta(minutes=10)
+    try:
+        assert ids(tq.ready(plan, old, "cloud", AT)) == []  # wip/S50-P03 moved 10 minutes ago: still taken
+    finally:
+        tq.WIP_TIMES.clear()

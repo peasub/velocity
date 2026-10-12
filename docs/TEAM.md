@@ -28,15 +28,16 @@ At most **2 agents at once** (AGENTS.md: usage limits).
 ## How the work never stops
 
 - **Every hour**, the cloud routine starts a cycle led by Nova. If the previous cloud cycle is still working (a fresh claim), the new one stops at once. A cycle that died stops blocking after 2 hours.
-- **Local sessions** run the same cycle for work that needs the laptop, the iMac or IBKR paper (`"where": "local"`), then take any other ready package.
+- **Local sessions** run the same cycle, but only for work that needs the laptop, the iMac or IBKR paper (`"where": "local"`); the queue gives them nothing else.
 - **Every local cycle** also runs `scripts/mirror_botdata.py`, which copies any new BOT DATA run from the synced Drive folder into Velocity's archive with its hash. It warns when no run has arrived for 7 days.
 - **The queue** (`scripts/team_queue.py`):
   - `status` lists who is working on what, what is ready, and whether the daily loop is due;
   - `next` gives the next ready package;
   - `claim --push` takes it, so two cycles never build the same package (`planning/claims/<id>.json`).
 - **Usage limits:** a cycle can stop mid-package when the account's 5-hour usage limit is reached.
-  - Its claim expires after 90 minutes.
   - Work in progress is pushed to `wip/<id>` after each step, so the next cycle continues it instead of starting over.
+  - Each such push also keeps the claim alive. A claim expires 50 minutes after its last sign of life (the claim or a `wip/<id>` push), so the next hourly cycle can resume a cycle that died.
+  - **Usage is shared** between this Mac's session and the cloud. Local cycles take only local work (`"where": "local"`: IBKR, Drive, data jobs) and leave the rest to the cloud. Heavy local work on 2026-10-12 used up the cloud's budget twice.
 - **Atlas keeps it full:** at least 3 packages ready, each with an owner. When fewer are ready, the queue says PLAN NEEDED and Atlas splits the next sprint into packages.
 
 ## One cycle

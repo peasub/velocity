@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Your Mac's session and the cloud team share one usage budget, and heavy work here used it up twice today. From now on this Mac does only the IBKR, Drive and data jobs, and the cloud team builds the rest, so less work gets lost.
 - **2026-10-12:** Your keys are working: 400 stocks that were delisted since 2019 are downloading to measure how much survivor-only data flatters results. The big stock list reached 5,068 names before the IB Gateway disconnected again; please log it in once more and it continues on its own.
 - **2026-10-12:** Juno checked how Velocity reads your BOT DATA reports: all 16 real runs pass, but one broken file could stop the feed and some prices (commas, C$/A$) were misread. Kai fixed both; S06-P01 is done, smaller items are S06-P07.
-- **2026-10-12:** Juno stress-tested the decision ledger and found two programs could record the same order at once; Kai fixed that and five other gaps. S11-P02 is done; the rest (catching a restored old file, more checks) is S11-P07, needed before any paper order.
 
 ## Waiting on you
 
@@ -20,7 +20,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-12 · S12-P01: Cloud cycle: S13-P01 to REVIEW (operator approval asked), S12-P01 reviewed by Juno then fixed by Kai, back in REVIEW |
+| 🧭 Nova | Scrum master | 2026-10-12 · The 17:41 cloud cycle hit the shared usage limit too. Local cycles now take local work only; claims stay alive through wip pushes and expire after 50 silent minutes. |
 | 📅 Atlas | Project manager | 2026-10-12 · S11: Split sprint S11 (Orchestrator) into 6 packages; the entry and exit rules wait for their study verdicts. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S05-P08: Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample). |

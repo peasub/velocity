@@ -4633,6 +4633,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Your keys are working: 400 stocks that were delisted since 2019 are downloading to measure how much survivor-only data flatters results. The big stock list reached 5,068 names before the IB Gateway disconnected again; please log it in once more and it continues on its own."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Your Mac's session and the cloud team share one usage budget, and heavy work here used it up twice today. From now on this Mac does only the IBKR, Drive and data jobs, and the cloud team builds the rest, so less work gets lost."
     }
   ],
   "inbox_replies": [
@@ -5425,6 +5430,11 @@
         "by": "kai",
         "item": "S05-P12",
         "did": "Closed Juno's S05-P11 findings 5-7: calendar from 1990, naive-time guards, truncated-name matching with an unmatched list."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "did": "The 17:41 cloud cycle hit the shared usage limit too. Local cycles now take local work only; claims stay alive through wip pushes and expire after 50 silent minutes."
       }
     ]
   }

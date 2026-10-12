@@ -61,4 +61,5 @@ Only reviewed, free tools; nothing in the trading path; a new tool needs Juno's 
 
 Add or sharpen at most 3 lessons a day, each from evidence in the last day's work (a defect, a review finding, a tool that worked). Never remove or weaken a rule from AGENTS.md or this file's boundaries. Juno reviews every change.
 
-- 2026-10-12: a cloud cycle hit the 5-hour usage limit 8 minutes in, mid-package, and its uncommitted work was lost; its claim then blocked two cycles. Push work in progress to `wip/<id>` after every step, and claims expire after 90 minutes.
+- 2026-10-12: a cloud cycle hit the 5-hour usage limit 8 minutes in, mid-package, and its uncommitted work was lost; its claim then blocked two cycles. Push work in progress to `wip/<id>` after every step: it is also the claim's heartbeat, and a silent claim expires after 50 minutes.
+- 2026-10-12: the usage limit is shared with the operator's Mac session. Local cycles take only `where: local` work; the cloud does the rest.
