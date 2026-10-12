@@ -1861,16 +1861,34 @@
         {
           "id": "S08-P06",
           "title": "Study VH-05: does SI2601 pick better stocks? (start)",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Quinn (quant)",
           "estimate": "0.5 session",
           "goal": "Start the slow measurement: SI2601 picks vs matched stocks with the rules held constant, computed offline from the weekly archive.",
           "tasks": [
-            "Pre-register",
-            "Start the measurement from the weekly SI2601 archive"
+            {
+              "t": "Pre-register",
+              "done": true
+            },
+            {
+              "t": "Start the measurement from the weekly SI2601 archive",
+              "done": false
+            }
           ],
           "acceptance": [
             "Study registered and running"
+          ],
+          "depends": [
+            "S08-P08"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "VH-05 pre-registered before any result (docs/studies/VH05_PREREG.md, SHA-256 a4a8882b8f8589c37a4fab2faacffb2e44c9f5895c656f43fcedefa5dbacc40f). Your weekly picks vs 5 matched non-picked stocks each, 20 sessions, net of costs. No verdict before 26 weekly runs (about 6 months) unless the always-valid monitor says so. Measuring starts once the broad universe (S08-P08) is loaded."
+            }
           ]
         },
         {
@@ -3242,6 +3260,12 @@
         "by": "atlas",
         "item": "S08-P08",
         "did": "Added S08-P08 (broad universe); VH-01 to VH-04 now wait for it."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "quinn",
+        "item": "S08-P06",
+        "did": "Pre-registered VH-05 (SI2601 picks vs matched stocks) with the 63 weekly picks so far."
       }
     ]
   }
