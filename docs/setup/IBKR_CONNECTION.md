@@ -60,3 +60,9 @@ The operator decided on 2026-10-12: "i think we get started on paper and than mo
 6. **Moving to real money later is a settings change.** The Gateway logs in as Live instead of Paper, and Velocity's mode changes from PAPER to LIVE.
    - Before every order, Velocity checks that the connected account matches its mode.
    - It happens only after Gate I ("running smoothly") and the other gates (`AGENTS.md`).
+
+**First paper connection (2026-10-12, PROVEN by `scripts/ibkr_check.py`):**
+- The check ran read-only from the laptop to the iMac's paper Gateway: 1 paper account, 1,000,000 CAD, no positions, a delayed SPY price (market data type 3).
+- That Gateway listened on 4001, so the check ran with `--port 4001`, and the account check confirmed it was the paper account.
+- To do: give the paper Gateway port 4002, so the live Gateway keeps 4001 and stays localhost only.
+- The paper account's base currency is CAD. US stocks need USD, so convert part of the paper cash once, as D7 says for the real account.

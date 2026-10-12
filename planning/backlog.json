@@ -257,11 +257,15 @@
               "t": "Read-only check script: scripts/ibkr_check.py with ib_async pinned by hash (requirements/ibkr.txt), tested",
               "done": true
             },
-            "Operator: US stock permission, second username, IB Gateway installed with Read-Only API on",
-            "Paper first: IB Gateway in Paper mode (port 4002), same checks; then read-only on the live account",
-            "Read-only connection test: account summary, positions, one delayed US price (no orders possible)"
+            {
+              "t": "Paper connection check passes: account, summary, positions, one delayed US price (2026-10-12)",
+              "done": true
+            },
+            "Operator: US stock permission and Velocity's own username",
+            "Live read-only check, run on the iMac (Gateway localhost only, port 4001)"
           ],
           "acceptance": [
+            "Paper connection check passes",
             "Read-only connection test passes on the live account",
             "Read-Only API confirmed on"
           ],
@@ -292,6 +296,12 @@
               "from": "Claude",
               "needs_reply": true,
               "text": "Checked: nothing IBKR runs on this laptop, so your paper Gateway is on the iMac, and it only lets programs on the iMac connect. Fastest way for paper: in IB Gateway on the iMac open Configure > Settings > API > Settings, untick 'Allow connections from localhost only', add 10.0.0.147 (this laptop) under Trusted IPs, click OK, then tell me the iMac's IP address (System Settings > Wi-Fi > Details). This is for paper only; live stays iMac-only and the check refuses anything else. The other way: run the check from Claude Code on the iMac (the earlier note)."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "needs_reply": true,
+              "text": "Paper connection works (read-only, no orders): 1 paper account (DU...72), balance 1,000,000 CAD, 0 positions, SPY delayed price 778.57. Two follow-ups: (1) your paper Gateway uses port 4001, the live port. Please change it to 4002 (Configure > Settings > API > Settings > Socket port), so the live Gateway can keep 4001, localhost only. (2) The paper account holds CAD, but US stocks need USD, so convert part of the paper money to USD once, the same way you will for the real account (D7). Still left on this card: US stock permission and Velocity's own username, then the live read-only check, run on the iMac."
             }
           ]
         }
@@ -2109,6 +2119,10 @@
     {
       "date": "2026-10-12",
       "text": "Your paper Gateway runs on the iMac, which only lets programs on the iMac connect, so this laptop session could not reach it. Fastest fix for paper: let the Gateway trust this laptop (10.0.0.147) and tell me the iMac's IP; steps are on S00-P09 and your Inbox card. Recorded: every score is now out of 10 (D14), and $300,000 of paper money (D4); Velocity's own limits still set trade sizes."
+    },
+    {
+      "date": "2026-10-12",
+      "text": "Connected to IBKR. With your iMac's address, the read-only check passed on the paper account: 1 paper account, 1,000,000 CAD, no positions, and a delayed SPY price; no orders were possible. Two small fixes for you on card S00-P09: move the paper Gateway to port 4002 (keep 4001 for live), and convert some paper CAD to USD for US stocks. Next for IBKR: the live read-only check, run on the iMac."
     }
   ],
   "inbox_replies": [

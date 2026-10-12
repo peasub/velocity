@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Connected to IBKR. With your iMac's address, the read-only check passed on the paper account: 1 paper account, 1,000,000 CAD, no positions, and a delayed SPY price; no orders were possible. Two small fixes for you on card S00-P09: move the paper Gateway to port 4002 (keep 4001 for live), and convert some paper CAD to USD for US stocks. Next for IBKR: the live read-only check, run on the iMac.
 - **2026-10-12:** Your paper Gateway runs on the iMac, which only lets programs on the iMac connect, so this laptop session could not reach it. Fastest fix for paper: let the Gateway trust this laptop (10.0.0.147) and tell me the iMac's IP; steps are on S00-P09 and your Inbox card. Recorded: every score is now out of 10 (D14), and $300,000 of paper money (D4); Velocity's own limits still set trade sizes.
 - **2026-10-12:** You said IB Gateway is running read-only. It runs on the iMac, and it only accepts connections from the iMac itself, so this laptop session cannot connect (I checked: nothing is listening here). I prepared the read-only connection check (scripts/ibkr_check.py, tested; it never places an order). Paste-ready steps to run it from Claude Code on the iMac are on card S00-P09.
-- **2026-10-12:** You brought back paper trading on D4. Answers on the card: the paper account is free; switching to real later is a small settings change (same code, the Gateway logs in Live instead of Paper); paper proves the plumbing, not the profit. The plan now has a 4-week paper stage (S17, Gate I: 'running smoothly' spelled out) before the $300 test, which moves the real-money test from Mar 22 to Apr 19, 2027. Two questions for you on D4: a $300 paper balance, and whether to run a simple end-to-end version on paper much earlier.
 
 ## Waiting on you
 
