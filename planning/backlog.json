@@ -2590,7 +2590,6 @@
           "status": "REVIEW",
           "owner": "Ellis (financial analyst)",
           "estimate": "1 session",
-          "where": "local",
           "goal": "Know how far the BOT DATA reports' cash, debt and share numbers can be trusted, and which financing risks they miss, before research feeds decisions (S11-P03).",
           "tasks": [
             {
@@ -2624,6 +2623,13 @@
               "by": "ellis",
               "needs_reply": false,
               "text": "Checked all 11 reports against SEC filings (docs/research/REPORT_NUMBERS_CHECK_2026-10-12.md). Where both describe the same date they agree within 1%. Four differences are explained in the reports themselves (a tender offer, an acquisition payment, a newer proxy count, investments counted as cash). METX and RKV don't file with the SEC. CODX's report prints one dollar amount with a long float error. Juno checks next."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Juno reviews this in a cloud cycle (independent of the session that built it). The real reports and SEC data stay on this Mac, so Juno checks the code, tests and reasoning and marks the rest as not rechecked."
             }
           ]
         }
@@ -6136,6 +6142,12 @@
         "by": "nova",
         "item": "S06-P08",
         "did": "Definition of Done checked: tests pass, note with evidence labels and sources, claim released; Juno reviews next (cloud)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "atlas",
+        "item": "S06-P08",
+        "did": "Moved S06-P08's review to the cloud (independent of the builder); Finch takes S12-P08 locally."
       }
     ],
     "last_weekly": "2026-W42"
