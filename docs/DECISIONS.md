@@ -35,23 +35,27 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
   - PROPOSED (not built): daily incremental pulls, plus a monthly full re-pull to catch IBKR revisions. Each re-pull is a new vintage, about 25M rows for the broad universe, which grows the database. Today every load is a full `--years` pull (`scripts/load_history.py`).
 - **Why DuckDB:** one local file and plain SQL, with no server and no cost. It scored 13/14 in the S01-P05 review.
 
-## ADR-002 · Settings, knob budget and secrets (S04-P05; revised in S04-P10 after Juno's review) · PROPOSED
+## ADR-002 · Settings, knob budget and secrets (S04-P05; revised in S04-P10 after Juno's reviews) · PROPOSED
 
 **The rules every later package builds on.** The loader is built in S12 (`velocity.config`).
 
 1. **Closed schema; it fails closed** (review F1).
    - The schema is in `docs/CONFIG_SCHEMA.md`.
    - Any of these **refuses to start**, naming the key: an unknown key, a wrong type, an out-of-range value, or a missing required key. It never warns and carries on.
-   - **No defaults** for the mode, the account allow-list, the broker port and client ID, any risk limit or the D18 cap. They must be written in the mode's file.
+   - **No defaults** for the mode, the account allow-list, the broker port and client ID, any risk limit or the D18 cap. They must be written explicitly: the account allow-list in machine-local settings (rule 8), everything else in the mode's file.
+   - The `broker`, `account` and `notify` sections apply only in PAPER, LIVE_READ_ONLY and LIVE; a DEV or BACKTEST file that contains one refuses to start. There is no `read_only` setting: read-only is wiring (ADR-016 rule 2).
    - Defaults exist only for research knobs, and only as registered in `config/knobs.toml`.
 2. **Three owner classes** (review F2; `config/knobs.toml`):
    - `OPERATOR`: every LIVE risk number, the D18 cap, the account allow-list and the mode. It changes only by a reviewed commit citing the operator's words in `planning/backlog.json`, and a CI check compares the value with the recorded answer.
+     - Exception: the account allow-list is never in git, so CI cannot check it. It holds full account ids, is compared exactly, and changes only on the runtime host. Each start records its masked form and its SHA-256 in `config_loaded`, and a change writes `config_changed` and sends a Telegram alert.
+     - Until the operator answers D18 (Juno's question of 2026-10-12 is open), every D18 number is treated as OPERATOR, the stricter choice.
    - `RISK`: paper limits inside requirements §7.
    - `RESEARCH`: strategy and data knobs, changed only with study evidence (`docs/studies/PROTOCOL.md`).
 3. **The D18 ceiling is code, not configuration:** a constant in `velocity.risk` ($300 total, 2 positions, $150 each, $5 planned loss, halts at $15 a day and $50 in total).
    - Configuration may only tighten it. A LIVE file with a larger value refuses to start.
    - In LIVE, every limit is also checked in absolute dollars, and the smaller limit wins.
-   - The risk section is loaded and hashed only by `velocity.risk`. The Orchestrator never gets a writable copy.
+   - The risk section is loaded, validated and hashed only by `velocity.risk`; `velocity.config` never hands it to any other module. The Orchestrator never gets a copy.
+   - In LIVE_READ_ONLY the risk and portfolio sections must hash equal to `live.toml`'s, under the same ceiling (`docs/CONFIG_SCHEMA.md`).
    - Settings are read once and frozen: no hot reload. A halt may only tighten.
 4. **Modes cannot drift into LIVE** (review F3). There are five files, one per mode:
    - `config/dev.toml`, `backtest.toml`, `paper.toml`, `live_read_only.toml` and `live.toml`.
@@ -65,8 +69,9 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
    - for LIVE, the account appearing on the allow-list held in machine-local settings.
 
    Any disagreement refuses to start. Going live is a deliberate change of several settings and checks, never one switch.
+   - The agreement check is run by `velocity.risk` after startup reconciliation, using `BrokerReader.account()` (port and account kind); `velocity.config` checks only file against command line and `--live`. An account id with an unknown prefix (neither `DU` nor `U`) refuses, as `scripts/ibkr_check.account_kind` does.
 5. **One source per mode, and a receipt** (review F4):
-   - Settings come from the mode's TOML plus `~/velocity-data/settings.toml`, and nothing else: no environment variables, dashboard files or chat commands.
+   - Settings come from the mode's TOML plus `~/velocity-data/settings.toml` (with knob defaults from `config/knobs.toml`, rule 6), and nothing else: no environment variables, dashboard files, chat commands, or command-line options other than the mode and `--live`.
    - `config_hash` = the SHA-256 of the effective settings as canonical JSON (sorted keys, Decimals as strings), plus the git commit.
    - Each start writes a `config_loaded` ledger record. A change since the previous start writes a `config_changed` record listing the keys.
    - `risk_review` carries the risk section's own hash.
@@ -76,6 +81,7 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
    - PROPOSED knobs may run in DEV, BACKTEST and PAPER. LIVE needs ACCEPTED status for every knob that moves money.
    - `tests/velocity/test_knobs.py` checks each value against its code constant. One definition per knob: the study panel imports the liquidity floor and the fee holiday from the engine.
    - Reporting counts how often each gate knob fires (V1's census).
+   - **Precedence:** until S12 the code constant is the value and `knobs.toml` is its record (the test keeps them equal). From S12 the loader reads `knobs.toml` as the default. A mode file may set a knob only if its "may differ by mode" is yes (`docs/CONFIG_SCHEMA.md`). The effective value goes into `config_hash`.
 7. **Secrets and sensitive values** (review F6, F7):
 
    | Item | Kind | Where | Needed in | When missing |
@@ -84,18 +90,21 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
    | Telegram bot token, chat id | secret | Keychain | PAPER, LIVE (halt alerts, D19) | **no new entries** |
    | IBKR Flex token | secret | Keychain | PAPER, LIVE (reconciliation history) | **no new entries** |
    | IBKR username | secret | Keychain (Gateway login, never Velocity) | — | — |
-   | IBKR account numbers | sensitive | allow-list in machine-local settings only; masked everywhere | LIVE | **refuses to start** |
+   | IBKR account numbers | sensitive | full ids, only in the machine-local allow-list (compared exactly); masked everywhere else | LIVE | **refuses to start** |
    | FRED, Alpha Vantage, Tiingo keys | secret | Keychain `velocity-*-key` | research | that source is skipped |
    | SEC contact, Drive path | personal | `~/velocity-data/settings.toml` | research | that source is skipped |
 
    - A missing safety secret is never replaced by an empty string. DEV, BACKTEST and CI never need one, so tests never touch the Keychain.
    - Only board tooling may read secrets from the environment.
-   - Every log line, message, record and error passes through `velocity.reporting.redact` (accounts masked, tokens removed). Its test is `tests/velocity/test_redact.py`.
+   - Every **free-text** log line, Telegram message and error text passes through `velocity.reporting.redact` (accounts masked, tokens removed). Its test is `tests/velocity/test_redact.py`.
+   - Structured ledger records never hold a secret: they are built from typed fields, with account ids masked at the source (`AccountSnapshot`, ARCHITECTURE §4.1), and are **not** passed through `redact`, so `config_hash`, `risk_hash`, archive SHA-256s and git commits survive.
+   - The Keychain reader is the only way to read a secret, and it returns `redact.registered(value)` for every value it reads (which calls `register_secret`); token shapes in `redact` are only a backstop.
    - S18 drill: reboot the iMac without logging in, and check that Velocity fails closed with an alert.
 8. **Where settings live:**
    - committed `config/<mode>.toml`, for non-sensitive knobs only;
    - machine-local `~/velocity-data/settings.toml`, never in git;
-   - `config/*.local.toml` and `settings.toml` are in `.gitignore`;
+   - `settings.toml` is in `.gitignore`; `config/*.local.toml` is there only as a mistake guard, and the loader never reads it (two layers, nothing else);
+   - the machine-local keys are a closed schema too (`docs/CONFIG_SCHEMA.md`, "Machine-local settings");
    - the loader refuses an account-number-shaped value in a committed file.
    - There is no `.env.example`, because Velocity reads no secrets from the environment.
 - **Why:**
@@ -103,6 +112,7 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
   - a typo that drops a risk limit (review F1) must stop the process, not loosen it;
   - master prompt §§31–32 ask that a move from paper to live be difficult and that secrets never be printed;
   - V1's census lesson (`01_…`): knobs that never fire are noise.
+- **Review closure (S04-P10, Juno 2026-10-12, `docs/reviews/S04-P10_REVIEW_2026-10-12.md`, PASS WITH FIXES):** M1 (rules 1, 2, 7; schema), M2 (rule 3; ARCHITECTURE §2, §3.1), the M3 text (rule 7), M4 (rule 1; schema), S1 (rule 3; schema), S3 (rule 8; schema), S4 (rule 6), S7 (rules 4, 5), S8 (rule 2), the `config_loaded`/`config_changed` contracts (`DATA_CONTRACTS.md` §3) and the N1 range and account-prefix nits are applied in the docs. The `redact` code and tests (M3, S2, S6) are Kai's; the named S12 tests, the census routing and `CLIENT_ID` registration (S5) are Atlas's; the schema records broker ids as wiring, not knobs.
 - **Rollback of this ADR:** the rules live in one loader and one registry. Pydantic settings, or a single settings file, can replace them without changing callers. A knob's own rollback is its previous accepted value and commit.
 
 ## ADR-003 · Exchange calendars · ACCEPTED (in use since 2026-10-12, `velocity/data/calendar.py`)

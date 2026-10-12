@@ -20,12 +20,12 @@
 
 | Module | Status | Owns | Requirements | Never does |
 |---|---|---|---|---|
-| `velocity.config` | S12 | Typed, frozen settings per mode; the mode itself (§2.1); the knob registry (ADR-002, `docs/CONFIG_SCHEMA.md`) | SC-8, DE-4 (knob budget) | read secrets from files; default a mode |
+| `velocity.config` | S12 | Typed, frozen settings per mode; the mode itself (§2.1); the knob registry (ADR-002, `docs/CONFIG_SCHEMA.md`) | SC-8, DE-4 (knob budget) | read secrets from files; default a mode; hand the `risk` section to any module except `velocity.risk`; reload settings after start |
 | `velocity.data` | built | Daily bars and corporate actions with `known_at`; exchange calendars (ADR-003); the US universe with price and liquidity filters and conIds (ADR-009); the store (ADR-001); free sources only | DE-1, DE-2, SC-2, SC-5 | trade |
 | `velocity.research` | built | `ResearchProvider`: tolerant BOT DATA intake, scores out of 10, version, price basis, operator-selected flag, a point-in-time archive with hashes, report requests | RI-1 to RI-7 | create orders |
 | `velocity.market` | S11 (partly built as features: `features/trend.py`, `volatility.py`, `strength.py`) | Market condition: index trend, volatility regime, sector strength | OR-2, OR-5 | size positions |
 | `velocity.orchestrator` | S11 | Per-candidate decisions (NO TRADE, WATCH, BUY, HOLD, TRIM, EXIT); levels re-derived from data; exit plans; a reason for every decision; returns `Proposal`s only | OR-1 to OR-8, RI-3 | call the broker or execution; build an approval; read data except through the views (§4.4) |
-| `velocity.risk` | S12 | Independent review: approve, shrink or veto; its own view of exposure (§4.3); limits and halts; the kill switch (§3.2); the send-time checks (§3.1); the account and mode guard; the **D18 test-dollar ceiling** (a code constant, ADR-002); vetoes any short sale and any contract that is not a USD stock on a US venue | RK-1 to RK-5, SC-1, SC-2, SC-6, SC-9 (the test cap) | import the Orchestrator's internals; trust a caller's portfolio |
+| `velocity.risk` | S12 | Independent review: approve, shrink or veto; its own view of exposure (§4.3); limits and halts; the kill switch (§3.2); the send-time checks (§3.1); the account and mode guard, including the startup agreement check (§2.1); its own `risk` section, which it alone loads, validates and hashes (ADR-002 rule 3), read once and frozen with no hot reload (a halt may only tighten); the **D18 test-dollar ceiling** (a code constant, ADR-002); vetoes any short sale and any contract that is not a USD stock on a US venue | RK-1 to RK-5, SC-1, SC-2, SC-6, SC-9 (the test cap) | import the Orchestrator's internals; trust a caller's portfolio |
 | `velocity.execution` | S13 | `LiveExecutor`: the order manager and state machine (§5); intent ids; the intent record written before every send; resting stops; accepts only risk-issued approvals (§2.2) | EX-1 to EX-3, RK-4 | decide what to trade; retry `place` |
 | `velocity.broker` | S13 (read-only checks built in `scripts/ibkr_check.py`) | `BrokerReader` and `BrokerWriter` (§4.2); `IbkrReader`, `IbkrWriter`; the Flex history read; the IBKR Canada account through IB Gateway | SC-3, EX-2 (history), EX-5 | hold state Velocity relies on |
 | `velocity.ledger` | S11 (journal in memory today, `runner.py`) | The append-only decision ledger and order/fill journal; state snapshots | OR-6, DE-3 | change past records |
@@ -40,7 +40,9 @@
 ### 2.1 Modes (SC-8, SC-9; ADR-002)
 
 - **One explicit setting** chooses the mode: `environment.mode` in the mode's file, matching the command line (`docs/CONFIG_SCHEMA.md`). There is **no default**. A missing, misspelled or unknown mode refuses to start, and so does any disagreement between file, command line, `--live` flag, Gateway port, account kind and (LIVE) the allow-list.
-- **Wiring per mode.** The wiring code, not a flag inside the broker, decides which objects exist:
+- **Who checks what.** `velocity.config` checks the file's mode against the command line and `--live`. The startup agreement check on the Gateway port, the account kind and (LIVE) the allow-list is run by `velocity.risk` after startup reconciliation, using `BrokerReader.account()`. The allow-list holds full account ids in machine-local settings and is compared exactly (ADR-002 rule 2, `docs/CONFIG_SCHEMA.md`).
+- **Settings are read once and frozen**, with no hot reload. Only `velocity.risk` loads the `risk` section; the Orchestrator never holds a copy.
+- **Wiring per mode.** The wiring code, not a flag inside the broker, decides which objects exist (there is no `read_only` setting; the `broker`, `account` and `notify` sections are refused in DEV and BACKTEST):
 
 | Mode | Clock | Executor | Broker objects that exist | Orders |
 |---|---|---|---|---|
@@ -89,8 +91,8 @@ A failed step acts through the policy table in §3.2. Resting stops at IBKR keep
 
 An approval from T is not enough at T+1. `LiveExecutor` runs these, in order, for every order, and stops at the first failure (a failure or an uncertain answer is a veto, recorded in the journal):
 
-1. **Account and mode** (RK-5; owner `velocity.risk`): a fresh `BrokerReader.account()` read. The account kind matches the mode (`DU…` in PAPER; a live, non-`DU` account in LIVE_READ_ONLY; on the allow-list in LIVE), and the snapshot is from this connection.
-2. **Fresh risk check** (owner `velocity.risk`, `risk.confirm(approval)`): `halt_state()` read now, not at T; exposure rebuilt now (§4.3); remaining settled cash; in LIVE the **D18 test cap** (owner `velocity.risk`, code constant, ADR-002). Risk may shrink or veto; it never enlarges.
+1. **Account and mode** (RK-5; owner `velocity.risk`): a fresh `BrokerReader.account()` read. The account kind matches the mode (`DU…` in PAPER; a live `U…` account in LIVE_READ_ONLY (any other prefix refuses); on the allow-list in LIVE, an exact match on the full id), and the snapshot is from this connection.
+2. **Fresh risk check** (owner `velocity.risk`, `risk.confirm(approval)`): `halt_state()` read now, not at T; exposure rebuilt now (§4.3); remaining settled cash; in LIVE the **D18 test cap** (owner `velocity.risk`, code constant, ADR-002; configuration may only tighten it). Risk may shrink or veto; it never enlarges.
 3. **Contract** (D1, SC-2, SC-6): `BrokerReader.contract(con_id)` confirms `STK`, `USD` and a US primary exchange (ADR-009), and that it matches the intent. The intent's `route` must be `SMART` or a named US venue (NYSE, NASDAQ, AMEX, ARCA, BATS); any other value is refused (D1).
 4. **Intent written and fsynced** (§5 rule 1; DATA_CONTRACTS §4), with the results of checks 1-3.
 5. **`BrokerWriter.place(intent)` once.** Its result is handled as in §4.2; it is never retried.
@@ -150,7 +152,7 @@ Python `Protocol`s, type-checked in CI (S11 adds the check; P03-11). Value types
 | `OrderIntent` | intent_id (= IBKR `orderRef`), approval_id, decision_id, leg, purpose (`ENTRY`, `PROTECTIVE`, `EXIT`), con_id, security_id, `sec_type="STK"`, `currency="USD"`, primary_exchange, route (`SMART` or a US venue), side (BUY/SELL only), quantity, type, limit/stop/trail, TIF, `valid_for_session`, mode, send-check results | execution |
 | `BrokerRef` | order_ref, order_id, client_id, perm_id (when known) | broker (IBKR identity detail: S04-P09 F6) |
 | `PlaceResult` | `Acknowledged(broker_ref, at)` · `Rejected(code, text, at)` · `Refused(code, at)` · `Unknown(detail, at)` | broker |
-| `AccountSnapshot` | account_id (masked outside `velocity.risk`), kind (`PAPER` if `DU…`, else `LIVE`), currency, cash, settled cash, net liquidation, as_of | broker |
+| `AccountSnapshot` | account_id (masked outside `velocity.risk`), kind (`PAPER` if `DU…`, `LIVE` if `U…`; any other prefix is unknown and refuses, as `scripts/ibkr_check.account_kind` does: fail closed), currency, cash, settled cash, net liquidation, as_of | broker |
 | `BrokerPosition` | con_id, symbol, quantity, average cost, as_of | broker |
 | `BrokerOrder` | order_ref, broker_ref, con_id, side, type, quantity, filled, remaining, status, limit/stop, as_of | broker |
 | `Execution` | exec_id, order_ref, broker_ref, con_id, side, quantity, price, commission (may arrive later), currency, executed_at | broker / Flex |
@@ -260,5 +262,7 @@ Risk builds its own `Exposure` through an `ExposureSource` given to it at wiring
 | P03-9, P03-11 (nits) | §4.5; §4 names and the CI type check |
 
 Juno's review of this revision (`docs/reviews/S04-P08_REVIEW_2026-10-12.md`, PASS WITH FIXES): M1 (ADR-016 number), M2 (`Refused`, §4.2), M3 (REDUCE split, §3.2), M4 (read-only approvals, §2.1, §2.2) and S1-S6, S8 applied; S6 also edits requirements §7 and ADR-001 (S2). S7 (S11-S13 epics, P03-10 owner) is routed to Atlas.
+
+Juno's S04-P10 review (`docs/reviews/S04-P10_REVIEW_2026-10-12.md`, PASS WITH FIXES): M2 (§2 `velocity.config` and `velocity.risk` rows, §2.1, §3.1 check 2), M1, M4 and S7 (§2.1) and the account-prefix nit (§4.1 `AccountSnapshot`) applied here; the rest in ADR-002 (its "Review closure"), `docs/CONFIG_SCHEMA.md` and `docs/DATA_CONTRACTS.md` §3.
 
 Outside this package: P01-9 (model registry: one line in §2 `studies`; detail in S10); P01-10 and the order-level halt detail (S04-P09); P01-12 (the backlog no longer says "shadow, paper and live"); P03-6 (built in S05-P10/P11); P03-10 (one writer for `arrivals.json`): open, for Atlas to route.

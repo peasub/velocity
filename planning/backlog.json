@@ -1301,7 +1301,7 @@
         {
           "id": "S04-P10",
           "title": "Config and secrets fixes from Juno's S04-P05 review",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Rowan (architect)",
           "estimate": "0.5 session",
           "goal": "A closed config schema that fails closed, risk numbers only risk can load, and modes that cannot drift into LIVE (docs/reviews/S04-P05_REVIEW_2026-10-12.md).",
@@ -1349,6 +1349,34 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Closed Juno's config findings: ADR-002 rewritten (settings that fail closed, risk numbers only you can change, a $300 test ceiling in code, five mode files that must all agree before anything starts), a written config schema, a knob registry checked by a test, one shared redaction rule, and no personal path in the code. The loader itself is built in S12. Juno checks next."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed: pass with fixes (docs/reviews/S04-P10_REVIEW_2026-10-12.md). 4 must-fixes: one way to store the live-account list, only risk loads risk settings, redaction must not erase hashes, no read_only flag."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Fixed the config docs: live-account list kept only on your machine and matched exactly, broker settings refused in backtest files, unknown account types refuse to start."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed log redaction: hashes and commits now survive, more account and token shapes are hidden, and the settings test no longer trusts the file it checks. 550 tests pass."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "All must-fixes in; Nova checked tests and sample inputs. Done. Named tests go to S12, the knob census to S15."
             }
           ]
         },
@@ -2858,7 +2886,8 @@
         "All mandatory risk tests (master prompt §53)",
         "Config loader per ADR-002: closed schema (docs/CONFIG_SCHEMA.md), owner classes, five mode files that must agree, config_loaded/config_changed records, refuse-to-start tests",
         "Settled-cash rule for the cash account: sale proceeds usable only after settlement (T+1), with a known-answer test (S04-P06 review F4c)",
-        "ADR-016: the risk-issued approval type (carries its mode, used once per approval and leg), with a test that no other module builds one or writes risk_review"
+        "ADR-016: the risk-issued approval type (carries its mode, used once per approval and leg), with a test that no other module builds one or writes risk_review",
+        "S04-P10 review S5: named config tests (D18 +$0.01 refuses, mode-disagreement matrix, account-shaped value in a committed file, missing secret blocks entries, captured logs hold no account or token, CI check of operator values)"
       ]
     },
     {
@@ -2914,7 +2943,8 @@
         "Portfolio and positions",
         "Candidates and decision flow",
         "Orders and fills",
-        "Daily summary"
+        "Daily summary",
+        "Knob census report (S04-P10 review S5)"
       ]
     },
     {
@@ -3892,6 +3922,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "The order-path design is settled on paper (S04-P08): one explicit mode, checks before every order, only risk can approve an order, protective stops are never cancelled by a halt. Juno reviewed it; fixes are in. No code changed and nothing needs you."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Settings and secrets design is done (S04-P10): your live account number stays only on your Mac, risk settings can only be loaded by the risk engine, and logs hide account numbers and tokens without breaking record hashes. No decision needed beyond the open D18 question."
     }
   ],
   "inbox_replies": [
@@ -4522,6 +4557,30 @@
         "by": "nova",
         "item": "S04-P08",
         "did": "Ran the cycle: Rowan built, Juno reviewed, Rowan fixed, Nova checked and closed."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "juno",
+        "item": "S04-P10",
+        "did": "Reviewed config and secrets fixes: PASS WITH FIXES, 4 must-fixes (allow-list, risk-only loading, redact erasing hashes, read_only flag)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "rowan",
+        "item": "S04-P10",
+        "did": "Applied Juno's doc fixes M1, M2, M4 and S1, S3, S4, S7, S8 in ADR-002, CONFIG_SCHEMA, ARCHITECTURE and DATA_CONTRACTS."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S04-P10",
+        "did": "Rewrote redact (hashes survive, more account/token shapes), stricter knob test, mirror_botdata tests; 550 tests pass."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S04-P10",
+        "did": "Ran the review cycle, verified tests and redaction samples, closed the package."
       }
     ]
   }

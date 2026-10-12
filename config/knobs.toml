@@ -2,7 +2,8 @@
 # owner: OPERATOR (only the operator's recorded words change it), RISK (paper limits inside requirements §7),
 #        RESEARCH (strategy and data). status: PROPOSED (may run in DEV, BACKTEST, PAPER) or ACCEPTED (needed in LIVE).
 # A test (tests/velocity/test_knobs.py) checks each value against the code constant, so the two cannot drift.
-# Budget: at most 25 tunable knobs before S19 (live-readiness review).
+# Budget: at most 25 tunable knobs before S19 (live-readiness review). The test hard-codes the budget, so raising it
+# is a reviewed code change. Evidence names a source; a knob without one says "UNVERIFIED: <reason>".
 
 budget = 25
 
@@ -12,7 +13,7 @@ owner = "RESEARCH"
 unit = "days"
 value = 14
 status = "PROPOSED"
-evidence = "none yet; to be tested in S08"
+evidence = "UNVERIFIED: no study yet; to be tested in S08"
 code = "velocity.research.botdata:STALE_DAYS"
 review = "2027-01-24"
 
@@ -32,7 +33,7 @@ owner = "RESEARCH"
 unit = "hours"
 value = 24
 status = "PROPOSED"
-evidence = "none; operational"
+evidence = "UNVERIFIED: operational choice (one request per symbol per day), no study"
 code = "velocity.research.provider:REQUEST_REPEAT_HOURS"
 review = "2027-01-24"
 
@@ -62,7 +63,7 @@ owner = "RESEARCH"
 unit = "share of the bar's volume"
 value = "0.10"
 status = "PROPOSED"
-evidence = "none yet; paper fills (S17) calibrate it"
+evidence = "UNVERIFIED: no fill data yet; paper fills (S17) calibrate it"
 code = "velocity.engine.fills:PARTICIPATION"
 review = "2027-04-19"
 
@@ -72,7 +73,7 @@ owner = "RESEARCH"
 unit = "basis points per side"
 value = "10"
 status = "PROPOSED"
-evidence = "none yet; every study also runs at 2x; paper fills (S17) calibrate it"
+evidence = "UNVERIFIED: no fill data yet; every study also runs at 2x; paper fills (S17) calibrate it"
 code = "velocity.engine.costs:Schedule.slippage_bps"
 review = "2027-04-19"
 
