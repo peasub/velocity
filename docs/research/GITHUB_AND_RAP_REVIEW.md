@@ -150,3 +150,8 @@ Logged but not shortlisted (scores in the log):
    - `yfinance` in production;
    - `mlfinlab` (proprietary);
    - OpenBB until its new owner is verified.
+
+**Later finding (2026-10-12):**
+- `ib_async` 2.1.0 is installed from `requirements/ibkr.txt`, pinned by version and hash.
+- On Python 3.14 it emits a DeprecationWarning: `asyncio.get_event_loop_policy`, due for removal in Python 3.16.
+- It works today. Watch for an upstream fix before Python 3.16, and weigh it in S13-P01.

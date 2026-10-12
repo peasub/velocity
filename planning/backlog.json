@@ -253,6 +253,10 @@
               "t": "Write the step-by-step instructions (docs/setup/IBKR_CONNECTION.md)",
               "done": true
             },
+            {
+              "t": "Read-only check script: scripts/ibkr_check.py with ib_async pinned by hash (requirements/ibkr.txt), tested",
+              "done": true
+            },
             "Operator: US stock permission, second username, IB Gateway installed with Read-Only API on",
             "Paper first: IB Gateway in Paper mode (port 4002), same checks; then read-only on the live account",
             "Read-only connection test: account summary, positions, one delayed US price (no orders possible)"
@@ -266,6 +270,17 @@
               "date": "2026-10-11",
               "from": "You",
               "text": "how to get this? Install IB Gateway (Stable)"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "IB Gateway is running, read-only"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "needs_reply": true,
+              "text": "The read-only check is ready, but IB Gateway only accepts connections from the iMac itself, and this session runs on your laptop. To run it: open Claude Code on the iMac and paste: 'Set up Velocity on this iMac and run the read-only IBKR check: clone https://github.com/peasub/velocity to ~/Documents/velocity, create .venv, install requirements/ibkr.txt with --require-hashes, then run .venv/bin/python scripts/ibkr_check.py --live. Change nothing else on this Mac.' Leave out --live if the Gateway is logged in to Paper. The check never places an order, masks your account number, and stops if the account does not match the mode."
             }
           ]
         }
@@ -2052,6 +2067,10 @@
     {
       "date": "2026-10-12",
       "text": "You brought back paper trading on D4. Answers on the card: the paper account is free; switching to real later is a small settings change (same code, the Gateway logs in Live instead of Paper); paper proves the plumbing, not the profit. The plan now has a 4-week paper stage (S17, Gate I: 'running smoothly' spelled out) before the $300 test, which moves the real-money test from Mar 22 to Apr 19, 2027. Two questions for you on D4: a $300 paper balance, and whether to run a simple end-to-end version on paper much earlier."
+    },
+    {
+      "date": "2026-10-12",
+      "text": "You said IB Gateway is running read-only. It runs on the iMac, and it only accepts connections from the iMac itself, so this laptop session cannot connect (I checked: nothing is listening here). I prepared the read-only connection check (scripts/ibkr_check.py, tested; it never places an order). Paste-ready steps to run it from Claude Code on the iMac are on card S00-P09."
     }
   ],
   "inbox_replies": [

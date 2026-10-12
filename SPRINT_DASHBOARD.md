@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** You said IB Gateway is running read-only. It runs on the iMac, and it only accepts connections from the iMac itself, so this laptop session cannot connect (I checked: nothing is listening here). I prepared the read-only connection check (scripts/ibkr_check.py, tested; it never places an order). Paste-ready steps to run it from Claude Code on the iMac are on card S00-P09.
 - **2026-10-12:** You brought back paper trading on D4. Answers on the card: the paper account is free; switching to real later is a small settings change (same code, the Gateway logs in Live instead of Paper); paper proves the plumbing, not the profit. The plan now has a 4-week paper stage (S17, Gate I: 'running smoothly' spelled out) before the $300 test, which moves the real-money test from Mar 22 to Apr 19, 2027. Two questions for you on D4: a $300 paper balance, and whether to run a simple end-to-end version on paper much earlier.
 - **2026-10-12:** Read your 6 comments. D17 is recorded as approved and moved to Done; finished cards now always move to Done in the same session. On D14 I proposed one score standard for Codex (SI2601 and SF2601 out of 10, S2601 and S2602 out of 100, scale always shown) and compared the two SF2601 formulas: keep the latest, add the older code's two hard caps. AGENTS.md was never moved; I left ARCHIVE_NOTE_2026-10-11.md in the Drive folder so Codex can find the moved files. CI2601/C2601 stays on the research side (deferred), as you said. The IB Gateway download steps are on your Inbox card. Still open: 4 old Drive items to drag into the archive folder.
-- **2026-10-11:** S01-P05 done: I searched GitHub systematically (25 searches plus 24 known projects; 207 repositories logged and scored) and read the old bot's RAP research folder. Velocity will use a few proven free tools (exchange calendars, DuckDB as its research database, a purged cross-validation library), build its own overfitting checks, and try NautilusTrader for 2-3 days before the backtest sprint. Your idea for Velocity's own research database and CI2601/C2601 is now in the plan as S06-P05 and S06-P06; you review the design before anything is built.
 
 ## Waiting on you
 
@@ -15,6 +15,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 - D14 · Answer the SI2601 scoring questions (asked 2026-10-12)
 - D4 · IBKR paper account with API access and a second username for Velocity (asked 2026-10-12)
+- S00-P09 · Connect the IBKR account (read-only API) (asked 2026-10-12)
 
 ## Current sprint: S00 Environment discovery & project setup
 2026-10-12 → 2026-10-18 · IN PROGRESS · 3/9 done
