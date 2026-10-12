@@ -20,7 +20,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 56 of 86 planned packages
-- **Activity** (finished steps in team.log): Nova 19 · Atlas 13 · Sage 3 · Quinn 5 · Rowan 11 · Kai 31 · Vera 13 · Juno 19 · Piper 4 · Finch 0
+- **Activity** (finished steps in team.log): Nova 19 · Atlas 13 · Sage 3 · Quinn 5 · Rowan 11 · Kai 32 · Vera 13 · Juno 19 · Piper 4 · Finch 0
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (3):** S04-P06 (asked 2026-10-12), S04-P07 (asked 2026-10-12), S08-P08 (asked 2026-10-12)
 
@@ -33,7 +33,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S05-P08: Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample). |
 | 📐 Rowan | Architect | 2026-10-12 · S04-P09: Closed Juno's S04-P04 findings 1-12 in ARCHITECTURE §5/§8, DATA_CONTRACTS §4-5 and ADR-018 (engine seam deferred to S11); built BrokerWriter Protocol + in-memory fake with amend, 33 tests; F13 carried into the S13 epic. |
-| 🔧 Kai | Senior developer | 2026-10-12 · S05-P12: Closed Juno's S05-P12 findings: strict truncated-name rule, clear out-of-calendar split error, unmatched names always logged, naive-time guards on known_at and is_stale. |
+| 🔧 Kai | Senior developer | 2026-10-12 · S11-P07: Ledger head anchor, intent/approval/fill cross-checks, account and time guards, one-file layout, repair runbook. |
 | 🧪 Vera | Tester | 2026-10-12 · S11-P02: 9 ledger tests: torn last line, edited line, reused intent, approval leg, repeated exec, missing §46 fields, floats, naive times. |
 | ✅ Juno | Reviewer | 2026-10-12 · S05-P12: Reviewed: pass with fixes; found 352+ wrong-company name matches over the broad universe and an unclear pre-1990 split error. |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P06: Recorded 9 comments (keys hidden), saved two API keys to the Keychain, and stopped key-like text from reaching the board report. |

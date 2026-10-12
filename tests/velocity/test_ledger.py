@@ -30,14 +30,23 @@ INTENT = {"intent_id": "VEL-1", "approval_id": "a1", "decision_id": "d1", "leg":
           "mode": "PAPER"}
 
 
+def approve(log: AppendLog, *approval_ids: str) -> None:
+    """Record risk approvals, as velocity.risk will before any intent (review F8)."""
+    for aid in approval_ids:
+        log.append("risk_review", {"decision_id": "d1", "approval_id": aid, "stage": "REVIEW", "verdict": "APPROVED",
+                                   "mode": "PAPER", "risk_hash": "r" * 64}, now=NOW)
+
+
 def test_records_chain_and_survive_a_reopen(tmp_path: Path) -> None:
     path = tmp_path / "ledger.jsonl"
     with AppendLog.open(path) as log:
         a = log.append("decision", DECISION, now=NOW)
+        approve(log, "a1")
+        review = list(log.records("risk_review"))[0]
         b = log.append("order_intent", INTENT, now=NOW)
-    assert (a["seq"], b["seq"]) == (1, 2) and b["prev_hash"] == a["hash"] and a["prev_hash"] == "0" * 64
+    assert (a["seq"], b["seq"]) == (1, 3) and b["prev_hash"] == review["hash"] and a["prev_hash"] == "0" * 64
     with AppendLog.open(path) as again:
-        assert [r["kind"] for r in again.records()] == ["decision", "order_intent"]
+        assert [r["kind"] for r in again.records()] == ["decision", "risk_review", "order_intent"]
         assert again.intent_used("VEL-1") and again.head == b["hash"]
     assert '"limit":"250.10"' in path.read_text()  # Decimals stay exact, as strings
 
@@ -66,6 +75,8 @@ def test_any_edit_breaks_the_chain(tmp_path: Path) -> None:
 
 def test_one_time_ids_are_never_used_twice(tmp_path: Path) -> None:
     log = AppendLog.open(tmp_path / "ledger.jsonl")
+    log.append("decision", DECISION, now=NOW)
+    approve(log, "a1")
     log.append("order_intent", INTENT, now=NOW)
     with pytest.raises(LedgerRefused, match="never reused"):
         log.append("order_intent", INTENT, now=NOW)
@@ -76,7 +87,7 @@ def test_one_time_ids_are_never_used_twice(tmp_path: Path) -> None:
     log.append("fill", fill, now=NOW)
     with pytest.raises(LedgerRefused, match="already recorded"):
         log.append("fill", fill, now=NOW)
-    assert len(list(log.records())) == 2  # refused records wrote nothing
+    assert len(list(log.records())) == 4  # refused records wrote nothing
 
 
 @pytest.mark.parametrize("change, words", [
@@ -149,6 +160,7 @@ def test_one_time_ids_stay_used_after_a_reopen(tmp_path: Path) -> None:
     path = tmp_path / "ledger.jsonl"
     with AppendLog.open(path) as log:
         log.append("decision", DECISION, now=NOW)
+        approve(log, "a1", "a2")
         log.append("order_intent", INTENT, now=NOW)
         log.append("fill", FILL, now=NOW)
     with AppendLog.open(path) as log:
@@ -181,13 +193,15 @@ def _second_process_opens(path: Path) -> int:
 def test_one_writer_per_file_across_processes(tmp_path: Path) -> None:
     path = tmp_path / "ledger.jsonl"
     with AppendLog.open(path) as log:
+        log.append("decision", DECISION, now=NOW)
+        approve(log, "a1")
         log.append("order_intent", INTENT, now=NOW)
         assert _second_process_opens(path) == 3  # refused while this process holds the ledger
         with pytest.raises(LedgerRefused, match="one writer"):
             AppendLog.open(path)  # a second open in the same process is refused too
     assert _second_process_opens(path) == 0  # free once closed
     with pytest.raises(LedgerRefused, match="closed"):
-        log.append("decision", DECISION, now=NOW)
+        log.append("decision", {**DECISION, "decision_id": "d9"}, now=NOW)
 
 
 @pytest.mark.parametrize("char", ["\u2028", "\u2029", "\x85"])
@@ -207,6 +221,7 @@ def test_a_short_write_breaks_the_object(tmp_path: Path, monkeypatch: pytest.Mon
     real_write = os.write
     with AppendLog.open(path) as log:
         log.append("decision", DECISION, now=NOW)
+        approve(log, "a1")
         monkeypatch.setattr(os, "write", lambda fd, data: real_write(fd, data[:-5]))  # e.g. disk full
         with pytest.raises(LedgerCorrupt, match="short write"):
             log.append("order_intent", INTENT, now=NOW)
@@ -222,6 +237,7 @@ def test_an_fsync_error_breaks_the_object(tmp_path: Path, monkeypatch: pytest.Mo
     real_fsync = os.fsync
     with AppendLog.open(path) as log:
         log.append("decision", DECISION, now=NOW)
+        approve(log, "a1")
 
         def eio(fd: int) -> None:
             raise OSError(5, "Input/output error")
@@ -231,7 +247,7 @@ def test_an_fsync_error_breaks_the_object(tmp_path: Path, monkeypatch: pytest.Mo
         monkeypatch.setattr(os, "fsync", real_fsync)
         with pytest.raises(LedgerCorrupt, match="earlier write failed"):
             log.append("order_intent", INTENT, now=NOW)
-    assert len(path.read_bytes().splitlines()) == 2  # no third line reusing seq 2
+    assert len(path.read_bytes().splitlines()) == 3  # the unsynced line stays last; no line reuses its seq
 
 
 def test_records_are_fsynced_and_a_new_file_fsyncs_its_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -247,10 +263,10 @@ def test_records_are_fsynced_and_a_new_file_fsyncs_its_folder(tmp_path: Path, mo
         assert synced == ["dir", "dir"]  # the parents of the two folders open() created
         synced.clear()
         log.append("decision", DECISION, now=NOW)
-        assert synced == ["file", "dir"]  # the record, then the new directory entry
+        assert synced == ["file", "dir", "file", "dir"]  # the record, its new directory entry, the anchor, its rename
         synced.clear()
         log.append("decision", {**DECISION, "decision_id": "d2"}, now=NOW)
-        assert synced == ["file"]
+        assert synced == ["file", "file", "dir"]  # the record, then the anchor (written and renamed)
 
 
 def test_readers_get_copies(tmp_path: Path) -> None:
@@ -283,3 +299,63 @@ def test_unsafe_values_are_refused(tmp_path: Path, kind: str, record: dict, word
     with AppendLog.open(path) as log, pytest.raises(LedgerRefused, match=words):
         log.append(kind, record, now=NOW)
     assert not path.exists()  # nothing written
+
+
+# --------------------------------------------------------------------------- S11-P07: Juno's F4, F8 (rest), F9
+
+
+def test_a_cut_off_emptied_or_restored_ledger_refuses_to_open(tmp_path: Path) -> None:
+    path = tmp_path / "ledger.jsonl"
+    with AppendLog.open(path) as log:
+        log.append("decision", DECISION, now=NOW)
+        approve(log, "a1")
+        log.append("order_intent", INTENT, now=NOW)
+    full = path.read_bytes()
+    path.write_bytes(b"".join(full.splitlines(keepends=True)[:2]))  # the intent line is gone
+    with pytest.raises(LedgerCorrupt, match="behind its anchor"):
+        AppendLog.open(path)
+    path.write_bytes(b"")
+    with pytest.raises(LedgerCorrupt, match="behind its anchor"):
+        AppendLog.open(path)
+    path.write_bytes(full)
+    with AppendLog.open(path) as log:  # the real file opens again
+        with pytest.raises(LedgerRefused, match="never reused"):
+            log.append("order_intent", {**INTENT, "approval_id": "a2"}, now=NOW)
+
+
+def test_a_log_without_an_anchor_needs_an_operator_to_adopt_it(tmp_path: Path) -> None:
+    path = tmp_path / "ledger.jsonl"
+    with AppendLog.open(path) as log:
+        log.append("decision", DECISION, now=NOW)
+    (tmp_path / "ledger.jsonl.head").unlink()
+    with pytest.raises(LedgerCorrupt, match="no head anchor"):
+        AppendLog.open(path)
+    AppendLog.open(path, adopt=True).close()
+    AppendLog.open(path).close()
+
+
+def test_intents_need_their_decision_and_approval_and_fills_their_intent(tmp_path: Path) -> None:
+    with AppendLog.open(tmp_path / "l.jsonl") as log:
+        with pytest.raises(LedgerRefused, match="unknown decision"):
+            log.append("order_intent", INTENT, now=NOW)
+        log.append("decision", DECISION, now=NOW)
+        with pytest.raises(LedgerRefused, match="only risk approves"):
+            log.append("order_intent", INTENT, now=NOW)
+        log.append("risk_review", {"decision_id": "d1", "approval_id": "a1", "stage": "REVIEW", "verdict": "VETOED",
+                                   "mode": "PAPER", "risk_hash": "r" * 64}, now=NOW)
+        with pytest.raises(LedgerRefused, match="only risk approves"):
+            log.append("order_intent", INTENT, now=NOW)  # a veto is not an approval
+        with pytest.raises(LedgerRefused, match="unknown intent"):
+            log.append("fill", FILL, now=NOW)
+
+
+@pytest.mark.parametrize("record, words", [
+    ({**DECISION, "inputs": {"account": "U1234567"}}, "masked"),
+    ({**DECISION, "reasons": [{"code": "X", "text": "seen on DU7654321"}]}, "account number in clear"),
+    ({**DECISION, "inputs": {"bar_known_at": "2026-10-12T20:00:00"}}, "without an offset"),
+])
+def test_accounts_in_clear_and_offset_less_times_are_refused(tmp_path: Path, record: dict, words: str) -> None:
+    with AppendLog.open(tmp_path / "l.jsonl") as log, pytest.raises(LedgerRefused, match=words):
+        log.append("decision", record, now=NOW)
+    with AppendLog.open(tmp_path / "ok.jsonl") as log:
+        log.append("decision", {**DECISION, "inputs": {"account": "U****567", "at": "2026-10-12T20:00:00+00:00"}}, now=NOW)

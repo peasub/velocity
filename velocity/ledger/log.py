@@ -5,10 +5,10 @@
 - ``prev_hash`` (the previous line's ``hash``, or 64 zeros for the first);
 - ``hash`` (the SHA-256 of the line's canonical JSON without ``hash``).
 
-**What the chain detects, and what it does not (yet):** an edited, deleted-from-the-middle, inserted or reordered
-line, and a torn last line. It does **not** detect a truncated tail, an emptied file or a restore from an older copy:
-that needs an anchor outside the file (review F4, follow-up). The hash is unkeyed SHA-256, so it catches accidents
-and partial edits, not a deliberate rewrite of every line.
+**What it detects:** an edited, deleted-from-the-middle, inserted or reordered line, a torn last line, and (through
+the head anchor ``<name>.head``, written atomically after each append; review F4) a cut-off tail, an emptied file or a
+restore from an older copy. The hash is unkeyed SHA-256, so it catches accidents and partial edits, not a deliberate
+rewrite of every line together with the anchor.
 
 **Rules:**
 - **One writer per file:** ``open`` takes an exclusive ``flock`` on a sibling ``<name>.lock`` and holds it until
@@ -37,6 +37,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 from decimal import Decimal
 from enum import Enum
 from pathlib import Path
@@ -69,9 +70,19 @@ class LedgerRefused(ValueError):
     """A record that must never be written (incomplete, or a second use of a one-time id). Nothing was written."""
 
 
+ACCOUNT_IN_CLEAR = re.compile(r"\b(?:DU|U|DF|F)\d{6,}\b")
+NAIVE_ISO_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$")
+ACCOUNT_KEYS = frozenset({"account", "account_id", "acct"})
+
+
 def _plain(value: Any) -> Any:
     if isinstance(value, Mapping):
-        return {str(k): _plain(v) for k, v in value.items()}
+        out = {}
+        for k, v in value.items():
+            if str(k).lower() in ACCOUNT_KEYS and isinstance(v, str) and ACCOUNT_IN_CLEAR.search(v):
+                raise LedgerRefused(f"{k}: account numbers are masked before they reach the ledger (review F9)")
+            out[str(k)] = _plain(v)
+        return out
     if isinstance(value, (list, tuple)):
         return [_plain(v) for v in value]
     if isinstance(value, Decimal):
@@ -88,7 +99,13 @@ def _plain(value: Any) -> Any:
         return _plain(value.value)
     if isinstance(value, float):
         raise LedgerRefused("no floats in the ledger: money and quantities are Decimal or int (ADR-007)")
-    if value is None or isinstance(value, (str, int)):
+    if isinstance(value, str):
+        if ACCOUNT_IN_CLEAR.search(value):
+            raise LedgerRefused("an account number in clear: mask it first (velocity.reporting.redact; review F9)")
+        if NAIVE_ISO_TIME.match(value):
+            raise LedgerRefused(f"a time without an offset ({value!r}): pass a UTC datetime (ADR-008; review F8)")
+        return value
+    if value is None or isinstance(value, int):
         return value
     raise LedgerRefused(f"the ledger cannot store a {type(value).__name__}")
 
@@ -110,6 +127,45 @@ def _fsync_dir(path: Path) -> None:
         os.close(fd)
 
 
+def anchor_path(path: Path) -> Path:
+    return path.with_name(path.name + ".head")
+
+
+def _write_anchor(path: Path, seq: int, head: str) -> None:
+    """Record the newest seq and hash beside the log, atomically (temp file, fsync, rename, folder fsync)."""
+    anchor, tmp = anchor_path(path), path.with_name(path.name + ".head.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, json.dumps({"seq": seq, "hash": head}).encode())
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    os.replace(tmp, anchor)
+    _fsync_dir(path.parent)
+
+
+def _check_anchor(path: Path, records: list[dict[str, Any]], adopt: bool) -> None:
+    """A log shorter than its anchor was cut off, emptied or restored from an old copy: refuse it (review F4)."""
+    anchor = anchor_path(path)
+    if not anchor.exists():
+        if records and not adopt:
+            raise LedgerCorrupt(f"{path.name}: no head anchor beside a non-empty log; new orders halt "
+                                "(an operator adopts it with AppendLog.open(path, adopt=True); docs/runbooks/LEDGER_REPAIR.md)")
+        if records:
+            _write_anchor(path, records[-1]["seq"], records[-1]["hash"])
+        return
+    try:
+        head = json.loads(anchor.read_text(encoding="utf-8"))
+        seq, digest = int(head["seq"]), str(head["hash"])
+    except (OSError, ValueError, KeyError, TypeError):
+        raise LedgerCorrupt(f"{anchor.name} is unreadable; new orders halt") from None
+    if len(records) < seq or (seq and records[seq - 1]["hash"] != digest):
+        raise LedgerCorrupt(f"{path.name} is behind its anchor (seq {len(records)} < {seq}, or a different history): "
+                            "it was cut off, emptied or restored from an old copy; new orders halt")
+    if len(records) > seq:  # a crash between the line's fsync and the anchor's: the line is durable, catch up
+        _write_anchor(path, records[-1]["seq"], records[-1]["hash"])
+
+
 def _one_time_id(kind: str, field: str, value: Any) -> None:
     if not isinstance(value, str) or not value:
         raise LedgerRefused(f"{kind} {field} must be a non-empty string")
@@ -128,9 +184,12 @@ class AppendLog:
         self._intents = {r["intent_id"] for r in records if r.get("kind") == "order_intent"}
         self._execs = {r["exec_id"] for r in records if r.get("kind") == "fill"}
         self._legs = {(r["approval_id"], r["leg"]) for r in records if r.get("kind") == "order_intent"}
+        self._approvals = {r["approval_id"] for r in records if r.get("kind") == "risk_review"
+                           and r.get("verdict") in ("APPROVED", "SHRUNK") and r.get("approval_id")}
 
     @classmethod
-    def open(cls, path: Path) -> "AppendLog":
+    def open(cls, path: Path, *, adopt: bool = False) -> "AppendLog":
+        """Lock, verify the chain and the head anchor. ``adopt=True`` (an operator step) anchors an existing log."""
         path = Path(path)
         missing = [d for d in (path.parent, *path.parent.parents) if not d.exists()]
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -143,7 +202,9 @@ class AppendLog:
             lock.close()
             raise LedgerRefused(f"{path.name} is already open for writing: one writer per file") from None
         try:
-            return cls(path, cls._verify(path), lock)
+            records = cls._verify(path)
+            _check_anchor(path, records, adopt)
+            return cls(path, records, lock)
         except BaseException:
             lock.close()
             raise
@@ -209,8 +270,14 @@ class AppendLog:
                 raise LedgerRefused(f"intent_id {record['intent_id']} was already used: it is never reused")
             if (record["approval_id"], record["leg"]) in self._legs:
                 raise LedgerRefused(f"approval {record['approval_id']} was already used for leg {record['leg']}")
+            if record["decision_id"] not in self._decisions:
+                raise LedgerRefused(f"order_intent for unknown decision {record['decision_id']} (review F8)")
+            if record["approval_id"] not in self._approvals:
+                raise LedgerRefused(f"order_intent without a recorded approval {record['approval_id']}: only risk approves")
         if kind == "fill":
             _one_time_id(kind, "exec_id", record["exec_id"])
+            if record["intent_id"] not in self._intents:
+                raise LedgerRefused(f"fill for unknown intent {record['intent_id']} (review F8)")
             if record["exec_id"] in self._execs:
                 raise LedgerRefused(f"exec_id {record['exec_id']} is already recorded")
 
@@ -221,8 +288,9 @@ class AppendLog:
             raise LedgerCorrupt(f"{self.path.name}: an earlier write failed; new orders halt; reopen to verify")
         if self._lock is None:
             raise LedgerRefused(f"{self.path.name} is closed")
+        plain = _plain(record)  # value safety first: floats, NaN, naive or non-UTC times, accounts in clear
         self._check(kind, record)
-        full = dict(_plain(record))
+        full = dict(plain)
         full.update(kind=kind, seq=len(self._records) + 1, prev_hash=self.head,
                     written_at=_plain(now or dt.datetime.now(dt.timezone.utc)))
         full["hash"] = _digest(full)
@@ -239,12 +307,15 @@ class AppendLog:
                 os.close(fd)
             if created:
                 _fsync_dir(self.path.parent)
+            _write_anchor(self.path, full["seq"], full["hash"])
         except BaseException:
             self._broken = True  # disk and memory may differ now: never append after a torn or unsynced line
             raise
         self._records.append(full)
         if kind == "decision":
             self._decisions.add(full["decision_id"])
+        if kind == "risk_review" and full.get("verdict") in ("APPROVED", "SHRUNK") and full.get("approval_id"):
+            self._approvals.add(full["approval_id"])
         if kind == "order_intent":
             self._intents.add(full["intent_id"])
             self._legs.add((full["approval_id"], full["leg"]))

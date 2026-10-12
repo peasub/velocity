@@ -3363,26 +3363,26 @@
         {
           "id": "S11-P07",
           "title": "Ledger follow-ups from Juno's S11-P02 review",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Close F4, F8 (rest), F9 and F10 of docs/reviews/S11-P02_REVIEW_2026-10-12.md and the DE-3 outcome records, before any PAPER order.",
           "tasks": [
             {
               "t": "F4: an anchor outside the file (latest seq and hash) so a cut-off, emptied or restored ledger refuses to open",
-              "done": false
+              "done": true
             },
             {
               "t": "F8: ISO times without an offset refused; order_intent needs a known approval and decision; a fill needs a known intent; one-time ids compared on plain values",
-              "done": false
+              "done": true
             },
             {
               "t": "F9: refuse account numbers in clear in any record",
-              "done": false
+              "done": true
             },
             {
               "t": "F10: ARCHITECTURE §4 ledger interface matches the code; which file holds which records; a repair runbook",
-              "done": false
+              "done": true
             },
             {
               "t": "Outcome records later fill each decision's return and its controls' (DE-3)",
@@ -3399,6 +3399,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "New package from Juno's S11-P02 review. Must be done before S13 sends any paper order."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Closed F4, F8-F10: a cut-off, emptied or restored ledger now refuses to open (a small marker beside it); an order can only be written after its decision and a risk approval, a fill only after its order; account numbers in clear and times without a zone are refused; one ledger file holds everything; repair steps in docs/runbooks/LEDGER_REPAIR.md. Outcome records stay open until the Orchestrator writes through the ledger. 36 ledger tests. Juno checks next."
             }
           ]
         }
@@ -5591,6 +5598,12 @@
         "by": "nova",
         "item": "S04-P09",
         "did": "Ran the cycle: Rowan built S04-P09; all suites pass on Python 3.12 (velocity 451, tests 67+16, resources 286); sent to Juno for review."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S11-P07",
+        "did": "Ledger head anchor, intent/approval/fill cross-checks, account and time guards, one-file layout, repair runbook."
       }
     ]
   }

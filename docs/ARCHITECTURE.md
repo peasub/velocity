@@ -134,7 +134,12 @@ Python `Protocol`s, type-checked in CI (S11 adds the check; P03-11). Value types
 - `RiskEngine` ("RiskManager"): `review(proposal) -> Approved | Shrunk | Vetoed`; `confirm(approval) -> Approved | Shrunk | Vetoed` (send time, §3.1); `halt_state() -> HaltState`. Exposure comes from risk's own `ExposureSource` (§4.3), never from the caller.
 - `BrokerReader` and `BrokerWriter` (§4.2).
 - `ExecutionHistory`: `executions(start: date, end: date) -> list[Execution]`, Flex-backed (§4.2).
-- `Ledger` ("DecisionLedger"): `append(record: LedgerRecord) -> LedgerRecord` (with `seq` and hash), `records(kind, since) -> Iterator[LedgerRecord]`; no update or delete.
+- `Ledger` = `velocity.ledger.AppendLog` (S11-P02, S11-P07):
+  - `AppendLog.open(path)` locks the file, then verifies the chain and the head anchor;
+  - `append(kind, record, now=)` returns the stored record with `seq`, `prev_hash`, `hash` and `written_at`;
+  - `records(kind)` iterates copies;
+  - there is no update or delete.
+  - **One file per mode** (`persistence.ledger_path`) holds every kind: decisions, risk reviews, config records, intents, order events, fills and outcomes. The one-time-id and cross-record checks (an intent needs its decision and approval; a fill needs its intent) therefore run on one file. `journal_path` is reserved and unused.
 - `Notifier`: `send(level, text) -> None`; never raises into the caller.
 
 ### 4.1 Value types
@@ -157,7 +162,7 @@ Python `Protocol`s, type-checked in CI (S11 adds the check; P03-11). Value types
 | `BrokerOrder` | order_ref, broker_ref, con_id, side, type, quantity, filled, remaining, status, limit/stop, as_of | broker |
 | `Execution` | exec_id, order_ref, broker_ref, con_id, side, quantity, price, commission (may arrive later), currency, executed_at | broker / Flex |
 | `ContractDetails` | con_id, symbol, sec_type, currency, primary_exchange, min_tick | broker |
-| `LedgerRecord` | kind, id, seq, known_at, payload, prev_hash, hash | ledger |
+| ledger record | a flat JSON object: the kind's fields (DATA_CONTRACTS §§3-4) plus `kind`, `seq`, `prev_hash`, `written_at` and `hash` | ledger |
 
 The ledger shapes of these records are in `docs/DATA_CONTRACTS.md` §§3-4.
 

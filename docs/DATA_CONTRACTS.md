@@ -115,7 +115,9 @@ Written at start when anything differs from the previous `config_loaded`. previo
 ### `outcome` · `velocity.outcome.v1`
 decision_id · horizon · return of the decision and of the controls ("buy at next open", "hold to horizon"), net of costs · measured_at. Written for NO TRADE too (DE-3).
 
-## 4. Order and fill journal (append-only JSON Lines)
+## 4. Order and fill records (in the same ledger file)
+
+These records are written to the same `AppendLog` file as §3 (`persistence.ledger_path`; S11-P07), so an intent can be checked against its decision and approval, and a fill against its intent. `journal_path` is reserved and unused.
 
 ### `order_intent` · `velocity.intent.v1`
 intent_id (never reused; IBKR `orderRef`) · approval_id · decision_id · leg · purpose (`ENTRY`, `PROTECTIVE`, `EXIT`; halts act on entries only, ARCHITECTURE §3.2) · security_id · con_id · sec_type (`STK`) · currency (`USD`) · primary_exchange · route (`SMART` or a named US venue; anything else refused, D1) · side (`BUY`, `SELL`) · type (`MOO`, `LMT`, `STP`, `TRAIL`: the engine's set, `velocity/engine/fills.py`; `velocity/broker/types.py` `OrderType`) · quantity · limit/stop/trail price (decimal, quantized) · time in force (`DAY`, `GTC`, `GTD`) · valid_for_session (an intent not sent by that session's cutoff becomes `EXPIRED`, never sent) · mode · client_id (the mode's fixed `broker.client_id`) · order_id (the planned IBKR order id, recorded before the send) · oca_group (the position's one-seller group, ADR-018) · amends (for a stop amend: the intent id of the stop it changes; IBKR's `orderRef` stays the stop's) · send-check results (account and mode, risk confirm, contract; ARCHITECTURE §3.1) · created_at. Written **and fsynced** in state `ORDER_INTENT` after the send-time checks; the `intent_id` is checked unused before every send, comes from an allocator that has observed every ledger intent id, and is never sent twice (ARCHITECTURE §5.1 rules 2, 4); a broken hash chain at startup halts new orders (ADR-001).

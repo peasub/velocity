@@ -35,7 +35,7 @@
 | risk | total_capital_usd | USD | > 0; LIVE ≤ $300 (D18) | OPERATOR | none | all | yes |
 | execution | slippage_bps, participation | bps, fraction | 0–100; > 0 and ≤ 1 | RESEARCH | `config/knobs.toml` | all | no |
 | logging | level | DEBUG, INFO, WARNING | — | RESEARCH | default INFO | all | yes |
-| persistence | ledger_path, journal_path | path | outside the repo, on the runtime host | OPERATOR | none | all | yes |
+| persistence | ledger_path, journal_path | path | outside the repo, on the runtime host; one ledger file holds every record kind, `journal_path` is reserved and unused (S11-P07) | OPERATOR | none | all | yes |
 | notify | telegram | boolean | a **check, not a knob**: must be true in PAPER and LIVE (D19); either value in LIVE_READ_ONLY | OPERATOR | none | PAPER, LIVE_READ_ONLY, LIVE | yes |
 
 **The D18 ceiling** (`velocity.risk`, code): a LIVE value above any of the D18 numbers refuses to start, whatever the file says. Configuration may only tighten it.
