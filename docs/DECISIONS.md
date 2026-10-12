@@ -6,7 +6,7 @@
 
 The operator's own decisions (D1–D19) live in `planning/backlog.json`. These records cover the engineering choices that follow from them.
 
-## ADR-001 · Storage (S04-P02) · PROPOSED
+## ADR-001 · Storage (S04-P02) · PROPOSED (daily bars in use since 2026-10-12, `velocity/data/store.py`)
 
 - **Decision:**
   - research data, market data and the SI2601 archive go in **DuckDB** tables backed by **Parquet** files;
@@ -27,7 +27,7 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
 - **Why:** AGENTS.md (knob budget; no secrets in files). This also guards against V1's habit of same-day tuning (S01-P05 §5).
 - **Rollback:** each knob has a recorded default.
 
-## ADR-003 · Exchange calendars · PROPOSED
+## ADR-003 · Exchange calendars · ACCEPTED (in use since 2026-10-12, `velocity/data/calendar.py`)
 
 - **Decision:** `exchange_calendars` (Apache-2.0) with the XNYS calendar, pinned by hash.
 - **Why:** UTC plus exchange calendars (DE-1); it scored 13/14 in S01-P05.

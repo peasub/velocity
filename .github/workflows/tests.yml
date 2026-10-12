@@ -48,3 +48,19 @@ jobs:
         run: python scripts/trello_sync.py --check
       - name: Test
         run: python -m pytest tests -q
+
+  velocity:
+    name: velocity package (data layer)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install (pinned by hash)
+        run: |
+          python -m pip install --require-hashes -r requirements/data.txt
+          python -m pip install pytest
+      - name: Test
+        run: python -m pytest tests/velocity -q

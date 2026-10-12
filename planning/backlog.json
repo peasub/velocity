@@ -1064,13 +1064,19 @@
         {
           "id": "S05-P03",
           "title": "Exchange calendars and timestamps",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "AI dev",
           "estimate": "0.5 session",
           "goal": "Sessions, holidays, early closes; UTC storage with exchange time zone.",
           "tasks": [
-            "Calendar library choice",
-            "Tests for holidays and early closes"
+            {
+              "t": "Calendar library choice",
+              "done": true
+            },
+            {
+              "t": "Tests for holidays and early closes",
+              "done": true
+            }
           ],
           "acceptance": [
             "Calendar tests pass"
@@ -1079,13 +1085,19 @@
         {
           "id": "S05-P04",
           "title": "Corporate actions and survivorship checks",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "AI dev",
           "estimate": "1 session",
           "goal": "Splits, dividends, symbol changes and delistings handled correctly.",
           "tasks": [
-            "Adjusted vs raw prices",
-            "Known-answer tests on real splits"
+            {
+              "t": "Adjusted vs raw prices",
+              "done": true
+            },
+            {
+              "t": "Known-answer tests on real splits",
+              "done": true
+            }
           ],
           "acceptance": [
             "Tests pass"
@@ -1094,14 +1106,23 @@
         {
           "id": "S05-P05",
           "title": "Daily-bar store and data quality gates",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "AI dev",
           "estimate": "1 session",
           "goal": "Bad data blocks decisions (master prompt §45); reuse closed_bars and freshness from resources/.",
           "tasks": [
-            "Store and query daily bars",
-            "Gates: stale, missing, duplicate, impossible prices",
-            "Tests"
+            {
+              "t": "Store and query daily bars",
+              "done": true
+            },
+            {
+              "t": "Gates: stale, missing, duplicate, impossible prices",
+              "done": true
+            },
+            {
+              "t": "Tests",
+              "done": true
+            }
           ],
           "acceptance": [
             "Quality gates tested"
@@ -2453,6 +2474,10 @@
     {
       "date": "2026-10-12",
       "text": "S00 discovery and S01 (old-bot audit and lessons) done on the laptop; the cloud agent handles cloud-friendly sprints."
+    },
+    {
+      "date": "2026-10-12",
+      "text": "Data layer started (S05): US market calendar, daily bars with quality checks, split and dividend adjustment, and a store that never shows future data. 12 new tests."
     }
   ],
   "inbox_replies": [
