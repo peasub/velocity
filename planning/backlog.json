@@ -1659,19 +1659,34 @@
         {
           "id": "S07-P04",
           "title": "Portfolio accounting",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Cash, positions and P&L in Decimal; matches a hand calculation.",
           "tasks": [
-            "Accounting engine",
-            "Known-answer tests"
+            {
+              "t": "Accounting engine",
+              "done": true
+            },
+            {
+              "t": "Known-answer tests",
+              "done": true
+            }
           ],
           "acceptance": [
             "Accounting tests pass"
           ],
           "depends": [
             "S07-P06"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built velocity/engine/portfolio.py: cash, positions, realised and unrealised P&L in exact decimals, fees and slippage tracked apart. A cash account can't borrow or sell short. Matches a hand-worked example to the cent."
+            }
           ]
         },
         {
@@ -3112,6 +3127,18 @@
         "by": "vera",
         "item": "S07-P03",
         "did": "8 cost tests, including IBKR's three published examples (USD 1.00, 5.00, 2.50)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S07-P04",
+        "did": "Built portfolio accounting (cash account, average cost, realised and unrealised P&L)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "vera",
+        "item": "S07-P04",
+        "did": "5 accounting tests to the cent; caught a refused order leaving an empty position behind (fixed)."
       }
     ]
   }
