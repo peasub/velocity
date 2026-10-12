@@ -1048,14 +1048,23 @@
         {
           "id": "S05-P02",
           "title": "Security identity and the US-listed universe",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "AI dev",
           "estimate": "1 session",
           "goal": "Map symbols to stable IDs; know which SI2601 names are tradable.",
           "tasks": [
-            "Symbol to IBKR contract ID design",
-            "Flag Canadian-only names (D1)",
-            "Cross-listed handling"
+            {
+              "t": "Symbol to IBKR contract ID design",
+              "done": true
+            },
+            {
+              "t": "Flag Canadian-only names (D1)",
+              "done": true
+            },
+            {
+              "t": "Cross-listed handling",
+              "done": true
+            }
           ],
           "acceptance": [
             "Universe table with identity checks"
@@ -2478,6 +2487,10 @@
     {
       "date": "2026-10-12",
       "text": "Data layer started (S05): US market calendar, daily bars with quality checks, split and dividend adjustment, and a store that never shows future data. 12 new tests."
+    },
+    {
+      "date": "2026-10-12",
+      "text": "Checked 27 SI2601 names on IBKR (read-only): 23 are US-tradable; GREY, METX, RKV (Canada) and OBI (London) are not (D1). Shared tickers like TLX are matched to the right company."
     }
   ],
   "inbox_replies": [

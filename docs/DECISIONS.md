@@ -63,3 +63,18 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
 ## ADR-008 · Time · ACCEPTED (AGENTS.md)
 
 - **Decision:** UTC everywhere. Sessions come from the exchange calendar. Every record carries the time it became known; nothing is used before that time.
+
+## ADR-009 · Security identity and the US universe (S05-P02) · PROPOSED
+
+- **Decision:**
+  - a security is identified by its **IBKR conId** and the US listing `<primary exchange>:<symbol>`, never by the ticker alone;
+  - resolution uses the research's ISIN first, then the company name (ignoring legal suffixes and share-class letters), then the ticker alone, which is flagged;
+  - only USD listings on NYSE, NASDAQ, AMEX, ARCA or BATS are tradable;
+  - Canadian-only and other non-US names are flagged and never ordered (D1).
+- **Default liquidity floor:** price ≥ $5 and a 20-day average dollar volume ≥ $5M (DE-2). These are knobs (ADR-002), to be tested in S08.
+- **Evidence:** a read-only check of 27 SI2601 names on the paper account (2026-10-12), in `docs/research/UNIVERSE_CHECK_2026-10-12.csv`:
+  - 23 resolve to US listings;
+  - GREY, METX and RKV are Canadian-only; OBI is London-only;
+  - the "TLX" ticker is shared by Talanx and Telix; it resolves to Telix's NASDAQ ADR;
+  - VRT has a Canadian depositary receipt beside the NYSE share; it resolves to the NYSE share.
+- **Rollback:** the rules are one pure function (`velocity/data/universe.py`), so they are easy to change.

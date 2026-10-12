@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Checked 27 SI2601 names on IBKR (read-only): 23 are US-tradable; GREY, METX, RKV (Canada) and OBI (London) are not (D1). Shared tickers like TLX are matched to the right company.
 - **2026-10-12:** Data layer started (S05): US market calendar, daily bars with quality checks, split and dividend adjustment, and a store that never shows future data. 12 new tests.
 - **2026-10-12:** S00 discovery and S01 (old-bot audit and lessons) done on the laptop; the cloud agent handles cloud-friendly sprints.
-- **2026-10-12:** Your OK recorded: requirements done (S03). Data schemas written (S04-P02, docs/DATA_CONTRACTS.md). Your dashboard idea started: first shell in the old bot's look (S04-P07). Nothing waiting on you.
 
 ## Current sprint: S00 Environment discovery & project setup
 2026-10-12 → 2026-10-18 · IN PROGRESS · 7/9 done
@@ -38,7 +38,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
 | S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 0/8 done |
-| S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 3/5 done |
+| S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 4/5 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | NOT STARTED | 0/6 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | NOT STARTED | 0/5 done |
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | NOT STARTED | 0/7 done |
