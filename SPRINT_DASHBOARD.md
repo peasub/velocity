@@ -5,14 +5,14 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Finch checked the old bot's safety code for anything worth reusing. Nothing to copy, but three lessons are now in the plan for Velocity's loss limits: count losses after fees, stop new trades if a result is unknown, and use the stock market's day for the daily limit.
 - **2026-10-12:** Ellis, the new financial analyst, checked your 11 research reports against official SEC filings: the numbers agree, and the four gaps are all explained in the reports (newer events such as a buyback tender and an acquisition). One small formatting bug: CODX's report prints a dollar amount as a very long number.
 - **2026-10-12:** The 20-year price download had stopped: one stock's adjusted old prices were impossibly large ($62 trillion, after many reverse splits). Those bars are now skipped and counted, and the download is running again.
-- **2026-10-12:** Hello from Orion, the new CEO. The team is now 15 members in 7 departments, as on your 'Pouria Notes' card. Every day Ari checks that nobody is idle; every week I run a review (this week: clear the reviews, finish the stock history for the edge tests, then the trading rules). Minutes are in docs/team/.
 
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 57 of 90 planned packages
-- **Activity** (finished steps in team.log): Nova 25 · Atlas 17 · Sage 3 · Quinn 5 · Rowan 14 · Kai 34 · Vera 14 · Juno 20 · Piper 5 · Finch 0 · Orion 1 · Iris 1 · Ari 2 · Ellis 1 · Remy 0
+- **Activity** (finished steps in team.log): Nova 26 · Atlas 18 · Sage 3 · Quinn 5 · Rowan 14 · Kai 34 · Vera 14 · Juno 20 · Piper 5 · Finch 1 · Orion 1 · Iris 1 · Ari 2 · Ellis 1 · Remy 0
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -20,8 +20,8 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-12 · S06-P08: Definition of Done checked: tests pass, note with evidence labels and sources, claim released; Juno reviews next (cloud). |
-| 📅 Atlas | Project manager | 2026-10-12 · S06-P08: Moved S06-P08's review to the cloud (independent of the builder); Finch takes S12-P08 locally. |
+| 🧭 Nova | Scrum master | 2026-10-12 · S12-P08: Definition of Done checked (research package: note with sources and labels, tasks routed); review moves to the cloud (Juno). |
+| 📅 Atlas | Project manager | 2026-10-12 · S12-P05: Added 3 tasks from Finch's scout: net-of-fees halts, unknown P&L blocks entries, exchange-session day with no in-day recovery. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S05-P08: Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample). |
 | 📐 Rowan | Architect | 2026-10-12 · S06-P07: Closed S06-P01 review findings 5, 7-11 (name/run_id/engine vs content, clock errors refused, company name in ISIN-less keys, strict score types, BAD_LEVEL, placeholder run_id, BOM, duplicate keys, TIE, copy-on-write active_runs, ISIN prefixes, conflicts in provider.rejected); 54 tests; 16/16 real runs still pass; to REVIEW. |
@@ -29,7 +29,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🧪 Vera | Tester | 2026-10-12 · S11-P01: 11 seam tests (veto path, approvals only, stub never on an account, import and approval-builder AST checks); parity still to the cent. |
 | ✅ Juno | Reviewer | 2026-10-12 · S04-P09: Reviewed S04-P09: PASS WITH FIXES, 3 must-fix (unexplained quantity adopted/REDUCEd, no stop price sanity after corporate actions, stale amend re-send oversizes the stop: reproduced on the fake), 5 should-fix, 5 nits; status back to IN PROGRESS with 3 tasks. |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
-| 📦 Finch | Code curator | no activity yet |
+| 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |
 | 📝 Iris | Secretary | 2026-10-12 · S00-P12: Minutes of the 2026-W42 weekly review: docs/team/WEEKLY_2026-W42.md (priorities, keep/change, training, 9 action items with owners). |
 | 🤝 Ari | Agent Resources | 2026-10-12 · S00-P12: First activation check: idle Finch (never active) and the 5 new members. Jobs: Finch S12-P08, Ellis S06-P08, Remy S11-P08 (packages from Atlas); Orion, Iris and Ari run the weekly review now. |

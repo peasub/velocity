@@ -3857,13 +3857,34 @@
             "Daily halt (-2% PAPER, -$15 LIVE) and total halt (-10% from peak PAPER, -$50 LIVE): stop new entries, Telegram message (D19)",
             "Kill-switch policies: stop new entries; cancel pending orders; reduce; flatten only on the operator's command",
             "Halt state persisted and read fresh at send time; a halt may only tighten, never loosen, during a session",
-            "Tests for each trigger and policy"
+            "Tests for each trigger and policy",
+            {
+              "t": "Halts count money net of commissions and fees, as the account sees it (V1 lesson: on 2026-07-20 a gross counter read -116 bps while the account was at -236 and never halted; docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md)",
+              "done": false
+            },
+            {
+              "t": "An exit with unknown P&L, or an accounting error, blocks new entries until resolved; open positions and their stops stay managed (V1 RNA-M02)",
+              "done": false
+            },
+            {
+              "t": "The daily halt's day is the exchange session (America/New_York), not a local calendar day; no in-day 'recovery' at reduced size (D18 halts for the day)",
+              "done": false
+            }
           ],
           "acceptance": [
             "Every row of the trigger-to-policy table has a test"
           ],
           "depends": [
             "S12-P02"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Added three tasks from Finch's scan of the old bot's safety code (S12-P08): count losses after fees, block new entries when a result is unknown, and use the exchange's trading day."
+            }
           ]
         },
         {
@@ -3911,23 +3932,22 @@
         {
           "id": "S12-P08",
           "title": "Scout the old bot for proven halt, kill-switch and reconciliation code",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Finch (code curator)",
           "estimate": "1 session",
-          "where": "local",
           "goal": "Before S12-P05 (loss halts, kill switch) and S14 (reconciliation), know which proven V1 code can be reused through resources/, so nothing V1 already proved is rebuilt.",
           "tasks": [
             {
               "t": "Read-only scan of V1 for loss halts, kill switches, daily-loss limits, duplicate-order guards and position reconciliation",
-              "done": false
+              "done": true
             },
             {
               "t": "For each candidate: what it does, its tests, how coupled it is, and whether it fits ADR-016",
-              "done": false
+              "done": true
             },
             {
               "t": "Extract the ones that fit into resources/ with tests and provenance, or record why not",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -3942,6 +3962,13 @@
               "by": "ari",
               "needs_reply": false,
               "text": "First job for Finch, who had no work so far (local: V1 lives on this Mac, read-only)."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "finch",
+              "needs_reply": false,
+              "text": "Scanned the old bot's safety code (read-only): 7 candidates, none worth copying. Each is tied to the old bot's single-coin setup, and Velocity's design already covers the same ground. Six lessons kept (docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md). Three were new and are now tasks in S12-P05: count losses after fees, block new entries when a result is unknown, use the exchange's trading day. Juno checks next."
             }
           ]
         }
@@ -5093,6 +5120,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Ellis, the new financial analyst, checked your 11 research reports against official SEC filings: the numbers agree, and the four gaps are all explained in the reports (newer events such as a buyback tender and an acquisition). One small formatting bug: CODX's report prints a dollar amount as a very long number."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Finch checked the old bot's safety code for anything worth reusing. Nothing to copy, but three lessons are now in the plan for Velocity's loss limits: count losses after fees, stop new trades if a result is unknown, and use the stock market's day for the daily limit."
     }
   ],
   "inbox_replies": [
@@ -6148,6 +6180,24 @@
         "by": "atlas",
         "item": "S06-P08",
         "did": "Moved S06-P08's review to the cloud (independent of the builder); Finch takes S12-P08 locally."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "finch",
+        "item": "S12-P08",
+        "did": "First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "atlas",
+        "item": "S12-P05",
+        "did": "Added 3 tasks from Finch's scout: net-of-fees halts, unknown P&L blocks entries, exchange-session day with no in-day recovery."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S12-P08",
+        "did": "Definition of Done checked (research package: note with sources and labels, tasks routed); review moves to the cloud (Juno)."
       }
     ],
     "last_weekly": "2026-W42"
