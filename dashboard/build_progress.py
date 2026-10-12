@@ -18,7 +18,7 @@ BACKLOG_PATH = ROOT / "planning" / "backlog.json"
 STATUSES = ("NOT STARTED", "IN PROGRESS", "REVIEW", "BLOCKED", "DONE", "DEFERRED")
 
 sys.path.insert(0, str(ROOT / "scripts"))
-from planning_rules import open_question, sprint_status  # noqa: E402
+from planning_rules import entries, open_question, pm_report, sprint_status  # noqa: E402,F401  (pm_report: app.py)
 
 
 @dataclass(frozen=True)
@@ -79,14 +79,6 @@ def load_backlog(path: Path = BACKLOG_PATH) -> dict[str, Any]:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-def _entries(backlog: dict[str, Any]) -> list[dict[str, Any]]:
-    out: list[dict[str, Any]] = []
-    for sprint in backlog.get("sprints", []):
-        out.append(sprint)
-        out += [p for p in sprint.get("packages", []) if isinstance(p, dict)]
-    return out + list(backlog.get("gates", [])) + list(backlog.get("decisions", []))
-
-
 def summarize(backlog: dict[str, Any], notes: int = 5, gates: int = 3) -> Progress:
     by_status = {s: 0 for s in STATUSES}
     rows: list[SprintRow] = []
@@ -102,7 +94,7 @@ def summarize(backlog: dict[str, Any], notes: int = 5, gates: int = 3) -> Progre
     open_gates = sorted((g for g in backlog.get("gates", []) if g.get("status") != "DONE"),
                         key=lambda g: g.get("due") or "9999")
     waiting = []
-    for entry in _entries(backlog):
+    for entry in entries(backlog):
         q = open_question(entry)
         if q:
             waiting.append(Waiting(entry.get("id", ""), entry.get("title") or entry.get("name", ""),

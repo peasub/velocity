@@ -11,6 +11,7 @@ cycles never build the same package:
     python scripts/team_queue.py busy --by cloud            exit 0 when a fresh cloud claim exists
     python scripts/team_queue.py daily                      exit 0 when today's daily loop is due
     python scripts/team_queue.py daily --done               record today's daily loop
+    python scripts/team_queue.py blockers                   the daily blocker meeting's agenda (S00-P11)
 
 A claim is ``planning/claims/<package>.json``. It goes stale after
 ``CLAIM_HOURS``, so a cycle that died (usage limit, crash) never blocks the
@@ -41,6 +42,8 @@ CLAIM_HOURS = 50 / 60  # a claim goes stale 50 minutes after its last sign of li
 #                        the next hourly cycle can resume a cycle that hit the usage limit (2026-10-12 lesson)
 READY = ("IN PROGRESS", "NOT STARTED", "REVIEW")
 LOW_WATER = 3  # fewer ready cloud packages than this: the project manager plans the next sprint
+BOARD_REPORT_PATH = ts.ROOT / "planning" / "BOARD_REPORT.md"
+DIFFER_HEADING = "## Cards where the board and the backlog differ"
 
 
 def now() -> dt.datetime:
@@ -210,6 +213,71 @@ def status_text(backlog: dict[str, Any], claims: list[dict[str, Any]], at: dt.da
     return "\n".join(lines) + "\n"
 
 
+def board_differences(text: str) -> list[str]:
+    """The bullets under BOARD_REPORT.md's "Cards where the board and the backlog differ" heading."""
+    found, inside = [], False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            inside = line.startswith(DIFFER_HEADING)
+        elif inside and line.startswith("- ") and line != "- none":
+            found.append(line[2:])
+    return found
+
+
+WIP_STATUSES = ("IN PROGRESS", "REVIEW")  # started and not finished: lean counts review as work in progress
+
+
+def work_in_progress(backlog: dict[str, Any], live_claims: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Member id -> unfinished packages: those the plan says they own and started (IN PROGRESS or REVIEW,
+    labelled), plus those they hold a fresh claim on. In roster order."""
+    members = backlog.get("team", {}).get("members", [])
+    wip: dict[str, list[str]] = {m["id"]: [] for m in members}
+    for sprint in backlog["sprints"]:
+        if sprint["detail"] != "package":
+            continue
+        for p in sprint["packages"]:
+            if p["status"] in WIP_STATUSES:
+                for member in ts.member_ids(p.get("owner", ""), members):
+                    wip[member].append(p["id"] + (" (review)" if p["status"] == "REVIEW" else ""))
+    for c in live_claims:
+        held = wip.setdefault(c.get("agent", ""), [])
+        if not any(entry.split(" ")[0] == c["package"] for entry in held):
+            held.append(f"{c['package']} (claimed)")
+    return {member: pkgs for member, pkgs in wip.items() if pkgs}
+
+
+def blockers_text(backlog: dict[str, Any], claims: list[dict[str, Any]], board_report: str = "",
+                  at: dt.datetime | None = None) -> str:
+    """The daily blocker meeting's agenda (S00-P11): every stuck item with its owner, for Nova to run."""
+    at = at or now()
+    team = ts.team_members(backlog)
+    report = ts.pm_report(backlog)
+
+    def who(agent: str) -> str:
+        return team.get(agent, {}).get("name", agent or "?")
+
+    stale = [c for c in claims if not fresh(c, at)]
+    wip = work_in_progress(backlog, [c for c in claims if fresh(c, at)])
+    lines = ["# Blocker meeting (Nova leads)", "",
+             "For each item: one owner and one next step. Anything blocked more than a day gets a quick 5 whys. "
+             "WIP limit: one package per member at a time. Record the outcome as one team.log line by nova.", ""]
+    lines.append(f"## Blocked ({len(report.blocked)})")
+    lines += [f"- {i.id} {i.title} [owner {i.owner}]: {i.why}" for i in report.blocked] or ["- none"]
+    lines += ["", f"## Waiting on the operator ({len(report.waiting)})"]
+    lines += [f"- {i.id} {i.title} ({i.why}): keep it on 'Your decisions'; work around it meanwhile"
+              for i in report.waiting] or ["- none"]
+    lines += ["", f"## Stale claims ({len(stale)})"]
+    lines += [f"- {c['package']}: {who(c.get('agent', ''))} ({c.get('by')}, since {c.get('at')}): resume or release"
+              for c in stale] or ["- none"]
+    over = {member: pkgs for member, pkgs in wip.items() if len(pkgs) > 1}
+    lines += ["", f"## Over the WIP limit ({len(over)}; started, unfinished or claimed packages per member)"]
+    lines += [f"- {who(member)} ({len(pkgs)}): {', '.join(pkgs)}" for member, pkgs in over.items()] or ["- none"]
+    moved = board_differences(board_report)
+    lines += ["", f"## Board and backlog differ ({len(moved)}; Atlas's board check)"]
+    lines += [f"- {m}" for m in moved] or ["- none"]
+    return "\n".join(lines) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -227,16 +295,22 @@ def main(argv: list[str] | None = None) -> int:
     busy.add_argument("--by", choices=("cloud", "local"), required=True)
     daily = sub.add_parser("daily")
     daily.add_argument("--done", action="store_true")
+    sub.add_parser("blockers")
     parser.add_argument("--backlog", type=Path, default=ts.BACKLOG_PATH)
     parser.add_argument("--claims", type=Path, default=ts.CLAIMS_DIR)
+    parser.add_argument("--board-report", type=Path, default=BOARD_REPORT_PATH)
     args = parser.parse_args(argv)
 
     backlog = ts.load_backlog(args.backlog)
     claims = ts.load_claims(args.claims)
-    if args.command in ("status", "next", "busy", "claim"):
+    if args.command in ("status", "next", "busy", "claim", "blockers"):
         load_wip_times()
     if args.command == "status":
         print(status_text(backlog, claims), end="")
+        return 0
+    if args.command == "blockers":
+        board = args.board_report.read_text(encoding="utf-8") if args.board_report.exists() else ""
+        print(blockers_text(backlog, claims, board), end="")
         return 0
     if args.command == "next":
         queue = ready(backlog, claims, args.where)

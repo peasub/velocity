@@ -124,7 +124,7 @@ Ten named agents, led by 🧭 Nova (`velocity-scrum-master`):
 
 How they work:
 - The cloud routine starts a cycle every hour. Every session, cloud or local, takes work through `scripts/team_queue.py` (`next`, then `claim --push`), so two cycles never build the same package.
-- The first cycle of each day runs the daily loop: stand-up, skills update, Atlas assigns.
+- The first cycle of each day runs the daily loop: stand-up, a blocker meeting led by Nova (`team_queue.py blockers`), skills update, Atlas's board check, Atlas assigns.
 - Every note an agent writes is signed `"by": "<id>"` (it shows on Trello under that name), and every finished step adds a `team.log` line.
 - The team retires when every sprint is DONE.
 

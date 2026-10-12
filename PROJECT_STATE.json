@@ -2,13 +2,13 @@
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S04 - Architecture (P01-P06 reviewed; P06 reopened; P07 fixed, waits on the operator's look; S04-P08 and P10 done; S04-P09 open); S05-P09 and S05-P10 done, S05-P11 done (S05-P12 small leftovers); S11-P02 ledger done (S11-P07 follow-ups); S06-P01 done (S06-P07 follow-ups); S08/S09 building",
-  "current_package": "Cloud resumes S00-P11 at 19:40; local waits on the Gateway (S08-P08) and the delisted download (S05-P08)",
+  "current_package": "S00-P11 done (cloud, 2026-10-12 ~20:30 UTC); local waits on the Gateway (S08-P08) and the delisted download (S05-P08)",
   "next_package": "S06 SI2601 contract and archive (team); S13 IBKR items in local sessions",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
-  "last_completed_package": "VEL-S13-P01 - broker path ADR-017 (PROPOSED, waits on the operator) and the weekly IBKR login runbook; earlier: S12-P01 built, S04-P10",
+  "last_completed_package": "VEL-S00-P11 - PM report on the Dream Team card and dashboard, daily blocker meeting (team_queue.py blockers), Atlas board check; Juno pass with fixes, all fixed",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
-  "tests_status": "PASS 2026-10-12 cloud (Python 3.12): resources 286, tests 393",
+  "tests_status": "PASS 2026-10-12 cloud (Python 3.12): resources 286, tests 473 + dashboard 13",
   "known_blockers": [],
   "decisions_due_soon": [
     "S04-P09: own IBKR account for Velocity, or never trade a stock the operator also holds",
@@ -16,7 +16,7 @@
     "S04-P06: a separate written go before the first real-money order in S16?",
     "S13-P01: approve the broker plan ADR-017"
   ],
-  "next_action": "Cloud agent: pick the next package per its prompt. Local sessions: short bullet brief; check routine runs with RemoteTrigger list_runs.",
+  "next_action": "Cloud: Juno clears the REVIEW queue first (WIP limit from the blocker meeting): S05-P12, S06-P02, S06-P04, S12-P01, S04-P07. Local: Gateway login for S08-P08.",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by GitHub Actions on every push; secrets set 2026-10-10)",
   "updated_at": "2026-10-12"

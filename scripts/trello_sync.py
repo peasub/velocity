@@ -53,7 +53,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from planning_rules import open_question, sprint_status  # noqa: E402  (shared with the operator dashboard)
+from planning_rules import member_ids, open_question, pm_report, pm_report_lines, sprint_status  # noqa: E402  (shared with the operator dashboard)
 
 ROOT = Path(__file__).resolve().parent.parent
 BACKLOG_PATH = ROOT / "planning" / "backlog.json"
@@ -450,12 +450,15 @@ def team_card(backlog: dict[str, Any], team: dict[str, dict[str, Any]], claims: 
                        + (f"{entry['date']} · {did(entry)}" if entry else "no activity yet"))
     working = [f"- {c['package']}: {team[c['agent']]['name'] if c.get('agent') in team else 'the team'} "
                f"({c.get('by', '?')} run, since {str(c['at'])[:16].replace('T', ' ')} UTC)" for c in claims]
-    body = (f"The {info['name']}: the AI agents that build Velocity. Each member's comments open with their "
+    report = "\n".join(pm_report_lines(pm_report(backlog)))
+    body = ("**Project manager's report** (📅 Atlas, from the plan)\n\n" + report
+            + f"\n\nThe {info['name']}: the AI agents that build Velocity. Each member's comments open with their "
             "emoji and name. Details: `docs/TEAM.md`.\n\n"
             "**Working now**\n\n" + ("\n".join(working) or "- nobody (between work cycles)")
             + "\n\n**Members and their latest activity**\n\n" + "\n".join(members)
-            + f"\n\n**Daily loop** (first cycle of each day): stand-up, each member updates its skills, the project "
-            f"manager assigns the day's packages. Last daily loop: {info.get('last_daily') or 'not yet'}.")
+            + "\n\n**Daily loop** (first cycle of each day): stand-up, a blocker meeting led by Nova (every blocked or "
+            "waiting item gets an owner and a next step), each member updates its skills, the project manager checks "
+            f"the board and assigns the day's packages. Last daily loop: {info.get('last_daily') or 'not yet'}.")
     return Card(
         key=TEAM_KEY, name=f"{info['name']}: who is doing what", list_name=NOTES,
         desc=with_footer(body, TEAM_KEY), labels=[], due="", due_complete=False,
@@ -1076,6 +1079,7 @@ def render_dashboard(backlog: dict[str, Any]) -> str:
         out.append("")
     team = backlog.get("team")
     if team:
+        out += ["## Project manager's report", ""] + pm_report_lines(pm_report(backlog)) + [""]
         latest = {entry["by"]: entry for entry in team.get("log", [])}
         out += [f"## {team['name']}", "", "| Member | Role | Latest activity |", "|---|---|---|"]
         for m in team["members"]:

@@ -121,8 +121,8 @@ def test_counts_exclude_deferred_and_epic_strings() -> None:
 def test_sprint_rows_follow_the_board_rule_for_deferred() -> None:
     rows = {r.id: r for r in pg.summarize(backlog()).sprints}
     assert (rows["S01"].status, rows["S01"].progress, rows["S01"].current) == ("IN PROGRESS", "1/3 done", True)
-    # A deferred package keeps the sprint open, as on Trello and SPRINT_DASHBOARD.md.
-    assert (rows["S02"].status, rows["S02"].done, rows["S02"].total) == ("IN PROGRESS", 1, 2)
+    # Only DEFERRED left: the sprint is done, as the packages-done total already counts it (S00-P11 review).
+    assert (rows["S02"].status, rows["S02"].done, rows["S02"].total) == ("DONE", 1, 2)
     assert (rows["S03"].status, rows["S03"].total, rows["S03"].epic) == ("NOT STARTED", 0, True)
 
 
@@ -157,7 +157,7 @@ def test_parity_with_trello_board_on_every_sprint() -> None:
 
 def test_parity_with_trello_board_on_waiting() -> None:
     real = pg.load_backlog()
-    expected = [e["id"] for e in pg._entries(real) if ts.open_question(e)]
+    expected = [e["id"] for e in pg.entries(real) if ts.open_question(e)]
     assert [w.id for w in pg.summarize(real).waiting] == expected
 
 
@@ -204,5 +204,25 @@ def test_app_runs_headless_read_only_and_honest(no_side_effects: None) -> None:
     for word in ("LIVE", "DEV", "PAPER", "connected", "approved"):
         assert word not in claims, word
 
+    pm = pg.pm_report(pg.load_backlog())
+    page = "\n".join(m.value for m in at.markdown)
+    assert "Project manager&#x27;s report" in page or "Project manager's report" in page
+    assert f"{pm.sprints_done} of {pm.sprints_total}" in page and "Finished steps per member" in page
+
     at.radio[0].set_value("Trading").run()
     assert not at.exception
+
+
+def test_pm_report_matches_the_dashboard_summary() -> None:
+    """S00-P11: the project manager's report uses the same counts as the dashboard headline."""
+    data = backlog()
+    data["team"] = {"members": [{"id": "kai", "name": "Kai"}, {"id": "vera", "name": "Vera"}],
+                    "log": [{"by": "kai"}, {"by": "kai"}, {"by": "ghost"}]}
+    data["sprints"][0]["packages"][2]["status"] = "BLOCKED"
+    r = pg.pm_report(data)
+    p = pg.summarize(data)
+    assert (r.packages_done, r.packages_total) == (p.packages_done, p.packages_total) == (2, 4)
+    assert (r.sprints_done, r.sprints_total) == (1, 3)  # S02: one DONE, one DEFERRED
+    assert r.activity == (("Kai", 2), ("Vera", 0))
+    assert [i.id for i in r.blocked] == ["S01-P03"] and r.blocked[0].owner == "no owner yet"
+    assert [i.id for i in r.waiting] == [w.id for w in p.waiting]

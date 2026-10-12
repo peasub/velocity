@@ -88,6 +88,7 @@
   - **S04-P07 (Nova):** try the dashboard (`.venv/bin/streamlit run dashboard/app.py`): is it a good start?
   - D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 - **Also done (2026-10-12, later):**
+  - **S00-P11 DONE (cloud):** a one-minute PM report (sprints and packages done, each member's activity, blocked and waiting items) on the Dream Team card, the dashboard and `SPRINT_DASHBOARD.md`; `team_queue.py blockers` is the daily blocker-meeting agenda (blocked, waiting, stale claims, WIP over one per member, board differences); Atlas's board check joins the daily loop. Juno: pass with fixes, all fixed (`docs/reviews/S00-P11_REVIEW_2026-10-12.md`). First meeting: Kai holds 4 packages in REVIEW, so reviews come before new builds.
   - **Shared usage:** the cloud hit the 5-hour limit twice (11:48 and 17:43 UTC), partly because of heavy local work. Local cycles now take only `where: local` packages (enforced by `team_queue.py`). A claim stays fresh while its `wip/<id>` branch keeps moving and expires after 50 silent minutes.
   - S05-P12: Juno's S05-P11 findings 5-7 closed (calendar from 1990, naive-time guards, truncated IBKR names match). In REVIEW.
   - **S05-P08:**

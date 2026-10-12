@@ -6,6 +6,7 @@ all show, so that the views cannot drift apart (S04-P07 review, finding 2).
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 
@@ -21,16 +22,98 @@ def open_question(entry: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def sprint_status(sprint: dict[str, Any]) -> tuple[str, str]:
-    """(status, progress) of a sprint. Every package counts, DEFERRED ones included."""
+    """(status, progress) of a sprint. Progress counts every package, DEFERRED ones included; the sprint is DONE
+    once every package that is not DEFERRED is DONE, the same rule as the packages-done total (S00-P11 review)."""
     if sprint["detail"] == "epic":
         return sprint["status"], "epic"
     statuses = [p["status"] for p in sprint["packages"]]
     done = statuses.count("DONE")
     progress = f"{done}/{len(statuses)} done"
-    if done == len(statuses):
+    if done and done + statuses.count("DEFERRED") == len(statuses):
         return "DONE", progress
+    if statuses and statuses.count("DEFERRED") == len(statuses):
+        return "DEFERRED", progress
     if any(s in ("IN PROGRESS", "REVIEW", "DONE") for s in statuses):
         return "IN PROGRESS", progress
     if "BLOCKED" in statuses:
         return f"NOT STARTED ({statuses.count('BLOCKED')} blocked)", progress
     return "NOT STARTED", progress
+
+
+def member_ids(owner: str, members: list[dict[str, Any]]) -> list[str]:
+    """Team member ids named in a free-text owner, e.g. "Quinn (quant) + Operator" -> ["quinn"].
+    The operator and names outside the roster ("AI dev") are left out."""
+    by_name = {m["name"].casefold(): m["id"] for m in members}
+    found = []
+    for part in owner.split("+"):
+        name = part.split("(")[0].strip().casefold()
+        if name in by_name and by_name[name] not in found:
+            found.append(by_name[name])
+    return found
+
+
+def entries(backlog: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every entry that can carry notes, in board order: each sprint then its packages, then gates and decisions."""
+    out: list[dict[str, Any]] = []
+    for sprint in backlog.get("sprints", []):
+        out.append(sprint)
+        out += [p for p in sprint.get("packages", []) if isinstance(p, dict)]
+    return out + list(backlog.get("gates", [])) + list(backlog.get("decisions", []))
+
+
+@dataclass(frozen=True)
+class Item:
+    """One blocked or waiting entry: what it is, who owns the next step, and why it is stuck."""
+    id: str
+    title: str
+    owner: str
+    why: str
+
+
+@dataclass(frozen=True)
+class PMReport:
+    """The project manager's one-minute report (S00-P11; operator, Inbox, 2026-10-12)."""
+    sprints_done: int
+    sprints_total: int
+    packages_done: int
+    packages_total: int  # planned packages, DEFERRED left out (the dashboard's headline rule)
+    activity: tuple[tuple[str, int], ...]  # (member name, team.log lines), in roster order
+    blocked: tuple[Item, ...]
+    waiting: tuple[Item, ...]  # Claude asked, no answer from the operator recorded yet
+
+
+def pm_report(backlog: dict[str, Any]) -> PMReport:
+    """Counts and stuck items from the plan alone: read-only, the same numbers on the board and the dashboard."""
+    sprints = backlog.get("sprints", [])
+    packages = [p for s in sprints if s.get("detail") == "package" for p in s.get("packages", [])]
+    team = backlog.get("team", {})
+    log = team.get("log", [])
+    activity = tuple((m["name"], sum(e.get("by") == m["id"] for e in log)) for m in team.get("members", []))
+    blocked, waiting = [], []
+    for e in entries(backlog):
+        title = e.get("title") or e.get("name", "")
+        if e.get("status") == "BLOCKED" and e.get("detail") != "package":  # a planned sprint's packages speak for it
+            blocked.append(Item(e["id"], title, e.get("owner", "no owner yet"),
+                                e.get("blocked_reason", "no reason recorded").rstrip(".")))
+        asked = open_question(e)
+        if asked:
+            waiting.append(Item(e["id"], title, "the operator", f"asked {asked.get('date', '?')}"))
+    return PMReport(
+        sprints_done=sum(sprint_status(s)[0] == "DONE" for s in sprints), sprints_total=len(sprints),
+        packages_done=sum(p["status"] == "DONE" for p in packages),
+        packages_total=sum(p["status"] != "DEFERRED" for p in packages),
+        activity=activity, blocked=tuple(blocked), waiting=tuple(waiting))
+
+
+def pm_report_lines(r: PMReport) -> list[str]:
+    """The report as a few plain-English markdown bullets."""
+    unplanned = "" if r.packages_total else " (no sprint split into packages yet)"
+    lines = [f"- **Done:** {r.sprints_done} of {r.sprints_total} sprints · "
+             f"{r.packages_done} of {r.packages_total} planned packages{unplanned}",
+             "- **Activity** (finished steps in team.log): "
+             + (" · ".join(f"{name} {n}" for name, n in r.activity) or "no team yet")]
+    lines.append(f"- **Blocked ({len(r.blocked)}):** "
+                 + ("; ".join(f"{i.id} ({i.owner}): {i.why}" for i in r.blocked) or "nothing"))
+    lines.append(f"- **Waiting on you ({len(r.waiting)}):** "
+                 + (", ".join(f"{i.id} ({i.why})" for i in r.waiting) or "nothing"))
+    return lines

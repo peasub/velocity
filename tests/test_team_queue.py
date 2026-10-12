@@ -117,3 +117,66 @@ def test_a_recent_wip_push_keeps_an_old_claim_alive(plan: dict[str, Any]) -> Non
         assert ids(tq.ready(plan, old, "cloud", AT)) == []  # wip/S50-P03 moved 10 minutes ago: still taken
     finally:
         tq.WIP_TIMES.clear()
+
+
+BOARD_REPORT = """# Trello board report
+
+## Waiting on you (0)
+- none
+
+## Cards where the board and the backlog differ (1; you moved them)
+- S50-P01 · Done one: on the board in 'Backlog', the backlog says 'Done'
+
+## New comments (0)
+- none
+"""
+
+
+def test_blockers_agenda_lists_every_stuck_item_with_an_owner(plan: dict[str, Any]) -> None:
+    """S00-P11: the daily blocker meeting's agenda, for Nova."""
+    plan["sprints"][0]["packages"][4].update(status="BLOCKED", blocked_reason="P02 needs the iMac.")
+    claims = [{"package": "S50-P02", "by": "local", "agent": "sage", "at": "2026-10-12T04:00:00Z"},  # stale
+              {"package": "S50-P03", "by": "cloud", "agent": "kai", "at": "2026-10-12T05:50:00Z"},
+              {"package": "S50-P04", "by": "cloud", "agent": "kai", "at": "2026-10-12T05:55:00Z"}]
+    text = tq.blockers_text(plan, claims, BOARD_REPORT, AT)
+    assert "## Blocked (1)\n- S50-P05 Blocked by P02 [owner Kai]: P02 needs the iMac\n" in text
+    assert "## Waiting on the operator (1)\n- S50-P04 Waits on you (asked 2026-10-12)" in text
+    assert "## Stale claims (1)\n- S50-P02: Sage (local, since 2026-10-12T04:00:00Z): resume or release\n" in text
+    assert "## Over the WIP limit (1; started, unfinished or claimed packages per member)\n" \
+           "- Kai (2): S50-P04, S50-P03 (claimed)\n" in text  # Juno's one review is within the limit
+    assert "## Board and backlog differ (1; Atlas's board check)\n- S50-P01 · Done one: on the board in 'Backlog'" in text
+    assert "5 whys" in text and "team.log" in text
+
+
+def test_blockers_agenda_says_none_when_nothing_is_stuck(plan: dict[str, Any], tmp_path: Path,
+                                                         capsys: pytest.CaptureFixture[str]) -> None:
+    plan["sprints"][0]["packages"][3]["notes"] = []
+    assert tq.board_differences("## Cards where the board and the backlog differ (0)\n- none\n") == []
+    backlog = tmp_path / "backlog.json"
+    backlog.write_text(json.dumps(plan), encoding="utf-8")
+    common = ["--backlog", str(backlog), "--claims", str(tmp_path / "claims"),
+              "--board-report", str(tmp_path / "missing.md")]
+    assert tq.main([*common, "blockers"]) == 0
+    out = capsys.readouterr().out
+    for heading in ("Blocked (0)", "Waiting on the operator (0)", "Stale claims (0)", "Over the WIP limit (0;",
+                    "Board and backlog differ (0"):
+        assert f"## {heading}" in out
+
+
+def test_wip_counts_started_packages_by_owner_without_any_claim(plan: dict[str, Any]) -> None:
+    """S00-P11 review, must fix 1: the plan's own IN PROGRESS and REVIEW packages count, not only claim files."""
+    pkgs = plan["sprints"][0]["packages"]
+    pkgs[1].update(status="IN PROGRESS", owner="Quinn (quant) + Operator")
+    pkgs[4].update(status="IN PROGRESS", owner="Quinn (quant)")
+    pkgs[2]["owner"] = "AI dev + Operator"  # nobody on the roster: left out
+    assert tq.work_in_progress(plan, []) == {"kai": ["S50-P04"], "quinn": ["S50-P02", "S50-P05"]}
+    text = tq.blockers_text(plan, [], "", AT)
+    assert "- Quinn (2): S50-P02, S50-P05\n" in text and "- Kai" not in text
+
+
+def test_owner_text_maps_to_team_members(plan: dict[str, Any]) -> None:
+    members = plan["team"]["members"]
+    assert ts.member_ids("Quinn (quant)", members) == ["quinn"]
+    assert ts.member_ids("Sage (researcher) + Operator", members) == ["sage"]
+    assert ts.member_ids("Operator + AI dev", members) == []
+    assert ts.member_ids("Rowan (architect) + Kai (senior developer)", members) == ["rowan", "kai"]

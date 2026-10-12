@@ -437,24 +437,57 @@
         {
           "id": "S00-P11",
           "title": "Project manager's report, sprint meetings and board checks",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Atlas (project manager)",
           "estimate": "1 session",
           "goal": "A short report the operator can read in a minute, a regular meeting that clears blockers, and a board that always shows the truth (operator, Inbox, 2026-10-12).",
           "tasks": [
-            "Short report on the Dream Team card and the dashboard: sprints done, packages done, each member's activity count, what is blocked",
-            "Daily blocker meeting in the daily loop, led by Nova: each blocked or waiting item gets an owner and a next step (lean: 5 whys, limit work in progress)",
-            "Atlas checks the board every daily loop: each card's list matches its real status, and anything finished or reopened is moved"
+            {
+              "t": "Short report on the Dream Team card and the dashboard: sprints done, packages done, each member's activity count, what is blocked",
+              "done": true
+            },
+            {
+              "t": "Daily blocker meeting in the daily loop, led by Nova: each blocked or waiting item gets an owner and a next step (lean: 5 whys, limit work in progress)",
+              "done": true
+            },
+            {
+              "t": "Atlas checks the board every daily loop: each card's list matches its real status, and anything finished or reopened is moved",
+              "done": true
+            }
           ],
           "acceptance": [
-            "The report shows on the board and the dashboard",
-            "The daily loop records the meeting's outcome in team.log"
+            {
+              "t": "The report shows on the board and the dashboard",
+              "done": true
+            },
+            {
+              "t": "The daily loop records the meeting's outcome in team.log",
+              "done": true
+            }
           ],
           "notes": [
             {
               "date": "2026-10-12",
               "from": "You",
               "text": "okay nice. lets create a simple short reporting form the project manager - how many sprints completeld? each agents number of acitviries completed? also dont forget to hold sprints meeting and faciliate a meeting to fix ongiong blocked and issues. yse lean approach to solve. ALSO project manager should check the board if completed to move the board to the right sectoin or bring it back"
+            },
+            {
+              "date": "2026-10-12",
+              "by": "kai",
+              "text": "Built: one shared report (sprints done, packages done, each member's activity count, blocked and waiting items) on the Dream Team card, the dashboard and SPRINT_DASHBOARD.md; `team_queue.py blockers` prints the meeting agenda; the daily loop now has the blocker meeting and Atlas's board check.",
+              "from": "Claude"
+            },
+            {
+              "date": "2026-10-12",
+              "by": "juno",
+              "text": "Review: pass with fixes (docs/reviews/S00-P11_REVIEW_2026-10-12.md). Counts recomputed independently and correct. Must-fix (WIP limit counted only claim files) fixed by Kai, plus AGENTS.md wording and the deferred-package rule.",
+              "from": "Claude"
+            },
+            {
+              "date": "2026-10-12",
+              "by": "nova",
+              "text": "First blocker meeting held (team.log). Today's report: 4 of 21 sprints and 54 of 86 packages done; 2 blocked on the iMac, 2 waiting on you.",
+              "from": "Claude"
             }
           ]
         }
@@ -4638,6 +4671,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Your Mac's session and the cloud team share one usage budget, and heavy work here used it up twice today. From now on this Mac does only the IBKR, Drive and data jobs, and the cloud team builds the rest, so less work gets lost."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "New: a one-minute project report on the Dream Team card and the dashboard (sprints done, packages done, each member's activity, what is blocked). The team now holds a short blocker meeting every day, and Atlas checks that the board shows the truth."
     }
   ],
   "inbox_replies": [
@@ -5435,6 +5473,24 @@
         "date": "2026-10-12",
         "by": "nova",
         "did": "The 17:41 cloud cycle hit the shared usage limit too. Local cycles now take local work only; claims stay alive through wip pushes and expire after 50 silent minutes."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S00-P11",
+        "did": "Built the PM report (board card, dashboard, sprint dashboard) and the blocker-meeting agenda (`team_queue.py blockers`); applied Juno's fixes."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "juno",
+        "item": "S00-P11",
+        "did": "Reviewed S00-P11: pass with fixes; recomputed every count independently; must-fix on the WIP limit closed."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Blocker meeting: S00-P01/P05 need a Claude session on the iMac (operator, next step: open one); S08-P08 + S05-P08 wait on the local Gateway/download (Kai, local run resumes); Quinn's S08-P02..P06 wait on S08-P08; Kai holds 4 packages in REVIEW, so Juno clears reviews before new builds (WIP limit)."
       }
     ]
   }

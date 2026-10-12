@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** New: a one-minute project report on the Dream Team card and the dashboard (sprints done, packages done, each member's activity, what is blocked). The team now holds a short blocker meeting every day, and Atlas checks that the board shows the truth.
 - **2026-10-12:** Your Mac's session and the cloud team share one usage budget, and heavy work here used it up twice today. From now on this Mac does only the IBKR, Drive and data jobs, and the cloud team builds the rest, so less work gets lost.
 - **2026-10-12:** Your keys are working: 400 stocks that were delisted since 2019 are downloading to measure how much survivor-only data flatters results. The big stock list reached 5,068 names before the IB Gateway disconnected again; please log it in once more and it continues on its own.
-- **2026-10-12:** Juno checked how Velocity reads your BOT DATA reports: all 16 real runs pass, but one broken file could stop the feed and some prices (commas, C$/A$) were misread. Kai fixed both; S06-P01 is done, smaller items are S06-P07.
 
 ## Waiting on you
 
@@ -16,23 +16,30 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 - S04-P06 · ADRs and authoritative AGENTS.md (asked 2026-10-12)
 - S08-P08 · Broad research universe: every current US common stock, rules-based (asked 2026-10-12)
 
+## Project manager's report
+
+- **Done:** 4 of 21 sprints · 55 of 86 planned packages
+- **Activity** (finished steps in team.log): Nova 17 · Atlas 13 · Sage 3 · Quinn 5 · Rowan 10 · Kai 29 · Vera 13 · Juno 17 · Piper 4 · Finch 0
+- **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
+- **Waiting on you (2):** S04-P06 (asked 2026-10-12), S08-P08 (asked 2026-10-12)
+
 ## Dream Team
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-12 · The 17:41 cloud cycle hit the shared usage limit too. Local cycles now take local work only; claims stay alive through wip pushes and expire after 50 silent minutes. |
+| 🧭 Nova | Scrum master | 2026-10-12 · S00-P11: Blocker meeting: S00-P01/P05 need a Claude session on the iMac (operator, next step: open one); S08-P08 + S05-P08 wait on the local Gateway/download (Kai, local run resumes); Quinn's S08-P02..P06 wait on S08-P08; Kai holds 4 packages in REVIEW, so Juno clears reviews before new builds (WIP limit). |
 | 📅 Atlas | Project manager | 2026-10-12 · S11: Split sprint S11 (Orchestrator) into 6 packages; the entry and exit rules wait for their study verdicts. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S05-P08: Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample). |
 | 📐 Rowan | Architect | 2026-10-12 · S13-P01: ADR-017 (broker path, PROPOSED) and docs/runbooks/IBKR_WEEKLY_LOGIN.md; evidence labelled from research 10 (live IBKR pages blocked by the network policy); found the missing stop-amend operation in ADR-016 |
-| 🔧 Kai | Senior developer | 2026-10-12 · S05-P12: Closed Juno's S05-P11 findings 5-7: calendar from 1990, naive-time guards, truncated-name matching with an unmatched list. |
+| 🔧 Kai | Senior developer | 2026-10-12 · S00-P11: Built the PM report (board card, dashboard, sprint dashboard) and the blocker-meeting agenda (`team_queue.py blockers`); applied Juno's fixes. |
 | 🧪 Vera | Tester | 2026-10-12 · S11-P02: 9 ledger tests: torn last line, edited line, reused intent, approval leg, repeated exec, missing §46 fields, floats, naive times. |
-| ✅ Juno | Reviewer | 2026-10-12 · S06-P01: Reviewed the BOT DATA contract: pass with fixes; probes crashed read() and misparsed prices. |
+| ✅ Juno | Reviewer | 2026-10-12 · S00-P11: Reviewed S00-P11: pass with fixes; recomputed every count independently; must-fix on the WIP limit closed. |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P06: Recorded 9 comments (keys hidden), saved two API keys to the Keychain, and stopped key-like text from reaching the board report. |
 | 📦 Finch | Code curator | no activity yet |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 8/11 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 9/11 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -46,7 +53,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S00-P08 Initialize Scrum files and the Trello board | DONE | AI dev + Operator |
 | S00-P09 Connect the IBKR account (read-only API) | DONE | Operator + AI dev |
 | S00-P10 Dream Team skills and plugins, per member | DONE | Sage (researcher) |
-| S00-P11 Project manager's report, sprint meetings and board checks | NOT STARTED | Atlas (project manager) |
+| S00-P11 Project manager's report, sprint meetings and board checks | DONE | Atlas (project manager) |
 
 ## Open decisions (soonest first)
 
@@ -57,8 +64,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 8/11 done |
-| S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | IN PROGRESS | 4/5 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 9/11 done |
+| S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
 | S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 8/11 done |
