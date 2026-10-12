@@ -88,6 +88,13 @@
   - **S04-P07 (Nova):** try the dashboard (`.venv/bin/streamlit run dashboard/app.py`): is it a good start?
   - D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 - **Also done (2026-10-12, later):**
+  - **S05-P08:**
+    - pre-registered (`docs/studies/SURVIVORSHIP_PREREG.md`);
+    - 400 delisted stocks downloading from Tiingo (`scripts/fetch_delisted_tiingo.py`, detached, about 8 hours, files in `~/velocity-data/survivorship/tiingo/`);
+    - the delisted list comes from Alpha Vantage.
+  - **S08-P08:**
+    - 5,068 stocks resolved, then the Gateway dropped again (about 18:05 UTC);
+    - `scripts/broad_load_when_ready.sh` now retries until the whole load completes. Waiting on the operator's Gateway login.
   - Operator answers (17:02-17:19 UTC):
     - ADR-017 approved;
     - the IBKR account is dedicated to the bot;

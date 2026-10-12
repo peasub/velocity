@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Your keys are working: 400 stocks that were delisted since 2019 are downloading to measure how much survivor-only data flatters results. The big stock list reached 5,068 names before the IB Gateway disconnected again; please log it in once more and it continues on its own.
 - **2026-10-12:** Juno checked how Velocity reads your BOT DATA reports: all 16 real runs pass, but one broken file could stop the feed and some prices (commas, C$/A$) were misread. Kai fixed both; S06-P01 is done, smaller items are S06-P07.
 - **2026-10-12:** Juno stress-tested the decision ledger and found two programs could record the same order at once; Kai fixed that and five other gaps. S11-P02 is done; the rest (catching a restored old file, more checks) is S11-P07, needed before any paper order.
-- **2026-10-12:** Juno checked the data leftovers and caught a crash in the study script plus two ways research could be matched to the wrong company; Kai fixed them. S05-P11 is done; three small items moved to S05-P12.
 
 ## Waiting on you
 
@@ -25,7 +25,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S05-P08: Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample). |
 | 📐 Rowan | Architect | 2026-10-12 · S13-P01: ADR-017 (broker path, PROPOSED) and docs/runbooks/IBKR_WEEKLY_LOGIN.md; evidence labelled from research 10 (live IBKR pages blocked by the network policy); found the missing stop-amend operation in ADR-016 |
-| 🔧 Kai | Senior developer | 2026-10-12 · S06-P01: Fixed findings 1-4 and 6 with 42 tests (37 fail on the old code). |
+| 🔧 Kai | Senior developer | 2026-10-12 · S08-P08: Universe 5,068 of ~5,500 stocks resolved; made the load job retry until done after the Gateway dropped. |
 | 🧪 Vera | Tester | 2026-10-12 · S11-P02: 9 ledger tests: torn last line, edited line, reused intent, approval leg, repeated exec, missing §46 fields, floats, naive times. |
 | ✅ Juno | Reviewer | 2026-10-12 · S06-P01: Reviewed the BOT DATA contract: pass with fixes; probes crashed read() and misparsed prices. |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P06: Recorded 9 comments (keys hidden), saved two API keys to the Keychain, and stopped key-like text from reaching the board report. |
