@@ -47,7 +47,10 @@ jobs:
       - name: Validate the backlog and dashboard
         run: python scripts/trello_sync.py --check
       - name: Test
-        # tests/velocity needs the data stack; the velocity job runs it.
+        # tests/velocity needs the data stack; the velocity job runs it. This job has no Streamlit,
+        # so the headless dashboard test may skip here; the resources job runs it and fails without it.
+        env:
+          VELOCITY_ALLOW_NO_STREAMLIT: "1"
         run: python -m pytest tests -q --ignore=tests/velocity
 
   velocity:

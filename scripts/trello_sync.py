@@ -52,6 +52,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from planning_rules import open_question, sprint_status  # noqa: E402  (shared with the operator dashboard)
+
 ROOT = Path(__file__).resolve().parent.parent
 BACKLOG_PATH = ROOT / "planning" / "backlog.json"
 DASHBOARD_PATH = ROOT / "SPRINT_DASHBOARD.md"
@@ -336,17 +339,6 @@ class Desired:
     inbox_replies: dict[str, list[str]] = field(default_factory=dict)  # card short link -> comments
     waiting: list[tuple[str, str]] = field(default_factory=list)  # (card name, date asked), in board order
     prefixes: tuple[str, ...] = (CLAUDE_PREFIX,)  # how the team's own comments open
-
-
-def open_question(entry: dict[str, Any]) -> dict[str, Any] | None:
-    """Claude's latest note that needs the operator's answer, or None once a later note of theirs answers it."""
-    waiting = None
-    for note in entry.get("notes", []):
-        if note.get("from") == "You":
-            waiting = None
-        elif note.get("from") == "Claude" and note.get("needs_reply") is True:
-            waiting = note
-    return waiting
 
 
 def waiting_block(note: dict[str, Any], home: str) -> str:
@@ -1050,21 +1042,6 @@ def report(board: Board, desired: Desired, since: str | None = None) -> str:
 
 
 # --------------------------------------------------------------------------- dashboard
-
-
-def sprint_status(sprint: dict[str, Any]) -> tuple[str, str]:
-    if sprint["detail"] == "epic":
-        return sprint["status"], "epic"
-    statuses = [p["status"] for p in sprint["packages"]]
-    done = statuses.count("DONE")
-    progress = f"{done}/{len(statuses)} done"
-    if done == len(statuses):
-        return "DONE", progress
-    if any(s in ("IN PROGRESS", "REVIEW", "DONE") for s in statuses):
-        return "IN PROGRESS", progress
-    if "BLOCKED" in statuses:
-        return f"NOT STARTED ({statuses.count('BLOCKED')} blocked)", progress
-    return "NOT STARTED", progress
 
 
 def render_dashboard(backlog: dict[str, Any]) -> str:

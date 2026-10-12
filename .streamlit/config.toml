@@ -1,0 +1,14 @@
+# Streamlit settings for the operator dashboard (S04-P07 review, finding 1).
+# Streamlit reads this file from the working directory, so run the dashboard from the repo root:
+#   cd ~/Documents/velocity && .venv/bin/streamlit run dashboard/app.py
+
+[browser]
+# Never send usage statistics to Streamlit (no network calls; free, no-account spirit of D5/D6).
+gatherUsageStats = false
+
+[server]
+# Serve on this machine only; nobody else on the network can open the page.
+address = "127.0.0.1"
+# No first-run email prompt and no ~/.streamlit/credentials.toml; open the URL it prints.
+headless = true
+runOnSave = false

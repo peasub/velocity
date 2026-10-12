@@ -1,18 +1,35 @@
-"""Tests for the dashboard shell: dashboard/progress.py (stdlib) and a headless run of dashboard/app.py."""
+"""Tests for the dashboard shell (S04-P07): dashboard/build_progress.py (stdlib), its parity with
+the Trello board's rules, .streamlit/config.toml, and a guarded headless run of dashboard/app.py."""
 
 from __future__ import annotations
 
+import builtins
+import importlib
 import importlib.util
+import io
+import os
+import socket
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-_spec = importlib.util.spec_from_file_location("progress", ROOT / "dashboard" / "progress.py")
-pg = importlib.util.module_from_spec(_spec)
-sys.modules["progress"] = pg
-_spec.loader.exec_module(pg)
+
+
+def _load(name: str, path: Path):
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+pg = _load("build_progress", ROOT / "dashboard" / "build_progress.py")
+ts = _load("trello_sync", ROOT / "scripts" / "trello_sync.py")
 
 
 def backlog() -> dict:
@@ -29,6 +46,7 @@ def backlog() -> dict:
                 {"id": "S02-P01", "title": "d", "status": "DONE", "notes": [
                     {"date": "2026-10-01", "from": "Claude", "needs_reply": True, "text": "OK?"},
                     {"date": "2026-10-02", "from": "You", "text": "ok"}]},
+                {"id": "S02-P02", "title": "e", "status": "DEFERRED"},
             ]},
             {"id": "S03", "name": "Three", "detail": "epic", "status": "NOT STARTED", "packages": ["x", "y"]},
         ],
@@ -41,18 +59,78 @@ def backlog() -> dict:
     }
 
 
+# --------------------------------------------------------------------- read-only guards
+
+
+def _is_write(mode: object) -> bool:
+    return any(c in str(mode) for c in "wax+")
+
+
+@pytest.fixture
+def no_side_effects(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Any file write or network connection during the test raises instead of happening."""
+    real_open, real_os_open = builtins.open, os.open
+
+    def guarded_open(file, mode="r", *args, **kwargs):
+        if _is_write(mode):
+            raise AssertionError(f"dashboard wrote a file: {file} ({mode})")
+        return real_open(file, mode, *args, **kwargs)
+
+    def guarded_os_open(path, flags, *args, **kwargs):
+        if flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC):
+            raise AssertionError(f"dashboard opened a file for writing: {path}")
+        return real_os_open(path, flags, *args, **kwargs)
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("dashboard tried to write or to open a network connection")
+
+    monkeypatch.setattr(builtins, "open", guarded_open)
+    monkeypatch.setattr(io, "open", guarded_open)
+    monkeypatch.setattr(os, "open", guarded_os_open)
+    monkeypatch.setattr(Path, "write_text", refuse)
+    monkeypatch.setattr(Path, "write_bytes", refuse)
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+    monkeypatch.setattr(socket.socket, "connect_ex", refuse)
+    monkeypatch.setattr(socket, "create_connection", refuse)
+
+
+def test_guards_catch_writes(tmp_path: Path, no_side_effects: None) -> None:
+    with pytest.raises(AssertionError):
+        open(tmp_path / "x", "w")
+    with pytest.raises(AssertionError):
+        (tmp_path / "x").write_text("x")
+    with pytest.raises(AssertionError):
+        socket.create_connection(("127.0.0.1", 9))
+
+
+def test_progress_logic_never_writes(no_side_effects: None) -> None:
+    p = pg.summarize(pg.load_backlog())
+    assert p.packages_total > 0 and p.sprints
+
+
+# --------------------------------------------------------------------- build_progress
+
+
 def test_counts_exclude_deferred_and_epic_strings() -> None:
     p = pg.summarize(backlog())
     assert p.packages_done == 2
     assert p.packages_total == 3
-    assert p.packages_by_status["DEFERRED"] == 1
+    assert p.packages_by_status["DEFERRED"] == 2
 
 
-def test_sprint_rows() -> None:
+def test_sprint_rows_follow_the_board_rule_for_deferred() -> None:
     rows = {r.id: r for r in pg.summarize(backlog()).sprints}
-    assert (rows["S01"].status, rows["S01"].done, rows["S01"].total, rows["S01"].current) == ("IN PROGRESS", 1, 2, True)
-    assert rows["S02"].status == "DONE"
-    assert (rows["S03"].status, rows["S03"].total) == ("NOT STARTED", 0)
+    assert (rows["S01"].status, rows["S01"].progress, rows["S01"].current) == ("IN PROGRESS", "1/3 done", True)
+    # A deferred package keeps the sprint open, as on Trello and SPRINT_DASHBOARD.md.
+    assert (rows["S02"].status, rows["S02"].done, rows["S02"].total) == ("IN PROGRESS", 1, 2)
+    assert (rows["S03"].status, rows["S03"].total, rows["S03"].epic) == ("NOT STARTED", 0, True)
+
+
+def test_headline_names_the_unplanned_sprints() -> None:
+    assert pg.summarize(backlog()).headline == "2/3 planned packages done; 1 of 3 sprints not yet planned"
+    planned_only = backlog()
+    planned_only["sprints"] = planned_only["sprints"][:2]
+    assert pg.summarize(planned_only).headline == "2/3 planned packages done"
 
 
 def test_waiting_only_unanswered_questions() -> None:
@@ -67,22 +145,64 @@ def test_notes_newest_first_same_day_latest_added_first() -> None:
     assert [n["text"] for n in pg.summarize(backlog()).notes] == ["third", "second", "first"]
 
 
-def test_real_backlog_summarizes() -> None:
-    p = pg.summarize(pg.load_backlog())
-    assert p.packages_total > 0 and p.sprints
+def test_parity_with_trello_board_on_every_sprint() -> None:
+    real = pg.load_backlog()
+    rows = pg.summarize(real).sprints
+    assert [r.id for r in rows] == [s["id"] for s in real["sprints"]]
+    for row, sprint in zip(rows, real["sprints"]):
+        assert (row.status, row.progress) == ts.sprint_status(sprint), sprint["id"]
+        if not row.epic:
+            assert row.progress == f"{row.done}/{row.total} done", sprint["id"]
 
 
-def test_progress_module_never_writes() -> None:
-    source = (ROOT / "dashboard" / "progress.py").read_text(encoding="utf-8")
-    assert "write_text" not in source and "open(" not in source
+def test_parity_with_trello_board_on_waiting() -> None:
+    real = pg.load_backlog()
+    expected = [e["id"] for e in pg._entries(real) if ts.open_question(e)]
+    assert [w.id for w in pg.summarize(real).waiting] == expected
 
 
-def test_app_runs_headless() -> None:
-    pytest.importorskip("streamlit")
-    pytest.importorskip("velocity_resources.ui")
+# --------------------------------------------------------------------- Streamlit config
+
+
+def test_streamlit_config_is_local_and_silent() -> None:
+    path = ROOT / ".streamlit" / "config.toml"
+    config = tomllib.loads(path.read_text(encoding="utf-8"))
+    assert config["browser"]["gatherUsageStats"] is False
+    assert config["server"]["address"] == "127.0.0.1"
+    assert config["server"]["headless"] is True
+
+
+# --------------------------------------------------------------------- headless app
+
+
+def _require(module: str):
+    """Import or fail. Only a job that sets VELOCITY_ALLOW_NO_STREAMLIT (no UI stack) may skip."""
+    try:
+        return importlib.import_module(module)
+    except ImportError:
+        if os.environ.get("VELOCITY_ALLOW_NO_STREAMLIT"):
+            pytest.skip(f"{module} not installed and VELOCITY_ALLOW_NO_STREAMLIT is set")
+        raise
+
+
+def test_app_runs_headless_read_only_and_honest(no_side_effects: None) -> None:
+    _require("streamlit")
+    _require("velocity_resources.ui")
     from streamlit.testing.v1 import AppTest
 
     at = AppTest.from_file(str(ROOT / "dashboard" / "app.py"), default_timeout=60).run()
     assert not at.exception
+    hero = next(m.value for m in at.markdown if "class='hero'" in m.value)
+    p = pg.summarize(pg.load_backlog())
+    assert p.headline in hero
+    assert f"Waiting on you: {len(p.waiting)}" in hero
+    if p.sprints_unplanned:
+        assert "sprints not yet planned" in hero
+    # No mode or broker source exists yet, so the page fails closed and claims no state.
+    assert "UNKNOWN" in hero and "not checked by this page" in hero
+    claims = hero.replace("LIVE is never the default", "")
+    for word in ("LIVE", "DEV", "PAPER", "connected", "approved"):
+        assert word not in claims, word
+
     at.radio[0].set_value("Trading").run()
     assert not at.exception

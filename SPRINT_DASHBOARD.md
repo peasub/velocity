@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Juno checked Kai's data fixes: all good, a few smaller gaps go to a new package (S05-P10). The dashboard got safer (no usage data sent, only opens on your Mac, never guesses the trading mode). Please open it once and tell us if it is a good start.
 - **2026-10-12:** The team now has its skills (each member's list is on the Dream Team card's doc), and Kai fixed the data issues Juno found (no double split adjustment, safer saving, company-based report matching). The stock download still waits for the IB Gateway login.
 - **2026-10-12:** The automatic tests on GitHub had been failing since this morning because of a setup mistake. Fixed now. Juno sent the decisions file back for more work (S04-P06), and asks you one question there.
-- **2026-10-12:** Settings design checked by Juno: the rules are right, but the settings file itself is not written yet, and a typo could drop a limit. Rowan fixes it in S04-P10. One question for you on D18.
 
 ## Waiting on you
 
@@ -15,6 +15,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 - D18 · Test-dollar cap: how much money, per trade and in total? (asked 2026-10-12)
 - S04-P06 · ADRs and authoritative AGENTS.md (asked 2026-10-12)
+- S04-P07 · Dashboard shell, started early (your Inbox idea) (asked 2026-10-12)
 - S04-P09 · Order-safety fixes from Juno's S04-P04 review (asked 2026-10-12)
 - S05-P06 · More free data sources, plugins and skills (asked 2026-10-12)
 - S08-P08 · Broad research universe: every current US common stock, rules-based (asked 2026-10-12)
@@ -23,12 +24,12 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-12 · S00-P10: Gave the hourly cloud routine the Skill tool so cloud cycles use the same skills. |
+| 🧭 Nova | Scrum master | 2026-10-12 · Cloud cycle: S05-P09 closed after Juno's review; S04-P07 fixed and waits on the operator's look; S05-P10 planned. |
 | 📅 Atlas | Project manager | 2026-10-12 · S05-P10: Planned S05-P10 from Juno's N1-N8, owner Kai. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S08-P02: Pre-registered VH-01 to VH-04 (trend, exits, entry level, market filter) with pass and kill bars, before any data. |
 | 📐 Rowan | Architect | 2026-10-12 · S05-P09: Made ADR-001 say only what exists, added conId to ADR-009, and the §46 decision fields and fsync-before-send rule to the data contract. |
-| 🔧 Kai | Senior developer | 2026-10-12 · S05-P09: Fixed review findings 1, 3, 4, 6, 7 in code with regression tests. |
+| 🔧 Kai | Senior developer | 2026-10-12 · S04-P07: Fixed Juno's dashboard findings: local-only Streamlit config, shared sprint-status rules with the board, UNKNOWN mode, real no-write tests. |
 | 🧪 Vera | Tester | 2026-10-12 · S05-P07: 3 SEC tests on recorded responses: contact header, back-off, acceptance-time known_at, restatements invisible before filing. |
 | ✅ Juno | Reviewer | 2026-10-12 · S04-P07: Reviewed the dashboard shell: pass with fixes (usage stats off and localhost only, sprint counts match the board, no fixed-text mode). |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P06: Recorded your three answers (names on comments, SEC permission, Drive installed) and the new team asks; posted the key links. |

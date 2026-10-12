@@ -1149,6 +1149,10 @@
             {
               "t": "Read-only; tested headless in CI",
               "done": true
+            },
+            {
+              "t": "Juno's review fixes: usage statistics off, local-only address, sprint counts match the board, mode shows UNKNOWN until a mode source exists",
+              "done": true
             }
           ],
           "acceptance": [
@@ -1160,6 +1164,20 @@
               "from": "Claude",
               "needs_reply": false,
               "text": "First shell is in: dashboard/app.py. To see it: in Terminal, cd ~/Documents/velocity, then .venv/bin/streamlit run dashboard/app.py. It shows build progress and what waits on you; trading parts fill in from S15."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed Juno's 7 review points: the page no longer sends usage data and only opens on this Mac, sprint counts match the board, and it never shows a mode it cannot see (UNKNOWN). 4 new tests."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": true,
+              "text": "Please try it: cd ~/Documents/velocity, git pull, then .venv/bin/streamlit run dashboard/app.py. Is this a good start? (Trading parts come in S15.)"
             }
           ]
         },
@@ -3677,6 +3695,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "The team now has its skills (each member's list is on the Dream Team card's doc), and Kai fixed the data issues Juno found (no double split adjustment, safer saving, company-based report matching). The stock download still waits for the IB Gateway login."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Juno checked Kai's data fixes: all good, a few smaller gaps go to a new package (S05-P10). The dashboard got safer (no usage data sent, only opens on your Mac, never guesses the trading mode). Please open it once and tell us if it is a good start."
     }
   ],
   "inbox_replies": [
@@ -4206,6 +4229,17 @@
         "by": "juno",
         "item": "S04-P07",
         "did": "Reviewed the dashboard shell: pass with fixes (usage stats off and localhost only, sprint counts match the board, no fixed-text mode)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S04-P07",
+        "did": "Fixed Juno's dashboard findings: local-only Streamlit config, shared sprint-status rules with the board, UNKNOWN mode, real no-write tests."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "did": "Cloud cycle: S05-P09 closed after Juno's review; S04-P07 fixed and waits on the operator's look; S05-P10 planned."
       }
     ]
   }
