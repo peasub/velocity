@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-10-12 · **Next:** S21-P02, the paper order path, after the operator OKs the S21-P01 design (`docs/design/SIMPLE_PAPER_VERSION.md`); start it in a fresh session.
+**Updated:** 2026-10-12 · **Next:** S02-P02, the PDF sample; then S00-P01, the iMac inventory. Keep every reply to the operator to short bullets.
 
 ## Working on Velocity from its own VS Code window
 
@@ -67,7 +67,7 @@
 - **Waiting on you.** These cards are at the top of "Your decisions" with the "Needs you" label:
   - D4: is a $300 paper balance OK, and should a simple end-to-end version run on paper early;
   - D14: drag the last 4 old Drive items into the archive folder, or allow Drive moves;
-  - **S21, the simple end-to-end version on paper** (operator: "yes simople versiom"). The design waits for the operator's OK on S21-P01: `docs/design/SIMPLE_PAPER_VERSION.md`.
+  - S21 (a simple trading bot) was a misunderstanding and is removed. The operator meant the connection, which is done.
   - **S00-P09 is done** (2026-10-12): the read-only check passes on the paper account (port 4002; USD 300,000 and CAD 572,236; no positions).
     - Run it with `.venv/bin/python scripts/ibkr_check.py --host 10.0.0.238`. The paper Gateway trusts this laptop.
     - The live read-only check and Velocity's own username moved to S13.

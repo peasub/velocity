@@ -1,9 +1,9 @@
 {
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
-  "current_sprint": "S00 - Environment discovery & project setup; S21 - Simple end-to-end version on paper",
-  "current_package": "VEL-S21-P01 - design of the simple paper version, waiting for the operator's OK. VEL-S02-P06: 4 Drive items wait for the operator",
-  "next_package": "VEL-S21-P02 paper order path (after the OK); VEL-S21-P03 daily prices and the rule",
+  "current_sprint": "S00 - Environment discovery & project setup",
+  "current_package": "Paper connection done (S00-P09). VEL-S02-P06: 4 Drive items wait for the operator",
+  "next_package": "VEL-S02-P02 PDF sample; VEL-S00-P01 iMac inventory",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": null,
   "last_completed_package": "VEL-S00-P09 - Connect the IBKR account: paper connection check passed 2026-10-12",
@@ -11,11 +11,10 @@
   "tests_status": "PASS locally 2026-10-12: resources 286, planning, hooks and ibkr_check 44",
   "known_blockers": [],
   "decisions_due_soon": [
-    "S21-P01: OK the simple paper design",
     "D14: last 4 Drive moves",
-    "Before S16: how the $300 test buys picks over $150 a share (fractional shares, cheaper picks, or a bigger budget)"
+    "Before S16: $150 positions cannot buy most SI2601 picks (over $150 a share)"
   ],
-  "next_action": "Brief the operator. If the S21-P01 design is OK'd, start S21-P02 (paper order path) in a fresh session; the operator unticks Read-Only API on the PAPER Gateway only when the order test is ready. The check: .venv/bin/python scripts/ibkr_check.py --host 10.0.0.238 (paper).",
+  "next_action": "Short brief (bullets only). Then S02-P02 PDF sample. Paper check: .venv/bin/python scripts/ibkr_check.py --host 10.0.0.238",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by GitHub Actions on every push; secrets set 2026-10-10)",
   "updated_at": "2026-10-12"

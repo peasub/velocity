@@ -5,16 +5,15 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Removed the simple-bot plan (S21): you meant the connection, which is done. Back to the main plan.
 - **2026-10-12:** Paper is connected and checked: port 4002, USD 300,000 and CAD 572,236 in the paper account, no positions. S00-P09 is done (the live check moves to S13). Your yes to a simple version is now sprint S21. Its one-page design is on card S21-P01 for your OK: SI2601's 2 top US picks each week, bought at the open with a stop resting at IBKR, sold after 10 trading days, small risk limits, and a daily report. One finding: the real $300 test cannot buy most SI2601 picks with $150 positions, so that needs a decision before the real test.
 - **2026-10-12:** Connected to IBKR. With your iMac's address, the read-only check passed on the paper account: 1 paper account, 1,000,000 CAD, no positions, and a delayed SPY price; no orders were possible. Two small fixes for you on card S00-P09: move the paper Gateway to port 4002 (keep 4001 for live), and convert some paper CAD to USD for US stocks. Next for IBKR: the live read-only check, run on the iMac.
-- **2026-10-12:** Your paper Gateway runs on the iMac, which only lets programs on the iMac connect, so this laptop session could not reach it. Fastest fix for paper: let the Gateway trust this laptop (10.0.0.147) and tell me the iMac's IP; steps are on S00-P09 and your Inbox card. Recorded: every score is now out of 10 (D14), and $300,000 of paper money (D4); Velocity's own limits still set trade sizes.
 
 ## Waiting on you
 
 Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
 
 - D14 · Answer the SI2601 scoring questions (asked 2026-10-12)
-- S21-P01 · Plain-English design of the simple paper version (for your OK) (asked 2026-10-12)
 
 ## Current sprint: S00 Environment discovery & project setup
 2026-10-12 → 2026-10-18 · IN PROGRESS · 4/9 done
@@ -31,17 +30,6 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S00-P08 Initialize Scrum files and the Trello board | DONE | AI dev + Operator |
 | S00-P09 Connect the IBKR account (read-only API) | DONE | Operator + AI dev |
 
-## Current sprint: S21 Simple end-to-end version on paper
-2026-10-12 → 2026-11-08 · IN PROGRESS · 0/5 done
-
-| Package | Status | Owner |
-|---|---|---|
-| S21-P01 Plain-English design of the simple paper version (for your OK) | REVIEW | AI dev + operator review |
-| S21-P02 Paper order path with safety checks | NOT STARTED | AI dev |
-| S21-P03 Daily prices and the simple rule | NOT STARTED | AI dev |
-| S21-P04 Limits, halts, records and the daily match with IBKR | NOT STARTED | AI dev |
-| S21-P05 Daily run on the iMac and the 'Paper run' card | NOT STARTED | AI dev |
-
 ## Open decisions (soonest first)
 
 | ID | Decision | Decide by | Blocks |
@@ -52,7 +40,6 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
 | S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 4/9 done |
-| S21 Simple end-to-end version on paper | 2026-10-12 → 2026-11-08 | 1 Foundation | IN PROGRESS | 0/5 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | IN PROGRESS | 1/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | IN PROGRESS | 0/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | NOT STARTED | 0/3 done |

@@ -4,8 +4,7 @@
   "updated": "2026-10-12",
   "kickoff": "2026-10-12",
   "current_sprints": [
-    "S00",
-    "S21"
+    "S00"
   ],
   "repo": "https://github.com/peasub/velocity",
   "stages": {
@@ -311,134 +310,6 @@
               "from": "Claude",
               "text": "Confirmed: the paper Gateway is on port 4002, and the paper account holds USD 300,000 (settles Oct 14) next to CAD 572,236. The full read-only check passes. This card is done; the live read-only check and Velocity's own IBKR username move to sprint S13, when the live connection is built."
             }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "S21",
-      "name": "Simple end-to-end version on paper",
-      "stage": "1",
-      "start": "2026-10-12",
-      "end": "2026-11-08",
-      "detail": "package",
-      "packages": [
-        {
-          "id": "S21-P01",
-          "title": "Plain-English design of the simple paper version (for your OK)",
-          "status": "REVIEW",
-          "owner": "AI dev + operator review",
-          "estimate": "1 session",
-          "goal": "One page the operator can approve: the rule, sizes, limits, daily routine, safety, and what paper does not prove.",
-          "tasks": [
-            {
-              "t": "Write docs/design/SIMPLE_PAPER_VERSION.md",
-              "done": true
-            },
-            "Operator OK, or the changes the operator asks for"
-          ],
-          "acceptance": [
-            "The operator approves the design in writing"
-          ],
-          "notes": [
-            {
-              "date": "2026-10-12",
-              "from": "You",
-              "text": "yes simople versiom"
-            },
-            {
-              "date": "2026-10-12",
-              "from": "Claude",
-              "needs_reply": true,
-              "text": "Design ready: docs/design/SIMPLE_PAPER_VERSION.md. In short: after each SI2601 weekly run, buy its 2 top-scored US picks at the next open, with a protective stop resting at IBKR (2x the 20-day average range) and a sale 10 trading days later; on paper with at most 0.5% of the $300,000 at risk per trade, at most 2 positions, and halts at a 1% day loss or 5% in total; a short daily report on a 'Paper run' card. It proves the plumbing, not profit. Found while designing: with $150 positions the real $300 test cannot buy most SI2601 picks (LHX $236, ETN $436); the options are fractional shares (the paper version tests them), only cheaper picks, or a bigger test budget, your call before the real test. Reply OK to build, or say what to change."
-            }
-          ]
-        },
-        {
-          "id": "S21-P02",
-          "title": "Paper order path with safety checks",
-          "status": "NOT STARTED",
-          "owner": "AI dev",
-          "estimate": "1-2 sessions",
-          "goal": "Place, track and cancel orders on the paper account only, with stops resting at IBKR.",
-          "depends": [
-            "S21-P01",
-            "S00-P09"
-          ],
-          "tasks": [
-            "Paper-only guard: account must be DU... and mode PAPER before every order",
-            "Order IDs that are never reused (restart-safe)",
-            "Entry, time exit and a resting protective stop",
-            "Tests against a fake broker",
-            "One test order placed and cancelled on paper; a fractional-share test",
-            "Operator: untick Read-Only API on the paper Gateway only"
-          ],
-          "acceptance": [
-            "Tests pass",
-            "A test order is placed and cancelled on paper with no leftovers"
-          ]
-        },
-        {
-          "id": "S21-P03",
-          "title": "Daily prices and the simple rule",
-          "status": "NOT STARTED",
-          "owner": "AI dev",
-          "estimate": "1 session",
-          "depends": [
-            "S21-P01"
-          ],
-          "goal": "Turn SI2601's weekly US picks and free daily prices into the day's orders.",
-          "tasks": [
-            "Read the newest SI2601 weekly picks (US-listed only)",
-            "Free daily prices and the 20-day average range",
-            "The rule: 2 top-scored new picks, buy at next open, stop at 2x average range, sell after 10 trading days",
-            "Same inputs always give the same orders (tests)"
-          ],
-          "acceptance": [
-            "Replaying a past week gives the same orders every time"
-          ]
-        },
-        {
-          "id": "S21-P04",
-          "title": "Limits, halts, records and the daily match with IBKR",
-          "status": "NOT STARTED",
-          "owner": "AI dev",
-          "estimate": "1-2 sessions",
-          "depends": [
-            "S21-P02",
-            "S21-P03"
-          ],
-          "goal": "Every order inside the limits, every action recorded, and Velocity's records matching IBKR every day.",
-          "tasks": [
-            "Size: 0.5% risk per trade, 10% cap, at most 2 positions",
-            "Halts at a 1% day loss or 5% in total",
-            "Decision records with the reason for every order, kept on the iMac",
-            "Daily match with IBKR: positions, orders, cash; any mismatch stops new orders"
-          ],
-          "acceptance": [
-            "Tests cover every limit and halt",
-            "Zero unexplained mismatches in a dry day on paper"
-          ]
-        },
-        {
-          "id": "S21-P05",
-          "title": "Daily run on the iMac and the 'Paper run' card",
-          "status": "NOT STARTED",
-          "owner": "AI dev",
-          "estimate": "1 session + 10 trading days",
-          "depends": [
-            "S21-P04"
-          ],
-          "goal": "Velocity runs by itself every trading day and reports in plain English.",
-          "tasks": [
-            "Daily schedule on the iMac (after the close; orders before the open)",
-            "Short daily report on a 'Paper run' card",
-            "A one-page runbook for the operator",
-            "Run 10 trading days and review"
-          ],
-          "acceptance": [
-            "10 trading days run with a report each day",
-            "No duplicate orders, no unexplained mismatches"
           ]
         }
       ]
@@ -1737,7 +1608,7 @@
       "status": "DONE",
       "blocks": "S13",
       "detail": "A separate username stops your own logins from disconnecting the bot.",
-      "answer": "\"i think we get started on paper and than move to real money once everything is running smoothly\" (operator, Trello comment, 2026-10-12); replaces \"no paper account we go live from begining\" (2026-10-11); paper balance: \"lets use $300,000 on theh paper money\" (operator, 2026-10-12); early simple version on paper: \"yes simople versiom\" (operator, 2026-10-12)",
+      "answer": "\"i think we get started on paper and than move to real money once everything is running smoothly\" (operator, Trello comment, 2026-10-12); replaces \"no paper account we go live from begining\" (2026-10-11); paper balance: \"lets use $300,000 on theh paper money\" (operator, 2026-10-12); \"simple i meant the connection\" (operator, 2026-10-12): the paper connection, now done",
       "notes": [
         {
           "date": "2026-10-11",
@@ -1781,6 +1652,17 @@
           "from": "Claude",
           "text": "Planned as sprint S21, the simple version on paper. Its one-page design is on card S21-P01, waiting for your OK.",
           "needs_reply": false
+        },
+        {
+          "date": "2026-10-12",
+          "from": "You",
+          "text": "simple version i didnt say to operate an idiot trading bot. simple i meant the connection."
+        },
+        {
+          "date": "2026-10-12",
+          "from": "Claude",
+          "needs_reply": false,
+          "text": "Understood. The simple-bot plan (S21) is removed. The paper connection is done and working."
         }
       ]
     },
@@ -2276,6 +2158,10 @@
     {
       "date": "2026-10-12",
       "text": "Paper is connected and checked: port 4002, USD 300,000 and CAD 572,236 in the paper account, no positions. S00-P09 is done (the live check moves to S13). Your yes to a simple version is now sprint S21. Its one-page design is on card S21-P01 for your OK: SI2601's 2 top US picks each week, bought at the open with a stop resting at IBKR, sold after 10 trading days, small risk limits, and a daily report. One finding: the real $300 test cannot buy most SI2601 picks with $150 positions, so that needs a decision before the real test."
+    },
+    {
+      "date": "2026-10-12",
+      "text": "Removed the simple-bot plan (S21): you meant the connection, which is done. Back to the main plan."
     }
   ],
   "inbox_replies": [
