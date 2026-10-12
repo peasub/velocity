@@ -36,3 +36,7 @@ def test_the_same_version_cannot_be_written_twice_and_precision_is_guarded() -> 
         store.add([bar("999.00", FIRST)])
     with pytest.raises(ValueError):
         store.add([bar("236.6000001", FIX)])
+
+
+def test_an_empty_batch_stores_nothing() -> None:
+    assert BarStore().add([]) == 0

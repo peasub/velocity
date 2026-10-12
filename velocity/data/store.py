@@ -34,6 +34,8 @@ class BarStore:
         """Appends bars; a row with the same security, session and known_at is rejected, never overwritten."""
         rows = [(b.security_id, b.symbol, b.session, b.open, b.high, b.low, b.close, b.volume, b.source,
                  b.known_at.astimezone(dt.timezone.utc), b.quality) for b in bars]
+        if not rows:
+            return 0
         for row in rows:
             if any(Decimal(price).as_tuple().exponent < -6 for price in row[3:7]):
                 raise ValueError("more than 6 decimal places would be rounded by DECIMAL(18,6)")

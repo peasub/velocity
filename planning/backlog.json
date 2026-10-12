@@ -1031,18 +1031,35 @@
         {
           "id": "S05-P01",
           "title": "Load free research history",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "AI dev + Operator",
           "estimate": "1 session",
           "depends": [],
           "goal": "Free public daily history for US stocks (operator: no paid data, D6), with its survivorship bias measured and stated.",
           "tasks": [
-            "Compare free sources (e.g. Stooq, Alpaca free tier, SEC EDGAR for fundamentals): coverage, delisted names, terms of use",
-            "Loader with checksums",
-            "Coverage and survivorship-bias report"
+            {
+              "t": "Compare free sources (e.g. Stooq, Alpaca free tier, SEC EDGAR for fundamentals): coverage, delisted names, terms of use",
+              "done": true
+            },
+            {
+              "t": "Loader with checksums",
+              "done": true
+            },
+            {
+              "t": "Coverage and survivorship-bias report",
+              "done": true
+            }
           ],
           "acceptance": [
             "Data loads; the bias report is reviewed with the operator"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "needs_reply": true,
+              "text": "Free price history works: IBKR's own data, 20 years for 23 US names, no subscription. Catch: it has no delisted stocks, so backtests look better than reality; every result will say so. Reply OK, or say if you want to pay for survivorship-free data."
+            }
           ]
         },
         {
@@ -2491,6 +2508,10 @@
     {
       "date": "2026-10-12",
       "text": "Checked 27 SI2601 names on IBKR (read-only): 23 are US-tradable; GREY, METX, RKV (Canada) and OBI (London) are not (D1). Shared tickers like TLX are matched to the right company."
+    },
+    {
+      "date": "2026-10-12",
+      "text": "Free 20-year price history loaded from IBKR for 23 US names. One question on card S05-P01 (OK the survivorship caveat)."
     }
   ],
   "inbox_replies": [

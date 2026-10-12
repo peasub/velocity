@@ -1,0 +1,60 @@
+import datetime as dt
+from decimal import Decimal
+from types import SimpleNamespace
+
+from velocity.data.sources.ibkr_history import Pacer, checksum, fetch, to_bars
+
+UTC = dt.timezone.utc
+D = dt.date
+
+
+class Closes:
+    def close_utc(self, session: dt.date) -> dt.datetime:
+        return dt.datetime.combine(session, dt.time(20, 0), tzinfo=UTC)
+
+
+def raw(day, close=236.97):
+    return SimpleNamespace(date=day, open=235.37, high=238.0, low=234.1, close=close, volume=1234567.0)
+
+
+def test_floats_become_exact_decimals_and_a_partial_session_is_dropped() -> None:
+    fetched = dt.datetime(2026, 10, 9, 19, 0, tzinfo=UTC)  # before Friday's close
+    bars = to_bars([raw(D(2026, 10, 8), 213.0388), raw(D(2026, 10, 9))], "NYSE:LHX", "LHX", fetched, Closes())
+    assert [b.session for b in bars] == [D(2026, 10, 8)]
+    assert bars[0].close == Decimal("213.0388") and bars[0].volume == 1234567 and bars[0].known_at == fetched
+
+
+def test_checksum_is_stable_and_changes_with_the_data() -> None:
+    fetched = dt.datetime(2026, 10, 10, tzinfo=UTC)
+    a = to_bars([raw(D(2026, 10, 9))], "NYSE:LHX", "LHX", fetched, Closes())
+    b = to_bars([raw(D(2026, 10, 9))], "NYSE:LHX", "LHX", fetched, Closes())
+    c = to_bars([raw(D(2026, 10, 9), 237.0)], "NYSE:LHX", "LHX", fetched, Closes())
+    assert checksum(a) == checksum(b) != checksum(c)
+
+
+def test_pacer_waits_when_the_window_is_full() -> None:
+    now = [0.0]
+    slept: list[float] = []
+    pacer = Pacer(max_requests=2, window_s=10, clock=lambda: now[0], sleep=lambda s: (slept.append(s), now.__setitem__(0, now[0] + s)))
+    pacer.wait(); pacer.wait()
+    assert slept == []
+    pacer.wait()
+    assert slept and slept[0] > 9
+
+
+def test_fetch_records_a_checksummed_batch_with_one_read_only_call() -> None:
+    calls = []
+
+    class FakeIB:
+        def reqHistoricalData(self, contract, **kw):
+            calls.append(kw)
+            return [raw(D(2026, 10, 8)), raw(D(2026, 10, 9))]
+
+        def placeOrder(self, *a):
+            raise AssertionError("never")
+
+    contract = SimpleNamespace(symbol="LHX")
+    batch = fetch(FakeIB(), contract, "NYSE:LHX", 20, Closes(), Pacer(clock=lambda: 0.0, sleep=lambda s: None),
+                  now=lambda: dt.datetime(2026, 10, 12, 4, tzinfo=UTC))
+    assert len(batch.bars) == 2 and batch.sha256 == checksum(list(batch.bars)) and calls[0]["whatToShow"] == "TRADES"
+    assert calls[0]["durationStr"] == "20 Y" and calls[0]["useRTH"] is True

@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Load free daily history from IBKR into Velocity's point-in-time bar store (S05-P01). Read-only, paper-only.
+
+    .venv/bin/python scripts/load_history.py --host 10.0.0.238 --universe docs/research/UNIVERSE_CHECK_2026-10-12.csv \
+        --years 20 --db ~/velocity-data/bars.duckdb --report coverage.csv
+
+Takes the US-tradable rows of a universe check, pulls TRADES daily bars per IBKR conId (paced under IBKR's
+limit), runs the quality gates, appends to the DuckDB store (outside the repo: data never goes to git),
+and writes a coverage report. It never places orders.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as dt
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from velocity.data.calendar import MarketCalendar  # noqa: E402
+from velocity.data.quality import check_bars, mark  # noqa: E402
+from velocity.data.sources.ibkr_history import Pacer, fetch  # noqa: E402
+from velocity.data.store import BarStore  # noqa: E402
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=4002)
+    ap.add_argument("--universe", type=Path, required=True)
+    ap.add_argument("--years", type=int, default=20)
+    ap.add_argument("--db", type=Path, default=Path.home() / "velocity-data" / "bars.duckdb")
+    ap.add_argument("--report", type=Path)
+    args = ap.parse_args(argv)
+    if ROOT in args.db.resolve().parents:
+        print("FAIL  the store must live outside the repo (data never goes to git)")
+        return 2
+    from ib_async import IB, Contract
+    import ibkr_check
+    rows = [r for r in csv.DictReader(args.universe.open()) if r["status"] == "US"]
+    args.db.parent.mkdir(parents=True, exist_ok=True)
+    store, cal, pacer = BarStore(str(args.db)), MarketCalendar("XNYS"), Pacer()
+    ib = IB()
+    ib.RequestTimeout = 120
+    ib.connect(args.host, args.port, clientId=25, readonly=True, timeout=10)
+    report = []
+    try:
+        if {ibkr_check.account_kind(a) for a in ib.managedAccounts()} != {"paper"}:
+            print("FAIL  not a paper account: stopping")
+            return 2
+        expected_last = cal.last_closed_session(dt.datetime.now(dt.timezone.utc))
+        for r in rows:
+            contract = Contract(conId=int(r["con_id"]), exchange="SMART")
+            ib.qualifyContracts(contract)
+            batch = fetch(ib, contract, r["security_id"], args.years, cal, pacer)
+            if not batch.bars:  # IBKR sometimes times out on the first request for a contract: retry once
+                batch = fetch(ib, contract, r["security_id"], args.years, cal, pacer)
+            issues = check_bars(batch.bars, cal, expected_last)
+            stored = store.add(mark(batch.bars, issues))
+            gates: dict[str, int] = {}
+            for i in issues:
+                gates[i.gate] = gates.get(i.gate, 0) + 1
+            first = batch.bars[0].session if batch.bars else None
+            report.append({"security_id": r["security_id"], "bars": stored, "first": first, "last": batch.bars[-1].session if batch.bars else None,
+                           "issues": ";".join(f"{k}={v}" for k, v in sorted(gates.items())) or "none", "sha256": batch.sha256[:16]})
+            print(f"{r['security_id']:14} {stored:5} bars  {first} -> {report[-1]['last']}  {report[-1]['issues']}")
+    finally:
+        ib.disconnect()
+        store.close()
+    if args.report and report:
+        with args.report.open("w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(report[0]))
+            w.writeheader()
+            w.writerows(report)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

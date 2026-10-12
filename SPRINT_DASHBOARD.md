@@ -5,9 +5,15 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Free 20-year price history loaded from IBKR for 23 US names. One question on card S05-P01 (OK the survivorship caveat).
 - **2026-10-12:** Checked 27 SI2601 names on IBKR (read-only): 23 are US-tradable; GREY, METX, RKV (Canada) and OBI (London) are not (D1). Shared tickers like TLX are matched to the right company.
 - **2026-10-12:** Data layer started (S05): US market calendar, daily bars with quality checks, split and dividend adjustment, and a store that never shows future data. 12 new tests.
-- **2026-10-12:** S00 discovery and S01 (old-bot audit and lessons) done on the laptop; the cloud agent handles cloud-friendly sprints.
+
+## Waiting on you
+
+Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
+
+- S05-P01 · Load free research history (asked 2026-10-12)
 
 ## Current sprint: S00 Environment discovery & project setup
 2026-10-12 → 2026-10-18 · IN PROGRESS · 7/9 done
