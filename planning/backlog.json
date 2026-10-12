@@ -217,6 +217,10 @@
             {
               "t": "Cards that need the operator's answer wait at the top of 'Your decisions' (needs_reply)",
               "done": true
+            },
+            {
+              "t": "Scheduled cloud agent works the backlog every 3 hours; hourly board report for it (planning/BOARD_REPORT.md)",
+              "done": true
             }
           ],
           "acceptance": [
@@ -238,6 +242,11 @@
               "date": "2026-10-11",
               "from": "Claude",
               "text": "Done, as you asked in chat. The board did update at 16:40, but your framework list was on card D14, which sat in Done, so it was easy to miss. Two changes: (1) every session now checks the Trello connection at the start, and before it ends it waits for the board update and checks that the board matches the plan; (2) when I need your answer, the card moves to the top of Your decisions with the Needs you label until your answer is recorded, even if it was in Done. D13 and D14 are there now. This follows the Kanban practice of writing the board's rules down and keeping Done for finished work."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "we need to setup and schedule agent to keep wroking on the project sprints we have alot of backlog do not stop continue workong if the limit is reached setup and agent to reactivate and keep working"
             }
           ]
         },
@@ -2325,6 +2334,10 @@
     {
       "date": "2026-10-12",
       "text": "S04: architecture and decisions drafted (docs/ARCHITECTURE.md, docs/DECISIONS.md). No action needed from you."
+    },
+    {
+      "date": "2026-10-12",
+      "text": "A cloud agent now works the backlog every 3 hours (Opus 5.5) and picks up again after limits reset. It reads your board comments from an hourly report and puts any question for you at the top of Your decisions."
     }
   ],
   "inbox_replies": [

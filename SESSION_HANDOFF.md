@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-10-12 · **Next:** S03-P01, the requirements for the trading system; S00-P01, the iMac inventory. Keep every reply to the operator to short bullets.
+**Updated:** 2026-10-12 · **Next:** the cloud agent (every 3h) continues with S04-P02 schemas, then S05. The operator OKs S03-P01. Keep replies to short bullets.
 
 ## Working on Velocity from its own VS Code window
 
@@ -41,15 +41,12 @@
     - a planned loss of at most $5 per trade;
     - halt and a Telegram message at $50 total or $15 in one day.
 - **In progress:**
-  - S00-P09, connect IBKR read-only. The operator follows `docs/setup/IBKR_CONNECTION.md`; then a session runs the read-only test on the machine that runs IB Gateway, which accepts localhost only.
-  - S02-P06, framework cleanup. The operator said "go" on D14.
-    - Moved: 6 of the 10 Drive items, into `ARCHIVE - old framework versions`, and all 16 laptop copies, into `~/Desktop/Files/ARCHIVE_old_frameworks/`.
-    - Not moved: 4 Drive items. Claude Code's permission check blocked those moves, so they wait for the operator: drag them in, or allow `mcp__claude_ai_Google_Drive__update_file`.
-    - The D14 questions are answered in `docs/research/SI2601_ARCHIVE_AUDIT.md`.
-  - S02-P01 and S02-P03, the SI2601 archive audit, are started in `docs/research/SI2601_ARCHIVE_AUDIT.md`.
-  - S02-P04, the point-in-time timeline of the 7 weekly runs, is done; see §3.1 of the same file.
-    - Still open: the earliest unedited run, which needs Sheets version history; the Drive connector cannot read it.
-    - Main findings: the Sep 6 break was an engine change (v2.1 → v2.3); the top 10 has been unchanged since Sep 13; SI2601's own numbers show no edge yet.
+  - **A scheduled cloud agent** works the backlog every 3 hours: routine `trig_01C2P462T36xHb5abH2JHpmn`, Opus 5.5.
+    - It reads `planning/BOARD_REPORT.md`, which the GitHub Action `board-report.yml` refreshes hourly.
+    - Each run commits and pushes.
+  - S03 (requirements) is in REVIEW and needs the operator's OK on S03-P01.
+  - S04 (architecture) is drafted: `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`. S04-P02's schemas are still open.
+  - The paper IBKR connection works: `scripts/ibkr_check.py --host 10.0.0.238`.
 - **Done today:**
   - S00-P04: Drive sources are listed in `PROJECT_MAP.md`.
   - S01-P05, a systematic review of GitHub repositories and the old bot's RAP folder (`docs/research/GITHUB_AND_RAP_REVIEW.md`):

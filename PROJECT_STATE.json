@@ -2,8 +2,8 @@
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S00 - Environment discovery & project setup",
-  "current_package": "Paper connection done (S00-P09); S02-P06 done",
-  "next_package": "VEL-S03-P01 requirements (trade function); VEL-S00-P01 iMac inventory",
+  "current_package": "S03 in REVIEW (operator OK on S03-P01); S04 drafted, S04-P02 schemas open; cloud agent every 3h",
+  "next_package": "VEL-S04-P02 schemas; then S05 data foundation (cloud agent)",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S02 - SI2601 research archive audit (2026-10-12)",
   "last_completed_package": "VEL-S00-P09 - Connect the IBKR account: paper connection check passed 2026-10-12",
@@ -13,7 +13,7 @@
   "decisions_due_soon": [
     "None now"
   ],
-  "next_action": "Short bullet brief. Then S03-P01: docs/VELOCITY_REQUIREMENTS.md (the trading system).",
+  "next_action": "Cloud agent: pick the next package per its prompt. Local sessions: short bullet brief; check routine runs with RemoteTrigger list_runs.",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by GitHub Actions on every push; secrets set 2026-10-10)",
   "updated_at": "2026-10-12"

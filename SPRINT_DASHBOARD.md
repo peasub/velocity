@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** A cloud agent now works the backlog every 3 hours (Opus 5.5) and picks up again after limits reset. It reads your board comments from an hourly report and puts any question for you at the top of Your decisions.
 - **2026-10-12:** S04: architecture and decisions drafted (docs/ARCHITECTURE.md, docs/DECISIONS.md). No action needed from you.
 - **2026-10-12:** S03: requirements written (docs/VELOCITY_REQUIREMENTS.md). One OK needed on card S03-P01. Next: S04 architecture.
-- **2026-10-12:** Sprint S02 (the SI2601 archive audit) is done. Findings are in docs/research/SI2601_ARCHIVE_AUDIT.md. Next: S03, the requirements for the trading system.
 
 ## Waiting on you
 
