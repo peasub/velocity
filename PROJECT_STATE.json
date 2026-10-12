@@ -2,7 +2,7 @@
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S04 - Architecture (P01-P06 reviewed; P06 reopened; P07 fixed, waits on the operator's look; fixes in S04-P08 to P10); S05-P09 and S05-P10 done, S05-P11 small leftovers; S08/S09 building",
-  "current_package": "S04-P10 and S05-P09 in review; S08-P08 waiting on the IB Gateway login; S04-P08 next for the cloud team",
+  "current_package": "S05-P11, S04-P10 and S05-P09 in review; S04-P08 for the next cloud cycle; S08-P08 waiting on the IB Gateway login",
   "next_package": "S06 SI2601 contract and archive (team); S13 IBKR items in local sessions",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
