@@ -698,3 +698,10 @@ def test_team_entries_are_validated(backlog: dict[str, Any]) -> None:
     assert "unknown item 'S99-P99'" in errors
     assert "session note of 2026-10-12: by must be a team member id" in errors
     assert "S06-P01: by must be a team member id, and only on Claude's notes" in errors
+
+
+def test_key_like_strings_in_comments_are_hidden_from_the_report() -> None:
+    text = ts.mask_keys("Done alpha vantage ABCD1234EFGH5678 tiingo 0123456789abcdef0123456789abcdef01234567 ok")
+    assert "ABCD1234EFGH5678" not in text and "0123456789abcdef" not in text
+    assert text.count("[key hidden]") == 2 and text.startswith("Done alpha vantage")
+    assert ts.mask_keys("S05-P06 runs on 2026-10-12 with LHX and NVDA") == "S05-P06 runs on 2026-10-12 with LHX and NVDA"

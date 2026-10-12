@@ -994,6 +994,15 @@ def sync(board: Board, desired: Desired, w: Writer, client: TrelloClient | None 
 # --------------------------------------------------------------------------- report
 
 
+KEY_LIKE = re.compile(r"\b(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{14,}\b")
+
+
+def mask_keys(text: str) -> str:
+    """Hide anything shaped like an API key or token (14+ letters and digits, mixed) before a comment is printed or
+    committed (planning/BOARD_REPORT.md). The operator once pasted keys in a comment (2026-10-12)."""
+    return KEY_LIKE.sub("[key hidden]", text)
+
+
 def report(board: Board, desired: Desired, since: str | None = None) -> str:
     """Read-only summary for an AI session: what the operator added or changed on the board."""
     list_names = {lst["id"]: name for name, lst in board.lists.items()}
@@ -1034,7 +1043,7 @@ def report(board: Board, desired: Desired, since: str | None = None) -> str:
     for action in comments:
         data = action.get("data", {})
         who = (action.get("memberCreator") or {}).get("fullName", "someone")
-        text = " ".join(str(data.get("text", "")).split())[:500]
+        text = mask_keys(" ".join(str(data.get("text", "")).split()))[:500]
         lines.append(f"- {action.get('date', '')} {who} on '{data.get('card', {}).get('name', '?')}': {text}")
     if not comments:
         lines.append("- none")
