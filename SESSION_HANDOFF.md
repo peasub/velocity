@@ -88,6 +88,7 @@
     - S04-P07 "yes its all good for now. its sufficient enough": DONE.
   - D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 - **Also done (2026-10-12, later):**
+  - **S12-P08 (Finch, local):** read-only scout of V1's safety code (`docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md`). Nothing extracted: everything is coupled to V1's `BotState`, `CFG` and KuCoin, and Velocity's ADR-016 and ARCHITECTURE §5 already cover it. Six lessons; three new ones added to S12-P05 (net-of-fees halts; unknown P&L blocks entries; exchange-session day, no in-day recovery). S06-P08's review moved to the cloud. In REVIEW.
   - **S06-P08 (Ellis, local):** the 11 active BOT DATA runs checked against SEC filings, point in time (`velocity/research/report_check.py`, `scripts/check_report_numbers.py`, note `docs/research/REPORT_NUMBERS_CHECK_2026-10-12.md`). Same-date figures agree within 1%. Four flags (ABUS shares, ARRY cash, CODX shares, UMAC cash) are each explained in the report's own text (tender, AWM acquisition, newer proxy, investments). METX and RKV are not SEC filers; TLX is IFRS. Two hypotheses proposed to Quinn (financing overhang; report freshness). S00-P12's review moved to the cloud, so it is independent of the builder. In REVIEW.
   - **S00-P12 (local; Atlas, Ari):** the operator's "Pouria Notes" card ("Develop a Agent Resource department …") is built. The team is 15 members in 7 departments (`docs/TEAM.md`). New members:
     - 👔 Orion (CEO): weekly review, retro, top 3 priorities;
