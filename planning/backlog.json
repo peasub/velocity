@@ -925,7 +925,7 @@
         {
           "id": "S04-P03",
           "title": "Interfaces",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Juno (reviewer)",
           "estimate": "1 session",
           "goal": "ResearchProvider, Broker, Orchestrator, RiskManager, DecisionLedger as typed interfaces.",
@@ -940,7 +940,16 @@
             }
           ],
           "acceptance": [
-            "Interfaces documented"
+            "Interfaces documented (docs/ARCHITECTURE.md §4); reviewed in docs/reviews/S04-P03_REVIEW_2026-10-12.md"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed: pass with fixes. Built interfaces match the code. Missing: Orchestrator and value types, safe retry after a lost order reply, risk seeing working orders. Design fixes go to S04-P08; a time-zone leak (reproduced) goes to S05-P09."
+            }
           ]
         },
         {
@@ -1074,10 +1083,18 @@
             {
               "t": "Give each unowned requirement (DE-1, DE-3, DE-5, SC-1, SC-3 to SC-6, SC-8, SC-9) a module",
               "done": false
+            },
+            {
+              "t": "From S04-P03 review: Orchestrator interface and value types (Proposal, verdicts, intent, BrokerRef, account snapshot, order/execution records)",
+              "done": false
+            },
+            {
+              "t": "From S04-P03 review: place() result for sent-but-unacknowledged, unique orderRef; risk sees working orders; executions history via Flex; contract (conId) lookup for the US-only check; decision code gets MarketView, not raw as_of",
+              "done": false
             }
           ],
           "acceptance": [
-            "Findings 1-6 of docs/reviews/S04-P01_REVIEW_2026-10-12.md closed, checked by Juno"
+            "Findings 1-6 of the S04-P01 review and 1-5, 7-8 of the S04-P03 review closed, checked by Juno"
           ]
         },
         {
@@ -1357,6 +1374,10 @@
             },
             {
               "t": "Rowan: ADR-001 says only what exists (Parquet, backups, arrivals.json); ledger fields per master prompt §46, fsync before send",
+              "done": false
+            },
+            {
+              "t": "From S04-P03 review: reject timezone-naive times in BarStore.bars and MarketView(vintage=...), with a test under TZ=America/Toronto",
               "done": false
             }
           ],
@@ -3275,6 +3296,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Data design checked by Juno: sound overall, and it caught a hidden bug (stock splits would be counted twice). It is not in use yet; Kai fixes it in new card S05-P09."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Three architecture reviews done today (P01-P03): the design is sound, and Juno found two hidden bugs before any trading code exists. Fix cards: S04-P08 (Rowan) and S05-P09 (Kai)."
     }
   ],
   "inbox_replies": [
@@ -3666,6 +3692,18 @@
         "by": "nova",
         "item": "S04-P02",
         "did": "Closed the review and opened S05-P09 for Kai."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "juno",
+        "item": "S04-P03",
+        "did": "Reviewed interfaces: pass with fixes; reproduced a time-zone look-ahead leak; 4 doc fixes; findings routed to S04-P08 and S05-P09."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S04-P03",
+        "did": "Closed the review; routed design fixes to Rowan (S04-P08) and the time-zone fix to Kai (S05-P09)."
       }
     ]
   }

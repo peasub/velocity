@@ -1,6 +1,6 @@
 # Velocity architecture (S04)
 
-**Status:** draft 2026-10-12. Reviewed 2026-10-12 (S04-P01, PASS WITH FIXES): `docs/reviews/S04-P01_REVIEW_2026-10-12.md`.
+**Status:** draft 2026-10-12. Reviewed 2026-10-12 (S04-P01, PASS WITH FIXES): `docs/reviews/S04-P01_REVIEW_2026-10-12.md`; §4 reviewed 2026-10-12 (S04-P03, PASS WITH FIXES): `docs/reviews/S04-P03_REVIEW_2026-10-12.md`.
 
 **Requirements IDs** (SC-, RI-, OR-, RK-, EX-, DE-) refer to `docs/VELOCITY_REQUIREMENTS.md`. Choices with lasting effect are recorded as ADRs in `docs/DECISIONS.md`.
 
@@ -53,11 +53,11 @@ Any failed step (stale data, a reconciliation mismatch, a halt, the Gateway down
 
 ## 4. Interfaces (S04-P03)
 
-Python `Protocol`s. Money is `Decimal`, and every time is a UTC `datetime` (ADR-007, ADR-008).
+Python `Protocol`s. Money is `Decimal`; every instant is a timezone-aware UTC `datetime`, and trading sessions are exchange-calendar `date`s (ADR-007, ADR-008).
 
 - `Clock`: `now()`, `is_trading_day(day)`, `last_closed_session()` (`velocity/engine/clock.py`).
 - `MarketData`: `bars(security_id, start, end, as_of)`, `corporate_actions(security_id, as_of)` (keyed by `security_id`, ADR-009; `bars` is built in `velocity/data/store.py`; corporate actions are applied on read by `velocity/data/corporate.py`, and the provider method is not built yet).
-- `ResearchProvider`: `candidates(as_of) -> list[Candidate]`, `request_report(symbol, reason)`.
+- `ResearchProvider`: `candidates(as_of) -> list[Candidate]`, `request_report(symbol, reason) -> ReportRequest` (`velocity/research/provider.py`).
 - `Broker`:
   - reads: `account()`, `positions()`, `open_orders()`, `completed_orders()`, `executions(since)`;
   - writes: `place(intent) -> BrokerRef`, `cancel(broker_ref)`.
@@ -69,7 +69,7 @@ Python `Protocol`s. Money is `Decimal`, and every time is a UTC `datetime` (ADR-
 
 | `velocity_resources` module | Used by |
 |---|---|
-| `indicators` (Decimal EMA, RSI, ATR, ADX …) | `market`, `orchestrator` |
+| `indicators` (Decimal EMA, RSI, ATR, ADX …) | `features` (`trend.py`, `volatility.py`), `market`, `orchestrator` |
 | `data.closed_bars`, `data.freshness` | `data`, `research` (look-ahead and staleness guards) |
 | `persistence` (atomic writes, entry fence) | `ledger`, `execution` (a persistence failure blocks new risk) |
 | `identity` (idempotent IDs with a persisted high-water mark) | `execution` (intent IDs, never reused) |

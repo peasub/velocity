@@ -48,6 +48,7 @@
   - S04 (architecture) is drafted and in REVIEW: `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, and the data schemas in `docs/DATA_CONTRACTS.md` (S04-P02).
     - S04-P01 reviewed by Juno (cloud, 2026-10-12): pass with fixes (`docs/reviews/S04-P01_REVIEW_2026-10-12.md`). The should-fix items (modes, a check before every order, risk-only approvals) are new package S04-P08, owner Rowan, before S13.
     - S04-P02 reviewed by Juno: pass with fixes (`docs/reviews/S04-P02_REVIEW_2026-10-12.md`). IBKR bars are already split-adjusted, so `corporate.py` would adjust twice (latent). Fixes: new package S05-P09, owner Kai.
+    - S04-P03 reviewed by Juno: pass with fixes (`docs/reviews/S04-P03_REVIEW_2026-10-12.md`). Interface gaps go to S04-P08; a reproduced time-zone look-ahead (naive times read as local) goes to S05-P09.
   - Operator Inbox idea "dashboard like the old bot": a first shell is in `dashboard/app.py` (S04-P07), V1 look via `resources/ui`, read-only, with a build-progress page. Run: `.venv/bin/streamlit run dashboard/app.py`. The full trading dashboard stays S15.
   - The paper IBKR connection works: `scripts/ibkr_check.py --host 10.0.0.238`.
 - **Done today (2026-10-12):**
@@ -72,7 +73,7 @@
 - **Next:**
   - finish S08-P08: build the universe file, then load its history into `~/velocity-data/broad.duckdb` (hours, in the background);
   - VH-01 to VH-04 pre-registrations and runs on the broad universe;
-  - cloud cycles: Juno reviews S04-P03 to P07 and S06; Rowan does S04-P08; Kai does S05-P09.
+  - cloud cycles: Juno reviews S04-P04 to P07 and S06; Rowan does S04-P08; Kai does S05-P09.
 - **Waiting on you:**
   - **S00-P08:** do you want the agents as real Trello members?
   - **S05-P06:** may your email be the SEC contact? Will you make free FRED, Alpha Vantage and Tiingo keys?
