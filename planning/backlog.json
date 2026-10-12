@@ -433,6 +433,30 @@
               "text": "Done: each member now has the skills its job needs (list in docs/TEAM.md). New: Anthropic's catalyst-calendar skill (free sources only) and our own velocity-study skill; built-in code-review, security-review, simplify and dataviz for the builders and reviewers. Paid data connectors and risky add-ons were left out. The hourly cloud team gets the same skills."
             }
           ]
+        },
+        {
+          "id": "S00-P11",
+          "title": "Project manager's report, sprint meetings and board checks",
+          "status": "NOT STARTED",
+          "owner": "Atlas (project manager)",
+          "estimate": "1 session",
+          "goal": "A short report the operator can read in a minute, a regular meeting that clears blockers, and a board that always shows the truth (operator, Inbox, 2026-10-12).",
+          "tasks": [
+            "Short report on the Dream Team card and the dashboard: sprints done, packages done, each member's activity count, what is blocked",
+            "Daily blocker meeting in the daily loop, led by Nova: each blocked or waiting item gets an owner and a next step (lean: 5 whys, limit work in progress)",
+            "Atlas checks the board every daily loop: each card's list matches its real status, and anything finished or reopened is moved"
+          ],
+          "acceptance": [
+            "The report shows on the board and the dashboard",
+            "The daily loop records the meeting's outcome in team.log"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "okay nice. lets create a simple short reporting form the project manager - how many sprints completeld? each agents number of acitviries completed? also dont forget to hold sprints meeting and faciliate a meeting to fix ongiong blocked and issues. yse lean approach to solve. ALSO project manager should check the board if completed to move the board to the right sectoin or bring it back"
+            }
+          ]
         }
       ]
     },
@@ -1127,6 +1151,18 @@
               "by": "juno",
               "needs_reply": true,
               "text": "Before the first real-money order in S16, do you want to give a separate written \"go\", or does your earlier test-dollar answer already count as that go?"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "i am not sure what you are asking keep it short"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": true,
+              "text": "Short version: before the first real-money trade, should the bot wait for you to type 'go' on Trello? Reply yes or no."
             }
           ]
         },
@@ -1178,6 +1214,18 @@
               "by": "nova",
               "needs_reply": true,
               "text": "Please try it: cd ~/Documents/velocity, git pull, then .venv/bin/streamlit run dashboard/app.py. Is this a good start? (Trading parts come in S15.)"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "not working provide easier instruction to view"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Easier now: Double-click 'Velocity Dashboard' on your Desktop. A Terminal window opens and the dashboard appears in your browser; close the Terminal window to stop it."
             }
           ]
         },
@@ -1299,6 +1347,18 @@
               "by": "juno",
               "needs_reply": true,
               "text": "Question: will Velocity have its own IBKR account? If not, the rule is: Velocity never trades a stock you also hold yourself in that account. Which do you want?"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "this account will be dedicated to this bot"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Thanks: a dedicated account. Velocity then treats any position or order it did not create as an anomaly to report and never trades it; reconciliation still runs at every start."
             }
           ]
         },
@@ -1387,7 +1447,7 @@
         {
           "id": "S13-P01",
           "title": "IBKR connection decision (TWS API via IB Gateway)",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Rowan (architect) + Operator",
           "estimate": "1 session",
           "goal": "Confirm the broker path from research 10: US-listed only, stops resting at IBKR, weekly 2FA login.",
@@ -1426,6 +1486,18 @@
               "by": "rowan",
               "needs_reply": true,
               "text": "Do you approve the broker plan in ADR-017: IB Gateway on the iMac, US-listed stocks only, every stop resting at IBKR, and a 2-minute phone login every Sunday evening after a Telegram reminder? Reply 'approved' or tell us what to change."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "yes approved."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Thanks: ADR-017 is now accepted in your words. S13 builds on it."
             }
           ]
         }
@@ -1626,6 +1698,18 @@
               "by": "sage",
               "needs_reply": true,
               "text": "Thanks. SEC: your email is the contact, kept on this Mac only. Keys, 5 min each: 1) FRED: https://fredaccount.stlouisfed.org/apikeys (sign in, Request API Key). 2) Alpha Vantage: https://www.alphavantage.co/support/#api-key. 3) Tiingo: https://www.tiingo.com (sign up, then Account > API > Token). To save each one, open Terminal, paste: security add-generic-password -a velocity -s velocity-fred-key -w   then press Enter and paste the key when asked. Repeat with velocity-alphavantage-key and velocity-tiingo-key. Reply 'done' when saved."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "Done alpha vantage [key hidden] tinngo0 [key hidden]  (Piper: the two keys were removed from this record; they are saved in the Mac's Keychain, never in git)"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "sage",
+              "needs_reply": false,
+              "text": "Thanks: both keys are saved in this Mac's Keychain. Please delete that Trello comment, because keys should not sit on the board. FRED is optional; skip it for now. The survivorship check (S05-P08) can start."
             }
           ]
         },
@@ -1687,8 +1771,7 @@
         {
           "id": "S05-P08",
           "title": "Measure the survivorship bias with delisted stocks",
-          "status": "BLOCKED",
-          "blocked_reason": "Waiting on the operator: free Alpha Vantage and Tiingo keys (asked on S05-P06).",
+          "status": "NOT STARTED",
           "owner": "Quinn (quant)",
           "estimate": "1-2 sessions",
           "goal": "Put a number on how much free, survivors-only data flatters a backtest (S05-P01 caveat), using delisted names and their prices from free sources.",
@@ -1705,6 +1788,16 @@
           ],
           "depends": [
             "S05-P06"
+          ],
+          "where": "local",
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Unblocked: the Alpha Vantage and Tiingo keys are saved in this Mac's Keychain (S05-P06). Runs locally."
+            }
           ]
         },
         {
@@ -2465,6 +2558,18 @@
               "by": "kai",
               "needs_reply": true,
               "text": "The paper IB Gateway on the iMac stopped answering (the port is open but there is no reply; usually it needs a fresh login after its daily restart). Can you log it in again? Reply 'done' and the download of ~5,900 stocks restarts by itself."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "too many tabs open."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": true,
+              "text": "No rush. When you have a minute: on the iMac, open IB Gateway and log in to the paper account. The download then starts by itself. Reply 'done' after."
             }
           ]
         },
@@ -3235,7 +3340,8 @@
             "review(proposal, own exposure) -> Approved | Shrunk | Vetoed, each recorded as risk_review before it is returned",
             "Approval type built only inside velocity.risk (module-private token) with an AST test that no other module builds one or writes risk_review",
             "D18 ceiling as code constants ($300 total, 2 positions, $150 each, $5 planned loss, $15/day and $50 total halts); configuration may only tighten",
-            "Vetoes: any short sale, any non-USD or non-US-venue contract (SC-1, SC-2, SC-6), any proposal in a mode that does not match the account"
+            "Vetoes: any short sale, any non-USD or non-US-venue contract (SC-1, SC-2, SC-6), any proposal in a mode that does not match the account",
+            "D18 split per the operator ('it needs to be dynamic', 2026-10-12): the $300 total is the operator's (OPERATOR, code ceiling); the per-trade limits are team-adjustable inside it with paper evidence (RISK owner, recorded in config/knobs.toml)"
           ],
           "acceptance": [
             "Risk tests pass, including the AST test",
@@ -4162,6 +4268,18 @@
           "by": "juno",
           "needs_reply": true,
           "text": "Only the $300 total is in your words; the rest (2 positions, $150 each, $5 loss, $15/$50 halts) Claude set. Lock them as yours so only you can change them, or may the team adjust them inside $300?"
+        },
+        {
+          "date": "2026-10-12",
+          "from": "You",
+          "text": "it needs to be dynamic. right we are doin paper to test the fucntions there do learning"
+        },
+        {
+          "date": "2026-10-12",
+          "from": "Claude",
+          "by": "nova",
+          "needs_reply": false,
+          "text": "Got it: your $300 total stays fixed; the per-trade numbers stay adjustable by the team inside it, tuned from paper results. Paper comes first for testing and learning (D4)."
         }
       ],
       "answer": "\"you decide on that but the test buget is only $300.\" (operator, Trello comment, 2026-10-11); rules set by Claude as delegated: $300 total, at most 2 positions of at most $150, planned loss at most $5 per trade, halt at $50 total or $15 in a day"
@@ -4188,7 +4306,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-12T07:04:43.954Z",
+  "comments_read_through": "2026-10-12T17:18:59.972Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -4476,6 +4594,18 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Got it. The Dream Team loops every hour (cloud) and here while this Mac's session is open; each member comments on its own cards by name. Skills and plugins per member: package S00-P10, starting now."
+    },
+    {
+      "card": "IH34dDLq",
+      "date": "2026-10-12",
+      "by": "atlas",
+      "text": "On it: a short report (sprints done, each member's activity count, blockers), a daily blocker meeting led by Nova, and a daily board check by me. Package S00-P11."
+    },
+    {
+      "card": "MHGIZYJj",
+      "date": "2026-10-12",
+      "by": "kai",
+      "text": "Set up. Double-click 'Velocity Dashboard' on your Desktop. A Terminal window opens and the dashboard appears in your browser; close the Terminal window to stop it. It shows build progress now; the trading screens come in S15."
     }
   ],
   "team": {
@@ -5156,6 +5286,12 @@
         "by": "kai",
         "item": "S11-P02",
         "did": "Fixed F1-F3, F5-F7 and F8 one-liners; ledger tests 9 -> 30, mutation-checked."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "piper",
+        "item": "S05-P06",
+        "did": "Recorded 9 comments (keys hidden), saved two API keys to the Keychain, and stopped key-like text from reaching the board report."
       }
     ]
   }

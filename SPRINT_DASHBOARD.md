@@ -13,12 +13,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
 
-- D18 · Test-dollar cap: how much money, per trade and in total? (asked 2026-10-12)
 - S04-P06 · ADRs and authoritative AGENTS.md (asked 2026-10-12)
-- S04-P07 · Dashboard shell, started early (your Inbox idea) (asked 2026-10-12)
-- S04-P09 · Order-safety fixes from Juno's S04-P04 review (asked 2026-10-12)
-- S13-P01 · IBKR connection decision (TWS API via IB Gateway) (asked 2026-10-12)
-- S05-P06 · More free data sources, plugins and skills (asked 2026-10-12)
 - S08-P08 · Broad research universe: every current US common stock, rules-based (asked 2026-10-12)
 
 ## Dream Team
@@ -33,11 +28,11 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔧 Kai | Senior developer | 2026-10-12 · S11-P02: Fixed F1-F3, F5-F7 and F8 one-liners; ledger tests 9 -> 30, mutation-checked. |
 | 🧪 Vera | Tester | 2026-10-12 · S11-P02: 9 ledger tests: torn last line, edited line, reused intent, approval leg, repeated exec, missing §46 fields, floats, naive times. |
 | ✅ Juno | Reviewer | 2026-10-12 · S11-P02: Reviewed the ledger: pass with fixes; a two-process probe wrote the same intent id twice. |
-| 📋 Piper | Board keeper | 2026-10-12 · S08-P02: Recorded the VH_COMMON.md hash chain on S08-P02 to P05; reworded the S04-P02 backup tick; ADR-009 mapping task added to S13. |
+| 📋 Piper | Board keeper | 2026-10-12 · S05-P06: Recorded 9 comments (keys hidden), saved two API keys to the Keychain, and stopped key-like text from reaching the board report. |
 | 📦 Finch | Code curator | no activity yet |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 8/10 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 8/11 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -51,6 +46,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S00-P08 Initialize Scrum files and the Trello board | DONE | AI dev + Operator |
 | S00-P09 Connect the IBKR account (read-only API) | DONE | Operator + AI dev |
 | S00-P10 Dream Team skills and plugins, per member | DONE | Sage (researcher) |
+| S00-P11 Project manager's report, sprint meetings and board checks | NOT STARTED | Atlas (project manager) |
 
 ## Open decisions (soonest first)
 
@@ -61,11 +57,11 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 8/10 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 8/11 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | IN PROGRESS | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
-| S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 7/11 done |
+| S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 8/11 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 10/12 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 1/6 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
