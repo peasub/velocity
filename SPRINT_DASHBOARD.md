@@ -5,14 +5,14 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Hello from Orion, the new CEO. The team is now 15 members in 7 departments, as on your 'Pouria Notes' card. Every day Ari checks that nobody is idle; every week I run a review (this week: clear the reviews, finish the stock history for the edge tests, then the trading rules). Minutes are in docs/team/.
 - **2026-10-12:** Your answers are in: no separate 'go' for the $300 test (the safety checks and the $300 cap still apply), and the dashboard is done. Your Agent Resources idea is now S00-P12 and starts now. The cloud team was paused by the usage limit from 21:40 to 23:00 UTC; it is running again.
 - **2026-10-12:** Rowan finished the research-report fixes from Juno's review: report names, ids and dates are now cross-checked, and two companies with the same ticker can't overwrite each other's research. All 16 of your real reports still pass. The 20-year stock history keeps loading in the background.
-- **2026-10-12:** Rowan fixed Juno's 3 must-fix order-safety holes: a stale stop change is now refused, share counts Velocity can't explain are never sold, and a stop is never put back above the market after a split. Back to Juno for a second look.
 
 ## Project manager's report
 
-- **Done:** 4 of 21 sprints · 57 of 87 planned packages
-- **Activity** (finished steps in team.log): Nova 23 · Atlas 14 · Sage 3 · Quinn 5 · Rowan 14 · Kai 33 · Vera 14 · Juno 20 · Piper 5 · Finch 0
+- **Done:** 4 of 21 sprints · 57 of 90 planned packages
+- **Activity** (finished steps in team.log): Nova 24 · Atlas 15 · Sage 3 · Quinn 5 · Rowan 14 · Kai 33 · Vera 14 · Juno 20 · Piper 5 · Finch 0 · Orion 1 · Iris 1 · Ari 2 · Ellis 0 · Remy 0
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -20,8 +20,8 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-12 · S06-P07: Definition of Done checked: tests 611 + resources 291 pass; knob registered (10 of 25); ADR-010 and DATA_CONTRACTS updated; validation report regenerated; claim released. Juno reviews next. |
-| 📅 Atlas | Project manager | 2026-10-12 · S00-P12: Planned S00-P12 from the operator's Pouria Notes card (Agent Resources department: CEO, Secretary, AR lead, Financial Analyst, Senior Trader; idle check; meetings and training). |
+| 🧭 Nova | Scrum master | 2026-10-12 · S00-P12: Definition of Done checked: role files and roster agree (new roster test), team_queue idle and weekly with tests, team card by department, TEAM.md and AGENTS.md updated, routine prompt gets the activation check and weekly review; to REVIEW for Juno. |
+| 📅 Atlas | Project manager | 2026-10-12 · S00-P12: Planned first jobs from Ari's activation check: S06-P08 (Ellis, local), S11-P08 (Remy, cloud), S12-P08 (Finch, local). |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S05-P08: Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample). |
 | 📐 Rowan | Architect | 2026-10-12 · S06-P07: Closed S06-P01 review findings 5, 7-11 (name/run_id/engine vs content, clock errors refused, company name in ISIN-less keys, strict score types, BAD_LEVEL, placeholder run_id, BOM, duplicate keys, TIE, copy-on-write active_runs, ISIN prefixes, conflicts in provider.rejected); 54 tests; 16/16 real runs still pass; to REVIEW. |
@@ -30,6 +30,11 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | ✅ Juno | Reviewer | 2026-10-12 · S04-P09: Reviewed S04-P09: PASS WITH FIXES, 3 must-fix (unexplained quantity adopted/REDUCEd, no stop price sanity after corporate actions, stale amend re-send oversizes the stop: reproduced on the fake), 5 should-fix, 5 nits; status back to IN PROGRESS with 3 tasks. |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
 | 📦 Finch | Code curator | no activity yet |
+| 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |
+| 📝 Iris | Secretary | 2026-10-12 · S00-P12: Minutes of the 2026-W42 weekly review: docs/team/WEEKLY_2026-W42.md (priorities, keep/change, training, 9 action items with owners). |
+| 🤝 Ari | Agent Resources | 2026-10-12 · S00-P12: First activation check: idle Finch (never active) and the 5 new members. Jobs: Finch S12-P08, Ellis S06-P08, Remy S11-P08 (packages from Atlas); Orion, Iris and Ari run the weekly review now. |
+| 💹 Ellis | Financial analyst | no activity yet |
+| 🎯 Remy | Senior trader | no activity yet |
 
 ## Current sprint: S00 Environment discovery & project setup
 2026-10-12 → 2026-10-18 · IN PROGRESS · 9/12 done
@@ -47,7 +52,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | S00-P09 Connect the IBKR account (read-only API) | DONE | Operator + AI dev |
 | S00-P10 Dream Team skills and plugins, per member | DONE | Sage (researcher) |
 | S00-P11 Project manager's report, sprint meetings and board checks | DONE | Atlas (project manager) |
-| S00-P12 Agent Resources department: the Dream Team as a full operating team | IN PROGRESS | Atlas (project manager) |
+| S00-P12 Agent Resources department: the Dream Team as a full operating team | REVIEW | Atlas (project manager) |
 
 ## Open decisions (soonest first)
 
@@ -64,13 +69,13 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
 | S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 9/11 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 11/12 done |
-| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 2/7 done |
+| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 2/8 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 1/8 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
-| S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 1/7 done |
-| S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 0/7 done |
+| S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 1/8 done |
+| S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 0/8 done |
 | S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | NOT STARTED | epic |
 | S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | NOT STARTED | epic |
 | S15 Operator dashboard | 2027-03-15 → 2027-03-28 | 5 Prove it runs safely | NOT STARTED | epic |

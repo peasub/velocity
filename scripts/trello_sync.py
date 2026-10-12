@@ -92,6 +92,8 @@ NOTES_KEY = "SESSION-NOTES"
 CLAUDE_PREFIX = "🤖 Claude"
 TEAM_KEY = "DREAM-TEAM"
 TEAM_LOG_SHOWN = 30
+# The Dream Team's departments, in the order the team card shows them (S00-P12; the operator's 'Pouria Notes' card).
+DEPARTMENTS = ("Leadership", "Agent Resources", "Program office", "Engineering", "Research", "Trading desk", "Quality")
 CLAIMS_DIR = ROOT / "planning" / "claims"
 MEMBER_ID = re.compile(r"^[a-z]+$")
 NOTES_SHOWN = 10
@@ -159,6 +161,8 @@ def check_team(backlog: dict[str, Any], known: set[str], errors: list[str]) -> s
         members.add(member["id"])
     if team.get("last_daily") and not DATE.match(str(team["last_daily"])):
         errors.append("team.last_daily must be YYYY-MM-DD")
+    if team.get("last_weekly") and not re.match(r"^\d{4}-W\d{2}$", str(team["last_weekly"])):
+        errors.append("team.last_weekly must be an ISO week, YYYY-Www")
     for entry in team.get("log", []):
         if not isinstance(entry, dict) or entry.get("by") not in members or not entry.get("did") \
                 or not DATE.match(str(entry.get("date", ""))):
@@ -443,11 +447,15 @@ def team_card(backlog: dict[str, Any], team: dict[str, dict[str, Any]], claims: 
     def did(entry: dict[str, Any]) -> str:
         return (f"{entry['item']}: " if entry.get("item") else "") + entry["did"]
 
-    members = []
+    departments: dict[str, list[str]] = {}
     for m in info["members"]:
         entry = latest.get(m["id"])
-        members.append(f"- {m['emoji']} **{m['name']}**, {m['role']}: "
-                       + (f"{entry['date']} · {did(entry)}" if entry else "no activity yet"))
+        departments.setdefault(m.get("department", "Team"), []).append(
+            f"- {m['emoji']} **{m['name']}**, {m['role']}: "
+            + (f"{entry['date']} · {did(entry)}" if entry else "no activity yet"))
+    members = []
+    for name in sorted(departments, key=lambda d: DEPARTMENTS.index(d) if d in DEPARTMENTS else len(DEPARTMENTS)):
+        members += ["", f"*{name}*", *departments[name]]
     working = [f"- {c['package']}: {team[c['agent']]['name'] if c.get('agent') in team else 'the team'} "
                f"({c.get('by', '?')} run, since {str(c['at'])[:16].replace('T', ' ')} UTC)" for c in claims]
     report = "\n".join(pm_report_lines(pm_report(backlog)))
@@ -455,10 +463,14 @@ def team_card(backlog: dict[str, Any], team: dict[str, dict[str, Any]], claims: 
             + f"\n\nThe {info['name']}: the AI agents that build Velocity. Each member's comments open with their "
             "emoji and name. Details: `docs/TEAM.md`.\n\n"
             "**Working now**\n\n" + ("\n".join(working) or "- nobody (between work cycles)")
-            + "\n\n**Members and their latest activity**\n\n" + "\n".join(members)
+            + "\n\n**Members and their latest activity**, by department\n" + "\n".join(members)
             + "\n\n**Daily loop** (first cycle of each day): stand-up, a blocker meeting led by Nova (every blocked or "
-            "waiting item gets an owner and a next step), each member updates its skills, the project manager checks "
-            f"the board and assigns the day's packages. Last daily loop: {info.get('last_daily') or 'not yet'}.")
+            "waiting item gets an owner and a next step), Agent Resources' activation check (every idle member gets a "
+            "job), each member updates its skills, the project manager checks the board and assigns the day's "
+            f"packages. Last daily loop: {info.get('last_daily') or 'not yet'}."
+            + "\n\n**Weekly review** (first cycle of each week): sprint review and retro chaired by the CEO, a "
+            "training session run by Agent Resources, minutes by the Secretary (`docs/team/`). Last weekly review: "
+            f"{info.get('last_weekly') or 'not yet'}.")
     return Card(
         key=TEAM_KEY, name=f"{info['name']}: who is doing what", list_name=NOTES,
         desc=with_footer(body, TEAM_KEY), labels=[], due="", due_complete=False,

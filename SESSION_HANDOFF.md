@@ -78,13 +78,25 @@
 - **Next:**
   - S08-P08: the universe file is done (5,493 US stocks, `docs/research/BROAD_UNIVERSE_2026-10-12.csv`); its 20-year history is loading into `~/velocity-data/broad.duckdb` (detached, about 10 stocks a minute, log `~/velocity-data/logs/broad_universe.log`). Then coverage, the VH-01 to VH-04 verdict runs, and the S05-P08 bias measurement;
   - cloud cycles: reviews first (Juno: S06-P07, S11-P01, S11-P07, S04-P09 round 2), then S11-P03 onward.
-- **Waiting on you** (cards lead "Your decisions"):
-  - **Security:** delete the Trello comment on S05-P06 that holds the two API keys (they are safe in the Keychain).
-  - **S04-P06 (Juno):** a separate written "go" before the first real-money order? (yes or no)
-  - **S04-P07 (Nova):** double-click `Velocity Dashboard` on the Desktop: does it open?
-  - Answered since: ADR-017 "yes approved."; D18 "it needs to be dynamic"; the Alpha Vantage and Tiingo keys are saved (S05-P06).
+- **Waiting on you:**
+  - **Security:** delete the Trello comment on S05-P06 that holds the two API keys (still there at 23:10 UTC; the keys are safe in the Keychain).
+  - Answered since:
+    - ADR-017 "yes approved.";
+    - D18 "it needs to be dynamic";
+    - the keys are saved (S05-P06);
+    - S04-P06 "no bot have full permision to work. dont wait for me to say go you can always go": no separate go before the first $300-test trade; the gates and the cap still apply; Gate J plus written approval beyond the cap is unchanged;
+    - S04-P07 "yes its all good for now. its sufficient enough": DONE.
   - D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 - **Also done (2026-10-12, later):**
+  - **S00-P12 (local; Atlas, Ari):** the operator's "Pouria Notes" card ("Develop a Agent Resource department …") is built. The team is 15 members in 7 departments (`docs/TEAM.md`). New members:
+    - 👔 Orion (CEO): weekly review, retro, top 3 priorities;
+    - 📝 Iris (Secretary): minutes, calendar, action items;
+    - 🤝 Ari (Agent Resources): the daily activation check `team_queue.py idle`, onboarding, weekly training;
+    - 💹 Ellis (financial analyst);
+    - 🎯 Remy (senior trader; reviews only, never orders).
+
+    `team_queue.py weekly` runs the weekly review. The first minutes are `docs/team/WEEKLY_2026-W42.md`. First jobs: S06-P08 (Ellis, local), S11-P08 (Remy, cloud), S12-P08 (Finch, local). The cloud routine prompt has the idle check and the weekly review. New `tests/test_team_roster.py`. In REVIEW.
+  - **Cloud stall:** the 21:40 and 22:40 UTC cloud cycles stopped at once on the shared 5-hour usage limit. It reset at 23:00, and a cycle was started by hand at 23:07.
   - S06-P07 (Rowan, local): Juno's S06-P01 findings 5 and 7-11 closed in `velocity/research/botdata.py`: file name, `run_id` and engine checked against the content; a report generated after Velocity first had it is a clock error (`BAD_TIME`); ISIN-less company keys carry the company name (`TICKER:TLX:TELIX PHARMACEUTICALS`); scores must be JSON numbers (`SCORE_TEXT`); `BAD_LEVEL`, `PLACEHOLDER`, `TIE`; BOM and duplicate keys; `active_runs` works on copies; ISIN country prefixes; conflicts in `provider.rejected`. New knob `CLOCK_TOLERANCE_MINUTES` (5). 54 tests (`tests/velocity/test_botdata_s06_p07.py`); 16 of 16 real runs still pass, 11 active. In REVIEW.
   - S08-P08: the broad universe is complete (5,493 stocks: 4,946 common, 364 ADR, 183 REIT; 383 skipped); `load_history.py` prints progress as it goes. ABAT has no IBKR data permission (0 bars, skipped).
   - **Max effort** (operator: "use max effort for now tell the agents to use max effort. push today"): every agent file sets `effort: max`, the board keeper runs on Opus 5.5, and the cloud prompt passes max to every agent. The routine API ignores a session-level effort setting.

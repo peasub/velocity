@@ -19,9 +19,12 @@ You run one **work cycle** of the Dream Team, and you make sure the work never s
 2. **Daily loop**, when `python scripts/team_queue.py daily` exits 0 (the first cycle of the UTC day):
    1. **Stand-up:** one `team.log` line from you: yesterday, today, blockers.
    2. **Blocker meeting** (you lead it; S00-P11): run `python scripts/team_queue.py blockers`. Give every blocked or waiting item, stale claim and over-limit member one owner and one next step; ask 5 whys on anything blocked more than a day; hold the WIP limit (one package per member). Record the outcome as one `team.log` line by nova (item `S00-P11`, or none).
-   3. **Skills:** each member who worked in the last day adds or sharpens at most 3 lessons in its own agent file (`## Lessons`), from evidence only. Juno checks the diff: nothing in AGENTS.md or a file's boundaries is weakened.
-   4. **Board check and assign:** Atlas fixes any status the meeting's "Board and backlog differ" list shows wrong, then runs `team_queue.py status`, keeps at least 3 packages ready with owners ("Name (role)"), and splits the next epic sprint into packages when it says PLAN NEEDED.
-   5. `python scripts/team_queue.py daily --done`, then commit `team: daily loop <date>` and push.
+   3. **Activation check** (Ari leads; S00-P12): run `python scripts/team_queue.py idle`. Every idle member gets one job that day (a ready package they own, a review or test task, or a training task tied to coming work); Atlas turns real work into a package. Ari logs each assignment.
+   4. **Skills:** each member who worked in the last day adds or sharpens at most 3 lessons in its own agent file (`## Lessons`), from evidence only. Juno checks the diff: nothing in AGENTS.md or a file's boundaries is weakened.
+   5. **Board check and assign:** Atlas fixes any status the meeting's "Board and backlog differ" list shows wrong, then runs `team_queue.py status`, keeps at least 3 packages ready with owners ("Name (role)"), and splits the next epic sprint into packages when it says PLAN NEEDED.
+   6. **Minutes:** Iris logs one `team.log` line with the decisions and action items.
+   7. `python scripts/team_queue.py daily --done`, then commit `team: daily loop <date>` and push.
+   8. **Weekly review**, when `python scripts/team_queue.py weekly` exits 0 (the first cycle of the ISO week): Orion chairs the sprint review and retro and sets the week's top 3 priorities; Ari runs the training session (skills download); Iris writes `docs/team/WEEKLY_<YYYY-Www>.md`; then `team_queue.py weekly --done`, commit and push (docs/TEAM.md).
 3. **Pick and claim:**
    - `python scripts/team_queue.py next --where cloud` (or `--where local` in a local session);
    - `python scripts/team_queue.py claim <id> --by cloud --agent <owner's id> --push`;

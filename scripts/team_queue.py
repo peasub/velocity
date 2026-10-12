@@ -12,6 +12,9 @@ cycles never build the same package:
     python scripts/team_queue.py daily                      exit 0 when today's daily loop is due
     python scripts/team_queue.py daily --done               record today's daily loop
     python scripts/team_queue.py blockers                   the daily blocker meeting's agenda (S00-P11)
+    python scripts/team_queue.py idle                       Agent Resources' activation check: idle members (S00-P12)
+    python scripts/team_queue.py weekly                     exit 0 when this week's review is due (S00-P12)
+    python scripts/team_queue.py weekly --done              record this ISO week's review
 
 A claim is ``planning/claims/<package>.json``. It goes stale after
 ``CLAIM_HOURS``, so a cycle that died (usage limit, crash) never blocks the
@@ -42,6 +45,7 @@ CLAIM_HOURS = 50 / 60  # a claim goes stale 50 minutes after its last sign of li
 #                        the next hourly cycle can resume a cycle that hit the usage limit (2026-10-12 lesson)
 READY = ("IN PROGRESS", "NOT STARTED", "REVIEW")
 LOW_WATER = 3  # fewer ready cloud packages than this: the project manager plans the next sprint
+IDLE_DAYS = 2  # no team.log line for this many days and no claim: idle, so Agent Resources gives them work (S00-P12)
 BOARD_REPORT_PATH = ts.ROOT / "planning" / "BOARD_REPORT.md"
 DIFFER_HEADING = "## Cards where the board and the backlog differ"
 
@@ -139,6 +143,63 @@ def daily_due(backlog: dict[str, Any], at: dt.datetime | None = None) -> bool:
     return backlog.get("team", {}).get("last_daily", "") != (at or now()).date().isoformat()
 
 
+def iso_week(at: dt.datetime | None = None) -> str:
+    """The ISO week as "2026-W42": the weekly review and training session run once in each (S00-P12)."""
+    year, week, _ = (at or now()).date().isocalendar()
+    return f"{year}-W{week:02d}"
+
+
+def weekly_due(backlog: dict[str, Any], at: dt.datetime | None = None) -> bool:
+    return backlog.get("team", {}).get("last_weekly", "") != iso_week(at)
+
+
+def last_active(backlog: dict[str, Any]) -> dict[str, str]:
+    """Member id -> the date of their latest team.log line."""
+    last: dict[str, str] = {}
+    for entry in backlog.get("team", {}).get("log", []):
+        who, day = entry.get("by", ""), str(entry.get("date", ""))
+        if day > last.get(who, ""):
+            last[who] = day
+    return last
+
+
+def idle_members(backlog: dict[str, Any], claims: list[dict[str, Any]], at: dt.datetime | None = None,
+                 days: int = IDLE_DAYS) -> list[dict[str, Any]]:
+    """Members, in roster order, with no team.log line in the last ``days`` days (today counts) and no fresh claim.
+    A member who has never worked is idle too."""
+    at = at or now()
+    since = (at.date() - dt.timedelta(days=days - 1)).isoformat()
+    last = last_active(backlog)
+    holding = {c.get("agent") for c in claims if fresh(c, at)}
+    return [m for m in backlog.get("team", {}).get("members", [])
+            if m["id"] not in holding and last.get(m["id"], "") < since]
+
+
+def idle_text(backlog: dict[str, Any], claims: list[dict[str, Any]], at: dt.datetime | None = None) -> str:
+    """Agent Resources' activation check (S00-P12; operator, 2026-10-12: "make sure all the agents are acitviated"):
+    every idle member, with the ready packages they own, so each gets one job today."""
+    at = at or now()
+    members = backlog.get("team", {}).get("members", [])
+    last = last_active(backlog)
+    owned: dict[str, list[str]] = {}
+    for where in ("cloud", "local"):
+        for p in ready(backlog, claims, where, at):
+            for member in ts.member_ids(p.get("owner", ""), members):
+                owned.setdefault(member, []).append(f"{p['id']} ({job(p)}, {where})")
+    idle = idle_members(backlog, claims, at)
+    lines = ["# Activation check (Agent Resources leads)", "",
+             f"Idle: no team.log line in {IDLE_DAYS} days and no claim. Each idle member gets one job today: a ready "
+             "package they own, a review, or a training task tied to coming work. Log each assignment as one "
+             "team.log line by ari.", "", f"## Idle ({len(idle)})"]
+    for m in idle:
+        seen = f"last active {last[m['id']]}" if m["id"] in last else "never active"
+        work = ", ".join(owned.get(m["id"], [])) or "none (give a package or a training task)"
+        lines.append(f"- {m['emoji']} {m['name']} · {m['role']} ({seen}); ready work they own: {work}")
+    if not idle:
+        lines.append("- none: everyone worked in the last two days")
+    return "\n".join(lines) + "\n"
+
+
 def save_backlog(backlog: dict[str, Any], path: Path = ts.BACKLOG_PATH) -> None:
     Path(path).write_text(json.dumps(backlog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
@@ -194,6 +255,8 @@ def status_text(backlog: dict[str, Any], claims: list[dict[str, Any]], at: dt.da
     lines = ["# Dream Team queue", ""]
     lines.append("Daily loop: " + ("DUE (run it first)" if daily_due(backlog, at)
                                    else f"done today ({backlog['team']['last_daily']})"))
+    lines.append("Weekly review: " + ("DUE (after the daily loop)" if weekly_due(backlog, at)
+                                      else f"done this week ({backlog['team']['last_weekly']})"))
     lines += ["", "## Working now"]
     for c in claims:
         who = team.get(c.get("agent", ""), {}).get("name", c.get("agent", "?"))
@@ -296,6 +359,9 @@ def main(argv: list[str] | None = None) -> int:
     daily = sub.add_parser("daily")
     daily.add_argument("--done", action="store_true")
     sub.add_parser("blockers")
+    sub.add_parser("idle")
+    weekly = sub.add_parser("weekly")
+    weekly.add_argument("--done", action="store_true")
     parser.add_argument("--backlog", type=Path, default=ts.BACKLOG_PATH)
     parser.add_argument("--claims", type=Path, default=ts.CLAIMS_DIR)
     parser.add_argument("--board-report", type=Path, default=BOARD_REPORT_PATH)
@@ -303,8 +369,20 @@ def main(argv: list[str] | None = None) -> int:
 
     backlog = ts.load_backlog(args.backlog)
     claims = ts.load_claims(args.claims)
-    if args.command in ("status", "next", "busy", "claim", "blockers"):
+    if args.command in ("status", "next", "busy", "claim", "blockers", "idle"):
         load_wip_times()
+    if args.command == "idle":
+        print(idle_text(backlog, claims), end="")
+        return 0
+    if args.command == "weekly":
+        if args.done:
+            backlog.setdefault("team", {})["last_weekly"] = iso_week()
+            save_backlog(backlog, args.backlog)
+            print(f"weekly review recorded for {backlog['team']['last_weekly']}")
+            return 0
+        due = weekly_due(backlog)
+        print("due" if due else "done this week")
+        return 0 if due else 1
     if args.command == "status":
         print(status_text(backlog, claims), end="")
         return 0

@@ -506,7 +506,7 @@
         {
           "id": "S00-P12",
           "title": "Agent Resources department: the Dream Team as a full operating team",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Atlas (project manager)",
           "estimate": "1 session",
           "where": "local",
@@ -514,23 +514,23 @@
           "tasks": [
             {
               "t": "Org chart in docs/TEAM.md: CEO and Secretary; Agent Resources; program office (Atlas, Nova, Piper); Engineering (Rowan, Kai, Vera, Finch); Research (Sage, Quinn, Financial Analyst); Trading desk (Senior Trader); Quality (Juno)",
-              "done": false
+              "done": true
             },
             {
               "t": "Five new members with role files in .claude/agents/ (effort max, skills, guardrails): CEO, Secretary, Agent Resources lead, Financial Analyst, Senior Trader. None can place orders; risk stays final",
-              "done": false
+              "done": true
             },
             {
               "t": "Activation check: team_queue.py idle names every member with no activity in 2 days; Agent Resources gives each one work or a training task in the daily loop",
-              "done": false
+              "done": true
             },
             {
               "t": "Meetings: daily stand-up and blocker meeting; weekly sprint review and retro chaired by the CEO, minutes by the Secretary; weekly training (skills download) session run by Agent Resources",
-              "done": false
+              "done": true
             },
             {
               "t": "New members sign notes on the board and show on the Dream Team card",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -560,6 +560,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Planned from your 'Pouria Notes' card: five new members join (CEO, Secretary, Agent Resources lead, Financial Analyst, Senior Trader), and Agent Resources checks every day that nobody is idle. Starting now on this Mac."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "ari",
+              "needs_reply": false,
+              "text": "Done: 15 members in 7 departments. New: 👔 Orion (CEO), 📝 Iris (Secretary), 🤝 Ari (Agent Resources), 💹 Ellis (financial analyst), 🎯 Remy (senior trader). Every day I list anyone idle and give them a job; every week Orion runs a review, I run a training session and Iris keeps the minutes. Finch, Ellis and Remy got their first jobs. Juno checks next."
             }
           ]
         }
@@ -2570,6 +2577,42 @@
               "text": "Closed Juno's findings 5 and 7-11 on the research reports: a report's file name and id are checked against what it says inside; a report dated after Velocity received it is refused; two companies sharing a ticker (Telix and Talanx) no longer replace each other; scores must be real numbers; zero or negative prices are dropped with a warning; the blank template's id is refused. 54 new tests. All 16 real reports still pass (11 in use). Juno checks next."
             }
           ]
+        },
+        {
+          "id": "S06-P08",
+          "title": "Check the reports' company numbers against SEC filings",
+          "status": "NOT STARTED",
+          "owner": "Ellis (financial analyst)",
+          "estimate": "1 session",
+          "where": "local",
+          "goal": "Know how far the BOT DATA reports' cash, debt and share numbers can be trusted, and which financing risks they miss, before research feeds decisions (S11-P03).",
+          "tasks": [
+            {
+              "t": "For each active run with SEC data: the report's cash, debt, shares and revenue against the latest filing public before the report was generated (point in time)",
+              "done": false
+            },
+            {
+              "t": "Financing and dilution flags from filings (ATM shelf, convertibles, warrants, going concern) that the report does or does not mention",
+              "done": false
+            },
+            {
+              "t": "Research note with sources and evidence labels; fundamental feature ideas go to Quinn as hypotheses",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Every active run checked, or the gap explained (no SEC data, foreign filer)",
+            "Checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "ari",
+              "needs_reply": false,
+              "text": "First job for Ellis, our new financial analyst (local: it needs the SEC data and the report archive on this Mac)."
+            }
+          ]
         }
       ]
     },
@@ -3582,6 +3625,42 @@
               "text": "Closed F4, F8-F10: a cut-off, emptied or restored ledger now refuses to open (a small marker beside it); an order can only be written after its decision and a risk approval, a fill only after its order; account numbers in clear and times without a zone are refused; one ledger file holds everything; repair steps in docs/runbooks/LEDGER_REPAIR.md. Outcome records stay open until the Orchestrator writes through the ledger. 36 ledger tests. Juno checks next."
             }
           ]
+        },
+        {
+          "id": "S11-P08",
+          "title": "Senior trader's review of the fill rules and the decision seam",
+          "status": "NOT STARTED",
+          "owner": "Remy (senior trader)",
+          "estimate": "1 session",
+          "goal": "Before the Orchestrator's rules are written (S11-P03 to P06), a trading-desk view checks that the engine's fills, costs and order legs match how US small caps really trade.",
+          "tasks": [
+            {
+              "t": "Review velocity/engine/fills.py, costs.py and the Proposal and Leg types against real trading: gaps, spreads, thin names, LULD halts, opening auctions, GTC stops, OCA brackets",
+              "done": false
+            },
+            {
+              "t": "Each gap becomes a fix (Rowan or Kai) or a hypothesis to pre-register (Quinn)",
+              "done": false
+            },
+            {
+              "t": "A one-page entry, stop and exit playbook draft for S11-P03, marked PROPOSED",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Review note in docs/reviews/ with evidence labels",
+            "Each finding has an owner",
+            "Checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "ari",
+              "needs_reply": false,
+              "text": "First job for Remy, our new senior trader. Reviews only: Remy never places an order."
+            }
+          ]
         }
       ]
     },
@@ -3801,6 +3880,43 @@
             "S12-P04",
             "S12-P05",
             "S12-P06"
+          ]
+        },
+        {
+          "id": "S12-P08",
+          "title": "Scout the old bot for proven halt, kill-switch and reconciliation code",
+          "status": "NOT STARTED",
+          "owner": "Finch (code curator)",
+          "estimate": "1 session",
+          "where": "local",
+          "goal": "Before S12-P05 (loss halts, kill switch) and S14 (reconciliation), know which proven V1 code can be reused through resources/, so nothing V1 already proved is rebuilt.",
+          "tasks": [
+            {
+              "t": "Read-only scan of V1 for loss halts, kill switches, daily-loss limits, duplicate-order guards and position reconciliation",
+              "done": false
+            },
+            {
+              "t": "For each candidate: what it does, its tests, how coupled it is, and whether it fits ADR-016",
+              "done": false
+            },
+            {
+              "t": "Extract the ones that fit into resources/ with tests and provenance, or record why not",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Candidate list with a fit verdict for each",
+            "Every extracted module tested, with provenance",
+            "Checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "ari",
+              "needs_reply": false,
+              "text": "First job for Finch, who had no work so far (local: V1 lives on this Mac, read-only)."
+            }
           ]
         }
       ]
@@ -4936,6 +5052,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Your answers are in: no separate 'go' for the $300 test (the safety checks and the $300 cap still apply), and the dashboard is done. Your Agent Resources idea is now S00-P12 and starts now. The cloud team was paused by the usage limit from 21:40 to 23:00 UTC; it is running again."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "orion",
+      "text": "Hello from Orion, the new CEO. The team is now 15 members in 7 departments, as on your 'Pouria Notes' card. Every day Ari checks that nobody is idle; every week I run a review (this week: clear the reviews, finish the stock history for the edge tests, then the trading rules). Minutes are in docs/team/."
     }
   ],
   "inbox_replies": [
@@ -5028,70 +5149,120 @@
         "name": "Nova",
         "role": "Scrum master",
         "emoji": "🧭",
-        "agent": "velocity-scrum-master"
+        "agent": "velocity-scrum-master",
+        "department": "Program office"
       },
       {
         "id": "atlas",
         "name": "Atlas",
         "role": "Project manager",
         "emoji": "📅",
-        "agent": "velocity-pm"
+        "agent": "velocity-pm",
+        "department": "Program office"
       },
       {
         "id": "sage",
         "name": "Sage",
         "role": "Researcher",
         "emoji": "🔎",
-        "agent": "velocity-researcher"
+        "agent": "velocity-researcher",
+        "department": "Research"
       },
       {
         "id": "quinn",
         "name": "Quinn",
         "role": "Quant",
         "emoji": "📊",
-        "agent": "velocity-thinker"
+        "agent": "velocity-thinker",
+        "department": "Research"
       },
       {
         "id": "rowan",
         "name": "Rowan",
         "role": "Architect",
         "emoji": "📐",
-        "agent": "velocity-designer"
+        "agent": "velocity-designer",
+        "department": "Engineering"
       },
       {
         "id": "kai",
         "name": "Kai",
         "role": "Senior developer",
         "emoji": "🔧",
-        "agent": "velocity-developer"
+        "agent": "velocity-developer",
+        "department": "Engineering"
       },
       {
         "id": "vera",
         "name": "Vera",
         "role": "Tester",
         "emoji": "🧪",
-        "agent": "velocity-tester"
+        "agent": "velocity-tester",
+        "department": "Engineering"
       },
       {
         "id": "juno",
         "name": "Juno",
         "role": "Reviewer",
         "emoji": "✅",
-        "agent": "velocity-reviewer"
+        "agent": "velocity-reviewer",
+        "department": "Quality"
       },
       {
         "id": "piper",
         "name": "Piper",
         "role": "Board keeper",
         "emoji": "📋",
-        "agent": "velocity-board-keeper"
+        "agent": "velocity-board-keeper",
+        "department": "Program office"
       },
       {
         "id": "finch",
         "name": "Finch",
         "role": "Code curator",
         "emoji": "📦",
-        "agent": "velocity-extractor"
+        "agent": "velocity-extractor",
+        "department": "Engineering"
+      },
+      {
+        "id": "orion",
+        "name": "Orion",
+        "role": "CEO",
+        "emoji": "👔",
+        "agent": "velocity-ceo",
+        "department": "Leadership"
+      },
+      {
+        "id": "iris",
+        "name": "Iris",
+        "role": "Secretary",
+        "emoji": "📝",
+        "agent": "velocity-secretary",
+        "department": "Leadership"
+      },
+      {
+        "id": "ari",
+        "name": "Ari",
+        "role": "Agent Resources",
+        "emoji": "🤝",
+        "agent": "velocity-agent-resources",
+        "department": "Agent Resources"
+      },
+      {
+        "id": "ellis",
+        "name": "Ellis",
+        "role": "Financial analyst",
+        "emoji": "💹",
+        "agent": "velocity-financial-analyst",
+        "department": "Research"
+      },
+      {
+        "id": "remy",
+        "name": "Remy",
+        "role": "Senior trader",
+        "emoji": "🎯",
+        "agent": "velocity-senior-trader",
+        "department": "Trading desk"
       }
     ],
     "last_daily": "2026-10-12",
@@ -5875,7 +6046,44 @@
         "by": "atlas",
         "item": "S00-P12",
         "did": "Planned S00-P12 from the operator's Pouria Notes card (Agent Resources department: CEO, Secretary, AR lead, Financial Analyst, Senior Trader; idle check; meetings and training)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Onboarded Orion (CEO), Iris (Secretary), Ellis (financial analyst) and Remy (senior trader); role files, roster, departments."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "First activation check: idle Finch (never active) and the 5 new members. Jobs: Finch S12-P08, Ellis S06-P08, Remy S11-P08 (packages from Atlas); Orion, Iris and Ari run the weekly review now."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "atlas",
+        "item": "S00-P12",
+        "did": "Planned first jobs from Ari's activation check: S06-P08 (Ellis, local), S11-P08 (Remy, cloud), S12-P08 (Finch, local)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "orion",
+        "item": "S00-P12",
+        "did": "Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "iris",
+        "item": "S00-P12",
+        "did": "Minutes of the 2026-W42 weekly review: docs/team/WEEKLY_2026-W42.md (priorities, keep/change, training, 9 action items with owners)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "Definition of Done checked: role files and roster agree (new roster test), team_queue idle and weekly with tests, team card by department, TEAM.md and AGENTS.md updated, routine prompt gets the activation check and weekly review; to REVIEW for Juno."
       }
-    ]
+    ],
+    "last_weekly": "2026-W42"
   }
 }
