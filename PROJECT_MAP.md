@@ -40,8 +40,19 @@ All of these are owned by the operator's Google account and read through the cla
 | Report template | Folder `Templates` (`17pz2BCeK8fjl6Qu01pHBYJFzJfTqlB81`) | `S2601 TEMP`, the locked report template |
 | Weekly Order | Not found | No tab or file of that name. The weekly tabs and the ledger hold the weekly history; nothing records real trades. |
 
-## Runtime and services (S00-P05)
-To do.
+## Runtime and services (S00-P05; laptop part 2026-10-12, read-only)
+
+**Laptop (MacBook Air, Mac15,13)**, background jobs from the old bot's workstream. Velocity must not disturb them:
+- **LaunchAgents:**
+  - `com.kucoinbot.evidence-sync`: rsync over ssh pulling the iMac runtime into `~/kucoin-runtime-mirror`;
+  - `com.velocitybot.indexer` and `com.velocitybot.second-brain-health`: the V1 vault tools. Note the "velocitybot" name: Velocity's own jobs must use a different prefix, `com.velocity2.*`.
+- **No cron jobs.**
+- **Ports in use:** 5000 and 7000 (macOS AirPlay), 9333 (a long-running headless Chrome). The VS Code helpers use random local ports.
+- **For Velocity:**
+  - read-only IBKR checks from here use the iMac's paper Gateway (`10.0.0.238:4002`);
+  - Velocity's own runtime lives on the iMac, not the laptop.
+
+**iMac:** still to do with S00-P01, from a session on the iMac (launchd jobs, the V1 runtime, the IB Gateway ports).
 
 ## Data, logs and models (S00-P06, 2026-10-12)
 

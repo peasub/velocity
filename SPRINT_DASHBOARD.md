@@ -18,7 +18,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | S00-P02 V1 repository discovery | DONE | AI dev |
 | S00-P03 Obsidian vault discovery | DONE | AI dev |
 | S00-P04 SI2601 / Google Drive access discovery | DONE | AI dev |
-| S00-P05 Runtime and service discovery | NOT STARTED | AI dev |
+| S00-P05 Runtime and service discovery | IN PROGRESS | AI dev |
 | S00-P06 Data, log and model artifact discovery | DONE | AI dev |
 | S00-P07 Initialize the Velocity repo | DONE | AI dev |
 | S00-P08 Initialize Scrum files and the Trello board | DONE | AI dev + Operator |
