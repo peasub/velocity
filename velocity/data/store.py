@@ -54,5 +54,9 @@ class BarStore:
         return [Bar(r[0], r[1], r[2], Decimal(r[3]), Decimal(r[4]), Decimal(r[5]), Decimal(r[6]), int(r[7]), r[8],
                     _EPOCH + dt.timedelta(microseconds=r[9]), r[10]) for r in result]
 
+    def loaded_ids(self) -> set[str]:
+        """Securities that already have at least one bar stored."""
+        return {r[0] for r in self._db.execute("SELECT DISTINCT security_id FROM daily_bar").fetchall()}
+
     def close(self) -> None:
         self._db.close()

@@ -35,6 +35,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--years", type=int, default=20)
     ap.add_argument("--db", type=Path, default=Path.home() / "velocity-data" / "bars.duckdb")
     ap.add_argument("--report", type=Path)
+    ap.add_argument("--pace", type=int, default=50,
+                    help="historical requests per 10 minutes (default 50; IBKR's hard limit of 60 is for bars of "
+                         "30 seconds or less, so daily bars may go faster)")
+    ap.add_argument("--skip-loaded", action="store_true", help="skip securities that already have bars in the store")
     args = ap.parse_args(argv)
     if ROOT in args.db.resolve().parents:
         print("FAIL  the store must live outside the repo (data never goes to git)")
@@ -43,7 +47,12 @@ def main(argv: list[str] | None = None) -> int:
     import ibkr_check
     rows = [r for r in csv.DictReader(args.universe.open()) if r["status"] == "US"]
     args.db.parent.mkdir(parents=True, exist_ok=True)
-    store, cal, pacer = BarStore(str(args.db)), MarketCalendar("XNYS"), Pacer()
+    store, cal, pacer = BarStore(str(args.db)), MarketCalendar("XNYS"), Pacer(max_requests=args.pace)
+    if args.skip_loaded:
+        loaded = store.loaded_ids()
+        rows = [r for r in rows if r["security_id"] not in loaded]
+        print(f"{len(rows)} securities left to load ({len(loaded)} already in the store)")
+    empty_streak = 0
     ib = IB()
     ib.RequestTimeout = 120
     ib.connect(args.host, args.port, clientId=25, readonly=True, timeout=10)
@@ -59,6 +68,11 @@ def main(argv: list[str] | None = None) -> int:
             batch = fetch(ib, contract, r["security_id"], args.years, cal, pacer)
             if not batch.bars:  # IBKR sometimes times out on the first request for a contract: retry once
                 batch = fetch(ib, contract, r["security_id"], args.years, cal, pacer)
+            empty_streak = 0 if batch.bars else empty_streak + 1
+            if empty_streak >= 3:  # three empty answers in a row look like pacing: back off for 10 minutes
+                print("  three empty answers in a row: pausing 10 minutes")
+                ib.sleep(600)
+                empty_streak = 0
             issues = check_bars(batch.bars, cal, expected_last)
             stored = store.add(mark(batch.bars, issues))
             gates: dict[str, int] = {}

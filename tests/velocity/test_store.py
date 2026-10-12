@@ -40,3 +40,16 @@ def test_the_same_version_cannot_be_written_twice_and_precision_is_guarded() -> 
 
 def test_an_empty_batch_stores_nothing() -> None:
     assert BarStore().add([]) == 0
+
+
+def test_loaded_ids_lists_securities_with_bars() -> None:
+    import datetime as _dt
+
+    from velocity.data.bars import make_bar as _make
+    from velocity.data.store import BarStore as _Store
+
+    store = _Store()
+    assert store.loaded_ids() == set()
+    store.add([_make("NYSE:LHX", "LHX", _dt.date(2026, 10, 9), "1", "1", "1", "1", 1, "t",
+                     _dt.datetime(2026, 10, 12, tzinfo=_dt.timezone.utc))])
+    assert store.loaded_ids() == {"NYSE:LHX"}
