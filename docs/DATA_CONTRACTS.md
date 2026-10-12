@@ -1,37 +1,38 @@
 # Velocity data contracts (S04-P02)
 
-**Status:** draft 2026-10-12, for review. Storage is ADR-001 (DuckDB over Parquet; append-only JSON Lines for the ledger and journal). Money and time follow ADR-007 and ADR-008.
+**Status:** draft 2026-10-12, reviewed by Juno with mechanical fixes (`docs/reviews/S04-P02_REVIEW_2026-10-12.md`). Storage is ADR-001 (DuckDB over Parquet; append-only JSON Lines for the ledger and journal). Money and time follow ADR-007 and ADR-008.
 
 **Rules for every record:**
-- Times are UTC `timestamp`. Each record has `known_at`: the moment Velocity could first have used it. Backtests and live code read with `as_of` and never see a record whose `known_at` is later (no look-ahead, DE-1).
+- Times are UTC `timestamp`. Each record has `known_at`: the moment Velocity could first have used it. Backtests and live code read with `as_of` and never see a record whose `known_at` is later (no look-ahead, DE-1). Exception in code today: a backtest on history loaded later reads with the load time as its vintage (`MarketView(vintage=…)`, `velocity/studies/panel.py`), because earlier versions were never recorded; that limitation is stated with its results (`velocity/engine/view.py`).
 - Money and quantities are `Decimal`, stored as DuckDB `DECIMAL(18,6)` or as strings in JSON Lines; never floats.
-- Corrections never overwrite: a new row with a later `known_at` supersedes the old one (`supersedes` points to it). Nothing is deleted (ADR-001).
-- Every record has `schema` (name and version, for example `velocity.bar.v1`) and `source`.
-- Symbols are US-listed only (D1). The stable key is `security_id` (FIGI where free, otherwise `<exchange>:<symbol>` plus listing date), because tickers change.
+- Corrections never overwrite: a new row with a later `known_at` supersedes the old one. In `daily_bar` this is implicit (the newest `known_at` per security and session wins; there is no `supersedes` column); research runs use the report's own `supersedes_run_id`. Nothing is deleted (ADR-001).
+- Every record has `schema` (name and version, for example `velocity.bar.v1`) and `source`. In code today `daily_bar` has `source` but no `schema` column; the version is the table's contract.
+- Symbols are US-listed only (D1). The key is `security_id` = `<primary exchange>:<symbol>` (`Listing.security_id`, `velocity/data/universe.py`; ADR-009), with the IBKR conId recorded beside it in the universe file (`docs/research/UNIVERSE_CHECK_2026-10-12.csv`). Tickers change, so a key that survives a ticker change is still open (review finding 3).
 
-## 1. Market data (DuckDB / Parquet)
+## 1. Market data (DuckDB; one file, default `~/velocity-data/bars.duckdb`, `velocity/data/store.py`)
 
 ### `daily_bar` · `velocity.bar.v1`
 | Field | Type | Notes |
 |---|---|---|
 | security_id, symbol | text | symbol as traded that day |
 | session | date | XNYS session date (ADR-003) |
-| open, high, low, close | decimal | raw, unadjusted |
+| open, high, low, close | DECIMAL(18,6) | as IBKR `TRADES` gives them: split-adjusted by IBKR, not dividend-adjusted (`velocity/data/sources/ibkr_history.py`); more than 6 decimals is refused |
 | volume | bigint | shares |
-| adj_factor | decimal | cumulative split and dividend factor, from `corporate_action` |
-| source | text | free source name (D5, D6) |
-| known_at | timestamp | after the session close; when the row was fetched |
-| quality | text | `OK`, `SUSPECT` or `MISSING`, set by the quality gates (S05-P05) |
+| source | text | free source name (D5, D6), for example `IBKR:TRADES` |
+| known_at | TIMESTAMPTZ (UTC) | after the session close; when the row was fetched (bars of unclosed sessions are dropped) |
+| quality | text | `OK` or `SUSPECT`, set by the quality gates (`velocity/data/quality.py`); `MISSING` is allowed but never set (a missing session has no row) |
 
-Key: (security_id, session, known_at). Adjusted prices are computed on read, never stored as truth.
+Key: (security_id, session, known_at); a duplicate key is rejected, never overwritten. Adjustment factors and adjusted prices are computed on read (`velocity/data/corporate.py`, `adjustment_factors`), never stored.
 
 ### `corporate_action` · `velocity.corpaction.v1`
 security_id · type (`SPLIT`, `DIVIDEND`, `SYMBOL_CHANGE`, `DELIST`) · ex_date · ratio or amount (decimal) · currency · announced_at · known_at · source.
+In code today (`velocity/data/corporate.py`, `CorporateAction`): `security_id`, `kind` (`SPLIT` or `DIVIDEND` only), `ex_date`, `value` (new shares per old share, or cash per share; Decimal), `known_at`. There is no table and no loader yet.
 
 ### `security` · `velocity.security.v1`
-security_id · symbol · name · exchange (US venues only) · currency (`USD`) · listed_on · delisted_on (null if listed) · sector · known_at. Survivorship: free history lacks delisted stocks, so every backtest states that bias (AGENTS.md).
+security_id · symbol · name · exchange (US venues only) · currency (`USD`) · listed_on · delisted_on (null if listed) · sector · known_at. Not built yet: today the universe CSV (`scripts/resolve_universe.py`: symbol, status, security_id, con_id, type, ibkr_name, reason) stands in for it. Survivorship: free history lacks delisted stocks, so every backtest states that bias (AGENTS.md).
 
-## 2. Research (DuckDB / Parquet; raw files kept as received)
+## 2. Research (raw files kept as received)
+In code today research is not in DuckDB: `velocity/research/provider.py` reads the raw files from one folder and keeps two files beside them: `arrivals.json` (file sha256 → first-seen UTC time, never changed) and `requests.jsonl` (append-only report requests, RI-7). The tables below are the planned shape.
 
 ### Input: BOT DATA (`stockbro.botdata.v1`, the operator's contract; ADR-010)
 - **Read by:** `velocity/research/botdata.py`, as the files come (D13).
@@ -45,22 +46,24 @@ security_id · symbol · name · exchange (US venues only) · currency (`USD`) �
 ### `research_run` · `velocity.research_run.v1`
 | Field | Type | Notes |
 |---|---|---|
-| run_id | text | hash of the raw file |
+| run_id | text | the report's `run.run_id` (the file's hash is `raw_sha256`) |
 | framework | text | SI2601, S2601, S2602 … |
-| engine_version | text | for example v2.3; scores compare only within one version (RI-6) |
-| price_basis | text | `CLOSE` or `INTRADAY` (RI-6) |
-| run_status | text | `FINAL`, `PROVISIONAL`, `PARTIAL`, `FAILED`, `MINI`; anything but FINAL is provisional evidence (RI-4) |
+| engine_version, engine_key | text | the report's `run.engine_version`, and its first part ("S2601 v1.4.2"); scores compare only within one `engine_key` (RI-6) |
+| price_basis | text | `CLOSE`, `INTRADAY`, or null when the report does not say (RI-6) |
+| run_status | text | the report's `run.analysis_status` as given; anything but `FULL_REPORT`, `FULL_VALIDATION` or `FINAL` is provisional evidence (RI-4; `botdata.FINAL_STATUSES`) |
 | operator_selected | bool | one-off reports are not a random sample (RI-5) |
-| produced_at | timestamp | from the report |
-| known_at | timestamp | when Velocity first saw the file in BOT DATA |
+| generated_at, source_cutoff | timestamp (UTC) | the report's `run.generated_at_utc` and `run.source_cutoff_utc`; a cutoff after generation is rejected |
+| known_at | timestamp (UTC) | when Velocity first saw the file in BOT DATA (`arrivals.json`), or, when replaying the past, the file's Drive creation time (`published`, S06-P04) |
 | raw_path, raw_sha256 | text | the original file, unchanged |
 
 ### `research_candidate` · `velocity.candidate.v1`
-run_id · security_id · symbol · rank · score_10 (decimal, out of 10, RI-2) · score_raw and score_scale (originals kept) · levels (entry, stop, targets as decimals, each with its original text, RI-1) · industry · notes_raw. The levels are hints, never orders (RI-3). Field names follow `stockbro.botdata.v1` (adopted in S06-P01, ADR-010); the draft `09a_…` schema is retired.
+run_id · security_id · symbol · rank · score_10 (decimal, out of 10, RI-2) · score_raw and score_scale (originals kept) · levels (entry, stop, targets as decimals, each with its original text, RI-1) · industry · notes_raw.
+In code today (`velocity/research/provider.py`, `Candidate`): run_id · framework · engine_key · ticker · isin · company_name · exchange · generated_at · known_at · status · provisional · operator_selected · price_basis · verdict · scores (`Score`: name, out_of_10, raw, scale) · levels (`Level`: name, text, low, high, certain) · warnings · file_name · sha256. There is no `security_id`, rank, industry or notes_raw yet: the ticker is resolved to a security later (`velocity.data.universe.resolve`). The levels are hints, never orders (RI-3). Field names follow `stockbro.botdata.v1` (adopted in S06-P01, ADR-010); the draft `09a_…` schema is retired.
 
 ## 3. Decision ledger (append-only JSON Lines)
 
-One line per record; each line carries `seq`, `prev_hash` and `hash` (SHA-256 of the line without `hash`), written atomically (`resources/persistence`). A broken chain stops new orders.
+One line per record; each line carries `seq`, `prev_hash` and `hash` (SHA-256 of the line without `hash`), written atomically. Not built yet (S11): `resources/persistence` offers atomic whole-file JSON writes (`durable_json.write_json`) and a fenced store, not an append-only hashed log. A broken chain stops new orders.
+Today the engine's journal (`velocity/engine/runner.py`, `run`) is an in-memory list, one entry per order request (session, security_id, side, kind, quantity, limit, stop, reason), returned to the caller and not persisted.
 
 ### `decision` · `velocity.decision.v1`
 decision_id · as_of (the session decided on) · security_id · action (`NO_TRADE`, `WATCH`, `BUY`, `HOLD`, `TRIM`, `EXIT`) · reasons (list of codes plus plain text, OR-1..OR-8) · inputs (run_id, bar `known_at`, market-condition id) · levels (Velocity's own, and SI2601's with agree/disagree) · proposed size · mode · engine_version · config_hash · created_at.
@@ -87,4 +90,4 @@ intent_id · exec_id (IBKR execution id; unique) · quantity · price · commiss
 - `reconciliation`: Velocity vs IBKR per security (quantity, open orders, stops), result `CLEAN` or `MISMATCH` with details. A mismatch stops new orders (RK, ARCHITECTURE §5).
 
 ## 6. Not in git
-Bars, research files, the ledger, the journal and snapshots live on the iMac under the runtime folder (outside `~/Documents`, S18) and are backed up per ADR-001. Only these contracts and test fixtures are committed.
+Bars, research files, the ledger, the journal and snapshots live outside the repo, default `~/velocity-data/` (`bars.duckdb`, `broad.duckdb`, `botdata/raw`; `scripts/load_history.py` refuses a store inside the repo). On the iMac the runtime folder is outside `~/Documents` (S18). Backups follow ADR-001. Only these contracts and test fixtures are committed.

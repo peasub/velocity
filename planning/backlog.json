@@ -885,7 +885,7 @@
         {
           "id": "S04-P02",
           "title": "Data contracts and storage",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Juno (reviewer)",
           "estimate": "1 session",
           "goal": "Daily bars, corporate actions, research runs and the decision ledger, with known-at times.",
@@ -904,7 +904,7 @@
             }
           ],
           "acceptance": [
-            "ADR recorded"
+            "ADR recorded (ADR-001); reviewed in docs/reviews/S04-P02_REVIEW_2026-10-12.md"
           ],
           "notes": [
             {
@@ -912,6 +912,13 @@
               "from": "Claude",
               "needs_reply": false,
               "text": "Schemas written: docs/DATA_CONTRACTS.md (bars, corporate actions, research runs, decision ledger, orders and fills; every record has a known-at time). No action needed."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed: pass with fixes. 16 doc errors fixed. Key catch: IBKR bars are already split-adjusted, so our split code would adjust twice (not used yet). Fixes go to new package S05-P09. Report: docs/reviews/S04-P02_REVIEW_2026-10-12.md."
             }
           ]
         },
@@ -1322,6 +1329,39 @@
           ],
           "depends": [
             "S05-P06"
+          ]
+        },
+        {
+          "id": "S05-P09",
+          "title": "Data contract fixes from Juno's review",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "goal": "Close the should-fix findings of docs/reviews/S04-P02_REVIEW_2026-10-12.md before any backtest relies on split handling.",
+          "tasks": [
+            {
+              "t": "Bars are IBKR split-adjusted: stop corporate.py adjusting them again, with a regression test (2:1 split keeps 50, not 25)",
+              "done": false
+            },
+            {
+              "t": "Make BarStore.add atomic and handle duplicate sessions inside one pull",
+              "done": false
+            },
+            {
+              "t": "Store the IBKR conId with bars; plan a security_id that survives ticker changes (ADR-009)",
+              "done": false
+            },
+            {
+              "t": "Pick the active research run by company, not ticker (botdata.py, TLX case)",
+              "done": false
+            },
+            {
+              "t": "Rowan: ADR-001 says only what exists (Parquet, backups, arrivals.json); ledger fields per master prompt §46, fsync before send",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Findings 1-7 closed with tests or cited docs, checked by Juno"
           ]
         }
       ]
@@ -3230,6 +3270,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Architecture checked by Juno: sound, nothing blocks. Before the order code is built (S13), the design must spell out the modes and a last check before every order; that work is new card S04-P08."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Data design checked by Juno: sound overall, and it caught a hidden bug (stock splits would be counted twice). It is not in use yet; Kai fixes it in new card S05-P09."
     }
   ],
   "inbox_replies": [
@@ -3609,6 +3654,18 @@
         "by": "nova",
         "item": "S04-P01",
         "did": "Ran the cycle: claimed the review, opened S04-P08 for the follow-ups, closed S04-P01."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "juno",
+        "item": "S04-P02",
+        "did": "Reviewed data contracts: pass with fixes; fixed 16 doc errors; found a latent double split-adjustment; 7 should-fix items moved to S05-P09."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S04-P02",
+        "did": "Closed the review and opened S05-P09 for Kai."
       }
     ]
   }
