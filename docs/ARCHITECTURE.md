@@ -1,6 +1,6 @@
 # Velocity architecture (S04)
 
-**Status:** draft 2026-10-12, for review.
+**Status:** draft 2026-10-12. Reviewed 2026-10-12 (S04-P01, PASS WITH FIXES): `docs/reviews/S04-P01_REVIEW_2026-10-12.md`.
 
 **Requirements IDs** (SC-, RI-, OR-, RK-, EX-, DE-) refer to `docs/VELOCITY_REQUIREMENTS.md`. Choices with lasting effect are recorded as ADRs in `docs/DECISIONS.md`.
 
@@ -27,7 +27,9 @@
 | `velocity.ledger` | The append-only decision ledger and order/fill journal; state snapshots | change past records |
 | `velocity.reconcile` | Reconciliation at startup and daily: IBKR is the truth for holdings, the ledger for intent; a mismatch stops new orders | fix a mismatch silently |
 | `velocity.reporting` | The daily summary, dashboard data, health states, Telegram (D19) | influence decisions (telemetry has no side effects) |
-| `velocity.studies` | The backtest runner, the controls, pre-registration records, and evaluation statistics (ADR-004) | run in the live process |
+| `velocity.engine` | The one daily loop shared by backtest, paper and live (`runner.py`, ADR-006); clocks and the OPEN/CLOSE timeline (`clock.py`); the look-ahead guard `MarketView` (`view.py`); simulated fills, IBKR Fixed costs and cash-account portfolio accounting for the backtest (`fills.py`, `costs.py`, `portfolio.py`) | decide what to trade |
+| `velocity.features` | Versioned features known at a session's close (trend, volatility, relative strength, research), with a registry and a generic leakage test (S09) | create orders |
+| `velocity.studies` | The controls and baselines, pre-registration records, study panels and evaluation statistics (ADR-004) | run in the live process |
 
 **Dependency direction:** `orchestrator → risk → execution → broker`.
 - `research`, `data` and `market` only feed the Orchestrator.
@@ -53,8 +55,8 @@ Any failed step (stale data, a reconciliation mismatch, a halt, the Gateway down
 
 Python `Protocol`s. Money is `Decimal`, and every time is a UTC `datetime` (ADR-007, ADR-008).
 
-- `Clock`: `now()`, `session(day)`, `is_trading_day(day)`.
-- `MarketData`: `bars(symbol, start, end, as_of)`, `corporate_actions(symbol, as_of)`.
+- `Clock`: `now()`, `is_trading_day(day)`, `last_closed_session()` (`velocity/engine/clock.py`).
+- `MarketData`: `bars(security_id, start, end, as_of)`, `corporate_actions(security_id, as_of)` (keyed by `security_id`, ADR-009; `bars` is built in `velocity/data/store.py`; corporate actions are applied on read by `velocity/data/corporate.py`, and the provider method is not built yet).
 - `ResearchProvider`: `candidates(as_of) -> list[Candidate]`, `request_report(symbol, reason)`.
 - `Broker`:
   - reads: `account()`, `positions()`, `open_orders()`, `completed_orders()`, `executions(since)`;

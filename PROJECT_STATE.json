@@ -1,14 +1,14 @@
 {
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
-  "current_sprint": "S04 - Architecture (in review); S05 data next",
+  "current_sprint": "S04 - Architecture (in review: P01 done, P02-P07 with Juno, P08 fixes for Rowan); S08/S09 building",
   "current_package": "S08 edge test: baselines done, VH-05 registered, S08-P08 broad universe loading (local); S07 engine done; Dream Team hourly",
   "next_package": "S06 SI2601 contract and archive (team); S13 IBKR items in local sessions",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
-  "last_completed_package": "VEL-S03-P01 - requirements approved",
+  "last_completed_package": "VEL-S04-P01 - architecture reviewed by Juno (pass with fixes)",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
-  "tests_status": "PASS locally 2026-10-12: resources 286, tests 75",
+  "tests_status": "PASS locally 2026-10-12 (Python 3.12): resources 286, tests 187",
   "known_blockers": [],
   "decisions_due_soon": [
     "None now"

@@ -851,10 +851,10 @@
         {
           "id": "S04-P01",
           "title": "Component architecture and event flow",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Juno (reviewer)",
           "estimate": "1 session",
-          "goal": "One engine for backtest, shadow, paper and live (V1's parity lesson).",
+          "goal": "One engine for backtest, paper and live (V1's parity lesson).",
           "tasks": [
             {
               "t": "Modules and boundaries",
@@ -870,7 +870,16 @@
             }
           ],
           "acceptance": [
-            "Architecture document reviewed"
+            "Architecture document reviewed (docs/reviews/S04-P01_REVIEW_2026-10-12.md)"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed: pass with fixes. Nothing blocks, since no code can place orders yet. 6 should-fix items (modes, send-time risk/account check, risk-only approvals) go to new package S04-P08 before S13. Report: docs/reviews/S04-P01_REVIEW_2026-10-12.md."
+            }
           ]
         },
         {
@@ -1029,6 +1038,39 @@
               "needs_reply": false,
               "text": "First shell is in: dashboard/app.py. To see it: in Terminal, cd ~/Documents/velocity, then .venv/bin/streamlit run dashboard/app.py. It shows build progress and what waits on you; trading parts fill in from S15."
             }
+          ]
+        },
+        {
+          "id": "S04-P08",
+          "title": "Architecture fixes from Juno's review",
+          "status": "NOT STARTED",
+          "owner": "Rowan (architect)",
+          "estimate": "1 session",
+          "goal": "Settle the S04-P01 review's should-fix items in docs/ARCHITECTURE.md before S13 builds the order path.",
+          "tasks": [
+            {
+              "t": "Modes section: one explicit setting, missing/unknown refuses to start, LIVE-READ-ONLY broker has no write methods",
+              "done": false
+            },
+            {
+              "t": "Send-time checks before every place(): account/mode (RK-5), fresh halt state, D18 test cap owner",
+              "done": false
+            },
+            {
+              "t": "Execution accepts only a risk-issued approval; plan a risk step in the shared engine loop",
+              "done": false
+            },
+            {
+              "t": "Align broker names with code (Executor/SimExecutor), halt/kill-switch policies with requirements §7 and RK-3",
+              "done": false
+            },
+            {
+              "t": "Give each unowned requirement (DE-1, DE-3, DE-5, SC-1, SC-3 to SC-6, SC-8, SC-9) a module",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Findings 1-6 of docs/reviews/S04-P01_REVIEW_2026-10-12.md closed, checked by Juno"
           ]
         },
         {
@@ -1695,7 +1737,7 @@
           "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "0.5 session",
-          "goal": "The same strategy code will run in shadow and paper (V1's replay-vs-live lesson).",
+          "goal": "The same strategy code will run in backtest, paper and live (V1's replay-vs-live lesson).",
           "tasks": [
             {
               "t": "Shared engine entry points",
@@ -3183,6 +3225,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Sprint S07 is done: Velocity has its own backtest engine (clock with no peeking ahead, IBKR fees, careful fill rules, exact accounting) and one daily loop that paper and live will share. Next: the edge test (S08)."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Architecture checked by Juno: sound, nothing blocks. Before the order code is built (S13), the design must spell out the modes and a last check before every order; that work is new card S04-P08."
     }
   ],
   "inbox_replies": [
@@ -3550,6 +3597,18 @@
         "by": "rowan",
         "item": "S09-P05",
         "did": "Turned SI2601 report fields into point-in-time features with explicit missing states."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "juno",
+        "item": "S04-P01",
+        "did": "Reviewed the architecture: pass with fixes; 6 should-fix items moved to S04-P08; fixed 4 mechanical doc errors."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S04-P01",
+        "did": "Ran the cycle: claimed the review, opened S04-P08 for the follow-ups, closed S04-P01."
       }
     ]
   }

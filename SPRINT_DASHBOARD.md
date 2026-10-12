@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Architecture checked by Juno: sound, nothing blocks. Before the order code is built (S13), the design must spell out the modes and a last check before every order; that work is new card S04-P08.
 - **2026-10-12:** Sprint S07 is done: Velocity has its own backtest engine (clock with no peeking ahead, IBKR fees, careful fill rules, exact accounting) and one daily loop that paper and live will share. Next: the edge test (S08).
 - **2026-10-12:** Engine decision made on evidence: Velocity builds its own daily backtest engine. NautilusTrader matched it trade for trade but is heavy and hid two fill traps. The S07 build can start.
-- **2026-10-12:** Kai finished Velocity's research reader and the history of your 16 BOT DATA reports (each counted from when it reached Drive, so backtests can't peek ahead). Juno reviews both next.
 
 ## Waiting on you
 
@@ -21,14 +21,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-12 · Stand-up. Yesterday: data foundation (S05) built, free history loaded. Today: Sage on S05-P06 (free data and tools), Juno reviews S04. Blocked: S00-P01 and the iMac part of S00-P05 need an iMac session. |
+| 🧭 Nova | Scrum master | 2026-10-12 · S04-P01: Ran the cycle: claimed the review, opened S04-P08 for the follow-ups, closed S04-P01. |
 | 📅 Atlas | Project manager | 2026-10-12 · S09: Split sprint S09 (feature engine) into six packages with owners; S08-P07 now waits for the four studies. |
 | 🔎 Sage | Researcher | 2026-10-12 · S05-P06: Scored 10 free data sources and 10 tools; tested SEC, VIX, FINRA, Ken French, Nasdaq files and IBKR free news on paper. |
 | 📊 Quinn | Quant | 2026-10-12 · S08-P02: Pre-registered VH-01 to VH-04 (trend, exits, entry level, market filter) with pass and kill bars, before any data. |
 | 📐 Rowan | Architect | 2026-10-12 · S09-P05: Turned SI2601 report fields into point-in-time features with explicit missing states. |
 | 🔧 Kai | Senior developer | 2026-10-12 · S09-P03: Built relative strength vs SPY and sector ETFs, with an IBKR-based sector map for the SI2601 names. |
 | 🧪 Vera | Tester | 2026-10-12 · S09-P06: Built the feature registry and the generic leakage test; every registered feature is now tested for look-ahead in CI. |
-| ✅ Juno | Reviewer | no activity yet |
+| ✅ Juno | Reviewer | 2026-10-12 · S04-P01: Reviewed the architecture: pass with fixes; 6 should-fix items moved to S04-P08; fixed 4 mechanical doc errors. |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P01: Recorded your OK on the free-data caveat; card moved to Done. |
 | 📦 Finch | Code curator | no activity yet |
 
@@ -60,7 +60,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | IN PROGRESS | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
-| S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 0/8 done |
+| S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 1/9 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 6/8 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 0/6 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
