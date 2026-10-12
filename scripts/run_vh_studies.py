@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Run the pre-registered studies VH-01 to VH-04 (docs/studies/VH0*_PREREG.md, VH_COMMON.md). Read-only on stores.
+
+    .venv/bin/python scripts/run_vh_studies.py --db ~/velocity-data/broad.duckdb --spy-db ~/velocity-data/bars.duckdb \
+        --period verdict --out-dir docs/studies
+
+``--period design`` (2007-2018) only checks the code; only ``verdict`` (2019 on) decides (PROTOCOL.md).
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import math
+import random
+import sys
+from decimal import Decimal
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "resources"))
+
+from velocity.engine.costs import Schedule, cost  # noqa: E402
+from velocity.engine.fills import Side  # noqa: E402
+from velocity.studies.panel import add_features, load_panel  # noqa: E402
+from velocity.studies.stats import verdict, week_bootstrap  # noqa: E402
+from velocity.studies.vh import build_signals  # noqa: E402
+
+PERIODS = {"design": ("2007-01-01", "2018-12-31"), "verdict": ("2019-01-01", "2026-12-31")}
+VINTAGE = dt.datetime(2026, 10, 14, tzinfo=dt.timezone.utc)
+CAVEAT = "**Caveats:** survivorship (current listings only; S05-P08) and price returns only (no dividends)."
+
+
+def pct(x: float | None) -> str:
+    return "n/a" if x is None or (isinstance(x, float) and math.isnan(x)) else f"{x * 100:.2f}%"
+
+
+def weekly(sig: pd.DataFrame, treat: pd.Series, control: pd.Series) -> list[float]:
+    frame = pd.DataFrame({"week": sig["week"], "d": treat - control}).dropna()
+    return frame.groupby("week")["d"].mean().tolist()
+
+
+def holm(ps: list[float]) -> list[float]:
+    order = sorted(range(len(ps)), key=lambda i: ps[i])
+    adj, running = [0.0] * len(ps), 0.0
+    for rank, i in enumerate(order):
+        running = max(running, min(1.0, (len(ps) - rank) * ps[i]))
+        adj[i] = running
+    return adj
+
+
+def row(name: str, t, r) -> str:
+    return f"| {name} | {t.weeks:,} | {pct(t.mean)} | {pct(t.lo)} to {pct(t.hi)} | {t.p_two_sided:.3f} | {pct(r.mean)} ({pct(r.lo)} to {pct(r.hi)}) |"
+
+
+HEAD = ["| Comparison | Weeks | Mean weekly difference (net) | 95% interval | p | At 2× slippage |", "|---|---|---|---|---|---|"]
+
+
+def vh01(sig: pd.DataFrame, period: str) -> list[str]:
+    rules = {"UP (close > SMA200), primary": "up", "SMA50 > SMA200": "golden", "12-1 momentum > 0": "mom"}
+    out, tests = HEAD[:], {}
+    for name, flag in rules.items():
+        # The rule's signals against all signals in the same week: (mean of flagged) − (mean of all).
+        flagged = sig[sig[flag]].groupby("week")[["net", "net_2x"]].mean()
+        allm = sig.groupby("week")[["net", "net_2x"]].mean()
+        j = flagged.join(allm, lsuffix="_f", rsuffix="_a", how="inner")
+        t, r = week_bootstrap((j["net_f"] - j["net_a"]).tolist()), week_bootstrap((j["net_2x_f"] - j["net_2x_a"]).tolist())
+        tests[name] = (t, r)
+        out.append(row(f"{name} vs all", t, r))
+    t, r = tests[list(rules)[0]]
+    sec = list(rules)[1:]
+    adj = holm([tests[n][0].p_two_sided for n in sec])
+    return out + ["", f"**Primary verdict: {verdict(t, r) if period == 'verdict' else 'design run, no verdict'}**", "",
+                  "Secondary analyses, Holm-adjusted p: " + "; ".join(f"{n} {p:.3f}" for n, p in zip(sec, adj))]
+
+
+def vh02(up: pd.DataFrame, period: str) -> list[str]:
+    out = HEAD[:]
+    t, r = week_bootstrap(weekly(up, up["A_net"], up["net"])), week_bootstrap(weekly(up, up["A_net_2x"], up["net_2x"]))
+    out.append(row("A: 3×ATR trail + 40 sessions vs hold 20 (primary)", t, r))
+    sec = {}
+    for name, arm in (("B: +10% / −5% bracket vs hold", "B"), ("A with 2×ATR vs hold", "A2")):
+        ts, rs = week_bootstrap(weekly(up, up[f"{arm}_net"], up["net"])), week_bootstrap(weekly(up, up[f"{arm}_net_2x"], up["net_2x"]))
+        sec[name] = ts
+        out.append(row(name, ts, rs))
+    tail_ok = np.nanpercentile(up["A_net"], 5) >= np.nanpercentile(up["net"], 5)
+    v = verdict(t, r) if period == "verdict" else "design run, no verdict"
+    if v == "PASS" and not tail_ok:
+        v = "INCONCLUSIVE (its worst 5% of trades is worse than the control's)"
+    adj = holm([s.p_two_sided for s in sec.values()])
+    return out + ["", f"Worst 5% of trades: A {pct(np.nanpercentile(up['A_net'], 5))}, hold {pct(np.nanpercentile(up['net'], 5))}.",
+                  f"Average sessions held: A {up['A_days'].mean():.1f}, B {up['B_days'].mean():.1f}, A2 {up['A2_days'].mean():.1f}, hold 20.",
+                  "", f"**Primary verdict: {v}**", "",
+                  "Secondary analyses, Holm-adjusted p: " + "; ".join(f"{n} {p:.3f}" for n, p in zip(sec, adj))]
+
+
+def vh03(up: pd.DataFrame, period: str) -> list[str]:
+    out = HEAD[:]
+    t, r = week_bootstrap(weekly(up, up["L1_net"], up["net"])), week_bootstrap(weekly(up, up["L1_net_2x"], up["net_2x"]))
+    out.append(row("Limit at close − 1×ATR (5 sessions) vs next open, intention to treat (primary)", t, r))
+    ts, rs = week_bootstrap(weekly(up, up["L05_net"], up["net"])), week_bootstrap(weekly(up, up["L05_net_2x"], up["net_2x"]))
+    out.append(row("Limit at close − 0.5×ATR vs next open", ts, rs))
+    missed = up[up["L1_fill"].isna()]
+    return out + ["", f"Fill rate: 1×ATR {up['L1_fill'].notna().mean() * 100:.1f}%, 0.5×ATR {up['L05_fill'].notna().mean() * 100:.1f}%.",
+                  f"Signals the 1×ATR level never filled earned {pct(missed['net'].mean())} on average at the next open (what the level missed).",
+                  "", f"**Primary verdict: {verdict(t, r) if period == 'verdict' else 'design run, no verdict'}**", "",
+                  f"Secondary analysis, 0.5×ATR: p = {ts.p_two_sided:.3f} (Holm with one secondary: unchanged)."]
+
+
+def portfolio(up: pd.DataFrame, allow: dict, calendar: list[pd.Timestamp], slots: int = 20, slip: Decimal = Decimal("10")) -> pd.Series:
+    """Equal-weight portfolio: at most ``slots`` positions, each held 20 sessions, entries in a seeded order."""
+    schedule = Schedule(slippage_bps=slip)
+    by_entry: dict = {}
+    for _, s in up.iterrows():
+        if allow.get(s["session"], True):
+            by_entry.setdefault(s["close_sessions"][0], []).append(s)
+    cash, positions, equity, curve = Decimal("100000"), [], Decimal("100000"), {}
+    for day in calendar:
+        for p in [p for p in positions if p["exit_session"] == day]:
+            c = cost(Side.SELL, p["qty"], Decimal(repr(p["exit_open"])), day.date(), schedule)
+            cash += c.price * p["qty"] - c.fees
+            positions.remove(p)
+        todays = by_entry.get(day, [])
+        random.Random(day.toordinal()).shuffle(todays)
+        for s in todays[: max(0, slots - len(positions))]:
+            px = Decimal(repr(s["entry_open"]))
+            alloc = min(cash, equity / slots)
+            qty = int(alloc / (px * (1 + schedule.slippage_bps / 10000))) if px > 0 else 0
+            if qty <= 0:
+                continue
+            c = cost(Side.BUY, qty, px, day.date(), schedule)
+            if c.price * qty + c.fees > cash:
+                continue
+            cash -= c.price * qty + c.fees
+            positions.append({"qty": qty, "exit_session": s["exit_session"], "exit_open": s["exit_open"],
+                              "path": dict(zip(s["close_sessions"], s["closes"])), "last": float(px)})
+        value = Decimal(0)
+        for p in positions:
+            p["last"] = p["path"].get(day, p["last"])
+            value += Decimal(repr(p["last"])) * p["qty"]
+        equity = cash + value
+        curve[day] = float(equity)
+    return pd.Series(curve)
+
+
+def stats(curve: pd.Series) -> tuple[float, float]:
+    years = (curve.index[-1] - curve.index[0]).days / 365.25
+    cagr = (curve.iloc[-1] / curve.iloc[0]) ** (1 / years) - 1
+    dd = (curve / curve.cummax() - 1).min()
+    return cagr, dd
+
+
+def block_ci(a: pd.Series, b: pd.Series, block: int = 20, n: int = 1000, seed: int = 0) -> tuple[float, float]:
+    d = (a.pct_change() - b.pct_change()).dropna().to_numpy()
+    rng = np.random.default_rng(seed)
+    k = max(1, len(d) // block)
+    draws = []
+    for _ in range(n):
+        starts = rng.integers(0, len(d) - block, size=k)
+        draws.append(np.concatenate([d[s:s + block] for s in starts]).mean() * 252)
+    return float(np.percentile(draws, 2.5)), float(np.percentile(draws, 97.5))
+
+
+def vh04(up: pd.DataFrame, spy: pd.DataFrame, period: str) -> list[str]:
+    lo, hi = up["session"].min(), up["exit_session"].max()
+    cal = [d for d in spy["session"] if lo <= d <= hi]
+    allow = dict(zip(spy["session"], spy["close"] > spy["sma200"]))
+    out = ["| Arm | CAGR | Worst drawdown |", "|---|---|---|"]
+    res = {}
+    for slip in (Decimal("10"), Decimal("20")):
+        base, filt = portfolio(up, {}, cal, slip=slip), portfolio(up, allow, cal, slip=slip)
+        res[slip] = (stats(base), stats(filt), block_ci(filt, base))
+        if slip == 10:
+            out += [f"| Unfiltered | {pct(res[slip][0][0])} | {pct(res[slip][0][1])} |",
+                    f"| Filtered (SPY > SMA200) | {pct(res[slip][1][0])} | {pct(res[slip][1][1])} |"]
+    def judge(r):  # noqa: E306
+        (bc, bd), (fc, fd), _ = r
+        cut = 1 - fd / bd if bd < 0 else 0.0
+        if cut >= 0.25 and (bc - fc) <= 0.01:
+            return "PASS", cut
+        if cut < 0.10 or (bc - fc) > 0.03:
+            return "FAIL", cut
+        return "INCONCLUSIVE", cut
+    v10, cut = judge(res[Decimal("10")])
+    v20, _ = judge(res[Decimal("20")])
+    final = (v10 if v10 != "PASS" or v20 == "PASS" else "INCONCLUSIVE (fails at 2× slippage)") if period == "verdict" else "design run, no verdict"
+    lo_ci, hi_ci = res[Decimal("10")][2]
+    return out + ["", f"Drawdown cut: {cut * 100:.1f}% (relative). Return difference (filtered − unfiltered), annualised, "
+                      f"95% interval from 4-week blocks: {pct(lo_ci)} to {pct(hi_ci)}.", "", f"**Primary verdict: {final}**"]
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--db", type=Path, required=True)
+    ap.add_argument("--spy-db", type=Path, required=True)
+    ap.add_argument("--period", choices=sorted(PERIODS), required=True)
+    ap.add_argument("--out-dir", type=Path, required=True)
+    args = ap.parse_args(argv)
+    start, end = PERIODS[args.period]
+    sig = build_signals(args.db, start, end)
+    up = sig[sig["up"]]
+    spy = add_features(load_panel(args.spy_db, dt.date(2005, 1, 1), dt.date(2026, 12, 31), VINTAGE, ["ARCA:SPY"]))
+    head = lambda n, prereg: [f"# {n}: {args.period} period ({start} to {end})", "",  # noqa: E731
+                              f"Run {dt.date.today()} by `scripts/run_vh_studies.py`. Pre-registration: `docs/studies/{prereg}`.",
+                              f"{sig['security_id'].nunique():,} stocks; {len(sig):,} eligible weekly signals ({len(up):,} in an uptrend) in {sig['week'].nunique():,} weeks.",
+                              CAVEAT, ""]
+    reports = {"VH01": head("VH-01 trend permission", "VH01_PREREG.md") + vh01(sig, args.period),
+               "VH02": head("VH-02 exit shape", "VH02_PREREG.md") + vh02(up, args.period),
+               "VH03": head("VH-03 entry level", "VH03_PREREG.md") + vh03(up, args.period),
+               "VH04": head("VH-04 market filter", "VH04_PREREG.md") + vh04(up, spy, args.period)}
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    for k, lines in reports.items():
+        path = args.out_dir / f"{k}_RESULT_{args.period.upper()}.md"
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        print(f"wrote {path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
