@@ -2933,6 +2933,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "The Gateway is back: the list is complete, 5,493 US stocks (4,946 common, 364 ADRs, 183 REITs). The 20-year price download is running (about 10 stocks a minute, so done in some hours). A few names lack IBKR data permission and are skipped."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "The price download stopped at 23:11 UTC after 282 stocks. One stock's split-adjusted old prices reach $62 trillion (many reverse splits), too big to store. Such bars are now flagged and skipped, and the download continues by itself."
             }
           ]
         },
@@ -6082,6 +6089,12 @@
         "by": "nova",
         "item": "S00-P12",
         "did": "Definition of Done checked: role files and roster agree (new roster test), team_queue idle and weekly with tests, team card by department, TEAM.md and AGENTS.md updated, routine prompt gets the activation check and weekly review; to REVIEW for Juno."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S08-P08",
+        "did": "Load crash fixed: split-adjusted prices above DECIMAL(18,6) (one stock reached $62 trillion) are flagged OUT_OF_RANGE and left out (quality.storable); the store refuses them with a clear error; 2 tests. The watcher resumes with the fix."
       }
     ],
     "last_weekly": "2026-W42"

@@ -12,7 +12,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 57 of 90 planned packages
-- **Activity** (finished steps in team.log): Nova 24 · Atlas 15 · Sage 3 · Quinn 5 · Rowan 14 · Kai 33 · Vera 14 · Juno 20 · Piper 5 · Finch 0 · Orion 1 · Iris 1 · Ari 2 · Ellis 0 · Remy 0
+- **Activity** (finished steps in team.log): Nova 24 · Atlas 15 · Sage 3 · Quinn 5 · Rowan 14 · Kai 34 · Vera 14 · Juno 20 · Piper 5 · Finch 0 · Orion 1 · Iris 1 · Ari 2 · Ellis 0 · Remy 0
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -25,7 +25,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S05-P08: Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample). |
 | 📐 Rowan | Architect | 2026-10-12 · S06-P07: Closed S06-P01 review findings 5, 7-11 (name/run_id/engine vs content, clock errors refused, company name in ISIN-less keys, strict score types, BAD_LEVEL, placeholder run_id, BOM, duplicate keys, TIE, copy-on-write active_runs, ISIN prefixes, conflicts in provider.rejected); 54 tests; 16/16 real runs still pass; to REVIEW. |
-| 🔧 Kai | Senior developer | 2026-10-12 · S08-P08: Broad universe complete: 5,493 US stocks; 20-year history loading. |
+| 🔧 Kai | Senior developer | 2026-10-12 · S08-P08: Load crash fixed: split-adjusted prices above DECIMAL(18,6) (one stock reached $62 trillion) are flagged OUT_OF_RANGE and left out (quality.storable); the store refuses them with a clear error; 2 tests. The watcher resumes with the fix. |
 | 🧪 Vera | Tester | 2026-10-12 · S11-P01: 11 seam tests (veto path, approvals only, stub never on an account, import and approval-builder AST checks); parity still to the cent. |
 | ✅ Juno | Reviewer | 2026-10-12 · S04-P09: Reviewed S04-P09: PASS WITH FIXES, 3 must-fix (unexplained quantity adopted/REDUCEd, no stop price sanity after corporate actions, stale amend re-send oversizes the stop: reproduced on the fake), 5 should-fix, 5 nits; status back to IN PROGRESS with 3 tasks. |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |

@@ -93,3 +93,12 @@ def test_reads_refuse_times_without_a_time_zone() -> None:
         _Store().bars("NYSE:LHX", _dt.date(2026, 1, 1), _dt.date(2026, 2, 1), _dt.datetime(2026, 2, 1))
     with _pytest.raises(ValueError):
         MarketView(_Store(), SimClock(MarketCalendar("XNYS")), vintage=_dt.datetime(2026, 2, 1))
+
+
+def test_a_price_beyond_decimal_18_6_is_refused_with_a_clear_error() -> None:
+    store = BarStore()
+    t = dt.datetime(2026, 10, 10, tzinfo=dt.timezone.utc)
+    with pytest.raises(ValueError, match="does not fit DECIMAL"):
+        store.add([bar("1000000000000", t)])
+    assert store.loaded_ids() == set()  # nothing stored
+    assert store.add([bar("999999999999.999999", t)]) == 1  # the largest price that fits

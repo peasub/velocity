@@ -10,7 +10,7 @@ import datetime as dt
 from decimal import Decimal
 from typing import Iterable
 
-from velocity.data.bars import Bar, as_utc
+from velocity.data.bars import PRICE_MAX, Bar, as_utc
 
 _EPOCH = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)  # times come back as epoch microseconds: no pytz needed
 
@@ -54,6 +54,9 @@ class BarStore:
         for row in rows:
             if any(Decimal(price).as_tuple().exponent < -6 for price in row[3:7]):
                 raise ValueError("more than 6 decimal places would be rounded by DECIMAL(18,6)")
+            if any(Decimal(price) > PRICE_MAX for price in row[3:7]):
+                raise ValueError(f"{row[0]} {row[2]}: a price above {PRICE_MAX} does not fit DECIMAL(18,6) "
+                                 "(drop it with quality.storable first)")
         self._db.execute("BEGIN TRANSACTION")
         try:
             self._db.executemany(

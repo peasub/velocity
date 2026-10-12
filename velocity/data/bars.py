@@ -7,6 +7,9 @@ from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 
 QUALITY = ("OK", "SUSPECT", "MISSING")
+# The largest price the store's DECIMAL(18,6) columns hold. IBKR's split-adjusted history of a serial reverse-splitter
+# can go far above it ($62 trillion seen on 2026-10-12, S08-P08): such a bar is flagged OUT_OF_RANGE and never stored.
+PRICE_MAX = Decimal("999999999999.999999")
 
 
 def to_decimal(value: object) -> Decimal:

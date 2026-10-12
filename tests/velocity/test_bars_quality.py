@@ -62,3 +62,16 @@ def test_a_gap_inside_the_range_is_missing_and_marking_keeps_the_data() -> None:
     assert [(i.gate, i.session) for i in issues if i.gate == "MISSING"] == [("MISSING", D(2026, 10, 8))]
     marked = mark(bars, issues)
     assert [b.quality for b in marked] == ["OK", "SUSPECT"] and marked[1].high == Decimal("9")
+
+
+def test_a_price_too_large_to_store_is_flagged_and_left_out() -> None:
+    """S08-P08, 2026-10-12: IBKR's split-adjusted history of a serial reverse-splitter reached $62 trillion, which
+    DECIMAL(18,6) cannot hold, and one such bar stopped the whole broad-universe load."""
+    from velocity.data.quality import storable
+    huge = bar(D(2026, 10, 8), "62000000000000", "62000000000000", "62000000000000", "62000000000000")
+    fine = bar(D(2026, 10, 9))
+    issues = check_bars([huge, fine])
+    assert [(i.gate, i.session) for i in issues] == [("OUT_OF_RANGE", D(2026, 10, 8))]
+    assert storable(mark([huge, fine], issues), issues) == [fine]
+    edge = bar(D(2026, 10, 9), "999999999999.999999", "999999999999.999999", "999999999999.999999", "999999999999.999999")
+    assert check_bars([edge]) == []  # the largest storable price passes
