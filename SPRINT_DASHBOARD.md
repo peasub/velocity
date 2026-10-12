@@ -16,6 +16,13 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 - S04-P06 · ADRs and authoritative AGENTS.md (asked 2026-10-12)
 - S08-P08 · Broad research universe: every current US common stock, rules-based (asked 2026-10-12)
 
+## Project manager's report
+
+- **Done:** 3 of 21 sprints · 54 of 86 planned packages
+- **Activity** (finished steps in team.log): Nova 16 · Atlas 13 · Sage 3 · Quinn 5 · Rowan 10 · Kai 28 · Vera 13 · Juno 16 · Piper 4 · Finch 0
+- **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
+- **Waiting on you (2):** S04-P06 (asked 2026-10-12), S08-P08 (asked 2026-10-12)
+
 ## Dream Team
 
 | Member | Role | Latest activity |

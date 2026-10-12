@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import streamlit as st  # noqa: E402
 
-from build_progress import load_backlog, summarize  # noqa: E402
+from build_progress import load_backlog, pm_report, summarize  # noqa: E402
 from velocity_resources.ui import (  # noqa: E402
     DARK,
     HeroPanel,
@@ -34,6 +34,7 @@ inject_css()
 
 backlog = load_backlog()
 p = summarize(backlog)
+pm = pm_report(backlog)
 
 
 def md(text: object) -> str:
@@ -65,6 +66,17 @@ if page == "Trading":
     section("Trading", "Positions, candidates, decisions and fills appear here from S15, once the engine runs.")
     st.info("Nothing to show yet: Velocity has not traded, on paper or live.")
 else:
+    section("Project manager's report", "Atlas's one-minute summary, from the plan (S00-P11).")
+    render_html(stat_chip_row(
+        (DARK.green, "Sprints done", f"{pm.sprints_done} of {pm.sprints_total}"),
+        (DARK.green, "Planned packages done", f"{pm.packages_done} of {pm.packages_total}"),
+        (DARK.red if pm.blocked else DARK.green, "Blocked", str(len(pm.blocked))),
+        (DARK.amber if pm.waiting else DARK.green, "Waiting on you", str(len(pm.waiting)))))
+    st.markdown("**Finished steps per member** (team.log): "
+                + md(" · ".join(f"{name} {n}" for name, n in pm.activity) or "no team yet"))
+    for b in pm.blocked:
+        st.error(f"**Blocked: {md(b.id)} · {md(b.title)}** (owner: {md(b.owner)})\n\n{md(b.why)}")
+
     section("Waiting on you", "Questions Claude asked on the board that have no answer recorded yet.")
     if not p.waiting:
         st.success("Nothing is waiting on you.")

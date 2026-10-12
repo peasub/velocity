@@ -157,7 +157,7 @@ def test_parity_with_trello_board_on_every_sprint() -> None:
 
 def test_parity_with_trello_board_on_waiting() -> None:
     real = pg.load_backlog()
-    expected = [e["id"] for e in pg._entries(real) if ts.open_question(e)]
+    expected = [e["id"] for e in pg.entries(real) if ts.open_question(e)]
     assert [w.id for w in pg.summarize(real).waiting] == expected
 
 
@@ -204,5 +204,25 @@ def test_app_runs_headless_read_only_and_honest(no_side_effects: None) -> None:
     for word in ("LIVE", "DEV", "PAPER", "connected", "approved"):
         assert word not in claims, word
 
+    pm = pg.pm_report(pg.load_backlog())
+    page = "\n".join(m.value for m in at.markdown)
+    assert "Project manager&#x27;s report" in page or "Project manager's report" in page
+    assert f"{pm.sprints_done} of {pm.sprints_total}" in page and "Finished steps per member" in page
+
     at.radio[0].set_value("Trading").run()
     assert not at.exception
+
+
+def test_pm_report_matches_the_dashboard_summary() -> None:
+    """S00-P11: the project manager's report uses the same counts as the dashboard headline."""
+    data = backlog()
+    data["team"] = {"members": [{"id": "kai", "name": "Kai"}, {"id": "vera", "name": "Vera"}],
+                    "log": [{"by": "kai"}, {"by": "kai"}, {"by": "ghost"}]}
+    data["sprints"][0]["packages"][2]["status"] = "BLOCKED"
+    r = pg.pm_report(data)
+    p = pg.summarize(data)
+    assert (r.packages_done, r.packages_total) == (p.packages_done, p.packages_total) == (2, 4)
+    assert (r.sprints_done, r.sprints_total) == (0, 3)
+    assert r.activity == (("Kai", 2), ("Vera", 0))
+    assert [i.id for i in r.blocked] == ["S01-P03"] and r.blocked[0].owner == "no owner yet"
+    assert [i.id for i in r.waiting] == [w.id for w in p.waiting]

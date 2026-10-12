@@ -54,11 +54,21 @@ At most **2 agents at once** (AGENTS.md: usage limits).
 ## Daily loop (the first cycle of each UTC day)
 
 1. **Stand-up:** Nova logs yesterday, today and blockers.
-2. **Skills:**
+2. **Blocker meeting (Nova; S00-P11):** run `team_queue.py blockers`. It lists everything blocked, waiting on the operator, stale claims, members over the WIP limit, and cards where the board and the backlog differ.
+   - Each item gets one owner and one next step.
+   - Anything blocked more than a day gets a quick 5 whys, to find the root cause instead of the symptom (lean).
+   - WIP limit: one package per member at a time; finish before starting more.
+   - Nova records the outcome as one `team.log` line (item `S00-P11`, or none).
+3. **Skills:**
    - each member who worked adds or sharpens at most 3 lessons in its own agent file (`## Lessons`), from evidence only;
    - Juno checks that nothing in AGENTS.md or a file's boundaries is weakened.
-3. **Assign:** Atlas refreshes the queue and the owners.
-4. `team_queue.py daily --done`; commit and push.
+4. **Board check (Atlas):** read the "Cards where the board and the backlog differ" section of `planning/BOARD_REPORT.md`.
+   - A card the operator moved is recorded in the backlog if it shows real progress; otherwise the next sync puts it back.
+   - A package that is finished, or reopened, gets its backlog status fixed, so the next sync moves its card to the right list.
+5. **Assign:** Atlas refreshes the queue and the owners.
+6. `team_queue.py daily --done`; commit and push.
+
+**Project manager's report:** the top of the Dream Team card and the dashboard's Development progress page show sprints done, planned packages done, each member's finished steps (`team.log` lines), what is blocked and what waits on the operator (`pm_report` in `scripts/planning_rules.py`).
 
 ## Names on the board
 
@@ -86,8 +96,8 @@ The operator asked for this on 2026-10-12: "donalod each indivisual team memebr 
 
 | Member | Skills and tools |
 |---|---|
-| 🧭 Nova | built-in `schedule` and `loop`; `team_queue.py` |
-| 📅 Atlas | `team_queue.py status`; the plan checks |
+| 🧭 Nova | built-in `schedule` and `loop`; `team_queue.py` (`blockers` for the daily meeting) |
+| 📅 Atlas | `team_queue.py status` and `blockers`; the plan checks |
 | 🔎 Sage | `catalyst-calendar` (from Anthropic's financial-services, Apache-2.0, vendored in `.claude/skills/`); web search; Drive (read-only); SEC EDGAR; IBKR free news |
 | 📊 Quinn | `velocity-study` (our own skill); built-in `dataviz`; `velocity/studies/`; `resources/stats` |
 | 📐 Rowan | built-in `simplify` |

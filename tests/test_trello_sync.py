@@ -283,7 +283,10 @@ def test_status_and_task_changes_move_the_card_and_tick_items(backlog: dict[str,
     assert fake.list_name(card) == ts.IN_PROGRESS
     assert fake.items(card, ts.CHECKLIST_TASKS)[0][1] == "complete"
     assert fake.items(card, ts.CHECKLIST_TASKS)[-1] == ("A brand new task", "incomplete")
-    assert len(log) == 3, log  # one card update (list and status line), one tick, one new item
+    # One card update (list and status line), one tick, one new item; and the Dream Team card's report
+    # (S00-P11), which counts blocked packages, so S00-P01 leaving BLOCKED updates it too.
+    assert len(log) == 4, log
+    assert log[0] == "update 'Dream Team: who is doing what' (desc)"
     pkg["status"] = "DONE"
     run_sync(fake, changed)
     assert fake.list_name(card) == ts.DONE and card["dueComplete"] is True
@@ -705,3 +708,45 @@ def test_key_like_strings_in_comments_are_hidden_from_the_report() -> None:
     assert "ABCD1234EFGH5678" not in text and "0123456789abcdef" not in text
     assert text.count("[key hidden]") == 2 and text.startswith("Done alpha vantage")
     assert ts.mask_keys("S05-P06 runs on 2026-10-12 with LHX and NVDA") == "S05-P06 runs on 2026-10-12 with LHX and NVDA"
+
+
+def test_pm_report_counts_sprints_packages_activity_and_stuck_items(backlog: dict[str, Any]) -> None:
+    """S00-P11: the project manager's report on the Dream Team card and SPRINT_DASHBOARD.md."""
+    changed = copy.deepcopy(backlog)
+    changed["team"]["log"] = [{"date": "2026-10-12", "by": "kai", "did": "a"},
+                              {"date": "2026-10-12", "by": "kai", "did": "b"},
+                              {"date": "2026-10-12", "by": "vera", "did": "c"}]
+    report = ts.pm_report(changed)
+    activity = dict(report.activity)
+    assert (activity["Kai"], activity["Vera"], activity["Juno"]) == (2, 1, 0)
+    assert list(activity) == [m["name"] for m in changed["team"]["members"]]  # roster order, everyone listed
+    planned = [p for s in changed["sprints"] if s["detail"] == "package" for p in s["packages"]]
+    assert report.packages_done == sum(p["status"] == "DONE" for p in planned)
+    assert report.packages_total == sum(p["status"] != "DEFERRED" for p in planned)
+    assert report.sprints_total == len(changed["sprints"])
+    assert report.sprints_done == sum(ts.sprint_status(s)[0] == "DONE" for s in changed["sprints"])
+    assert [i.id for i in report.blocked] == [p["id"] for p in planned if p["status"] == "BLOCKED"]
+    assert len(report.waiting) == len(ts.desired_board(changed).waiting)  # the board's "Needs you" rule
+
+    pkg = package(changed, "S06-P01")
+    pkg.update(status="BLOCKED", blocked_reason="Waits for the data layer.")
+    pkg["notes"] = [{"date": "2026-10-12", "from": "Claude", "needs_reply": True, "text": "Go ahead?"}]
+    report = ts.pm_report(changed)
+    blocked = next(i for i in report.blocked if i.id == "S06-P01")
+    assert (blocked.owner, blocked.why) == (pkg["owner"], "Waits for the data layer")
+    assert any(i.id == "S06-P01" and i.why == "asked 2026-10-12" for i in report.waiting)
+
+    card = next(c for c in ts.desired_board(changed).cards if c.key == ts.TEAM_KEY)
+    assert card.desc.startswith("**Project manager's report**")
+    assert f"- **Done:** {report.sprints_done} of {report.sprints_total} sprints" in card.desc
+    assert "Kai 2 · " in card.desc and "S06-P01 (" in card.desc
+    assert "blocker meeting led by Nova" in card.desc
+    dashboard = ts.render_dashboard(changed)
+    assert "## Project manager's report" in dashboard and "Waits for the data layer" in dashboard
+
+
+def test_pm_report_on_an_empty_plan_says_so() -> None:
+    lines = ts.pm_report_lines(ts.pm_report({"sprints": [], "team": {"members": [], "log": []}}))
+    assert lines[0] == "- **Done:** 0 of 0 sprints · 0 of 0 planned packages (no sprint split into packages yet)"
+    assert lines[1].endswith("no team yet")
+    assert lines[2:] == ["- **Blocked (0):** nothing", "- **Waiting on you (0):** nothing"]
