@@ -2019,7 +2019,7 @@
         {
           "id": "S06-P01",
           "title": "Adopt the stockbro.botdata.v1 contract and validate it",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "Velocity's research contract is the operator's stockbro.botdata.v1 (BOT DATA folder), not the 09a draft.",
@@ -2037,7 +2037,7 @@
               "done": true
             },
             {
-              "t": "Map ISIN/CUSIP to IBKR contracts",
+              "t": "Map ISIN to IBKR contracts (CUSIP passed through, not used: Juno's S06-P01 review)",
               "done": true
             },
             {
@@ -2062,6 +2062,20 @@
               "by": "vera",
               "needs_reply": false,
               "text": "Real-file check done: all 16 archived BOT DATA runs pass the contract; 11 are active (one per stock). Older engine wordings now read as S2601 v1.1, v1.2 and v1.4."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed (docs/reviews/S06-P01_REVIEW_2026-10-12.md): pass with fixes. 16 of 16 real runs pass. Must-fix: one badly shaped file could crash the whole research feed; prices like \"$1,234.50\" or \"C$5.72\" were read wrong but marked certain."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed findings 1-4 and 6: bad files are set aside, prices fail closed (no foreign-currency level is ever read as US dollars), 'supersedes' only works within one company and framework, clashing run ids are excluded. 42 new tests. The rest is S06-P07."
             }
           ]
         },
@@ -2274,6 +2288,48 @@
               "date": "2026-10-12",
               "from": "You",
               "text": "keep this on the research side for now. we dont want to make the project complex like before. right now we want to focus on the trade function if the codex framework fails we will proceed with this and branch this out. or you think we should procceed with this?"
+            }
+          ]
+        },
+        {
+          "id": "S06-P07",
+          "title": "Research contract follow-ups from Juno's S06-P01 review",
+          "status": "NOT STARTED",
+          "owner": "Rowan (architect)",
+          "estimate": "1 session",
+          "goal": "Close findings 5 and 7-11 of docs/reviews/S06-P01_REVIEW_2026-10-12.md before research levels feed the Orchestrator (S11-P03).",
+          "tasks": [
+            {
+              "t": "F5: engine framework, file-name version/framework/time checked against the content; future generated times refused",
+              "done": false
+            },
+            {
+              "t": "F7: ISIN-less runs of two companies on one ticker do not replace each other",
+              "done": false
+            },
+            {
+              "t": "F8/F9: score type checks (no text numbers), zero/negative and string price levels refused (BAD_LEVEL)",
+              "done": false
+            },
+            {
+              "t": "F10: ticker and run_id normalised and type-checked; the template placeholder run_id refused",
+              "done": false
+            },
+            {
+              "t": "F11 rest: UTF-8 BOM, duplicate JSON keys, a TIE warning, active_runs leaves its input unchanged, ISIN country code; RUN_ID_CONFLICT files show in the provider's rejected list",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Findings 5, 7-11 closed with tests, checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "New package from Juno's S06-P01 review. Needed before S11-P03 uses research levels."
             }
           ]
         }
@@ -4530,6 +4586,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Juno stress-tested the decision ledger and found two programs could record the same order at once; Kai fixed that and five other gaps. S11-P02 is done; the rest (catching a restored old file, more checks) is S11-P07, needed before any paper order."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Juno checked how Velocity reads your BOT DATA reports: all 16 real runs pass, but one broken file could stop the feed and some prices (commas, C$/A$) were misread. Kai fixed both; S06-P01 is done, smaller items are S06-P07."
     }
   ],
   "inbox_replies": [
@@ -5292,6 +5353,18 @@
         "by": "piper",
         "item": "S05-P06",
         "did": "Recorded 9 comments (keys hidden), saved two API keys to the Keychain, and stopped key-like text from reaching the board report."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "juno",
+        "item": "S06-P01",
+        "did": "Reviewed the BOT DATA contract: pass with fixes; probes crashed read() and misparsed prices."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S06-P01",
+        "did": "Fixed findings 1-4 and 6 with 42 tests (37 fail on the old code)."
       }
     ]
   }

@@ -55,7 +55,7 @@ In code today research is not in DuckDB: `velocity/research/provider.py` reads t
 ### Input: BOT DATA (`stockbro.botdata.v1`, the operator's contract; ADR-010)
 - **Read by:** `velocity/research/botdata.py`, as the files come (D13).
 - **Identity:**
-  - `run.run_id`, `run.framework` and `instrument.ticker`, plus `isin`/`cusip` for security resolution;
+  - `run.run_id`, `run.framework` and `instrument.ticker`, plus `isin` for security resolution (ISIN only; `cusip` is passed through as given, never validated or used, ADR-010);
   - clocks `run.generated_at_utc` and `run.source_cutoff_utc`;
   - `run.engine_version`, whose first part ("S2601 v1.4.2") is the comparison key (RI-6).
 - **Scores:** every `*_0_100`, `*_0_10` and factor score becomes a `Score` (out of 10, raw value and scale, D14).

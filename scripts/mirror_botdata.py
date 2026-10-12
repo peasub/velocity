@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
             is_active = any(a is x for a in active.values())
             lines.append(f"| {x.file_name} | {x.ticker} | {x.engine_key or 'unknown'} | {x.status} | {errs} | {warns} | {'yes' if is_active else 'no'} | {x.sha256[:12]} |")
         ok = sum(1 for x in reports if x.ok)
-        lines += ["", f"**Result:** {ok} of {len(reports)} runs pass the contract; {len(active)} active runs (one per ticker and framework)."]
+        lines += ["", f"**Result:** {ok} of {len(reports)} runs pass the contract; {len(active)} active runs (one per company and framework)."]
         args.report.write_text("\n".join(lines) + "\n", encoding="utf-8")
         print(f"wrote {args.report}")
     return 0
