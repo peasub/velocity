@@ -1355,38 +1355,38 @@
         {
           "id": "S04-P09",
           "title": "Order-safety fixes from Juno's S04-P04 review",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "Make double fills, leftovers and unknown orders impossible by design before S13 writes order code (docs/reviews/S04-P04_REVIEW_2026-10-12.md).",
           "tasks": [
             {
               "t": "F1: SUBMISSION_PENDING saved before the send; unacknowledged intent at restart = UNKNOWN; never re-send under the same id; new intent only after proven absent (orderRef, orderId, Flex)",
-              "done": false
+              "done": true
             },
             {
               "t": "F2: halts, mismatches and disconnects block/cancel entry orders only; placing or raising a stop is always allowed; reconciliation expects split-adjusted share counts (updates the P01-6 table in S04-P08)",
-              "done": false
+              "done": true
             },
             {
               "t": "F3: working sell quantity never exceeds shares held; stop size = shares held; one seller per position (OCA or modify the stop); cancel leftover sells when flat",
-              "done": false
+              "done": true
             },
             {
               "t": "F4: reconciliation classes KNOWN, KNOWN_QTY_DIFF, ORPHAN_POSITION, FOREIGN_ORDER, DUPLICATE, MISSING_AT_BROKER; operator's own shares rule (see note)",
-              "done": false
+              "done": true
             },
             {
               "t": "F5-F10: full transition tables (partial entry, TRIM, cancelled exit, splits, unprotected position, stop modify; CANCEL_PENDING/ERROR from P01-10); fixed client ID per mode, orderId/clientId/leg in intent; single-instance lock and id allocator reads ledger first; valid_session expiry; no sends during Gateway 1100/1101 plus settle period; define CLEAN and the operator's confirmation record",
-              "done": false
+              "done": true
             },
             {
               "t": "F11-F12: key fills on the execution id base; align state names with master prompt §27 and order types with the engine (MOO, TRAIL)",
-              "done": false
+              "done": true
             },
             {
               "t": "BrokerWriter.amend(intent) for protective stops only (ADR-017): raise the stop by modifying the same IBKR order, never cancel first; fake-broker test",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -1411,6 +1411,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Thanks: a dedicated account. Velocity then treats any position or order it did not create as an anomaly to report and never trades it; reconciliation still runs at every start."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Rowan: all 13 review findings answered in ARCHITECTURE §5 (map in §8), DATA_CONTRACTS §4-5 and new ADR-018: a crash can no longer resend an order, one seller per position, stops are never blocked, and anything in the account Velocity did not create is reported, never traded. The stop-raise (amend) contract is built with a fake broker and 33 tests (no connection). Deferred: engine cancel/modify to S11, order code to S13."
             }
           ]
         },
@@ -3303,7 +3310,8 @@
           "tasks": [
             "Protective stop at entry (resting GTC at IBKR in S13); ATR trail and time limit per VH-02's verdict",
             "TRIM and EXIT decisions from the plan, never from a new opinion mid-trade",
-            "Tests: the trail ratchets on closes only; the time limit exits at the open"
+            "Tests: the trail ratchets on closes only; the time limit exits at the open",
+            "Engine Executor gains cancel and modify with OCA semantics, so the backtest prices ADR-018's one-seller rule (stop and exit cannot both sell; leftover sells cancelled when flat; S04-P04 review F3)"
           ],
           "acceptance": [
             "Exit tests pass and match velocity/engine/fills.py rules"
@@ -3636,7 +3644,9 @@
         "Live read-only check on the iMac (moved from S00-P09)",
         "Velocity's own IBKR username and the US stock permission (moved from S00-P09)",
         "conId to security_id mapping table (ADR-009, from S05-P10)",
-        "ADR-016: split broker (IbkrReader / IbkrWriter; read-only builds no writer), place() results incl. Refused/Unknown, conId contract check, Flex execution history"
+        "ADR-016: split broker (IbkrReader / IbkrWriter; read-only builds no writer), place() results incl. Refused/Unknown, conId contract check, Flex execution history",
+        "Acceptance (S04-P04 review F13): every row of ARCHITECTURE §5.4 and every reconciliation class of §5.3 is a test against the fake broker (velocity/broker/fake.py, extended to crash, drop the link, queue during 1100, partially fill and correct executions) before any paper order",
+        "Invariant S code (ADR-018): runtime single-instance lock, allocator observes the ledger first, OCA group per position, TRIM after the stop is amended down; register broker.reconnect_settle_seconds in config/knobs.toml"
       ]
     },
     {
@@ -4720,6 +4730,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Fixed a data risk before it could bite: the stock-name check would have matched different companies (for example Intel with Axiom Intelligence). Now only a cut-off IBKR name may be shortened, and the true matches still work."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Rowan closed Juno's order-safety findings in the design: no order is ever sent twice, a stop can always be placed or raised, and anything Velocity did not create in your dedicated account is reported, never traded. A test-only fake broker (connects to nothing) proves the rules. Juno reviews next."
     }
   ],
   "inbox_replies": [
@@ -5564,6 +5579,18 @@
         "by": "kai",
         "item": "S05-P12",
         "did": "Closed Juno's S05-P12 findings: strict truncated-name rule, clear out-of-calendar split error, unmatched names always logged, naive-time guards on known_at and is_stale."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "rowan",
+        "item": "S04-P09",
+        "did": "Closed Juno's S04-P04 findings 1-12 in ARCHITECTURE §5/§8, DATA_CONTRACTS §4-5 and ADR-018 (engine seam deferred to S11); built BrokerWriter Protocol + in-memory fake with amend, 33 tests; F13 carried into the S13 epic."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S04-P09",
+        "did": "Ran the cycle: Rowan built S04-P09; all suites pass on Python 3.12 (velocity 451, tests 67+16, resources 286); sent to Juno for review."
       }
     ]
   }
