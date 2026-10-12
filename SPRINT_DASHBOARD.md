@@ -26,8 +26,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-12 · S05-P06: Scored 10 free data sources and 10 tools; tested SEC, VIX, FINRA, Ken French, Nasdaq files and IBKR free news on paper. |
 | 📊 Quinn | Quant | no activity yet |
 | 📐 Rowan | Architect | 2026-10-12 · S07-P06: Engine spike: identical results both ways; chose the home-built daily engine (ADR-006). |
-| 🔧 Kai | Senior developer | 2026-10-12 · S07-P01: Built the engine clock and the point-in-time market view. |
-| 🧪 Vera | Tester | 2026-10-12 · S07-P01: 7 look-ahead tests: today's bar hidden at the open, holidays, daylight saving, no time travel, live data versions. |
+| 🔧 Kai | Senior developer | 2026-10-12 · S07-P02: Built the fill rules: next open, limit, stop, trailing stop, partial fills (10% of volume). |
+| 🧪 Vera | Tester | 2026-10-12 · S07-P02: 13 known-answer fill tests worked out by hand, including gaps through stops and stop-before-target. |
 | ✅ Juno | Reviewer | no activity yet |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P01: Recorded your OK on the free-data caveat; card moved to Done. |
 | 📦 Finch | Code curator | no activity yet |
@@ -63,7 +63,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 0/8 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 6/8 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 0/6 done |
-| S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | IN PROGRESS | 2/6 done |
+| S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | IN PROGRESS | 3/6 done |
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | NOT STARTED | 0/7 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |

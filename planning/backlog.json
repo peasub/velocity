@@ -1593,19 +1593,34 @@
         {
           "id": "S07-P02",
           "title": "Orders and fills",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Next-open, limit at a level, stop and trailing stop; partial-fill assumptions.",
           "tasks": [
-            "Fill rules per order type",
-            "Known-answer tests"
+            {
+              "t": "Fill rules per order type",
+              "done": true
+            },
+            {
+              "t": "Known-answer tests",
+              "done": true
+            }
           ],
           "acceptance": [
             "Fill tests pass"
           ],
           "depends": [
             "S07-P06"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built velocity/engine/fills.py: next-open, limit, stop, trailing stop and partial fills on daily bars, all cautious: a gap through a stop fills at the real open, a touch is not a fill, and stop-before-target when one bar hits both. 13 hand-checked tests pass."
+            }
           ]
         },
         {
@@ -3058,6 +3073,18 @@
         "by": "vera",
         "item": "S07-P01",
         "did": "7 look-ahead tests: today's bar hidden at the open, holidays, daylight saving, no time travel, live data versions."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S07-P02",
+        "did": "Built the fill rules: next open, limit, stop, trailing stop, partial fills (10% of volume)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "vera",
+        "item": "S07-P02",
+        "did": "13 known-answer fill tests worked out by hand, including gaps through stops and stop-before-target."
       }
     ]
   }
