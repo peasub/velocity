@@ -1560,19 +1560,34 @@
         {
           "id": "S07-P01",
           "title": "Event timeline and clock (no look-ahead)",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Daily decisions use only data known at the time.",
           "tasks": [
-            "Simulation clock",
-            "Look-ahead tests"
+            {
+              "t": "Simulation clock",
+              "done": true
+            },
+            {
+              "t": "Look-ahead tests",
+              "done": true
+            }
           ],
           "acceptance": [
             "Look-ahead tests pass"
           ],
           "depends": [
             "S07-P06"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built velocity/engine/clock.py (open and close events per session, early closes, daylight saving; the simulated clock only moves forward) and velocity/engine/view.py (a strategy sees only bars of closed sessions; anything later raises an error). 7 look-ahead tests pass."
+            }
           ]
         },
         {
@@ -3031,6 +3046,18 @@
         "by": "kai",
         "item": "S07-P06",
         "did": "Wrote both versions of the test rule and the fill-by-fill comparison (docs/research/engine_spike/)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S07-P01",
+        "did": "Built the engine clock and the point-in-time market view."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "vera",
+        "item": "S07-P01",
+        "did": "7 look-ahead tests: today's bar hidden at the open, holidays, daylight saving, no time travel, live data versions."
       }
     ]
   }

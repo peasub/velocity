@@ -1,0 +1,50 @@
+"""What a strategy may see at a given moment (S07-P01; DE-1, RI-6, V1 lesson 2).
+
+Two clocks of knowledge apply to every bar:
+- **availability:** a session's bar exists only once that session has closed;
+- **vintage:** which version of the data is used. Live reads use only versions known by now. A backtest on
+  history loaded later passes the load time as its vintage, because earlier versions were never recorded;
+  that limitation is stated next to its results.
+Every read is checked, and a read that would reach past the newest closed session raises LookAheadError.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+
+from velocity.data.bars import Bar
+from velocity.data.store import BarStore
+from velocity.engine.clock import Clock
+
+
+class LookAheadError(RuntimeError):
+    """A read asked for data that did not exist yet at the clock's time."""
+
+
+class MarketView:
+    def __init__(self, store: BarStore, clock: Clock, vintage: dt.datetime | None = None) -> None:
+        self.store = store
+        self.clock = clock
+        self.vintage = vintage  # None: only data versions known by the clock's now (paper and live)
+
+    def _as_of(self) -> dt.datetime:
+        return self.vintage or self.clock.now()
+
+    def bars_between(self, security_id: str, start: dt.date, end: dt.date) -> list[Bar]:
+        last = self.clock.last_closed_session()
+        if last is None or end > last:
+            raise LookAheadError(f"bars to {end.isoformat()} asked at {self.clock.now().isoformat()}; "
+                                 f"the newest closed session is {last.isoformat() if last else 'none'}")
+        bars = self.store.bars(security_id, start, end, self._as_of())
+        late = [b for b in bars if b.session > last]
+        if late:  # the store must never return these; checked again because a leak here is silent
+            raise LookAheadError(f"{security_id}: the store returned unclosed sessions {late[0].session.isoformat()}")
+        return bars
+
+    def history(self, security_id: str, sessions: int) -> list[Bar]:
+        """The last ``sessions`` closed bars (fewer when history is short), oldest first."""
+        last = self.clock.last_closed_session()
+        if last is None:
+            return []
+        start = last - dt.timedelta(days=sessions * 2 + 10)  # calendar days enough for the sessions asked
+        return self.bars_between(security_id, start, last)[-sessions:]
