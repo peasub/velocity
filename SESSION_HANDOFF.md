@@ -81,7 +81,6 @@
   - cloud cycles: Juno reviews S04-P07 and S06; Rowan does S04-P06 fixes and S04-P08 to P10; Kai does S05-P09.
 - **Waiting on you** (cards lead "Your decisions"):
   - **S13-P01 (Rowan):** approve the broker plan ADR-017 (IB Gateway on the iMac, US-only, stops resting at IBKR, weekly phone login; runbook `docs/runbooks/IBKR_WEEKLY_LOGIN.md`)?
-  - **S08-P08:** the paper IB Gateway on the iMac stopped answering. Log it in again; the stock download then restarts by itself (`scripts/broad_load_when_ready.sh`, running detached, checking every 5 minutes).
   - **S05-P06:** save free FRED, Alpha Vantage and Tiingo keys in the Keychain (links and steps are on the card).
   - **D18 (Juno):** lock the $300 test rules as yours, or may the team adjust them within $300?
   - **S04-P06 (Juno):** a separate written "go" before the first real-money order?
@@ -89,6 +88,15 @@
   - **S04-P07 (Nova):** try the dashboard (`.venv/bin/streamlit run dashboard/app.py`): is it a good start?
   - D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 - **Also done (2026-10-12, later):**
+  - Operator answers (17:02-17:19 UTC):
+    - ADR-017 approved;
+    - the IBKR account is dedicated to the bot;
+    - D18 "dynamic": the $300 total is fixed, and the team tunes the per-trade numbers inside it;
+    - the Alpha Vantage and Tiingo keys are in the Keychain (S05-P08 unblocked);
+    - the dashboard is a Desktop double-click (`Velocity Dashboard`);
+    - new S00-P11 (PM report, blocker meeting, board checks).
+  - **Security:** the operator pasted keys in a Trello comment. They never reached git, and the board report now hides key-like text. The operator was asked to delete the comment.
+  - **The IB Gateway answers again (17:19 UTC):** the broad universe is being built, and the 20-year history load follows automatically into `~/velocity-data/broad.duckdb`. Don't stash or check out `docs/research/BROAD_UNIVERSE_2026-10-12.csv` while it runs; commit it when the build ends.
   - S11 planned (6 packages). S11-P02 built: the hash-chained, fsynced decision ledger (`velocity/ledger/`). In REVIEW.
   - S12-P01 (cloud): Juno passed it with 6 must-fixes (`docs/reviews/S12-P01_REVIEW_2026-10-12.md`); Kai closed all six plus S6/S7/S9/S11 (risk settings only for `velocity.risk`, keyed-HMAC receipt with `velocity-receipt-key`, finite money, fixed knobs per mode; 134 config tests). Back in REVIEW for Juno; S1-S5, S8, S10 still open.
   - S13-P01 (cloud, Rowan): ADR-017 broker path, PROPOSED, and the weekly login runbook. IBKR pages were blocked by the cloud network, so evidence is from research 10. Found: ADR-016 lacks a stop `amend` (task added to S04-P09); V13-02 (TSX paper order) dropped; setup doc fixed (D8 Fixed, D4 $300,000 paper). Juno reviews ADR-017 next.
