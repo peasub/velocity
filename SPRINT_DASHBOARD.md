@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Your agent team is set up: scrum master, project manager, researcher, quant, architect, senior developer, tester, reviewer and board keeper. They run a work cycle every 3 hours and retire when every sprint is done.
 - **2026-10-12:** Free 20-year price history loaded from IBKR for 23 US names. One question on card S05-P01 (OK the survivorship caveat).
 - **2026-10-12:** Checked 27 SI2601 names on IBKR (read-only): 23 are US-tradable; GREY, METX, RKV (Canada) and OBI (London) are not (D1). Shared tickers like TLX are matched to the right company.
-- **2026-10-12:** Data layer started (S05): US market calendar, daily bars with quality checks, split and dividend adjustment, and a store that never shows future data. 12 new tests.
 
 ## Waiting on you
 

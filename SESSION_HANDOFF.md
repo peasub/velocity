@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-10-12 · **Next:** the cloud agent (every 3h) continues with S05 data (free history, calendars) and S13-P01; S04 waits for review. Keep replies to short bullets.
+**Updated:** 2026-10-12 · **Next:** the Scrum team continues (S06 and up); the operator OKs S05-P01 (survivorship caveat). Local sessions do the laptop/iMac/IBKR work.
 
 ## Working on Velocity from its own VS Code window
 
@@ -41,7 +41,7 @@
     - a planned loss of at most $5 per trade;
     - halt and a Telegram message at $50 total or $15 in one day.
 - **In progress:**
-  - **A scheduled cloud agent** works the backlog every 3 hours: routine `trig_01C2P462T36xHb5abH2JHpmn`, Opus 5.5.
+  - **The Scrum agent team** (`docs/TEAM.md`) runs one cycle every 3 hours: routine `trig_01C2P462T36xHb5abH2JHpmn`, Opus 5.5, led by `velocity-scrum-master`. It retires when every sprint is DONE.
     - It reads `planning/BOARD_REPORT.md`, which the GitHub Action `board-report.yml` refreshes hourly.
     - Each run commits and pushes.
   - S03 (requirements) is DONE: the operator said "ok" on S03-P01 (2026-10-12).

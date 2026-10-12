@@ -242,6 +242,10 @@
             {
               "t": "Scheduled cloud agent works the backlog every 3 hours; hourly board report for it (planning/BOARD_REPORT.md)",
               "done": true
+            },
+            {
+              "t": "Scrum agent team (scrum master, PM, researcher, quant, architect, developer, tester, reviewer, board keeper) runs every 3h; retires when all sprints are DONE (docs/TEAM.md)",
+              "done": true
             }
           ],
           "acceptance": [
@@ -268,6 +272,11 @@
               "date": "2026-10-12",
               "from": "You",
               "text": "we need to setup and schedule agent to keep wroking on the project sprints we have alot of backlog do not stop continue workong if the limit is reached setup and agent to reactivate and keep working"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "lets setup a develop agent team project manager, researcher, excuter, senior programers, testers and etc as researech like a scrum master team and have them aciated to work on this project ujtil its complete and tehy can retire once the project is done"
             }
           ]
         },
@@ -2512,6 +2521,10 @@
     {
       "date": "2026-10-12",
       "text": "Free 20-year price history loaded from IBKR for 23 US names. One question on card S05-P01 (OK the survivorship caveat)."
+    },
+    {
+      "date": "2026-10-12",
+      "text": "Your agent team is set up: scrum master, project manager, researcher, quant, architect, senior developer, tester, reviewer and board keeper. They run a work cycle every 3 hours and retire when every sprint is done."
     }
   ],
   "inbox_replies": [
