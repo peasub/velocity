@@ -25,7 +25,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | Member | Role | Latest activity |
 |---|---|---|
 | 🧭 Nova | Scrum master | 2026-10-12 · S04-P10: Ran the review cycle, verified tests and redaction samples, closed the package. |
-| 📅 Atlas | Project manager | 2026-10-12 · S04-P08: Routed Juno's S7: ADR-016 code follow-ups onto the S11, S12 and S13 epics; arrivals.json single writer onto S06-P02. |
+| 📅 Atlas | Project manager | 2026-10-12 · S12: Split sprint S12 (independent risk) into 7 packages with owners and order: config loader, risk core, sizing, limits, halts, guards, mandatory tests. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S08-P02: Recorded the VH_COMMON.md hash trail on VH-01 to VH-04; result headers now print the registration hashes. |
 | 📐 Rowan | Architect | 2026-10-12 · S04-P10: Applied Juno's doc fixes M1, M2, M4 and S1, S3, S4, S7, S8 in ADR-002, CONFIG_SCHEMA, ARCHITECTURE and DATA_CONTRACTS. |
@@ -72,7 +72,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | NOT STARTED | epic |
-| S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | NOT STARTED | epic |
+| S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | NOT STARTED | 0/7 done |
 | S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | NOT STARTED | epic |
 | S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | NOT STARTED | epic |
 | S15 Operator dashboard | 2027-03-15 → 2027-03-28 | 5 Prove it runs safely | NOT STARTED | epic |

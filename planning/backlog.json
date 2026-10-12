@@ -2873,21 +2873,151 @@
       "stage": "4",
       "start": "2027-02-15",
       "end": "2027-02-28",
-      "detail": "epic",
-      "status": "NOT STARTED",
-      "goal": "A risk engine that can veto anything; kill switch with explicit policies.",
+      "detail": "package",
       "packages": [
-        "Position sizing",
-        "Position, sector and portfolio limits",
-        "Daily loss and drawdown controls",
-        "Stale data / stale research guards",
-        "Duplicate-order protection",
-        "Kill switch policies",
-        "All mandatory risk tests (master prompt §53)",
-        "Config loader per ADR-002: closed schema (docs/CONFIG_SCHEMA.md), owner classes, five mode files that must agree, config_loaded/config_changed records, refuse-to-start tests",
-        "Settled-cash rule for the cash account: sale proceeds usable only after settlement (T+1), with a known-answer test (S04-P06 review F4c)",
-        "ADR-016: the risk-issued approval type (carries its mode, used once per approval and leg), with a test that no other module builds one or writes risk_review",
-        "S04-P10 review S5: named config tests (D18 +$0.01 refuses, mode-disagreement matrix, account-shaped value in a committed file, missing secret blocks entries, captured logs hold no account or token, CI check of operator values)"
+        {
+          "id": "S12-P01",
+          "title": "Config loader (velocity.config) per ADR-002",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "goal": "Settings that fail closed: a closed schema, owner classes, five mode files that must agree, a config_loaded receipt.",
+          "tasks": [
+            "Typed, frozen settings from config/<mode>.toml plus ~/velocity-data/settings.toml; nothing else (docs/CONFIG_SCHEMA.md)",
+            "Unknown, missing, mistyped or out-of-range keys refuse to start, naming the key; no defaults for mode, account, broker or risk keys",
+            "Mode agreement: file mode, command line, --live flag; the port, account kind and allow-list are checked by risk after connect",
+            "config_hash of the effective settings plus the git commit; config_loaded and config_changed records",
+            "Named tests (S04-P10 review S5): D18 +$0.01 refuses, the mode-disagreement matrix, an account-shaped value in a committed file, a missing safety secret blocks entries, captured logs hold no account or token"
+          ],
+          "acceptance": [
+            "Every refuse-to-start case has a test",
+            "CI checks OPERATOR values against the recorded answers"
+          ]
+        },
+        {
+          "id": "S12-P02",
+          "title": "Risk core: review, approvals and the D18 ceiling",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "goal": "The independent risk engine's spine (RK-1, ADR-016): approve, shrink or veto every proposal; only risk can issue an approval.",
+          "tasks": [
+            "review(proposal, own exposure) -> Approved | Shrunk | Vetoed, each recorded as risk_review before it is returned",
+            "Approval type built only inside velocity.risk (module-private token) with an AST test that no other module builds one or writes risk_review",
+            "D18 ceiling as code constants ($300 total, 2 positions, $150 each, $5 planned loss, $15/day and $50 total halts); configuration may only tighten",
+            "Vetoes: any short sale, any non-USD or non-US-venue contract (SC-1, SC-2, SC-6), any proposal in a mode that does not match the account"
+          ],
+          "acceptance": [
+            "Risk tests pass, including the AST test",
+            "No path from the Orchestrator to execution without an approval (engine-loop test)"
+          ],
+          "depends": [
+            "S12-P01"
+          ]
+        },
+        {
+          "id": "S12-P03",
+          "title": "Position sizing at the stop, net of costs",
+          "status": "NOT STARTED",
+          "owner": "Quinn (quant)",
+          "estimate": "1 session",
+          "goal": "Size each position so the loss at the stop, after costs, stays within the per-trade risk (requirements §7; D18 in LIVE).",
+          "tasks": [
+            "Shares = floor(risk budget / (entry - stop + costs per share)); minimum commission included (velocity/engine/costs.py)",
+            "Caps: 10% of equity in PAPER; $150 and $5 planned loss in LIVE (D18); the smaller wins",
+            "A gap through the stop is not capped: the expected gap loss is reported next to the planned loss",
+            "Known-answer tests worked by hand"
+          ],
+          "acceptance": [
+            "Sizing tests pass",
+            "A $300 LIVE account never gets a position above $150 or a planned loss above $5"
+          ],
+          "depends": [
+            "S12-P02"
+          ]
+        },
+        {
+          "id": "S12-P04",
+          "title": "Portfolio limits and settled cash",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "goal": "Open positions, industry share, total invested and settled cash checked from risk's own view of exposure (ARCHITECTURE §4.3).",
+          "tasks": [
+            "At most 8 positions in PAPER and 2 in LIVE; one SI2601 industry at most 30% (PAPER)",
+            "Total invested within cash: a cash account never borrows",
+            "Settled-cash rule: sale proceeds usable only after T+1 settlement, with a known-answer test (S04-P06 review F4c)",
+            "Exposure rebuilt from executions and working orders, never from a caller's numbers"
+          ],
+          "acceptance": [
+            "Limit tests pass, including the settled-cash known answer"
+          ],
+          "depends": [
+            "S12-P02"
+          ]
+        },
+        {
+          "id": "S12-P05",
+          "title": "Loss halts and the kill switch",
+          "status": "NOT STARTED",
+          "owner": "Rowan (architect)",
+          "estimate": "1 session",
+          "goal": "Daily loss and total drawdown halts, and the kill switch's four policies with a trigger-to-policy table (RK-3, ARCHITECTURE §3.2).",
+          "tasks": [
+            "Daily halt (-2% PAPER, -$15 LIVE) and total halt (-10% from peak PAPER, -$50 LIVE): stop new entries, Telegram message (D19)",
+            "Kill-switch policies: stop new entries; cancel pending orders; reduce; flatten only on the operator's command",
+            "Halt state persisted and read fresh at send time; a halt may only tighten, never loosen, during a session",
+            "Tests for each trigger and policy"
+          ],
+          "acceptance": [
+            "Every row of the trigger-to-policy table has a test"
+          ],
+          "depends": [
+            "S12-P02"
+          ]
+        },
+        {
+          "id": "S12-P06",
+          "title": "Stale data, stale research and duplicate-order guards",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "goal": "No entry on stale bars or stale research; no duplicate order (EX-2, ADR-016).",
+          "tasks": [
+            "Stale bars: no entry when the newest closed session is missing or older than the calendar says it should be",
+            "Stale research: no entry on a run older than the staleness knob or marked provisional (RI-4)",
+            "Approvals used once per (approval_id, leg); intent ids never reused; a working order for the same security and side blocks a new one"
+          ],
+          "acceptance": [
+            "Guard tests pass"
+          ],
+          "depends": [
+            "S12-P02"
+          ]
+        },
+        {
+          "id": "S12-P07",
+          "title": "All mandatory risk tests (master prompt §53) and Gate F evidence",
+          "status": "NOT STARTED",
+          "owner": "Vera (tester)",
+          "estimate": "1 session",
+          "goal": "Every risk test the master prompt requires, run in CI, and a short Gate F evidence note.",
+          "tasks": [
+            "Map master prompt §53 to tests; fill every gap",
+            "Adversarial cases: typo in a risk key, D18 +$0.01, halt then restart, duplicate approval, short sale, Canadian contract",
+            "docs/reviews/GATE_F_EVIDENCE.md listing each requirement and its test"
+          ],
+          "acceptance": [
+            "Every §53 item maps to a passing test",
+            "Juno reviews the evidence note"
+          ],
+          "depends": [
+            "S12-P03",
+            "S12-P04",
+            "S12-P05",
+            "S12-P06"
+          ]
+        }
       ]
     },
     {
@@ -4581,6 +4711,12 @@
         "by": "nova",
         "item": "S04-P10",
         "did": "Ran the review cycle, verified tests and redaction samples, closed the package."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "atlas",
+        "item": "S12",
+        "did": "Split sprint S12 (independent risk) into 7 packages with owners and order: config loader, risk core, sizing, limits, halts, guards, mandatory tests."
       }
     ]
   }
