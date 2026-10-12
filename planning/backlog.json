@@ -1410,16 +1410,35 @@
         {
           "id": "S06-P04",
           "title": "Point-in-time reconstruction of past runs",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Use only research that existed at the time (no re-scoring the past).",
           "tasks": [
-            "Rebuild past runs from archived files only",
-            "Document gaps"
+            {
+              "t": "Rebuild past runs from archived files only",
+              "done": false
+            },
+            {
+              "t": "Document gaps",
+              "done": true
+            },
+            {
+              "t": "History table from Drive upload times (velocity/research/history.py, scripts/botdata_history.py)",
+              "done": true
+            }
           ],
           "acceptance": [
             "History table with known-at dates"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "History table done: 16 runs, 11 stocks, each counted from the time it reached Drive (docs/research/botdata/). Two same-day reruns, one upload 80 min late, no clock errors. The provider can replay the past from these times. Reading each file's own clocks waits for S06-P03 (files on disk). Juno reviews next."
+            }
           ]
         },
         {
@@ -2712,6 +2731,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Rowan and Vera built Velocity's reader for your BOT DATA reports (scores out of 10, entry and stop levels, reruns handled). Juno reviews it next. One yes/no on card S06-P03: Google Drive for desktop on the iMac."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Kai finished Velocity's research reader and the history of your 16 BOT DATA reports (each counted from when it reached Drive, so backtests can't peek ahead). Juno reviews both next."
     }
   ],
   "inbox_replies": [
@@ -2917,6 +2941,18 @@
         "by": "vera",
         "item": "S06-P02",
         "did": "5 provider tests (time travel, reruns, rejects, provisional, request de-duplication); 104 + 47 + 291 tests pass."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S06-P04",
+        "did": "Built the run history from Drive upload times (16 runs, 11 stocks); the provider can now replay the past."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "vera",
+        "item": "S06-P04",
+        "did": "6 history tests, including that the committed table rebuilds from the committed manifest."
       }
     ]
   }

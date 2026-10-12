@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Kai finished Velocity's research reader and the history of your 16 BOT DATA reports (each counted from when it reached Drive, so backtests can't peek ahead). Juno reviews both next.
 - **2026-10-12:** Rowan and Vera built Velocity's reader for your BOT DATA reports (scores out of 10, entry and stop levels, reruns handled). Juno reviews it next. One yes/no on card S06-P03: Google Drive for desktop on the iMac.
 - **2026-10-12:** Sage finished the free-data search: 10 sources and 10 tools scored out of 10. The SEC's free company data is the best find, and IBKR's free news works on paper. Two quick yes/no questions on card S05-P06.
-- **2026-10-12:** Meet the Dream Team: 10 named agents, each signing its own comments. They now work every hour, take turns through a shared queue, and start each day with a stand-up, a skills update and Atlas assigning the day's work. One question on card S00-P08.
 
 ## Waiting on you
 
@@ -26,8 +26,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-12 · S05-P06: Scored 10 free data sources and 10 tools; tested SEC, VIX, FINRA, Ken French, Nasdaq files and IBKR free news on paper. |
 | 📊 Quinn | Quant | no activity yet |
 | 📐 Rowan | Architect | 2026-10-12 · S06-P01: Adopted the BOT DATA contract: reader, validator, scores out of 10, levels from text, active-run rules; ADR-010. |
-| 🔧 Kai | Senior developer | 2026-10-12 · S06-P02: Built the file-based research provider: point-in-time candidates, reruns, stale and rejected files, report requests. |
-| 🧪 Vera | Tester | 2026-10-12 · S06-P02: 5 provider tests (time travel, reruns, rejects, provisional, request de-duplication); 104 + 47 + 291 tests pass. |
+| 🔧 Kai | Senior developer | 2026-10-12 · S06-P04: Built the run history from Drive upload times (16 runs, 11 stocks); the provider can now replay the past. |
+| 🧪 Vera | Tester | 2026-10-12 · S06-P04: 6 history tests, including that the committed table rebuilds from the committed manifest. |
 | ✅ Juno | Reviewer | no activity yet |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P01: Recorded your OK on the free-data caveat; card moved to Done. |
 | 📦 Finch | Code curator | no activity yet |

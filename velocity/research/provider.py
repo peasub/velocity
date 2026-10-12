@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
-from typing import Callable, Protocol
+from typing import Callable, Mapping, Protocol
 
 from velocity.research import botdata as bd
 
@@ -95,8 +95,12 @@ class ResearchProvider(Protocol):
 
 class FileResearchProvider:
     def __init__(self, folder: Path, *, clock: Callable[[], dt.datetime] = utc_now,
-                 stale_days: int = bd.STALE_DAYS, operator_selected: bool = True) -> None:
+                 stale_days: int = bd.STALE_DAYS, operator_selected: bool = True,
+                 published: Mapping[str, dt.datetime] | None = None) -> None:
+        """``published`` (file name -> Drive creation time, S06-P04) replays the past: a file counts from the
+        moment it reached Drive instead of the moment this provider first saw it."""
         self.folder = Path(folder)
+        self.published = dict(published or {})
         self.clock = clock
         self.stale_days = stale_days
         self.operator_selected = operator_selected
@@ -119,7 +123,7 @@ class FileResearchProvider:
             raw = path.read_bytes()
             report = bd.read(raw, path.name)
             first_seen = arrivals.setdefault(report.sha256, stamp(self.clock()))
-            report.known_at = bd.parse_time(first_seen)
+            report.known_at = self.published.get(path.name) or bd.parse_time(first_seen)
             reports.append(report)
         tmp = self.folder / f".{ARRIVALS}.tmp"
         tmp.write_text(json.dumps(arrivals, indent=2, sort_keys=True) + "\n", encoding="utf-8")
