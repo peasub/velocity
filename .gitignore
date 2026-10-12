@@ -7,6 +7,8 @@
 *.p12
 secrets/
 credentials*
+config/*.local.toml
+settings.toml
 
 # --- market / research data: licensed and large; lives outside git ---
 /data/

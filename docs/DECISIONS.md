@@ -32,15 +32,75 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
   - PROPOSED (not built): daily incremental pulls, plus a monthly full re-pull to catch IBKR revisions. Each re-pull is a new vintage, about 25M rows for the broad universe, which grows the database. Today every load is a full `--years` pull (`scripts/load_history.py`).
 - **Why DuckDB:** one local file and plain SQL, with no server and no cost. It scored 13/14 in the S01-P05 review.
 
-## ADR-002 · Settings, knob budget and secrets (S04-P05) · PROPOSED
+## ADR-002 · Settings, knob budget and secrets (S04-P05; revised in S04-P10 after Juno's review) · PROPOSED
 
-- **Decision:**
-  - one TOML file per mode (dev, backtest, paper, live), loaded into typed, validated settings;
-  - LIVE needs an explicit flag and a matching account check (RK-5);
-  - every knob is registered with its **owner, evidence, default and rollback**, and a knob without evidence cannot change in PAPER or LIVE;
-  - secrets (Trello, Telegram, IBKR usernames) live **only in the macOS Keychain** and are never in settings files or logs.
-- **Why:** AGENTS.md (knob budget; no secrets in files). This also guards against V1's habit of same-day tuning (S01-P05 §5).
-- **Rollback:** each knob has a recorded default.
+**The rules every later package builds on.** The loader is built in S12 (`velocity.config`).
+
+1. **Closed schema; it fails closed** (review F1).
+   - The schema is in `docs/CONFIG_SCHEMA.md`.
+   - Any of these **refuses to start**, naming the key: an unknown key, a wrong type, an out-of-range value, or a missing required key. It never warns and carries on.
+   - **No defaults** for the mode, the account allow-list, the broker port and client ID, any risk limit or the D18 cap. They must be written in the mode's file.
+   - Defaults exist only for research knobs, and only as registered in `config/knobs.toml`.
+2. **Three owner classes** (review F2; `config/knobs.toml`):
+   - `OPERATOR`: every LIVE risk number, the D18 cap, the account allow-list and the mode. It changes only by a reviewed commit citing the operator's words in `planning/backlog.json`, and a CI check compares the value with the recorded answer.
+   - `RISK`: paper limits inside requirements §7.
+   - `RESEARCH`: strategy and data knobs, changed only with study evidence (`docs/studies/PROTOCOL.md`).
+3. **The D18 ceiling is code, not configuration:** a constant in `velocity.risk` ($300 total, 2 positions, $150 each, $5 planned loss, halts at $15 a day and $50 in total).
+   - Configuration may only tighten it. A LIVE file with a larger value refuses to start.
+   - In LIVE, every limit is also checked in absolute dollars, and the smaller limit wins.
+   - The risk section is loaded and hashed only by `velocity.risk`. The Orchestrator never gets a writable copy.
+   - Settings are read once and frozen: no hot reload. A halt may only tighten.
+4. **Modes cannot drift into LIVE** (review F3). There are five files, one per mode:
+   - `config/dev.toml`, `backtest.toml`, `paper.toml`, `live_read_only.toml` and `live.toml`.
+
+   The process starts only when **all** of these agree:
+   - the file's own `mode`;
+   - the command-line mode;
+   - the `--live` confirmation flag (LIVE only);
+   - the Gateway port (4002 paper, 4001 live);
+   - the account kind seen at connect (RK-5, `DU` = paper);
+   - for LIVE, the account appearing on the allow-list held in machine-local settings.
+
+   Any disagreement refuses to start. Going live is a deliberate change of several settings and checks, never one switch.
+5. **One source per mode, and a receipt** (review F4):
+   - Settings come from the mode's TOML plus `~/velocity-data/settings.toml`, and nothing else: no environment variables, dashboard files or chat commands.
+   - `config_hash` = the SHA-256 of the effective settings as canonical JSON (sorted keys, Decimals as strings), plus the git commit.
+   - Each start writes a `config_loaded` ledger record. A change since the previous start writes a `config_changed` record listing the keys.
+   - `risk_review` carries the risk section's own hash.
+6. **The knob registry and its budget** (review F5): `config/knobs.toml`.
+   - Each knob records: name, section, owner, unit, value, status, evidence, code location, review date, and from S12 the previous value with its commit.
+   - The budget is at most 25 tunable knobs before S19.
+   - PROPOSED knobs may run in DEV, BACKTEST and PAPER. LIVE needs ACCEPTED status for every knob that moves money.
+   - `tests/velocity/test_knobs.py` checks each value against its code constant. One definition per knob: the study panel imports the liquidity floor and the fee holiday from the engine.
+   - Reporting counts how often each gate knob fires (V1's census).
+7. **Secrets and sensitive values** (review F6, F7):
+
+   | Item | Kind | Where | Needed in | When missing |
+   |---|---|---|---|---|
+   | Trello key and token | secret | Keychain `velocity-trello-key` / `velocity-trello-token` (env in CI) | board tooling | the board sync skips |
+   | Telegram bot token, chat id | secret | Keychain | PAPER, LIVE (halt alerts, D19) | **no new entries** |
+   | IBKR Flex token | secret | Keychain | PAPER, LIVE (reconciliation history) | **no new entries** |
+   | IBKR username | secret | Keychain (Gateway login, never Velocity) | — | — |
+   | IBKR account numbers | sensitive | allow-list in machine-local settings only; masked everywhere | LIVE | **refuses to start** |
+   | FRED, Alpha Vantage, Tiingo keys | secret | Keychain `velocity-*-key` | research | that source is skipped |
+   | SEC contact, Drive path | personal | `~/velocity-data/settings.toml` | research | that source is skipped |
+
+   - A missing safety secret is never replaced by an empty string. DEV, BACKTEST and CI never need one, so tests never touch the Keychain.
+   - Only board tooling may read secrets from the environment.
+   - Every log line, message, record and error passes through `velocity.reporting.redact` (accounts masked, tokens removed). Its test is `tests/velocity/test_redact.py`.
+   - S18 drill: reboot the iMac without logging in, and check that Velocity fails closed with an alert.
+8. **Where settings live:**
+   - committed `config/<mode>.toml`, for non-sensitive knobs only;
+   - machine-local `~/velocity-data/settings.toml`, never in git;
+   - `config/*.local.toml` and `settings.toml` are in `.gitignore`;
+   - the loader refuses an account-number-shaped value in a committed file.
+   - There is no `.env.example`, because Velocity reads no secrets from the environment.
+- **Why:**
+  - V1's "single-knob rollback" was silently overridden by a dashboard file for weeks (V8.17.1, research `05_…` §9.3);
+  - a typo that drops a risk limit (review F1) must stop the process, not loosen it;
+  - master prompt §§31–32 ask that a move from paper to live be difficult and that secrets never be printed;
+  - V1's census lesson (`01_…`): knobs that never fire are noise.
+- **Rollback of this ADR:** the rules live in one loader and one registry. Pydantic settings, or a single settings file, can replace them without changing callers. A knob's own rollback is its previous accepted value and commit.
 
 ## ADR-003 · Exchange calendars · ACCEPTED (in use since 2026-10-12, `velocity/data/calendar.py`)
 

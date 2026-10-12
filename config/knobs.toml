@@ -1,0 +1,97 @@
+# Velocity knob registry (ADR-002). Every setting that changes what Velocity does is listed here.
+# owner: OPERATOR (only the operator's recorded words change it), RISK (paper limits inside requirements §7),
+#        RESEARCH (strategy and data). status: PROPOSED (may run in DEV, BACKTEST, PAPER) or ACCEPTED (needed in LIVE).
+# A test (tests/velocity/test_knobs.py) checks each value against the code constant, so the two cannot drift.
+# Budget: at most 25 tunable knobs before S19 (live-readiness review).
+
+budget = 25
+
+[knobs.research_stale_days]
+section = "research"
+owner = "RESEARCH"
+unit = "days"
+value = 14
+status = "PROPOSED"
+evidence = "none yet; to be tested in S08"
+code = "velocity.research.botdata:STALE_DAYS"
+review = "2027-01-24"
+
+[knobs.forecast_probability_tolerance]
+section = "research"
+owner = "RESEARCH"
+unit = "percentage points"
+value = "0.5"
+status = "PROPOSED"
+evidence = "BOT DATA contract: probabilities sum to 100"
+code = "velocity.research.botdata:PROBABILITY_TOLERANCE"
+review = "2027-01-24"
+
+[knobs.report_request_repeat_hours]
+section = "research"
+owner = "RESEARCH"
+unit = "hours"
+value = 24
+status = "PROPOSED"
+evidence = "none; operational"
+code = "velocity.research.provider:REQUEST_REPEAT_HOURS"
+review = "2027-01-24"
+
+[knobs.botdata_no_run_warning_days]
+section = "research"
+owner = "RESEARCH"
+unit = "days"
+value = 7
+status = "PROPOSED"
+evidence = "weekly SI2601 cadence (archive audit)"
+code = "velocity.research.archive:NO_RUN_WARNING_DAYS"
+review = "2027-01-24"
+
+[knobs.slow_publish_minutes]
+section = "research"
+owner = "RESEARCH"
+unit = "minutes"
+value = 60
+status = "PROPOSED"
+evidence = "run history: 15 of 16 uploads within 11 minutes"
+code = "velocity.research.history:SLOW_PUBLISH_MINUTES"
+review = "2027-01-24"
+
+[knobs.fill_participation]
+section = "execution"
+owner = "RESEARCH"
+unit = "share of the bar's volume"
+value = "0.10"
+status = "PROPOSED"
+evidence = "none yet; paper fills (S17) calibrate it"
+code = "velocity.engine.fills:PARTICIPATION"
+review = "2027-04-19"
+
+[knobs.slippage_bps]
+section = "execution"
+owner = "RESEARCH"
+unit = "basis points per side"
+value = "10"
+status = "PROPOSED"
+evidence = "none yet; every study also runs at 2x; paper fills (S17) calibrate it"
+code = "velocity.engine.costs:Schedule.slippage_bps"
+review = "2027-04-19"
+
+[knobs.liquidity_min_price]
+section = "universe"
+owner = "RESEARCH"
+unit = "USD"
+value = "5"
+status = "PROPOSED"
+evidence = "requirements DE-2; to be tested in S08"
+code = "velocity.data.universe:MIN_PRICE"
+review = "2027-01-24"
+
+[knobs.liquidity_min_dollar_volume_20d]
+section = "universe"
+owner = "RESEARCH"
+unit = "USD per day, 20-day average"
+value = "5000000"
+status = "PROPOSED"
+evidence = "requirements DE-2; to be tested in S08"
+code = "velocity.data.universe:MIN_DOLLAR_VOLUME_20D"
+review = "2027-01-24"

@@ -19,7 +19,10 @@ import pandas as pd
 from velocity.data.bars import as_utc
 
 NOTIONAL = 10_000.0
-TAF_HOLIDAY = (pd.Timestamp("2026-10-01"), pd.Timestamp("2026-12-31"))
+from velocity.data.universe import MIN_DOLLAR_VOLUME_20D, MIN_PRICE  # noqa: E402  one definition per knob
+from velocity.engine.costs import TAF_HOLIDAY as _TAF  # noqa: E402
+
+TAF_HOLIDAY = (pd.Timestamp(_TAF[0]), pd.Timestamp(_TAF[1]))
 
 
 def load_panel(db: Path | str, start: dt.date, end: dt.date, vintage: dt.datetime,
@@ -72,7 +75,7 @@ def add_features(df: pd.DataFrame) -> pd.DataFrame:
     out["mom_12_1"] = g["close"].shift(21) / g["close"].shift(252) - 1
     out["ret60"] = g["close"].pct_change(60, fill_method=None)
     # The floor reads split-adjusted closes, not the price traded that day (SPLIT_BASIS_CAVEAT; review N2).
-    out["eligible"] = (out["close"] >= 5) & (out["adv20"] >= 5_000_000)
+    out["eligible"] = (out["close"] >= float(MIN_PRICE)) & (out["adv20"] >= float(MIN_DOLLAR_VOLUME_20D))
     return out
 
 

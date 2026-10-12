@@ -83,9 +83,13 @@ def resolve(symbol: str, listings: Iterable[Listing], isin: str | None = None, n
     return Resolution("NON_US_ONLY", None, "no US listing: not tradable (D1)", same_company)
 
 
+MIN_PRICE = Decimal("5")  # knob liquidity.min_price (config/knobs.toml; ADR-002), PROPOSED
+MIN_DOLLAR_VOLUME_20D = Decimal("5000000")  # knob liquidity.min_dollar_volume_20d, PROPOSED
+
+
 def eligible(last_close: Decimal, avg_dollar_volume_20d: Decimal,
-             min_price: Decimal = Decimal("5"), min_dollar_volume: Decimal = Decimal("5000000")) -> tuple[bool, str]:
-    """Minimum price and liquidity (DE-2). Defaults are PROPOSED knobs (ADR-009), not tested limits."""
+             min_price: Decimal = MIN_PRICE, min_dollar_volume: Decimal = MIN_DOLLAR_VOLUME_20D) -> tuple[bool, str]:
+    """Minimum price and liquidity (DE-2). The defaults are PROPOSED knobs (ADR-002 registry), not tested limits."""
     if last_close < min_price:
         return False, f"price {last_close} below {min_price}"
     if avg_dollar_volume_20d < min_dollar_volume:

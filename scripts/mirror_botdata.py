@@ -20,19 +20,33 @@ sys.path.insert(0, str(ROOT))
 from velocity.research import botdata as bd  # noqa: E402
 from velocity.research.archive import mirror  # noqa: E402
 
-DRIVE = Path.home() / "Library/CloudStorage/GoogleDrive-pouriasaheb@gmail.com/My Drive/Stock Bro Research Reports/BOT DATA"
+SETTINGS = Path.home() / "velocity-data" / "settings.toml"
+BOT_DATA = "My Drive/Stock Bro Research Reports/BOT DATA"
+
+
+def default_source() -> Path | None:
+    """The BOT DATA folder: [botdata] source in the machine-local settings, else the one Google Drive for desktop
+    folder found under ~/Library/CloudStorage (ADR-002: no personal path in the repo)."""
+    import tomllib
+    if SETTINGS.exists():
+        source = tomllib.loads(SETTINGS.read_text(encoding="utf-8")).get("botdata", {}).get("source")
+        if source:
+            return Path(source).expanduser()
+    found = sorted(Path.home().glob(f"Library/CloudStorage/GoogleDrive-*/{BOT_DATA}"))
+    return found[0] if len(found) == 1 else None
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--source", type=Path, default=DRIVE)
+    ap.add_argument("--source", type=Path, default=None)
     ap.add_argument("--archive", type=Path, default=Path.home() / "velocity-data" / "botdata" / "archive")
     ap.add_argument("--report", type=Path)
     args = ap.parse_args(argv)
     if ROOT in args.archive.resolve().parents:
         print("FAIL  the archive must live outside the repo")
         return 2
-    if not args.source.is_dir():
+    args.source = args.source or default_source()
+    if args.source is None or not args.source.is_dir():
         print(f"FAIL  BOT DATA folder not found: {args.source} (is Google Drive for desktop running?)")
         return 1
     now = dt.datetime.now(dt.timezone.utc)

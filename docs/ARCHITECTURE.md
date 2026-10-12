@@ -35,6 +35,13 @@
 - `research`, `data` and `market` only feed the Orchestrator.
 - `reporting` reads, and never writes, decision state.
 
+### Modes and starting safely (ADR-002)
+
+- There are five mode files.
+- The process starts only when all of these agree: the file's mode, the command-line mode, the `--live` flag (LIVE only), the Gateway port, the account kind at connect, and (for LIVE) the machine-local allow-list.
+- Settings are read once and frozen. Risk alone loads the risk section, under a D18 ceiling held in code.
+- Going live is never one switch.
+
 ## 3. Daily flow (exchange time; XNYS calendar)
 
 ```

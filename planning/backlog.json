@@ -1271,46 +1271,55 @@
         {
           "id": "S04-P10",
           "title": "Config and secrets fixes from Juno's S04-P05 review",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Rowan (architect)",
           "estimate": "0.5 session",
           "goal": "A closed config schema that fails closed, risk numbers only risk can load, and modes that cannot drift into LIVE (docs/reviews/S04-P05_REVIEW_2026-10-12.md).",
           "tasks": [
             {
               "t": "F1: closed schema: unknown, missing, mistyped or out-of-range keys refuse to start; no defaults for mode, account allow-list, broker port/client ID, risk limits or the D18 cap; write the schema",
-              "done": false
+              "done": true
             },
             {
               "t": "F2: owner classes OPERATOR / RISK / RESEARCH; D18 ceiling a constant in velocity.risk that config can only tighten; absolute-dollar checks in LIVE; risk section loaded only by risk; no hot reload",
-              "done": false
+              "done": true
             },
             {
               "t": "F3: five mode files incl. LIVE-READ-ONLY; start only if file mode, CLI mode, flag, port and account kind agree; live account allow-list kept out of git (with S04-P08 task 1)",
-              "done": false
+              "done": true
             },
             {
               "t": "F4-F5: one source per mode, no overrides; config_hash = effective settings + git commit; config_loaded/config_changed ledger records; knob registry with budget, evidence, previous value, review date; note the duplicated liquidity floor (velocity/data/universe.py, velocity/studies/panel.py) and TAF_HOLIDAY for Kai",
-              "done": false
+              "done": true
             },
             {
               "t": "F6-F7: secrets inventory (Flex, Telegram token/chat id, account numbers); missing Telegram/Flex secret blocks new entries in PAPER/LIVE; one shared redact() with a test; Keychain-locked reboot drill (S18); settings file locations and .gitignore rule",
-              "done": false
+              "done": true
             },
             {
               "t": "F8-F9: move the committed email path in scripts/mirror_botdata.py to local settings (no history rewrite); fill ADR-002's Why and its rollback",
-              "done": false
+              "done": true
             },
             {
               "t": "Hand Atlas the config-loader build list for when the S12 epic is split (loader + tests)",
-              "done": false
+              "done": true
             },
             {
               "t": "From S04-P06 review F4c: add a settled-cash rule for the cash account to the S12 build list (portfolio.py reuses sale proceeds at once), with a known-answer test",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
             "Findings 1-3 of docs/reviews/S04-P05_REVIEW_2026-10-12.md closed in docs/DECISIONS.md ADR-002 and docs/ARCHITECTURE.md, the rest closed or deferred with a reason, checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Closed Juno's config findings: ADR-002 rewritten (settings that fail closed, risk numbers only you can change, a $300 test ceiling in code, five mode files that must all agree before anything starts), a written config schema, a knob registry checked by a test, one shared redaction rule, and no personal path in the code. The loader itself is built in S12. Juno checks next."
+            }
           ]
         },
         {
@@ -2769,7 +2778,9 @@
         "Stale data / stale research guards",
         "Duplicate-order protection",
         "Kill switch policies",
-        "All mandatory risk tests (master prompt §53)"
+        "All mandatory risk tests (master prompt §53)",
+        "Config loader per ADR-002: closed schema (docs/CONFIG_SCHEMA.md), owner classes, five mode files that must agree, config_loaded/config_changed records, refuse-to-start tests",
+        "Settled-cash rule for the cash account: sale proceeds usable only after settlement (T+1), with a known-answer test (S04-P06 review F4c)"
       ]
     },
     {
@@ -3150,6 +3161,13 @@
           "date": "2026-10-12",
           "from": "You",
           "text": "we are paper trading we have 300,000 we ccan buy any stock at any quantiites what are you talking about we are running paper"
+        },
+        {
+          "date": "2026-10-12",
+          "from": "Claude",
+          "by": "piper",
+          "needs_reply": false,
+          "text": "Correction to an earlier note: going from paper to real money is not one setting. Several separate settings and checks must all agree (mode file, start command, a confirmation flag, the Gateway port, the account type, an approved-account list), so it can't happen by accident (ADR-002)."
         }
       ]
     },
@@ -4354,6 +4372,24 @@
         "by": "atlas",
         "item": "S05-P11",
         "did": "Planned S05-P11 from Juno's S05-P10 notes, owner Kai."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "rowan",
+        "item": "S04-P10",
+        "did": "Rewrote ADR-002 and wrote the config schema: settings fail closed, operator-only risk numbers, modes that must agree."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S04-P10",
+        "did": "Knob registry with a parity test, one shared redact(), one definition per knob, no personal path in code."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "atlas",
+        "item": "S12",
+        "did": "Added the config loader and the settled-cash rule to the S12 build list."
       }
     ]
   }

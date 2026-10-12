@@ -25,11 +25,11 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | Member | Role | Latest activity |
 |---|---|---|
 | 🧭 Nova | Scrum master | 2026-10-12 · Cloud cycle: S05-P09 closed after Juno's review; S04-P07 fixed and waits on the operator's look; S05-P10 planned. |
-| 📅 Atlas | Project manager | 2026-10-12 · S05-P11: Planned S05-P11 from Juno's S05-P10 notes, owner Kai. |
+| 📅 Atlas | Project manager | 2026-10-12 · S12: Added the config loader and the settled-cash rule to the S12 build list. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S08-P02: Pre-registered VH-01 to VH-04 (trend, exits, entry level, market filter) with pass and kill bars, before any data. |
-| 📐 Rowan | Architect | 2026-10-12 · S05-P09: Made ADR-001 say only what exists, added conId to ADR-009, and the §46 decision fields and fsync-before-send rule to the data contract. |
-| 🔧 Kai | Senior developer | 2026-10-12 · S05-P10: Closed Juno's N1-N8: UTC-only study reads, split caveat on every report, dividend/split scaling, fail-closed sources, ISIN checks. |
+| 📐 Rowan | Architect | 2026-10-12 · S04-P10: Rewrote ADR-002 and wrote the config schema: settings fail closed, operator-only risk numbers, modes that must agree. |
+| 🔧 Kai | Senior developer | 2026-10-12 · S04-P10: Knob registry with a parity test, one shared redact(), one definition per knob, no personal path in code. |
 | 🧪 Vera | Tester | 2026-10-12 · S05-P07: 3 SEC tests on recorded responses: contact header, back-off, acceptance-time known_at, restatements invisible before filing. |
 | ✅ Juno | Reviewer | 2026-10-12 · S05-P10: Reviewed: pass with fixes; pre-registrations intact; VH_COMMON hash chain to record (done by Piper). |
 | 📋 Piper | Board keeper | 2026-10-12 · S08-P02: Recorded the VH_COMMON.md hash chain on S08-P02 to P05; reworded the S04-P02 backup tick; ADR-009 mapping task added to S13. |
