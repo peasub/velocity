@@ -15,8 +15,8 @@
 | **2. Research engine** | Nov 16 → Jan 3 | buy and load the stock-history data; SI2601 data pipeline; the backtester (daily bars, limit orders, real IBKR costs) | **Gate C** Jan 3 |
 | **3. Does it have an edge?** | Jan 4 → Jan 24 | test the Orchestrator's buy/sell rules on 20–30 years of stock history against simple controls (studies VH-01…VH-05) | **Gate D, the big go/no-go**, Jan 24 |
 | **4. Build the Orchestrator and risk** | Jan 18 → Feb 28 | features, lock the winning rules, the Orchestrator itself, the independent risk engine and kill switch | **Gate F** Feb 28 |
-| **5. Prove it runs safely** | Mar 1 → May 30 | IBKR adapter (read-only first), reconciliation, dashboard, hardening; then a **small-dollar live test** under your hard cap (no shadow or paper stage, your decisions D12, D4) | **Gate G** Mar 21 · **Gate H** May 30 |
-| **6. Readiness and scale-up** | May 31 → | readiness report; scaling beyond the test dollars **only if you approve it** | **Gate J**, earliest Jun 7–13, 2027 |
+| **5. Prove it runs safely** | Mar 1 → Jun 27 | IBKR adapter (read-only first), reconciliation, dashboard, hardening; then **paper trading** (4+ weeks, Gate I), then a **small-dollar live test** under your hard cap (paper first: D4, revised 2026-10-12; no shadow: D12) | **Gate G** Mar 21 · **Gate I** Apr 18 · **Gate H** Jun 27 |
+| **6. Readiness and scale-up** | Jun 28 → | readiness report; scaling beyond the test dollars **only if you approve it** | **Gate J**, earliest Jul 5–11, 2027 |
 | **Ongoing** | from the first archived SI2601 run | measure whether SI2601's picks beat similar stocks (slow: about 1.7 years for a clear answer) | quarterly report |
 
 ```
@@ -74,7 +74,7 @@ SI2601 value clock (weekly runs) ───────────────�
 - **S12, the independent risk engine:** position, sector, portfolio and drawdown limits, and the kill switch.
 - **Gate F**, Feb 28.
 
-### Stage 5: Prove it runs safely (Mar 1 → May 30)
+### Stage 5: Prove it runs safely (Mar 1 → Jun 27)
 - **IBKR adapter (S13):**
   - connected read-only first (IBKR's Read-Only API switch blocks every order);
   - protective stops held at IBKR, so an iMac outage can't leave a position unprotected;
@@ -82,12 +82,13 @@ SI2601 value clock (weekly runs) ───────────────�
   - duplicate-order protection.
 - **Reconciliation (S14):** IBKR's view and Velocity's view must always match. **Gate G**, Mar 21.
 - **Dashboard (S15):** the old bot's design, rebuilt for stocks.
-- **Small-dollar live test (S16, Mar 22 → May 30):** real orders on SI2601 picks with a few test dollars, under the hard cap you set (D18). It checks real fills and costs against the backtest. There is no shadow or paper stage (your decisions D12 and D4, 2026-10-11). **Gate H**, May 30.
+- **Paper trading (S17, Mar 22 → Apr 18):** the full system on IBKR's free paper account. It proves orders, stops, reconciliation, restarts and loss halts; paper fills are simulated, so it does not prove profit. Your decision D4, revised 2026-10-12. **Gate I**, Apr 18.
+- **Small-dollar live test (S16, Apr 19 → Jun 27):** real orders on SI2601 picks with a few test dollars, under the hard cap you set (D18). It checks real fills and costs against the backtest. It starts only after paper runs smoothly (Gate I); there is no shadow stage (D12). **Gate H**, Jun 27.
 - **Hardening (S18):** the weekly login routine, auto-restart, backups.
 
-### Stage 6: Readiness and scale-up (from May 31)
+### Stage 6: Readiness and scale-up (from Jun 28)
 - **S19:** a readiness report with all the evidence, including the test-dollar results, written so you can decide.
-- **S20:** scaling beyond the test dollars, **only if you explicitly approve it** with a written risk limit. Earliest about June 7–13, 2027.
+- **S20:** scaling beyond the test dollars, **only if you explicitly approve it** with a written risk limit. Earliest about July 5–11, 2027.
 
 ## What I need from you, and when
 

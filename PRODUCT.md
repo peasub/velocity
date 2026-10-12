@@ -85,7 +85,7 @@ Dashboard (V1 design, rebuilt for equities) + daily summary + weekly review
   - For those names Velocity can only analyse and produce a manual order ticket that the operator places, or skip them. **Operator decision D1.**
 - **long / flat** only;
 - a cash account unless the operator decides otherwise;
-- modes DEV, BACKTEST, LIVE-READ-ONLY and LIVE (LIVE never by default). There is no shadow and no paper stage (operator decisions D12 and D4, 2026-10-11); IBKR is connected read-only first.
+- modes DEV, BACKTEST, PAPER, LIVE-READ-ONLY and LIVE (LIVE never by default). There is no shadow stage (D12). Paper trading comes first (D4, revised 2026-10-12), and the live account is connected read-only first.
 - free public data only and no subscriptions (D5, D6); the only fees are IBKR commissions and currency conversion.
 
 **Not in scope (non-goals):**
@@ -109,7 +109,7 @@ Dashboard (V1 design, rebuilt for equities) + daily summary + weekly review
 | **B. Does the SI2601 list pick better stocks?** | SI2601 picks vs matched non-SI2601 stocks, with the rules held constant, using only research that was archived at the time | slow: about 1.7 years of weekly runs for a modest effect. It is computed offline from the weekly SI2601 archive, starting with the first archived run |
 
 **Then:**
-- A **read-only IBKR connection**, then a **small-dollar live test** under a hard cap the operator sets, prove the system behaves as tested and runs safely with real fills and costs (no shadow or paper stage, D12 and D4).
+- A **read-only IBKR connection**, then a **small-dollar live test** under a hard cap the operator sets, prove the system behaves as tested and runs safely with real fills and costs. Paper trading comes first (D4, revised 2026-10-12); there is no shadow stage (D12).
 - They **cannot** prove profit within months; a small account makes perhaps 50–100 swing trades a year. Live readiness rests on A, on operational proof, and on the operator's approval.
 
 ## 9. Success measures (by release)

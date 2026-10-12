@@ -254,6 +254,7 @@
               "done": true
             },
             "Operator: US stock permission, second username, IB Gateway installed with Read-Only API on",
+            "Paper first: IB Gateway in Paper mode (port 4002), same checks; then read-only on the live account",
             "Read-only connection test: account summary, positions, one delayed US price (no orders possible)"
           ],
           "acceptance": [
@@ -1300,14 +1301,35 @@
       ]
     },
     {
+      "id": "S17",
+      "name": "Paper trading on IBKR's paper account",
+      "stage": "5",
+      "start": "2027-03-22",
+      "end": "2027-04-18",
+      "detail": "epic",
+      "status": "NOT STARTED",
+      "goal": "Operator, D4 (2026-10-12): \"i think we get started on paper and than move to real money once everything is running smoothly\". The full system runs on IBKR's free paper account first. Paper fills are simulated, so this proves the plumbing (orders, stops, reconciliation, restarts, loss halts), not profit. Ends at Gate I.",
+      "packages": [
+        "Paper account set-up: balance reset to $300, delayed data, Velocity username, Gateway in Paper mode (port 4002)",
+        "Velocity runs end to end on paper every trading day for at least 20 trading days",
+        "Daily reconciliation report: Velocity vs IBKR, zero unexplained mismatches",
+        "Drills on paper: Gateway restart, weekly re-login, disconnect with stops resting, loss halts",
+        "Gate I review with the operator"
+      ],
+      "depends": [
+        "S13",
+        "S14"
+      ]
+    },
+    {
       "id": "S16",
       "name": "Small-dollar live test (replaces shadow)",
       "stage": "5",
-      "start": "2027-03-22",
-      "end": "2027-05-30",
+      "start": "2027-04-19",
+      "end": "2027-06-27",
       "detail": "epic",
       "status": "NOT STARTED",
-      "goal": "Real orders with test dollars from the first IBKR order onward: no shadow and no paper stage (operator: D12, D4, D10). Rules (D18): $300 total, at most 2 positions of at most $150, planned loss at most $5 per trade, halt at $50 total or $15 in a day. Proves the full order lifecycle and measures real fills and costs against the backtest.",
+      "goal": "Real orders with test dollars after the paper stage (S17, Gate I); there is no shadow stage (operator: D12). Rules (D18): $300 total, at most 2 positions of at most $150, planned loss at most $5 per trade, halt at $50 total or $15 in a day. Proves the full order lifecycle and measures real fills and costs against the backtest.",
       "packages": [
         "Hard dollar cap and kill switch in place before the first order",
         "Read-only connection checks pass first",
@@ -1321,7 +1343,8 @@
         "GATE-D",
         "GATE-F",
         "GATE-G",
-        "D18"
+        "D18",
+        "GATE-I"
       ]
     },
     {
@@ -1346,8 +1369,8 @@
       "id": "S19",
       "name": "Live-readiness review",
       "stage": "6",
-      "start": "2027-05-31",
-      "end": "2027-06-06",
+      "start": "2027-06-28",
+      "end": "2027-07-04",
       "detail": "epic",
       "status": "NOT STARTED",
       "goal": "All the evidence, including the test-dollar results, in one report so the operator can decide whether to scale up.",
@@ -1360,8 +1383,8 @@
       "id": "S20",
       "name": "Scale up beyond test dollars",
       "stage": "6",
-      "start": "2027-06-07",
-      "end": "2027-06-30",
+      "start": "2027-07-05",
+      "end": "2027-07-28",
       "detail": "epic",
       "status": "NOT STARTED",
       "goal": "A larger, approved live allocation, only after Gate J and the operator's explicit written approval. Never starts automatically.",
@@ -1435,15 +1458,23 @@
     {
       "id": "GATE-H",
       "title": "Gate H: small-dollar test complete",
-      "due": "2027-05-30",
+      "due": "2027-06-27",
       "stage": "5",
       "status": "NOT STARTED",
       "criteria": "The test-dollar run stayed inside the cap; zero duplicate orders and zero leftover positions; restart and disconnect drills passed; real fills and costs within pre-registered tolerance of the backtest."
     },
     {
+      "id": "GATE-I",
+      "title": "Gate I: paper trading runs smoothly",
+      "due": "2027-04-18",
+      "stage": "5",
+      "status": "NOT STARTED",
+      "criteria": "At least 20 trading days on IBKR's paper account; zero unexplained mismatches between Velocity and IBKR; every order traced from decision to fill; protective stops resting at IBKR; a Gateway restart and the weekly re-login handled; the daily ($15) and total ($50) loss halts tested; daily reports correct; the operator agrees it runs smoothly."
+    },
+    {
       "id": "GATE-J",
       "title": "Gate J: operator approves scaling beyond test dollars",
-      "due": "2027-06-13",
+      "due": "2027-07-11",
       "stage": "6",
       "status": "NOT STARTED",
       "criteria": "Explicit written approval with a risk envelope. Never automatic."
@@ -1531,7 +1562,7 @@
       "status": "DONE",
       "blocks": "S13",
       "detail": "A separate username stops your own logins from disconnecting the bot.",
-      "answer": "\"no paper account we go live from begining\" (operator, Trello comment, 2026-10-11)",
+      "answer": "\"i think we get started on paper and than move to real money once everything is running smoothly\" (operator, Trello comment, 2026-10-12); replaces \"no paper account we go live from begining\" (2026-10-11)",
       "notes": [
         {
           "date": "2026-10-11",
@@ -1542,6 +1573,17 @@
           "date": "2026-10-11",
           "from": "Claude",
           "text": "Recorded: no paper stage. Every IBKR test runs on the live account, read-only first (orders blocked by IBKR's Read-Only API switch), then with the smallest orders inside your test-dollar cap (D18). The second username for Velocity is still recommended; it is free and stops your own logins from disconnecting the bot."
+        },
+        {
+          "date": "2026-10-12",
+          "from": "You",
+          "text": "is there associated with paper account? if we do a paper account swtich to full real account does it require a lot of changes? i think we get started on paper and than move to real money once everything is running smoothly"
+        },
+        {
+          "date": "2026-10-12",
+          "from": "Claude",
+          "needs_reply": true,
+          "text": "Answers. (1) Cost: none. The paper account is free and comes with your live account (new accounts get one automatically). Delayed prices are free, which fits your free-data rule. I suggest resetting its balance to $300 (Client Portal > Settings > Paper Trading Account Reset), so position sizes and the $1 commissions look like the real test. (2) Switching from paper to real later is a small change: same code, same IB Gateway. The Gateway logs in as Live instead of Paper (port 4001 instead of 4002) and Velocity's mode setting changes from PAPER to LIVE. Velocity checks which account it is connected to before every order, so it cannot send a real order by mistake. One caution: paper fills are simulated (top of the book; stops always simulated), so paper proves the plumbing (orders, stops, matching IBKR, restarts, loss halts), not the profit. (3) Agreed: paper first, then real money. 'Running smoothly' becomes Gate I: at least 4 weeks on paper, zero unexplained mismatches with IBKR, every order traced from decision to fill, stops resting at IBKR, a restart and the weekly re-login handled, and the loss halts tested. Then the $300 test. Two questions for you: is a $300 paper balance OK, and do you want a simple end-to-end version running on paper early (daily data, one simple rule, the risk limits, paper orders, a daily report) instead of waiting for the full system in March 2027?"
         }
       ]
     },
@@ -1661,13 +1703,18 @@
       "due": "2027-02-22",
       "status": "DONE",
       "blocks": "S17",
-      "detail": "Moot: no paper stage (operator, D4 and D10).",
-      "answer": "\"no paper trading only live\" (operator, Trello comment, 2026-10-11)",
+      "detail": "Paper is back (D4, 2026-10-12). Size: $300 proposed on D4, the same as the test budget, so sizes and the $1 commissions look real.",
+      "answer": "\"no paper trading only live\" (2026-10-11), superseded by D4 on 2026-10-12: \"i think we get started on paper and than move to real money once everything is running smoothly\"",
       "notes": [
         {
           "date": "2026-10-11",
           "from": "You",
           "text": "no paper trading only live"
+        },
+        {
+          "date": "2026-10-12",
+          "from": "Claude",
+          "text": "Superseded: paper comes first now (D4, 2026-10-12). The paper balance question is on D4."
         }
       ]
     },
@@ -1960,7 +2007,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-12T02:25:20.652Z",
+  "comments_read_through": "2026-10-12T02:36:51.146Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -2001,6 +2048,10 @@
     {
       "date": "2026-10-12",
       "text": "Read your 6 comments. D17 is recorded as approved and moved to Done; finished cards now always move to Done in the same session. On D14 I proposed one score standard for Codex (SI2601 and SF2601 out of 10, S2601 and S2602 out of 100, scale always shown) and compared the two SF2601 formulas: keep the latest, add the older code's two hard caps. AGENTS.md was never moved; I left ARCHIVE_NOTE_2026-10-11.md in the Drive folder so Codex can find the moved files. CI2601/C2601 stays on the research side (deferred), as you said. The IB Gateway download steps are on your Inbox card. Still open: 4 old Drive items to drag into the archive folder."
+    },
+    {
+      "date": "2026-10-12",
+      "text": "You brought back paper trading on D4. Answers on the card: the paper account is free; switching to real later is a small settings change (same code, the Gateway logs in Live instead of Paper); paper proves the plumbing, not the profit. The plan now has a 4-week paper stage (S17, Gate I: 'running smoothly' spelled out) before the $300 test, which moves the real-money test from Mar 22 to Apr 19, 2027. Two questions for you on D4: a $300 paper balance, and whether to run a simple end-to-end version on paper much earlier."
     }
   ],
   "inbox_replies": [

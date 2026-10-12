@@ -42,3 +42,21 @@ This only connects Velocity so it can **read** your account: balances, positions
 
 - **Example:** buying USD 120 of a USD 6 stock costs USD 1.00 on Fixed (0.8%) or about USD 0.36 on Tiered (0.3%). With small test orders the minimum dominates, so **Tiered is cheaper** (decision D8).
 - Sources: IBKR Canada stock commissions (https://www.interactivebrokers.ca/en/index.php?f=49637); IBKR Forex Basics (https://ibkb.interactivebrokers.com/es/node/1460).
+
+## Paper account first (operator decision D4, revised 2026-10-12)
+
+The operator decided on 2026-10-12: "i think we get started on paper and than move to real money once everything is running smoothly".
+
+1. **The paper account is free.** It comes with the live account, and new individual accounts get one automatically ([About paper trading accounts](https://www.ibkrguides.com/clientportal/aboutpapertradingaccounts.htm); [Requesting a paper trading account](https://www.interactivebrokers.com/campus/trading-lessons/request-paper-trading-account/)).
+2. **Set its balance to $300**, so position sizes and the $1 commissions match the real test.
+   - In Client Portal: User menu → Account Settings → Paper Trading Account Reset → Other → 300.
+   - Close any paper positions first. A reset requested before 4:00 PM ET takes effect the next trading day.
+   - The balance can be set up to five times the live account's value ([Paper trading account](https://www.ibkrguides.com/clientportal/papertradingaccount.htm)).
+3. **In IB Gateway, choose "Paper Trading" at login.** The paper default API port is 4002; live is 4001. These defaults come from NautilusTrader's IBKR guide (research 10 §2.3); check them on the screen.
+4. **Prices:** delayed prices are free and enough for a daily system (D5, D6).
+5. **What paper proves, and what it doesn't:**
+   - Paper fills are simulated from the top of the book, and stops are always simulated (research 10 §2.5).
+   - So paper proves the plumbing: orders, stops, reconciliation, restarts and loss halts. It does not prove profit.
+6. **Moving to real money later is a settings change.** The Gateway logs in as Live instead of Paper, and Velocity's mode changes from PAPER to LIVE.
+   - Before every order, Velocity checks that the connected account matches its mode.
+   - It happens only after Gate I ("running smoothly") and the other gates (`AGENTS.md`).

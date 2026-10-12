@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-10-12 · **Next:** S02-P02, the PDF sample; then S00-P01, the iMac inventory (needs a session on the iMac); the NautilusTrader spike before S07 (S01-P05 finding).
+**Updated:** 2026-10-12 · **Next:** the operator's answers on D4 (a $300 paper balance; an early end-to-end paper version or not); S02-P02, the PDF sample; S00-P01, the iMac inventory.
 
 ## Working on Velocity from its own VS Code window
 
@@ -26,7 +26,7 @@
   - BOT DATA verified in Drive: Velocity adopts the operator's `stockbro.botdata.v1` contract.
 - **Your decisions so far (2026-10-11):**
   - US-listed only (D1).
-  - No shadow and no paper stage: live from the start, IBKR read-only first, then test dollars under a cap (D12, D4, D10).
+  - No shadow stage (D12). Paper trading first (D4, revised 2026-10-12), then test dollars under a cap (D18). The live account is connected read-only first.
   - Free data only and no subscriptions (D5, D6).
   - FX: one manual CAD→USD conversion, and the bot never converts (D7).
   - Weekly IBKR login with a reminder (D3).
@@ -65,10 +65,11 @@
   - S00-P01, host inventory, read-only. It needs a Claude session on the iMac;
   - before S07: a time-boxed NautilusTrader spike against the home-built daily engine (S01-P05, research 10).
 - **Waiting on you.** These cards are at the top of "Your decisions" with the "Needs you" label:
-  - D14: drag the last 4 old Drive items into the archive folder, or allow Drive moves. The note for Codex is in place (`ARCHIVE_NOTE_2026-10-11.md`);
-  - the IBKR read-only setup. Download steps are on the Inbox card: https://www.interactivebrokers.com/en/trading/ibgateway-stable.php, Apple Silicon or Intel build.
+  - D4: is a $300 paper balance OK, and should a simple end-to-end version run on paper early;
+  - D14: drag the last 4 old Drive items into the archive folder, or allow Drive moves;
+  - the IBKR setup. Paper first now (IB Gateway in Paper mode, port 4002). Download steps are on the Inbox card.
 
-  D17 is approved and done (2026-10-12). The scale-up size and loss limit are set at Gate J after the test results. CI2601/C2601 (S06-P05/P06) is deferred: research side only, per the operator.
+  Plan change (2026-10-12, D4): a 4-week paper stage (S17, Gate I) comes before the $300 test, so the real-money test moves from Mar 22 to Apr 19, 2027 (Gate H Jun 27, Gate J earliest Jul 5–11). D17 is approved and done (2026-10-12). The scale-up size and loss limit are set at Gate J after the test results. CI2601/C2601 (S06-P05/P06) is deferred: research side only, per the operator.
 
 ## Continuing the conversation (read this first in a new window)
 

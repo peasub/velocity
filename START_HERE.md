@@ -52,7 +52,7 @@ The next two prompts are in `docs/research/V1_RESEARCH_2026-10-04/02_VELOCITY_DE
 ## Decisions the operator should make before Sprint 3
 
 1. **Authorize Google Drive** for Claude (Report Access, linked PDFs, Weekly Order history). Sprint 2 depends on it.
-2. ~~Confirm that V1's standing rules do not carry over.~~ **Answered 2026-10-11 (D12):** "NO SHADOW WE WILL TEST WITH A FEW TEST DOLLARS FIST". Velocity has no shadow stage: after the edge, risk and reconciliation gates, it tests with a few real dollars under a hard cap (D18). There is no paper stage either (D4, D10): IBKR is connected read-only first. "Approve always approved" deploys and "trade to learn" still do not carry over. Full list: research `01_…` §13.3.
+2. ~~Confirm that V1's standing rules do not carry over.~~ **Answered 2026-10-11 (D12):** "NO SHADOW WE WILL TEST WITH A FEW TEST DOLLARS FIST". Velocity has no shadow stage: after the edge, risk and reconciliation gates, it tests with a few real dollars under a hard cap (D18). Paper trading now comes first (D4, revised 2026-10-12: "i think we get started on paper and than move to real money once everything is running smoothly"), and the live account is connected read-only first. "Approve always approved" deploys and "trade to learn" still do not carry over. Full list: research `01_…` §13.3.
 3. **IBKR set-up.** Options and costs are in `docs/research/V1_RESEARCH_2026-10-04/10_…` §12.
    - **Canadian-listed stocks cannot be automated:** IBKR Canada blocks API orders for Canadian-exchange products. Choose: US listings only, manual tickets for TSX names, or exclude them.
    - Cash or margin account.
