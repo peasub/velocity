@@ -431,6 +431,18 @@
               "by": "sage",
               "needs_reply": false,
               "text": "Done: each member now has the skills its job needs (list in docs/TEAM.md). New: Anthropic's catalyst-calendar skill (free sources only) and our own velocity-study skill; built-in code-review, security-review, simplify and dataviz for the builders and reviewers. Paid data connectors and risky add-ons were left out. The hourly cloud team gets the same skills."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "use max effort for now tell the agents to use max effort. push today"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Done: every team member now works at maximum effort on Opus 5.5, and the hourly cloud team passes max effort to every agent it starts. The cloud's lead session can't be set to max through the API; the routine page may offer it. Max effort uses the usage budget faster, so cycles may pause at the limit; saved work resumes."
             }
           ]
         },
@@ -5640,6 +5652,12 @@
         "by": "nova",
         "item": "S04-P09",
         "did": "Juno reviewed: pass with fixes, 3 must-fix; package back to IN PROGRESS for Rowan; corrected my over-strong session note."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S00-P10",
+        "did": "Set effort: max for all ten members (board keeper moved to Opus 5.5) and in the cloud routine, as the operator asked."
       }
     ]
   }

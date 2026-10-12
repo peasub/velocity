@@ -25,6 +25,11 @@
 
 At most **2 agents at once** (AGENTS.md: usage limits).
 
+**Effort: max** (operator, 2026-10-12: "use max effort for now tell the agents to use max effort. push today"):
+- every agent file sets `effort: max`, and they all run on Opus 5.5;
+- the cloud routine asks Nova to work at maximum effort and to pass `effort: max` to every agent it starts;
+- max effort uses the shared usage budget faster, so cycles may pause at the 5-hour limit more often. Work in progress is pushed to `wip/<id>` after each step, so nothing is lost.
+
 ## How the work never stops
 
 - **Every hour**, the cloud routine starts a cycle led by Nova. If the previous cloud cycle is still working (a fresh claim), the new one stops at once. A cycle that died stops blocking after 2 hours.

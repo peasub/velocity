@@ -20,7 +20,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 56 of 86 planned packages
-- **Activity** (finished steps in team.log): Nova 20 · Atlas 13 · Sage 3 · Quinn 5 · Rowan 11 · Kai 32 · Vera 13 · Juno 20 · Piper 4 · Finch 0
+- **Activity** (finished steps in team.log): Nova 21 · Atlas 13 · Sage 3 · Quinn 5 · Rowan 11 · Kai 32 · Vera 13 · Juno 20 · Piper 4 · Finch 0
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (3):** S04-P06 (asked 2026-10-12), S04-P07 (asked 2026-10-12), S08-P08 (asked 2026-10-12)
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-12 · S04-P09: Juno reviewed: pass with fixes, 3 must-fix; package back to IN PROGRESS for Rowan; corrected my over-strong session note. |
+| 🧭 Nova | Scrum master | 2026-10-12 · S00-P10: Set effort: max for all ten members (board keeper moved to Opus 5.5) and in the cloud routine, as the operator asked. |
 | 📅 Atlas | Project manager | 2026-10-12 · S11: Split sprint S11 (Orchestrator) into 6 packages; the entry and exit rules wait for their study verdicts. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S05-P08: Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample). |
