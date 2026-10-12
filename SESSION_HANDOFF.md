@@ -77,11 +77,17 @@
   - finish S08-P08: build the universe file, then load its history into `~/velocity-data/broad.duckdb` (hours, in the background);
   - VH-01 to VH-04 pre-registrations and runs on the broad universe;
   - cloud cycles: Juno reviews S04-P07 and S06; Rowan does S04-P06 fixes and S04-P08 to P10; Kai does S05-P09.
-- **Waiting on you:**
-  - **S08-P08:** the paper IB Gateway on the iMac stopped answering. Log it in again; the stock download then restarts by itself (`scripts/broad_load_when_ready.sh`, running detached).
-  - **S05-P06:** save free FRED, Alpha Vantage and Tiingo keys in the Keychain (links and steps are on the card). The SEC part is done (S05-P07).
+- **Waiting on you** (5 cards lead "Your decisions"):
+  - **S08-P08:** the paper IB Gateway on the iMac stopped answering. Log it in again; the stock download then restarts by itself (`scripts/broad_load_when_ready.sh`, running detached, checking every 5 minutes).
+  - **S05-P06:** save free FRED, Alpha Vantage and Tiingo keys in the Keychain (links and steps are on the card).
+  - **D18 (Juno):** lock the $300 test rules as yours, or may the team adjust them within $300?
+  - **S04-P06 (Juno):** a separate written "go" before the first real-money order?
+  - **S04-P09 (Juno):** will Velocity have its own IBKR account?
   - D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 - **Also done (2026-10-12, later):**
+  - S00-P10: each Dream Team member has its skills and tools (`docs/TEAM.md`), with the project skills `catalyst-calendar` (Anthropic, vendored) and `velocity-study`. The cloud routine allows the Skill tool.
+  - S05-P09: Juno's data findings fixed (no double split adjustment, atomic batches, bars carry the IBKR con_id, research matched by company, naive times refused). In REVIEW for Juno.
+  - The cloud team reviewed S04-P01 to P06. S04-P06 failed and was reopened; the fix packages are S04-P08, P09 and P10 and S05-P09.
   - S06-P03: BOT DATA is archived from the synced Drive (MacBook Air) with hashes; all 16 runs pass the contract.
   - S05-P07: SEC EDGAR fundamentals and events for the 23 names (ADR-011);
   - S09-P01, P02, P03, P05 and P06: features with a generic leakage test;
