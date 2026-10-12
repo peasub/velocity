@@ -85,8 +85,10 @@
   - **D18 (Juno):** lock the $300 test rules as yours, or may the team adjust them within $300?
   - **S04-P06 (Juno):** a separate written "go" before the first real-money order?
   - **S04-P09 (Juno):** will Velocity have its own IBKR account?
+  - **S04-P07 (Nova):** try the dashboard (`.venv/bin/streamlit run dashboard/app.py`): is it a good start?
   - D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 - **Also done (2026-10-12, later):**
+  - S04-P10: ADR-002 rewritten after Juno's review: settings fail closed, operator-only risk numbers, a D18 ceiling in code, five mode files that must agree (`docs/CONFIG_SCHEMA.md`, `config/knobs.toml`, `velocity/reporting/redact.py`). In REVIEW for Juno. The S12 epic gains the config loader and the settled-cash rule.
   - S00-P10: each Dream Team member has its skills and tools (`docs/TEAM.md`), with the project skills `catalyst-calendar` (Anthropic, vendored) and `velocity-study`. The cloud routine allows the Skill tool.
   - S05-P09: Juno's data findings fixed (no double split adjustment, atomic batches, bars carry the IBKR con_id, research matched by company, naive times refused). In REVIEW for Juno.
   - The cloud team reviewed S04-P01 to P06. S04-P06 failed and was reopened; the fix packages are S04-P08, P09 and P10 and S05-P09.
