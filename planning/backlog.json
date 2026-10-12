@@ -2110,16 +2110,31 @@
         {
           "id": "S09-P05",
           "title": "SI2601 fields as features (point in time)",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "Turn BOT DATA and weekly-run fields into features that exist only after their known time.",
           "tasks": [
-            "Scores out of 10, verdict, engine version, levels (with certainty) per stock and day, from velocity/research",
-            "Missing or stale research is an explicit value, never a zero"
+            {
+              "t": "Scores out of 10, verdict, engine version, levels (with certainty) per stock and day, from velocity/research",
+              "done": true
+            },
+            {
+              "t": "Missing or stale research is an explicit value, never a zero",
+              "done": true
+            }
           ],
           "acceptance": [
             "Tests show a field is invisible before its run's known time"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Built velocity/features/research.py (research.v1): your report's score out of 10, verdict, entry zone and stop become features only from the moment Velocity had the report. No report, or an old one, shows as 'none' (the cue to ask for a fresh report), never as a zero score."
+            }
           ]
         },
         {
@@ -3529,6 +3544,12 @@
         "by": "kai",
         "item": "S09-P03",
         "did": "Built relative strength vs SPY and sector ETFs, with an IBKR-based sector map for the SI2601 names."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "rowan",
+        "item": "S09-P05",
+        "did": "Turned SI2601 report fields into point-in-time features with explicit missing states."
       }
     ]
   }
