@@ -64,13 +64,7 @@
   - S02-P02, sample the linked PDF reports;
   - S00-P01, host inventory, read-only. It needs a Claude session on the iMac;
   - before S07: a time-boxed NautilusTrader spike against the home-built daily engine (S01-P05, research 10).
-- **Waiting on you.** These cards are at the top of "Your decisions" with the "Needs you" label:
-  - D4: is a $300 paper balance OK, and should a simple end-to-end version run on paper early;
-  - D14: drag the last 4 old Drive items into the archive folder, or allow Drive moves;
-  - S21 (a simple trading bot) was a misunderstanding and is removed. The operator meant the connection, which is done.
-  - **S00-P09 is done** (2026-10-12): the read-only check passes on the paper account (port 4002; USD 300,000 and CAD 572,236; no positions).
-    - Run it with `.venv/bin/python scripts/ibkr_check.py --host 10.0.0.238`. The paper Gateway trusts this laptop.
-    - The live read-only check and Velocity's own username moved to S13.
+- **Waiting on you:** nothing. D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 
   Plan change (2026-10-12, D4): a 4-week paper stage (S17, Gate I) comes before the $300 test, so the real-money test moves from Mar 22 to Apr 19, 2027 (Gate H Jun 27, Gate J earliest Jul 5–11). D17 is approved and done (2026-10-12). The scale-up size and loss limit are set at Gate J after the test results. CI2601/C2601 (S06-P05/P06) is deferred: research side only, per the operator.
 

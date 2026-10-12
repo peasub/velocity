@@ -2,7 +2,7 @@
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S00 - Environment discovery & project setup",
-  "current_package": "Paper connection done (S00-P09). VEL-S02-P06: 4 Drive items wait for the operator",
+  "current_package": "Paper connection done (S00-P09); S02-P06 done",
   "next_package": "VEL-S02-P02 PDF sample; VEL-S00-P01 iMac inventory",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": null,
@@ -11,8 +11,7 @@
   "tests_status": "PASS locally 2026-10-12: resources 286, planning, hooks and ibkr_check 44",
   "known_blockers": [],
   "decisions_due_soon": [
-    "D14: last 4 Drive moves",
-    "Before S16: $150 positions cannot buy most SI2601 picks (over $150 a share)"
+    "None now"
   ],
   "next_action": "Short brief (bullets only). Then S02-P02 PDF sample. Paper check: .venv/bin/python scripts/ibkr_check.py --host 10.0.0.238",
   "planning_source": "planning/backlog.json",

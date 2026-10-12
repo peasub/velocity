@@ -573,7 +573,7 @@
         {
           "id": "S02-P06",
           "title": "SI2601 framework cleanup: newest by date is canonical, archive old versions",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "AI dev",
           "estimate": "1 session",
           "goal": "Operator (D14): find the current version of each framework by date, archive the old ones and clean up.",
@@ -586,7 +586,10 @@
               "t": "Post the keep/archive list on D14",
               "done": true
             },
-            "Move old versions into an archive folder (move, never delete; IDs unchanged)",
+            {
+              "t": "Move old versions into an archive folder (6 of 10 moved; operator: the rest can stay)",
+              "done": true
+            },
             {
               "t": "Answer the D14 scoring questions from the current versions",
               "done": true
@@ -1383,7 +1386,8 @@
         "Daily runs on SI2601 picks inside the cap",
         "Weekly review with the operator",
         "Real fills and costs vs the backtest (parity check)",
-        "Test report for Gate H"
+        "Test report for Gate H",
+        "Before the real test: how to buy stocks priced over $150 a share within the test rules"
       ],
       "depends": [
         "GATE-D",
@@ -1608,7 +1612,7 @@
       "status": "DONE",
       "blocks": "S13",
       "detail": "A separate username stops your own logins from disconnecting the bot.",
-      "answer": "\"i think we get started on paper and than move to real money once everything is running smoothly\" (operator, Trello comment, 2026-10-12); replaces \"no paper account we go live from begining\" (2026-10-11); paper balance: \"lets use $300,000 on theh paper money\" (operator, 2026-10-12); \"simple i meant the connection\" (operator, 2026-10-12): the paper connection, now done",
+      "answer": "\"i think we get started on paper and than move to real money once everything is running smoothly\" (operator, Trello comment, 2026-10-12); replaces \"no paper account we go live from begining\" (2026-10-11); paper balance: \"lets use $300,000 on theh paper money\" (operator, 2026-10-12); \"simple i meant the connection\" (operator, 2026-10-12): the paper connection, now done; paper sizes are not limited by the $300 test rules (operator, 2026-10-12)",
       "notes": [
         {
           "date": "2026-10-11",
@@ -1663,6 +1667,11 @@
           "from": "Claude",
           "needs_reply": false,
           "text": "Understood. The simple-bot plan (S21) is removed. The paper connection is done and working."
+        },
+        {
+          "date": "2026-10-12",
+          "from": "You",
+          "text": "we are paper trading we have 300,000 we ccan buy any stock at any quantiites what are you talking about we are running paper"
         }
       ]
     },
@@ -1953,6 +1962,11 @@
           "from": "Claude",
           "needs_reply": true,
           "text": "Done: one scale for everything, out of 10. Velocity converts S2601 and S2602 from /100 to /10 (87 becomes 8.7) and keeps the original number next to it for the record. For Codex: print every score as X.X/10. Still open on this card: the 4 old Drive items. Drag them into 'ARCHIVE - old framework versions', or allow Drive moves and I will finish."
+        },
+        {
+          "date": "2026-10-12",
+          "from": "You",
+          "text": "dont worry about the old d14 file they can stay there."
         }
       ]
     },
@@ -2162,6 +2176,10 @@
     {
       "date": "2026-10-12",
       "text": "Removed the simple-bot plan (S21): you meant the connection, which is done. Back to the main plan."
+    },
+    {
+      "date": "2026-10-12",
+      "text": "D14 closed: the old files stay. Paper trades are not limited by the $300 test rules."
     }
   ],
   "inbox_replies": [
