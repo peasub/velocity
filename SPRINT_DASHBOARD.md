@@ -23,7 +23,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🧭 Nova | Scrum master | 2026-10-12 · S12-P01: Cloud cycle: S13-P01 to REVIEW (operator approval asked), S12-P01 reviewed by Juno then fixed by Kai, back in REVIEW |
 | 📅 Atlas | Project manager | 2026-10-12 · S11: Split sprint S11 (Orchestrator) into 6 packages; the entry and exit rules wait for their study verdicts. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
-| 📊 Quinn | Quant | 2026-10-12 · S08-P02: Recorded the VH_COMMON.md hash trail on VH-01 to VH-04; result headers now print the registration hashes. |
+| 📊 Quinn | Quant | 2026-10-12 · S05-P08: Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample). |
 | 📐 Rowan | Architect | 2026-10-12 · S13-P01: ADR-017 (broker path, PROPOSED) and docs/runbooks/IBKR_WEEKLY_LOGIN.md; evidence labelled from research 10 (live IBKR pages blocked by the network policy); found the missing stop-amend operation in ADR-016 |
 | 🔧 Kai | Senior developer | 2026-10-12 · S06-P01: Fixed findings 1-4 and 6 with 42 tests (37 fail on the old code). |
 | 🧪 Vera | Tester | 2026-10-12 · S11-P02: 9 ledger tests: torn last line, edited line, reused intent, approval leg, repeated exec, missing §46 fields, floats, naive times. |

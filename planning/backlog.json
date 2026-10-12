@@ -1771,23 +1771,39 @@
         {
           "id": "S05-P08",
           "title": "Measure the survivorship bias with delisted stocks",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Quinn (quant)",
           "estimate": "1-2 sessions",
           "goal": "Put a number on how much free, survivors-only data flatters a backtest (S05-P01 caveat), using delisted names and their prices from free sources.",
           "tasks": [
-            "Delisted US names and dates from SEC Form 25-NSE and Alpha Vantage LISTING_STATUS",
-            "Count a Form 25 as a stock delisting only when it names the common stock (S05-P07 found notices for bonds and preferreds)",
-            "Daily prices for a sample of delisted names from Tiingo's free plan (personal use, within its limits)",
-            "Same simple rule run with and without the delisted names; report the gap",
-            "Pre-register the comparison before running it (Quinn)"
+            {
+              "t": "Delisted US names and dates from SEC Form 25-NSE and Alpha Vantage LISTING_STATUS",
+              "done": true
+            },
+            {
+              "t": "Count a Form 25 as a stock delisting only when it names the common stock (S05-P07 found notices for bonds and preferreds)",
+              "done": true
+            },
+            {
+              "t": "Daily prices for a sample of delisted names from Tiingo's free plan (personal use, within its limits)",
+              "done": false
+            },
+            {
+              "t": "Same simple rule run with and without the delisted names; report the gap",
+              "done": false
+            },
+            {
+              "t": "Pre-register the comparison before running it (Quinn)",
+              "done": true
+            }
           ],
           "acceptance": [
             "A pre-registered study card and a result note with the bias in percentage points",
             "Every later backtest report cites this number next to its survivorship caveat"
           ],
           "depends": [
-            "S05-P06"
+            "S05-P06",
+            "S08-P08"
           ],
           "where": "local",
           "notes": [
@@ -1797,6 +1813,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Unblocked: the Alpha Vantage and Tiingo keys are saved in this Mac's Keychain (S05-P06). Runs locally."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Pre-registered (docs/studies/SURVIVORSHIP_PREREG.md, SHA-256 0e6b6c6660bcfe731db399afee1bdca433f154b93edbd120fa3da5f28fef1176; written before any delisted price was fetched, committed as the download began): 400 of 2,204 stocks delisted since 2019 are being downloaded from Tiingo in the background (~8 hours, 50 an hour). Alpha Vantage gave the delisted list with dates; reused tickers are left out so each stock gets its own prices. The bias number comes once the broad universe (S08-P08) is loaded."
             }
           ]
         },
@@ -5365,6 +5388,12 @@
         "by": "kai",
         "item": "S06-P01",
         "did": "Fixed findings 1-4 and 6 with 42 tests (37 fail on the old code)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "quinn",
+        "item": "S05-P08",
+        "did": "Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample)."
       }
     ]
   }
