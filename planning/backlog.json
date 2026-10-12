@@ -1209,7 +1209,7 @@
         {
           "id": "S04-P06",
           "title": "ADRs and authoritative AGENTS.md",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Rowan (architect)",
           "estimate": "0.5 session",
           "goal": "Record every architecture decision; make AGENTS.md authoritative (master prompt §59).",
@@ -1224,19 +1224,19 @@
             },
             {
               "t": "From S04-P06 review F1: ADR-012 path to real money (S16 test dollars before Gate J vs master prompt §90; what authorizes the first real order; D17 is not the Gate J approval)",
-              "done": false
+              "done": true
             },
             {
               "t": "F2 (Nova): add the six missing §59 rules to AGENTS.md (no crypto path, isolated broker adapter, no leakage, immutable experiment history, no silent model promotion, Champion/Challenger), fix the tag list against §57 plus a paper milestone, then remove the seed line",
-              "done": false
+              "done": true
             },
             {
               "t": "F4: ADR-013 research vs trading universe, ADR-014 price source and paper Gateway LAN access, ADR-015 dependency policy and target Python; deferred-decisions list; correct ADR-004 to match the studies code",
-              "done": false
+              "done": true
             },
             {
               "t": "F5-F8: ADR template (context, decision, alternatives, consequences, evidence label, rollback) and status rules; make statuses consistent (ADR-001, ADR-003, ADR-005)",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -1280,6 +1280,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Recorded: no separate 'go'. The first $300-test trade can start by itself once paper trading and the safety tests pass; the $300 cap stays in the code. Going above $300 still needs your written OK (project rule). Rowan writes this into ADR-012."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Fixed Juno's findings; back to Juno for review. New decision records: the path to real money (paper first, then the $300 test with the cap in code and no separate 'go', as you said; anything above $300 still needs your written OK after the test, and your D17 'approve' does not count as that), research vs trading stocks, where prices come from, and library versions. AGENTS.md now has every rule the master prompt asks for. One mismatch found: the paper Gateway lets the laptop connect, while the broker plan you approved says iMac only; proposed: allowed for research until paper trading starts. Nothing needs you now."
             }
           ]
         },
@@ -3690,7 +3697,8 @@
             "Approval type built only inside velocity.risk (module-private token) with an AST test that no other module builds one or writes risk_review",
             "D18 ceiling as code constants ($300 total, 2 positions, $150 each, $5 planned loss, $15/day and $50 total halts); configuration may only tighten",
             "Vetoes: any short sale, any non-USD or non-US-venue contract (SC-1, SC-2, SC-6), any proposal in a mode that does not match the account",
-            "D18 split per the operator ('it needs to be dynamic', 2026-10-12): the $300 total is the operator's (OPERATOR, code ceiling); the per-trade limits are team-adjustable inside it with paper evidence (RISK owner, recorded in config/knobs.toml)"
+            "D18 split per the operator ('it needs to be dynamic', 2026-10-12): the $300 total is the operator's (OPERATOR, code ceiling); the per-trade limits are team-adjustable inside it with paper evidence (RISK owner, recorded in config/knobs.toml)",
+            "Veto an entry in a security with no active SI2601 run at decision time; exits are never blocked by it (ADR-013)"
           ],
           "acceptance": [
             "Risk tests pass, including the AST test",
@@ -3827,7 +3835,8 @@
         "conId to security_id mapping table (ADR-009, from S05-P10)",
         "ADR-016: split broker (IbkrReader / IbkrWriter; read-only builds no writer), place() results incl. Refused/Unknown, conId contract check, Flex execution history",
         "Acceptance (S04-P04 review F13): every row of ARCHITECTURE §5.4 and every reconciliation class of §5.3 is a test against the fake broker (velocity/broker/fake.py, extended to crash, drop the link, queue during 1100, partially fill and correct executions) before any paper order",
-        "Invariant S code (ADR-018): runtime single-instance lock, allocator observes the ledger first, OCA group per position, TRIM after the stop is amended down; register broker.reconnect_settle_seconds in config/knobs.toml"
+        "Invariant S code (ADR-018): runtime single-instance lock, allocator observes the ledger first, OCA group per position, TRIM after the stop is amended down; register broker.reconnect_settle_seconds in config/knobs.toml",
+        "ADR-014: LIVE and LIVE_READ_ONLY (and PAPER from S17) refuse a non-loopback broker.host, with a test; an import test keeps IBKR clients in velocity.broker and the read-only research scripts"
       ]
     },
     {
@@ -3861,7 +3870,8 @@
         "Candidates and decision flow",
         "Orders and fills",
         "Daily summary",
-        "Knob census report (S04-P10 review S5)"
+        "Knob census report (S04-P10 review S5)",
+        "Hash-pin Streamlit and altair (requirements/ui.txt) before the operator dashboard (ADR-015)"
       ]
     },
     {
@@ -3874,7 +3884,7 @@
       "status": "NOT STARTED",
       "goal": "Operator, D4 (2026-10-12): \"i think we get started on paper and than move to real money once everything is running smoothly\". The full system runs on IBKR's free paper account first. Paper fills are simulated, so this proves the plumbing (orders, stops, reconciliation, restarts, loss halts), not profit. Ends at Gate I.",
       "packages": [
-        "Paper account set-up: balance reset to $300,000 (D4), delayed data, Velocity username, Gateway in Paper mode (port 4002)",
+        "Paper account set-up: balance reset to $300,000 (D4), delayed data, Velocity username, Gateway in Paper mode (port 4002), own machine only: remove the laptop's trusted address (ADR-014)",
         "Velocity runs end to end on paper every trading day for at least 20 trading days",
         "Daily reconciliation report: Velocity vs IBKR, zero unexplained mismatches",
         "Drills on paper: Gateway restart, weekly re-login, disconnect with stops resting, loss halts; research checks V13-03 to V13-06 and the Gateway-kill test V13-16 (ADR-017)",
@@ -3882,7 +3892,9 @@
       ],
       "depends": [
         "S13",
-        "S14"
+        "S14",
+        "GATE-F",
+        "GATE-G"
       ]
     },
     {
@@ -3896,6 +3908,7 @@
       "goal": "Real orders with test dollars after the paper stage (S17, Gate I); there is no shadow stage (operator: D12). Rules (D18): $300 total, at most 2 positions of at most $150, planned loss at most $5 per trade, halt at $50 total or $15 in a day. Proves the full order lifecycle and measures real fills and costs against the backtest.",
       "packages": [
         "Hard dollar cap and kill switch in place before the first order",
+        "Pre-test readiness report: the first version of docs/LIVE_READINESS_REPORT.md for the $300 test (ADR-012); Juno reviews it; sent to the operator, no reply awaited",
         "Read-only connection checks pass first",
         "Smallest real orders: lifecycle, restart and disconnect drills",
         "Daily runs on SI2601 picks inside the cap",
@@ -3905,6 +3918,7 @@
         "Before the real test: how to buy stocks priced over $150 a share within the test rules"
       ],
       "depends": [
+        "GATE-E",
         "GATE-D",
         "GATE-F",
         "GATE-G",
@@ -3927,7 +3941,8 @@
         "Keychain secrets",
         "Backups and log rotation",
         "Disk and health monitoring",
-        "Operator notifications (D19): weekly login, Gateway down, kill switch"
+        "Operator notifications (D19): weekly login, Gateway down, kill switch",
+        "Runtime Python fixed (3.12 to 3.14) and added to CI (ADR-015)"
       ]
     },
     {
@@ -3940,7 +3955,7 @@
       "status": "NOT STARTED",
       "goal": "All the evidence, including the test-dollar results, in one report so the operator can decide whether to scale up.",
       "packages": [
-        "LIVE_READINESS_REPORT.md",
+        "LIVE_READINESS_REPORT.md: the full version, with the $300 test's results (ADR-012)",
         "Final risk envelope for approval"
       ]
     },
@@ -4042,7 +4057,7 @@
       "due": "2027-07-11",
       "stage": "6",
       "status": "NOT STARTED",
-      "criteria": "Explicit written approval with a risk envelope. Never automatic."
+      "criteria": "Explicit written approval with a risk envelope. Never automatic. Given after the test results; D17's \"approve\" does not count (ADR-012)."
     }
   ],
   "decisions": [
@@ -5875,6 +5890,12 @@
         "by": "atlas",
         "item": "S00-P12",
         "did": "Planned S00-P12 from the operator's Pouria Notes card (Agent Resources department: CEO, Secretary, AR lead, Financial Analyst, Senior Trader; idle check; meetings and training)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "rowan",
+        "item": "S04-P06",
+        "did": "Closed Juno's S04-P06 findings 1, 2, 4, 5, 6 and 8: ADR-012 to ADR-015, the ADR template and status rules, ADR-001 to ADR-011 on them, a deferred list; AGENTS.md covers all 18 §59 rules (seed line removed); START_HERE, README, ARCHITECTURE and the login runbook agree with ADR-012; plan: Gate E before S16, Gates F and G before S17, readiness report, loopback check, SI2601-only entry veto. To REVIEW."
       }
     ]
   }
