@@ -2886,17 +2886,124 @@
       "stage": "4",
       "start": "2027-02-08",
       "end": "2027-02-21",
-      "detail": "epic",
-      "status": "NOT STARTED",
-      "goal": "Per SI2601 stock: NO TRADE / WATCH / BUY (level, size, stop, exit plan) / HOLD / TRIM / EXIT, every reason logged.",
+      "detail": "package",
       "packages": [
-        "Decision types and interface",
-        "Buy-zone and stop logic",
-        "Exit plan (trail, time limit)",
-        "Earnings and event policy",
-        "Decision ledger with reasons for every NO TRADE",
-        "Orchestrator tests",
-        "ADR-016: a risk step (stub ApproveAllRisk until S12) in runner.run(), the Strategy to Orchestrator rename, an import test that decision code gets MarketView only"
+        {
+          "id": "S11-P01",
+          "title": "Orchestrator interface, Proposal types and the risk seam in the loop",
+          "status": "NOT STARTED",
+          "owner": "Rowan (architect)",
+          "estimate": "1 session",
+          "goal": "The Orchestrator proposes and nothing else (OR-1, OR-7, ADR-016): decide(ctx) -> list[Proposal], and a risk step in runner.run() from now on.",
+          "tasks": [
+            "Rename Strategy.on_close to Orchestrator.decide(DecisionContext); OrderRequest moves into Proposal.legs (ARCHITECTURE §4.1)",
+            "runner.run(): orchestrator.decide -> risk.review -> journal -> executor.submit(approvals); an explicit ApproveAllRisk stub until S12-P02, named in the journal",
+            "DecisionContext carries MarketView and a ResearchView bound to the engine clock; an import test fails BarStore or FileResearchProvider in orchestrator, market, risk or features",
+            "Port the study strategies and the parity test to the new interface"
+          ],
+          "acceptance": [
+            "The parity test still matches to the cent",
+            "The import test passes"
+          ]
+        },
+        {
+          "id": "S11-P02",
+          "title": "Decision ledger: append-only, hashed, fsynced (every NO TRADE too)",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "goal": "OR-6 and ADR-001: every decision, risk review and intent is a hashed, fsynced JSON line written before anything acts on it.",
+          "tasks": [
+            "Append with O_APPEND and fsync; seq, prev_hash and hash per line; a torn or broken chain halts new orders at startup",
+            "Records: decision (with the master prompt §46 fields: feature versions, research engine key, strategy version), risk_review, config_loaded and config_changed",
+            "Outcome records later fill each decision's return and its controls' (DE-3)",
+            "Tests: crash between write and fsync, torn last line, broken chain, reused intent id"
+          ],
+          "acceptance": [
+            "Ledger tests pass, including the crash cases"
+          ]
+        },
+        {
+          "id": "S11-P03",
+          "title": "Entry decisions: candidate to BUY, WATCH or NO TRADE",
+          "status": "NOT STARTED",
+          "owner": "Quinn (quant)",
+          "estimate": "1 session",
+          "goal": "Turn a fresh SI2601 candidate plus market data into a decision with reasons, using only rules that passed their studies (OR-1, OR-2, OR-4, RI-3).",
+          "tasks": [
+            "Gate on research state (FRESH only; PROVISIONAL never trades alone, RI-4), liquidity and the US-only check",
+            "Entry type: buy at the next open unless VH-03 passed for a level; levels re-derived from data, with SI2601's level kept as agree/disagree",
+            "A reason code for every NO TRADE and WATCH; no LLM anywhere (OR-8)"
+          ],
+          "acceptance": [
+            "Decision tests on hand-built cases",
+            "Every rule used cites its study verdict, or the control"
+          ],
+          "depends": [
+            "S11-P01",
+            "S08-P02",
+            "S08-P04"
+          ]
+        },
+        {
+          "id": "S11-P04",
+          "title": "Exit plan: protective stop, trailing stop and time limit",
+          "status": "NOT STARTED",
+          "owner": "Quinn (quant)",
+          "estimate": "1 session",
+          "goal": "Every BUY carries its exit plan (OR-3): the default unless VH-02 says otherwise.",
+          "tasks": [
+            "Protective stop at entry (resting GTC at IBKR in S13); ATR trail and time limit per VH-02's verdict",
+            "TRIM and EXIT decisions from the plan, never from a new opinion mid-trade",
+            "Tests: the trail ratchets on closes only; the time limit exits at the open"
+          ],
+          "acceptance": [
+            "Exit tests pass and match velocity/engine/fills.py rules"
+          ],
+          "depends": [
+            "S11-P01",
+            "S08-P03"
+          ]
+        },
+        {
+          "id": "S11-P05",
+          "title": "Earnings and event policy",
+          "status": "NOT STARTED",
+          "owner": "Sage (researcher)",
+          "estimate": "1 session",
+          "goal": "No surprise holding through earnings unless a rule says so (OR-2): event dates from SEC 8-K 2.02 times and free calendars.",
+          "tasks": [
+            "Earnings dates per stock from velocity/data/fundamentals.py (past) and the Alpha Vantage calendar (future, once the key is saved)",
+            "Policy options, pre-registered as a small study: no new entry within N sessions before earnings; hold or trim through",
+            "catalyst-calendar skill output for the weekly view (research only)"
+          ],
+          "acceptance": [
+            "Policy recorded with its evidence; event dates tested point in time"
+          ],
+          "depends": [
+            "S11-P01"
+          ]
+        },
+        {
+          "id": "S11-P06",
+          "title": "Orchestrator tests and the paper-replay parity check",
+          "status": "NOT STARTED",
+          "owner": "Vera (tester)",
+          "estimate": "1 session",
+          "goal": "Prove the Orchestrator decides the same way in backtest and paper (docs/PARITY.md).",
+          "tasks": [
+            "Golden-day tests: fixed inputs give fixed proposals and reasons",
+            "Replay harness for S17: a paper day's recorded inputs reproduce its decisions line by line"
+          ],
+          "acceptance": [
+            "Golden tests and the replay harness pass"
+          ],
+          "depends": [
+            "S11-P02",
+            "S11-P03",
+            "S11-P04"
+          ]
+        }
       ]
     },
     {
@@ -4872,6 +4979,12 @@
         "by": "nova",
         "item": "S12-P01",
         "did": "Cloud cycle: S13-P01 to REVIEW (operator approval asked), S12-P01 reviewed by Juno then fixed by Kai, back in REVIEW"
+      },
+      {
+        "date": "2026-10-12",
+        "by": "atlas",
+        "item": "S11",
+        "did": "Split sprint S11 (Orchestrator) into 6 packages; the entry and exit rules wait for their study verdicts."
       }
     ]
   }
