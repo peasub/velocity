@@ -40,7 +40,7 @@ This only connects Velocity so it can **read** your account: balances, positions
 | CAD → USD conversion | 0.2 bps (0.002%), minimum about USD 2–2.50 per conversion | same |
 | Market data | none needed (free delayed data) | same |
 
-- **Example:** buying USD 120 of a USD 6 stock costs USD 1.00 on Fixed (0.8%) or about USD 0.36 on Tiered (0.3%). With small test orders the minimum dominates, so **Tiered is cheaper** (decision D8).
+- **Example:** buying USD 120 of a USD 6 stock costs USD 1.00 on Fixed (0.8%) or about USD 0.36 on Tiered (0.3%). With small test orders the minimum dominates, so Tiered is cheaper, but the operator chose **Fixed** (decision D8: "lets do fixed").
 - Sources: IBKR Canada stock commissions (https://www.interactivebrokers.ca/en/index.php?f=49637); IBKR Forex Basics (https://ibkb.interactivebrokers.com/es/node/1460).
 
 ## Paper account first (operator decision D4, revised 2026-10-12)
@@ -48,8 +48,8 @@ This only connects Velocity so it can **read** your account: balances, positions
 The operator decided on 2026-10-12: "i think we get started on paper and than move to real money once everything is running smoothly".
 
 1. **The paper account is free.** It comes with the live account, and new individual accounts get one automatically ([About paper trading accounts](https://www.ibkrguides.com/clientportal/aboutpapertradingaccounts.htm); [Requesting a paper trading account](https://www.interactivebrokers.com/campus/trading-lessons/request-paper-trading-account/)).
-2. **Set its balance to $300**, so position sizes and the $1 commissions match the real test.
-   - In Client Portal: User menu → Account Settings → Paper Trading Account Reset → Other → 300.
+2. **Set its balance to $300,000** (decision D4: "lets use $300,000 on theh paper money"). Paper sizes are not limited by the $300 test rules.
+   - In Client Portal: User menu → Account Settings → Paper Trading Account Reset → Other → 300000.
    - Close any paper positions first. A reset requested before 4:00 PM ET takes effect the next trading day.
    - The balance can be set up to five times the live account's value ([Paper trading account](https://www.ibkrguides.com/clientportal/papertradingaccount.htm)).
 3. **In IB Gateway, choose "Paper Trading" at login.** The paper default API port is 4002; live is 4001. These defaults come from NautilusTrader's IBKR guide (research 10 §2.3); check them on the screen.

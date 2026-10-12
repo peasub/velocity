@@ -177,6 +177,7 @@ The ledger shapes of these records are in `docs/DATA_CONTRACTS.md` §§3-4.
   - **never retried by its caller.** A new attempt is a new intent under a new id, and only after the old one is proven absent (S04-P09 F1);
   - refuses a second `place` for an `intent_id` it already sent in this process (defense beside the ledger check).
 - `cancel(broker_ref) -> PlaceResult`, with the same rules, except one: a cancel that returned `Unknown` may be sent again once reconciliation shows the order still working, so CANCEL_PENDING_ENTRIES can always finish.
+- `amend(intent) -> PlaceResult` (**PROPOSED, ADR-017**, for Juno's review): protective stops only. The daily ratchet modifies the same IBKR order (same order id and client id), never cancel-then-place. The amend is its own ledger intent naming the stop it changes; IBKR's `orderRef` stays the stop's. An `Unknown` amend may be sent again once reconciliation reads the stop's current price.
 - **`orderRef` is unique by Velocity's own rule:** IBKR does not enforce it (research 10, [NT-IB]). The `intent_id` comes from `identity.SequenceAllocator`, keyed by `(decision_id, leg)`, with a persisted high-water mark, and the ledger confirms it unused before the send (DATA_CONTRACTS §4).
 
 ### 4.3 What risk sees (RK-1, RK-2)

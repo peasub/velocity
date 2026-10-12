@@ -79,7 +79,8 @@
   - finish S08-P08: build the universe file, then load its history into `~/velocity-data/broad.duckdb` (hours, in the background);
   - VH-01 to VH-04 pre-registrations and runs on the broad universe;
   - cloud cycles: Juno reviews S04-P07 and S06; Rowan does S04-P06 fixes and S04-P08 to P10; Kai does S05-P09.
-- **Waiting on you** (5 cards lead "Your decisions"):
+- **Waiting on you** (cards lead "Your decisions"):
+  - **S13-P01 (Rowan):** approve the broker plan ADR-017 (IB Gateway on the iMac, US-only, stops resting at IBKR, weekly phone login; runbook `docs/runbooks/IBKR_WEEKLY_LOGIN.md`)?
   - **S08-P08:** the paper IB Gateway on the iMac stopped answering. Log it in again; the stock download then restarts by itself (`scripts/broad_load_when_ready.sh`, running detached, checking every 5 minutes).
   - **S05-P06:** save free FRED, Alpha Vantage and Tiingo keys in the Keychain (links and steps are on the card).
   - **D18 (Juno):** lock the $300 test rules as yours, or may the team adjust them within $300?
@@ -88,6 +89,7 @@
   - **S04-P07 (Nova):** try the dashboard (`.venv/bin/streamlit run dashboard/app.py`): is it a good start?
   - D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 - **Also done (2026-10-12, later):**
+  - S13-P01 (cloud, Rowan): ADR-017 broker path, PROPOSED, and the weekly login runbook. IBKR pages were blocked by the cloud network, so evidence is from research 10. Found: ADR-016 lacks a stop `amend` (task added to S04-P09); V13-02 (TSX paper order) dropped; setup doc fixed (D8 Fixed, D4 $300,000 paper). Juno reviews ADR-017 next.
   - S12 planned (7 packages). S12-P01 built: `velocity/config` and the five mode files (`config/*.toml`), with the D18 ceiling in `velocity/risk/ceiling.py`. In REVIEW. Paper blocks new entries until the Telegram and Flex secrets exist.
   - S04-P08 (cloud, Rowan): ARCHITECTURE.md settles the order path: one explicit mode, send-time checks before every order, only risk can issue an approval (bound to its mode), halt table (stops never cancelled), typed interfaces, new ADR-016. Juno: pass with fixes, all must-fixes applied. DONE. Follow-ups added to S11, S12, S13 and S06-P02 (arrivals.json single writer).
   - S05-P11: Juno's S05-P10 leftovers closed (exchange-clock split check, research fallbacks, naive-time guards, `Candidate.security_id`, an append-only conId map backfilled for 37 names, registration hashes in study headers). In REVIEW.

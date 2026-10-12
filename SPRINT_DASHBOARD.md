@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Rowan wrote down how Velocity talks to IBKR (ADR-017): US stocks only, every stop rests at IBKR, a weekly phone login. It waits for your approval on the S13-P01 card. Also fixed the setup guide: Fixed commissions and a $300,000 paper balance, as you decided.
 - **2026-10-12:** Atlas planned the risk engine (S12, 7 packages) and Kai built its first part: settings that stop the bot on any mistake instead of loosening a limit, with your $300 test limits locked in code. Paper trading will also need the Telegram keys later (for halt alerts).
 - **2026-10-12:** Settings and secrets design is done (S04-P10): your live account number stays only on your Mac, risk settings can only be loaded by the risk engine, and logs hide account numbers and tokens without breaking record hashes. No decision needed beyond the open D18 question.
-- **2026-10-12:** The order-path design is settled on paper (S04-P08): one explicit mode, checks before every order, only risk can approve an order, protective stops are never cancelled by a halt. Juno reviewed it; fixes are in. No code changed and nothing needs you.
 
 ## Waiting on you
 
@@ -17,6 +17,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 - S04-P06 · ADRs and authoritative AGENTS.md (asked 2026-10-12)
 - S04-P07 · Dashboard shell, started early (your Inbox idea) (asked 2026-10-12)
 - S04-P09 · Order-safety fixes from Juno's S04-P04 review (asked 2026-10-12)
+- S13-P01 · IBKR connection decision (TWS API via IB Gateway) (asked 2026-10-12)
 - S05-P06 · More free data sources, plugins and skills (asked 2026-10-12)
 - S08-P08 · Broad research universe: every current US common stock, rules-based (asked 2026-10-12)
 
@@ -24,11 +25,11 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-12 · S04-P10: Ran the review cycle, verified tests and redaction samples, closed the package. |
+| 🧭 Nova | Scrum master | 2026-10-12 · S13-P01: Fixed two contradictions in docs/setup/IBKR_CONNECTION.md (D8 Fixed, D4 $300,000 paper); amend task added to S04-P09; S17 drills gain V13-03..06 and V13-16 |
 | 📅 Atlas | Project manager | 2026-10-12 · S12: Split sprint S12 (independent risk) into 7 packages with owners and order: config loader, risk core, sizing, limits, halts, guards, mandatory tests. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S08-P02: Recorded the VH_COMMON.md hash trail on VH-01 to VH-04; result headers now print the registration hashes. |
-| 📐 Rowan | Architect | 2026-10-12 · S04-P10: Applied Juno's doc fixes M1, M2, M4 and S1, S3, S4, S7, S8 in ADR-002, CONFIG_SCHEMA, ARCHITECTURE and DATA_CONTRACTS. |
+| 📐 Rowan | Architect | 2026-10-12 · S13-P01: ADR-017 (broker path, PROPOSED) and docs/runbooks/IBKR_WEEKLY_LOGIN.md; evidence labelled from research 10 (live IBKR pages blocked by the network policy); found the missing stop-amend operation in ADR-016 |
 | 🔧 Kai | Senior developer | 2026-10-12 · S12-P01: Built the config loader: closed schema, mode agreement, D18 ceiling in velocity.risk, receipts with hashes. |
 | 🧪 Vera | Tester | 2026-10-12 · S12-P01: 22 refuse-to-start tests: typos, missing keys, D18 +$0.01, mode matrix, account numbers in files, secrets, receipts. |
 | ✅ Juno | Reviewer | 2026-10-12 · S04-P10: Reviewed config and secrets fixes: PASS WITH FIXES, 4 must-fixes (allow-list, risk-only loading, redact erasing hashes, read_only flag). |

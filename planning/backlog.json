@@ -1283,6 +1283,10 @@
             {
               "t": "F11-F12: key fills on the execution id base; align state names with master prompt §27 and order types with the engine (MOO, TRAIL)",
               "done": false
+            },
+            {
+              "t": "BrokerWriter.amend(intent) for protective stops only (ADR-017): raise the stop by modifying the same IBKR order, never cancel first; fake-broker test",
+              "done": false
             }
           ],
           "acceptance": [
@@ -1383,18 +1387,46 @@
         {
           "id": "S13-P01",
           "title": "IBKR connection decision (TWS API via IB Gateway)",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Rowan (architect) + Operator",
           "estimate": "1 session",
           "goal": "Confirm the broker path from research 10: US-listed only, stops resting at IBKR, weekly 2FA login.",
           "tasks": [
-            "Verify the Canadian API restriction also applies to paper",
-            "Verify stops keep working with the Gateway shut down",
-            "Weekly login runbook",
-            "ADR recorded"
+            {
+              "t": "Verify the Canadian API restriction also applies to paper (live: PROVEN; paper: UNVERIFIED, moot because Velocity refuses non-US orders in every mode)",
+              "done": true
+            },
+            {
+              "t": "Verify stops keep working with the Gateway shut down (held at IBKR: PROVEN; Gateway-off behaviour INFERRED, proved by V13-16 in S17)",
+              "done": true
+            },
+            {
+              "t": "Weekly login runbook (docs/runbooks/IBKR_WEEKLY_LOGIN.md)",
+              "done": true
+            },
+            {
+              "t": "ADR recorded (ADR-017, PROPOSED)",
+              "done": true
+            }
           ],
           "acceptance": [
             "Broker ADR approved"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Rowan: the IBKR plan is written down (ADR-017) with a short weekly-login guide. Velocity trades US stocks only, every stop waits at IBKR so it still protects you when the iMac or Gateway is off, and you log in once a week after a Telegram reminder."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": true,
+              "text": "Do you approve the broker plan in ADR-017: IB Gateway on the iMac, US-listed stocks only, every stop resting at IBKR, and a 2-minute phone login every Sunday evening after a Telegram reminder? Reply 'approved' or tell us what to change."
+            }
           ]
         }
       ]
@@ -3059,7 +3091,7 @@
         "Contract qualification (ISIN/CUSIP to IBKR contract)",
         "Market-data state: free delayed data",
         "Orders with order reference and pre-send log",
-        "Resting GTC stops and a daily stop-presence check",
+        "Resting GTC stops and a daily stop-presence check; daily stop raise by amending the same order (BrokerWriter.amend, ADR-017)",
         "Executions, commissions and Flex reports",
         "Live read-only check on the iMac (moved from S00-P09)",
         "Velocity's own IBKR username and the US stock permission (moved from S00-P09)",
@@ -3111,10 +3143,10 @@
       "status": "NOT STARTED",
       "goal": "Operator, D4 (2026-10-12): \"i think we get started on paper and than move to real money once everything is running smoothly\". The full system runs on IBKR's free paper account first. Paper fills are simulated, so this proves the plumbing (orders, stops, reconciliation, restarts, loss halts), not profit. Ends at Gate I.",
       "packages": [
-        "Paper account set-up: balance reset to $300, delayed data, Velocity username, Gateway in Paper mode (port 4002)",
+        "Paper account set-up: balance reset to $300,000 (D4), delayed data, Velocity username, Gateway in Paper mode (port 4002)",
         "Velocity runs end to end on paper every trading day for at least 20 trading days",
         "Daily reconciliation report: Velocity vs IBKR, zero unexplained mismatches",
-        "Drills on paper: Gateway restart, weekly re-login, disconnect with stops resting, loss halts",
+        "Drills on paper: Gateway restart, weekly re-login, disconnect with stops resting, loss halts; research checks V13-03 to V13-06 and the Gateway-kill test V13-16 (ADR-017)",
         "Gate I review with the operator"
       ],
       "depends": [
@@ -4086,6 +4118,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Atlas planned the risk engine (S12, 7 packages) and Kai built its first part: settings that stop the bot on any mistake instead of loosening a limit, with your $300 test limits locked in code. Paper trading will also need the Telegram keys later (for halt alerts)."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Rowan wrote down how Velocity talks to IBKR (ADR-017): US stocks only, every stop rests at IBKR, a weekly phone login. It waits for your approval on the S13-P01 card. Also fixed the setup guide: Fixed commissions and a $300,000 paper balance, as you decided."
     }
   ],
   "inbox_replies": [
@@ -4758,6 +4795,18 @@
         "by": "vera",
         "item": "S12-P01",
         "did": "22 refuse-to-start tests: typos, missing keys, D18 +$0.01, mode matrix, account numbers in files, secrets, receipts."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "rowan",
+        "item": "S13-P01",
+        "did": "ADR-017 (broker path, PROPOSED) and docs/runbooks/IBKR_WEEKLY_LOGIN.md; evidence labelled from research 10 (live IBKR pages blocked by the network policy); found the missing stop-amend operation in ADR-016"
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S13-P01",
+        "did": "Fixed two contradictions in docs/setup/IBKR_CONNECTION.md (D8 Fixed, D4 $300,000 paper); amend task added to S04-P09; S17 drills gain V13-03..06 and V13-16"
       }
     ]
   }
