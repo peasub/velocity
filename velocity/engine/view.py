@@ -14,7 +14,12 @@ import datetime as dt
 
 from velocity.data.bars import Bar, as_utc
 from velocity.data.store import BarStore
+from typing import TYPE_CHECKING
+
 from velocity.engine.clock import Clock
+
+if TYPE_CHECKING:
+    from velocity.research.provider import Candidate, ResearchProvider
 
 
 class LookAheadError(RuntimeError):
@@ -50,3 +55,18 @@ class MarketView:
             return []
         start = last - dt.timedelta(days=sessions * 2 + 10)  # calendar days enough for the sessions asked
         return self.bars_between(security_id, start, last)[-sessions:]
+
+
+class ResearchView:
+    """What decision code may know of research: the provider's candidates at the engine clock's now (ARCHITECTURE
+    §4.4). Decision code never passes a time, so it cannot ask for research Velocity did not have yet."""
+
+    def __init__(self, provider: "ResearchProvider", clock: Clock) -> None:
+        self._provider = provider
+        self._clock = clock
+
+    def now(self) -> dt.datetime:
+        return self._clock.now()
+
+    def candidates(self) -> list["Candidate"]:
+        return self._provider.candidates(self._clock.now())

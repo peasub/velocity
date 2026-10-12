@@ -25,6 +25,11 @@ from velocity.data.universe import _same_name
 from velocity.research.botdata import normalize_isin
 from velocity.research.provider import Candidate, ResearchProvider
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from velocity.engine.view import ResearchView
+
 VERSION = "research.v2"
 _EMPTY = {"run_id": None, "gem_10": None, "verdict": None, "engine_key": None, "age_days": None, "entry_low": None,
           "entry_high": None, "entry_certain": None, "stop": None, "stop_certain": None}
@@ -35,8 +40,27 @@ def _level(c: Candidate, name: str) -> tuple[Decimal | None, Decimal | None, boo
     return (lvl.low, lvl.high, lvl.certain) if lvl else (None, None, None)
 
 
-def research_features(provider: ResearchProvider, ticker: str, now: dt.datetime,
-                      isin: str | None = None, company_name: str | None = None) -> dict[str, object]:
+def research_features(research: "ResearchView", ticker: str, isin: str | None = None,
+                      company_name: str | None = None) -> dict[str, object]:
+    """The decision-code entry (ARCHITECTURE §4.4): the research view is bound to the engine clock, so the caller
+    never passes a time. Same matching rules as ``research_features_at``."""
+    return research_features_at(_ViewProvider(research), ticker, research.now(), isin=isin,
+                                company_name=company_name)
+
+
+class _ViewProvider:
+    """Adapts a ResearchView to the provider shape for research_features_at; it ignores the time it is given and
+    always answers at the view's own clock, so decision code cannot ask about another moment."""
+
+    def __init__(self, view: "ResearchView") -> None:
+        self._view = view
+
+    def candidates(self, as_of: dt.datetime) -> list[Candidate]:
+        return self._view.candidates()
+
+
+def research_features_at(provider: ResearchProvider, ticker: str, now: dt.datetime,
+                         isin: str | None = None, company_name: str | None = None) -> dict[str, object]:
     """The newest usable run for the company that Velocity knew at ``now``, as features. Pass the security's ``isin``
     whenever it is known: the match is then by company. Without it the match is by ticker, flagged as such, and a
     ticker that two companies' runs share reads as "AMBIGUOUS" (no values) rather than the newest run winning.

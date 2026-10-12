@@ -127,10 +127,13 @@ Python `Protocol`s, type-checked in CI (S11 adds the check; P03-11). Value types
 - `MarketData`: `bars(security_id, start, end, as_of)` (`velocity/data/store.py`); `corporate_actions(security_id, as_of)` is not built (`velocity/data/corporate.py` applies actions on read). Restricted to `data`, `engine` and `studies` (§4.4).
 - `MarketView`: `bars_between(security_id, start, end)`, `history(security_id, sessions)`; no `as_of` from the caller (`velocity/engine/view.py`).
 - `ResearchProvider`: `candidates(as_of) -> list[Candidate]`, `request_report(symbol, reason) -> ReportRequest` (`velocity/research/provider.py`). `candidates` also records first-seen arrivals (P03-10).
-- `Strategy.on_close(ctx) -> list[OrderRequest]` and `Executor` (`on_open`, `submit`, `on_close`, `holdings`, `cash`) (`velocity/engine/runner.py`).
+- `Orchestrator.decide(ctx: DecisionContext) -> list[Proposal]` (`velocity/orchestrator/types.py`, S11-P01). `Strategy.on_close` and `OrderRequest` are retired; order requests are `Proposal.legs` (`Leg`).
+- **The engine loop's risk step** (`velocity/engine/runner.py` `run(…, orchestrator, executor, risk, research)`): decide → `risk.review` for every proposal with legs → journal (`decision` and `risk_review` lines) → `Executor.submit(approvals)`. `risk` is a required argument. Until S12-P02 callers pass `velocity.risk.stub.ApproveAllRisk`, which refuses any mode but DEV and BACKTEST and marks every review `STUB`.
+- `Approval` / `Vetoed` (`velocity/risk/approval.py`): an approval can be built only through `velocity.risk.approval.issue`, which checks a module-private token. An AST test fails any module outside `velocity/risk` that calls `issue` or `Approval`. `SimExecutor.submit` refuses anything else, and refuses an approval for another session.
+- `ResearchView` (`velocity/engine/view.py`): `candidates()` and `now()`, bound to the engine clock. `features.research.research_features(view, ticker, isin=…)` is the decision-code entry; `research_features_at(provider, ticker, now, …)` stays for engine, studies and tests.
+- `Executor` (`on_open`, `submit(approvals, session)`, `on_close`, `holdings`, `cash`) and `SimExecutor` (`velocity/engine/runner.py`).
 
 **Planned** (names in brackets are the master prompt's, §31):
-- `Orchestrator` ("Strategy"/"PortfolioManager"): `decide(ctx: DecisionContext) -> list[Proposal]`. S11 renames `Strategy.on_close` to this and moves `OrderRequest` inside `Proposal.legs`, in the same change as the study strategies, so the engine never needs two adapters.
 - `RiskEngine` ("RiskManager"): `review(proposal) -> Approved | Shrunk | Vetoed`; `confirm(approval) -> Approved | Shrunk | Vetoed` (send time, §3.1); `halt_state() -> HaltState`. Exposure comes from risk's own `ExposureSource` (§4.3), never from the caller.
 - `BrokerReader` and `BrokerWriter` (§4.2).
 - `ExecutionHistory`: `executions(start: date, end: date) -> list[Execution]`, Flex-backed (§4.2).
@@ -195,7 +198,7 @@ Risk builds its own `Exposure` through an `ExposureSource` given to it at wiring
 ### 4.4 Decision code reads only clock-bound views (DE-1)
 
 - The Orchestrator, `market` and features receive a `MarketView` and a `ResearchView` (`candidates()` with no `as_of`, bound to the engine clock and the run's vintage). The engine supplies `as_of` from `Clock.now()`.
-- Only `data`, `engine` and `studies` may call `MarketData.bars(…, as_of)` or `ResearchProvider.candidates(as_of)` with an explicit time (for example `SimExecutor`'s market bar). A test in S11 fails any import of `BarStore` or `FileResearchProvider` from `orchestrator`, `market`, `risk` or `features`. Today `features/research.py` takes `now` from its caller; S11 moves it behind `ResearchView`.
+- Only `data`, `engine` and `studies` may call `MarketData.bars(…, as_of)` or `ResearchProvider.candidates(as_of)` with an explicit time (for example `SimExecutor`'s market bar). `tests/velocity/test_orchestrator_seam.py` fails any import of `BarStore` or `FileResearchProvider` from `orchestrator`, `market`, `risk` or `features` (S11-P01). `features/research.py` reads research through `ResearchView`.
 
 ### 4.5 Where the tested `resources/` modules plug in
 

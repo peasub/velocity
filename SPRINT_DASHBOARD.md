@@ -20,7 +20,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 56 of 86 planned packages
-- **Activity** (finished steps in team.log): Nova 21 · Atlas 13 · Sage 3 · Quinn 5 · Rowan 11 · Kai 32 · Vera 13 · Juno 20 · Piper 4 · Finch 0
+- **Activity** (finished steps in team.log): Nova 21 · Atlas 13 · Sage 3 · Quinn 5 · Rowan 12 · Kai 32 · Vera 14 · Juno 20 · Piper 4 · Finch 0
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (3):** S04-P06 (asked 2026-10-12), S04-P07 (asked 2026-10-12), S08-P08 (asked 2026-10-12)
 
@@ -32,9 +32,9 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📅 Atlas | Project manager | 2026-10-12 · S11: Split sprint S11 (Orchestrator) into 6 packages; the entry and exit rules wait for their study verdicts. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S05-P08: Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample). |
-| 📐 Rowan | Architect | 2026-10-12 · S04-P09: Closed Juno's S04-P04 findings 1-12 in ARCHITECTURE §5/§8, DATA_CONTRACTS §4-5 and ADR-018 (engine seam deferred to S11); built BrokerWriter Protocol + in-memory fake with amend, 33 tests; F13 carried into the S13 epic. |
+| 📐 Rowan | Architect | 2026-10-12 · S11-P01: Orchestrator interface, Proposal/Leg types, risk step in the loop with approvals only, ResearchView; docs aligned. |
 | 🔧 Kai | Senior developer | 2026-10-12 · S11-P07: Ledger head anchor, intent/approval/fill cross-checks, account and time guards, one-file layout, repair runbook. |
-| 🧪 Vera | Tester | 2026-10-12 · S11-P02: 9 ledger tests: torn last line, edited line, reused intent, approval leg, repeated exec, missing §46 fields, floats, naive times. |
+| 🧪 Vera | Tester | 2026-10-12 · S11-P01: 11 seam tests (veto path, approvals only, stub never on an account, import and approval-builder AST checks); parity still to the cent. |
 | ✅ Juno | Reviewer | 2026-10-12 · S04-P09: Reviewed S04-P09: PASS WITH FIXES, 3 must-fix (unexplained quantity adopted/REDUCEd, no stop price sanity after corporate actions, stale amend re-send oversizes the stop: reproduced on the fake), 5 should-fix, 5 nits; status back to IN PROGRESS with 3 tasks. |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P06: Recorded 9 comments (keys hidden), saved two API keys to the Keychain, and stopped key-like text from reaching the board report. |
 | 📦 Finch | Code curator | no activity yet |

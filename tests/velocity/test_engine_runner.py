@@ -14,7 +14,9 @@ from velocity.engine.clock import SimClock, timeline
 from velocity.engine.costs import Schedule, commission, regulatory
 from velocity.engine.fills import Kind, Side
 from velocity.engine.portfolio import Portfolio
-from velocity.engine.runner import Context, OrderRequest, SimExecutor, run
+from velocity.engine.runner import SimExecutor, run
+from velocity.orchestrator import Action, DecisionContext, Leg, Proposal, Reason
+from velocity.risk.stub import ApproveAllRisk
 from velocity.engine.view import MarketView
 
 UTC = dt.timezone.utc
@@ -35,24 +37,31 @@ def market() -> tuple[BarStore, list[dt.date]]:
 
 
 class SmaRule:
-    """Long when the close is above its 5-day average, flat otherwise; trade at the next open."""
+    """Long when the close is above its 5-day average, flat otherwise; trade at the next open (an Orchestrator)."""
 
     def __init__(self) -> None:
         self.seen: list[tuple[dt.datetime, dt.date]] = []
 
-    def on_close(self, ctx: Context) -> list[OrderRequest]:
-        bars = ctx.view.history(SID, WINDOW)
+    def decide(self, ctx: DecisionContext) -> list[Proposal]:
+        bars = ctx.market.history(SID, WINDOW)
         self.seen.append((ctx.now, bars[-1].session))
+        decision_id = f"{ctx.session.isoformat()}:{SID}"
         if len(bars) < WINDOW:
-            return []
+            return [Proposal(decision_id, ctx.session, SID, Action.NO_TRADE,
+                             (Reason("HISTORY_SHORT", f"fewer than {WINDOW} closed sessions"),))]
         close, sma = bars[-1].close, sum(b.close for b in bars) / WINDOW
         held = ctx.holdings.get(SID, 0)
         if close > sma and not held:
             qty = int((D("10000") / close).to_integral_value(rounding=ROUND_FLOOR))
-            return [OrderRequest(SID, Side.BUY, Kind.MARKET_ON_OPEN, qty, f"close {close} > SMA{WINDOW} {sma}")]
+            return [Proposal(decision_id, ctx.session, SID, Action.BUY,
+                             (Reason("SMA5_ABOVE", f"close {close} > SMA{WINDOW} {sma}"),),
+                             legs=(Leg("entry", Side.BUY, Kind.MARKET_ON_OPEN, qty),))]
         if close < sma and held:
-            return [OrderRequest(SID, Side.SELL, Kind.MARKET_ON_OPEN, held, f"close {close} < SMA{WINDOW} {sma}")]
-        return []
+            return [Proposal(decision_id, ctx.session, SID, Action.EXIT,
+                             (Reason("SMA5_BELOW", f"close {close} < SMA{WINDOW} {sma}"),),
+                             legs=(Leg("exit", Side.SELL, Kind.MARKET_ON_OPEN, held),))]
+        return [Proposal(decision_id, ctx.session, SID, Action.HOLD if held else Action.NO_TRADE,
+                         (Reason("NO_SIGNAL", f"close {close} vs SMA{WINDOW} {sma}: no change"),))]
 
 
 def reference(days: list[dt.date]) -> tuple[list[tuple[dt.date, str, int, D]], D]:
@@ -84,12 +93,18 @@ def test_the_runner_matches_an_independent_loop_and_journals_every_decision() ->
     view = MarketView(store, clock, vintage=LOADED)
     executor = SimExecutor(view, Portfolio(cash=D("100000")), NO_SLIP)
     rule = SmaRule()
-    journal = run(timeline(CAL, days[0], days[-1]), clock, view, rule, executor)
+    journal = run(timeline(CAL, days[0], days[-1]), clock, view, rule, executor, ApproveAllRisk())
     expected, cash = reference(days)
     got = [(f.session, f.side.value, f.quantity, f.price) for f in executor.fills]
     assert got == expected and len(got) >= 3
     assert executor.portfolio.cash == cash
-    assert len(journal) == len(expected) and all("SMA5" in line["reason"] for line in journal)
+    decisions = [line for line in journal if line["kind"] == "decision"]
+    trades = [line for line in decisions if line["legs"]]
+    reviews = [line for line in journal if line["kind"] == "risk_review"]
+    assert len(decisions) == len(days)  # one decision per close, NO_TRADE and HOLD included (OR-6)
+    assert len(trades) == len(reviews) == len(expected) and all("SMA5" in t["reasons"][0]["code"] for t in trades)
+    assert all(r["verdict"] == "APPROVED" and r["risk_engine"] == "ApproveAllRisk" and r["reasons"][0]["code"] == "STUB"
+               for r in reviews)
     # The strategy only ever saw the bar of the session that had just closed.
     assert all(seen == day for (_, seen), day in zip(rule.seen, days))
     assert all(now == CAL.close_utc(day) for (now, _), day in zip(rule.seen, days))

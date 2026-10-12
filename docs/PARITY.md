@@ -1,6 +1,6 @@
 # Backtest, paper and live parity (S07-P05)
 
-**Why:** V1's replay results drifted from live behaviour (research `01_…` §9.6, §9.11). Velocity runs **one strategy object through one loop** in every mode (ADR-006), so the modes can differ only where the outside world differs.
+**Why:** V1's replay results drifted from live behaviour (research `01_…` §9.6, §9.11). Velocity runs **one Orchestrator through one loop, with one risk step**, in every mode (ADR-006, ADR-016), so the modes can differ only where the outside world differs.
 
 ## What is shared
 
@@ -8,10 +8,11 @@
   - at each OPEN, the executor works the orders decided at the previous close;
   - at each CLOSE, the strategy decides from what `MarketView` shows;
   - every decision is journaled before it reaches the executor.
-- The strategy depends only on:
-  - `Context`: session, time, `MarketView`, holdings and cash;
-  - `OrderRequest`: side, kind, quantity, limit, stop or trail, and a reason.
-  It never sees which executor it runs on.
+- The Orchestrator depends only on:
+  - `DecisionContext`: session, time, `MarketView`, `ResearchView`, holdings and cash;
+  - `Proposal`: action, reasons and legs (side, kind, quantity, limit, stop or trail).
+  It never sees which executor or risk engine it runs with.
+- Every proposal with legs goes through `risk.review`. Only approvals reach the executor (S11-P01). The backtest passes `ApproveAllRisk` until S12-P02, and the journal says so.
 
 ## What differs by mode
 
@@ -27,7 +28,7 @@
 1. **Engine against an independent loop:** `tests/velocity/test_engine_runner.py`. The same rule, written as a plain loop, gives the same fills and the same cash to the cent. The S07-P06 spike did the same against NautilusTrader on real bars.
 2. **Replay against paper (S17, daily):** the next morning, replay the paper day's inputs through `SimExecutor`:
    - inputs: the bars and research known at each close, taken from the decision ledger's `inputs`;
-   - compare: the decision journals line by line (security, side, kind, quantity, limit or stop, reason);
+   - compare: the decision journals line by line (each `decision` line's action, legs and reasons, and each `risk_review` verdict);
    - expected: identical decisions. Fills may differ only in price and partial quantity, and every difference is listed with its cause (a real fill against the simulated one, a reject, a partial fill).
    - A decision mismatch is a defect. It stops promotion to S16 until explained.
 3. **Fill realism (S17, weekly):** compare paper fills with `fills.py` and `costs.py` on the same orders. The gap feeds the slippage knob (ADR-002), which is changed only with this evidence.

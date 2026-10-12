@@ -8,7 +8,7 @@ from decimal import Decimal as D
 from pathlib import Path
 
 from test_botdata import airo
-from velocity.features.research import research_features
+from velocity.features.research import research_features_at
 from velocity.research.provider import FileResearchProvider
 
 UTC = dt.timezone.utc
@@ -26,9 +26,9 @@ def provider(tmp_path: Path, change=None) -> FileResearchProvider:
 
 def test_fields_appear_only_after_the_run_was_known(tmp_path: Path) -> None:
     p = provider(tmp_path)
-    before = research_features(p, "AIRO", UPLOADED - dt.timedelta(minutes=1))
+    before = research_features_at(p, "AIRO", UPLOADED - dt.timedelta(minutes=1))
     assert before["research_state"] == "NONE" and before["gem_10"] is None
-    after = research_features(p, "AIRO", UPLOADED + dt.timedelta(hours=2))
+    after = research_features_at(p, "AIRO", UPLOADED + dt.timedelta(hours=2))
     assert after["research_state"] == "FRESH" and after["gem_10"] == D("6.285") and after["verdict"] == "WATCH"
     assert (after["entry_low"], after["entry_high"], after["entry_certain"]) == (D("5.72"), D("6.35"), True)
     assert after["stop"] == D("5.70") and after["engine_key"] == "S2601 v1.4.2"
@@ -37,12 +37,12 @@ def test_fields_appear_only_after_the_run_was_known(tmp_path: Path) -> None:
 
 def test_stale_and_provisional_runs_are_explicit(tmp_path: Path) -> None:
     p = provider(tmp_path)
-    assert research_features(p, "AIRO", UPLOADED + dt.timedelta(days=30))["research_state"] == "NONE"
+    assert research_features_at(p, "AIRO", UPLOADED + dt.timedelta(days=30))["research_state"] == "NONE"
     other = tmp_path / "provisional"
     other.mkdir()
     q = provider(other, change=lambda d: d["run"].update(analysis_status="PROVISIONAL"))
-    assert research_features(q, "AIRO", UPLOADED + dt.timedelta(hours=1))["research_state"] == "PROVISIONAL"
-    assert research_features(p, "PACB", UPLOADED + dt.timedelta(hours=1))["research_state"] == "NONE"
+    assert research_features_at(q, "AIRO", UPLOADED + dt.timedelta(hours=1))["research_state"] == "PROVISIONAL"
+    assert research_features_at(p, "PACB", UPLOADED + dt.timedelta(hours=1))["research_state"] == "NONE"
 
 
 def tlx_provider(tmp_path: Path) -> FileResearchProvider:
@@ -64,10 +64,10 @@ def test_a_shared_ticker_is_never_matched_silently_across_companies(tmp_path: Pa
     """Juno's S05-P09 review, N6: by ticker alone, the newest TLX run (Telix) used to win for Talanx too."""
     p = tlx_provider(tmp_path)
     now = UPLOADED + dt.timedelta(hours=3)
-    by_ticker = research_features(p, "TLX", now)
+    by_ticker = research_features_at(p, "TLX", now)
     assert by_ticker["research_state"] == "AMBIGUOUS" and by_ticker["run_id"] is None and by_ticker["gem_10"] is None
-    talanx = research_features(p, "TLX", now, isin=" de000tlx1005 ")
-    telix = research_features(p, "TLX", now, isin="AU000000TLX2")
+    talanx = research_features_at(p, "TLX", now, isin=" de000tlx1005 ")
+    telix = research_features_at(p, "TLX", now, isin="AU000000TLX2")
     assert (talanx["run_id"], talanx["match"]) == ("20261008T010000Z_TLX_S2601", "COMPANY")
     assert (telix["run_id"], telix["match"]) == ("20261008T020000Z_TLX_S2601", "COMPANY")
 
@@ -76,7 +76,7 @@ def test_a_ticker_only_match_is_flagged_and_a_bad_isin_is_refused(tmp_path: Path
     import pytest
 
     p = provider(tmp_path)
-    found = research_features(p, "AIRO", UPLOADED + dt.timedelta(hours=1))
+    found = research_features_at(p, "AIRO", UPLOADED + dt.timedelta(hours=1))
     assert found["research_state"] == "FRESH" and found["match"] == "TICKER" and found["version"] == "research.v2"
     with pytest.raises(ValueError, match="not a valid ISIN"):
-        research_features(p, "AIRO", UPLOADED + dt.timedelta(hours=1), isin="N/A")
+        research_features_at(p, "AIRO", UPLOADED + dt.timedelta(hours=1), isin="N/A")

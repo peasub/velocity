@@ -87,6 +87,8 @@
   - **S04-P07 (Nova):** try the dashboard (`.venv/bin/streamlit run dashboard/app.py`): is it a good start?
   - D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 - **Also done (2026-10-12, later):**
+  - **Max effort** (operator: "use max effort for now tell the agents to use max effort. push today"): every agent file sets `effort: max`, the board keeper runs on Opus 5.5, and the cloud prompt passes max to every agent. The routine API ignores a session-level effort setting.
+  - S11-P01: the Orchestrator interface and the risk step in the loop (approvals only; `ApproveAllRisk` stub until S12-P02; `ResearchView`). Parity still exact. In REVIEW.
   - Streamlit 1.65 adds machine-local symlinks (`.agents/`, `.claude/skills/developing-with-streamlit`) when the dashboard first runs. They are now in `.gitignore`: not committed, not a reviewed team skill.
   - S11-P07: the ledger now has a head anchor (a cut-off, emptied or restored file refuses to open), intent/approval/fill cross-checks, account and time guards, and one file for every kind (`docs/runbooks/LEDGER_REPAIR.md`). In REVIEW.
   - **S05-P12 DONE (cloud):** Juno passed it with fixes (`docs/reviews/S05-P12_REVIEW_2026-10-12.md`): the truncated-name rule matched different companies (352+ extra pairs over the broad universe). Kai made it strict (only the last word of a cut-off IBKR name, 28+ chars, may be a prefix), splits outside the 1990+ calendar fail with a clear error, unmatched names are always logged, `known_at`/`is_stale` refuse naive times.

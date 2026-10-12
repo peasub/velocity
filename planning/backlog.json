@@ -3242,19 +3242,40 @@
         {
           "id": "S11-P01",
           "title": "Orchestrator interface, Proposal types and the risk seam in the loop",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "The Orchestrator proposes and nothing else (OR-1, OR-7, ADR-016): decide(ctx) -> list[Proposal], and a risk step in runner.run() from now on.",
           "tasks": [
-            "Rename Strategy.on_close to Orchestrator.decide(DecisionContext); OrderRequest moves into Proposal.legs (ARCHITECTURE §4.1)",
-            "runner.run(): orchestrator.decide -> risk.review -> journal -> executor.submit(approvals); an explicit ApproveAllRisk stub until S12-P02, named in the journal",
-            "DecisionContext carries MarketView and a ResearchView bound to the engine clock; an import test fails BarStore or FileResearchProvider in orchestrator, market, risk or features",
-            "Port the study strategies and the parity test to the new interface"
+            {
+              "t": "Rename Strategy.on_close to Orchestrator.decide(DecisionContext); OrderRequest moves into Proposal.legs (ARCHITECTURE §4.1)",
+              "done": true
+            },
+            {
+              "t": "runner.run(): orchestrator.decide -> risk.review -> journal -> executor.submit(approvals); an explicit ApproveAllRisk stub until S12-P02, named in the journal",
+              "done": true
+            },
+            {
+              "t": "DecisionContext carries MarketView and a ResearchView bound to the engine clock; an import test fails BarStore or FileResearchProvider in orchestrator, market, risk or features",
+              "done": true
+            },
+            {
+              "t": "Port the study strategies and the parity test to the new interface",
+              "done": true
+            }
           ],
           "acceptance": [
             "The parity test still matches to the cent",
             "The import test passes"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Built the Orchestrator's interface: it now only proposes (buy, exit, no trade, each with reasons), every proposal goes through risk, and only a risk approval can reach orders. Until the real risk engine exists, a clearly labelled approve-all stand-in runs in backtests only. Decision code can read prices and research only as of the engine's clock. The backtest still matches its independent check to the cent. 11 new tests. Juno checks next."
+            }
           ]
         },
         {
@@ -5658,6 +5679,18 @@
         "by": "nova",
         "item": "S00-P10",
         "did": "Set effort: max for all ten members (board keeper moved to Opus 5.5) and in the cloud routine, as the operator asked."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "rowan",
+        "item": "S11-P01",
+        "did": "Orchestrator interface, Proposal/Leg types, risk step in the loop with approvals only, ResearchView; docs aligned."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "vera",
+        "item": "S11-P01",
+        "did": "11 seam tests (veto path, approvals only, stub never on an account, import and approval-builder AST checks); parity still to the cent."
       }
     ]
   }

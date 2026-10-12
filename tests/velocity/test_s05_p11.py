@@ -14,7 +14,7 @@ from velocity.data.bars import make_bar
 from velocity.data.calendar import MarketCalendar
 from velocity.data.corporate import CorporateAction, adjusted_closes, pull_side
 from velocity.data.store import BarStore
-from velocity.features.research import research_features
+from velocity.features.research import research_features_at
 from velocity.research import botdata as bd
 from velocity.research.provider import FileResearchProvider, securities_from_universe
 
@@ -54,14 +54,14 @@ def _run(day: int, isin: str | None, name: str) -> dict:
 
 def test_isin_given_but_runs_without_one_fall_back_to_a_flagged_ticker_match(tmp_path: Path) -> None:
     p = _provider(tmp_path, [_run(1, None, "Telix Pharmaceuticals Limited")])
-    f = research_features(p, "TLX", dt.datetime(2026, 10, 3, tzinfo=UTC), isin="AU000000TLX2")
+    f = research_features_at(p, "TLX", dt.datetime(2026, 10, 3, tzinfo=UTC), isin="AU000000TLX2")
     assert f["research_state"] == "FRESH" and f["match"] == "TICKER"
 
 
 def test_naive_times_are_refused_at_every_point_in_time_entry(tmp_path: Path) -> None:
     p = _provider(tmp_path, [_run(1, None, "Telix Pharmaceuticals Limited")])
     naive = dt.datetime(2026, 10, 3)
-    for call in (lambda: p.candidates(naive), lambda: research_features(p, "TLX", naive),
+    for call in (lambda: p.candidates(naive), lambda: research_features_at(p, "TLX", naive),
                  lambda: MarketCalendar("XNYS").last_closed_session(naive)):
         with pytest.raises(ValueError):
             call()
@@ -115,9 +115,9 @@ def test_vh_report_headers_carry_the_real_sha256_of_the_studies() -> None:
 def test_ticker_fallback_never_hands_back_an_isinless_run_of_another_named_company(tmp_path: Path) -> None:
     """Finding 2(a): asked for Telix by ISIN, with only an ISIN-less Talanx run on TLX: no research, not Talanx's."""
     p = _provider(tmp_path, [_run(1, None, "Talanx AG")])
-    f = research_features(p, "TLX", LATER, isin=TELIX_ISIN, company_name="Telix Pharmaceuticals Limited")
+    f = research_features_at(p, "TLX", LATER, isin=TELIX_ISIN, company_name="Telix Pharmaceuticals Limited")
     assert f["research_state"] == "NONE" and f["run_id"] is None
-    ok = research_features(p, "TLX", LATER, isin=TALANX_ISIN, company_name="Talanx AG")
+    ok = research_features_at(p, "TLX", LATER, isin=TALANX_ISIN, company_name="Talanx AG")
     assert ok["research_state"] == "FRESH" and ok["match"] == "TICKER"
 
 
@@ -125,9 +125,9 @@ def test_ticker_fallback_fails_closed_when_another_isin_shares_the_ticker(tmp_pa
     """Finding 2(b): a TLX run with Talanx's ISIN proves the ticker is shared, so the ISIN-less run is not used."""
     p = _provider(tmp_path, [_run(1, None, "Telix Pharmaceuticals Limited"), _run(2, TALANX_ISIN, "Talanx AG")])
     for name in (None, "Telix Pharmaceuticals Limited"):
-        f = research_features(p, "TLX", LATER, isin=TELIX_ISIN, company_name=name)
+        f = research_features_at(p, "TLX", LATER, isin=TELIX_ISIN, company_name=name)
         assert f["research_state"] == "NONE" and f["run_id"] is None
-    assert research_features(p, "TLX", LATER, isin=TALANX_ISIN)["match"] == "COMPANY"  # the exact match still works
+    assert research_features_at(p, "TLX", LATER, isin=TALANX_ISIN)["match"] == "COMPANY"  # the exact match still works
 
 
 def test_isinless_telix_and_talanx_do_not_share_a_security_id(tmp_path: Path) -> None:
