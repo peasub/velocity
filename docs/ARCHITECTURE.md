@@ -1,6 +1,6 @@
 # Velocity architecture (S04)
 
-**Status:** draft 2026-10-12. Reviewed 2026-10-12 (S04-P01, PASS WITH FIXES): `docs/reviews/S04-P01_REVIEW_2026-10-12.md`; §4 reviewed 2026-10-12 (S04-P03, PASS WITH FIXES): `docs/reviews/S04-P03_REVIEW_2026-10-12.md`. Revised in S04-P08 to close those findings (map in §7); the new order-path decisions are ADR-012. §5 is revised separately by S04-P09 (Juno's S04-P04 review).
+**Status:** draft 2026-10-12. Reviewed 2026-10-12 (S04-P01, PASS WITH FIXES): `docs/reviews/S04-P01_REVIEW_2026-10-12.md`; §4 reviewed 2026-10-12 (S04-P03, PASS WITH FIXES): `docs/reviews/S04-P03_REVIEW_2026-10-12.md`. Revised in S04-P08 to close those findings (map in §7); the new order-path decisions are ADR-016. §5 is revised separately by S04-P09 (Juno's S04-P04 review).
 
 **Requirements IDs** (SC-, RI-, OR-, RK-, EX-, DE-) refer to `docs/VELOCITY_REQUIREMENTS.md`. Choices with lasting effect are recorded as ADRs in `docs/DECISIONS.md`. Everything not marked **built** is PROPOSED design.
 
@@ -8,7 +8,7 @@
 
 - **One Python package, `velocity/`, and one engine** (DE-4, ADR-006). Backtest, paper and live run the same engine loop, Orchestrator, risk and execution code. Only two parts differ:
   - the **Clock** (`velocity/engine/clock.py`, built): `SimClock` or `RealClock`;
-  - the **Executor**, the engine's seam for "where orders go" (`velocity/engine/runner.py`, built). Layering (ADR-012):
+  - the **Executor**, the engine's seam for "where orders go" (`velocity/engine/runner.py`, built). Layering (ADR-016):
     - backtest and DEV: `SimExecutor` (built) stands for execution and a simulated broker together;
     - paper and live: `LiveExecutor` (`velocity.execution`, S13) runs the order manager over a broker: `IbkrReader` for reads and, only where the mode allows it, `IbkrWriter` for writes (`velocity.broker`, S13).
 - **Daily cadence** (SC-7): decisions are made once per trading day from closed daily bars. Intraday work is limited to sending orders, resting stops and recording fills.
@@ -47,23 +47,25 @@
 | DEV | `SimClock` | `SimExecutor` | none | simulated |
 | BACKTEST | `SimClock` | `SimExecutor` | none | simulated |
 | PAPER | `RealClock` | `LiveExecutor` | `IbkrReader`, `IbkrWriter` (paper account `DU…`, port 4002) | paper orders |
-| LIVE_READ_ONLY | `RealClock` | `LiveExecutor` in read-only form | `IbkrReader` only; **no writer object is constructed** | none: proposals and approvals are recorded, nothing is sent |
+| LIVE_READ_ONLY | `RealClock` | `LiveExecutor` in read-only form | `IbkrReader` only (live account, not `DU…`, port 4001); **no writer object is constructed** | none: decisions and risk reviews are recorded with `mode=LIVE_READ_ONLY`; send-time checks 1-3 run; no intent id is allocated and no `order_intent` is written |
 | LIVE | `RealClock` | `LiveExecutor` | `IbkrReader`, `IbkrWriter` (live account on the allow-list, port 4001) | real orders, under the D18 ceiling until Gate J |
 
 - LIVE_READ_ONLY therefore has **two independent guards**: IBKR's Read-Only API switch, and the absence of any object with `place` or `cancel` in Velocity. Turning the Gateway switch off for S16 cannot make a read-only run send.
+- Every approval carries the mode it was issued in, and execution refuses an approval from another mode (§2.2). A read-only run's approvals can never be sent after a switch to LIVE. Read-only records check the plumbing. They are not a shadow stage and not edge evidence (D12).
 - LIVE is reached only through the steps of SC-9: paper (S17, Gate I), live read-only, the small-dollar test under the D18 cap (S16), and beyond it only Gate J plus the operator's written approval.
 
-### 2.2 Who calls whom: risk cannot be skipped (OR-7, RK-1; ADR-012)
+### 2.2 Who calls whom: risk cannot be skipped (OR-7, RK-1; ADR-016)
 
 - **The engine loop is the only coordinator.** It calls the Orchestrator, then risk, then the Executor. The Orchestrator never holds a reference to risk, execution or the broker.
 - **Execution accepts only a risk-issued approval.** `Executor.submit` takes `Approved | Shrunk` values (§4.1), never a proposal or a raw order request. An approval:
   - can be constructed only inside `velocity.risk` (its constructor checks a module-private token; a test fails any other module that builds one);
   - is recorded in the ledger as a `risk_review` with its `approval_id` before it is returned;
-  - carries the decision id, the approved quantity, the price cap, the protective stop, `valid_for_session` and the risk-settings hash.
-- **Execution re-checks every approval against the ledger** before writing an intent: the `approval_id` exists, belongs to this decision, is unused, is valid for today's session, and the intent's quantity and price are within it. Python cannot make a type truly unforgeable (INFERRED), so the ledger check is the real guard and the type is the first one.
+  - carries the decision id, the approved quantity, the price cap, the protective stop, `valid_for_session`, the mode and the risk-settings hash.
+- **Execution re-checks every approval against the ledger** before writing an intent: the `approval_id` exists, belongs to this decision, is unused for this leg (consumption is per `(approval_id, leg)`), is valid for today's session, was issued in the current mode, and the intent's quantity and price are within it. Python cannot make a type truly unforgeable (INFERRED), so the ledger check is the real guard and the type is the first one; an S12 AST test also fails any module other than `velocity.risk` that appends a `risk_review` record.
+- **Every stop re-place or ratchet gets a fresh approval** from `risk.confirm` (§3.1), because the original leg is already consumed.
 - **The shared engine loop gets its risk step now, in every mode** (DE-4): `on_close → orchestrator.decide → risk.review → journal (decision + risk_review) → executor.submit(approvals)`. Until `velocity.risk` exists (S12), `runner.run()` takes an explicit `ApproveAllRisk` stub, named so in the journal, so the backtest prices the same seam live uses. Code change: S11 (with the Orchestrator rename, §4.1).
 
-**Dependency direction:** `engine → {orchestrator, risk, execution}`; `execution → broker`; `risk → broker` (reads only) and `ledger`. `research`, `data` and `market` only feed the Orchestrator through the views (§4.4). `reporting` reads, and never writes, decision state.
+**Dependency direction:** `engine → {orchestrator, risk, execution}`; `execution → broker`; `execution → risk` (`confirm` only, §3.1); `risk → broker` (reads only) and `ledger`. `research`, `data` and `market` only feed the Orchestrator through the views (§4.4). `reporting` reads, and never writes, decision state.
 
 ## 3. Daily flow (exchange time; XNYS calendar)
 
@@ -73,7 +75,7 @@ flowchart TD
   C --> D[ORCHESTRATOR.decide: proposals]
   D --> E[RISK.review: approve / shrink / veto, recorded]
   E --> F[approvals for T+1 in the ledger]
-  F --> G[T+1 before open: startup reconciliation, must be CLEAN]
+  F --> G[T+1 before open: startup reconciliation, must be CLEAN for entries]
   G --> H[per order: send-time checks 3.1]
   H -->|all pass| I[write + fsync intent] --> J[BrokerWriter.place once]
   H -->|any fails or uncertain| V[veto, recorded; protective orders still allowed per 3.2]
@@ -87,9 +89,9 @@ A failed step acts through the policy table in §3.2. Resting stops at IBKR keep
 
 An approval from T is not enough at T+1. `LiveExecutor` runs these, in order, for every order, and stops at the first failure (a failure or an uncertain answer is a veto, recorded in the journal):
 
-1. **Account and mode** (RK-5; owner `velocity.risk`): a fresh `BrokerReader.account()` read. The account kind matches the mode (`DU…` in PAPER; on the allow-list in LIVE), and the snapshot is from this connection.
+1. **Account and mode** (RK-5; owner `velocity.risk`): a fresh `BrokerReader.account()` read. The account kind matches the mode (`DU…` in PAPER; a live, non-`DU` account in LIVE_READ_ONLY; on the allow-list in LIVE), and the snapshot is from this connection.
 2. **Fresh risk check** (owner `velocity.risk`, `risk.confirm(approval)`): `halt_state()` read now, not at T; exposure rebuilt now (§4.3); remaining settled cash; in LIVE the **D18 test cap** (owner `velocity.risk`, code constant, ADR-002). Risk may shrink or veto; it never enlarges.
-3. **Contract** (D1, SC-2, SC-6): `BrokerReader.contract(con_id)` confirms `STK`, `USD` and a US primary exchange (ADR-009), and that it matches the intent.
+3. **Contract** (D1, SC-2, SC-6): `BrokerReader.contract(con_id)` confirms `STK`, `USD` and a US primary exchange (ADR-009), and that it matches the intent. The intent's `route` must be `SMART` or a named US venue (NYSE, NASDAQ, AMEX, ARCA, BATS); any other value is refused (D1).
 4. **Intent written and fsynced** (§5 rule 1; DATA_CONTRACTS §4), with the results of checks 1-3.
 5. **`BrokerWriter.place(intent)` once.** Its result is handled as in §4.2; it is never retried.
 
@@ -106,10 +108,12 @@ RK-3's four policies are **STOP_ENTRIES**, **CANCEL_PENDING_ENTRIES**, **REDUCE*
 | Reconciliation mismatch | CANCEL_PENDING_ENTRIES | none sent; working entries cancelled | always allowed for the quantity IBKR holds |
 | Lost connection / Gateway down / weekly logout (EX-4) | CANCEL_PENDING_ENTRIES once connected again; no sends meanwhile | as left | resting stops stay at IBKR |
 | Stale data, broken ledger chain, missing Telegram or Flex secret (ADR-002) | STOP_ENTRIES | no new ones | always allowed |
-| A limit breached by a position (RK-2, e.g. after a gap) | REDUCE (sell down to the limit, through risk) | no new ones in that name | always allowed |
+| A position's quantity above what risk approved (a duplicate or over-fill; RK-2, EX-2) | REDUCE: the engine turns the halt into an EXIT proposal for the excess shares only, reviewed by risk and sent through §3.1; Telegram | no new ones in that name | always allowed, sized to the shares held |
+| A limit breached by price movement (RK-2: a position, industry or total value grows, or equity falls) | STOP_ENTRIES in that name (no adds); notify. The Orchestrator may propose a TRIM, which risk reviews as usual | no new ones in that name | always allowed |
 | Operator's kill command | the policy the operator names; FLATTEN only on the operator's command | as named | removed only by FLATTEN |
 
-- "Pending" means **entry** orders only; a resting stop is never cancelled by a halt, a mismatch or a disconnect. Placing, re-placing or ratcheting a stop is always allowed and still passes risk, which may only tighten it.
+- Risk never starts a sale on its own for a market-driven breach: that would be an exit rule no study has priced (OR-3, OR-4). The backtest's risk step applies the same table (DE-4).
+- "Pending" means **entry** orders only (requirements §7 says the same since S04-P08); a resting stop is never cancelled by a halt, a mismatch or a disconnect. Placing, re-placing or ratcheting a stop is always allowed and still passes risk, which may only tighten it.
 - The order-level detail (split-aware expected quantities, one seller per position, CANCEL_PENDING state) is S04-P09's scope (its F2 and F3); this table is the one it updates.
 
 ## 4. Interfaces (S04-P03)
@@ -137,13 +141,15 @@ Python `Protocol`s, type-checked in CI (S11 adds the check; P03-11). Value types
 |---|---|---|
 | `DecisionContext` | session, now, `market: MarketView`, `research: ResearchView`, market condition, holdings, working orders, settled cash | engine |
 | `Proposal` | decision_id, session, security_id, con_id, action (`NO_TRADE`…`EXIT`), legs (entry / protective stop / exit, each side, type, quantity, limit, stop, trail, TIF), reasons, research agree/disagree (RI-3), feature versions (DATA_CONTRACTS §3) | Orchestrator |
-| `Approved`, `Shrunk` | approval_id, decision_id, security_id, con_id, approved quantity per leg, price cap, protective stop, `valid_for_session`, reasons, limits checked, `risk_hash`; constructor private to `velocity.risk` | risk |
+| `Approved`, `Shrunk` | approval_id, decision_id, security_id, con_id, approved quantity per leg, price cap, protective stop, `valid_for_session`, mode, reasons, limits checked, `risk_hash`; constructor private to `velocity.risk` | risk |
 | `Vetoed` | decision_id, reasons, limits checked | risk |
+| `ResearchView` | `candidates() -> list[Candidate]`, bound to the engine clock and the run's vintage (§4.4) | engine |
+| `ExposureSource` | `exposure() -> Exposure`; wired into risk, never passed by a caller (§4.3) | engine wiring |
 | `HaltState` | policy in force (§3.2), triggers, since, as_of | risk |
 | `Exposure` | positions, working orders, approved-but-not-terminal intents, settled cash, as_of | risk (§4.3) |
-| `OrderIntent` | intent_id (= IBKR `orderRef`), approval_id, decision_id, leg, purpose (`ENTRY`, `PROTECTIVE`, `EXIT`), con_id, security_id, `sec_type="STK"`, `currency="USD"`, primary_exchange, side (BUY/SELL only), quantity, type, limit/stop/trail, TIF, `valid_for_session`, mode, send-check results | execution |
+| `OrderIntent` | intent_id (= IBKR `orderRef`), approval_id, decision_id, leg, purpose (`ENTRY`, `PROTECTIVE`, `EXIT`), con_id, security_id, `sec_type="STK"`, `currency="USD"`, primary_exchange, route (`SMART` or a US venue), side (BUY/SELL only), quantity, type, limit/stop/trail, TIF, `valid_for_session`, mode, send-check results | execution |
 | `BrokerRef` | order_ref, order_id, client_id, perm_id (when known) | broker (IBKR identity detail: S04-P09 F6) |
-| `PlaceResult` | `Acknowledged(broker_ref, at)` · `Rejected(code, text, at)` · `Unknown(detail, at)` | broker |
+| `PlaceResult` | `Acknowledged(broker_ref, at)` · `Rejected(code, text, at)` · `Refused(code, at)` · `Unknown(detail, at)` | broker |
 | `AccountSnapshot` | account_id (masked outside `velocity.risk`), kind (`PAPER` if `DU…`, else `LIVE`), currency, cash, settled cash, net liquidation, as_of | broker |
 | `BrokerPosition` | con_id, symbol, quantity, average cost, as_of | broker |
 | `BrokerOrder` | order_ref, broker_ref, con_id, side, type, quantity, filled, remaining, status, limit/stop, as_of | broker |
@@ -153,7 +159,7 @@ Python `Protocol`s, type-checked in CI (S11 adds the check; P03-11). Value types
 
 The ledger shapes of these records are in `docs/DATA_CONTRACTS.md` §§3-4.
 
-### 4.2 Broker (ADR-005, ADR-012)
+### 4.2 Broker (ADR-005, ADR-016)
 
 `BrokerReader` (every mode that talks to IBKR):
 - `account() -> AccountSnapshot`; `positions() -> list[BrokerPosition]`; `open_orders() -> list[BrokerOrder]`;
@@ -165,10 +171,10 @@ The ledger shapes of these records are in `docs/DATA_CONTRACTS.md` §§3-4.
 `BrokerWriter` (exists only in PAPER and LIVE, §2.1):
 - `place(intent: OrderIntent) -> PlaceResult`:
   - **never raises for transport errors.** A timeout or disconnect after the request may have left returns `Unknown`, which puts the order in `UNKNOWN` (§5); only reconciliation resolves it;
-  - `Rejected` only when IBKR refused it, or when Velocity refused before sending (code `DUPLICATE_INTENT`, `CONTRACT_MISMATCH`);
+  - `Rejected` only when IBKR refused the order. When Velocity refuses before sending, `place` returns `Refused(code, at)` (`DUPLICATE_INTENT`, `CONTRACT_MISMATCH`): this call sent nothing. A `Refused(DUPLICATE_INTENT)` never changes the state of the intent it names, which may be live at IBKR. A `Refused(CONTRACT_MISMATCH)` on an intent's first send ends it as `REJECTED` (provably never sent);
   - **never retried by its caller.** A new attempt is a new intent under a new id, and only after the old one is proven absent (S04-P09 F1);
   - refuses a second `place` for an `intent_id` it already sent in this process (defense beside the ledger check).
-- `cancel(broker_ref) -> PlaceResult`, with the same rules.
+- `cancel(broker_ref) -> PlaceResult`, with the same rules, except one: a cancel that returned `Unknown` may be sent again once reconciliation shows the order still working, so CANCEL_PENDING_ENTRIES can always finish.
 - **`orderRef` is unique by Velocity's own rule:** IBKR does not enforce it (research 10, [NT-IB]). The `intent_id` comes from `identity.SequenceAllocator`, keyed by `(decision_id, leg)`, with a persisted high-water mark, and the ledger confirms it unused before the send (DATA_CONTRACTS §4).
 
 ### 4.3 What risk sees (RK-1, RK-2)
@@ -236,21 +242,23 @@ Risk builds its own `Exposure` through an `ExposureSource` given to it at wiring
 
 | Finding | Closed in |
 |---|---|
-| P01-1 Modes, LIVE-READ-ONLY, fail closed | §2.1; ADR-002 rule 4; ADR-012 |
+| P01-1 Modes, LIVE-READ-ONLY, fail closed | §2.1; ADR-002 rule 4; ADR-016 |
 | P01-2 Send-time checks; D18 cap owner | §3.1; §2 (`velocity.risk` row) |
-| P01-3 Risk bypassable by construction | §2.2; ADR-012 |
+| P01-3 Risk bypassable by construction | §2.2; ADR-016 |
 | P01-4 No risk step in the engine loop | §2.2 (stub now in design, code in S11) |
-| P01-5 Broker vs Executor names | §1; §2.1 table; ADR-012 |
+| P01-5 Broker vs Executor names | §1; §2.1 table; ADR-016 |
 | P01-6 Halt and kill-switch policies | §3.2; §5 failure table |
 | P01-7 Unowned requirements | §2 "Requirements" column and the note below it; §6 (DE-5) |
 | P01-8, P01-11 (nits) | §2 "Status" column; §2 `reporting` row and §6 |
 | P03-1 Orchestrator interface | §4 (planned), §4.1 `DecisionContext`, `Proposal` |
 | P03-2 Untyped interfaces | §4.1 |
-| P03-3 `place()` outcome; unique `orderRef` | §4.2; ADR-012 |
+| P03-3 `place()` outcome; unique `orderRef` | §4.2; ADR-016 |
 | P03-4 Risk sees working orders | §4.3 |
 | P03-5 Decision code gets `as_of` | §4.4 |
 | P03-7 Executions beyond today | §4.2 (`OutsideApiWindow`, `ExecutionHistory`) |
 | P03-8 Contract (conId) lookup for US-only | §4.2 `contract`; §3.1 check 3; `OrderIntent` |
 | P03-9, P03-11 (nits) | §4.5; §4 names and the CI type check |
+
+Juno's review of this revision (`docs/reviews/S04-P08_REVIEW_2026-10-12.md`, PASS WITH FIXES): M1 (ADR-016 number), M2 (`Refused`, §4.2), M3 (REDUCE split, §3.2), M4 (read-only approvals, §2.1, §2.2) and S1-S6, S8 applied; S6 also edits requirements §7 and ADR-001 (S2). S7 (S11-S13 epics, P03-10 owner) is routed to Atlas.
 
 Outside this package: P01-9 (model registry: one line in §2 `studies`; detail in S10); P01-10 and the order-level halt detail (S04-P09); P01-12 (the backlog no longer says "shadow, paper and live"); P03-6 (built in S05-P10/P11); P03-10 (one writer for `arrivals.json`): open, for Atlas to route.

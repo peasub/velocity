@@ -1234,7 +1234,7 @@
               "from": "Claude",
               "by": "rowan",
               "needs_reply": false,
-              "text": "Closed Juno's architecture findings in docs/ARCHITECTURE.md: modes with no default and no order-sending object in read-only mode, checks before every order (account, fresh risk, the $300 test cap, US-only contract), orders accepted only with a risk approval, one halt table where protective stops are always allowed, typed interfaces, and a broker answer for 'sent but not confirmed' that is never retried. New ADR-012. Juno checks next."
+              "text": "Closed Juno's architecture findings in docs/ARCHITECTURE.md: modes with no default and no order-sending object in read-only mode, checks before every order (account, fresh risk, the $300 test cap, US-only contract), orders accepted only with a risk approval, one halt table where protective stops are always allowed, typed interfaces, and a broker answer for 'sent but not confirmed' that is never retried. New ADR-016. Juno checks next."
             }
           ]
         },
@@ -4464,7 +4464,13 @@
         "date": "2026-10-12",
         "by": "rowan",
         "item": "S04-P08",
-        "did": "Revised ARCHITECTURE.md (modes, send-time checks, risk-only approvals, halt table, typed interfaces, broker contract) and wrote ADR-012."
+        "did": "Revised ARCHITECTURE.md (modes, send-time checks, risk-only approvals, halt table, typed interfaces, broker contract) and wrote ADR-016."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "rowan",
+        "item": "S04-P08",
+        "did": "Applied Juno's S04-P08 review: ADR-016 number, Refused place() result, REDUCE only for over-approved shares, read-only approvals bound to their mode, and S1-S6, S8."
       }
     ]
   }

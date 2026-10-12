@@ -85,7 +85,7 @@ Also required, per master prompt §46 (S05-P09):
 Together these answer "why did Velocity buy this stock at this time?" after any feature changes.
 
 ### `risk_review` · `velocity.risk_review.v1`
-decision_id · approval_id (for `APPROVED` and `SHRUNK`; execution checks it exists and is unused before any intent, ADR-012) · stage (`REVIEW` at T's close, `CONFIRM` at send time) · verdict (`APPROVED`, `SHRUNK`, `VETOED`) · approved quantity per leg · price cap · protective stop · valid_for_session · limits checked with their values · exposure as_of · halt state · risk_hash (ADR-002) · created_at. In the backtest an approve-all stub writes these lines with `verdict` `APPROVED` and reason `STUB` until S12.
+decision_id · approval_id (for `APPROVED` and `SHRUNK`; execution checks it exists and is unused for the leg before any intent, ADR-016) · stage (`REVIEW` at T's close, `CONFIRM` at send time) · verdict (`APPROVED`, `SHRUNK`, `VETOED`) · approved quantity per leg · price cap · protective stop · valid_for_session · mode (an approval is refused in any other mode, ARCHITECTURE §2.1) · limits checked with their values · exposure as_of · halt state · risk_hash (ADR-002) · created_at. In the backtest an approve-all stub writes these lines with `verdict` `APPROVED` and reason `STUB` until S12.
 
 ### `outcome` · `velocity.outcome.v1`
 decision_id · horizon · return of the decision and of the controls ("buy at next open", "hold to horizon"), net of costs · measured_at. Written for NO TRADE too (DE-3).
@@ -93,10 +93,10 @@ decision_id · horizon · return of the decision and of the controls ("buy at ne
 ## 4. Order and fill journal (append-only JSON Lines)
 
 ### `order_intent` · `velocity.intent.v1`
-intent_id (never reused; IBKR `orderRef`) · approval_id · decision_id · leg · purpose (`ENTRY`, `PROTECTIVE`, `EXIT`; halts act on entries only, ARCHITECTURE §3.2) · security_id · con_id · sec_type (`STK`) · currency (`USD`) · primary_exchange · side (`BUY`, `SELL`) · type (`LMT`, `MKT`, `STP`; names aligned with the engine by S04-P09) · quantity · limit/stop price (decimal, quantized) · time in force · valid_for_session · mode · send-check results (account and mode, risk confirm, contract; ARCHITECTURE §3.1) · created_at. Written **and fsynced** before the broker call (ARCHITECTURE §5); the `intent_id` is checked unused before every send, and a broken hash chain at startup halts new orders (ADR-001).
+intent_id (never reused; IBKR `orderRef`) · approval_id · decision_id · leg · purpose (`ENTRY`, `PROTECTIVE`, `EXIT`; halts act on entries only, ARCHITECTURE §3.2) · security_id · con_id · sec_type (`STK`) · currency (`USD`) · primary_exchange · route (`SMART` or a named US venue; anything else refused, D1) · side (`BUY`, `SELL`) · type (`LMT`, `MKT`, `STP`; names aligned with the engine by S04-P09) · quantity · limit/stop price (decimal, quantized) · time in force · valid_for_session · mode · send-check results (account and mode, risk confirm, contract; ARCHITECTURE §3.1) · created_at. Written **and fsynced** before the broker call (ARCHITECTURE §5); the `intent_id` is checked unused before every send, and a broken hash chain at startup halts new orders (ADR-001).
 
 ### `order_event` · `velocity.order_event.v1`
-intent_id · broker_ref (order_ref, order_id, client_id, perm_id) · place_result (`ACKNOWLEDGED`, `REJECTED`, `UNKNOWN`; ARCHITECTURE §4.2) · state (the §5 order states, incl. `UNKNOWN`) · broker status text · broker_time (IBKR's) · known_at (when Velocity received it).
+intent_id · broker_ref (order_ref, order_id, client_id, perm_id) · place_result (`ACKNOWLEDGED`, `REJECTED`, `REFUSED`, `UNKNOWN`; ARCHITECTURE §4.2) · state (the §5 order states, incl. `UNKNOWN`) · broker status text · broker_time (IBKR's) · known_at (when Velocity received it).
 
 ### `fill` · `velocity.fill.v1`
 intent_id · exec_id (IBKR execution id; unique) · quantity · price · commission · currency · executed_at · known_at · source (`API` for today, `FLEX` for earlier days; ARCHITECTURE §4.2).

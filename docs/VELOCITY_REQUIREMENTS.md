@@ -94,7 +94,7 @@
 
 How the kill switch works in both stages:
 - **On a halt:** stop new entries.
-- **On a reconciliation mismatch or a lost connection:** cancel pending orders.
+- **On a reconciliation mismatch or a lost connection:** cancel pending **entry** orders. Resting protective stops are never cancelled by a halt, a mismatch or a disconnect, and placing or re-placing a stop is always allowed (S04-P04 review F2; ARCHITECTURE §3.2).
 - **Flatten:** only on the operator's command.
 
 Final numbers for real money beyond the test come at Gate J (D17).
