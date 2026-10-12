@@ -69,7 +69,11 @@ In code today (`velocity/research/provider.py`, `Candidate`): run_id · framewor
 
 ## 3. Decision ledger (append-only JSON Lines)
 
-One line per record; each line carries `seq`, `prev_hash` and `hash` (SHA-256 of the line without `hash`), written atomically. Not built yet (S11): `resources/persistence` offers atomic whole-file JSON writes (`durable_json.write_json`) and a fenced store, not an append-only hashed log. A broken chain stops new orders.
+One line per record; each line carries `seq`, `prev_hash` and `hash` (SHA-256 of the line without `hash`), written atomically. Built in S11-P02: `velocity/ledger/log.py` (`AppendLog`).
+- Each record is appended with `O_APPEND` and fsynced before `append` returns.
+- Opening the log verifies the whole chain. A torn last line, a bad hash, a `seq` gap or a broken `prev_hash` raises `LedgerCorrupt` and halts new orders. The log is never truncated or repaired silently.
+- A reused `intent_id`, an approval used twice for one leg, or a repeated `exec_id` is refused before anything is written.
+- Floats and naive times are refused.
 Today the engine's journal (`velocity/engine/runner.py`, `run`) is an in-memory list, one entry per order request (session, security_id, side, kind, quantity, limit, stop, reason), returned to the caller and not persisted.
 
 ### `decision` · `velocity.decision.v1`

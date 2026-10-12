@@ -2909,18 +2909,39 @@
         {
           "id": "S11-P02",
           "title": "Decision ledger: append-only, hashed, fsynced (every NO TRADE too)",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "OR-6 and ADR-001: every decision, risk review and intent is a hashed, fsynced JSON line written before anything acts on it.",
           "tasks": [
-            "Append with O_APPEND and fsync; seq, prev_hash and hash per line; a torn or broken chain halts new orders at startup",
-            "Records: decision (with the master prompt §46 fields: feature versions, research engine key, strategy version), risk_review, config_loaded and config_changed",
-            "Outcome records later fill each decision's return and its controls' (DE-3)",
-            "Tests: crash between write and fsync, torn last line, broken chain, reused intent id"
+            {
+              "t": "Append with O_APPEND and fsync; seq, prev_hash and hash per line; a torn or broken chain halts new orders at startup",
+              "done": true
+            },
+            {
+              "t": "Records: decision (with the master prompt §46 fields: feature versions, research engine key, strategy version), risk_review, config_loaded and config_changed",
+              "done": true
+            },
+            {
+              "t": "Outcome records later fill each decision's return and its controls' (DE-3)",
+              "done": false
+            },
+            {
+              "t": "Tests: crash between write and fsync, torn last line, broken chain, reused intent id",
+              "done": true
+            }
           ],
           "acceptance": [
             "Ledger tests pass, including the crash cases"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built the decision ledger (velocity/ledger/log.py): every decision, NO TRADE included, is saved to disk with a tamper-evident chain before anything acts on it. A crash mid-save or any edit stops new orders at the next start; an order id or approval can never be used twice. 9 tests. Outcome records (task 3) come with the Orchestrator. Juno checks next."
+            }
           ]
         },
         {
@@ -4985,6 +5006,18 @@
         "by": "atlas",
         "item": "S11",
         "did": "Split sprint S11 (Orchestrator) into 6 packages; the entry and exit rules wait for their study verdicts."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S11-P02",
+        "did": "Built the append-only, hash-chained, fsynced ledger with one-time-id checks."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "vera",
+        "item": "S11-P02",
+        "did": "9 ledger tests: torn last line, edited line, reused intent, approval leg, repeated exec, missing §46 fields, floats, naive times."
       }
     ]
   }
