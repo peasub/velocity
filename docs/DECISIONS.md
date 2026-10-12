@@ -1,13 +1,28 @@
 # Velocity decisions (ADRs)
 
-**Format:** each record has a status, the decision, the reason, and its rollback.
+Every lasting choice is recorded here (master prompt §§77-78); a material change follows §88. The operator's own decisions (D1–D19) live in `planning/backlog.json` in his words: an ADR quotes them, never restates them in other words. Deferred decisions are listed at the end.
 
-**Statuses:** PROPOSED (by Claude, for review), ACCEPTED (by the operator, or by the rules in AGENTS.md), or SUPERSEDED.
+**Template** (ADR-012 onward in full; ADR-001 to ADR-011 carry the same parts more briefly):
+- **Context:** the question, and what forced it.
+- **Decision:** what is chosen. An item still open inside an ADR is marked PROPOSED and names the package that settles it.
+- **Alternatives:** what else was considered, and why not.
+- **Consequences:** affected sprints, gates, interfaces and data, migration, and risks (§88).
+- **Evidence:** each claim labelled PROVEN (with its source), INFERRED, PROPOSED or UNVERIFIED.
+- **Rollback:** how to undo it, and at what cost.
+- **Status:** one of the three below, with who decided and when.
 
-The operator's own decisions (D1–D19) live in `planning/backlog.json`. These records cover the engineering choices that follow from them.
+**Status rules** (AGENTS.md points here):
+- **PROPOSED:** the team's proposal, until Juno (`velocity-reviewer`) has reviewed it with no open must-fix.
+- **ACCEPTED:**
+  - by the team, after that review, only when no operator-reserved subject is involved (requirements §8: any move toward real money, the mode included; a risk number for real money; new markets or instruments; anything that spends money);
+  - for an operator-reserved subject, only as far as the operator's own words reach, quoted with date and place; Juno's review checks the quote and its scope.
+  - An ADR may be accepted in part; its status line then names the accepted items.
+- **SUPERSEDED by ADR-0xx:** it names its successor, and its text stays.
+- "In use" is not a status. Code may run on a PROPOSED ADR in DEV, BACKTEST and PAPER, but before real money every ADR on the order and risk path must have passed Juno's review with no open must-fix (ADR-012).
 
-## ADR-001 · Storage (S04-P02) · PROPOSED (bars, fundamentals and the BOT DATA archive in use since 2026-10-12; revised after Juno's review, S05-P09)
+## ADR-001 · Storage (S04-P02; revised in S05-P09 after Juno's review) · ACCEPTED in part
 
+- **Context:** point-in-time market, research and fundamentals data, plus a durable record of intent, on one Mac, with no server and no cost (D5, D6).
 - **Built today:**
   - **Market data:** daily bars in a single DuckDB file (`velocity/data/store.py`, `~/velocity-data/bars.duckdb`; the broad universe in `broad.duckdb`).
     - Inserts are append-only and atomic per batch.
@@ -20,21 +35,27 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
     - Loads are full pulls of `--years` per security (`scripts/load_history.py`, with `--skip-loaded`); there is no incremental mode yet.
   - **SEC facts and events:** `velocity/data/fundamentals.py`, `~/velocity-data/fundamentals.duckdb`.
   - **Research:** BOT DATA files are copied byte for byte into `~/velocity-data/botdata/archive/`, with an append-only `manifest.jsonl` of hashes and `arrivals.json`, Velocity's first-seen times (`velocity/research/archive.py`).
+  - **Decision ledger** (S11-P02; the head anchor is S11-P07, in review): one append-only, hash-chained JSON Lines file for every record kind (`velocity/ledger/log.py`; `journal_path` is reserved and unused).
+    - Each line is written with `O_APPEND` and fsynced before anyone acts on it (before any broker call).
+    - `open` checks the whole chain and the head anchor: a torn line, a broken chain or a cut-off file refuses, and new entries stop (fail closed; ARCHITECTURE §3.2). Nothing is truncated silently; repair is an operator step (`docs/runbooks/LEDGER_REPAIR.md`).
+    - One-time ids (`decision_id`, `intent_id`, `exec_id`, an approval's leg) can never be used twice.
   - All of this is outside git.
 - **Price convention:**
   - IBKR `TRADES` bars are **split-adjusted by IBKR, not dividend-adjusted**. `velocity/data/corporate.py` therefore applies only dividends to them (each put on the bars' split scale first) and refuses to mix conventions. A source must be listed in `SPLIT_ADJUSTED_SOURCES` or `RAW_SOURCES`; any other label is refused (S05-P10).
   - **Known limitation:** after a split, IBKR re-states the whole history. A backtest using the load time as its vintage sees split-scaled prices before the split was announced. That is a small look-ahead in price scale. The $5 floor and the per-share commission are also read on adjusted prices: before a later reverse split a stock can pass the floor while it traded below $5 and its commission is understated; before a later forward split its commission is overstated. There is no simple fix without a raw-price source and split history, so it is not corrected. Since S05-P10 it is stated next to every backtest result (`SPLIT_BASIS_CAVEAT` in `velocity/studies/baselines.py`, used by `scripts/run_vh_studies.py` and `scripts/run_baselines.py`).
 - **Not built yet (PROPOSED):**
   - **Parquet:** a weekly `EXPORT DATABASE … (FORMAT PARQUET)` of each closed DuckDB file, for backup and for reading without DuckDB. Until it exists, the rollback is "re-pull from the source".
-  - **Ledger and journal:** append-only, hashed JSON Lines (S11). `resources/persistence` has atomic whole-file writes only. The append primitive must:
-    - `O_APPEND` and `fsync` each line **before** the broker call;
-    - check the hash chain at startup: a torn line or a broken chain stops new entries (fail closed; ARCHITECTURE §3.2), never silently truncated. Protective stops stay allowed: their intents go to a new chain segment whose first line records the break and the last good hash, so the break stays visible;
-    - check that each `intent_id` is unused before sending.
+  - **Protective stops after a broken chain** (S13, with the order path): their intents go to a new chain segment whose first line records the break and the last good hash, so protection is never blocked and the break stays visible (ARCHITECTURE §3.2).
   - **Backup (S18 builds it and tests a restore):** the bar and fundamentals databases (copied only while closed, never mid-write), the research archive with `manifest.jsonl` and `arrivals.json`, `requests.jsonl`, the ledger, the journal and the snapshots. The target is a second disk, weekly.
 - **Retention and refresh:**
   - built: everything is kept; superseded rows are kept with their `known_at`;
   - PROPOSED (not built): daily incremental pulls, plus a monthly full re-pull to catch IBKR revisions. Each re-pull is a new vintage, about 25M rows for the broad universe, which grows the database. Today every load is a full `--years` pull (`scripts/load_history.py`).
 - **Why DuckDB:** one local file and plain SQL, with no server and no cost. It scored 13/14 in the S01-P05 review.
+- **Alternatives:** ArcticDB (BSL, not open source; S01-P05); plain Parquet files (no transactions, no SQL); a database server (a service to run and back up). INFERRED: none fits one Mac at no cost as well.
+- **Consequences:** every point-in-time read goes through `known_at` and `as_utc` (ADR-008); backups copy closed files only (S18); the split-basis caveat travels with every result.
+- **Evidence:** PROVEN: the "Built today" items match the code (Juno, S05-P09 to S05-P12 reviews; S11-P02 review). PROPOSED: the "Not built yet" items.
+- **Rollback:** the stores sit behind `BarStore`, `FundamentalsStore` and `AppendLog`, and every source can be read again (IBKR and SEC re-pulls; BOT DATA files kept byte for byte), so another store is a migration, never a data loss. The ledger is the exception: it cannot be re-pulled, so it is backed up (S18).
+- **Status:** ACCEPTED by the team for what is built (no operator-reserved subject; Juno's must-fix findings on it closed in S05-P09 to S05-P12 and S11-P02). The "Not built yet" items stay PROPOSED until their packages build them and Juno reviews them.
 
 ## ADR-002 · Settings, knob budget and secrets (S04-P05; revised in S04-P10 after Juno's reviews) · PROPOSED
 
@@ -49,7 +70,7 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
 2. **Three owner classes** (review F2; `config/knobs.toml`):
    - `OPERATOR`: every LIVE risk number, the D18 cap, the account allow-list and the mode. It changes only by a reviewed commit citing the operator's words in `planning/backlog.json`, and a CI check compares the value with the recorded answer.
      - Exception: the account allow-list is never in git, so CI cannot check it. It holds full account ids, is compared exactly, and changes only on the runtime host. Each start records its masked form (`redact.mask_account`) and an HMAC-SHA256 of the sorted ids in `config_loaded`, keyed by the machine-local secret `velocity-receipt-key` (rule 7). A plain SHA-256 is not used: with the mask it can be brute-forced back to the id in under a second (Juno, S12-P01 review M3). A non-empty allow-list without that key refuses to start. A change writes `config_changed` and sends a Telegram alert.
-     - Until the operator answers D18 (Juno's question of 2026-10-12 is open), every D18 number is treated as OPERATOR, the stricter choice.
+     - The operator answered D18's question on 2026-10-12: "it needs to be dynamic. right we are doin paper to test the fucntions there do learning". So the $300 total stays OPERATOR (rule 3), and the per-trade numbers inside it become RISK-owned, tuned with paper evidence, when S12-P02 builds that split. Until then every D18 number stays OPERATOR, the stricter choice.
    - `RISK`: paper limits inside requirements §7.
    - `RESEARCH`: strategy and data knobs, changed only with study evidence (`docs/studies/PROTOCOL.md`).
 3. **The D18 ceiling is code, not configuration:** a constant in `velocity.risk` ($300 total, 2 positions, $150 each, $5 planned loss, halts at $15 a day and $50 in total).
@@ -116,54 +137,89 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
   - master prompt §§31–32 ask that a move from paper to live be difficult and that secrets never be printed;
   - V1's census lesson (`01_…`): knobs that never fire are noise.
 - **Review closure (S04-P10, Juno 2026-10-12, `docs/reviews/S04-P10_REVIEW_2026-10-12.md`, PASS WITH FIXES):** M1 (rules 1, 2, 7; schema), M2 (rule 3; ARCHITECTURE §2, §3.1), the M3 text (rule 7), M4 (rule 1; schema), S1 (rule 3; schema), S3 (rule 8; schema), S4 (rule 6), S7 (rules 4, 5), S8 (rule 2), the `config_loaded`/`config_changed` contracts (`DATA_CONTRACTS.md` §3) and the N1 range and account-prefix nits are applied in the docs. The `redact` code and tests (M3, S2, S6) are Kai's; the named S12 tests, the census routing and `CLIENT_ID` registration (S5) are Atlas's; the schema records broker ids as wiring, not knobs.
+- **Alternatives:** environment variables or command-line overrides (rejected: invisible, easy to change by accident; rule 5); settings written by a dashboard (rejected: V1 V8.17.1, above); defaults for safety keys (rejected: a typo must stop the process, rule 1); Pydantic settings or one settings file (kept as the rollback).
+- **Consequences:** S12-P01 builds the loader (in review); S12-P02 the D18 split and the risk-only contract; S13 registers the broker knob; S15 shows the knob census; S18 runs the Keychain drill.
 - **Rollback of this ADR:** the rules live in one loader and one registry. Pydantic settings, or a single settings file, can replace them without changing callers. A knob's own rollback is its previous accepted value and commit.
+- **Status:** PROPOSED. It sets who owns real-money numbers and how the mode is chosen, which are operator-reserved; only the $300 total and the per-trade split (D18, quoted above) are in the operator's words. Juno's S04-P10 findings are closed in the docs; Juno's S12-P01 review of the loader is open.
 
-## ADR-003 · Exchange calendars · ACCEPTED (in use since 2026-10-12, `velocity/data/calendar.py`)
+## ADR-003 · Exchange calendars · ACCEPTED
 
-- **Decision:** `exchange_calendars` (Apache-2.0) with the XNYS calendar, pinned by hash.
-- **Why:** UTC plus exchange calendars (DE-1); it scored 13/14 in S01-P05.
-- **Rollback:** `pandas_market_calendars` exposes the same calendars.
+- **Context:** sessions, holidays and early closes must come from the exchange, never from the local clock (master prompt §9; DE-1).
+- **Decision:** `exchange_calendars` (Apache-2.0) with the XNYS calendar, pinned by hash (`requirements/data.txt`), behind `velocity/data/calendar.py`.
+- **Alternatives:** `pandas_market_calendars` (MIT, also 13/14: one more layer over the same calendars); a hand-kept holiday list (error-prone).
+- **Consequences:** every session, close time and "last closed session" in Velocity comes from `MarketCalendar`.
+- **Evidence:** PROVEN: it scored 13/14 in S01-P05 (`docs/research/GITHUB_AND_RAP_REVIEW.md` §4); `tests/velocity/test_calendar.py`.
+- **Rollback:** `pandas_market_calendars` exposes the same calendars; one module changes.
+- **Status:** ACCEPTED by the team (no operator-reserved subject); reviewed by Juno (S04-P06, 2026-10-12).
 
-## ADR-004 · Validation statistics · PROPOSED
+## ADR-004 · Validation statistics (corrected to the code in S04-P06) · PROPOSED
 
-- **Decision:**
-  - cross-validation splitters come from **`purgedcv`** (MIT), cross-checked against **skfolio** (BSD);
-  - the deflated Sharpe ratio, the probabilistic Sharpe ratio and PBO (CSCV) are built in-house, with known-answer tests from the published papers and `pypbo`'s outputs (AGPL, used as a reference only);
-  - `resources/stats.study_stats` provides the clustered statistics.
-- **Why:** the master prompt requires purged walk-forward, DSR/PBO and clustered statistics (S01-P05 §6).
-- **Rollback:** the splitters are thin and easy to replace.
+- **Context:** the master prompt asks for chronological, purged validation and walk-forward testing (§§19, 38); AGENTS.md adds clustered statistics, deflated Sharpe and PBO, and a trial budget (from V1's lessons, research `07_…` V7; S01-P05 §6). The first version of this ADR named tools the studies do not use (Juno's S04-P06 review, finding 4f).
+- **Decision: built and used today:**
+  - VH-01 to VH-03: `week_bootstrap` in `velocity/studies/stats.py`. One value per signal week (the independent unit), a seeded percentile interval and a shifted-null two-sided p-value; `verdict()` applies the protocol's pass and kill rules, including the 2× slippage check;
+  - VH-04: a 20-session moving-block bootstrap of daily portfolio return differences (`block_ci` in `scripts/run_vh_studies.py`);
+  - VH-05 and the S08-P01 baselines: `cluster_bootstrap_ci` from `resources/stats` (whole runs or whole weeks resampled), plus the anytime-valid `sequential_ship_monitor` for VH-05;
+  - secondary analyses are Holm-adjusted (`holm` in `scripts/run_vh_studies.py`).
+- **Not adopted:** `purgedcv` and skfolio are not installed or pinned anywhere. The first fitted model (S10) chooses between them and the tested purged, embargoed walk-forward splitter already in `resources/ml/walk_forward_gate.py`, through ADR-015's steps.
+- **Not built yet (PROPOSED, S08-P07):** the deflated and probabilistic Sharpe ratios and PBO (CSCV), in-house, with known-answer tests from the published papers. `pypbo` (AGPL) is only a source of reference numbers, never copied.
+- **The pass bars are not set here.** `docs/studies/PROTOCOL.md` §1 and each pre-registration set them (for a rule promoted to the strategy: DSR ≥ 0.95 and PBO ≤ 0.2). Its citation of this ADR means "computed with these methods".
+- **Alternatives:** row-level intervals (rejected: trades in one week are not independent; V1's "cluster-true n", research `01_…` §13.2); random-shuffled cross-validation as primary evidence (rejected: master prompt §19).
+- **Consequences:** two week-cluster bootstraps and two Holm helpers now exist (the studies' and `resources/stats`'). INFERRED: one of each should remain; Quinn decides in S08-P07, and a registered study keeps the method it was registered with.
+- **Evidence:** PROVEN: the files above; `tests/velocity/test_studies_stats.py` and `resources/tests/test_study_stats.py`; neither `purgedcv` nor skfolio appears in `requirements/`, `resources/pyproject.toml` or the code (searched 2026-10-12).
+- **Rollback:** each statistic is a small function and easy to replace, but never for a study already registered.
+- **Status:** PROPOSED until Juno re-checks this correction. Research methods are the team's to decide (requirements §8).
 
-## ADR-005 · IBKR client for reads · ACCEPTED (in use since 2026-10-12)
+## ADR-005 · IBKR client for reads · ACCEPTED
 
+- **Context:** Velocity needs a Python client to read the IBKR account and price history through IB Gateway (S00-P09).
 - **Decision:** `ib_async` 2.1.0 for read-only connections, pinned by hash in `requirements/ibkr.txt`. It connects with `readonly=True` and has a 20-second limit per request.
-- **Why:** it is BSD-licensed and maintained, and it passed on the paper account (S00-P09).
-- **Open:** on Python 3.14 it emits a DeprecationWarning; the asyncio API it uses is removed in Python 3.16.
-- **Order path:** decided in S13-P01 (official `ibapi` or `ib_async`).
-- **Rollback:** the `Broker` interface hides the client.
+- **Order path:** settled since by ADR-017 rule 8: `ib_async` for reads and writes, behind the ADR-016 seams, with the official `ibapi` as the fallback.
+- **Alternatives:** the official `ibapi` (GPL from 10.49, only on IBKR's download page, so it cannot be pip hash-pinned; ADR-017); `ib_insync` (archived; `ib_async` replaces it).
+- **Consequences:** on Python 3.14 it emits a DeprecationWarning, and the asyncio API it uses is removed in Python 3.16: re-check it before then (ADR-015).
+- **Evidence:** PROVEN: BSD-licensed and maintained, scored 12 in S01-P05 (`docs/research/GITHUB_AND_RAP_REVIEW.md` §4); it passed the read-only check on the paper account (S00-P09, 2026-10-12).
+- **Rollback:** the broker interfaces (`BrokerReader`, ADR-016) hide the client; one module changes.
+- **Status:** ACCEPTED: the operator approved ADR-017, which adopts this client for reads and writes (Trello, 2026-10-12: "yes approved."); reviewed by Juno (S04-P03, S04-P06).
 
-## ADR-006 · One engine for backtest and live · ACCEPTED (team decision on the S07-P06 evidence, 2026-10-12; the operator can overrule)
+## ADR-006 · One engine for backtest and live · ACCEPTED
 
-- **Decision:** a home-built, daily, event-driven engine shared by backtest, paper and live (`docs/ARCHITECTURE.md` §1).
-- **Evidence:** the S07-P06 spike (`docs/research/engine_spike/README.md`).
+- **Context:** V1's replays drifted from its live behaviour (research `01_…` §§5-7); AGENTS.md asks for one engine for backtest and live.
+- **Decision:** a home-built, daily, event-driven engine shared by backtest, paper and live (`docs/ARCHITECTURE.md` §1). Its fill rules are stated line by line in `velocity/engine/fills.py` (l.1-17), and what may differ by mode is in `docs/PARITY.md`.
+- **Evidence:** PROVEN: the S07-P06 spike (`docs/research/engine_spike/README.md`).
   - NautilusTrader 1.231.0 and a 38-line home-built loop produced **identical** results on one year of real bars for 4 stocks: 159 fills, the same commissions and the same final cash.
   - In NautilusTrader, next-open fills needed an extra tick at each open.
   - A thin book silently caused one-tick slippage and a double minimum commission.
   - It costs a 760 MB dependency, under the LGPL-3.0 licence.
-- **Kept open:**
-  - NautilusTrader's IBKR adapter and order state machine are reconsidered in S13-P01 (the order path);
-  - `nt.py` can cross-check S07's fill rules locally.
+- **Alternatives:** NautilusTrader as the engine (the spike above); Lean (a .NET platform that would replace Velocity's Python design, S01-P05).
+- **Settled since:** ADR-017 rule 8 does not use NautilusTrader's IBKR adapter or its order state machine. `nt.py` can still cross-check S07's fill rules locally.
+- **Consequences:** paper and live differ from the backtest only in clock, data freshness and executor; S17 replays each paper day, and an unexplained decision mismatch stops promotion to S16 (`docs/PARITY.md`).
 - **Rollback:** the interfaces in ARCHITECTURE §4 keep the engine replaceable.
+- **Status:** ACCEPTED by the team on the S07-P06 evidence (2026-10-12; no operator-reserved subject, and the operator can overrule it); reviewed by Juno (S04-P01, S04-P03, S04-P06).
 
-## ADR-007 · Money · ACCEPTED (AGENTS.md)
+## ADR-007 · Money: Decimal amounts, and only settled cash is spent · ACCEPTED in part
 
-- **Decision:** prices, quantities and cash are `Decimal`, rounded through `resources/money.quantize`. Floats are used only inside statistics.
+- **Context:** float rounding in prices, sizes and cash breaks reconciliation and to-the-cent tests (AGENTS.md: "Decimal money math"). The account is a cash account (D2: "lets do regular cash account"), where sale proceeds can be spent only after they settle.
+- **Decision:**
+  1. Prices, quantities and cash are `Decimal`, rounded through `resources/money.quantize`; broker floats are converted at the edge. Floats are used only inside statistics.
+  2. **Settled cash (PROPOSED; S12-P04 builds it with a known-answer test):** a buy may spend only settled cash. The proceeds of a sale on session T count from its settlement session, T+1 on the exchange calendar for US stocks. The rule lives in `velocity.risk`, which runs in every mode, so the backtest recycles cash on the same day as the live account; today `velocity/engine/portfolio.py` reuses proceeds at once (a parity gap). In PAPER and LIVE, risk also reads IBKR's own settled-cash figure and uses the smaller (PROPOSED for S13; the exact IBKR field is UNVERIFIED).
+- **Alternatives:** floats rounded at the edges (rejected: V1 carried `Decimal` through every order, `resources/money`); spending unsettled proceeds under IBKR's "free-riding" exception (rejected: a violation locks the exception for 90 days, research 10 l.237).
+- **Consequences:** with D18's two $150 slots, a sale can delay the next entry by one session (INFERRED: at most one day with T+1 and a daily cadence, research 10 l.239).
+- **Evidence:** PROVEN: `resources/money` (11 tests); the ledger refuses floats and non-finite Decimals (`velocity/ledger/log.py`). UNVERIFIED: T+1 settlement for US stocks (research 10 l.238 says "memory; UNVERIFIED"; this session could not reach sec.gov). It fails safe: S17 compares the rule with IBKR's settled-cash figure.
+- **Rollback:** rule 1 is not rolled back; rule 2 is one risk check and its settlement lag.
+- **Status:** ACCEPTED by the team for rule 1 (an AGENTS.md engineering rule; reviewed by Juno, S04-P06). Rule 2 stays PROPOSED until S12-P04 builds it and Juno reviews it.
 
-## ADR-008 · Time · ACCEPTED (AGENTS.md)
+## ADR-008 · Time · ACCEPTED
 
-- **Decision:** UTC everywhere. Sessions come from the exchange calendar. Every record carries the time it became known; nothing is used before that time.
+- **Context:** master prompt §9: explicit exchange calendars, never "market open" from the local clock; UTC inside, with exchange time-zone metadata. A look-ahead often starts with an ambiguous time.
+- **Decision:** UTC everywhere. Sessions come from the exchange calendar (ADR-003). Every record carries the time it became known (`known_at`); nothing is used before that time. A naive (zone-less) time is refused at every point-in-time read (`as_utc`).
+- **Alternatives:** exchange-local time inside (rejected: daylight-saving changes and two time zones, the operator's Pacific and the exchange's Eastern); naive times by convention (rejected: the usual source of look-ahead bugs).
+- **Consequences:** stores, views and the ledger refuse naive times; the leakage test perturbs the future and expects no change in any feature (S09-P06).
+- **Evidence:** PROVEN: `velocity/data/calendar.py`, `tests/velocity/test_naive_times.py`, `tests/velocity/test_features_leakage.py`; Juno's S05-P09 to S05-P12 reviews.
+- **Rollback:** none intended; another calendar library is ADR-003's rollback.
+- **Status:** ACCEPTED by the team (an AGENTS.md engineering rule; no operator-reserved subject); reviewed by Juno (S04-P06).
 
-## ADR-009 · Security identity and the US universe (S05-P02) · PROPOSED
+## ADR-009 · Security identity and the US universe (S05-P02) · ACCEPTED in part
 
+- **Context:** a ticker is not an identity (one ticker, two companies: TLX; tickers change), and only US listings can be automated (D1; ADR-017).
 - **Decision:**
   - a security is identified by its **IBKR conId** (stable across ticker and exchange changes). The US listing `<primary exchange>:<symbol>` is its readable name, never the ticker alone;
   - bars loaded since S05-P09 carry their `con_id` (nullable: older bars stay `NULL`; their conId is in the append-only `security_map` table from its `known_at`, S05-P11). Velocity's positions are matched to IBKR's by conId at reconciliation (EX-1). A ticker change makes a new `security_id` for the same conId; `security_map` (security_id, con_id, known_at) is the dated table that joins them (built in S05-P11; reading it to follow a ticker change is PROPOSED for S13/S14);
@@ -172,7 +228,7 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
   - only USD listings on NYSE, NASDAQ, AMEX, ARCA or BATS are tradable;
   - Canadian-only and other non-US names are flagged and never ordered (D1).
 - **Default liquidity floor:** price ≥ $5 and a 20-day average dollar volume ≥ $5M (DE-2). These are knobs (ADR-002), to be tested in S08.
-- **Evidence:** a read-only check of 27 SI2601 names on the paper account (2026-10-12), in `docs/research/UNIVERSE_CHECK_2026-10-12.csv`:
+- **Evidence:** PROVEN: a read-only check of 27 SI2601 names on the paper account (2026-10-12), in `docs/research/UNIVERSE_CHECK_2026-10-12.csv`:
   - 23 resolve to US listings;
   - GREY, METX and RKV are Canadian-only; OBI is London-only;
   - the "TLX" ticker is shared by Talanx and Telix; it resolves to Telix's NASDAQ ADR;
@@ -180,9 +236,13 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
 - **Rollback:** the rules are one pure function (`velocity/data/universe.py`), so they are easy to change.
 
 - **conId map (S05-P11):** bars stored before conIds were added are never rewritten; the append-only `security_map` table records each security's conId with its `known_at` (`scripts/backfill_con_ids.py`).
+- **Alternatives:** the ticker (rejected: TLX, ticker changes); the ISIN or CUSIP alone (used to match research to a company, not for orders, which IBKR keys by conId).
+- **Consequences:** reconciliation matches positions by conId (EX-1, S14); the same liquidity floor defines the broad research universe (ADR-013).
+- **Status:** ACCEPTED by the team for identity and resolution (reviewed by Juno in S05-P09 to S05-P12, must-fix findings closed). US-only is the operator's D1: "lets just do us only for now". The floor's values stay PROPOSED (RESEARCH knobs, tested in S08), and following a ticker change through `security_map` stays PROPOSED (S13, S14).
 
-## ADR-010 · Research contract: BOT DATA as it comes (S06-P01) · ACCEPTED (follows the operator's D13 answer)
+## ADR-010 · Research contract: BOT DATA as it comes (S06-P01) · ACCEPTED
 
+- **Context:** the research pack drafted a candidate contract (`09a_…`), but the operator's Stock Bro already writes a `stockbro.botdata.v1` JSON file next to every report (D13).
 - **Operator (D13, 2026-10-11):** "feel free to use any format and gret creative on this but all reports are good".
 - **Decision:**
   - Velocity's research contract is the operator's `stockbro.botdata.v1` (BOT DATA folder). The draft `09a_…` schema is retired.
@@ -210,26 +270,125 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
     2. otherwise the latest `generated_at_utc` wins; two runs generated at the same moment get a `TIE` warning and the larger `run_id` wins;
     3. an identical copy of an already-seen `run_id` is a duplicate; two different files with one `run_id` are a `RUN_ID_CONFLICT` error and both are set aside until the operator resolves it (finding 4).
 - **Knobs (ADR-002):** a report older than 14 days does not support a new entry (`STALE_DAYS`), PROPOSED, to be tested in S08; 5 minutes of clock slack between a report's time, its file name and its arrival (`CLOCK_TOLERANCE_MINUTES`), PROPOSED (the 16 real runs reached Drive 0 to 80 minutes after generation).
-- **Evidence:**
+- **Evidence** (PROVEN):
   - the operator's template from Drive, kept byte for byte as a test fixture;
   - a test report filled with the real AIRO run's values (2026-10-08).
   - all 16 real files, mirrored to disk in S06-P03, pass the contract (`docs/research/botdata/VALIDATION_2026-10-12.md`, 16 of 16; 11 active runs), unchanged after the S06-P07 checks.
+- **Alternatives:** Velocity's own draft schema (retired: the operator's files already exist, and D13 asks Velocity to read them as they come); asking for the files to change first (not needed; typed fields such as a numeric stop would be used first if they appear, D13 note).
+- **Consequences:** the research provider and `ResearchView` read only this contract; SI2601's levels stay hints that the Orchestrator re-checks (S11-P03).
 - **Rollback:** a single module; the raw files are kept unchanged.
+- **Status:** ACCEPTED by the team, following the operator's D13 words; reviewed by Juno (S06-P01). The S06-P07 changes (findings 5, 7-11) wait for Juno's S06-P07 review.
 
-## ADR-011 · SEC EDGAR through its own JSON APIs (S05-P07) · ACCEPTED (team decision; the operator allowed the SEC contact on S05-P06, 2026-10-12: "yes you have full permission")
+## ADR-011 · SEC EDGAR through its own JSON APIs (S05-P07) · ACCEPTED
 
+- **Context:** fundamentals and filing events must be point in time (known from the filing's acceptance), free (D6) and fetched within the SEC's fair-access rules.
 - **Decision:** `velocity/data/sources/sec.py` reads `data.sec.gov` directly over HTTPS. It uses submissions for filing times and items, and companyfacts for every us-gaap and dei fact. It adds **no new dependency**. `edgartools` (MIT, scored 8/10 in S05-P06) stays an option for parsing filing text, such as the security class named in a Form 25.
 - **Point in time:** a fact is known from its filing's EDGAR acceptance time, or else from the start of the next New York day. The store is `velocity/data/fundamentals.py` (append-only DuckDB at `~/velocity-data/fundamentals.duckdb`).
 - **Fair access:**
   - a contact User-Agent from `~/velocity-data/settings.toml` (never in git);
   - about 8 requests a second, with back-off on 429, 403 and 5xx.
-- **Evidence:** 23 of 23 US names loaded on 2026-10-12, about 345,000 facts (`docs/research/SEC_COVERAGE_2026-10-12.md`). Tests run on recorded responses.
+- **Evidence:** PROVEN: 23 of 23 US names loaded on 2026-10-12, about 345,000 facts (`docs/research/SEC_COVERAGE_2026-10-12.md`). Tests run on recorded responses.
+- **Alternatives:** `edgartools` (above); paid fundamentals (declined, D6); third-party SEC MCP servers (AGPL and supply-chain risk, `docs/TEAM.md`).
+- **Consequences:** features read facts by acceptance time through `fundamentals.py`; the contact lives in machine-local settings (ADR-002 rule 8).
 - **Rollback:** one module; the raw JSON can be fetched again at any time.
+- **Status:** ACCEPTED by the team (no money involved); reviewed by Juno (S04-P05, S04-P06). Using the operator's email as the SEC contact is his decision: S05-P06, 2026-10-12, "yes you have full permission".
 
+## ADR-012 · The path to real money: paper, then a $300 live test under a cap in code, then Gate J (S04-P06) · ACCEPTED in part
+
+- **Context:**
+  - The master prompt's path is research, backtest, out-of-sample, **shadow**, IBKR paper, limited live, controlled scale (§41). Before live mode it asks for `docs/LIVE_READINESS_REPORT.md` and "explicit operator authorization" (§44). Gate J, "Human Live Approval", is "Required before ANY live order" (§90).
+  - The operator then decided differently for Velocity. His words, from `planning/backlog.json`:
+    - **D12** (2026-10-11): "NO SHADOW WE WILL TEST WITH A FEW TEST DOLLARS FIST".
+    - **D18** (2026-10-11): "you decide on that but the test buget is only $300."; and on 2026-10-12: "it needs to be dynamic. right we are doin paper to test the fucntions there do learning".
+    - **D4, revised** (2026-10-12): "i think we get started on paper and than move to real money once everything is running smoothly". It replaces "no paper account we go live from begining" (2026-10-11).
+    - **D17** (2026-10-11 and 2026-10-12): "approve", and "i can accept loss of $5-10 per trade as start". Its record adds: "the scale-up size and loss limit are set at Gate J after the test results".
+    - **On S04-P06** (2026-10-12), asked whether the bot should wait for him to type "go" before the first real-money trade: "no bot have full permision to work. dont wait for me to say go you can always go".
+  - Juno's S04-P06 review (finding 1): the plan placed the $300 test (S16) before Gate J with no ADR; AGENTS.md and `START_HERE.md` disagreed; and D17's "approve" could be mistaken for the Gate J approval.
+  - Requirements §8: any move toward real money is the operator's decision.
+- **Decision:**
+  1. **The path.** Studies and backtests (Gates C, D, E); the risk and reconciliation tests (Gates F, G: §90 still asks for F before any paper order and G before unattended paper); **IBKR paper** (S17, ends at Gate I); **live read-only** (LIVE_READ_ONLY: IBKR's Read-Only API switch on and no writer object, ADR-016; S13's check, then S16's first runs); the **$300 live test** (S16: LIVE under the D18 ceiling, ends at Gate H "small-dollar test complete"); the **live-readiness report** (S19); **Gate J**; then any scale-up (S20). There is no shadow stage (D12); Gate H's name is reused for the test's exit.
+  2. **What authorizes the first $300-test order:** all of the following, and nothing else.
+     - a. Gates D, E, F, G and I passed, each with its evidence and Juno's review. (Gate E is added here because the test trades SI2601 picks: §90 requires it "before production SI2601 integration".)
+     - b. **A pre-test readiness report:** the first version of `docs/LIVE_READINESS_REPORT.md` (§44's list, short, scoped to the test): the gate results; the D18 ceiling in `velocity.risk` with its refusal tests passing; the paper drills (restart, disconnect, weekly re-login, kill switch, daily and total halts, stale data, stale research, duplicate order); paper results as operational evidence, not profit (D4); the live read-only runs in place of §44's "shadow results" (D12); open risks with their severity; the initial limits, which are the D18 ceiling; and every ADR on the order and risk path reviewed by Juno with no open must-fix. Juno reviews the report. It is sent to the operator (Trello and Telegram) for information; **no reply is awaited**.
+     - c. **The operator's written authorization,** given in advance (S04-P06, quoted above). It covers orders inside the $300 ceiling only, once a and b are met.
+     - d. **Two set-up steps only the operator can take** (not a further approval): funding the account with the test's US dollars, converted by hand (D7); and turning off IBKR's Read-Only API switch on the live Gateway (ADR-017 rule 2; `docs/runbooks/IBKR_WEEKLY_LOGIN.md`: "Turning it off is your action, never Velocity's").
+     - e. At every start and before every order, the existing checks: the mode agreement (ADR-002 rule 4), startup reconciliation, and the send-time checks (ARCHITECTURE §3.1).
+     - The operator can stop the test at any time: a "stop" on Trello, the kill switch, or the Read-Only API switch turned back on. New entries then stop; protective stops stay (ADR-018 rule 4).
+  3. **Gate I's last line** ("the operator agrees it runs smoothly") was written by the team before the S04-P06 answer. PROPOSED reading: the Gate I review is sent to the operator, and S16 does not wait for a reply. Until Juno accepts this reading, Gate I's text stands as written (fail closed).
+  4. **The $300 is code, not a setting:** a constant in `velocity/risk/ceiling.py`. Configuration may only tighten it, and a LIVE settings file above it refuses to start (ADR-002 rule 3). Inside the $300, the per-trade numbers are the team's to tune from paper evidence (D18, 2026-10-12; S12-P02 builds the split). The team never raises the $300.
+  5. **Beyond the cap: Gate J and new words from the operator.** Any live total, position size or loss limit above the D18 ceiling needs S19's full `docs/LIVE_READINESS_REPORT.md` (with the test results, reviewed by Juno) and then Gate J: a new, dated, written statement by the operator, given after the test results, naming the risk envelope (the new total and the largest loss he accepts), recorded on GATE-J in his words. Raising the constant is then a reviewed commit that cites that statement.
+     - **D17's "approve" is not the Gate J approval.** It was recorded as approval in principle, and its own record leaves the numbers to Gate J.
+     - **The S04-P06 answer does not reach beyond the $300 cap.** It answered one question: whether to wait for a "go" before the first test trade. It is not V1's "approve always approved", which does not carry over (AGENTS.md).
+  6. **The master prompt is amended, not overridden.** §41 (no shadow; paper before any live order), §44 (a short readiness report before the test, the full one before Gate J) and §90 (Gate H reused; Gate J guards everything beyond the test cap) change only because the operator decided so. The team cannot amend the master prompt by itself; AGENTS.md says when an operator decision does.
+- **Alternatives:**
+  - the master prompt's order (shadow, paper, then Gate J before any live order): replaced by the operator (D12, D18);
+  - no test stage, going from paper straight to a larger allocation at Gate J: rejected; the operator asked for a few test dollars first (D12), and real fills and costs need measuring before any scale-up (Gate H);
+  - live from the start, with no paper: the operator's answer of 2026-10-11, replaced by D4 on 2026-10-12;
+  - a separate written "go" before the first test order (Juno's proposal): declined by the operator on S04-P06. The readiness report keeps the evidence step, and the Read-Only API switch stays in the operator's hands.
+- **Consequences:**
+  - **Sprints:** S17 (paper, Gate I), then S16 (the test, Gate H), S19 (the full report), S20 (scale-up after Gate J). S16 gains the readiness report and GATE-E in its `depends`; S17 gains GATE-F and GATE-G (§90).
+  - **Gates:** GATE-H is the test's exit (§90's "Shadow Complete", renamed); GATE-I's last line per item 3; GATE-J guards everything beyond the cap, and its criteria say D17 does not count.
+  - **Interfaces:** none new. The ceiling (`velocity/risk/ceiling.py`), the mode agreement (ADR-002) and LIVE_READ_ONLY's missing writer (ADR-016) carry it.
+  - **Documents:** AGENTS.md, `START_HERE.md`, `README.md` and ARCHITECTURE §2.1 cite this ADR; requirements SC-9 already matches.
+  - **Risk (INFERRED):** the test can lose at most the $300 in a cash account that cannot borrow (D2); a gap through a stop can lose more than the $5 planned on one trade (D18's own caution).
+- **Evidence:** PROVEN: the operator's words above (`planning/backlog.json`: D4, D12, D17, D18 and the S04-P06 notes, 2026-10-12); master prompt l.1907-1923 (§41), l.1987-2014 (§44), l.3680-3689 (§90); the ceiling and its +$0.01 refusal tests (`velocity/risk/ceiling.py`, `tests/velocity/test_config.py`); Juno's review (`docs/reviews/S04-P06_REVIEW_2026-10-12.md`).
+- **Rollback:** holding S16 is always allowed (fail closed), for example while a gate is in doubt; restarting it needs a fresh readiness report. Loosening anything here (a larger cap, skipping paper or a gate) needs new words from the operator.
+- **Status:** ACCEPTED in part. The path (item 1), no separate "go" (2c), and the $300 cap with team-tuned per-trade numbers inside it (4) are the operator's own decisions, quoted above (Juno recorded the S04-P06 answer on 2026-10-12); the gates along the path are the master prompt's (§90). Item 5 restates the existing rule (AGENTS.md; master prompt §90) and D17's own record, and can only be tightened. The team's additions, 2a's Gate E, 2b (the readiness report), 3 (the reading of Gate I) and 6 (the AGENTS.md exception), are PROPOSED until Juno's review.
+
+## ADR-013 · Research universe vs trading universe (S08-P08) · PROPOSED
+
+- **Context:** AGENTS.md and SC-2 say Velocity trades only SI2601 stocks, and requirements §9 lists "symbols outside the SI2601 list" as a non-goal. But the edge studies cannot be judged on those names: the 23 resolved SI2601 stocks are 2026 picks that all still trade, so even the unconditional control "beats" SPY on them (S08-P01: a mean excess of 1.32% at 20 sessions, 95% interval 0.56% to 2.14%). S08-P08 therefore built a broad, rules-based universe, and VH-01 to VH-04 are registered on it (`docs/studies/VH_COMMON.md`).
+- **Decision:**
+  1. **Trading universe:** SI2601 candidates that resolve to a US listing (ADR-009, D1) and pass the eligibility gates. Only these can get a BUY decision, a risk approval or an order, in every mode.
+  2. **Research universe:** a rules-based set used only to test the Orchestrator's rules against their controls. Today: every current common stock, ADR and REIT listed on NYSE, NASDAQ, AMEX, ARCA or BATS in the Nasdaq Trader symbol directory and resolved on IBKR paper (`scripts/build_broad_universe.py`; 5,493 stocks on 2026-10-12), with the liquidity floor applied per day from bars known at that close (ADR-009; S08-P08, in progress). It never feeds the order path, and its bars have their own file (`broad.duckdb`, ADR-001).
+  3. **Two separate questions.** The broad universe answers "does this rule beat its control on a fair sample?" (VH-01 to VH-04). Whether SI2601's picks add value is VH-05 (S08-P06), measured on SI2601's own archived runs. A rule that passes on the broad universe applies to SI2601 picks as INFERRED evidence, never PROVEN for them.
+  4. **Enforcement:** the Orchestrator enters only on a FRESH SI2601 run (S11-P03, RI-4). Risk independently vetoes an entry in a security with no active SI2601 run at decision time (PROPOSED, S12-P02); exits are never blocked by this check.
+  5. **Survivorship:** the broad universe holds current listings only (free data, D5, D6). Every study says so, and S05-P08 measures the bias with delisted names.
+- **Alternatives:**
+  - studies on the SI2601 names only: rejected, hand-picked survivors flatter every control (S08-P01);
+  - trading the broad universe: rejected, it would change the product's scope (the operator's goal, 2026-10-09: "Select the stock from the SI2601 list"; SC-2), which only the operator can do;
+  - a paid survivorship-free universe: declined by the operator (D6: "i am not paying for this or any other fees").
+- **Consequences:** S08's studies use the broad universe; S08-P06 measures SI2601's value; S11-P03 and S12-P02 enforce the trading universe. Requirements §9's non-goal means trading symbols; this ADR records the research exception.
+- **Evidence:** PROVEN: `docs/studies/S08-P01_BASELINES_2026-10-12.md`; `scripts/build_broad_universe.py` l.1-9; the S08-P08 note of 2026-10-12 (5,493 stocks: 4,946 common, 364 ADRs, 183 REITs); `docs/studies/VH_COMMON.md`. INFERRED: results carry over from the broad universe to SI2601 picks only in part; VH-05 tests SI2601 directly.
+- **Rollback:** the research universe is a file of resolved listings, so a study can be re-run on another rules-based list. The trading rule does not change.
+- **Status:** PROPOSED until Juno's review. The trading side is already the operator's (his goal of 2026-10-09; D1); the research side is a study design, which the team may decide (requirements §8), so the team may accept it after review.
+
+## ADR-014 · Price history from IBKR paper, and who may reach which Gateway (S05-P01, S00-P09) · PROPOSED
+
+- **Context:** free data only (D5: "no fees will be paid we will use free data"; D6: "i am not paying for this or any other fees. we will use what is avaialbe public for free"). The paper Gateway runs on the iMac, while research sessions run on the operator's laptop (S00-P09).
+- **Decision:**
+  1. **Daily bars come from IBKR `reqHistoricalData` (`TRADES`, daily) through the paper account** (`velocity/data/sources/ibkr_history.py`, `scripts/load_history.py`). They are free with the account; split-adjusted by IBKR, not dividend-adjusted (ADR-001); stored per pull with its own `known_at`, because IBKR revises history; paced under IBKR's 60 requests per 10 minutes; current listings only, so every result states its survivorship bias (S05-P08 measures it). Fundamentals come from SEC EDGAR (ADR-011).
+  2. **Research tools only read, and only from paper.** They connect with `readonly=True`, call no order method, and stop unless every visible account is a paper account (`scripts/load_history.py` l.61; the same check in `resolve_universe.py`, `build_broad_universe.py` and `sector_map.py`).
+  3. **Who may reach which Gateway:**
+     - **paper Gateway (port 4002):** it may also accept one named trusted address on the home network (the operator's laptop), so research can run there. Scripts default to 127.0.0.1 and take `--host` (the iMac's address, today `10.0.0.238`, which is also in `config/paper.toml`);
+     - **live Gateway (port 4001):** its own machine only ("Allow connections from localhost only" on, trusted IPs `127.0.0.1` only: `docs/setup/IBKR_CONNECTION.md` step 5; ADR-017 rule 1). `scripts/ibkr_check.py` refuses `--host` with `--live`;
+     - **gap found (PROPOSED fix, S13):** `velocity.config` checks only that `broker.host` is text. LIVE and LIVE_READ_ONLY must refuse, at load and with a test, any host other than the loopback address.
+  4. **From S17 the paper account also trades.** Research loads then share its request pacing, so they run outside the daily decision window (INFERRED; S17 checks it). Paper orders come only from Velocity's PAPER process through `velocity.broker` (ADR-016); reconciliation reports any other order as `FOREIGN_ORDER` (ADR-018 rule 5).
+- **Alternatives** (`docs/research/FREE_DATA_SOURCES_2026-10-12.md`): Stooq (automated download blocked by a browser challenge, which Velocity does not bypass); the Polygon free tier (2 years only); Alpaca free (IEX-only volume; a possible cross-check); Yahoo through `yfinance` (unofficial, terms of use; never in production); paid survivorship-free data (declined, D6); history through the live account (rejected: a live login for research, and a reason for research tools to reach the live Gateway); research only on the iMac (the fallback if LAN access is withdrawn).
+- **Consequences:** S05 and S08 data come from this path. S13 adds the loopback check for LIVE hosts and an import test that keeps IBKR clients inside `velocity.broker` and the read-only research scripts. S17 schedules the research loads. Every study keeps the survivorship and split-basis caveats.
+- **Evidence:** PROVEN: the code above; the S00-P09 notes of 2026-10-12 (the trusted-address set-up for paper; "Paper connection works (read-only, no orders)"); the free-source comparison. INFERRED: a home-network connection to the paper Gateway puts no real money at risk; a program on the trusted address could still send paper orders, which reconciliation would report.
+- **Rollback:** the source sits behind `fetch()` and `BarStore`, with a source label (`SPLIT_ADJUSTED_SOURCES` or `RAW_SOURCES` in `velocity/data/corporate.py`), so another free source can be added under its own label. LAN access is withdrawn by removing the trusted address in the paper Gateway (an operator step) and running research on the iMac.
+- **Status:** PROPOSED until Juno's review. Free data is the operator's (D5, D6, quoted above); the live Gateway's localhost-only rule is ADR-017's, which the operator approved; the paper access and the loader rules are engineering, which the team may accept after review.
+
+## ADR-015 · Dependencies and the target Python (S04-P06) · PROPOSED
+
+- **Context:** the S01-P05 review says every adopted library "becomes a pinned dependency through an ADR (S04-P06)". The pins exist (`requirements/data.txt`, `requirements/ibkr.txt`, by version and hash), but no ADR states the policy; the dashboard's Streamlit and altair are unpinned extras; and the Python version is stated nowhere (CI uses 3.11 and 3.12; ADR-005 mentions 3.14).
+- **Decision:**
+  1. **Python 3.12 to 3.14, with 3.12 as the floor for `velocity/`.** The pinned stack needs it: numpy 2.5.4 requires Python 3.12 or later. CI runs `tests/velocity` on 3.12; the runtime host's version is fixed in S18 and added to CI then. `resources/` keeps `>=3.11` (no required dependencies; CI tests it on 3.11 and 3.12). Cloud sessions build `.venv` with `python3.12`.
+  2. **Everything `velocity/` imports, and every tool that reaches IBKR, is pinned by exact version and hash** in `requirements/*.txt` (one file per concern), installed with `--require-hashes`, with its dependencies pinned too. Never `>=` there. Today: duckdb 1.5.6 (ADR-001), exchange_calendars 4.13.2 (ADR-003), numpy 2.5.4 and pandas 3.0.6 (the data layer and the studies), ib_async 2.1.0 (ADR-005, ADR-017), and their dependencies; tzdata stays below 2026 to match ib_async.
+  3. **Adding or upgrading one** needs a line in an ADR (licence, maintenance and fit, by the S01-P05 rubric), one library per commit, and every suite green in CI. Licences: MIT, BSD or Apache-2.0 for anything imported; LGPL only as an unmodified dependency; GPL and AGPL code is never imported or copied (ideas only).
+  4. **`resources/` keeps zero required dependencies.** Its extras (`stats`, `ui`, `dev`) serve tests and the read-only dashboard shell, never the trading path. Streamlit and altair get hash pins in a `requirements/ui.txt` before S15 builds the operator dashboard (PROPOSED).
+  5. **Not adopted yet** (each needs step 3 first): `purgedcv` and skfolio (ADR-004), alphalens-reloaded (S08-P06), NautilusTrader (ADR-006).
+  6. **Tools** (skills, plugins, MCP servers) follow `docs/TEAM.md`: reviewed, free, never in the trading path.
+- **Alternatives:** version ranges (rejected: a silent upgrade changes results and breaks replay ↔ live parity); a lock tool such as pip-tools or uv (not needed for two short files; reconsider if they grow); a 3.11 floor (rejected: an older numpy, so a second stack); 3.14 only (rejected for now: CI and the cloud run 3.12, and `ib_async` warns on 3.14, ADR-005).
+- **Consequences:** CI stays as it is (the `velocity` job on 3.12, with hashes). S18 fixes the runtime host's Python and adds it to CI; S15 pins the dashboard; `ib_async` is re-checked before Python 3.16 (ADR-005, ADR-017 rule 8).
+- **Evidence:** PROVEN: PyPI's metadata for numpy 2.5.4 says `requires_python >=3.12`, with wheels for CPython 3.12 to 3.15 (read 2026-10-12); `requirements/*.txt`; `.github/workflows/tests.yml`; `resources/pyproject.toml`; `PROJECT_STATE.json` (the suites pass locally on Python 3.14).
+- **Rollback:** pins are text files, so one commit reverts a pin. A lower Python floor needs numpy below 2.5 and a change to this ADR.
+- **Status:** PROPOSED until Juno's review. No operator-reserved subject is involved (everything is free), so the team may accept it then.
 
 ## ADR-016 · The order path's seams: Executor layering, risk-issued approvals, split broker (S04-P08) · PROPOSED
 
-- **Number:** ADR-012 to ADR-015 are reserved by S04-P06's open tasks.
+- **Number:** ADR-012 to ADR-015 were reserved for S04-P06's open tasks; they are written above.
 - **Context:** Juno's S04-P01 and S04-P03 reviews found that risk could be skipped by construction, that LIVE-READ-ONLY relied only on IBKR's switch, that `Broker` and the engine's `Executor` were two unrelated names, and that `place()` had no answer for "sent but not acknowledged" (V1's double-fill class).
 - **Decision** (detail in `docs/ARCHITECTURE.md` §§1, 2.1, 2.2, 3.1, 4.2):
   1. **Layering:** `Executor` is the engine's one seam. `SimExecutor` (built) is execution plus a simulated broker; `LiveExecutor` (`velocity.execution`) runs over `BrokerReader` and, where the mode allows, `BrokerWriter`.
@@ -297,3 +456,24 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
 - **Evidence:** OCA groups, modify-by-same-id and client-id binding: PROVEN in IBKR's documentation as quoted in research 10 §2.5-2.6 (not re-read today). OCA joining an existing order, OCA on a partial fill, bracket children on a partial fill (V13-05), `orderRef` round-trip (V13-04): UNVERIFIED, paper tests in S17. The writer rules for `place`, `cancel` and `amend` (including the `AMEND_STALE` compare-and-set) are built and tested on an in-memory fake (`velocity/broker/`, `tests/velocity/test_broker_fake.py`; 39 tests, no connection). The fake tests the writer contract only (one process, no ledger, reconciliation, OCA, fills or 1100 queue): the rest of this ADR is PROPOSED design until S13's tests and the S17 paper runs.
 - **Consequences:** S13 builds `IbkrWriter` to this contract and turns each row of ARCHITECTURE §5.4 into a fake-broker test before any paper order (review F13). S14 builds the classes of §5.3. S11 adds `cancel`/`modify` and OCA semantics to the engine's `Executor` seam, so the backtest prices the same one-seller rule (review F3). One new PROPOSED knob, `broker.reconnect_settle_seconds`, is registered in S13.
 - **Rollback:** if OCA joining fails in paper, a full exit cancels the stop first and is sent only once IBKR confirms the cancel. Exits, TRIMs and REDUCEs are market-on-open orders sent before the open (ARCHITECTURE §5.2 rule c), and stops trigger only in regular hours (`outsideRth=false`), so the unprotected window should be the pre-open only (INFERRED; UNVERIFIED until the S17 paper runs). An exit that does not fill makes the position `UNPROTECTED`, and the stop is re-placed. Reverting the dedicated-account rule needs a new operator decision.
+
+## Deferred decisions
+
+Each has a package that settles it; until then the "meanwhile" rule holds. None blocks today's work.
+
+| Decision | Settled in | Meanwhile |
+|---|---|---|
+| Model registry, Champion/Challenger records, promotion rules (master prompt §20) | S10, with `docs/MODEL_GOVERNANCE.md` | no model is used; rules only |
+| Purged cross-validation for fitted models (`purgedcv`, skfolio or `resources/ml`) | S10, through ADR-015 | ADR-004 |
+| Deflated and probabilistic Sharpe, PBO | S08-P07 | ADR-004 (PROPOSED) |
+| Raw prices and split history | when a free source exists | ADR-001's split-basis caveat on every result |
+| Parquet export, backups and a restore test | S18 | re-pull from the source (ADR-001) |
+| Following a ticker change through `security_map` | S13, S14 | ADR-009 |
+| IBKR's open questions V13-01 to V13-08 and V13-16 (weekly login time, `orderRef` round-trip, bracket partial fills, amend after a restart, GTC expiry, Gateway kill) | S13 and the S17 paper runs | ADR-017's fail-closed defaults |
+| Gate I's last line ("the operator agrees it runs smoothly") | Juno's review of ADR-012 item 3 | the line stands as written |
+| Scale-up size and loss limit | Gate J, after the test results (D17, ADR-012) | the D18 ceiling |
+| Short selling, options, futures, FX trading | only after equities are proven, and only by the operator (SC-1, requirements §9) | long or flat US stocks only |
+| The runtime host's Python version | S18 (ADR-015) | 3.12 in CI |
+| Hash pins for the dashboard's Streamlit and altair | before S15 (ADR-015) | the dashboard reads only |
+
+**Settled since Juno's S04-P06 review:** the order-path client (ADR-017 rule 8); the modes and the session lifecycle (S04-P08: ARCHITECTURE §2.1 and §3; built in S11 to S14).
