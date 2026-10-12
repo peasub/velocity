@@ -3,11 +3,15 @@
 Velocity reads the reports as they come and never asks for a format change (D13, 2026-10-11: "feel free to
 use any format"):
 - both file-name patterns are read, and a file is identified by its content (``run_id``, ticker,
-  ``generated_at_utc``), not by its name;
-- every score is converted to out of 10, with the original value and scale kept (D14, 2026-10-12);
+  ``generated_at_utc``), not by its name. A name or ``run_id`` whose ticker, framework, version or time disagrees
+  with the content is flagged, and a report generated after Velocity first had the file is a clock error
+  (rejected; Juno's S06-P01 review, findings 5 and 10);
+- every score is converted to out of 10, with the original value and scale kept (D14, 2026-10-12). A score must
+  be a JSON number: one written as text is rejected (finding 8);
 - price levels are parsed out of the plan's text; the original wording is kept, and a level is marked
   uncertain when the text holds more than one price. A level next to a non-US currency gives no price, and a
-  report whose ``instrument.currency`` is not USD gives only uncertain levels (fail closed; Juno's S06-P01 review);
+  report whose ``instrument.currency`` is not USD gives only uncertain levels (fail closed; Juno's S06-P01 review).
+  A price that is not a number above zero is dropped with a warning (finding 9);
 - a report is reference only. A file that does not say so is rejected (fail closed, RI-3).
 """
 
@@ -19,14 +23,18 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Iterable
+
+from velocity.data.bars import as_utc
+from velocity.data.universe import name_key
 
 SCHEMA = "stockbro.botdata.v1"
 FINAL_STATUSES = frozenset({"FULL_REPORT", "FULL_VALIDATION", "FINAL"})
 PROBABILITY_TOLERANCE = Decimal("0.5")
 STALE_DAYS = 14  # PROPOSED knob (ADR-002): a report older than this no longer supports a new entry
+CLOCK_TOLERANCE_MINUTES = 5  # PROPOSED knob (ADR-002): slack between a report's time, its file name and its arrival
 
 # <TICKER>_S2601_BOTDATA_2026-09-26T082128Z.json (contract §4) and
 # BOT_DATA_<TICKER>_S2601_v1.4.2_20261008T012535Z.json (used since 2026-10-05).
@@ -34,7 +42,11 @@ _OLD_NAME = re.compile(r"^(?P<ticker>[A-Z0-9.]+)_(?P<framework>[A-Z]+\d{4})_BOTD
                        r"(?P<stamp>\d{4}-\d{2}-\d{2}T\d{6}Z)\.json$")
 _NEW_NAME = re.compile(r"^BOT_DATA_(?P<ticker>[A-Z0-9.]+)_(?P<framework>[A-Z]+\d{4})_v(?P<version>[\d.]+)_"
                        r"(?P<stamp>\d{8}T\d{6}Z)\.json$")
+# 20261008T012535Z_AIRO_S2601, or with the engine version as in the real runs: 20261005T031416Z_PACB_S2601_v1.4.
+_RUN_ID = re.compile(r"^(?P<stamp>\d{8}T\d{6}Z)_(?P<ticker>[A-Z0-9.]+)_(?P<framework>[A-Z]+\d{4})"
+                     r"(?:_v(?P<version>\d+(?:\.\d+)*))?$")
 _ENGINE = re.compile(r"^(?P<framework>[A-Z]+\d{4})\b.*?\bv(?P<version>\d+(?:\.\d+)*)")
+_SCALE = re.compile(r"_0_(\d+)$")  # a score key's scale: gem_score_0_100, desk_edge_0_10
 _NUM = r"(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?![\d,]*\d)"  # "1,234.50" or "1234.50"
 _PRICE = re.compile(rf"\$\s?{_NUM}")
 _RANGE_TAIL = re.compile(rf"\s*(?:-|–|—|\bto\b)\s*(\$\s?)?{_NUM}")
@@ -56,9 +68,10 @@ _STRS = (("run", "run_id"), ("run", "framework"), ("run", "analysis_status"), ("
 
 @dataclass(frozen=True)
 class Issue:
-    code: str  # MALFORMED, WRONG_SCHEMA, MISSING, NOT_REFERENCE_ONLY, BAD_TIME, SCORE_RANGE, BAD_PROBABILITIES,
-    #            ENGINE_VERSION, PROVISIONAL, NAME_MISMATCH, UNKNOWN_NAME, DUPLICATE, RUN_ID_CONFLICT, SUPERSEDED,
-    #            SUPERSEDES_OTHER, SUPERSEDES_UNKNOWN, SUPERSEDES_CYCLE, STALE
+    code: str  # errors: MALFORMED, WRONG_SCHEMA, MISSING, PLACEHOLDER, NOT_REFERENCE_ONLY, BAD_TIME, SCORE_RANGE,
+    #            SCORE_TEXT, RUN_ID_CONFLICT; warnings: BAD_PROBABILITIES, ENGINE_VERSION, PROVISIONAL, NAME_MISMATCH,
+    #            UNKNOWN_NAME, RUN_ID_FORMAT, RUN_ID_MISMATCH, UNKNOWN_SCALE, SCORE_DUPLICATE, BAD_LEVEL, BAD_ISIN,
+    #            DUPLICATE, SUPERSEDED, SUPERSEDES_OTHER, SUPERSEDES_UNKNOWN, SUPERSEDES_CYCLE, TIE
     where: str
     detail: str
     error: bool  # an error rejects the report; a warning keeps it with the warning recorded
@@ -123,10 +136,17 @@ class Report:
 
     @property
     def company_key(self) -> str:
-        """Which company the run is about: its valid, normalized ISIN, else "TICKER:<ticker>" (a weaker key: "TLX" is
-        both Talanx and Telix, ADR-009). Reruns supersede each other only within one company and framework."""
-        isin = normalize_isin(section(self.data, "instrument").get("isin"))
-        return isin or f"TICKER:{self.ticker}"
+        """Which company the run is about: its valid, normalized ISIN, else "TICKER:<ticker>:<company name words>"
+        (a weaker key: "TLX" is both Talanx and Telix, ADR-009, so the name keeps two companies' ISIN-less runs
+        apart; Juno's S06-P01 review, finding 7). Without a usable name it is "TICKER:<ticker>". Reruns supersede
+        each other only within one company and framework."""
+        inst = section(self.data, "instrument")
+        isin = normalize_isin(inst.get("isin"))
+        if isin:
+            return isin
+        name = inst.get("company_name")
+        words = name_key(name) if isinstance(name, str) else ""
+        return f"TICKER:{self.ticker}:{words}" if words else f"TICKER:{self.ticker}"
 
     @property
     def identity(self) -> dict[str, str | None]:
@@ -157,14 +177,22 @@ def items(data: dict[str, Any], key: str) -> list[Any]:
     return value if isinstance(value, list) else []
 
 
+def _stamp(text: str, layout: str) -> dt.datetime | None:
+    """A compact UTC stamp from a file name or run_id; None for an impossible one ("20261399T000000Z")."""
+    try:
+        return dt.datetime.strptime(text, layout).replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return None
+
+
 def parse_name(name: str) -> FileName | None:
+    """Either naming pattern, or None (also for a name whose time stamp is impossible: it is then UNKNOWN_NAME and
+    the file is identified by content, never a crash)."""
     old = _OLD_NAME.match(name)
-    if old:
-        stamp = dt.datetime.strptime(old["stamp"], "%Y-%m-%dT%H%M%SZ").replace(tzinfo=dt.timezone.utc)
+    if old and (stamp := _stamp(old["stamp"], "%Y-%m-%dT%H%M%SZ")):
         return FileName("contract", old["ticker"], old["framework"], None, stamp)
     new = _NEW_NAME.match(name)
-    if new:
-        stamp = dt.datetime.strptime(new["stamp"], "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.timezone.utc)
+    if new and (stamp := _stamp(new["stamp"], "%Y%m%dT%H%M%SZ")):
         return FileName("versioned", new["ticker"], new["framework"], new["version"], stamp)
     return None
 
@@ -191,14 +219,14 @@ def engine_key(engine_version: Any) -> str | None:
 
 
 def number(value: Any) -> Decimal | None:
-    """A JSON number as Decimal (through its text, so 62.85 stays 62.85); None for anything else."""
-    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+    """A JSON number as Decimal (through its text, so 62.85 stays 62.85, and -0 is 0); None for anything else,
+    including a number written as text ("62.85", "1e1", "６２"): the contract's numbers are JSON numbers (finding 8)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    try:
-        result = Decimal(str(value))
-    except InvalidOperation:
+    result = Decimal(str(value))
+    if not result.is_finite():
         return None
-    return result if result.is_finite() else None
+    return result.copy_abs() if result.is_zero() else result
 
 
 def _decimal(text: str) -> Decimal:
@@ -233,62 +261,128 @@ def parse_level(name: str, text: Any) -> Level | None:
 # --------------------------------------------------------------------------- scores and levels
 
 
-def report_scores(data: dict[str, Any]) -> list[Score]:
-    """Every numeric score in the report, out of 10 (D14). ``_0_100`` scores are divided by 10."""
+def _scores(data: dict[str, Any]) -> tuple[list[Score], list[Issue]]:
+    """Every score out of 10 (D14), and what was wrong on the way (Juno's S06-P01 review, finding 8):
+    - errors: a score written as text (SCORE_TEXT); one that is not a number from 0 to its scale (SCORE_RANGE);
+    - warnings: a key ending ``_0_<n>`` for a scale other than 10 or 100, which is not read (UNKNOWN_SCALE); a factor
+      named twice, both kept (SCORE_DUPLICATE).
+    An empty (null) score is skipped; a factor must have one."""
     out: list[Score] = []
+    issues: list[Issue] = []
 
-    def add(name: str, value: Any, scale: int) -> None:
+    def take(where: str, name: str, value: Any, scale: int) -> None:
         raw = number(value)
-        if raw is not None:
+        if isinstance(value, str):
+            issues.append(Issue("SCORE_TEXT", where, f"{value!r} is text; a score must be a JSON number", True))
+        elif raw is None or not 0 <= raw <= scale:
+            issues.append(Issue("SCORE_RANGE", where, f"{value!r} is not a number from 0 to {scale}", True))
+        else:
             out.append(Score(name, raw / 10 if scale == 100 else raw, raw, scale))
 
-    for name in ("scores", "framework_specific"):
-        for key, value in section(data, name).items():
-            if key.endswith("_0_100"):
-                add(f"{name}.{key[:-6]}", value, 100)
-            elif key.endswith("_0_10"):
-                add(f"{name}.{key[:-5]}", value, 10)
-    for factor in items(section(data, "scores"), "factor_scores"):
-        if isinstance(factor, dict):
-            add(f"factor.{factor.get('name', '?')}", factor.get("score_0_10"), 10)
-    return out
+    for part in ("scores", "framework_specific"):
+        for key, value in section(data, part).items():
+            scale = _SCALE.search(key)
+            if scale is None:
+                continue
+            if int(scale[1]) not in (10, 100):
+                issues.append(Issue("UNKNOWN_SCALE", f"{part}.{key}",
+                                    f"a score out of {int(scale[1])} is not read (only out of 10 or 100)", False))
+            elif value is not None:
+                take(f"{part}.{key}", f"{part}.{key[:scale.start()]}", value, int(scale[1]))
+    named: set[str] = set()
+    for i, factor in enumerate(items(section(data, "scores"), "factor_scores")):
+        where = f"scores.factor_scores[{i}]"
+        if not isinstance(factor, dict):
+            issues.append(Issue("SCORE_RANGE", where, "a factor must be an object with score_0_10", True))
+            continue
+        name = f"factor.{factor.get('name', '?')}"
+        if name in named:
+            issues.append(Issue("SCORE_DUPLICATE", where, f"{name} is named twice; both are kept", False))
+        named.add(name)
+        take(where, name, factor.get("score_0_10"), 10)
+    return out, issues
 
 
-def report_levels(data: dict[str, Any]) -> list[Level]:
-    """The plan's levels: entries and stop parsed from text, targets and support/resistance as given. When the
-    report's ``instrument.currency`` is given and is not USD, every level is uncertain (finding 2)."""
+def report_scores(data: dict[str, Any]) -> list[Score]:
+    """Every valid score in the report, out of 10 (D14). ``_0_100`` scores are divided by 10."""
+    return _scores(data)[0]
+
+
+def _levels(data: dict[str, Any]) -> tuple[list[Level], list[Issue]]:
+    """The plan's levels, and a BAD_LEVEL warning for each price dropped because it is not a number above zero
+    (finding 9: "$7.55" written as text, 0, -3). An empty (null) price is skipped."""
+    issues: list[Issue] = []
+
+    def bad(where: str, value: Any) -> None:
+        issues.append(Issue("BAD_LEVEL", where, f"{value!r} is not a price above zero; dropped", False))
+
     plan = section(data, "tactical_plan")
-    levels = [lvl for key in ("preferred_entry", "secondary_entry", "breakout_entry", "invalidation_stop")
-              if (lvl := parse_level(key, plan.get(key))) is not None]
-    for target in items(plan, "targets"):
-        price = number(target.get("price")) if isinstance(target, dict) else None
-        if price is not None:
-            levels.append(Level(f"target.{target.get('label', '?')}", str(target.get("condition") or ""), price, price, True))
+    levels: list[Level] = []
+    for key in ("preferred_entry", "secondary_entry", "breakout_entry", "invalidation_stop"):
+        lvl = parse_level(key, plan.get(key))
+        if lvl is not None and lvl.low is not None and lvl.low <= 0:  # "$0": no price, never a level at zero
+            bad(f"tactical_plan.{key}", lvl.text)
+            lvl = dataclasses.replace(lvl, low=None, high=None, certain=False)
+        if lvl is not None:
+            levels.append(lvl)
+    for i, target in enumerate(items(plan, "targets")):
+        if not isinstance(target, dict):
+            bad(f"tactical_plan.targets[{i}]", target)
+            continue
+        price = number(target.get("price"))
+        if price is None or price <= 0:
+            if target.get("price") is not None:
+                bad(f"tactical_plan.targets[{i}].price", target.get("price"))
+            continue
+        levels.append(Level(f"target.{target.get('label', '?')}", str(target.get("condition") or ""), price, price, True))
     tech = section(data, "technicals")
     for key in ("support_levels", "resistance_levels"):
-        for value in items(tech, key):
+        for i, value in enumerate(items(tech, key)):
             price = number(value)
-            if price is not None:
-                levels.append(Level(key[:-7], "", price, price, True))
+            if price is None or price <= 0:
+                if value is not None:
+                    bad(f"technicals.{key}[{i}]", value)
+                continue
+            levels.append(Level(key[:-7], "", price, price, True))
     currency = section(data, "instrument").get("currency")
     if currency is not None and str(currency).strip().upper() != "USD":
         levels = [dataclasses.replace(lvl, certain=False) for lvl in levels]
-    return levels
+    return levels, issues
+
+
+def report_levels(data: dict[str, Any]) -> list[Level]:
+    """The plan's levels: entries and stop parsed from text, targets and support/resistance as given (prices above
+    zero only). When the report's ``instrument.currency`` is given and is not USD, every level is uncertain
+    (finding 2)."""
+    return _levels(data)[0]
 
 
 # --------------------------------------------------------------------------- one report
 
 _ISIN = re.compile(r"[A-Z]{2}[A-Z0-9]{9}[0-9]")
+# ISO 3166-1 alpha-2 (249 codes); the ISO 6166 prefixes for securities without one country (XS, EU, XA to XD); and AN
+# (Netherlands Antilles): withdrawn as a country in 2010 but still on live ISINs (Schlumberger, AN8068571086).
+_ISIN_PREFIXES = frozenset("""
+AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC
+CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD
+GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH
+KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW
+MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC
+SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY
+UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW
+XS EU XA XB XC XD AN
+""".split())
 
 
 def normalize_isin(value: object) -> str | None:
-    """The ISIN upper-cased and stripped, or None unless it is 12 characters with a valid ISO 6166 check digit.
-    A placeholder such as "N/A" would otherwise be one company key for every report that uses it, and a padded or
-    lower-case ISIN would split one company into two (Juno's S05-P09 review, N6)."""
+    """The ISIN upper-cased and stripped, or None unless it is 12 characters with a known country prefix and a
+    valid ISO 6166 check digit. A placeholder such as "N/A" would otherwise be one company key for every report that
+    uses it, and a padded or lower-case ISIN would split one company into two (Juno's S05-P09 review, N6). The prefix
+    check catches a made-up ISIN whose check digit happens to work, such as ZZ0000000008 (S06-P01 review, finding 11)."""
     if not isinstance(value, str):
         return None
     isin = value.strip().upper()
-    if not _ISIN.fullmatch(isin):
+    if not _ISIN.fullmatch(isin) or isin[:2] not in _ISIN_PREFIXES:
         return None
     digits = "".join(str(int(ch, 36)) for ch in isin[:-1])  # letters become 10..35
     total = 0
@@ -299,8 +393,32 @@ def normalize_isin(value: object) -> str | None:
 
 
 
-def check(data: Any, file_name: str = "") -> list[Issue]:
-    """Validate one parsed report against the contract. Errors reject it; warnings are kept with it."""
+def _text(value: Any) -> str:
+    """A text field, stripped; "" for anything else (``check`` records a wrong type as MALFORMED)."""
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _identity(data: Any) -> tuple[str, str, str]:
+    """run_id (stripped), framework and ticker (stripped, upper case), as ``check`` and ``read`` both see them
+    (finding 10: " airo " is AIRO, so it matches the file name and the universe)."""
+    run, inst = section(data, "run"), section(data, "instrument")
+    return _text(run.get("run_id")), _text(run.get("framework")).upper(), _text(inst.get("ticker")).upper()
+
+
+def _run_key(engine_version: Any, framework: str) -> str | None:
+    """The engine key, or None when the engine string cannot be read or names another framework than the run's:
+    such a run's scores compare with no other run (finding 5)."""
+    key = engine_key(engine_version)
+    return key if key and key.split()[0] == framework else None
+
+
+def _iso(at: dt.datetime) -> str:
+    return at.astimezone(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def check(data: Any, file_name: str = "", known_at: dt.datetime | None = None) -> list[Issue]:
+    """Validate one parsed report against the contract. Errors reject it; warnings are kept with it. ``known_at`` is
+    when Velocity first had the file: a report generated after that is a clock error (finding 5)."""
     if not isinstance(data, dict):
         return [Issue("MALFORMED", "", "the file is not a JSON object", True)]
     issues: list[Issue] = []
@@ -327,38 +445,45 @@ def check(data: Any, file_name: str = "") -> list[Issue]:
         err("WRONG_SCHEMA", "schema_version", f"expected {SCHEMA}, got {data.get('schema_version')!r}")
     run = section(data, "run")
     inst = section(data, "instrument")
-    for where, value in (("run.run_id", run.get("run_id")), ("run.framework", run.get("framework")),
-                         ("run.generated_at_utc", run.get("generated_at_utc")), ("instrument.ticker", inst.get("ticker"))):
+    run_id, framework, ticker = _identity(data)
+    for where, value in (("run.run_id", run_id), ("run.framework", framework),
+                         ("run.generated_at_utc", run.get("generated_at_utc")), ("instrument.ticker", ticker)):
         if not value:
             err("MISSING", where, "required")
+    run_parts = _RUN_ID.fullmatch(run_id)
+    run_time = _stamp(run_parts["stamp"], "%Y%m%dT%H%M%SZ") if run_parts else None
+    if "YYYY" in run_id.upper():  # the template's "YYYYMMDDTHHMMSSZ_TICKER_FRAMEWORK": every copy would share it
+        err("PLACEHOLDER", "run.run_id", f"{run_id!r} is the template's placeholder, not a run id (finding 10)")
+    elif run_id and run_time is None:
+        warn("RUN_ID_FORMAT", "run.run_id", f"{run_id!r} is not <time>_<TICKER>_<FRAMEWORK>[_v<version>]")
     if run.get("reference_only") is not True or run.get("do_not_treat_as_direct_order") is not True:
         err("NOT_REFERENCE_ONLY", "run", "a report must say reference_only and do_not_treat_as_direct_order (RI-3)")
 
+    tolerance = dt.timedelta(minutes=CLOCK_TOLERANCE_MINUTES)
     generated = parse_time(run.get("generated_at_utc"))
     if run.get("generated_at_utc") and generated is None:
         err("BAD_TIME", "run.generated_at_utc", f"not an ISO time with a zone: {run.get('generated_at_utc')!r}")
+    if generated and known_at is not None and generated - as_utc(known_at, "known_at") > tolerance:
+        err("BAD_TIME", "run.generated_at_utc",
+            f"generated {_iso(generated)}, after Velocity first had the file ({_iso(known_at)}): a clock error")
     cutoff = parse_time(run.get("source_cutoff_utc"))
     if run.get("source_cutoff_utc") is not None and cutoff is None:
         err("BAD_TIME", "run.source_cutoff_utc", f"not an ISO time with a zone: {run.get('source_cutoff_utc')!r}")
     if generated and cutoff and cutoff > generated:
         err("BAD_TIME", "run.source_cutoff_utc", "the evidence cutoff is after the report was generated (look-ahead)")
 
-    if engine_key(run.get("engine_version")) is None:
+    key = engine_key(run.get("engine_version"))
+    if key is None:
         warn("ENGINE_VERSION", "run.engine_version",
              f"no recognisable engine version ({run.get('engine_version')!r}); its scores compare with no other run")
+    elif framework and key.split()[0] != framework:
+        warn("ENGINE_VERSION", "run.engine_version",
+             f"the engine is {key} but the run's framework is {framework}; its scores compare with no other run")
     if not isinstance(run.get("analysis_status"), str) or run["analysis_status"] not in FINAL_STATUSES:
         warn("PROVISIONAL", "run.analysis_status", f"{run.get('analysis_status')!r}: provisional evidence only (RI-4)")
 
-    for name in ("scores", "framework_specific"):
-        for key, value in section(data, name).items():
-            top = 100 if key.endswith("_0_100") else 10 if key.endswith("_0_10") else None
-            raw = number(value)
-            if top is not None and value is not None and (raw is None or not 0 <= raw <= top):
-                err("SCORE_RANGE", f"{name}.{key}", f"{value!r} is not between 0 and {top}")
-    for i, factor in enumerate(items(section(data, "scores"), "factor_scores")):
-        raw = number(factor.get("score_0_10")) if isinstance(factor, dict) else None
-        if raw is None or not 0 <= raw <= 10:
-            err("SCORE_RANGE", f"scores.factor_scores[{i}]", "score_0_10 must be between 0 and 10")
+    issues.extend(_scores(data)[1])
+    issues.extend(_levels(data)[1])
 
     for horizon, branches in section(data, "forecasts").items():
         if not isinstance(branches, dict):
@@ -370,37 +495,60 @@ def check(data: Any, file_name: str = "") -> list[Issue]:
     if inst.get("isin") not in (None, "") and normalize_isin(inst.get("isin")) is None:
         warn("BAD_ISIN", "instrument.isin", f"{inst.get('isin')!r} is not a valid ISIN; the run is matched by ticker")
 
+    def disagreements(said_ticker: str, said_framework: str, version: str | None, at: dt.datetime | None) -> list[str]:
+        """What a file name or run_id says that the content does not (findings 5 and 10)."""
+        out = []
+        if ticker and said_ticker != ticker:
+            out.append(f"ticker {said_ticker} (content: {ticker})")
+        if framework and said_framework != framework:
+            out.append(f"framework {said_framework} (content: {framework})")
+        if version and key and version != key.partition(" v")[2]:
+            out.append(f"version {version} (engine: {key})")
+        if at and generated and abs(at - generated) > tolerance:
+            out.append(f"time {_iso(at)} (content: {_iso(generated)})")
+        return out
+
     parsed = parse_name(file_name) if file_name else None
     if file_name and parsed is None:
         warn("UNKNOWN_NAME", "file", f"{file_name!r} matches neither naming pattern; identified by content")
-    elif parsed and isinstance(inst.get("ticker"), str) and inst["ticker"] and parsed.ticker != inst["ticker"]:
-        warn("NAME_MISMATCH", "file", f"file name says {parsed.ticker}, content says {inst.get('ticker')}")
+    elif parsed and (found := disagreements(parsed.ticker, parsed.framework, parsed.version, parsed.stamp)):
+        warn("NAME_MISMATCH", "file", "the file name disagrees with the content: " + "; ".join(found))
+    if run_parts and run_time and (found := disagreements(run_parts["ticker"], run_parts["framework"],
+                                                          run_parts["version"], run_time)):
+        warn("RUN_ID_MISMATCH", "run.run_id", "the run_id disagrees with the content: " + "; ".join(found))
     return issues
+
+
+def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """One JSON object, refusing a key given twice: ``json.loads`` would keep the last one silently (finding 11)."""
+    out: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError(f"the key {key!r} appears twice in one object")
+        out[key] = value
+    return out
 
 
 def read(raw: bytes, file_name: str, known_at: dt.datetime | None = None) -> Report:
     """Parse and validate one BOT DATA file. Never raises on bad content: problems become issues (a wrongly typed
-    section or field is MALFORMED, and so is JSON nested too deeply to parse; Juno's S06-P01 review, finding 1)."""
+    section or field is MALFORMED, and so is JSON nested too deeply to parse or an object with a key given twice;
+    Juno's S06-P01 review, findings 1 and 11). A UTF-8 byte-order mark is allowed. ``known_at`` is when Velocity
+    first had the file; a naive time is refused (ADR-008)."""
     digest = hashlib.sha256(raw).hexdigest()
+    known_at = as_utc(known_at, "known_at") if known_at is not None else None
     try:
-        data = json.loads(raw.decode("utf-8"))
+        data = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_unique_keys)
     except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         return Report(file_name, digest, known_at, {}, [Issue("MALFORMED", "file", f"not valid JSON: {exc!s:.200}", True)])
-    report = Report(file_name, digest, known_at, data if isinstance(data, dict) else {}, check(data, file_name))
+    report = Report(file_name, digest, known_at, data if isinstance(data, dict) else {}, check(data, file_name, known_at))
     run = section(report.data, "run")
-
-    def text(value: Any) -> str:
-        return value if isinstance(value, str) else ""
-
-    report.run_id = text(run.get("run_id"))
-    report.framework = text(run.get("framework"))
-    report.ticker = text(section(report.data, "instrument").get("ticker"))
+    report.run_id, report.framework, report.ticker = _identity(report.data)
     report.generated_at = parse_time(run.get("generated_at_utc"))
     report.source_cutoff = parse_time(run.get("source_cutoff_utc"))
     report.engine_version = run.get("engine_version")
-    report.engine_key = engine_key(run.get("engine_version"))
-    report.status = text(run.get("analysis_status"))
-    report.supersedes = text(run.get("supersedes_run_id")) or None
+    report.engine_key = _run_key(run.get("engine_version"), report.framework)
+    report.status = run["analysis_status"] if isinstance(run.get("analysis_status"), str) else ""
+    report.supersedes = _text(run.get("supersedes_run_id")) or None
     return report
 
 
@@ -415,7 +563,6 @@ def read_file(path: Path, known_at: dt.datetime | None = None) -> Report:
 def is_stale(report: Report, as_of: dt.datetime, max_age_days: int = STALE_DAYS) -> bool:
     """True when the report is too old to support a new entry on ``as_of`` (stale research guard, S12). A naive
     ``as_of`` is refused (ADR-008; Juno's S05-P12 review, finding 4)."""
-    from velocity.data.bars import as_utc
     as_of = as_utc(as_of, "as_of")
     return report.generated_at is None or as_of - report.generated_at > dt.timedelta(days=max_age_days)
 
@@ -460,11 +607,15 @@ def active_runs(reports: Iterable[Report]) -> tuple[dict[tuple[str, str], Report
     Rejected reports are set aside. An identical copy of a run already seen is a DUPLICATE; two different files with
     one run_id are a RUN_ID_CONFLICT (an error) and every file of that run is set aside until the operator resolves
     it (finding 4). A run named in a valid ``supersedes_run_id`` link (same company and framework) is SUPERSEDED.
-    Otherwise the latest ``generated_at_utc`` wins."""
+    Otherwise the latest ``generated_at_utc`` wins; two runs generated at the same moment are a TIE (both warned),
+    and the larger run_id wins, whatever the input order.
+
+    The reports given are not changed: the result holds copies with these findings added, so calling it twice gives
+    the same answer (Juno's S06-P01 review, finding 11)."""
     usable: dict[str, Report] = {}
     copies: dict[str, list[Report]] = {}
     aside: list[Report] = []
-    for report in reports:
+    for report in (dataclasses.replace(r, issues=list(r.issues)) for r in reports):
         if not report.ok:
             aside.append(report)
         elif report.run_id in copies:
@@ -495,6 +646,10 @@ def active_runs(reports: Iterable[Report]) -> tuple[dict[tuple[str, str], Report
         key = (report.company_key, report.framework)
         if key in active:
             earlier = active[key]
+            if earlier.generated_at == report.generated_at:
+                detail = f"{earlier.run_id} and {report.run_id} were generated at the same moment; the larger run_id wins"
+                earlier.issues.append(Issue("TIE", "run.generated_at_utc", detail, False))
+                report.issues.append(Issue("TIE", "run.generated_at_utc", detail, False))
             earlier.issues.append(Issue("SUPERSEDED", "run.generated_at_utc", f"a later run exists: {report.run_id}", False))
             aside.append(earlier)
         active[key] = report

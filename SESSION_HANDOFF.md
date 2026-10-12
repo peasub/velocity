@@ -76,17 +76,17 @@
     - VH-05 pre-registered.
     - Finding: the 23 hand-picked names are hindsight-biased, so the broad universe S08-P08 is being built locally (about 5,900 stocks, IBKR paper).
 - **Next:**
-  - finish S08-P08: build the universe file, then load its history into `~/velocity-data/broad.duckdb` (hours, in the background);
-  - VH-01 to VH-04 pre-registrations and runs on the broad universe;
-  - cloud cycles: Juno reviews S04-P07 and S06; Rowan does S04-P06 fixes and S04-P08 to P10; Kai does S05-P09.
+  - S08-P08: the universe file is done (5,493 US stocks, `docs/research/BROAD_UNIVERSE_2026-10-12.csv`); its 20-year history is loading into `~/velocity-data/broad.duckdb` (detached, about 10 stocks a minute, log `~/velocity-data/logs/broad_universe.log`). Then coverage, the VH-01 to VH-04 verdict runs, and the S05-P08 bias measurement;
+  - cloud cycles: reviews first (Juno: S06-P07, S11-P01, S11-P07, S04-P09 round 2), then S11-P03 onward.
 - **Waiting on you** (cards lead "Your decisions"):
-  - **S13-P01 (Rowan):** approve the broker plan ADR-017 (IB Gateway on the iMac, US-only, stops resting at IBKR, weekly phone login; runbook `docs/runbooks/IBKR_WEEKLY_LOGIN.md`)?
-  - **S05-P06:** save free FRED, Alpha Vantage and Tiingo keys in the Keychain (links and steps are on the card).
-  - **D18 (Juno):** lock the $300 test rules as yours, or may the team adjust them within $300?
-  - **S04-P06 (Juno):** a separate written "go" before the first real-money order?
-  - **S04-P07 (Nova):** try the dashboard (`.venv/bin/streamlit run dashboard/app.py`): is it a good start?
+  - **Security:** delete the Trello comment on S05-P06 that holds the two API keys (they are safe in the Keychain).
+  - **S04-P06 (Juno):** a separate written "go" before the first real-money order? (yes or no)
+  - **S04-P07 (Nova):** double-click `Velocity Dashboard` on the Desktop: does it open?
+  - Answered since: ADR-017 "yes approved."; D18 "it needs to be dynamic"; the Alpha Vantage and Tiingo keys are saved (S05-P06).
   - D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 - **Also done (2026-10-12, later):**
+  - S06-P07 (Rowan, local): Juno's S06-P01 findings 5 and 7-11 closed in `velocity/research/botdata.py`: file name, `run_id` and engine checked against the content; a report generated after Velocity first had it is a clock error (`BAD_TIME`); ISIN-less company keys carry the company name (`TICKER:TLX:TELIX PHARMACEUTICALS`); scores must be JSON numbers (`SCORE_TEXT`); `BAD_LEVEL`, `PLACEHOLDER`, `TIE`; BOM and duplicate keys; `active_runs` works on copies; ISIN country prefixes; conflicts in `provider.rejected`. New knob `CLOCK_TOLERANCE_MINUTES` (5). 54 tests (`tests/velocity/test_botdata_s06_p07.py`); 16 of 16 real runs still pass, 11 active. In REVIEW.
+  - S08-P08: the broad universe is complete (5,493 stocks: 4,946 common, 364 ADR, 183 REIT; 383 skipped); `load_history.py` prints progress as it goes. ABAT has no IBKR data permission (0 bars, skipped).
   - **Max effort** (operator: "use max effort for now tell the agents to use max effort. push today"): every agent file sets `effort: max`, the board keeper runs on Opus 5.5, and the cloud prompt passes max to every agent. The routine API ignores a session-level effort setting.
   - S11-P01: the Orchestrator interface and the risk step in the loop (approvals only; `ApproveAllRisk` stub until S12-P02; `ResearchView`). Parity still exact. In REVIEW.
   - Streamlit 1.65 adds machine-local symlinks (`.agents/`, `.claude/skills/developing-with-streamlit`) when the dashboard first runs. They are now in `.gitignore`: not committed, not a reviewed team skill.

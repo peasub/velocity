@@ -14,6 +14,7 @@ fresh runs that Velocity knew about at a given time:
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import logging
 import re
@@ -62,7 +63,7 @@ class Candidate:
     engine_key: str | None
     ticker: str
     isin: str | None  # normalized and checksum-valid (botdata.normalize_isin), else None
-    company_key: str  # ISIN, or "TICKER:<ticker>" when the report gives no valid one
+    company_key: str  # ISIN, or "TICKER:<ticker>:<company name words>" when the report gives no valid one
     security_id: str | None  # the resolved US listing, or None when it could not be confirmed (never guessed)
     company_name: str | None
     exchange: str | None
@@ -129,10 +130,9 @@ class FileResearchProvider:
             if path.name == ARRIVALS or _NOT_REPORTS.match(path.name):
                 continue
             raw = path.read_bytes()
-            report = bd.read(raw, path.name)
-            first_seen = arrivals.setdefault(report.sha256, stamp(self.clock()))
-            report.known_at = self.published.get(path.name) or bd.parse_time(first_seen)
-            reports.append(report)
+            first_seen = arrivals.setdefault(hashlib.sha256(raw).hexdigest(), stamp(self.clock()))
+            # read with the time Velocity first had the file, so a report generated later is refused as a clock error
+            reports.append(bd.read(raw, path.name, self.published.get(path.name) or bd.parse_time(first_seen)))
         tmp = self.folder / f".{ARRIVALS}.tmp"
         tmp.write_text(json.dumps(arrivals, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         tmp.replace(self.folder / ARRIVALS)
@@ -144,8 +144,8 @@ class FileResearchProvider:
         reports = self.scan()
         known = [r for r in reports if r.known_at is not None and r.known_at <= as_of
                  and (r.generated_at is None or r.generated_at <= as_of)]
-        self.rejected = [r for r in known if not r.ok]
         active, aside = bd.active_runs(known)
+        self.rejected = [r for r in aside if not r.ok]  # with RUN_ID_CONFLICT files (Juno's S06-P01 review, finding 11)
         self.set_aside = [r for r in aside if r.ok]
         fresh = [r for r in active.values() if not bd.is_stale(r, as_of, self.stale_days)]
         return sorted((self._candidate(r) for r in fresh), key=lambda c: (c.generated_at, c.run_id), reverse=True)
@@ -186,8 +186,8 @@ class FileResearchProvider:
 
 
 def _security_key(report: bd.Report) -> str:
-    """The key a run's security_id is filed under: its ISIN, else its own run_id. ISIN-less runs of two companies
-    share "TICKER:<t>", so they are decided one run at a time (Juno's S05-P11 review, finding 3)."""
+    """The key a run's security_id is filed under: its ISIN, else its own run_id. An ISIN-less run's key is only as
+    good as its company name, so those are decided one run at a time (Juno's S05-P11 review, finding 3)."""
     key = report.company_key
     return report.run_id if key.startswith("TICKER:") else key
 

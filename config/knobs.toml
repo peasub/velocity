@@ -27,6 +27,16 @@ evidence = "BOT DATA contract: probabilities sum to 100"
 code = "velocity.research.botdata:PROBABILITY_TOLERANCE"
 review = "2027-01-24"
 
+[knobs.research_clock_tolerance_minutes]
+section = "research"
+owner = "RESEARCH"
+unit = "minutes"
+value = 5
+status = "PROPOSED"
+evidence = "UNVERIFIED: no study; the 16 real runs show 0 to 80 minutes from generation to Drive and names stamped to the second (RUN_HISTORY_2026-10-12.csv)"
+code = "velocity.research.botdata:CLOCK_TOLERANCE_MINUTES"
+review = "2027-01-24"
+
 [knobs.report_request_repeat_hours]
 section = "research"
 owner = "RESEARCH"

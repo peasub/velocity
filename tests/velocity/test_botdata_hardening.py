@@ -138,27 +138,29 @@ def test_supersedes_only_counts_within_one_company_and_framework() -> None:
     pacb = run("PACB", "20261005T001336Z")
     airo_run = run("AIRO", "20261006T000000Z", supersedes=pacb.run_id)  # a template copied with the field left in
     active, aside = bd.active_runs([pacb, airo_run])
-    assert active[("TICKER:PACB", "S2601")] is pacb and active[("TICKER:AIRO", "S2601")] is airo_run
-    assert "SUPERSEDES_OTHER" in codes(airo_run) and aside == []
+    assert active[("TICKER:PACB", "S2601")].run_id == pacb.run_id
+    assert "SUPERSEDES_OTHER" in codes(active[("TICKER:AIRO", "S2601")]) and aside == []
 
 
 def test_self_supersede_and_cycles_are_flagged_and_latest_wins() -> None:
     lone = run("AIRO", "20261006T000000Z")
     lone.supersedes = lone.run_id
     active, _ = bd.active_runs([lone])
-    assert active[("TICKER:AIRO", "S2601")] is lone and "SUPERSEDES_CYCLE" in codes(lone)
+    assert active[("TICKER:AIRO", "S2601")].run_id == lone.run_id and "SUPERSEDES_CYCLE" in codes(active[("TICKER:AIRO", "S2601")])
 
     a, b = run("PACB", "20261005T001336Z"), run("PACB", "20261005T031416Z")
     a.supersedes, b.supersedes = b.run_id, a.run_id
     active, aside = bd.active_runs([a, b])
-    assert active[("TICKER:PACB", "S2601")] is b and aside == [a]  # the cycle is ignored: latest wins
-    assert "SUPERSEDES_CYCLE" in codes(a) and "SUPERSEDES_CYCLE" in codes(b)
+    winner = active[("TICKER:PACB", "S2601")]
+    assert winner.run_id == b.run_id and [r.run_id for r in aside] == [a.run_id]  # the cycle is ignored: latest wins
+    assert "SUPERSEDES_CYCLE" in codes(aside[0]) and "SUPERSEDES_CYCLE" in codes(winner)
 
 
 def test_naming_an_unknown_run_is_a_warning() -> None:
     report = run("AIRO", "20261006T000000Z", supersedes="20260101T000000Z_AIRO_S2601")
     active, _ = bd.active_runs([report])
-    assert active[("TICKER:AIRO", "S2601")] is report and "SUPERSEDES_UNKNOWN" in codes(report)
+    assert active[("TICKER:AIRO", "S2601")].run_id == report.run_id
+    assert "SUPERSEDES_UNKNOWN" in codes(active[("TICKER:AIRO", "S2601")])
 
 
 # --------------------------------------------------------------------------- finding 4
@@ -172,11 +174,10 @@ def test_two_different_files_with_one_run_id_are_a_conflict() -> None:
     data["scores"]["gem_score_0_100"] = 70
     corrected = read(data, "BOT_DATA_AIRO_S2601_v1.4.2_20261005T000000Z.json")
     for order in ([first, corrected], [corrected, first]):
-        for r in order:
-            r.issues = [i for i in r.issues if i.code != "RUN_ID_CONFLICT"]
         active, aside = bd.active_runs(order)
-        assert active == {} and set(map(id, aside)) == {id(first), id(corrected)}
-        assert all("RUN_ID_CONFLICT" in codes(r) and not r.ok for r in order)
+        assert active == {} and {r.file_name for r in aside} == {first.file_name, corrected.file_name}
+        assert all("RUN_ID_CONFLICT" in codes(r) and not r.ok for r in aside)
+        assert first.ok and corrected.ok  # the reports given are unchanged (S06-P01 review, finding 11)
 
 
 def test_identical_copies_are_still_only_duplicates() -> None:
@@ -184,4 +185,5 @@ def test_identical_copies_are_still_only_duplicates() -> None:
     twin = copy.copy(first)
     twin.issues = []
     active, aside = bd.active_runs([first, twin])
-    assert active[("TICKER:AIRO", "S2601")] is first and aside == [twin] and "DUPLICATE" in codes(twin)
+    assert active[("TICKER:AIRO", "S2601")].file_name == first.file_name
+    assert len(aside) == 1 and "DUPLICATE" in codes(aside[0])

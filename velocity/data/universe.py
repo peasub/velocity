@@ -59,6 +59,17 @@ def _words(name: str) -> frozenset[str]:
     return frozenset(w for w in _tokens(name) if w not in _NOISE and len(w) > 1)
 
 
+def name_key(name: str) -> str:
+    """A company name as a key: the same words as ``_words``, in order and once each ("Telix Pharmaceuticals
+    Limited" -> "TELIX PHARMACEUTICALS"); "" when no word is left. Research runs without an ISIN carry it in their
+    company key, so two companies on one ticker stay apart (Juno's S06-P01 review, finding 7)."""
+    words: list[str] = []
+    for w in _tokens(name):
+        if w not in _NOISE and len(w) > 1 and w not in words:
+            words.append(w)
+    return " ".join(words)
+
+
 IBKR_NAME_CUTOFF = 28  # IBKR cuts long names at 28 characters (PROVEN: Juno's S05-P12 review, 5,068 broad-universe names)
 
 

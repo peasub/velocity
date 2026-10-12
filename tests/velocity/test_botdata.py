@@ -59,10 +59,11 @@ def codes(report: bd.Report) -> set[str]:
     return {issue.code for issue in report.issues}
 
 
-def test_the_operators_template_reads_as_a_provisional_draft() -> None:
+def test_the_operators_template_is_refused_for_its_placeholder_run_id() -> None:
+    """Juno's S06-P01 review, finding 10: every copy of the template that keeps its run_id would share one."""
     report = bd.read_file(TEMPLATE)
-    assert report.ok, report.issues
-    assert codes(report) == {"ENGINE_VERSION", "PROVISIONAL", "UNKNOWN_NAME"}
+    assert not report.ok and [i.code for i in report.issues if i.error] == ["PLACEHOLDER"]
+    assert codes(report) == {"PLACEHOLDER", "ENGINE_VERSION", "PROVISIONAL", "UNKNOWN_NAME"}
     assert report.provisional and report.engine_key is None
     assert report.sha256 == bd.read(TEMPLATE.read_bytes(), TEMPLATE.name).sha256
 
@@ -149,7 +150,7 @@ def run(ticker: str, stamp: str, supersedes: str | None = None) -> bd.Report:
     data["run"].update(run_id=run_id, supersedes_run_id=supersedes,
                        generated_at_utc=f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}T{stamp[9:11]}:{stamp[11:13]}:{stamp[13:15]}Z",
                        source_cutoff_utc=None)
-    data["instrument"].update(ticker=ticker, isin=None)  # no ISIN: matched by ticker (the weaker key)
+    data["instrument"].update(ticker=ticker, isin=None, company_name=None)  # no ISIN or name: the weakest key
     return read(data, f"BOT_DATA_{ticker}_S2601_v1.4.2_{stamp}.json")
 
 
@@ -163,10 +164,11 @@ def test_the_active_run_is_the_superseding_or_latest_one() -> None:
     copy_of_first.issues = []
     broken = bd.read(b"[]", "BOT_DATA_UMAC_S2601_v1.4.2_20260929T010105Z.json")
     active, aside = bd.active_runs([first, rerun, atlx_new, atlx_old, copy_of_first, broken])
-    assert active[("TICKER:PACB", "S2601")] is rerun
-    assert active[("TICKER:ATLX", "S2601")] is atlx_new
+    assert active[("TICKER:PACB", "S2601")].run_id == rerun.run_id
+    assert active[("TICKER:ATLX", "S2601")].run_id == atlx_new.run_id
     assert {r.run_id for r in aside if "SUPERSEDED" in codes(r)} == {first.run_id, atlx_old.run_id}
-    assert "DUPLICATE" in codes(copy_of_first) and broken in aside
+    assert [r.file_name for r in aside if "DUPLICATE" in codes(r)] == [copy_of_first.file_name]
+    assert broken.file_name in {r.file_name for r in aside}
 
 
 def test_stale_reports_do_not_support_a_new_entry() -> None:
@@ -204,10 +206,10 @@ def test_a_shared_ticker_never_lets_one_company_replace_another() -> None:
 @pytest.mark.parametrize("given, key", [
     ("US0094221068", "US0094221068"),
     ("  us0094221068 ", "US0094221068"),  # padded or lower case is the same company
-    ("N/A", "TICKER:AIRO"),  # a placeholder is not a company key
-    ("US0094221069", "TICKER:AIRO"),  # wrong check digit
-    ("", "TICKER:AIRO"),
-    (None, "TICKER:AIRO"),
+    ("N/A", "TICKER:AIRO:AIRO"),  # a placeholder is not a company key
+    ("US0094221069", "TICKER:AIRO:AIRO"),  # wrong check digit
+    ("", "TICKER:AIRO:AIRO"),
+    (None, "TICKER:AIRO:AIRO"),
 ])
 def test_company_key_uses_only_a_valid_normalized_isin(given: object, key: str) -> None:
     """Juno's S05-P09 review, N6: the raw ISIN string was the key, so "N/A" joined every company that used it."""

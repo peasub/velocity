@@ -187,21 +187,33 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
 - **Decision:**
   - Velocity's research contract is the operator's `stockbro.botdata.v1` (BOT DATA folder). The draft `09a_…` schema is retired.
   - `velocity/research/botdata.py` reads both file-name patterns and identifies a run by its content.
-  - **Rejected (errors):** the wrong schema, missing identity or clocks, a missing "reference only" flag, an evidence cutoff after generation (look-ahead), out-of-range scores, and a wrongly typed section or field (`MALFORMED`, for example `scores` as a list or `analysis_status` as a list; Juno's S06-P01 review, finding 1). `read()` never raises: one bad file is rejected on its own and stops neither the archive nor the research feed.
-  - **Kept with a warning:** a provisional status, an unknown engine version, forecast probabilities that do not sum to 100, a file name that disagrees with the content, and an ISIN that is not valid (`BAD_ISIN`; the run is then matched by ticker, S05-P10).
-  - Scores are stored out of 10, with the raw value and scale (D14).
+  - **Rejected (errors):**
+    - the wrong schema; missing identity or clocks (a blank `run_id`, framework or ticker counts as missing); a missing "reference only" flag;
+    - an evidence cutoff after generation (look-ahead), and a report generated more than 5 minutes after Velocity first had the file (`BAD_TIME`, a clock error; S06-P07, finding 5);
+    - out-of-range scores, and scores written as text (`SCORE_TEXT`: "62.85" in quotes; finding 8);
+    - the template's placeholder `run_id` (`PLACEHOLDER`; finding 10);
+    - a wrongly typed section or field, and an object with a key given twice (`MALFORMED`; findings 1 and 11).
+    - `read()` never raises: one bad file is rejected on its own and stops neither the archive nor the research feed. A UTF-8 byte-order mark is allowed.
+  - **Kept with a warning:**
+    - a provisional status; forecast probabilities that do not sum to 100;
+    - an unknown engine version, or an engine whose framework is not the run's (`ENGINE_VERSION`: no engine key, so its scores compare with no other run);
+    - a file name or `run_id` whose ticker, framework, version or time (more than 5 minutes) disagrees with the content (`NAME_MISMATCH`, `RUN_ID_MISMATCH`), and a `run_id` of another shape (`RUN_ID_FORMAT`). Real runs use `<time>_<TICKER>_<FRAMEWORK>`, some with `_v<version>`;
+    - a score key on a scale other than 10 or 100, which is not read (`UNKNOWN_SCALE`), and a factor named twice (`SCORE_DUPLICATE`, both kept);
+    - a target or support/resistance price that is not a number above zero, which is dropped (`BAD_LEVEL`; finding 9);
+    - an ISIN that is not valid: wrong check digit or an unknown country prefix (`BAD_ISIN`; the run is then matched by ticker, S05-P10). The prefixes are ISO 3166 plus XS, EU, XA to XD, and AN (still on Schlumberger's ISIN).
+  - Scores are stored out of 10, with the raw value and scale (D14). Ticker and framework are trimmed and upper-cased; `run_id` is trimmed (finding 10).
   - **Engine key:** the framework and the first version in the engine string's leading part. Older files say "S2601 Math & Validation Core v1.2 + …", which gives "S2601 v1.2" (INFERRED: the leading layer's version marks the release). Scores are compared only within one key.
   - Entry and stop levels are parsed from the plan's text, keeping the original wording. A level whose text names more than one price is marked uncertain and needs the Orchestrator's own check. Parsing fails closed (finding 2): "$1,234.50" is 1234.50; "a - b" is a range only when b is a price too (not "3 weeks" or "10%"); a text naming a currency other than the US dollar (`C$`, `A$`, `€`, `£`, `CAD` …) gives no price; a report whose `instrument.currency` is not USD gives only uncertain levels.
   - **Security resolution uses the ISIN only** (checksum-valid, else the ticker plus company name, ADR-009). The `cusip` field is passed through as given; it is not validated and not used (Juno's S06-P01 review, finding 6).
-  - **The active run per company and framework** (company = the valid ISIN, else `TICKER:<ticker>`):
+  - **The active run per company and framework** (company = the valid ISIN, else `TICKER:<ticker>:<company name words>`, so two companies' ISIN-less runs on one ticker never replace each other; finding 7). `active_runs` works on copies and leaves its input unchanged (finding 11):
     1. a run named in another run's `supersedes_run_id` is set aside, but only when both runs are the same company and framework. A link to another company or framework (`SUPERSEDES_OTHER`), to an unknown run (`SUPERSEDES_UNKNOWN`), to itself or around a cycle (`SUPERSEDES_CYCLE`) is ignored with a warning (finding 3);
-    2. otherwise the latest `generated_at_utc` wins;
+    2. otherwise the latest `generated_at_utc` wins; two runs generated at the same moment get a `TIE` warning and the larger `run_id` wins;
     3. an identical copy of an already-seen `run_id` is a duplicate; two different files with one `run_id` are a `RUN_ID_CONFLICT` error and both are set aside until the operator resolves it (finding 4).
-- **Knob (ADR-002):** a report older than 14 days does not support a new entry (`STALE_DAYS`). PROPOSED; to be tested in S08.
+- **Knobs (ADR-002):** a report older than 14 days does not support a new entry (`STALE_DAYS`), PROPOSED, to be tested in S08; 5 minutes of clock slack between a report's time, its file name and its arrival (`CLOCK_TOLERANCE_MINUTES`), PROPOSED (the 16 real runs reached Drive 0 to 80 minutes after generation).
 - **Evidence:**
   - the operator's template from Drive, kept byte for byte as a test fixture;
   - a test report filled with the real AIRO run's values (2026-10-08).
-  - all 16 real files, mirrored to disk in S06-P03, pass the contract (`docs/research/botdata/VALIDATION_2026-10-12.md`, 16 of 16; 11 active runs).
+  - all 16 real files, mirrored to disk in S06-P03, pass the contract (`docs/research/botdata/VALIDATION_2026-10-12.md`, 16 of 16; 11 active runs), unchanged after the S06-P07 checks.
 - **Rollback:** a single module; the raw files are kept unchanged.
 
 ## ADR-011 · SEC EDGAR through its own JSON APIs (S05-P07) · ACCEPTED (team decision; the operator allowed the SEC contact on S05-P06, 2026-10-12: "yes you have full permission")

@@ -2436,30 +2436,30 @@
         {
           "id": "S06-P07",
           "title": "Research contract follow-ups from Juno's S06-P01 review",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "Close findings 5 and 7-11 of docs/reviews/S06-P01_REVIEW_2026-10-12.md before research levels feed the Orchestrator (S11-P03).",
           "tasks": [
             {
               "t": "F5: engine framework, file-name version/framework/time checked against the content; future generated times refused",
-              "done": false
+              "done": true
             },
             {
               "t": "F7: ISIN-less runs of two companies on one ticker do not replace each other",
-              "done": false
+              "done": true
             },
             {
               "t": "F8/F9: score type checks (no text numbers), zero/negative and string price levels refused (BAD_LEVEL)",
-              "done": false
+              "done": true
             },
             {
               "t": "F10: ticker and run_id normalised and type-checked; the template placeholder run_id refused",
-              "done": false
+              "done": true
             },
             {
               "t": "F11 rest: UTF-8 BOM, duplicate JSON keys, a TIE warning, active_runs leaves its input unchanged, ISIN country code; RUN_ID_CONFLICT files show in the provider's rejected list",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -2472,6 +2472,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "New package from Juno's S06-P01 review. Needed before S11-P03 uses research levels."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Closed Juno's findings 5 and 7-11 on the research reports: a report's file name and id are checked against what it says inside; a report dated after Velocity received it is refused; two companies sharing a ticker (Telix and Talanx) no longer replace each other; scores must be real numbers; zero or negative prices are dropped with a warning; the blank template's id is refused. 54 new tests. All 16 real reports still pass (11 in use). Juno checks next."
             }
           ]
         }
@@ -4830,6 +4837,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Rowan fixed Juno's 3 must-fix order-safety holes: a stale stop change is now refused, share counts Velocity can't explain are never sold, and a stop is never put back above the market after a split. Back to Juno for a second look."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Rowan finished the research-report fixes from Juno's review: report names, ids and dates are now cross-checked, and two companies with the same ticker can't overwrite each other's research. All 16 of your real reports still pass. The 20-year stock history keeps loading in the background."
     }
   ],
   "inbox_replies": [
@@ -5740,6 +5752,18 @@
         "by": "kai",
         "item": "S08-P08",
         "did": "Broad universe complete: 5,493 US stocks; 20-year history loading."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "rowan",
+        "item": "S06-P07",
+        "did": "Closed S06-P01 review findings 5, 7-11 (name/run_id/engine vs content, clock errors refused, company name in ISIN-less keys, strict score types, BAD_LEVEL, placeholder run_id, BOM, duplicate keys, TIE, copy-on-write active_runs, ISIN prefixes, conflicts in provider.rejected); 54 tests; 16/16 real runs still pass; to REVIEW."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S06-P07",
+        "did": "Definition of Done checked: tests 611 + resources 291 pass; knob registered (10 of 25); ADR-010 and DATA_CONTRACTS updated; validation report regenerated; claim released. Juno reviews next."
       }
     ]
   }
