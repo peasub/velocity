@@ -95,6 +95,7 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
   - **Rejected (errors):** the wrong schema, missing identity or clocks, a missing "reference only" flag, an evidence cutoff after generation (look-ahead), and out-of-range scores.
   - **Kept with a warning:** a provisional status, an unknown engine version, forecast probabilities that do not sum to 100, and a file name that disagrees with the content.
   - Scores are stored out of 10, with the raw value and scale (D14).
+  - **Engine key:** the framework and the first version in the engine string's leading part. Older files say "S2601 Math & Validation Core v1.2 + …", which gives "S2601 v1.2" (INFERRED: the leading layer's version marks the release). Scores are compared only within one key.
   - Entry and stop levels are parsed from the plan's text, keeping the original wording. A level whose text names more than one price is marked uncertain and needs the Orchestrator's own check.
   - **The active run per ticker and framework:**
     1. a run named in another run's `supersedes_run_id` is set aside;

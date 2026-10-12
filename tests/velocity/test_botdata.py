@@ -180,3 +180,11 @@ def test_a_report_resolves_to_its_us_listing_by_isin() -> None:
     identity = read(airo()).identity
     found = resolve(identity["symbol"], [listing], isin=identity["isin"], name=identity["name"])
     assert found.tradable and found.listing == listing and "ISIN" in found.reason
+
+
+def test_engine_keys_from_the_older_wordings() -> None:
+    assert bd.engine_key("S2601 v1.4.2 | Repeatability v1.4.1") == "S2601 v1.4.2"
+    assert bd.engine_key("S2601 Evidence & Retained-Economics Core v1.1 + Gem Purity v2.0") == "S2601 v1.1"
+    assert bd.engine_key("S2601 Math & Validation Core v1.2 + Evidence & Retained-Economics Core v1.1") == "S2601 v1.2"
+    assert bd.engine_key("S2601 Independent Absolute Evidence Scoring v1.4; inherits Math & Validation v1.2") == "S2601 v1.4"
+    assert bd.engine_key("Gem Purity v2.0") is None and bd.engine_key(None) is None

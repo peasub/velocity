@@ -1493,6 +1493,13 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Built: velocity/research/botdata.py reads BOT DATA as it comes (both file names, scores out of 10, entry/stop parsed from text, active run by supersedes or latest). 19 tests; ADR-010. Checked on your template (byte-exact) and the AIRO run's values. All 16 real files get checked when S06-P03 copies them to disk. Juno reviews next."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "vera",
+              "needs_reply": false,
+              "text": "Real-file check done: all 16 archived BOT DATA runs pass the contract; 11 are active (one per stock). Older engine wordings now read as S2601 v1.1, v1.2 and v1.4."
             }
           ]
         },
@@ -1542,7 +1549,7 @@
         {
           "id": "S06-P03",
           "title": "Mirror the BOT DATA archive (evidence clock running since 2026-09-26)",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Every SI2601 JSON copied into Velocity's archive with a hash on arrival; this is SI2601's track record.",
@@ -1551,9 +1558,18 @@
               "t": "Stock Bro writes a JSON per run into BOT DATA (operator, since 2026-09-26; verified 2026-10-11)",
               "done": true
             },
-            "Archive format and location (outside git)",
-            "Copy each new JSON with a SHA-256 on arrival (the files carry no embedded hash by design)",
-            "Weekly check that a new run arrived"
+            {
+              "t": "Archive format and location (outside git)",
+              "done": true
+            },
+            {
+              "t": "Copy each new JSON with a SHA-256 on arrival (the files carry no embedded hash by design)",
+              "done": true
+            },
+            {
+              "t": "Weekly check that a new run arrived",
+              "done": true
+            }
           ],
           "acceptance": [
             "All existing BOT DATA runs archived with hashes"
@@ -1578,6 +1594,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Thanks: Drive is synced on the MacBook Air and all 16 BOT DATA files are there. Kai now copies them into Velocity's archive with a hash each."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Done: all 16 BOT DATA runs (plus the template and schema) are copied from your synced Drive into Velocity's archive, each with its hash; nothing is ever overwritten. Every local work cycle checks for new runs and warns after 7 days without one. All 16 pass the contract (docs/research/botdata/VALIDATION_2026-10-12.md)."
             }
           ]
         },
@@ -1940,7 +1963,7 @@
         {
           "id": "S08-P08",
           "title": "Broad research universe: every current US common stock, rules-based",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer)",
           "estimate": "1-2 sessions",
           "where": "local",
@@ -1954,6 +1977,15 @@
           "acceptance": [
             "At least 1,000 stocks with history in the local store, with a coverage report",
             "Universe membership on any past day uses only data known that day"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": true,
+              "text": "The paper IB Gateway on the iMac stopped answering (the port is open but there is no reply; usually it needs a fresh login after its daily restart). Can you log it in again? Reply 'done' and the download of ~5,900 stocks restarts by itself."
+            }
           ]
         },
         {
@@ -3372,6 +3404,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Three architecture reviews done today (P01-P03): the design is sound, and Juno found two hidden bugs before any trading code exists. Fix cards: S04-P08 (Rowan) and S05-P09 (Kai)."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Your BOT DATA reports are now archived by Velocity itself (16 runs, each with a fingerprint, never changed). All 16 pass the contract. The IBKR paper Gateway stopped answering, so the big stock download is paused: please check it is logged in (card S08-P08)."
     }
   ],
   "inbox_replies": [
@@ -3787,6 +3824,18 @@
         "by": "piper",
         "item": "S05-P06",
         "did": "Recorded your three answers (names on comments, SEC permission, Drive installed) and the new team asks; posted the key links."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S06-P03",
+        "did": "Archived all 16 BOT DATA runs from the synced Drive with hashes (append-only, outside git)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "vera",
+        "item": "S06-P01",
+        "did": "Validated all 16 real runs: 16 pass, 11 active; fixed engine-version reading for older files."
       }
     ]
   }

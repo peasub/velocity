@@ -32,7 +32,7 @@ _OLD_NAME = re.compile(r"^(?P<ticker>[A-Z0-9.]+)_(?P<framework>[A-Z]+\d{4})_BOTD
                        r"(?P<stamp>\d{4}-\d{2}-\d{2}T\d{6}Z)\.json$")
 _NEW_NAME = re.compile(r"^BOT_DATA_(?P<ticker>[A-Z0-9.]+)_(?P<framework>[A-Z]+\d{4})_v(?P<version>[\d.]+)_"
                        r"(?P<stamp>\d{8}T\d{6}Z)\.json$")
-_ENGINE = re.compile(r"^(?P<framework>[A-Z]+\d{4})\s+v(?P<version>\d+(?:\.\d+)*)")
+_ENGINE = re.compile(r"^(?P<framework>[A-Z]+\d{4})\b.*?\bv(?P<version>\d+(?:\.\d+)*)")
 _RANGE = re.compile(r"\$\s?(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*\$?\s?(\d+(?:\.\d+)?)")
 _PRICE = re.compile(r"\$\s?(\d+(?:\.\d+)?)")
 
@@ -143,10 +143,12 @@ def parse_time(value: Any) -> dt.datetime | None:
 
 
 def engine_key(engine_version: Any) -> str | None:
-    """The framework and version that scores are compared within: "S2601 v1.4.2 | Math v1.2" -> "S2601 v1.4.2"."""
+    """The framework and version that scores are compared within, from the leading part of the engine string:
+    "S2601 v1.4.2 | Math v1.2" -> "S2601 v1.4.2"; "S2601 Math & Validation Core v1.2 + Gem Purity v2.0" ->
+    "S2601 v1.2" (the leading layer's version, INFERRED as the release; ADR-010)."""
     if not isinstance(engine_version, str):
         return None
-    match = _ENGINE.match(engine_version.split("|")[0].strip())
+    match = _ENGINE.match(re.split(r"[|+;]", engine_version)[0].strip())
     return f"{match['framework']} v{match['version']}" if match else None
 
 

@@ -29,6 +29,7 @@ At most **2 agents at once** (AGENTS.md: usage limits).
 
 - **Every hour**, the cloud routine starts a cycle led by Nova. If the previous cloud cycle is still working (a fresh claim), the new one stops at once. A cycle that died stops blocking after 2 hours.
 - **Local sessions** run the same cycle for work that needs the laptop, the iMac or IBKR paper (`"where": "local"`), then take any other ready package.
+- **Every local cycle** also runs `scripts/mirror_botdata.py`, which copies any new BOT DATA run from the synced Drive folder into Velocity's archive with its hash. It warns when no run has arrived for 7 days.
 - **The queue** (`scripts/team_queue.py`):
   - `status` lists who is working on what, what is ready, and whether the daily loop is due;
   - `next` gives the next ready package;

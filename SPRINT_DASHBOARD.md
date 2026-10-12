@@ -5,15 +5,16 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Your BOT DATA reports are now archived by Velocity itself (16 runs, each with a fingerprint, never changed). All 16 pass the contract. The IBKR paper Gateway stopped answering, so the big stock download is paused: please check it is logged in (card S08-P08).
 - **2026-10-12:** Three architecture reviews done today (P01-P03): the design is sound, and Juno found two hidden bugs before any trading code exists. Fix cards: S04-P08 (Rowan) and S05-P09 (Kai).
 - **2026-10-12:** Data design checked by Juno: sound overall, and it caught a hidden bug (stock splits would be counted twice). It is not in use yet; Kai fixes it in new card S05-P09.
-- **2026-10-12:** Architecture checked by Juno: sound, nothing blocks. Before the order code is built (S13), the design must spell out the modes and a last check before every order; that work is new card S04-P08.
 
 ## Waiting on you
 
 Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
 
 - S05-P06 · More free data sources, plugins and skills (asked 2026-10-12)
+- S08-P08 · Broad research universe: every current US common stock, rules-based (asked 2026-10-12)
 
 ## Dream Team
 
@@ -24,8 +25,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-12 · S05-P06: Scored 10 free data sources and 10 tools; tested SEC, VIX, FINRA, Ken French, Nasdaq files and IBKR free news on paper. |
 | 📊 Quinn | Quant | 2026-10-12 · S08-P02: Pre-registered VH-01 to VH-04 (trend, exits, entry level, market filter) with pass and kill bars, before any data. |
 | 📐 Rowan | Architect | 2026-10-12 · S09-P05: Turned SI2601 report fields into point-in-time features with explicit missing states. |
-| 🔧 Kai | Senior developer | 2026-10-12 · S09-P03: Built relative strength vs SPY and sector ETFs, with an IBKR-based sector map for the SI2601 names. |
-| 🧪 Vera | Tester | 2026-10-12 · S09-P06: Built the feature registry and the generic leakage test; every registered feature is now tested for look-ahead in CI. |
+| 🔧 Kai | Senior developer | 2026-10-12 · S06-P03: Archived all 16 BOT DATA runs from the synced Drive with hashes (append-only, outside git). |
+| 🧪 Vera | Tester | 2026-10-12 · S06-P01: Validated all 16 real runs: 16 pass, 11 active; fixed engine-version reading for older files. |
 | ✅ Juno | Reviewer | 2026-10-12 · S04-P03: Reviewed interfaces: pass with fixes; reproduced a time-zone look-ahead leak; 4 doc fixes; findings routed to S04-P08 and S05-P09. |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P06: Recorded your three answers (names on comments, SEC permission, Drive installed) and the new team asks; posted the key links. |
 | 📦 Finch | Code curator | no activity yet |
@@ -61,7 +62,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
 | S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 3/9 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 6/9 done |
-| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 0/6 done |
+| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 1/6 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 1/8 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
