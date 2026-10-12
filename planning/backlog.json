@@ -1745,7 +1745,8 @@
           ],
           "acceptance": [
             "Baselines measured net of costs"
-          ]
+          ],
+          "where": "local"
         },
         {
           "id": "S08-P02",
