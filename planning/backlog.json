@@ -2587,7 +2587,7 @@
         {
           "id": "S06-P08",
           "title": "Check the reports' company numbers against SEC filings",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Ellis (financial analyst)",
           "estimate": "1 session",
           "where": "local",
@@ -2595,15 +2595,15 @@
           "tasks": [
             {
               "t": "For each active run with SEC data: the report's cash, debt, shares and revenue against the latest filing public before the report was generated (point in time)",
-              "done": false
+              "done": true
             },
             {
               "t": "Financing and dilution flags from filings (ATM shelf, convertibles, warrants, going concern) that the report does or does not mention",
-              "done": false
+              "done": true
             },
             {
               "t": "Research note with sources and evidence labels; fundamental feature ideas go to Quinn as hypotheses",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -2617,6 +2617,13 @@
               "by": "ari",
               "needs_reply": false,
               "text": "First job for Ellis, our new financial analyst (local: it needs the SEC data and the report archive on this Mac)."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "ellis",
+              "needs_reply": false,
+              "text": "Checked all 11 reports against SEC filings (docs/research/REPORT_NUMBERS_CHECK_2026-10-12.md). Where both describe the same date they agree within 1%. Four differences are explained in the reports themselves (a tender offer, an acquisition payment, a newer proxy count, investments counted as cash). METX and RKV don't file with the SEC. CODX's report prints one dollar amount with a long float error. Juno checks next."
             }
           ]
         }
@@ -5075,6 +5082,11 @@
       "date": "2026-10-12",
       "by": "kai",
       "text": "The 20-year price download had stopped: one stock's adjusted old prices were impossibly large ($62 trillion, after many reverse splits). Those bars are now skipped and counted, and the download is running again."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Ellis, the new financial analyst, checked your 11 research reports against official SEC filings: the numbers agree, and the four gaps are all explained in the reports (newer events such as a buyback tender and an acquisition). One small formatting bug: CODX's report prints a dollar amount as a very long number."
     }
   ],
   "inbox_replies": [
@@ -6112,6 +6124,18 @@
         "by": "atlas",
         "item": "S00-P12",
         "did": "Moved S00-P12's review to the cloud (independent of the session that built it); local cycles take S06-P08 and S12-P08."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "ellis",
+        "item": "S06-P08",
+        "did": "First job: 11 active runs vs SEC filings, point in time (velocity/research/report_check.py, scripts/check_report_numbers.py, 6 tests). Same-date figures agree within 1%; 4 flags all explained in the reports' own text; 2 non-SEC filers; financing filings per company; 2 hypotheses proposed to Quinn."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S06-P08",
+        "did": "Definition of Done checked: tests pass, note with evidence labels and sources, claim released; Juno reviews next (cloud)."
       }
     ],
     "last_weekly": "2026-W42"

@@ -5,14 +5,14 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Ellis, the new financial analyst, checked your 11 research reports against official SEC filings: the numbers agree, and the four gaps are all explained in the reports (newer events such as a buyback tender and an acquisition). One small formatting bug: CODX's report prints a dollar amount as a very long number.
 - **2026-10-12:** The 20-year price download had stopped: one stock's adjusted old prices were impossibly large ($62 trillion, after many reverse splits). Those bars are now skipped and counted, and the download is running again.
 - **2026-10-12:** Hello from Orion, the new CEO. The team is now 15 members in 7 departments, as on your 'Pouria Notes' card. Every day Ari checks that nobody is idle; every week I run a review (this week: clear the reviews, finish the stock history for the edge tests, then the trading rules). Minutes are in docs/team/.
-- **2026-10-12:** Your answers are in: no separate 'go' for the $300 test (the safety checks and the $300 cap still apply), and the dashboard is done. Your Agent Resources idea is now S00-P12 and starts now. The cloud team was paused by the usage limit from 21:40 to 23:00 UTC; it is running again.
 
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 57 of 90 planned packages
-- **Activity** (finished steps in team.log): Nova 24 · Atlas 16 · Sage 3 · Quinn 5 · Rowan 14 · Kai 34 · Vera 14 · Juno 20 · Piper 5 · Finch 0 · Orion 1 · Iris 1 · Ari 2 · Ellis 0 · Remy 0
+- **Activity** (finished steps in team.log): Nova 25 · Atlas 16 · Sage 3 · Quinn 5 · Rowan 14 · Kai 34 · Vera 14 · Juno 20 · Piper 5 · Finch 0 · Orion 1 · Iris 1 · Ari 2 · Ellis 1 · Remy 0
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -20,7 +20,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-12 · S00-P12: Definition of Done checked: role files and roster agree (new roster test), team_queue idle and weekly with tests, team card by department, TEAM.md and AGENTS.md updated, routine prompt gets the activation check and weekly review; to REVIEW for Juno. |
+| 🧭 Nova | Scrum master | 2026-10-12 · S06-P08: Definition of Done checked: tests pass, note with evidence labels and sources, claim released; Juno reviews next (cloud). |
 | 📅 Atlas | Project manager | 2026-10-12 · S00-P12: Moved S00-P12's review to the cloud (independent of the session that built it); local cycles take S06-P08 and S12-P08. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S05-P08: Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample). |
@@ -33,7 +33,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |
 | 📝 Iris | Secretary | 2026-10-12 · S00-P12: Minutes of the 2026-W42 weekly review: docs/team/WEEKLY_2026-W42.md (priorities, keep/change, training, 9 action items with owners). |
 | 🤝 Ari | Agent Resources | 2026-10-12 · S00-P12: First activation check: idle Finch (never active) and the 5 new members. Jobs: Finch S12-P08, Ellis S06-P08, Remy S11-P08 (packages from Atlas); Orion, Iris and Ari run the weekly review now. |
-| 💹 Ellis | Financial analyst | no activity yet |
+| 💹 Ellis | Financial analyst | 2026-10-12 · S06-P08: First job: 11 active runs vs SEC filings, point in time (velocity/research/report_check.py, scripts/check_report_numbers.py, 6 tests). Same-date figures agree within 1%; 4 flags all explained in the reports' own text; 2 non-SEC filers; financing filings per company; 2 hypotheses proposed to Quinn. |
 | 🎯 Remy | Senior trader | no activity yet |
 
 ## Current sprint: S00 Environment discovery & project setup
