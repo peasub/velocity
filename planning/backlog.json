@@ -351,14 +351,23 @@
         {
           "id": "S01-P01",
           "title": "Write docs/V1_FORENSIC_AUDIT.md",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "AI dev",
           "estimate": "1 session",
           "goal": "Turn the research pack into the formal audit the master prompt requires (§7).",
           "tasks": [
-            "Per component: purpose, inputs, outputs, assumptions, evidence, risks",
-            "Disposition table: KEEP / REWRITE / RESEARCH / REMOVE / ARCHIVE",
-            "Link each row to research pack evidence"
+            {
+              "t": "Per component: purpose, inputs, outputs, assumptions, evidence, risks",
+              "done": true
+            },
+            {
+              "t": "Disposition table: KEEP / REWRITE / RESEARCH / REMOVE / ARCHIVE",
+              "done": true
+            },
+            {
+              "t": "Link each row to research pack evidence",
+              "done": true
+            }
           ],
           "acceptance": [
             "Every major V1 component has a disposition with evidence"
@@ -367,14 +376,23 @@
         {
           "id": "S01-P02",
           "title": "Write docs/V1_LESSONS_LEARNED.md",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "AI dev",
           "estimate": "1 session",
           "goal": "The 11 lesson categories (master prompt §8), each tied to evidence.",
           "tasks": [
-            "Alpha, feature, strategy, risk, portfolio lessons",
-            "Execution, data, monitoring, infrastructure, operational, engineering lessons",
-            "Each lesson names the Velocity rule it creates"
+            {
+              "t": "Alpha, feature, strategy, risk, portfolio lessons",
+              "done": true
+            },
+            {
+              "t": "Execution, data, monitoring, infrastructure, operational, engineering lessons",
+              "done": true
+            },
+            {
+              "t": "Each lesson names the Velocity rule it creates",
+              "done": true
+            }
           ],
           "acceptance": [
             "11 categories covered, each lesson cited"
@@ -383,7 +401,7 @@
         {
           "id": "S01-P03",
           "title": "Re-derive V1 performance through the managed audit runner",
-          "status": "NOT STARTED",
+          "status": "DEFERRED",
           "owner": "AI dev",
           "estimate": "1 session",
           "goal": "Replace the descriptive numbers with a formal, read-only re-derivation.",
@@ -394,18 +412,31 @@
           ],
           "acceptance": [
             "Numbers reconcile or differences are explained"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "text": "Deferred: AGENTS.md forbids running V1 code. Research 04's figures (353 trades, gross -6.6 bps) stand."
+            }
           ]
         },
         {
           "id": "S01-P04",
           "title": "Crypto-assumption quarantine list and reuse list",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "AI dev",
           "estimate": "0.5 session",
           "goal": "Make sure nothing crypto-specific leaks into Velocity.",
           "tasks": [
-            "List crypto-only assumptions (24/7, margin, ETH fees, symbols)",
-            "Confirm resources/ modules are asset-independent"
+            {
+              "t": "List crypto-only assumptions (24/7, margin, ETH fees, symbols)",
+              "done": true
+            },
+            {
+              "t": "Confirm resources/ modules are asset-independent",
+              "done": true
+            }
           ],
           "acceptance": [
             "Lists recorded in the forensic audit"
@@ -2409,6 +2440,10 @@
     {
       "date": "2026-10-12",
       "text": "Your OK recorded: requirements done (S03). Data schemas written (S04-P02, docs/DATA_CONTRACTS.md). Your dashboard idea started: first shell in the old bot's look (S04-P07). Nothing waiting on you."
+    },
+    {
+      "date": "2026-10-12",
+      "text": "S00 discovery and S01 (old-bot audit and lessons) done on the laptop; the cloud agent handles cloud-friendly sprints."
     }
   ],
   "inbox_replies": [
