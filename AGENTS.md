@@ -127,14 +127,25 @@
 - Reuse V1 code only through `resources/` (copied, decoupled, tested, provenance recorded).
 
 ## The Dream Team (`.claude/agents/`, `docs/TEAM.md`)
-Ten named agents, led by 🧭 Nova (`velocity-scrum-master`):
-- 📅 Atlas (`velocity-pm`), 🔎 Sage (`velocity-researcher`), 📊 Quinn (`velocity-thinker`) and 📐 Rowan (`velocity-designer`);
-- 🔧 Kai (`velocity-developer`) and 🧪 Vera (`velocity-tester`);
-- ✅ Juno (`velocity-reviewer`), 📋 Piper (`velocity-board-keeper`) and 📦 Finch (`velocity-extractor`).
+Fifteen named agents in departments (S00-P12; the operator's "Pouria Notes" card, 2026-10-12). 🧭 Nova (`velocity-scrum-master`) runs every cycle:
+- **Leadership:** 👔 Orion, CEO (`velocity-ceo`), and 📝 Iris, Secretary (`velocity-secretary`);
+- **Agent Resources:** 🤝 Ari (`velocity-agent-resources`);
+- **Program office:** 🧭 Nova, 📅 Atlas (`velocity-pm`) and 📋 Piper (`velocity-board-keeper`);
+- **Engineering:** 📐 Rowan (`velocity-designer`), 🔧 Kai (`velocity-developer`), 🧪 Vera (`velocity-tester`) and 📦 Finch (`velocity-extractor`);
+- **Research:** 🔎 Sage (`velocity-researcher`), 📊 Quinn (`velocity-thinker`) and 💹 Ellis (`velocity-financial-analyst`);
+- **Trading desk:** 🎯 Remy (`velocity-senior-trader`; reviews only, never orders);
+- **Quality:** ✅ Juno (`velocity-reviewer`).
 
 How they work:
 - The cloud routine starts a cycle every hour. Every session, cloud or local, takes work through `scripts/team_queue.py` (`next`, then `claim --push`), so two cycles never build the same package.
-- The first cycle of each day runs the daily loop: stand-up, a blocker meeting led by Nova (`team_queue.py blockers`), skills update, Atlas's board check, Atlas assigns.
+- The first cycle of each day runs the daily loop:
+  - stand-up;
+  - a blocker meeting led by Nova (`team_queue.py blockers`);
+  - Ari's activation check (`team_queue.py idle`: every idle member gets a job);
+  - skills update;
+  - Atlas's board check, and Atlas assigns;
+  - Iris's minutes.
+- The first cycle of each week runs the weekly review (`team_queue.py weekly`): Orion's review, retro and top 3 priorities; Ari's training session; Iris's minutes in `docs/team/`.
 - Every note an agent writes is signed `"by": "<id>"` (it shows on Trello under that name), and every finished step adds a `team.log` line.
 - The team retires when every sprint is DONE.
 

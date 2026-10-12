@@ -8,22 +8,33 @@
 
 > "name the agnet team dream team and i want to see comments from them indivisually give them name … lete keep tracing thei acitviry and make sure they have aloop of task on daily bais … the update thier skills and take care of the sprints and projects"
 
-## Members (`.claude/agents/`; roster in `planning/backlog.json` → `team`)
+**Departments** (S00-P12, 2026-10-12). The operator's "Pouria Notes" card:
 
-| Member | Role | Agent | Does |
-|---|---|---|---|
-| 🧭 Nova | Scrum master | `velocity-scrum-master` | runs every cycle, keeps work going, enforces Done, escalates, retires the team |
-| 📅 Atlas | Project manager | `velocity-pm` | assigns packages, keeps the queue full, splits the next sprint, gates, risks, dates |
-| 🔎 Sage | Researcher | `velocity-researcher` | sourced facts (IBKR, data, tools, literature, SI2601) |
-| 📊 Quinn | Quant | `velocity-thinker` | hypotheses, pre-registration, statistics |
-| 📐 Rowan | Architect | `velocity-designer` | interfaces, contracts, ADRs |
-| 🔧 Kai | Senior developer | `velocity-developer` | builds the package with tests |
-| 🧪 Vera | Tester | `velocity-tester` | acceptance tests, edge cases, defects |
-| ✅ Juno | Reviewer | `velocity-reviewer` | independent checks; reviews packages in REVIEW; checks skills updates |
-| 📋 Piper | Board keeper | `velocity-board-keeper` | backlog, operator comments, notes, board sync |
-| 📦 Finch | Code curator | `velocity-extractor` | V1 code into `resources/`, when needed |
+> "Develop a Agent Resource department. seeting up the operational team CEO, HR (AR), Engineering team, Research Team, Financial Analys, Senior Trader, Schedule meetings, training and skils dowland sessions, Secretart reporting to CEO manageing the engine orchestrate"
 
-At most **2 agents at once** (AGENTS.md: usage limits).
+In the session the same day: "continue make sure all the agents are acitviated".
+
+## Members (`.claude/agents/`; roster in `planning/backlog.json` → `team`, with each member's department)
+
+| Department | Member | Role | Agent | Does |
+|---|---|---|---|---|
+| Leadership | 👔 Orion | CEO | `velocity-ceo` | weekly review and retro, the week's top 3 priorities, settles conflicts between departments; works inside the operator's decisions |
+| Leadership | 📝 Iris | Secretary (reports to Orion) | `velocity-secretary` | minutes, the meeting calendar, action items with owners, the CEO's weekly brief |
+| Agent Resources | 🤝 Ari | Agent Resources (HR) | `velocity-agent-resources` | daily activation check (no idle member), onboarding, weekly training session (skills download), workload balance |
+| Program office | 🧭 Nova | Scrum master | `velocity-scrum-master` | runs every cycle, keeps work going, enforces Done, escalates, retires the team |
+| Program office | 📅 Atlas | Project manager | `velocity-pm` | assigns packages, keeps the queue full, splits the next sprint, gates, risks, dates |
+| Program office | 📋 Piper | Board keeper | `velocity-board-keeper` | backlog, operator comments, notes, board sync |
+| Engineering | 📐 Rowan | Architect | `velocity-designer` | interfaces, contracts, ADRs |
+| Engineering | 🔧 Kai | Senior developer | `velocity-developer` | builds the package with tests |
+| Engineering | 🧪 Vera | Tester | `velocity-tester` | acceptance tests, edge cases, defects |
+| Engineering | 📦 Finch | Code curator | `velocity-extractor` | V1 code into `resources/`, when needed |
+| Research | 🔎 Sage | Researcher | `velocity-researcher` | sourced facts (IBKR, data, tools, literature, SI2601) |
+| Research | 📊 Quinn | Quant | `velocity-thinker` | hypotheses, pre-registration, statistics |
+| Research | 💹 Ellis | Financial analyst | `velocity-financial-analyst` | fundamentals from SEC filings and the reports, dilution and financing risk, report claims checked against filings |
+| Trading desk | 🎯 Remy | Senior trader | `velocity-senior-trader` | a trading-desk view of the playbook and execution rules; the daily trade review from paper on; never places an order |
+| Quality | ✅ Juno | Reviewer | `velocity-reviewer` | independent checks; reviews packages in REVIEW; checks skills updates |
+
+At most **2 agents at once** (AGENTS.md: usage limits). More members means more people to rotate work through, not more running at the same time.
 
 **Effort: max** (operator, 2026-10-12: "use max effort for now tell the agents to use max effort. push today"):
 - every agent file sets `effort: max`, and they all run on Opus 5.5;
@@ -48,7 +59,7 @@ At most **2 agents at once** (AGENTS.md: usage limits).
 ## One cycle
 
 1. Board: the operator's comments and ideas first.
-2. Daily loop, if due.
+2. Daily loop, if due; then the weekly review, if due.
 3. Pick and claim.
 4. Plan.
 5. Build.
@@ -64,14 +75,34 @@ At most **2 agents at once** (AGENTS.md: usage limits).
    - Anything blocked more than a day gets a quick 5 whys, to find the root cause instead of the symptom (lean).
    - WIP limit: one package per member at a time; finish before starting more.
    - Nova records the outcome as one `team.log` line (item `S00-P11`, or none).
-3. **Skills:**
+3. **Activation check (Ari; S00-P12):** run `team_queue.py idle`. It lists every member with no `team.log` line in 2 days and no claim, with the ready packages they own.
+   - Each idle member gets one job that day: a ready package they own, else a review or test task, else a training task tied to coming work. Atlas turns real work into a package.
+   - Never busywork: "no suitable work" is a valid answer, with what would unblock it.
+   - Ari logs each assignment as one `team.log` line.
+4. **Skills:**
    - each member who worked adds or sharpens at most 3 lessons in its own agent file (`## Lessons`), from evidence only;
    - Juno checks that nothing in AGENTS.md or a file's boundaries is weakened.
-4. **Board check (Atlas):** read the "Cards where the board and the backlog differ" section of `planning/BOARD_REPORT.md`.
+5. **Board check (Atlas):** read the "Cards where the board and the backlog differ" section of `planning/BOARD_REPORT.md`.
    - A card the operator moved is recorded in the backlog if it shows real progress; otherwise the next sync puts it back.
    - A package that is finished, or reopened, gets its backlog status fixed, so the next sync moves its card to the right list.
-5. **Assign:** Atlas refreshes the queue and the owners.
-6. `team_queue.py daily --done`; commit and push.
+6. **Assign:** Atlas refreshes the queue and the owners.
+7. **Minutes (Iris):** one `team.log` line with the decisions and action items, each with an owner.
+8. `team_queue.py daily --done`; commit and push.
+
+## Weekly review (the first cycle of each ISO week, after the daily loop; S00-P12)
+
+`team_queue.py weekly` exits 0 when this week's review is due.
+1. **Brief (Iris):** the PM report, blockers, idle members and what waits on the operator.
+2. **Sprint review and retro (Orion chairs):**
+   - what finished, what slipped and why;
+   - one thing to keep and one to change (lean);
+   - the week's **top 3 priorities**, each with an owner.
+3. **Training session (Ari): skills download.**
+   - Each member's skills row below is checked against the coming sprint.
+   - At most one new free tool or skill per member per week. Juno vets each one: licence, supply chain, nothing in the trading path, no paid data (D6).
+   - Lessons proven wrong are corrected.
+4. **Minutes (Iris):** `docs/team/WEEKLY_<YYYY-Www>.md`, one page; one short session note to the operator signed by orion.
+5. `team_queue.py weekly --done`; commit and push.
 
 **Project manager's report:** the top of the Dream Team card and the dashboard's Development progress page show sprints done, planned packages done, each member's finished steps (`team.log` lines), what is blocked and what waits on the operator (`pm_report` in `scripts/planning_rules.py`).
 
@@ -111,6 +142,11 @@ The operator asked for this on 2026-10-12: "donalod each indivisual team memebr 
 | ✅ Juno | built-in `code-review` and `security-review` |
 | 📋 Piper | `trello_sync.py`; `mirror_botdata.py` |
 | 📦 Finch | the `resources/` conventions |
+| 👔 Orion | `team_queue.py status`, `blockers`, `idle`, `weekly`; the PM report |
+| 📝 Iris | `team_queue.py` (calendar: `daily`, `weekly`); `docs/team/` minutes |
+| 🤝 Ari | `team_queue.py idle`; the roster; `.claude/agents/` and `.claude/skills/` |
+| 💹 Ellis | SEC EDGAR (`velocity/data/sources/sec.py`, `fundamentals.duckdb`); `catalyst-calendar`; web search |
+| 🎯 Remy | `catalyst-calendar`; `velocity-study`; the engine code; IBKR order-type docs (web) |
 
 **What was considered and left out:**
 - **The financial-services plugins' data connectors:** FactSet, S&P and LSEG are paid (D6).

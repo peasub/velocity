@@ -180,3 +180,50 @@ def test_owner_text_maps_to_team_members(plan: dict[str, Any]) -> None:
     assert ts.member_ids("Sage (researcher) + Operator", members) == ["sage"]
     assert ts.member_ids("Operator + AI dev", members) == []
     assert ts.member_ids("Rowan (architect) + Kai (senior developer)", members) == ["rowan", "kai"]
+
+
+# ---------------------------------------------------------------- S00-P12: Agent Resources' activation check, weekly review
+
+
+def test_idle_members_are_those_without_a_log_line_in_two_days_or_a_claim(plan: dict[str, Any]) -> None:
+    plan["team"]["log"] = [
+        {"date": "2026-10-12", "by": "kai", "did": "built"},  # today
+        {"date": "2026-10-11", "by": "juno", "did": "reviewed"},  # yesterday: still active
+        {"date": "2026-10-10", "by": "sage", "did": "researched"},  # two days ago: idle
+    ]
+    claims = [{"package": "S50-P02", "by": "local", "agent": "quinn", "at": "2026-10-12T05:30:00Z"}]
+    idle = [m["id"] for m in tq.idle_members(plan, claims, AT)]
+    assert "kai" not in idle and "juno" not in idle and "quinn" not in idle  # quinn holds a fresh claim
+    assert "sage" in idle and "finch" in idle  # finch never worked
+    assert idle == [m["id"] for m in plan["team"]["members"] if m["id"] in idle]  # roster order
+
+
+def test_the_activation_check_names_each_idle_members_ready_work(plan: dict[str, Any]) -> None:
+    plan["team"]["log"] = []
+    text = tq.idle_text(plan, [], AT)
+    assert "Sage" in text and "S50-P02 (build, local)" in text  # Sage owns the ready local package
+    assert "Juno" in text and "S50-P03 (review, cloud)" in text
+    assert "never active" in text and "give a package or a training task" in text
+
+
+def test_nobody_idle_says_so(plan: dict[str, Any]) -> None:
+    plan["team"]["log"] = [{"date": "2026-10-12", "by": m["id"], "did": "x"} for m in plan["team"]["members"]]
+    assert tq.idle_members(plan, [], AT) == [] and "- none" in tq.idle_text(plan, [], AT)
+
+
+def test_weekly_review_is_due_once_an_iso_week(plan: dict[str, Any], tmp_path: Path) -> None:
+    assert tq.iso_week(AT) == "2026-W42"  # Monday 2026-10-12
+    plan["team"]["last_weekly"] = "2026-W41"
+    assert tq.weekly_due(plan, AT)
+    plan["team"]["last_weekly"] = "2026-W42"
+    assert not tq.weekly_due(plan, AT) and not tq.weekly_due(plan, AT + dt.timedelta(days=6))  # Sunday
+    assert tq.weekly_due(plan, AT + dt.timedelta(days=7))
+    path = tmp_path / "backlog.json"
+    path.write_text(json.dumps(plan), encoding="utf-8")
+    assert tq.main(["--backlog", str(path), "--claims", str(tmp_path / "claims"), "weekly", "--done"]) == 0
+    assert json.loads(path.read_text())["team"]["last_weekly"] == tq.iso_week()
+
+
+def test_a_bad_last_weekly_fails_the_plan_check(plan: dict[str, Any]) -> None:
+    plan["team"]["last_weekly"] = "2026-42"
+    assert "team.last_weekly must be an ISO week, YYYY-Www" in ts.validate(plan)

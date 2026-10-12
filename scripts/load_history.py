@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from velocity.data.calendar import MarketCalendar  # noqa: E402
-from velocity.data.quality import check_bars, mark  # noqa: E402
+from velocity.data.quality import check_bars, mark, storable  # noqa: E402
 from velocity.data.sources.ibkr_history import Pacer, fetch  # noqa: E402
 from velocity.data.store import BarStore  # noqa: E402
 
@@ -74,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
                 ib.sleep(600)
                 empty_streak = 0
             issues = check_bars(batch.bars, cal, expected_last)
-            stored = store.add(mark(batch.bars, issues))
+            stored = store.add(storable(mark(batch.bars, issues), issues))  # OUT_OF_RANGE bars: counted, not stored
             gates: dict[str, int] = {}
             for i in issues:
                 gates[i.gate] = gates.get(i.gate, 0) + 1

@@ -42,6 +42,7 @@ Never authorize live trading or bypass a gate; Gate J requires the operator's ex
 - Keep at least 3 packages ready for the cloud, each with an owner written "Name (role)", e.g. "Kai (senior developer)". Add " + Operator" only when the operator must act.
 - Mark packages that need the laptop, the iMac or IBKR paper with `"where": "local"`.
 - On PLAN NEEDED, split the named epic sprint into packages (`"detail": "package"`, with goal, tasks and acceptance criteria), in order, with owners.
+- Turn Ari's activation check (`team_queue.py idle`) into work: an idle member with nothing ready gets a real package in their role when the plan has one (S00-P12).
 - Sign plan changes `"by": "atlas"` and log them in `team.log`.
 
 ## Skills and tools (S00-P10)
