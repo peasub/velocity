@@ -2062,16 +2062,31 @@
         {
           "id": "S09-P03",
           "title": "Relative strength against the market and the sector",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Each stock's strength against SPY and its sector ETF over 1, 3 and 6 months.",
           "tasks": [
-            "Map each stock to a sector ETF (IBKR industry from contract details; manual map for the SI2601 names)",
-            "Relative strength ratios and ranks, known at the close"
+            {
+              "t": "Map each stock to a sector ETF (IBKR industry from contract details; manual map for the SI2601 names)",
+              "done": true
+            },
+            {
+              "t": "Relative strength ratios and ranks, known at the close",
+              "done": true
+            }
           ],
           "acceptance": [
             "Tests pass; the sector map covers every SI2601 US name"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built velocity/features/strength.py (strength.v1): each stock's 1, 3 and 6-month return against SPY and its sector ETF. Sector map for the 23 SI2601 names from IBKR's own classification (docs/research/SECTOR_MAP_SI2601.csv); two fixes noted (Quanta to industrials, Dragonfly Energy by hand)."
+            }
           ]
         },
         {
@@ -3508,6 +3523,12 @@
         "by": "vera",
         "item": "S09-P06",
         "did": "Built the feature registry and the generic leakage test; every registered feature is now tested for look-ahead in CI."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S09-P03",
+        "did": "Built relative strength vs SPY and sector ETFs, with an IBKR-based sector map for the SI2601 names."
       }
     ]
   }

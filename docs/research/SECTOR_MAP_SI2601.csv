@@ -1,0 +1,24 @@
+security_id,industry,category,subcategory,sector_etf
+NYSE:LHX,Industrial,Aerospace/Defense,Aerospace/Defense-Equip,ARCA:XLI
+NYSE:HII,Industrial,Shipbuilding,Shipbuilding,ARCA:XLI
+NYSE:RTX,Industrial,Aerospace/Defense,Aerospace/Defense,ARCA:XLI
+NYSE:LNG,Energy,Pipelines,Pipelines,ARCA:XLE
+NYSE:VG,Energy,Pipelines,Pipelines,ARCA:XLE
+NYSE:SRE,Utilities,Electric,Electric-Distribution,ARCA:XLU
+NYSE:ETN,Industrial,Electrical Compo&Equip,Power Conv/Supply Equip,ARCA:XLI
+NYSE:PWR,"Consumer, Non-cyclical",Commercial Services,Commercial Services,ARCA:XLI
+NYSE:VRT,Industrial,Machinery-Constr&Mining,Machinery-Electric Util,ARCA:XLI
+NASDAQ:ABUS,"Consumer, Non-cyclical",Biotechnology,Medical-Biomedical/Gene,ARCA:XLV
+NASDAQ:AIRO,Industrial,Aerospace/Defense,Aerospace/Defense,ARCA:XLI
+NASDAQ:ARRY,Energy,Energy-Alternate Sources,Energy-Alternate Sources,ARCA:XLE
+NASDAQ:ATLX,Basic Materials,Mining,Diversified Minerals,ARCA:XLB
+NASDAQ:CODX,"Consumer, Non-cyclical",Healthcare-Products,Diagnostic Kits,ARCA:XLV
+NASDAQ:DFLI,,,,
+NASDAQ:PACB,"Consumer, Non-cyclical",Healthcare-Products,Diagnostic Equipment,ARCA:XLV
+NASDAQ:PODD,"Consumer, Non-cyclical",Healthcare-Products,Patient Monitoring Equip,ARCA:XLV
+NYSE:SMR,Industrial,Machinery-Constr&Mining,Machinery-Electric Util,ARCA:XLI
+NASDAQ:SNDK,Technology,Computers,Computers-Memory Devices,ARCA:XLK
+NASDAQ:SPWR,Energy,Energy-Alternate Sources,Energy-Alternate Sources,ARCA:XLE
+NASDAQ:TLX,"Consumer, Non-cyclical",Biotechnology,Medical-Biomedical/Gene,ARCA:XLV
+NASDAQ:TMDX,"Consumer, Non-cyclical",Healthcare-Products,Medical Products,ARCA:XLV
+AMEX:UMAC,Industrial,Aerospace/Defense,Aerospace/Defense,ARCA:XLI

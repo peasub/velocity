@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from velocity.engine.view import MarketView
-from velocity.features import trend, volatility
+from velocity.features import strength, trend, volatility
 
 
 @dataclass(frozen=True)
@@ -28,4 +28,7 @@ REGISTRY: tuple[FeatureGroup, ...] = (
                  trend.trend_features),
     FeatureGroup("volatility", volatility.VERSION, "daily bars, 70 sessions", "the session's close (MarketView)",
                  volatility.volatility_features),
+    FeatureGroup("strength", strength.VERSION, "daily bars of the stock, SPY and its sector ETF, 127 sessions",
+                 "the session's close (MarketView); a benchmark must share the stock's last session",
+                 strength.strength_features),
 )
