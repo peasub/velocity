@@ -7,6 +7,9 @@
 - an unknown key, a wrong type or an out-of-range value refuses to start;
 - money is a Decimal written as a string; every money limit and count is **> 0**;
 - times are UTC.
+- money must be finite: `Infinity` and `NaN` refuse to start, naming the key;
+- paths are absolute or start with `~`;
+- a mode file may not set a key whose "may differ by mode" is no and that has a `config/knobs.toml` default (`universe.*`, `research.stale_days`, `execution.*`): it refuses to start (ADR-002 rule 6).
 - **Applies in:** the `broker`, `account` and `notify` sections apply only in PAPER, LIVE_READ_ONLY and LIVE. They are **forbidden** in `config/dev.toml` and `config/backtest.toml`: a mode file for DEV or BACKTEST that contains one refuses to start (those modes construct no broker object, ARCHITECTURE §2.1). The DEV and BACKTEST loader does not read `[account]` from the machine-local file.
 - **Read-only is wiring, not a setting.** There is no `broker.read_only` key (ADR-016: "a flag is one setting away from sending"). LIVE_READ_ONLY is read-only because its wiring constructs no `BrokerWriter`; a `read_only` key in any file is an unknown key and refuses to start.
 - **Broker ids are wiring identities, not tunable knobs** (PROPOSED): `broker.host`, `port` and `client_id` are OPERATOR settings checked by this schema, and are not counted in `config/knobs.toml` or its budget. `client_id = 17` is reserved for the read-only checks (`scripts/ibkr_check.py` `CLIENT_ID`).
@@ -25,7 +28,7 @@
 | research | stale_days | days | 1–60 | RESEARCH | `config/knobs.toml` | all | no |
 | strategy | (rules locked in S10) | — | — | RESEARCH | none until a study passes | all | no |
 | portfolio | max_positions | integer | 1–20; ≤ 2 in LIVE and LIVE_READ_ONLY (D18) | RISK / OPERATOR in LIVE | none | all | yes |
-| risk | max_position_pct | fraction | > 0 and ≤ 0.10; in LIVE and LIVE_READ_ONLY ≤ 0.50, because D18 allows $150 of $300 and the $150 ceiling still binds (S12-P01, PROPOSED for Juno's check) | RISK / OPERATOR in LIVE | none | all | yes |
+| risk | max_position_pct | fraction | > 0 and ≤ 0.10; in LIVE and LIVE_READ_ONLY ≤ 0.50, derived in the D18 constant as $150 of $300 (`velocity.risk.ceiling`); the $150 ceiling still binds (S12-P01, accepted in Juno's review) | RISK / OPERATOR in LIVE | none | all | yes |
 | risk | max_position_usd | USD | > 0; ≤ `total_capital_usd`; LIVE ≤ $150 (D18) | RISK / OPERATOR in LIVE | none | all | yes |
 | risk | planned_loss_per_trade_usd | USD | > 0; ≤ `max_position_usd`; LIVE ≤ $5 | OPERATOR | none | all | yes |
 | risk | daily_halt_usd, total_halt_usd | USD | > 0; `daily_halt_usd` ≤ `total_halt_usd`; LIVE ≤ $15 and ≤ $50 | OPERATOR | none | all | yes |
@@ -52,6 +55,6 @@ The same closed-schema rule applies: an unknown section or key, for example a ty
 **The account allow-list** (M1, ADR-002 rules 1, 2, 7):
 - full account ids, held only here; **compared exactly** with `BrokerReader.account()` (never by a masked form, which keeps only the last digits and would let a second account under the same login pass);
 - shown masked everywhere else (logs, ledger, Telegram, dashboard);
-- never in git, so it is exempt from the CI check of OPERATOR values. Instead each start records its masked form and the SHA-256 of the sorted list in `config_loaded` (`docs/DATA_CONTRACTS.md` §3), and a change since the previous start writes `config_changed` and sends a Telegram alert.
+- never in git, so it is exempt from the CI check of OPERATOR values. Instead each start records its masked form (`redact.mask_account`) and an HMAC-SHA256 of the sorted list, keyed by the machine-local secret `velocity-receipt-key` (32+ characters; a non-empty allow-list without it refuses to start), in `config_loaded` (`docs/DATA_CONTRACTS.md` §3), and a change since the previous start writes `config_changed` and sends a Telegram alert.
 
 **`config/*.local.toml`** is in `.gitignore` only as a mistake guard: the loader never reads it (ADR-002 rule 8).

@@ -1,8 +1,15 @@
-"""The configuration loader (S12-P01). See velocity/config/__init__.py and docs/CONFIG_SCHEMA.md."""
+"""The configuration loader (S12-P01; ADR-002, ADR-016). See velocity/config/__init__.py and docs/CONFIG_SCHEMA.md.
+
+Every failure is a ``ConfigError`` naming the file and key (ADR-002 rule 1). The ``risk`` section and the account
+allow-list live in a ``RiskContract`` that only ``velocity.risk`` may take (ADR-002 rule 3); they are never in
+``Settings.sections`` or the ``config_loaded`` receipt. The receipt masks accounts with ``redact.mask_account`` and
+fingerprints the allow-list with an HMAC keyed by a machine-local secret (rule 7), never a plain hash.
+"""
 
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import re
 import subprocess
@@ -14,13 +21,14 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Callable, Mapping
 
+from velocity.reporting.redact import mask_account
 from velocity.risk.ceiling import D18
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = ROOT / "config"
 LOCAL_SETTINGS = Path.home() / "velocity-data" / "settings.toml"
 ACCOUNT_SHAPED = re.compile(r"\b(?:DU|U|DF|F)\d{5,}\b")
-ACCOUNT_ID = re.compile(r"^(DU|U)\d+$")
+ACCOUNT_ID = re.compile(r"(DU|U)\d+")  # used with fullmatch: no trailing newline or space
 
 
 class ConfigError(RuntimeError):
@@ -69,7 +77,7 @@ SCHEMA: dict[str, tuple[frozenset[Mode], dict[str, Key]]] = {
     "universe": (ALL, {"min_price": Key("money", required=False), "min_dollar_volume_20d": Key("money", required=False)}),
     "research": (ALL, {"stale_days": Key("int", required=False, check=lambda v: 1 <= v <= 60, rule="1-60")}),
     "portfolio": (ALL, {"max_positions": Key("int", check=lambda v: 1 <= v <= 20, rule="1-20")}),
-    "risk": (ALL, {"max_position_pct": Key("fraction", check=lambda v: 0 < v <= Decimal("0.50"), rule="> 0 and <= 0.50"),
+    "risk": (ALL, {"max_position_pct": Key("fraction", check=lambda v: 0 < v <= 1, rule="> 0 and <= 1"),
                    "max_position_usd": Key("money"), "planned_loss_per_trade_usd": Key("money"),
                    "daily_halt_usd": Key("money"), "total_halt_usd": Key("money"), "total_capital_usd": Key("money")}),
     "execution": (ALL, {"slippage_bps": Key("money", required=False, check=lambda v: 0 <= v <= 100, rule="0-100"),
@@ -85,6 +93,10 @@ KNOB_DEFAULTS = {("universe", "min_price"): "liquidity_min_price",
 LOCAL_SCHEMA = {"sec": {"user_agent"}, "botdata": {"source"}, "account": {"allow_list"}}
 PORTS = {Mode.PAPER: 4002, Mode.LIVE_READ_ONLY: 4001, Mode.LIVE: 4001}
 SAFETY_SECRETS = ("velocity-telegram-token", "velocity-telegram-chat", "velocity-flex-token")
+RECEIPT_KEY = "velocity-receipt-key"  # machine-local secret keying the allow-list HMAC (ADR-002 rule 7)
+RECEIPT_KEY_MIN = 32
+NON_LIVE_MAX_POSITION_PCT = Decimal("0.10")  # requirements §7: DEV, BACKTEST and PAPER
+RISK_CALLERS = frozenset({"velocity.risk"})  # exact match, never a prefix (ADR-002 rule 3)
 
 
 def _value(section: str, name: str, key: Key, raw: Any) -> Any:
@@ -96,6 +108,8 @@ def _value(section: str, name: str, key: Key, raw: Any) -> Any:
             value: Any = Decimal(str(raw))
         except InvalidOperation:
             raise ConfigError(f"{where}: not a number: {raw!r}") from None
+        if not value.is_finite():
+            raise ConfigError(f"{where}: must be a finite number, got {raw!r}")
         if key.kind == "money" and key.check is None and not value > 0:
             raise ConfigError(f"{where}: must be > 0, got {raw!r}")
     elif key.kind == "int":
@@ -119,6 +133,8 @@ def _value(section: str, name: str, key: Key, raw: Any) -> Any:
         if not isinstance(raw, str) or not raw:
             raise ConfigError(f"{where}: must be a path, got {raw!r}")
         value = Path(raw).expanduser()
+        if not value.is_absolute():
+            raise ConfigError(f"{where}: must be an absolute path or start with ~, got {raw!r}")
         if value.resolve() == ROOT or ROOT in value.resolve().parents:
             raise ConfigError(f"{where}: must be outside the repo (runtime data never goes to git)")
     else:
@@ -154,46 +170,56 @@ def _git_commit() -> str:
         return "unknown"
 
 
-def _mask(account: str) -> str:
-    return account[:2] + "*" * max(0, len(account) - 5) + account[-3:]
+def _allow_list_hmac(accounts: tuple[str, ...], key: str) -> str:
+    """HMAC-SHA256 of the sorted full ids, keyed by the machine-local receipt key (ADR-002 rule 7)."""
+    return hmac.new(key.encode(), ",".join(sorted(accounts)).encode(), hashlib.sha256).hexdigest()
+
+
+@dataclass(frozen=True)
+class RiskContract:
+    """The risk section and the full account allow-list: handed only to ``velocity.risk`` (ADR-002 rule 3)."""
+
+    section: Mapping[str, Any] = field(repr=False)
+    allow_list: tuple[str, ...] = field(repr=False)
 
 
 @dataclass(frozen=True)
 class Settings:
     mode: Mode
-    sections: Mapping[str, Mapping[str, Any]]
+    sections: Mapping[str, Mapping[str, Any]]  # every section except ``risk``
     config_hash: str
     risk_hash: str
     commit: str
     entries_allowed: bool
     missing_secrets: tuple[str, ...]
-    _allow_list: tuple[str, ...] = field(repr=False, default=())
+    allow_list_hmac: str | None
+    _risk: RiskContract = field(repr=False)
 
     def get(self, section: str, key: str) -> Any:
-        if section == "risk":
-            raise ConfigError("the risk section is read only by velocity.risk (risk_section_for_risk)")
-        return self.sections[section][key]
+        """A non-risk setting; ``risk`` is not in ``sections`` at all (it is handed only to velocity.risk)."""
+        try:
+            return self.sections[section][key]
+        except KeyError:
+            raise ConfigError(f"no setting {section}.{key} in {self.mode.value} "
+                              "(risk is read only by velocity.risk)") from None
 
-    def risk_section_for_risk(self, caller: str) -> Mapping[str, Any]:
-        """Only velocity.risk may read the risk section (ADR-002 rule 3)."""
-        if not caller.startswith("velocity.risk"):
-            raise ConfigError(f"{caller} may not read the risk section")
-        return self.sections["risk"]
-
-    def allow_list_for_risk(self, caller: str) -> tuple[str, ...]:
-        if not caller.startswith("velocity.risk"):
-            raise ConfigError(f"{caller} may not read the account allow-list")
-        return self._allow_list
+    def risk_contract_for_risk(self, caller: str) -> RiskContract:
+        """Only velocity.risk may take the risk section and the allow-list (ADR-002 rule 3; an AST test enforces it)."""
+        if caller not in RISK_CALLERS:
+            raise ConfigError(f"{caller} may not read the risk section or the account allow-list")
+        return self._risk
 
     def loaded_record(self) -> dict[str, Any]:
-        """The ``config_loaded`` ledger record (docs/DATA_CONTRACTS.md §3): hash, commit, mode, non-secret values."""
-        values = {s: {k: v for k, v in kv.items()} for s, kv in self.sections.items()}
+        """The ``config_loaded`` record (docs/DATA_CONTRACTS.md §3): hashes, commit, mode, non-risk values.
+
+        The risk values are not here (``risk_hash`` is); accounts are masked by ``redact.mask_account`` and the list
+        is fingerprinted with a keyed HMAC, so the record cannot be brute-forced back to an id (ADR-002 rule 7)."""
         return {"kind": "config_loaded", "mode": self.mode.value, "config_hash": self.config_hash,
                 "risk_hash": self.risk_hash, "commit": self.commit, "entries_allowed": self.entries_allowed,
                 "missing_secrets": list(self.missing_secrets),
-                "allow_list_masked": [_mask(a) for a in self._allow_list],
-                "allow_list_sha256": hashlib.sha256(",".join(sorted(self._allow_list)).encode()).hexdigest(),
-                "values": json.loads(_canonical(values))}
+                "allow_list_masked": [mask_account(a) for a in self._risk.allow_list],
+                "allow_list_hmac": self.allow_list_hmac,
+                "values": json.loads(_canonical(self.sections))}
 
 
 def changed_record(previous: Mapping[str, Any] | None, current: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -204,17 +230,33 @@ def changed_record(previous: Mapping[str, Any] | None, current: Mapping[str, Any
     keys = sorted({f"{s}.{k}" for s in set(before) | set(after)
                    for k in set(before.get(s, {})) | set(after.get(s, {}))
                    if before.get(s, {}).get(k) != after.get(s, {}).get(k)})
-    if previous.get("allow_list_sha256") != current.get("allow_list_sha256"):
+    if previous.get("risk_hash") != current.get("risk_hash"):
+        keys.append("risk_hash")
+    if previous.get("allow_list_hmac") != current.get("allow_list_hmac"):
         keys.append("account.allow_list")
     return {"kind": "config_changed", "mode": current["mode"], "keys": keys,
             "from": previous.get("config_hash"), "to": current.get("config_hash")}
 
 
-def _parse(path: Path) -> dict[str, Any]:
-    if not path.exists():
+def _parse(path: Path) -> tuple[str, dict[str, Any]]:
+    if not path.is_file():
         raise ConfigError(f"missing settings file {path}")
     text = path.read_text(encoding="utf-8")
-    return text, tomllib.loads(text)  # type: ignore[return-value]
+    try:
+        return text, tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        raise ConfigError(f"{path.name}: not valid TOML ({exc})") from None
+
+
+def _knobs(config_dir: Path) -> Mapping[str, Any]:
+    _, data = _parse(config_dir / "knobs.toml")
+    knobs = data.get("knobs")
+    if not isinstance(knobs, dict):
+        raise ConfigError("knobs.toml: missing the [knobs] registry")
+    for section_key, name in KNOB_DEFAULTS.items():
+        if not isinstance(knobs.get(name), dict) or "value" not in knobs[name]:
+            raise ConfigError(f"knobs.toml: missing knob {name} (default for {'.'.join(section_key)})")
+    return knobs
 
 
 def _sections(mode: Mode, data: dict[str, Any], knobs: Mapping[str, Any], source: str) -> dict[str, dict[str, Any]]:
@@ -236,6 +278,9 @@ def _sections(mode: Mode, data: dict[str, Any], knobs: Mapping[str, Any], source
             raise ConfigError(f"{source}: unknown key(s) {', '.join(f'{section}.{k}' for k in extra)}")
         values: dict[str, Any] = {}
         for name, key in keys.items():
+            if name in given and (section, name) in KNOB_DEFAULTS:
+                raise ConfigError(f"{source}: {section}.{name} may not differ by mode; it is set only in knobs.toml "
+                                  "(ADR-002 rule 6)")
             if name in given:
                 values[name] = _value(section, name, key, given[name])
             elif (section, name) in KNOB_DEFAULTS:
@@ -257,7 +302,7 @@ def _check_risk(mode: Mode, s: dict[str, dict[str, Any]], source: str) -> None:
         raise ConfigError(f"{source}: risk.daily_halt_usd exceeds risk.total_halt_usd")
     if r["max_position_usd"] > r["total_capital_usd"]:
         raise ConfigError(f"{source}: risk.max_position_usd exceeds risk.total_capital_usd")
-    if not mode.live_contract and r["max_position_pct"] > Decimal("0.10"):
+    if not mode.live_contract and r["max_position_pct"] > NON_LIVE_MAX_POSITION_PCT:
         raise ConfigError(f"{source}: risk.max_position_pct must be <= 0.10 outside the live test (requirements §7)")
     if mode.live_contract:
         for name, ceiling in D18.items():
@@ -268,20 +313,19 @@ def _check_risk(mode: Mode, s: dict[str, dict[str, Any]], source: str) -> None:
 
 
 def _local(mode: Mode, path: Path) -> tuple[str, ...]:
-    if not path.exists():
-        data: dict[str, Any] = {}
-    else:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    data: dict[str, Any] = _parse(path)[1] if path.exists() else {}
     for section, body in data.items():
         if section not in LOCAL_SCHEMA:
             raise ConfigError(f"{path}: unknown section [{section}]")
+        if not isinstance(body, dict):
+            raise ConfigError(f"{path}: [{section}] must be a table")
         extra = sorted(set(body) - LOCAL_SCHEMA[section])
         if extra:
             raise ConfigError(f"{path}: unknown key(s) {', '.join(f'{section}.{k}' for k in extra)}")
     if not mode.connects:
         return ()  # DEV and BACKTEST never read the account allow-list
     accounts = data.get("account", {}).get("allow_list", [])
-    if not isinstance(accounts, list) or not all(isinstance(a, str) and ACCOUNT_ID.match(a) for a in accounts):
+    if not isinstance(accounts, list) or not all(isinstance(a, str) and ACCOUNT_ID.fullmatch(a) for a in accounts):
         raise ConfigError(f"{path}: account.allow_list must be a list of full IBKR account ids (DU… or U…)")
     if mode is Mode.LIVE:
         if not accounts:
@@ -298,13 +342,15 @@ def load(mode: Mode | str, *, live_flag: bool = False, config_dir: Path = CONFIG
         mode = Mode(mode)
     except ValueError:
         raise ConfigError(f"unknown mode {mode!r}") from None
-    if (mode is Mode.LIVE) != bool(live_flag):
+    if not isinstance(live_flag, bool):
+        raise ConfigError("live_flag must be True or False")
+    if (mode is Mode.LIVE) != live_flag:
         raise ConfigError("LIVE needs the --live confirmation flag, and --live is only for LIVE")
     path = config_dir / mode.file
     text, data = _parse(path)
     if ACCOUNT_SHAPED.search(text):
         raise ConfigError(f"{path.name}: holds an account-number-shaped value; accounts live only in machine-local settings")
-    knobs = tomllib.loads((config_dir / "knobs.toml").read_text(encoding="utf-8"))["knobs"]
+    knobs = _knobs(config_dir)
     sections = _sections(mode, data, knobs, path.name)
     if sections["environment"]["mode"] is not mode:
         raise ConfigError(f"{path.name} says mode {sections['environment']['mode'].value}, the command line says {mode.value}")
@@ -320,12 +366,18 @@ def load(mode: Mode | str, *, live_flag: bool = False, config_dir: Path = CONFIG
         if _sha({"risk": live["risk"], "portfolio": live["portfolio"]}) != risk_hash:
             raise ConfigError("live_read_only.toml: the risk and portfolio sections must equal live.toml's")
     allow = _local(mode, local_path)
+    lookup = secrets or (lambda name: None)
     missing: tuple[str, ...] = ()
     if mode in (Mode.PAPER, Mode.LIVE):
-        lookup = secrets or (lambda name: None)
         missing = tuple(name for name in SAFETY_SECRETS if not lookup(name))
+    key = lookup(RECEIPT_KEY) if allow else None
+    if allow and (not key or len(key) < RECEIPT_KEY_MIN):
+        raise ConfigError(f"{RECEIPT_KEY} is missing or shorter than {RECEIPT_KEY_MIN} characters; the account "
+                          "allow-list receipt needs it (refusing to start)")
+    digest = _allow_list_hmac(allow, key) if allow and key else None
+    risk = RiskContract(MappingProxyType(dict(sections.pop("risk"))), allow)
     frozen = MappingProxyType({k: MappingProxyType(dict(v)) for k, v in sections.items()})
     commit = _git_commit()
-    effective = {"sections": sections, "allow_list_sha256": hashlib.sha256(",".join(sorted(allow)).encode()).hexdigest()}
+    effective = {"sections": sections, "risk_hash": risk_hash, "allow_list_hmac": digest}
     return Settings(mode, frozen, _sha({"effective": effective, "commit": commit}), risk_hash, commit,
-                    entries_allowed=not missing, missing_secrets=missing, _allow_list=allow)
+                    entries_allowed=not missing, missing_secrets=missing, allow_list_hmac=digest, _risk=risk)

@@ -89,6 +89,7 @@
   - **S04-P07 (Nova):** try the dashboard (`.venv/bin/streamlit run dashboard/app.py`): is it a good start?
   - D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 - **Also done (2026-10-12, later):**
+  - S12-P01 (cloud): Juno passed it with 6 must-fixes (`docs/reviews/S12-P01_REVIEW_2026-10-12.md`); Kai closed all six plus S6/S7/S9/S11 (risk settings only for `velocity.risk`, keyed-HMAC receipt with `velocity-receipt-key`, finite money, fixed knobs per mode; 134 config tests). Back in REVIEW for Juno; S1-S5, S8, S10 still open.
   - S13-P01 (cloud, Rowan): ADR-017 broker path, PROPOSED, and the weekly login runbook. IBKR pages were blocked by the cloud network, so evidence is from research 10. Found: ADR-016 lacks a stop `amend` (task added to S04-P09); V13-02 (TSX paper order) dropped; setup doc fixed (D8 Fixed, D4 $300,000 paper). Juno reviews ADR-017 next.
   - S12 planned (7 packages). S12-P01 built: `velocity/config` and the five mode files (`config/*.toml`), with the D18 ceiling in `velocity/risk/ceiling.py`. In REVIEW. Paper blocks new entries until the Telegram and Flex secrets exist.
   - S04-P08 (cloud, Rowan): ARCHITECTURE.md settles the order path: one explicit mode, send-time checks before every order, only risk can issue an approval (bound to its mode), halt table (stops never cancelled), typed interfaces, new ADR-016. Juno: pass with fixes, all must-fixes applied. DONE. Follow-ups added to S11, S12, S13 and S06-P02 (arrivals.json single writer).

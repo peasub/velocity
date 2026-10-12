@@ -47,7 +47,7 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
    - Defaults exist only for research knobs, and only as registered in `config/knobs.toml`.
 2. **Three owner classes** (review F2; `config/knobs.toml`):
    - `OPERATOR`: every LIVE risk number, the D18 cap, the account allow-list and the mode. It changes only by a reviewed commit citing the operator's words in `planning/backlog.json`, and a CI check compares the value with the recorded answer.
-     - Exception: the account allow-list is never in git, so CI cannot check it. It holds full account ids, is compared exactly, and changes only on the runtime host. Each start records its masked form and its SHA-256 in `config_loaded`, and a change writes `config_changed` and sends a Telegram alert.
+     - Exception: the account allow-list is never in git, so CI cannot check it. It holds full account ids, is compared exactly, and changes only on the runtime host. Each start records its masked form (`redact.mask_account`) and an HMAC-SHA256 of the sorted ids in `config_loaded`, keyed by the machine-local secret `velocity-receipt-key` (rule 7). A plain SHA-256 is not used: with the mask it can be brute-forced back to the id in under a second (Juno, S12-P01 review M3). A non-empty allow-list without that key refuses to start. A change writes `config_changed` and sends a Telegram alert.
      - Until the operator answers D18 (Juno's question of 2026-10-12 is open), every D18 number is treated as OPERATOR, the stricter choice.
    - `RISK`: paper limits inside requirements §7.
    - `RESEARCH`: strategy and data knobs, changed only with study evidence (`docs/studies/PROTOCOL.md`).
@@ -55,6 +55,7 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
    - Configuration may only tighten it. A LIVE file with a larger value refuses to start.
    - In LIVE, every limit is also checked in absolute dollars, and the smaller limit wins.
    - The risk section is loaded, validated and hashed only by `velocity.risk`; `velocity.config` never hands it to any other module. The Orchestrator never gets a copy.
+     - In code (S12-P01): the risk section and the allow-list sit in a `RiskContract`, outside `Settings.sections` and the `config_loaded` receipt, returned only by `Settings.risk_contract_for_risk("velocity.risk")` (exact caller match). An AST test in `tests/velocity/test_config.py` fails any module outside `velocity/risk/` and `velocity/config/` that reaches for it.
    - In LIVE_READ_ONLY the risk and portfolio sections must hash equal to `live.toml`'s, under the same ceiling (`docs/CONFIG_SCHEMA.md`).
    - Settings are read once and frozen: no hot reload. A halt may only tighten.
 4. **Modes cannot drift into LIVE** (review F3). There are five files, one per mode:
@@ -72,7 +73,7 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
    - The agreement check is run by `velocity.risk` after startup reconciliation, using `BrokerReader.account()` (port and account kind); `velocity.config` checks only file against command line and `--live`. An account id with an unknown prefix (neither `DU` nor `U`) refuses, as `scripts/ibkr_check.account_kind` does.
 5. **One source per mode, and a receipt** (review F4):
    - Settings come from the mode's TOML plus `~/velocity-data/settings.toml` (with knob defaults from `config/knobs.toml`, rule 6), and nothing else: no environment variables, dashboard files, chat commands, or command-line options other than the mode and `--live`.
-   - `config_hash` = the SHA-256 of the effective settings as canonical JSON (sorted keys, Decimals as strings), plus the git commit.
+   - `config_hash` = the SHA-256 of the effective settings as canonical JSON (sorted keys, Decimals as strings), plus the git commit. The allow-list enters it only as its keyed HMAC (rule 2), never as the ids or their plain hash.
    - Each start writes a `config_loaded` ledger record. A change since the previous start writes a `config_changed` record listing the keys.
    - `risk_review` carries the risk section's own hash.
 6. **The knob registry and its budget** (review F5): `config/knobs.toml`.
@@ -91,6 +92,7 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
    | IBKR Flex token | secret | Keychain | PAPER, LIVE (reconciliation history) | **no new entries** |
    | IBKR username | secret | Keychain (Gateway login, never Velocity) | — | — |
    | IBKR account numbers | sensitive | full ids, only in the machine-local allow-list (compared exactly); masked everywhere else | LIVE | **refuses to start** |
+   | Receipt key `velocity-receipt-key` | secret, 32+ characters | Keychain (machine-local) | any mode with a non-empty allow-list (keys the allow-list HMAC, rule 2) | **refuses to start** |
    | FRED, Alpha Vantage, Tiingo keys | secret | Keychain `velocity-*-key` | research | that source is skipped |
    | SEC contact, Drive path | personal | `~/velocity-data/settings.toml` | research | that source is skipped |
 

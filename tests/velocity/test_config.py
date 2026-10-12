@@ -1,21 +1,41 @@
-"""Settings that fail closed (S12-P01; ADR-002, docs/CONFIG_SCHEMA.md; Juno's S04-P10 review S5 named tests)."""
+"""Settings that fail closed (S12-P01; ADR-002, ADR-016, docs/CONFIG_SCHEMA.md; Juno's S04-P10 review S5 named tests
+and Juno's S12-P01 review M1-M6).
+
+Every refuse-to-start branch in ``velocity.config.loader`` has a row below that names the key in the message. All
+account ids and tokens here are obvious fakes.
+"""
 
 from __future__ import annotations
 
+import ast
+import hashlib
+import hmac
 import json
+import logging
 import re
 import shutil
+import tomllib
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
 from velocity.config import ConfigError, Mode, load
-from velocity.config.loader import changed_record
+from velocity.config.loader import RECEIPT_KEY, changed_record
+from velocity.reporting.redact import mask_account
 from velocity.risk.ceiling import D18
 
 ROOT = Path(__file__).resolve().parents[2]
-ALL_SECRETS = lambda name: "set"  # noqa: E731
+FAKE_ACCOUNT = "U1234567"
+FAKE_TOKEN = "123456789:FAKEfakeFAKEfakeFAKEfakeFAKEfake00"
+FAKE_KEY = "fake-receipt-key-for-tests-only-0123456789"
+
+
+def secrets_with(key: str | None = FAKE_KEY, token: str = FAKE_TOKEN):
+    return lambda name: key if name == RECEIPT_KEY else token
+
+
+ALL_SECRETS = secrets_with()
 
 
 @pytest.fixture()
@@ -28,7 +48,7 @@ def cfg(tmp_path: Path) -> Path:
 @pytest.fixture()
 def local(tmp_path: Path) -> Path:
     p = tmp_path / "settings.toml"
-    p.write_text('[account]\nallow_list = ["U1234567"]\n', encoding="utf-8")
+    p.write_text(f'[account]\nallow_list = ["{FAKE_ACCOUNT}"]\n', encoding="utf-8")
     return p
 
 
@@ -39,110 +59,385 @@ def edit(cfg: Path, mode: str, old: str, new: str) -> None:
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
 
+def set_key(cfg: Path, mode: str, key: str, literal: str) -> None:
+    """Replace the line ``key = ...`` (every key name is unique within a mode file)."""
+    path = cfg / f"{mode}.toml"
+    text, n = re.subn(rf"(?m)^{key} = .*$", lambda _: f"{key} = {literal}", path.read_text(encoding="utf-8"))
+    assert n == 1, key
+    path.write_text(text, encoding="utf-8")
+
+
+def load_mode(mode: Mode | str, cfg: Path, local: Path, secrets=ALL_SECRETS):
+    return load(mode, live_flag=Mode(mode) is Mode.LIVE, config_dir=cfg, local_path=local, secrets=secrets)
+
+
 def test_every_committed_mode_file_loads(cfg: Path, local: Path) -> None:
     for mode in Mode:
-        s = load(mode, live_flag=mode is Mode.LIVE, config_dir=cfg, local_path=local, secrets=ALL_SECRETS)
+        s = load_mode(mode, cfg, local)
         assert s.mode is mode and s.entries_allowed and len(s.config_hash) == 64
 
 
-@pytest.mark.parametrize("old, new, words", [
-    ('max_position_usd = "30000"', 'max_postion_usd = "30000"', "unknown key(s) risk.max_postion_usd"),
-    ('daily_halt_usd = "6000"\n', '', "missing required key risk.daily_halt_usd"),
-    ("client_id = 21", "client_id = 17", "never 17"),
-    ('max_position_usd = "30000"', 'max_position_usd = 30000.5', "write money and fractions as strings"),
-    ("port = 4002", "port = 4001", "broker.port must be 4002"),
-    ('mode = "PAPER"', 'mode = "LIVE"', "says mode LIVE, the command line says PAPER"),
-    ("telegram = true", "telegram = false", "notify.telegram must be true"),
-    ('data_dir = "~/velocity-data"', f'data_dir = "{ROOT}/runtime"', "outside the repo"),
-    ("[environment]", "[enviroment]", "unknown section(s) enviroment"),
-])
-def test_bad_paper_settings_refuse_to_start_and_name_the_problem(cfg: Path, local: Path, old: str, new: str, words: str) -> None:
-    edit(cfg, "paper", old, new)
+# --- M2: one row per refuse-to-start branch, each naming the key --------------------------------------------------
+
+def _drop(key: str):
+    return lambda cfg, mode: edit(cfg, mode, re.search(rf"(?m)^{key} = .*\n", (cfg / f"{mode}.toml").read_text())[0], "")
+
+
+def _set(key: str, literal: str):
+    return lambda cfg, mode: set_key(cfg, mode, key, literal)
+
+
+def _after(header: str, line: str):
+    return lambda cfg, mode: edit(cfg, mode, header, f"{header}\n{line}")
+
+
+def _prepend(text: str):
+    def go(cfg: Path, mode: str) -> None:
+        path = cfg / f"{mode}.toml"
+        path.write_text(text + path.read_text(encoding="utf-8"), encoding="utf-8")
+    return go
+
+
+def _knob(name: str, literal: str):
+    def go(cfg: Path, mode: str) -> None:
+        path = cfg / "knobs.toml"
+        text = path.read_text(encoding="utf-8")
+        block = text.index(f"[knobs.{name}]")
+        text = text[:block] + re.sub(r"(?m)^value = .*$", f"value = {literal}", text[block:], count=1)
+        path.write_text(text, encoding="utf-8")
+    return go
+
+
+PAPER_REFUSALS = [
+    # closed schema (ADR-002 rule 1)
+    ("unknown key", _after("[risk]", 'max_postion_usd = "1"'), "unknown key(s) risk.max_postion_usd"),
+    ("unknown section", lambda c, m: edit(c, m, "[environment]", "[enviroment]"), "unknown section(s) enviroment"),
+    ("missing key", _drop("daily_halt_usd"), "missing required key risk.daily_halt_usd"),
+    ("section not a table", _prepend('logging = "INFO"\n'), "[logging] must be a table"),
+    ("unknown mode in file", _set("mode", '"SHADOW"'), "environment.mode: unknown mode 'SHADOW'"),
+    ("empty text", _set("host", '""'), "broker.host: must be text"),
+    ("text not text", _set("host", "5"), "broker.host: must be text"),
+    ("int not int", _set("max_positions", '"8"'), "portfolio.max_positions: must be a whole number"),
+    ("bool is not int", _set("max_positions", "true"), "portfolio.max_positions: must be a whole number"),
+    ("bool not bool", _set("telegram", '"yes"'), "notify.telegram: must be true or false"),
+    ("bad log level", _prepend('[logging]\nlevel = "TRACE"\n\n'), "logging.level: must be DEBUG, INFO or WARNING"),
+    ("client_id 17", _set("client_id", "17"), "broker.client_id: 17 is out of range"),
+    ("client_id 0", _set("client_id", "0"), "broker.client_id: 0 is out of range"),
+    ("client_id 1000", _set("client_id", "1000"), "broker.client_id: 1000 is out of range"),
+    ("max_positions 0", _set("max_positions", "0"), "portfolio.max_positions: 0 is out of range"),
+    ("max_positions 21", _set("max_positions", "21"), "portfolio.max_positions: 21 is out of range"),
+    # money: Decimal from strings only, finite, > 0 (M5)
+    ("money as float", _set("max_position_usd", "30000.5"), "risk.max_position_usd: write money and fractions as strings"),
+    ("money as bool", _set("max_position_usd", "true"), "risk.max_position_usd: write money and fractions as strings"),
+    ("money not a number", _set("total_halt_usd", '"abc"'), "risk.total_halt_usd: not a number"),
+    ("money zero", _set("total_capital_usd", '"0"'), "risk.total_capital_usd: must be > 0"),
+    ("money negative", _set("daily_halt_usd", '"-5"'), "risk.daily_halt_usd: must be > 0"),
+    ("Infinity", _set("total_halt_usd", '"Infinity"'), "risk.total_halt_usd: must be a finite number"),
+    ("-Infinity", _set("daily_halt_usd", '"-Infinity"'), "risk.daily_halt_usd: must be a finite number"),
+    ("NaN", _set("total_capital_usd", '"NaN"'), "risk.total_capital_usd: must be a finite number"),
+    ("sNaN", _set("planned_loss_per_trade_usd", '"sNaN"'), "risk.planned_loss_per_trade_usd: must be a finite"),
+    ("pct NaN", _set("max_position_pct", '"NaN"'), "risk.max_position_pct: must be a finite number"),
+    ("pct zero", _set("max_position_pct", '"0"'), "risk.max_position_pct: '0' is out of range"),
+    ("pct above 1", _set("max_position_pct", '"1.01"'), "risk.max_position_pct: '1.01' is out of range"),
+    # cross-checks (_check_risk)
+    ("loss above position", _set("planned_loss_per_trade_usd", '"30001"'),
+     "risk.planned_loss_per_trade_usd exceeds risk.max_position_usd"),
+    ("daily above total", _set("daily_halt_usd", '"30000.01"'), "risk.daily_halt_usd exceeds risk.total_halt_usd"),
+    ("position above capital", _set("max_position_usd", '"300000.01"'),
+     "risk.max_position_usd exceeds risk.total_capital_usd"),
+    ("paper share above 0.10", _set("max_position_pct", '"0.11"'), "risk.max_position_pct must be <= 0.10"),
+    # mode agreement, broker and notify (ADR-002 rule 4, D19)
+    ("port", _set("port", "4001"), "broker.port must be 4002"),
+    ("telegram off", _set("telegram", "false"), "notify.telegram must be true"),
+    # paths (S9)
+    ("path in repo", _set("data_dir", f'"{ROOT}/runtime"'), "environment.data_dir: must be outside the repo"),
+    ("empty path", _set("journal_path", '""'), "persistence.journal_path: must be a path"),
+    ("path not text", _set("data_dir", "5"), "environment.data_dir: must be a path"),
+    ("relative path", _set("ledger_path", '"relative/dir"'), "persistence.ledger_path: must be an absolute path"),
+    # knobs fixed across modes (M6, ADR-002 rule 6): one row per section
+    ("universe knob in mode file", _prepend('[universe]\nmin_price = "0.01"\n\n'), "universe.min_price may not differ by mode"),
+    ("research knob in mode file", _prepend("[research]\nstale_days = 30\n\n"), "research.stale_days may not differ by mode"),
+    ("execution knob in mode file", _prepend('[execution]\nparticipation = "0.5"\n\n'),
+     "execution.participation may not differ by mode"),
+    # knob registry ranges (the knob value is checked with the same rules)
+    ("stale_days knob 0", _knob("research_stale_days", "0"), "research.stale_days: 0 is out of range"),
+    ("slippage knob 101", _knob("slippage_bps", '"101"'), "execution.slippage_bps: '101' is out of range"),
+    ("participation knob 0", _knob("fill_participation", '"0"'), "execution.participation: '0' is out of range"),
+    ("participation knob 1.5", _knob("fill_participation", '"1.5"'), "execution.participation: '1.5' is out of range"),
+    ("min_price knob Infinity", _knob("liquidity_min_price", '"Infinity"'), "universe.min_price: must be a finite"),
+    # files (S6: every failure is a ConfigError)
+    ("account-shaped value", _set("host", '"10.0.0.238"  # account DU1234567'), "paper.toml: holds an account-number-shaped"),
+    ("bad TOML", _prepend("[risk\n"), "paper.toml: not valid TOML"),
+    ("duplicate key", _after("[risk]", 'total_halt_usd = "1"'), "paper.toml: not valid TOML"),
+    ("missing mode file", lambda c, m: (c / f"{m}.toml").unlink(), "missing settings file"),
+    ("missing knobs.toml", lambda c, m: (c / "knobs.toml").unlink(), "missing settings file"),
+    ("knobs.toml bad TOML", lambda c, m: (c / "knobs.toml").write_text("[knobs\n"), "knobs.toml: not valid TOML"),
+    ("knobs registry missing", lambda c, m: (c / "knobs.toml").write_text("budget = 25\n"), "missing the [knobs] registry"),
+    ("knob missing", lambda c, m: edit(c, "knobs", "[knobs.slippage_bps]", "[knobs.slippage_bps_old]"),
+     "missing knob slippage_bps (default for execution.slippage_bps)"),
+]
+
+
+@pytest.mark.parametrize("change, words", [r[1:] for r in PAPER_REFUSALS], ids=[r[0] for r in PAPER_REFUSALS])
+def test_bad_paper_settings_refuse_to_start_and_name_the_problem(cfg: Path, local: Path, change, words: str) -> None:
+    change(cfg, "paper")
     with pytest.raises(ConfigError, match=re.escape(words)):
-        load("PAPER", config_dir=cfg, local_path=local, secrets=ALL_SECRETS)
+        load_mode("PAPER", cfg, local)
 
 
-@pytest.mark.parametrize("key, value", [("max_position_usd", "150.01"), ("total_capital_usd", "300.01"),
-                                         ("planned_loss_per_trade_usd", "5.01"), ("daily_halt_usd", "15.01")])
-def test_d18_plus_one_cent_refuses_in_live(cfg: Path, local: Path, key: str, value: str) -> None:
-    text = (cfg / "live.toml").read_text()
-    (cfg / "live.toml").write_text(re.sub(rf'{key} = "[^"]*"', f'{key} = "{value}"', text))
-    with pytest.raises(ConfigError, match="above the D18 ceiling"):
-        load("LIVE", live_flag=True, config_dir=cfg, local_path=local, secrets=ALL_SECRETS)
+@pytest.mark.parametrize("mode", ["dev", "backtest"])
+@pytest.mark.parametrize("section", ["broker", "notify"])
+def test_connected_sections_refuse_in_dev_and_backtest(cfg: Path, local: Path, mode: str, section: str) -> None:
+    body = {"broker": 'host = "x"\nport = 4002\nclient_id = 5', "notify": "telegram = true"}[section]
+    edit(cfg, mode, "[portfolio]", f"[{section}]\n{body}\n\n[portfolio]")
+    with pytest.raises(ConfigError, match=rf"section \[{section}\] is not allowed in {mode.upper()}"):
+        load_mode(mode.upper(), cfg, local)
 
 
-def test_the_mode_must_agree_everywhere(cfg: Path, local: Path) -> None:
+# --- D18 ceiling (ADR-002 rule 3): every number +$0.01, the share and the count, in LIVE and LIVE_READ_ONLY --------
+
+D18_ROWS = [(k, str(v + Decimal("0.01"))) for k, v in D18.items() if isinstance(v, Decimal)] + [("max_positions", "3")]
+
+
+def test_d18_rows_cover_every_ceiling() -> None:
+    assert {k for k, _ in D18_ROWS} == set(D18) and len(D18_ROWS) == 7
+
+
+@pytest.mark.parametrize("mode", ["live", "live_read_only"])
+@pytest.mark.parametrize("key, value", D18_ROWS)
+def test_d18_plus_one_cent_refuses(cfg: Path, local: Path, mode: str, key: str, value: str) -> None:
+    set_key(cfg, mode, key, value if key == "max_positions" else f'"{value}"')
+    with pytest.raises(ConfigError, match=rf"{key} = {re.escape(value)} is above the D18 ceiling"):
+        load_mode(mode.upper(), cfg, local)
+
+
+def test_live_runs_slippage_from_the_registry_only(cfg: Path, local: Path) -> None:
+    edit(cfg, "live", "[portfolio]", '[execution]\nslippage_bps = "0"\n\n[portfolio]')
+    with pytest.raises(ConfigError, match=re.escape("execution.slippage_bps may not differ by mode")):
+        load_mode("LIVE", cfg, local)
+
+
+# --- mode agreement (ADR-002 rule 4): file against command line, and --live --------------------------------------
+
+@pytest.mark.parametrize("mode", list(Mode))
+@pytest.mark.parametrize("file_says", list(Mode))
+def test_the_file_mode_must_equal_the_command_line(cfg: Path, local: Path, mode: Mode, file_says: Mode) -> None:
+    if mode is file_says:
+        return
+    set_key(cfg, mode.value.lower(), "mode", f'"{file_says.value}"')
+    with pytest.raises(ConfigError, match=f"says mode {file_says.value}, the command line says {mode.value}"):
+        load_mode(mode, cfg, local)
+
+
+@pytest.mark.parametrize("mode", list(Mode))
+def test_live_flag_only_for_live(cfg: Path, local: Path, mode: Mode) -> None:
     with pytest.raises(ConfigError, match="--live"):
-        load("LIVE", live_flag=False, config_dir=cfg, local_path=local)
-    with pytest.raises(ConfigError, match="--live"):
-        load("PAPER", live_flag=True, config_dir=cfg, local_path=local)
-    with pytest.raises(ConfigError, match="unknown mode"):
-        load("SHADOW", config_dir=cfg, local_path=local)
-    edit(cfg, "backtest", "[portfolio]", '[broker]\nhost = "x"\nport = 4002\nclient_id = 5\n\n[portfolio]')
-    with pytest.raises(ConfigError, match=r"section \[broker\] is not allowed in BACKTEST"):
-        load("BACKTEST", config_dir=cfg, local_path=local)
+        load(mode, live_flag=mode is not Mode.LIVE, config_dir=cfg, local_path=local, secrets=ALL_SECRETS)
+
+
+@pytest.mark.parametrize("flag", ["no", 1, "True", None])
+def test_live_flag_must_be_a_real_bool(cfg: Path, local: Path, flag) -> None:
+    with pytest.raises(ConfigError, match="live_flag must be True or False"):
+        load("LIVE", live_flag=flag, config_dir=cfg, local_path=local, secrets=ALL_SECRETS)
+
+
+def test_unknown_command_line_mode(cfg: Path, local: Path) -> None:
+    for bad in ("SHADOW", "live", " LIVE"):
+        with pytest.raises(ConfigError, match="unknown mode"):
+            load(bad, config_dir=cfg, local_path=local)
 
 
 def test_live_read_only_must_carry_the_live_risk_contract(cfg: Path, local: Path) -> None:
-    edit(cfg, "live_read_only", 'max_position_usd = "150"', 'max_position_usd = "100"')
+    set_key(cfg, "live_read_only", "max_position_usd", '"100"')
     with pytest.raises(ConfigError, match="must equal live.toml"):
-        load("LIVE_READ_ONLY", config_dir=cfg, local_path=local)
+        load_mode("LIVE_READ_ONLY", cfg, local)
 
 
-def test_account_numbers_never_sit_in_a_committed_file(cfg: Path, local: Path) -> None:
-    edit(cfg, "paper", 'host = "10.0.0.238"', 'host = "10.0.0.238"  # account DU1234567')
-    with pytest.raises(ConfigError, match="account-number-shaped"):
-        load("PAPER", config_dir=cfg, local_path=local, secrets=ALL_SECRETS)
+# --- the machine-local file and the allow-list --------------------------------------------------------------------
+
+LOCAL_REFUSALS = [
+    ("PAPER", '[botdat]\nsource = "x"\n', r"unknown section \[botdat\]"),
+    ("PAPER", '[sec]\nuser_agnt = "x"\n', re.escape("unknown key(s) sec.user_agnt")),
+    ("PAPER", 'account = "x"\n', r"\[account\] must be a table"),
+    ("PAPER", "[account\n", "not valid TOML"),
+    ("PAPER", '[account]\nallow_list = "U1234567"\n', "account.allow_list must be a list of full IBKR account ids"),
+    ("PAPER", '[account]\nallow_list = ["X1234567"]\n', "account.allow_list must be a list of full IBKR account ids"),
+    ("PAPER", '[account]\nallow_list = ["U1234567\\n"]\n', "account.allow_list must be a list of full IBKR account ids"),
+    ("PAPER", '[account]\nallow_list = [1234567]\n', "account.allow_list must be a list of full IBKR account ids"),
+    ("LIVE", "[account]\nallow_list = []\n", "LIVE needs a non-empty account.allow_list"),
+    ("LIVE", "", "LIVE needs a non-empty account.allow_list"),
+    ("LIVE", '[account]\nallow_list = ["DU1234567"]\n', r"a paper \(DU…\) account cannot be on the LIVE allow-list"),
+]
 
 
-def test_the_allow_list_rules(cfg: Path, tmp_path: Path) -> None:
-    bad = tmp_path / "bad.toml"
-    bad.write_text('[account]\nallow_list = ["DU1234567"]\n')
-    with pytest.raises(ConfigError, match="paper"):
-        load("LIVE", live_flag=True, config_dir=cfg, local_path=bad)
-    typo = tmp_path / "typo.toml"
-    typo.write_text('[botdat]\nsource = "x"\n')
-    with pytest.raises(ConfigError, match=r"unknown section \[botdat\]"):
-        load("PAPER", config_dir=cfg, local_path=typo)
+@pytest.mark.parametrize("mode, text, pattern", LOCAL_REFUSALS)
+def test_bad_machine_local_settings_refuse(cfg: Path, tmp_path: Path, mode: str, text: str, pattern: str) -> None:
+    p = tmp_path / "local.toml"
+    p.write_text(text, encoding="utf-8")
+    with pytest.raises(ConfigError, match=pattern):
+        load_mode(mode, cfg, p)
+
+
+@pytest.mark.parametrize("key", [None, "", "short-key"])
+def test_an_allow_list_without_the_receipt_key_refuses(cfg: Path, local: Path, key) -> None:
+    with pytest.raises(ConfigError, match=f"{RECEIPT_KEY} is missing or shorter"):
+        load_mode("LIVE", cfg, local, secrets=secrets_with(key=key))
+
+
+def test_no_allow_list_needs_no_receipt_key(cfg: Path, tmp_path: Path) -> None:
+    s = load_mode("PAPER", cfg, tmp_path / "absent.toml", secrets=secrets_with(key=None))
+    assert s.allow_list_hmac is None and s.loaded_record()["allow_list_masked"] == []
 
 
 def test_a_missing_safety_secret_blocks_new_entries(cfg: Path, local: Path) -> None:
-    s = load("PAPER", config_dir=cfg, local_path=local, secrets=lambda name: None if "flex" in name else "set")
+    s = load_mode("PAPER", cfg, local, secrets=lambda n: None if "flex" in n else (FAKE_KEY if n == RECEIPT_KEY else "x"))
     assert not s.entries_allowed and s.missing_secrets == ("velocity-flex-token",)
     assert load("BACKTEST", config_dir=cfg, local_path=local).entries_allowed  # backtests need no secret
 
 
-def test_only_risk_reads_the_risk_section_and_the_allow_list(cfg: Path, local: Path) -> None:
-    s = load("LIVE", live_flag=True, config_dir=cfg, local_path=local, secrets=ALL_SECRETS)
-    with pytest.raises(ConfigError):
-        s.get("risk", "max_position_usd")
-    with pytest.raises(ConfigError):
-        s.risk_section_for_risk("velocity.orchestrator")
-    assert s.risk_section_for_risk("velocity.risk.review")["max_position_usd"] == Decimal("150")
-    assert s.allow_list_for_risk("velocity.risk") == ("U1234567",)
+# --- M1: only velocity.risk sees the risk section and the allow-list ----------------------------------------------
+
+def test_only_risk_takes_the_risk_section_and_the_allow_list(cfg: Path, local: Path) -> None:
+    s = load_mode("LIVE", cfg, local)
+    assert "risk" not in s.sections
+    assert "risk" not in s.loaded_record()["values"]
+    for section, key in (("risk", "max_position_usd"), ("portfolio", "max_postions")):
+        with pytest.raises(ConfigError, match=re.escape(f"no setting {section}.{key} in LIVE")):
+            s.get(section, key)
+    for caller in ("velocity.orchestrator", "velocity.riskless_orchestrator", "velocity.risk.x", "velocity.risk "):
+        with pytest.raises(ConfigError):
+            s.risk_contract_for_risk(caller)
+    contract = s.risk_contract_for_risk("velocity.risk")
+    assert contract.section["max_position_usd"] == Decimal("150") and contract.allow_list == (FAKE_ACCOUNT,)
+    assert FAKE_ACCOUNT not in repr(s) and "150" not in repr(s)
+    assert s.get("portfolio", "max_positions") == 2
 
 
-def test_the_receipt_never_holds_a_full_account_number_and_changes_are_listed(cfg: Path, local: Path) -> None:
-    first = load("LIVE", live_flag=True, config_dir=cfg, local_path=local, secrets=ALL_SECRETS).loaded_record()
-    assert "U1234567" not in json.dumps(first) and first["allow_list_masked"] == ["U1***567"]
-    edit(cfg, "live", 'daily_halt_usd = "15"', 'daily_halt_usd = "12"')
-    second = load("LIVE", live_flag=True, config_dir=cfg, local_path=local, secrets=ALL_SECRETS).loaded_record()
-    change = changed_record(first, second)
-    assert change and change["keys"] == ["risk.daily_halt_usd"]
-    assert changed_record(second, second) is None
+FORBIDDEN_NAMES = {"risk_contract_for_risk", "_risk", "RiskContract", "allow_list_for_risk", "risk_section_for_risk"}
+
+
+def risk_leaks(source: str) -> list[str]:
+    """Places where code outside velocity.risk / velocity.config reaches for the risk contract (ADR-002 rule 3)."""
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Attribute) and node.attr in FORBIDDEN_NAMES:
+            found.append(f"line {node.lineno}: .{node.attr}")
+        elif isinstance(node, ast.Name) and node.id in FORBIDDEN_NAMES:
+            found.append(f"line {node.lineno}: {node.id}")
+        elif isinstance(node, ast.alias) and node.name in FORBIDDEN_NAMES:
+            found.append(f"import {node.name}")
+        elif isinstance(node, ast.Constant) and node.value in FORBIDDEN_NAMES:
+            found.append(f"line {node.lineno}: {node.value!r}")  # getattr(s, "_risk")
+        elif (isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant) and node.slice.value == "risk"
+              and isinstance(node.value, ast.Attribute) and node.value.attr == "sections"):
+            found.append(f"line {node.lineno}: sections['risk']")
+    return found
+
+
+def test_the_ast_check_catches_each_kind_of_leak() -> None:
+    for snippet in ("s.risk_contract_for_risk('velocity.risk')", "s._risk.section", "getattr(s, '_risk')",
+                    "from velocity.config import RiskContract", "s.sections['risk']"):
+        assert risk_leaks(snippet), snippet
+    assert not risk_leaks("s.get('portfolio', 'max_positions'); s.sections['portfolio']")
+
+
+def test_no_module_outside_risk_and_config_reaches_the_risk_contract() -> None:
+    allowed = {ROOT / "velocity" / "risk", ROOT / "velocity" / "config"}
+    leaks = {}
+    for folder in ("velocity", "scripts"):
+        for path in (ROOT / folder).rglob("*.py"):
+            if not any(a in path.parents for a in allowed):
+                found = risk_leaks(path.read_text(encoding="utf-8"))
+                if found:
+                    leaks[str(path.relative_to(ROOT))] = found
+    assert not leaks, leaks
+
+
+# --- M3: the receipt never holds a full or recoverable account number ---------------------------------------------
+
+def test_the_receipt_masks_with_redact_and_keys_the_allow_list_digest(cfg: Path, local: Path) -> None:
+    rec = load_mode("LIVE", cfg, local).loaded_record()
+    text = json.dumps(rec)
+    assert FAKE_ACCOUNT not in text and rec["allow_list_masked"] == [mask_account(FAKE_ACCOUNT)] == ["U*****67"]
+    assert hashlib.sha256(FAKE_ACCOUNT.encode()).hexdigest() not in text  # no plain hash to brute-force
+    assert rec["allow_list_hmac"] == hmac.new(FAKE_KEY.encode(), FAKE_ACCOUNT.encode(), hashlib.sha256).hexdigest()
+    other = load_mode("LIVE", cfg, local, secrets=secrets_with(key="another-fake-receipt-key-0123456789")).loaded_record()
+    assert other["allow_list_hmac"] != rec["allow_list_hmac"]
+    assert "allow_list_sha256" not in rec
+
+
+def test_changes_are_listed(cfg: Path, local: Path, tmp_path: Path) -> None:
+    first = load_mode("LIVE", cfg, local).loaded_record()
+    assert changed_record(first, first) is None
+    set_key(cfg, "live", "daily_halt_usd", '"12"')
+    second = load_mode("LIVE", cfg, local).loaded_record()
+    assert changed_record(first, second)["keys"] == ["risk_hash"]  # risk values are never listed outside risk
+    set_key(cfg, "live", "client_id", "32")
+    third = load_mode("LIVE", cfg, local).loaded_record()
+    assert changed_record(second, third)["keys"] == ["broker.client_id"]
+    local.write_text('[account]\nallow_list = ["U1234567", "U7654321"]\n', encoding="utf-8")
+    fourth = load_mode("LIVE", cfg, local).loaded_record()
+    assert changed_record(third, fourth)["keys"] == ["account.allow_list"]
+
+
+# --- M2: captured logs and messages hold no account or token ------------------------------------------------------
+
+def test_no_account_or_token_in_errors_logs_output_or_receipts(cfg: Path, local: Path, tmp_path: Path,
+                                                               caplog: pytest.LogCaptureFixture,
+                                                               capsys: pytest.CaptureFixture[str]) -> None:
+    caplog.set_level(logging.DEBUG)
+    seen: list[str] = []
+    good = load_mode("LIVE", cfg, local)
+    seen += [json.dumps(good.loaded_record()), repr(good), str(good.sections)]
+    bad_locals = ['[account]\nallow_list = ["U1234567x"]\n', '[account]\nallow_list = ["DU1234567"]\n',
+                  '[account]\nallow_list = "U1234567"\n', '[account]\nallow_list = ["U1234567"]\nextra = "U1234567"\n']
+    for text in bad_locals:
+        p = tmp_path / "bad.toml"
+        p.write_text(text, encoding="utf-8")
+        with pytest.raises(ConfigError) as err:
+            load_mode("LIVE", cfg, p)
+        seen.append(str(err.value))
+    with pytest.raises(ConfigError) as err:
+        load_mode("LIVE", cfg, local, secrets=secrets_with(key="short"))
+    seen.append(str(err.value))
+    edit(cfg, "paper", 'host = "10.0.0.238"', 'host = "10.0.0.238"  # U1234567')
+    with pytest.raises(ConfigError) as err:
+        load_mode("PAPER", cfg, local)
+    seen.append(str(err.value))
+    out, errs = capsys.readouterr()
+    seen += [caplog.text, out, errs]
+    for text in seen:
+        for secret in (FAKE_ACCOUNT, FAKE_TOKEN, FAKE_KEY, "1234567"):
+            assert secret not in text, (secret, text)
+
+
+# --- M4: CI ties every OPERATOR number to the D18 record --------------------------------------------------------
+
+D18_RECORD = {  # the number for each constant, read from the D18 answer in planning/backlog.json
+    "total_capital_usd": r"\$(\d+) total",
+    "max_positions": r"at most (\d+) positions",
+    "max_position_usd": r"positions of at most \$(\d+)",
+    "planned_loss_per_trade_usd": r"planned loss at most \$(\d+) per trade",
+    "total_halt_usd": r"halt at \$(\d+) total",
+    "daily_halt_usd": r"or \$(\d+) in a day",
+}
 
 
 def test_operator_values_match_the_recorded_answers() -> None:
-    """CI check of OPERATOR values (ADR-002 rule 2): live.toml sits at or under the D18 ceiling, and the $300 total
-    is the operator's own number on the D18 card."""
+    """CI check of OPERATOR values (ADR-002 rule 2): every D18 constant equals the number on the D18 record, the $300
+    is in the operator's own words, the LIVE share is derived from them, and live.toml equals or tightens each."""
     plan = json.loads((ROOT / "planning" / "backlog.json").read_text(encoding="utf-8"))
     d18 = next(d for d in plan["decisions"] if d["id"] == "D18")
-    words = " ".join([d18.get("answer", "")] + [n["text"] for n in d18.get("notes", []) if n["from"] == "You"])
-    assert "300" in words
-    import tomllib
-
+    operator_words = " ".join(n["text"] for n in d18.get("notes", []) if n["from"] == "You")
+    assert "$300" in operator_words and f"${D18['total_capital_usd']}" in operator_words
+    answer = d18["answer"]
+    for key, pattern in D18_RECORD.items():
+        match = re.search(pattern, answer)
+        assert match, f"D18 answer no longer states {key}"
+        assert Decimal(match[1]) == Decimal(D18[key]), key
+    assert set(D18) == set(D18_RECORD) | {"max_position_pct"}
+    assert D18["max_position_pct"] == D18["max_position_usd"] / D18["total_capital_usd"] == Decimal("0.5")
     live = tomllib.loads((ROOT / "config" / "live.toml").read_text(encoding="utf-8"))
-    assert Decimal(live["risk"]["total_capital_usd"]) == D18["total_capital_usd"] == Decimal("300")
     for key, ceiling in D18.items():
         value = live["portfolio"][key] if key == "max_positions" else Decimal(live["risk"][key])
         assert value <= ceiling, key

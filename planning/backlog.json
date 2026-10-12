@@ -2910,7 +2910,7 @@
         {
           "id": "S12-P01",
           "title": "Config loader (velocity.config) per ADR-002",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Settings that fail closed: a closed schema, owner classes, five mode files that must agree, a config_loaded receipt.",
@@ -2937,26 +2937,30 @@
             },
             {
               "t": "Juno review M1: risk section and allow-list unreachable outside velocity.risk (exact caller match, out of Settings and the receipt, AST test)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno review M2: a test for every refuse-to-start check (6 checks survived mutation), total_halt_usd +$0.01, max_positions = 3, logs hold no account or token",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno review M3: receipt uses redact.mask_account and a keyed HMAC, not plain SHA-256 (fix ADR-002 and DATA_CONTRACTS §3 text too)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno review M4: CI ties every D18 number to the D18 record, not only the $300",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno review M5: refuse non-finite money (Infinity, NaN) naming the key",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno review M6: mode files cannot override knobs fixed across modes (ADR-002 rule 6)",
+              "done": true
+            },
+            {
+              "t": "Juno's open should-fixes S1-S5, S8, S10 and environment.data_dir equal across mode files",
               "done": false
             }
           ],
@@ -2978,6 +2982,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "The settings loader is solid and refuses LIVE settings above your $300 limits. Six fixes are needed before it counts as done: hiding the risk limits from the trading logic, missing tests, and a receipt that could reveal your account number (docs/reviews/S12-P01_REVIEW_2026-10-12.md). 50% per position in the $300 test matches D18."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed the six problems Juno found: only the risk engine can see the risk limits and your account list, the startup record can no longer be decoded back to your account number, and every way the settings can refuse to start has a test (134 tests). Later, for the live machine: a private key named velocity-receipt-key goes in the Keychain. Juno re-checks next."
             }
           ]
         },
@@ -4154,6 +4165,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Rowan wrote down how Velocity talks to IBKR (ADR-017): US stocks only, every stop rests at IBKR, a weekly phone login. It waits for your approval on the S13-P01 card. Also fixed the setup guide: Fixed commissions and a $300,000 paper balance, as you decided."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Juno found six gaps in the new settings loader (for example, the startup record could reveal your account number); Kai fixed all of them the same hour, with 134 tests. Juno checks the fixes next."
     }
   ],
   "inbox_replies": [
@@ -4844,6 +4860,18 @@
         "by": "juno",
         "item": "S12-P01",
         "did": "Reviewed the config loader: PASS WITH FIXES, 6 must-fix (risk section reachable outside risk, refuse-to-start tests missing, account id recoverable from receipt hash, OPERATOR CI check covers only $300, Infinity disables a paper halt, mode files override fixed knobs); 0.50 live position share accepted"
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S12-P01",
+        "did": "Closed Juno's M1-M6 and S6/S7/S9/S11: RiskContract only for velocity.risk (exact caller, AST test), receipt uses mask_account and a keyed HMAC, finite money, mode files cannot set fixed knobs, every D18 number tied to the D18 record; 134 config tests, all 45 refuse checks killed by mutation"
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "cycle",
+        "did": "Cloud cycle: S13-P01 to REVIEW (operator approval asked), S12-P01 reviewed by Juno then fixed by Kai, back in REVIEW"
       }
     ]
   }
