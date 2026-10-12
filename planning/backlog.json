@@ -1735,18 +1735,52 @@
         {
           "id": "S08-P01",
           "title": "Baselines and controls",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "Buy at next open, hold to horizon, SPY and sector benchmarks: what everything must beat.",
           "tasks": [
-            "Baseline runs",
-            "Baseline report"
+            {
+              "t": "Baseline runs",
+              "done": true
+            },
+            {
+              "t": "Baseline report",
+              "done": true
+            }
           ],
           "acceptance": [
             "Baselines measured net of costs"
           ],
-          "where": "local"
+          "where": "local",
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Baselines measured (docs/studies/S08-P01_BASELINES_2026-10-12.md): the buy-next-open control on 23 names over 20 years, SPY and sector ETFs, net of IBKR costs. Warning: on these hand-picked survivors even buying every day beats SPY, which is hindsight, not skill. Real tests need a broad universe (new S08-P08). Study rules: docs/studies/PROTOCOL.md."
+            }
+          ]
+        },
+        {
+          "id": "S08-P08",
+          "title": "Broad research universe: every current US common stock, rules-based",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1-2 sessions",
+          "where": "local",
+          "goal": "A fair, rules-based universe for the edge studies, so results are not inflated by hand-picked survivors (S08-P01 finding).",
+          "tasks": [
+            "List current NYSE, NASDAQ and AMEX common stocks from the Nasdaq symbol directory (free; ETFs and test issues out)",
+            "Resolve each to its IBKR contract on paper (read-only) and load up to 20 years of daily bars, paced",
+            "Apply the liquidity floor per day (price >= $5, 20-day dollar volume >= $5M; ADR-009), point in time",
+            "Coverage report; state the survivorship bias (S05-P08 measures it)"
+          ],
+          "acceptance": [
+            "At least 1,000 stocks with history in the local store, with a coverage report",
+            "Universe membership on any past day uses only data known that day"
+          ]
         },
         {
           "id": "S08-P02",
@@ -1762,6 +1796,9 @@
           ],
           "acceptance": [
             "Verdict: PASS / FAIL / INCONCLUSIVE"
+          ],
+          "depends": [
+            "S08-P08"
           ]
         },
         {
@@ -1778,6 +1815,9 @@
           ],
           "acceptance": [
             "Verdict recorded"
+          ],
+          "depends": [
+            "S08-P08"
           ]
         },
         {
@@ -1794,6 +1834,9 @@
           ],
           "acceptance": [
             "Verdict recorded"
+          ],
+          "depends": [
+            "S08-P08"
           ]
         },
         {
@@ -1810,6 +1853,9 @@
           ],
           "acceptance": [
             "Verdict recorded"
+          ],
+          "depends": [
+            "S08-P08"
           ]
         },
         {
@@ -3178,6 +3224,24 @@
         "by": "vera",
         "item": "S07-P05",
         "did": "Parity test: the runner and an independent loop give the same fills and cash to the cent."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "quinn",
+        "item": "S08-P01",
+        "did": "Measured the controls (23 names, 20 years, net of costs) and wrote the study protocol; flagged the hindsight bias."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S08-P01",
+        "did": "Loaded 20 years of SPY, QQQ, IWM and 11 sector ETFs from IBKR paper; built the baseline tools."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "atlas",
+        "item": "S08-P08",
+        "did": "Added S08-P08 (broad universe); VH-01 to VH-04 now wait for it."
       }
     ]
   }

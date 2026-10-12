@@ -22,11 +22,11 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | Member | Role | Latest activity |
 |---|---|---|
 | 🧭 Nova | Scrum master | 2026-10-12 · Stand-up. Yesterday: data foundation (S05) built, free history loaded. Today: Sage on S05-P06 (free data and tools), Juno reviews S04. Blocked: S00-P01 and the iMac part of S00-P05 need an iMac session. |
-| 📅 Atlas | Project manager | 2026-10-12 · S07-P06: Added the planned NautilusTrader trial as S07-P06; the rest of S07 waits for its verdict. |
+| 📅 Atlas | Project manager | 2026-10-12 · S08-P08: Added S08-P08 (broad universe); VH-01 to VH-04 now wait for it. |
 | 🔎 Sage | Researcher | 2026-10-12 · S05-P06: Scored 10 free data sources and 10 tools; tested SEC, VIX, FINRA, Ken French, Nasdaq files and IBKR free news on paper. |
-| 📊 Quinn | Quant | no activity yet |
+| 📊 Quinn | Quant | 2026-10-12 · S08-P01: Measured the controls (23 names, 20 years, net of costs) and wrote the study protocol; flagged the hindsight bias. |
 | 📐 Rowan | Architect | 2026-10-12 · S07-P05: Designed the shared daily loop and the parity tests (docs/PARITY.md). |
-| 🔧 Kai | Senior developer | 2026-10-12 · S07-P05: Built the runner and the backtest executor (fills, costs, portfolio). |
+| 🔧 Kai | Senior developer | 2026-10-12 · S08-P01: Loaded 20 years of SPY, QQQ, IWM and 11 sector ETFs from IBKR paper; built the baseline tools. |
 | 🧪 Vera | Tester | 2026-10-12 · S07-P05: Parity test: the runner and an independent loop give the same fills and cash to the cent. |
 | ✅ Juno | Reviewer | no activity yet |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P01: Recorded your OK on the free-data caveat; card moved to Done. |
@@ -64,7 +64,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 6/8 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 0/6 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
-| S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | NOT STARTED | 0/7 done |
+| S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 1/8 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | NOT STARTED | epic |
