@@ -5,42 +5,34 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Your answers are in: no separate 'go' for the $300 test (the safety checks and the $300 cap still apply), and the dashboard is done. Your Agent Resources idea is now S00-P12 and starts now. The cloud team was paused by the usage limit from 21:40 to 23:00 UTC; it is running again.
 - **2026-10-12:** Rowan finished the research-report fixes from Juno's review: report names, ids and dates are now cross-checked, and two companies with the same ticker can't overwrite each other's research. All 16 of your real reports still pass. The 20-year stock history keeps loading in the background.
 - **2026-10-12:** Rowan fixed Juno's 3 must-fix order-safety holes: a stale stop change is now refused, share counts Velocity can't explain are never sold, and a stop is never put back above the market after a split. Back to Juno for a second look.
-- **2026-10-12:** Kai finished the decision ledger's safety fixes (a damaged or rolled-back ledger stops new orders; an order needs a recorded risk approval first). The cloud team is on the order-safety fixes. Still waiting: the IB Gateway login for the big stock download.
-
-## Waiting on you
-
-Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
-
-- S04-P06 · ADRs and authoritative AGENTS.md (asked 2026-10-12)
-- S04-P07 · Dashboard shell, started early (your Inbox idea) (asked 2026-10-12)
-- S08-P08 · Broad research universe: every current US common stock, rules-based (asked 2026-10-12)
 
 ## Project manager's report
 
-- **Done:** 4 of 21 sprints · 56 of 86 planned packages
-- **Activity** (finished steps in team.log): Nova 23 · Atlas 13 · Sage 3 · Quinn 5 · Rowan 14 · Kai 33 · Vera 14 · Juno 20 · Piper 4 · Finch 0
+- **Done:** 4 of 21 sprints · 57 of 87 planned packages
+- **Activity** (finished steps in team.log): Nova 23 · Atlas 14 · Sage 3 · Quinn 5 · Rowan 14 · Kai 33 · Vera 14 · Juno 20 · Piper 5 · Finch 0
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
-- **Waiting on you (3):** S04-P06 (asked 2026-10-12), S04-P07 (asked 2026-10-12), S08-P08 (asked 2026-10-12)
+- **Waiting on you (0):** nothing
 
 ## Dream Team
 
 | Member | Role | Latest activity |
 |---|---|---|
 | 🧭 Nova | Scrum master | 2026-10-12 · S06-P07: Definition of Done checked: tests 611 + resources 291 pass; knob registered (10 of 25); ADR-010 and DATA_CONTRACTS updated; validation report regenerated; claim released. Juno reviews next. |
-| 📅 Atlas | Project manager | 2026-10-12 · S11: Split sprint S11 (Orchestrator) into 6 packages; the entry and exit rules wait for their study verdicts. |
+| 📅 Atlas | Project manager | 2026-10-12 · S00-P12: Planned S00-P12 from the operator's Pouria Notes card (Agent Resources department: CEO, Secretary, AR lead, Financial Analyst, Senior Trader; idle check; meetings and training). |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S05-P08: Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample). |
 | 📐 Rowan | Architect | 2026-10-12 · S06-P07: Closed S06-P01 review findings 5, 7-11 (name/run_id/engine vs content, clock errors refused, company name in ISIN-less keys, strict score types, BAD_LEVEL, placeholder run_id, BOM, duplicate keys, TIE, copy-on-write active_runs, ISIN prefixes, conflicts in provider.rejected); 54 tests; 16/16 real runs still pass; to REVIEW. |
 | 🔧 Kai | Senior developer | 2026-10-12 · S08-P08: Broad universe complete: 5,493 US stocks; 20-year history loading. |
 | 🧪 Vera | Tester | 2026-10-12 · S11-P01: 11 seam tests (veto path, approvals only, stub never on an account, import and approval-builder AST checks); parity still to the cent. |
 | ✅ Juno | Reviewer | 2026-10-12 · S04-P09: Reviewed S04-P09: PASS WITH FIXES, 3 must-fix (unexplained quantity adopted/REDUCEd, no stop price sanity after corporate actions, stale amend re-send oversizes the stop: reproduced on the fake), 5 should-fix, 5 nits; status back to IN PROGRESS with 3 tasks. |
-| 📋 Piper | Board keeper | 2026-10-12 · S05-P06: Recorded 9 comments (keys hidden), saved two API keys to the Keychain, and stopped key-like text from reaching the board report. |
+| 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
 | 📦 Finch | Code curator | no activity yet |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 9/11 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 9/12 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -55,6 +47,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S00-P09 Connect the IBKR account (read-only API) | DONE | Operator + AI dev |
 | S00-P10 Dream Team skills and plugins, per member | DONE | Sage (researcher) |
 | S00-P11 Project manager's report, sprint meetings and board checks | DONE | Atlas (project manager) |
+| S00-P12 Agent Resources department: the Dream Team as a full operating team | IN PROGRESS | Atlas (project manager) |
 
 ## Open decisions (soonest first)
 
@@ -65,11 +58,11 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 9/11 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 9/12 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
-| S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 8/11 done |
+| S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 9/11 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 11/12 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 2/7 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |

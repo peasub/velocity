@@ -502,6 +502,66 @@
               "from": "Claude"
             }
           ]
+        },
+        {
+          "id": "S00-P12",
+          "title": "Agent Resources department: the Dream Team as a full operating team",
+          "status": "IN PROGRESS",
+          "owner": "Atlas (project manager)",
+          "estimate": "1 session",
+          "where": "local",
+          "goal": "The team works like the company the operator described on the 'Pouria Notes' card: a CEO, an Agent Resources (HR) lead who keeps every member active and trained, engineering, research, a financial analyst, a senior trader and a secretary, with scheduled meetings and training sessions.",
+          "tasks": [
+            {
+              "t": "Org chart in docs/TEAM.md: CEO and Secretary; Agent Resources; program office (Atlas, Nova, Piper); Engineering (Rowan, Kai, Vera, Finch); Research (Sage, Quinn, Financial Analyst); Trading desk (Senior Trader); Quality (Juno)",
+              "done": false
+            },
+            {
+              "t": "Five new members with role files in .claude/agents/ (effort max, skills, guardrails): CEO, Secretary, Agent Resources lead, Financial Analyst, Senior Trader. None can place orders; risk stays final",
+              "done": false
+            },
+            {
+              "t": "Activation check: team_queue.py idle names every member with no activity in 2 days; Agent Resources gives each one work or a training task in the daily loop",
+              "done": false
+            },
+            {
+              "t": "Meetings: daily stand-up and blocker meeting; weekly sprint review and retro chaired by the CEO, minutes by the Secretary; weekly training (skills download) session run by Agent Resources",
+              "done": false
+            },
+            {
+              "t": "New members sign notes on the board and show on the Dream Team card",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Every member, old and new, has a role file and shows on the Dream Team card",
+            "The daily loop names idle members and gives each one work or training",
+            "Checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "Develop a Agent Resource department. seeting up the operational team CEO, HR (AR), Engineering team, Research Team, Financial Analys, Senior Trader, Schedule meetings, training and skils dowland sessions, Secretart reporting to CEO manageing the engine orchestrate"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "done"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "continue make sure all the agents are acitviated"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Planned from your 'Pouria Notes' card: five new members join (CEO, Secretary, Agent Resources lead, Financial Analyst, Senior Trader), and Agent Resources checks every day that nobody is idle. Starting now on this Mac."
+            }
+          ]
         }
       ]
     },
@@ -1208,13 +1268,25 @@
               "by": "juno",
               "needs_reply": true,
               "text": "Short version: before the first real-money trade, should the bot wait for you to type 'go' on Trello? Reply yes or no."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "no bot have full permision to work. dont wait for me to say go you can always go"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Recorded: no separate 'go'. The first $300-test trade can start by itself once paper trading and the safety tests pass; the $300 cap stays in the code. Going above $300 still needs your written OK (project rule). Rowan writes this into ADR-012."
             }
           ]
         },
         {
           "id": "S04-P07",
           "title": "Dashboard shell, started early (your Inbox idea)",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Juno (reviewer)",
           "estimate": "1 session",
           "goal": "Operator Inbox idea, 2026-10-12: \"start setup up the dashabord like the one from the old bot.\" A first shell in the V1 design (resources/ui) now; the full trading dashboard stays S15.",
@@ -1290,6 +1362,23 @@
               "by": "nova",
               "needs_reply": true,
               "text": "Please pull, then double-click 'Velocity Dashboard' on your Desktop again. Does it open in your browser now?"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "good"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "yes its all good for now. its sufficient enough"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Done: you're happy with the dashboard for now. Trading screens come later (S15)."
             }
           ]
         },
@@ -2773,7 +2862,7 @@
               "date": "2026-10-12",
               "from": "Claude",
               "by": "kai",
-              "needs_reply": true,
+              "needs_reply": false,
               "text": "The paper IB Gateway on the iMac stopped answering (the port is open but there is no reply; usually it needs a fresh login after its daily restart). Can you log it in again? Reply 'done' and the download of ~5,900 stocks restarts by itself."
             },
             {
@@ -2785,14 +2874,14 @@
               "date": "2026-10-12",
               "from": "Claude",
               "by": "kai",
-              "needs_reply": true,
+              "needs_reply": false,
               "text": "No rush. When you have a minute: on the iMac, open IB Gateway and log in to the paper account. The download then starts by itself. Reply 'done' after."
             },
             {
               "date": "2026-10-12",
               "from": "Claude",
               "by": "kai",
-              "needs_reply": true,
+              "needs_reply": false,
               "text": "Progress: 5,068 stocks found before the Gateway lost its IBKR connection again (about 18:05 UTC). Please log the Gateway in once more on the iMac and reply 'done'. The job then finishes the list and loads 20 years of prices by itself, picking up where it stopped."
             },
             {
@@ -4568,7 +4657,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-12T17:18:59.972Z",
+  "comments_read_through": "2026-10-12T21:12:52.706Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -4842,6 +4931,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Rowan finished the research-report fixes from Juno's review: report names, ids and dates are now cross-checked, and two companies with the same ticker can't overwrite each other's research. All 16 of your real reports still pass. The 20-year stock history keeps loading in the background."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Your answers are in: no separate 'go' for the $300 test (the safety checks and the $300 cap still apply), and the dashboard is done. Your Agent Resources idea is now S00-P12 and starts now. The cloud team was paused by the usage limit from 21:40 to 23:00 UTC; it is running again."
     }
   ],
   "inbox_replies": [
@@ -4918,6 +5012,12 @@
       "date": "2026-10-12",
       "by": "kai",
       "text": "Set up. Double-click 'Velocity Dashboard' on your Desktop. A Terminal window opens and the dashboard appears in your browser; close the Terminal window to stop it. It shows build progress now; the trading screens come in S15."
+    },
+    {
+      "card": "G0S7ZdVF",
+      "date": "2026-10-12",
+      "by": "atlas",
+      "text": "Got it: this is package S00-P12, the Agent Resources department (CEO, HR, engineering, research, financial analyst, senior trader, secretary, meetings and training). Starting now."
     }
   ],
   "team": {
@@ -5764,6 +5864,17 @@
         "by": "nova",
         "item": "S06-P07",
         "did": "Definition of Done checked: tests 611 + resources 291 pass; knob registered (10 of 25); ADR-010 and DATA_CONTRACTS updated; validation report regenerated; claim released. Juno reviews next."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "piper",
+        "did": "Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "atlas",
+        "item": "S00-P12",
+        "did": "Planned S00-P12 from the operator's Pouria Notes card (Agent Resources department: CEO, Secretary, AR lead, Financial Analyst, Senior Trader; idle check; meetings and training)."
       }
     ]
   }
