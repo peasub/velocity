@@ -1,21 +1,21 @@
 {
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
-  "current_sprint": "S00 - Environment discovery & project setup",
-  "current_package": "VEL-S00-P09 - IBKR: paper connection check PASSED 2026-10-12 (read-only, from the laptop to the iMac's paper Gateway on 4001); live read-only check still to run on the iMac. VEL-S02-P06: 4 Drive items wait for the operator",
-  "next_package": "VEL-S02-P02 PDF sample; VEL-S00-P01 iMac inventory (needs a session on the iMac); NautilusTrader spike before S07",
+  "current_sprint": "S00 - Environment discovery & project setup; S21 - Simple end-to-end version on paper",
+  "current_package": "VEL-S21-P01 - design of the simple paper version, waiting for the operator's OK. VEL-S02-P06: 4 Drive items wait for the operator",
+  "next_package": "VEL-S21-P02 paper order path (after the OK); VEL-S21-P03 daily prices and the rule",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": null,
-  "last_completed_package": "VEL-S01-P05 - Systematic research: GitHub repositories and the old bot's RAP folder (2026-10-11)",
+  "last_completed_package": "VEL-S00-P09 - Connect the IBKR account: paper connection check passed 2026-10-12",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
-  "tests_status": "PASS locally 2026-10-12: resources 286, planning, hooks and ibkr_check 41",
+  "tests_status": "PASS locally 2026-10-12: resources 286, planning, hooks and ibkr_check 44",
   "known_blockers": [],
   "decisions_due_soon": [
-    "D4 follow-up: $300 paper balance; an early end-to-end paper version or not",
-    "D14: last 4 Drive moves (drag them, or allow Drive moves)",
-    "Gate J numbers after the test-dollar results"
+    "S21-P01: OK the simple paper design",
+    "D14: last 4 Drive moves",
+    "Before S16: how the $300 test buys picks over $150 a share (fractional shares, cheaper picks, or a bigger budget)"
   ],
-  "next_action": "Brief the operator. Act on the D4 answers: if they want the early end-to-end paper version, re-plan it (a thin slice: daily data, one rule, risk limits, paper orders, daily report). Then S02-P02 (PDF sample); S00-P01 needs a session on the iMac.",
+  "next_action": "Brief the operator. If the S21-P01 design is OK'd, start S21-P02 (paper order path) in a fresh session; the operator unticks Read-Only API on the PAPER Gateway only when the order test is ready. The check: .venv/bin/python scripts/ibkr_check.py --host 10.0.0.238 (paper).",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by GitHub Actions on every push; secrets set 2026-10-10)",
   "updated_at": "2026-10-12"

@@ -33,6 +33,11 @@ class FakeIB:
         return [SimpleNamespace(tag="NetLiquidation", value="300.00", currency="USD"),
                 SimpleNamespace(tag="Leverage", value="0", currency="")]
 
+    def accountValues(self, account: str = "") -> list[Any]:
+        return [SimpleNamespace(tag="$LEDGER-CashBalance", value="214000.00", currency="USD"),
+                SimpleNamespace(tag="$LEDGER-CashBalance", value="300000.00", currency="BASE"),
+                SimpleNamespace(tag="SettledCash", value="1", currency="USD")]
+
     def positions(self, account: str = "") -> list[Any]:
         self.calls.append("positions")
         return []
@@ -69,6 +74,7 @@ def test_paper_check_passes_and_never_orders() -> None:
     assert "DU*****67 (paper)" in text and "DU1234567" not in text
     assert "NetLiquidation 300.00 USD" in text and "Leverage" not in text
     assert "SPY price 671.25" in text and "reqMarketDataType(3)" in ib.calls
+    assert "cash: USD 214000.00" in text and "BASE" not in text
 
 
 def test_account_and_mode_mismatch_stops_before_reading_anything() -> None:
@@ -103,3 +109,12 @@ def test_main_reports_a_missing_gateway_cleanly(capsys: Any) -> None:
 def test_live_refuses_a_remote_gateway(capsys: Any) -> None:
     assert ic.main(["--live", "--host", "192.168.1.20"]) == 2
     assert "paper only" in capsys.readouterr().out
+
+
+def test_a_silent_gateway_fails_the_step_instead_of_hanging() -> None:
+    class Silent(FakeIB):
+        def accountSummary(self, account: str = "") -> list[Any]:
+            raise TimeoutError
+    report = ic.run_check(Silent(["DU1234567"]), "paper", STOCK, wait=0)
+    assert report.code == 3 and any("account summary: no answer (TimeoutError)" in line for line in report.lines)
+    assert any(line.startswith("OK    SPY price") for line in report.lines), "later steps still run"

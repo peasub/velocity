@@ -12,9 +12,11 @@ It needs ib_async, installed from requirements/ibkr.txt.
 It checks, in order:
 1. the connection, made with ib_async's read-only flag;
 2. that every visible account matches the mode; it stops on a mismatch;
-3. the account summary;
+3. the account summary, and cash by currency (US stocks need USD);
 4. positions;
 5. one delayed US stock price (delayed data is free).
+
+Every request has a time limit, so a slow Gateway fails with the step's name instead of hanging.
 
 Account IDs are masked in the output, and nothing is written to disk.
 Exit codes: 0 pass, 1 cannot connect, 2 account and mode differ, 3 a check failed.
@@ -32,6 +34,7 @@ PAPER_PORT, LIVE_PORT = 4002, 4001
 CLIENT_ID = 17  # reserved for read-only checks; never the order client
 SUMMARY_TAGS = ("NetLiquidation", "TotalCashValue", "AvailableFunds")
 DELAYED = 3  # IBKR market data type 3: delayed, free
+REQUEST_TIMEOUT = 20  # seconds per blocking request (ib_async's default waits forever)
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 
 
@@ -74,6 +77,22 @@ class Report:
         self.code = self.code or code
 
 
+def attempt(report: Report, name: str, fn: Any) -> Any:
+    """Run one read-only step; a timeout or error becomes a FAIL line naming the step."""
+    try:
+        return fn()
+    except Exception as exc:  # asyncio.TimeoutError when the Gateway does not answer in time
+        report.fail(f"{name}: no answer ({type(exc).__name__})")
+        return None
+
+
+def cash_by_currency(ib: Any, account: str) -> dict[str, str]:
+    """Cash per currency from the account values ib_async loads at connect. IBKR names them
+    '$LEDGER-CashBalance' (seen on the paper account, 2026-10-12) or 'CashBalance'."""
+    return {v.currency: v.value for v in ib.accountValues(account)
+            if v.tag in ("$LEDGER-CashBalance", "CashBalance") and v.currency not in ("", "BASE")}
+
+
 def run_check(ib: Any, mode: str, contract: Any, wait: float = 4.0) -> Report:
     """Read-only checks on a connected ib_async.IB (or a test double). It calls no order method."""
     report = Report()
@@ -87,20 +106,29 @@ def run_check(ib: Any, mode: str, contract: Any, wait: float = 4.0) -> Report:
         return report
     report.ok(f"connected read-only to {len(accounts)} {mode} account(s): {shown}")
 
-    values = {(v.tag, v.currency): v.value for v in ib.accountSummary() if v.tag in SUMMARY_TAGS}
+    summary = attempt(report, "account summary", ib.accountSummary)
+    values = {(v.tag, v.currency): v.value for v in summary or [] if v.tag in SUMMARY_TAGS}
     if values:
         report.ok("account summary: " + ", ".join(f"{tag} {value} {cur}" for (tag, cur), value in sorted(values.items())))
-    else:
+    elif summary is not None:
         report.fail("the account summary came back empty")
+    cash = attempt(report, "cash by currency", lambda: cash_by_currency(ib, accounts[0]))
+    if cash is not None:
+        report.ok("cash: " + (", ".join(f"{cur} {value}" for cur, value in sorted(cash.items())) or "none reported"))
+        if "USD" not in cash:
+            report.ok("note: no USD cash yet; US stocks need USD (convert once, D7)")
 
-    positions = list(ib.positions())
-    held = ", ".join(f"{p.contract.symbol} {p.position}" for p in positions[:10])
-    report.ok(f"positions: {len(positions)}" + (f" ({held})" if held else ""))
+    positions = attempt(report, "positions", ib.positions)
+    if positions is not None:
+        held = ", ".join(f"{p.contract.symbol} {p.position}" for p in positions[:10])
+        report.ok(f"positions: {len(positions)}" + (f" ({held})" if held else ""))
 
     symbol = getattr(contract, "symbol", "?")
     ib.reqMarketDataType(DELAYED)
-    if not ib.qualifyContracts(contract):
-        report.fail(f"IBKR did not recognise the US stock {symbol}")
+    qualified = attempt(report, f"finding {symbol}", lambda: ib.qualifyContracts(contract))
+    if not qualified:
+        if qualified is not None:
+            report.fail(f"IBKR did not recognise the US stock {symbol}")
         return report
     ticker = ib.reqMktData(contract, "", False, False)
     ib.sleep(wait)
@@ -131,6 +159,7 @@ def main(argv: list[str] | None = None) -> int:
         print("FAIL  ib_async is missing: .venv/bin/python -m pip install --require-hashes -r requirements/ibkr.txt")
         return 1
     ib = IB()
+    ib.RequestTimeout = REQUEST_TIMEOUT
     try:
         ib.connect(args.host, port, clientId=CLIENT_ID, readonly=True, timeout=10)
     except Exception as exc:  # refused, timed out, API disabled …

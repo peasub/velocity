@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-10-12 · **Next:** the operator's answers on D4 (a $300 paper balance; an early end-to-end paper version or not); S02-P02, the PDF sample; S00-P01, the iMac inventory.
+**Updated:** 2026-10-12 · **Next:** S21-P02, the paper order path, after the operator OKs the S21-P01 design (`docs/design/SIMPLE_PAPER_VERSION.md`); start it in a fresh session.
 
 ## Working on Velocity from its own VS Code window
 
@@ -67,9 +67,10 @@
 - **Waiting on you.** These cards are at the top of "Your decisions" with the "Needs you" label:
   - D4: is a $300 paper balance OK, and should a simple end-to-end version run on paper early;
   - D14: drag the last 4 old Drive items into the archive folder, or allow Drive moves;
-  - S00-P09: the **paper connection works** (2026-10-12): read-only from the laptop to the iMac's paper Gateway, with the laptop trusted, on port 4001.
-    - Left for the operator: move the paper Gateway to port 4002; convert some paper CAD to USD; US stock permission; Velocity's own username.
-    - Then the live read-only check, run on the iMac (localhost only).
+  - **S21, the simple end-to-end version on paper** (operator: "yes simople versiom"). The design waits for the operator's OK on S21-P01: `docs/design/SIMPLE_PAPER_VERSION.md`.
+  - **S00-P09 is done** (2026-10-12): the read-only check passes on the paper account (port 4002; USD 300,000 and CAD 572,236; no positions).
+    - Run it with `.venv/bin/python scripts/ibkr_check.py --host 10.0.0.238`. The paper Gateway trusts this laptop.
+    - The live read-only check and Velocity's own username moved to S13.
 
   Plan change (2026-10-12, D4): a 4-week paper stage (S17, Gate I) comes before the $300 test, so the real-money test moves from Mar 22 to Apr 19, 2027 (Gate H Jun 27, Gate J earliest Jul 5–11). D17 is approved and done (2026-10-12). The scale-up size and loss limit are set at Gate J after the test results. CI2601/C2601 (S06-P05/P06) is deferred: research side only, per the operator.
 
