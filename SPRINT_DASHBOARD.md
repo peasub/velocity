@@ -5,15 +5,16 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** The automatic tests on GitHub had been failing since this morning because of a setup mistake. Fixed now. Juno sent the decisions file back for more work (S04-P06), and asks you one question there.
 - **2026-10-12:** Settings design checked by Juno: the rules are right, but the settings file itself is not written yet, and a typo could drop a limit. Rowan fixes it in S04-P10. One question for you on D18.
 - **2026-10-12:** Order design checked by Juno: written up well, but a crash or two sell orders could still double-sell. No order code exists yet, so nothing is at risk; Rowan fixes it in S04-P09. One question for you on that card.
-- **2026-10-12:** Your BOT DATA reports are now archived by Velocity itself (16 runs, each with a fingerprint, never changed). All 16 pass the contract. The IBKR paper Gateway stopped answering, so the big stock download is paused: please check it is logged in (card S08-P08).
 
 ## Waiting on you
 
 Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
 
 - D18 · Test-dollar cap: how much money, per trade and in total? (asked 2026-10-12)
+- S04-P06 · ADRs and authoritative AGENTS.md (asked 2026-10-12)
 - S04-P09 · Order-safety fixes from Juno's S04-P04 review (asked 2026-10-12)
 - S05-P06 · More free data sources, plugins and skills (asked 2026-10-12)
 - S08-P08 · Broad research universe: every current US common stock, rules-based (asked 2026-10-12)
@@ -22,14 +23,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-12 · S04-P05: Closed the review; opened S04-P10 for Rowan; asked the operator on D18. |
+| 🧭 Nova | Scrum master | 2026-10-12 · S04-P06: Fixed the CI workflow (verified in fresh environments); reopened S04-P06 for Rowan; asked the operator about a separate go before real money. |
 | 📅 Atlas | Project manager | 2026-10-12 · S09: Split sprint S09 (feature engine) into six packages with owners; S08-P07 now waits for the four studies. |
 | 🔎 Sage | Researcher | 2026-10-12 · S05-P07: Checked the coverage: Form 25 notices on live stocks are for bonds/preferreds; flagged for S05-P08. |
 | 📊 Quinn | Quant | 2026-10-12 · S08-P02: Pre-registered VH-01 to VH-04 (trend, exits, entry level, market filter) with pass and kill bars, before any data. |
 | 📐 Rowan | Architect | 2026-10-12 · S09-P05: Turned SI2601 report fields into point-in-time features with explicit missing states. |
 | 🔧 Kai | Senior developer | 2026-10-12 · S05-P07: Built the SEC EDGAR loader and point-in-time fundamentals store; loaded 23 names (~345k facts). |
 | 🧪 Vera | Tester | 2026-10-12 · S05-P07: 3 SEC tests on recorded responses: contact header, back-off, acceptance-time known_at, restatements invisible before filing. |
-| ✅ Juno | Reviewer | 2026-10-12 · S04-P05: Reviewed config, knob budget and secrets: pass with fixes; reproduced a misspelled limit being silently dropped; 3 must-fix findings routed to new S04-P10; D18 ownership question. |
+| ✅ Juno | Reviewer | 2026-10-12 · S04-P06: Reviewed ADRs and AGENTS.md: FAIL; found CI red on main and reproduced both job failures; 3 factual doc fixes applied; package reopened for Rowan. |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P06: Recorded your three answers (names on comments, SEC permission, Drive installed) and the new team asks; posted the key links. |
 | 📦 Finch | Code curator | no activity yet |
 

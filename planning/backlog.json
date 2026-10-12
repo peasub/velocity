@@ -1061,8 +1061,8 @@
         {
           "id": "S04-P06",
           "title": "ADRs and authoritative AGENTS.md",
-          "status": "REVIEW",
-          "owner": "Juno (reviewer)",
+          "status": "IN PROGRESS",
+          "owner": "Rowan (architect)",
           "estimate": "0.5 session",
           "goal": "Record every architecture decision; make AGENTS.md authoritative (master prompt §59).",
           "tasks": [
@@ -1073,10 +1073,42 @@
             {
               "t": "AGENTS.md update",
               "done": true
+            },
+            {
+              "t": "From S04-P06 review F1: ADR-012 path to real money (S16 test dollars before Gate J vs master prompt §90; what authorizes the first real order; D17 is not the Gate J approval)",
+              "done": false
+            },
+            {
+              "t": "F2 (Nova): add the six missing §59 rules to AGENTS.md (no crypto path, isolated broker adapter, no leakage, immutable experiment history, no silent model promotion, Champion/Challenger), fix the tag list against §57 plus a paper milestone, then remove the seed line",
+              "done": false
+            },
+            {
+              "t": "F4: ADR-013 research vs trading universe, ADR-014 price source and paper Gateway LAN access, ADR-015 dependency policy and target Python; deferred-decisions list; correct ADR-004 to match the studies code",
+              "done": false
+            },
+            {
+              "t": "F5-F8: ADR template (context, decision, alternatives, consequences, evidence label, rollback) and status rules; make statuses consistent (ADR-001, ADR-003, ADR-005)",
+              "done": false
             }
           ],
           "acceptance": [
-            "Decisions recorded"
+            "Decisions recorded; findings of docs/reviews/S04-P06_REVIEW_2026-10-12.md closed, checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed: FAIL, back to in progress. AGENTS.md lacks 6 master-prompt rules; no ADR covers live test dollars before Gate J; CI on main was red since 05:03 UTC (fixed by Nova). Report: docs/reviews/S04-P06_REVIEW_2026-10-12.md."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": true,
+              "text": "Before the first real-money order in S16, do you want to give a separate written \"go\", or does your earlier test-dollar answer already count as that go?"
+            }
           ]
         },
         {
@@ -1233,6 +1265,10 @@
             },
             {
               "t": "Hand Atlas the config-loader build list for when the S12 epic is split (loader + tests)",
+              "done": false
+            },
+            {
+              "t": "From S04-P06 review F4c: add a settled-cash rule for the cash account to the S12 build list (portfolio.py reuses sale proceeds at once), with a known-answer test",
               "done": false
             }
           ],
@@ -3554,6 +3590,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Settings design checked by Juno: the rules are right, but the settings file itself is not written yet, and a typo could drop a limit. Rowan fixes it in S04-P10. One question for you on D18."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "The automatic tests on GitHub had been failing since this morning because of a setup mistake. Fixed now. Juno sent the decisions file back for more work (S04-P06), and asks you one question there."
     }
   ],
   "inbox_replies": [
@@ -4023,6 +4064,18 @@
         "by": "nova",
         "item": "S04-P05",
         "did": "Closed the review; opened S04-P10 for Rowan; asked the operator on D18."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "juno",
+        "item": "S04-P06",
+        "did": "Reviewed ADRs and AGENTS.md: FAIL; found CI red on main and reproduced both job failures; 3 factual doc fixes applied; package reopened for Rowan."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S04-P06",
+        "did": "Fixed the CI workflow (verified in fresh environments); reopened S04-P06 for Rowan; asked the operator about a separate go before real money."
       }
     ]
   }

@@ -108,7 +108,7 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
   - All 16 real files are checked once they are mirrored to disk (S06-P03).
 - **Rollback:** a single module; the raw files are kept unchanged.
 
-## ADR-011 · SEC EDGAR through its own JSON APIs (S05-P07) · ACCEPTED (team decision; the operator allowed the SEC contact, S05-P06)
+## ADR-011 · SEC EDGAR through its own JSON APIs (S05-P07) · ACCEPTED (team decision; the operator allowed the SEC contact on S05-P06, 2026-10-12: "yes you have full permission")
 
 - **Decision:** `velocity/data/sources/sec.py` reads `data.sec.gov` directly over HTTPS. It uses submissions for filing times and items, and companyfacts for every us-gaap and dei fact. It adds **no new dependency**. `edgartools` (MIT, scored 8/10 in S05-P06) stays an option for parsing filing text, such as the security class named in a Form 25.
 - **Point in time:** a fact is known from its filing's EDGAR acceptance time, or else from the start of the next New York day. The store is `velocity/data/fundamentals.py` (append-only DuckDB at `~/velocity-data/fundamentals.duckdb`).
