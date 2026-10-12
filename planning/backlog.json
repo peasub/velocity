@@ -1977,6 +1977,12 @@
           ],
           "acceptance": [
             "Gate D decision recorded"
+          ],
+          "depends": [
+            "S08-P02",
+            "S08-P03",
+            "S08-P04",
+            "S08-P05"
           ]
         }
       ]
@@ -1987,16 +1993,102 @@
       "stage": "4",
       "start": "2027-01-18",
       "end": "2027-01-31",
-      "detail": "epic",
-      "status": "NOT STARTED",
-      "goal": "Only the features the passing studies need, versioned and leak-tested.",
+      "detail": "package",
       "packages": [
-        "Trend and price-structure features",
-        "Volatility / ATR features",
-        "Relative strength vs market and sector",
-        "Market regime features",
-        "SI2601 fields as features (archived only)",
-        "Feature versioning and leakage tests"
+        {
+          "id": "S09-P01",
+          "title": "Trend and price-structure features",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "goal": "Daily trend and structure features for each stock, known at the close: moving averages, distance from highs and lows, breakouts.",
+          "tasks": [
+            "SMA/EMA 20/50/200 and slopes; distance to 52-week high and low; N-day breakout flags",
+            "Built on velocity/engine/view.py so a feature can never see a later bar",
+            "Decimal in, float features out (ADR-007); unit tests with hand values"
+          ],
+          "acceptance": [
+            "Feature tests pass, including a look-ahead test that changes the last bar"
+          ]
+        },
+        {
+          "id": "S09-P02",
+          "title": "Volatility and ATR features",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "goal": "Volatility measures for stops, sizing and filters: ATR(14), realised volatility, gap size.",
+          "tasks": [
+            "ATR(14) (simple and Wilder), 20/60-day realised volatility, overnight gap size",
+            "Reuse resources/indicators where it already matches (resources/README.md)"
+          ],
+          "acceptance": [
+            "Feature tests pass against hand-computed values and resources/indicators"
+          ]
+        },
+        {
+          "id": "S09-P03",
+          "title": "Relative strength against the market and the sector",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "goal": "Each stock's strength against SPY and its sector ETF over 1, 3 and 6 months.",
+          "tasks": [
+            "Map each stock to a sector ETF (IBKR industry from contract details; manual map for the SI2601 names)",
+            "Relative strength ratios and ranks, known at the close"
+          ],
+          "acceptance": [
+            "Tests pass; the sector map covers every SI2601 US name"
+          ]
+        },
+        {
+          "id": "S09-P04",
+          "title": "Market regime features",
+          "status": "NOT STARTED",
+          "owner": "Quinn (quant)",
+          "estimate": "1 session",
+          "goal": "Market condition inputs for the Orchestrator and risk (OR-2, OR-5): index trend, breadth, volatility regime.",
+          "tasks": [
+            "SPY trend state, % of the broad universe above its 200-day average, VIX level and change (CBOE, free)",
+            "Regime labels written as features, never as decisions"
+          ],
+          "acceptance": [
+            "Tests pass; regime history 2007 to today reported"
+          ],
+          "depends": [
+            "S08-P08"
+          ]
+        },
+        {
+          "id": "S09-P05",
+          "title": "SI2601 fields as features (point in time)",
+          "status": "NOT STARTED",
+          "owner": "Rowan (architect)",
+          "estimate": "1 session",
+          "goal": "Turn BOT DATA and weekly-run fields into features that exist only after their known time.",
+          "tasks": [
+            "Scores out of 10, verdict, engine version, levels (with certainty) per stock and day, from velocity/research",
+            "Missing or stale research is an explicit value, never a zero"
+          ],
+          "acceptance": [
+            "Tests show a field is invisible before its run's known time"
+          ]
+        },
+        {
+          "id": "S09-P06",
+          "title": "Feature versioning and leakage tests",
+          "status": "NOT STARTED",
+          "owner": "Vera (tester)",
+          "estimate": "1 session",
+          "goal": "Every feature has a version and a test proving it uses only data known at the time (V1 lesson 2).",
+          "tasks": [
+            "Feature registry: name, version, inputs, known-at rule",
+            "A generic leakage test run on every registered feature (perturb the future, nothing changes)"
+          ],
+          "acceptance": [
+            "The leakage test runs in CI for every feature"
+          ]
+        }
       ]
     },
     {
@@ -3344,6 +3436,12 @@
         "by": "quinn",
         "item": "S08-P02",
         "did": "Pre-registered VH-01 to VH-04 (trend, exits, entry level, market filter) with pass and kill bars, before any data."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "atlas",
+        "item": "S09",
+        "did": "Split sprint S09 (feature engine) into six packages with owners; S08-P07 now waits for the four studies."
       }
     ]
   }
