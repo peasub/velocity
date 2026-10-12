@@ -16,8 +16,10 @@
   - secondary analyses are Holm-adjusted.
 - **Caveats on every result:**
   - survivorship: current listings only (S05-P08);
-  - price returns only: no dividends.
+  - price returns only: no dividends;
+  - split basis: prices are split-adjusted as of the pull, so the $5 floor and the per-share commission read adjusted prices, not the prices traded that day (ADR-001; added 2026-10-12, see Changes).
 
 ## Changes
 
 - **2026-10-12, before any outcome was computed (clarification):** a signal counts only when the stock has at least 252 sessions of history at the signal close. Then every trend and momentum feature in VH-01 to VH-04 is defined, and treatment and control use the same signals.
+- **2026-10-12, before any outcome was computed (disclosure only):** Juno's S05-P09 review (N2) found that the split-restatement limitation of ADR-001 was not stated next to results. The split-basis caveat is added to the caveats above and to every report. The universe rule, hypotheses, controls and pass/kill bars are unchanged.

@@ -26,13 +26,15 @@ sys.path.insert(0, str(ROOT / "resources"))
 
 from velocity.engine.costs import Schedule, cost  # noqa: E402
 from velocity.engine.fills import Side  # noqa: E402
+from velocity.studies.baselines import SPLIT_BASIS_CAVEAT  # noqa: E402
 from velocity.studies.panel import add_features, load_panel  # noqa: E402
 from velocity.studies.stats import verdict, week_bootstrap  # noqa: E402
 from velocity.studies.vh import build_signals  # noqa: E402
 
 PERIODS = {"design": ("2007-01-01", "2018-12-31"), "verdict": ("2019-01-01", "2026-12-31")}
 VINTAGE = dt.datetime(2026, 10, 14, tzinfo=dt.timezone.utc)
-CAVEAT = "**Caveats:** survivorship (current listings only; S05-P08) and price returns only (no dividends)."
+CAVEAT = ("**Caveats:** survivorship (current listings only; S05-P08); price returns only (no dividends); "
+          f"{SPLIT_BASIS_CAVEAT}")
 
 
 def pct(x: float | None) -> str:

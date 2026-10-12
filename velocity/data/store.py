@@ -10,7 +10,7 @@ import datetime as dt
 from decimal import Decimal
 from typing import Iterable
 
-from velocity.data.bars import Bar
+from velocity.data.bars import Bar, as_utc
 
 _EPOCH = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)  # times come back as epoch microseconds: no pytz needed
 
@@ -65,8 +65,6 @@ class BarStore:
 
     def bars(self, security_id: str, start: dt.date, end: dt.date, as_of: dt.datetime) -> list[Bar]:
         """The newest version of each session's bar known at `as_of`, in session order."""
-        if as_of.tzinfo is None:
-            raise ValueError("as_of must be timezone-aware (ADR-008): a naive time would be read in local time")
         result = self._db.execute(
             """SELECT security_id, symbol, session, open, high, low, close, volume, source, epoch_us(known_at), quality,
                       con_id
@@ -74,7 +72,7 @@ class BarStore:
                WHERE security_id = ? AND session BETWEEN ? AND ? AND known_at <= ?
                QUALIFY row_number() OVER (PARTITION BY session ORDER BY known_at DESC) = 1
                ORDER BY session""",
-            [security_id, start, end, as_of.astimezone(dt.timezone.utc)]).fetchall()
+            [security_id, start, end, as_utc(as_of, "as_of")]).fetchall()
         return [Bar(r[0], r[1], r[2], Decimal(r[3]), Decimal(r[4]), Decimal(r[5]), Decimal(r[6]), int(r[7]), r[8],
                     _EPOCH + dt.timedelta(microseconds=r[9]), r[10], r[11]) for r in result]
 

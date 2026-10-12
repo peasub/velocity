@@ -29,7 +29,7 @@
 ## 3. Report
 
 - **Verdict:** PASS, FAIL, INCONCLUSIVE or EXPLORATORY, with an evidence label.
-- **Caveats:** the survivorship-bias caveat (S05-P01, S05-P08) and the price-only caveat (no dividends) on every result.
+- **Caveats:** the survivorship-bias caveat (S05-P01, S05-P08), the price-only caveat (no dividends) and the split-basis caveat (restated history; the $5 floor and per-share costs on split-adjusted prices; ADR-001, `SPLIT_BASIS_CAVEAT` in `velocity/studies/baselines.py`) on every result.
 - **What happens to the result:**
   - every run is reported, including failures;
   - a failed idea is not retried with new settings unless the trial budget allows it, and that counts.

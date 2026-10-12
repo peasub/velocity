@@ -58,3 +58,18 @@ def test_fetch_records_a_checksummed_batch_with_one_read_only_call() -> None:
                   now=lambda: dt.datetime(2026, 10, 12, 4, tzinfo=UTC))
     assert len(batch.bars) == 2 and batch.sha256 == checksum(list(batch.bars)) and calls[0]["whatToShow"] == "TRADES"
     assert calls[0]["durationStr"] == "20 Y" and calls[0]["useRTH"] is True
+
+
+def test_fetch_keeps_the_contract_id_on_every_bar() -> None:
+    """Juno's S05-P09 review, N5: removing the con_id plumbing in fetch failed no test."""
+
+    class FakeIB:
+        def reqHistoricalData(self, contract, **kw):
+            return [raw(D(2026, 10, 8)), raw(D(2026, 10, 9))]
+
+    pacer = Pacer(clock=lambda: 0.0, sleep=lambda s: None)
+    when = lambda: dt.datetime(2026, 10, 12, 4, tzinfo=UTC)  # noqa: E731
+    batch = fetch(FakeIB(), SimpleNamespace(symbol="LHX", conId=202225), "NYSE:LHX", 1, Closes(), pacer, now=when)
+    assert [b.con_id for b in batch.bars] == [202225, 202225]
+    unqualified = fetch(FakeIB(), SimpleNamespace(symbol="LHX", conId=0), "NYSE:LHX", 1, Closes(), pacer, now=when)
+    assert {b.con_id for b in unqualified.bars} == {None}  # ib_async's unqualified 0 is not an id

@@ -25,6 +25,18 @@ from velocity.engine.fills import Side
 
 NOTIONAL = Decimal("10000")
 
+# Stated next to every backtest result (ADR-001 "Known limitation"; Juno's S05-P09 review, N2). There is no raw-price
+# source or split history yet, so the price floor and per-share costs cannot be put back on traded prices; until
+# then the bias is disclosed, not corrected.
+SPLIT_BASIS_CAVEAT = (
+    "split-adjusted prices: IBKR restates the whole bar history after every split, so earlier days are seen on "
+    "the scale of the latest split (a look-ahead in price scale). The $5 price floor (where a study uses one) and the per-share commission "
+    "(USD 0.005 a share, min USD 1, max 1%) are applied to these adjusted prices, not to the prices traded that day: "
+    "before a later reverse split a stock can pass the floor while it traded below $5, and its commission is "
+    "understated; before a later forward split the commission is overstated. Not corrected until a raw-price "
+    "source with split history exists (ADR-001)."
+)
+
 
 @dataclass(frozen=True)
 class Outcome:

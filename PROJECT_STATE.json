@@ -1,14 +1,14 @@
 {
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
-  "current_sprint": "S04 - Architecture (P01-P06 reviewed; P06 reopened; P07 fixed, waits on the operator's look; fixes in S04-P08 to P10); S05-P09 done, S05-P10 next; S08/S09 building",
+  "current_sprint": "S04 - Architecture (P01-P06 reviewed; P06 reopened; P07 fixed, waits on the operator's look; fixes in S04-P08 to P10); S05-P09 and S05-P10 done, S05-P11 small leftovers; S08/S09 building",
   "current_package": "S08-P08 broad universe waiting on the IB Gateway login; S06 in review; S04 and S05-P10 fix packages queued for the hourly cloud team",
   "next_package": "S06 SI2601 contract and archive (team); S13 IBKR items in local sessions",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
-  "last_completed_package": "VEL-S05-P09 - data contract fixes, passed by Juno (follow-ups N1-N8 in S05-P10); S04-P07 dashboard review fixes",
+  "last_completed_package": "VEL-S05-P10 - data follow-ups N1-N8, passed by Juno (leftovers in S05-P11); earlier: S05-P09, S04-P07 review fixes",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
-  "tests_status": "PASS 2026-10-12 cloud (Python 3.12): resources 291, tests 202",
+  "tests_status": "PASS 2026-10-12 cloud (Python 3.12): resources 286 (291 from repo root), tests 224",
   "known_blockers": [],
   "decisions_due_soon": [
     "S04-P09: own IBKR account for Velocity, or never trade a stock the operator also holds",

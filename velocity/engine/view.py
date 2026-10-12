@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from velocity.data.bars import Bar
+from velocity.data.bars import Bar, as_utc
 from velocity.data.store import BarStore
 from velocity.engine.clock import Clock
 
@@ -23,8 +23,8 @@ class LookAheadError(RuntimeError):
 
 class MarketView:
     def __init__(self, store: BarStore, clock: Clock, vintage: dt.datetime | None = None) -> None:
-        if vintage is not None and vintage.tzinfo is None:
-            raise ValueError("vintage must be timezone-aware (ADR-008)")
+        if vintage is not None:
+            as_utc(vintage, "vintage")  # refuses a naive vintage (ADR-008)
         self.store = store
         self.clock = clock
         self.vintage = vintage  # None: only data versions known by the clock's now (paper and live)

@@ -956,7 +956,7 @@
               "done": true
             },
             {
-              "t": "Retention and backup",
+              "t": "Retention and backup policy recorded in ADR-001 (backup itself is built in S18)",
               "done": true
             }
           ],
@@ -1664,30 +1664,30 @@
         {
           "id": "S05-P10",
           "title": "Data follow-ups from Juno's S05-P09 review",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Close the open items of docs/reviews/S05-P09_REVIEW_2026-10-12.md before any S08 result is relied on.",
           "tasks": [
             {
               "t": "N1: load_panel and fundamentals reject naive times and set the DuckDB session to UTC, with tests under TZ=America/Toronto",
-              "done": false
+              "done": true
             },
             {
               "t": "N2: state the IBKR split-restatement caveat next to every backtest result (run_vh_studies, run_baselines); check the $5 floor and per-share costs on split-adjusted prices",
-              "done": false
+              "done": true
             },
             {
               "t": "N3/N4: dividend factor before a split on IBKR bars; unknown bar sources fail closed",
-              "done": false
+              "done": true
             },
             {
               "t": "N5: test that fetch keeps the conId; con_id in DATA_CONTRACTS.md; ADR-009 mapping table gets a backlog task",
-              "done": false
+              "done": true
             },
             {
               "t": "N6-N8: research.py matches by company; ISIN validated; ADR-001 and backlog say only what exists; registry has the research group",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -1700,6 +1700,62 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "New package from Juno's review of S05-P09. N1 and N2 first: they affect study results."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Done: study and fundamentals reads refuse times without a time zone; every study report states the split caveat; dividends before splits are scaled right; unknown price sources are refused; ISINs are checked; a ticker shared by two companies is flagged, not guessed. 20+ new tests."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Checked: pass with fixes (docs/reviews/S05-P10_REVIEW_2026-10-12.md). Pre-registrations intact. Small leftovers go to S05-P11."
+            }
+          ]
+        },
+        {
+          "id": "S05-P11",
+          "title": "Data leftovers from Juno's S05-P10 review",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "goal": "Close the P3 notes of docs/reviews/S05-P10_REVIEW_2026-10-12.md and the deferred S05-P09 items.",
+          "tasks": [
+            {
+              "t": "F2: split-already-in-bars check uses the New York date, with a boundary test",
+              "done": false
+            },
+            {
+              "t": "F3: research.py v2 reads one company with and without a valid ISIN correctly (no false AMBIGUOUS, flagged ticker match instead of NONE)",
+              "done": false
+            },
+            {
+              "t": "F4: research provider and calendar refuse naive times via as_utc, or DECISIONS.md says exactly which reads do",
+              "done": false
+            },
+            {
+              "t": "Candidate.security_id (resolved against the universe) and con_id backfill from the universe CSV",
+              "done": false
+            },
+            {
+              "t": "run_vh_studies.py prints the pre-registration hashes in each report header",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "F2-F4 closed with tests, checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "New package from Juno's review of S05-P10. Not urgent: nothing uses these paths yet."
             }
           ]
         }
@@ -2281,6 +2337,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Pre-registered before any result: docs/studies/VH01_PREREG.md (SHA-256 741b3316156373f10a1e4723c5e0c2c515cc3fb1f88545f801d8383e381df4a9), with the shared design docs/studies/VH_COMMON.md (SHA-256 67f42b833b81fa8839fa5fc9bb3b45b11713d82f10c4f9bcbb58e380761117f6). Runs start when the broad universe (S08-P08) is loaded."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "piper",
+              "needs_reply": false,
+              "text": "docs/studies/VH_COMMON.md hash chain: 67f42b83… (registered) → 2f52e575… (commit b8d7032) → 709c9ab8b778535a8b942838ec53954ed14e213c63631b0d4fc79e24c3f57e3c (S05-P10). Only disclosure text was added (split caveat, dated Changes section); hypotheses, controls, universe and pass/kill bars unchanged (Juno checked against 9ff5da8). No VH result exists yet."
             }
           ]
         },
@@ -2318,6 +2381,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Pre-registered before any result: docs/studies/VH02_PREREG.md (SHA-256 a634809d225304c144bda0354f7bcd4fecfbf2e621b12a01a61346394d9ddb06), with the shared design docs/studies/VH_COMMON.md (SHA-256 67f42b833b81fa8839fa5fc9bb3b45b11713d82f10c4f9bcbb58e380761117f6). Runs start when the broad universe (S08-P08) is loaded."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "piper",
+              "needs_reply": false,
+              "text": "docs/studies/VH_COMMON.md hash chain: 67f42b83… (registered) → 2f52e575… (commit b8d7032) → 709c9ab8b778535a8b942838ec53954ed14e213c63631b0d4fc79e24c3f57e3c (S05-P10). Only disclosure text was added (split caveat, dated Changes section); hypotheses, controls, universe and pass/kill bars unchanged (Juno checked against 9ff5da8). No VH result exists yet."
             }
           ]
         },
@@ -2355,6 +2425,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Pre-registered before any result: docs/studies/VH03_PREREG.md (SHA-256 32b40648e96f6efaee977cd8a308cb4e7816412a572ad9f69f23d5e55acec0f9), with the shared design docs/studies/VH_COMMON.md (SHA-256 67f42b833b81fa8839fa5fc9bb3b45b11713d82f10c4f9bcbb58e380761117f6). Runs start when the broad universe (S08-P08) is loaded."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "piper",
+              "needs_reply": false,
+              "text": "docs/studies/VH_COMMON.md hash chain: 67f42b83… (registered) → 2f52e575… (commit b8d7032) → 709c9ab8b778535a8b942838ec53954ed14e213c63631b0d4fc79e24c3f57e3c (S05-P10). Only disclosure text was added (split caveat, dated Changes section); hypotheses, controls, universe and pass/kill bars unchanged (Juno checked against 9ff5da8). No VH result exists yet."
             }
           ]
         },
@@ -2392,6 +2469,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Pre-registered before any result: docs/studies/VH04_PREREG.md (SHA-256 1f8eea8c31c5b8da0c24d080c7882c54c5e4d89a38fa2f4f8ec00dec6f6c2fb9), with the shared design docs/studies/VH_COMMON.md (SHA-256 67f42b833b81fa8839fa5fc9bb3b45b11713d82f10c4f9bcbb58e380761117f6). Runs start when the broad universe (S08-P08) is loaded."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "piper",
+              "needs_reply": false,
+              "text": "docs/studies/VH_COMMON.md hash chain: 67f42b83… (registered) → 2f52e575… (commit b8d7032) → 709c9ab8b778535a8b942838ec53954ed14e213c63631b0d4fc79e24c3f57e3c (S05-P10). Only disclosure text was added (split caveat, dated Changes section); hypotheses, controls, universe and pass/kill bars unchanged (Juno checked against 9ff5da8). No VH result exists yet."
             }
           ]
         },
@@ -2706,7 +2790,8 @@
         "Resting GTC stops and a daily stop-presence check",
         "Executions, commissions and Flex reports",
         "Live read-only check on the iMac (moved from S00-P09)",
-        "Velocity's own IBKR username and the US stock permission (moved from S00-P09)"
+        "Velocity's own IBKR username and the US stock permission (moved from S00-P09)",
+        "conId to security_id mapping table (ADR-009, from S05-P10)"
       ]
     },
     {
@@ -3700,6 +3785,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Juno checked Kai's data fixes: all good, a few smaller gaps go to a new package (S05-P10). The dashboard got safer (no usage data sent, only opens on your Mac, never guesses the trading mode). Please open it once and tell us if it is a good start."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Kai closed the last data gaps Juno found (time zones in studies, the split warning now printed on every study result, safer company matching). Juno checked it. Study rules are unchanged."
     }
   ],
   "inbox_replies": [
@@ -4240,6 +4330,30 @@
         "date": "2026-10-12",
         "by": "nova",
         "did": "Cloud cycle: S05-P09 closed after Juno's review; S04-P07 fixed and waits on the operator's look; S05-P10 planned."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S05-P10",
+        "did": "Closed Juno's N1-N8: UTC-only study reads, split caveat on every report, dividend/split scaling, fail-closed sources, ISIN checks."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "juno",
+        "item": "S05-P10",
+        "did": "Reviewed: pass with fixes; pre-registrations intact; VH_COMMON hash chain to record (done by Piper)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "piper",
+        "item": "S08-P02",
+        "did": "Recorded the VH_COMMON.md hash chain on S08-P02 to P05; reworded the S04-P02 backup tick; ADR-009 mapping task added to S13."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "atlas",
+        "item": "S05-P11",
+        "did": "Planned S05-P11 from Juno's S05-P10 notes, owner Kai."
       }
     ]
   }

@@ -57,3 +57,21 @@ def test_summary_clusters_by_entry_week() -> None:
     s = summarise(out, n_boot=200)
     assert s.n == len(DAYS) - 2 and s.hit_rate == 1.0 and s.clusters == len({o.week for o in out})
     assert s.ci_excess[0] is not None and s.ci_excess[0] <= s.mean_excess <= s.ci_excess[1]
+
+
+def test_every_study_report_states_the_split_basis_caveat() -> None:
+    """Juno's S05-P09 review, N2: ADR-001 said the split-restatement limitation is stated next to backtest results,
+    but no report stated it."""
+    import importlib.util
+    from pathlib import Path
+
+    from velocity.studies.baselines import SPLIT_BASIS_CAVEAT
+
+    for phrase in ("restates the whole bar history", "$5 price floor", "per-share commission", "reverse split"):
+        assert phrase in SPLIT_BASIS_CAVEAT
+    scripts = Path(__file__).resolve().parents[2] / "scripts"
+    spec = importlib.util.spec_from_file_location("run_vh_studies", scripts / "run_vh_studies.py")
+    vh = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(vh)
+    assert SPLIT_BASIS_CAVEAT in vh.CAVEAT and "survivorship" in vh.CAVEAT
+    assert 'f"- Price basis: {SPLIT_BASIS_CAVEAT}"' in (scripts / "run_baselines.py").read_text(encoding="utf-8")

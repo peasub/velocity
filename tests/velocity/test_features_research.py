@@ -43,3 +43,40 @@ def test_stale_and_provisional_runs_are_explicit(tmp_path: Path) -> None:
     q = provider(other, change=lambda d: d["run"].update(analysis_status="PROVISIONAL"))
     assert research_features(q, "AIRO", UPLOADED + dt.timedelta(hours=1))["research_state"] == "PROVISIONAL"
     assert research_features(p, "PACB", UPLOADED + dt.timedelta(hours=1))["research_state"] == "NONE"
+
+
+def tlx_provider(tmp_path: Path) -> FileResearchProvider:
+    """Two companies trade as "TLX": Talanx (older run) and Telix (newer run)."""
+    published = {}
+    for name, isin, hour in (("Talanx AG", "DE000TLX1005", 1), ("Telix Pharmaceuticals", "AU000000TLX2", 2)):
+        stamp = f"20261008T0{hour}0000Z"
+        data = airo()
+        data["run"].update(run_id=f"{stamp}_TLX_S2601", generated_at_utc=f"2026-10-08T0{hour}:00:00Z",
+                           source_cutoff_utc=None)
+        data["instrument"].update(ticker="TLX", isin=isin, company_name=name)
+        file_name = f"BOT_DATA_TLX_S2601_v1.4.2_{stamp}.json"
+        (tmp_path / file_name).write_text(json.dumps(data), encoding="utf-8")
+        published[file_name] = UPLOADED + dt.timedelta(hours=hour)
+    return FileResearchProvider(tmp_path, clock=lambda: dt.datetime(2026, 10, 12, tzinfo=UTC), published=published)
+
+
+def test_a_shared_ticker_is_never_matched_silently_across_companies(tmp_path: Path) -> None:
+    """Juno's S05-P09 review, N6: by ticker alone, the newest TLX run (Telix) used to win for Talanx too."""
+    p = tlx_provider(tmp_path)
+    now = UPLOADED + dt.timedelta(hours=3)
+    by_ticker = research_features(p, "TLX", now)
+    assert by_ticker["research_state"] == "AMBIGUOUS" and by_ticker["run_id"] is None and by_ticker["gem_10"] is None
+    talanx = research_features(p, "TLX", now, isin=" de000tlx1005 ")
+    telix = research_features(p, "TLX", now, isin="AU000000TLX2")
+    assert (talanx["run_id"], talanx["match"]) == ("20261008T010000Z_TLX_S2601", "COMPANY")
+    assert (telix["run_id"], telix["match"]) == ("20261008T020000Z_TLX_S2601", "COMPANY")
+
+
+def test_a_ticker_only_match_is_flagged_and_a_bad_isin_is_refused(tmp_path: Path) -> None:
+    import pytest
+
+    p = provider(tmp_path)
+    found = research_features(p, "AIRO", UPLOADED + dt.timedelta(hours=1))
+    assert found["research_state"] == "FRESH" and found["match"] == "TICKER" and found["version"] == "research.v2"
+    with pytest.raises(ValueError, match="not a valid ISIN"):
+        research_features(p, "AIRO", UPLOADED + dt.timedelta(hours=1), isin="N/A")

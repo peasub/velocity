@@ -1,6 +1,7 @@
 """Point-in-time store for SEC facts and events (S05-P07; ADR-001). Append-only DuckDB, outside git.
 
-A read with ``as_of`` returns only what had been filed by then. For each period, it returns the newest
+A read with ``as_of`` returns only what had been filed by then; a naive ``as_of`` is refused (ADR-008; Juno's
+S05-P09 review, N1). For each period, it returns the newest
 filing's value known at that moment, so a restatement appears only from the day it was filed.
 """
 
@@ -10,6 +11,7 @@ import datetime as dt
 from decimal import Decimal
 from typing import Iterable
 
+from velocity.data.bars import as_utc
 from velocity.data.sources.sec import Fact, Filing
 
 _EPOCH = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)
@@ -63,12 +65,12 @@ class FundamentalsStore:
                WHERE cik = ? AND concept = ? AND (? IS NULL OR unit = ?) AND known_at <= ?
                QUALIFY row_number() OVER (PARTITION BY period_start, period_end ORDER BY known_at DESC, accession DESC) = 1
                ORDER BY period_end, period_start""",
-            [cik, concept, unit, unit, as_of.astimezone(dt.timezone.utc)]).fetchall()
+            [cik, concept, unit, unit, as_utc(as_of, "as_of")]).fetchall()
         return [(r[0], r[1], Decimal(r[2]), r[3], r[4], _EPOCH + dt.timedelta(microseconds=r[5])) for r in rows]
 
     def events(self, cik: int, kind: str, as_of: dt.datetime) -> list[dt.datetime]:
         rows = self._db.execute("""SELECT epoch_us(known_at) FROM sec_event WHERE cik = ? AND kind = ? AND known_at <= ?
-                                   ORDER BY known_at""", [cik, kind, as_of.astimezone(dt.timezone.utc)]).fetchall()
+                                   ORDER BY known_at""", [cik, kind, as_utc(as_of, "as_of")]).fetchall()
         return [_EPOCH + dt.timedelta(microseconds=r[0]) for r in rows]
 
     def counts(self) -> dict[str, int]:

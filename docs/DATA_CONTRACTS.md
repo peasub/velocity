@@ -7,7 +7,7 @@
 - Money and quantities are `Decimal`, stored as DuckDB `DECIMAL(18,6)` or as strings in JSON Lines; never floats.
 - Corrections never overwrite: a new row with a later `known_at` supersedes the old one. In `daily_bar` this is implicit (the newest `known_at` per security and session wins; there is no `supersedes` column); research runs use the report's own `supersedes_run_id`. Nothing is deleted (ADR-001).
 - Every record has `schema` (name and version, for example `velocity.bar.v1`) and `source`. In code today `daily_bar` has `source` but no `schema` column; the version is the table's contract.
-- Symbols are US-listed only (D1). The key is `security_id` = `<primary exchange>:<symbol>` (`Listing.security_id`, `velocity/data/universe.py`; ADR-009), with the IBKR conId recorded beside it in the universe file (`docs/research/UNIVERSE_CHECK_2026-10-12.csv`). Tickers change, so each stored bar also carries the IBKR `con_id`: the stable key that matches IBKR holdings (ADR-009, S05-P09).
+- Symbols are US-listed only (D1). The key is `security_id` = `<primary exchange>:<symbol>` (`Listing.security_id`, `velocity/data/universe.py`; ADR-009), with the IBKR conId recorded beside it in the universe file (`docs/research/UNIVERSE_CHECK_2026-10-12.csv`). Tickers change, so bars loaded since S05-P09 also carry the IBKR `con_id`: the stable key that matches IBKR holdings (ADR-009). The column is nullable: rows loaded before S05-P09, and bars fetched with an unqualified contract, read `NULL`; there is no backfill yet.
 
 ## 1. Market data (DuckDB; one file, default `~/velocity-data/bars.duckdb`, `velocity/data/store.py`)
 
@@ -18,21 +18,22 @@
 | session | date | XNYS session date (ADR-003) |
 | open, high, low, close | DECIMAL(18,6) | as IBKR `TRADES` gives them: split-adjusted by IBKR, not dividend-adjusted (`velocity/data/sources/ibkr_history.py`); more than 6 decimals is refused |
 | volume | bigint | shares |
-| source | text | free source name (D5, D6), for example `IBKR:TRADES` |
+| source | text | free source name (D5, D6), for example `IBKR:TRADES`. Adjusting prices needs the label in `SPLIT_ADJUSTED_SOURCES` or `RAW_SOURCES` (`velocity/data/corporate.py`); any other label is refused |
 | known_at | TIMESTAMPTZ (UTC) | after the session close; when the row was fetched (bars of unclosed sessions are dropped) |
 | quality | text | `OK` or `SUSPECT`, set by the quality gates (`velocity/data/quality.py`); `MISSING` is allowed but never set (a missing session has no row) |
+| con_id | bigint, nullable | IBKR contract id (ADR-009), from the qualified contract at fetch (`ibkr_history.fetch`); `NULL` for rows loaded before S05-P09 or without a qualified contract |
 
-Key: (security_id, session, known_at); `con_id` (IBKR) is stored with every bar.
+Key: (security_id, session, known_at); `con_id` (IBKR) is stored with bars loaded since S05-P09 (see the table).
 - A batch is atomic: all of it or none of it.
 - A key already stored fails the whole batch; it is never overwritten.
 - A session repeated inside one pull keeps its first row and is reported as `DUPLICATE_DROPPED`.
-- Reads refuse a time without a time zone.
+- Reads refuse a time without a time zone and cut at the UTC instant (`BarStore.bars`, `MarketView`, `studies.panel.load_panel`, `FundamentalsStore`; each DuckDB connection runs with its session zone set to UTC; S05-P10).
 
 Split handling depends on the source: `IBKR:TRADES` is already split-adjusted, so only dividends are applied on read (ADR-001). Adjustment factors and adjusted prices are computed on read (`velocity/data/corporate.py`, `adjustment_factors`), never stored.
 
 ### `corporate_action` · `velocity.corpaction.v1`
 security_id · type (`SPLIT`, `DIVIDEND`, `SYMBOL_CHANGE`, `DELIST`) · ex_date · ratio or amount (decimal) · currency · announced_at · known_at · source.
-In code today (`velocity/data/corporate.py`, `CorporateAction`): `security_id`, `kind` (`SPLIT` or `DIVIDEND` only), `ex_date`, `value` (new shares per old share, or cash per share; Decimal), `known_at`. There is no table and no loader yet.
+In code today (`velocity/data/corporate.py`, `CorporateAction`): `security_id`, `kind` (`SPLIT` or `DIVIDEND` only), `ex_date`, `value` (new shares per old share, or cash per share; Decimal), `known_at`. There is no table and no loader yet. A `DIVIDEND.value` is cash per share as paid on its ex-date; on split-adjusted bars `corporate.py` puts it on the bars' split scale before use (S05-P10).
 
 ### `security` · `velocity.security.v1`
 security_id · symbol · name · exchange (US venues only) · currency (`USD`) · listed_on · delisted_on (null if listed) · sector · known_at. Not built yet: today the universe CSV (`scripts/resolve_universe.py`: symbol, status, security_id, con_id, type, ibkr_name, reason) stands in for it. Survivorship: free history lacks delisted stocks, so every backtest states that bias (AGENTS.md).
@@ -64,7 +65,7 @@ In code today research is not in DuckDB: `velocity/research/provider.py` reads t
 
 ### `research_candidate` · `velocity.candidate.v1`
 run_id · security_id · symbol · rank · score_10 (decimal, out of 10, RI-2) · score_raw and score_scale (originals kept) · levels (entry, stop, targets as decimals, each with its original text, RI-1) · industry · notes_raw.
-In code today (`velocity/research/provider.py`, `Candidate`): run_id · framework · engine_key · ticker · isin · company_name · exchange · generated_at · known_at · status · provisional · operator_selected · price_basis · verdict · scores (`Score`: name, out_of_10, raw, scale) · levels (`Level`: name, text, low, high, certain) · warnings · file_name · sha256. There is no `security_id`, rank, industry or notes_raw yet: the ticker is resolved to a security later (`velocity.data.universe.resolve`). The levels are hints, never orders (RI-3). Field names follow `stockbro.botdata.v1` (adopted in S06-P01, ADR-010); the draft `09a_…` schema is retired.
+In code today (`velocity/research/provider.py`, `Candidate`): run_id · framework · engine_key · ticker · isin (upper-cased and checksum-valid, else null; `botdata.normalize_isin`) · company_key (that ISIN, else `TICKER:<ticker>`) · company_name · exchange · generated_at · known_at · status · provisional · operator_selected · price_basis · verdict · scores (`Score`: name, out_of_10, raw, scale) · levels (`Level`: name, text, low, high, certain) · warnings · file_name · sha256. There is no `security_id`, rank, industry or notes_raw yet: the ticker is resolved to a security later (`velocity.data.universe.resolve`). The levels are hints, never orders (RI-3). Field names follow `stockbro.botdata.v1` (adopted in S06-P01, ADR-010); the draft `09a_…` schema is retired.
 
 ## 3. Decision ledger (append-only JSON Lines)
 
@@ -76,7 +77,7 @@ decision_id · as_of (the session decided on) · security_id · con_id · action
 
 Also required, per master prompt §46 (S05-P09):
 - `research_engine_key` (RI-6);
-- `feature_versions`, a map such as `{trend: trend.v1, vol: vol.v1, strength: strength.v1, research: research.v1}` from `velocity/features/registry.py`;
+- `feature_versions`, a map such as `{trend: trend.v1, volatility: vol.v1, strength: strength.v1, research: research.v2}`: the bar groups from `velocity/features/registry.py` (`REGISTRY`), and `research` from `velocity/features/research.py` (`VERSION`), which is not in the registry because it reads a ResearchProvider, not a MarketView;
 - `feature_snapshot_ref`, the hash of the feature values used;
 - `strategy_version`, `regime`, `portfolio_state_ref` and `risk_state_ref`;
 - `model_id`, `model_version`, `prediction` and `calibration`, all explicitly `none` until S10.

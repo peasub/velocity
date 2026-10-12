@@ -11,13 +11,15 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
 - **Built today:**
   - **Market data:** daily bars in a single DuckDB file (`velocity/data/store.py`, `~/velocity-data/bars.duckdb`; the broad universe in `broad.duckdb`).
     - Inserts are append-only and atomic per batch.
-    - Each bar carries its IBKR `con_id`.
+    - Bars loaded since S05-P09 carry their IBKR `con_id`; the column is nullable, and rows loaded earlier read `NULL` (no backfill yet).
+    - Every point-in-time read refuses a naive time and runs its DuckDB session in UTC (`as_utc`, S05-P10).
+    - Loads are full pulls of `--years` per security (`scripts/load_history.py`, with `--skip-loaded`); there is no incremental mode yet.
   - **SEC facts and events:** `velocity/data/fundamentals.py`, `~/velocity-data/fundamentals.duckdb`.
   - **Research:** BOT DATA files are copied byte for byte into `~/velocity-data/botdata/archive/`, with an append-only `manifest.jsonl` of hashes and `arrivals.json`, Velocity's first-seen times (`velocity/research/archive.py`).
   - All of this is outside git.
 - **Price convention:**
-  - IBKR `TRADES` bars are **split-adjusted by IBKR, not dividend-adjusted**. `velocity/data/corporate.py` therefore applies only dividends to them and refuses to mix conventions (`SPLIT_ADJUSTED_SOURCES`).
-  - **Known limitation:** after a split, IBKR re-states the whole history. A backtest using the load time as its vintage sees split-scaled prices before the split was announced. That is a small look-ahead in price scale, and so is the $5 floor read on adjusted prices. It is stated next to backtest results until a raw-price source is added.
+  - IBKR `TRADES` bars are **split-adjusted by IBKR, not dividend-adjusted**. `velocity/data/corporate.py` therefore applies only dividends to them (each put on the bars' split scale first) and refuses to mix conventions. A source must be listed in `SPLIT_ADJUSTED_SOURCES` or `RAW_SOURCES`; any other label is refused (S05-P10).
+  - **Known limitation:** after a split, IBKR re-states the whole history. A backtest using the load time as its vintage sees split-scaled prices before the split was announced. That is a small look-ahead in price scale. The $5 floor and the per-share commission are also read on adjusted prices: before a later reverse split a stock can pass the floor while it traded below $5 and its commission is understated; before a later forward split its commission is overstated. There is no simple fix without a raw-price source and split history, so it is not corrected. Since S05-P10 it is stated next to every backtest result (`SPLIT_BASIS_CAVEAT` in `velocity/studies/baselines.py`, used by `scripts/run_vh_studies.py` and `scripts/run_baselines.py`).
 - **Not built yet (PROPOSED):**
   - **Parquet:** a weekly `EXPORT DATABASE … (FORMAT PARQUET)` of each closed DuckDB file, for backup and for reading without DuckDB. Until it exists, the rollback is "re-pull from the source".
   - **Ledger and journal:** append-only, hashed JSON Lines (S11). `resources/persistence` has atomic whole-file writes only. The append primitive must:
@@ -26,8 +28,8 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
     - check that each `intent_id` is unused before sending.
   - **Backup (S18 builds it and tests a restore):** the bar and fundamentals databases (copied only while closed, never mid-write), the research archive with `manifest.jsonl` and `arrivals.json`, `requests.jsonl`, the ledger, the journal and the snapshots. The target is a second disk, weekly.
 - **Retention and refresh:**
-  - everything is kept; superseded rows are kept with their `known_at`;
-  - bars get daily incremental pulls, plus a monthly full re-pull to catch IBKR revisions. Each re-pull is a new vintage, about 25M rows for the broad universe, which grows the database.
+  - built: everything is kept; superseded rows are kept with their `known_at`;
+  - PROPOSED (not built): daily incremental pulls, plus a monthly full re-pull to catch IBKR revisions. Each re-pull is a new vintage, about 25M rows for the broad universe, which grows the database. Today every load is a full `--years` pull (`scripts/load_history.py`).
 - **Why DuckDB:** one local file and plain SQL, with no server and no cost. It scored 13/14 in the S01-P05 review.
 
 ## ADR-002 · Settings, knob budget and secrets (S04-P05) · PROPOSED
@@ -88,8 +90,8 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
 
 - **Decision:**
   - a security is identified by its **IBKR conId** (stable across ticker and exchange changes). The US listing `<primary exchange>:<symbol>` is its readable name, never the ticker alone;
-  - since S05-P09, every stored bar carries its `con_id`. Velocity's positions are matched to IBKR's by conId at reconciliation (EX-1). A ticker change makes a new `security_id` for the same conId, and a dated mapping table joins them (planned for S13/S14);
-  - research runs are matched by company (ISIN, then resolution), never by ticker alone (`Report.company_key`);
+  - bars loaded since S05-P09 carry their `con_id` (nullable: older rows read `NULL`, no backfill yet). Velocity's positions are matched to IBKR's by conId at reconciliation (EX-1). A ticker change makes a new `security_id` for the same conId, and a dated mapping table joins them (PROPOSED for S13/S14; not built, and not yet a task in `planning/backlog.json`);
+  - research runs are matched by company (a checksum-valid, normalized ISIN, then resolution), never by ticker alone across companies (`Report.company_key`, `botdata.normalize_isin`); a feature read by ticker alone is flagged, and a ticker two companies' runs share reads as AMBIGUOUS (`velocity/features/research.py`, S05-P10);
   - resolution uses the research's ISIN first, then the company name (ignoring legal suffixes and share-class letters), then the ticker alone, which is flagged;
   - only USD listings on NYSE, NASDAQ, AMEX, ARCA or BATS are tradable;
   - Canadian-only and other non-US names are flagged and never ordered (D1).
@@ -108,7 +110,7 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
   - Velocity's research contract is the operator's `stockbro.botdata.v1` (BOT DATA folder). The draft `09a_…` schema is retired.
   - `velocity/research/botdata.py` reads both file-name patterns and identifies a run by its content.
   - **Rejected (errors):** the wrong schema, missing identity or clocks, a missing "reference only" flag, an evidence cutoff after generation (look-ahead), and out-of-range scores.
-  - **Kept with a warning:** a provisional status, an unknown engine version, forecast probabilities that do not sum to 100, and a file name that disagrees with the content.
+  - **Kept with a warning:** a provisional status, an unknown engine version, forecast probabilities that do not sum to 100, a file name that disagrees with the content, and an ISIN that is not valid (`BAD_ISIN`; the run is then matched by ticker, S05-P10).
   - Scores are stored out of 10, with the raw value and scale (D14).
   - **Engine key:** the framework and the first version in the engine string's leading part. Older files say "S2601 Math & Validation Core v1.2 + …", which gives "S2601 v1.2" (INFERRED: the leading layer's version marks the release). Scores are compared only within one key.
   - Entry and stop levels are parsed from the plan's text, keeping the original wording. A level whose text names more than one price is marked uncertain and needs the Orchestrator's own check.

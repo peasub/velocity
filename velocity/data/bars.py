@@ -22,6 +22,15 @@ def to_decimal(value: object) -> Decimal:
     return result
 
 
+def as_utc(t: dt.datetime, name: str = "time") -> dt.datetime:
+    """``t`` in UTC; refuses a naive time (ADR-008). DuckDB and ``astimezone`` would read a naive time in the
+    machine's local zone, so a vintage on a Toronto machine would admit data up to 4-5 hours too new
+    (Juno's S05-P09 review, N1). Every interface that takes a point-in-time cut goes through here."""
+    if t.tzinfo is None or t.utcoffset() is None:
+        raise ValueError(f"{name} must be timezone-aware (ADR-008): a naive time would be read in local time")
+    return t.astimezone(dt.timezone.utc)
+
+
 @dataclass(frozen=True)
 class Bar:
     security_id: str

@@ -199,3 +199,29 @@ def test_a_shared_ticker_never_lets_one_company_replace_another() -> None:
     a, b = read(talanx, "TLX_S2601_BOTDATA_2026-10-01T000000Z.json"), read(telix, "TLX_S2601_BOTDATA_2026-10-02T000000Z.json")
     active, aside = bd.active_runs([a, b])
     assert set(active) == {("DE000TLX1005", "S2601"), ("AU000000TLX2", "S2601")} and aside == []
+
+
+@pytest.mark.parametrize("given, key", [
+    ("US0094221068", "US0094221068"),
+    ("  us0094221068 ", "US0094221068"),  # padded or lower case is the same company
+    ("N/A", "TICKER:AIRO"),  # a placeholder is not a company key
+    ("US0094221069", "TICKER:AIRO"),  # wrong check digit
+    ("", "TICKER:AIRO"),
+    (None, "TICKER:AIRO"),
+])
+def test_company_key_uses_only_a_valid_normalized_isin(given: object, key: str) -> None:
+    """Juno's S05-P09 review, N6: the raw ISIN string was the key, so "N/A" joined every company that used it."""
+    data = airo()
+    data["instrument"]["isin"] = given
+    report = read(data)
+    assert report.company_key == key
+    assert report.identity["isin"] == (None if key.startswith("TICKER:") else key)
+    assert ("BAD_ISIN" in codes(report)) == (given in ("N/A", "US0094221069"))
+    assert report.ok  # a bad ISIN is a warning; the run is still usable, matched by ticker
+
+
+def test_isin_check_digits() -> None:
+    assert bd.normalize_isin("US0378331005") == "US0378331005"  # Apple
+    assert bd.normalize_isin("DE000TLX1005") == "DE000TLX1005" and bd.normalize_isin("AU000000TLX2") == "AU000000TLX2"
+    assert bd.normalize_isin("US0378331006") is None and bd.normalize_isin("US037833100") is None
+    assert bd.normalize_isin(12345) is None

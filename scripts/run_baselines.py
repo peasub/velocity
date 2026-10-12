@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT))
 from velocity.data.calendar import MarketCalendar  # noqa: E402
 from velocity.data.store import BarStore  # noqa: E402
 from velocity.research import history as hist  # noqa: E402
-from velocity.studies.baselines import Outcome, control, every_day, summarise  # noqa: E402
+from velocity.studies.baselines import SPLIT_BASIS_CAVEAT, Outcome, control, every_day, summarise  # noqa: E402
 
 HORIZONS = (5, 10, 20, 60)
 ETFS = ["ARCA:SPY", "NASDAQ:QQQ", "ARCA:IWM", "ARCA:XLB", "ARCA:XLC", "ARCA:XLE", "ARCA:XLF", "ARCA:XLI",
@@ -68,6 +68,7 @@ def main(argv: list[str] | None = None) -> int:
              "",
              "**Data:**",
              "- IBKR daily TRADES bars: split-adjusted, **not dividend-adjusted**, so these are price returns.",
+             f"- Price basis: {SPLIT_BASIS_CAVEAT}",
              "- Costs: IBKR Fixed plus 10 bps slippage a side (`velocity/engine/costs.py`), on USD 10,000 a trade.",
              "- Benchmark: SPY over the same opens, before costs.",
              "- Intervals: 95%, resampling whole entry weeks (`resources/stats`).",

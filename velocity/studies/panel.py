@@ -16,6 +16,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from velocity.data.bars import as_utc
+
 NOTIONAL = 10_000.0
 TAF_HOLIDAY = (pd.Timestamp("2026-10-01"), pd.Timestamp("2026-12-31"))
 
@@ -23,12 +25,20 @@ TAF_HOLIDAY = (pd.Timestamp("2026-10-01"), pd.Timestamp("2026-12-31"))
 def load_panel(db: Path | str, start: dt.date, end: dt.date, vintage: dt.datetime,
                security_ids: list[str] | None = None) -> pd.DataFrame:
     """Daily bars as one long frame (security_id, session, open, high, low, close, volume), newest version
-    known at ``vintage`` for each session."""
+    known at ``vintage`` for each session.
+
+    ``vintage`` must be timezone-aware, and the connection's session zone is UTC: DuckDB would otherwise read a
+    naive vintage in the machine's local zone and admit later bar versions (ADR-008; Juno's S05-P09 review, N1).
+
+    Prices are as stored: IBKR bars are split-adjusted as of the pull, so the history is restated after every
+    split (ADR-001, "Known limitation"; review N2)."""
     import duckdb
 
+    cut = as_utc(vintage, "vintage")
     con = duckdb.connect(str(db), read_only=True)
+    con.execute("SET TimeZone = 'UTC'")
     where = "AND security_id IN (SELECT * FROM UNNEST(?))" if security_ids else ""
-    params: list[object] = [start, end, vintage]
+    params: list[object] = [start, end, cut]
     if security_ids:
         params.append(security_ids)
     df = con.execute(f"""
@@ -61,6 +71,7 @@ def add_features(df: pd.DataFrame) -> pd.DataFrame:
     out["vol20"] = out.groupby("security_id", sort=False)["ret1"].transform(lambda s: s.rolling(20, min_periods=20).std())
     out["mom_12_1"] = g["close"].shift(21) / g["close"].shift(252) - 1
     out["ret60"] = g["close"].pct_change(60, fill_method=None)
+    # The floor reads split-adjusted closes, not the price traded that day (SPLIT_BASIS_CAVEAT; review N2).
     out["eligible"] = (out["close"] >= 5) & (out["adv20"] >= 5_000_000)
     return out
 
@@ -75,7 +86,9 @@ def week_ends(sessions: pd.Series) -> pd.Series:
 
 def costs_round_trip(entry: np.ndarray, exit_: np.ndarray, exit_day: pd.Series, *, notional: float = NOTIONAL,
                      slippage_bps: float = 10.0) -> tuple[np.ndarray, np.ndarray]:
-    """Gross and net open-to-open returns with IBKR Fixed costs, as velocity/engine/costs.py computes them."""
+    """Gross and net open-to-open returns with IBKR Fixed costs, as velocity/engine/costs.py computes them.
+    On split-adjusted prices the share count, and so the per-share commission, is off by the later split ratio
+    (SPLIT_BASIS_CAVEAT in velocity/studies/baselines.py; Juno's S05-P09 review, N2)."""
     slip = slippage_bps / 10_000
     qty = np.floor(notional / entry)
     buy_px, sell_px = entry * (1 + slip), exit_ * (1 - slip)

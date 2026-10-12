@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Kai closed the last data gaps Juno found (time zones in studies, the split warning now printed on every study result, safer company matching). Juno checked it. Study rules are unchanged.
 - **2026-10-12:** Juno checked Kai's data fixes: all good, a few smaller gaps go to a new package (S05-P10). The dashboard got safer (no usage data sent, only opens on your Mac, never guesses the trading mode). Please open it once and tell us if it is a good start.
 - **2026-10-12:** The team now has its skills (each member's list is on the Dream Team card's doc), and Kai fixed the data issues Juno found (no double split adjustment, safer saving, company-based report matching). The stock download still waits for the IB Gateway login.
-- **2026-10-12:** The automatic tests on GitHub had been failing since this morning because of a setup mistake. Fixed now. Juno sent the decisions file back for more work (S04-P06), and asks you one question there.
 
 ## Waiting on you
 
@@ -25,14 +25,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | Member | Role | Latest activity |
 |---|---|---|
 | 🧭 Nova | Scrum master | 2026-10-12 · Cloud cycle: S05-P09 closed after Juno's review; S04-P07 fixed and waits on the operator's look; S05-P10 planned. |
-| 📅 Atlas | Project manager | 2026-10-12 · S05-P10: Planned S05-P10 from Juno's N1-N8, owner Kai. |
+| 📅 Atlas | Project manager | 2026-10-12 · S05-P11: Planned S05-P11 from Juno's S05-P10 notes, owner Kai. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S08-P02: Pre-registered VH-01 to VH-04 (trend, exits, entry level, market filter) with pass and kill bars, before any data. |
 | 📐 Rowan | Architect | 2026-10-12 · S05-P09: Made ADR-001 say only what exists, added conId to ADR-009, and the §46 decision fields and fsync-before-send rule to the data contract. |
-| 🔧 Kai | Senior developer | 2026-10-12 · S04-P07: Fixed Juno's dashboard findings: local-only Streamlit config, shared sprint-status rules with the board, UNKNOWN mode, real no-write tests. |
+| 🔧 Kai | Senior developer | 2026-10-12 · S05-P10: Closed Juno's N1-N8: UTC-only study reads, split caveat on every report, dividend/split scaling, fail-closed sources, ISIN checks. |
 | 🧪 Vera | Tester | 2026-10-12 · S05-P07: 3 SEC tests on recorded responses: contact header, back-off, acceptance-time known_at, restatements invisible before filing. |
-| ✅ Juno | Reviewer | 2026-10-12 · S04-P07: Reviewed the dashboard shell: pass with fixes (usage stats off and localhost only, sprint counts match the board, no fixed-text mode). |
-| 📋 Piper | Board keeper | 2026-10-12 · S05-P06: Recorded your three answers (names on comments, SEC permission, Drive installed) and the new team asks; posted the key links. |
+| ✅ Juno | Reviewer | 2026-10-12 · S05-P10: Reviewed: pass with fixes; pre-registrations intact; VH_COMMON hash chain to record (done by Piper). |
+| 📋 Piper | Board keeper | 2026-10-12 · S08-P02: Recorded the VH_COMMON.md hash chain on S08-P02 to P05; reworded the S04-P02 backup tick; ADR-009 mapping task added to S13. |
 | 📦 Finch | Code curator | no activity yet |
 
 ## Current sprint: S00 Environment discovery & project setup
@@ -65,7 +65,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
 | S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 5/11 done |
-| S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 8/10 done |
+| S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 9/11 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 1/6 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 1/8 done |

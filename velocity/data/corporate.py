@@ -5,7 +5,8 @@ split or dividend before it was announced (no look-ahead).
 
 **Price convention depends on the source** (Juno's S04-P02 review, finding 1): IBKR `TRADES` bars arrive already
 split-adjusted, so for them only dividends are applied here. Applying a split again would halve every pre-split
-price of a 2:1 split. Bars from different conventions are never mixed in one series.
+price of a 2:1 split. Bars from different conventions are never mixed in one series, and a source in neither
+list is refused (S05-P09 review, N4). Dividends are put on the bars' split scale first (N3).
 """
 
 from __future__ import annotations
@@ -17,7 +18,19 @@ from typing import Iterable
 
 from velocity.data.bars import Bar, to_decimal
 
-SPLIT_ADJUSTED_SOURCES = frozenset({"IBKR:TRADES"})  # these sources already divide pre-split prices
+# Every bar source must be named in exactly one set; an unknown label fails closed (Juno's S05-P09 review, N4), so a
+# label such as "IBKR:TRADES:broad" can never be treated as raw and split-adjusted a second time.
+SPLIT_ADJUSTED_SOURCES = frozenset({"IBKR:TRADES"})  # the source has already divided pre-split prices
+RAW_SOURCES = frozenset({"RAW"})  # prices as traded that day (no source of this kind is wired in yet)
+
+
+def _split_adjusted(source: str) -> bool:
+    if source in SPLIT_ADJUSTED_SOURCES:
+        return True
+    if source in RAW_SOURCES:
+        return False
+    raise ValueError(f"unknown bar source {source!r}: add it to SPLIT_ADJUSTED_SOURCES or RAW_SOURCES "
+                     "(velocity/data/corporate.py) before adjusting its prices")
 
 
 @dataclass(frozen=True)
@@ -36,16 +49,46 @@ class CorporateAction:
             raise ValueError("value must be positive")
 
 
+def _splits_in_bar(bar: Bar, splits: list[CorporateAction]) -> Decimal:
+    """The split ratio a split-adjusted source has already divided ``bar`` by: every split after the bar's session
+    whose ex-date had come when the bar was pulled (the source restates its whole history after each split)."""
+    ratio = Decimal(1)
+    for split in splits:
+        if bar.session < split.ex_date <= bar.known_at.astimezone(dt.timezone.utc).date():
+            ratio *= split.value
+    return ratio
+
+
 def adjustment_factors(bars: Iterable[Bar], actions: Iterable[CorporateAction], as_of: dt.datetime) -> dict[dt.date, Decimal]:
-    """Backward adjustment factor per session: adjusted price = raw price × factor.
-    Splits divide earlier prices by the ratio; dividends multiply earlier prices by (1 − D / previous close)."""
+    """Backward adjustment factor per session: adjusted price = bar price × factor.
+    Splits divide earlier prices by the ratio; dividends multiply earlier prices by (1 − D / previous close).
+
+    ``DIVIDEND.value`` is cash per share as paid on its ex-date (``velocity.corpaction.v1``). On a split-adjusted
+    source the previous close is on a later split's scale, so the dividend is put on the same scale first:
+    D / (splits already in that bar). Otherwise a $1 dividend before a 2:1 split would count twice (Juno's S05-P09
+    review, N3). On a split-adjusted source a split is skipped only when every earlier bar was pulled on or after its
+    ex-date (so the source has applied it); bars all pulled before it are adjusted like raw bars. Earlier bars pulled
+    partly before and partly after a split mix two price scales and are refused."""
     bars = sorted(bars, key=lambda b: b.session)
-    conventions = {b.source in SPLIT_ADJUSTED_SOURCES for b in bars}
+    conventions = {_split_adjusted(b.source) for b in bars}
     if len(conventions) > 1:
         raise ValueError("bars mix split-adjusted and raw sources; adjust each source on its own")
     splits_done = conventions == {True}
+    actions = list(actions)
+    splits = [a for a in actions if a.kind == "SPLIT"]
+    by_session = {b.session: b for b in bars}
+    already_in_bars: list[CorporateAction] = []
+    if splits_done:
+        for split in splits:
+            pulled_after = {b.known_at.astimezone(dt.timezone.utc).date() >= split.ex_date
+                            for b in bars if b.session < split.ex_date}
+            if len(pulled_after) > 1:
+                raise ValueError(f"split-adjusted bars before the {split.ex_date} split were pulled both before and "
+                                 "after it, so they mix price scales; re-pull the series")
+            if pulled_after == {True}:
+                already_in_bars.append(split)  # the source has divided these bars; a split pulled earlier is applied
     closes = {b.session: b.close for b in bars}
-    known = [a for a in actions if a.known_at <= as_of and not (splits_done and a.kind == "SPLIT")]
+    known = [a for a in actions if a.known_at <= as_of and not any(a is s for s in already_in_bars)]
     factors = {b.session: Decimal(1) for b in bars}
     for action in known:
         if action.kind == "SPLIT":
@@ -54,8 +97,9 @@ def adjustment_factors(bars: Iterable[Bar], actions: Iterable[CorporateAction], 
             before = [d for d in closes if d < action.ex_date]
             if not before:
                 continue
-            prev_close = closes[max(before)]
-            step = Decimal(1) - action.value / prev_close
+            prev_day = max(before)
+            dividend = action.value / _splits_in_bar(by_session[prev_day], already_in_bars)
+            step = Decimal(1) - dividend / closes[prev_day]
         for day in factors:
             if day < action.ex_date:
                 factors[day] *= step

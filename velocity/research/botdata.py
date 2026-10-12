@@ -104,16 +104,16 @@ class Report:
 
     @property
     def company_key(self) -> str:
-        """Which company the run is about: its ISIN when given, else "TICKER:<ticker>" (a weaker key: "TLX" is both
-        Talanx and Telix, ADR-009). Reruns supersede each other only within one company and framework."""
-        isin = (self.data.get("instrument") or {}).get("isin")
-        return str(isin) if isin else f"TICKER:{self.ticker}"
+        """Which company the run is about: its valid, normalized ISIN, else "TICKER:<ticker>" (a weaker key: "TLX" is
+        both Talanx and Telix, ADR-009). Reruns supersede each other only within one company and framework."""
+        isin = normalize_isin((self.data.get("instrument") or {}).get("isin"))
+        return isin or f"TICKER:{self.ticker}"
 
     @property
     def identity(self) -> dict[str, str | None]:
         """What security resolution needs (velocity.data.universe.resolve)."""
         inst = self.data.get("instrument") or {}
-        return {"symbol": self.ticker, "isin": inst.get("isin"), "cusip": inst.get("cusip"),
+        return {"symbol": self.ticker, "isin": normalize_isin(inst.get("isin")), "cusip": inst.get("cusip"),
                 "name": inst.get("company_name"), "exchange": inst.get("exchange"), "currency": inst.get("currency")}
 
     def scores(self) -> list[Score]:
@@ -230,6 +230,26 @@ def report_levels(data: dict[str, Any]) -> list[Level]:
 
 # --------------------------------------------------------------------------- one report
 
+_ISIN = re.compile(r"[A-Z]{2}[A-Z0-9]{9}[0-9]")
+
+
+def normalize_isin(value: object) -> str | None:
+    """The ISIN upper-cased and stripped, or None unless it is 12 characters with a valid ISO 6166 check digit.
+    A placeholder such as "N/A" would otherwise be one company key for every report that uses it, and a padded or
+    lower-case ISIN would split one company into two (Juno's S05-P09 review, N6)."""
+    if not isinstance(value, str):
+        return None
+    isin = value.strip().upper()
+    if not _ISIN.fullmatch(isin):
+        return None
+    digits = "".join(str(int(ch, 36)) for ch in isin[:-1])  # letters become 10..35
+    total = 0
+    for i, ch in enumerate(reversed(digits)):  # Luhn, doubling every other digit from the right of the payload
+        d = int(ch) * 2 if i % 2 == 0 else int(ch)
+        total += d - 9 if d > 9 else d
+    return isin if (10 - total % 10) % 10 == int(isin[-1]) else None
+
+
 
 def check(data: Any, file_name: str = "") -> list[Issue]:
     """Validate one parsed report against the contract. Errors reject it; warnings are kept with it."""
@@ -286,6 +306,9 @@ def check(data: Any, file_name: str = "") -> list[Issue]:
         probs = [number(b.get("probability_pct")) for b in branches.values() if isinstance(b, dict) and "probability_pct" in b]
         if probs and (None in probs or abs(sum(p for p in probs if p is not None) - 100) > PROBABILITY_TOLERANCE):
             warn("BAD_PROBABILITIES", f"forecasts.{horizon}", "scenario probabilities do not sum to 100")
+
+    if inst.get("isin") not in (None, "") and normalize_isin(inst.get("isin")) is None:
+        warn("BAD_ISIN", "instrument.isin", f"{inst.get('isin')!r} is not a valid ISIN; the run is matched by ticker")
 
     parsed = parse_name(file_name) if file_name else None
     if file_name and parsed is None:
