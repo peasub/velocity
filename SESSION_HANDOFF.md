@@ -48,21 +48,34 @@
   - S04 (architecture) is drafted and in REVIEW: `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, and the data schemas in `docs/DATA_CONTRACTS.md` (S04-P02).
   - Operator Inbox idea "dashboard like the old bot": a first shell is in `dashboard/app.py` (S04-P07), V1 look via `resources/ui`, read-only, with a build-progress page. Run: `.venv/bin/streamlit run dashboard/app.py`. The full trading dashboard stays S15.
   - The paper IBKR connection works: `scripts/ibkr_check.py --host 10.0.0.238`.
-- **Done today:**
-  - S00-P04: Drive sources are listed in `PROJECT_MAP.md`.
-  - S01-P05, a systematic review of GitHub repositories and the old bot's RAP folder (`docs/research/GITHUB_AND_RAP_REVIEW.md`):
-    - adopt `exchange_calendars`, DuckDB, a purged-CV library and `alphalens-reloaded`, plus `ib_async` for the read-only test;
-    - spike NautilusTrader for 2–3 days before S07;
-    - build the deflated Sharpe and PBO checks in-house;
-    - OpenBB's repository moved to an unverified owner: do not use it.
-  - The operator's idea of Velocity's own research database and CI2601/C2601 is now planned as S06-P05 and S06-P06. The operator reviews the design first.
-  - D13 answered: Velocity reads BOT DATA in any format.
-  - D17: "ok".
+- **Done today (2026-10-12):**
+  - **Data (S05):**
+    - calendar, quality gates and the point-in-time store;
+    - 23 SI2601 names resolved and loaded with 20 years of history;
+    - SPY, QQQ, IWM and 11 sector ETFs loaded with 20 years of history;
+    - the free data and tools survey (S05-P06).
+  - **Research input (S06):**
+    - the BOT DATA reader (`velocity/research/botdata.py`, ADR-010);
+    - the point-in-time research provider;
+    - the run history from Drive upload times.
+    - S06-P01, P02 and P04 are in REVIEW for Juno.
+  - **Engine (S07, DONE):**
+    - the NautilusTrader spike: identical results, but we build our own engine (ADR-006);
+    - the clock and point-in-time view, the fill rules, IBKR Fixed costs, accounting, and the shared daily loop (`velocity/engine/`, `docs/PARITY.md`).
+  - **Edge test (S08):**
+    - baselines measured (`docs/studies/S08-P01_BASELINES_2026-10-12.md`);
+    - the study protocol;
+    - VH-05 pre-registered.
+    - Finding: the 23 hand-picked names are hindsight-biased, so the broad universe S08-P08 is being built locally (about 5,900 stocks, IBKR paper).
 - **Next:**
-  - S02-P02, sample the linked PDF reports;
-  - S00-P01, host inventory, read-only. It needs a Claude session on the iMac;
-  - before S07: a time-boxed NautilusTrader spike against the home-built daily engine (S01-P05, research 10).
-- **Waiting on you:** S00-P08: do you want the agents as real Trello members (one Trello account each)? D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
+  - finish S08-P08: build the universe file, then load its history into `~/velocity-data/broad.duckdb` (hours, in the background);
+  - VH-01 to VH-04 pre-registrations and runs on the broad universe;
+  - cloud cycles: Juno reviews S04 and S06.
+- **Waiting on you:**
+  - **S00-P08:** do you want the agents as real Trello members?
+  - **S05-P06:** may your email be the SEC contact? Will you make free FRED, Alpha Vantage and Tiingo keys?
+  - **S06-P03:** install Google Drive for desktop on the iMac?
+  - D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 
   Plan change (2026-10-12, D4): a 4-week paper stage (S17, Gate I) comes before the $300 test, so the real-money test moves from Mar 22 to Apr 19, 2027 (Gate H Jun 27, Gate J earliest Jul 5–11). D17 is approved and done (2026-10-12). The scale-up size and loss limit are set at Gate J after the test results. CI2601/C2601 (S06-P05/P06) is deferred: research side only, per the operator.
 
