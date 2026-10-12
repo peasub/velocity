@@ -116,10 +116,14 @@
 - V1 (`~/Documents/kucoin_bot_project`, the iMac runtime, `~/kucoin-runtime-mirror`, the Obsidian vault "VELOCITY BOT") is a **live trading system owned by another workstream**. Read only. Never edit, run, ssh, deploy, or copy secrets from it.
 - Reuse V1 code only through `resources/` (copied, decoupled, tested, provenance recorded).
 
-## The agent team (`.claude/agents/`)
-`velocity-researcher` · `velocity-designer` · `velocity-thinker` · `velocity-pm` · `velocity-reviewer` · `velocity-extractor` · `velocity-board-keeper` (keeps the backlog and the board current).
+## The agent team (`.claude/agents/`, `docs/TEAM.md`)
+Scrum team:
+- `velocity-scrum-master`, which leads every cycle;
+- `velocity-pm`, `velocity-researcher`, `velocity-thinker` and `velocity-designer`;
+- `velocity-developer` and `velocity-tester`;
+- `velocity-reviewer`, `velocity-board-keeper` and `velocity-extractor`.
 
-Use them on demand inside a session. Run at most **two agents in parallel**: larger waves exhausted the account's usage limits on 2026-10-04.
+The scheduled cloud routine runs one cycle every 3 hours and retires the team when every sprint is DONE. Run at most **two agents in parallel**: larger waves exhausted the account's usage limits on 2026-10-04.
 
 ## Communicating with the operator
 Short, plain English. What changed, what is blocked, what decision is needed: one line each. No long tables unless asked.
