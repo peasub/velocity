@@ -1692,19 +1692,34 @@
         {
           "id": "S07-P05",
           "title": "Backtest/live parity hooks",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "0.5 session",
           "goal": "The same strategy code will run in shadow and paper (V1's replay-vs-live lesson).",
           "tasks": [
-            "Shared engine entry points",
-            "Parity test design"
+            {
+              "t": "Shared engine entry points",
+              "done": true
+            },
+            {
+              "t": "Parity test design",
+              "done": true
+            }
           ],
           "acceptance": [
             "Parity design documented"
           ],
           "depends": [
             "S07-P06"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Built velocity/engine/runner.py: one daily loop for backtest, paper and live; only the executor changes. Every decision is logged with its reason before it is sent. Parity plan in docs/PARITY.md: paper days get replayed and must make the same decisions. The runner matched an independent loop to the cent."
+            }
           ]
         }
       ]
@@ -2856,6 +2871,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Engine decision made on evidence: Velocity builds its own daily backtest engine. NautilusTrader matched it trade for trade but is heavy and hid two fill traps. The S07 build can start."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Sprint S07 is done: Velocity has its own backtest engine (clock with no peeking ahead, IBKR fees, careful fill rules, exact accounting) and one daily loop that paper and live will share. Next: the edge test (S08)."
     }
   ],
   "inbox_replies": [
@@ -3139,6 +3159,24 @@
         "by": "vera",
         "item": "S07-P04",
         "did": "5 accounting tests to the cent; caught a refused order leaving an empty position behind (fixed)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "rowan",
+        "item": "S07-P05",
+        "did": "Designed the shared daily loop and the parity tests (docs/PARITY.md)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S07-P05",
+        "did": "Built the runner and the backtest executor (fills, costs, portfolio)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "vera",
+        "item": "S07-P05",
+        "did": "Parity test: the runner and an independent loop give the same fills and cash to the cent."
       }
     ]
   }
