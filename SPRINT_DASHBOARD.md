@@ -26,8 +26,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-12 · S05-P06: Scored 10 free data sources and 10 tools; tested SEC, VIX, FINRA, Ken French, Nasdaq files and IBKR free news on paper. |
 | 📊 Quinn | Quant | no activity yet |
 | 📐 Rowan | Architect | 2026-10-12 · S06-P01: Adopted the BOT DATA contract: reader, validator, scores out of 10, levels from text, active-run rules; ADR-010. |
-| 🔧 Kai | Senior developer | no activity yet |
-| 🧪 Vera | Tester | 2026-10-12 · S06-P01: 19 tests: template, AIRO-shaped report, contract breaches, warnings, file names, reruns, stale, ISIN resolution. All suites pass. |
+| 🔧 Kai | Senior developer | 2026-10-12 · S06-P02: Built the file-based research provider: point-in-time candidates, reruns, stale and rejected files, report requests. |
+| 🧪 Vera | Tester | 2026-10-12 · S06-P02: 5 provider tests (time travel, reruns, rejects, provisional, request de-duplication); 104 + 47 + 291 tests pass. |
 | ✅ Juno | Reviewer | no activity yet |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P01: Recorded your OK on the free-data caveat; card moved to Done. |
 | 📦 Finch | Code curator | no activity yet |

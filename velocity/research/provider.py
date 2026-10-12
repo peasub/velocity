@@ -1,0 +1,170 @@
+"""File-based ResearchProvider (S06-P02; ARCHITECTURE §4, RI-1 to RI-7).
+
+Reads BOT DATA files from one folder (the mirror S06-P03 keeps) and hands the Orchestrator the active,
+fresh runs that Velocity knew about at a given time:
+- **known_at:** the time Velocity first saw a file, recorded once per file hash in ``arrivals.json`` beside
+  the reports and never changed, so ``candidates(as_of)`` never shows a run before Velocity had it;
+- **reruns, copies and stale runs:** handled by ``botdata.active_runs`` and ``botdata.is_stale``;
+- **rejected files:** listed with their reasons, never used;
+- **fresh reports:** ``request_report`` records a request for a new run (RI-7; operator, 2026-10-12: "if you
+  need run si2601 report for your trading decision whitout me asking"). How a request reaches Stock Bro is
+  decided with the operator; for now requests are an append-only list.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import re
+from dataclasses import dataclass
+from decimal import Decimal
+from pathlib import Path
+from typing import Callable, Protocol
+
+from velocity.research import botdata as bd
+
+ARRIVALS = "arrivals.json"
+REQUESTS = "requests.jsonl"
+REQUEST_REPEAT_HOURS = 24  # an open request for the same symbol is not repeated within this window
+_NOT_REPORTS = re.compile(r"^BOT_DATA_(TEMPLATE|SCHEMA)_", re.IGNORECASE)
+
+
+def utc_now() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def stamp(at: dt.datetime) -> str:
+    return at.astimezone(dt.timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def price_basis(text: object) -> str | None:
+    """CLOSE or INTRADAY from the report's free-text price basis (RI-6); None when it does not say."""
+    if not isinstance(text, str):
+        return None
+    lowered = text.lower()
+    if "intraday" in lowered or "live" in lowered or "real-time" in lowered:
+        return "INTRADAY"
+    if "clos" in lowered:
+        return "CLOSE"
+    return None
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """One SI2601-family run, as the Orchestrator sees it. Reference only: never an order (RI-3)."""
+
+    run_id: str
+    framework: str
+    engine_key: str | None
+    ticker: str
+    isin: str | None
+    company_name: str | None
+    exchange: str | None
+    generated_at: dt.datetime
+    known_at: dt.datetime
+    status: str
+    provisional: bool  # RI-4: provisional evidence never triggers a trade on its own
+    operator_selected: bool  # RI-5: one-off reports are not a random sample
+    price_basis: str | None
+    verdict: str | None
+    scores: tuple[bd.Score, ...]
+    levels: tuple[bd.Level, ...]
+    warnings: tuple[str, ...]
+    file_name: str
+    sha256: str
+
+    @property
+    def gem_10(self) -> Decimal | None:
+        """The headline score out of 10 (D14), when the report has one."""
+        return next((s.out_of_10 for s in self.scores if s.name == "scores.gem_score"), None)
+
+
+@dataclass(frozen=True)
+class ReportRequest:
+    symbol: str
+    reason: str
+    requested_at: dt.datetime
+    repeated: bool  # True when an open request for the symbol already existed, so nothing new was written
+
+
+class ResearchProvider(Protocol):
+    def candidates(self, as_of: dt.datetime) -> list[Candidate]: ...
+
+    def request_report(self, symbol: str, reason: str) -> ReportRequest: ...
+
+
+class FileResearchProvider:
+    def __init__(self, folder: Path, *, clock: Callable[[], dt.datetime] = utc_now,
+                 stale_days: int = bd.STALE_DAYS, operator_selected: bool = True) -> None:
+        self.folder = Path(folder)
+        self.clock = clock
+        self.stale_days = stale_days
+        self.operator_selected = operator_selected
+        self.rejected: list[bd.Report] = []
+        self.set_aside: list[bd.Report] = []
+
+    # ------------------------------------------------------------------ reading
+
+    def _arrivals(self) -> dict[str, str]:
+        path = self.folder / ARRIVALS
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+    def scan(self) -> list[bd.Report]:
+        """Read every report file, recording the first-seen time of any file not seen before."""
+        arrivals = self._arrivals()
+        reports: list[bd.Report] = []
+        for path in sorted(self.folder.glob("*.json")):
+            if path.name == ARRIVALS or _NOT_REPORTS.match(path.name):
+                continue
+            raw = path.read_bytes()
+            report = bd.read(raw, path.name)
+            first_seen = arrivals.setdefault(report.sha256, stamp(self.clock()))
+            report.known_at = bd.parse_time(first_seen)
+            reports.append(report)
+        tmp = self.folder / f".{ARRIVALS}.tmp"
+        tmp.write_text(json.dumps(arrivals, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        tmp.replace(self.folder / ARRIVALS)
+        return reports
+
+    def candidates(self, as_of: dt.datetime) -> list[Candidate]:
+        """Active, valid, fresh runs that Velocity knew at ``as_of``, newest first."""
+        reports = self.scan()
+        known = [r for r in reports if r.known_at is not None and r.known_at <= as_of
+                 and (r.generated_at is None or r.generated_at <= as_of)]
+        self.rejected = [r for r in known if not r.ok]
+        active, aside = bd.active_runs(known)
+        self.set_aside = [r for r in aside if r.ok]
+        fresh = [r for r in active.values() if not bd.is_stale(r, as_of, self.stale_days)]
+        return sorted((self._candidate(r) for r in fresh), key=lambda c: (c.generated_at, c.run_id), reverse=True)
+
+    def _candidate(self, report: bd.Report) -> Candidate:
+        inst = report.data.get("instrument") or {}
+        assert report.generated_at is not None and report.known_at is not None  # a valid report has both
+        return Candidate(
+            run_id=report.run_id, framework=report.framework, engine_key=report.engine_key, ticker=report.ticker,
+            isin=inst.get("isin"), company_name=inst.get("company_name"), exchange=inst.get("exchange"),
+            generated_at=report.generated_at, known_at=report.known_at, status=report.status,
+            provisional=report.provisional, operator_selected=self.operator_selected,
+            price_basis=price_basis((report.data.get("market_snapshot") or {}).get("price_basis")),
+            verdict=(report.data.get("scores") or {}).get("verdict"),
+            scores=tuple(report.scores()), levels=tuple(report.levels()),
+            warnings=tuple(sorted({i.code for i in report.issues})), file_name=report.file_name, sha256=report.sha256,
+        )
+
+    # ------------------------------------------------------------------ fresh reports (RI-7)
+
+    def request_report(self, symbol: str, reason: str) -> ReportRequest:
+        """Record a request for a fresh report; an open request from the last 24 hours is not repeated."""
+        now = self.clock()
+        path = self.folder / REQUESTS
+        lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+        for line in reversed(lines):
+            entry = json.loads(line)
+            asked = bd.parse_time(entry.get("requested_at"))
+            if entry.get("symbol") == symbol and entry.get("status") == "OPEN" and asked \
+                    and now - asked < dt.timedelta(hours=REQUEST_REPEAT_HOURS):
+                return ReportRequest(symbol, entry.get("reason", ""), asked, repeated=True)
+        entry = {"symbol": symbol, "reason": reason, "requested_at": stamp(now), "status": "OPEN"}
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(entry, sort_keys=True) + "\n")
+        return ReportRequest(symbol, reason, now, repeated=False)

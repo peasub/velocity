@@ -1337,15 +1337,27 @@
         {
           "id": "S06-P02",
           "title": "File-based ResearchProvider",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Velocity reads SI2601 runs without caring where they came from.",
           "tasks": [
-            "Provider interface implementation",
-            "Stale and duplicate run handling",
-            "Tests",
-            "Request a fresh Stock Bro report when a trade decision needs one, without asking (operator Inbox, 2026-10-12: \"if you need run si2601 report for your trading decision whitout me asking\")"
+            {
+              "t": "Provider interface implementation",
+              "done": true
+            },
+            {
+              "t": "Stale and duplicate run handling",
+              "done": true
+            },
+            {
+              "t": "Tests",
+              "done": true
+            },
+            {
+              "t": "Request a fresh Stock Bro report when a trade decision needs one, without asking (operator Inbox, 2026-10-12: \"if you need run si2601 report for your trading decision whitout me asking\")",
+              "done": true
+            }
           ],
           "acceptance": [
             "Provider tests pass"
@@ -1355,6 +1367,13 @@
               "date": "2026-10-12",
               "from": "You",
               "text": "if you need run si2601 report for your trading decision whitout me asking"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built: velocity/research/provider.py. Gives the Orchestrator the latest valid, fresh report per stock, only from the time Velocity first saw it. Bad files are listed with reasons. It can also ask for a fresh report (kept in a request list; how requests reach Stock Bro/Codex is set up with you later). 5 tests. Juno reviews next."
             }
           ]
         },
@@ -2886,6 +2905,18 @@
         "by": "atlas",
         "item": "S06-P03",
         "did": "S06-P03 needs the files on disk: asked you about Google Drive for desktop on the iMac."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S06-P02",
+        "did": "Built the file-based research provider: point-in-time candidates, reruns, stale and rejected files, report requests."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "vera",
+        "item": "S06-P02",
+        "did": "5 provider tests (time travel, reruns, rejects, provisional, request de-duplication); 104 + 47 + 291 tests pass."
       }
     ]
   }
