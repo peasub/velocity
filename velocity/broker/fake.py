@@ -21,9 +21,11 @@ from decimal import Decimal
 from typing import Literal
 
 from velocity.broker.types import (
+    AMEND_STALE,
     AMEND_TARGET_UNKNOWN,
     CLIENT_ID_MISMATCH,
     DUPLICATE_INTENT,
+    IS_AN_AMEND,
     NOT_AN_AMEND,
     NOT_CONNECTED,
     WOULD_LOOSEN,
@@ -103,7 +105,7 @@ class FakeWriter:
 
     def place(self, intent: OrderIntent) -> PlaceResult:
         if intent.amends is not None:
-            return Refused(NOT_AN_AMEND, self.now())  # an amend goes through amend(), never place()
+            return Refused(IS_AN_AMEND, self.now())  # an amend goes through amend(), never place()
         if intent.intent_id in self._sent:
             return Refused(DUPLICATE_INTENT, self.now())
         if not self.account.link_up:
@@ -126,7 +128,10 @@ class FakeWriter:
     def cancel(self, broker_ref: BrokerRef) -> PlaceResult:
         if not self.account.link_up:
             return Refused(NOT_CONNECTED, self.now())
-        order = self.account.orders.get(broker_ref.perm_id) if broker_ref.perm_id is not None else None
+        # IBKR cancels by order id within the placing client (the `permId` arrives only at ACKNOWLEDGED).
+        matches = [o for o in self.account.orders.values()
+                   if o.order_id == broker_ref.order_id and o.client_id == broker_ref.client_id]
+        order = matches[0] if len(matches) == 1 else None
         if order is None or order.status != "Submitted":
             return Rejected("10147", "order to cancel not found", self.now())
         if order.client_id != self.client_id:
@@ -155,6 +160,9 @@ class FakeWriter:
         if target.client_id != self.client_id or intent.client_id != self.client_id:
             return Refused(CLIENT_ID_MISMATCH, self.now())  # IBKR binds an order to its client id
         assert intent.stop is not None and target.stop is not None  # a protective intent is a STP (types.py)
+        working = (target.stop, target.quantity)
+        if working not in {(intent.from_stop, intent.from_quantity), (intent.stop, intent.quantity)}:
+            return Refused(AMEND_STALE, self.now())  # computed from a stop that has changed since (S04-P09 M3)
         if intent.stop < target.stop:
             return Refused(WOULD_LOOSEN, self.now())
         outcome = self._take_outcome()

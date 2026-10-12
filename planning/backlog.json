@@ -1367,10 +1367,10 @@
         {
           "id": "S04-P09",
           "title": "Order-safety fixes from Juno's S04-P04 review",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
-          "goal": "Make double fills, leftovers and unknown orders impossible by design before S13 writes order code (docs/reviews/S04-P04_REVIEW_2026-10-12.md).",
+          "goal": "Design the order path so that double fills, leftover sells and unknown orders are prevented (PROPOSED design; the fake tests the writer contract; OCA and fill behaviour are tested in paper, S17) before S13 writes order code (docs/reviews/S04-P04_REVIEW_2026-10-12.md).",
           "tasks": [
             {
               "t": "F1: SUBMISSION_PENDING saved before the send; unacknowledged intent at restart = UNKNOWN; never re-send under the same id; new intent only after proven absent (orderRef, orderId, Flex)",
@@ -1402,15 +1402,15 @@
             },
             {
               "t": "Juno S04-P09 review M1: split KNOWN_QTY_DIFF (explained by Velocity's own executions: adopt, REDUCE only that excess) from a new UNEXPLAINED_QTY (never adopted or REDUCEd; entries in that con_id blocked); never enter a con_id holding an orphan or foreign order, even after the operator's confirmation; add both to §5.4",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S04-P09 review M2: a placed or amended stop must sit below a fresh reference price (IBKR last/previous split-adjusted close) by a tick plus a margin; ratio-adjust a stop IBKR cancelled for a corporate action the data does not know yet; add the §5.4 row",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S04-P09 review M3: amend compare-and-set (from_stop/from_quantity; Refused AMEND_STALE in the fake, with a test); an Unknown amend is re-sent only while it is the latest amend and held is unchanged; state the exception in §5.1 rule 2(b); fix the 'harmless' wording (writer.py, ADR-017 rule 6, test docstring)",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -1449,6 +1449,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Reviewed: pass with fixes (docs/reviews/S04-P09_REVIEW_2026-10-12.md). Three must-fixes before done: unexplained share counts must not be adopted or sold, a re-placed stop needs a price check against the market, and a stale stop-raise must not resize the stop above the shares held."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Juno's 3 must-fixes applied: share counts Velocity's own trades cannot explain are never adopted or sold, and Velocity never buys a stock holding an orphan; every stop is checked against a fresh market price (adjusted after splits and dividends, escalated if no price); a stale stop-raise is refused (AMEND_STALE, tested with Juno's reproduction). Should-fixes 4-8 and most nits closed; 2 planning nits go to Atlas. Ready for Juno."
             }
           ]
         },
@@ -4799,6 +4806,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Kai finished the decision ledger's safety fixes (a damaged or rolled-back ledger stops new orders; an order needs a recorded risk approval first). The cloud team is on the order-safety fixes. Still waiting: the IB Gateway login for the big stock download."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Rowan fixed Juno's 3 must-fix order-safety holes: a stale stop change is now refused, share counts Velocity can't explain are never sold, and a stop is never put back above the market after a split. Back to Juno for a second look."
     }
   ],
   "inbox_replies": [
@@ -5691,6 +5703,18 @@
         "by": "vera",
         "item": "S11-P01",
         "did": "11 seam tests (veto path, approvals only, stub never on an account, import and approval-builder AST checks); parity still to the cent."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "rowan",
+        "item": "S04-P09",
+        "did": "Applied Juno's S04-P09 review: M1 UNEXPLAINED_QTY + security block, M2 stop price rule P with escalation, M3 amend compare-and-set (AMEND_STALE, from_stop/from_quantity) with Juno's reproduction as a test; F4-F8 and nits 9-11, 13 closed, nit 12 planning parts to Atlas; broker fake tests 33 -> 39; back to REVIEW."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S04-P09",
+        "did": "Rowan closed the 3 must-fix and should-fix 4-8; all suites pass on Python 3.12 (velocity 463, tests 67+16, resources 286); back in REVIEW for Juno. Flag for Atlas/Quinn: TRIM as market-on-open narrows OR-1 (PROPOSED)."
       }
     ]
   }

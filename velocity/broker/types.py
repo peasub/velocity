@@ -45,7 +45,9 @@ class OrderIntent:
 
     `intent_id` is IBKR's `orderRef`. `order_id` is the planned IBKR order id and `client_id` the connection's
     fixed id, both recorded before the send so reconciliation has a second match key (review P04-6).
-    An amend intent names the stop it changes in `amends` (the stop's own intent id).
+    An amend intent names the stop it changes in `amends` (the stop's own intent id) and the working values it
+    was computed from (`from_stop`, `from_quantity`), so a stale amend is refused instead of applied
+    (compare-and-set, review S04-P09 M3).
     """
 
     intent_id: str
@@ -68,6 +70,8 @@ class OrderIntent:
     trail: Decimal | None = None
     oca_group: str | None = None
     amends: str | None = None
+    from_stop: Decimal | None = None
+    from_quantity: int | None = None
     route: str = "SMART"
     sec_type: str = "STK"
     currency: str = "USD"
@@ -95,6 +99,14 @@ class OrderIntent:
             raise ValueError("a protective order is a SELL STP (ADR-017)")
         if self.amends is not None and self.purpose is not Purpose.PROTECTIVE:
             raise ValueError("only a protective stop can be amended")
+        if self.amends is None:
+            if self.from_stop is not None or self.from_quantity is not None:
+                raise ValueError("from_stop and from_quantity belong to an amend only")
+        else:
+            if (not isinstance(self.from_stop, Decimal) or not self.from_stop.is_finite() or self.from_stop <= 0
+                    or isinstance(self.from_quantity, bool) or not isinstance(self.from_quantity, int)
+                    or self.from_quantity <= 0):
+                raise ValueError("an amend needs the working stop's from_stop and from_quantity (compare-and-set)")
 
 
 @dataclass(frozen=True)
@@ -142,7 +154,9 @@ PlaceResult = Acknowledged | Rejected | Refused | Unknown
 DUPLICATE_INTENT = "DUPLICATE_INTENT"
 CONTRACT_MISMATCH = "CONTRACT_MISMATCH"
 NOT_CONNECTED = "NOT_CONNECTED"
-NOT_AN_AMEND = "NOT_AN_AMEND"
+NOT_AN_AMEND = "NOT_AN_AMEND"  # amend() given a new order (no `amends`)
+IS_AN_AMEND = "IS_AN_AMEND"  # place() given an amend intent
+AMEND_STALE = "AMEND_STALE"  # the working stop matches neither the amend's from-values nor its targets
 AMEND_TARGET_UNKNOWN = "AMEND_TARGET_UNKNOWN"
 CLIENT_ID_MISMATCH = "CLIENT_ID_MISMATCH"
 WOULD_LOOSEN = "WOULD_LOOSEN"

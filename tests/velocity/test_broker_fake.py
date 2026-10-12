@@ -29,7 +29,9 @@ def intent(**kw: object) -> t.OrderIntent:
 
 
 def amend_of(target: t.OrderIntent, **kw: object) -> t.OrderIntent:
-    fields: dict[str, object] = dict(intent_id="velpaper-I002", leg="stop-amend", amends=target.intent_id)
+    """An amend of `target`, computed from its values as working now (from_stop, from_quantity)."""
+    fields: dict[str, object] = dict(intent_id="velpaper-I002", leg="stop-amend", amends=target.intent_id,
+                                     from_stop=target.stop, from_quantity=target.quantity)
     fields.update(kw)
     return replace(target, **fields)  # type: ignore[arg-type]
 
@@ -103,7 +105,7 @@ def test_no_send_without_the_ibkr_link(broker: tuple[FakeAccount, FakeWriter]) -
 
 
 def test_a_second_process_can_duplicate_an_order_ref() -> None:
-    """Why ARCHITECTURE §5.1 rule 5 needs the single-instance lock: IBKR accepts two orders with one orderRef."""
+    """Why ARCHITECTURE §5.1 rule 4 needs the single-instance lock: IBKR accepts two orders with one orderRef."""
     account = FakeAccount()
     FakeWriter(account, CLIENT).place(intent())
     FakeWriter(account, CLIENT).place(intent(order_id=102))
@@ -168,8 +170,19 @@ def test_amend_needs_a_working_stop_target(broker: tuple[FakeAccount, FakeWriter
 
 def test_place_and_amend_do_not_substitute(broker: tuple[FakeAccount, FakeWriter]) -> None:
     _, writer = broker
-    assert isinstance(writer.place(amend_of(intent())), t.Refused)
-    assert isinstance(writer.amend(intent()), t.Refused)
+    by_place = writer.place(amend_of(intent()))
+    assert isinstance(by_place, t.Refused) and by_place.code == t.IS_AN_AMEND
+    by_amend = writer.amend(intent())
+    assert isinstance(by_amend, t.Refused) and by_amend.code == t.NOT_AN_AMEND
+
+
+def test_an_amend_must_carry_its_from_values() -> None:
+    with pytest.raises(ValueError):
+        intent(amends="velpaper-I001")  # no from_stop / from_quantity
+    with pytest.raises(ValueError):
+        intent(amends="velpaper-I001", from_stop=Decimal("95"), from_quantity=0)
+    with pytest.raises(ValueError):
+        intent(from_stop=Decimal("95"), from_quantity=50)  # a new order carries no from-values
 
 
 @pytest.mark.parametrize("outcome", ["reject", "lost_before_send"])
@@ -184,7 +197,8 @@ def test_a_failed_amend_leaves_the_old_stop_working(broker: tuple[FakeAccount, F
 
 
 def test_an_unknown_amend_may_be_sent_again(broker: tuple[FakeAccount, FakeWriter]) -> None:
-    """ADR-017 rule 6: unlike place, re-sending the same amend is harmless (same price, same order)."""
+    """ADR-017 rule 6: unlike place, the same amend may be re-sent at once after an `Unknown`: the working stop
+    equals either its from-values or its targets, so the compare-and-set accepts it (nothing changed between)."""
     account, writer = broker
     writer.place(intent())
     raise_to = amend_of(intent(), stop=Decimal("97"))
@@ -194,6 +208,27 @@ def test_an_unknown_amend_may_be_sent_again(broker: tuple[FakeAccount, FakeWrite
     assert len(account.working(4242)) == 1 and account.working(4242)[0].stop == Decimal("97")
 
 
+def test_a_stale_amend_is_refused_not_applied(broker: tuple[FakeAccount, FakeWriter]) -> None:
+    """Juno's S04-P09 reproduction (finding 3): amend A (stop 97, qty 100) returns Unknown after IBKR applied it;
+    a TRIM of 40 then amends the stop to 60; re-sending A must not resize the stop back to 100 with 60 held."""
+    account, writer = broker
+    stop = intent(quantity=100)
+    assert isinstance(writer.place(stop), t.Acknowledged)
+    amend_a = amend_of(stop, stop=Decimal("97"))  # from (95, 100) to (97, 100)
+    writer.next_outcome = "lost_after_send"
+    assert isinstance(writer.amend(amend_a), t.Unknown)
+    stale_b = amend_of(stop, intent_id="velpaper-I003", stop=Decimal("97"), quantity=60)  # still from (95, 100)
+    refused_b = writer.amend(stale_b)
+    assert isinstance(refused_b, t.Refused) and refused_b.code == t.AMEND_STALE  # computed before A was read
+    fresh_b = replace(stale_b, intent_id="velpaper-I004", from_stop=Decimal("97"), from_quantity=100)
+    assert isinstance(writer.amend(fresh_b), t.Acknowledged)
+    again_a = writer.amend(amend_a)
+    assert isinstance(again_a, t.Refused) and again_a.code == t.AMEND_STALE
+    [working] = account.working(4242)
+    assert (working.stop, working.quantity) == (Decimal("97"), 60)  # never above the 60 shares held
+    assert [kind for kind, _ in account.events] == ["place", "modify", "modify"]
+
+
 def test_cancel_own_order_only(broker: tuple[FakeAccount, FakeWriter]) -> None:
     account, writer = broker
     placed = writer.place(intent())
@@ -201,6 +236,34 @@ def test_cancel_own_order_only(broker: tuple[FakeAccount, FakeWriter]) -> None:
     assert isinstance(FakeWriter(account, 31).cancel(placed.broker_ref), t.Refused)
     assert isinstance(writer.cancel(placed.broker_ref), t.Acknowledged)
     assert account.working() == []
+
+
+def test_cancel_by_order_id_before_the_perm_id_is_known(broker: tuple[FakeAccount, FakeWriter]) -> None:
+    """Review S04-P09 nit 11: a `SUBMITTED` ref has the order id and client id only; IBKR cancels by order id."""
+    account, writer = broker
+    writer.place(intent())
+    ref = t.BrokerRef("velpaper-I001", 101, CLIENT)  # no perm_id yet
+    assert isinstance(writer.cancel(ref), t.Acknowledged)
+    assert account.working() == []
+
+
+@pytest.mark.parametrize("outcome, still_working", [("reject", True), ("lost_before_send", True),
+                                                    ("lost_after_send", False)])
+def test_cancel_outcomes(broker: tuple[FakeAccount, FakeWriter], outcome: str, still_working: bool) -> None:
+    """The CANCEL_PENDING rows (§5.1): a rejected or unknown cancel; an unknown one may be sent again only while
+    reconciliation shows the order still working."""
+    account, writer = broker
+    placed = writer.place(intent())
+    assert isinstance(placed, t.Acknowledged)
+    writer.next_outcome = outcome  # type: ignore[assignment]
+    result = writer.cancel(placed.broker_ref)
+    assert isinstance(result, t.Rejected if outcome == "reject" else t.Unknown)
+    assert bool(account.working()) is still_working
+    again = writer.cancel(placed.broker_ref)
+    if still_working:
+        assert isinstance(again, t.Acknowledged) and account.working() == []
+    else:
+        assert isinstance(again, t.Rejected) and again.code == "10147"  # already cancelled: nothing to send
 
 
 def test_broker_package_opens_no_connection() -> None:

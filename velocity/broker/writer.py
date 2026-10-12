@@ -23,7 +23,12 @@ class BrokerWriter(Protocol):
         Protective stops only (`intent.amends` names the stop's intent id). Never cancels first. Refuses
         (sends nothing) when the target is not a working stop of this client, or when the new stop price is
         below the working one: an amend may only tighten. Quantity may change, to keep stop = shares held
-        less working TRIM sells (§5.2). Unlike `place`, the same amend may be sent again after an `Unknown`,
-        because setting the same price and quantity twice is harmless.
+        less working TRIM sells (§5.2).
+
+        Compare-and-set: the amend is applied only when the working stop equals its `from_stop` and
+        `from_quantity` (first send) or its target `stop` and `quantity` (a re-send of the same amend);
+        otherwise `Refused(AMEND_STALE)`. This is the writer's guard only: the caller re-sends an `Unknown`
+        amend only while it is the latest amend for that stop and the shares held are unchanged, and otherwise
+        computes a new amend from the current reading (ARCHITECTURE §4.2, §5.1 rule 2 b).
         """
         ...

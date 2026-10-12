@@ -1,21 +1,21 @@
 {
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
-  "current_sprint": "S04 - Architecture (P01-P06 reviewed; P06 reopened; P07 fixed, waits on the operator's look; S04-P08 and P10 done; S04-P09 reopened (3 must-fix)); S05-P09 and S05-P10 done, S05-P11 done (S05-P12 small leftovers); S11-P02 ledger done (S11-P07 follow-ups); S06-P01 done (S06-P07 follow-ups); S08/S09 building",
-  "current_package": "S11-P01 Orchestrator seam in review; S11-P03..P06 and S12-P02 follow; local waits on the Gateway (S08-P08)",
+  "current_sprint": "S04 - Architecture (P01-P06 reviewed; P06 reopened; P07 fixed, waits on the operator's look; S04-P08 and P10 done; S04-P09 in REVIEW (round 2)); S05-P09 and S05-P10 done, S05-P11 done (S05-P12 small leftovers); S11-P02 ledger done (S11-P07 follow-ups); S06-P01 done (S06-P07 follow-ups); S08/S09 building",
+  "current_package": "S11-P01 Orchestrator seam in review; S04-P09 round 2 (AMEND_STALE, UNEXPLAINED_QTY, stop price rule P) in REVIEW for Juno; S11-P03..P06 and S12-P02 follow; local waits on the Gateway (S08-P08)",
   "next_package": "S06 SI2601 contract and archive (team); S13 IBKR items in local sessions",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
   "last_completed_package": "VEL-S00-P11 - PM report on the Dream Team card and dashboard, daily blocker meeting (team_queue.py blockers), Atlas board check; Juno pass with fixes, all fixed",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
-  "tests_status": "PASS 2026-10-12 cloud (Python 3.12): resources 286, tests/velocity 451, tests 67 + dashboard 16",
+  "tests_status": "PASS 2026-10-12 cloud (Python 3.12): resources 286, tests/velocity 463, tests 67 + dashboard 16",
   "known_blockers": [],
   "decisions_due_soon": [
     "D18: lock the test-dollar numbers as the operator's, or let the team adjust them inside $300",
     "S04-P06: a separate written go before the first real-money order in S16?",
     "S13-P01: approve the broker plan ADR-017"
   ],
-  "next_action": "Cloud: Juno reviews S04-P09 (Invariant S, dedicated-account rule, TRIM sequence, ABANDONED evidence), then S06-P02/S06-P04 reviews, S06-P07 / S11-P01 / S11-P07 builds. Local: Gateway login for S08-P08.",
+  "next_action": "Cloud: Juno re-reviews S04-P09 (round 2), then S06-P02/S06-P04 reviews, S06-P07 / S11-P01 builds; Atlas/Quinn check TRIM-as-MOO vs OR-1. Local: Gateway login for S08-P08.",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by GitHub Actions on every push; secrets set 2026-10-10)",
   "updated_at": "2026-10-12"

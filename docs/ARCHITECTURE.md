@@ -97,7 +97,7 @@ An approval from T is not enough at T+1. `LiveExecutor` runs these, in order, fo
 4. **Intent written and fsynced** (§5 rule 1; DATA_CONTRACTS §4), with the results of checks 1-3.
 5. **`BrokerWriter.place(intent)` once.** Its result is handled as in §4.2; it is never retried.
 
-Protective stops pass checks 1 and 3 and an always-allowed form of check 2 (§3.2).
+Protective stops (a place, a re-place or an amend) pass checks 1 and 3 and an always-allowed form of check 2: no halt blocks them (§3.2), but risk checks the quantity against Invariant S and the price against the stop price rule P (§5.2), and may only tighten it.
 
 ### 3.2 Halts and the kill switch (RK-3, requirements §7)
 
@@ -107,15 +107,17 @@ RK-3's four policies are **STOP_ENTRIES**, **CANCEL_PENDING_ENTRIES**, **REDUCE*
 |---|---|---|---|
 | Daily loss halt (requirements §7) | STOP_ENTRIES; Telegram | no new ones | always allowed |
 | Total loss halt (requirements §7) | STOP_ENTRIES; the operator reviews; Telegram | no new ones | always allowed |
-| Reconciliation mismatch (§5.3; quantities split-adjusted) | CANCEL_PENDING_ENTRIES | none sent; working entries cancelled | always allowed for the quantity IBKR holds |
+| Reconciliation mismatch (§5.3; quantities split-adjusted) | CANCEL_PENDING_ENTRIES | none sent; working entries cancelled | always allowed, for the quantity Invariant S protects (§5.2) |
+| Unexplained quantity (`UNEXPLAINED_QTY`, §5.3: no Velocity execution explains `held` ≠ `expected`) | CANCEL_PENDING_ENTRIES (a MISMATCH); never REDUCE; Telegram, urgent | none; none in that name until it is explained (§5.3 security block) | always allowed, for `min(held, expected)` at a rule-P price |
 | Lost connection / Gateway down / weekly logout (EX-4) | CANCEL_PENDING_ENTRIES once connected again; no sends meanwhile | as left | resting stops stay at IBKR |
 | Stale data, broken ledger chain, missing Telegram or Flex secret (ADR-002) | STOP_ENTRIES | no new ones | always allowed |
-| A position's quantity above what risk approved (a duplicate or over-fill; RK-2, EX-2) | REDUCE: the engine turns the halt into an EXIT proposal for the excess shares only, reviewed by risk and sent through §3.1; Telegram | no new ones in that name | always allowed, sized to the shares held |
+| A position's quantity above what risk approved, the excess **explained by Velocity's own executions** (a duplicate or over-fill, `KNOWN_QTY_DIFF`; RK-2, EX-2) | REDUCE: the engine turns the halt into an EXIT proposal for the explained excess only, reviewed by risk and sent through §3.1 as a MOO before the open, like a TRIM (§5.2 rule c); Telegram | no new ones in that name | always allowed, sized to the shares held |
 | A limit breached by price movement (RK-2: a position, industry or total value grows, or equity falls) | STOP_ENTRIES in that name (no adds); notify. The Orchestrator may propose a TRIM, which risk reviews as usual | no new ones in that name | always allowed |
 | Operator's kill command | the policy the operator names; FLATTEN only on the operator's command | as named | removed only by FLATTEN |
 
+- Velocity never REDUCEs or sells shares its own executions do not explain (§5.3 `UNEXPLAINED_QTY`, review S04-P09 M1).
 - Risk never starts a sale on its own for a market-driven breach: that would be an exit rule no study has priced (OR-3, OR-4). The backtest's risk step applies the same table (DE-4).
-- "Pending" means **entry** orders only (requirements §7 says the same since S04-P08); a resting stop is never cancelled by a halt, a mismatch or a disconnect. Placing, re-placing or ratcheting a stop is always allowed and still passes risk, which may only tighten it.
+- "Pending" means **entry** orders only (requirements §7 says the same since S04-P08); a resting stop is never cancelled by a halt, a mismatch or a disconnect. Placing, re-placing or ratcheting a stop is always allowed and still passes risk, which may only tighten it and checks its price against a fresh reference (§5.2 rule P).
 - The order-level detail is §5: split-aware expected quantities (§5.2), one seller per position (Invariant S), `CANCEL_PENDING`, and the reconciliation classes (§5.3).
 
 ## 4. Interfaces (S04-P03)
@@ -157,7 +159,7 @@ Python `Protocol`s, type-checked in CI (S11 adds the check; P03-11). Value types
 | `ExposureSource` | `exposure() -> Exposure`; wired into risk, never passed by a caller (§4.3) | engine wiring |
 | `HaltState` | policy in force (§3.2), triggers, since, as_of | risk |
 | `Exposure` | positions, working orders, approved-but-not-terminal intents, settled cash, as_of | risk (§4.3) |
-| `OrderIntent` | intent_id (= IBKR `orderRef`), approval_id, decision_id, leg, purpose (`ENTRY`, `PROTECTIVE`, `EXIT`), con_id, security_id, `sec_type="STK"`, `currency="USD"`, primary_exchange, route (`SMART` or a US venue), side (BUY/SELL only), quantity, type (`MOO`, `LMT`, `STP`, `TRAIL`: the engine's set), limit/stop/trail, TIF (`DAY`, `GTC`, `GTD`), `valid_for_session`, mode, `client_id`, planned `order_id`, `oca_group`, `amends` (an amend's target stop), send-check results. Built in part: `velocity/broker/types.py` (S04-P09) | execution |
+| `OrderIntent` | intent_id (= IBKR `orderRef`), approval_id, decision_id, leg, purpose (`ENTRY`, `PROTECTIVE`, `EXIT`), con_id, security_id, `sec_type="STK"`, `currency="USD"`, primary_exchange, route (`SMART` or a US venue), side (BUY/SELL only), quantity, type (`MOO`, `LMT`, `STP`, `TRAIL`: the engine's set), limit/stop/trail, TIF (`DAY`, `GTC`, `GTD`), `valid_for_session`, mode, `client_id`, planned `order_id`, `oca_group`, `amends` (an amend's target stop), `from_stop` and `from_quantity` (an amend's starting values, for the compare-and-set in §4.2), send-check results. Built in part: `velocity/broker/types.py` (S04-P09) | execution |
 | `BrokerRef` | order_ref, order_id, client_id, perm_id (when known); match keys in that order (§5.1 rule 4). Built: `velocity/broker/types.py` | broker |
 | `PlaceResult` | `Acknowledged(broker_ref, at)` · `Rejected(code, text, at)` · `Refused(code, at)` · `Unknown(detail, at)` | broker |
 | `AccountSnapshot` | account_id (masked outside `velocity.risk`), kind (`PAPER` if `DU…`, `LIVE` if `U…`; any other prefix is unknown and refuses, as `scripts/ibkr_check.account_kind` does: fail closed), currency, cash, settled cash, net liquidation, as_of | broker |
@@ -181,11 +183,16 @@ The ledger shapes of these records are in `docs/DATA_CONTRACTS.md` §§3-4.
 `BrokerWriter` (exists only in PAPER and LIVE, §2.1):
 - `place(intent: OrderIntent) -> PlaceResult`:
   - **never raises for transport errors.** A timeout or disconnect after the request may have left returns `Unknown`, which puts the order in `UNKNOWN` (§5); only reconciliation resolves it;
-  - `Rejected` only when IBKR refused the order. When Velocity refuses before sending, `place` returns `Refused(code, at)` (`DUPLICATE_INTENT`, `CONTRACT_MISMATCH`, `NOT_CONNECTED`, `CLIENT_ID_MISMATCH`): this call sent nothing. A `Refused(DUPLICATE_INTENT)` never changes the state of the intent it names, which may be live at IBKR. A `Refused(CONTRACT_MISMATCH)` or `Refused(NOT_CONNECTED)` on an intent's first send ends it as `REJECTED` (provably never sent);
+  - `Rejected` only when IBKR refused the order. When Velocity refuses before sending, `place` returns `Refused(code, at)` (`DUPLICATE_INTENT`, `CONTRACT_MISMATCH`, `NOT_CONNECTED`, `CLIENT_ID_MISMATCH`, `IS_AN_AMEND`): this call sent nothing. A `Refused(DUPLICATE_INTENT)` never changes the state of the intent it names, which may be live at IBKR. Any other `Refused` on an intent's first send ends it as `REJECTED` (provably never sent);
   - **never retried by its caller.** A new attempt is a new intent under a new id, and only after the old one is proven absent (S04-P09 F1);
   - refuses a second `place` for an `intent_id` it already sent in this process (defense beside the ledger check).
 - `cancel(broker_ref) -> PlaceResult`, with the same rules, except one: a cancel that returned `Unknown` may be sent again once reconciliation shows the order still working, so CANCEL_PENDING_ENTRIES can always finish.
-- `amend(intent) -> PlaceResult` (ADR-017 rule 6, ADR-018; Protocol and reference fake built in `velocity/broker/writer.py`, `fake.py`, S04-P09): **protective stops only**. It modifies the same IBKR order (same `order_id`, `client_id`, `orderRef` and `permId`) and never cancels first. The amend is its own ledger intent whose `amends` names the stop's intent id. It refuses, sending nothing, when `amends` is empty (`NOT_AN_AMEND`), when the target is not exactly one working SELL STP with that `orderRef` and `order_id` (`AMEND_TARGET_UNKNOWN`), when the stop belongs to another client id (`CLIENT_ID_MISMATCH`), when the new stop price is lower (`WOULD_LOOSEN`), or without the IBKR link (`NOT_CONNECTED`). Quantity may change, to keep Invariant S (§5.2). A failed or `Unknown` amend leaves the old stop working; unlike `place`, the same amend may be sent again once reconciliation reads the stop's current price. `place` refuses an amend intent and `amend` refuses a new one.
+- `amend(intent) -> PlaceResult` (ADR-017 rule 6, ADR-018; Protocol and reference fake built in `velocity/broker/writer.py`, `fake.py`, S04-P09): **protective stops only**. It modifies the same IBKR order (same `order_id`, `client_id`, `orderRef` and `permId`) and never cancels first. The amend is its own ledger intent: `amends` names the stop's intent id, `from_stop` and `from_quantity` record the working stop it was computed from, and `stop` and `quantity` are its targets.
+  - It refuses, sending nothing: when `amends` is empty (`NOT_AN_AMEND`); when the target is not exactly one working SELL STP with that `orderRef` and `order_id` (`AMEND_TARGET_UNKNOWN`); when the stop belongs to another client id (`CLIENT_ID_MISMATCH`); **when the working stop equals neither the from-values (a first send) nor the targets (a re-send of the same amend)** (`AMEND_STALE`, compare-and-set, review S04-P09 M3); when the new stop price is lower (`WOULD_LOOSEN`); or without the IBKR link (`NOT_CONNECTED`).
+  - Quantity may change, to keep Invariant S (§5.2). The price must pass rule P (§5.2), which risk checks before the send.
+  - A failed or `Unknown` amend leaves the old stop working.
+  - **Re-send after `Unknown`** is the one exception to §5.1 rule 2 (b): the same amend may be sent again under its own id only while it is the latest amend for that stop and `held` is unchanged since it was computed. Otherwise execution reads the stop and `held` again and computes a new amend (a new intent id). The compare-and-set is the writer's own guard if that rule is missed: a re-send after the stop changed is `AMEND_STALE`, never applied (`test_a_stale_amend_is_refused_not_applied`, Juno's reproduction).
+  - `place` refuses an amend intent (`IS_AN_AMEND`) and `amend` refuses a new one (`NOT_AN_AMEND`).
 - **`orderRef` is unique by Velocity's own rule:** IBKR does not enforce it (research 10, [NT-IB]). The `intent_id` comes from `identity.SequenceAllocator`, keyed by `(decision_id, leg)`, with a persisted high-water mark, and the ledger confirms it unused before the send (DATA_CONTRACTS §4).
 
 ### 4.3 What risk sees (RK-1, RK-2)
@@ -218,7 +225,7 @@ Risk builds its own `Exposure` through an `ExposureSource` given to it at wiring
 
 Closes Juno's S04-P04 review (`docs/reviews/S04-P04_REVIEW_2026-10-12.md`; map in §8). The lasting choices are ADR-018. Everything here is PROPOSED design; nothing sends orders until S13. The writer contract (`place`, `cancel`, `amend`) has an in-memory reference fake with tests (`velocity/broker/`, built in S04-P09; it opens no connection).
 
-**Names** follow master prompt §27 (review F12). `CANDIDATE` to `RISK_APPROVED` are decision-ledger records (`decision`, `risk_review`), not order states. Old §5 names: `PLANNED` = an unused approval, `INTENT_LOGGED` = `ORDER_INTENT`, `WORKING` = `ACKNOWLEDGED`. `OPEN_POSITION`, `EXIT_PENDING` and `CLOSED` are position states (§5.2); a never-opened or closed position is `FLAT`.
+**Names** follow master prompt §27 (review F12). `CANDIDATE` to `RISK_APPROVED` are decision-ledger records (`decision`, `risk_review`), not order states. Old §5 names: `PLANNED` = an unused approval, `INTENT_LOGGED` = `ORDER_INTENT`, `WORKING` = `ACKNOWLEDGED`. `OPEN_POSITION`, `EXIT_PENDING` and `CLOSED` are position states (§5.2); a never-opened or closed position is `FLAT`. `UNKNOWN`, `EXPIRED`, `ABANDONED`, `ENTRY_PENDING`, `UNPROTECTED` and `FLAT` are Velocity's **additions** to master prompt §27.
 
 ### 5.1 Order machine
 
@@ -230,7 +237,7 @@ Closes Juno's S04-P04 review (`docs/reviews/S04-P04_REVIEW_2026-10-12.md`; map i
 | `ORDER_INTENT` | about to call the broker | link state `CONNECTED` (rule 5); before the session's send cutoff | `SUBMISSION_PENDING` | `order_event`, fsynced **immediately before** `place()`; then `place()` once |
 | `ORDER_INTENT` | session cutoff passes, or a re-run check fails | none | `EXPIRED` | never sent (review F8) |
 | `SUBMISSION_PENDING` | `Acknowledged` | none | `SUBMITTED` | `broker_ref` (order id, client id) |
-| `SUBMISSION_PENDING` | `Rejected`, or `Refused` on first send (`CONTRACT_MISMATCH`, `NOT_CONNECTED`) | none | `REJECTED` | code and text; nothing is working |
+| `SUBMISSION_PENDING` | `Rejected`, or `Refused` on first send (`CONTRACT_MISMATCH`, `NOT_CONNECTED`, `CLIENT_ID_MISMATCH`, `IS_AN_AMEND`) | none | `REJECTED` | code and text; nothing is working |
 | `SUBMISSION_PENDING` | `Unknown`, or found at restart without a broker acknowledgement | none | `UNKNOWN` | detail |
 | `SUBMITTED` | IBKR `PreSubmitted`/`Submitted` with a `permId` | none | `ACKNOWLEDGED` | `perm_id` |
 | `SUBMITTED`, `ACKNOWLEDGED`, `PARTIALLY_FILLED` | execution | remaining > 0 / = 0 | `PARTIALLY_FILLED` / `FILLED` | `fill` (keyed on the exec-id base, DATA_CONTRACTS §4) |
@@ -239,19 +246,20 @@ Closes Juno's S04-P04 review (`docs/reviews/S04-P04_REVIEW_2026-10-12.md`; map i
 | `CANCEL_PENDING` | execution before the confirmation (late fill) | none | `CANCEL_PENDING`, or `FILLED` if none remains | `fill`; the position follows §5.2 |
 | `CANCEL_PENDING` | IBKR `Cancelled` | none | `CANCELLED` | status |
 | `CANCEL_PENDING` | cancel returned `Unknown` | reconciliation shows it still working | `CANCEL_PENDING`; the cancel may be sent again (§4.2) | `order_event` |
-| `ACKNOWLEDGED` (protective stop) | `amend` acknowledged | new stop ≥ old; same `order_id` and `client_id`; quantity per §5.2 | `ACKNOWLEDGED` (price, quantity updated) | the amend's own `order_intent` (`amends` = the stop's id) and `order_event` |
-| `ACKNOWLEDGED` (protective stop) | `amend` `Rejected`, `Refused` or `Unknown` | none | unchanged: the old stop keeps working | alert; an `Unknown` amend is re-sent only after reconciliation reads the stop's current price |
+| `ACKNOWLEDGED` (protective stop) | `amend` acknowledged | the working stop equals the amend's from-values (or its targets on a re-send); new stop ≥ old and passes rule P; same `order_id` and `client_id`; quantity per §5.2 | `ACKNOWLEDGED` (price, quantity updated) | the amend's own `order_intent` (`amends` = the stop's id) and `order_event` |
+| `ACKNOWLEDGED` (protective stop) | `amend` `Rejected`, `Refused` or `Unknown` | none | unchanged: the old stop keeps working | alert. An `Unknown` amend is re-sent only while it is the latest amend for that stop and `held` is unchanged (§4.2); otherwise, and after `Refused(AMEND_STALE)`, a new amend is computed from a fresh reading |
 | `UNKNOWN` | reconciliation finds it (`orderRef`, else `order_id` + `client_id`, else `permId`; Flex for earlier days) | none | the state IBKR shows | missing events back-filled (crash after the acknowledgement) |
 | `UNKNOWN` | reconciliation proves it absent | rule 2 (c) | `ABANDONED` | `reconciliation` record with the evidence |
 | a terminal state | a broker fill or status for it | none | `ERROR` | alert; entries in that security blocked; resolved by reconciliation and an operator record (§5.3) |
+| `ERROR` | a Velocity-owned SELL found working that breaks Invariant S (for example an `ABANDONED` stop that surfaces) | Velocity's `orderRef` or `order_id` + `client_id` | `CANCEL_PENDING` (always allowed) | alert; the position follows §5.2 |
 | any | an event this table does not allow, or a ledger write fails | none | `ERROR` | alert; no further sends for that intent |
 
 **Rules:**
 1. **Write-ahead.** `ORDER_INTENT` is written after the send-time checks (§3.1); `SUBMISSION_PENDING` is written and fsynced immediately before `place()` (durability: P02-6). A failed write blocks the send.
 2. **Restart and re-send** (review F1):
    - (a) at startup, every intent in `SUBMISSION_PENDING` or later with no broker acknowledgement in the journal is `UNKNOWN`. An intent still in `ORDER_INTENT` was provably never sent (rule 1); it is sent only if its `valid_for_session` is today and the §3.1 checks pass again, otherwise it is `EXPIRED`;
-   - (b) **an intent is never sent twice under its own id**, whatever its state. Only an amend re-uses a stop's IBKR order, as its own intent (§4.2);
-   - (c) a trade still wanted after an `UNKNOWN` needs a new decision and a new intent, and only after the old one is `ABANDONED` on positive evidence: the link is `CONNECTED` and the settle period (rule 5) has passed; a fresh read of open orders (all clients), completed orders and executions finds nothing by `orderRef` or by the recorded `order_id` + `client_id`; and, for sends before today's API window, Flex finds nothing.
+   - (b) **an intent is never sent twice under its own id**, whatever its state. Only an amend re-uses a stop's IBKR order, as its own intent (§4.2). The one exception: an amend that returned `Unknown` may be re-sent under its own id while it is the latest amend for its stop and `held` is unchanged; the writer's compare-and-set refuses it (`AMEND_STALE`) if the stop changed meanwhile;
+   - (c) a trade still wanted after an `UNKNOWN` needs a new decision and a new intent, and only after the old one is `ABANDONED` on positive evidence: the link is `CONNECTED` and the settle period (rule 5) has passed; a fresh read of open orders (all clients), completed orders and executions finds nothing by `orderRef` or by the recorded `order_id` + `client_id`; for sends before today's API window, Flex finds nothing in a statement whose date range covers the send date; and **the position agrees**: `held` = `expected` for that `con_id`, any difference resolved first (§5.3; review S04-P09 F6). The `reconciliation` record lists every source read, with its read time and the Flex statement's dates.
 3. Sizes and prices go through `money.quantize` and never exceed what risk approved.
 4. **Identity** (review F6, F7):
    - `intent_id` = IBKR `orderRef`, from `identity.SequenceAllocator` in a namespace per mode (`velpaper`, `vellive`), so paper and live ids never meet. Before its first `assign`, the allocator `observe()`s every intent id in the ledger.
@@ -264,11 +272,25 @@ Closes Juno's S04-P04 review (`docs/reviews/S04-P04_REVIEW_2026-10-12.md`; map i
 
 Per `con_id`. `held` is the quantity IBKR reports; `expected` is the ledger's booked fills, multiplied by the ratio of every `SPLIT` with an ex-date after the fill (`velocity/data/corporate.py`), so a split is explained, not reported as a mismatch.
 
-**Invariant S** (ADR-018), checked at every fill event, at every reconciliation and before every send:
-- (a) exactly one protective stop: a SELL STP GTC in the position's OCA group (`ocaType=1`), with **quantity = `held` − the working TRIM quantity**;
+**Invariant S** (ADR-018), checked at every fill event, at every reconciliation and before every send, in `OPEN_POSITION`, `UNPROTECTED` and `EXIT_PENDING`. During `ENTRY_PENDING` the bracket's STP child counts as the stop for the filled quantity, and IBKR holds its unfilled part inactive (UNVERIFIED, V13-05; review S04-P09 F8).
+- (a) exactly one protective stop: a SELL STP GTC in the position's OCA group (`ocaType=1`), with **quantity = `protected` − the working TRIM quantity**, where `protected` = `held`, or `min(held, expected)` while an `UNEXPLAINED_QTY` is open (§5.3). The OCA group name is fixed per position, `<namespace>-<con_id>-<position_seq>` (`position_seq` counts the positions opened in that `con_id`, from the ledger), so every stop, re-place and exit of one position carries the same group (review S04-P09 F4);
 - (b) a full exit (time exit, Orchestrator `EXIT`) is placed **in that OCA group** with quantity ≤ `held`, so IBKR lets only one of stop and exit sell ("with block": overfill protection);
-- (c) a TRIM of `k` shares is sent only after the stop has been amended down to `held − k` and acknowledged; outside the OCA group, the TRIM sells plus the stop never exceed `held`;
+- (c) a TRIM of `k` shares (a REDUCE follows this rule too) is a **MOO sent before the open**, and only after the stop has been amended down to `held − k` and acknowledged; outside the OCA group, the TRIM sells plus the stop never exceed `held`. If it has not filled by the end of the opening auction, the stop is amended back to `held` at once. A TRIM in `UNKNOWN` counts as working for (a): the stop is amended back only once it is `ABANDONED` or found terminal (review S04-P09 F5; PROPOSED: this narrows OR-1, which allowed a `LMT` TRIM);
 - (d) no other Velocity sell may work on the security. A breach is fixed by amending the stop or cancelling Velocity's extra sell, never by sending another order.
+
+**Stop price rule P** (review S04-P09 M2; owner `velocity.risk`; checked in §3.1 check 2 for every stop place, re-place and amend):
+- The stop must sit below a **fresh reference price** by at least one tick plus a margin: `stop ≤ reference × (1 − risk.stop_reference_margin_pct) − min_tick`. Fresh means a regular-hours trade from `BrokerReader` in today's session, or after the close that session's close on IBKR's split-adjusted `TRADES` bars. Before the open, the previous close counts only if nothing changed overnight: IBKR did not cancel the stop, no corporate action is in the data, and `held` = `expected`.
+- A stop that fails P is refused (never sent), and Telegram is urgent. "Risk may only tighten" is judged on the adjusted price below, never on the ledger's nominal price.
+- **Re-place after IBKR cancelled the stop** (GTC auto-cancel on a split, stock distribution, dividend over 3% or special dividend; ADR-017 evidence 6). The old price is adjusted first, then checked by P:
+  - a `SPLIT` in the data: `old_stop × split factor`;
+  - a cash distribution in the data: `old_stop × (1 − amount / last_close_before_ex)`;
+  - no action in the data (the free feed is late, or the cause is unknown): wait for the session's first regular-hours trade (a stop with `outsideRth=false` could not trigger before it anyway), then `old_stop × (reference / last_close_before_ex)`;
+  - if the adjusted price still fails P: `reference × (1 − risk.stop_fallback_pct)`, and the operator is flagged.
+- **No fresh reference price** (data missing or stale, or the link down): no stop is sent on a guessed price. The position stays `UNPROTECTED`, and that is escalated, never silent:
+  - Telegram, urgent, at once and again every `risk.unprotected_alert_minutes` while it lasts;
+  - red on the dashboard and in the daily summary; reconciliation is not CLEAN (Invariant S fails), so entries stop account-wide;
+  - the stop is placed at the first fresh price; the operator may command FLATTEN (§3.2).
+- The three knobs are PROPOSED (owner `velocity.risk`; registered in S13 with evidence and rollback, ADR-002): `risk.stop_reference_margin_pct` (0.5 %), `risk.stop_fallback_pct` (8 %, about the strategy's usual stop distance; UNVERIFIED until S08), `risk.unprotected_alert_minutes` (15).
 
 | From | Event | To | Action |
 |---|---|---|---|
@@ -277,9 +299,13 @@ Per `con_id`. `held` is the quantity IBKR reports; `expected` is the ledger's bo
 | `ENTRY_PENDING` | first fill | `OPEN_POSITION` if the stop works at `held`, else `UNPROTECTED` | amend the stop to `held` (bracket child on partial fills: V13-05) |
 | `OPEN_POSITION` | more entry fills, or the entry's remainder expires | `OPEN_POSITION` | stop amended to `held` |
 | `OPEN_POSITION` | stop missing (IBKR GTC auto-cancel), or stop quantity ≠ (a) | `UNPROTECTED` | none yet |
-| `UNPROTECTED` | stop placed or amended to (a) and acknowledged | `OPEN_POSITION` | **always allowed**, also during a halt, a mismatch or after a reconnect (§3.2); risk may only tighten it |
-| `OPEN_POSITION` | split known (`corporate_action`) | `OPEN_POSITION` | `expected` × ratio; if IBKR cancelled the stop, `UNPROTECTED` → re-place at `held` and the split-adjusted price |
-| `OPEN_POSITION` | TRIM approved | `OPEN_POSITION` | rule (c); TRIM fills → smaller `held`; TRIM expires → stop amended back to `held` |
+| `UNPROTECTED` | stop placed or amended to (a), at a rule-P price, and acknowledged | `OPEN_POSITION` | **always allowed**, also during a halt, a mismatch or after a reconnect (§3.2); risk may only tighten it (on the adjusted price) |
+| `UNPROTECTED` | another stop intent for the position is `UNKNOWN` | `UNPROTECTED` | re-placed in the same OCA group only once OCA joining is verified in paper (S17); until then, and under ADR-018's rollback, not re-placed: alert, the old stop is probably working (review S04-P09 F4) |
+| `UNPROTECTED` | no fresh reference price | `UNPROTECTED` | no send; escalation per rule P |
+| `OPEN_POSITION` | split or distribution known (`corporate_action`) | `OPEN_POSITION` | `expected` × ratio (splits); if IBKR cancelled the stop, `UNPROTECTED` → re-placed at `held` and the adjusted price (rule P) |
+| `OPEN_POSITION` | TRIM approved | `OPEN_POSITION` | rule (c): MOO before the open; fills → smaller `held`; not filled by the end of the opening auction → stop amended back to `held` at once |
+| `OPEN_POSITION` | TRIM `UNKNOWN` | `OPEN_POSITION` | counted as working for (a); alert; stop amended back to `held` only after the TRIM is `ABANDONED` or found terminal |
+| `OPEN_POSITION` | the stop fills while a TRIM still works, `held` > 0 | `UNPROTECTED` | cancel the TRIM (`CANCEL_PENDING`), then place a stop for the shares still held (rule P) |
 | `OPEN_POSITION` | full exit `ACKNOWLEDGED` in the OCA group | `EXIT_PENDING` | none |
 | `EXIT_PENDING`, `OPEN_POSITION` | exit or stop fills, `held` = 0 | `FLAT` (master prompt `CLOSED`) | every still-working Velocity sell on the security is cancelled (`CANCEL_PENDING`) and watched for late fills |
 | `EXIT_PENDING` | exit cancelled or expired with shares held | `OPEN_POSITION`, or `UNPROTECTED` if the OCA cancelled the stop on a partial exit fill | re-place the stop at `held` |
@@ -294,14 +320,19 @@ Runs at every start, after every reconnect (rule 5) and daily after the close (m
 | Class | Condition | Velocity's action | Notice |
 |---|---|---|---|
 | `KNOWN` | broker order, position or execution matches a ledger intent; `held` = `expected` | none | none |
-| `KNOWN_QTY_DIFF` | matched, but `held` ≠ `expected` after split adjustment (partial or late fill, a corrected execution) | book the missing fills from executions or Flex; adopt `held`; amend the stop to Invariant S; above the approved quantity → REDUCE (§3.2) | Telegram |
-| `ORPHAN_POSITION` | a position with no Velocity intent | never traded or protected by Velocity; CANCEL_PENDING_ENTRIES account-wide until the operator's record | Telegram, urgent |
-| `FOREIGN_ORDER` | an open order with no Velocity `orderRef` and no recorded `order_id` + `client_id` | never cancelled or modified by Velocity; CANCEL_PENDING_ENTRIES account-wide until the operator's record; a foreign **sell** on a Velocity position is flagged as an Invariant S breach Velocity cannot fix | Telegram, urgent |
-| `DUPLICATE` | two or more broker orders (distinct `permId`) for one intent id | cancel the newer unfilled ones; any fill → `KNOWN_QTY_DIFF`; entries in that security blocked | Telegram, always |
-| `MISSING_AT_BROKER` | a ledger intent past `SUBMISSION_PENDING`, not terminal, not found | `UNKNOWN` → §5.1 rule 2: adopted when found, `ABANDONED` when proven absent; a missing stop makes the position `UNPROTECTED` → re-placed | Telegram |
+| `KNOWN_QTY_DIFF` | matched; `held` ≠ `expected` after split adjustment, and the difference is **fully explained** by executions carrying Velocity's `orderRef` or recorded `order_id` + `client_id` (a partial or late fill, a corrected execution, a duplicate or over-fill) | book those fills from executions or Flex, so `expected` = `held`; amend the stop to Invariant S; quantity above the approved one → REDUCE of that explained excess only (§3.2) | Telegram |
+| `UNEXPLAINED_QTY` | `held` ≠ `expected` after split adjustment and back-filling, and Velocity's executions do not explain the difference (a split or stock distribution the free data does not show yet, a spin-off, an orphan merged into a Velocity position, a manual trade) | **never adopted, never REDUCEd or sold** by Velocity; the stop covers `min(held, expected)` at a rule-P price (§5.2); entries in that `con_id` blocked (security block below) and account-wide (a MISMATCH); cleared only by a corporate action in the data that explains it, or by an `operator_confirmation` | Telegram, urgent |
+| `ORPHAN_POSITION` | a position with no Velocity intent | never traded or protected by Velocity; CANCEL_PENDING_ENTRIES account-wide until the operator's record; security block | Telegram, urgent |
+| `FOREIGN_ORDER` | an open order with no Velocity `orderRef` and no recorded `order_id` + `client_id` | never cancelled or modified by Velocity; CANCEL_PENDING_ENTRIES account-wide until the operator's record; a foreign **sell** on a Velocity position is flagged as an Invariant S breach Velocity cannot fix; security block | Telegram, urgent |
+| `DUPLICATE` | two or more broker orders (distinct `permId`) for one intent id | cancel the newer unfilled ones; any fill → `KNOWN_QTY_DIFF` (it carries Velocity's `orderRef`); entries in that security blocked | Telegram, always |
+| `MISSING_AT_BROKER` | a ledger intent past `SUBMISSION_PENDING`, not terminal, not found | `UNKNOWN` → §5.1 rule 2: adopted when found, `ABANDONED` when proven absent; a missing stop makes the position `UNPROTECTED` → re-placed per §5.2 (not while another stop intent of the position is `UNKNOWN`, until OCA joining is verified) | Telegram |
 
 - **CLEAN** means every broker position, open order and today's execution is `KNOWN` (after back-filling), quantities match exactly (integer shares, no tolerance), every position satisfies Invariant S, and no intent is `UNKNOWN` or `ERROR`; or the difference is covered by an operator confirmation record. Anything else is MISMATCH, with its classes listed.
-- **The operator's confirmation** is a ledger record, `operator_confirmation` (DATA_CONTRACTS §5): the operator's own words, the securities and classes it covers, the reconciliation it answers, and when and through which channel it came. It clears only those securities. It never makes Velocity trade an orphan or touch a foreign order.
+- **The operator's confirmation** is a ledger record, `operator_confirmation` (DATA_CONTRACTS §5): the operator's own words, the securities and classes it covers, the reconciliation it answers, and when and through which channel it came. It clears only the account-wide entry stop for those securities. It never makes Velocity trade an orphan or touch a foreign order. For an `UNEXPLAINED_QTY` it states a `resolution`:
+  - `CORPORATE_ACTION` (the operator names the action): Velocity adopts `held`, and the stop is resized and its price adjusted per rule P;
+  - `NOT_VELOCITY`: the extra shares stay outside Velocity. The stop keeps covering Velocity's own quantity only, and the security block stays until they are gone.
+- **Security block** (review S04-P09 M1): Velocity never enters a `con_id` that holds an `ORPHAN_POSITION`, a `FOREIGN_ORDER` or an open `UNEXPLAINED_QTY`, **even after an operator confirmation**. The block lifts only when a reconciliation shows the orphan or foreign order gone and `held` = `expected`. So a confirmed orphan can never merge into a new Velocity position.
+- S13 records which accounts the dedicated-account rule covers (paper `DU…`, live `U…`, masked), beside the live allow-list (review S04-P09 nit 13).
 - Entries reopen only when the **next** reconciliation after that record is CLEAN (V1's quarantine-then-prove pattern, `05_…` l.52).
 - A MISMATCH applies §3.2: CANCEL_PENDING_ENTRIES (entry orders only). Protective stops are always allowed.
 
@@ -315,11 +346,20 @@ Runs at every start, after every reconnect (rule 5) and daily after the close (m
 | Partial entry fill, the rest expires | position `OPEN_POSITION` at `held`; stop amended to `held` |
 | Partial fill, then a disconnect | fills from executions (Flex for earlier days); stop amended to `held` once connected |
 | Second Velocity process, or a reused id after a crash | refused at start (lock); allocator observes the ledger first (rule 4) |
-| Late fill after a cancel | `CANCEL_PENDING` books it; `KNOWN_QTY_DIFF`; stop amended |
+| Late fill after a cancel | `CANCEL_PENDING` books it; `KNOWN_QTY_DIFF` (explained by Velocity's execution); stop amended |
+| A quantity change no Velocity execution explains (a late split record: IBKR 100, ledger 50) | `UNEXPLAINED_QTY`: never adopted or REDUCEd; the stop covers `min(held, expected)` at a rule-P price; entries in that `con_id` blocked; Telegram, urgent (review S04-P09 M1) |
+| An orphan confirmed by the operator, then the Orchestrator proposes the same stock | entry refused by the security block (§5.3), whatever the confirmation says; a merged orphan would be `UNEXPLAINED_QTY`, never sold |
 | Stop and exit both working | one OCA group (Invariant S b); a TRIM only after the stop is amended down (c) |
-| IBKR cancels a resting stop (split, large dividend) | `UNPROTECTED` → re-placed at `held` and the split-adjusted price; always allowed; notify |
-| Stop ratchet fails or is unknown | the old stop keeps working; alert; re-send the amend after reading the stop (never cancel first) |
-| Restart under another client id | the writer refuses the amend (`CLIENT_ID_MISMATCH`); the fixed client id per mode prevents it (rule 4) |
+| TRIM not filled at the open, or `UNKNOWN` | stop amended back to `held` right after the opening auction; an `UNKNOWN` TRIM counts as working until `ABANDONED` (§5.2) |
+| The stop fills while a TRIM still works | cancel the TRIM, then a stop for the shares still held (§5.2) |
+| IBKR cancels a resting stop (split, large dividend) | `UNPROTECTED` → re-placed at `held` and the adjusted price (rule P: split factor or dividend factor); never at or above a fresh reference price; always allowed; notify |
+| Stop cancelled by a corporate action the data does not know yet (late split, special dividend, spin-off) | wait for the first regular-hours trade; re-place at `old_stop × (reference / last_close_before_ex)`, checked by rule P, else the fallback price and an operator flag; a changed `held` is `UNEXPLAINED_QTY`; Telegram, urgent (review S04-P09 M2) |
+| No fresh reference price for a stop | no send on a guessed price; `UNPROTECTED` escalated: urgent Telegram, repeated, dashboard red, entries stopped; the stop is placed at the first fresh price (rule P) |
+| A stop re-placed while the previous stop intent is `UNKNOWN` | same OCA group only once OCA joining is verified (S17); until then not re-placed, alert. If the old stop surfaces after `ABANDONED`: `ERROR` → `CANCEL_PENDING` (§5.1) |
+| Stop ratchet fails or is unknown | the old stop keeps working; alert; the same amend is re-sent only while it is the latest and `held` is unchanged, else a new amend from a fresh reading (never cancel first) |
+| A stale amend re-sent after the stop changed (Juno's reproduction) | `Refused(AMEND_STALE)`, nothing sent; read the stop and compute a new amend (built and tested: `test_a_stale_amend_is_refused_not_applied`) |
+| Restart under another client id | the writer refuses the amend (`CLIENT_ID_MISMATCH`); the fixed client id per mode prevents it (rule 4). If it happens anyway, it is an **operator procedure**: restart Velocity under the mode's client id. Velocity never adds a second stop beside one it cannot cancel (review S04-P09 nit 9) |
+| An intent looks absent, but the position shows its shares (`orderRef` not round-tripping, a different `order_id`) | not `ABANDONED`: rule 2 (c) needs `held` = `expected` first (review S04-P09 F6) |
 | Gateway link lost (`1100`) | no sends; on reconnect, settle period and fresh read before any "absent" verdict (rule 5) |
 | Weekly Gateway logout | no sends; notify (EX-4); resting stops stay at IBKR; reconciliation after login |
 | A stale intent (sends missed for a session) | `EXPIRED` at its session's cutoff; a new decision is needed (review F8) |
@@ -379,4 +419,22 @@ Outside this package: P01-9 (model registry: one line in §2 `studies`; detail i
 | F11 Exec-id corrections | DATA_CONTRACTS §4 `fill` (keyed on the exec-id base, superseding rows) |
 | F12 Names | §5 "Names"; `OrderType` = the engine's set (a test keeps them equal) |
 | F13 Failure rows as tests | §5.4; carried into the S13 epic in `planning/backlog.json`. Writer-contract rows already tested: `tests/velocity/test_broker_fake.py` |
-| Amend task (ADR-017) | §4.2; `velocity/broker/` Protocol and fake with 33 tests; no connection (AST test) |
+| Amend task (ADR-017) | §4.2; `velocity/broker/` Protocol and fake with 39 tests (the writer contract only: one process, no ledger, OCA or fills); no connection (AST test) |
+
+Juno's review of this revision (`docs/reviews/S04-P09_REVIEW_2026-10-12.md`, PASS WITH FIXES):
+
+| Finding | Closed in |
+|---|---|
+| M1 Unexplained quantity adopted and REDUCEd | §5.3 `KNOWN_QTY_DIFF` (explained by Velocity's executions only) and new `UNEXPLAINED_QTY`; the security block; `resolution` in the operator's record; §3.2 rows; Invariant S (a) `protected`; §5.4 rows; DATA_CONTRACTS §5 |
+| M2 No stop price sanity after a corporate action | §5.2 rule P (fresh reference, adjusted price, fallback, escalation without a fresh price); §3.1; §3.2; §5.2 and §5.4 rows; three PROPOSED knobs for S13; DATA_CONTRACTS §4 send-check results |
+| M3 Stale amend re-send | §4.2 compare-and-set (`from_stop`, `from_quantity`, `AMEND_STALE`) and the re-send rule; §5.1 rule 2 (b) exception and rows; ADR-017 rule 6; code: `velocity/broker/types.py`, `fake.py`, `writer.py`; Juno's reproduction is a test |
+| F4 Two stops after an `UNKNOWN` stop; `ERROR` cannot cancel | fixed OCA group name (Invariant S a); no re-place while a stop intent is `UNKNOWN` until OCA joining is verified; §5.1 `ERROR` → `CANCEL_PENDING` row |
+| F5 TRIM left to an order that may not fill | Invariant S (c): TRIM and REDUCE are MOO before the open, stop amended back after the auction; `UNKNOWN` TRIM and "stop fills while a TRIM works" rows; ADR-018 rollback relabelled |
+| F6 `ABANDONED` without a position check | §5.1 rule 2 (c); DATA_CONTRACTS §5 |
+| F7 Claims beyond the evidence | ADR-018 evidence and rollback; this table's "writer contract only"; the S04-P09 goal in `planning/backlog.json` ("designed so that…"). The pushed commit message cannot be changed (no history rewrites) |
+| F8 Invariant S breaks bracket entries | Invariant S scope (§5.2) |
+| Nit 9 Restart under another client id | §5.4 row (operator procedure) |
+| Nit 10 `place` refusals without a row | `IS_AN_AMEND` (code, §4.2); §5.1 `REJECTED` row |
+| Nit 11 Fake `cancel` keyed on `permId` | `fake.py` looks up `(client_id, order_id)`; cancel-outcome tests added |
+| Nit 12 Names; test citation; S13/S14 order; F13 carry | §5 "Names"; test docstring fixed. Deferred to Atlas when the S13 epic is split: the S13/S14 class-test order and F13 as a real acceptance criterion |
+| Nit 13 Which accounts the dedicated rule covers | §5.3 last bullet; recorded in S13 |
