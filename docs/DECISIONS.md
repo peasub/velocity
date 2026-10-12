@@ -1,0 +1,65 @@
+# Velocity decisions (ADRs)
+
+**Format:** each record has a status, the decision, the reason, and its rollback.
+
+**Statuses:** PROPOSED (by Claude, for review), ACCEPTED (by the operator, or by the rules in AGENTS.md), or SUPERSEDED.
+
+The operator's own decisions (D1–D19) live in `planning/backlog.json`. These records cover the engineering choices that follow from them.
+
+## ADR-001 · Storage (S04-P02) · PROPOSED
+
+- **Decision:**
+  - research data, market data and the SI2601 archive go in **DuckDB** tables backed by **Parquet** files;
+  - the decision ledger and the order/fill journal are **append-only JSON Lines**, each record hashed and written atomically (`resources/persistence`);
+  - state snapshots use atomic JSON.
+- **Why:** one local file and plain SQL, with no server and no cost; Parquet keeps the data portable. DuckDB scored 13/14 in the S01-P05 review.
+- **Retention:** everything is kept (the data is small). Superseded records are marked, never deleted.
+- **Backup:** Time Machine on the iMac, plus a weekly copy of the ledger and archive to a second disk. Runtime data never goes to git.
+- **Rollback:** Parquet files can be read without DuckDB.
+
+## ADR-002 · Settings, knob budget and secrets (S04-P05) · PROPOSED
+
+- **Decision:**
+  - one TOML file per mode (dev, backtest, paper, live), loaded into typed, validated settings;
+  - LIVE needs an explicit flag and a matching account check (RK-5);
+  - every knob is registered with its **owner, evidence, default and rollback**, and a knob without evidence cannot change in PAPER or LIVE;
+  - secrets (Trello, Telegram, IBKR usernames) live **only in the macOS Keychain** and are never in settings files or logs.
+- **Why:** AGENTS.md (knob budget; no secrets in files). This also guards against V1's habit of same-day tuning (S01-P05 §5).
+- **Rollback:** each knob has a recorded default.
+
+## ADR-003 · Exchange calendars · PROPOSED
+
+- **Decision:** `exchange_calendars` (Apache-2.0) with the XNYS calendar, pinned by hash.
+- **Why:** UTC plus exchange calendars (DE-1); it scored 13/14 in S01-P05.
+- **Rollback:** `pandas_market_calendars` exposes the same calendars.
+
+## ADR-004 · Validation statistics · PROPOSED
+
+- **Decision:**
+  - cross-validation splitters come from **`purgedcv`** (MIT), cross-checked against **skfolio** (BSD);
+  - the deflated Sharpe ratio, the probabilistic Sharpe ratio and PBO (CSCV) are built in-house, with known-answer tests from the published papers and `pypbo`'s outputs (AGPL, used as a reference only);
+  - `resources/stats.study_stats` provides the clustered statistics.
+- **Why:** the master prompt requires purged walk-forward, DSR/PBO and clustered statistics (S01-P05 §6).
+- **Rollback:** the splitters are thin and easy to replace.
+
+## ADR-005 · IBKR client for reads · ACCEPTED (in use since 2026-10-12)
+
+- **Decision:** `ib_async` 2.1.0 for read-only connections, pinned by hash in `requirements/ibkr.txt`. It connects with `readonly=True` and has a 20-second limit per request.
+- **Why:** it is BSD-licensed and maintained, and it passed on the paper account (S00-P09).
+- **Open:** on Python 3.14 it emits a DeprecationWarning; the asyncio API it uses is removed in Python 3.16.
+- **Order path:** decided in S13-P01 (official `ibapi` or `ib_async`).
+- **Rollback:** the `Broker` interface hides the client.
+
+## ADR-006 · One engine for backtest and live · PROPOSED
+
+- **Decision:** a home-built, daily, event-driven engine shared by backtest, paper and live (`docs/ARCHITECTURE.md` §1).
+- **Spike:** NautilusTrader gets a 2–3 day trial before S07 (research 10; S01-P05). It is adopted only if it reproduces the known-answer tests and the IBKR paper lifecycle with less code.
+- **Rollback:** the interfaces in ARCHITECTURE §4 keep the engine replaceable.
+
+## ADR-007 · Money · ACCEPTED (AGENTS.md)
+
+- **Decision:** prices, quantities and cash are `Decimal`, rounded through `resources/money.quantize`. Floats are used only inside statistics.
+
+## ADR-008 · Time · ACCEPTED (AGENTS.md)
+
+- **Decision:** UTC everywhere. Sessions come from the exchange calendar. Every record carries the time it became known; nothing is used before that time.

@@ -9,6 +9,7 @@
 2. `SESSION_HANDOFF.md`, `PROJECT_STATE.json` and `SPRINT_DASHBOARD.md`. The dashboard is generated from `planning/backlog.json`, the plan's single source of truth. Then run `.venv/bin/python scripts/trello_sync.py --report` to see what the operator added or changed on the Trello board.
 3. `docs/research/V1_RESEARCH_2026-10-04/00_README.md`, then only the appendix relevant to the package.
 4. `resources/README.md` before writing new code: proven, tested modules (286 tests, v0.1.2) may already exist.
+5. Before building: `docs/VELOCITY_REQUIREMENTS.md` (requirement IDs), `docs/ARCHITECTURE.md` (modules, flow, state machine) and `docs/DECISIONS.md` (ADRs).
 
 ## Non-negotiable rules
 - **Swing trading, not day trading.** Daily decisions; holds of days to weeks. Universe = the SI2601 list only.

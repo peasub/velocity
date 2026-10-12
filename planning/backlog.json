@@ -749,14 +749,23 @@
         {
           "id": "S04-P01",
           "title": "Component architecture and event flow",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "AI dev",
           "estimate": "1 session",
           "goal": "One engine for backtest, shadow, paper and live (V1's parity lesson).",
           "tasks": [
-            "Modules and boundaries",
-            "Event flow from SI2601 list to order",
-            "docs/ARCHITECTURE.md"
+            {
+              "t": "Modules and boundaries",
+              "done": true
+            },
+            {
+              "t": "Event flow from SI2601 list to order",
+              "done": true
+            },
+            {
+              "t": "docs/ARCHITECTURE.md",
+              "done": true
+            }
           ],
           "acceptance": [
             "Architecture document reviewed"
@@ -765,14 +774,20 @@
         {
           "id": "S04-P02",
           "title": "Data contracts and storage",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "AI dev",
           "estimate": "1 session",
           "goal": "Daily bars, corporate actions, research runs and the decision ledger, with known-at times.",
           "tasks": [
             "Schemas",
-            "Storage choice (e.g. Parquet/DuckDB) as an ADR",
-            "Retention and backup"
+            {
+              "t": "Storage choice (e.g. Parquet/DuckDB) as an ADR",
+              "done": true
+            },
+            {
+              "t": "Retention and backup",
+              "done": true
+            }
           ],
           "acceptance": [
             "ADR recorded"
@@ -781,13 +796,19 @@
         {
           "id": "S04-P03",
           "title": "Interfaces",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "AI dev",
           "estimate": "1 session",
           "goal": "ResearchProvider, Broker, Orchestrator, RiskManager, DecisionLedger as typed interfaces.",
           "tasks": [
-            "Interface definitions",
-            "Which resources/ modules plug in where"
+            {
+              "t": "Interface definitions",
+              "done": true
+            },
+            {
+              "t": "Which resources/ modules plug in where",
+              "done": true
+            }
           ],
           "acceptance": [
             "Interfaces documented"
@@ -796,14 +817,23 @@
         {
           "id": "S04-P04",
           "title": "Order and position state machine, reconciliation design",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "AI dev",
           "estimate": "1 session",
           "goal": "Make double fills, leftovers and unknown orders impossible by design (V1's incidents).",
           "tasks": [
-            "States and transitions",
-            "Write intent before every broker call",
-            "Startup reconciliation before any order"
+            {
+              "t": "States and transitions",
+              "done": true
+            },
+            {
+              "t": "Write intent before every broker call",
+              "done": true
+            },
+            {
+              "t": "Startup reconciliation before any order",
+              "done": true
+            }
           ],
           "acceptance": [
             "State machine documented with failure cases"
@@ -812,14 +842,23 @@
         {
           "id": "S04-P05",
           "title": "Config schema, knob budget and secrets",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "AI dev",
           "estimate": "0.5 session",
           "goal": "Few settings, each with owner, evidence and rollback; secrets in the Keychain.",
           "tasks": [
-            "Config schema",
-            "Knob budget rule",
-            "Secrets approach"
+            {
+              "t": "Config schema",
+              "done": true
+            },
+            {
+              "t": "Knob budget rule",
+              "done": true
+            },
+            {
+              "t": "Secrets approach",
+              "done": true
+            }
           ],
           "acceptance": [
             "ADR recorded"
@@ -828,13 +867,19 @@
         {
           "id": "S04-P06",
           "title": "ADRs and authoritative AGENTS.md",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "AI dev",
           "estimate": "0.5 session",
           "goal": "Record every architecture decision; make AGENTS.md authoritative (master prompt §59).",
           "tasks": [
-            "docs/DECISIONS.md entries",
-            "AGENTS.md update"
+            {
+              "t": "docs/DECISIONS.md entries",
+              "done": true
+            },
+            {
+              "t": "AGENTS.md update",
+              "done": true
+            }
           ],
           "acceptance": [
             "Decisions recorded"
@@ -2276,6 +2321,10 @@
     {
       "date": "2026-10-12",
       "text": "S03: requirements written (docs/VELOCITY_REQUIREMENTS.md). One OK needed on card S03-P01. Next: S04 architecture."
+    },
+    {
+      "date": "2026-10-12",
+      "text": "S04: architecture and decisions drafted (docs/ARCHITECTURE.md, docs/DECISIONS.md). No action needed from you."
     }
   ],
   "inbox_replies": [
