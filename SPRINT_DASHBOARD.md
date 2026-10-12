@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📅 Atlas | Project manager | 2026-10-12 · S12: Added the config loader and the settled-cash rule to the S12 build list. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S08-P02: Recorded the VH_COMMON.md hash trail on VH-01 to VH-04; result headers now print the registration hashes. |
-| 📐 Rowan | Architect | 2026-10-12 · S04-P10: Rewrote ADR-002 and wrote the config schema: settings fail closed, operator-only risk numbers, modes that must agree. |
+| 📐 Rowan | Architect | 2026-10-12 · S04-P08: Revised ARCHITECTURE.md (modes, send-time checks, risk-only approvals, halt table, typed interfaces, broker contract) and wrote ADR-012. |
 | 🔧 Kai | Senior developer | 2026-10-12 · S05-P11: Closed F2-F4 and N5-N6 of Juno's S05-P10 review with 8 tests; conId map backfilled for 37 names. |
 | 🧪 Vera | Tester | 2026-10-12 · S05-P07: 3 SEC tests on recorded responses: contact header, back-off, acceptance-time known_at, restatements invisible before filing. |
 | ✅ Juno | Reviewer | 2026-10-12 · S05-P10: Reviewed: pass with fixes; pre-registrations intact; VH_COMMON hash chain to record (done by Piper). |

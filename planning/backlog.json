@@ -1184,38 +1184,38 @@
         {
           "id": "S04-P08",
           "title": "Architecture fixes from Juno's review",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "Settle the S04-P01 review's should-fix items in docs/ARCHITECTURE.md before S13 builds the order path.",
           "tasks": [
             {
               "t": "Modes section: one explicit setting, missing/unknown refuses to start, LIVE-READ-ONLY broker has no write methods",
-              "done": false
+              "done": true
             },
             {
               "t": "Send-time checks before every place(): account/mode (RK-5), fresh halt state, D18 test cap owner",
-              "done": false
+              "done": true
             },
             {
               "t": "Execution accepts only a risk-issued approval; plan a risk step in the shared engine loop",
-              "done": false
+              "done": true
             },
             {
               "t": "Align broker names with code (Executor/SimExecutor), halt/kill-switch policies with requirements §7 and RK-3",
-              "done": false
+              "done": true
             },
             {
               "t": "Give each unowned requirement (DE-1, DE-3, DE-5, SC-1, SC-3 to SC-6, SC-8, SC-9) a module",
-              "done": false
+              "done": true
             },
             {
               "t": "From S04-P03 review: Orchestrator interface and value types (Proposal, verdicts, intent, BrokerRef, account snapshot, order/execution records)",
-              "done": false
+              "done": true
             },
             {
               "t": "From S04-P03 review: place() result for sent-but-unacknowledged, unique orderRef; risk sees working orders; executions history via Flex; contract (conId) lookup for the US-only check; decision code gets MarketView, not raw as_of",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -1228,6 +1228,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "The 11:40 cloud cycle hit the account's 5-hour usage limit mid-way and its draft was lost. The next cloud cycle redoes it; from now on work in progress is pushed after every step so nothing is lost again."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Closed Juno's architecture findings in docs/ARCHITECTURE.md: modes with no default and no order-sending object in read-only mode, checks before every order (account, fresh risk, the $300 test cap, US-only contract), orders accepted only with a risk approval, one halt table where protective stops are always allowed, typed interfaces, and a broker answer for 'sent but not confirmed' that is never retried. New ADR-012. Juno checks next."
             }
           ]
         },
@@ -4452,6 +4459,12 @@
         "by": "quinn",
         "item": "S08-P02",
         "did": "Recorded the VH_COMMON.md hash trail on VH-01 to VH-04; result headers now print the registration hashes."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "rowan",
+        "item": "S04-P08",
+        "did": "Revised ARCHITECTURE.md (modes, send-time checks, risk-only approvals, halt table, typed interfaces, broker contract) and wrote ADR-012."
       }
     ]
   }
