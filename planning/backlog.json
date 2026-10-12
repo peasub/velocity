@@ -2910,7 +2910,7 @@
         {
           "id": "S12-P01",
           "title": "Config loader (velocity.config) per ADR-002",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Settings that fail closed: a closed schema, owner classes, five mode files that must agree, a config_loaded receipt.",
@@ -2934,6 +2934,30 @@
             {
               "t": "Named tests (S04-P10 review S5): D18 +$0.01 refuses, the mode-disagreement matrix, an account-shaped value in a committed file, a missing safety secret blocks entries, captured logs hold no account or token",
               "done": true
+            },
+            {
+              "t": "Juno review M1: risk section and allow-list unreachable outside velocity.risk (exact caller match, out of Settings and the receipt, AST test)",
+              "done": false
+            },
+            {
+              "t": "Juno review M2: a test for every refuse-to-start check (6 checks survived mutation), total_halt_usd +$0.01, max_positions = 3, logs hold no account or token",
+              "done": false
+            },
+            {
+              "t": "Juno review M3: receipt uses redact.mask_account and a keyed HMAC, not plain SHA-256 (fix ADR-002 and DATA_CONTRACTS §3 text too)",
+              "done": false
+            },
+            {
+              "t": "Juno review M4: CI ties every D18 number to the D18 record, not only the $300",
+              "done": false
+            },
+            {
+              "t": "Juno review M5: refuse non-finite money (Infinity, NaN) naming the key",
+              "done": false
+            },
+            {
+              "t": "Juno review M6: mode files cannot override knobs fixed across modes (ADR-002 rule 6)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -2947,6 +2971,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Built velocity/config: five mode files (config/*.toml) that must agree with the start command; any unknown, missing or wrong setting stops the bot and names it; the $300 test limits live in code and can only be tightened; paper blocks new trades until the Telegram and Flex keys exist. 22 tests. One design point for Juno: in the live test one position may be up to 50% of equity, because your $150 of $300 is half; the $150 cap still binds."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "The settings loader is solid and refuses LIVE settings above your $300 limits. Six fixes are needed before it counts as done: hiding the risk limits from the trading logic, missing tests, and a receipt that could reveal your account number (docs/reviews/S12-P01_REVIEW_2026-10-12.md). 50% per position in the $300 test matches D18."
             }
           ]
         },
@@ -4807,6 +4838,12 @@
         "by": "nova",
         "item": "S13-P01",
         "did": "Fixed two contradictions in docs/setup/IBKR_CONNECTION.md (D8 Fixed, D4 $300,000 paper); amend task added to S04-P09; S17 drills gain V13-03..06 and V13-16"
+      },
+      {
+        "date": "2026-10-12",
+        "by": "juno",
+        "item": "S12-P01",
+        "did": "Reviewed the config loader: PASS WITH FIXES, 6 must-fix (risk section reachable outside risk, refuse-to-start tests missing, account id recoverable from receipt hash, OPERATOR CI check covers only $300, Infinity disables a paper halt, mode files override fixed knobs); 0.50 live position share accepted"
       }
     ]
   }

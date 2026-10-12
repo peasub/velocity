@@ -32,7 +32,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📐 Rowan | Architect | 2026-10-12 · S13-P01: ADR-017 (broker path, PROPOSED) and docs/runbooks/IBKR_WEEKLY_LOGIN.md; evidence labelled from research 10 (live IBKR pages blocked by the network policy); found the missing stop-amend operation in ADR-016 |
 | 🔧 Kai | Senior developer | 2026-10-12 · S12-P01: Built the config loader: closed schema, mode agreement, D18 ceiling in velocity.risk, receipts with hashes. |
 | 🧪 Vera | Tester | 2026-10-12 · S12-P01: 22 refuse-to-start tests: typos, missing keys, D18 +$0.01, mode matrix, account numbers in files, secrets, receipts. |
-| ✅ Juno | Reviewer | 2026-10-12 · S04-P10: Reviewed config and secrets fixes: PASS WITH FIXES, 4 must-fixes (allow-list, risk-only loading, redact erasing hashes, read_only flag). |
+| ✅ Juno | Reviewer | 2026-10-12 · S12-P01: Reviewed the config loader: PASS WITH FIXES, 6 must-fix (risk section reachable outside risk, refuse-to-start tests missing, account id recoverable from receipt hash, OPERATOR CI check covers only $300, Infinity disables a paper halt, mode files override fixed knobs); 0.50 live position share accepted |
 | 📋 Piper | Board keeper | 2026-10-12 · S08-P02: Recorded the VH_COMMON.md hash chain on S08-P02 to P05; reworded the S04-P02 backup tick; ADR-009 mapping task added to S13. |
 | 📦 Finch | Code curator | no activity yet |
 
