@@ -392,16 +392,28 @@
         {
           "id": "S00-P10",
           "title": "Dream Team skills and plugins, per member",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Sage (researcher)",
           "estimate": "1 session",
           "where": "local",
           "goal": "Give each team member the skills and plugins its job needs (operator, Inbox, 2026-10-12).",
           "tasks": [
-            "List per member what helps: e.g. Anthropic's financial-services equity-research skills for Sage and Quinn (S05-P06)",
-            "Install only official or reviewed plugins and skills; licence and safety check each (Juno)",
-            "Record each member's tools in its agent file and docs/TEAM.md",
-            "Make the same tools available to the cloud routine where it supports them"
+            {
+              "t": "List per member what helps: e.g. Anthropic's financial-services equity-research skills for Sage and Quinn (S05-P06)",
+              "done": true
+            },
+            {
+              "t": "Install only official or reviewed plugins and skills; licence and safety check each (Juno)",
+              "done": true
+            },
+            {
+              "t": "Record each member's tools in its agent file and docs/TEAM.md",
+              "done": true
+            },
+            {
+              "t": "Make the same tools available to the cloud routine where it supports them",
+              "done": true
+            }
           ],
           "acceptance": [
             "Every member's agent file lists its skills and plugins",
@@ -412,6 +424,13 @@
               "date": "2026-10-12",
               "from": "You",
               "text": "- call them dream teeam - donalod each indivisual team memebr skills and plugins required for thier job - make sure they are looping - have them work like team and work on the Trello sheet like a real team and i like to see indivisual comments from each team mememver related to thier task -"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "sage",
+              "needs_reply": false,
+              "text": "Done: each member now has the skills its job needs (list in docs/TEAM.md). New: Anthropic's catalyst-calendar skill (free sources only) and our own velocity-study skill; built-in code-review, security-review, simplify and dataviz for the builders and reviewers. Paid data connectors and risky add-ons were left out. The hourly cloud team gets the same skills."
             }
           ]
         }
@@ -4076,6 +4095,24 @@
         "by": "nova",
         "item": "S04-P06",
         "did": "Fixed the CI workflow (verified in fresh environments); reopened S04-P06 for Rowan; asked the operator about a separate go before real money."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "sage",
+        "item": "S00-P10",
+        "did": "Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "juno",
+        "item": "S00-P10",
+        "did": "Checked the vendored skill: plain instructions only, no commands, hooks or connectors; paid connectors and AGPL MCP servers left out."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S00-P10",
+        "did": "Gave the hourly cloud routine the Skill tool so cloud cycles use the same skills."
       }
     ]
   }

@@ -23,19 +23,19 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-12 · S04-P06: Fixed the CI workflow (verified in fresh environments); reopened S04-P06 for Rowan; asked the operator about a separate go before real money. |
+| 🧭 Nova | Scrum master | 2026-10-12 · S00-P10: Gave the hourly cloud routine the Skill tool so cloud cycles use the same skills. |
 | 📅 Atlas | Project manager | 2026-10-12 · S09: Split sprint S09 (feature engine) into six packages with owners; S08-P07 now waits for the four studies. |
-| 🔎 Sage | Researcher | 2026-10-12 · S05-P07: Checked the coverage: Form 25 notices on live stocks are for bonds/preferreds; flagged for S05-P08. |
+| 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S08-P02: Pre-registered VH-01 to VH-04 (trend, exits, entry level, market filter) with pass and kill bars, before any data. |
 | 📐 Rowan | Architect | 2026-10-12 · S09-P05: Turned SI2601 report fields into point-in-time features with explicit missing states. |
 | 🔧 Kai | Senior developer | 2026-10-12 · S05-P07: Built the SEC EDGAR loader and point-in-time fundamentals store; loaded 23 names (~345k facts). |
 | 🧪 Vera | Tester | 2026-10-12 · S05-P07: 3 SEC tests on recorded responses: contact header, back-off, acceptance-time known_at, restatements invisible before filing. |
-| ✅ Juno | Reviewer | 2026-10-12 · S04-P06: Reviewed ADRs and AGENTS.md: FAIL; found CI red on main and reproduced both job failures; 3 factual doc fixes applied; package reopened for Rowan. |
+| ✅ Juno | Reviewer | 2026-10-12 · S00-P10: Checked the vendored skill: plain instructions only, no commands, hooks or connectors; paid connectors and AGPL MCP servers left out. |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P06: Recorded your three answers (names on comments, SEC permission, Drive installed) and the new team asks; posted the key links. |
 | 📦 Finch | Code curator | no activity yet |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 7/10 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 8/10 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -48,7 +48,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S00-P07 Initialize the Velocity repo | DONE | AI dev |
 | S00-P08 Initialize Scrum files and the Trello board | DONE | AI dev + Operator |
 | S00-P09 Connect the IBKR account (read-only API) | DONE | Operator + AI dev |
-| S00-P10 Dream Team skills and plugins, per member | NOT STARTED | Sage (researcher) |
+| S00-P10 Dream Team skills and plugins, per member | DONE | Sage (researcher) |
 
 ## Open decisions (soonest first)
 
@@ -59,7 +59,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 7/10 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 8/10 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | IN PROGRESS | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |

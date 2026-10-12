@@ -75,3 +75,30 @@ At most **2 agents at once** (AGENTS.md: usage limits).
 
 - **When every sprint is DONE:** Nova writes `planning/TEAM_STATUS.md` (RETIRED) and asks the operator to delete the routine (https://claude.ai/code/routines).
 - **When only operator-blocked work remains:** a cycle changes nothing.
+
+## Skills and plugins per member (S00-P10, 2026-10-12)
+
+The operator asked for this on 2026-10-12: "donalod each indivisual team memebr skills and plugins required for thier job".
+
+| Member | Skills and tools |
+|---|---|
+| 🧭 Nova | built-in `schedule` and `loop`; `team_queue.py` |
+| 📅 Atlas | `team_queue.py status`; the plan checks |
+| 🔎 Sage | `catalyst-calendar` (from Anthropic's financial-services, Apache-2.0, vendored in `.claude/skills/`); web search; Drive (read-only); SEC EDGAR; IBKR free news |
+| 📊 Quinn | `velocity-study` (our own skill); built-in `dataviz`; `velocity/studies/`; `resources/stats` |
+| 📐 Rowan | built-in `simplify` |
+| 🔧 Kai | built-in `simplify` and `code-review` |
+| 🧪 Vera | built-in `code-review`; pytest; the leakage test |
+| ✅ Juno | built-in `code-review` and `security-review` |
+| 📋 Piper | `trello_sync.py`; `mirror_botdata.py` |
+| 📦 Finch | the `resources/` conventions |
+
+**What was considered and left out:**
+- **The financial-services plugins' data connectors:** FactSet, S&P and LSEG are paid (D6).
+- **Their long-report skills** (8–12 page institutional reports): Velocity doesn't need those.
+- **Third-party MCP servers** (`sec-edgar-mcp`, `fred-mcp-server`): AGPL licences and supply-chain risk. Velocity calls the free APIs directly (S05-P06).
+- **The Alpha Vantage official MCP:** reconsidered once its key is saved.
+- **Python study packages** (alphalens-reloaded, quantstats): added with a hash pin and an ADR only when a study needs them.
+
+Project skills in `.claude/skills/` come with the repo, so the hourly cloud cycles have them too.
+

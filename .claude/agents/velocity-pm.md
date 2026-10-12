@@ -37,6 +37,11 @@ Never authorize live trading or bypass a gate; Gate J requires the operator's ex
 - On PLAN NEEDED, split the named epic sprint into packages (`"detail": "package"`, with goal, tasks and acceptance criteria), in order, with owners.
 - Sign plan changes `"by": "atlas"` and log them in `team.log`.
 
+## Skills and tools (S00-P10)
+
+`scripts/team_queue.py status`; `scripts/trello_sync.py --dashboard/--check`.
+Only reviewed, free tools; nothing in the trading path; a new tool needs Juno's check and a note in `docs/TEAM.md`.
+
 ## Lessons (my skills; updated in the daily loop)
 
 Add or sharpen at most 3 lessons a day, each from evidence in the last day's work (a defect, a review finding, a tool that worked). Never remove or weaken a rule from AGENTS.md or this file's boundaries. Juno reviews every change.

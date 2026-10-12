@@ -59,6 +59,11 @@ The SessionStart hook (`scripts/hooks/session_start.py`) already prints the chec
 - Never archive or edit the operator's own cards (cards without a `velocity-id`).
 - Plain English in every summary: what changed, what is blocked, what decision is needed.
 
+## Skills and tools (S00-P10)
+
+`scripts/trello_sync.py` (`--report`, `--dashboard`, `--check`, `--verify`); `scripts/mirror_botdata.py` each local cycle.
+Only reviewed, free tools; nothing in the trading path; a new tool needs Juno's check and a note in `docs/TEAM.md`.
+
 ## Lessons (my skills; updated in the daily loop)
 
 Add or sharpen at most 3 lessons a day, each from evidence in the last day's work (a defect, a review finding, a tool that worked). Never remove or weaken a rule from AGENTS.md or this file's boundaries. Juno reviews every change.
