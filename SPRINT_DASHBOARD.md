@@ -5,15 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Your OK recorded: requirements done (S03). Data schemas written (S04-P02, docs/DATA_CONTRACTS.md). Your dashboard idea started: first shell in the old bot's look (S04-P07). Nothing waiting on you.
 - **2026-10-12:** A cloud agent now works the backlog every 3 hours (Opus 5.5) and picks up again after limits reset. It reads your board comments from an hourly report and puts any question for you at the top of Your decisions.
 - **2026-10-12:** S04: architecture and decisions drafted (docs/ARCHITECTURE.md, docs/DECISIONS.md). No action needed from you.
-- **2026-10-12:** S03: requirements written (docs/VELOCITY_REQUIREMENTS.md). One OK needed on card S03-P01. Next: S04 architecture.
-
-## Waiting on you
-
-Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
-
-- S03-P01 · Write docs/VELOCITY_REQUIREMENTS.md (asked 2026-10-12)
 
 ## Current sprint: S00 Environment discovery & project setup
 2026-10-12 → 2026-10-18 · IN PROGRESS · 4/9 done
@@ -42,8 +36,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 4/9 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | IN PROGRESS | 1/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
-| S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | IN PROGRESS | 0/3 done |
-| S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 0/7 done |
+| S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
+| S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 0/8 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | NOT STARTED | 0/5 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | NOT STARTED | 0/6 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | NOT STARTED | 0/5 done |

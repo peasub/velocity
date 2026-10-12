@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-10-12 · **Next:** the cloud agent (every 3h) continues with S04-P02 schemas, then S05. The operator OKs S03-P01. Keep replies to short bullets.
+**Updated:** 2026-10-12 · **Next:** the cloud agent (every 3h) continues with S05 data (free history, calendars) and S13-P01; S04 waits for review. Keep replies to short bullets.
 
 ## Working on Velocity from its own VS Code window
 
@@ -44,8 +44,9 @@
   - **A scheduled cloud agent** works the backlog every 3 hours: routine `trig_01C2P462T36xHb5abH2JHpmn`, Opus 5.5.
     - It reads `planning/BOARD_REPORT.md`, which the GitHub Action `board-report.yml` refreshes hourly.
     - Each run commits and pushes.
-  - S03 (requirements) is in REVIEW and needs the operator's OK on S03-P01.
-  - S04 (architecture) is drafted: `docs/ARCHITECTURE.md` and `docs/DECISIONS.md`. S04-P02's schemas are still open.
+  - S03 (requirements) is DONE: the operator said "ok" on S03-P01 (2026-10-12).
+  - S04 (architecture) is drafted and in REVIEW: `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, and the data schemas in `docs/DATA_CONTRACTS.md` (S04-P02).
+  - Operator Inbox idea "dashboard like the old bot": a first shell is in `dashboard/app.py` (S04-P07), V1 look via `resources/ui`, read-only, with a build-progress page. Run: `.venv/bin/streamlit run dashboard/app.py`. The full trading dashboard stays S15.
   - The paper IBKR connection works: `scripts/ibkr_check.py --host 10.0.0.238`.
 - **Done today:**
   - S00-P04: Drive sources are listed in `PROJECT_MAP.md`.

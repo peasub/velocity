@@ -651,7 +651,7 @@
         {
           "id": "S03-P01",
           "title": "Write docs/VELOCITY_REQUIREMENTS.md",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "AI dev",
           "estimate": "1 session",
           "goal": "Lock scope from PRODUCT.md: US-listed swing trading of SI2601 picks, long/flat, modes, non-goals.",
@@ -678,13 +678,24 @@
               "from": "Claude",
               "needs_reply": true,
               "text": "Requirements ready: docs/VELOCITY_REQUIREMENTS.md (it also covers S03-P02 and S03-P03). Short version: US stocks from SI2601 only, long or flat; paper first; SI2601 levels are hints; every rule must beat 'buy at next open'; risk can always say no; draft limits (marked not final). Reply OK, or name what to change."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "ok"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "needs_reply": false,
+              "text": "Thanks. Requirements approved; S03-P02 and S03-P03 close with it. The risk limits stay marked draft until Gate J."
             }
           ]
         },
         {
           "id": "S03-P02",
           "title": "Decision rights and evidence policy",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "AI dev + Operator",
           "estimate": "0.5 session",
           "depends": [
@@ -716,7 +727,7 @@
         {
           "id": "S03-P03",
           "title": "Draft risk envelope (placeholders)",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "AI dev + Operator",
           "estimate": "0.5 session",
           "goal": "Initial limits to design against; final numbers come before the pilot.",
@@ -783,12 +794,15 @@
         {
           "id": "S04-P02",
           "title": "Data contracts and storage",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "AI dev",
           "estimate": "1 session",
           "goal": "Daily bars, corporate actions, research runs and the decision ledger, with known-at times.",
           "tasks": [
-            "Schemas",
+            {
+              "t": "Schemas",
+              "done": true
+            },
             {
               "t": "Storage choice (e.g. Parquet/DuckDB) as an ADR",
               "done": true
@@ -800,6 +814,14 @@
           ],
           "acceptance": [
             "ADR recorded"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "needs_reply": false,
+              "text": "Schemas written: docs/DATA_CONTRACTS.md (bars, corporate actions, research runs, decision ledger, orders and fills; every record has a known-at time). No action needed."
+            }
           ]
         },
         {
@@ -892,6 +914,39 @@
           ],
           "acceptance": [
             "Decisions recorded"
+          ]
+        },
+        {
+          "id": "S04-P07",
+          "title": "Dashboard shell, started early (your Inbox idea)",
+          "status": "REVIEW",
+          "owner": "AI dev",
+          "estimate": "1 session",
+          "goal": "Operator Inbox idea, 2026-10-12: \"start setup up the dashabord like the one from the old bot.\" A first shell in the V1 design (resources/ui) now; the full trading dashboard stays S15.",
+          "tasks": [
+            {
+              "t": "Hero bar in the V1 design: mode, broker, account, market, data, SI2601, risk (unbuilt parts say so)",
+              "done": true
+            },
+            {
+              "t": "Development progress page from planning/backlog.json (V1 had the same page)",
+              "done": true
+            },
+            {
+              "t": "Read-only; tested headless in CI",
+              "done": true
+            }
+          ],
+          "acceptance": [
+            "Operator has looked at it on the laptop and is happy with the start"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "needs_reply": false,
+              "text": "First shell is in: dashboard/app.py. To see it: in Terminal, cd ~/Documents/velocity, then .venv/bin/streamlit run dashboard/app.py. It shows build progress and what waits on you; trading parts fill in from S15."
+            }
           ]
         },
         {
@@ -2253,7 +2308,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-12T03:15:56.445Z",
+  "comments_read_through": "2026-10-12T03:39:10.073Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -2338,6 +2393,10 @@
     {
       "date": "2026-10-12",
       "text": "A cloud agent now works the backlog every 3 hours (Opus 5.5) and picks up again after limits reset. It reads your board comments from an hourly report and puts any question for you at the top of Your decisions."
+    },
+    {
+      "date": "2026-10-12",
+      "text": "Your OK recorded: requirements done (S03). Data schemas written (S04-P02, docs/DATA_CONTRACTS.md). Your dashboard idea started: first shell in the old bot's look (S04-P07). Nothing waiting on you."
     }
   ],
   "inbox_replies": [
@@ -2385,6 +2444,11 @@
       "card": "FnOmRmWJ",
       "date": "2026-10-12",
       "text": "Noted as standing permission. Added to S06-P02: Velocity requests a fresh report itself when a trade decision needs one. You can archive this card."
+    },
+    {
+      "card": "MHGIZYJj",
+      "date": "2026-10-12",
+      "text": "Started. A first dashboard in the old bot's look is in the repo (package S04-P07): status bar plus a build-progress page. To open: cd ~/Documents/velocity, then .venv/bin/streamlit run dashboard/app.py. Trading parts fill in from S15. You can archive this card."
     }
   ]
 }

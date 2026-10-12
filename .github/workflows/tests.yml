@@ -30,6 +30,8 @@ jobs:
       - name: Test
         working-directory: resources
         run: python -m pytest tests -q
+      - name: Dashboard shell (headless run with Streamlit)
+        run: python -m pytest tests/test_dashboard.py -q
 
   planning:
     name: planning backlog and Trello sync
