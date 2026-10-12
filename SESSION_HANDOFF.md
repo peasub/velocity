@@ -88,6 +88,7 @@
   - **S04-P07 (Nova):** try the dashboard (`.venv/bin/streamlit run dashboard/app.py`): is it a good start?
   - D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 - **Also done (2026-10-12, later):**
+  - S05-P12: Juno's S05-P11 findings 5-7 closed (calendar from 1990, naive-time guards, truncated IBKR names match). In REVIEW.
   - **S05-P08:**
     - pre-registered (`docs/studies/SURVIVORSHIP_PREREG.md`);
     - 400 delisted stocks downloading from Tiingo (`scripts/fetch_delisted_tiingo.py`, detached, about 8 hours, files in `~/velocity-data/survivorship/tiingo/`);
