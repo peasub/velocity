@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** The order-path design is settled on paper (S04-P08): one explicit mode, checks before every order, only risk can approve an order, protective stops are never cancelled by a halt. Juno reviewed it; fixes are in. No code changed and nothing needs you.
 - **2026-10-12:** Kai closed the last data gaps Juno found (time zones in studies, the split warning now printed on every study result, safer company matching). Juno checked it. Study rules are unchanged.
 - **2026-10-12:** Juno checked Kai's data fixes: all good, a few smaller gaps go to a new package (S05-P10). The dashboard got safer (no usage data sent, only opens on your Mac, never guesses the trading mode). Please open it once and tell us if it is a good start.
-- **2026-10-12:** The team now has its skills (each member's list is on the Dream Team card's doc), and Kai fixed the data issues Juno found (no double split adjustment, safer saving, company-based report matching). The stock download still waits for the IB Gateway login.
 
 ## Waiting on you
 
@@ -24,14 +24,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-12 · S04-P08: Found a cloud cycle lost to the usage limit; claims now expire after 90 minutes and work in progress is pushed to a wip branch after each step. |
-| 📅 Atlas | Project manager | 2026-10-12 · S12: Added the config loader and the settled-cash rule to the S12 build list. |
+| 🧭 Nova | Scrum master | 2026-10-12 · S04-P08: Ran the cycle: Rowan built, Juno reviewed, Rowan fixed, Nova checked and closed. |
+| 📅 Atlas | Project manager | 2026-10-12 · S04-P08: Routed Juno's S7: ADR-016 code follow-ups onto the S11, S12 and S13 epics; arrivals.json single writer onto S06-P02. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S08-P02: Recorded the VH_COMMON.md hash trail on VH-01 to VH-04; result headers now print the registration hashes. |
 | 📐 Rowan | Architect | 2026-10-12 · S04-P08: Applied Juno's S04-P08 review: ADR-016 number, Refused place() result, REDUCE only for over-approved shares, read-only approvals bound to their mode, and S1-S6, S8. |
 | 🔧 Kai | Senior developer | 2026-10-12 · S05-P11: Closed F2-F4 and N5-N6 of Juno's S05-P10 review with 8 tests; conId map backfilled for 37 names. |
 | 🧪 Vera | Tester | 2026-10-12 · S05-P07: 3 SEC tests on recorded responses: contact header, back-off, acceptance-time known_at, restatements invisible before filing. |
-| ✅ Juno | Reviewer | 2026-10-12 · S05-P10: Reviewed: pass with fixes; pre-registrations intact; VH_COMMON hash chain to record (done by Piper). |
+| ✅ Juno | Reviewer | 2026-10-12 · S04-P08: Reviewed the architecture fixes: PASS WITH FIXES, 4 must-fixes (ADR number clash, duplicate-send result, REDUCE scope, read-only approvals bound to mode). |
 | 📋 Piper | Board keeper | 2026-10-12 · S08-P02: Recorded the VH_COMMON.md hash chain on S08-P02 to P05; reworded the S04-P02 backup tick; ADR-009 mapping task added to S13. |
 | 📦 Finch | Code curator | no activity yet |
 
@@ -64,7 +64,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | IN PROGRESS | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
-| S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 5/11 done |
+| S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 6/11 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 9/11 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 1/6 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |

@@ -88,6 +88,7 @@
   - **S04-P07 (Nova):** try the dashboard (`.venv/bin/streamlit run dashboard/app.py`): is it a good start?
   - D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 - **Also done (2026-10-12, later):**
+  - S04-P08 (cloud, Rowan): ARCHITECTURE.md settles the order path: one explicit mode, send-time checks before every order, only risk can issue an approval (bound to its mode), halt table (stops never cancelled), typed interfaces, new ADR-016. Juno: pass with fixes, all must-fixes applied. DONE. Follow-ups added to S11, S12, S13 and S06-P02 (arrivals.json single writer).
   - S05-P11: Juno's S05-P10 leftovers closed (exchange-clock split check, research fallbacks, naive-time guards, `Candidate.security_id`, an append-only conId map backfilled for 37 names, registration hashes in study headers). In REVIEW.
   - Usage-limit lesson: the 11:40 cloud cycle hit the account's 5-hour limit mid-package and lost its draft. Claims now expire after 90 minutes, and work in progress goes to `wip/<id>` after each step.
   - S04-P10: ADR-002 rewritten after Juno's review: settings fail closed, operator-only risk numbers, a D18 ceiling in code, five mode files that must agree (`docs/CONFIG_SCHEMA.md`, `config/knobs.toml`, `velocity/reporting/redact.py`). In REVIEW for Juno. The S12 epic gains the config loader and the settled-cash rule.

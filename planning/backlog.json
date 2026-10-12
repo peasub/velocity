@@ -1184,7 +1184,7 @@
         {
           "id": "S04-P08",
           "title": "Architecture fixes from Juno's review",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "Settle the S04-P01 review's should-fix items in docs/ARCHITECTURE.md before S13 builds the order path.",
@@ -1235,6 +1235,20 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Closed Juno's architecture findings in docs/ARCHITECTURE.md: modes with no default and no order-sending object in read-only mode, checks before every order (account, fresh risk, the $300 test cap, US-only contract), orders accepted only with a risk approval, one halt table where protective stops are always allowed, typed interfaces, and a broker answer for 'sent but not confirmed' that is never retried. New ADR-016. Juno checks next."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed: pass with fixes (docs/reviews/S04-P08_REVIEW_2026-10-12.md). 4 must-fixes: ADR number clash, duplicate-send result, REDUCE scope, read-only approvals bound to their mode."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Rowan applied all 4 must-fixes as Juno wrote them, plus most should-fixes; Nova checked each in the text. Done. Atlas put the follow-ups on S11, S12, S13 and S06-P02."
             }
           ]
         },
@@ -1873,6 +1887,10 @@
             {
               "t": "Request a fresh Stock Bro report when a trade decision needs one, without asking (operator Inbox, 2026-10-12: \"if you need run si2601 report for your trading decision whitout me asking\")",
               "done": true
+            },
+            {
+              "t": "From S04-P03 review P03-10 (routed by Atlas, S04-P08): one writer for arrivals.json",
+              "done": false
             }
           ],
           "acceptance": [
@@ -1890,6 +1908,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Built: velocity/research/provider.py. Gives the Orchestrator the latest valid, fresh report per stock, only from the time Velocity first saw it. Bad files are listed with reasons. It can also ask for a fresh report (kept in a request list; how requests reach Stock Bro/Codex is set up with you later). 5 tests. Juno reviews next."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Added P03-10 from Juno's S04-P03 review: arrivals.json must have only one writer. Small task, done with this package's review fixes."
             }
           ]
         },
@@ -2810,7 +2835,8 @@
         "Exit plan (trail, time limit)",
         "Earnings and event policy",
         "Decision ledger with reasons for every NO TRADE",
-        "Orchestrator tests"
+        "Orchestrator tests",
+        "ADR-016: a risk step (stub ApproveAllRisk until S12) in runner.run(), the Strategy to Orchestrator rename, an import test that decision code gets MarketView only"
       ]
     },
     {
@@ -2831,7 +2857,8 @@
         "Kill switch policies",
         "All mandatory risk tests (master prompt §53)",
         "Config loader per ADR-002: closed schema (docs/CONFIG_SCHEMA.md), owner classes, five mode files that must agree, config_loaded/config_changed records, refuse-to-start tests",
-        "Settled-cash rule for the cash account: sale proceeds usable only after settlement (T+1), with a known-answer test (S04-P06 review F4c)"
+        "Settled-cash rule for the cash account: sale proceeds usable only after settlement (T+1), with a known-answer test (S04-P06 review F4c)",
+        "ADR-016: the risk-issued approval type (carries its mode, used once per approval and leg), with a test that no other module builds one or writes risk_review"
       ]
     },
     {
@@ -2853,7 +2880,8 @@
         "Executions, commissions and Flex reports",
         "Live read-only check on the iMac (moved from S00-P09)",
         "Velocity's own IBKR username and the US stock permission (moved from S00-P09)",
-        "conId to security_id mapping table (ADR-009, from S05-P10)"
+        "conId to security_id mapping table (ADR-009, from S05-P10)",
+        "ADR-016: split broker (IbkrReader / IbkrWriter; read-only builds no writer), place() results incl. Refused/Unknown, conId contract check, Flex execution history"
       ]
     },
     {
@@ -3859,6 +3887,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Kai closed the last data gaps Juno found (time zones in studies, the split warning now printed on every study result, safer company matching). Juno checked it. Study rules are unchanged."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "The order-path design is settled on paper (S04-P08): one explicit mode, checks before every order, only risk can approve an order, protective stops are never cancelled by a halt. Juno reviewed it; fixes are in. No code changed and nothing needs you."
     }
   ],
   "inbox_replies": [
@@ -4471,6 +4504,24 @@
         "by": "rowan",
         "item": "S04-P08",
         "did": "Applied Juno's S04-P08 review: ADR-016 number, Refused place() result, REDUCE only for over-approved shares, read-only approvals bound to their mode, and S1-S6, S8."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "juno",
+        "item": "S04-P08",
+        "did": "Reviewed the architecture fixes: PASS WITH FIXES, 4 must-fixes (ADR number clash, duplicate-send result, REDUCE scope, read-only approvals bound to mode)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "atlas",
+        "item": "S04-P08",
+        "did": "Routed Juno's S7: ADR-016 code follow-ups onto the S11, S12 and S13 epics; arrivals.json single writer onto S06-P02."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S04-P08",
+        "did": "Ran the cycle: Rowan built, Juno reviewed, Rowan fixed, Nova checked and closed."
       }
     ]
   }
