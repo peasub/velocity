@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Engine decision made on evidence: Velocity builds its own daily backtest engine. NautilusTrader matched it trade for trade but is heavy and hid two fill traps. The S07 build can start.
 - **2026-10-12:** Kai finished Velocity's research reader and the history of your 16 BOT DATA reports (each counted from when it reached Drive, so backtests can't peek ahead). Juno reviews both next.
 - **2026-10-12:** Rowan and Vera built Velocity's reader for your BOT DATA reports (scores out of 10, entry and stop levels, reruns handled). Juno reviews it next. One yes/no on card S06-P03: Google Drive for desktop on the iMac.
-- **2026-10-12:** Sage finished the free-data search: 10 sources and 10 tools scored out of 10. The SEC's free company data is the best find, and IBKR's free news works on paper. Two quick yes/no questions on card S05-P06.
 
 ## Waiting on you
 
@@ -25,8 +25,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📅 Atlas | Project manager | 2026-10-12 · S07-P06: Added the planned NautilusTrader trial as S07-P06; the rest of S07 waits for its verdict. |
 | 🔎 Sage | Researcher | 2026-10-12 · S05-P06: Scored 10 free data sources and 10 tools; tested SEC, VIX, FINRA, Ken French, Nasdaq files and IBKR free news on paper. |
 | 📊 Quinn | Quant | no activity yet |
-| 📐 Rowan | Architect | 2026-10-12 · S06-P01: Adopted the BOT DATA contract: reader, validator, scores out of 10, levels from text, active-run rules; ADR-010. |
-| 🔧 Kai | Senior developer | 2026-10-12 · S06-P04: Built the run history from Drive upload times (16 runs, 11 stocks); the provider can now replay the past. |
+| 📐 Rowan | Architect | 2026-10-12 · S07-P06: Engine spike: identical results both ways; chose the home-built daily engine (ADR-006). |
+| 🔧 Kai | Senior developer | 2026-10-12 · S07-P06: Wrote both versions of the test rule and the fill-by-fill comparison (docs/research/engine_spike/). |
 | 🧪 Vera | Tester | 2026-10-12 · S06-P04: 6 history tests, including that the committed table rebuilds from the committed manifest. |
 | ✅ Juno | Reviewer | no activity yet |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P01: Recorded your OK on the free-data caveat; card moved to Done. |
@@ -63,7 +63,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 0/8 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 6/8 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 0/6 done |
-| S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | NOT STARTED | 0/6 done |
+| S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | IN PROGRESS | 1/6 done |
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | NOT STARTED | 0/7 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |

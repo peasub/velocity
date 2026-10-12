@@ -1520,20 +1520,41 @@
         {
           "id": "S07-P06",
           "title": "Engine spike: NautilusTrader vs a home-built daily engine (time-boxed)",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Rowan (architect)",
           "estimate": "1-2 sessions",
           "where": "local",
           "goal": "Decide ADR-006 on evidence before S07 is built: adopt NautilusTrader or build a small daily engine (S01-P05 §7; research 10).",
           "tasks": [
-            "Same simple rule in both: one year of daily bars for a few SI2601 names from the local store",
-            "Next-open fills and IBKR Fixed per-share commissions in both",
-            "Compare trades, P&L, code size, speed, Decimal handling and the IBKR live path",
-            "Write the verdict into ADR-006"
+            {
+              "t": "Same simple rule in both: one year of daily bars for a few SI2601 names from the local store",
+              "done": true
+            },
+            {
+              "t": "Next-open fills and IBKR Fixed per-share commissions in both",
+              "done": true
+            },
+            {
+              "t": "Compare trades, P&L, code size, speed, Decimal handling and the IBKR live path",
+              "done": true
+            },
+            {
+              "t": "Write the verdict into ADR-006",
+              "done": true
+            }
           ],
           "acceptance": [
             "Both runs reproduce the same trades, or the difference is explained",
             "ADR-006 updated with the evidence and a decision"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Spike done: NautilusTrader and our own 38-line engine gave identical results on a year of real bars (159 trades, same fees, same cash). NautilusTrader needed workarounds and hid two fill traps, and it is a 760 MB add-on. Verdict: build our own daily engine (ADR-006); look at NautilusTrader's IBKR side again in S13."
+            }
           ]
         },
         {
@@ -2770,6 +2791,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Kai finished Velocity's research reader and the history of your 16 BOT DATA reports (each counted from when it reached Drive, so backtests can't peek ahead). Juno reviews both next."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Engine decision made on evidence: Velocity builds its own daily backtest engine. NautilusTrader matched it trade for trade but is heavy and hid two fill traps. The S07 build can start."
     }
   ],
   "inbox_replies": [
@@ -2993,6 +3019,18 @@
         "by": "atlas",
         "item": "S07-P06",
         "did": "Added the planned NautilusTrader trial as S07-P06; the rest of S07 waits for its verdict."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "rowan",
+        "item": "S07-P06",
+        "did": "Engine spike: identical results both ways; chose the home-built daily engine (ADR-006)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S07-P06",
+        "did": "Wrote both versions of the test rule and the fill-by-fill comparison (docs/research/engine_spike/)."
       }
     ]
   }

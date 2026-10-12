@@ -50,10 +50,17 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
 - **Order path:** decided in S13-P01 (official `ibapi` or `ib_async`).
 - **Rollback:** the `Broker` interface hides the client.
 
-## ADR-006 · One engine for backtest and live · PROPOSED
+## ADR-006 · One engine for backtest and live · ACCEPTED (team decision on the S07-P06 evidence, 2026-10-12; the operator can overrule)
 
 - **Decision:** a home-built, daily, event-driven engine shared by backtest, paper and live (`docs/ARCHITECTURE.md` §1).
-- **Spike:** NautilusTrader gets a 2–3 day trial before S07 (research 10; S01-P05). It is adopted only if it reproduces the known-answer tests and the IBKR paper lifecycle with less code.
+- **Evidence:** the S07-P06 spike (`docs/research/engine_spike/README.md`).
+  - NautilusTrader 1.231.0 and a 38-line home-built loop produced **identical** results on one year of real bars for 4 stocks: 159 fills, the same commissions and the same final cash.
+  - In NautilusTrader, next-open fills needed an extra tick at each open.
+  - A thin book silently caused one-tick slippage and a double minimum commission.
+  - It costs a 760 MB dependency, under the LGPL-3.0 licence.
+- **Kept open:**
+  - NautilusTrader's IBKR adapter and order state machine are reconsidered in S13-P01 (the order path);
+  - `nt.py` can cross-check S07's fill rules locally.
 - **Rollback:** the interfaces in ARCHITECTURE §4 keep the engine replaceable.
 
 ## ADR-007 · Money · ACCEPTED (AGENTS.md)
