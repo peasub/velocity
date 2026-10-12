@@ -19,8 +19,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-12 · S00-P08: Dream Team named and set up: hourly cycles, a shared work queue, a daily loop. |
-| 📅 Atlas | Project manager | 2026-10-12 · Assigned owners to the S04-S08 packages; added S05-P06 (more free data and tools). |
+| 🧭 Nova | Scrum master | 2026-10-12 · Stand-up. Yesterday: data foundation (S05) built, free history loaded. Today: Sage on S05-P06 (free data and tools), Juno reviews S04. Blocked: S00-P01 and the iMac part of S00-P05 need an iMac session. |
+| 📅 Atlas | Project manager | 2026-10-12 · S00-P01: Marked blocked until a Claude session runs on the iMac; same for the iMac part of S00-P05. |
 | 🔎 Sage | Researcher | no activity yet |
 | 📊 Quinn | Quant | no activity yet |
 | 📐 Rowan | Architect | no activity yet |
@@ -35,11 +35,11 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Package | Status | Owner |
 |---|---|---|
-| S00-P01 Velocity host machine inventory (read-only) | NOT STARTED | Sage (researcher) + Operator |
+| S00-P01 Velocity host machine inventory (read-only) | BLOCKED | Sage (researcher) + Operator |
 | S00-P02 V1 repository discovery | DONE | AI dev |
 | S00-P03 Obsidian vault discovery | DONE | AI dev |
 | S00-P04 SI2601 / Google Drive access discovery | DONE | AI dev |
-| S00-P05 Runtime and service discovery | IN PROGRESS | Sage (researcher) |
+| S00-P05 Runtime and service discovery | BLOCKED | Sage (researcher) |
 | S00-P06 Data, log and model artifact discovery | DONE | AI dev |
 | S00-P07 Initialize the Velocity repo | DONE | AI dev |
 | S00-P08 Initialize Scrum files and the Trello board | DONE | AI dev + Operator |
