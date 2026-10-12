@@ -3579,9 +3579,7 @@
           "acceptance": [
             "Policy recorded with its evidence; event dates tested point in time"
           ],
-          "depends": [
-            "S11-P01"
-          ],
+          "depends": [],
           "notes": [
             {
               "date": "2026-10-12",
@@ -3589,8 +3587,16 @@
               "by": "remy",
               "needs_reply": false,
               "text": "Evidence for this policy (S11-P08 review, finding 1): small SI2601 names opened 10%+ lower on 13.5% of earnings sessions against 0.5% of other days. Until this study decides, the safe default is no entry before earnings and no holding through it. Please run this before S11-P03's rules trade in paper."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Started now on this Mac: the earnings dates and the pre-registered policy study don't need the Orchestrator seam (S11-P01), only the final wiring does, which S11-P03 does. It needs the Alpha Vantage key (in this Mac's Keychain) and the SEC data. Remy's review made it urgent."
             }
-          ]
+          ],
+          "where": "local"
         },
         {
           "id": "S11-P06",
@@ -6240,6 +6246,12 @@
         "by": "nova",
         "item": "S11-P08",
         "did": "Definition of Done checked: review note with evidence labels and a reproducible method; findings routed (S11-P05, S12-P03, S11-P03); Juno checks next (cloud)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "atlas",
+        "item": "S11-P05",
+        "did": "Dropped S11-P05's dependency on S11-P01 (data and pre-registration only need the SEC store and the AV calendar; wiring is S11-P03's); marked local (Keychain key)."
       }
     ],
     "last_weekly": "2026-W42"

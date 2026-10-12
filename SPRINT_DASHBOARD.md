@@ -12,7 +12,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 57 of 90 planned packages
-- **Activity** (finished steps in team.log): Nova 27 · Atlas 18 · Sage 3 · Quinn 5 · Rowan 14 · Kai 34 · Vera 14 · Juno 20 · Piper 5 · Finch 1 · Orion 1 · Iris 1 · Ari 2 · Ellis 1 · Remy 1
+- **Activity** (finished steps in team.log): Nova 27 · Atlas 19 · Sage 3 · Quinn 5 · Rowan 14 · Kai 34 · Vera 14 · Juno 20 · Piper 5 · Finch 1 · Orion 1 · Iris 1 · Ari 2 · Ellis 1 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -21,7 +21,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | Member | Role | Latest activity |
 |---|---|---|
 | 🧭 Nova | Scrum master | 2026-10-12 · S11-P08: Definition of Done checked: review note with evidence labels and a reproducible method; findings routed (S11-P05, S12-P03, S11-P03); Juno checks next (cloud). |
-| 📅 Atlas | Project manager | 2026-10-12 · S12-P05: Added 3 tasks from Finch's scout: net-of-fees halts, unknown P&L blocks entries, exchange-session day with no in-day recovery. |
+| 📅 Atlas | Project manager | 2026-10-12 · S11-P05: Dropped S11-P05's dependency on S11-P01 (data and pre-registration only need the SEC store and the AV calendar; wiring is S11-P03's); marked local (Keychain key). |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S05-P08: Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample). |
 | 📐 Rowan | Architect | 2026-10-12 · S06-P07: Closed S06-P01 review findings 5, 7-11 (name/run_id/engine vs content, clock errors refused, company name in ISIN-less keys, strict score types, BAD_LEVEL, placeholder run_id, BOM, duplicate keys, TIE, copy-on-write active_runs, ISIN prefixes, conflicts in provider.rejected); 54 tests; 16/16 real runs still pass; to REVIEW. |
