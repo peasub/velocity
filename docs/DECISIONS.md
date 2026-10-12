@@ -200,3 +200,21 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
 - **Evidence:** 23 of 23 US names loaded on 2026-10-12, about 345,000 facts (`docs/research/SEC_COVERAGE_2026-10-12.md`). Tests run on recorded responses.
 - **Rollback:** one module; the raw JSON can be fetched again at any time.
 
+
+## ADR-012 · The order path's seams: Executor layering, risk-issued approvals, split broker (S04-P08) · PROPOSED
+
+- **Context:** Juno's S04-P01 and S04-P03 reviews found that risk could be skipped by construction, that LIVE-READ-ONLY relied only on IBKR's switch, that `Broker` and the engine's `Executor` were two unrelated names, and that `place()` had no answer for "sent but not acknowledged" (V1's double-fill class).
+- **Decision** (detail in `docs/ARCHITECTURE.md` §§1, 2.1, 2.2, 3.1, 4.2):
+  1. **Layering:** `Executor` is the engine's one seam. `SimExecutor` (built) is execution plus a simulated broker; `LiveExecutor` (`velocity.execution`) runs over `BrokerReader` and, where the mode allows, `BrokerWriter`.
+  2. **Split broker:** reads and writes are separate objects. In LIVE_READ_ONLY (and DEV, BACKTEST) no writer object is constructed, so read-only does not depend on IBKR's switch alone.
+  3. **Risk-issued approvals:** `Executor.submit` accepts only `Approved | Shrunk`, built only inside `velocity.risk` and recorded in the ledger first. Execution re-checks the approval against the ledger before writing an intent. The engine loop is the only coordinator and has a risk step in every mode (an explicit approve-all stub until S12).
+  4. **Send-time checks** before every `place()`: account and mode (RK-5), a fresh `risk.confirm` (halt state, exposure, cash, the D18 cap), the conId contract check (US venue, USD, STK), then the fsynced intent.
+  5. **`place()` contract:** returns `Acknowledged | Rejected | Unknown`, never raises for transport errors, is never retried, and refuses an `intent_id` it already sent. `orderRef` = `intent_id`, unique by Velocity's own rule.
+  6. **History:** the API reads are today-only and say so (`OutsideApiWindow`); earlier days come from IBKR Flex.
+- **Alternatives:**
+  - one `Broker` with a `read_only` flag: rejected, a flag is one setting away from sending;
+  - risk called by the Orchestrator: rejected, nothing would stop a caller passing an unchecked order;
+  - `place()` raising on timeout: rejected, a generic retry wrapper turns it into a duplicate order (research 10 §2.6, [NT-IB]).
+- **Evidence:** S04-P01 findings 1-6, S04-P03 findings 1-5, 7-8 (`docs/reviews/`); research 10 §2.6 (today-only executions, no `orderRef` uniqueness); V1 lessons on replay-live drift and double fills (`01_…` §§5-7).
+- **Consequences:** S11 changes `runner.run()` (risk step, `Strategy` → `Orchestrator.decide`, `OrderRequest` inside `Proposal`) and migrates the study strategies; S12 builds `velocity.risk` with the approval type and an AST test that no other module constructs it; S13 builds the reader, writer and Flex history; every failure row of §5 becomes a fake-broker test (S04-P09).
+- **Rollback:** the seams are Protocols. Merging reader and writer back, or replacing the approval check, changes wiring and one module each, not callers; no data format depends on them beyond the `approval_id` field in `order_intent`.
