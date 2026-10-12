@@ -25,8 +25,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PLAN = ("planning/backlog.json", "SESSION_HANDOFF.md")
-BOOKKEEPING = set(PLAN) | {"PROJECT_STATE.json", "SPRINT_DASHBOARD.md"}
+BOOKKEEPING = set(PLAN) | {"PROJECT_STATE.json", "SPRINT_DASHBOARD.md", "planning/BOARD_REPORT.md"}
 OUT_OF_SYNC = 3  # trello_sync.py --verify: the board does not match the plan yet
+NO_CREDENTIALS = 2  # no Trello credentials here (a cloud run): the GitHub Action syncs the board, nothing to verify
 
 
 def git(*args: str) -> str:
@@ -85,7 +86,7 @@ def check_board(record_path: Path, record: dict) -> None:
         record_path.write_text(json.dumps(record))
     except OSError:
         pass
-    if code != 0:
+    if code not in (0, NO_CREDENTIALS):
         block("The Trello check after the push did not pass: " + text + " Fix it before finishing: "
               "see the latest run with gh run list --workflow trello-sync.yml -L 3; if it failed, re-run it "
               "with gh run rerun <id> or run .venv/bin/python scripts/trello_sync.py --apply; then confirm with "

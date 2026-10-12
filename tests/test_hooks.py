@@ -15,6 +15,8 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 # Stands in for scripts/trello_sync.py so that no test talks to Trello.
 STUB = """import os, sys
+if "--report" in sys.argv and os.environ.get("FAKE_REPORT_FAIL"):
+    sys.exit(1)
 if "--verify" in sys.argv:
     print(os.environ.get("FAKE_VERIFY_TEXT", "Trello connection OK: the board matches the plan."))
     sys.exit(int(os.environ.get("FAKE_VERIFY_CODE", "0")))
@@ -167,3 +169,12 @@ def test_stop_wants_the_plan_in_the_same_or_a_later_commit_than_the_work(repo: P
     commit_at(repo, "more work, plan untouched", now + 60)
     reply = json.loads(hook(repo, "stop_check.py", {"session_id": "t6"}))
     assert reply["decision"] == "block" and "board-keeper" in reply["reason"]
+
+
+def test_cloud_run_without_trello_credentials_reads_the_report_file_and_is_not_blocked(repo: Path) -> None:
+    (repo / "planning" / "BOARD_REPORT.md").write_text("# Trello board report\n- a comment from the operator\n")
+    out = hook(repo, "session_start.py", {"session_id": "c1"}, FAKE_VERIFY_CODE="2", FAKE_REPORT_FAIL="1")
+    assert "Skipped: no Trello credentials" in out and "a comment from the operator" in out and "ACTION:" not in out
+    touch_plan(repo)
+    commit(repo, "plan")
+    assert hook(repo, "stop_check.py", {"session_id": "c1"}, FAKE_VERIFY_CODE="2") == ""

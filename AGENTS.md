@@ -102,6 +102,9 @@
   - **After each new commit is pushed**, the same hook waits for the sync and runs `--verify`.
     - If the board does not match the plan, the session fixes it before finishing: re-run the `trello-sync` Action, or run `--apply` locally.
     - The operator asked for this on 2026-10-11: "put the trello to check the connection and make sure update is done at each conversation".
+- **Cloud runs** (the scheduled routine) have no Trello credentials.
+  - The session start reads `planning/BOARD_REPORT.md`, which `.github/workflows/board-report.yml` refreshes every hour.
+  - Run `git pull --rebase` before pushing, because that job also commits.
 - **End every session** by updating the backlog. The `velocity-board-keeper` agent does this:
   - update statuses, ticks and notes;
   - add a plain-English `session_notes` entry for the operator, shown on the board's "Notes from Claude" card and on the dashboard;

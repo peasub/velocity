@@ -1,0 +1,49 @@
+name: board-report
+
+# Copies the Trello board report into planning/BOARD_REPORT.md every hour, so that sessions
+# without Trello credentials (the scheduled cloud agent) can read the operator's comments and ideas.
+# It commits only when the report changed. Credentials stay in the repo secrets.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: board-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Write the board report
+        env:
+          TRELLO_KEY: ${{ secrets.TRELLO_KEY }}
+          TRELLO_TOKEN: ${{ secrets.TRELLO_TOKEN }}
+        run: |
+          if [ -z "$TRELLO_KEY" ] || [ -z "$TRELLO_TOKEN" ]; then
+            echo "::notice title=Board report skipped::TRELLO_KEY and TRELLO_TOKEN secrets are missing."
+            exit 0
+          fi
+          {
+            echo "<!-- Written by .github/workflows/board-report.yml from the live board. Do not edit. -->"
+            python scripts/trello_sync.py --report
+          } > planning/BOARD_REPORT.md
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- planning/BOARD_REPORT.md && [ -z "$(git status --porcelain planning/BOARD_REPORT.md)" ]; then
+            echo "no change"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add planning/BOARD_REPORT.md
+          git commit -m "docs: refresh the board report (planning/BOARD_REPORT.md)"
+          git pull --rebase --quiet origin main
+          git push --quiet origin HEAD:main

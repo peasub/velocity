@@ -35,14 +35,18 @@ def section(text: str, heading: str) -> str:
     return "\n".join(lines).strip()
 
 
-def trello_check() -> tuple[bool, str]:
+NO_CREDENTIALS = 2  # trello_sync.py --verify: no Trello credentials on this machine (a cloud run)
+BOARD_REPORT = ROOT / "planning" / "BOARD_REPORT.md"  # written hourly by .github/workflows/board-report.yml
+
+
+def trello_check() -> tuple[int, str]:
     """Read-only: does the saved token reach the board, and does the board match the plan?"""
     try:
         out = subprocess.run([sys.executable, str(ROOT / "scripts" / "trello_sync.py"), "--verify"],
                              capture_output=True, text=True, timeout=40)
     except (OSError, subprocess.SubprocessError):
-        return False, "Trello check FAILED: it did not finish within 40 seconds."
-    return out.returncode == 0, out.stdout.strip() or out.stderr.strip()[:300] or f"exit code {out.returncode}"
+        return 1, "Trello check FAILED: it did not finish within 40 seconds."
+    return out.returncode, out.stdout.strip() or out.stderr.strip()[:300] or f"exit code {out.returncode}"
 
 
 def main() -> None:
@@ -80,16 +84,22 @@ def main() -> None:
                 print(f"- {note['date']}: {note['text']}")
     except (OSError, ValueError, KeyError):
         print("\nplanning/backlog.json could not be read.")
-    ok, status = trello_check()
+    code, status = trello_check()
+    if code == NO_CREDENTIALS:
+        status = ("Skipped: no Trello credentials on this machine (cloud run). The board report below comes from "
+                  "planning/BOARD_REPORT.md, refreshed hourly by GitHub; every push still syncs the board.")
     print("\n## Trello connection (checked now)\n" + status)
-    if not ok:
+    if code not in (0, NO_CREDENTIALS):
         print("ACTION: the Trello check did not pass. Say so in your first reply and fix it before other work "
               "(AGENTS.md, 'Planning and the Trello board'). If the only differences are cards the operator "
               "moved (see the report below), ask them first: the next sync moves those cards back.")
     try:
         report = subprocess.run([sys.executable, str(ROOT / "scripts" / "trello_sync.py"), "--report"],
                                 capture_output=True, text=True, timeout=30)
-        print("\n" + (report.stdout.strip() or "Board report failed: " + report.stderr.strip()[:300]))
+        if report.returncode != 0 and BOARD_REPORT.exists():
+            print("\n(Board report from planning/BOARD_REPORT.md)\n" + BOARD_REPORT.read_text(encoding="utf-8").strip())
+        else:
+            print("\n" + (report.stdout.strip() or "Board report failed: " + report.stderr.strip()[:300]))
     except subprocess.TimeoutExpired:
         print("\nBoard report timed out; run scripts/trello_sync.py --report later.")
     print("\nFIRST: give the operator a short brief from these notes: the Trello check, what is waiting on "
