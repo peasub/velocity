@@ -2110,16 +2110,31 @@
         {
           "id": "S09-P06",
           "title": "Feature versioning and leakage tests",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Vera (tester)",
           "estimate": "1 session",
           "goal": "Every feature has a version and a test proving it uses only data known at the time (V1 lesson 2).",
           "tasks": [
-            "Feature registry: name, version, inputs, known-at rule",
-            "A generic leakage test run on every registered feature (perturb the future, nothing changes)"
+            {
+              "t": "Feature registry: name, version, inputs, known-at rule",
+              "done": true
+            },
+            {
+              "t": "A generic leakage test run on every registered feature (perturb the future, nothing changes)",
+              "done": true
+            }
           ],
           "acceptance": [
             "The leakage test runs in CI for every feature"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "vera",
+              "needs_reply": false,
+              "text": "Feature registry (velocity/features/registry.py) plus one leakage test run on every feature group in CI: change the future and nothing may move; at the open, today's bar must not be used. Trend and volatility pass."
+            }
           ]
         }
       ]
@@ -3487,6 +3502,12 @@
         "by": "kai",
         "item": "S09-P01",
         "did": "Built the trend features; a test proves they match the study definitions."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "vera",
+        "item": "S09-P06",
+        "did": "Built the feature registry and the generic leakage test; every registered feature is now tested for look-ahead in CI."
       }
     ]
   }

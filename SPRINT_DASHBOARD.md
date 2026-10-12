@@ -27,7 +27,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📊 Quinn | Quant | 2026-10-12 · S08-P02: Pre-registered VH-01 to VH-04 (trend, exits, entry level, market filter) with pass and kill bars, before any data. |
 | 📐 Rowan | Architect | 2026-10-12 · S07-P05: Designed the shared daily loop and the parity tests (docs/PARITY.md). |
 | 🔧 Kai | Senior developer | 2026-10-12 · S09-P01: Built the trend features; a test proves they match the study definitions. |
-| 🧪 Vera | Tester | 2026-10-12 · S07-P05: Parity test: the runner and an independent loop give the same fills and cash to the cent. |
+| 🧪 Vera | Tester | 2026-10-12 · S09-P06: Built the feature registry and the generic leakage test; every registered feature is now tested for look-ahead in CI. |
 | ✅ Juno | Reviewer | no activity yet |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P01: Recorded your OK on the free-data caveat; card moved to Done. |
 | 📦 Finch | Code curator | no activity yet |
@@ -65,7 +65,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 0/6 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 1/8 done |
-| S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 2/6 done |
+| S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 3/6 done |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | NOT STARTED | epic |
