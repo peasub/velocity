@@ -17,3 +17,7 @@
 - **Caveats on every result:**
   - survivorship: current listings only (S05-P08);
   - price returns only: no dividends.
+
+## Changes
+
+- **2026-10-12, before any outcome was computed (clarification):** a signal counts only when the stock has at least 252 sessions of history at the signal close. Then every trend and momentum feature in VH-01 to VH-04 is defined, and treatment and control use the same signals.

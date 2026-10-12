@@ -32,8 +32,8 @@ def load_panel(db: Path | str, start: dt.date, end: dt.date, vintage: dt.datetim
     if security_ids:
         params.append(security_ids)
     df = con.execute(f"""
-        SELECT security_id, session, CAST(open AS DOUBLE) open, CAST(high AS DOUBLE) high, CAST(low AS DOUBLE) low,
-               CAST(close AS DOUBLE) close, CAST(volume AS DOUBLE) volume
+        SELECT security_id, session, CAST(open AS DOUBLE) AS "open", CAST(high AS DOUBLE) AS "high",
+               CAST(low AS DOUBLE) AS "low", CAST(close AS DOUBLE) AS "close", CAST(volume AS DOUBLE) AS "volume"
         FROM daily_bar
         WHERE session BETWEEN ? AND ? AND known_at <= ? {where}
         QUALIFY row_number() OVER (PARTITION BY security_id, session ORDER BY known_at DESC) = 1
