@@ -54,7 +54,7 @@
 
 - LIVE_READ_ONLY therefore has **two independent guards**: IBKR's Read-Only API switch, and the absence of any object with `place` or `cancel` in Velocity. Turning the Gateway switch off for S16 cannot make a read-only run send.
 - Every approval carries the mode it was issued in, and execution refuses an approval from another mode (§2.2). A read-only run's approvals can never be sent after a switch to LIVE. Read-only records check the plumbing. They are not a shadow stage and not edge evidence (D12).
-- LIVE is reached only through the steps of SC-9: paper (S17, Gate I), live read-only, the small-dollar test under the D18 cap (S16), and beyond it only Gate J plus the operator's written approval.
+- LIVE is reached only through the steps of SC-9: paper (S17, Gate I), live read-only, the small-dollar test under the D18 cap (S16), and beyond it only Gate J plus the operator's written approval. What authorizes the first test order is ADR-012.
 
 ### 2.2 Who calls whom: risk cannot be skipped (OR-7, RK-1; ADR-016)
 
