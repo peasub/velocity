@@ -45,7 +45,7 @@
         {
           "id": "S00-P02",
           "title": "V1 repository discovery",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "AI dev",
           "estimate": "0.5 session",
           "goal": "Map the old bot's code and history as evidence (already researched).",
@@ -58,7 +58,10 @@
               "t": "Map git history and versions (research 13)",
               "done": true
             },
-            "Summarise in PROJECT_MAP.md with links to the research pack"
+            {
+              "t": "Summarise in PROJECT_MAP.md with links to the research pack",
+              "done": true
+            }
           ],
           "acceptance": [
             "PROJECT_MAP.md V1 section links to the research pack"
@@ -67,7 +70,7 @@
         {
           "id": "S00-P03",
           "title": "Obsidian vault discovery",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "AI dev",
           "estimate": "0.5 session",
           "goal": "Map the old bot's knowledge vault (371 pages) as evidence.",
@@ -76,7 +79,10 @@
               "t": "Read key doctrine, studies, versions and agent pages (research 01, 07, 08)",
               "done": true
             },
-            "Record vault location, structure and key pages in PROJECT_MAP.md"
+            {
+              "t": "Record vault location, structure and key pages in PROJECT_MAP.md",
+              "done": true
+            }
           ],
           "acceptance": [
             "PROJECT_MAP.md vault section"
@@ -137,7 +143,7 @@
         {
           "id": "S00-P06",
           "title": "Data, log and model artifact discovery",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "AI dev",
           "estimate": "0.5 session",
           "goal": "Know what data exists and what is reusable for equities (very little).",
@@ -146,8 +152,14 @@
               "t": "Review V1 trade ledgers, ML archive, reports (research 04, 07)",
               "done": true
             },
-            "Inventory SI2601 data sources and sizes",
-            "Record reusable vs crypto-only data in PROJECT_MAP.md"
+            {
+              "t": "Inventory SI2601 data sources and sizes",
+              "done": true
+            },
+            {
+              "t": "Record reusable vs crypto-only data in PROJECT_MAP.md",
+              "done": true
+            }
           ],
           "acceptance": [
             "Artifact section in PROJECT_MAP.md"

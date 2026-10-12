@@ -10,16 +10,16 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 - **2026-10-12:** S04: architecture and decisions drafted (docs/ARCHITECTURE.md, docs/DECISIONS.md). No action needed from you.
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 4/9 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 7/9 done
 
 | Package | Status | Owner |
 |---|---|---|
 | S00-P01 Velocity host machine inventory (read-only) | NOT STARTED | AI dev |
-| S00-P02 V1 repository discovery | IN PROGRESS | AI dev |
-| S00-P03 Obsidian vault discovery | IN PROGRESS | AI dev |
+| S00-P02 V1 repository discovery | DONE | AI dev |
+| S00-P03 Obsidian vault discovery | DONE | AI dev |
 | S00-P04 SI2601 / Google Drive access discovery | DONE | AI dev |
 | S00-P05 Runtime and service discovery | NOT STARTED | AI dev |
-| S00-P06 Data, log and model artifact discovery | IN PROGRESS | AI dev |
+| S00-P06 Data, log and model artifact discovery | DONE | AI dev |
 | S00-P07 Initialize the Velocity repo | DONE | AI dev |
 | S00-P08 Initialize Scrum files and the Trello board | DONE | AI dev + Operator |
 | S00-P09 Connect the IBKR account (read-only API) | DONE | Operator + AI dev |
@@ -33,7 +33,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 4/9 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 7/9 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | IN PROGRESS | 1/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |

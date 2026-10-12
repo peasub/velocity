@@ -5,11 +5,26 @@ Where Velocity's inputs, tools and history live. Each section is filled by its S
 ## Host machine (S00-P01)
 To do: inventory the iMac read-only.
 
-## V1 repository (S00-P02)
-To do. Until then, see the research pack: `docs/research/V1_RESEARCH_2026-10-04/00_README.md`.
+## V1 repository (S00-P02, 2026-10-12, read-only)
 
-## Obsidian vault (S00-P03)
-To do.
+- **Where:**
+  - the repo `~/Documents/kucoin_bot_project`: 4.7 GB, 650 commits, last `ed25d9b4` on 2026-10-10, 455 Python files;
+  - `~/kucoin-runtime-mirror` (2.8 GB): a copy of the iMac runtime (`imac/`, `manual-audits/`).
+- **What it is:** the KuCoin ETH-USDT crypto bot. It is live, owned by another workstream, and **never edited, run or deployed** from Velocity (D15).
+- **Where it is described:**
+  - the core trading path: research `05_…`;
+  - sidecars and tools: `06_…`;
+  - versions and incidents: `13_…`;
+  - performance: `04_…`;
+  - lessons: `01_…`.
+  All are under `docs/research/V1_RESEARCH_2026-10-04/`.
+- **Reuse:** only through `resources/` (286 tests, with provenance recorded).
+
+## Obsidian vault (S00-P03, 2026-10-12, read-only)
+
+- **Where:** `~/Documents/Obsidian/VELOCITY BOT/`. It has 385 pages (16 MB).
+- **Top folders:** `Archive`, `ML`, `Memory`, `Orch Files`, `PM`, `Research`, `Sidecars`, `_archive`, `_sources`, `fable_data`. The entry pages are `index.md` and `Welcome.md`.
+- **Already read:** its doctrine, studies, versions and agent pages are summarised in research `01_…`, `07_…` and `08_…`. Velocity treats it as V1 evidence and never edits it.
 
 ## SI2601 and Google Drive sources (S00-P04, 2026-10-11)
 
@@ -28,5 +43,18 @@ All of these are owned by the operator's Google account and read through the cla
 ## Runtime and services (S00-P05)
 To do.
 
-## Data, logs and models (S00-P06)
-To do.
+## Data, logs and models (S00-P06, 2026-10-12)
+
+- **V1 (crypto only, reference only):**
+  - the trade ledgers, ML archive and reports are summarised in research `04_…` and `07_…`;
+  - in the repo: `research/` 184 KB, `fable_data/` 1.9 MB, `run_logs/` 12 KB; `LIVE_EVIDENCE/` is empty.
+  - **Not reusable as data:** it is ETH-USDT 15-minute crypto.
+  - **Reusable as lessons and tested code:** `docs/research`, `resources/`.
+- **SI2601 sources (Drive; listed above):**
+  - the workbook: 188 KB, 20 tabs, a 475-row ledger;
+  - 40 report PDFs indexed in Report Access;
+  - 16 BOT DATA JSON files plus the contract, schema and template.
+  - **Reusable:** all of it, as research input (RI-1 to RI-6).
+- **Velocity's own data:**
+  - none yet; S05 builds the daily-bar store (ADR-001);
+  - runtime logs, the ledger and state stay on the iMac and never go to git.
