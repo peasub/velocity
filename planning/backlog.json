@@ -1626,19 +1626,34 @@
         {
           "id": "S07-P03",
           "title": "Realistic costs",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "IBKR per-share commission with minimums, spread, slippage, FX (research 10).",
           "tasks": [
-            "Cost model per share and per order",
-            "Tests against IBKR's published schedule"
+            {
+              "t": "Cost model per share and per order",
+              "done": true
+            },
+            {
+              "t": "Tests against IBKR's published schedule",
+              "done": true
+            }
           ],
           "acceptance": [
             "Cost tests pass"
           ],
           "depends": [
             "S07-P06"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built velocity/engine/costs.py from IBKR's Fixed price list (read today): USD 0.005 a share, USD 1 minimum, 1% maximum, plus SEC, FINRA and CAT fees on sales, and a slippage setting (0.10% a side to start; S08 tests a range). No currency fees: the bot never converts (D7). Matches IBKR's own examples."
+            }
           ]
         },
         {
@@ -3085,6 +3100,18 @@
         "by": "vera",
         "item": "S07-P02",
         "did": "13 known-answer fill tests worked out by hand, including gaps through stops and stop-before-target."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S07-P03",
+        "did": "Built the IBKR Fixed cost model (commission, regulatory fees, slippage knob)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "vera",
+        "item": "S07-P03",
+        "did": "8 cost tests, including IBKR's three published examples (USD 1.00, 5.00, 2.50)."
       }
     ]
   }
