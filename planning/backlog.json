@@ -993,7 +993,7 @@
         {
           "id": "S04-P04",
           "title": "Order and position state machine, reconciliation design",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Juno (reviewer)",
           "estimate": "1 session",
           "goal": "Make double fills, leftovers and unknown orders impossible by design (V1's incidents).",
@@ -1012,7 +1012,16 @@
             }
           ],
           "acceptance": [
-            "State machine documented with failure cases"
+            "State machine documented with failure cases (docs/ARCHITECTURE.md §5); reviewed in docs/reviews/S04-P04_REVIEW_2026-10-12.md"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed: pass with fixes. Documented, but double fills are not yet impossible: a crash just after sending, two sell orders on one position, and halts that cancel the stop. 4 must-fix items go to S04-P09 before S13 writes order code."
+            }
           ]
         },
         {
@@ -1133,6 +1142,52 @@
           ],
           "acceptance": [
             "Findings 1-6 of the S04-P01 review and 1-5, 7-8 of the S04-P03 review closed, checked by Juno"
+          ]
+        },
+        {
+          "id": "S04-P09",
+          "title": "Order-safety fixes from Juno's S04-P04 review",
+          "status": "NOT STARTED",
+          "owner": "Rowan (architect)",
+          "estimate": "1 session",
+          "goal": "Make double fills, leftovers and unknown orders impossible by design before S13 writes order code (docs/reviews/S04-P04_REVIEW_2026-10-12.md).",
+          "tasks": [
+            {
+              "t": "F1: SUBMISSION_PENDING saved before the send; unacknowledged intent at restart = UNKNOWN; never re-send under the same id; new intent only after proven absent (orderRef, orderId, Flex)",
+              "done": false
+            },
+            {
+              "t": "F2: halts, mismatches and disconnects block/cancel entry orders only; placing or raising a stop is always allowed; reconciliation expects split-adjusted share counts (updates the P01-6 table in S04-P08)",
+              "done": false
+            },
+            {
+              "t": "F3: working sell quantity never exceeds shares held; stop size = shares held; one seller per position (OCA or modify the stop); cancel leftover sells when flat",
+              "done": false
+            },
+            {
+              "t": "F4: reconciliation classes KNOWN, KNOWN_QTY_DIFF, ORPHAN_POSITION, FOREIGN_ORDER, DUPLICATE, MISSING_AT_BROKER; operator's own shares rule (see note)",
+              "done": false
+            },
+            {
+              "t": "F5-F10: full transition tables (partial entry, TRIM, cancelled exit, splits, unprotected position, stop modify; CANCEL_PENDING/ERROR from P01-10); fixed client ID per mode, orderId/clientId/leg in intent; single-instance lock and id allocator reads ledger first; valid_session expiry; no sends during Gateway 1100/1101 plus settle period; define CLEAN and the operator's confirmation record",
+              "done": false
+            },
+            {
+              "t": "F11-F12: key fills on the execution id base; align state names with master prompt §27 and order types with the engine (MOO, TRAIL)",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Findings 1-4 of docs/reviews/S04-P04_REVIEW_2026-10-12.md closed in docs/ARCHITECTURE.md §5 and docs/DATA_CONTRACTS.md §4-5, the rest closed or deferred with a reason, checked by Juno; finding 13 (each failure row a fake-broker test) carried into S13 acceptance"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": true,
+              "text": "Question: will Velocity have its own IBKR account? If not, the rule is: Velocity never trades a stock you also hold yourself in that account. Which do you want?"
+            }
           ]
         },
         {
@@ -3432,6 +3487,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Your BOT DATA reports are now archived by Velocity itself (16 runs, each with a fingerprint, never changed). All 16 pass the contract. The IBKR paper Gateway stopped answering, so the big stock download is paused: please check it is logged in (card S08-P08)."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Order design checked by Juno: written up well, but a crash or two sell orders could still double-sell. No order code exists yet, so nothing is at risk; Rowan fixes it in S04-P09. One question for you on that card."
     }
   ],
   "inbox_replies": [
@@ -3877,6 +3937,18 @@
         "by": "sage",
         "item": "S05-P07",
         "did": "Checked the coverage: Form 25 notices on live stocks are for bonds/preferreds; flagged for S05-P08."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "juno",
+        "item": "S04-P04",
+        "did": "Reviewed the order state machine: pass with fixes; reproduced two sellers on one position and a reused intent id; 4 must-fix findings routed to new S04-P09."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "nova",
+        "item": "S04-P04",
+        "did": "Closed the review; opened S04-P09 for Rowan with the account question for the operator."
       }
     ]
   }

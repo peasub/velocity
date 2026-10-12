@@ -1,17 +1,17 @@
 {
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
-  "current_sprint": "S04 - Architecture (P01-P03 reviewed; P04-P07 with Juno; fixes in S04-P08 and S05-P09); S08/S09 building",
+  "current_sprint": "S04 - Architecture (P01-P04 reviewed; P05-P07 with Juno; fixes in S04-P08, S04-P09 and S05-P09); S08/S09 building",
   "current_package": "S08 edge test: baselines done, VH-05 registered, S08-P08 broad universe loading (local); S07 engine done; Dream Team hourly",
   "next_package": "S06 SI2601 contract and archive (team); S13 IBKR items in local sessions",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
-  "last_completed_package": "VEL-S04-P03 - interfaces reviewed by Juno (pass with fixes)",
+  "last_completed_package": "VEL-S04-P04 - order state machine reviewed by Juno (pass with fixes; S04-P09 opened)",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
-  "tests_status": "PASS locally 2026-10-12 (Python 3.12): resources 286, tests 187",
+  "tests_status": "PASS 2026-10-12 cloud (Python 3.12): resources 291, tests 194",
   "known_blockers": [],
   "decisions_due_soon": [
-    "None now"
+    "S04-P09: own IBKR account for Velocity, or never trade a stock the operator also holds"
   ],
   "next_action": "Cloud agent: pick the next package per its prompt. Local sessions: short bullet brief; check routine runs with RemoteTrigger list_runs.",
   "planning_source": "planning/backlog.json",
