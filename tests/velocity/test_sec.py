@@ -1,0 +1,91 @@
+"""SEC EDGAR source and the point-in-time fundamentals store (S05-P07), on recorded responses."""
+
+from __future__ import annotations
+
+import datetime as dt
+import io
+import json
+import urllib.error
+from decimal import Decimal as D
+
+import pytest
+
+from velocity.data.fundamentals import FundamentalsStore
+from velocity.data.sources import sec
+
+UTC = dt.timezone.utc
+SUB = {"cik": "202058", "name": "L3HARRIS", "filings": {"recent": {
+    "accessionNumber": ["0001-26-000002", "0001-26-000001", "0001-25-000009", "0002-26-000003"],
+    "filingDate": ["2026-07-29", "2026-04-30", "2026-02-20", "2026-08-01"],
+    "acceptanceDateTime": ["2026-07-29T20:08:15.000Z", "2026-04-30T10:56:47.000Z", "", "2026-08-01T12:00:00.000Z"],
+    "form": ["8-K", "8-K", "10-K", "25-NSE"], "items": ["2.02,9.01", "2.02,9.01", "", ""]}, "files": []}}
+FACTS = {"facts": {"us-gaap": {"Revenues": {"units": {"USD": [
+    {"start": "2025-01-01", "end": "2025-12-31", "val": 21000000000, "accn": "0001-25-000009", "fy": 2025, "fp": "FY",
+     "form": "10-K", "filed": "2026-02-20"},
+    {"start": "2025-01-01", "end": "2025-12-31", "val": 21500000000, "accn": "0001-26-000001", "fy": 2025, "fp": "FY",
+     "form": "8-K", "filed": "2026-04-30"}]}}}}}
+TICKERS = {"fields": ["cik", "name", "ticker", "exchange"], "data": [[202058, "L3HARRIS TECHNOLOGIES", "LHX", "NYSE"]]}
+
+
+class Resp(io.BytesIO):
+    headers: dict = {}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def opener(responses: dict, seen: list):
+    def open_(req, timeout):
+        seen.append((req.full_url, req.get_header("User-agent")))
+        body = responses.get(req.full_url)
+        if isinstance(body, int):
+            raise urllib.error.HTTPError(req.full_url, body, "err", {}, None)
+        return Resp(json.dumps(body).encode())
+    return open_
+
+
+def client(responses: dict, seen: list) -> sec.SecClient:
+    return sec.SecClient("Velocity research test@example.org", opener=opener(responses, seen), sleep=lambda s: None)
+
+
+def test_every_request_names_the_contact_and_backs_off_on_429() -> None:
+    seen: list = []
+    calls = iter([429, TICKERS])
+    c = sec.SecClient("Velocity research test@example.org", sleep=lambda s: None,
+                      opener=lambda req, t: opener({req.full_url: next(calls)}, seen)(req, t))
+    assert sec.companies(c)["LHX"].cik == 202058
+    assert len(seen) == 2 and all(ua == "Velocity research test@example.org" for _, ua in seen)
+
+
+def test_the_contact_must_come_from_local_settings(tmp_path) -> None:
+    path = tmp_path / "settings.toml"
+    with pytest.raises(RuntimeError):
+        sec.user_agent(path)
+    path.write_text('[sec]\nuser_agent = "Velocity research someone@example.org"\n')
+    assert sec.user_agent(path).endswith("someone@example.org")
+
+
+def test_filings_events_and_facts_are_known_from_their_acceptance_time() -> None:
+    seen: list = []
+    c = client({sec.SUBMISSIONS_URL.format(name="CIK0000202058.json"): SUB,
+                sec.FACTS_URL.format(cik=202058): FACTS}, seen)
+    fs = sec.filings(c, 202058)
+    assert [f.accepted.hour if f.accepted else None for f in sec.earnings_releases(fs)] == [10, 20]
+    assert [f.form for f in sec.delistings(fs)] == ["25-NSE"]
+    index = {f.accession: f for f in fs}
+    facts = sec.facts(c, 202058, index)
+    assert facts[0].known_at == dt.datetime(2026, 2, 21, 5, 0, tzinfo=UTC)  # no acceptance time: next NY midnight
+    assert facts[1].known_at == dt.datetime(2026, 4, 30, 10, 56, 47, tzinfo=UTC)
+
+    store = FundamentalsStore()
+    assert store.add_facts(facts) == 2 and store.add_facts(facts) == 0  # append-only, never duplicated
+    store.add_events(202058, "EARNINGS", sec.earnings_releases(fs))
+    before = store.fact_history(202058, "Revenues", dt.datetime(2026, 3, 1, tzinfo=UTC))
+    after = store.fact_history(202058, "Revenues", dt.datetime(2026, 5, 1, tzinfo=UTC))
+    assert [r[2] for r in before] == [D("21000000000")]  # the restated value is not visible before it was filed
+    assert [r[2] for r in after] == [D("21500000000")]
+    assert store.fact_history(202058, "Revenues", dt.datetime(2026, 2, 20, 23, tzinfo=UTC)) == []
+    assert len(store.events(202058, "EARNINGS", dt.datetime(2026, 5, 1, tzinfo=UTC))) == 1
