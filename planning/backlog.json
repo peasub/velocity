@@ -1518,6 +1518,25 @@
       "detail": "package",
       "packages": [
         {
+          "id": "S07-P06",
+          "title": "Engine spike: NautilusTrader vs a home-built daily engine (time-boxed)",
+          "status": "NOT STARTED",
+          "owner": "Rowan (architect)",
+          "estimate": "1-2 sessions",
+          "where": "local",
+          "goal": "Decide ADR-006 on evidence before S07 is built: adopt NautilusTrader or build a small daily engine (S01-P05 §7; research 10).",
+          "tasks": [
+            "Same simple rule in both: one year of daily bars for a few SI2601 names from the local store",
+            "Next-open fills and IBKR Fixed per-share commissions in both",
+            "Compare trades, P&L, code size, speed, Decimal handling and the IBKR live path",
+            "Write the verdict into ADR-006"
+          ],
+          "acceptance": [
+            "Both runs reproduce the same trades, or the difference is explained",
+            "ADR-006 updated with the evidence and a decision"
+          ]
+        },
+        {
           "id": "S07-P01",
           "title": "Event timeline and clock (no look-ahead)",
           "status": "NOT STARTED",
@@ -1530,6 +1549,9 @@
           ],
           "acceptance": [
             "Look-ahead tests pass"
+          ],
+          "depends": [
+            "S07-P06"
           ]
         },
         {
@@ -1545,6 +1567,9 @@
           ],
           "acceptance": [
             "Fill tests pass"
+          ],
+          "depends": [
+            "S07-P06"
           ]
         },
         {
@@ -1560,6 +1585,9 @@
           ],
           "acceptance": [
             "Cost tests pass"
+          ],
+          "depends": [
+            "S07-P06"
           ]
         },
         {
@@ -1575,6 +1603,9 @@
           ],
           "acceptance": [
             "Accounting tests pass"
+          ],
+          "depends": [
+            "S07-P06"
           ]
         },
         {
@@ -1590,6 +1621,9 @@
           ],
           "acceptance": [
             "Parity design documented"
+          ],
+          "depends": [
+            "S07-P06"
           ]
         }
       ]
@@ -2953,6 +2987,12 @@
         "by": "vera",
         "item": "S06-P04",
         "did": "6 history tests, including that the committed table rebuilds from the committed manifest."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "atlas",
+        "item": "S07-P06",
+        "did": "Added the planned NautilusTrader trial as S07-P06; the rest of S07 waits for its verdict."
       }
     ]
   }
