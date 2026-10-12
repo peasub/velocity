@@ -509,7 +509,6 @@
           "status": "REVIEW",
           "owner": "Atlas (project manager)",
           "estimate": "1 session",
-          "where": "local",
           "goal": "The team works like the company the operator described on the 'Pouria Notes' card: a CEO, an Agent Resources (HR) lead who keeps every member active and trained, engineering, research, a financial analyst, a senior trader and a secretary, with scheduled meetings and training sessions.",
           "tasks": [
             {
@@ -567,6 +566,13 @@
               "by": "ari",
               "needs_reply": false,
               "text": "Done: 15 members in 7 departments. New: 👔 Orion (CEO), 📝 Iris (Secretary), 🤝 Ari (Agent Resources), 💹 Ellis (financial analyst), 🎯 Remy (senior trader). Every day I list anyone idle and give them a job; every week Orion runs a review, I run a training session and Iris keeps the minutes. Finch, Ellis and Remy got their first jobs. Juno checks next."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Juno reviews this in a cloud cycle, a separate session that didn't build it. Local cycles keep work that needs this Mac."
             }
           ]
         }
@@ -6100,6 +6106,12 @@
         "by": "kai",
         "item": "S08-P08",
         "did": "Load crash fixed: split-adjusted prices above DECIMAL(18,6) (one stock reached $62 trillion) are flagged OUT_OF_RANGE and left out (quality.storable); the store refuses them with a clear error; 2 tests. The watcher resumes with the fix."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "atlas",
+        "item": "S00-P12",
+        "did": "Moved S00-P12's review to the cloud (independent of the session that built it); local cycles take S06-P08 and S12-P08."
       }
     ],
     "last_weekly": "2026-W42"

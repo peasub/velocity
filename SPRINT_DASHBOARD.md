@@ -12,7 +12,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 57 of 90 planned packages
-- **Activity** (finished steps in team.log): Nova 24 · Atlas 15 · Sage 3 · Quinn 5 · Rowan 14 · Kai 34 · Vera 14 · Juno 20 · Piper 5 · Finch 0 · Orion 1 · Iris 1 · Ari 2 · Ellis 0 · Remy 0
+- **Activity** (finished steps in team.log): Nova 24 · Atlas 16 · Sage 3 · Quinn 5 · Rowan 14 · Kai 34 · Vera 14 · Juno 20 · Piper 5 · Finch 0 · Orion 1 · Iris 1 · Ari 2 · Ellis 0 · Remy 0
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -21,7 +21,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | Member | Role | Latest activity |
 |---|---|---|
 | 🧭 Nova | Scrum master | 2026-10-12 · S00-P12: Definition of Done checked: role files and roster agree (new roster test), team_queue idle and weekly with tests, team card by department, TEAM.md and AGENTS.md updated, routine prompt gets the activation check and weekly review; to REVIEW for Juno. |
-| 📅 Atlas | Project manager | 2026-10-12 · S00-P12: Planned first jobs from Ari's activation check: S06-P08 (Ellis, local), S11-P08 (Remy, cloud), S12-P08 (Finch, local). |
+| 📅 Atlas | Project manager | 2026-10-12 · S00-P12: Moved S00-P12's review to the cloud (independent of the session that built it); local cycles take S06-P08 and S12-P08. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S05-P08: Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample). |
 | 📐 Rowan | Architect | 2026-10-12 · S06-P07: Closed S06-P01 review findings 5, 7-11 (name/run_id/engine vs content, clock errors refused, company name in ISIN-less keys, strict score types, BAD_LEVEL, placeholder run_id, BOM, duplicate keys, TIE, copy-on-write active_runs, ISIN prefixes, conflicts in provider.rejected); 54 tests; 16/16 real runs still pass; to REVIEW. |
