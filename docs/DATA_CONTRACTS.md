@@ -81,10 +81,13 @@ In code today (`velocity/research/provider.py`, `Candidate`): run_id · framewor
 ## 3. Decision ledger (append-only JSON Lines)
 
 One line per record; each line carries `seq`, `prev_hash` and `hash` (SHA-256 of the line without `hash`), written atomically. Built in S11-P02: `velocity/ledger/log.py` (`AppendLog`).
-- Each record is appended with `O_APPEND` and fsynced before `append` returns.
-- Opening the log verifies the whole chain. A torn last line, a bad hash, a `seq` gap or a broken `prev_hash` raises `LedgerCorrupt` and halts new orders. The log is never truncated or repaired silently.
-- A reused `intent_id`, an approval used twice for one leg, or a repeated `exec_id` is refused before anything is written.
-- Floats and naive times are refused.
+- One writer per file: `open` holds an exclusive `flock` on a sibling `<name>.lock` until `close`; a second opener gets `LedgerRefused`.
+- Each record is appended with `O_APPEND` and fsynced before `append` returns; creating the file (or its folder) also fsyncs the parent folder. After a failed write or fsync the object refuses every later append until the file is reopened and verified.
+- Opening the log verifies the whole chain. A torn last line, a bad hash, a `seq` gap or a broken `prev_hash` raises `LedgerCorrupt` and halts new orders. The log is never truncated or repaired silently. Lines are split on `\n` only, so Unicode line separators inside text round-trip.
+- What the chain detects: edited, deleted-from-the-middle, inserted or reordered lines, and torn writes. What it does not detect yet: a truncated tail, an emptied file or a restore from an older copy (needs an anchor outside the file; review F4, follow-up). The hash is unkeyed, so it is not proof against a deliberate rewrite.
+- A reused `decision_id`, `intent_id` or `exec_id`, or an approval used twice for one leg, is refused before anything is written; these ids must be non-empty strings.
+- Floats, bool quantities, NaN/Infinity Decimals, naive or non-UTC times and unknown value types are refused.
+- `append` and `records` return deep copies, so readers cannot change ledger state.
 Today the engine's journal (`velocity/engine/runner.py`, `run`) is an in-memory list, one entry per order request (session, security_id, side, kind, quantity, limit, stop, reason), returned to the caller and not persisted.
 
 ### `decision` · `velocity.decision.v1`

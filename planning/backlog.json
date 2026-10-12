@@ -2957,7 +2957,7 @@
         {
           "id": "S11-P02",
           "title": "Decision ledger: append-only, hashed, fsynced (every NO TRADE too)",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "OR-6 and ADR-001: every decision, risk review and intent is a hashed, fsynced JSON line written before anything acts on it.",
@@ -2971,7 +2971,7 @@
               "done": true
             },
             {
-              "t": "Outcome records later fill each decision's return and its controls' (DE-3)",
+              "t": "Outcome records later fill each decision's return and its controls' (DE-3) (moved to S11-P07)",
               "done": false
             },
             {
@@ -2989,6 +2989,20 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Built the decision ledger (velocity/ledger/log.py): every decision, NO TRADE included, is saved to disk with a tamper-evident chain before anything acts on it. A crash mid-save or any edit stops new orders at the next start; an order id or approval can never be used twice. 9 tests. Outcome records (task 3) come with the Orchestrator. Juno checks next."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed (docs/reviews/S11-P02_REVIEW_2026-10-12.md): pass with fixes. Must-fix: two programs could write the same order id at once; some unusual characters made the file unreadable; a failed write left the ledger usable. Before any paper order: catch a cut-off or restored file."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed F1-F3, F5-F7 and the small F8 checks: one writer at a time, safe line splitting, a failed write stops the ledger, folder synced on create, copies handed out. 21 new tests; each guard has a test that fails without it. F4, F9, F10, the rest of F8 and the outcome records are S11-P07."
             }
           ]
         },
@@ -3071,6 +3085,48 @@
             "S11-P02",
             "S11-P03",
             "S11-P04"
+          ]
+        },
+        {
+          "id": "S11-P07",
+          "title": "Ledger follow-ups from Juno's S11-P02 review",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "goal": "Close F4, F8 (rest), F9 and F10 of docs/reviews/S11-P02_REVIEW_2026-10-12.md and the DE-3 outcome records, before any PAPER order.",
+          "tasks": [
+            {
+              "t": "F4: an anchor outside the file (latest seq and hash) so a cut-off, emptied or restored ledger refuses to open",
+              "done": false
+            },
+            {
+              "t": "F8: ISO times without an offset refused; order_intent needs a known approval and decision; a fill needs a known intent; one-time ids compared on plain values",
+              "done": false
+            },
+            {
+              "t": "F9: refuse account numbers in clear in any record",
+              "done": false
+            },
+            {
+              "t": "F10: ARCHITECTURE §4 ledger interface matches the code; which file holds which records; a repair runbook",
+              "done": false
+            },
+            {
+              "t": "Outcome records later fill each decision's return and its controls' (DE-3)",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "F4, F8-F10 closed with tests, checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "New package from Juno's S11-P02 review. Must be done before S13 sends any paper order."
+            }
           ]
         }
       ]
@@ -4351,6 +4407,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Juno checked the data leftovers and caught a crash in the study script plus two ways research could be matched to the wrong company; Kai fixed them. S05-P11 is done; three small items moved to S05-P12."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Juno stress-tested the decision ledger and found two programs could record the same order at once; Kai fixed that and five other gaps. S11-P02 is done; the rest (catching a restored old file, more checks) is S11-P07, needed before any paper order."
     }
   ],
   "inbox_replies": [
@@ -5083,6 +5144,18 @@
         "by": "kai",
         "item": "S05-P11",
         "did": "Fixed Juno's findings 1-4 with 4 tests (405 tests pass)."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "juno",
+        "item": "S11-P02",
+        "did": "Reviewed the ledger: pass with fixes; a two-process probe wrote the same intent id twice."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S11-P02",
+        "did": "Fixed F1-F3, F5-F7 and F8 one-liners; ledger tests 9 -> 30, mutation-checked."
       }
     ]
   }

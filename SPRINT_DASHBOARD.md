@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Juno stress-tested the decision ledger and found two programs could record the same order at once; Kai fixed that and five other gaps. S11-P02 is done; the rest (catching a restored old file, more checks) is S11-P07, needed before any paper order.
 - **2026-10-12:** Juno checked the data leftovers and caught a crash in the study script plus two ways research could be matched to the wrong company; Kai fixed them. S05-P11 is done; three small items moved to S05-P12.
 - **2026-10-12:** Juno found six gaps in the new settings loader (for example, the startup record could reveal your account number); Kai fixed all of them the same hour, with 134 tests. Juno checks the fixes next.
-- **2026-10-12:** Rowan wrote down how Velocity talks to IBKR (ADR-017): US stocks only, every stop rests at IBKR, a weekly phone login. It waits for your approval on the S13-P01 card. Also fixed the setup guide: Fixed commissions and a $300,000 paper balance, as you decided.
 
 ## Waiting on you
 
@@ -30,9 +30,9 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S08-P02: Recorded the VH_COMMON.md hash trail on VH-01 to VH-04; result headers now print the registration hashes. |
 | 📐 Rowan | Architect | 2026-10-12 · S13-P01: ADR-017 (broker path, PROPOSED) and docs/runbooks/IBKR_WEEKLY_LOGIN.md; evidence labelled from research 10 (live IBKR pages blocked by the network policy); found the missing stop-amend operation in ADR-016 |
-| 🔧 Kai | Senior developer | 2026-10-12 · S05-P11: Fixed Juno's findings 1-4 with 4 tests (405 tests pass). |
+| 🔧 Kai | Senior developer | 2026-10-12 · S11-P02: Fixed F1-F3, F5-F7 and F8 one-liners; ledger tests 9 -> 30, mutation-checked. |
 | 🧪 Vera | Tester | 2026-10-12 · S11-P02: 9 ledger tests: torn last line, edited line, reused intent, approval leg, repeated exec, missing §46 fields, floats, naive times. |
-| ✅ Juno | Reviewer | 2026-10-12 · S05-P11: Reviewed: pass with fixes; found the missing sha() crash, a wrong-company fallback and a shared-id collision. |
+| ✅ Juno | Reviewer | 2026-10-12 · S11-P02: Reviewed the ledger: pass with fixes; a two-process probe wrote the same intent id twice. |
 | 📋 Piper | Board keeper | 2026-10-12 · S08-P02: Recorded the VH_COMMON.md hash chain on S08-P02 to P05; reworded the S04-P02 backup tick; ADR-009 mapping task added to S13. |
 | 📦 Finch | Code curator | no activity yet |
 
@@ -72,7 +72,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 1/8 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
-| S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 0/6 done |
+| S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 1/7 done |
 | S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 0/7 done |
 | S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | NOT STARTED | epic |
 | S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | NOT STARTED | epic |
