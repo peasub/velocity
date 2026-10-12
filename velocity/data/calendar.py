@@ -24,6 +24,14 @@ class MarketCalendar:
         self.code = code
         self._cal = _calendar(code)
 
+    @property
+    def first_session(self) -> dt.date:
+        return self._cal.first_session.date()
+
+    @property
+    def last_session(self) -> dt.date:
+        return self._cal.last_session.date()
+
     def is_session(self, day: dt.date) -> bool:
         return bool(self._cal.is_session(day.isoformat()))
 

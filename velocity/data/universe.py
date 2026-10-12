@@ -50,21 +50,42 @@ _NOISE = frozenset({"INC", "CORP", "CORPORATION", "LTD", "LIMITED", "PLC", "CO",
                     "GROUP", "AG", "SA", "NV", "CL", "CLASS", "ADR", "OF"})
 
 
+def _tokens(name: str) -> list[str]:
+    return "".join(ch if ch.isalnum() else " " for ch in name.upper()).split()
+
+
 def _words(name: str) -> frozenset[str]:
     """Company-name words without legal suffixes or share-class letters ("VERTIV HOLDINGS CO-A" -> {VERTIV})."""
-    raw = "".join(ch if ch.isalnum() else " " for ch in name.upper()).split()
-    return frozenset(w for w in raw if w not in _NOISE and len(w) > 1)
+    return frozenset(w for w in _tokens(name) if w not in _NOISE and len(w) > 1)
 
 
-def _covers(small: frozenset[str], large: frozenset[str]) -> bool:
-    """Every word of ``small`` is in ``large``, or is a truncation (4+ letters) of one of its words: IBKR cuts long
-    names ("PACIFIC BIOSCIENCES OF CALIF", "HUNTINGTON INGALLS INDUSTRIE"; Juno's S05-P11 review, F7)."""
-    return all(w in large or (len(w) >= 4 and any(o.startswith(w) for o in large)) for w in small)
+IBKR_NAME_CUTOFF = 28  # IBKR cuts long names at 28 characters (PROVEN: Juno's S05-P12 review, 5,068 broad-universe names)
 
 
-def _same_name(a: str, b: str) -> bool:
-    wa, wb = _words(a), _words(b)
-    return bool(wa and wb) and (_covers(wa, wb) or _covers(wb, wa))
+def _cut_word(ibkr_name: str) -> str | None:
+    """The last word of an IBKR name cut at the cutoff ("PACIFIC BIOSCIENCES OF CALIF" -> CALIF), when it has 4+
+    letters and so may be a truncation; None for a name below the cutoff, which IBKR never cut."""
+    if len(ibkr_name.strip()) < IBKR_NAME_CUTOFF:
+        return None
+    tokens = _tokens(ibkr_name)
+    return tokens[-1] if tokens and len(tokens[-1]) >= 4 and tokens[-1] not in _NOISE else None
+
+
+def _same_name(name: str, ibkr_name: str) -> bool:
+    """Whether ``name`` (a report's, or another listing's) and ``ibkr_name`` name the same company (ADR-009, SC-2).
+
+    One name's words must all be in the other's. The only exception is IBKR's truncation: when ``ibkr_name`` is at
+    the 28-character cutoff, its LAST word may be a 4+ letter prefix of a word of ``name``, and every other IBKR word
+    must still be in ``name`` ("PACIFIC BIOSCIENCES OF CALIF", "HUNTINGTON INGALLS INDUSTRIE"). No other prefix
+    counts: "Intel Corporation" is not "AXIOM INTELLIGENCE-CL A" (Juno's S05-P12 review, finding 1). A wrong-company
+    match is worse than a miss."""
+    wa, wb = _words(name), _words(ibkr_name)
+    if not (wa and wb):
+        return False
+    if wa <= wb or wb <= wa:
+        return True
+    cut = _cut_word(ibkr_name)
+    return cut is not None and all(w in wa or (w == cut and any(o.startswith(w) for o in wa)) for w in wb)
 
 
 def resolve(symbol: str, listings: Iterable[Listing], isin: str | None = None, name: str | None = None) -> Resolution:
@@ -75,9 +96,10 @@ def resolve(symbol: str, listings: Iterable[Listing], isin: str | None = None, n
     if isin:
         exact = [x for x in found if x.isin == isin]
         if exact:  # the same company's other listings share its name (an ADR has its own ISIN)
-            same_company = tuple(x for x in found if x.isin == isin or any(_same_name(x.long_name, e.long_name) for e in exact))
+            same_company = tuple(x for x in found if x.isin == isin or any(  # both are IBKR names: either may be cut
+                _same_name(x.long_name, e.long_name) or _same_name(e.long_name, x.long_name) for e in exact))
     elif name:
-        same_company = tuple(x for x in found if _same_name(x.long_name, name)) or found
+        same_company = tuple(x for x in found if _same_name(name, x.long_name)) or found
     us = [x for x in same_company if x.is_us]
     if len(us) == 1:
         how = "by ISIN" if isin else ("by name" if name else "by ticker only: check the company")

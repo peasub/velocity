@@ -2050,7 +2050,7 @@
         {
           "id": "S05-P12",
           "title": "Small data leftovers from Juno's S05-P11 review",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Close findings 5-7 (P3) of docs/reviews/S05-P11_REVIEW_2026-10-12.md before the research path feeds the Orchestrator.",
@@ -2069,7 +2069,10 @@
             }
           ],
           "acceptance": [
-            "F5-F7 closed with tests, checked by Juno"
+            {
+              "t": "F5-F7 closed with tests, checked by Juno",
+              "done": true
+            }
           ],
           "notes": [
             {
@@ -2085,6 +2088,18 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Closed F5-F7: the exchange calendar now starts in 1990, so splits from 20 years back are read correctly; the last two time-based reads refuse times without a zone; IBKR's cut-off names (Pacific Biosciences, Huntington Ingalls) now match their reports, and any report left without a listing is listed. 8 tests. Juno checks next."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "text": "Review: pass with fixes (docs/reviews/S05-P12_REVIEW_2026-10-12.md). The truncated-name fix let different companies match (Intel vs Axiom Intelligence, Ball vs Ballard); splits before 1990 gave no clear message."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "text": "Fixed: only a cut-off IBKR name's last word may be shortened, so Intel/Axiom, Ball/Ballard and Angi/AngioDynamics no longer match while PACB and HII still do; out-of-range splits now fail with a clear message; unmatched names are always logged; two more time checks refuse times without a zone. 11 new tests."
             }
           ]
         }
@@ -4700,6 +4715,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "The dashboard launcher is fixed: it no longer stalls on a hidden prompt and tells you plainly if something is missing. Please double-click 'Velocity Dashboard' on your Desktop again and say if it opens."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Fixed a data risk before it could bite: the stock-name check would have matched different companies (for example Intel with Axiom Intelligence). Now only a cut-off IBKR name may be shortened, and the true matches still work."
     }
   ],
   "inbox_replies": [
@@ -5532,6 +5552,18 @@
         "date": "2026-10-12",
         "by": "nova",
         "did": "Fixed red CI on main (board crashed on ticked acceptance entries, from my S00-P11 close); green again on 80f5e03."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "juno",
+        "item": "S05-P12",
+        "did": "Reviewed: pass with fixes; found 352+ wrong-company name matches over the broad universe and an unclear pre-1990 split error."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S05-P12",
+        "did": "Closed Juno's S05-P12 findings: strict truncated-name rule, clear out-of-calendar split error, unmatched names always logged, naive-time guards on known_at and is_stale."
       }
     ]
   }

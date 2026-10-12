@@ -45,6 +45,7 @@ class CorporateAction:
         if self.kind not in ("SPLIT", "DIVIDEND"):
             raise ValueError("kind must be SPLIT or DIVIDEND")
         object.__setattr__(self, "value", to_decimal(self.value))
+        object.__setattr__(self, "known_at", as_utc(self.known_at, "known_at"))  # a naive time is refused (ADR-008)
         if self.value <= 0:
             raise ValueError("value must be positive")
 
@@ -55,7 +56,11 @@ def pull_side(known_at: dt.datetime, ex_date: dt.date) -> str:
     open, and "ambiguous" in between (the evening and night before), when a restatement may or may not be in."""
     from velocity.data.calendar import MarketCalendar  # exchange_calendars is pinned in requirements/data.txt
     cal = MarketCalendar("XNYS")
-    when = known_at.astimezone(dt.timezone.utc)
+    when = as_utc(known_at, "known_at")
+    first, last = cal.first_session, cal.last_session
+    if not first < ex_date <= last:  # the session before the ex-date must be on the calendar too (S05-P12 review, F2)
+        raise ValueError(f"split with ex-date {ex_date} is outside the XNYS calendar ({first} to {last}): its pull "
+                         "side cannot be read, so the series is refused")
     ex_open = cal.open_utc(ex_date) if cal.is_session(ex_date) else cal.open_utc(cal.next_session(ex_date))
     prev_close = cal.close_utc(cal.previous_session(ex_date))
     if when >= ex_open:

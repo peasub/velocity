@@ -413,7 +413,10 @@ def read_file(path: Path, known_at: dt.datetime | None = None) -> Report:
 
 
 def is_stale(report: Report, as_of: dt.datetime, max_age_days: int = STALE_DAYS) -> bool:
-    """True when the report is too old to support a new entry on ``as_of`` (stale research guard, S12)."""
+    """True when the report is too old to support a new entry on ``as_of`` (stale research guard, S12). A naive
+    ``as_of`` is refused (ADR-008; Juno's S05-P12 review, finding 4)."""
+    from velocity.data.bars import as_utc
+    as_of = as_utc(as_of, "as_of")
     return report.generated_at is None or as_of - report.generated_at > dt.timedelta(days=max_age_days)
 
 

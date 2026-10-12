@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Fixed a data risk before it could bite: the stock-name check would have matched different companies (for example Intel with Axiom Intelligence). Now only a cut-off IBKR name may be shortened, and the true matches still work.
 - **2026-10-12:** The dashboard launcher is fixed: it no longer stalls on a hidden prompt and tells you plainly if something is missing. Please double-click 'Velocity Dashboard' on your Desktop again and say if it opens.
 - **2026-10-12:** New: a one-minute project report on the Dream Team card and the dashboard (sprints done, packages done, each member's activity, what is blocked). The team now holds a short blocker meeting every day, and Atlas checks that the board shows the truth.
-- **2026-10-12:** Your Mac's session and the cloud team share one usage budget, and heavy work here used it up twice today. From now on this Mac does only the IBKR, Drive and data jobs, and the cloud team builds the rest, so less work gets lost.
 
 ## Waiting on you
 
@@ -19,8 +19,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 ## Project manager's report
 
-- **Done:** 4 of 21 sprints · 55 of 86 planned packages
-- **Activity** (finished steps in team.log): Nova 18 · Atlas 13 · Sage 3 · Quinn 5 · Rowan 10 · Kai 30 · Vera 13 · Juno 18 · Piper 4 · Finch 0
+- **Done:** 4 of 21 sprints · 56 of 86 planned packages
+- **Activity** (finished steps in team.log): Nova 18 · Atlas 13 · Sage 3 · Quinn 5 · Rowan 10 · Kai 31 · Vera 13 · Juno 19 · Piper 4 · Finch 0
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (3):** S04-P06 (asked 2026-10-12), S04-P07 (asked 2026-10-12), S08-P08 (asked 2026-10-12)
 
@@ -33,9 +33,9 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S05-P08: Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample). |
 | 📐 Rowan | Architect | 2026-10-12 · S13-P01: ADR-017 (broker path, PROPOSED) and docs/runbooks/IBKR_WEEKLY_LOGIN.md; evidence labelled from research 10 (live IBKR pages blocked by the network policy); found the missing stop-amend operation in ADR-016 |
-| 🔧 Kai | Senior developer | 2026-10-12 · S04-P07: Fixed the dashboard launcher (no email prompt, 127.0.0.1 only, no git pull, plain error messages) with 3 tests; Risk line reworded. |
+| 🔧 Kai | Senior developer | 2026-10-12 · S05-P12: Closed Juno's S05-P12 findings: strict truncated-name rule, clear out-of-calendar split error, unmatched names always logged, naive-time guards on known_at and is_stale. |
 | 🧪 Vera | Tester | 2026-10-12 · S11-P02: 9 ledger tests: torn last line, edited line, reused intent, approval leg, repeated exec, missing §46 fields, floats, naive times. |
-| ✅ Juno | Reviewer | 2026-10-12 · S04-P07: Follow-up review: earlier 7 points closed; 2 launcher must-fixes; also caught red CI from S00-P11's ticked acceptance list. |
+| ✅ Juno | Reviewer | 2026-10-12 · S05-P12: Reviewed: pass with fixes; found 352+ wrong-company name matches over the broad universe and an unclear pre-1990 split error. |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P06: Recorded 9 comments (keys hidden), saved two API keys to the Keychain, and stopped key-like text from reaching the board report. |
 | 📦 Finch | Code curator | no activity yet |
 
@@ -70,7 +70,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
 | S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 8/11 done |
-| S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 10/12 done |
+| S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 11/12 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 2/7 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 1/8 done |

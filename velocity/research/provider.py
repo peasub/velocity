@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import re
 from dataclasses import dataclass
 from decimal import Decimal
@@ -23,6 +24,8 @@ from typing import Callable, Iterable, Mapping, Protocol
 
 from velocity.data.bars import as_utc
 from velocity.research import botdata as bd
+
+log = logging.getLogger(__name__)
 
 ARRIVALS = "arrivals.json"
 REQUESTS = "requests.jsonl"
@@ -202,7 +205,10 @@ def securities_from_universe(rows: Iterable[Mapping[str, str]], reports: Iterabl
         name = (report.data.get("instrument") or {}).get("company_name") or ""
         if row and name and _same_name(name, row.get("ibkr_name", "")):
             out[_security_key(report)] = row["security_id"]
-        elif unmatched is not None:  # every name left without a listing is reported, never dropped silently
-            unmatched.append(f"{report.ticker}: report says {name!r}, universe says "
-                             f"{(row.get('ibkr_name') if row else 'no US listing')!r}")
+        else:  # every name left without a listing is logged (and listed if asked), never dropped silently
+            miss = (f"{report.ticker}: report says {name!r}, universe says "
+                    f"{(row.get('ibkr_name') if row else 'no US listing')!r}")
+            log.warning("research run %s has no US listing: %s", report.run_id, miss)
+            if unmatched is not None:
+                unmatched.append(miss)
     return out
