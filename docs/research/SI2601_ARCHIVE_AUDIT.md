@@ -1,6 +1,6 @@
 # SI2601 archive audit
 
-**Status:** started 2026-10-11 (S02-P01, S02-P03, S02-P04 and S02-P06 in part). S02-P05 merges the rest.
+**Status:** complete 2026-10-12 (S02-P01 to S02-P06). Sheets version history stays UNVERIFIED: the Drive connector cannot read it.
 
 **Sources** (read-only through the claude.ai Drive connector, 2026-10-11):
 - the workbook `SI2601 Weekly Industry Gem Report` (`19SYuYQwOWj8XDm5O4cviyxY_sSZuu5f5MVaDbDeNOV0`), exported as one file and read tab by tab;
@@ -171,3 +171,28 @@ Assessment:
 **Selection bias.** One-off S2601/S2602 reports are the operator's own picks ("what i find intresting"). Velocity labels them `operator-selected` and never treats their outcomes as a random sample. Only the weekly SI2601 runs are systematic. PROVEN, from the operator's words.
 
 **No real trades:** confirmed by the operator. "there is no real trade. this ionly research and analysis".
+
+## 5. PDF sample (S02-P02, 2026-10-12)
+
+The August S2601 and SF2601 PDFs are already inventoried in research `09_…` §8. This pass read the newest S2601 and the newest S2602 report.
+
+| Report | Headline | Scales inside the report | Price basis | Horizons | Levels |
+|---|---|---|---|---|---|
+| AIRO S2601 v1.4.2, 2026-10-07 | Gem 62.9/100, WATCH | Business Quality /100, Desk Edge /10, 3 pillars /100, 11 factors /10 | "OCT 7 CLOSE" | 14 days, 6 months, 24 months | text ("Monitor $5.72-$6.35", "close >$7.13 then >$7.55") |
+| SPWR S2602 Canonical, 2026-09-02 | Gem 35/100, AVOID | Business Quality /100, Desk Edge /10, Variant Edge /10 | "LIVE PRICE … ~10:30 PT" (intraday) | 14D, 6M, >6M | playbook table with levels and conditions |
+
+Findings (PROVEN from these files):
+- **PDF, JSON and Report Access agree after rounding.** AIRO's PDF headline is 62.9, the BOT DATA JSON has 62.85, and Report Access has 62.9. This settles BOT DATA question 3.
+- **Every report mixes /100 and /10 scales.** The operator's "out of 10" rule (§4.1) fixes this inside Velocity.
+- **The price basis differs between reports:** a close in one, an intraday "live" price in another. Velocity records the basis and time with every price.
+- **Template instructions left in a final PDF.** SPWR S2602 still contains lines such as "Insert one decision-useful vector chart, not decoration". This is a quality flag for Codex.
+- **Penny stocks appear.** SPWR was $0.25. Velocity's US list (S05-P02) needs a minimum-price and liquidity filter. PROPOSED.
+- **The third horizon is "24 MONTHS" in the AIRO PDF.** BOT DATA's third horizon is described as ">6 months"; the mapping is to be checked on ingest. UNVERIFIED.
+
+## 6. Naming (S02-P03): K1 settled
+
+- **"mini-S2601"** is defined in the Drive `AGENTS.md`: "Condensed Institutional Confirmation". It is the stock-level check on the 9 weekly picks, "not a full S2601 report", and it "cannot change the already-frozen SI2601 industry ranking". PROVEN.
+- **"PROVISIONAL"** is `run.analysis_status=PROVISIONAL`: a run whose evidence, sources or caps block certification, with "null certified Gem/verdict" (master manual §XIX). PROVEN.
+- **"FULL VALIDATION"** (Velocity's master prompt) is not a Drive term; the Drive's word is "certification". INFERRED mapping for Velocity:
+  - a certified full S2601 counts as full validation;
+  - mini-S2601, PROVISIONAL, PARTIAL and FAILED runs count as provisional evidence, never as a trade trigger.

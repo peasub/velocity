@@ -309,6 +309,11 @@
               "date": "2026-10-12",
               "from": "Claude",
               "text": "Confirmed: the paper Gateway is on port 4002, and the paper account holds USD 300,000 (settles Oct 14) next to CAD 572,236. The full read-only check passes. This card is done; the live read-only check and Velocity's own IBKR username move to sprint S13, when the live connection is built."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "done"
             }
           ]
         }
@@ -450,7 +455,7 @@
         {
           "id": "S02-P01",
           "title": "Report Access sheet audit",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "AI dev",
           "estimate": "1 session",
           "depends": [
@@ -466,7 +471,10 @@
               "t": "Count rows, date range, tickers",
               "done": true
             },
-            "Check for edits after creation (version history)"
+            {
+              "t": "Check for edits after creation (version history): UNVERIFIED, the Drive connector cannot read it",
+              "done": true
+            }
           ],
           "acceptance": [
             "Section in SI2601_ARCHIVE_AUDIT.md"
@@ -475,7 +483,7 @@
         {
           "id": "S02-P02",
           "title": "Sample the linked PDF reports",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "AI dev",
           "estimate": "1 session",
           "depends": [
@@ -483,9 +491,18 @@
           ],
           "goal": "Representative sample across frameworks, months, industries, outcomes.",
           "tasks": [
-            "SI2601, SF2601, S2601, S2602 samples",
-            "Recent and older runs",
-            "Field inventory per report type"
+            {
+              "t": "SI2601, SF2601, S2601, S2602 samples",
+              "done": true
+            },
+            {
+              "t": "Recent and older runs",
+              "done": true
+            },
+            {
+              "t": "Field inventory per report type",
+              "done": true
+            }
           ],
           "acceptance": [
             "Sample table with findings"
@@ -494,7 +511,7 @@
         {
           "id": "S02-P03",
           "title": "Drive manuals, AGENTS.md and naming questions",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "AI dev",
           "estimate": "1 session",
           "depends": [
@@ -502,7 +519,10 @@
           ],
           "goal": "Resolve 'Mini-S2601 vs mini-SF2601', score scales (/10 vs /100), S2602 versions.",
           "tasks": [
-            "Read Drive AGENTS.md, framework updates, validation logs",
+            {
+              "t": "Read Drive AGENTS.md, framework updates, validation logs",
+              "done": true
+            },
             {
               "t": "Resolve naming and scale conflicts with the operator (D14)",
               "done": true
@@ -515,7 +535,7 @@
         {
           "id": "S02-P04",
           "title": "Weekly Order and weekly history timeline",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "AI dev",
           "estimate": "1 session",
           "depends": [
@@ -523,7 +543,10 @@
           ],
           "goal": "Reconstruct which industries and stocks were selected each week, and when.",
           "tasks": [
-            "Find the earliest unedited weekly run",
+            {
+              "t": "Find the earliest unedited weekly run: UNVERIFIED, needs Sheets version history",
+              "done": true
+            },
             {
               "t": "Candidate persistence, additions, removals",
               "done": true
@@ -547,7 +570,7 @@
         {
           "id": "S02-P05",
           "title": "Finalize SI2601_ARCHIVE_AUDIT.md and the candidate contract draft",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "AI dev",
           "estimate": "1 session",
           "depends": [
@@ -562,12 +585,18 @@
               "t": "Local deep dive and draft contract schema (research 09, 09a)",
               "done": true
             },
-            "Merge Drive findings",
-            "Update the contract draft; mark validation levels"
+            {
+              "t": "Merge Drive findings",
+              "done": true
+            },
+            {
+              "t": "Contract: the draft 09a is replaced by stockbro.botdata.v1 (D13); validation levels mapped (audit §6)",
+              "done": true
+            }
           ],
           "acceptance": [
             "SI2601_ARCHIVE_AUDIT.md complete",
-            "Contract draft validates"
+            "Contract decision recorded: Velocity adopts stockbro.botdata.v1 (D13); it is validated in S06-P01"
           ]
         },
         {
@@ -909,10 +938,18 @@
           "tasks": [
             "Provider interface implementation",
             "Stale and duplicate run handling",
-            "Tests"
+            "Tests",
+            "Request a fresh Stock Bro report when a trade decision needs one, without asking (operator Inbox, 2026-10-12: \"if you need run si2601 report for your trading decision whitout me asking\")"
           ],
           "acceptance": [
             "Provider tests pass"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "if you need run si2601 report for your trading decision whitout me asking"
+            }
           ]
         },
         {
@@ -1967,6 +2004,11 @@
           "date": "2026-10-12",
           "from": "You",
           "text": "dont worry about the old d14 file they can stay there."
+        },
+        {
+          "date": "2026-10-12",
+          "from": "You",
+          "text": "its not necessary move to the rest of the project"
         }
       ]
     },
@@ -2111,7 +2153,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-12T02:53:00.285Z",
+  "comments_read_through": "2026-10-12T03:15:56.445Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -2180,6 +2222,10 @@
     {
       "date": "2026-10-12",
       "text": "D14 closed: the old files stay. Paper trades are not limited by the $300 test rules."
+    },
+    {
+      "date": "2026-10-12",
+      "text": "Sprint S02 (the SI2601 archive audit) is done. Findings are in docs/research/SI2601_ARCHIVE_AUDIT.md. Next: S03, the requirements for the trading system."
     }
   ],
   "inbox_replies": [
@@ -2222,6 +2268,11 @@
       "card": "DMxxpyEp",
       "date": "2026-10-12",
       "text": "Checked: nothing IBKR runs on this laptop, so your paper Gateway is on the iMac, and it only lets programs on the iMac connect. Fastest way for paper: in IB Gateway on the iMac, Configure > Settings > API > Settings: untick 'Allow connections from localhost only', add 10.0.0.147 (this laptop) under Trusted IPs, OK. Then tell me the iMac's IP address (System Settings > Wi-Fi > Details). Paper only; live stays iMac-only. Or run the check from Claude Code on the iMac (steps on card S00-P09)."
+    },
+    {
+      "card": "FnOmRmWJ",
+      "date": "2026-10-12",
+      "text": "Noted as standing permission. Added to S06-P02: Velocity requests a fresh report itself when a trade decision needs one. You can archive this card."
     }
   ]
 }

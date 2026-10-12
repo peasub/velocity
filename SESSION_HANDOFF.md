@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-10-12 · **Next:** S02-P02, the PDF sample; then S00-P01, the iMac inventory. Keep every reply to the operator to short bullets.
+**Updated:** 2026-10-12 · **Next:** S03-P01, the requirements for the trading system; S00-P01, the iMac inventory. Keep every reply to the operator to short bullets.
 
 ## Working on Velocity from its own VS Code window
 
