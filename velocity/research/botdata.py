@@ -103,6 +103,13 @@ class Report:
         return self.status not in FINAL_STATUSES
 
     @property
+    def company_key(self) -> str:
+        """Which company the run is about: its ISIN when given, else "TICKER:<ticker>" (a weaker key: "TLX" is both
+        Talanx and Telix, ADR-009). Reruns supersede each other only within one company and framework."""
+        isin = (self.data.get("instrument") or {}).get("isin")
+        return str(isin) if isin else f"TICKER:{self.ticker}"
+
+    @property
     def identity(self) -> dict[str, str | None]:
         """What security resolution needs (velocity.data.universe.resolve)."""
         inst = self.data.get("instrument") or {}
@@ -323,7 +330,7 @@ def is_stale(report: Report, as_of: dt.datetime, max_age_days: int = STALE_DAYS)
 
 
 def active_runs(reports: Iterable[Report]) -> tuple[dict[tuple[str, str], Report], list[Report]]:
-    """The run Velocity uses for each (ticker, framework), and the rest with the reason they were set aside.
+    """The run Velocity uses for each (company, framework), and the rest with the reason they were set aside.
 
     Rejected reports are set aside. A copy of a run already seen (same run_id) is a DUPLICATE. A run named in
     another run's ``supersedes_run_id`` is SUPERSEDED. Otherwise the latest ``generated_at_utc`` wins."""
@@ -347,7 +354,7 @@ def active_runs(reports: Iterable[Report]) -> tuple[dict[tuple[str, str], Report
             report.issues.append(Issue("SUPERSEDED", "run.run_id", "a later run names it in supersedes_run_id", False))
             aside.append(report)
             continue
-        key = (report.ticker, report.framework)
+        key = (report.company_key, report.framework)
         if key in active:
             earlier = active[key]
             earlier.issues.append(Issue("SUPERSEDED", "run.generated_at_utc", f"a later run exists: {report.run_id}", False))

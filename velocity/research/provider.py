@@ -58,6 +58,7 @@ class Candidate:
     engine_key: str | None
     ticker: str
     isin: str | None
+    company_key: str  # ISIN, or "TICKER:<ticker>" when the report gives none
     company_name: str | None
     exchange: str | None
     generated_at: dt.datetime
@@ -146,7 +147,8 @@ class FileResearchProvider:
         assert report.generated_at is not None and report.known_at is not None  # a valid report has both
         return Candidate(
             run_id=report.run_id, framework=report.framework, engine_key=report.engine_key, ticker=report.ticker,
-            isin=inst.get("isin"), company_name=inst.get("company_name"), exchange=inst.get("exchange"),
+            isin=inst.get("isin"), company_key=report.company_key, company_name=inst.get("company_name"),
+            exchange=inst.get("exchange"),
             generated_at=report.generated_at, known_at=report.known_at, status=report.status,
             provisional=report.provisional, operator_selected=self.operator_selected,
             price_basis=price_basis((report.data.get("market_snapshot") or {}).get("price_basis")),

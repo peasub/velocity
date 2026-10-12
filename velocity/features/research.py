@@ -24,9 +24,11 @@ def _level(c: Candidate, name: str) -> tuple[Decimal | None, Decimal | None, boo
     return (lvl.low, lvl.high, lvl.certain) if lvl else (None, None, None)
 
 
-def research_features(provider: ResearchProvider, ticker: str, now: dt.datetime) -> dict[str, object]:
-    """The newest usable run for ``ticker`` that Velocity knew at ``now``, as features."""
-    found = [c for c in provider.candidates(now) if c.ticker == ticker]
+def research_features(provider: ResearchProvider, ticker: str, now: dt.datetime,
+                      isin: str | None = None) -> dict[str, object]:
+    """The newest usable run for the company that Velocity knew at ``now``, as features. With ``isin`` the match is
+    by company, so a shared ticker ("TLX": Talanx and Telix) never mixes two companies' research."""
+    found = [c for c in provider.candidates(now) if (c.isin == isin if isin else c.ticker == ticker)]
     if not found:
         return {"version": VERSION, "research_state": "NONE", "run_id": None, "gem_10": None, "verdict": None,
                 "engine_key": None, "age_days": None, "entry_low": None, "entry_high": None, "entry_certain": None,

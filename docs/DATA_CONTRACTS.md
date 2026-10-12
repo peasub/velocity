@@ -7,7 +7,7 @@
 - Money and quantities are `Decimal`, stored as DuckDB `DECIMAL(18,6)` or as strings in JSON Lines; never floats.
 - Corrections never overwrite: a new row with a later `known_at` supersedes the old one. In `daily_bar` this is implicit (the newest `known_at` per security and session wins; there is no `supersedes` column); research runs use the report's own `supersedes_run_id`. Nothing is deleted (ADR-001).
 - Every record has `schema` (name and version, for example `velocity.bar.v1`) and `source`. In code today `daily_bar` has `source` but no `schema` column; the version is the table's contract.
-- Symbols are US-listed only (D1). The key is `security_id` = `<primary exchange>:<symbol>` (`Listing.security_id`, `velocity/data/universe.py`; ADR-009), with the IBKR conId recorded beside it in the universe file (`docs/research/UNIVERSE_CHECK_2026-10-12.csv`). Tickers change, so a key that survives a ticker change is still open (review finding 3).
+- Symbols are US-listed only (D1). The key is `security_id` = `<primary exchange>:<symbol>` (`Listing.security_id`, `velocity/data/universe.py`; ADR-009), with the IBKR conId recorded beside it in the universe file (`docs/research/UNIVERSE_CHECK_2026-10-12.csv`). Tickers change, so each stored bar also carries the IBKR `con_id`: the stable key that matches IBKR holdings (ADR-009, S05-P09).
 
 ## 1. Market data (DuckDB; one file, default `~/velocity-data/bars.duckdb`, `velocity/data/store.py`)
 
@@ -22,7 +22,13 @@
 | known_at | TIMESTAMPTZ (UTC) | after the session close; when the row was fetched (bars of unclosed sessions are dropped) |
 | quality | text | `OK` or `SUSPECT`, set by the quality gates (`velocity/data/quality.py`); `MISSING` is allowed but never set (a missing session has no row) |
 
-Key: (security_id, session, known_at); a duplicate key is rejected, never overwritten. Adjustment factors and adjusted prices are computed on read (`velocity/data/corporate.py`, `adjustment_factors`), never stored.
+Key: (security_id, session, known_at); `con_id` (IBKR) is stored with every bar.
+- A batch is atomic: all of it or none of it.
+- A key already stored fails the whole batch; it is never overwritten.
+- A session repeated inside one pull keeps its first row and is reported as `DUPLICATE_DROPPED`.
+- Reads refuse a time without a time zone.
+
+Split handling depends on the source: `IBKR:TRADES` is already split-adjusted, so only dividends are applied on read (ADR-001). Adjustment factors and adjusted prices are computed on read (`velocity/data/corporate.py`, `adjustment_factors`), never stored.
 
 ### `corporate_action` · `velocity.corpaction.v1`
 security_id · type (`SPLIT`, `DIVIDEND`, `SYMBOL_CHANGE`, `DELIST`) · ex_date · ratio or amount (decimal) · currency · announced_at · known_at · source.
@@ -66,7 +72,16 @@ One line per record; each line carries `seq`, `prev_hash` and `hash` (SHA-256 of
 Today the engine's journal (`velocity/engine/runner.py`, `run`) is an in-memory list, one entry per order request (session, security_id, side, kind, quantity, limit, stop, reason), returned to the caller and not persisted.
 
 ### `decision` · `velocity.decision.v1`
-decision_id · as_of (the session decided on) · security_id · action (`NO_TRADE`, `WATCH`, `BUY`, `HOLD`, `TRIM`, `EXIT`) · reasons (list of codes plus plain text, OR-1..OR-8) · inputs (run_id, bar `known_at`, market-condition id) · levels (Velocity's own, and SI2601's with agree/disagree) · proposed size · mode · engine_version · config_hash · created_at.
+decision_id · as_of (the session decided on) · security_id · con_id · action (`NO_TRADE`, `WATCH`, `BUY`, `HOLD`, `TRIM`, `EXIT`) · reasons (list of codes plus plain text, OR-1..OR-8) · inputs (run_id, bar `known_at`, market-condition id) · levels (Velocity's own, and SI2601's with agree/disagree) · proposed size · mode · engine_version · config_hash · created_at.
+
+Also required, per master prompt §46 (S05-P09):
+- `research_engine_key` (RI-6);
+- `feature_versions`, a map such as `{trend: trend.v1, vol: vol.v1, strength: strength.v1, research: research.v1}` from `velocity/features/registry.py`;
+- `feature_snapshot_ref`, the hash of the feature values used;
+- `strategy_version`, `regime`, `portfolio_state_ref` and `risk_state_ref`;
+- `model_id`, `model_version`, `prediction` and `calibration`, all explicitly `none` until S10.
+
+Together these answer "why did Velocity buy this stock at this time?" after any feature changes.
 
 ### `risk_review` · `velocity.risk_review.v1`
 decision_id · verdict (`APPROVED`, `SHRUNK`, `VETOED`) · approved size · limits checked with their values · halt state · created_at.
@@ -77,10 +92,10 @@ decision_id · horizon · return of the decision and of the controls ("buy at ne
 ## 4. Order and fill journal (append-only JSON Lines)
 
 ### `order_intent` · `velocity.intent.v1`
-intent_id (never reused; IBKR `orderRef`) · decision_id · security_id · side · type (`LMT`, `MKT`, `STP`) · quantity · limit/stop price (decimal, quantized) · time in force · mode · account check result · created_at. Written **before** the broker call (ARCHITECTURE §5).
+intent_id (never reused; IBKR `orderRef`) · decision_id · security_id · side · type (`LMT`, `MKT`, `STP`) · quantity · limit/stop price (decimal, quantized) · time in force · mode · account check result · created_at. Written **and fsynced** before the broker call (ARCHITECTURE §5); the `intent_id` is checked unused before every send, and a broken hash chain at startup halts new orders (ADR-001).
 
 ### `order_event` · `velocity.order_event.v1`
-intent_id · broker_ref · state (the §5 order states, incl. `UNKNOWN`) · broker status text · at.
+intent_id · broker_ref · state (the §5 order states, incl. `UNKNOWN`) · broker status text · broker_time (IBKR's) · known_at (when Velocity received it).
 
 ### `fill` · `velocity.fill.v1`
 intent_id · exec_id (IBKR execution id; unique) · quantity · price · commission · currency · executed_at · known_at.

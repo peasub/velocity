@@ -149,7 +149,7 @@ def run(ticker: str, stamp: str, supersedes: str | None = None) -> bd.Report:
     data["run"].update(run_id=run_id, supersedes_run_id=supersedes,
                        generated_at_utc=f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}T{stamp[9:11]}:{stamp[11:13]}:{stamp[13:15]}Z",
                        source_cutoff_utc=None)
-    data["instrument"]["ticker"] = ticker
+    data["instrument"].update(ticker=ticker, isin=None)  # no ISIN: matched by ticker (the weaker key)
     return read(data, f"BOT_DATA_{ticker}_S2601_v1.4.2_{stamp}.json")
 
 
@@ -163,8 +163,8 @@ def test_the_active_run_is_the_superseding_or_latest_one() -> None:
     copy_of_first.issues = []
     broken = bd.read(b"[]", "BOT_DATA_UMAC_S2601_v1.4.2_20260929T010105Z.json")
     active, aside = bd.active_runs([first, rerun, atlx_new, atlx_old, copy_of_first, broken])
-    assert active[("PACB", "S2601")] is rerun
-    assert active[("ATLX", "S2601")] is atlx_new
+    assert active[("TICKER:PACB", "S2601")] is rerun
+    assert active[("TICKER:ATLX", "S2601")] is atlx_new
     assert {r.run_id for r in aside if "SUPERSEDED" in codes(r)} == {first.run_id, atlx_old.run_id}
     assert "DUPLICATE" in codes(copy_of_first) and broken in aside
 
@@ -188,3 +188,14 @@ def test_engine_keys_from_the_older_wordings() -> None:
     assert bd.engine_key("S2601 Math & Validation Core v1.2 + Evidence & Retained-Economics Core v1.1") == "S2601 v1.2"
     assert bd.engine_key("S2601 Independent Absolute Evidence Scoring v1.4; inherits Math & Validation v1.2") == "S2601 v1.4"
     assert bd.engine_key("Gem Purity v2.0") is None and bd.engine_key(None) is None
+
+
+def test_a_shared_ticker_never_lets_one_company_replace_another() -> None:
+    talanx, telix = airo(), airo()
+    talanx["run"].update(run_id="20261001T000000Z_TLX_S2601", generated_at_utc="2026-10-01T00:00:00Z", source_cutoff_utc=None)
+    talanx["instrument"].update(ticker="TLX", isin="DE000TLX1005", company_name="Talanx AG")
+    telix["run"].update(run_id="20261002T000000Z_TLX_S2601", generated_at_utc="2026-10-02T00:00:00Z", source_cutoff_utc=None)
+    telix["instrument"].update(ticker="TLX", isin="AU000000TLX2", company_name="Telix Pharmaceuticals")
+    a, b = read(talanx, "TLX_S2601_BOTDATA_2026-10-01T000000Z.json"), read(telix, "TLX_S2601_BOTDATA_2026-10-02T000000Z.json")
+    active, aside = bd.active_runs([a, b])
+    assert set(active) == {("DE000TLX1005", "S2601"), ("AU000000TLX2", "S2601")} and aside == []

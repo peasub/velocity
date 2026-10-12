@@ -78,6 +78,8 @@ def main(argv: list[str] | None = None) -> int:
             gates: dict[str, int] = {}
             for i in issues:
                 gates[i.gate] = gates.get(i.gate, 0) + 1
+            if store.duplicates_dropped:  # a session repeated inside one pull: the first row is kept
+                gates["DUPLICATE_DROPPED"] = len(store.duplicates_dropped)
             first = batch.bars[0].session if batch.bars else None
             report.append({"security_id": r["security_id"], "bars": stored, "first": first, "last": batch.bars[-1].session if batch.bars else None,
                            "issues": ";".join(f"{k}={v}" for k, v in sorted(gates.items())) or "none", "sha256": batch.sha256[:16]})

@@ -1,7 +1,11 @@
 """Corporate actions and adjusted prices (S05-P04, `velocity.corpaction.v1`).
 
-Raw prices are the stored truth; adjusted prices are computed on read and use only the actions
-known at `as_of`, so a backtest never sees a split or dividend before it was announced (no look-ahead).
+Adjusted prices are computed on read and use only the actions known at `as_of`, so a backtest never sees a
+split or dividend before it was announced (no look-ahead).
+
+**Price convention depends on the source** (Juno's S04-P02 review, finding 1): IBKR `TRADES` bars arrive already
+split-adjusted, so for them only dividends are applied here. Applying a split again would halve every pre-split
+price of a 2:1 split. Bars from different conventions are never mixed in one series.
 """
 
 from __future__ import annotations
@@ -12,6 +16,8 @@ from decimal import Decimal
 from typing import Iterable
 
 from velocity.data.bars import Bar, to_decimal
+
+SPLIT_ADJUSTED_SOURCES = frozenset({"IBKR:TRADES"})  # these sources already divide pre-split prices
 
 
 @dataclass(frozen=True)
@@ -34,8 +40,12 @@ def adjustment_factors(bars: Iterable[Bar], actions: Iterable[CorporateAction], 
     """Backward adjustment factor per session: adjusted price = raw price × factor.
     Splits divide earlier prices by the ratio; dividends multiply earlier prices by (1 − D / previous close)."""
     bars = sorted(bars, key=lambda b: b.session)
+    conventions = {b.source in SPLIT_ADJUSTED_SOURCES for b in bars}
+    if len(conventions) > 1:
+        raise ValueError("bars mix split-adjusted and raw sources; adjust each source on its own")
+    splits_done = conventions == {True}
     closes = {b.session: b.close for b in bars}
-    known = [a for a in actions if a.known_at <= as_of]
+    known = [a for a in actions if a.known_at <= as_of and not (splits_done and a.kind == "SPLIT")]
     factors = {b.session: Decimal(1) for b in bars}
     for action in known:
         if action.kind == "SPLIT":

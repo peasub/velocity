@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS daily_bar (
     security_id TEXT NOT NULL, symbol TEXT NOT NULL, session DATE NOT NULL,
     open DECIMAL(18,6) NOT NULL, high DECIMAL(18,6) NOT NULL, low DECIMAL(18,6) NOT NULL, close DECIMAL(18,6) NOT NULL,
     volume BIGINT NOT NULL, source TEXT NOT NULL, known_at TIMESTAMPTZ NOT NULL, quality TEXT NOT NULL,
+    con_id BIGINT,
     PRIMARY KEY (security_id, session, known_at)
 )"""
 
@@ -29,30 +30,53 @@ class BarStore:
         self._db = duckdb.connect(path)
         self._db.execute("SET TimeZone = 'UTC'")
         self._db.execute(_SCHEMA)
+        self._db.execute("ALTER TABLE daily_bar ADD COLUMN IF NOT EXISTS con_id BIGINT")  # stores made before con_id
+        self.duplicates_dropped: list[tuple[str, dt.date]] = []
 
     def add(self, bars: Iterable[Bar]) -> int:
-        """Appends bars; a row with the same security, session and known_at is rejected, never overwritten."""
-        rows = [(b.security_id, b.symbol, b.session, b.open, b.high, b.low, b.close, b.volume, b.source,
-                 b.known_at.astimezone(dt.timezone.utc), b.quality) for b in bars]
+        """Appends one batch atomically: all of it or none of it. A row with the same security, session and known_at
+        as a stored row fails the whole batch; never overwritten. A session repeated inside one batch (one pull) keeps
+        its first row; the others are listed in ``duplicates_dropped`` for the coverage report."""
+        rows, seen = [], set()
+        self.duplicates_dropped = []
+        for b in bars:
+            key = (b.security_id, b.session, b.known_at)
+            if key in seen:
+                self.duplicates_dropped.append((b.security_id, b.session))
+                continue
+            seen.add(key)
+            rows.append((b.security_id, b.symbol, b.session, b.open, b.high, b.low, b.close, b.volume, b.source,
+                         b.known_at.astimezone(dt.timezone.utc), b.quality, b.con_id))
         if not rows:
             return 0
         for row in rows:
             if any(Decimal(price).as_tuple().exponent < -6 for price in row[3:7]):
                 raise ValueError("more than 6 decimal places would be rounded by DECIMAL(18,6)")
-        self._db.executemany("INSERT INTO daily_bar VALUES (?,?,?,?,?,?,?,?,?,?,?)", rows)
+        self._db.execute("BEGIN TRANSACTION")
+        try:
+            self._db.executemany(
+                "INSERT INTO daily_bar (security_id, symbol, session, open, high, low, close, volume, source, known_at, "
+                "quality, con_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+        except Exception:
+            self._db.execute("ROLLBACK")
+            raise
+        self._db.execute("COMMIT")
         return len(rows)
 
     def bars(self, security_id: str, start: dt.date, end: dt.date, as_of: dt.datetime) -> list[Bar]:
         """The newest version of each session's bar known at `as_of`, in session order."""
+        if as_of.tzinfo is None:
+            raise ValueError("as_of must be timezone-aware (ADR-008): a naive time would be read in local time")
         result = self._db.execute(
-            """SELECT security_id, symbol, session, open, high, low, close, volume, source, epoch_us(known_at), quality
+            """SELECT security_id, symbol, session, open, high, low, close, volume, source, epoch_us(known_at), quality,
+                      con_id
                FROM daily_bar
                WHERE security_id = ? AND session BETWEEN ? AND ? AND known_at <= ?
                QUALIFY row_number() OVER (PARTITION BY session ORDER BY known_at DESC) = 1
                ORDER BY session""",
             [security_id, start, end, as_of.astimezone(dt.timezone.utc)]).fetchall()
         return [Bar(r[0], r[1], r[2], Decimal(r[3]), Decimal(r[4]), Decimal(r[5]), Decimal(r[6]), int(r[7]), r[8],
-                    _EPOCH + dt.timedelta(microseconds=r[9]), r[10]) for r in result]
+                    _EPOCH + dt.timedelta(microseconds=r[9]), r[10], r[11]) for r in result]
 
     def loaded_ids(self) -> set[str]:
         """Securities that already have at least one bar stored."""

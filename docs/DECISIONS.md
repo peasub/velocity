@@ -6,16 +6,29 @@
 
 The operator's own decisions (D1–D19) live in `planning/backlog.json`. These records cover the engineering choices that follow from them.
 
-## ADR-001 · Storage (S04-P02) · PROPOSED (daily bars in use since 2026-10-12, `velocity/data/store.py`)
+## ADR-001 · Storage (S04-P02) · PROPOSED (bars, fundamentals and the BOT DATA archive in use since 2026-10-12; revised after Juno's review, S05-P09)
 
-- **Decision:**
-  - research data, market data and the SI2601 archive go in **DuckDB** tables backed by **Parquet** files;
-  - the decision ledger and the order/fill journal are **append-only JSON Lines**, each record hashed and written atomically (`resources/persistence`);
-  - state snapshots use atomic JSON.
-- **Why:** one local file and plain SQL, with no server and no cost; Parquet keeps the data portable. DuckDB scored 13/14 in the S01-P05 review.
-- **Retention:** everything is kept (the data is small). Superseded records are marked, never deleted.
-- **Backup:** Time Machine on the iMac, plus a weekly copy of the ledger and archive to a second disk. Runtime data never goes to git.
-- **Rollback:** Parquet files can be read without DuckDB.
+- **Built today:**
+  - **Market data:** daily bars in a single DuckDB file (`velocity/data/store.py`, `~/velocity-data/bars.duckdb`; the broad universe in `broad.duckdb`).
+    - Inserts are append-only and atomic per batch.
+    - Each bar carries its IBKR `con_id`.
+  - **SEC facts and events:** `velocity/data/fundamentals.py`, `~/velocity-data/fundamentals.duckdb`.
+  - **Research:** BOT DATA files are copied byte for byte into `~/velocity-data/botdata/archive/`, with an append-only `manifest.jsonl` of hashes and `arrivals.json`, Velocity's first-seen times (`velocity/research/archive.py`).
+  - All of this is outside git.
+- **Price convention:**
+  - IBKR `TRADES` bars are **split-adjusted by IBKR, not dividend-adjusted**. `velocity/data/corporate.py` therefore applies only dividends to them and refuses to mix conventions (`SPLIT_ADJUSTED_SOURCES`).
+  - **Known limitation:** after a split, IBKR re-states the whole history. A backtest using the load time as its vintage sees split-scaled prices before the split was announced. That is a small look-ahead in price scale, and so is the $5 floor read on adjusted prices. It is stated next to backtest results until a raw-price source is added.
+- **Not built yet (PROPOSED):**
+  - **Parquet:** a weekly `EXPORT DATABASE … (FORMAT PARQUET)` of each closed DuckDB file, for backup and for reading without DuckDB. Until it exists, the rollback is "re-pull from the source".
+  - **Ledger and journal:** append-only, hashed JSON Lines (S11). `resources/persistence` has atomic whole-file writes only. The append primitive must:
+    - `O_APPEND` and `fsync` each line **before** the broker call;
+    - check the hash chain at startup: a torn line or a broken chain halts new orders (fail closed), never silently truncated;
+    - check that each `intent_id` is unused before sending.
+  - **Backup (S18 builds it and tests a restore):** the bar and fundamentals databases (copied only while closed, never mid-write), the research archive with `manifest.jsonl` and `arrivals.json`, `requests.jsonl`, the ledger, the journal and the snapshots. The target is a second disk, weekly.
+- **Retention and refresh:**
+  - everything is kept; superseded rows are kept with their `known_at`;
+  - bars get daily incremental pulls, plus a monthly full re-pull to catch IBKR revisions. Each re-pull is a new vintage, about 25M rows for the broad universe, which grows the database.
+- **Why DuckDB:** one local file and plain SQL, with no server and no cost. It scored 13/14 in the S01-P05 review.
 
 ## ADR-002 · Settings, knob budget and secrets (S04-P05) · PROPOSED
 
@@ -74,7 +87,9 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
 ## ADR-009 · Security identity and the US universe (S05-P02) · PROPOSED
 
 - **Decision:**
-  - a security is identified by its **IBKR conId** and the US listing `<primary exchange>:<symbol>`, never by the ticker alone;
+  - a security is identified by its **IBKR conId** (stable across ticker and exchange changes). The US listing `<primary exchange>:<symbol>` is its readable name, never the ticker alone;
+  - since S05-P09, every stored bar carries its `con_id`. Velocity's positions are matched to IBKR's by conId at reconciliation (EX-1). A ticker change makes a new `security_id` for the same conId, and a dated mapping table joins them (planned for S13/S14);
+  - research runs are matched by company (ISIN, then resolution), never by ticker alone (`Report.company_key`);
   - resolution uses the research's ISIN first, then the company name (ignoring legal suffixes and share-class letters), then the ticker alone, which is flagged;
   - only USD listings on NYSE, NASDAQ, AMEX, ARCA or BATS are tradable;
   - Canadian-only and other non-US names are flagged and never ordered (D1).

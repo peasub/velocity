@@ -23,6 +23,8 @@ class LookAheadError(RuntimeError):
 
 class MarketView:
     def __init__(self, store: BarStore, clock: Clock, vintage: dt.datetime | None = None) -> None:
+        if vintage is not None and vintage.tzinfo is None:
+            raise ValueError("vintage must be timezone-aware (ADR-008)")
         self.store = store
         self.clock = clock
         self.vintage = vintage  # None: only data versions known by the clock's now (paper and live)

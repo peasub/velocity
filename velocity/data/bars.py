@@ -35,6 +35,7 @@ class Bar:
     source: str
     known_at: dt.datetime
     quality: str = "OK"
+    con_id: int | None = None  # IBKR contract id: stable across ticker and exchange changes (ADR-009)
 
     def __post_init__(self) -> None:
         if self.known_at.tzinfo is None:
@@ -47,6 +48,6 @@ class Bar:
 
 
 def make_bar(security_id: str, symbol: str, session: dt.date, o: object, h: object, l: object, c: object,
-             volume: int, source: str, known_at: dt.datetime) -> Bar:
+             volume: int, source: str, known_at: dt.datetime, con_id: int | None = None) -> Bar:
     return Bar(security_id, symbol, session, to_decimal(o), to_decimal(h), to_decimal(l), to_decimal(c),
-               int(volume), source, known_at)
+               int(volume), source, known_at, con_id=con_id)

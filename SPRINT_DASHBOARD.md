@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** The team now has its skills (each member's list is on the Dream Team card's doc), and Kai fixed the data issues Juno found (no double split adjustment, safer saving, company-based report matching). The stock download still waits for the IB Gateway login.
 - **2026-10-12:** The automatic tests on GitHub had been failing since this morning because of a setup mistake. Fixed now. Juno sent the decisions file back for more work (S04-P06), and asks you one question there.
 - **2026-10-12:** Settings design checked by Juno: the rules are right, but the settings file itself is not written yet, and a typo could drop a limit. Rowan fixes it in S04-P10. One question for you on D18.
-- **2026-10-12:** Order design checked by Juno: written up well, but a crash or two sell orders could still double-sell. No order code exists yet, so nothing is at risk; Rowan fixes it in S04-P09. One question for you on that card.
 
 ## Waiting on you
 
@@ -27,8 +27,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📅 Atlas | Project manager | 2026-10-12 · S09: Split sprint S09 (feature engine) into six packages with owners; S08-P07 now waits for the four studies. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S08-P02: Pre-registered VH-01 to VH-04 (trend, exits, entry level, market filter) with pass and kill bars, before any data. |
-| 📐 Rowan | Architect | 2026-10-12 · S09-P05: Turned SI2601 report fields into point-in-time features with explicit missing states. |
-| 🔧 Kai | Senior developer | 2026-10-12 · S05-P07: Built the SEC EDGAR loader and point-in-time fundamentals store; loaded 23 names (~345k facts). |
+| 📐 Rowan | Architect | 2026-10-12 · S05-P09: Made ADR-001 say only what exists, added conId to ADR-009, and the §46 decision fields and fsync-before-send rule to the data contract. |
+| 🔧 Kai | Senior developer | 2026-10-12 · S05-P09: Fixed review findings 1, 3, 4, 6, 7 in code with regression tests. |
 | 🧪 Vera | Tester | 2026-10-12 · S05-P07: 3 SEC tests on recorded responses: contact header, back-off, acceptance-time known_at, restatements invisible before filing. |
 | ✅ Juno | Reviewer | 2026-10-12 · S00-P10: Checked the vendored skill: plain instructions only, no commands, hooks or connectors; paid connectors and AGPL MCP servers left out. |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P06: Recorded your three answers (names on comments, SEC permission, Drive installed) and the new team asks; posted the key links. |

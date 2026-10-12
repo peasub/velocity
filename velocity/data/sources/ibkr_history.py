@@ -39,7 +39,7 @@ class Batch:
 
 
 def to_bars(raw: list[Any], security_id: str, symbol: str, fetched_at: dt.datetime, calendar: SessionCloses,
-            source: str = "IBKR:TRADES") -> list[Bar]:
+            source: str = "IBKR:TRADES", con_id: int | None = None) -> list[Bar]:
     """Converts ib_async BarData to Bars, dropping any session that had not closed when fetched (a partial bar)."""
     out = []
     for b in raw:
@@ -47,7 +47,7 @@ def to_bars(raw: list[Any], security_id: str, symbol: str, fetched_at: dt.dateti
         if calendar.close_utc(session) > fetched_at:
             continue
         out.append(Bar(security_id, symbol, session, _price(b.open), _price(b.high), _price(b.low), _price(b.close),
-                       int(b.volume), source, fetched_at))
+                       int(b.volume), source, fetched_at, con_id=con_id))
     return out
 
 
@@ -79,5 +79,6 @@ def fetch(ib: Any, contract: Any, security_id: str, years: int, calendar: Sessio
     raw = ib.reqHistoricalData(contract, endDateTime="", durationStr=f"{years} Y", barSizeSetting="1 day",
                                whatToShow="TRADES", useRTH=True, formatDate=1)
     fetched_at = now()
-    bars = to_bars(raw, security_id, contract.symbol, fetched_at, calendar)
+    bars = to_bars(raw, security_id, contract.symbol, fetched_at, calendar,
+                   con_id=getattr(contract, "conId", None) or None)
     return Batch("IBKR:TRADES", security_id, request, fetched_at, checksum(bars), tuple(bars))

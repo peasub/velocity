@@ -1593,38 +1593,47 @@
         {
           "id": "S05-P09",
           "title": "Data contract fixes from Juno's review",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Close the should-fix findings of docs/reviews/S04-P02_REVIEW_2026-10-12.md before any backtest relies on split handling.",
           "tasks": [
             {
               "t": "Bars are IBKR split-adjusted: stop corporate.py adjusting them again, with a regression test (2:1 split keeps 50, not 25)",
-              "done": false
+              "done": true
             },
             {
               "t": "Make BarStore.add atomic and handle duplicate sessions inside one pull",
-              "done": false
+              "done": true
             },
             {
               "t": "Store the IBKR conId with bars; plan a security_id that survives ticker changes (ADR-009)",
-              "done": false
+              "done": true
             },
             {
               "t": "Pick the active research run by company, not ticker (botdata.py, TLX case)",
-              "done": false
+              "done": true
             },
             {
               "t": "Rowan: ADR-001 says only what exists (Parquet, backups, arrivals.json); ledger fields per master prompt §46, fsync before send",
-              "done": false
+              "done": true
             },
             {
               "t": "From S04-P03 review: reject timezone-naive times in BarStore.bars and MarketView(vintage=...), with a test under TZ=America/Toronto",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
             "Findings 1-7 closed with tests or cited docs, checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed Juno's data findings 1-7: IBKR prices are not split-adjusted twice; batches save all-or-nothing; each price bar keeps IBKR's contract number (survives ticker changes); reports are matched by company, so the two 'TLX' companies never mix; times without a time zone are refused. Rowan updated ADR-001, ADR-009 and the ledger rules (save before sending). 4 new tests. Juno checks next."
+            }
           ]
         }
       ]
@@ -3614,6 +3623,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "The automatic tests on GitHub had been failing since this morning because of a setup mistake. Fixed now. Juno sent the decisions file back for more work (S04-P06), and asks you one question there."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "The team now has its skills (each member's list is on the Dream Team card's doc), and Kai fixed the data issues Juno found (no double split adjustment, safer saving, company-based report matching). The stock download still waits for the IB Gateway login."
     }
   ],
   "inbox_replies": [
@@ -4113,6 +4127,18 @@
         "by": "nova",
         "item": "S00-P10",
         "did": "Gave the hourly cloud routine the Skill tool so cloud cycles use the same skills."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S05-P09",
+        "did": "Fixed review findings 1, 3, 4, 6, 7 in code with regression tests."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "rowan",
+        "item": "S05-P09",
+        "did": "Made ADR-001 say only what exists, added conId to ADR-009, and the §46 decision fields and fsync-before-send rule to the data contract."
       }
     ]
   }

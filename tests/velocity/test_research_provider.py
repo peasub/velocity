@@ -28,7 +28,7 @@ def write(folder: Path, ticker: str, generated: str, *, supersedes: str | None =
     stamp = generated.replace("-", "").replace(":", "")
     run_id = f"{stamp}_{ticker}_S2601"
     data["run"].update(run_id=run_id, generated_at_utc=generated, source_cutoff_utc=None, supersedes_run_id=supersedes)
-    data["instrument"]["ticker"] = ticker
+    data["instrument"].update(ticker=ticker, isin=None)
     data["market_snapshot"]["price_basis"] = "Full-market Oct 7 closing price"
     if change:
         change(data)

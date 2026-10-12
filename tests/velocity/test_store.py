@@ -53,3 +53,43 @@ def test_loaded_ids_lists_securities_with_bars() -> None:
     store.add([_make("NYSE:LHX", "LHX", _dt.date(2026, 10, 9), "1", "1", "1", "1", 1, "t",
                      _dt.datetime(2026, 10, 12, tzinfo=_dt.timezone.utc))])
     assert store.loaded_ids() == {"NYSE:LHX"}
+
+
+def test_a_failed_batch_leaves_nothing_behind_and_in_pull_duplicates_keep_the_first() -> None:
+    """Juno's S04-P02 finding 7."""
+    import datetime as _dt
+
+    import pytest as _pytest
+
+    from velocity.data.bars import make_bar as _make
+    from velocity.data.store import BarStore as _Store
+
+    t = _dt.datetime(2026, 10, 12, tzinfo=_dt.timezone.utc)
+    store = _Store()
+    store.add([_make("NYSE:LHX", "LHX", _dt.date(2026, 10, 8), "1", "1", "1", "1", 1, "t", t, con_id=371886040)])
+    batch = [_make("NYSE:LHX", "LHX", _dt.date(2026, 10, 9), "2", "2", "2", "2", 1, "t", t),
+             _make("NYSE:LHX", "LHX", _dt.date(2026, 10, 8), "9", "9", "9", "9", 1, "t", t)]  # clashes with the stored row
+    with _pytest.raises(Exception):
+        store.add(batch)
+    assert [b.session for b in store.bars("NYSE:LHX", _dt.date(2026, 10, 1), _dt.date(2026, 10, 31), t)] == [_dt.date(2026, 10, 8)]
+    twice = [_make("NYSE:LHX", "LHX", _dt.date(2026, 10, 9), "2", "2", "2", "2", 1, "t", t),
+             _make("NYSE:LHX", "LHX", _dt.date(2026, 10, 9), "3", "3", "3", "3", 1, "t", t)]
+    assert store.add(twice) == 1 and store.duplicates_dropped == [("NYSE:LHX", _dt.date(2026, 10, 9))]
+    got = store.bars("NYSE:LHX", _dt.date(2026, 10, 1), _dt.date(2026, 10, 31), t)
+    assert [str(b.close) for b in got] == ["1.000000", "2.000000"] and got[0].con_id == 371886040
+
+
+def test_reads_refuse_times_without_a_time_zone() -> None:
+    import datetime as _dt
+
+    import pytest as _pytest
+
+    from velocity.data.calendar import MarketCalendar
+    from velocity.data.store import BarStore as _Store
+    from velocity.engine.clock import SimClock
+    from velocity.engine.view import MarketView
+
+    with _pytest.raises(ValueError):
+        _Store().bars("NYSE:LHX", _dt.date(2026, 1, 1), _dt.date(2026, 2, 1), _dt.datetime(2026, 2, 1))
+    with _pytest.raises(ValueError):
+        MarketView(_Store(), SimClock(MarketCalendar("XNYS")), vintage=_dt.datetime(2026, 2, 1))
