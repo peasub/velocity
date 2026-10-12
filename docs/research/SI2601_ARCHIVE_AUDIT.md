@@ -147,10 +147,11 @@ Still open (S02-P04): the earliest unedited weekly run. That needs Sheets versio
 
 > "we need to standardize it supposr to be out of 10 but some time its clacualeted based 100 from the report. we need to standarize this. … the lates modfied version is the last versoin, but you check which logic is better. there is no real trade. this ionly research and analysis. the report is created based on my request of what i find intresting or it may not be in the list"
 
-**Score standard (PROPOSED to the operator for Codex, and binding inside Velocity):**
-- SI2601 and SF2601 are always written as `X.X/10`; S2601 and S2602 as `XX.X/100`. The scale is printed next to every number and saved as a field in BOT DATA.
-- An SF2601 /100 cap is applied only by an explicit conversion (×10), and both values are shown, as master manual §XVII.E already says.
-- Velocity stores the published value with its framework, version and scale. It compares scores only within one framework and version.
+**Score standard (operator decision, 2026-10-12: "out of 10 works for me").**
+- Every SI2601, SF2601, S2601 and S2602 score is shown and compared out of 10.
+- Velocity converts the /100 frameworks by dividing by 10 (87 becomes 8.7). It keeps the original value and its scale next to the converted one, for audit.
+- Codex is asked to print every score as `X.X/10`.
+- Scores are compared only within one framework and version.
 
 **Which SF2601 logic is better.** INFERRED from the design alone; the predictive comparison needs data.
 

@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Your paper Gateway runs on the iMac, which only lets programs on the iMac connect, so this laptop session could not reach it. Fastest fix for paper: let the Gateway trust this laptop (10.0.0.147) and tell me the iMac's IP; steps are on S00-P09 and your Inbox card. Recorded: every score is now out of 10 (D14), and $300,000 of paper money (D4); Velocity's own limits still set trade sizes.
 - **2026-10-12:** You said IB Gateway is running read-only. It runs on the iMac, and it only accepts connections from the iMac itself, so this laptop session cannot connect (I checked: nothing is listening here). I prepared the read-only connection check (scripts/ibkr_check.py, tested; it never places an order). Paste-ready steps to run it from Claude Code on the iMac are on card S00-P09.
 - **2026-10-12:** You brought back paper trading on D4. Answers on the card: the paper account is free; switching to real later is a small settings change (same code, the Gateway logs in Live instead of Paper); paper proves the plumbing, not the profit. The plan now has a 4-week paper stage (S17, Gate I: 'running smoothly' spelled out) before the $300 test, which moves the real-money test from Mar 22 to Apr 19, 2027. Two questions for you on D4: a $300 paper balance, and whether to run a simple end-to-end version on paper much earlier.
-- **2026-10-12:** Read your 6 comments. D17 is recorded as approved and moved to Done; finished cards now always move to Done in the same session. On D14 I proposed one score standard for Codex (SI2601 and SF2601 out of 10, S2601 and S2602 out of 100, scale always shown) and compared the two SF2601 formulas: keep the latest, add the older code's two hard caps. AGENTS.md was never moved; I left ARCHIVE_NOTE_2026-10-11.md in the Drive folder so Codex can find the moved files. CI2601/C2601 stays on the research side (deferred), as you said. The IB Gateway download steps are on your Inbox card. Still open: 4 old Drive items to drag into the archive folder.
 
 ## Waiting on you
 

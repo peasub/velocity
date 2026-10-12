@@ -281,6 +281,17 @@
               "from": "Claude",
               "needs_reply": true,
               "text": "The read-only check is ready, but IB Gateway only accepts connections from the iMac itself, and this session runs on your laptop. To run it: open Claude Code on the iMac and paste: 'Set up Velocity on this iMac and run the read-only IBKR check: clone https://github.com/peasub/velocity to ~/Documents/velocity, create .venv, install requirements/ibkr.txt with --require-hashes, then run .venv/bin/python scripts/ibkr_check.py --live. Change nothing else on this Mac.' Leave out --live if the Gateway is logged in to Paper. The check never places an order, masks your account number, and stops if the account does not match the mode."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "the paper accuont is running check"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "needs_reply": true,
+              "text": "Checked: nothing IBKR runs on this laptop, so your paper Gateway is on the iMac, and it only lets programs on the iMac connect. Fastest way for paper: in IB Gateway on the iMac open Configure > Settings > API > Settings, untick 'Allow connections from localhost only', add 10.0.0.147 (this laptop) under Trusted IPs, click OK, then tell me the iMac's IP address (System Settings > Wi-Fi > Details). This is for paper only; live stays iMac-only and the check refuses anything else. The other way: run the check from Claude Code on the iMac (the earlier note)."
             }
           ]
         }
@@ -861,7 +872,8 @@
             "Adopt the BOT DATA contract and schema (stockbro.botdata.v1)",
             "Validator with tests (stale, duplicate, malformed, wrong engine version)",
             "Read both file-name patterns; pick the active run by supersedes_run_id or latest time",
-            "Map ISIN/CUSIP to IBKR contracts"
+            "Map ISIN/CUSIP to IBKR contracts",
+            "Normalise every score to out of 10 and keep the original value and scale (operator, D14, 2026-10-12)"
           ],
           "acceptance": [
             "Contract validates real samples"
@@ -1577,7 +1589,7 @@
       "status": "DONE",
       "blocks": "S13",
       "detail": "A separate username stops your own logins from disconnecting the bot.",
-      "answer": "\"i think we get started on paper and than move to real money once everything is running smoothly\" (operator, Trello comment, 2026-10-12); replaces \"no paper account we go live from begining\" (2026-10-11)",
+      "answer": "\"i think we get started on paper and than move to real money once everything is running smoothly\" (operator, Trello comment, 2026-10-12); replaces \"no paper account we go live from begining\" (2026-10-11); paper balance: \"lets use $300,000 on theh paper money\" (operator, 2026-10-12)",
       "notes": [
         {
           "date": "2026-10-11",
@@ -1599,6 +1611,17 @@
           "from": "Claude",
           "needs_reply": true,
           "text": "Answers. (1) Cost: none. The paper account is free and comes with your live account (new accounts get one automatically). Delayed prices are free, which fits your free-data rule. I suggest resetting its balance to $300 (Client Portal > Settings > Paper Trading Account Reset), so position sizes and the $1 commissions look like the real test. (2) Switching from paper to real later is a small change: same code, same IB Gateway. The Gateway logs in as Live instead of Paper (port 4001 instead of 4002) and Velocity's mode setting changes from PAPER to LIVE. Velocity checks which account it is connected to before every order, so it cannot send a real order by mistake. One caution: paper fills are simulated (top of the book; stops always simulated), so paper proves the plumbing (orders, stops, matching IBKR, restarts, loss halts), not the profit. (3) Agreed: paper first, then real money. 'Running smoothly' becomes Gate I: at least 4 weeks on paper, zero unexplained mismatches with IBKR, every order traced from decision to fill, stops resting at IBKR, a restart and the weekly re-login handled, and the loss halts tested. Then the $300 test. Two questions for you: is a $300 paper balance OK, and do you want a simple end-to-end version running on paper early (daily data, one simple rule, the risk limits, paper orders, a daily report) instead of waiting for the full system in March 2027?"
+        },
+        {
+          "date": "2026-10-12",
+          "from": "You",
+          "text": "lets use $300,000 on theh paper money. to make it look good bring it up the card"
+        },
+        {
+          "date": "2026-10-12",
+          "from": "Claude",
+          "needs_reply": true,
+          "text": "Recorded: $300,000 of paper money. If IBKR refuses the reset (it allows up to 5 times your live account's value), keep the default $1,000,000; it makes no difference to Velocity, whose own limits set trade sizes. Paper trades follow the same test rules ($150 a position, at most 2 positions), so the paper run matches the real test. Still open: run a simple end-to-end version on paper early, yes or no."
         }
       ]
     },
@@ -1718,8 +1741,8 @@
       "due": "2027-02-22",
       "status": "DONE",
       "blocks": "S17",
-      "detail": "Paper is back (D4, 2026-10-12). Size: $300 proposed on D4, the same as the test budget, so sizes and the $1 commissions look real.",
-      "answer": "\"no paper trading only live\" (2026-10-11), superseded by D4 on 2026-10-12: \"i think we get started on paper and than move to real money once everything is running smoothly\"",
+      "detail": "Paper is back (D4, 2026-10-12). Paper balance: $300,000, the operator's choice on D4. Velocity's own limits still set trade sizes.",
+      "answer": "\"no paper trading only live\" (2026-10-11), superseded by D4 on 2026-10-12: \"i think we get started on paper and than move to real money once everything is running smoothly\"; paper balance $300,000 (operator on D4, 2026-10-12)",
       "notes": [
         {
           "date": "2026-10-11",
@@ -1829,7 +1852,7 @@
       "status": "DONE",
       "blocks": "S02-P03, S06-P01",
       "detail": "SF2601 out of 10 or 100? Which formula is canonical? Which S2602 version is current? Do one-off reports feed the list? Does Weekly Order record real trades?",
-      "answer": "\"find out. it should be based on date . archive the old version clean up the framworks and archive them\" (operator, Trello comment, 2026-10-11)",
+      "answer": "\"find out. it should be based on date . archive the old version clean up the framworks and archive them\" (operator, Trello comment, 2026-10-11); scales: \"out of 10 works for me\" (operator, 2026-10-12)",
       "notes": [
         {
           "date": "2026-10-11",
@@ -1878,6 +1901,17 @@
           "from": "Claude",
           "needs_reply": true,
           "text": "Recorded. (1) Score standard I propose for Codex: SI2601 and SF2601 always printed as X.X/10, S2601 and S2602 as XX.X/100, with the scale printed and saved next to every number. If a /100 cap is used for SF2601, convert openly (x10) and show both. Velocity stores each number with its scale and version and never mixes them. (2) Which SF2601 logic is better: the latest formula (master manual) is better balanced. It gives downside protection 15% weight instead of 7%, and adds catalyst and valuation. The older Stock Bro code was stronger against chasing and had two useful hard caps (entry below 6 caps the score at 6.9; protection below 4.5 caps it at 7.4). My suggestion: keep the latest formula, add those two caps, and record the +/-0.5 judgment adjustment separately. Which one actually predicts better can only be measured over more weeks; Velocity keeps every factor so it can test this. (3) Noted: no real trades, and one-off reports are your own picks, so Velocity never treats them as a random sample. (4) AGENTS.md and all current files stayed in place. I left a note in the Drive folder, ARCHIVE_NOTE_2026-10-11.md, listing every moved file with its ID so Codex can find them. (5) Still open: 4 old items wait at the top level. Please drag them into 'ARCHIVE - old framework versions', or allow Drive moves for Claude Code, and I will finish."
+        },
+        {
+          "date": "2026-10-12",
+          "from": "You",
+          "text": "all score need to be unified either out of 10 or out of 100 dont make this more confusing that it is. out of 10 works for me"
+        },
+        {
+          "date": "2026-10-12",
+          "from": "Claude",
+          "needs_reply": true,
+          "text": "Done: one scale for everything, out of 10. Velocity converts S2601 and S2602 from /100 to /10 (87 becomes 8.7) and keeps the original number next to it for the record. For Codex: print every score as X.X/10. Still open on this card: the 4 old Drive items. Drag them into 'ARCHIVE - old framework versions', or allow Drive moves and I will finish."
         }
       ]
     },
@@ -2022,7 +2056,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-12T02:36:51.146Z",
+  "comments_read_through": "2026-10-12T02:53:00.285Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -2071,6 +2105,10 @@
     {
       "date": "2026-10-12",
       "text": "You said IB Gateway is running read-only. It runs on the iMac, and it only accepts connections from the iMac itself, so this laptop session cannot connect (I checked: nothing is listening here). I prepared the read-only connection check (scripts/ibkr_check.py, tested; it never places an order). Paste-ready steps to run it from Claude Code on the iMac are on card S00-P09."
+    },
+    {
+      "date": "2026-10-12",
+      "text": "Your paper Gateway runs on the iMac, which only lets programs on the iMac connect, so this laptop session could not reach it. Fastest fix for paper: let the Gateway trust this laptop (10.0.0.147) and tell me the iMac's IP; steps are on S00-P09 and your Inbox card. Recorded: every score is now out of 10 (D14), and $300,000 of paper money (D4); Velocity's own limits still set trade sizes."
     }
   ],
   "inbox_replies": [
@@ -2108,6 +2146,11 @@
       "card": "CvqEnq2v",
       "date": "2026-10-12",
       "text": "Done (S01-P05); the report is docs/research/GITHUB_AND_RAP_REVIEW.md. My own quant view of what decides Velocity's results: 1) Costs: with Fixed pricing a round trip costs at least $2, about 1.3% of a $150 position, so any edge must clear that first. 2) Overnight gaps: a stop cannot protect against a gap, so position size must assume gaps. 3) Evidence first: SI2601's own numbers show no edge yet, so the first edge test (S08) compares Velocity's entries with simply buying at the next open. These are pre-registered studies, not guesses."
+    },
+    {
+      "card": "DMxxpyEp",
+      "date": "2026-10-12",
+      "text": "Checked: nothing IBKR runs on this laptop, so your paper Gateway is on the iMac, and it only lets programs on the iMac connect. Fastest way for paper: in IB Gateway on the iMac, Configure > Settings > API > Settings: untick 'Allow connections from localhost only', add 10.0.0.147 (this laptop) under Trusted IPs, OK. Then tell me the iMac's IP address (System Settings > Wi-Fi > Details). Paper only; live stays iMac-only. Or run the check from Claude Code on the iMac (steps on card S00-P09)."
     }
   ]
 }

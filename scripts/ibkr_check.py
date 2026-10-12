@@ -5,7 +5,9 @@
     .venv/bin/python scripts/ibkr_check.py --live    # live account: port 4001, Read-Only API switch on
 
 IB Gateway accepts connections from its own machine only, so run this where the
-Gateway runs (the iMac). It needs ib_async, installed from requirements/ibkr.txt.
+Gateway runs (the iMac). For PAPER only, --host can name another machine whose
+Gateway trusts this computer's address. LIVE stays on the Gateway's own machine.
+It needs ib_async, installed from requirements/ibkr.txt.
 
 It checks, in order:
 1. the connection, made with ib_async's read-only flag;
@@ -30,6 +32,7 @@ PAPER_PORT, LIVE_PORT = 4002, 4001
 CLIENT_ID = 17  # reserved for read-only checks; never the order client
 SUMMARY_TAGS = ("NetLiquidation", "TotalCashValue", "AvailableFunds")
 DELAYED = 3  # IBKR market data type 3: delayed, free
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 
 
 def mask(account: str) -> str:
@@ -114,10 +117,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--live", action="store_true", help="check the live account (port 4001); Read-Only API must be on")
     parser.add_argument("--port", type=int, help="override the port (paper 4002, live 4001)")
+    parser.add_argument("--host", default="127.0.0.1", help="Gateway address; another machine is allowed for paper only")
     parser.add_argument("--symbol", default="SPY", help="US stock for the delayed-price check")
     args = parser.parse_args(argv)
     mode = "live" if args.live else "paper"
     port = args.port or (LIVE_PORT if args.live else PAPER_PORT)
+    if args.live and args.host not in LOCAL_HOSTS:
+        print("FAIL  live checks run only on the Gateway's own machine (127.0.0.1); --host is for paper only")
+        return 2
     try:
         from ib_async import IB, Stock
     except ImportError:
@@ -125,10 +132,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     ib = IB()
     try:
-        ib.connect("127.0.0.1", port, clientId=CLIENT_ID, readonly=True, timeout=10)
+        ib.connect(args.host, port, clientId=CLIENT_ID, readonly=True, timeout=10)
     except Exception as exc:  # refused, timed out, API disabled …
-        print(f"FAIL  cannot reach IB Gateway on 127.0.0.1:{port} ({type(exc).__name__}). Is it running on this "
-              f"machine, logged in to the {mode} account, with the API enabled on that port?")
+        print(f"FAIL  cannot reach IB Gateway on {args.host}:{port} ({type(exc).__name__}). Is it running, logged in "
+              f"to the {mode} account, with the API enabled on that port (and this computer trusted, if remote)?")
         return 1
     try:
         report = run_check(ib, mode, Stock(args.symbol, "SMART", "USD"))

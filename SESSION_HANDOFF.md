@@ -67,9 +67,11 @@
 - **Waiting on you.** These cards are at the top of "Your decisions" with the "Needs you" label:
   - D4: is a $300 paper balance OK, and should a simple end-to-end version run on paper early;
   - D14: drag the last 4 old Drive items into the archive folder, or allow Drive moves;
-  - S00-P09: IB Gateway runs on the iMac ("IB Gateway is running, read-only", 2026-10-12). Run `scripts/ibkr_check.py` there.
-    - Paste-ready steps are on the S00-P09 card. Add `--live` when the Gateway is logged in to Live; leave it out for Paper.
-    - This laptop cannot connect, because the Gateway accepts localhost only.
+  - S00-P09: the paper Gateway runs on the iMac and accepts localhost only. Two ways to connect:
+    - for paper only, the Gateway trusts this laptop (10.0.0.147) and the operator gives the iMac's IP; then run `scripts/ibkr_check.py --host <iMac IP>`;
+    - or run the check from Claude Code on the iMac.
+
+    Steps are on S00-P09 and the Inbox card.
 
   Plan change (2026-10-12, D4): a 4-week paper stage (S17, Gate I) comes before the $300 test, so the real-money test moves from Mar 22 to Apr 19, 2027 (Gate H Jun 27, Gate J earliest Jul 5–11). D17 is approved and done (2026-10-12). The scale-up size and loss limit are set at Gate J after the test results. CI2601/C2601 (S06-P05/P06) is deferred: research side only, per the operator.
 

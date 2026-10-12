@@ -98,3 +98,8 @@ def test_main_reports_a_missing_gateway_cleanly(capsys: Any) -> None:
         free_port = s.getsockname()[1]
     assert ic.main(["--port", str(free_port)]) == 1
     assert "FAIL" in capsys.readouterr().out
+
+
+def test_live_refuses_a_remote_gateway(capsys: Any) -> None:
+    assert ic.main(["--live", "--host", "192.168.1.20"]) == 2
+    assert "paper only" in capsys.readouterr().out

@@ -61,3 +61,5 @@
 - Parse numeric levels out of the text fields (entry zone, stop). Keep the original wording next to the parsed numbers, and mark a level UNVERIFIED when parsing is ambiguous.
 - Keep scores exactly as given, with any number of decimals. Compare scores only within one engine version.
 - When Codex adds typed fields such as `entry_low`, `entry_high` or `stop_price` in a later schema version, use them first and fall back to parsing.
+
+- **Scores (operator decision, D14, 2026-10-12):** every score is converted to out of 10 (S2601 and S2602 ÷ 10). The original value and scale are kept next to it.
