@@ -1593,7 +1593,7 @@
         {
           "id": "S05-P09",
           "title": "Data contract fixes from Juno's review",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Close the should-fix findings of docs/reviews/S04-P02_REVIEW_2026-10-12.md before any backtest relies on split handling.",
@@ -1633,6 +1633,55 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Fixed Juno's data findings 1-7: IBKR prices are not split-adjusted twice; batches save all-or-nothing; each price bar keeps IBKR's contract number (survives ticker changes); reports are matched by company, so the two 'TLX' companies never mix; times without a time zone are refused. Rowan updated ADR-001, ADR-009 and the ledger rules (save before sending). 4 new tests. Juno checks next."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Checked: all 7 data findings and the time-zone one are closed, each with a test that fails without the fix (docs/reviews/S05-P09_REVIEW_2026-10-12.md). Smaller gaps left (study loader time zones, split caveat on results) go to S05-P10."
+            }
+          ]
+        },
+        {
+          "id": "S05-P10",
+          "title": "Data follow-ups from Juno's S05-P09 review",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "goal": "Close the open items of docs/reviews/S05-P09_REVIEW_2026-10-12.md before any S08 result is relied on.",
+          "tasks": [
+            {
+              "t": "N1: load_panel and fundamentals reject naive times and set the DuckDB session to UTC, with tests under TZ=America/Toronto",
+              "done": false
+            },
+            {
+              "t": "N2: state the IBKR split-restatement caveat next to every backtest result (run_vh_studies, run_baselines); check the $5 floor and per-share costs on split-adjusted prices",
+              "done": false
+            },
+            {
+              "t": "N3/N4: dividend factor before a split on IBKR bars; unknown bar sources fail closed",
+              "done": false
+            },
+            {
+              "t": "N5: test that fetch keeps the conId; con_id in DATA_CONTRACTS.md; ADR-009 mapping table gets a backlog task",
+              "done": false
+            },
+            {
+              "t": "N6-N8: research.py matches by company; ISIN validated; ADR-001 and backlog say only what exists; registry has the research group",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "N1-N8 closed with tests or cited docs, checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "New package from Juno's review of S05-P09. N1 and N2 first: they affect study results."
             }
           ]
         }
@@ -4139,6 +4188,24 @@
         "by": "rowan",
         "item": "S05-P09",
         "did": "Made ADR-001 say only what exists, added conId to ADR-009, and the §46 decision fields and fsync-before-send rule to the data contract."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "juno",
+        "item": "S05-P09",
+        "did": "Reviewed the data fixes: pass with fixes; 8 findings closed, 8 smaller ones (N1-N8) to S05-P10."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "atlas",
+        "item": "S05-P10",
+        "did": "Planned S05-P10 from Juno's N1-N8, owner Kai."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "juno",
+        "item": "S04-P07",
+        "did": "Reviewed the dashboard shell: pass with fixes (usage stats off and localhost only, sprint counts match the board, no fixed-text mode)."
       }
     ]
   }

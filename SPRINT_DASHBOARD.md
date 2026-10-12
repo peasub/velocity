@@ -24,13 +24,13 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | Member | Role | Latest activity |
 |---|---|---|
 | 🧭 Nova | Scrum master | 2026-10-12 · S00-P10: Gave the hourly cloud routine the Skill tool so cloud cycles use the same skills. |
-| 📅 Atlas | Project manager | 2026-10-12 · S09: Split sprint S09 (feature engine) into six packages with owners; S08-P07 now waits for the four studies. |
+| 📅 Atlas | Project manager | 2026-10-12 · S05-P10: Planned S05-P10 from Juno's N1-N8, owner Kai. |
 | 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
 | 📊 Quinn | Quant | 2026-10-12 · S08-P02: Pre-registered VH-01 to VH-04 (trend, exits, entry level, market filter) with pass and kill bars, before any data. |
 | 📐 Rowan | Architect | 2026-10-12 · S05-P09: Made ADR-001 say only what exists, added conId to ADR-009, and the §46 decision fields and fsync-before-send rule to the data contract. |
 | 🔧 Kai | Senior developer | 2026-10-12 · S05-P09: Fixed review findings 1, 3, 4, 6, 7 in code with regression tests. |
 | 🧪 Vera | Tester | 2026-10-12 · S05-P07: 3 SEC tests on recorded responses: contact header, back-off, acceptance-time known_at, restatements invisible before filing. |
-| ✅ Juno | Reviewer | 2026-10-12 · S00-P10: Checked the vendored skill: plain instructions only, no commands, hooks or connectors; paid connectors and AGPL MCP servers left out. |
+| ✅ Juno | Reviewer | 2026-10-12 · S04-P07: Reviewed the dashboard shell: pass with fixes (usage stats off and localhost only, sprint counts match the board, no fixed-text mode). |
 | 📋 Piper | Board keeper | 2026-10-12 · S05-P06: Recorded your three answers (names on comments, SEC permission, Drive installed) and the new team asks; posted the key links. |
 | 📦 Finch | Code curator | no activity yet |
 
@@ -64,7 +64,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
 | S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 5/11 done |
-| S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 7/9 done |
+| S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 8/10 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 1/6 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 1/8 done |
