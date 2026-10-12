@@ -238,7 +238,12 @@ def test_every_card_carries_its_id_and_a_known_list(backlog: dict[str, Any]) -> 
 
 def test_first_sync_builds_the_board_and_second_sync_changes_nothing(backlog: dict[str, Any]) -> None:
     backlog = copy.deepcopy(backlog)
+    # Fix the states this test checks, so it does not depend on how far the live plan has moved.
+    backlog["current_sprints"] = ["S00"]
+    package(backlog, "S00-P01").update(status="NOT STARTED")
     package(backlog, "S00-P04").update(status="BLOCKED", blocked_reason="waiting for access")
+    package(backlog, "S01-P01").update(status="NOT STARTED")
+    next(g for g in backlog["gates"] if g["id"] == "GATE-D")["status"] = "NOT STARTED"
     fake = FakeTrello()
     log = run_sync(fake, backlog)
     desired = ts.desired_board(backlog)
