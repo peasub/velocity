@@ -142,3 +142,31 @@ Still open (S02-P04): the earliest unedited weekly run. That needs Sheets versio
 | Which S2601 version is current? | v1.4.2, which inherits the v1.4.1, v1.4, v1.3 and v1.2 layers. | Drive `AGENTS.md` §0G. PROVEN |
 | Do one-off reports feed the list? | **No.** One-off S2601/S2602 reports go to Report Access and BOT DATA only. The ledger takes records from the weekly tabs alone. ARRY, PODD, TMDX and VG appear in both because they were also weekly picks. | Every ledger record has a weekly source tab. `AGENTS.md` §8: "keeping full S2601 outside the weekly loop". PROVEN |
 | Does Weekly Order record real trades? | **No.** There is no Weekly Order tab. The weekly tabs and the ledger record forecasts and outcomes, not orders or fills. | §1 and §3 above. PROVEN for this workbook; trades kept elsewhere were not found. |
+
+### 4.1 The operator's answers (D14, 2026-10-12) and what follows
+
+> "we need to standardize it supposr to be out of 10 but some time its clacualeted based 100 from the report. we need to standarize this. … the lates modfied version is the last versoin, but you check which logic is better. there is no real trade. this ionly research and analysis. the report is created based on my request of what i find intresting or it may not be in the list"
+
+**Score standard (PROPOSED to the operator for Codex, and binding inside Velocity):**
+- SI2601 and SF2601 are always written as `X.X/10`; S2601 and S2602 as `XX.X/100`. The scale is printed next to every number and saved as a field in BOT DATA.
+- An SF2601 /100 cap is applied only by an explicit conversion (×10), and both values are shown, as master manual §XVII.E already says.
+- Velocity stores the published value with its framework, version and scale. It compares scores only within one framework and version.
+
+**Which SF2601 logic is better.** INFERRED from the design alone; the predictive comparison needs data.
+
+| | F1: master manual §III.7 (latest, canonical) | F2: Stock Bro code v4–v5.10 (August) |
+|---|---|---|
+| Weights | 25% Parabolic, 20% Adjusted Entry, 15% Protection, 15% Proof, 15% Catalyst, 10% Valuation | 30% Parabolic, 30% Entry, 15% Proof, 10% Catalyst, 8% Valuation, 7% Protection |
+| Anti-chase | Penalties inside Entry; effective weight on the final score 0.07 × post-parabolic penalty and 0.03 × excess trap | Penalties on the final score: 0.10 × post-parabolic penalty and 0.06 × excess trap; stronger |
+| Hard caps | none in the formula (Gem Purity caps apply elsewhere) | Entry < 6.0 caps the score at 6.9; Protection < 4.5 caps it at 7.4 |
+| Discretion | ±0.5 override, with a stated reason | Reset bonus of 0 to 0.3 |
+
+Assessment:
+- F1 is better balanced for a stop-based swing system: twice the weight on downside protection, plus catalyst and valuation.
+- F2 is stronger against chasing, and its two hard caps are a good guard against false positives.
+- PROPOSED: keep F1, as the operator's "latest version" rule says; add F2's two caps; record the ±0.5 override as a separate field, so that the pure formula score stays reproducible.
+- Which formula predicts better cannot be tested yet. The ledger lacks Catalyst, Valuation and Trap per stock, so neither formula can be recomputed from it. Velocity keeps every factor from now on (S06), so S08-P06 can compare them once enough weeks exist.
+
+**Selection bias.** One-off S2601/S2602 reports are the operator's own picks ("what i find intresting"). Velocity labels them `operator-selected` and never treats their outcomes as a random sample. Only the weekly SI2601 runs are systematic. PROVEN, from the operator's words.
+
+**No real trades:** confirmed by the operator. "there is no real trade. this ionly research and analysis".

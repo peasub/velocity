@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-10-11 · **Next:** S02-P02, the PDF sample; then S00-P01, the iMac inventory (needs a session on the iMac); the NautilusTrader spike before S07 (S01-P05 finding).
+**Updated:** 2026-10-12 · **Next:** S02-P02, the PDF sample; then S00-P01, the iMac inventory (needs a session on the iMac); the NautilusTrader spike before S07 (S01-P05 finding).
 
 ## Working on Velocity from its own VS Code window
 
@@ -65,10 +65,10 @@
   - S00-P01, host inventory, read-only. It needs a Claude session on the iMac;
   - before S07: a time-boxed NautilusTrader spike against the home-built daily engine (S01-P05, research 10).
 - **Waiting on you.** These cards are at the top of "Your decisions" with the "Needs you" label:
-  - D14: drag the last 4 old Drive items into the archive folder, or allow Drive moves;
-  - the IBKR read-only setup (`docs/setup/IBKR_CONNECTION.md`).
+  - D14: drag the last 4 old Drive items into the archive folder, or allow Drive moves. The note for Codex is in place (`ARCHIVE_NOTE_2026-10-11.md`);
+  - the IBKR read-only setup. Download steps are on the Inbox card: https://www.interactivebrokers.com/en/trading/ibgateway-stable.php, Apple Silicon or Intel build.
 
-  No decision cards are urgent; D17's scale-up size comes after the test results.
+  D17 is approved and done (2026-10-12). The scale-up size and loss limit are set at Gate J after the test results. CI2601/C2601 (S06-P05/P06) is deferred: research side only, per the operator.
 
 ## Continuing the conversation (read this first in a new window)
 

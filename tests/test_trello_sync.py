@@ -179,7 +179,12 @@ def run_sync(fake: FakeTrello, backlog: dict[str, Any], *, dry_run: bool = False
 
 @pytest.fixture()
 def backlog() -> dict[str, Any]:
-    return ts.load_backlog()
+    """The repo's plan, plus one open decision when the plan has none: the sync tests need one to work on."""
+    data = ts.load_backlog()
+    if all(d["status"] == "DONE" for d in data["decisions"]):
+        data["decisions"].append({"id": "D98", "title": "Test decision", "due": "2026-12-01",
+                                  "status": "NOT STARTED", "detail": "Synthetic open decision for the tests."})
+    return data
 
 
 def package(backlog: dict[str, Any], pid: str) -> dict[str, Any]:
@@ -193,9 +198,10 @@ def package(backlog: dict[str, Any], pid: str) -> dict[str, Any]:
 # --------------------------------------------------------------------------- backlog
 
 
-def test_repo_backlog_is_valid_and_dashboard_is_current(backlog: dict[str, Any]) -> None:
-    assert ts.validate(backlog) == []
-    assert (ROOT / "SPRINT_DASHBOARD.md").read_text(encoding="utf-8") == ts.render_dashboard(backlog)
+def test_repo_backlog_is_valid_and_dashboard_is_current() -> None:
+    plan = ts.load_backlog()
+    assert ts.validate(plan) == []
+    assert (ROOT / "SPRINT_DASHBOARD.md").read_text(encoding="utf-8") == ts.render_dashboard(plan)
 
 
 def test_validation_reports_each_problem(backlog: dict[str, Any]) -> None:
@@ -614,7 +620,8 @@ def test_dashboard_and_report_list_what_waits(backlog: dict[str, Any]) -> None:
 
 
 def test_verify_reports_the_connection_and_whether_the_board_matches(
-        monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], backlog: dict[str, Any]) -> None:
+        monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    backlog = ts.load_backlog()  # --verify reads the repo's plan, so the fake board must mirror that exact plan
     fake = FakeTrello()
     run_sync(fake, backlog)
     monkeypatch.setattr(ts, "credentials", lambda: ("KEY", "TOKEN"))

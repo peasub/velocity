@@ -1,7 +1,7 @@
 {
   "schema": "velocity.backlog.v1",
   "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
-  "updated": "2026-10-11",
+  "updated": "2026-10-12",
   "kickoff": "2026-10-12",
   "current_sprints": [
     "S00"
@@ -259,6 +259,13 @@
           "acceptance": [
             "Read-only connection test passes on the live account",
             "Read-Only API confirmed on"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-11",
+              "from": "You",
+              "text": "how to get this? Install IB Gateway (Stable)"
+            }
           ]
         }
       ]
@@ -378,6 +385,11 @@
               "date": "2026-10-11",
               "from": "Claude",
               "text": "Done. Report: docs/research/GITHUB_AND_RAP_REVIEW.md, with all 207 repositories logged. Adopt: exchange_calendars (market calendars), DuckDB (research database), a purged cross-validation library, alphalens-reloaded (to test SI2601's ranking), and ib_async for the read-only IBKR test. Try NautilusTrader for 2-3 days before the backtest sprint. Build ourselves: the deflated Sharpe and overfitting checks. The RAP lessons are mapped to packages: log every rejected trade with its reason, protection rules, an order state machine, few knobs. Warning: the OpenBB repository now points to a new, unverified owner, so Velocity will not use it."
+            },
+            {
+              "date": "2026-10-11",
+              "from": "You",
+              "text": "okay continute and find your own research. as a professional quant trader"
             }
           ]
         }
@@ -893,7 +905,7 @@
         {
           "id": "S06-P05",
           "title": "Velocity research database built from every Stock Bro report",
-          "status": "NOT STARTED",
+          "status": "DEFERRED",
           "owner": "AI dev",
           "estimate": "2 sessions",
           "goal": "Operator idea (Inbox, 2026-10-11): Velocity keeps its own database of every Stock Bro report and builds its research on it.",
@@ -915,13 +927,18 @@
               "date": "2026-10-11",
               "from": "You",
               "text": "working on further development of the framworks and maybe develop you own database and research based on the reports. elevate the Si2601 and S2601 maybe call it CI2601 and C2601 this is specially backend engine setup"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "keep this on the research side for now. we dont want to make the project complex like before. right now we want to focus on the trade function if the codex framework fails we will proceed with this and branch this out. or you think we should procceed with this?"
             }
           ]
         },
         {
           "id": "S06-P06",
           "title": "Design CI2601 and C2601: Velocity's own backend versions of SI2601 and S2601",
-          "status": "NOT STARTED",
+          "status": "DEFERRED",
           "owner": "AI dev",
           "estimate": "1-2 sessions",
           "goal": "Operator idea (Inbox, 2026-10-11): elevate SI2601 (industries) and S2601 (single stock) into Velocity's own backend engines, CI2601 and C2601.",
@@ -943,6 +960,11 @@
               "date": "2026-10-11",
               "from": "You",
               "text": "working on further development of the framworks and maybe develop you own database and research based on the reports. elevate the Si2601 and S2601 maybe call it CI2601 and C2601 this is specially backend engine setup"
+            },
+            {
+              "date": "2026-10-12",
+              "from": "You",
+              "text": "keep this on the research side for now. we dont want to make the project complex like before. right now we want to focus on the trade function if the codex framework fails we will proceed with this and branch this out. or you think we should procceed with this?"
             }
           ]
         }
@@ -1778,6 +1800,22 @@
           "date": "2026-10-11",
           "from": "Claude",
           "text": "Answers from your current files (details in docs/research/SI2601_ARCHIVE_AUDIT.md): (1) SF2601 is scored out of 10. Your master manual says to convert to /100 only when applying /100 caps, and never to mix scales. (2) The canonical SF2601 formula is the master manual's composite: 25% Parabolic, 20% Adjusted Entry, 15% Downside Protection, 15% Proof, 15% Catalyst, 10% Valuation. The August Stock Bro code used a different formula, so old and new SF2601 scores are not comparable. (3) S2602 is v1.1 and S2601 is v1.4.2. (4) One-off reports do not feed the weekly list or the ledger; they go to Report Access and BOT DATA only. (5) There is no Weekly Order tab. The weekly tabs and the performance ledger record picks and their market results, not real trades. Also worth knowing: SI2601's own audit on Oct 4 reads \"cumulative Top-3 hit 3/18 (16.7%)\" and says to use the rankings \"for research prioritization, not deterministic timing\". Velocity treats SI2601 the same way: advice it re-checks, never an order."
+        },
+        {
+          "date": "2026-10-12",
+          "from": "You",
+          "text": "we need to standardize it supposr to be out of 10 but some time its clacualeted based 100 from the report. we need to standarize this. if its under 10 usually its out of 10 but i can see how this could be confusing. this need to be sandarized. the lates modfied version is the last versoin, but you check which logic is better. there is no real trade. this ionly research and analysis. the report is created based on my request of what i find intresting or it may not be in the list"
+        },
+        {
+          "date": "2026-10-12",
+          "from": "You",
+          "text": "if you move the agents.md and codex refrence file please leave anot so codex can find them."
+        },
+        {
+          "date": "2026-10-12",
+          "from": "Claude",
+          "needs_reply": true,
+          "text": "Recorded. (1) Score standard I propose for Codex: SI2601 and SF2601 always printed as X.X/10, S2601 and S2602 as XX.X/100, with the scale printed and saved next to every number. If a /100 cap is used for SF2601, convert openly (x10) and show both. Velocity stores each number with its scale and version and never mixes them. (2) Which SF2601 logic is better: the latest formula (master manual) is better balanced. It gives downside protection 15% weight instead of 7%, and adds catalyst and valuation. The older Stock Bro code was stronger against chasing and had two useful hard caps (entry below 6 caps the score at 6.9; protection below 4.5 caps it at 7.4). My suggestion: keep the latest formula, add those two caps, and record the +/-0.5 judgment adjustment separately. Which one actually predicts better can only be measured over more weeks; Velocity keeps every factor so it can test this. (3) Noted: no real trades, and one-off reports are your own picks, so Velocity never treats them as a random sample. (4) AGENTS.md and all current files stayed in place. I left a note in the Drive folder, ARCHIVE_NOTE_2026-10-11.md, listing every moved file with its ID so Codex can find them. (5) Still open: 4 old items wait at the top level. Please drag them into 'ARCHIVE - old framework versions', or allow Drive moves for Claude Code, and I will finish."
         }
       ]
     },
@@ -1832,7 +1870,7 @@
       "id": "D17",
       "title": "Approve (or not) scaling beyond the test dollars, with written risk limits",
       "due": "2027-06-13",
-      "status": "IN PROGRESS",
+      "status": "DONE",
       "blocks": "S20",
       "detail": "Gate J. Nothing beyond the test-dollar cap goes live without this.",
       "notes": [
@@ -1860,8 +1898,19 @@
           "date": "2026-10-11",
           "from": "You",
           "text": "ok"
+        },
+        {
+          "date": "2026-10-12",
+          "from": "You",
+          "text": "approve if a task card is completed move it to the right locaation"
+        },
+        {
+          "date": "2026-10-12",
+          "from": "Claude",
+          "text": "Recorded as approved and moved to Done, as you asked. The numbers (how far to scale up, and the largest loss you accept) come back at Gate J after the test-dollar results. From now on every finished card moves to Done in the same session."
         }
-      ]
+      ],
+      "answer": "\"approve\" (operator, Trello comments, 2026-10-11 and 2026-10-12); the scale-up size and loss limit are set at Gate J after the test results"
     },
     {
       "id": "D18",
@@ -1911,7 +1960,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-11T18:30:27.792Z",
+  "comments_read_through": "2026-10-12T02:25:20.652Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -1948,6 +1997,10 @@
     {
       "date": "2026-10-11",
       "text": "S01-P05 done: I searched GitHub systematically (25 searches plus 24 known projects; 207 repositories logged and scored) and read the old bot's RAP research folder. Velocity will use a few proven free tools (exchange calendars, DuckDB as its research database, a purged cross-validation library), build its own overfitting checks, and try NautilusTrader for 2-3 days before the backtest sprint. Your idea for Velocity's own research database and CI2601/C2601 is now in the plan as S06-P05 and S06-P06; you review the design before anything is built."
+    },
+    {
+      "date": "2026-10-12",
+      "text": "Read your 6 comments. D17 is recorded as approved and moved to Done; finished cards now always move to Done in the same session. On D14 I proposed one score standard for Codex (SI2601 and SF2601 out of 10, S2601 and S2602 out of 100, scale always shown) and compared the two SF2601 formulas: keep the latest, add the older code's two hard caps. AGENTS.md was never moved; I left ARCHIVE_NOTE_2026-10-11.md in the Drive folder so Codex can find the moved files. CI2601/C2601 stays on the research side (deferred), as you said. The IB Gateway download steps are on your Inbox card. Still open: 4 old Drive items to drag into the archive folder."
     }
   ],
   "inbox_replies": [
@@ -1970,6 +2023,21 @@
       "card": "CvqEnq2v",
       "date": "2026-10-11",
       "text": "Done (S01-P05). Report: docs/research/GITHUB_AND_RAP_REVIEW.md, 207 repositories logged and scored, the RAP lessons mapped to Velocity packages. Short version: use a few proven free tools (market calendars, DuckDB, a purged cross-validation library), build our own overfitting checks, and try NautilusTrader for 2-3 days before building the backtest engine."
+    },
+    {
+      "card": "DMxxpyEp",
+      "date": "2026-10-12",
+      "text": "Download page: https://www.interactivebrokers.com/en/trading/ibgateway-stable.php . On the iMac: 1) Apple menu > About This Mac: if the chip says Apple M1/M2/M3, take the Apple Silicon download; if it says Intel, take the Intel one. 2) Open the .dmg from Downloads and run the installer (it includes Java; give it a minute). 3) Open IB Gateway, choose IB API and Live Trading, and log in with the Velocity username. 4) Configure > Settings > API > Settings: Read-Only API on, socket port 4001, allow connections from localhost only. Full steps: docs/setup/IBKR_CONNECTION.md. Then tell me it is running; the read-only test has to run from a Claude session on the iMac."
+    },
+    {
+      "card": "8lXLtcpI",
+      "date": "2026-10-12",
+      "text": "Agreed: it stays on the research side. I marked both packages (S06-P05 research database, S06-P06 CI2601/C2601 design) as deferred, to pick up only if the Codex framework falls short. The small report store Velocity needs to test SI2601 stays inside the existing S06 work, with no new engine. Focus now: the trade function."
+    },
+    {
+      "card": "CvqEnq2v",
+      "date": "2026-10-12",
+      "text": "Done (S01-P05); the report is docs/research/GITHUB_AND_RAP_REVIEW.md. My own quant view of what decides Velocity's results: 1) Costs: with Fixed pricing a round trip costs at least $2, about 1.3% of a $150 position, so any edge must clear that first. 2) Overnight gaps: a stop cannot protect against a gap, so position size must assume gaps. 3) Evidence first: SI2601's own numbers show no edge yet, so the first edge test (S08) compares Velocity's entries with simply buying at the next open. These are pre-registered studies, not guesses."
     }
   ]
 }

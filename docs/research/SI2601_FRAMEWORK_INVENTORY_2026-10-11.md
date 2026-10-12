@@ -123,3 +123,6 @@ Proposed target: one folder, `~/Desktop/Files/ARCHIVE_old_frameworks/`.
   - BOT DATA, Templates and the SI2601 workbook;
   - every report PDF;
   - the 12 protected files.
+- **A note for Codex (2026-10-12).** The operator asked: "if you move the agents.md and codex refrence file please leave anot so codex can find them."
+  - `AGENTS.md` and every current file stayed in place.
+  - A note listing each moved item with its Drive ID is now at the top level of the report folder: `ARCHIVE_NOTE_2026-10-11.md` (ID `12plhkQdrt9pcPI57kBsDARGF73Fy-9Ml`).

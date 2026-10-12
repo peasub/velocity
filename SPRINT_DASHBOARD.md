@@ -1,19 +1,19 @@
 # Velocity sprint dashboard
 
-Generated from `planning/backlog.json` (updated 2026-10-11) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
+Generated from `planning/backlog.json` (updated 2026-10-12) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
 Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-12:** Read your 6 comments. D17 is recorded as approved and moved to Done; finished cards now always move to Done in the same session. On D14 I proposed one score standard for Codex (SI2601 and SF2601 out of 10, S2601 and S2602 out of 100, scale always shown) and compared the two SF2601 formulas: keep the latest, add the older code's two hard caps. AGENTS.md was never moved; I left ARCHIVE_NOTE_2026-10-11.md in the Drive folder so Codex can find the moved files. CI2601/C2601 stays on the research side (deferred), as you said. The IB Gateway download steps are on your Inbox card. Still open: 4 old Drive items to drag into the archive folder.
 - **2026-10-11:** S01-P05 done: I searched GitHub systematically (25 searches plus 24 known projects; 207 repositories logged and scored) and read the old bot's RAP research folder. Velocity will use a few proven free tools (exchange calendars, DuckDB as its research database, a purged cross-validation library), build its own overfitting checks, and try NautilusTrader for 2-3 days before the backtest sprint. Your idea for Velocity's own research database and CI2601/C2601 is now in the plan as S06-P05 and S06-P06; you review the design before anything is built.
 - **2026-10-11:** Built the SI2601 timeline (S02-P04): 7 weekly runs from Aug 26 to Oct 4. The big change on Sep 6 came from an engine update, the top-10 industries have been stable since Sep 13, and HII and LHX are the most repeated picks. SI2601's own numbers do not show an edge yet (too few weeks to judge). Your new Inbox idea is now package S01-P05: a systematic review of GitHub projects and the old bot's RAP folder. I suggest starting it in a fresh session.
-- **2026-10-11:** You said go on D14, so the old framework files are archived. In Drive, 6 of 10 items moved into 'ARCHIVE - old framework versions'; Claude Code's permission check blocked the other 4, so please drag them in (names on D14) or allow Drive moves. All 16 old laptop copies are in Desktop/Files/ARCHIVE_old_frameworks. I recorded your D13 answer (Velocity will read BOT DATA in any format) and your ok on D17. I also opened your SI2601 workbook and answered the D14 questions: SF2601 is out of 10, one-off reports don't feed the weekly list, and there is no Weekly Order tab, so nothing there records real trades. SI2601's own audit says its rankings are for research, not timing (top-3 hit 3 of 18 so far). Package S00-P04 is done.
 
 ## Waiting on you
 
 Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
 
-- D14 · Answer the SI2601 scoring questions (asked 2026-10-11)
+- D14 · Answer the SI2601 scoring questions (asked 2026-10-12)
 
 ## Current sprint: S00 Environment discovery & project setup
 2026-10-12 → 2026-10-18 · IN PROGRESS · 3/9 done
@@ -34,7 +34,6 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | ID | Decision | Decide by | Blocks |
 |---|---|---|---|
-| D17 | Approve (or not) scaling beyond the test dollars, with written risk limits | 2027-06-13 | S20 |
 
 ## Sprints
 
