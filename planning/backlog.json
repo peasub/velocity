@@ -1819,7 +1819,7 @@
         {
           "id": "S05-P11",
           "title": "Data leftovers from Juno's S05-P10 review",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Close the P3 notes of docs/reviews/S05-P10_REVIEW_2026-10-12.md and the deferred S05-P09 items.",
@@ -1862,6 +1862,54 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Closed Juno's leftovers: split timing now uses the New York clock (a pull the evening before a split stops and asks for a re-pull); research falls back to a flagged ticker match; every time-based read refuses times without a zone; each report gets its US listing only when the company names agree; IBKR contract numbers are recorded for all 37 stored names without rewriting any price. 8 new tests. Juno checks next."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed (docs/reviews/S05-P11_REVIEW_2026-10-12.md): pass with fixes. F2-F4 closed. Must-fix: the VH study script would crash writing its header; the new ticker fallback could hand back another company's research; two companies without an ISIN could share one security id."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed Juno's findings 1-4 the same hour: the hash helper exists and a test builds a real header; the fallback refuses a ticker another company's ISIN uses; ids are decided one run at a time; stale doc lines updated. 4 new tests. Findings 5-7 go to S05-P12."
+            }
+          ]
+        },
+        {
+          "id": "S05-P12",
+          "title": "Small data leftovers from Juno's S05-P11 review",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "goal": "Close findings 5-7 (P3) of docs/reviews/S05-P11_REVIEW_2026-10-12.md before the research path feeds the Orchestrator.",
+          "tasks": [
+            {
+              "t": "F5: pull_side handles a split older than the exchange calendar's start (fail closed with a clear message, tested)",
+              "done": false
+            },
+            {
+              "t": "F6: adjustment_factors(as_of) and history.known_by(as_of) refuse naive times, or ADR-001 narrows the rule",
+              "done": false
+            },
+            {
+              "t": "F7: the company-name check tolerates IBKR's truncated names (PACB, HII) and logs every unmatched name",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "F5-F7 closed with tests, checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "New package from Juno's S05-P11 review. Not urgent: no production caller uses these paths yet."
             }
           ]
         }
@@ -4298,6 +4346,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Juno found six gaps in the new settings loader (for example, the startup record could reveal your account number); Kai fixed all of them the same hour, with 134 tests. Juno checks the fixes next."
+    },
+    {
+      "date": "2026-10-12",
+      "by": "nova",
+      "text": "Juno checked the data leftovers and caught a crash in the study script plus two ways research could be matched to the wrong company; Kai fixed them. S05-P11 is done; three small items moved to S05-P12."
     }
   ],
   "inbox_replies": [
@@ -5018,6 +5071,18 @@
         "by": "vera",
         "item": "S11-P02",
         "did": "9 ledger tests: torn last line, edited line, reused intent, approval leg, repeated exec, missing §46 fields, floats, naive times."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "juno",
+        "item": "S05-P11",
+        "did": "Reviewed: pass with fixes; found the missing sha() crash, a wrong-company fallback and a shared-id collision."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "kai",
+        "item": "S05-P11",
+        "did": "Fixed Juno's findings 1-4 with 4 tests (405 tests pass)."
       }
     ]
   }

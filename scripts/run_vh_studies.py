@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import math
 import random
 import sys
@@ -35,6 +36,23 @@ PERIODS = {"design": ("2007-01-01", "2018-12-31"), "verdict": ("2019-01-01", "20
 VINTAGE = dt.datetime(2026, 10, 14, tzinfo=dt.timezone.utc)
 CAVEAT = ("**Caveats:** survivorship (current listings only; S05-P08); price returns only (no dividends); "
           f"{SPLIT_BASIS_CAVEAT}")
+
+
+def sha(name: str) -> str:
+    """SHA-256 (hex) of ``docs/studies/<name>``: the hash a pre-registration is recorded under (PROTOCOL.md)."""
+    return hashlib.sha256((ROOT / "docs" / "studies" / name).read_bytes()).hexdigest()
+
+
+def header(title: str, prereg: str, period: str, sig: pd.DataFrame) -> list[str]:
+    """A report's opening lines, with the hashes of the pre-registration and shared design it ran under."""
+    start, end = PERIODS[period]
+    up = sig[sig["up"]]
+    return [f"# {title}: {period} period ({start} to {end})", "",
+            f"Run {dt.date.today()} by `scripts/run_vh_studies.py`. Pre-registration: `docs/studies/{prereg}` "
+            f"(SHA-256 {sha(prereg)}); shared design `VH_COMMON.md` (SHA-256 {sha('VH_COMMON.md')}).",
+            f"{sig['security_id'].nunique():,} stocks; {len(sig):,} eligible weekly signals ({len(up):,} in an uptrend) "
+            f"in {sig['week'].nunique():,} weeks.",
+            CAVEAT, ""]
 
 
 def pct(x: float | None) -> str:
@@ -206,11 +224,7 @@ def main(argv: list[str] | None = None) -> int:
     sig = build_signals(args.db, start, end)
     up = sig[sig["up"]]
     spy = add_features(load_panel(args.spy_db, dt.date(2005, 1, 1), dt.date(2026, 12, 31), VINTAGE, ["ARCA:SPY"]))
-    head = lambda n, prereg: [f"# {n}: {args.period} period ({start} to {end})", "",  # noqa: E731
-                              f"Run {dt.date.today()} by `scripts/run_vh_studies.py`. Pre-registration: `docs/studies/{prereg}` "
-                              f"(SHA-256 {sha(prereg)}); shared design `VH_COMMON.md` (SHA-256 {sha('VH_COMMON.md')}).",
-                              f"{sig['security_id'].nunique():,} stocks; {len(sig):,} eligible weekly signals ({len(up):,} in an uptrend) in {sig['week'].nunique():,} weeks.",
-                              CAVEAT, ""]
+    head = lambda title, prereg: header(title, prereg, args.period, sig)  # noqa: E731
     reports = {"VH01": head("VH-01 trend permission", "VH01_PREREG.md") + vh01(sig, args.period),
                "VH02": head("VH-02 exit shape", "VH02_PREREG.md") + vh02(up, args.period),
                "VH03": head("VH-03 entry level", "VH03_PREREG.md") + vh03(up, args.period),

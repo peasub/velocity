@@ -7,7 +7,7 @@
 - Money and quantities are `Decimal`, stored as DuckDB `DECIMAL(18,6)` or as strings in JSON Lines; never floats.
 - Corrections never overwrite: a new row with a later `known_at` supersedes the old one. In `daily_bar` this is implicit (the newest `known_at` per security and session wins; there is no `supersedes` column); research runs use the report's own `supersedes_run_id`. Nothing is deleted (ADR-001).
 - Every record has `schema` (name and version, for example `velocity.bar.v1`) and `source`. In code today `daily_bar` has `source` but no `schema` column; the version is the table's contract.
-- Symbols are US-listed only (D1). The key is `security_id` = `<primary exchange>:<symbol>` (`Listing.security_id`, `velocity/data/universe.py`; ADR-009), with the IBKR conId recorded beside it in the universe file (`docs/research/UNIVERSE_CHECK_2026-10-12.csv`). Tickers change, so bars loaded since S05-P09 also carry the IBKR `con_id`: the stable key that matches IBKR holdings (ADR-009). The column is nullable: rows loaded before S05-P09, and bars fetched with an unqualified contract, read `NULL`; there is no backfill yet.
+- Symbols are US-listed only (D1). The key is `security_id` = `<primary exchange>:<symbol>` (`Listing.security_id`, `velocity/data/universe.py`; ADR-009), with the IBKR conId recorded beside it in the universe file (`docs/research/UNIVERSE_CHECK_2026-10-12.csv`). Tickers change, so bars loaded since S05-P09 also carry the IBKR `con_id`: the stable key that matches IBKR holdings (ADR-009). The column is nullable: rows loaded before S05-P09, and bars fetched with an unqualified contract, read `NULL`. Those bars are never rewritten; their conId is in the append-only `security_map` table from its `known_at` (S05-P11, `scripts/backfill_con_ids.py`).
 
 ## 1. Market data (DuckDB; one file, default `~/velocity-data/bars.duckdb`, `velocity/data/store.py`)
 
@@ -28,6 +28,17 @@ Key: (security_id, session, known_at); `con_id` (IBKR) is stored with bars loade
 - A key already stored fails the whole batch; it is never overwritten.
 - A session repeated inside one pull keeps its first row and is reported as `DUPLICATE_DROPPED`.
 - Reads refuse a time without a time zone and cut at the UTC instant (`BarStore.bars`, `MarketView`, `studies.panel.load_panel`, `FundamentalsStore`; each DuckDB connection runs with its session zone set to UTC; S05-P10).
+
+### `security_map` · append-only conId map (S05-P11)
+| Field | Type | Notes |
+|---|---|---|
+| security_id | text, not null | `<primary exchange>:<symbol>` (ADR-009) |
+| con_id | bigint, not null | IBKR contract id |
+| source | text, not null | where the mapping came from, for example `universe:UNIVERSE_CHECK_2026-10-12.csv` |
+| known_at | TIMESTAMPTZ (UTC), not null | when Velocity recorded the mapping; never visible to an earlier `as_of` |
+
+Key: (security_id, con_id, known_at). Written only by `BarStore.add_mapping` (`velocity/data/store.py`), which inserts and never updates or deletes; a mapping that is already current is not written again, so a re-run of `scripts/backfill_con_ids.py` adds nothing. `BarStore.con_id(security_id, as_of)` returns the newest conId known at `as_of` from `daily_bar` or this table. Because a backfill is stamped with the time it ran, historical replays before that time get no conId from the map.
+- Sources: `docs/research/UNIVERSE_CHECK_2026-10-12.csv` (the read-only paper-account check of 2026-10-12, ADR-009). The conIds in `docs/research/ETF_UNIVERSE_2026-10-12.csv` are **UNVERIFIED**: the repo records no IBKR qualify run or date for them.
 
 Split handling depends on the source: `IBKR:TRADES` is already split-adjusted, so only dividends are applied on read (ADR-001). Adjustment factors and adjusted prices are computed on read (`velocity/data/corporate.py`, `adjustment_factors`), never stored.
 

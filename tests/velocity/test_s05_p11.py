@@ -85,3 +85,63 @@ def test_the_security_map_is_append_only_and_point_in_time() -> None:
     assert store.add_mapping("NASDAQ:FB", 107113386, "universe", t1)
     assert not store.add_mapping("NASDAQ:FB", 107113386, "universe", t2)  # already current: nothing written
     assert store.con_id("NASDAQ:FB", t2) == 107113386 and store.con_id("NASDAQ:FB", dt.datetime(2025, 1, 1, tzinfo=UTC)) is None
+
+
+# ---------------------------------------------------------------- Juno's S05-P11 review, findings 1 to 3
+
+TELIX_ISIN, TALANX_ISIN = "AU000000TLX2", "DE000TLX1005"
+LATER = dt.datetime(2026, 10, 3, tzinfo=UTC)
+
+
+def test_vh_report_headers_carry_the_real_sha256_of_the_studies() -> None:
+    """Finding 1: run_vh_studies.py called an undefined sha(), so every run crashed while writing its headers."""
+    import hashlib
+    import importlib.util
+
+    import pandas as pd
+
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location("run_vh_studies_hdr", root / "scripts" / "run_vh_studies.py")
+    vh = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(vh)
+    common = hashlib.sha256((root / "docs/studies/VH_COMMON.md").read_bytes()).hexdigest()
+    prereg = hashlib.sha256((root / "docs/studies/VH01_PREREG.md").read_bytes()).hexdigest()
+    assert vh.sha("VH_COMMON.md") == common
+    sig = pd.DataFrame({"security_id": ["A", "B"], "week": [1, 1], "up": [True, False]})
+    text = "\n".join(vh.header("VH-01 trend permission", "VH01_PREREG.md", "design", sig))
+    assert f"SHA-256 {prereg}" in text and f"SHA-256 {common}" in text and vh.CAVEAT in text
+
+
+def test_ticker_fallback_never_hands_back_an_isinless_run_of_another_named_company(tmp_path: Path) -> None:
+    """Finding 2(a): asked for Telix by ISIN, with only an ISIN-less Talanx run on TLX: no research, not Talanx's."""
+    p = _provider(tmp_path, [_run(1, None, "Talanx AG")])
+    f = research_features(p, "TLX", LATER, isin=TELIX_ISIN, company_name="Telix Pharmaceuticals Limited")
+    assert f["research_state"] == "NONE" and f["run_id"] is None
+    ok = research_features(p, "TLX", LATER, isin=TALANX_ISIN, company_name="Talanx AG")
+    assert ok["research_state"] == "FRESH" and ok["match"] == "TICKER"
+
+
+def test_ticker_fallback_fails_closed_when_another_isin_shares_the_ticker(tmp_path: Path) -> None:
+    """Finding 2(b): a TLX run with Talanx's ISIN proves the ticker is shared, so the ISIN-less run is not used."""
+    p = _provider(tmp_path, [_run(1, None, "Telix Pharmaceuticals Limited"), _run(2, TALANX_ISIN, "Talanx AG")])
+    for name in (None, "Telix Pharmaceuticals Limited"):
+        f = research_features(p, "TLX", LATER, isin=TELIX_ISIN, company_name=name)
+        assert f["research_state"] == "NONE" and f["run_id"] is None
+    assert research_features(p, "TLX", LATER, isin=TALANX_ISIN)["match"] == "COMPANY"  # the exact match still works
+
+
+def test_isinless_telix_and_talanx_do_not_share_a_security_id(tmp_path: Path) -> None:
+    """Finding 3: without ISINs both runs are "TICKER:TLX" and the newer (Talanx) is the active one. The name check
+    decides per run, so Telix's run maps to NASDAQ:TLX and the active Talanx run gets no security_id."""
+    telix, talanx = _run(1, None, "Telix Pharmaceuticals Limited"), _run(2, None, "Talanx AG")
+    reports = [bd.read(json.dumps(x).encode(), f"r{i}.json") for i, x in enumerate((telix, talanx))]
+    rows = [{"symbol": "TLX", "status": "US", "security_id": "NASDAQ:TLX", "ibkr_name": "TELIX PHARMACEUTICALS LTD"}]
+    mapping = securities_from_universe(rows, reports)
+    assert mapping == {"20261001T000000Z_TLX_S2601": "NASDAQ:TLX"}
+    clock = lambda: dt.datetime(2026, 10, 1, tzinfo=UTC)  # noqa: E731
+    (tmp_path / "both").mkdir(), (tmp_path / "telix").mkdir()
+    both = FileResearchProvider(_provider(tmp_path / "both", [telix, talanx]).folder, clock=clock, securities=mapping)
+    assert [(c.company_name, c.security_id) for c in both.candidates(LATER)] == [("Talanx AG", None)]
+    only = FileResearchProvider(_provider(tmp_path / "telix", [telix]).folder, clock=clock, securities=mapping)
+    assert [(c.company_name, c.security_id) for c in only.candidates(LATER)] == [
+        ("Telix Pharmaceuticals Limited", "NASDAQ:TLX")]

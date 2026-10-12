@@ -105,7 +105,7 @@ class FileResearchProvider:
         moment it reached Drive instead of the moment this provider first saw it."""
         self.folder = Path(folder)
         self.published = dict(published or {})
-        self.securities = dict(securities or {})  # company_key -> security_id (securities_from_universe)
+        self.securities = dict(securities or {})  # ISIN or run_id -> security_id (securities_from_universe)
         self.clock = clock
         self.stale_days = stale_days
         self.operator_selected = operator_selected
@@ -153,7 +153,7 @@ class FileResearchProvider:
         return Candidate(
             run_id=report.run_id, framework=report.framework, engine_key=report.engine_key, ticker=report.ticker,
             isin=bd.normalize_isin(inst.get("isin")), company_key=report.company_key,
-            security_id=self.securities.get(report.company_key), company_name=inst.get("company_name"),
+            security_id=self.securities.get(_security_key(report)), company_name=inst.get("company_name"),
             exchange=inst.get("exchange"),
             generated_at=report.generated_at, known_at=report.known_at, status=report.status,
             provisional=report.provisional, operator_selected=self.operator_selected,
@@ -182,9 +182,17 @@ class FileResearchProvider:
         return ReportRequest(symbol, reason, now, repeated=False)
 
 
+def _security_key(report: bd.Report) -> str:
+    """The key a run's security_id is filed under: its ISIN, else its own run_id. ISIN-less runs of two companies
+    share "TICKER:<t>", so they are decided one run at a time (Juno's S05-P11 review, finding 3)."""
+    key = report.company_key
+    return report.run_id if key.startswith("TICKER:") else key
+
+
 def securities_from_universe(rows: Iterable[Mapping[str, str]], reports: Iterable[bd.Report]) -> dict[str, str]:
-    """company_key -> security_id: a report's ticker is looked up in the universe file and kept only when the
-    company names agree (ADR-009). "TLX" maps Telix's runs to NASDAQ:TLX and leaves Talanx's unmapped."""
+    """ISIN (or, for a run without one, its run_id) -> security_id: a report's ticker is looked up in the universe
+    file and kept only when the company names agree (ADR-009). "TLX" maps Telix's runs to NASDAQ:TLX and leaves
+    Talanx's unmapped, with or without ISINs on the runs."""
     from velocity.data.universe import _same_name
     by_symbol = {r["symbol"]: r for r in rows if r.get("status") == "US"}
     out: dict[str, str] = {}
@@ -192,5 +200,5 @@ def securities_from_universe(rows: Iterable[Mapping[str, str]], reports: Iterabl
         row = by_symbol.get(report.ticker)
         name = (report.data.get("instrument") or {}).get("company_name") or ""
         if row and name and _same_name(name, row.get("ibkr_name", "")):
-            out[report.company_key] = row["security_id"]
+            out[_security_key(report)] = row["security_id"]
     return out

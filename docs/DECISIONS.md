@@ -11,7 +11,7 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
 - **Built today:**
   - **Market data:** daily bars in a single DuckDB file (`velocity/data/store.py`, `~/velocity-data/bars.duckdb`; the broad universe in `broad.duckdb`).
     - Inserts are append-only and atomic per batch.
-    - Bars loaded since S05-P09 carry their IBKR `con_id`; the column is nullable, and rows loaded earlier read `NULL` (no backfill yet).
+    - Bars loaded since S05-P09 carry their IBKR `con_id`; the column is nullable. Older bars stay `NULL` (never rewritten); their conId is in the append-only `security_map` table from its `known_at` (`scripts/backfill_con_ids.py`, S05-P11).
     - Every point-in-time read refuses a naive time through `as_utc` (S05-P10, S05-P11):
       - the bar and fundamentals stores, which also run their DuckDB sessions in UTC;
       - `MarketView`, the research provider's `candidates`, `research_features`;
@@ -165,7 +165,7 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
 
 - **Decision:**
   - a security is identified by its **IBKR conId** (stable across ticker and exchange changes). The US listing `<primary exchange>:<symbol>` is its readable name, never the ticker alone;
-  - bars loaded since S05-P09 carry their `con_id` (nullable: older rows read `NULL`, no backfill yet). Velocity's positions are matched to IBKR's by conId at reconciliation (EX-1). A ticker change makes a new `security_id` for the same conId, and a dated mapping table joins them (PROPOSED for S13/S14; not built, and not yet a task in `planning/backlog.json`);
+  - bars loaded since S05-P09 carry their `con_id` (nullable: older bars stay `NULL`; their conId is in the append-only `security_map` table from its `known_at`, S05-P11). Velocity's positions are matched to IBKR's by conId at reconciliation (EX-1). A ticker change makes a new `security_id` for the same conId; `security_map` (security_id, con_id, known_at) is the dated table that joins them (built in S05-P11; reading it to follow a ticker change is PROPOSED for S13/S14);
   - research runs are matched by company (a checksum-valid, normalized ISIN, then resolution), never by ticker alone across companies (`Report.company_key`, `botdata.normalize_isin`); a feature read by ticker alone is flagged, and a ticker two companies' runs share reads as AMBIGUOUS (`velocity/features/research.py`, S05-P10);
   - resolution uses the research's ISIN first, then the company name (ignoring legal suffixes and share-class letters), then the ticker alone, which is flagged;
   - only USD listings on NYSE, NASDAQ, AMEX, ARCA or BATS are tradable;

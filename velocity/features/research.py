@@ -21,6 +21,7 @@ import datetime as dt
 from decimal import Decimal
 
 from velocity.data.bars import as_utc
+from velocity.data.universe import _same_name
 from velocity.research.botdata import normalize_isin
 from velocity.research.provider import Candidate, ResearchProvider
 
@@ -35,12 +36,17 @@ def _level(c: Candidate, name: str) -> tuple[Decimal | None, Decimal | None, boo
 
 
 def research_features(provider: ResearchProvider, ticker: str, now: dt.datetime,
-                      isin: str | None = None) -> dict[str, object]:
+                      isin: str | None = None, company_name: str | None = None) -> dict[str, object]:
     """The newest usable run for the company that Velocity knew at ``now``, as features. Pass the security's ``isin``
     whenever it is known: the match is then by company. Without it the match is by ticker, flagged as such, and a
     ticker that two companies' runs share reads as "AMBIGUOUS" (no values) rather than the newest run winning.
     "AMBIGUOUS" can also mean one company whose runs carry inconsistent ISINs (one with, one without): it fails
-    safe, with no research rather than possibly the wrong company's (Juno's S05-P10 review, F3)."""
+    safe, with no research rather than possibly the wrong company's (Juno's S05-P10 review, F3).
+
+    With an ``isin`` and no run carrying it, the ticker's ISIN-less runs are a fallback (``match="TICKER"``) only
+    when no run on that ticker carries a different valid ISIN (the ticker is then shared), and, when
+    ``company_name`` is given, only a run whose company name agrees; otherwise "NONE" (fails closed; Juno's
+    S05-P11 review, finding 2)."""
     now = as_utc(now, "now")
     runs = provider.candidates(now)
     if isin is not None:
@@ -49,7 +55,13 @@ def research_features(provider: ResearchProvider, ticker: str, now: dt.datetime,
             raise ValueError(f"not a valid ISIN: {isin!r}")
         found, match = [c for c in runs if c.company_key == key], "COMPANY"
         if not found:  # the company's runs may carry no ISIN: use the ticker's ISIN-less runs, flagged as TICKER
-            found, match = [c for c in runs if c.ticker == ticker and c.company_key.startswith("TICKER:")], "TICKER"
+            on_ticker = [c for c in runs if c.ticker == ticker]
+            if any(c.isin is not None and c.isin != key for c in on_ticker):
+                found = []  # another company's ISIN on this ticker: the ticker is shared, so no guess
+            else:
+                found = [c for c in on_ticker if c.company_key.startswith("TICKER:") and (
+                    company_name is None or _same_name(c.company_name or "", company_name))]
+            match = "TICKER"
     else:
         found, match = [c for c in runs if c.ticker == ticker], "TICKER"
     if not found:
