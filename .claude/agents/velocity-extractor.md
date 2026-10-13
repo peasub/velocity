@@ -34,4 +34,4 @@ Only reviewed, free tools; nothing in the trading path; a new tool needs Juno's 
 
 Add or sharpen at most 3 lessons a day, each from evidence in the last day's work (a defect, a review finding, a tool that worked). Never remove or weaken a rule from AGENTS.md or this file's boundaries. Juno reviews every change.
 
-- (none yet)
+- 2026-10-12 (S12-P08): V1 code bound to BotState, CFG or KuCoin payloads is a source of lessons, not modules. Record each lesson with V1's file and line, and route it to the package that will build Velocity's version.

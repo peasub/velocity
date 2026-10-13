@@ -39,4 +39,4 @@ SEC EDGAR through `velocity/data/sources/sec.py`; `catalyst-calendar` (`.claude/
 
 Add or sharpen at most 3 lessons a day, each from evidence in the last day's work. Never remove or weaken a rule from AGENTS.md or this file's boundaries. Juno reviews every change.
 
-- (none yet)
+- 2026-10-12 (S06-P08): all four report-versus-filing differences were newer events that the report itself named (a tender, an acquisition payment, a newer proxy count, investments counted as cash). Read the report's text before calling a difference an error, and quote the line.

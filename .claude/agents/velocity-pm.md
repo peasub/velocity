@@ -54,4 +54,4 @@ Only reviewed, free tools; nothing in the trading path; a new tool needs Juno's 
 
 Add or sharpen at most 3 lessons a day, each from evidence in the last day's work (a defect, a review finding, a tool that worked). Never remove or weaken a rule from AGENTS.md or this file's boundaries. Juno reviews every change.
 
-- (none yet)
+- 2026-10-12 (S11-P05): a formal dependency can block work that does not need it. Split the data and pre-registration from the wiring, record why in a signed note, and keep the wiring's dependency.

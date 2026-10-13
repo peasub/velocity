@@ -68,3 +68,5 @@ Add or sharpen at most 3 lessons a day, each from evidence in the last day's wor
 
 - 2026-10-12: a cloud cycle hit the 5-hour usage limit 8 minutes in, mid-package, and its uncommitted work was lost; its claim then blocked two cycles. Push work in progress to `wip/<id>` after every step: it is also the claim's heartbeat, and a silent claim expires after 50 minutes.
 - 2026-10-12: the usage limit is shared with the operator's Mac session. Local cycles take only `where: local` work; the cloud does the rest.
+- 2026-10-12: a review run in the same session that built the package is not independent. Give it to a cloud cycle or a fresh reviewer agent (S00-P12, S06-P08).
+- 2026-10-12: the operator asked "why did you stop. continue working on the project" when the local queue was empty. When no local work is ready, a local cycle takes the next cloud package under a claim instead of stopping. After a usage-limit pause, refresh the claims you still hold or release them.

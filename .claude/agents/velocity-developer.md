@@ -35,4 +35,4 @@ Only reviewed, free tools; nothing in the trading path; a new tool needs Juno's 
 
 Add or sharpen at most 3 lessons a day, each from evidence in the last day's work (a defect, a review finding, a tool that worked). Never remove or weaken a rule from AGENTS.md or this file's boundaries. Juno reviews every change.
 
-- (none yet)
+- 2026-10-12 (S08-P08): IBKR's split-adjusted history of a serial reverse-splitter reached $62 trillion, beyond DECIMAL(18,6), and one row stopped a 5,493-stock load after 282 stocks; the watcher then retried the same stock every 5 minutes. Check value ranges where data enters a store, and in batch jobs skip and count a bad row instead of letting it end the run.

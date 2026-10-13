@@ -42,4 +42,4 @@ The operator asked for this role on 2026-10-12 (the "Pouria Notes" card: "Senior
 
 Add or sharpen at most 3 lessons a day, each from evidence in the last day's work. Never remove or weaken a rule from AGENTS.md or this file's boundaries. Juno reviews every change.
 
-- (none yet)
+- 2026-10-12 (S11-P08): measure the tail before trusting a planned loss. In the small SI2601 names, earnings sessions opened 10%+ lower 25 times as often as other days (13.5% against 0.5%). With D18's $5 planned loss and $15 daily halt, one such gap breaks both.
