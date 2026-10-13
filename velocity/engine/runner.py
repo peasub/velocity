@@ -201,6 +201,7 @@ class SimExecutor:
                     break
             else:
                 self._parent[child.order_id] = entry_id
+                self._origin[child.order_id] = (self._origin[entry_id][0], "protective")  # a re-armed stop keeps its role
                 if fill.reason in ("limit", "stop"):  # the entry filled inside the bar: so does its stop (R3)
                     self._same_bar[child.order_id] = fill.price
                 activated.append(replace(child, quantity=want))

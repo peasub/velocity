@@ -156,7 +156,7 @@ def test_a_stop_and_an_exit_on_one_bar_never_oversell() -> None:
     ex.submit([RISK.review(buy(DAYS[0], ENTRY, STOP95))], DAYS[0])
     ex.on_open(DAYS[1])
     ex.submit([RISK.review(sell(DAYS[1], Action.EXIT, Leg("exit", Side.SELL, Kind.MARKET_ON_OPEN, 10)))], DAYS[1])
-    fills = ex.on_open(DAYS[2])  # the gap below 95: the stop fills first, at the open
+    fills = ex.on_open(DAYS[2])  # the decided exit trades first, in the opening auction (R4); the stop has no shares left
     assert [(f.quantity, f.price) for f in fills if f.side is Side.SELL] == [(10, D("90"))]
     assert ex.holdings().get(SID, 0) == 0 and ex.working == []
 
@@ -389,3 +389,58 @@ def test_an_exact_clone_in_one_batch_is_refused() -> None:
     with pytest.raises(SeamError, match="already used"):
         ex.submit([a, clone], DAYS[0])
     assert ex.working == []
+
+
+# --------------------------------------------------------------------------- S11-P10 review round 2: N1 and N3
+
+
+def test_a_re_armed_stop_keeps_its_role_and_still_blocks_a_second_bracket() -> None:
+    """Round 2, N1: a GTC entry filling over two sessions, whose stop fired in between, re-armed the stop without its
+    role; the book then showed leg "" and a second bracket on the stock was accepted."""
+    ex = sim(bars([FLAT_BAR, ("100", "101", "94", "96"), FLAT_BAR, FLAT_BAR], volume=60))  # 6 shares a session
+    gtc = Leg("entry", Side.BUY, Kind.LIMIT, 10, limit=D("100"), tif=TimeInForce.GTC)
+    ex.submit([RISK.review(buy(DAYS[0], gtc, STOP95))], DAYS[0])
+    ex.on_open(DAYS[1])  # buys 6 at the open; the stop sells them at 95 the same day
+    assert ex.holdings().get(SID, 0) == 0
+    ex.on_open(DAYS[2])  # buys the last 4: the stop is re-armed for them
+    legs = {o.leg for o in ex.working_orders()[SID]}
+    assert ex.holdings()[SID] == 4 and legs == {"protective"}
+    with pytest.raises(SeamError, match="one per position"):
+        ex.submit([RISK.review(buy(DAYS[2], ENTRY, STOP95))], DAYS[2])
+
+
+def test_the_stop_is_cut_to_the_shares_held_at_the_end_of_the_open() -> None:
+    """Round 2, N3 (R7's cap): an EXIT of 3 while the GTC entry still works, then 4 more filled: 7 held, stop 7."""
+    ex = sim(bars([FLAT_BAR] * 4, volume=60))
+    gtc = Leg("entry", Side.BUY, Kind.LIMIT, 10, limit=D("100"), tif=TimeInForce.GTC)
+    ex.submit([RISK.review(buy(DAYS[0], gtc, STOP95))], DAYS[0])
+    ex.on_open(DAYS[1])  # 6 bought, stop 6
+    ex.submit([RISK.review(sell(DAYS[1], Action.EXIT, Leg("exit", Side.SELL, Kind.MARKET_ON_OPEN, 3)))], DAYS[1])
+    ex.on_open(DAYS[2])  # the exit sells 3, the entry buys 4 more: 7 held
+    stop = next(o for o in ex.working if o.kind is Kind.STOP)
+    assert ex.holdings()[SID] == 7 and stop.quantity == 7
+
+
+def test_shrinking_the_entry_but_not_its_stop_is_refused() -> None:
+    """Round 2, N3 (round-2 probe G): an approval with the entry shrunk to 4 and the stop left at 10."""
+    from velocity.risk.approval import issue
+
+    class EntryOnly:
+        name = "EntryOnly"
+
+        def review(self, proposal: Proposal):  # type: ignore[no-untyped-def]
+            from dataclasses import replace as rep
+            legs = tuple(rep(g, quantity=4) if g.leg == "entry" else g for g in proposal.legs)
+            return issue(approval_id=f"EO-{next(_n)}", decision_id=proposal.decision_id,
+                         security_id=proposal.security_id, legs=legs, verdict="SHRUNK", mode="BACKTEST",
+                         reasons=WHY, risk_hash="h", valid_for_session=proposal.session)
+
+    class Once:
+        def decide(self, ctx: DecisionContext) -> list[Proposal]:
+            return [buy(ctx.session, ENTRY, STOP95)] if ctx.session == DAYS[0] else []
+
+    store = bars([FLAT_BAR] * 2)
+    clock = SimClock(CAL)
+    with pytest.raises(SeamError, match="covers exactly its entry"):
+        run(timeline(CAL, DAYS[0], DAYS[1]), clock, MarketView(store, clock, vintage=LOADED), Once(), sim(store),
+            EntryOnly())

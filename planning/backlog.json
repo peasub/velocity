@@ -3683,10 +3683,26 @@
           "estimate": "1 session",
           "goal": "Every BUY carries its exit plan (OR-3): the default unless VH-02 says otherwise.",
           "tasks": [
-            "Protective stop at entry (resting GTC at IBKR in S13); ATR trail and time limit per VH-02's verdict",
-            "TRIM and EXIT decisions from the plan, never from a new opinion mid-trade",
-            "Tests: the trail ratchets on closes only; the time limit exits at the open",
-            "Engine Executor gains cancel and modify with OCA semantics, so the backtest prices ADR-018's one-seller rule (stop and exit cannot both sell; leftover sells cancelled when flat; S04-P04 review F3)"
+            {
+              "t": "Protective stop at entry (resting GTC at IBKR in S13); ATR trail and time limit per VH-02's verdict",
+              "done": false
+            },
+            {
+              "t": "TRIM and EXIT decisions from the plan, never from a new opinion mid-trade",
+              "done": false
+            },
+            {
+              "t": "Tests: the trail ratchets on closes only; the time limit exits at the open",
+              "done": false
+            },
+            {
+              "t": "Engine Executor gains cancel and modify with OCA semantics, so the backtest prices ADR-018's one-seller rule (stop and exit cannot both sell; leftover sells cancelled when flat; S04-P04 review F3)",
+              "done": false
+            },
+            {
+              "t": "From Juno's S11-P10 review round 2 (N2): size the stop by Invariant S (held less any working TRIM) once amend is modelled; until then refuse a TRIM that is not market-on-open (ADR-018 rule 3)",
+              "done": false
+            }
           ],
           "acceptance": [
             "Exit tests pass and match velocity/engine/fills.py rules"
@@ -3993,6 +4009,20 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Fixed all of Juno's points:\n- a stock can be bought with a stop again after a stop-out;\n- a stop sells exactly what risk approved;\n- on the day a limit buy fills, its stop can't book an impossible profit;\n- decided market-open sells trade before stops;\n- one stop per position, never larger than the shares held, and always good-till-cancelled.\n13 more tests (24 for the simulator); the backtest still matches to the cent. Juno checks again."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2 (same review file): pass with fixes. Seven of ten points are closed and the backtest matches to the cent. One must-fix: a re-armed stop lost its label, so a second stop could slip in. Plus three missing tests. A short recheck is enough after that."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed: a re-armed stop keeps its label (Juno's one-line fix), with a test that fails without it. The missing tests are added. Juno's smaller notes are now tasks in S11-P04 and S11-P11, and in the backtest rules (docs/PARITY.md)."
             }
           ]
         },
@@ -4017,6 +4047,10 @@
             },
             {
               "t": "N5-N7: scan and test hygiene, approval/registry/stub hardening, and ARCHITECTURE §2.2 wording (see the review)",
+              "done": false
+            },
+            {
+              "t": "From Juno's S11-P10 review round 2 (N4): refuse a trailing stop that starts at or above its limit entry's price, in submit",
               "done": false
             }
           ],
@@ -6797,6 +6831,18 @@
         "by": "ari",
         "item": "S00-P12",
         "did": "Asked the operator whether to leave max effort: the 5-hour budget ran out within about an hour of heavy work four times (around 21:40, 00:00, 05:00 and 10:10 UTC), pausing every agent for hours each time."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "juno",
+        "item": "S11-P10",
+        "did": "Round 2: PASS WITH FIXES. R1-R6 and R8 closed, R7, R9 and R10 partly; N1 (P2 regression: a re-armed stop loses its role, so a second bracket is accepted), N3 (tests for R7's cap and G), N2 and N4-N6 (P3, routed). Parity exact; tests 702 + 291; 10 of 12 fix-reverting mutants caught."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "kai",
+        "item": "S11-P10",
+        "did": "N1: the re-arm restores the stop's role (test fails without it); N3: tests for R7's cap and G, the stale comment fixed; N2 to S11-P04, N4 to S11-P11, N5 and N6 written into PARITY.md's trail rules; tests/velocity 613."
       }
     ],
     "last_weekly": "2026-W42"
