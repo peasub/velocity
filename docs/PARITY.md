@@ -13,6 +13,11 @@
   - `Proposal`: action, reasons and legs (side, kind, quantity, limit, stop or trail).
   It never sees which executor or risk engine it runs with.
 - Every proposal with legs goes through `risk.review`. Only approvals reach the executor (S11-P01). The backtest passes `ApproveAllRisk` until S12-P02, and the journal says so.
+- **Which evidence goes through the engine** (Juno's S11-P01 review, F8):
+  - The engine path (`run()`, `SimExecutor`, `fills.py`, `costs.py`, the risk step) prices the parity tests and every future Orchestrator.
+  - The pre-registered VH studies (Gate D evidence) price their trades in `velocity/studies/paths.py`: numpy, with their own hold, trailing, bracket and limit-entry rules, not through `run()`.
+  - No study strategy used the old `Strategy` interface, so none was ported.
+  - S11-P06 replays a sample of each VH rule's trades through `run()` and reports the difference before Gate D relies on `paths.py`.
 
 ## What differs by mode
 

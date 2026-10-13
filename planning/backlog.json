@@ -3484,7 +3484,7 @@
         {
           "id": "S11-P01",
           "title": "Orchestrator interface, Proposal types and the risk seam in the loop",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "The Orchestrator proposes and nothing else (OR-1, OR-7, ADR-016): decide(ctx) -> list[Proposal], and a risk step in runner.run() from now on.",
@@ -3507,27 +3507,27 @@
             },
             {
               "t": "Review F1: approvals cannot be copied, changed or forged (issue() context, no token on the instance, registry digest, verify(); copy/pickle/subclass refused; wider AST test)",
-              "done": false
+              "done": true
             },
             {
               "t": "Review F2: the executor consumes each (approval_id, leg) once and refuses another mode; run() refuses a repeated decision_id; the stub's mode has no default and is read-only",
-              "done": false
+              "done": true
             },
             {
               "t": "Review F3: proposals listed before review; type(p) is Proposal; legs and reasons are tuples of Leg/Reason; the verdict must match the proposal (ids, session, legs, no larger quantity)",
-              "done": false
+              "done": true
             },
             {
               "t": "Review F4: Leg/Proposal validation (enums coerced; exit and protective legs SELL; protective is STP or TRAIL; only the kind's price, finite and above zero; entry legs only on BUY, exit legs only on TRIM/EXIT; non-blank ids)",
-              "done": false
+              "done": true
             },
             {
               "t": "Review F5: working orders in DecisionContext; entry legs default to DAY; one working entry per security until S11-P04 adds cancel",
-              "done": false
+              "done": true
             },
             {
               "t": "Review F6-F7: no store, clock or provider reachable from decision code; run() refuses views on another clock",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -3548,6 +3548,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Reviewed (docs/reviews/S11-P01_REVIEW_2026-10-12.md): pass with fixes. The main path works: every trade proposal goes through risk, a veto stops it, everything is recorded, and the backtest still matches to the cent. But the safety lock is weaker than designed: an approval can be copied and changed, one approval can be used several times, and what executes isn't tied to what risk approved. Five must-fix before the trading rules (S11-P03) or any real executor. No money is at risk: only the simulator exists."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Fixed Juno's must-fixes 1-5 and should-fixes 6-7. An approval can no longer be copied, changed or faked. Each approval is used once, only in its own mode, and only for exactly what risk approved. Impossible orders are refused (an exit that buys, a stop at zero). Repeated entries no longer pile up. Decision code can't peek at future prices. 40 new tests, including each of Juno's probes. The backtest still matches to the cent. Juno checks again."
             }
           ]
         },
@@ -3711,8 +3718,18 @@
           "estimate": "1 session",
           "goal": "Prove the Orchestrator decides the same way in backtest and paper (docs/PARITY.md).",
           "tasks": [
-            "Golden-day tests: fixed inputs give fixed proposals and reasons",
-            "Replay harness for S17: a paper day's recorded inputs reproduce its decisions line by line"
+            {
+              "t": "Golden-day tests: fixed inputs give fixed proposals and reasons",
+              "done": false
+            },
+            {
+              "t": "Replay harness for S17: a paper day's recorded inputs reproduce its decisions line by line",
+              "done": false
+            },
+            {
+              "t": "From Juno's S11-P01 review (F8): replay a sample of each pre-registered VH rule's trades through run() and SimExecutor and report the difference from velocity/studies/paths.py before Gate D relies on it",
+              "done": false
+            }
           ],
           "acceptance": [
             "Golden tests and the replay harness pass"
@@ -5313,6 +5330,11 @@
       "date": "2026-10-13",
       "by": "nova",
       "text": "Two downloads run in the background: 20 years of prices (3,641 of 5,493 stocks) and the SEC earnings dates for every stock. Juno is reviewing the Orchestrator's core design; when it passes, the trading-rules work can start."
+    },
+    {
+      "date": "2026-10-13",
+      "by": "nova",
+      "text": "Rowan fixed the safety holes Juno found in the Orchestrator's core: risk approvals can't be faked or reused, and only exactly what risk approved can execute. Juno checks the fixes next; then the trading-rules work can start."
     }
   ],
   "inbox_replies": [
@@ -6472,6 +6494,24 @@
         "by": "atlas",
         "item": "S11-P01",
         "did": "S11-P01 back to IN PROGRESS with F1-F7 as tasks (the F8 tick reworded); F9-F11 into the new S11-P09."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "rowan",
+        "item": "S11-P01",
+        "did": "Closed review F1-F7: issue()-only approvals (context flag, no token on the instance, digest registry, verify(); copy/pickle/subclass refused), executor mode and one use per (approval_id, leg), all-or-nothing submit, verdict bound to proposal, strict Leg/Proposal (SELL exits and stops, kind's price only, finite > 0), working orders in DecisionContext with DAY entries, private view internals, run() clock checks; docs updated; F8 replay routed to S11-P06."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "vera",
+        "item": "S11-P01",
+        "did": "tests/velocity/test_seam_hardening.py: 39 tests, one per Juno probe (forgery, double use, mode, interleaving generator, mismatched verdicts, duck types, impossible legs/proposals, stacking entries, clock mismatch); the AST scans widened and themselves tested with planted lines; tests 676 + resources 291 pass."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "nova",
+        "item": "S11-P01",
+        "did": "Definition of Done checked; back to REVIEW (round 2) for Juno."
       }
     ],
     "last_weekly": "2026-W42"

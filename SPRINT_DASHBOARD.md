@@ -5,14 +5,14 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-13:** Rowan fixed the safety holes Juno found in the Orchestrator's core: risk approvals can't be faked or reused, and only exactly what risk approved can execute. Juno checks the fixes next; then the trading-rules work can start.
 - **2026-10-13:** Two downloads run in the background: 20 years of prices (3,641 of 5,493 stocks) and the SEC earnings dates for every stock. Juno is reviewing the Orchestrator's core design; when it passes, the trading-rules work can start.
 - **2026-10-13:** New safety rule while we test it: no new trade in a stock within about two weeks of its earnings report (the dates come from a free calendar and past SEC filings). Today that blocks RTX and SPWR. A study will check the rule once the 20-year price download finishes.
-- **2026-10-12:** Remy, the new senior trader, reviewed how the backtest fills trades. It is cautious, but two risks matter for the $300 test: earnings-day price drops (in the smaller stocks, one in seven opens 10% or more lower) and IBKR's $1 minimum fee on small trades. Both are now in the plan. Every team member has now done real work.
 
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 57 of 92 planned packages
-- **Activity** (finished steps in team.log): Nova 30 · Atlas 22 · Sage 4 · Quinn 6 · Rowan 14 · Kai 35 · Vera 14 · Juno 21 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 3 · Ellis 1 · Remy 1
+- **Activity** (finished steps in team.log): Nova 31 · Atlas 22 · Sage 4 · Quinn 6 · Rowan 15 · Kai 35 · Vera 15 · Juno 21 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 3 · Ellis 1 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -20,13 +20,13 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-13 · S11-P05: Definition of Done checked: tests pass, knob registered (11 of 25), ADR-018, pre-registration hashed, weekly view written; Juno reviews next. |
+| 🧭 Nova | Scrum master | 2026-10-13 · S11-P01: Definition of Done checked; back to REVIEW (round 2) for Juno. |
 | 📅 Atlas | Project manager | 2026-10-13 · S11-P01: S11-P01 back to IN PROGRESS with F1-F7 as tasks (the F8 tick reworded); F9-F11 into the new S11-P09. |
 | 🔎 Sage | Researcher | 2026-10-13 · S11-P05: Earnings dates point in time: velocity/data/earnings.py (SEC 8-K 2.02 past releases, Alpha Vantage calendar saved raw with its fetch time, estimate from the past year), scripts/earnings_calendar.py weekly view (RTX and SPWR in blackout today), 7 tests; knob EARNINGS_BLACKOUT_SESSIONS = 10. |
 | 📊 Quinn | Quant | 2026-10-13 · S11-P05: Pre-registered VH-06 (earnings blackout; arms all / blackout / exit-before; hit rate at a 10% gap and mean net return; SHA-256 c34256c7…); ADR-018 records the interim fail-closed rule. |
-| 📐 Rowan | Architect | 2026-10-12 · S06-P07: Closed S06-P01 review findings 5, 7-11 (name/run_id/engine vs content, clock errors refused, company name in ISIN-less keys, strict score types, BAD_LEVEL, placeholder run_id, BOM, duplicate keys, TIE, copy-on-write active_runs, ISIN prefixes, conflicts in provider.rejected); 54 tests; 16/16 real runs still pass; to REVIEW. |
+| 📐 Rowan | Architect | 2026-10-13 · S11-P01: Closed review F1-F7: issue()-only approvals (context flag, no token on the instance, digest registry, verify(); copy/pickle/subclass refused), executor mode and one use per (approval_id, leg), all-or-nothing submit, verdict bound to proposal, strict Leg/Proposal (SELL exits and stops, kind's price only, finite > 0), working orders in DecisionContext with DAY entries, private view internals, run() clock checks; docs updated; F8 replay routed to S11-P06. |
 | 🔧 Kai | Senior developer | 2026-10-13 · S08-P09: load_sec.py --events-only --skip-loaded (one company's failure never stops the run; FundamentalsStore.event_ciks for resuming; 1 test); broad-universe 8-K 2.02 load running detached (log ~/velocity-data/logs/sec_events.log). |
-| 🧪 Vera | Tester | 2026-10-12 · S11-P01: 11 seam tests (veto path, approvals only, stub never on an account, import and approval-builder AST checks); parity still to the cent. |
+| 🧪 Vera | Tester | 2026-10-13 · S11-P01: tests/velocity/test_seam_hardening.py: 39 tests, one per Juno probe (forgery, double use, mode, interleaving generator, mismatched verdicts, duck types, impossible legs/proposals, stacking entries, clock mismatch); the AST scans widened and themselves tested with planted lines; tests 676 + resources 291 pass. |
 | ✅ Juno | Reviewer | 2026-10-13 · S11-P01: Reviewed S11-P01 (local, independent): PASS WITH FIXES. P1: approval forgery (replace/copy/pickle/__new__/subclass), no consumption or mode check, executed legs not bound to the review, Leg/Proposal gaps (EXIT buying, stop at 0, negative trail), stacking GTC entries; P2: look-ahead reach-through, mismatched clocks, the study-port tick; P3: journal shape, read-time writes, live clock. Parity confirmed to the cent; tests 536 + 291. |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |

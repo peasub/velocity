@@ -30,19 +30,25 @@ class MarketView:
     def __init__(self, store: BarStore, clock: Clock, vintage: dt.datetime | None = None) -> None:
         if vintage is not None:
             as_utc(vintage, "vintage")  # refuses a naive vintage (ADR-008)
-        self.store = store
-        self.clock = clock
+        # Private: decision code reads through the methods below and must not reach the store or the clock
+        # (Juno's S11-P01 review, finding 6; the AST test in test_orchestrator_seam.py enforces it).
+        self._store = store
+        self._clock = clock
         self.vintage = vintage  # None: only data versions known by the clock's now (paper and live)
 
+    def bound_to(self, clock: Clock) -> bool:
+        """Whether this view reads on ``clock``: the run refuses a view on any other clock (finding 7)."""
+        return self._clock is clock
+
     def _as_of(self) -> dt.datetime:
-        return self.vintage or self.clock.now()
+        return self.vintage or self._clock.now()
 
     def bars_between(self, security_id: str, start: dt.date, end: dt.date) -> list[Bar]:
-        last = self.clock.last_closed_session()
+        last = self._clock.last_closed_session()
         if last is None or end > last:
-            raise LookAheadError(f"bars to {end.isoformat()} asked at {self.clock.now().isoformat()}; "
+            raise LookAheadError(f"bars to {end.isoformat()} asked at {self._clock.now().isoformat()}; "
                                  f"the newest closed session is {last.isoformat() if last else 'none'}")
-        bars = self.store.bars(security_id, start, end, self._as_of())
+        bars = self._store.bars(security_id, start, end, self._as_of())
         late = [b for b in bars if b.session > last]
         if late:  # the store must never return these; checked again because a leak here is silent
             raise LookAheadError(f"{security_id}: the store returned unclosed sessions {late[0].session.isoformat()}")
@@ -50,7 +56,7 @@ class MarketView:
 
     def history(self, security_id: str, sessions: int) -> list[Bar]:
         """The last ``sessions`` closed bars (fewer when history is short), oldest first."""
-        last = self.clock.last_closed_session()
+        last = self._clock.last_closed_session()
         if last is None:
             return []
         start = last - dt.timedelta(days=sessions * 2 + 10)  # calendar days enough for the sessions asked
@@ -64,6 +70,9 @@ class ResearchView:
     def __init__(self, provider: "ResearchProvider", clock: Clock) -> None:
         self._provider = provider
         self._clock = clock
+
+    def bound_to(self, clock: Clock) -> bool:
+        return self._clock is clock
 
     def now(self) -> dt.datetime:
         return self._clock.now()
