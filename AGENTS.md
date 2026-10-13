@@ -5,7 +5,7 @@
 > The authoritative project memory for AI sessions (master prompt §59). Keep it lean: knowledge goes into `docs/` and research notes, not here.
 
 ## Read first, every session
-1. `START_HERE.md` → `PRODUCT.md` → `docs/instructions/velocity_v2_master_prompt_v3.txt` (the governing instruction; it wins on conflicts, except where a later operator decision, quoted in `planning/backlog.json` and recorded in an ADR, amends it: e.g. ADR-012).
+1. `START_HERE.md` → `PRODUCT.md` → `docs/instructions/velocity_v2_master_prompt_v3.txt` (the governing instruction; it wins on conflicts, except where a later operator decision, quoted in `planning/backlog.json` and recorded in an accepted ADR, amends it: e.g. ADR-012).
 2. `SESSION_HANDOFF.md`, `PROJECT_STATE.json` and `SPRINT_DASHBOARD.md`. The dashboard is generated from `planning/backlog.json`, the plan's single source of truth. Then run `.venv/bin/python scripts/trello_sync.py --report` to see what the operator added or changed on the Trello board.
 3. `docs/research/V1_RESEARCH_2026-10-04/00_README.md`, then only the appendix relevant to the package.
 4. `resources/README.md` before writing new code: proven, tested modules may already exist (it lists each with its tests).
@@ -28,7 +28,7 @@
   - Before every order, Velocity checks that the connected account matches its mode. Paper and live have separate Gateways, ports and mode files that must all agree; going live is never one switch (ADR-002 rule 4).
   - LIVE is never the default. Ambiguity fails closed.
 - **Real money comes in two steps** (ADR-012).
-  1. A **small-dollar live test** (sprint S16) runs only after the paper stage (S17, Gate I), the edge test (Gate D), the research-contract check (Gate E), the risk tests (Gate F), the reconciliation tests (Gate G) and a pre-test readiness report reviewed by Juno. It runs under a hard dollar cap the operator sets (D18: "the test buget is only $300"). The cap is enforced in code; ambiguity fails closed. No separate "go" is awaited (operator, S04-P06, 2026-10-12: "dont wait for me to say go you can always go"); those words cover only this capped test.
+  1. A **small-dollar live test** (sprint S16) runs only after the paper stage (S17, Gate I), a trustworthy backtest (Gate C), the edge test (Gate D), the research-contract check (Gate E), the risk tests (Gate F), the reconciliation tests (Gate G) and a pre-test readiness report whose review by Juno has no open must-fix. It runs under a hard dollar cap the operator sets (D18: "the test buget is only $300"). The cap is enforced in code; ambiguity fails closed. No separate "go" is awaited (operator, S04-P06, 2026-10-12: "dont wait for me to say go you can always go"); those words cover only this capped test.
   2. Anything beyond the test cap needs Gate J **and** the operator's explicit written approval, given after the test results. D17's "approve" is not that approval.
   - Other V1 standing rules still do not apply: "approve always approved" deploys, "trade to learn".
 - **Free data and no subscriptions** (operator decisions D5 and D6). The only fees are IBKR's trading commissions and currency conversion. Free history lacks delisted stocks, so every backtest states its survivorship bias.

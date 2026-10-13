@@ -32,6 +32,7 @@
 | Market view | stored bars, stated vintage | fresh bars, strict (versions known by now) | same as paper |
 | Executor | `SimExecutor`: fills.py, costs.py, portfolio.py | IBKR paper (S13) | IBKR live (S13), under risk and the dollar cap |
 | Holdings and cash | the simulated portfolio | **IBKR** (EX-1: IBKR is the truth for holdings) | **IBKR** |
+| Universe (ADR-013; PROPOSED, S12-P02) | declared by the run (SI2601, or a list file with its SHA-256) and recorded in its `config_hash`; the same veto code reads it | SI2601 only: the wiring accepts no other | same as paper |
 | Prices | adjusted history, any decimal: no tick rounding | rounded to the contract's minimum tick at send (S13, PROPOSED; round 2, N7) | same as paper |
 
 ## Parity tests

@@ -20,6 +20,12 @@ Velocity swing-trades stocks from the operator's **SI2601** research list throug
 
 ```bash
 git config core.hooksPath .githooks                  # turns on push-after-every-commit
-python3 -m venv .venv && .venv/bin/pip install -e "resources[dev]"
+python3.12 -m venv .venv                             # or python3.13 / python3.14 (docs/DECISIONS.md ADR-015)
+.venv/bin/python -m pip install --require-hashes -r requirements/data.txt  # velocity/'s stack, pinned by hash
+.venv/bin/python -m pip install --require-hashes -r requirements/ibkr.txt  # the IBKR client (ADR-005)
+.venv/bin/python -m pip install -e "resources[dev]"  # resources/, pytest and the dashboard shell
 .venv/bin/python -m pytest resources/tests -q        # must be green
+.venv/bin/python -m pytest tests -q                  # must be green
 ```
+
+Install the pinned files first, so the unpinned `resources[dev]` extras keep the pinned versions (ADR-015 rules 2 and 4).

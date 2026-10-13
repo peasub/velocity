@@ -12,9 +12,9 @@ Velocity talks to IBKR through **IB Gateway** on the iMac (TWS API). IBKR ends t
    - **Never lock IB Gateway**;
    - **Auto restart: ON.** Pick a restart time outside US market hours, for example 23:45 ET (20:45 Pacific).
 3. **Configure → Settings → API → Settings:**
-   - **Allow connections from localhost only: ON** (trusted IP `127.0.0.1` only);
+   - **Allow connections from localhost only: ON** (trusted IP `127.0.0.1` only). **One exception, until S17 starts:** the paper Gateway has it off, with the laptop's address added as a trusted IP, so read-only research tools on the laptop can reach it (ADR-014 rule 3, PROPOSED; set up on S00-P09, 2026-10-12). When paper trading starts (S17), turn it back on and remove the laptop's address;
    - **paper Gateway:** port **4002**; the paper account may take orders (EX-5);
-   - **live Gateway:** port **4001**, and **Read-Only API: ON**. It stays on until the gates pass and you approve the test-dollar stage in writing (AGENTS.md). You gave that approval in advance on 2026-10-12, so you turn the switch off once the readiness report says the gates have passed (`docs/DECISIONS.md` ADR-012). Turning it off is your action, never Velocity's.
+   - **live Gateway:** port **4001**, and **Read-Only API: ON**. It stays on until the gates pass and you approve the test-dollar stage in writing (AGENTS.md). You gave that approval in advance on 2026-10-12, so you turn the switch off once the readiness report says the gates have passed and Juno's review of it has no open must-fix (`docs/DECISIONS.md` ADR-012). Turning it off is your action, never Velocity's.
 4. **iMac:** never sleep; no automatic macOS update restarts (patch on a weekend, then log in again). Sleep and update restarts break auto-restart.
 5. **2FA:** IBKR Mobile (IB Key) on your phone. The paper Security Code Card does not work for API logins.
 
@@ -47,7 +47,7 @@ IBKR's pages disagree on when the weekly login falls due (Saturday night, Sunday
 
 - Never type the IBKR password, username or account number into a chat, a file or Telegram.
 - Never turn off Read-Only API on the live Gateway without your own written approval for the test-dollar stage.
-- Never let the API accept connections from other computers.
+- Never let the live Gateway's API accept connections from other computers. The paper Gateway's laptop exception (step 3 above) is for read-only research and ends when S17 starts (ADR-014 rule 3).
 - Never place your own trades with the Velocity username. Use your normal login; Velocity flags hand trades as a mismatch and stops entries until you confirm.
 
 ## 5. Where this comes from

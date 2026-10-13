@@ -3295,7 +3295,7 @@
           ],
           "acceptance": [
             "Report with the pre-registration hash and a PASS, FAIL or INCONCLUSIVE verdict",
-            "ADR-018 updated",
+            "ADR-019 updated",
             "Checked by Juno"
           ],
           "notes": [
@@ -4448,7 +4448,7 @@
       "goal": "Live-account broker adapter. Read-only until the gates pass; then orders only inside the test-dollar cap. Stops rest at IBKR; no duplicates.",
       "packages": [
         "Gateway connection, reconnect and weekly-login reminder (D3, D19)",
-        "Read-Only API mode until Gates D, F and G pass",
+        "Read-Only API switch on until ADR-012 item 2 is met (Gates C, D, E, F, G and I, and the readiness report)",
         "Contract qualification (ISIN/CUSIP to IBKR contract)",
         "Market-data state: free delayed data",
         "Orders with order reference and pre-send log",
@@ -4544,6 +4544,7 @@
         "Before the real test: how to buy stocks priced over $150 a share within the test rules"
       ],
       "depends": [
+        "GATE-C",
         "GATE-E",
         "GATE-D",
         "GATE-F",
@@ -4675,7 +4676,7 @@
       "due": "2027-04-18",
       "stage": "5",
       "status": "NOT STARTED",
-      "criteria": "At least 20 trading days on IBKR's paper account; zero unexplained mismatches between Velocity and IBKR; every order traced from decision to fill; protective stops resting at IBKR; a Gateway restart and the weekly re-login handled; the daily ($15) and total ($50) loss halts tested; daily reports correct; the operator agrees it runs smoothly."
+      "criteria": "At least 20 trading days on IBKR's paper account; zero unexplained mismatches between Velocity and IBKR; every order traced from decision to fill; protective stops resting at IBKR; a Gateway restart and the weekly re-login handled; the daily ($15) and total ($50) loss halts tested; daily reports correct; the Gate I review is sent to the operator, and S16 does not wait for a reply (ADR-012 item 3; operator on S04-P06: \"dont wait for me to say go you can always go\")."
     },
     {
       "id": "GATE-J",
@@ -5191,7 +5192,7 @@
       "due": "2027-06-13",
       "status": "DONE",
       "blocks": "S20",
-      "detail": "Gate J. Nothing beyond the test-dollar cap goes live without this.",
+      "detail": "Gate J. Nothing beyond the test-dollar cap goes live without this. D17's \"approve\" is not the Gate J approval (ADR-012 item 5).",
       "notes": [
         {
           "date": "2026-10-11",

@@ -2,7 +2,7 @@
 
 **For:** the operator. **Time:** about 30 minutes, plus IBKR's approval time for new permissions or a new user.
 
-This only connects Velocity so it can **read** your account: balances, positions and prices. It cannot place orders. The **Read-Only API** switch in step 5 blocks every order at IBKR's end. Orders are turned on later, only after the edge, risk and order-matching tests pass, and only inside the test-dollar cap you set (D18).
+This only connects Velocity so it can **read** your account: balances, positions and prices. It cannot place orders. The **Read-Only API** switch in step 5 blocks every order at IBKR's end. Orders are turned on later (`docs/DECISIONS.md` ADR-012): only after paper trading runs smoothly (Gate I), the backtest, edge, research-contract, risk and reconciliation checks pass (Gates C, D, E, F and G), and Juno's review of a short readiness report has no open must-fix; and only inside the test-dollar cap you set (D18).
 
 ## Before you start
 - **Which account?** Use the account Velocity will trade. If you open a TFSA for it (decision D2), connect the TFSA.
@@ -57,7 +57,7 @@ The operator decided on 2026-10-12: "i think we get started on paper and than mo
 5. **What paper proves, and what it doesn't:**
    - Paper fills are simulated from the top of the book, and stops are always simulated (research 10 §2.5).
    - So paper proves the plumbing: orders, stops, reconciliation, restarts and loss halts. It does not prove profit.
-6. **Moving to real money later is a settings change.** The Gateway logs in as Live instead of Paper, and Velocity's mode changes from PAPER to LIVE.
+6. **Moving to real money later is never one switch** (ADR-002 rule 4). Several separate things must all agree, or Velocity refuses to start: the live Gateway (logged in as Live, port 4001), Velocity's LIVE mode file, the mode on the command line with its `--live` flag, the account kind IBKR reports, and the live account on the allow-list kept on the iMac. You also turn off the live Gateway's Read-Only API switch yourself (ADR-012 item 2d).
    - Before every order, Velocity checks that the connected account matches its mode.
    - It happens only after Gate I ("running smoothly") and the other gates (`AGENTS.md`).
 

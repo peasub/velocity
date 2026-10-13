@@ -128,7 +128,7 @@ Final numbers for real money beyond the test come at Gate J (D17).
 
 - day trading or scalping;
 - crypto;
-- symbols outside the SI2601 list;
+- trading symbols outside the SI2601 list (ADR-013);
 - short selling;
 - options, futures and FX (until equities are proven);
 - live trading without the operator's approval;
