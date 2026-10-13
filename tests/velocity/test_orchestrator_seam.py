@@ -58,7 +58,7 @@ def test_a_veto_stops_everything_and_is_journaled() -> None:
     store, days = market()
     clock = SimClock(CAL)
     view = MarketView(store, clock, vintage=LOADED)
-    ex = SimExecutor(view, Portfolio(cash=D("100000")), store=store, mode="BACKTEST")
+    ex = SimExecutor(Portfolio(cash=D("100000")), store=store, mode="BACKTEST")
     journal = run(timeline(CAL, days[0], days[-1]), clock, view, AlwaysBuy(), ex, VetoAll())
     assert ex.fills == [] and ex.working == []
     reviews = [j for j in journal if j["kind"] == "risk_review"]
@@ -67,7 +67,7 @@ def test_a_veto_stops_everything_and_is_journaled() -> None:
 
 def test_the_executor_accepts_only_risk_issued_approvals() -> None:
     store, days = market()
-    ex = SimExecutor(MarketView(store, SimClock(CAL), vintage=LOADED), Portfolio(cash=D("100000")), store=store,
+    ex = SimExecutor(Portfolio(cash=D("100000")), store=store,
                      mode="BACKTEST")
     proposal = AlwaysBuy().decide(DecisionContext(days[0], LOADED, None, None, {}, D("0")))[0]  # type: ignore[arg-type]
     with pytest.raises(TypeError):

@@ -91,7 +91,7 @@ def test_the_runner_matches_an_independent_loop_and_journals_every_decision() ->
     store, days = market()
     clock = SimClock(CAL)
     view = MarketView(store, clock, vintage=LOADED)
-    executor = SimExecutor(view, Portfolio(cash=D("100000")), NO_SLIP, store=store, mode="BACKTEST")
+    executor = SimExecutor(Portfolio(cash=D("100000")), NO_SLIP, store=store, mode="BACKTEST")
     rule = SmaRule()
     journal = run(timeline(CAL, days[0], days[-1]), clock, view, rule, executor, ApproveAllRisk("BACKTEST"))
     expected, cash = reference(days)

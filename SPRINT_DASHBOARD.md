@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-13:** The backtest simulator now handles stop orders like a real broker bracket: a stop exists only after its buy fills, sells never exceed what is held, and repeated exits can't pile up. Juno checks it next. The 20-year price download waits for the IB Gateway login on the iMac.
 - **2026-10-13:** Rowan fixed the safety holes Juno found in the Orchestrator's core: risk approvals can't be faked or reused, and only exactly what risk approved can execute. Juno checks the fixes next; then the trading-rules work can start.
 - **2026-10-13:** Two downloads run in the background: 20 years of prices (3,641 of 5,493 stocks) and the SEC earnings dates for every stock. Juno is reviewing the Orchestrator's core design; when it passes, the trading-rules work can start.
-- **2026-10-13:** New safety rule while we test it: no new trade in a stock within about two weeks of its earnings report (the dates come from a free calendar and past SEC filings). Today that blocks RTX and SPWR. A study will check the rule once the 20-year price download finishes.
 
 ## Waiting on you
 
@@ -18,7 +18,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 58 of 94 planned packages
-- **Activity** (finished steps in team.log): Nova 32 · Atlas 23 · Sage 4 · Quinn 7 · Rowan 16 · Kai 36 · Vera 15 · Juno 22 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 3 · Ellis 1 · Remy 1
+- **Activity** (finished steps in team.log): Nova 33 · Atlas 23 · Sage 4 · Quinn 7 · Rowan 17 · Kai 37 · Vera 16 · Juno 22 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 3 · Ellis 1 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (1):** S08-P08 (asked 2026-10-13)
 
@@ -26,13 +26,13 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-13 · S04-P06: Merged the cloud's wip/S04-P06 (ADR-012 to ADR-015, ADR template and status rules, AGENTS.md §59 rules, deferred-decisions list) into main in a separate worktree while Juno reviewed; resolved DECISIONS, backlog and dashboard conflicts keeping both sides; neutral pronouns for the operator. |
+| 🧭 Nova | Scrum master | 2026-10-13 · S11-P10: Definition of Done checked; to REVIEW for Juno (the review goes to a fresh agent or the cloud, not this session). |
 | 📅 Atlas | Project manager | 2026-10-13 · S11-P01: S11-P01 DONE (the seam's guarantees hold); round-2 must-fixes to S11-P10 and the rest to S11-P11; S11-P03 and S11-P04 now depend on S11-P10. |
 | 🔎 Sage | Researcher | 2026-10-13 · S11-P05: Earnings dates point in time: velocity/data/earnings.py (SEC 8-K 2.02 past releases, Alpha Vantage calendar saved raw with its fetch time, estimate from the past year), scripts/earnings_calendar.py weekly view (RTX and SPWR in blackout today), 7 tests; knob EARNINGS_BLACKOUT_SESSIONS = 10. |
 | 📊 Quinn | Quant | 2026-10-13 · S11-P05: Renumbered the earnings decision to ADR-019 everywhere (ADR-018 is order safety); VH-06 pre-registration Changes note, new SHA-256 9021df3e…. |
-| 📐 Rowan | Architect | 2026-10-12 · S04-P06: Closed Juno's S04-P06 findings 1, 2, 4, 5, 6 and 8: ADR-012 to ADR-015, the ADR template and status rules, ADR-001 to ADR-011 on them, a deferred list; AGENTS.md covers all 18 §59 rules (seed line removed); START_HERE, README, ARCHITECTURE and the login runbook agree with ADR-012; plan: Gate E before S16, Gates F and G before S17, readiness report, loopback check, SI2601-only entry veto. To REVIEW. |
-| 🔧 Kai | Senior developer | 2026-10-13 · S08-P09: Broad-universe SEC event load finished: 212,319 EARNINGS (8-K 2.02) events for 3,866 CIKs, 4,081 DELISTING for 1,515 (fundamentals.duckdb). S08-P08 waits on a Gateway login (dropped 06:45 UTC at 4,258 of 5,493). |
-| 🧪 Vera | Tester | 2026-10-13 · S11-P01: tests/velocity/test_seam_hardening.py: 39 tests, one per Juno probe (forgery, double use, mode, interleaving generator, mismatched verdicts, duck types, impossible legs/proposals, stacking entries, clock mismatch); the AST scans widened and themselves tested with planted lines; tests 676 + resources 291 pass. |
+| 📐 Rowan | Architect | 2026-10-13 · S11-P10: Proposal: a BUY has one entry and at most one protective stop, no larger; _check_verdict refuses an approval that protects more than it buys; ARCHITECTURE §4 Built list updated. |
+| 🔧 Kai | Senior developer | 2026-10-13 · S11-P10: SimExecutor: bracket children (stop works only after its entry fills, for filled shares; dropped if the entry ends unfilled; re-armed for later fills), one protective per position, stops first, sells cut to shares held, FLAT cancels leftover sells, one working exit, exits ≤ held, DAY ends on no-bar sessions, all-or-nothing submit with high-water from its own store; no decision view; run() checks any executor view's clock; MarketView.vintage read-only. |
+| 🧪 Vera | Tester | 2026-10-13 · S11-P10: tests/velocity/test_sim_orders.py: 13 tests (orphan stop, same-bar stop, partial fill growth, one stop per position, stacked exits, blind TRIM, stop-vs-exit on one bar, FLAT cancel, DAY with no bar, refused batch, trailing start, executor view clock, read-only vintage); tests 689 + resources 291; parity exact. |
 | ✅ Juno | Reviewer | 2026-10-13 · S11-P01: Round 2: PASS WITH FIXES. F1-F4 and F6 closed, F5 and F7 partly (sells stack; the executor's view not clock-checked); new N1 (P1, unbracketed protective stops), N2-N4 (P2), N5-N7 (P3). Parity 98,927.57 unchanged; 16 of 17 mutants caught; tests 584 + 291. The run stopped at the usage limit just after the section was written. |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |

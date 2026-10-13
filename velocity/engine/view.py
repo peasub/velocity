@@ -34,14 +34,19 @@ class MarketView:
         # (Juno's S11-P01 review, finding 6; the AST test in test_orchestrator_seam.py enforces it).
         self._store = store
         self._clock = clock
-        self.vintage = vintage  # None: only data versions known by the clock's now (paper and live)
+        self._vintage = vintage  # None: only data versions known by the clock's now (paper and live)
+
+    @property
+    def vintage(self) -> dt.datetime | None:
+        """Read-only: decision code cannot widen what it sees (round 2, N3)."""
+        return self._vintage
 
     def bound_to(self, clock: Clock) -> bool:
         """Whether this view reads on ``clock``: the run refuses a view on any other clock (finding 7)."""
         return self._clock is clock
 
     def _as_of(self) -> dt.datetime:
-        return self.vintage or self._clock.now()
+        return self._vintage or self._clock.now()
 
     def bars_between(self, security_id: str, start: dt.date, end: dt.date) -> list[Bar]:
         last = self._clock.last_closed_session()

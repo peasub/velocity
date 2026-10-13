@@ -3916,7 +3916,7 @@
         {
           "id": "S11-P10",
           "title": "Simulator order handling from Juno's S11-P01 round 2: brackets, no stacked sells, one clock",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Kai (senior developer) + Rowan (architect)",
           "estimate": "1 session",
           "depends": [
@@ -3926,23 +3926,23 @@
           "tasks": [
             {
               "t": "N1: protective legs are bracket children of their entry: they work only after the entry fills, for the filled quantity, and are dropped when it ends unfilled; one protective stop per position; a BUY has one entry and at most one protective leg, no larger; _check_verdict refuses a protective larger than the entry",
-              "done": false
+              "done": true
             },
             {
               "t": "F5 rest: re-proposed exits and TRIMs never stack (refuse working sells above shares held), with tests that re-propose blindly",
-              "done": false
+              "done": true
             },
             {
               "t": "F7 rest: SimExecutor takes no decision view; a trailing stop's starting high-water comes from its own store at the decision session",
-              "done": false
+              "done": true
             },
             {
               "t": "N2: a DAY order ends with its session even when the stock has no bar that day",
-              "done": false
+              "done": true
             },
             {
               "t": "N3: submit builds every SimOrder before committing anything (true all or nothing); MarketView.vintage read-only",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -3957,6 +3957,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "New: the must-fix part of Juno's second look at S11-P01. It comes before the trading rules (S11-P03, S11-P04)."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed the simulator gaps from Juno's second look:\n- a stop now only exists once its buy has filled, and only for the shares bought;\n- a sell can never exceed the shares held, and leftover sells are cancelled when a position is closed;\n- repeated exits no longer pile up;\n- day orders end on time, even on days without data;\n- trailing stops start from the right price.\n13 new tests; the backtest still matches to the cent. Juno checks next."
             }
           ]
         },
@@ -5472,6 +5479,11 @@
       "date": "2026-10-13",
       "by": "nova",
       "text": "Rowan fixed the safety holes Juno found in the Orchestrator's core: risk approvals can't be faked or reused, and only exactly what risk approved can execute. Juno checks the fixes next; then the trading-rules work can start."
+    },
+    {
+      "date": "2026-10-13",
+      "by": "nova",
+      "text": "The backtest simulator now handles stop orders like a real broker bracket: a stop exists only after its buy fills, sells never exceed what is held, and repeated exits can't pile up. Juno checks it next. The 20-year price download waits for the IB Gateway login on the iMac."
     }
   ],
   "inbox_replies": [
@@ -6685,6 +6697,30 @@
         "by": "kai",
         "item": "S08-P09",
         "did": "Broad-universe SEC event load finished: 212,319 EARNINGS (8-K 2.02) events for 3,866 CIKs, 4,081 DELISTING for 1,515 (fundamentals.duckdb). S08-P08 waits on a Gateway login (dropped 06:45 UTC at 4,258 of 5,493)."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "kai",
+        "item": "S11-P10",
+        "did": "SimExecutor: bracket children (stop works only after its entry fills, for filled shares; dropped if the entry ends unfilled; re-armed for later fills), one protective per position, stops first, sells cut to shares held, FLAT cancels leftover sells, one working exit, exits ≤ held, DAY ends on no-bar sessions, all-or-nothing submit with high-water from its own store; no decision view; run() checks any executor view's clock; MarketView.vintage read-only."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "rowan",
+        "item": "S11-P10",
+        "did": "Proposal: a BUY has one entry and at most one protective stop, no larger; _check_verdict refuses an approval that protects more than it buys; ARCHITECTURE §4 Built list updated."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "vera",
+        "item": "S11-P10",
+        "did": "tests/velocity/test_sim_orders.py: 13 tests (orphan stop, same-bar stop, partial fill growth, one stop per position, stacked exits, blind TRIM, stop-vs-exit on one bar, FLAT cancel, DAY with no bar, refused batch, trailing start, executor view clock, read-only vintage); tests 689 + resources 291; parity exact."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "nova",
+        "item": "S11-P10",
+        "did": "Definition of Done checked; to REVIEW for Juno (the review goes to a fresh agent or the cloud, not this session)."
       }
     ],
     "last_weekly": "2026-W42"

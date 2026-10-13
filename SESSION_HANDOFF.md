@@ -88,6 +88,16 @@
     - S04-P07 "yes its all good for now. its sufficient enough": DONE.
   - D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 - **Also done (2026-10-12, later):**
+  - **2026-10-13, S11-P01 DONE; S11-P10 built (Kai, Rowan, Vera; local).** Juno's round 2 (same review file) closed F1-F4 and F6; the seam's guarantees hold. The simulator gaps were fixed in S11-P10:
+    - bracket children (a stop works only after its entry fills);
+    - one seller (stops first; sells cut to shares held; leftover sells cancelled at FLAT);
+    - no stacked exits;
+    - DAY orders end on no-bar sessions;
+    - all-or-nothing submit;
+    - no executor view.
+
+    `SimExecutor(portfolio, schedule, store=…, mode=…)` no longer takes a view. 13 tests in `tests/velocity/test_sim_orders.py`; parity exact. S11-P11 (allowlist scan, `EventsView`, hygiene) follows. S11-P03 and S11-P04 depend on S11-P10. In REVIEW.
+  - **Gateway down since 06:45 UTC on 2026-10-13:** the price load stopped at 4,258 of 5,493. Kai asked the operator on S08-P08 to log the iMac Gateway in. The SEC event load finished (212,319 earnings releases, 3,866 companies).
   - **2026-10-13, S11-P01 round 2 (Rowan, Vera; local):** Juno's review (`docs/reviews/S11-P01_REVIEW_2026-10-12.md`) passed with fixes. F1-F7 are closed:
     - approvals only through `issue()`, checked by `verify()`;
     - the executor's mode and one use per leg; all-or-nothing submit;

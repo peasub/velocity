@@ -32,7 +32,7 @@ def buy(qty: int = 10, decision_id: str = "d1", session: dt.date = DAY0) -> Prop
 
 def executor(mode: str = "BACKTEST") -> tuple[SimExecutor, list[dt.date]]:
     store, days = market()
-    return SimExecutor(MarketView(store, SimClock(CAL), vintage=LOADED), Portfolio(cash=D("100000")), store=store,
+    return SimExecutor(Portfolio(cash=D("100000")), store=store,
                        mode=mode), days
 
 
@@ -104,7 +104,7 @@ def test_an_approval_of_another_mode_is_refused_and_the_stub_mode_is_fixed() -> 
     with pytest.raises(AttributeError):
         stub.mode = "LIVE"  # type: ignore[misc]
     with pytest.raises(ValueError):
-        SimExecutor(ex.view, Portfolio(cash=D("1")), store=ex.store, mode="LIVE")
+        SimExecutor(Portfolio(cash=D("1")), store=ex.store, mode="LIVE")
 
 
 class Twice:
@@ -121,7 +121,7 @@ def test_run_refuses_a_repeated_decision_and_the_stub_with_an_account_executor()
     store, days = market()
     clock = SimClock(CAL)
     view = MarketView(store, clock, vintage=LOADED)
-    ex = SimExecutor(view, Portfolio(cash=D("100000")), store=store, mode="BACKTEST")
+    ex = SimExecutor(Portfolio(cash=D("100000")), store=store, mode="BACKTEST")
     with pytest.raises(SeamError, match="already decided"):
         run(timeline(CAL, days[0], days[-1]), clock, view, Twice(), ex, ApproveAllRisk("BACKTEST"))
     other = SimClock(CAL)
@@ -146,7 +146,7 @@ def test_what_executes_is_what_risk_reviewed() -> None:
     store, days = market(2)
     clock = SimClock(CAL)
     view = MarketView(store, clock, vintage=LOADED)
-    ex = SimExecutor(view, Portfolio(cash=D("10000000")), store=store, mode="BACKTEST")
+    ex = SimExecutor(Portfolio(cash=D("10000000")), store=store, mode="BACKTEST")
     run(timeline(CAL, days[0], days[-1]), clock, view, Interleaved(), ex, ApproveAllRisk("BACKTEST"))
     assert [f.quantity for f in ex.fills] == [1]
 
@@ -191,7 +191,7 @@ def test_a_verdict_must_answer_its_own_proposal(make, words: str) -> None:  # ty
     store, days = market(2)
     clock = SimClock(CAL)
     view = MarketView(store, clock, vintage=LOADED)
-    ex = SimExecutor(view, Portfolio(cash=D("100000")), store=store, mode="BACKTEST")
+    ex = SimExecutor(Portfolio(cash=D("100000")), store=store, mode="BACKTEST")
     with pytest.raises(SeamError, match=words):
         run(timeline(CAL, days[0], days[-1]), clock, view, ExitFive(), ex, Answer(make))
     assert ex.working == [] and ex.fills == []
@@ -208,7 +208,7 @@ def test_only_real_proposals_go_through() -> None:
     store, days = market(2)
     clock = SimClock(CAL)
     view = MarketView(store, clock, vintage=LOADED)
-    ex = SimExecutor(view, Portfolio(cash=D("100000")), store=store, mode="BACKTEST")
+    ex = SimExecutor(Portfolio(cash=D("100000")), store=store, mode="BACKTEST")
     with pytest.raises(SeamError, match="not a Proposal"):
         run(timeline(CAL, days[0], days[-1]), clock, view, DuckTyped(), ex, ApproveAllRisk("BACKTEST"))  # type: ignore[arg-type]
 
@@ -297,7 +297,7 @@ def test_re_proposed_entries_never_stack(tif: TimeInForce | None) -> None:
     store, days = gap_market()
     clock = SimClock(CAL)
     view = MarketView(store, clock, vintage=LOADED)
-    ex = SimExecutor(view, Portfolio(cash=D("100000")), store=store, mode="BACKTEST")
+    ex = SimExecutor(Portfolio(cash=D("100000")), store=store, mode="BACKTEST")
     run(timeline(CAL, days[0], days[-1]), clock, view, PullbackEntry(tif), ex, ApproveAllRisk("BACKTEST"))
     assert ex.holdings() == {SID: 10}  # was 40 before the fix (finding 5)
 
@@ -326,7 +326,7 @@ def test_decision_code_cannot_reach_the_store_or_the_clock() -> None:
 def test_run_refuses_views_on_another_clock() -> None:
     store, days = market()
     clock = SimClock(CAL)
-    ex = SimExecutor(MarketView(store, clock, vintage=LOADED), Portfolio(cash=D("100000")), store=store,
+    ex = SimExecutor(Portfolio(cash=D("100000")), store=store,
                      mode="BACKTEST")
     with pytest.raises(SeamError, match="own clock"):
         run(timeline(CAL, days[0], days[-1]), clock, MarketView(store, SimClock(CAL), vintage=LOADED), AlwaysBuy(),

@@ -147,7 +147,12 @@ Python `Protocol`s, type-checked in CI (S11 adds the check; P03-11). Value types
 
   The ledger check before every intent stays the real guard (S11-P07).
 - `ResearchView` (`velocity/engine/view.py`): `candidates()` and `now()`, bound to the engine clock. `features.research.research_features(view, ticker, isin=…)` is the decision-code entry; `research_features_at(provider, ticker, now, …)` stays for engine, studies and tests.
-- `Executor` (`on_open`, `submit(approvals, session)`, `on_close`, `holdings`, `cash`, `working_orders`) and `SimExecutor` (`velocity/engine/runner.py`). `SimExecutor(view, portfolio, schedule, store=…, mode=…)` reads the simulated market from its own store. Its `submit` is all or nothing (F2, F5): each approval must pass `verify`, match the executor's mode and session, and be unused for that leg, and a second working entry for a security is refused until S11-P04 adds cancel and modify.
+- `Executor` (`on_open`, `submit(approvals, session)`, `on_close`, `holdings`, `cash`, `working_orders`) and `SimExecutor` (`velocity/engine/runner.py`). `SimExecutor(portfolio, schedule, store=…, mode=…)` reads the simulated market from its own store and holds no decision view. If an executor does read through a view, `run()` refuses it unless it is on the run's clock. Juno's S11-P01 review, rounds 1 and 2:
+  - **`submit` is all or nothing:** every order, a trailing stop's starting close included, is built before anything is recorded. Each approval must pass `verify`, match the executor's mode and session, and be unused for that leg.
+  - **Brackets:** a protective leg is a child of the entry in its approval. It works only after the entry fills, for the shares filled so far, and is dropped when the entry ends unfilled. There is one protective stop per position, never larger than its entry.
+  - **One seller:** stops are worked first on each bar. A sell is cut to the shares held, and at FLAT every leftover sell is cancelled (ADR-018).
+  - **No stacking:** one working entry and one working exit per security, and an exit may not sell more than is held, until S11-P04 adds cancel and modify.
+  - **DAY orders end with their session,** even when the stock has no bar that day.
 
 **Planned** (names in brackets are the master prompt's, §31):
 - `RiskEngine` ("RiskManager"): `review(proposal) -> Approved | Shrunk | Vetoed`; `confirm(approval) -> Approved | Shrunk | Vetoed` (send time, §3.1); `halt_state() -> HaltState`. Exposure comes from risk's own `ExposureSource` (§4.3), never from the caller.

@@ -133,6 +133,11 @@ class Proposal:
         roles = {g.leg for g in self.legs}
         if self.action is Action.BUY and ("entry" not in roles or "exit" in roles):
             raise ValueError("a BUY needs an entry leg and carries no exit leg")
+        if self.action is Action.BUY:  # one bracket: one entry, at most one protective stop, never larger (round 2, N1)
+            entries = [g for g in self.legs if g.leg == "entry"]
+            stops = [g for g in self.legs if g.leg == "protective"]
+            if len(entries) != 1 or len(stops) > 1 or any(g.quantity > entries[0].quantity for g in stops):
+                raise ValueError("a BUY has one entry leg and at most one protective stop, no larger than the entry")
         if self.action in (Action.TRIM, Action.EXIT) and ("exit" not in roles or roles - {"exit"}):
             raise ValueError(f"a {self.action.value} carries exit legs only")
 
