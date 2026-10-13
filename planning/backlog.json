@@ -3916,7 +3916,7 @@
         {
           "id": "S11-P10",
           "title": "Simulator order handling from Juno's S11-P01 round 2: brackets, no stacked sells, one clock",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer) + Rowan (architect)",
           "estimate": "1 session",
           "depends": [
@@ -3943,6 +3943,14 @@
             {
               "t": "N3: submit builds every SimOrder before committing anything (true all or nothing); MarketView.vintage read-only",
               "done": true
+            },
+            {
+              "t": "Juno's S11-P10 review R1-R6: re-entry after a filled bracket (drop children when the entry leaves the book); the stop sells its approved quantity (protective = entry); a child on its entry's bar is matched from the entry's fill; MOO first, then sell stops; one copy of a stop; a trail starts from the newest bar at or before the decision",
+              "done": false
+            },
+            {
+              "t": "R7-R10: stops capped at the shares held, protective legs GTC only, docstrings and docs match, state pruned, reuse compared by approval_id, the round-2 probes and mutation survivors as tests",
+              "done": false
             }
           ],
           "acceptance": [
@@ -3964,6 +3972,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Fixed the simulator gaps from Juno's second look:\n- a stop now only exists once its buy has filled, and only for the shares bought;\n- a sell can never exceed the shares held, and leftover sells are cancelled when a position is closed;\n- repeated exits no longer pile up;\n- day orders end on time, even on days without data;\n- trailing stops start from the right price.\n13 new tests; the backtest still matches to the cent. Juno checks next."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed (docs/reviews/S11-P10_REVIEW_2026-10-13.md): not yet. Most of it works, and nothing ever sells more than is held. But stop orders still can't be used in a backtest:\n- a stock can't be bought with a stop a second time;\n- a stop sells more than risk approved;\n- on the day a limit buy fills, its stop can book an impossible profit.\nThe fixes are small (about 13 lines); back to Kai."
             }
           ]
         },
@@ -6727,6 +6742,12 @@
         "by": "nova",
         "item": "S11-P10",
         "did": "S11-P10's review started with a fresh local Juno agent (independent of the builders); the claim is held until it reports."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "juno",
+        "item": "S11-P10",
+        "did": "Reviewed S11-P10 (local, independent): FAIL, small. R1 re-entry refused after a filled bracket; R2 stop ignores its approved quantity (regression); R3 same-bar stop matched from the open books phantom gains (pre-existing); R4 MOO behind stops; R5 duplicate stop from a BUY STOP entry; R6 trail aborts with no decision bar; R7-R10 P3. Parity exact; 18 of 23 mutants caught; tests 597 + 291."
       }
     ],
     "last_weekly": "2026-W42"
