@@ -81,11 +81,98 @@ def test_next_release_prefers_the_schedule_and_the_blackout_counts_sessions() ->
     assert not er.in_blackout(scheduled, D(2026, 10, 13), CAL)
     assert er.in_blackout(scheduled, D(2026, 10, 21), CAL)
     assert not er.in_blackout(scheduled, D(2026, 10, 20), CAL)  # 11 sessions ahead
-    assert not er.in_blackout(None, D(2026, 10, 21), CAL)
+    assert er.in_blackout(None, D(2026, 10, 21), CAL)  # no date: blocked, because ambiguity fails closed (F3)
+    unknown = er.blackout(None, D(2026, 10, 21), CAL)
+    assert (unknown.state, unknown.reason, unknown.blocks_entry) == ("UNKNOWN", "NO_DATE", True)
+    assert er.blackout(scheduled, D(2026, 10, 13), CAL).state == "CLEAR"
+    assert (er.blackout(scheduled, D(2026, 10, 21), CAL).state, er.blackout(scheduled, D(2026, 10, 21), CAL).reason) \
+        == ("BLOCKED", "SCHEDULED")
 
 
-def test_an_early_quarterly_guess_gives_way_to_the_yearly_one_once_it_passes() -> None:
-    """A fiscal year end often reports later than a quarter: the guess moves on once the early date passes."""
+def test_on_its_own_the_estimate_moves_past_an_early_quarterly_guess() -> None:
+    """``estimated_next`` alone skips a candidate once it passes; ``next_release`` keeps it OVERDUE first (below)."""
     releases = [at(2025, 2, 20, 21), at(2025, 5, 7, 21), at(2025, 8, 6, 21), at(2025, 11, 4, 21)]
     assert er.estimated_next(releases, at(2026, 1, 15)) == D(2026, 2, 3)  # 2025-11-04 + 13 weeks, the safe side
     assert er.estimated_next(releases, at(2026, 2, 4)) == D(2026, 2, 19)  # then 2025-02-20 + 52 weeks
+
+
+
+# --------------------------------------------------------------------------- Juno's S11-P05 review, F2-F4, F7
+
+YEARLY = [at(2025, 2, 20, 21), at(2025, 5, 7, 21), at(2025, 8, 6, 21), at(2025, 11, 4, 21)]
+
+
+def test_a_late_release_stays_overdue_and_blocks_until_it_comes_or_the_cap() -> None:
+    """F2: the 2026-02-03 quarterly guess passes with no release (a fiscal year end reports later); the blackout stays
+    on, instead of jumping past the real 2026-02-19 release."""
+    late = er.next_release("X", YEARLY, [], at(2026, 2, 4, 21), CAL)
+    assert (late.day, late.source, late.reaction) == (D(2026, 2, 3), "OVERDUE", D(2026, 2, 3))
+    assert er.blackout(late, D(2026, 2, 4), CAL).state == "BLOCKED"
+    came = er.next_release("X", YEARLY + [at(2026, 2, 19, 21)], [], at(2026, 2, 20, 21), CAL)
+    assert (came.day, came.source) == (D(2026, 5, 6), "ESTIMATED")  # 2025-05-07 + 52 weeks, not a re-run of Q4
+    capped = er.next_release("X", YEARLY, [], at(2026, 3, 10, 21), CAL)  # 24 sessions late: past the cap of 20
+    assert (capped.source, capped.day) == ("ESTIMATED", D(2026, 5, 5))
+    assert er.next_release("X", YEARLY, [], at(2026, 2, 4, 21), CAL, overdue_cap=0).source == "ESTIMATED"
+
+
+def test_a_scheduled_date_that_passes_without_a_release_is_overdue() -> None:
+    """F4: a postponed release (the calendar's 2026-11-04 passes, no 8-K) keeps the blackout on."""
+    postponed = er.next_release("ARRY", [at(2026, 8, 6, 21)], rows(), at(2026, 11, 6, 21), CAL)
+    assert (postponed.day, postponed.source) == (D(2026, 11, 4), "OVERDUE")
+    released = er.next_release("ARRY", [at(2026, 8, 6, 21), at(2026, 11, 4, 21)], rows(), at(2026, 11, 6, 21), CAL)
+    assert released.source == "ESTIMATED"
+
+
+def test_a_stale_calendar_does_not_beat_an_earlier_estimate() -> None:
+    """F4: after CALENDAR_MAX_AGE_DAYS a fetched date no longer wins alone; the earlier of it and the estimate does."""
+    releases = [at(2025, 10, 29, 21), at(2026, 1, 28, 21), at(2026, 4, 29, 21), at(2026, 7, 29, 21)]  # due 2026-10-28
+    fresh = er.next_release("ARRY", releases, rows(), at(2026, 10, 14, 21), CAL)
+    assert (fresh.day, fresh.source) == (D(2026, 11, 4), "SCHEDULED")
+    stale = er.next_release("ARRY", releases, rows(), at(2026, 10, 20, 21), CAL)  # the 10-12 fetch is 8 days old
+    assert (stale.day, stale.source) == (D(2026, 10, 28), "ESTIMATED")
+
+
+def test_the_open_itself_is_too_late_for_that_session_and_holidays_are_skipped() -> None:
+    """F7: a release at 09:30:00 New York cannot be in that morning's open; holidays and early closes are skipped."""
+    assert er.reaction_session(at(2026, 8, 13, 13, 30), CAL) == D(2026, 8, 14)
+    assert er.reaction_session(dt.datetime(2026, 8, 13, 13, 29, 59, tzinfo=UTC), CAL) == D(2026, 8, 13)
+    assert er.reaction_session(at(2026, 11, 25, 21), CAL) == D(2026, 11, 27)  # Thanksgiving: the Friday after
+    assert er.reaction_session(at(2026, 11, 27, 19), CAL) == D(2026, 11, 30)  # after Friday's 13:00 early close
+
+
+def test_vh06_pins_the_estimator_it_will_run() -> None:
+    """F6: VH-06 runs only with the estimator its pre-registration pins. Changing any pinned function fails here until
+    a dated entry under the study's Changes, made before any outcome, moves the pin."""
+    import ast
+    import hashlib
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    pins = dict(re.findall(r"- `(\w+)`: `([0-9a-f]{64})`", (root / "docs/studies/VH06_PREREG.md").read_text()))
+    source = (root / "velocity/data/earnings.py").read_text()
+    found = {n.name: hashlib.sha256(ast.get_source_segment(source, n).encode()).hexdigest()
+             for n in ast.parse(source).body if isinstance(n, ast.FunctionDef) and n.name in pins}
+    assert len(pins) == 6 and found == pins
+    assert (er.YEAR.days, er.QUARTER.days, er.SAME_QUARTER.days, er.EARNINGS_OVERDUE_CAP_SESSIONS) == (364, 91, 45, 20)
+
+
+def test_last_years_release_of_the_same_quarter_is_not_a_new_expected_date() -> None:
+    """A release two days before last year's date is that same quarter: no spurious OVERDUE once the old date passes."""
+    early = er.next_release("X", YEARLY + [at(2026, 2, 17, 21)], [], at(2026, 2, 24, 21), CAL)
+    assert (early.source, early.day) == ("ESTIMATED", D(2026, 5, 6))
+
+
+def test_a_calendar_fetch_is_due_once_the_newest_is_20_hours_old(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """F4: every local cycle asks; only one fetch a day spends one of the 25 free calls."""
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "earnings_calendar", Path(__file__).resolve().parents[2] / "scripts" / "earnings_calendar.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)  # type: ignore[union-attr]
+    assert script.fetch_due(tmp_path, at(2026, 10, 13, 20))  # nothing saved yet
+    (tmp_path / "av_calendar_20261013T000017Z.csv").write_text("symbol,\n", encoding="utf-8")
+    assert not script.fetch_due(tmp_path, at(2026, 10, 13, 20))
+    assert script.fetch_due(tmp_path, at(2026, 10, 13, 20, 1))

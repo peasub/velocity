@@ -3757,23 +3757,23 @@
             },
             {
               "t": "Juno S11-P05 round 1, F5 (P1) and F6 (P2), Quinn: one dated VH-06 Changes entry with a new hash, before any outcome: hits counted at actual earnings sessions; PASS set against the actual-date ceiling; a placebo control for arm C; the estimator pinned by commit and function hash; actual releases defined with F1's correction",
-              "done": false
+              "done": true
             },
             {
               "t": "F2 and F3 (P2), Sage then Kai: keep the blackout on while an expected date is overdue (with a cap), and a three-way result (clear, blocked, date unknown) through EventsView, recorded in the decision; tests",
-              "done": false
+              "done": true
             },
             {
-              "t": "F1 (P2; an S05 follow-up): a release_time for reaction sessions that removes the 4-5 hour offset some filers' 8-K times carry (per-filer signature from past filings only; after-17:30 same-day filings flagged; Apple and Amazon checked against EDGAR's Accepted field); known_at stays as stored; a regression test",
+              "t": "F1 (P2; an S05 follow-up): a release_time for reaction sessions that removes the 4-5 hour offset some filers' 8-K times carry (per-filer signature from past filings only; after-17:30 same-day filings flagged; Apple and Amazon checked against EDGAR's Accepted field); known_at stays as stored; a regression test; plus the F7 test of a shifted 8-K time",
               "done": false
             },
             {
               "t": "F4 (P2): fetch the earnings calendar every day (local cycles: the key is in this Mac's Keychain), refuse a calendar row older than a set age, and score Alpha Vantage's dates against actual releases by 2026-11-20",
-              "done": false
+              "done": true
             },
             {
-              "t": "F7-F9 (P3): tests (a release at 09:30, a passed scheduled date, the overdue case, a stale calendar, a shifted 8-K time); docs (the 'earnings ahead' flag is S11-P03's, 'date unknown' is recorded, the estimator docstring); earnings_calendar.py opens fundamentals.duckdb read-only and stamps the fetch time after the response",
-              "done": false
+              "t": "F7-F9 (P3): tests (a release at 09:30, holidays and early closes, a passed scheduled date, the overdue case, a stale calendar); docs (the 'earnings ahead' flag is S11-P03's, 'date unknown', the estimator docstring); earnings_calendar.py opens fundamentals.duckdb read-only and stamps the fetch time after the response",
+              "done": true
             }
           ],
           "acceptance": [
@@ -3822,6 +3822,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 1: fail, but small (docs/reviews/S11-P05_REVIEW_2026-10-13.md). The dates are never used before Velocity could know them. To fix: the earnings study's success measure can barely pass by design, so Quinn corrects it before any result exists. The date guess skips past a late release, so the blackout misses about 1 in 7 days it should block. Stocks with no known date need an explicit 'unknown'. The calendar must be fetched daily. About a third of companies' SEC times are stored 4-5 hours late."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Fixed the earnings study's plan before any result exists: it now counts only big drops on earnings days, so a working blackout can pass; two control arms show the best possible result and separate 'avoid earnings' from 'hold fewer days'. The date guess it uses is now locked by fingerprints, and a test fails if anyone changes it without a dated note. Nothing was run on prices."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "sage",
+              "needs_reply": false,
+              "text": "Fixed the earnings dates: a late release now keeps new buys blocked for up to 20 trading days instead of the guess skipping past it; a stock with no known date is blocked unless the trading rules size it down on purpose; an old calendar no longer wins on its own; and the calendar is now fetched every day (today's fetch worked). Still to do: about a third of companies' SEC times are stored 4-5 hours late."
             }
           ],
           "where": "local"
@@ -7048,6 +7062,30 @@
         "by": "atlas",
         "item": "S11-P05",
         "did": "Routed Juno's round 1: S11-P05 back to IN PROGRESS with F1-F9 as tasks (Quinn F5-F6 first, before any VH-06 outcome); S08-P09 now depends on S11-P05."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "quinn",
+        "item": "S11-P05",
+        "did": "VH-06 Changes (F5, F6), before any outcome: earnings-hit metric at actual reaction sessions, B* ceiling and C' placebo controls, 'what the verdict decides'; estimator pinned by six function hashes (test fails on an unpinned change); ADR-019 points at hash 8a6fdeca…; S08-P09 waits on S11-P05."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "sage",
+        "item": "S11-P05",
+        "did": "F2-F4: OVERDUE for up to 20 sessions (expected or scheduled date passed, no 8-K), SAME_QUARTER guard, stale calendar (3 days) loses to an earlier estimate; F3: Blackout BLOCKED/CLEAR/UNKNOWN, UNKNOWN fails closed; two PROPOSED knobs registered; ADR-019 rewritten to match."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "kai",
+        "item": "S11-P05",
+        "did": "F9: FundamentalsStore(read_only=True) for the weekly view; fetch time stamped after the response; --fetch-if-due for every local cycle; the system certificate store (Python had none); today's calendar fetched (2026-10-13T20:00:17Z) and EARNINGS_WEEK_2026-10-13 regenerated."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "vera",
+        "item": "S11-P05",
+        "did": "F7 tests: overdue and cap, passed scheduled date, stale calendar, 09:30:00 and holidays, same-quarter guard, three-way view, the VH-06 pin, fetch_due; 5 of 6 mutants caught, then the 6th tested; tests 772+, resources 286."
       }
     ],
     "last_weekly": "2026-W42"

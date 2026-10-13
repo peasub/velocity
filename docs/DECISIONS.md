@@ -465,21 +465,23 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
   - Under D18, one such gap on a $150 position costs more than the $15 daily halt and three times the $5 planned loss.
 - **Decision (interim):**
   - No new entry when the stock's next earnings release reacts within `EARNINGS_BLACKOUT_SESSIONS` sessions (10; PROPOSED knob, `config/knobs.toml`) after the deciding close.
-  - The next release is the date on Alpha Vantage's free earnings calendar, counted only from the time Velocity fetched it (raw files in `~/velocity-data/earnings/`). Without one, it is the estimate from SEC 8-K item 2.02 release times public at the decision (`velocity/data/earnings.py`: the earliest of each release a year later and the last release plus whole quarters).
+  - The next release is the date on Alpha Vantage's free earnings calendar, counted only from the time Velocity received it (raw files in `~/velocity-data/earnings/`; local cycles fetch it daily). Without one, it is the estimate from SEC 8-K item 2.02 release times public at the decision (`velocity/data/earnings.py`: the earliest of each release a year later and the last release plus whole quarters).
+  - **A release that is late stays expected** (Juno's S11-P05 review, F2, F4): when the expected or scheduled date passes with no release, it is OVERDUE and blocks new entries for up to `EARNINGS_OVERDUE_CAP_SESSIONS` sessions (20; PROPOSED knob), instead of the guess jumping past it. On 21 SI2601 names this cuts the missed blackout days from 14.9% to about 9% (Juno's measurement). A calendar older than `CALENDAR_MAX_AGE_DAYS` (3; PROPOSED knob) no longer beats the estimate alone: the earlier of the two counts.
   - A release with an unknown time of day counts as before the open (the earlier, safer reaction).
   - Decision code reads all this only through `EventsView` (`ctx.events.in_blackout(security_id)`, S11-P11), on the engine clock, never with a time of its own; the seam scan holds decision code to that (a lint, ARCHITECTURE §4.4).
   - **No earnings data means no new entry:** a run without an `EventsView` gives decisions `NoEarnings`, which puts every new entry in blackout (fail closed; Juno's S11-P11 review, J8).
   - **Backtests see estimated dates only:** no calendar fetched before 2026-10-12 was saved, so every historical decision gets the SEC estimate, while paper and live get the calendar too. VH-06 and S11-P03 state this beside their results (J4).
-  - A stock with no known or estimated date (foreign filers such as TLX, METX, RKV) is not blocked, but the decision records "date unknown". S11-P03 may size it down (PROPOSED).
-  - Open positions get an "earnings ahead" flag. Whether to exit before (PROPOSED default: sell at the open of the last session before the reaction) or hold is S11-P03's rule, set by VH-06.
+  - **A stock with no known or estimated date** (foreign filers such as TLX, METX, RKV) is UNKNOWN, and blocked by default: ambiguity fails closed (`Blackout.blocks_entry`; Juno's S11-P05 review, F3). S11-P03 may instead buy it at a smaller size, on purpose, reading the three-way answer (`ctx.events.blackout(security_id)`: BLOCKED, CLEAR, UNKNOWN) and recording "date unknown" (PROPOSED).
+  - For held names, S11-P03 reads `ctx.events.next_release`. Whether to exit before a release (PROPOSED default: sell at the open of the last session before the reaction) or hold is S11-P03's rule, set by VH-06. No "earnings ahead" flag is built yet.
 - **Evidence and test:**
   - the dates are tested point in time (`tests/velocity/test_earnings.py`: a calendar fetched after a decision is never used; a moved date replaces the old one only from its fetch);
-  - VH-06 is pre-registered (`docs/studies/VH06_PREREG.md`, SHA-256 `9021df3ede03ebf4db79e3b170a235354c62b3425a80e5597ef35a4f8c6dccca` after a clerical renumbering, see its Changes) and runs in S08-P09 on the broad universe;
+  - VH-06 is pre-registered (`docs/studies/VH06_PREREG.md`, SHA-256 `8a6fdeca764b3f86f4d397c23b3de9e8a2aefa76771b145aefcb9f205c42fcac` after three changes before any outcome, see its Changes) and runs in S08-P09 on the broad universe;
   - the weekly view is `scripts/earnings_calendar.py` (`docs/research/EARNINGS_WEEK_<date>.md`).
 - **Alternatives:**
   - no blackout: rejected for the $300 test, because the measured tail can break D18 in one gap;
-  - block unknown dates too: rejected for now, because it would bar every foreign filer outright. VH-06 reports how many signals have no date.
-- **Rollback:** the knob (0 turns the blackout off), or the one function `in_blackout`. VH-06's verdict replaces this interim rule either way.
+  - let unknown dates through: rejected (S11-P05 review, F3), because it fails open on the stocks Velocity knows least about. Blocking them bars the foreign filers unless S11-P03 sizes them down on purpose. VH-06 reports how many signals have no date.
+- **Rollback:** the knob (0 turns the blackout off), or the one function `blackout`.
+- **What VH-06 decides** (its Changes, 2026-10-13; Juno's S11-P05 review, F5): the window, the exit policy for held names and the rule's cost. The blackout itself rests on the tail evidence: if VH-06 shows it does not cut earnings-gap exposure, the date source is fixed first, and the rule stays.
 
 ## Deferred decisions
 

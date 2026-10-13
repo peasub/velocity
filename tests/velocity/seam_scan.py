@@ -31,7 +31,7 @@ ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines i
     "velocity.engine.view": {"MarketView", "ResearchView", "EventsView", "NoEarnings"},
     "velocity.data.bars": {"Bar", "as_utc"},
     "velocity.data.universe": {"_same_name"},
-    "velocity.data.earnings": {"NextRelease"},
+    "velocity.data.earnings": {"NextRelease", "Blackout"},
     "velocity.research.botdata": {"normalize_isin"},
     "velocity.research.provider": {"Candidate", "ResearchProvider"},
     "velocity_resources.indicators": None, "velocity_resources.indicators.decimal_indicators": None,

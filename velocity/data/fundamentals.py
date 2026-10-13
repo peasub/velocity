@@ -27,12 +27,15 @@ _SCHEMA = [
 
 
 class FundamentalsStore:
-    def __init__(self, path: str = ":memory:") -> None:
+    def __init__(self, path: str = ":memory:", read_only: bool = False) -> None:
+        """``read_only`` opens an existing store for reading only, so a report can run beside a long load (S11-P05
+        review, F9)."""
         import duckdb
-        self._db = duckdb.connect(path)
+        self._db = duckdb.connect(path, read_only=read_only)
         self._db.execute("SET TimeZone = 'UTC'")
-        for ddl in _SCHEMA:
-            self._db.execute(ddl)
+        if not read_only:
+            for ddl in _SCHEMA:
+                self._db.execute(ddl)
 
     def add_facts(self, facts: Iterable[Fact]) -> int:
         """Append facts not stored yet (same company, concept, unit, period and filing are kept once)."""

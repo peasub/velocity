@@ -226,3 +226,20 @@ def test_each_stub_mark_alone_keeps_an_approval_out_of_an_account(mark: dict) ->
     with pytest.raises(TypeError, match="stub approval"):
         verify(approval)
     assert verify(issue(**fields(**{"approval_id": f"J5-ok-{sorted(mark)[0]}", "mode": "PAPER"}))) is not None
+
+
+def test_the_view_gives_adr_019s_three_way_answer() -> None:
+    """Juno's S11-P05 review, F3: CLEAR, BLOCKED or UNKNOWN; only CLEAR lets a new entry through by default."""
+    clock = SimClock(CAL)
+    ev = EventsView(clock, CAL, er.parse_calendar(CSV, dt.datetime(2026, 9, 3, 12, tzinfo=UTC)), lambda sid, at: [])
+    at_close(clock, dt.date(2026, 9, 3))
+    blocked, unknown = ev.blackout(SID), ev.blackout("NASDAQ:TLX")
+    assert (blocked.state, blocked.reason) == ("BLOCKED", "SCHEDULED")
+    assert (unknown.state, unknown.reason, ev.in_blackout("NASDAQ:TLX")) == ("UNKNOWN", "NO_DATE", True)
+    at_close(clock, dt.date(2026, 9, 16))  # the 09-15 date has passed with no 8-K seen: overdue, still blocked
+    assert (ev.blackout(SID).state, ev.blackout(SID).reason) == ("BLOCKED", "OVERDUE")
+    filed = EventsView(clock, CAL, er.parse_calendar(CSV, dt.datetime(2026, 9, 3, 12, tzinfo=UTC)),
+                       lambda sid, at: [dt.datetime(2026, 9, 15, 11, tzinfo=UTC)])
+    assert (filed.blackout(SID).state, filed.blackout(SID).reason) == ("CLEAR", "ESTIMATED")  # next: a quarter on
+    none = NoEarnings().blackout(SID)
+    assert (none.state, none.reason, none.blocks_entry) == ("BLOCKED", "NO_DATA", True)

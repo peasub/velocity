@@ -35,21 +35,32 @@ FOLDER = DATA / "earnings"
 URL = "https://www.alphavantage.co/query?function=EARNINGS_CALENDAR&horizon=3month&apikey={key}"
 
 
-def fetch(folder: Path, now: dt.datetime) -> Path | None:
+def fetch(folder: Path) -> Path | None:
     key = subprocess.run(["security", "find-generic-password", "-s", "velocity-alphavantage-key", "-w"],
                          capture_output=True, text=True, check=False).stdout.strip()
     if not key:
         print("FAIL  no velocity-alphavantage-key in the Keychain")
         return None
-    with urllib.request.urlopen(URL.format(key=key), timeout=60) as resp:  # noqa: S310 (fixed https URL)
+    import ssl
+    # The system's certificate store, as velocity.data.sources.sec uses: this Python has none of its own.
+    ctx = ssl.create_default_context(cafile="/etc/ssl/cert.pem") if Path("/etc/ssl/cert.pem").exists() else None
+    with urllib.request.urlopen(URL.format(key=key), timeout=60, context=ctx) as resp:  # noqa: S310 (fixed https URL)
         body = resp.read().decode("utf-8", errors="replace")
+    got = dt.datetime.now(dt.timezone.utc)  # known from when the answer arrived, never before (S11-P05 review, F9)
     if not body.startswith("symbol,"):
         print("WARN  Alpha Vantage did not return the calendar (rate limit or error); nothing saved")
         return None
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"av_calendar_{now.strftime('%Y%m%dT%H%M%SZ')}.csv"
+    path = folder / f"av_calendar_{got.strftime('%Y%m%dT%H%M%SZ')}.csv"
     path.write_text(body, encoding="utf-8")
     return path
+
+
+def fetch_due(folder: Path, now: dt.datetime, hours: int = 20) -> bool:
+    """True when no calendar was saved in the last ``hours`` (every local cycle asks; S11-P05 review, F4)."""
+    stamps = [dt.datetime.strptime(p.stem.removeprefix("av_calendar_"), "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.timezone.utc)
+              for p in folder.glob("av_calendar_*.csv")]
+    return not stamps or now - max(stamps) > dt.timedelta(hours=hours)
 
 
 def saved_rows(folder: Path) -> list[er.Scheduled]:
@@ -76,12 +87,14 @@ def tickers() -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--fetch", action="store_true")
+    ap.add_argument("--fetch-if-due", action="store_true",
+                    help="fetch only when the newest saved calendar is older than 20 hours (every local cycle runs it)")
     ap.add_argument("--out", type=Path)
     args = ap.parse_args(argv)
-    now = dt.datetime.now(dt.timezone.utc)
-    if args.fetch:
-        saved = fetch(FOLDER, now)
+    if args.fetch or (args.fetch_if_due and fetch_due(FOLDER, dt.datetime.now(dt.timezone.utc))):
+        saved = fetch(FOLDER)
         print(f"saved {saved}" if saved else "no calendar saved")
+    now = dt.datetime.now(dt.timezone.utc)
     rows = saved_rows(FOLDER)
     cal = MarketCalendar("XNYS")
     decided = cal.last_closed_session(now)
@@ -91,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
         ciks = {t: c.cik for t, c in sec.companies(sec.SecClient(sec.user_agent())).items()}
     except Exception as exc:  # the estimate is a fallback; the scheduled dates still show
         print(f"WARN  SEC ticker list unavailable ({type(exc).__name__}); estimates skipped")
-    store = FundamentalsStore(str(DATA / "fundamentals.duckdb"))
+    store = FundamentalsStore(str(DATA / "fundamentals.duckdb"), read_only=True)
     lines = [f"# Earnings in the next weeks (as of the {decided} close)", "",
              "Point in time (S11-P05): scheduled dates come from Alpha Vantage's free calendar, counted from the moment "
              "Velocity fetched it; without one, the date is estimated from SEC 8-K 2.02 release times. ADR-019 blocks a "
@@ -101,13 +114,13 @@ def main(argv: list[str] | None = None) -> int:
         for t in tickers():
             releases = store.events(ciks[t], "EARNINGS", now) if t in ciks else []
             nxt = er.next_release(t, releases, rows, now, cal)
-            if nxt is None:
-                lines.append(f"| {t} | unknown | none | | | allowed (date unknown: recorded) |")
+            answer = er.blackout(nxt, decided, cal)
+            if nxt is None:  # ambiguity fails closed (S11-P05 review, F3); S11-P03 may size it down instead
+                lines.append(f"| {t} | unknown | none | | | **blocked** (date unknown) |")
                 continue
             away = len(cal.sessions(decided + dt.timedelta(days=1), nxt.reaction))
-            blocked = er.in_blackout(nxt, decided, cal)
             lines.append(f"| {t} | {nxt.day} | {nxt.source.lower()} | {nxt.reaction} | {away} | "
-                         f"{'**blocked**' if blocked else 'allowed'} |")
+                         f"{'**blocked**' if answer.blocks_entry else 'allowed'} |")
     finally:
         store.close()
     text = "\n".join(lines) + "\n"

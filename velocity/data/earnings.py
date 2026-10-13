@@ -6,11 +6,14 @@ Two sources, each counted only from the moment Velocity could have known it:
   (``scripts/earnings_calendar.py``; D5, D6). A date first fetched after a decision never reaches that decision.
 
 Without a scheduled date, the next release is estimated from the same quarter a year earlier. Companies report on a
-steady yearly rhythm, and the estimate uses only releases public at ``as_of``.
+steady yearly rhythm, and the estimate uses only releases public at ``as_of``. An expected release that has not come
+stays expected (OVERDUE) for up to ``EARNINGS_OVERDUE_CAP_SESSIONS`` sessions, instead of the guess jumping past it, and
+a calendar older than ``CALENDAR_MAX_AGE_DAYS`` no longer beats the estimate alone (Juno's S11-P05 review, F2, F4).
 
-``in_blackout`` is the interim rule of ADR-019 (fail closed, until study VH-06 decides): no new entry when the next
-release reacts within ``EARNINGS_BLACKOUT_SESSIONS`` sessions. Evidence: in the small SI2601 names, earnings sessions
-opened 10% or more lower 25 times as often as other days (docs/reviews/S11-P08_TRADER_REVIEW_2026-10-12.md).
+``blackout`` is the interim rule of ADR-019 (fail closed, until study VH-06 decides): BLOCKED when the next release
+reacts within ``EARNINGS_BLACKOUT_SESSIONS`` sessions, CLEAR when it does not, UNKNOWN when the stock has no known or
+estimated date (F3). Only CLEAR lets a new entry through by default. Evidence: in the small SI2601 names, earnings
+sessions opened 10% or more lower 25 times as often as other days (docs/reviews/S11-P08_TRADER_REVIEW_2026-10-12.md).
 """
 
 from __future__ import annotations
@@ -24,8 +27,11 @@ from typing import Iterable, Protocol
 from velocity.data.bars import as_utc
 
 EARNINGS_BLACKOUT_SESSIONS = 10  # PROPOSED knob (ADR-019): no new entry this many sessions before a release reacts
+EARNINGS_OVERDUE_CAP_SESSIONS = 20  # PROPOSED knob: an overdue release keeps the blackout on this long (S11-P05 F2)
+CALENDAR_MAX_AGE_DAYS = 3  # PROPOSED knob: an older calendar no longer beats the estimate alone (S11-P05 F4)
 YEAR = dt.timedelta(days=364)  # 52 weeks: the same weekday a year later
 QUARTER = dt.timedelta(days=91)
+SAME_QUARTER = dt.timedelta(days=45)  # a release within this of another one reports the same quarter
 
 
 class Sessions(Protocol):
@@ -47,8 +53,25 @@ class Scheduled:
 @dataclass(frozen=True)
 class NextRelease:
     day: dt.date  # the release's calendar day (scheduled), or the estimate
-    source: str  # "SCHEDULED" or "ESTIMATED"
-    reaction: dt.date  # the first session whose open can price it in
+    source: str  # "SCHEDULED", "ESTIMATED", or "OVERDUE": expected by now, not come yet, so it may come any day
+    reaction: dt.date  # the first session whose open can price it in (for OVERDUE, the one it was expected at)
+
+
+@dataclass(frozen=True)
+class Blackout:
+    """ADR-019's answer for a new entry (Juno's S11-P05 review, F3). ``state``: BLOCKED, CLEAR, or UNKNOWN when the
+    stock has no known or estimated date. ``reason``: the release's source, NO_DATE, or NO_DATA when a run has no
+    earnings data at all."""
+
+    state: str
+    reason: str
+    release: NextRelease | None = None
+
+    @property
+    def blocks_entry(self) -> bool:
+        """Only CLEAR lets a new entry through (ambiguity fails closed). A rule that buys an UNKNOWN stock anyway, at a
+        smaller size (ADR-019, PROPOSED), reads ``state`` and does so on purpose, recording "date unknown"."""
+        return self.state != "CLEAR"
 
 
 def reaction_session(release_at: dt.datetime, calendar: Sessions) -> dt.date:
@@ -92,24 +115,27 @@ def parse_calendar(text: str, known_at: dt.datetime) -> list[Scheduled]:
     return out
 
 
+def _latest_fetch(rows: Iterable[Scheduled], symbol: str, as_of: dt.datetime) -> list[Scheduled]:
+    """The symbol's rows from the latest calendar fetched by ``as_of`` (a moved date replaces the old one)."""
+    known = [r for r in rows if r.symbol == symbol.upper() and r.known_at <= as_of]
+    latest = max((r.known_at for r in known), default=None)
+    return [r for r in known if r.known_at == latest]
+
+
 def scheduled_next(rows: Iterable[Scheduled], symbol: str, as_of: dt.datetime) -> Scheduled | None:
     """The earliest scheduled release on or after ``as_of``'s day, from calendars fetched by ``as_of``. When several
     fetches list the symbol, the latest fetch wins (a moved date replaces the old one)."""
     as_of = as_utc(as_of, "as_of")
-    known = [r for r in rows if r.symbol == symbol.upper() and r.known_at <= as_of]
-    if not known:
-        return None
-    latest = max(r.known_at for r in known)
-    upcoming = [r for r in known if r.known_at == latest and r.report_date >= as_of.date()]
+    upcoming = [r for r in _latest_fetch(rows, symbol, as_of) if r.report_date >= as_of.date()]
     return min(upcoming, key=lambda r: r.report_date) if upcoming else None
 
 
 def estimated_next(releases: Iterable[dt.datetime], as_of: dt.datetime) -> dt.date | None:
-    """The next release day estimated from releases public at ``as_of``: the earliest of each past release a year
-    later (52 weeks) and the latest release plus whole quarters. None when there is no history.
+    """The next release day on or after ``as_of``'s day, estimated from releases public at ``as_of``: the earliest of
+    each past release a year later (52 weeks) and the latest release plus whole quarters. None when there is no history.
 
-    The earliest candidate keeps the blackout on the safe side. If an early guess passes with no release (a fiscal
-    year end reports later than a quarter), the next candidate takes over."""
+    Once a candidate passes it is skipped, so on its own this function jumps past a late release; ``next_release``
+    keeps such a release OVERDUE first (Juno's S11-P05 review, F2)."""
     as_of = as_utc(as_of, "as_of")
     past = sorted(r.date() for r in releases if as_utc(r, "release") <= as_of)
     if not past:
@@ -121,25 +147,82 @@ def estimated_next(releases: Iterable[dt.datetime], as_of: dt.datetime) -> dt.da
     return min([d + YEAR for d in past if d + YEAR >= today] + [quarterly])
 
 
+def expected_after_last(releases: Iterable[dt.datetime], as_of: dt.datetime) -> dt.date | None:
+    """The first release expected after the latest one public at ``as_of``, whether or not its day has passed: the
+    earliest of each past release a year later and the latest plus a quarter. A year-ago release that lands within
+    ``SAME_QUARTER`` of the latest one is that same quarter, already reported, so it is skipped."""
+    as_of = as_utc(as_of, "as_of")
+    past = sorted(r.date() for r in releases if as_utc(r, "release") <= as_of)
+    if not past:
+        return None
+    last = past[-1]
+    return min([d + YEAR for d in past if d + YEAR > last + SAME_QUARTER] + [last + QUARTER])
+
+
+def _overdue(reaction: dt.date, as_of: dt.datetime, calendar: Sessions, cap: int) -> bool:
+    """A release expected at ``reaction`` that has not come: that session's open has passed, by at most ``cap``
+    sessions."""
+    if calendar.open_utc(reaction) > as_of:
+        return False
+    return len(calendar.sessions(reaction, as_of.date())) - 1 <= cap
+
+
 def next_release(symbol: str, releases: Iterable[dt.datetime], calendar_rows: Iterable[Scheduled],
-                 as_of: dt.datetime, calendar: Sessions) -> NextRelease | None:
-    """The next release known or estimated at ``as_of``: a scheduled date first, else the estimate."""
+                 as_of: dt.datetime, calendar: Sessions, overdue_cap: int = EARNINGS_OVERDUE_CAP_SESSIONS,
+                 max_age_days: int = CALENDAR_MAX_AGE_DAYS) -> NextRelease | None:
+    """The next release known or estimated at ``as_of`` (Juno's S11-P05 review, F2, F4):
+    - a scheduled date from a calendar no older than ``max_age_days``; from an older one, the earlier of it and the
+      estimate;
+    - a scheduled date, or an expected one, that has passed with no release since stays OVERDUE for up to
+      ``overdue_cap`` sessions;
+    - else the estimate."""
+    as_of = as_utc(as_of, "as_of")
+    public = sorted(r.date() for r in releases if as_utc(r, "release") <= as_of)
+    calendar_rows = list(calendar_rows)
+
+    estimate = None
+    due = expected_after_last([dt.datetime.combine(d, dt.time(), dt.timezone.utc) for d in public], as_of)
+    if due is not None:
+        reaction = scheduled_reaction(Scheduled(symbol, due, None, "", as_of), calendar)
+        if _overdue(reaction, as_of, calendar, overdue_cap):
+            estimate = NextRelease(due, "OVERDUE", reaction)
+        elif calendar.open_utc(reaction) > as_of:
+            estimate = NextRelease(due, "ESTIMATED", reaction)
+        else:  # overdue past the cap: the next candidate takes over
+            day = estimated_next([dt.datetime.combine(d, dt.time(), dt.timezone.utc) for d in public], as_of)
+            if day is not None:
+                estimate = NextRelease(day, "ESTIMATED", scheduled_reaction(Scheduled(symbol, day, None, "", as_of),
+                                                                            calendar))
+
     row = scheduled_next(calendar_rows, symbol, as_of)
     if row is not None:
-        return NextRelease(row.report_date, "SCHEDULED", scheduled_reaction(row, calendar))
-    day = estimated_next(releases, as_of)
-    if day is None:
-        return None
-    est = Scheduled(symbol, day, None, "", as_utc(as_of, "as_of"))
-    return NextRelease(day, "ESTIMATED", scheduled_reaction(est, calendar))
+        scheduled = NextRelease(row.report_date, "SCHEDULED", scheduled_reaction(row, calendar))
+        if as_of - row.known_at <= dt.timedelta(days=max_age_days) or estimate is None:
+            return scheduled
+        return min((scheduled, estimate), key=lambda r: r.reaction)  # a stale calendar does not beat the estimate
+
+    passed = [r for r in _latest_fetch(calendar_rows, symbol, as_of) if r.report_date < as_of.date()]
+    if passed:  # the calendar's date has passed: overdue unless a release has come since (a postponement, F4)
+        last = max(passed, key=lambda r: r.report_date)
+        came = any(d > last.report_date - SAME_QUARTER for d in public)
+        reaction = scheduled_reaction(last, calendar)
+        if not came and _overdue(reaction, as_of, calendar, overdue_cap):
+            return NextRelease(last.report_date, "OVERDUE", reaction)
+    return estimate
 
 
 def in_blackout(release: NextRelease | None, decision_session: dt.date, calendar: Sessions,
                 sessions: int = EARNINGS_BLACKOUT_SESSIONS) -> bool:
     """True when a new entry decided at ``decision_session``'s close would hold through a release that reacts within
-    the next ``sessions`` sessions (ADR-019). No known or estimated release: not in blackout, and the decision
-    records that the date is unknown."""
+    the next ``sessions`` sessions, or one that is OVERDUE (ADR-019). No known or estimated release: True, because
+    ambiguity fails closed; ``blackout`` tells that case apart as UNKNOWN (Juno's S11-P05 review, F3)."""
+    return blackout(release, decision_session, calendar, sessions).blocks_entry
+
+
+def blackout(release: NextRelease | None, decision_session: dt.date, calendar: Sessions,
+             sessions: int = EARNINGS_BLACKOUT_SESSIONS) -> Blackout:
+    """ADR-019's three-way answer for a new entry decided at ``decision_session``'s close (F3)."""
     if release is None:
-        return False
+        return Blackout("UNKNOWN", "NO_DATE")
     ahead = calendar.sessions(decision_session + dt.timedelta(days=1), release.reaction)
-    return len(ahead) <= sessions
+    return Blackout("BLOCKED" if len(ahead) <= sessions else "CLEAR", release.source, release)

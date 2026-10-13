@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Callable
 from velocity.engine.clock import Clock
 
 if TYPE_CHECKING:
-    from velocity.data.earnings import NextRelease, Scheduled, Sessions
+    from velocity.data.earnings import Blackout, NextRelease, Scheduled, Sessions
     from velocity.research.provider import Candidate, ResearchProvider
 
 
@@ -116,14 +116,19 @@ class EventsView:
         now = self._clock.now()
         return earnings.next_release(ticker, self._releases(security_id, now), self._schedule, now, self._calendar)
 
-    def in_blackout(self, security_id: str) -> bool:
-        """ADR-019's interim rule for a new entry decided at the newest closed session."""
+    def blackout(self, security_id: str) -> "Blackout":
+        """ADR-019's three-way answer (BLOCKED, CLEAR, UNKNOWN) for a new entry decided at the newest closed session
+        (Juno's S11-P05 review, F3)."""
         from velocity.data import earnings
         release = self.next_release(security_id)
         session = self._clock.last_closed_session()
-        if session is None:
-            return True  # no closed session yet: nothing to count from, so no entry (fail closed)
-        return earnings.in_blackout(release, session, self._calendar)
+        if session is None:  # no closed session yet: nothing to count from, so no entry (fail closed)
+            return earnings.Blackout("BLOCKED", "NO_DATA", release)
+        return earnings.blackout(release, session, self._calendar)
+
+    def in_blackout(self, security_id: str) -> bool:
+        """True unless the answer is CLEAR: a stock with no known date is blocked too (ambiguity fails closed)."""
+        return self.blackout(security_id).blocks_entry
 
 
 class NoEarnings:
@@ -138,6 +143,10 @@ class NoEarnings:
         ticker_of(security_id)
         raise LookupError("this run has no earnings data (pass run(..., earnings=EventsView(...))); ADR-019 fails closed")
 
-    def in_blackout(self, security_id: str) -> bool:
+    def blackout(self, security_id: str) -> "Blackout":
+        from velocity.data import earnings
         ticker_of(security_id)
-        return True
+        return earnings.Blackout("BLOCKED", "NO_DATA")
+
+    def in_blackout(self, security_id: str) -> bool:
+        return self.blackout(security_id).blocks_entry
