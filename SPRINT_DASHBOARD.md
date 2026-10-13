@@ -9,12 +9,18 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 - **2026-10-13:** Two downloads run in the background: 20 years of prices (3,641 of 5,493 stocks) and the SEC earnings dates for every stock. Juno is reviewing the Orchestrator's core design; when it passes, the trading-rules work can start.
 - **2026-10-13:** New safety rule while we test it: no new trade in a stock within about two weeks of its earnings report (the dates come from a free calendar and past SEC filings). Today that blocks RTX and SPWR. A study will check the rule once the 20-year price download finishes.
 
+## Waiting on you
+
+Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
+
+- S08-P08 · Broad research universe: every current US common stock, rules-based (asked 2026-10-13)
+
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 58 of 94 planned packages
-- **Activity** (finished steps in team.log): Nova 32 · Atlas 23 · Sage 4 · Quinn 7 · Rowan 16 · Kai 35 · Vera 15 · Juno 22 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 3 · Ellis 1 · Remy 1
+- **Activity** (finished steps in team.log): Nova 32 · Atlas 23 · Sage 4 · Quinn 7 · Rowan 16 · Kai 36 · Vera 15 · Juno 22 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 3 · Ellis 1 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
-- **Waiting on you (0):** nothing
+- **Waiting on you (1):** S08-P08 (asked 2026-10-13)
 
 ## Dream Team
 
@@ -25,7 +31,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🔎 Sage | Researcher | 2026-10-13 · S11-P05: Earnings dates point in time: velocity/data/earnings.py (SEC 8-K 2.02 past releases, Alpha Vantage calendar saved raw with its fetch time, estimate from the past year), scripts/earnings_calendar.py weekly view (RTX and SPWR in blackout today), 7 tests; knob EARNINGS_BLACKOUT_SESSIONS = 10. |
 | 📊 Quinn | Quant | 2026-10-13 · S11-P05: Renumbered the earnings decision to ADR-019 everywhere (ADR-018 is order safety); VH-06 pre-registration Changes note, new SHA-256 9021df3e…. |
 | 📐 Rowan | Architect | 2026-10-12 · S04-P06: Closed Juno's S04-P06 findings 1, 2, 4, 5, 6 and 8: ADR-012 to ADR-015, the ADR template and status rules, ADR-001 to ADR-011 on them, a deferred list; AGENTS.md covers all 18 §59 rules (seed line removed); START_HERE, README, ARCHITECTURE and the login runbook agree with ADR-012; plan: Gate E before S16, Gates F and G before S17, readiness report, loopback check, SI2601-only entry veto. To REVIEW. |
-| 🔧 Kai | Senior developer | 2026-10-13 · S08-P09: load_sec.py --events-only --skip-loaded (one company's failure never stops the run; FundamentalsStore.event_ciks for resuming; 1 test); broad-universe 8-K 2.02 load running detached (log ~/velocity-data/logs/sec_events.log). |
+| 🔧 Kai | Senior developer | 2026-10-13 · S08-P09: Broad-universe SEC event load finished: 212,319 EARNINGS (8-K 2.02) events for 3,866 CIKs, 4,081 DELISTING for 1,515 (fundamentals.duckdb). S08-P08 waits on a Gateway login (dropped 06:45 UTC at 4,258 of 5,493). |
 | 🧪 Vera | Tester | 2026-10-13 · S11-P01: tests/velocity/test_seam_hardening.py: 39 tests, one per Juno probe (forgery, double use, mode, interleaving generator, mismatched verdicts, duck types, impossible legs/proposals, stacking entries, clock mismatch); the AST scans widened and themselves tested with planted lines; tests 676 + resources 291 pass. |
 | ✅ Juno | Reviewer | 2026-10-13 · S11-P01: Round 2: PASS WITH FIXES. F1-F4 and F6 closed, F5 and F7 partly (sells stack; the executor's view not clock-checked); new N1 (P1, unbracketed protective stops), N2-N4 (P2), N5-N7 (P3). Parity 98,927.57 unchanged; 16 of 17 mutants caught; tests 584 + 291. The run stopped at the usage limit just after the section was written. |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |

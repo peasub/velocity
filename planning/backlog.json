@@ -2973,6 +2973,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "The price download stopped at 23:11 UTC after 282 stocks. One stock's split-adjusted old prices reach $62 trillion (many reverse splits), too big to store. Such bars are now flagged and skipped, and the download continues by itself."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": true,
+              "text": "The price download stopped at 4,258 of 5,493 stocks when the IB Gateway on the iMac dropped its connection (06:45 UTC, 23:45 your time, probably its nightly restart). When you can: log the Gateway in again on the iMac (paper account) and reply 'done'. The download then continues by itself."
             }
           ]
         },
@@ -3249,7 +3256,7 @@
           "tasks": [
             {
               "t": "Load SEC 8-K item 2.02 release times for every broad-universe company that files with the SEC (events only; the contact stays in machine-local settings)",
-              "done": false
+              "done": true
             },
             {
               "t": "Implement VH-06 in scripts/run_vh_studies.py: arms A (all), B (blackout), C (exit before); hit rate at a 10% gap; mean net return; the estimate's error in sessions",
@@ -3283,6 +3290,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Started the first step early: the SEC earnings-release dates for all 5,493 stocks are downloading in the background (filing lists only, no company financials; it can resume if stopped). The study itself waits for the price download."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "SEC dates loaded for the broad universe: 212,319 earnings releases from 3,866 companies, and 4,081 delisting notices from 1,515. The study runs once the price download finishes."
             }
           ]
         }
@@ -6665,6 +6679,12 @@
         "by": "atlas",
         "item": "S11-P01",
         "did": "S11-P01 DONE (the seam's guarantees hold); round-2 must-fixes to S11-P10 and the rest to S11-P11; S11-P03 and S11-P04 now depend on S11-P10."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "kai",
+        "item": "S08-P09",
+        "did": "Broad-universe SEC event load finished: 212,319 EARNINGS (8-K 2.02) events for 3,866 CIKs, 4,081 DELISTING for 1,515 (fundamentals.duckdb). S08-P08 waits on a Gateway login (dropped 06:45 UTC at 4,258 of 5,493)."
       }
     ],
     "last_weekly": "2026-W42"
