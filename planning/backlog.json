@@ -3498,7 +3498,7 @@
         {
           "id": "S11-P01",
           "title": "Orchestrator interface, Proposal types and the risk seam in the loop",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "The Orchestrator proposes and nothing else (OR-1, OR-7, ADR-016): decide(ctx) -> list[Proposal], and a risk step in runner.run() from now on.",
@@ -3569,6 +3569,13 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Fixed Juno's must-fixes 1-5 and should-fixes 6-7. An approval can no longer be copied, changed or faked. Each approval is used once, only in its own mode, and only for exactly what risk approved. Impossible orders are refused (an exit that buys, a stop at zero). Repeated entries no longer pile up. Decision code can't peek at future prices. 40 new tests, including each of Juno's probes. The backtest still matches to the cent. Juno checks again."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Re-checked (round 2, same review file): the seam's own promises now hold. Approvals can't be faked or reused, and only what risk approved executes. Gaps remain in how the simulator handles stops, exits and trims: a stop can outlive an entry that never filled, and re-proposed sells can pile up. They go to S11-P10 and must close before the trading rules (S11-P03, S11-P04) use those orders. No money is at risk: only the simulator exists."
             }
           ]
         },
@@ -3643,7 +3650,8 @@
           "depends": [
             "S11-P01",
             "S08-P02",
-            "S08-P04"
+            "S08-P04",
+            "S11-P10"
           ]
         },
         {
@@ -3664,7 +3672,8 @@
           ],
           "depends": [
             "S11-P01",
-            "S08-P03"
+            "S08-P03",
+            "S11-P10"
           ]
         },
         {
@@ -3887,6 +3896,91 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "New package from Juno's S11-P01 review (the smaller findings)."
+            }
+          ]
+        },
+        {
+          "id": "S11-P10",
+          "title": "Simulator order handling from Juno's S11-P01 round 2: brackets, no stacked sells, one clock",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer) + Rowan (architect)",
+          "estimate": "1 session",
+          "depends": [
+            "S11-P01"
+          ],
+          "goal": "Close round 2's must-fixes before any backtest uses a protective, limit-exit or TRIM leg (S11-P03, S11-P04).",
+          "tasks": [
+            {
+              "t": "N1: protective legs are bracket children of their entry: they work only after the entry fills, for the filled quantity, and are dropped when it ends unfilled; one protective stop per position; a BUY has one entry and at most one protective leg, no larger; _check_verdict refuses a protective larger than the entry",
+              "done": false
+            },
+            {
+              "t": "F5 rest: re-proposed exits and TRIMs never stack (refuse working sells above shares held), with tests that re-propose blindly",
+              "done": false
+            },
+            {
+              "t": "F7 rest: SimExecutor takes no decision view; a trailing stop's starting high-water comes from its own store at the decision session",
+              "done": false
+            },
+            {
+              "t": "N2: a DAY order ends with its session even when the stock has no bar that day",
+              "done": false
+            },
+            {
+              "t": "N3: submit builds every SimOrder before committing anything (true all or nothing); MarketView.vintage read-only",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Round 2's N1, N2, N3 and the F5/F7 remainders closed with Juno's probes as tests",
+            "Parity unchanged",
+            "Checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "New: the must-fix part of Juno's second look at S11-P01. It comes before the trading rules (S11-P03, S11-P04)."
+            }
+          ]
+        },
+        {
+          "id": "S11-P11",
+          "title": "Decision-code allowlist and a clock-bound events view (S11-P01 round 2, N4-N7)",
+          "status": "NOT STARTED",
+          "owner": "Rowan (architect)",
+          "estimate": "1 session",
+          "depends": [
+            "S11-P10"
+          ],
+          "goal": "Decision code can import only what is safe, and reads earnings and events through a view bound to the engine clock.",
+          "tasks": [
+            {
+              "t": "N4: an import allowlist for decision folders (anything else fails), replacing the denylist",
+              "done": false
+            },
+            {
+              "t": "N4: an EventsView in DecisionContext (earnings via velocity.data.earnings at the engine clock) before S11-P03 reads earnings",
+              "done": false
+            },
+            {
+              "t": "N5-N7: scan and test hygiene, approval/registry/stub hardening, and ARCHITECTURE §2.2 wording (see the review)",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Round 2's N4-N7 closed with tests",
+            "Checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "New: the rest of Juno's second look at S11-P01."
             }
           ]
         }
@@ -6559,6 +6653,18 @@
         "by": "quinn",
         "item": "S11-P05",
         "did": "Renumbered the earnings decision to ADR-019 everywhere (ADR-018 is order safety); VH-06 pre-registration Changes note, new SHA-256 9021df3e…."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "juno",
+        "item": "S11-P01",
+        "did": "Round 2: PASS WITH FIXES. F1-F4 and F6 closed, F5 and F7 partly (sells stack; the executor's view not clock-checked); new N1 (P1, unbracketed protective stops), N2-N4 (P2), N5-N7 (P3). Parity 98,927.57 unchanged; 16 of 17 mutants caught; tests 584 + 291. The run stopped at the usage limit just after the section was written."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "atlas",
+        "item": "S11-P01",
+        "did": "S11-P01 DONE (the seam's guarantees hold); round-2 must-fixes to S11-P10 and the rest to S11-P11; S11-P03 and S11-P04 now depend on S11-P10."
       }
     ],
     "last_weekly": "2026-W42"
