@@ -17,6 +17,7 @@
   - A trailing stop needs a close in the month before the decision; without one, the run stops (S11-P10 review round 2, N5). S11-P03's rules should not bracket a stock without a recent bar.
   - A trail that starts at or above its limit entry's price round-trips at the entry, as a STOP there would (refused in `Proposal`); `submit` refuses the trail, since only it knows the starting close (S11-P11; S11-P10 review round 2, N4).
   - **A protective TRAIL is the backtest's model of ADR-017's one SELL STP, amended after each close.** The simulator raises the stop's high-water mark with each close (`fills.trail_after_close`), and the new level works from the next session. Live (S13) sends a SELL STP at the decision close less the trail and amends it after each close, because `OrderIntent` takes only a STP as a protective order. Same level, same timing, as long as live amends every session; a missed amend leaves the live stop lower than the backtest's (Juno's S11-P01 review round 2, N7).
+  - **While its entry waits, a protective trail keeps the level it started with.** The simulator trails only working orders, so a bracket child waiting on an unfilled entry is not raised by later closes. Live amends the stop only after the entry fills, never while it waits: a stop raised while the entry waits could sit above the entry's fill and sell at once (Juno's S11-P11 review, J4).
   - On a BUY STOP entry's bar, the entry's stop fills whenever the bar's low reaches it, by the "worse outcome" convention, even if the low came before the breakout. Studies with breakout entries and tight stops report entry-bar stop-outs separately (N6).
 - **Which evidence goes through the engine** (Juno's S11-P01 review, F8):
   - The engine path (`run()`, `SimExecutor`, `fills.py`, `costs.py`, the risk step) prices the parity tests and every future Orchestrator.
@@ -32,6 +33,7 @@
 | Market view | stored bars, stated vintage | fresh bars, strict (versions known by now) | same as paper |
 | Executor | `SimExecutor`: fills.py, costs.py, portfolio.py | IBKR paper (S13) | IBKR live (S13), under risk and the dollar cap |
 | Holdings and cash | the simulated portfolio | **IBKR** (EX-1: IBKR is the truth for holdings) | **IBKR** |
+| Earnings dates (ADR-019) | estimated from SEC 8-K releases only: no calendar before 2026-10-12 was saved | the saved calendar, counted from each fetch, else the estimate | same as paper |
 | Prices | adjusted history, any decimal: no tick rounding | rounded to the contract's minimum tick at send (S13, PROPOSED; round 2, N7) | same as paper |
 
 ## Parity tests

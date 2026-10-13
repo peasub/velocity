@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Mapping, Protocol
 from velocity.engine.fills import Kind, Side, TimeInForce
 
 if TYPE_CHECKING:
-    from velocity.engine.view import EventsView, MarketView, ResearchView
+    from velocity.engine.view import EventsView, MarketView, NoEarnings, ResearchView
 
 
 class Action(str, Enum):
@@ -176,7 +176,12 @@ class DecisionContext:
     holdings: Mapping[str, int]
     cash: Decimal
     working: Mapping[str, tuple[WorkingOrder, ...]] = field(default_factory=dict)
-    events: "EventsView | None" = None  # earnings at the engine clock (S11-P11; ADR-019)
+    events: "EventsView | NoEarnings | None" = None  # earnings at the engine clock (S11-P11; ADR-019)
+
+    def __post_init__(self) -> None:
+        if self.events is None:  # no earnings data: every new entry is in blackout (Juno's S11-P11 review, J8)
+            from velocity.engine.view import NoEarnings
+            object.__setattr__(self, "events", NoEarnings())
 
 
 class Orchestrator(Protocol):

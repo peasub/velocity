@@ -119,7 +119,9 @@ def verify(approval: object) -> Approval:
         raise TypeError("the executor accepts only risk-issued approvals (ADR-016)")
     if any(type(g) is not Leg or type(g.quantity) is not int for g in getattr(approval, "legs", ())):
         raise TypeError("an approval's legs are Leg values with whole-number quantities")  # N6: no int subclass
-    if any(r.code == "STUB" for r in getattr(approval, "reasons", ())) and getattr(approval, "mode", "") not in SIM_MODES:
+    stub = (any(r.code == "STUB" for r in getattr(approval, "reasons", ())) or getattr(approval, "risk_hash", "") == "stub"
+            or str(getattr(approval, "approval_id", "")).startswith("STUB-"))  # three marks, each checked (S11-P11 J5)
+    if stub and getattr(approval, "mode", "") not in SIM_MODES:
         raise TypeError("a stub approval never reaches an executor outside DEV and BACKTEST (N6)")
     if _ISSUED.get(getattr(approval, "approval_id", "")) != _digest(approval):
         raise TypeError(f"approval {getattr(approval, 'approval_id', '?')!r} was not issued by risk, or was changed")

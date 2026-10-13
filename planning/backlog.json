@@ -4057,7 +4057,7 @@
         {
           "id": "S11-P11",
           "title": "Decision-code allowlist and a clock-bound events view (S11-P01 round 2, N4-N7)",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "depends": [
@@ -4083,19 +4083,19 @@
             },
             {
               "t": "Juno S11-P11 round 1, J1 (P2): decision code accepts only `from <allowed module> import <Name>`; 'any name' covers only names an allowed module defines itself (no Path, csv, *, submodules); plant E1, E3-E5, E18 and the peek rule",
-              "done": false
+              "done": true
             },
             {
               "t": "J7 (P2): EventsView takes the seam's security id (NYSE:LHX), maps it to a ticker in one tested place, and raises on an id it cannot map",
-              "done": false
+              "done": true
             },
             {
               "t": "J8 (P2): no events view means no new entry (fail closed, ADR-019): ctx.events is never silently None",
-              "done": false
+              "done": true
             },
             {
               "t": "J2-J5, J9 (P3): relative imports in the approval scan; no dunder attributes in decision code; PARITY rows (a waiting stop is amended only after its entry fills; backtests see estimated earnings dates); verify refuses risk_hash 'stub' outside DEV/BACKTEST; the trail-equals-limit test",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -4130,6 +4130,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Reviewed: pass with fixes (docs/reviews/S11-P11_REVIEW_2026-10-13.md). Most of it holds, and 13 of 14 planted bugs are caught. Three things to fix before the trading rules use it: ordinary-looking code can still reach earnings dates from the future, the earnings check does not recognise ids like NYSE:LHX, and with no earnings data nothing is blocked. No money is at risk: only the simulator exists."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Fixed Juno's three main points. The code check now refuses the import styles that let a rule reach earnings dates from the future. The earnings check understands ids like NYSE:LHX and refuses ids it cannot read. With no earnings data, no new buy is allowed. Also fixed the six smaller points. A correction to my earlier note: 'can never' was too strong; these checks catch mistakes, and the ledger check stays the real guard. Back to Juno."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "vera",
+              "needs_reply": false,
+              "text": "Tested: 27 more tests, including Juno's planted bypasses, and each new check fails when its line is removed. All suites pass (766 tests, 286 library tests)."
             }
           ]
         }
@@ -6982,6 +6996,18 @@
         "by": "atlas",
         "item": "S11-P11",
         "did": "Routed Juno's round 1: S11-P11 back to IN PROGRESS (J1-J5, J7-J9 as tasks); J6: tasks in S11-P03 (wire the events view, the blackout), S12-P02 (registry scope, price tightening; stale 'module-private token' task text corrected) and the S13 epic (tick rounding); S11-P03 now depends on S11-P11 and S11-P05."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "rowan",
+        "item": "S11-P11",
+        "did": "Round 1 fixes: seam_scan.py (from-imports only, own names only, no star, no dunders but __name__ and object.__setattr__, file calls only in FILE_READERS, forbidden names as strings, relative imports in the approval scan); EventsView keyed by security id via universe.ticker_of (J7); NoEarnings when no view (J8); verify checks each stub mark (J5); PARITY waiting-stop and earnings rows, ADR-019 lines (J4)."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "vera",
+        "item": "S11-P11",
+        "did": "Planted J1-J3 bypasses and Juno's peek rule (reduced), the id, NoEarnings, per-mark stub and trail-equals-limit tests; 7 mutants of the new lines checked (all caught but an unreachable defensive branch, and the stub's redundant marks, then tested one by one); tests 766, resources 286."
       }
     ],
     "last_weekly": "2026-W42"

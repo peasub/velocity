@@ -34,6 +34,16 @@ class Listing:
         return f"{self.primary_exchange}:{self.symbol}"
 
 
+def ticker_of(security_id: str) -> str:
+    """The ticker in a seam security id (``Listing.security_id``: ``NYSE:LHX`` -> ``LHX``). Anything else raises, so an
+    id that cannot key per-ticker data (the earnings calendar) never reads as "nothing known" (Juno's S11-P11 review,
+    J7)."""
+    venue, sep, ticker = str(security_id).partition(":")
+    if not sep or venue not in US_VENUES or not ticker or ticker != ticker.strip().upper() or ":" in ticker:
+        raise ValueError(f"not a US security id (VENUE:TICKER): {security_id!r}")
+    return ticker
+
+
 @dataclass(frozen=True)
 class Resolution:
     status: str  # US, CANADIAN_ONLY, NON_US_ONLY, AMBIGUOUS, NOT_FOUND

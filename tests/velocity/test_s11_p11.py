@@ -13,9 +13,10 @@ from velocity.engine.clock import Event, Phase, SimClock, timeline
 from velocity.engine.fills import Kind, Side
 from velocity.engine.portfolio import Portfolio
 from velocity.engine.runner import SeamError, SimExecutor, run
-from velocity.engine.view import EventsView, MarketView
-from velocity.orchestrator import Action, DecisionContext, Leg, Proposal
+from velocity.engine.view import EventsView, MarketView, NoEarnings
+from velocity.orchestrator import Action, DecisionContext, Leg, Proposal, Reason
 from velocity.risk.approval import issue, verify
+from velocity.risk import stub as stub_module
 from velocity.risk.stub import ApproveAllRisk
 
 UTC = dt.timezone.utc
@@ -28,7 +29,8 @@ def view(clock: SimClock, fetched: dt.datetime) -> EventsView:
     rows = er.parse_calendar(CSV, fetched)
     past = [dt.datetime(2025, 9, 16, 11, tzinfo=UTC)]  # last year's release
 
-    def releases(symbol: str, as_of: dt.datetime) -> list[dt.datetime]:
+    def releases(security_id: str, as_of: dt.datetime) -> list[dt.datetime]:
+        assert security_id == SID  # the wiring is keyed by the seam's id (J7)
         return [r for r in past if r <= as_of]
     return EventsView(clock, CAL, rows, releases)
 
@@ -41,12 +43,12 @@ def test_decision_code_sees_earnings_only_as_of_the_engine_clock() -> None:
     clock = SimClock(CAL)
     ev = view(clock, fetched=dt.datetime(2026, 9, 3, 12, tzinfo=UTC))
     at_close(clock, dt.date(2026, 9, 2))  # before the calendar was fetched: only the estimate is known
-    early = ev.next_release("LHX")
+    early = ev.next_release(SID)
     assert early is not None and early.source == "ESTIMATED"
     at_close(clock, dt.date(2026, 9, 3))  # after the fetch: the scheduled date
-    later = ev.next_release("LHX")
+    later = ev.next_release(SID)
     assert (later.day, later.source) == (dt.date(2026, 9, 15), "SCHEDULED")
-    assert ev.in_blackout("LHX")  # 2026-09-15 reacts within 10 sessions of the 09-03 close
+    assert ev.in_blackout(SID)  # 2026-09-15 reacts within 10 sessions of the 09-03 close
     assert ev.bound_to(clock) and not ev.bound_to(SimClock(CAL))
 
 
@@ -57,8 +59,7 @@ class EarningsAware:
         self.seen: list[bool] = []
 
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
-        blocked = ctx.events is not None and ctx.events.in_blackout("LHX")
-        self.seen.append(blocked)
+        self.seen.append(ctx.events.in_blackout(SID))  # never None: no data means NoEarnings (J8)
         return []
 
 
@@ -173,3 +174,55 @@ def test_every_proposal_is_fixed_before_risk_reviews_any() -> None:
     ex = SimExecutor(Portfolio(cash=D("100000")), store=store, mode="BACKTEST")
     run(timeline(CAL, days[0], days[0]), clock, MarketView(store, clock, vintage=LOADED), rule, ex, risk)  # type: ignore[arg-type]
     assert rule.seen == [0] and risk.reviews == 1
+
+
+# --------------------------------------------------------------------------- Juno's S11-P11 review, J5, J7, J8
+
+
+@pytest.mark.parametrize("sid", ["LHX", "TSE:SHOP", "NYSE:", "nyse:lhx", "NYSE:LHX:B"])
+def test_the_events_view_refuses_an_id_it_cannot_key(sid: str) -> None:
+    """J7: an id the earnings data cannot be keyed by raises; it never reads as "no release"."""
+    clock = SimClock(CAL)
+    ev = view(clock, fetched=dt.datetime(2026, 9, 3, 12, tzinfo=UTC))
+    at_close(clock, dt.date(2026, 9, 3))
+    with pytest.raises(ValueError, match="not a US security id"):
+        ev.in_blackout(sid)
+    with pytest.raises(ValueError, match="not a US security id"):
+        NoEarnings().in_blackout(sid)
+
+
+def test_without_earnings_data_every_new_entry_is_in_blackout() -> None:
+    """J8: no events view means no new entry (ADR-019 fails closed), in run() and in a hand-built context."""
+    store, days = market()
+    clock = SimClock(CAL)
+    rule = EarningsAware()
+    run(timeline(CAL, days[0], days[-1]), clock, MarketView(store, clock, vintage=LOADED), rule,
+        SimExecutor(Portfolio(cash=D("100000")), store=store, mode="BACKTEST"), ApproveAllRisk("BACKTEST"))
+    assert rule.seen and all(rule.seen)
+    ctx = DecisionContext(days[0], LOADED, MarketView(store, clock, vintage=LOADED), None, {}, D("0"))
+    assert isinstance(ctx.events, NoEarnings) and ctx.events.in_blackout(SID)
+    with pytest.raises(LookupError, match="no earnings data"):
+        ctx.events.next_release(SID)
+
+
+def test_a_stub_relabelled_twice_still_never_reaches_an_account_executor(monkeypatch: pytest.MonkeyPatch) -> None:
+    """J5: with its reason constant swapped as well as its mode, the stub's other marks still give it away."""
+    monkeypatch.setattr(stub_module, "STUB_REASON", Reason("OK", "looks real"))
+    stub = ApproveAllRisk("BACKTEST")
+    stub._mode = "PAPER"
+    p = Proposal("d-stub-2", dt.date(2026, 9, 1), SID, Action.BUY, WHY,
+                 legs=(Leg("entry", Side.BUY, Kind.MARKET_ON_OPEN, 10),))
+    approval = stub.review(p)
+    assert all(r.code != "STUB" for r in approval.reasons)
+    with pytest.raises(TypeError, match="stub approval"):
+        verify(approval)
+
+
+@pytest.mark.parametrize("mark", [dict(reasons=(Reason("STUB", "x"),)), dict(risk_hash="stub"),
+                                  dict(approval_id="STUB-d-mark")])
+def test_each_stub_mark_alone_keeps_an_approval_out_of_an_account(mark: dict) -> None:
+    """J5: each of the stub's three marks is checked on its own, so swapping one or two of them is not enough."""
+    approval = issue(**fields(**{"approval_id": f"J5-{sorted(mark)[0]}", "mode": "PAPER", **mark}))
+    with pytest.raises(TypeError, match="stub approval"):
+        verify(approval)
+    assert verify(issue(**fields(**{"approval_id": f"J5-ok-{sorted(mark)[0]}", "mode": "PAPER"}))) is not None

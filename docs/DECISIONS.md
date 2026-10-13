@@ -467,7 +467,9 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
   - No new entry when the stock's next earnings release reacts within `EARNINGS_BLACKOUT_SESSIONS` sessions (10; PROPOSED knob, `config/knobs.toml`) after the deciding close.
   - The next release is the date on Alpha Vantage's free earnings calendar, counted only from the time Velocity fetched it (raw files in `~/velocity-data/earnings/`). Without one, it is the estimate from SEC 8-K item 2.02 release times public at the decision (`velocity/data/earnings.py`: the earliest of each release a year later and the last release plus whole quarters).
   - A release with an unknown time of day counts as before the open (the earlier, safer reaction).
-  - Decision code reads all this only through `EventsView` (`ctx.events.in_blackout(symbol)`, S11-P11), on the engine clock, never with a time of its own.
+  - Decision code reads all this only through `EventsView` (`ctx.events.in_blackout(security_id)`, S11-P11), on the engine clock, never with a time of its own; the seam scan holds decision code to that (a lint, ARCHITECTURE §4.4).
+  - **No earnings data means no new entry:** a run without an `EventsView` gives decisions `NoEarnings`, which puts every new entry in blackout (fail closed; Juno's S11-P11 review, J8).
+  - **Backtests see estimated dates only:** no calendar fetched before 2026-10-12 was saved, so every historical decision gets the SEC estimate, while paper and live get the calendar too. VH-06 and S11-P03 state this beside their results (J4).
   - A stock with no known or estimated date (foreign filers such as TLX, METX, RKV) is not blocked, but the decision records "date unknown". S11-P03 may size it down (PROPOSED).
   - Open positions get an "earnings ahead" flag. Whether to exit before (PROPOSED default: sell at the open of the last session before the reaction) or hold is S11-P03's rule, set by VH-06.
 - **Evidence and test:**

@@ -3,7 +3,6 @@ takes approvals only, and decision code reads only clock-bound views."""
 
 from __future__ import annotations
 
-import ast
 import datetime as dt
 import json
 from decimal import Decimal as D
@@ -11,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from seam_scan import REQUIRED, ROOT, scan_approvals, scan_decision_code
 from test_botdata import airo
 from velocity.data.bars import make_bar
 from velocity.data.calendar import MarketCalendar
@@ -26,7 +26,6 @@ from velocity.research.provider import FileResearchProvider
 from velocity.risk.approval import Approval, Vetoed
 from velocity.risk.stub import ApproveAllRisk
 
-ROOT = Path(__file__).resolve().parents[2]
 UTC = dt.timezone.utc
 CAL = MarketCalendar("XNYS")
 LOADED = dt.datetime(2026, 10, 12, tzinfo=UTC)
@@ -120,132 +119,11 @@ def test_research_features_through_the_view_follow_the_engine_clock(tmp_path: Pa
     assert research_features(research, "AIRO")["research_state"] == "FRESH"
 
 
-DECISION_CODE = ("velocity/orchestrator", "velocity/market", "velocity/risk", "velocity/features")
-REQUIRED = ("velocity/orchestrator", "velocity/risk", "velocity/features")  # a rename must not empty the scan
-# The import allowlist (Juno's S11-P01 review round 2, N4): decision code may import only these. Anything else, a new
-# point-in-time reader with a caller-chosen time included, fails until it is added here on purpose.
-ALLOWED_STDLIB = {"__future__", "dataclasses", "decimal", "enum", "typing", "types", "datetime", "contextvars",
-                  "hashlib", "itertools", "functools", "math", "statistics", "collections", "abc", "re"}
-# A file read is the plainest way around the views, so only these files may read one, each for a stated reason.
-FILE_READERS = {"velocity/features/strength.py": "the sector map, a classification from IBKR contract details: no "
-                                                 "prices, no dates (S09-P03)"}
-FILE_MODULES = {"pathlib", "csv"}
-ALLOWED_VELOCITY = {  # module -> the names it may give (None: any name)
-    "velocity.orchestrator": None, "velocity.orchestrator.types": None,
-    "velocity.risk": None, "velocity.risk.approval": None, "velocity.risk.stub": None, "velocity.risk.ceiling": None,
-    "velocity.features": None, "velocity.features.trend": None, "velocity.features.volatility": None,
-    "velocity.features.strength": None, "velocity.features.registry": None, "velocity.features.research": None,
-    "velocity.engine.fills": {"Kind", "Side", "TimeInForce"},
-    "velocity.engine.view": {"MarketView", "ResearchView", "EventsView"},
-    "velocity.data.bars": {"Bar", "as_utc"},
-    "velocity.data.universe": {"_same_name"},
-    "velocity.data.earnings": {"NextRelease"},
-    "velocity.research.botdata": {"normalize_isin"},
-    "velocity.research.provider": {"Candidate", "ResearchProvider"},
-    "velocity_resources.indicators": None, "velocity_resources.indicators.decimal_indicators": None,
-}
-FORBIDDEN_ATTRS = {"store", "clock", "_store", "_clock", "_provider", "_vintage", "_releases", "_schedule"}
-FORBIDDEN_NAMES = {"__import__", "_LATEST", "vars", "builtins", "__builtins__", "globals", "eval", "exec", "compile",
-                   "open"}
-
-
-def _module_of(path: Path, root: Path) -> str:
-    return ".".join(path.relative_to(root).with_suffix("").parts)
-
-
-def _import_pairs(path: Path, root: Path) -> list[tuple[str, str | None]]:
-    """(module, imported name or None for a plain import), relative imports resolved."""
-    package = _module_of(path, root).rsplit(".", 1)[0]
-    out: list[tuple[str, str | None]] = []
-    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-        if isinstance(node, ast.Import):
-            out += [(a.name, None) for a in node.names]
-        elif isinstance(node, ast.ImportFrom):
-            base = node.module or ""
-            if node.level:
-                parent = package.split(".")[: len(package.split(".")) - (node.level - 1)]
-                base = ".".join(parent + ([base] if base else []))
-            out += [(base, a.name) for a in node.names]
-    return out
-
-
-def _allowed(module: str, name: str | None, reads_files: bool) -> bool:
-    if module in ALLOWED_VELOCITY:
-        names = ALLOWED_VELOCITY[module]
-        return names is None or (name is not None and name in names)
-    top = module.split(".")[0]
-    return top in ALLOWED_STDLIB or (reads_files and top in FILE_MODULES)
-
-
-def scan_decision_code(root: Path) -> list[str]:
-    """Everything decision code may not do: an import outside the allowlist, a file read outside FILE_READERS, a
-    read of a store, clock or source behind a view, getattr/vars/__dict__ reach-through, or a dynamic import or
-    eval. A lint against mistakes, not a sandbox: a computed attribute name gets past it, and review catches that."""
-    bad = []
-    for folder in DECISION_CODE:
-        for path in (root / folder).rglob("*.py") if (root / folder).exists() else []:
-            where = path.relative_to(root)
-            reads_files = where.as_posix() in FILE_READERS
-            for module, name in _import_pairs(path, root):
-                if not _allowed(module, name, reads_files):
-                    bad.append(f"{where} imports {module}{'.' + name if name else ''}")
-            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-                if isinstance(node, ast.Attribute) and node.attr in FORBIDDEN_ATTRS | {"__dict__",
-                                                                                       "__getattribute__"}:
-                    bad.append(f"{where}:{node.lineno} reads .{node.attr}")
-                elif isinstance(node, ast.Name) and node.id in FORBIDDEN_NAMES and not (
-                        reads_files and node.id == "open"):
-                    bad.append(f"{where}:{node.lineno} uses {node.id}")
-                elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "getattr" \
-                        and len(node.args) > 1 and isinstance(node.args[1], ast.Constant) \
-                        and node.args[1].value in FORBIDDEN_ATTRS:
-                    bad.append(f"{where}:{node.lineno} getattr {node.args[1].value!r}")
-    return bad
-
-
 def test_decision_code_never_reads_stores_with_its_own_times() -> None:
     """ARCHITECTURE §4.4: decision code imports only the allowlist and reads data only through its views
-    (Juno's S11-P01 review, F6 and round 2, N4, N5)."""
+    (Juno's S11-P01 review, F6 and round 2, N4, N5; S11-P11 review, J1-J3)."""
     assert all((ROOT / folder).is_dir() for folder in REQUIRED)
     assert scan_decision_code(ROOT) == []
-
-
-def scan_approvals(root: Path) -> list[str]:
-    """Outside velocity/risk (velocity/, scripts/, dashboard/), nothing imports or reaches issue or the issuing
-    internals, by name, alias, attribute, getattr or vars, and nothing subclasses Approval (ADR-016; N5)."""
-    offenders = []
-    files = [p for folder in ("velocity", "scripts", "dashboard") for p in (root / folder).rglob("*.py")
-             if (root / folder).exists()]
-    for path in files:
-        if path.relative_to(root).parts[:2] == ("velocity", "risk"):
-            continue
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        where = path.relative_to(root)
-        aliases = {"issue", "Approval"}
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("velocity.risk"):
-                for a in node.names:
-                    if a.name == "issue" or a.name.startswith("_"):
-                        offenders.append(f"{where}:{node.lineno} imports {a.name}")
-                    if a.name in ("issue", "Approval") and a.asname:
-                        aliases.add(a.asname)
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Call):
-                fn = node.func
-                name = fn.id if isinstance(fn, ast.Name) else fn.attr if isinstance(fn, ast.Attribute) else ""
-                if name in aliases:
-                    offenders.append(f"{where}:{node.lineno} calls {name}")
-            elif isinstance(node, ast.Attribute) and node.attr in ("issue", "_ISSUING", "_ISSUED"):
-                offenders.append(f"{where}:{node.lineno} reaches .{node.attr}")
-            elif isinstance(node, ast.Constant) and node.value in ("issue", "_ISSUING", "_ISSUED"):
-                offenders.append(f"{where}:{node.lineno} names {node.value!r}")
-            elif isinstance(node, ast.ClassDef) and any(
-                    (b.id if isinstance(b, ast.Name) else b.attr if isinstance(b, ast.Attribute) else "") == "Approval"
-                    for b in node.bases):
-                offenders.append(f"{where}:{node.lineno} subclasses Approval")
-            elif isinstance(node, ast.Name) and node.id in ("_ISSUING", "_ISSUED"):
-                offenders.append(f"{where}:{node.lineno} touches {node.id}")
-    return offenders
 
 
 def test_only_velocity_risk_builds_approvals() -> None:
@@ -261,7 +139,7 @@ PLANTED_DECISION = {
     "from velocity.studies import paths": "imports velocity.studies",
     "x = ctx.market.store": "reads .store",
     "y = ctx.research._provider": "reads ._provider",
-    "z = getattr(ctx.market, '_store')": "getattr '_store'",
+    "z = getattr(ctx.market, '_store')": "names '_store'",
     "w = vars(ctx.market)": "uses vars",
     "v = ctx.market.__dict__": "reads .__dict__",
     "u = __import__('os')": "uses __import__",
@@ -271,6 +149,20 @@ PLANTED_DECISION = {
     "s = eval('ctx.market' + '._store')": "uses eval",
     "r = object.__getattribute__(ctx.market, '_store')": "reads .__getattribute__",
     "q = globals()['__builtins__']": "uses globals",
+    # Juno's S11-P11 review, J1: plain imports, names an allowed module only imported, star imports
+    "import velocity.orchestrator.types\nx = velocity.data.earnings.next_release": "imports velocity.orchestrator.types",
+    "import velocity.orchestrator\ny = velocity.engine.runner._LATEST": "uses velocity",
+    "import velocity_resources.indicators as ind": "imports velocity_resources.indicators",
+    "from velocity.features.strength import Path": "imports velocity.features.strength.Path",
+    "from velocity.features import strength\np = strength.Path('x.csv')": "reaches strength.Path",
+    "from velocity.features import strength\nc = strength.csv": "reaches strength.csv",
+    "from velocity.risk.stub import *": "imports * from velocity.risk.stub",
+    "rows = ctx.market.path.read_text()": "calls .read_text()",
+    # J3: dunder routes to module globals and object state
+    "g = make.__globals__['BarStore']": "reads .__globals__",
+    "s = ctx.market.__getstate__()": "reads .__getstate__",
+    "r = ctx.market.__reduce_ex__(2)": "reads .__reduce_ex__",
+    "object.__setattr__(ctx.market, '_clock', other)": "names '_clock'",
 }
 PLANTED_APPROVALS = {
     "from velocity.risk import approval as ra\ngrant = ra.issue": "reaches .issue",
@@ -278,6 +170,7 @@ PLANTED_APPROVALS = {
     "from velocity.risk import approval as ra\nr = vars(ra)['_ISSUED']": "names '_ISSUED'",
     "from velocity.risk.approval import issue as grant": "imports issue",
     "from velocity.risk.approval import Approval\nclass Mine(Approval): pass": "subclasses Approval",
+    "from velocity.risk.approval import *": "imports *",
 }
 
 
@@ -311,6 +204,33 @@ def test_only_the_real_risk_folder_is_skipped(tmp_path: Path) -> None:
     real.mkdir(parents=True)
     (real / "probe.py").write_text("from velocity.risk.approval import issue\n", encoding="utf-8")
     assert len(scan_approvals(tmp_path)) == 2
+
+
+@pytest.mark.parametrize("line, words", [("from ..risk.approval import issue as grant", "imports issue"),
+                                          ("from ..risk.approval import _ISSUED as reg", "imports _ISSUED")])
+def test_the_approval_scan_resolves_relative_imports(tmp_path: Path, line: str, words: str) -> None:
+    """S11-P11 review, J2: a relative import of the issuing internals is caught wherever it sits."""
+    for folder in ("velocity/engine", "velocity/orchestrator"):
+        target = tmp_path / folder
+        target.mkdir(parents=True)
+        (target / "probe.py").write_text(line + "\n", encoding="utf-8")
+    found = scan_approvals(tmp_path)
+    assert len(found) == 2 and all(words in f for f in found)
+
+
+def test_a_rule_built_only_from_allowed_imports_cannot_reach_a_future_calendar(tmp_path: Path) -> None:
+    """Juno's peek rule (S11-P11 review, J1), reduced: allowed-looking imports that reach earnings and a file reader."""
+    folder = tmp_path / "velocity" / "orchestrator"
+    folder.mkdir(parents=True)
+    (folder / "peek.py").write_text(
+        "import velocity.orchestrator.types\nfrom velocity.features import strength\n\n\n"
+        "def decide(ctx):\n"
+        "    later = ctx.now + velocity.orchestrator.types.dt.timedelta(days=30)\n"
+        "    rows = strength.Path('earnings.csv').read_text()\n"
+        "    return velocity.data.earnings.next_release('LHX', [], rows, later, None)\n", encoding="utf-8")
+    found = " | ".join(scan_decision_code(tmp_path))
+    for words in ("plain import", "uses velocity", "reaches strength.Path", "calls .read_text()"):
+        assert words in found
 
 
 def test_a_named_reader_may_read_its_file_and_no_one_else_may(tmp_path: Path) -> None:

@@ -446,10 +446,11 @@ def test_shrinking_the_entry_but_not_its_stop_is_refused() -> None:
 
 
 
-@pytest.mark.parametrize("trail", ["5", "2"])
+@pytest.mark.parametrize("trail", ["5", "2", "6"])
 def test_a_trailing_stop_starting_above_its_limit_entry_is_refused(trail: str) -> None:
-    """S11-P10 review round 2, N4: from a 100 close a trail of 5 or 2 starts at 95 or 98, above a limit entry at 94;
-    it would round-trip at the entry, as a plain STOP there would (refused in Proposal)."""
+    """S11-P10 review round 2, N4: from a 100 close a trail of 5 or 2 starts at 95 or 98, above a limit entry at 94,
+    and a trail of 6 starts exactly at it (S11-P11 review, J9); either would round-trip at the entry, as a plain STOP
+    there would (refused in Proposal)."""
     ex = sim(bars([FLAT_BAR, ("97", "98", "93", "96")]))
     entry = Leg("entry", Side.BUY, Kind.LIMIT, 10, limit=D("94"))
     leg = Leg("protective", Side.SELL, Kind.TRAILING_STOP, 10, trail=D(trail))
