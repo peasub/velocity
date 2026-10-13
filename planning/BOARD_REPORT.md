@@ -1,10 +1,8 @@
 <!-- Written by .github/workflows/board-report.yml from the live board. Do not edit. -->
 # Trello board report (https://trello.com/b/tDdOy0Ng/velocity-bot)
 
-## Waiting on you (3; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
-- S04-P06 · ADRs and authoritative AGENTS.md (asked 2026-10-12)
-- S04-P07 · Dashboard shell, started early (your Inbox idea) (asked 2026-10-12)
-- S08-P08 · Broad research universe: every current US common stock, rules-based (asked 2026-10-12)
+## Waiting on you (0; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
+- none
 
 ## Inbox ideas (2)
 - start setup up the dashabord like the one from the old bot. (https://trello.com/c/MHGIZYJj) [answered]
@@ -20,8 +18,5 @@
 ## Cards where the board and the backlog differ (0; you moved them, or plan changes are not pushed yet. The next sync applies the backlog)
 - none
 
-## New comments (4 after 2026-10-12T17:18:59.972Z)
-- 2026-10-12T21:12:52.706Z Pouria Saheb on 'S04-P07 · Dashboard shell, started early (your Inbox idea)': yes its all good for now. its sufficient enough
-- 2026-10-12T21:05:15.123Z Pouria Saheb on 'start setup up the dashabord like the one from the old bot.': good
-- 2026-10-12T21:04:35.260Z Pouria Saheb on 'Pouria Notes': done
-- 2026-10-12T21:01:27.497Z Pouria Saheb on 'S04-P06 · ADRs and authoritative AGENTS.md': no bot have full permision to work. dont wait for me to say go you can always go
+## New comments (0 after 2026-10-12T21:12:52.706Z)
+- none
