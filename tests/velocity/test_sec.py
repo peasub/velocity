@@ -89,3 +89,14 @@ def test_filings_events_and_facts_are_known_from_their_acceptance_time() -> None
     assert [r[2] for r in after] == [D("21500000000")]
     assert store.fact_history(202058, "Revenues", dt.datetime(2026, 2, 20, 23, tzinfo=UTC)) == []
     assert len(store.events(202058, "EARNINGS", dt.datetime(2026, 5, 1, tzinfo=UTC))) == 1
+
+
+def test_event_ciks_lets_a_long_load_resume() -> None:
+    """S08-P09: the broad-universe event load (about 5,000 companies) skips companies already stored."""
+    import datetime as dt
+    from velocity.data.fundamentals import FundamentalsStore
+    from velocity.data.sources.sec import Filing
+    store = FundamentalsStore()
+    assert store.event_ciks() == set()
+    store.add_events(1927958, "EARNINGS", [Filing("a1", "8-K", dt.date(2026, 8, 13), None, ("2.02",))])
+    assert store.event_ciks() == {1927958}

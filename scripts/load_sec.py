@@ -26,6 +26,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--universe", type=Path, required=True)
     ap.add_argument("--db", type=Path, default=Path.home() / "velocity-data" / "fundamentals.duckdb")
     ap.add_argument("--report", type=Path)
+    ap.add_argument("--events-only", action="store_true",
+                    help="only earnings (8-K 2.02) and delisting events, not the facts: the broad universe for VH-06 (S08-P09)")
+    ap.add_argument("--skip-loaded", action="store_true", help="skip companies that already have events in the store")
     args = ap.parse_args(argv)
     if ROOT in args.db.resolve().parents:
         print("FAIL  the store must live outside the repo")
@@ -35,16 +38,24 @@ def main(argv: list[str] | None = None) -> int:
     store = FundamentalsStore(str(args.db))
     now = dt.datetime.now(dt.timezone.utc)
     rows = [r for r in csv.DictReader(args.universe.open()) if r["status"] == "US"]
+    done = store.event_ciks() if args.skip_loaded else set()
     lines = []
     for r in rows:
         company = by_ticker.get(r["symbol"])
         if company is None:
             lines.append(f"| {r['security_id']} | not in SEC's list | | | | | |")
             continue
+        if company.cik in done:
+            continue
         named = _same_name(company.name, r.get("ibkr_name", "")) if r.get("ibkr_name") else True
-        fs = sec.filings(client, company.cik)
+        try:
+            fs = sec.filings(client, company.cik)
+        except Exception as exc:  # one company's failure never stops a 5,000-company load (S08-P08 lesson)
+            lines.append(f"| {r['security_id']} | {company.cik} {company.name} | failed: {type(exc).__name__} | | | | |")
+            print(lines[-1], flush=True)
+            continue
         index = {f.accession: f for f in fs}
-        facts = sec.facts(client, company.cik, index)
+        facts = [] if args.events_only else sec.facts(client, company.cik, index)
         added = store.add_facts(facts)
         er, dl = sec.earnings_releases(fs), sec.delistings(fs)
         store.add_events(company.cik, "EARNINGS", er)

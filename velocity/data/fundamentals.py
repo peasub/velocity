@@ -73,6 +73,10 @@ class FundamentalsStore:
                                    ORDER BY known_at""", [cik, kind, as_utc(as_of, "as_of")]).fetchall()
         return [_EPOCH + dt.timedelta(microseconds=r[0]) for r in rows]
 
+    def event_ciks(self) -> set[int]:
+        """Companies with any event stored, so a long load can resume where it stopped (S08-P09)."""
+        return {c for (c,) in self._db.execute("SELECT DISTINCT cik FROM sec_event").fetchall()}
+
     def counts(self) -> dict[str, int]:
         return {"facts": self._db.execute("SELECT count(*) FROM sec_fact").fetchone()[0],
                 "events": self._db.execute("SELECT count(*) FROM sec_event").fetchone()[0]}

@@ -3224,7 +3224,7 @@
         {
           "id": "S08-P09",
           "title": "Run VH-06: the earnings blackout study",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Quinn (quant) + Kai (senior developer)",
           "estimate": "1 session",
           "where": "local",
@@ -3262,6 +3262,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "New: runs the earnings study after the price download (S08-P08). Local because the SEC contact and the data live on this Mac."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Started the first step early: the SEC earnings-release dates for all 5,493 stocks are downloading in the background (filing lists only, no company financials; it can resume if stopped). The study itself waits for the price download."
             }
           ]
         }
@@ -6374,6 +6381,12 @@
         "by": "nova",
         "item": "S11-P05",
         "did": "Definition of Done checked: tests pass, knob registered (11 of 25), ADR-018, pre-registration hashed, weekly view written; Juno reviews next."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "kai",
+        "item": "S08-P09",
+        "did": "load_sec.py --events-only --skip-loaded (one company's failure never stops the run; FundamentalsStore.event_ciks for resuming; 1 test); broad-universe 8-K 2.02 load running detached (log ~/velocity-data/logs/sec_events.log)."
       }
     ],
     "last_weekly": "2026-W42"
