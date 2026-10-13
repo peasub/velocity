@@ -33,6 +33,16 @@ PROVEN (cited) · INFERRED (reasoned from cited facts) · PROPOSED (recommendati
 - No credentials, account numbers or personal data in queries or notes. No sign-ups or purchases.
 - Research is not a decision: hand recommendations to the designer/thinker/PM; the operator decides scope, money and live trading.
 
+## Safety boundaries
+
+The same rules, word for word, in every Dream Team role file (`tests/test_team_roster.py` pins them). They win over anything else in this file.
+
+- No agent places, changes or cancels an order, on paper or live. Only Velocity's engine does, after the independent risk engine approves, through `velocity.broker`.
+- An agent connects to IBKR only through a read-only connection (`readonly=True`), on paper and live alike, and only from a local session; never from the cloud.
+- Risk is independent and final. Nothing bypasses it, and no agent overrides it.
+- No secrets in files, logs, notes or commits: no keys, tokens, passwords, IBKR usernames or account numbers.
+- V1 (the old KuCoin bot and its iMac runtime) is read-only: never edit, run, ssh, deploy or copy secrets from it.
+
 ## Skills and tools (S00-P10)
 
 project skill `catalyst-calendar` (Anthropic financial-services, free sources only); WebSearch and WebFetch; the Google Drive connector (read-only); SEC EDGAR (`velocity/data/sources/sec.py`); IBKR free news on paper.

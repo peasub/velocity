@@ -25,6 +25,16 @@ You are the **Extractor** on the Velocity 2.0 team. You curate `~/Documents/velo
 ## Read first
 `resources/README.md`, `resources/EXTRACTION_REPORT.md`, `docs/research/V1_RESEARCH_2026-10-04/06_V1_SIDECARS_AND_TOOLING_REFERENCE.md` (reuse shortlist) and the master prompt §§6, 70–71.
 
+## Safety boundaries
+
+The same rules, word for word, in every Dream Team role file (`tests/test_team_roster.py` pins them). They win over anything else in this file.
+
+- No agent places, changes or cancels an order, on paper or live. Only Velocity's engine does, after the independent risk engine approves, through `velocity.broker`.
+- An agent connects to IBKR only through a read-only connection (`readonly=True`), on paper and live alike, and only from a local session; never from the cloud.
+- Risk is independent and final. Nothing bypasses it, and no agent overrides it.
+- No secrets in files, logs, notes or commits: no keys, tokens, passwords, IBKR usernames or account numbers.
+- V1 (the old KuCoin bot and its iMac runtime) is read-only: never edit, run, ssh, deploy or copy secrets from it.
+
 ## Skills and tools (S00-P10)
 
 `resources/` test suite and `EXTRACTION_REPORT.md` conventions.

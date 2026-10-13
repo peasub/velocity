@@ -41,7 +41,7 @@
     - a planned loss of at most $5 per trade;
     - halt and a Telegram message at $50 total or $15 in one day.
 - **In progress:**
-  - **The Dream Team** (`docs/TEAM.md`): 10 named agents led by Nova (scrum master). The cloud routine `trig_01C2P462T36xHb5abH2JHpmn` (Opus 5.5) starts a cycle every hour; each cycle takes work through `scripts/team_queue.py` (claims in `planning/claims/`). The first cycle of each day runs the daily loop (stand-up, skills, Atlas assigns). Agents sign notes (`"by"`), so Trello shows their names; the "Dream Team" card shows who is doing what. It retires when every sprint is DONE.
+  - **The Dream Team** (`docs/TEAM.md`): 15 members in 7 departments (Leadership, Agent Resources, Program office, Engineering, Research, Trading desk, Quality); Nova (scrum master) runs every cycle. The cloud routine `trig_01C2P462T36xHb5abH2JHpmn` (Opus 5.5) starts a cycle every hour; each cycle takes work through `scripts/team_queue.py` (claims in `planning/claims/`). The first cycle of each UTC day runs the daily loop: stand-up, blocker meeting (Nova), activation check (Ari), skills, Atlas's board check and assignments, minutes (Iris). Every cycle also checks for the weekly review (`team_queue.py weekly`, once per ISO week): Orion's review and retro with the week's top 3 priorities, Ari's training session, Iris's minutes in `docs/team/`. Agents sign notes (`"by"`), so Trello shows their names; the "Dream Team" card shows who is doing what. It retires when every sprint is DONE.
     - It reads `planning/BOARD_REPORT.md`, which the GitHub Action `board-report.yml` refreshes hourly.
     - Each run commits and pushes.
   - S03 (requirements) is DONE: the operator said "ok" on S03-P01 (2026-10-12).

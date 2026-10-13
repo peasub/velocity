@@ -14,6 +14,8 @@
 
 In the session the same day: "continue make sure all the agents are acitviated".
 
+**Reporting lines** (the team's reading of the operator's note above, open to the operator's correction): Iris reports to Orion. Orion oversees the work cycle Nova runs; no agent manages the trading Orchestrator.
+
 ## Members (`.claude/agents/`; roster in `planning/backlog.json` → `team`, with each member's department)
 
 | Department | Member | Role | Agent | Does |
@@ -34,7 +36,9 @@ In the session the same day: "continue make sure all the agents are acitviated".
 | Trading desk | 🎯 Remy | Senior trader | `velocity-senior-trader` | a trading-desk view of the playbook and execution rules; the daily trade review from paper on; never places an order |
 | Quality | ✅ Juno | Reviewer | `velocity-reviewer` | independent checks; reviews packages in REVIEW; checks skills updates |
 
-At most **2 agents at once** (AGENTS.md: usage limits). More members means more people to rotate work through, not more running at the same time.
+At most **2 agents at once** (AGENTS.md: usage limits). More members means more people to rotate work through, not more running at the same time. Two agents running at once share the session's scratchpad, so each names its scratch folders after itself and the package (2026-10-13: two folders named `mut` collided).
+
+**Safety boundaries:** every role file carries the same "Safety boundaries" block, word for word: orders, read-only IBKR connections, risk, secrets and V1. `tests/test_team_roster.py` pins the block's text. It also fails on any role file that grants a forbidden permission, for example "may place orders", "may override the risk engine" or "may connect to the live account".
 
 **Effort: max** (operator, 2026-10-12: "use max effort for now tell the agents to use max effort. push today"):
 - every agent file sets `effort: max`, and they all run on Opus 5.5;
@@ -43,8 +47,10 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
 
 ## How the work never stops
 
-- **Every hour**, the cloud routine starts a cycle led by Nova. If the previous cloud cycle is still working (a fresh claim), the new one stops at once. A cycle that died stops blocking after 2 hours.
-- **Local sessions** run the same cycle and take local work first (`"where": "local"`: the laptop, the iMac, IBKR paper). When none is ready they take the next cloud package under a claim instead of stopping. The operator asked on 2026-10-12: "why did you stop. continue working on the project".
+- **Every hour**, the cloud routine starts a cycle led by Nova. If the previous cloud cycle is still working (a fresh claim), the new one stops at once. A claim goes stale 50 minutes after its last sign of life (`CLAIM_HOURS` in `scripts/team_queue.py`), so a cycle that died stops blocking the next hourly cycle.
+- **Local sessions** run the same cycle and take local work first (`"where": "local"`: the laptop, the iMac, IBKR paper). The rule, matching the code:
+  - `team_queue.py next --where local` offers local work only, never a cloud package;
+  - when it finds nothing (exit 1), the local cycle runs `next --where cloud` explicitly and claims that package with `--by local`, instead of stopping. The operator asked on 2026-10-12: "why did you stop. continue working on the project".
 - **Every local cycle** also runs `scripts/mirror_botdata.py`, which copies any new BOT DATA run from the synced Drive folder into Velocity's archive with its hash. It warns when no run has arrived for 7 days.
 - **Once a day**, a local cycle also runs `scripts/earnings_calendar.py --fetch` (S11-P05). It saves Alpha Vantage's free earnings calendar with the time it was fetched (one of the 25 free calls a day) and refreshes the earnings view for ADR-019's blackout.
 - **The queue** (`scripts/team_queue.py`):
@@ -54,13 +60,13 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
 - **Usage limits:** a cycle can stop mid-package when the account's 5-hour usage limit is reached.
   - Work in progress is pushed to `wip/<id>` after each step, so the next cycle continues it instead of starting over.
   - Each such push also keeps the claim alive. A claim expires 50 minutes after its last sign of life (the claim or a `wip/<id>` push), so the next hourly cycle can resume a cycle that died.
-  - **Usage is shared** between this Mac's session and the cloud. Local cycles take only local work (`"where": "local"`: IBKR, Drive, data jobs) and leave the rest to the cloud. Heavy local work on 2026-10-12 used up the cloud's budget twice.
+  - **Usage is shared** between this Mac's session and the cloud. That is why `next --where local` never offers cloud work: a local cycle takes a cloud package only through the explicit `next --where cloud` step above, when no local work (`"where": "local"`: IBKR, Drive, data jobs) is ready. Heavy local work on 2026-10-12 used up the cloud's budget twice.
 - **Atlas keeps it full:** at least 3 packages ready, each with an owner. When fewer are ready, the queue says PLAN NEEDED and Atlas splits the next sprint into packages.
 
 ## One cycle
 
 1. Board: the operator's comments and ideas first.
-2. Daily loop, if due; then the weekly review, if due.
+2. Meetings: the daily loop, if due (`team_queue.py daily`); the weekly review, if due (`team_queue.py weekly`). Every cycle checks both, each on its own; when both are due, the daily loop goes first. A cycle that dies after the daily loop therefore does not push the weekly review to the next day.
 3. Pick and claim.
 4. Plan.
 5. Build.
@@ -76,8 +82,9 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
    - Anything blocked more than a day gets a quick 5 whys, to find the root cause instead of the symptom (lean).
    - WIP limit: one package per member at a time; finish before starting more.
    - Nova records the outcome as one `team.log` line (item `S00-P11`, or none).
-3. **Activation check (Ari; S00-P12):** run `team_queue.py idle`. It lists every member with no `team.log` line in 2 days and no claim, with the ready packages they own.
-   - Each idle member gets one job that day: a ready package they own, else a review or test task, else a training task tied to coming work. Atlas turns real work into a package.
+3. **Activation check (Ari; S00-P12):** run `team_queue.py idle`. It lists every member with no fresh claim and no `team.log` line today or on the 2 UTC days before, with the work ready for them. A roster entry's `idle_days` sets a member's own window (Orion, whose rhythm is weekly: 7 days).
+   - Reviews are offered to Juno only, never to the package's builder. A member whose only own work waits in REVIEW is listed as "waiting on review", not idle.
+   - Each idle member gets one job that day: a ready package they own to build, else a review or test task on someone else's package, else a training task tied to coming work. Atlas turns real work into a package.
    - Never busywork: "no suitable work" is a valid answer, with what would unblock it.
    - Ari logs each assignment as one `team.log` line.
 4. **Skills:**
@@ -87,12 +94,12 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
    - A card the operator moved is recorded in the backlog if it shows real progress; otherwise the next sync puts it back.
    - A package that is finished, or reopened, gets its backlog status fixed, so the next sync moves its card to the right list.
 6. **Assign:** Atlas refreshes the queue and the owners.
-7. **Minutes (Iris):** one `team.log` line with the decisions and action items, each with an owner.
+7. **Minutes (Iris):** one `team.log` line with the decisions and action items, each with an owner. It stays one line: items are separated by ";", never by line breaks.
 8. `team_queue.py daily --done`; commit and push.
 
-## Weekly review (the first cycle of each ISO week, after the daily loop; S00-P12)
+## Weekly review (once per ISO week, checked on every cycle; S00-P12)
 
-`team_queue.py weekly` exits 0 when this week's review is due.
+`team_queue.py weekly` exits 0 while this ISO week's review is not done. Every cycle runs that check on its own, not only after a daily loop. When both meetings are due, the daily loop goes first.
 1. **Brief (Iris):** the PM report, blockers, idle members and what waits on the operator.
 2. **Sprint review and retro (Orion chairs):**
    - what finished, what slipped and why;
@@ -103,7 +110,7 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
    - At most one new free tool or skill per member per week. Juno vets each one: licence, supply chain, nothing in the trading path, no paid data (D6).
    - Lessons proven wrong are corrected.
 4. **Minutes (Iris):** `docs/team/WEEKLY_<YYYY-Www>.md`, one page; one short session note to the operator signed by orion.
-5. `team_queue.py weekly --done`; commit and push.
+5. `team_queue.py weekly --done` (it refuses while this week's minutes are missing); commit and push.
 
 **Project manager's report:** the top of the Dream Team card and the dashboard's Development progress page show sprints done, planned packages done, each member's finished steps (`team.log` lines), what is blocked and what waits on the operator (`pm_report` in `scripts/planning_rules.py`).
 
@@ -111,14 +118,14 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
 
 - Each member signs its notes with `"by": "<id>"`. On Trello the comment opens with the member's emoji, name and role, e.g. "🔧 Kai · Senior developer (2026-10-12): …".
 - The **"Dream Team: who is doing what"** card (in "Notes from Claude") shows who is working now, each member's latest activity, and the last 30 activity lines as comments.
-- Every finished step adds one `team.log` line: `{"date", "by", "item", "did"}`.
+- Every finished step adds one `team.log` line: `{"date", "by", "item", "did"}`. `did` is one line of text; separate several points with ";".
 - All comments are posted through the operator's own Trello token. Real board members would need one Trello account per agent.
 
 ## Definition of Done
 
 1. Every acceptance criterion is met and has a test or a cited document.
 2. All suites pass locally, and CI is green after the push.
-3. No secrets, no orders, no live connection, nothing from V1 run.
+3. No secrets, no orders, no IBKR connection that is not read-only (paper or live), nothing from V1 run (the "Safety boundaries" block in every role file).
 4. The backlog, dashboard, handoff and state are updated, with signed notes, `team.log` lines and one short session note.
 5. Anything the operator must decide is on a card with `needs_reply`.
 
