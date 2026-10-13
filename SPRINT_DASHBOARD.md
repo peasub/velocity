@@ -18,7 +18,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 58 of 94 planned packages
-- **Activity** (finished steps in team.log): Nova 33 · Atlas 23 · Sage 4 · Quinn 7 · Rowan 17 · Kai 37 · Vera 16 · Juno 22 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 3 · Ellis 1 · Remy 1
+- **Activity** (finished steps in team.log): Nova 34 · Atlas 23 · Sage 4 · Quinn 7 · Rowan 17 · Kai 37 · Vera 16 · Juno 22 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 3 · Ellis 1 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (1):** S08-P08 (asked 2026-10-13)
 
@@ -26,7 +26,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-13 · S11-P10: Definition of Done checked; to REVIEW for Juno (the review goes to a fresh agent or the cloud, not this session). |
+| 🧭 Nova | Scrum master | 2026-10-13 · S11-P10: S11-P10's review started with a fresh local Juno agent (independent of the builders); the claim is held until it reports. |
 | 📅 Atlas | Project manager | 2026-10-13 · S11-P01: S11-P01 DONE (the seam's guarantees hold); round-2 must-fixes to S11-P10 and the rest to S11-P11; S11-P03 and S11-P04 now depend on S11-P10. |
 | 🔎 Sage | Researcher | 2026-10-13 · S11-P05: Earnings dates point in time: velocity/data/earnings.py (SEC 8-K 2.02 past releases, Alpha Vantage calendar saved raw with its fetch time, estimate from the past year), scripts/earnings_calendar.py weekly view (RTX and SPWR in blackout today), 7 tests; knob EARNINGS_BLACKOUT_SESSIONS = 10. |
 | 📊 Quinn | Quant | 2026-10-13 · S11-P05: Renumbered the earnings decision to ADR-019 everywhere (ADR-018 is order safety); VH-06 pre-registration Changes note, new SHA-256 9021df3e…. |

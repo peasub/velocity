@@ -97,6 +97,7 @@
     - no executor view.
 
     `SimExecutor(portfolio, schedule, store=…, mode=…)` no longer takes a view. 13 tests in `tests/velocity/test_sim_orders.py`; parity exact. S11-P11 (allowlist scan, `EventsView`, hygiene) follows. S11-P03 and S11-P04 depend on S11-P10. In REVIEW.
+  - **S11-P10 review running** (a fresh local Juno agent, claim held; the result lands in `docs/reviews/S11-P10_REVIEW_2026-10-13.md`).
   - **Gateway down since 06:45 UTC on 2026-10-13:** the price load stopped at 4,258 of 5,493. Kai asked the operator on S08-P08 to log the iMac Gateway in. The SEC event load finished (212,319 earnings releases, 3,866 companies).
   - **2026-10-13, S11-P01 round 2 (Rowan, Vera; local):** Juno's review (`docs/reviews/S11-P01_REVIEW_2026-10-12.md`) passed with fixes. F1-F7 are closed:
     - approvals only through `issue()`, checked by `verify()`;
