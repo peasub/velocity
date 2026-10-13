@@ -107,7 +107,7 @@
     - R7: stops capped at shares held;
     - R8: protective GTC only.
 
-    24 simulator tests; parity exact. Round 2 is with a fresh Juno.
+    24 simulator tests; parity exact. Round 2 is with a fresh Juno (started 10:05 UTC; it appends to the same review file).
   - **Gateway down since 06:45 UTC on 2026-10-13:** the price load stopped at 4,258 of 5,493. Kai asked the operator on S08-P08 to log the iMac Gateway in. The SEC event load finished (212,319 earnings releases, 3,866 companies).
   - **2026-10-13, S11-P01 round 2 (Rowan, Vera; local):** Juno's review (`docs/reviews/S11-P01_REVIEW_2026-10-12.md`) passed with fixes. F1-F7 are closed:
     - approvals only through `issue()`, checked by `verify()`;
