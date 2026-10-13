@@ -19,5 +19,6 @@
 ## Cards where the board and the backlog differ (0; you moved them, or plan changes are not pushed yet. The next sync applies the backlog)
 - none
 
-## New comments (0 after 2026-10-12T21:12:52.706Z)
-- none
+## New comments (2 after 2026-10-12T21:12:52.706Z)
+- 2026-10-13T22:06:15.657Z Pouria Saheb on 'S08-P08 · Broad research universe: every current US common stock, rules-based': should be connected now
+- 2026-10-13T22:04:19.533Z Pouria Saheb on 'S00-P12 · Agent Resources department: the Dream Team as a full operating team': keep it at extra high
