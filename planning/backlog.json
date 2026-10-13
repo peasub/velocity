@@ -3484,7 +3484,7 @@
         {
           "id": "S11-P01",
           "title": "Orchestrator interface, Proposal types and the risk seam in the loop",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "The Orchestrator proposes and nothing else (OR-1, OR-7, ADR-016): decide(ctx) -> list[Proposal], and a risk step in runner.run() from now on.",
@@ -3502,8 +3502,32 @@
               "done": true
             },
             {
-              "t": "Port the study strategies and the parity test to the new interface",
+              "t": "Parity test ported; no study strategy used the old interface (Juno's S11-P01 review, F8)",
               "done": true
+            },
+            {
+              "t": "Review F1: approvals cannot be copied, changed or forged (issue() context, no token on the instance, registry digest, verify(); copy/pickle/subclass refused; wider AST test)",
+              "done": false
+            },
+            {
+              "t": "Review F2: the executor consumes each (approval_id, leg) once and refuses another mode; run() refuses a repeated decision_id; the stub's mode has no default and is read-only",
+              "done": false
+            },
+            {
+              "t": "Review F3: proposals listed before review; type(p) is Proposal; legs and reasons are tuples of Leg/Reason; the verdict must match the proposal (ids, session, legs, no larger quantity)",
+              "done": false
+            },
+            {
+              "t": "Review F4: Leg/Proposal validation (enums coerced; exit and protective legs SELL; protective is STP or TRAIL; only the kind's price, finite and above zero; entry legs only on BUY, exit legs only on TRIM/EXIT; non-blank ids)",
+              "done": false
+            },
+            {
+              "t": "Review F5: working orders in DecisionContext; entry legs default to DAY; one working entry per security until S11-P04 adds cancel",
+              "done": false
+            },
+            {
+              "t": "Review F6-F7: no store, clock or provider reachable from decision code; run() refuses views on another clock",
+              "done": false
             }
           ],
           "acceptance": [
@@ -3517,6 +3541,13 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Built the Orchestrator's interface: it now only proposes (buy, exit, no trade, each with reasons), every proposal goes through risk, and only a risk approval can reach orders. Until the real risk engine exists, a clearly labelled approve-all stand-in runs in backtests only. Decision code can read prices and research only as of the engine's clock. The backtest still matches its independent check to the cent. 11 new tests. Juno checks next."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed (docs/reviews/S11-P01_REVIEW_2026-10-12.md): pass with fixes. The main path works: every trade proposal goes through risk, a veto stops it, everything is recorded, and the backtest still matches to the cent. But the safety lock is weaker than designed: an approval can be copied and changed, one approval can be used several times, and what executes isn't tied to what risk approved. Five must-fix before the trading rules (S11-P03) or any real executor. No money is at risk: only the simulator exists."
             }
           ]
         },
@@ -3781,6 +3812,43 @@
               "by": "remy",
               "needs_reply": false,
               "text": "Trader's review done (docs/reviews/S11-P08_TRADER_REVIEW_2026-10-12.md). The backtest's fill rules are cautious. Two risks matter for the $300 test. First, on earnings days the small names opened 10%+ lower 13% of the time, and one such gap costs more than the $15 daily limit. Second, the $1 minimum commission eats about half of a $5 planned loss. Six findings, each with an owner, plus a draft playbook. Juno checks next."
+            }
+          ]
+        },
+        {
+          "id": "S11-P09",
+          "title": "S11-P01 review leftovers: journal shape, documents, read-only research, live clock",
+          "status": "NOT STARTED",
+          "owner": "Rowan (architect)",
+          "estimate": "1 session",
+          "depends": [
+            "S11-P01"
+          ],
+          "goal": "Close findings 9-11 of docs/reviews/S11-P01_REVIEW_2026-10-12.md before S11-P06 compares the journal with the ledger.",
+          "tasks": [
+            {
+              "t": "F9: one serializer for the journal and the ledger (Decimals as text); the decision and risk_review lines carry the velocity.decision.v1 fields; DATA_CONTRACTS, PARITY, ARCHITECTURE §2.2/§4.1/§4.4 and the dashboard's Vera line match the code",
+              "done": false
+            },
+            {
+              "t": "F10: a read-only research provider for BACKTEST and replays (no arrivals.json writes)",
+              "done": false
+            },
+            {
+              "t": "F11: views bound to the decision event's time; RealClock.advance checks the wall time has passed it",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Findings 9-11 closed with tests, checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "New package from Juno's S11-P01 review (the smaller findings)."
             }
           ]
         }
@@ -6392,6 +6460,18 @@
         "by": "kai",
         "item": "S08-P09",
         "did": "load_sec.py --events-only --skip-loaded (one company's failure never stops the run; FundamentalsStore.event_ciks for resuming; 1 test); broad-universe 8-K 2.02 load running detached (log ~/velocity-data/logs/sec_events.log)."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "juno",
+        "item": "S11-P01",
+        "did": "Reviewed S11-P01 (local, independent): PASS WITH FIXES. P1: approval forgery (replace/copy/pickle/__new__/subclass), no consumption or mode check, executed legs not bound to the review, Leg/Proposal gaps (EXIT buying, stop at 0, negative trail), stacking GTC entries; P2: look-ahead reach-through, mismatched clocks, the study-port tick; P3: journal shape, read-time writes, live clock. Parity confirmed to the cent; tests 536 + 291."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "atlas",
+        "item": "S11-P01",
+        "did": "S11-P01 back to IN PROGRESS with F1-F7 as tasks (the F8 tick reworded); F9-F11 into the new S11-P09."
       }
     ],
     "last_weekly": "2026-W42"
