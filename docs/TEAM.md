@@ -46,7 +46,7 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
 - **Every hour**, the cloud routine starts a cycle led by Nova. If the previous cloud cycle is still working (a fresh claim), the new one stops at once. A cycle that died stops blocking after 2 hours.
 - **Local sessions** run the same cycle and take local work first (`"where": "local"`: the laptop, the iMac, IBKR paper). When none is ready they take the next cloud package under a claim instead of stopping. The operator asked on 2026-10-12: "why did you stop. continue working on the project".
 - **Every local cycle** also runs `scripts/mirror_botdata.py`, which copies any new BOT DATA run from the synced Drive folder into Velocity's archive with its hash. It warns when no run has arrived for 7 days.
-- **Once a day**, a local cycle also runs `scripts/earnings_calendar.py --fetch` (S11-P05). It saves Alpha Vantage's free earnings calendar with the time it was fetched (one of the 25 free calls a day) and refreshes the earnings view for ADR-018's blackout.
+- **Once a day**, a local cycle also runs `scripts/earnings_calendar.py --fetch` (S11-P05). It saves Alpha Vantage's free earnings calendar with the time it was fetched (one of the 25 free calls a day) and refreshes the earnings view for ADR-019's blackout.
 - **The queue** (`scripts/team_queue.py`):
   - `status` lists who is working on what, what is ready, and whether the daily loop is due;
   - `next` gives the next ready package;

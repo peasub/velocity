@@ -1222,7 +1222,7 @@
         {
           "id": "S04-P06",
           "title": "ADRs and authoritative AGENTS.md",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Rowan (architect)",
           "estimate": "0.5 session",
           "goal": "Record every architecture decision; make AGENTS.md authoritative (master prompt §59).",
@@ -1237,19 +1237,19 @@
             },
             {
               "t": "From S04-P06 review F1: ADR-012 path to real money (S16 test dollars before Gate J vs master prompt §90; what authorizes the first real order; D17 is not the Gate J approval)",
-              "done": false
+              "done": true
             },
             {
               "t": "F2 (Nova): add the six missing §59 rules to AGENTS.md (no crypto path, isolated broker adapter, no leakage, immutable experiment history, no silent model promotion, Champion/Challenger), fix the tag list against §57 plus a paper milestone, then remove the seed line",
-              "done": false
+              "done": true
             },
             {
               "t": "F4: ADR-013 research vs trading universe, ADR-014 price source and paper Gateway LAN access, ADR-015 dependency policy and target Python; deferred-decisions list; correct ADR-004 to match the studies code",
-              "done": false
+              "done": true
             },
             {
               "t": "F5-F8: ADR template (context, decision, alternatives, consequences, evidence label, rollback) and status rules; make statuses consistent (ADR-001, ADR-003, ADR-005)",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -1293,6 +1293,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Recorded: no separate 'go'. The first $300-test trade can start by itself once paper trading and the safety tests pass; the $300 cap stays in the code. Going above $300 still needs your written OK (project rule). Rowan writes this into ADR-012."
+            },
+            {
+              "date": "2026-10-12",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Fixed Juno's findings; back to Juno for review. New decision records: the path to real money (paper first, then the $300 test with the cap in code and no separate 'go', as you said; anything above $300 still needs your written OK after the test, and your D17 'approve' does not count as that), research vs trading stocks, where prices come from, and library versions. AGENTS.md now has every rule the master prompt asks for. One mismatch found: the paper Gateway lets the laptop connect, while the broker plan you approved says iMac only; proposed: allowed for research until paper trading starts. Nothing needs you now."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "The cloud's S04-P06 work was saved on its branch when the usage limit stopped that cycle; it is now merged. Two clean-ups in the merge: the operator is referred to without 'he' or 'his', and the earnings rule moved to ADR-019 (ADR-018 is order safety). Juno reviews next."
             }
           ]
         },
@@ -2959,6 +2973,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "The price download stopped at 23:11 UTC after 282 stocks. One stock's split-adjusted old prices reach $62 trillion (many reverse splits), too big to store. Such bars are now flagged and skipped, and the download continues by itself."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": true,
+              "text": "The price download stopped at 4,258 of 5,493 stocks when the IB Gateway on the iMac dropped its connection (06:45 UTC, 23:45 your time, probably its nightly restart). When you can: log the Gateway in again on the iMac (paper account) and reply 'done'. The download then continues by itself."
             }
           ]
         },
@@ -3231,11 +3252,11 @@
           "depends": [
             "S08-P08"
           ],
-          "goal": "Decide ADR-018's interim earnings rule with evidence: does skipping entries before earnings cut the big overnight losses without costing return?",
+          "goal": "Decide ADR-019's interim earnings rule with evidence: does skipping entries before earnings cut the big overnight losses without costing return?",
           "tasks": [
             {
               "t": "Load SEC 8-K item 2.02 release times for every broad-universe company that files with the SEC (events only; the contact stays in machine-local settings)",
-              "done": false
+              "done": true
             },
             {
               "t": "Implement VH-06 in scripts/run_vh_studies.py: arms A (all), B (blackout), C (exit before); hit rate at a 10% gap; mean net return; the estimate's error in sessions",
@@ -3246,7 +3267,7 @@
               "done": false
             },
             {
-              "t": "Replace ADR-018's interim rule with the verdict (keep, change the window, or exit-before)",
+              "t": "Replace ADR-019's interim rule with the verdict (keep, change the window, or exit-before)",
               "done": false
             }
           ],
@@ -3269,6 +3290,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Started the first step early: the SEC earnings-release dates for all 5,493 stocks are downloading in the background (filing lists only, no company financials; it can resume if stopped). The study itself waits for the price download."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "SEC dates loaded for the broad universe: 212,319 earnings releases from 3,866 companies, and 4,081 delisting notices from 1,515. The study runs once the price download finishes."
             }
           ]
         }
@@ -3484,7 +3512,7 @@
         {
           "id": "S11-P01",
           "title": "Orchestrator interface, Proposal types and the risk seam in the loop",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "The Orchestrator proposes and nothing else (OR-1, OR-7, ADR-016): decide(ctx) -> list[Proposal], and a risk step in runner.run() from now on.",
@@ -3507,27 +3535,27 @@
             },
             {
               "t": "Review F1: approvals cannot be copied, changed or forged (issue() context, no token on the instance, registry digest, verify(); copy/pickle/subclass refused; wider AST test)",
-              "done": false
+              "done": true
             },
             {
               "t": "Review F2: the executor consumes each (approval_id, leg) once and refuses another mode; run() refuses a repeated decision_id; the stub's mode has no default and is read-only",
-              "done": false
+              "done": true
             },
             {
               "t": "Review F3: proposals listed before review; type(p) is Proposal; legs and reasons are tuples of Leg/Reason; the verdict must match the proposal (ids, session, legs, no larger quantity)",
-              "done": false
+              "done": true
             },
             {
               "t": "Review F4: Leg/Proposal validation (enums coerced; exit and protective legs SELL; protective is STP or TRAIL; only the kind's price, finite and above zero; entry legs only on BUY, exit legs only on TRIM/EXIT; non-blank ids)",
-              "done": false
+              "done": true
             },
             {
               "t": "Review F5: working orders in DecisionContext; entry legs default to DAY; one working entry per security until S11-P04 adds cancel",
-              "done": false
+              "done": true
             },
             {
               "t": "Review F6-F7: no store, clock or provider reachable from decision code; run() refuses views on another clock",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -3548,6 +3576,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Reviewed (docs/reviews/S11-P01_REVIEW_2026-10-12.md): pass with fixes. The main path works: every trade proposal goes through risk, a veto stops it, everything is recorded, and the backtest still matches to the cent. But the safety lock is weaker than designed: an approval can be copied and changed, one approval can be used several times, and what executes isn't tied to what risk approved. Five must-fix before the trading rules (S11-P03) or any real executor. No money is at risk: only the simulator exists."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Fixed Juno's must-fixes 1-5 and should-fixes 6-7. An approval can no longer be copied, changed or faked. Each approval is used once, only in its own mode, and only for exactly what risk approved. Impossible orders are refused (an exit that buys, a stop at zero). Repeated entries no longer pile up. Decision code can't peek at future prices. 40 new tests, including each of Juno's probes. The backtest still matches to the cent. Juno checks again."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Re-checked (round 2, same review file): the seam's own promises now hold. Approvals can't be faked or reused, and only what risk approved executes. Gaps remain in how the simulator handles stops, exits and trims: a stop can outlive an entry that never filled, and re-proposed sells can pile up. They go to S11-P10 and must close before the trading rules (S11-P03, S11-P04) use those orders. No money is at risk: only the simulator exists."
             }
           ]
         },
@@ -3622,7 +3664,8 @@
           "depends": [
             "S11-P01",
             "S08-P02",
-            "S08-P04"
+            "S08-P04",
+            "S11-P10"
           ]
         },
         {
@@ -3643,7 +3686,8 @@
           ],
           "depends": [
             "S11-P01",
-            "S08-P03"
+            "S08-P03",
+            "S11-P10"
           ]
         },
         {
@@ -3691,7 +3735,7 @@
               "from": "Claude",
               "by": "sage",
               "needs_reply": false,
-              "text": "Earnings dates are in, counted only from when we knew them: scheduled dates from Alpha Vantage's free calendar (fetched once a day), else an estimate from past SEC releases. New rule until the study decides (ADR-018): no new trade in a stock within 10 trading days of its earnings. Today RTX and SPWR are blocked. Weekly view: docs/research/EARNINGS_WEEK_2026-10-13.md."
+              "text": "Earnings dates are in, counted only from when we knew them: scheduled dates from Alpha Vantage's free calendar (fetched once a day), else an estimate from past SEC releases. New rule until the study decides (ADR-019): no new trade in a stock within 10 trading days of its earnings. Today RTX and SPWR are blocked. Weekly view: docs/research/EARNINGS_WEEK_2026-10-13.md."
             },
             {
               "date": "2026-10-13",
@@ -3699,6 +3743,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Study VH-06 (earnings blackout) is pre-registered before any result: docs/studies/VH06_PREREG.md, SHA-256 c34256c77e0f3a91d5e5cf0da5d774cc0c4912b908978d5232018a8b61530f0f. It runs in S08-P09 once the 20-year price download finishes."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Clerical fix before any result: the earnings rule's decision record is ADR-019 (ADR-018 was already the order-safety decision). VH-06's pre-registration records the change; its new SHA-256 is 9021df3ede03ebf4db79e3b170a235354c62b3425a80e5597ef35a4f8c6dccca (original c34256c7…, unchanged design)."
             }
           ],
           "where": "local"
@@ -3711,8 +3762,18 @@
           "estimate": "1 session",
           "goal": "Prove the Orchestrator decides the same way in backtest and paper (docs/PARITY.md).",
           "tasks": [
-            "Golden-day tests: fixed inputs give fixed proposals and reasons",
-            "Replay harness for S17: a paper day's recorded inputs reproduce its decisions line by line"
+            {
+              "t": "Golden-day tests: fixed inputs give fixed proposals and reasons",
+              "done": false
+            },
+            {
+              "t": "Replay harness for S17: a paper day's recorded inputs reproduce its decisions line by line",
+              "done": false
+            },
+            {
+              "t": "From Juno's S11-P01 review (F8): replay a sample of each pre-registered VH rule's trades through run() and SimExecutor and report the difference from velocity/studies/paths.py before Gate D relies on it",
+              "done": false
+            }
           ],
           "acceptance": [
             "Golden tests and the replay harness pass"
@@ -3851,6 +3912,98 @@
               "text": "New package from Juno's S11-P01 review (the smaller findings)."
             }
           ]
+        },
+        {
+          "id": "S11-P10",
+          "title": "Simulator order handling from Juno's S11-P01 round 2: brackets, no stacked sells, one clock",
+          "status": "REVIEW",
+          "owner": "Kai (senior developer) + Rowan (architect)",
+          "estimate": "1 session",
+          "depends": [
+            "S11-P01"
+          ],
+          "goal": "Close round 2's must-fixes before any backtest uses a protective, limit-exit or TRIM leg (S11-P03, S11-P04).",
+          "tasks": [
+            {
+              "t": "N1: protective legs are bracket children of their entry: they work only after the entry fills, for the filled quantity, and are dropped when it ends unfilled; one protective stop per position; a BUY has one entry and at most one protective leg, no larger; _check_verdict refuses a protective larger than the entry",
+              "done": true
+            },
+            {
+              "t": "F5 rest: re-proposed exits and TRIMs never stack (refuse working sells above shares held), with tests that re-propose blindly",
+              "done": true
+            },
+            {
+              "t": "F7 rest: SimExecutor takes no decision view; a trailing stop's starting high-water comes from its own store at the decision session",
+              "done": true
+            },
+            {
+              "t": "N2: a DAY order ends with its session even when the stock has no bar that day",
+              "done": true
+            },
+            {
+              "t": "N3: submit builds every SimOrder before committing anything (true all or nothing); MarketView.vintage read-only",
+              "done": true
+            }
+          ],
+          "acceptance": [
+            "Round 2's N1, N2, N3 and the F5/F7 remainders closed with Juno's probes as tests",
+            "Parity unchanged",
+            "Checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "New: the must-fix part of Juno's second look at S11-P01. It comes before the trading rules (S11-P03, S11-P04)."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed the simulator gaps from Juno's second look:\n- a stop now only exists once its buy has filled, and only for the shares bought;\n- a sell can never exceed the shares held, and leftover sells are cancelled when a position is closed;\n- repeated exits no longer pile up;\n- day orders end on time, even on days without data;\n- trailing stops start from the right price.\n13 new tests; the backtest still matches to the cent. Juno checks next."
+            }
+          ]
+        },
+        {
+          "id": "S11-P11",
+          "title": "Decision-code allowlist and a clock-bound events view (S11-P01 round 2, N4-N7)",
+          "status": "NOT STARTED",
+          "owner": "Rowan (architect)",
+          "estimate": "1 session",
+          "depends": [
+            "S11-P10"
+          ],
+          "goal": "Decision code can import only what is safe, and reads earnings and events through a view bound to the engine clock.",
+          "tasks": [
+            {
+              "t": "N4: an import allowlist for decision folders (anything else fails), replacing the denylist",
+              "done": false
+            },
+            {
+              "t": "N4: an EventsView in DecisionContext (earnings via velocity.data.earnings at the engine clock) before S11-P03 reads earnings",
+              "done": false
+            },
+            {
+              "t": "N5-N7: scan and test hygiene, approval/registry/stub hardening, and ARCHITECTURE §2.2 wording (see the review)",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Round 2's N4-N7 closed with tests",
+            "Checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "New: the rest of Juno's second look at S11-P01."
+            }
+          ]
         }
       ]
     },
@@ -3959,7 +4112,8 @@
             "Approval type built only inside velocity.risk (module-private token) with an AST test that no other module builds one or writes risk_review",
             "D18 ceiling as code constants ($300 total, 2 positions, $150 each, $5 planned loss, $15/day and $50 total halts); configuration may only tighten",
             "Vetoes: any short sale, any non-USD or non-US-venue contract (SC-1, SC-2, SC-6), any proposal in a mode that does not match the account",
-            "D18 split per the operator ('it needs to be dynamic', 2026-10-12): the $300 total is the operator's (OPERATOR, code ceiling); the per-trade limits are team-adjustable inside it with paper evidence (RISK owner, recorded in config/knobs.toml)"
+            "D18 split per the operator ('it needs to be dynamic', 2026-10-12): the $300 total is the operator's (OPERATOR, code ceiling); the per-trade limits are team-adjustable inside it with paper evidence (RISK owner, recorded in config/knobs.toml)",
+            "Veto an entry in a security with no active SI2601 run at decision time; exits are never blocked by it (ADR-013)"
           ],
           "acceptance": [
             "Risk tests pass, including the AST test",
@@ -4169,7 +4323,8 @@
         "conId to security_id mapping table (ADR-009, from S05-P10)",
         "ADR-016: split broker (IbkrReader / IbkrWriter; read-only builds no writer), place() results incl. Refused/Unknown, conId contract check, Flex execution history",
         "Acceptance (S04-P04 review F13): every row of ARCHITECTURE §5.4 and every reconciliation class of §5.3 is a test against the fake broker (velocity/broker/fake.py, extended to crash, drop the link, queue during 1100, partially fill and correct executions) before any paper order",
-        "Invariant S code (ADR-018): runtime single-instance lock, allocator observes the ledger first, OCA group per position, TRIM after the stop is amended down; register broker.reconnect_settle_seconds in config/knobs.toml"
+        "Invariant S code (ADR-018): runtime single-instance lock, allocator observes the ledger first, OCA group per position, TRIM after the stop is amended down; register broker.reconnect_settle_seconds in config/knobs.toml",
+        "ADR-014: LIVE and LIVE_READ_ONLY (and PAPER from S17) refuse a non-loopback broker.host, with a test; an import test keeps IBKR clients in velocity.broker and the read-only research scripts"
       ]
     },
     {
@@ -4203,7 +4358,8 @@
         "Candidates and decision flow",
         "Orders and fills",
         "Daily summary",
-        "Knob census report (S04-P10 review S5)"
+        "Knob census report (S04-P10 review S5)",
+        "Hash-pin Streamlit and altair (requirements/ui.txt) before the operator dashboard (ADR-015)"
       ]
     },
     {
@@ -4216,7 +4372,7 @@
       "status": "NOT STARTED",
       "goal": "Operator, D4 (2026-10-12): \"i think we get started on paper and than move to real money once everything is running smoothly\". The full system runs on IBKR's free paper account first. Paper fills are simulated, so this proves the plumbing (orders, stops, reconciliation, restarts, loss halts), not profit. Ends at Gate I.",
       "packages": [
-        "Paper account set-up: balance reset to $300,000 (D4), delayed data, Velocity username, Gateway in Paper mode (port 4002)",
+        "Paper account set-up: balance reset to $300,000 (D4), delayed data, Velocity username, Gateway in Paper mode (port 4002), own machine only: remove the laptop's trusted address (ADR-014)",
         "Velocity runs end to end on paper every trading day for at least 20 trading days",
         "Daily reconciliation report: Velocity vs IBKR, zero unexplained mismatches",
         "Drills on paper: Gateway restart, weekly re-login, disconnect with stops resting, loss halts; research checks V13-03 to V13-06 and the Gateway-kill test V13-16 (ADR-017)",
@@ -4224,7 +4380,9 @@
       ],
       "depends": [
         "S13",
-        "S14"
+        "S14",
+        "GATE-F",
+        "GATE-G"
       ]
     },
     {
@@ -4238,6 +4396,7 @@
       "goal": "Real orders with test dollars after the paper stage (S17, Gate I); there is no shadow stage (operator: D12). Rules (D18): $300 total, at most 2 positions of at most $150, planned loss at most $5 per trade, halt at $50 total or $15 in a day. Proves the full order lifecycle and measures real fills and costs against the backtest.",
       "packages": [
         "Hard dollar cap and kill switch in place before the first order",
+        "Pre-test readiness report: the first version of docs/LIVE_READINESS_REPORT.md for the $300 test (ADR-012); Juno reviews it; sent to the operator, no reply awaited",
         "Read-only connection checks pass first",
         "Smallest real orders: lifecycle, restart and disconnect drills",
         "Daily runs on SI2601 picks inside the cap",
@@ -4247,6 +4406,7 @@
         "Before the real test: how to buy stocks priced over $150 a share within the test rules"
       ],
       "depends": [
+        "GATE-E",
         "GATE-D",
         "GATE-F",
         "GATE-G",
@@ -4269,7 +4429,8 @@
         "Keychain secrets",
         "Backups and log rotation",
         "Disk and health monitoring",
-        "Operator notifications (D19): weekly login, Gateway down, kill switch"
+        "Operator notifications (D19): weekly login, Gateway down, kill switch",
+        "Runtime Python fixed (3.12 to 3.14) and added to CI (ADR-015)"
       ]
     },
     {
@@ -4282,7 +4443,7 @@
       "status": "NOT STARTED",
       "goal": "All the evidence, including the test-dollar results, in one report so the operator can decide whether to scale up.",
       "packages": [
-        "LIVE_READINESS_REPORT.md",
+        "LIVE_READINESS_REPORT.md: the full version, with the $300 test's results (ADR-012)",
         "Final risk envelope for approval"
       ]
     },
@@ -4384,7 +4545,7 @@
       "due": "2027-07-11",
       "stage": "6",
       "status": "NOT STARTED",
-      "criteria": "Explicit written approval with a risk envelope. Never automatic."
+      "criteria": "Explicit written approval with a risk envelope. Never automatic. Given after the test results; D17's \"approve\" does not count (ADR-012)."
     }
   ],
   "decisions": [
@@ -5313,6 +5474,16 @@
       "date": "2026-10-13",
       "by": "nova",
       "text": "Two downloads run in the background: 20 years of prices (3,641 of 5,493 stocks) and the SEC earnings dates for every stock. Juno is reviewing the Orchestrator's core design; when it passes, the trading-rules work can start."
+    },
+    {
+      "date": "2026-10-13",
+      "by": "nova",
+      "text": "Rowan fixed the safety holes Juno found in the Orchestrator's core: risk approvals can't be faked or reused, and only exactly what risk approved can execute. Juno checks the fixes next; then the trading-rules work can start."
+    },
+    {
+      "date": "2026-10-13",
+      "by": "nova",
+      "text": "The backtest simulator now handles stop orders like a real broker bracket: a stop exists only after its buy fills, sells never exceed what is held, and repeated exits can't pile up. Juno checks it next. The 20-year price download waits for the IB Gateway login on the iMac."
     }
   ],
   "inbox_replies": [
@@ -6441,7 +6612,7 @@
         "date": "2026-10-13",
         "by": "quinn",
         "item": "S11-P05",
-        "did": "Pre-registered VH-06 (earnings blackout; arms all / blackout / exit-before; hit rate at a 10% gap and mean net return; SHA-256 c34256c7…); ADR-018 records the interim fail-closed rule."
+        "did": "Pre-registered VH-06 (earnings blackout; arms all / blackout / exit-before; hit rate at a 10% gap and mean net return; SHA-256 c34256c7…); ADR-019 records the interim fail-closed rule."
       },
       {
         "date": "2026-10-13",
@@ -6453,7 +6624,7 @@
         "date": "2026-10-13",
         "by": "nova",
         "item": "S11-P05",
-        "did": "Definition of Done checked: tests pass, knob registered (11 of 25), ADR-018, pre-registration hashed, weekly view written; Juno reviews next."
+        "did": "Definition of Done checked: tests pass, knob registered (11 of 25), ADR-019, pre-registration hashed, weekly view written; Juno reviews next."
       },
       {
         "date": "2026-10-13",
@@ -6472,6 +6643,90 @@
         "by": "atlas",
         "item": "S11-P01",
         "did": "S11-P01 back to IN PROGRESS with F1-F7 as tasks (the F8 tick reworded); F9-F11 into the new S11-P09."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "rowan",
+        "item": "S11-P01",
+        "did": "Closed review F1-F7: issue()-only approvals (context flag, no token on the instance, digest registry, verify(); copy/pickle/subclass refused), executor mode and one use per (approval_id, leg), all-or-nothing submit, verdict bound to proposal, strict Leg/Proposal (SELL exits and stops, kind's price only, finite > 0), working orders in DecisionContext with DAY entries, private view internals, run() clock checks; docs updated; F8 replay routed to S11-P06."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "vera",
+        "item": "S11-P01",
+        "did": "tests/velocity/test_seam_hardening.py: 39 tests, one per Juno probe (forgery, double use, mode, interleaving generator, mismatched verdicts, duck types, impossible legs/proposals, stacking entries, clock mismatch); the AST scans widened and themselves tested with planted lines; tests 676 + resources 291 pass."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "nova",
+        "item": "S11-P01",
+        "did": "Definition of Done checked; back to REVIEW (round 2) for Juno."
+      },
+      {
+        "date": "2026-10-12",
+        "by": "rowan",
+        "item": "S04-P06",
+        "did": "Closed Juno's S04-P06 findings 1, 2, 4, 5, 6 and 8: ADR-012 to ADR-015, the ADR template and status rules, ADR-001 to ADR-011 on them, a deferred list; AGENTS.md covers all 18 §59 rules (seed line removed); START_HERE, README, ARCHITECTURE and the login runbook agree with ADR-012; plan: Gate E before S16, Gates F and G before S17, readiness report, loopback check, SI2601-only entry veto. To REVIEW."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "nova",
+        "item": "S04-P06",
+        "did": "Merged the cloud's wip/S04-P06 (ADR-012 to ADR-015, ADR template and status rules, AGENTS.md §59 rules, deferred-decisions list) into main in a separate worktree while Juno reviewed; resolved DECISIONS, backlog and dashboard conflicts keeping both sides; neutral pronouns for the operator."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "quinn",
+        "item": "S11-P05",
+        "did": "Renumbered the earnings decision to ADR-019 everywhere (ADR-018 is order safety); VH-06 pre-registration Changes note, new SHA-256 9021df3e…."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "juno",
+        "item": "S11-P01",
+        "did": "Round 2: PASS WITH FIXES. F1-F4 and F6 closed, F5 and F7 partly (sells stack; the executor's view not clock-checked); new N1 (P1, unbracketed protective stops), N2-N4 (P2), N5-N7 (P3). Parity 98,927.57 unchanged; 16 of 17 mutants caught; tests 584 + 291. The run stopped at the usage limit just after the section was written."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "atlas",
+        "item": "S11-P01",
+        "did": "S11-P01 DONE (the seam's guarantees hold); round-2 must-fixes to S11-P10 and the rest to S11-P11; S11-P03 and S11-P04 now depend on S11-P10."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "kai",
+        "item": "S08-P09",
+        "did": "Broad-universe SEC event load finished: 212,319 EARNINGS (8-K 2.02) events for 3,866 CIKs, 4,081 DELISTING for 1,515 (fundamentals.duckdb). S08-P08 waits on a Gateway login (dropped 06:45 UTC at 4,258 of 5,493)."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "kai",
+        "item": "S11-P10",
+        "did": "SimExecutor: bracket children (stop works only after its entry fills, for filled shares; dropped if the entry ends unfilled; re-armed for later fills), one protective per position, stops first, sells cut to shares held, FLAT cancels leftover sells, one working exit, exits ≤ held, DAY ends on no-bar sessions, all-or-nothing submit with high-water from its own store; no decision view; run() checks any executor view's clock; MarketView.vintage read-only."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "rowan",
+        "item": "S11-P10",
+        "did": "Proposal: a BUY has one entry and at most one protective stop, no larger; _check_verdict refuses an approval that protects more than it buys; ARCHITECTURE §4 Built list updated."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "vera",
+        "item": "S11-P10",
+        "did": "tests/velocity/test_sim_orders.py: 13 tests (orphan stop, same-bar stop, partial fill growth, one stop per position, stacked exits, blind TRIM, stop-vs-exit on one bar, FLAT cancel, DAY with no bar, refused batch, trailing start, executor view clock, read-only vintage); tests 689 + resources 291; parity exact."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "nova",
+        "item": "S11-P10",
+        "did": "Definition of Done checked; to REVIEW for Juno (the review goes to a fresh agent or the cloud, not this session)."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "nova",
+        "item": "S11-P10",
+        "did": "S11-P10's review started with a fresh local Juno agent (independent of the builders); the claim is held until it reports."
       }
     ],
     "last_weekly": "2026-W42"

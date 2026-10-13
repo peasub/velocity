@@ -54,7 +54,7 @@
 
 - LIVE_READ_ONLY therefore has **two independent guards**: IBKR's Read-Only API switch, and the absence of any object with `place` or `cancel` in Velocity. Turning the Gateway switch off for S16 cannot make a read-only run send.
 - Every approval carries the mode it was issued in, and execution refuses an approval from another mode (§2.2). A read-only run's approvals can never be sent after a switch to LIVE. Read-only records check the plumbing. They are not a shadow stage and not edge evidence (D12).
-- LIVE is reached only through the steps of SC-9: paper (S17, Gate I), live read-only, the small-dollar test under the D18 cap (S16), and beyond it only Gate J plus the operator's written approval.
+- LIVE is reached only through the steps of SC-9: paper (S17, Gate I), live read-only, the small-dollar test under the D18 cap (S16), and beyond it only Gate J plus the operator's written approval. What authorizes the first test order is ADR-012.
 
 ### 2.2 Who calls whom: risk cannot be skipped (OR-7, RK-1; ADR-016)
 
@@ -127,13 +127,32 @@ Python `Protocol`s, type-checked in CI (S11 adds the check; P03-11). Value types
 **Built:**
 - `Clock`: `now()`, `is_trading_day(day)`, `last_closed_session()` (`velocity/engine/clock.py`).
 - `MarketData`: `bars(security_id, start, end, as_of)` (`velocity/data/store.py`); `corporate_actions(security_id, as_of)` is not built (`velocity/data/corporate.py` applies actions on read). Restricted to `data`, `engine` and `studies` (§4.4).
-- `MarketView`: `bars_between(security_id, start, end)`, `history(security_id, sessions)`; no `as_of` from the caller (`velocity/engine/view.py`).
+- `MarketView`: `bars_between(security_id, start, end)`, `history(security_id, sessions)`; no `as_of` from the caller, and no reachable store or clock (`velocity/engine/view.py`; Juno's S11-P01 review, F6).
 - `ResearchProvider`: `candidates(as_of) -> list[Candidate]`, `request_report(symbol, reason) -> ReportRequest` (`velocity/research/provider.py`). `candidates` also records first-seen arrivals (P03-10).
 - `Orchestrator.decide(ctx: DecisionContext) -> list[Proposal]` (`velocity/orchestrator/types.py`, S11-P01). `Strategy.on_close` and `OrderRequest` are retired; order requests are `Proposal.legs` (`Leg`).
-- **The engine loop's risk step** (`velocity/engine/runner.py` `run(…, orchestrator, executor, risk, research)`): decide → `risk.review` for every proposal with legs → journal (`decision` and `risk_review` lines) → `Executor.submit(approvals)`. `risk` is a required argument. Until S12-P02 callers pass `velocity.risk.stub.ApproveAllRisk`, which refuses any mode but DEV and BACKTEST and marks every review `STUB`.
-- `Approval` / `Vetoed` (`velocity/risk/approval.py`): an approval can be built only through `velocity.risk.approval.issue`, which checks a module-private token. An AST test fails any module outside `velocity/risk` that calls `issue` or `Approval`. `SimExecutor.submit` refuses anything else, and refuses an approval for another session.
+  - `Leg` is long or flat (SC-1): an entry is a BUY, and an exit or protective leg is a SELL; a protective leg is a stop or a trailing stop. A leg carries only its kind's price, a finite `Decimal` above zero. An entry is DAY unless set otherwise; stops and exits are GTC.
+  - `Proposal`: a BUY carries entry legs (and protective stops) but no exit leg until S11-P04 adds OCA brackets; TRIM and EXIT carry exit legs only.
+  - `DecisionContext` has `working` (orders still working, by security) besides holdings and cash. The market condition and settled cash are not built yet; `cash` is total cash (F4, F5).
+- **The engine loop's risk step** (`velocity/engine/runner.py` `run(…, orchestrator, executor, risk, research)`): decide → `risk.review` for every proposal with legs → journal (`decision` and `risk_review` lines) → `Executor.submit(approvals)`. `risk` is a required argument. Until S12-P02 callers pass `velocity.risk.stub.ApproveAllRisk(mode)`: DEV or BACKTEST only, with no default, read-only, and every review marked `STUB`. The loop fails closed with `SeamError` (Juno's S11-P01 review, F2, F3, F7):
+  - the views must read on the run's clock;
+  - each close's proposals are listed before any review, and only real `Proposal`s pass;
+  - a repeated `decision_id` is refused;
+  - a verdict must answer its own proposal: same ids and session, the same legs, and quantities no larger. APPROVED means identical; SHRUNK means at least one leg smaller;
+  - the stub may drive only a DEV or BACKTEST executor.
+- `Approval` / `Vetoed` (`velocity/risk/approval.py`): an approval exists only if `issue()` made it (F1):
+  - the constructor works only while `issue()` runs, so `Approval(...)` and `dataclasses.replace` raise;
+  - copying, pickling and subclassing raise;
+  - `issue()` records each approval's digest, one approval per `approval_id`, and `verify()` checks the exact type and that digest, so a value built around the constructor or changed afterwards is refused;
+  - an AST test fails any module outside `velocity/risk`, in `velocity/` or `scripts/`, that imports or calls `issue`, subclasses `Approval` or touches the issuing internals.
+
+  The ledger check before every intent stays the real guard (S11-P07).
 - `ResearchView` (`velocity/engine/view.py`): `candidates()` and `now()`, bound to the engine clock. `features.research.research_features(view, ticker, isin=…)` is the decision-code entry; `research_features_at(provider, ticker, now, …)` stays for engine, studies and tests.
-- `Executor` (`on_open`, `submit(approvals, session)`, `on_close`, `holdings`, `cash`) and `SimExecutor` (`velocity/engine/runner.py`).
+- `Executor` (`on_open`, `submit(approvals, session)`, `on_close`, `holdings`, `cash`, `working_orders`) and `SimExecutor` (`velocity/engine/runner.py`). `SimExecutor(portfolio, schedule, store=…, mode=…)` reads the simulated market from its own store and holds no decision view. If an executor does read through a view, `run()` refuses it unless it is on the run's clock. Juno's S11-P01 review, rounds 1 and 2:
+  - **`submit` is all or nothing:** every order, a trailing stop's starting close included, is built before anything is recorded. Each approval must pass `verify`, match the executor's mode and session, and be unused for that leg.
+  - **Brackets:** a protective leg is a child of the entry in its approval. It works only after the entry fills, for the shares filled so far, and is dropped when the entry ends unfilled. There is one protective stop per position, never larger than its entry.
+  - **One seller:** stops are worked first on each bar. A sell is cut to the shares held, and at FLAT every leftover sell is cancelled (ADR-018).
+  - **No stacking:** one working entry and one working exit per security, and an exit may not sell more than is held, until S11-P04 adds cancel and modify.
+  - **DAY orders end with their session,** even when the stock has no bar that day.
 
 **Planned** (names in brackets are the master prompt's, §31):
 - `RiskEngine` ("RiskManager"): `review(proposal) -> Approved | Shrunk | Vetoed`; `confirm(approval) -> Approved | Shrunk | Vetoed` (send time, §3.1); `halt_state() -> HaltState`. Exposure comes from risk's own `ExposureSource` (§4.3), never from the caller.
@@ -205,7 +224,7 @@ Risk builds its own `Exposure` through an `ExposureSource` given to it at wiring
 ### 4.4 Decision code reads only clock-bound views (DE-1)
 
 - The Orchestrator, `market` and features receive a `MarketView` and a `ResearchView` (`candidates()` with no `as_of`, bound to the engine clock and the run's vintage). The engine supplies `as_of` from `Clock.now()`.
-- Only `data`, `engine` and `studies` may call `MarketData.bars(…, as_of)` or `ResearchProvider.candidates(as_of)` with an explicit time (for example `SimExecutor`'s market bar). `tests/velocity/test_orchestrator_seam.py` fails any import of `BarStore` or `FileResearchProvider` from `orchestrator`, `market`, `risk` or `features` (S11-P01). `features/research.py` reads research through `ResearchView`.
+- Only `data`, `engine` and `studies` may call `MarketData.bars(…, as_of)` or `ResearchProvider.candidates(as_of)` with an explicit time (for example `SimExecutor`'s market bar). `tests/velocity/test_orchestrator_seam.py` fails, in `orchestrator`, `market`, `risk` or `features`, any import of the store, `FileResearchProvider`, the provider module, the runner or `importlib` (relative imports resolved), and any read of `.store`, `.clock`, `._store`, `._clock` or `._provider` or use of `__import__` (Juno's S11-P01 review, F6). The scan is itself tested with planted lines. `features/research.py` reads research through `ResearchView`.
 
 ### 4.5 Where the tested `resources/` modules plug in
 

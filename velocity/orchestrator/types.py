@@ -32,19 +32,32 @@ class Action(str, Enum):
 TRADING = frozenset({Action.BUY, Action.TRIM, Action.EXIT})  # the only actions that carry legs
 
 
+def _text(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
 @dataclass(frozen=True)
 class Reason:
     code: str  # a stable code, e.g. "SMA20_ABOVE", "RESEARCH_STALE"
     text: str  # plain English for the ledger and the operator
 
     def __post_init__(self) -> None:
-        if not self.code or not self.text:
+        if not (_text(self.code) and _text(self.text)):
             raise ValueError("a reason needs a code and a text (OR-6)")
+
+
+MAX_LEG_QUANTITY = 10_000_000  # a sanity bound, far above any real order; risk sizes the actual limit (S12)
+_PRICE_OF = {Kind.LIMIT: "limit", Kind.STOP: "stop", Kind.TRAILING_STOP: "trail", Kind.MARKET_ON_OPEN: None}
 
 
 @dataclass(frozen=True)
 class Leg:
-    """One order request inside a proposal: entry, protective stop or exit (ARCHITECTURE §4.1)."""
+    """One order request inside a proposal: entry, protective stop or exit (ARCHITECTURE §4.1).
+
+    Long or flat (SC-1): an entry is a BUY; an exit and a protective stop are SELLs; a protective stop is a STP or a
+    trailing stop. A leg carries exactly the price its kind uses, a finite Decimal above zero (Juno's S11-P01
+    review, finding 4). An entry defaults to DAY, so a re-proposed entry never stacks on yesterday's; stops and
+    exits default to GTC (finding 5)."""
 
     leg: str  # "entry", "protective" or "exit"
     side: Side
@@ -53,15 +66,37 @@ class Leg:
     limit: Decimal | None = None
     stop: Decimal | None = None
     trail: Decimal | None = None
-    tif: TimeInForce = TimeInForce.GTC
+    tif: TimeInForce | None = None  # None: DAY for an entry, GTC otherwise
 
     def __post_init__(self) -> None:
         if self.leg not in ("entry", "protective", "exit"):
             raise ValueError(f"unknown leg {self.leg!r}")
-        if isinstance(self.quantity, bool) or not isinstance(self.quantity, int) or self.quantity <= 0:
+        try:
+            side, kind = Side(self.side), Kind(self.kind)
+            tif = TimeInForce(self.tif) if self.tif is not None else (
+                TimeInForce.DAY if self.leg == "entry" else TimeInForce.GTC)
+        except ValueError as exc:
+            raise ValueError(f"a leg's side, kind or time in force is not valid: {exc}") from None
+        object.__setattr__(self, "side", side)
+        object.__setattr__(self, "kind", kind)
+        object.__setattr__(self, "tif", tif)
+        if isinstance(self.quantity, bool) or not isinstance(self.quantity, int) \
+                or not 0 < self.quantity <= MAX_LEG_QUANTITY:
             raise ValueError("a leg's quantity is a positive whole number of shares")
-        if self.side is Side.SELL and self.leg == "entry":
+        if self.leg == "entry" and side is not Side.BUY:
             raise ValueError("Velocity is long or flat: an entry is a BUY (SC-1)")
+        if self.leg in ("exit", "protective") and side is not Side.SELL:
+            raise ValueError(f"long or flat (SC-1): a {self.leg} leg is a SELL")
+        if self.leg == "protective" and kind not in (Kind.STOP, Kind.TRAILING_STOP):
+            raise ValueError("a protective leg is a stop or a trailing stop")
+        uses = _PRICE_OF[kind]
+        for name in ("limit", "stop", "trail"):
+            value = getattr(self, name)
+            if name != uses:
+                if value is not None:
+                    raise ValueError(f"a {kind.value} leg carries no {name}")
+            elif type(value) is not Decimal or not value.is_finite() or value <= 0:
+                raise ValueError(f"a {kind.value} leg needs its {name} as a finite Decimal above zero")
 
 
 @dataclass(frozen=True)
@@ -77,21 +112,57 @@ class Proposal:
     feature_versions: Mapping[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        if not self.decision_id:
-            raise ValueError("a proposal needs a decision_id")
-        if not self.reasons:
+        if not (_text(self.decision_id) and _text(self.security_id)):
+            raise ValueError("a proposal needs a decision_id and a security_id")
+        if type(self.session) is not dt.date:
+            raise ValueError("a proposal's session is a date")
+        try:
+            object.__setattr__(self, "action", Action(self.action))
+        except ValueError:
+            raise ValueError(f"unknown action {self.action!r}") from None
+        if isinstance(self.reasons, (str, bytes)) or isinstance(self.legs, (str, bytes)):
+            raise ValueError("reasons and legs are sequences of Reason and Leg")
+        object.__setattr__(self, "reasons", tuple(self.reasons))
+        object.__setattr__(self, "legs", tuple(self.legs))
+        if not self.reasons or not all(type(r) is Reason for r in self.reasons):
             raise ValueError("every decision, NO_TRADE included, carries its reasons (OR-6)")
+        if not all(type(g) is Leg for g in self.legs):
+            raise ValueError("a proposal's legs are Leg values")
         if self.legs and self.action not in TRADING:
             raise ValueError(f"a {self.action.value} decision carries no order legs")
-        if self.action is Action.BUY and not any(leg.leg == "entry" for leg in self.legs):
-            raise ValueError("a BUY needs an entry leg")
-        if self.action in (Action.TRIM, Action.EXIT) and not any(leg.leg == "exit" for leg in self.legs):
-            raise ValueError(f"a {self.action.value} needs an exit leg")
+        roles = {g.leg for g in self.legs}
+        if self.action is Action.BUY and ("entry" not in roles or "exit" in roles):
+            raise ValueError("a BUY needs an entry leg and carries no exit leg")
+        if self.action is Action.BUY:  # one bracket: one entry, at most one protective stop, never larger (round 2, N1)
+            entries = [g for g in self.legs if g.leg == "entry"]
+            stops = [g for g in self.legs if g.leg == "protective"]
+            if len(entries) != 1 or len(stops) > 1 or any(g.quantity > entries[0].quantity for g in stops):
+                raise ValueError("a BUY has one entry leg and at most one protective stop, no larger than the entry")
+        if self.action in (Action.TRIM, Action.EXIT) and ("exit" not in roles or roles - {"exit"}):
+            raise ValueError(f"a {self.action.value} carries exit legs only")
+
+
+@dataclass(frozen=True)
+class WorkingOrder:
+    """An order still working at the broker or simulator, so decision code does not stack a second one."""
+
+    order_id: str
+    decision_id: str
+    security_id: str
+    leg: str
+    side: Side
+    kind: Kind
+    quantity: int
+    limit: Decimal | None
+    stop: Decimal | None
+    trail: Decimal | None
+    tif: TimeInForce
 
 
 @dataclass(frozen=True)
 class DecisionContext:
-    """Everything decision code may see at a session's close: views bound to the engine clock, never a store."""
+    """Everything decision code may see at a session's close: views bound to the engine clock, never a store.
+    Not built yet (ARCHITECTURE §4.1): the market condition and settled cash; ``cash`` is total cash."""
 
     session: dt.date
     now: dt.datetime
@@ -99,6 +170,7 @@ class DecisionContext:
     research: "ResearchView | None"
     holdings: Mapping[str, int]
     cash: Decimal
+    working: Mapping[str, tuple[WorkingOrder, ...]] = field(default_factory=dict)
 
 
 class Orchestrator(Protocol):

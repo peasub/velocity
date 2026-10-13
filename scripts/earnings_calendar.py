@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Earnings calendar: fetch it, keep it point in time, and show who reports soon (S11-P05; ADR-018).
+"""Earnings calendar: fetch it, keep it point in time, and show who reports soon (S11-P05; ADR-019).
 
     .venv/bin/python scripts/earnings_calendar.py --fetch            save today's Alpha Vantage calendar (one call)
     .venv/bin/python scripts/earnings_calendar.py --out docs/research/EARNINGS_WEEK_<date>.md
@@ -9,7 +9,7 @@ the name is when Velocity learned those dates. The Alpha Vantage key is read fro
 (``velocity-alphavantage-key``) and never printed or written (the free tier allows 25 calls a day; this makes one).
 
 The view lists the SI2601 US names (docs/research/UNIVERSE_CHECK_2026-10-12.csv) and the tickers of the active BOT DATA
-runs. For each: the next release (scheduled, else estimated from SEC 8-K 2.02 times) and whether ADR-018's blackout
+runs. For each: the next release (scheduled, else estimated from SEC 8-K 2.02 times) and whether ADR-019's blackout
 blocks a new entry decided at the last close.
 """
 
@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
     store = FundamentalsStore(str(DATA / "fundamentals.duckdb"))
     lines = [f"# Earnings in the next weeks (as of the {decided} close)", "",
              "Point in time (S11-P05): scheduled dates come from Alpha Vantage's free calendar, counted from the moment "
-             "Velocity fetched it; without one, the date is estimated from SEC 8-K 2.02 release times. ADR-018 blocks a "
+             "Velocity fetched it; without one, the date is estimated from SEC 8-K 2.02 release times. ADR-019 blocks a "
              f"new entry when the release reacts within {er.EARNINGS_BLACKOUT_SESSIONS} sessions.", "",
              "| Stock | Next release | Source | Reacts on | Sessions away | New entry |", "|---|---|---|---|---|---|"]
     try:

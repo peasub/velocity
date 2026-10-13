@@ -88,8 +88,28 @@
     - S04-P07 "yes its all good for now. its sufficient enough": DONE.
   - D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 - **Also done (2026-10-12, later):**
+  - **2026-10-13, S11-P01 DONE; S11-P10 built (Kai, Rowan, Vera; local).** Juno's round 2 (same review file) closed F1-F4 and F6; the seam's guarantees hold. The simulator gaps were fixed in S11-P10:
+    - bracket children (a stop works only after its entry fills);
+    - one seller (stops first; sells cut to shares held; leftover sells cancelled at FLAT);
+    - no stacked exits;
+    - DAY orders end on no-bar sessions;
+    - all-or-nothing submit;
+    - no executor view.
+
+    `SimExecutor(portfolio, schedule, store=…, mode=…)` no longer takes a view. 13 tests in `tests/velocity/test_sim_orders.py`; parity exact. S11-P11 (allowlist scan, `EventsView`, hygiene) follows. S11-P03 and S11-P04 depend on S11-P10. In REVIEW.
+  - **S11-P10 review running** (a fresh local Juno agent, claim held; the result lands in `docs/reviews/S11-P10_REVIEW_2026-10-13.md`).
+  - **Gateway down since 06:45 UTC on 2026-10-13:** the price load stopped at 4,258 of 5,493. Kai asked the operator on S08-P08 to log the iMac Gateway in. The SEC event load finished (212,319 earnings releases, 3,866 companies).
+  - **2026-10-13, S11-P01 round 2 (Rowan, Vera; local):** Juno's review (`docs/reviews/S11-P01_REVIEW_2026-10-12.md`) passed with fixes. F1-F7 are closed:
+    - approvals only through `issue()`, checked by `verify()`;
+    - the executor's mode and one use per leg; all-or-nothing submit;
+    - the verdict bound to its proposal;
+    - strict `Leg` and `Proposal`;
+    - working orders in `DecisionContext` and DAY entries;
+    - private view internals; `run()` clock checks.
+
+    39 tests in `tests/velocity/test_seam_hardening.py` and widened AST scans. F8 (replay the VH rules through `run()`) is now a task in S11-P06; F9-F11 are S11-P09. `SimExecutor` now needs `store=` and `mode=`, and `ApproveAllRisk(mode)` has no default. Back in REVIEW.
   - **2026-10-13, S08-P09 started (Kai, local):** `scripts/load_sec.py --events-only --skip-loaded` is loading SEC 8-K 2.02 and Form 25 times for the broad universe. It runs detached (log `~/velocity-data/logs/sec_events.log`) and holds `fundamentals.duckdb` while it runs, so scripts that read that store wait until it ends. VH-06 runs after the price download (S08-P08, 3,641 of 5,493 at 04:55 UTC). `docs/reviews/S11-P01_REVIEW_2026-10-12.md` is being written by Juno (local agent); don't commit it until Juno finishes.
-  - **2026-10-13, S11-P05 (Sage, Quinn; local):** earnings dates, point in time (`velocity/data/earnings.py`; Alpha Vantage calendar saved raw in `~/velocity-data/earnings/`; estimate from SEC 8-K 2.02). ADR-018's interim rule: no new entry within `EARNINGS_BLACKOUT_SESSIONS` (10) of a release (RTX and SPWR blocked today; `docs/research/EARNINGS_WEEK_2026-10-13.md`). VH-06 pre-registered (`docs/studies/VH06_PREREG.md`, SHA-256 c34256c7…) and runs in the new S08-P09. Juno's S11-P01 review is running locally (the first attempt died at the usage limit). The daily loop of 2026-10-13 is done; local cycles now take cloud work when idle (operator: "why did you stop. continue working on the project"). In REVIEW.
+  - **2026-10-13, S11-P05 (Sage, Quinn; local):** earnings dates, point in time (`velocity/data/earnings.py`; Alpha Vantage calendar saved raw in `~/velocity-data/earnings/`; estimate from SEC 8-K 2.02). ADR-019's interim rule: no new entry within `EARNINGS_BLACKOUT_SESSIONS` (10) of a release (RTX and SPWR blocked today; `docs/research/EARNINGS_WEEK_2026-10-13.md`). VH-06 pre-registered (`docs/studies/VH06_PREREG.md`, SHA-256 c34256c7…) and runs in the new S08-P09. Juno's S11-P01 review is running locally (the first attempt died at the usage limit). The daily loop of 2026-10-13 is done; local cycles now take cloud work when idle (operator: "why did you stop. continue working on the project"). In REVIEW.
   - **S11-P08 (Remy, run locally to activate the last idle member):** trader's review (`docs/reviews/S11-P08_TRADER_REVIEW_2026-10-12.md`). Six findings with owners:
     - earnings gaps against D18: small names opened 10%+ lower on 13.5% of earnings sessions vs 0.5% of other days, so the safe default until S11-P05's study is no entry before earnings and no holding through it;
     - IBKR's $1 minimum commission is about 46% of a $5 planned loss (to S12-P03);

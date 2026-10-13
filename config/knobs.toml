@@ -43,7 +43,7 @@ owner = "RESEARCH"
 unit = "sessions"
 value = 10
 status = "PROPOSED"
-evidence = "UNVERIFIED: interim fail-closed default (ADR-018) until study VH-06; motivated by docs/reviews/S11-P08_TRADER_REVIEW_2026-10-12.md (small names: 13.5% of earnings sessions opened 10%+ lower against 0.5% of other days)"
+evidence = "UNVERIFIED: interim fail-closed default (ADR-019) until study VH-06; motivated by docs/reviews/S11-P08_TRADER_REVIEW_2026-10-12.md (small names: 13.5% of earnings sessions opened 10%+ lower against 0.5% of other days)"
 code = "velocity.data.earnings:EARNINGS_BLACKOUT_SESSIONS"
 review = "2027-01-24"
 
