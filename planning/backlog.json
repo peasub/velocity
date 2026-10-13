@@ -3764,7 +3764,7 @@
               "done": true
             },
             {
-              "t": "F1 (P2; an S05 follow-up): a release_time for reaction sessions that removes the 4-5 hour offset some filers' 8-K times carry (per-filer signature from past filings only; after-17:30 same-day filings flagged; Apple and Amazon checked against EDGAR's Accepted field); known_at stays as stored; a regression test; plus the F7 test of a shifted 8-K time",
+              "t": "F1 (P2; an S05 follow-up): a release_time for reaction sessions that removes the 4-5 hour offset some filers' 8-K times carry (per-filer signature from past filings only; after-17:30 same-day filings flagged; Apple and Amazon checked against EDGAR's Accepted field); known_at stays as stored; a regression test; plus the F7 test of a shifted 8-K time. Cause PROVEN 2026-10-13: EDGAR's submissions JSON itself is late for some filers (Apple 8-K 0000320193-26-000018: page Accepted 16:30:28 ET, JSON 2026-07-31T00:30:28Z; Amazon the same; Microsoft, agent-filed, correct). Self- vs agent-filed does not separate them (impossible after-17:30 same-day times in both groups), so check each filer against its filing index pages (about 8,000 requests at 8 a second), point in time",
               "done": false
             },
             {
@@ -3836,6 +3836,13 @@
               "by": "sage",
               "needs_reply": false,
               "text": "Fixed the earnings dates: a late release now keeps new buys blocked for up to 20 trading days instead of the guess skipping past it; a stock with no known date is blocked unless the trading rules size it down on purpose; an old calendar no longer wins on its own; and the calendar is now fetched every day (today's fetch worked). Still to do: about a third of companies' SEC times are stored 4-5 hours late."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "ellis",
+              "needs_reply": false,
+              "text": "Found why some SEC times are late: EDGAR's own data file is off by the New York time offset for some companies. Apple's filing page says 16:30 New York time; EDGAR's data file says 00:30 UTC the next day, 4 hours late. Microsoft's is right. Next: check each company against its filing pages and correct the release times."
             }
           ],
           "where": "local"
@@ -7086,6 +7093,12 @@
         "by": "vera",
         "item": "S11-P05",
         "did": "F7 tests: overdue and cap, passed scheduled date, stale calendar, 09:30:00 and holidays, same-quarter guard, three-way view, the VH-06 pin, fetch_due; 5 of 6 mutants caught, then the 6th tested; tests 772+, resources 286."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "ellis",
+        "item": "S11-P05",
+        "did": "F1 cause PROVEN: EDGAR submissions JSON acceptanceDateTime is +4 h (EDT) for some filers vs the filing index page (Apple, Amazon self-filed; Microsoft agent-filed correct). Accession-prefix split fails (impossible after-17:30 same-day times: 25,551 of 133,925 agent-filed, 16,496 of 78,394 self-filed), so the fix checks filers against index pages."
       }
     ],
     "last_weekly": "2026-W42"

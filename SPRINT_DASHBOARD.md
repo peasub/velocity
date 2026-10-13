@@ -19,7 +19,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 59 of 94 planned packages
-- **Activity** (finished steps in team.log): Nova 38 · Atlas 26 · Sage 5 · Quinn 8 · Rowan 19 · Kai 40 · Vera 20 · Juno 28 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 4 · Ellis 1 · Remy 1
+- **Activity** (finished steps in team.log): Nova 38 · Atlas 26 · Sage 5 · Quinn 8 · Rowan 19 · Kai 40 · Vera 20 · Juno 28 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 4 · Ellis 2 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (2):** S00-P12 (asked 2026-10-13), S08-P08 (asked 2026-10-13)
 
@@ -44,7 +44,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 - Rowan (cloud): resume S04-P06.
 - Kai: S08-P08 coverage once the load ends. |
 | 🤝 Ari | Agent Resources | 2026-10-13 · S00-P12: Asked the operator whether to leave max effort: the 5-hour budget ran out within about an hour of heavy work four times (around 21:40, 00:00, 05:00 and 10:10 UTC), pausing every agent for hours each time. |
-| 💹 Ellis | Financial analyst | 2026-10-12 · S06-P08: First job: 11 active runs vs SEC filings, point in time (velocity/research/report_check.py, scripts/check_report_numbers.py, 6 tests). Same-date figures agree within 1%; 4 flags all explained in the reports' own text; 2 non-SEC filers; financing filings per company; 2 hypotheses proposed to Quinn. |
+| 💹 Ellis | Financial analyst | 2026-10-13 · S11-P05: F1 cause PROVEN: EDGAR submissions JSON acceptanceDateTime is +4 h (EDT) for some filers vs the filing index page (Apple, Amazon self-filed; Microsoft agent-filed correct). Accession-prefix split fails (impossible after-17:30 same-day times: 25,551 of 133,925 agent-filed, 16,496 of 78,394 self-filed), so the fix checks filers against index pages. |
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 
 ## Current sprint: S00 Environment discovery & project setup
