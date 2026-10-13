@@ -100,3 +100,23 @@ def test_event_ciks_lets_a_long_load_resume() -> None:
     assert store.event_ciks() == set()
     store.add_events(1927958, "EARNINGS", [Filing("a1", "8-K", dt.date(2026, 8, 13), None, ("2.02",))])
     assert store.event_ciks() == {1927958}
+
+
+PAGE = """<div class="formGrouping"><div class="infoHead">Filing Date</div><div class="info">2026-07-30</div>
+<div class="infoHead">Accepted</div>
+<div class="info">2026-07-30 16:30:28</div></div>"""
+
+
+def test_the_filing_page_gives_the_true_acceptance_time_in_new_york_time() -> None:
+    """S11-P05 review, F1: Apple's page says 16:30:28 New York time (20:30:28 UTC in summer, 21:30:28 in winter);
+    its submissions JSON says 00:30:28 UTC the next day, 4 hours late."""
+    assert sec.page_accepted(PAGE) == dt.datetime(2026, 7, 30, 20, 30, 28, tzinfo=UTC)
+    assert sec.page_accepted(PAGE.replace("2026-07-30 16:30:28", "2026-01-29 16:30:28")) == \
+        dt.datetime(2026, 1, 29, 21, 30, 28, tzinfo=UTC)
+    assert sec.page_accepted("<html>no time here</html>") is None
+    seen: list = []
+    url = sec.INDEX_URL.format(cik=320193, folder="000032019326000018", accession="0000320193-26-000018")
+    c = sec.SecClient("Velocity research test@example.org", sleep=lambda s: None,
+                      opener=lambda req, t: (seen.append(req.full_url), Resp(PAGE.encode()))[1])
+    assert sec.index_accepted(c, 320193, "0000320193-26-000018") == dt.datetime(2026, 7, 30, 20, 30, 28, tzinfo=UTC)
+    assert seen == [url]

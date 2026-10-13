@@ -7099,6 +7099,12 @@
         "by": "ellis",
         "item": "S11-P05",
         "did": "F1 cause PROVEN: EDGAR submissions JSON acceptanceDateTime is +4 h (EDT) for some filers vs the filing index page (Apple, Amazon self-filed; Microsoft agent-filed correct). Accession-prefix split fails (impossible after-17:30 same-day times: 25,551 of 133,925 agent-filed, 16,496 of 78,394 self-filed), so the fix checks filers against index pages."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "ellis",
+        "item": "S11-P05",
+        "did": "F1 check started: sec.page_accepted/index_accepted read the filing page's Accepted time (New York); scripts/sec_accept_check.py compares each company's newest and oldest stored 2.02 time with its page (read-only store, SecClient pace, resumable; ~/velocity-data/sec/accept_check.csv). First 6 pages: offset 0."
       }
     ],
     "last_weekly": "2026-W42"
