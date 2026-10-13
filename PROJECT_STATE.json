@@ -8,7 +8,7 @@
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
   "last_completed_package": "VEL-S00-P11 - PM report on the Dream Team card and dashboard, daily blocker meeting (team_queue.py blockers), Atlas board check; Juno pass with fixes, all fixed",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
-  "tests_status": "PASS 2026-10-13 local (Python 3.14): tests 713, resources 291",
+  "tests_status": "PASS 2026-10-13 local (Python 3.14): tests 702, resources 291",
   "known_blockers": [
     "IB Gateway on the iMac needs a login (dropped 2026-10-13 06:45 UTC); S08-P08 and the VH runs wait on it"
   ],

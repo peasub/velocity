@@ -6771,7 +6771,7 @@
         "date": "2026-10-13",
         "by": "vera",
         "item": "S11-P10",
-        "did": "13 tests for R1-R10 (stop-out then re-entry through run(), shrunk stop, three intrabar-stop rows, MOO before stops, partly filled BUY STOP, no-bar trail start, stop capped, GTC only, lone protective, unfilled bracket frees the stock, clone in a batch); tests 713 + resources 291; parity exact."
+        "did": "13 tests for R1-R10 (stop-out then re-entry through run(), shrunk stop, three intrabar-stop rows, MOO before stops, partly filled BUY STOP, no-bar trail start, stop capped, GTC only, lone protective, unfilled bracket frees the stock, clone in a batch); tests 702 + resources 291; parity exact."
       },
       {
         "date": "2026-10-13",
