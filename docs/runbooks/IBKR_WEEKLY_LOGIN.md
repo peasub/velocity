@@ -1,7 +1,7 @@
 # Runbook: weekly IB Gateway login (S13-P01, ADR-017)
 
 **For:** the operator. **Time:** about 2 minutes a week, plus a login after any iMac restart.
-**Status:** PROPOSED with ADR-017. Exact timings are checked on the real account in S13 (V13-03).
+**Status:** ACCEPTED with ADR-017 (operator, 2026-10-12: "yes approved."). Exact timings are checked on the real account in S13 (V13-03).
 
 Velocity talks to IBKR through **IB Gateway** on the iMac (TWS API). IBKR ends the Gateway's login about once a week, and only you can log back in, because it needs your phone (2FA). Nothing can automate that step, and Velocity never stores your IBKR password.
 
