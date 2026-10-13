@@ -2,7 +2,7 @@
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S04 - Architecture (P01-P06 reviewed; P06 reopened; P07 fixed, waits on the operator's look; S04-P08 and P10 done; S04-P09 in REVIEW (round 2)); S05-P09 and S05-P10 done, S05-P11 done (S05-P12 small leftovers); S11-P02 ledger done (S11-P07 follow-ups); S06-P01 done (S06-P07 follow-ups); S08/S09 building",
-  "current_package": "S11-P08, S12-P08, S06-P08 and S00-P12 in REVIEW (Juno, cloud); S08-P08 history load running (local, detached); the cloud cycle is on S04-P06 (Rowan); local queue empty",
+  "current_package": "Juno reviewing S11-P01 (local); S11-P05, S11-P08, S12-P08, S06-P08, S00-P12 in REVIEW; S08-P08 load at 3,517 of 5,493 (local, detached); S08-P09 (VH-06) next after the load; cloud resumes S04-P06",
   "next_package": "S06 SI2601 contract and archive (team); S13 IBKR items in local sessions",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
@@ -16,5 +16,5 @@
   "next_action": "Cloud: Juno's reviews (S06-P07, S11-P01, S11-P07, S04-P09 round 2, S06-P02, S06-P04, S12-P01, S00-P12), then S11-P08 (Remy). Local: S08-P08 load, then S06-P08 (Ellis) and S12-P08 (Finch).",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by GitHub Actions on every push; secrets set 2026-10-10)",
-  "updated_at": "2026-10-12"
+  "updated_at": "2026-10-13"
 }

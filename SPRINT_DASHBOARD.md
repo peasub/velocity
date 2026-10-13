@@ -5,14 +5,14 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-13:** New safety rule while we test it: no new trade in a stock within about two weeks of its earnings report (the dates come from a free calendar and past SEC filings). Today that blocks RTX and SPWR. A study will check the rule once the 20-year price download finishes.
 - **2026-10-12:** Remy, the new senior trader, reviewed how the backtest fills trades. It is cautious, but two risks matter for the $300 test: earnings-day price drops (in the smaller stocks, one in seven opens 10% or more lower) and IBKR's $1 minimum fee on small trades. Both are now in the plan. Every team member has now done real work.
 - **2026-10-12:** Finch checked the old bot's safety code for anything worth reusing. Nothing to copy, but three lessons are now in the plan for Velocity's loss limits: count losses after fees, stop new trades if a result is unknown, and use the stock market's day for the daily limit.
-- **2026-10-12:** Ellis, the new financial analyst, checked your 11 research reports against official SEC filings: the numbers agree, and the four gaps are all explained in the reports (newer events such as a buyback tender and an acquisition). One small formatting bug: CODX's report prints a dollar amount as a very long number.
 
 ## Project manager's report
 
-- **Done:** 4 of 21 sprints · 57 of 90 planned packages
-- **Activity** (finished steps in team.log): Nova 29 · Atlas 20 · Sage 3 · Quinn 5 · Rowan 14 · Kai 34 · Vera 14 · Juno 20 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 3 · Ellis 1 · Remy 1
+- **Done:** 4 of 21 sprints · 57 of 91 planned packages
+- **Activity** (finished steps in team.log): Nova 30 · Atlas 21 · Sage 4 · Quinn 6 · Rowan 14 · Kai 34 · Vera 14 · Juno 20 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 3 · Ellis 1 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -20,13 +20,10 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-13 · S00-P11: Blocker meeting:
-- S00-P01 and S00-P05 still need a Claude session on the iMac. Not on the critical path; they stay until S18.
-- Stale claims: S04-P06 resumes from wip/S04-P06 in the next cloud cycle; S08-P08's claim is refreshed (the load is running, 3,517 of 5,493 stocks).
-- Over the WIP limit: Quinn, Rowan and Kai. Mostly packages waiting for review, so reviews stay priority 1. 5 whys: one reviewer, plus a usage limit shared with the builders. The fix is reviews in parallel (a local Juno as well as the cloud's). |
-| 📅 Atlas | Project manager | 2026-10-13 · Board check: the board and the backlog agree. Assign: 11 reviews ready for the cloud; the builds wait on reviews (S11-P01, S12-P01) or on the data load (S08-P08). Local cycles now take cloud work when no local work is ready (operator, 2026-10-12: "why did you stop. continue working on the project"). |
-| 🔎 Sage | Researcher | 2026-10-12 · S00-P10: Gave every member its skills and tools; vendored Anthropic's catalyst-calendar skill (Apache-2.0) and wrote the velocity-study skill. |
-| 📊 Quinn | Quant | 2026-10-12 · S05-P08: Pre-registered the survivorship measure; 400 delisted stocks downloading from Tiingo (fixed seed sample). |
+| 🧭 Nova | Scrum master | 2026-10-13 · S11-P05: Definition of Done checked: tests pass, knob registered (11 of 25), ADR-018, pre-registration hashed, weekly view written; Juno reviews next. |
+| 📅 Atlas | Project manager | 2026-10-13 · S08-P09: Planned S08-P09: load 8-K 2.02 for the broad universe and run VH-06 after S08-P08. |
+| 🔎 Sage | Researcher | 2026-10-13 · S11-P05: Earnings dates point in time: velocity/data/earnings.py (SEC 8-K 2.02 past releases, Alpha Vantage calendar saved raw with its fetch time, estimate from the past year), scripts/earnings_calendar.py weekly view (RTX and SPWR in blackout today), 7 tests; knob EARNINGS_BLACKOUT_SESSIONS = 10. |
+| 📊 Quinn | Quant | 2026-10-13 · S11-P05: Pre-registered VH-06 (earnings blackout; arms all / blackout / exit-before; hit rate at a 10% gap and mean net return; SHA-256 c34256c7…); ADR-018 records the interim fail-closed rule. |
 | 📐 Rowan | Architect | 2026-10-12 · S06-P07: Closed S06-P01 review findings 5, 7-11 (name/run_id/engine vs content, clock errors refused, company name in ISIN-less keys, strict score types, BAD_LEVEL, placeholder run_id, BOM, duplicate keys, TIE, copy-on-write active_runs, ISIN prefixes, conflicts in provider.rejected); 54 tests; 16/16 real runs still pass; to REVIEW. |
 | 🔧 Kai | Senior developer | 2026-10-12 · S08-P08: Load crash fixed: split-adjusted prices above DECIMAL(18,6) (one stock reached $62 trillion) are flagged OUT_OF_RANGE and left out (quality.storable); the store refuses them with a clear error; 2 tests. The watcher resumes with the fix. |
 | 🧪 Vera | Tester | 2026-10-12 · S11-P01: 11 seam tests (veto path, approvals only, stub never on an account, import and approval-builder AST checks); parity still to the cent. |
@@ -78,7 +75,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 11/12 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 2/8 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
-| S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 1/8 done |
+| S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 1/9 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 1/8 done |

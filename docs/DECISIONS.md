@@ -297,3 +297,24 @@ The operator's own decisions (D1–D19) live in `planning/backlog.json`. These r
 - **Evidence:** OCA groups, modify-by-same-id and client-id binding: PROVEN in IBKR's documentation as quoted in research 10 §2.5-2.6 (not re-read today). OCA joining an existing order, OCA on a partial fill, bracket children on a partial fill (V13-05), `orderRef` round-trip (V13-04): UNVERIFIED, paper tests in S17. The writer rules for `place`, `cancel` and `amend` (including the `AMEND_STALE` compare-and-set) are built and tested on an in-memory fake (`velocity/broker/`, `tests/velocity/test_broker_fake.py`; 39 tests, no connection). The fake tests the writer contract only (one process, no ledger, reconciliation, OCA, fills or 1100 queue): the rest of this ADR is PROPOSED design until S13's tests and the S17 paper runs.
 - **Consequences:** S13 builds `IbkrWriter` to this contract and turns each row of ARCHITECTURE §5.4 into a fake-broker test before any paper order (review F13). S14 builds the classes of §5.3. S11 adds `cancel`/`modify` and OCA semantics to the engine's `Executor` seam, so the backtest prices the same one-seller rule (review F3). One new PROPOSED knob, `broker.reconnect_settle_seconds`, is registered in S13.
 - **Rollback:** if OCA joining fails in paper, a full exit cancels the stop first and is sent only once IBKR confirms the cancel. Exits, TRIMs and REDUCEs are market-on-open orders sent before the open (ARCHITECTURE §5.2 rule c), and stops trigger only in regular hours (`outsideRth=false`), so the unprotected window should be the pre-open only (INFERRED; UNVERIFIED until the S17 paper runs). An exit that does not fill makes the position `UNPROTECTED`, and the stop is re-placed. Reverting the dedicated-account rule needs a new operator decision.
+
+## ADR-018 · Earnings blackout, interim and fail closed (S11-P05) · PROPOSED (team rule inside D18 and OR-2; study VH-06 decides)
+
+- **Context:**
+  - OR-2 lists the earnings calendar as an Orchestrator input.
+  - Remy's review (`docs/reviews/S11-P08_TRADER_REVIEW_2026-10-12.md`, finding 1) found that in the small SI2601 names, 13.5% of earnings sessions opened 10% or more lower, against 0.5% of other days (a description on 21 hand-picked names; INFERRED as a risk, not a tested rule).
+  - Under D18, one such gap on a $150 position costs more than the $15 daily halt and three times the $5 planned loss.
+- **Decision (interim):**
+  - No new entry when the stock's next earnings release reacts within `EARNINGS_BLACKOUT_SESSIONS` sessions (10; PROPOSED knob, `config/knobs.toml`) after the deciding close.
+  - The next release is the date on Alpha Vantage's free earnings calendar, counted only from the time Velocity fetched it (raw files in `~/velocity-data/earnings/`). Without one, it is the estimate from SEC 8-K item 2.02 release times public at the decision (`velocity/data/earnings.py`: the earliest of each release a year later and the last release plus whole quarters).
+  - A release with an unknown time of day counts as before the open (the earlier, safer reaction).
+  - A stock with no known or estimated date (foreign filers such as TLX, METX, RKV) is not blocked, but the decision records "date unknown". S11-P03 may size it down (PROPOSED).
+  - Open positions get an "earnings ahead" flag. Whether to exit before (PROPOSED default: sell at the open of the last session before the reaction) or hold is S11-P03's rule, set by VH-06.
+- **Evidence and test:**
+  - the dates are tested point in time (`tests/velocity/test_earnings.py`: a calendar fetched after a decision is never used; a moved date replaces the old one only from its fetch);
+  - VH-06 is pre-registered (`docs/studies/VH06_PREREG.md`, SHA-256 `c34256c77e0f3a91d5e5cf0da5d774cc0c4912b908978d5232018a8b61530f0f`) and runs in S08-P09 on the broad universe;
+  - the weekly view is `scripts/earnings_calendar.py` (`docs/research/EARNINGS_WEEK_<date>.md`).
+- **Alternatives:**
+  - no blackout: rejected for the $300 test, because the measured tail can break D18 in one gap;
+  - block unknown dates too: rejected for now, because it would bar every foreign filer outright. VH-06 reports how many signals have no date.
+- **Rollback:** the knob (0 turns the blackout off), or the one function `in_blackout`. VH-06's verdict replaces this interim rule either way.

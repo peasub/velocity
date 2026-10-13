@@ -88,6 +88,7 @@
     - S04-P07 "yes its all good for now. its sufficient enough": DONE.
   - D14 is closed (the old files stay). Paper trades are not limited by the $300 test rules.
 - **Also done (2026-10-12, later):**
+  - **2026-10-13, S11-P05 (Sage, Quinn; local):** earnings dates, point in time (`velocity/data/earnings.py`; Alpha Vantage calendar saved raw in `~/velocity-data/earnings/`; estimate from SEC 8-K 2.02). ADR-018's interim rule: no new entry within `EARNINGS_BLACKOUT_SESSIONS` (10) of a release (RTX and SPWR blocked today; `docs/research/EARNINGS_WEEK_2026-10-13.md`). VH-06 pre-registered (`docs/studies/VH06_PREREG.md`, SHA-256 c34256c7…) and runs in the new S08-P09. Juno's S11-P01 review is running locally (the first attempt died at the usage limit). The daily loop of 2026-10-13 is done; local cycles now take cloud work when idle (operator: "why did you stop. continue working on the project"). In REVIEW.
   - **S11-P08 (Remy, run locally to activate the last idle member):** trader's review (`docs/reviews/S11-P08_TRADER_REVIEW_2026-10-12.md`). Six findings with owners:
     - earnings gaps against D18: small names opened 10%+ lower on 13.5% of earnings sessions vs 0.5% of other days, so the safe default until S11-P05's study is no entry before earnings and no holding through it;
     - IBKR's $1 minimum commission is about 46% of a $5 planned loss (to S12-P03);

@@ -3220,6 +3220,50 @@
             "S08-P04",
             "S08-P05"
           ]
+        },
+        {
+          "id": "S08-P09",
+          "title": "Run VH-06: the earnings blackout study",
+          "status": "NOT STARTED",
+          "owner": "Quinn (quant) + Kai (senior developer)",
+          "estimate": "1 session",
+          "where": "local",
+          "depends": [
+            "S08-P08"
+          ],
+          "goal": "Decide ADR-018's interim earnings rule with evidence: does skipping entries before earnings cut the big overnight losses without costing return?",
+          "tasks": [
+            {
+              "t": "Load SEC 8-K item 2.02 release times for every broad-universe company that files with the SEC (events only; the contact stays in machine-local settings)",
+              "done": false
+            },
+            {
+              "t": "Implement VH-06 in scripts/run_vh_studies.py: arms A (all), B (blackout), C (exit before); hit rate at a 10% gap; mean net return; the estimate's error in sessions",
+              "done": false
+            },
+            {
+              "t": "Run per docs/studies/PROTOCOL.md (in-sample design, then one out-of-sample pass) and write docs/studies/VH06_<date>.md with the pre-registration hash",
+              "done": false
+            },
+            {
+              "t": "Replace ADR-018's interim rule with the verdict (keep, change the window, or exit-before)",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Report with the pre-registration hash and a PASS, FAIL or INCONCLUSIVE verdict",
+            "ADR-018 updated",
+            "Checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "New: runs the earnings study after the price download (S08-P08). Local because the SEC contact and the data live on this Mac."
+            }
+          ]
         }
       ]
     },
@@ -3567,14 +3611,23 @@
         {
           "id": "S11-P05",
           "title": "Earnings and event policy",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Sage (researcher)",
           "estimate": "1 session",
           "goal": "No surprise holding through earnings unless a rule says so (OR-2): event dates from SEC 8-K 2.02 times and free calendars.",
           "tasks": [
-            "Earnings dates per stock from velocity/data/fundamentals.py (past) and the Alpha Vantage calendar (future, once the key is saved)",
-            "Policy options, pre-registered as a small study: no new entry within N sessions before earnings; hold or trim through",
-            "catalyst-calendar skill output for the weekly view (research only)"
+            {
+              "t": "Earnings dates per stock from velocity/data/fundamentals.py (past) and the Alpha Vantage calendar (future, once the key is saved)",
+              "done": true
+            },
+            {
+              "t": "Policy options, pre-registered as a small study: no new entry within N sessions before earnings; hold or trim through",
+              "done": true
+            },
+            {
+              "t": "catalyst-calendar skill output for the weekly view (research only)",
+              "done": true
+            }
           ],
           "acceptance": [
             "Policy recorded with its evidence; event dates tested point in time"
@@ -3594,6 +3647,20 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Started now on this Mac: the earnings dates and the pre-registered policy study don't need the Orchestrator seam (S11-P01), only the final wiring does, which S11-P03 does. It needs the Alpha Vantage key (in this Mac's Keychain) and the SEC data. Remy's review made it urgent."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "sage",
+              "needs_reply": false,
+              "text": "Earnings dates are in, counted only from when we knew them: scheduled dates from Alpha Vantage's free calendar (fetched once a day), else an estimate from past SEC releases. New rule until the study decides (ADR-018): no new trade in a stock within 10 trading days of its earnings. Today RTX and SPWR are blocked. Weekly view: docs/research/EARNINGS_WEEK_2026-10-13.md."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Study VH-06 (earnings blackout) is pre-registered before any result: docs/studies/VH06_PREREG.md, SHA-256 c34256c77e0f3a91d5e5cf0da5d774cc0c4912b908978d5232018a8b61530f0f. It runs in S08-P09 once the 20-year price download finishes."
             }
           ],
           "where": "local"
@@ -5161,6 +5228,11 @@
       "date": "2026-10-12",
       "by": "nova",
       "text": "Remy, the new senior trader, reviewed how the backtest fills trades. It is cautious, but two risks matter for the $300 test: earnings-day price drops (in the smaller stocks, one in seven opens 10% or more lower) and IBKR's $1 minimum fee on small trades. Both are now in the plan. Every team member has now done real work."
+    },
+    {
+      "date": "2026-10-13",
+      "by": "nova",
+      "text": "New safety rule while we test it: no new trade in a stock within about two weeks of its earnings report (the dates come from a free calendar and past SEC filings). Today that blocks RTX and SPWR. A study will check the rule once the 20-year price download finishes."
     }
   ],
   "inbox_replies": [
@@ -6278,6 +6350,30 @@
         "date": "2026-10-13",
         "by": "iris",
         "did": "Minutes of the 2026-10-13 daily loop. Decisions: reviews first; local cycles take cloud work when idle; lessons added for Kai, Nova (2), Ellis, Remy, Finch and Atlas; Juno checks them at the next review. Action items:\n- Juno: S11-P01 review (local, running).\n- Sage and Quinn: S11-P05.\n- Rowan (cloud): resume S04-P06.\n- Kai: S08-P08 coverage once the load ends."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "sage",
+        "item": "S11-P05",
+        "did": "Earnings dates point in time: velocity/data/earnings.py (SEC 8-K 2.02 past releases, Alpha Vantage calendar saved raw with its fetch time, estimate from the past year), scripts/earnings_calendar.py weekly view (RTX and SPWR in blackout today), 7 tests; knob EARNINGS_BLACKOUT_SESSIONS = 10."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "quinn",
+        "item": "S11-P05",
+        "did": "Pre-registered VH-06 (earnings blackout; arms all / blackout / exit-before; hit rate at a 10% gap and mean net return; SHA-256 c34256c7…); ADR-018 records the interim fail-closed rule."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "atlas",
+        "item": "S08-P09",
+        "did": "Planned S08-P09: load 8-K 2.02 for the broad universe and run VH-06 after S08-P08."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "nova",
+        "item": "S11-P05",
+        "did": "Definition of Done checked: tests pass, knob registered (11 of 25), ADR-018, pre-registration hashed, weekly view written; Juno reviews next."
       }
     ],
     "last_weekly": "2026-W42"

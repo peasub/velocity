@@ -37,6 +37,16 @@ evidence = "UNVERIFIED: no study; the 16 real runs show 0 to 80 minutes from gen
 code = "velocity.research.botdata:CLOCK_TOLERANCE_MINUTES"
 review = "2027-01-24"
 
+[knobs.earnings_blackout_sessions]
+section = "research"
+owner = "RESEARCH"
+unit = "sessions"
+value = 10
+status = "PROPOSED"
+evidence = "UNVERIFIED: interim fail-closed default (ADR-018) until study VH-06; motivated by docs/reviews/S11-P08_TRADER_REVIEW_2026-10-12.md (small names: 13.5% of earnings sessions opened 10%+ lower against 0.5% of other days)"
+code = "velocity.data.earnings:EARNINGS_BLACKOUT_SESSIONS"
+review = "2027-01-24"
+
 [knobs.report_request_repeat_hours]
 section = "research"
 owner = "RESEARCH"

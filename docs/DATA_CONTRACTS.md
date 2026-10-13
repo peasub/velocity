@@ -141,3 +141,12 @@ intent_id · exec_id (IBKR execution id, as received) · exec_id_base (the id wi
 
 ## 6. Not in git
 Bars, research files, the ledger, the journal and snapshots live outside the repo, default `~/velocity-data/` (`bars.duckdb`, `broad.duckdb`, `botdata/raw`; `scripts/load_history.py` refuses a store inside the repo). On the iMac the runtime folder is outside `~/Documents` (S18). Backups follow ADR-001. Only these contracts and test fixtures are committed.
+
+### Input: earnings dates (S11-P05; ADR-018)
+- **Past releases:** SEC 8-K item 2.02 acceptance times (`sec_event`, kind `EARNINGS`, in `~/velocity-data/fundamentals.duckdb`). Each is known from its acceptance time.
+- **Scheduled releases:**
+  - Alpha Vantage's free EARNINGS_CALENDAR (3-month horizon), saved raw and never changed as `~/velocity-data/earnings/av_calendar_<UTC fetch stamp>.csv`;
+  - columns: symbol, name, reportDate, fiscalDateEnding, estimate, currency, timeOfTheDay;
+  - a row is known from its file's fetch stamp, and the latest fetch wins for a symbol.
+- **Read through** `velocity/data/earnings.py`: `next_release(symbol, releases, calendar_rows, as_of, calendar)` returns the release day, `SCHEDULED` or `ESTIMATED`, and the reaction session (the first open after the release; an unknown time of day counts as before the open).
+
