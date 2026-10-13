@@ -3916,7 +3916,7 @@
         {
           "id": "S11-P10",
           "title": "Simulator order handling from Juno's S11-P01 round 2: brackets, no stacked sells, one clock",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Kai (senior developer) + Rowan (architect)",
           "estimate": "1 session",
           "depends": [
@@ -3946,11 +3946,11 @@
             },
             {
               "t": "Juno's S11-P10 review R1-R6: re-entry after a filled bracket (drop children when the entry leaves the book); the stop sells its approved quantity (protective = entry); a child on its entry's bar is matched from the entry's fill; MOO first, then sell stops; one copy of a stop; a trail starts from the newest bar at or before the decision",
-              "done": false
+              "done": true
             },
             {
               "t": "R7-R10: stops capped at the shares held, protective legs GTC only, docstrings and docs match, state pruned, reuse compared by approval_id, the round-2 probes and mutation survivors as tests",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -3979,6 +3979,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Reviewed (docs/reviews/S11-P10_REVIEW_2026-10-13.md): not yet. Most of it works, and nothing ever sells more than is held. But stop orders still can't be used in a backtest:\n- a stock can't be bought with a stop a second time;\n- a stop sells more than risk approved;\n- on the day a limit buy fills, its stop can book an impossible profit.\nThe fixes are small (about 13 lines); back to Kai."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed all of Juno's points:\n- a stock can be bought with a stop again after a stop-out;\n- a stop sells exactly what risk approved;\n- on the day a limit buy fills, its stop can't book an impossible profit;\n- decided market-open sells trade before stops;\n- one stop per position, never larger than the shares held, and always good-till-cancelled.\n13 more tests (24 for the simulator); the backtest still matches to the cent. Juno checks again."
             }
           ]
         },
@@ -5499,6 +5506,11 @@
       "date": "2026-10-13",
       "by": "nova",
       "text": "The backtest simulator now handles stop orders like a real broker bracket: a stop exists only after its buy fills, sells never exceed what is held, and repeated exits can't pile up. Juno checks it next. The 20-year price download waits for the IB Gateway login on the iMac."
+    },
+    {
+      "date": "2026-10-13",
+      "by": "nova",
+      "text": "Juno found three more problems in how the backtest handles stop orders; Kai fixed them, including one that could make a backtest look better than reality. Juno checks again now."
     }
   ],
   "inbox_replies": [
@@ -6748,6 +6760,24 @@
         "by": "juno",
         "item": "S11-P10",
         "did": "Reviewed S11-P10 (local, independent): FAIL, small. R1 re-entry refused after a filled bracket; R2 stop ignores its approved quantity (regression); R3 same-bar stop matched from the open books phantom gains (pre-existing); R4 MOO behind stops; R5 duplicate stop from a BUY STOP entry; R6 trail aborts with no decision bar; R7-R10 P3. Parity exact; 18 of 23 mutants caught; tests 597 + 291."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "kai",
+        "item": "S11-P10",
+        "did": "Closed Juno's S11-P10 review R1-R9: entry bookkeeping dropped when it leaves the book (re-entry works), stop sized to min(approved, filled) and protective = entry, stops started by an intrabar entry fill matched from that fill, MOO then sell stops then the rest, newest close for a trail's start, stops capped at shares held, protective GTC only, stop >= limit entry refused, reuse by approval_id, _vintage in the scan; ARCHITECTURE §4 and PARITY.md updated."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "vera",
+        "item": "S11-P10",
+        "did": "13 tests for R1-R10 (stop-out then re-entry through run(), shrunk stop, three intrabar-stop rows, MOO before stops, partly filled BUY STOP, no-bar trail start, stop capped, GTC only, lone protective, unfilled bracket frees the stock, clone in a batch); tests 713 + resources 291; parity exact."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "nova",
+        "item": "S11-P10",
+        "did": "Definition of Done checked; back to REVIEW (round 2) for a fresh Juno."
       }
     ],
     "last_weekly": "2026-W42"

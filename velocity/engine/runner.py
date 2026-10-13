@@ -64,18 +64,22 @@ class SimExecutor:
     """Backtest executor: works orders on the next session's bars, books costs in the portfolio. It reads the
     simulated market from its own ``store``; it holds no decision view (Juno's S11-P01 review, F6; round 2, F7).
 
-    Order handling (round 2, N1 to N3 and the F5 remainder):
-    - **brackets:** a protective leg is a child of the entry in the same approval. It waits until the entry fills,
-      works for the shares filled so far, and is dropped when the entry ends unfilled. One protective stop per
-      position. A partial fill gives a stop for the filled shares, raised as later fills arrive (conservative until
-      V13-05 is answered at IBKR);
-    - **sells never exceed the shares held:** on each bar stops are worked first (the worse outcome, as in
-      ``fills.match_bracket``), a sell is cut to the shares still held, and when a position is flat every leftover
-      sell is cancelled (ADR-018's one-seller rule);
+    Order handling (S11-P01 round 2; S11-P10 and Juno's review of it, R1-R9):
+    - **brackets:** a protective leg is a child of the entry in its approval, for the entry's own quantity. It
+      waits until the entry fills and works for the shares filled so far, never more than approved (R2). It is
+      re-armed for later fills only while its entry is still in the book; when the entry leaves the book, filled or
+      not, its bookkeeping goes (R1), and an entry that never filled takes its stop with it. On the bar an entry
+      fills inside the bar (a limit or a stop fill), its stop is matched from the entry's fill price, never from
+      moments before the entry existed (R3). One protective stop per position, GTC only (R8).
+    - **one seller:** on each bar market-on-open orders go first (the opening auction), then sell stops, then the
+      rest (R4, R5). A sell is cut to the shares held, a stop is never larger than the shares held (R7), and at FLAT
+      every leftover sell is cancelled (ADR-018).
     - **no stacking:** one working entry and one working exit per security until S11-P04 adds cancel and modify;
-      an exit may not sell more than is held;
-    - **DAY orders end with their session**, also when the stock has no bar that day;
-    - ``submit`` builds every order before it records anything: all or nothing."""
+      an exit may not sell more than is held. An EXIT while its entry still works sells only what is held, and the
+      entry may still fill later and reopen the position (accepted until S11-P04).
+    - **DAY orders end with their session**, also when the stock has no bar that day.
+    - ``submit`` builds every order before it records anything: all or nothing. A trailing stop starts from the
+      newest close at or before the decision session (ADR-017's daily-amend stop; docs/PARITY.md; R6)."""
 
     portfolio: Portfolio
     schedule: Schedule = field(default_factory=Schedule)
@@ -86,10 +90,11 @@ class SimExecutor:
     _count: int = 0
     _consumed: set[tuple[str, int]] = field(default_factory=set)
     _origin: dict[str, tuple[str, str]] = field(default_factory=dict)  # order_id -> (decision_id, leg role)
-    _children: dict[str, list[SimOrder]] = field(default_factory=dict)  # entry order_id -> protective legs waiting
-    _filled: dict[str, int] = field(default_factory=dict)  # entry order_id -> shares filled so far
-    _child_of: dict[str, str] = field(default_factory=dict)  # protective order_id -> its entry's order_id
-    _sold: dict[str, int] = field(default_factory=dict)  # protective order_id -> shares it has sold
+    _children: dict[str, list[SimOrder]] = field(default_factory=dict)  # entry in the book -> its protective legs
+    _filled: dict[str, int] = field(default_factory=dict)  # entry in the book -> shares filled so far
+    _parent: dict[str, str] = field(default_factory=dict)  # started protective order -> its entry
+    _sold: dict[str, int] = field(default_factory=dict)  # protective order -> shares sold while its entry works
+    _same_bar: dict[str, Decimal] = field(default_factory=dict)  # stop started today -> its entry's intrabar fill
 
     def __post_init__(self) -> None:
         if self.mode not in SIM_MODES:
@@ -100,6 +105,12 @@ class SimExecutor:
         what existed at the time (MarketView): the simulator plays the market, it does not decide."""
         found = self.store.bars(security_id, session, session, _LATEST)
         return found[0] if found else None
+
+    def _last_close(self, security_id: str, session: dt.date) -> Decimal | None:
+        """The newest close at or before ``session``: where a trailing stop starts (R6: a session without a bar
+        does not stop the run)."""
+        found = self.store.bars(security_id, session - dt.timedelta(days=31), session, _LATEST)
+        return found[-1].close if found else None
 
     def _role(self, order: SimOrder) -> str:
         return self._origin.get(order.order_id, ("", ""))[1]
@@ -116,7 +127,7 @@ class SimExecutor:
         entries = {o.security_id for o in self.working if self._role(o) == "entry"}
         exits = {o.security_id for o in self.working if self._role(o) == "exit"}
         guarded = {o.security_id for o in self.working if self._role(o) == "protective"}
-        guarded |= {c.security_id for waiting in self._children.values() for c in waiting}
+        guarded |= {o.security_id for o in self.working if self._role(o) == "entry" and self._children.get(o.order_id)}
         planned: list[tuple[Approval, int, SimOrder]] = []
         for approval in checked:
             if approval.mode != self.mode:
@@ -126,7 +137,7 @@ class SimExecutor:
             sid = approval.security_id
             for index, leg in enumerate(approval.legs):
                 if (approval.approval_id, index) in self._consumed or any(
-                        a is approval and i == index for a, i, _ in planned):
+                        a.approval_id == approval.approval_id and i == index for a, i, _ in planned):
                     raise SeamError(f"approval {approval.approval_id} leg {index} was already used")
                 if leg.leg == "entry":
                     if sid in entries:
@@ -146,10 +157,9 @@ class SimExecutor:
                     guarded.add(sid)
                 high_water = None
                 if leg.kind is Kind.TRAILING_STOP:
-                    bar = self._bar(sid, session)
-                    if bar is None:
-                        raise SeamError(f"no {session} bar for {sid}: a trailing stop needs its starting close")
-                    high_water = bar.close
+                    high_water = self._last_close(sid, session)
+                    if high_water is None:
+                        raise SeamError(f"no close for {sid} in the month before {session}: a trailing stop needs one")
                 order = SimOrder(f"S{self._count + len(planned) + 1:06d}", sid, leg.side, leg.kind, leg.quantity,
                                  limit=leg.limit, stop=leg.stop, trail=leg.trail, high_water=high_water, tif=leg.tif)
                 planned.append((approval, index, order))
@@ -175,44 +185,65 @@ class SimExecutor:
                 o.trail, o.tif))
         return {sid: tuple(orders) for sid, orders in out.items()}
 
-    def _entry_filled(self, entry_id: str, shares: int, live: list[SimOrder], activated: list[SimOrder]) -> None:
-        """Start or resize the entry's protective stop: it covers the entry's filled shares, less what the stop
-        itself already sold. A stop that already fired is re-armed, at the same level, for shares filled later."""
-        self._filled[entry_id] = self._filled.get(entry_id, 0) + shares
+    def _entry_filled(self, entry_id: str, fill: Fill, live: list[SimOrder], activated: list[SimOrder]) -> None:
+        """Start or resize the entry's protective stop: it covers the shares filled so far, never more than its
+        approved quantity (R2), less what it already sold. A stop that already fired is re-armed at the same level
+        for shares filled later, while the entry still works."""
+        self._filled[entry_id] = self._filled.get(entry_id, 0) + fill.quantity
         for child in self._children.get(entry_id, []):
-            want = self._filled[entry_id] - self._sold.get(child.order_id, 0)
+            want = min(child.quantity, self._filled[entry_id]) - self._sold.get(child.order_id, 0)
+            if want <= 0:
+                continue
             for book in (activated, live):
                 current = next((o for o in book if o.order_id == child.order_id), None)
                 if current is not None:
                     book[book.index(current)] = replace(current, quantity=want)
                     break
             else:
-                if want > 0:
-                    self._child_of[child.order_id] = entry_id
-                    activated.append(replace(child, quantity=want))
+                self._parent[child.order_id] = entry_id
+                if fill.reason in ("limit", "stop"):  # the entry filled inside the bar: so does its stop (R3)
+                    self._same_bar[child.order_id] = fill.price
+                activated.append(replace(child, quantity=want))
 
     def _ended(self, order: SimOrder) -> None:
-        """An order left the book: an entry that never filled takes its waiting protective legs with it."""
-        if self._role(order) == "entry" and not self._filled.get(order.order_id):
-            self._children.pop(order.order_id, None)
+        """An order left the book. An entry takes its stop bookkeeping with it (R1): a stop it already started
+        keeps working, but nothing more is re-armed, and a stop that never started is dropped."""
+        role = self._role(order)
+        if role == "entry":
+            for child in self._children.pop(order.order_id, []):
+                self._sold.pop(child.order_id, None)
+            self._filled.pop(order.order_id, None)
+        elif role == "protective":
+            self._parent.pop(order.order_id, None)
+        self._origin.pop(order.order_id, None)
 
     def on_open(self, session: dt.date) -> list[Fill]:
-        """Work every order on today's bar, stops first (the worse outcome when one bar reaches several). An entry's
-        protective stop starts working on the bar its entry fills. The bar is read for matching only."""
+        """Work every order on today's bar: market-on-open orders first (the auction), then sell stops, then the
+        rest (R4). An entry's stop starts on the bar its entry fills. The bar is read for matching only."""
         today: list[Fill] = []
         still: list[SimOrder] = []
         activated: list[SimOrder] = []
-        for order in sorted(self.working, key=lambda o: 0 if o.kind in (Kind.STOP, Kind.TRAILING_STOP) else 1):
+
+        def first(o: SimOrder) -> int:
+            if o.kind is Kind.MARKET_ON_OPEN:
+                return 0
+            return 1 if o.side is Side.SELL and o.kind in (Kind.STOP, Kind.TRAILING_STOP) else 2
+
+        for order in sorted(self.working, key=first):
             self._work(order, session, today, still, activated)
         done = 0
         while done < len(activated):  # stops started today, worked on the same bar after their entries
             self._work(activated[done], session, today, still, activated)
             done += 1
+        self._same_bar.clear()
         kept = []
-        for order in still:  # at FLAT every leftover sell is cancelled (ADR-018's one-seller rule)
-            if order.side is Side.SELL and self._held(order.security_id) <= 0:
+        for order in still:  # at FLAT every leftover sell is cancelled; a stop never exceeds the shares held (R7)
+            held = self._held(order.security_id)
+            if order.side is Side.SELL and held <= 0:
                 self._ended(order)
                 continue
+            if self._role(order) == "protective" and order.quantity > held:
+                order = replace(order, quantity=held)
             kept.append(order)
         self.working = kept
         self.fills.extend(today)
@@ -227,6 +258,8 @@ class SimExecutor:
             else:
                 self._ended(order)
             return
+        if order.order_id in self._same_bar:  # a stop started by an intrabar entry fill is matched from that fill
+            bar = replace(bar, open=self._same_bar.pop(order.order_id))
         if order.side is Side.SELL:  # never sell more than is held
             held = self._held(order.security_id)
             if held <= 0:
@@ -234,15 +267,15 @@ class SimExecutor:
                 return
             if order.quantity > held:
                 order = replace(order, quantity=held)
+        role = self._role(order)
         fill, left = match(order, bar)
         if fill is not None:
             c = cost(fill.side, fill.quantity, fill.price, session, self.schedule)
             self.portfolio.apply(fill, c)
             today.append(fill)
-            role = self._role(order)
             if role == "entry":
-                self._entry_filled(order.order_id, fill.quantity, still, activated)
-            elif role == "protective":
+                self._entry_filled(order.order_id, fill, still, activated)
+            elif role == "protective" and self._parent.get(order.order_id) in self._children:
                 self._sold[order.order_id] = self._sold.get(order.order_id, 0) + fill.quantity
         if left is not None:
             still.append(left)
@@ -297,8 +330,9 @@ def _check_verdict(p: Proposal, verdict: object) -> None:
     if (approval.verdict == "APPROVED") != all(proposed == approved for proposed, approved in sizes):
         raise SeamError(f"approval {approval.approval_id} says {approval.verdict} but the sizes say otherwise")
     entry = sum(g.quantity for g in approval.legs if g.leg == "entry")
-    if any(g.quantity > entry for g in approval.legs if g.leg == "protective"):
-        raise SeamError(f"approval {approval.approval_id} protects more shares than it buys (round 2, N1)")
+    if any(g.quantity != entry for g in approval.legs if g.leg == "protective"):
+        raise SeamError(f"approval {approval.approval_id}: a protective stop covers exactly its entry (shrink both "
+                        "together; ADR-017 rule 4)")
 
 
 def _review_line(p: Proposal, verdict: Approval | Vetoed, risk: RiskEngine) -> dict[str, object]:

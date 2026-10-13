@@ -89,6 +89,8 @@ class Leg:
             raise ValueError(f"long or flat (SC-1): a {self.leg} leg is a SELL")
         if self.leg == "protective" and kind not in (Kind.STOP, Kind.TRAILING_STOP):
             raise ValueError("a protective leg is a stop or a trailing stop")
+        if self.leg == "protective" and tif is not TimeInForce.GTC:
+            raise ValueError("a protective stop rests until filled or cancelled: GTC (ADR-017 rule 4; S11-P10 review, R8)")
         uses = _PRICE_OF[kind]
         for name in ("limit", "stop", "trail"):
             value = getattr(self, name)
@@ -133,11 +135,15 @@ class Proposal:
         roles = {g.leg for g in self.legs}
         if self.action is Action.BUY and ("entry" not in roles or "exit" in roles):
             raise ValueError("a BUY needs an entry leg and carries no exit leg")
-        if self.action is Action.BUY:  # one bracket: one entry, at most one protective stop, never larger (round 2, N1)
+        if self.action is Action.BUY:  # one bracket: one entry, at most one protective stop for exactly its shares
             entries = [g for g in self.legs if g.leg == "entry"]
             stops = [g for g in self.legs if g.leg == "protective"]
-            if len(entries) != 1 or len(stops) > 1 or any(g.quantity > entries[0].quantity for g in stops):
-                raise ValueError("a BUY has one entry leg and at most one protective stop, no larger than the entry")
+            if len(entries) != 1 or len(stops) > 1 or any(g.quantity != entries[0].quantity for g in stops):
+                raise ValueError("a BUY has one entry leg and at most one protective stop, for exactly the entry's "
+                                 "quantity (round 2, N1; S11-P10 review, R2)")
+            entry = entries[0]
+            if entry.kind is Kind.LIMIT and any(g.kind is Kind.STOP and g.stop >= entry.limit for g in stops):
+                raise ValueError("a protective stop at or above its limit entry's price would sell at once (R3)")
         if self.action in (Action.TRIM, Action.EXIT) and ("exit" not in roles or roles - {"exit"}):
             raise ValueError(f"a {self.action.value} carries exit legs only")
 

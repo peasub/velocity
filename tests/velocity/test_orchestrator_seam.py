@@ -124,7 +124,7 @@ DECISION_CODE = ("velocity/orchestrator", "velocity/market", "velocity/risk", "v
 REQUIRED = ("velocity/orchestrator", "velocity/risk", "velocity/features")  # a rename must not empty the scan
 FORBIDDEN_MODULES = ("velocity.data.store", "velocity.engine.runner", "importlib")
 FORBIDDEN_NAMES = {"velocity.research.provider.FileResearchProvider", "velocity.research.provider"}
-FORBIDDEN_ATTRS = {"store", "clock", "_store", "_clock", "_provider"}  # reach-through to a store or a clock
+FORBIDDEN_ATTRS = {"store", "clock", "_store", "_clock", "_provider", "_vintage"}  # reach-through to a store, a clock or the data cut-off
 
 
 def _module_of(path: Path) -> str:

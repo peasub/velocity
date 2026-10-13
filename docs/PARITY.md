@@ -13,6 +13,7 @@
   - `Proposal`: action, reasons and legs (side, kind, quantity, limit, stop or trail).
   It never sees which executor or risk engine it runs with.
 - Every proposal with legs goes through `risk.review`. Only approvals reach the executor (S11-P01). The backtest passes `ApproveAllRisk` until S12-P02, and the journal says so.
+- **Where a trailing stop starts** (S11-P10 review, R3 and R6): at the newest close at or before the decision session, less the trail. This is ADR-017's daily-amended GTC stop, which Velocity sets from the decision close. An IBKR native TRAIL order would start from its fill price; Velocity does not use one (S11-P08 review, finding 4).
 - **Which evidence goes through the engine** (Juno's S11-P01 review, F8):
   - The engine path (`run()`, `SimExecutor`, `fills.py`, `costs.py`, the risk step) prices the parity tests and every future Orchestrator.
   - The pre-registered VH studies (Gate D evidence) price their trades in `velocity/studies/paths.py`: numpy, with their own hold, trailing, bracket and limit-entry rules, not through `run()`.
