@@ -1,7 +1,8 @@
 <!-- Written by .github/workflows/board-report.yml from the live board. Do not edit. -->
 # Trello board report (https://trello.com/b/tDdOy0Ng/velocity-bot)
 
-## Waiting on you (1; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
+## Waiting on you (2; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
+- S00-P12 · Agent Resources department: the Dream Team as a full operating team (asked 2026-10-13)
 - S08-P08 · Broad research universe: every current US common stock, rules-based (asked 2026-10-13)
 
 ## Inbox ideas (2)
