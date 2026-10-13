@@ -12,7 +12,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 57 of 92 planned packages
-- **Activity** (finished steps in team.log): Nova 31 · Atlas 22 · Sage 4 · Quinn 6 · Rowan 15 · Kai 35 · Vera 15 · Juno 21 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 3 · Ellis 1 · Remy 1
+- **Activity** (finished steps in team.log): Nova 32 · Atlas 22 · Sage 4 · Quinn 7 · Rowan 16 · Kai 35 · Vera 15 · Juno 21 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 3 · Ellis 1 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -20,11 +20,11 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-13 · S11-P01: Definition of Done checked; back to REVIEW (round 2) for Juno. |
+| 🧭 Nova | Scrum master | 2026-10-13 · S04-P06: Merged the cloud's wip/S04-P06 (ADR-012 to ADR-015, ADR template and status rules, AGENTS.md §59 rules, deferred-decisions list) into main in a separate worktree while Juno reviewed; resolved DECISIONS, backlog and dashboard conflicts keeping both sides; neutral pronouns for the operator. |
 | 📅 Atlas | Project manager | 2026-10-13 · S11-P01: S11-P01 back to IN PROGRESS with F1-F7 as tasks (the F8 tick reworded); F9-F11 into the new S11-P09. |
 | 🔎 Sage | Researcher | 2026-10-13 · S11-P05: Earnings dates point in time: velocity/data/earnings.py (SEC 8-K 2.02 past releases, Alpha Vantage calendar saved raw with its fetch time, estimate from the past year), scripts/earnings_calendar.py weekly view (RTX and SPWR in blackout today), 7 tests; knob EARNINGS_BLACKOUT_SESSIONS = 10. |
-| 📊 Quinn | Quant | 2026-10-13 · S11-P05: Pre-registered VH-06 (earnings blackout; arms all / blackout / exit-before; hit rate at a 10% gap and mean net return; SHA-256 c34256c7…); ADR-018 records the interim fail-closed rule. |
-| 📐 Rowan | Architect | 2026-10-13 · S11-P01: Closed review F1-F7: issue()-only approvals (context flag, no token on the instance, digest registry, verify(); copy/pickle/subclass refused), executor mode and one use per (approval_id, leg), all-or-nothing submit, verdict bound to proposal, strict Leg/Proposal (SELL exits and stops, kind's price only, finite > 0), working orders in DecisionContext with DAY entries, private view internals, run() clock checks; docs updated; F8 replay routed to S11-P06. |
+| 📊 Quinn | Quant | 2026-10-13 · S11-P05: Renumbered the earnings decision to ADR-019 everywhere (ADR-018 is order safety); VH-06 pre-registration Changes note, new SHA-256 9021df3e…. |
+| 📐 Rowan | Architect | 2026-10-12 · S04-P06: Closed Juno's S04-P06 findings 1, 2, 4, 5, 6 and 8: ADR-012 to ADR-015, the ADR template and status rules, ADR-001 to ADR-011 on them, a deferred list; AGENTS.md covers all 18 §59 rules (seed line removed); START_HERE, README, ARCHITECTURE and the login runbook agree with ADR-012; plan: Gate E before S16, Gates F and G before S17, readiness report, loopback check, SI2601-only entry veto. To REVIEW. |
 | 🔧 Kai | Senior developer | 2026-10-13 · S08-P09: load_sec.py --events-only --skip-loaded (one company's failure never stops the run; FundamentalsStore.event_ciks for resuming; 1 test); broad-universe 8-K 2.02 load running detached (log ~/velocity-data/logs/sec_events.log). |
 | 🧪 Vera | Tester | 2026-10-13 · S11-P01: tests/velocity/test_seam_hardening.py: 39 tests, one per Juno probe (forgery, double use, mode, interleaving generator, mismatched verdicts, duck types, impossible legs/proposals, stacking entries, clock mismatch); the AST scans widened and themselves tested with planted lines; tests 676 + resources 291 pass. |
 | ✅ Juno | Reviewer | 2026-10-13 · S11-P01: Reviewed S11-P01 (local, independent): PASS WITH FIXES. P1: approval forgery (replace/copy/pickle/__new__/subclass), no consumption or mode check, executed legs not bound to the review, Leg/Proposal gaps (EXIT buying, stop at 0, negative trail), stacking GTC entries; P2: look-ahead reach-through, mismatched clocks, the study-port tick; P3: journal shape, read-time writes, live clock. Parity confirmed to the cent; tests 536 + 291. |

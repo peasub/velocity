@@ -4,7 +4,7 @@ The project name is **Velocity** (the master prompt calls it "Velocity 2.0"; it 
 
 **Home:** `~/Documents/velocity` (moved from `~/Desktop/VELOCITY 2.0` on 2026-10-10). **GitHub:** private repo `peasub/velocity`. Every commit is pushed automatically; see `AGENTS.md` → "Git and GitHub".
 
-**Velocity** is a new, equities-first, multi-asset trading system that executes through **Interactive Brokers Canada**. The operator's **SI2601** research framework supplies the candidate stocks. Velocity decides whether, when, how much and when to exit, under an independent risk engine. Live trading stays off until every gate passes and the operator explicitly approves.
+**Velocity** is a new, equities-first, multi-asset trading system that executes through **Interactive Brokers Canada**. The operator's **SI2601** research framework supplies the candidate stocks. Velocity decides whether, when, how much and when to exit, under an independent risk engine. Real money starts only after paper trading and the evidence and safety gates pass, with a $300 test under a cap enforced in code; anything beyond the cap needs Gate J and the operator's explicit written approval (`docs/DECISIONS.md` ADR-012).
 
 ## The project goal (operator, 2026-10-09)
 

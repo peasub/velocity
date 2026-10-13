@@ -1,4 +1,4 @@
-"""Earnings release dates, point in time (S11-P05; OR-2; ADR-018).
+"""Earnings release dates, point in time (S11-P05; OR-2; ADR-019).
 
 Two sources, each counted only from the moment Velocity could have known it:
 - **past releases:** SEC 8-K item 2.02 acceptance times (``FundamentalsStore.events``, S05-P07);
@@ -8,7 +8,7 @@ Two sources, each counted only from the moment Velocity could have known it:
 Without a scheduled date, the next release is estimated from the same quarter a year earlier. Companies report on a
 steady yearly rhythm, and the estimate uses only releases public at ``as_of``.
 
-``in_blackout`` is the interim rule of ADR-018 (fail closed, until study VH-06 decides): no new entry when the next
+``in_blackout`` is the interim rule of ADR-019 (fail closed, until study VH-06 decides): no new entry when the next
 release reacts within ``EARNINGS_BLACKOUT_SESSIONS`` sessions. Evidence: in the small SI2601 names, earnings sessions
 opened 10% or more lower 25 times as often as other days (docs/reviews/S11-P08_TRADER_REVIEW_2026-10-12.md).
 """
@@ -23,7 +23,7 @@ from typing import Iterable, Protocol
 
 from velocity.data.bars import as_utc
 
-EARNINGS_BLACKOUT_SESSIONS = 10  # PROPOSED knob (ADR-018): no new entry this many sessions before a release reacts
+EARNINGS_BLACKOUT_SESSIONS = 10  # PROPOSED knob (ADR-019): no new entry this many sessions before a release reacts
 YEAR = dt.timedelta(days=364)  # 52 weeks: the same weekday a year later
 QUARTER = dt.timedelta(days=91)
 
@@ -137,7 +137,7 @@ def next_release(symbol: str, releases: Iterable[dt.datetime], calendar_rows: It
 def in_blackout(release: NextRelease | None, decision_session: dt.date, calendar: Sessions,
                 sessions: int = EARNINGS_BLACKOUT_SESSIONS) -> bool:
     """True when a new entry decided at ``decision_session``'s close would hold through a release that reacts within
-    the next ``sessions`` sessions (ADR-018). No known or estimated release: not in blackout, and the decision
+    the next ``sessions`` sessions (ADR-019). No known or estimated release: not in blackout, and the decision
     records that the date is unknown."""
     if release is None:
         return False

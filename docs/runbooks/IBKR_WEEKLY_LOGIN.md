@@ -14,7 +14,7 @@ Velocity talks to IBKR through **IB Gateway** on the iMac (TWS API). IBKR ends t
 3. **Configure → Settings → API → Settings:**
    - **Allow connections from localhost only: ON** (trusted IP `127.0.0.1` only);
    - **paper Gateway:** port **4002**; the paper account may take orders (EX-5);
-   - **live Gateway:** port **4001**, and **Read-Only API: ON**. It stays on until the gates pass and you approve the test-dollar stage in writing (AGENTS.md). Turning it off is your action, never Velocity's.
+   - **live Gateway:** port **4001**, and **Read-Only API: ON**. It stays on until the gates pass and you approve the test-dollar stage in writing (AGENTS.md). You gave that approval in advance on 2026-10-12, so you turn the switch off once the readiness report says the gates have passed (`docs/DECISIONS.md` ADR-012). Turning it off is your action, never Velocity's.
 4. **iMac:** never sleep; no automatic macOS update restarts (patch on a weekend, then log in again). Sleep and update restarts break auto-restart.
 5. **2FA:** IBKR Mobile (IB Key) on your phone. The paper Security Code Card does not work for API logins.
 

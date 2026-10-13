@@ -1,6 +1,6 @@
 # Velocity
 
-Velocity swing-trades stocks from the operator's **SI2601** research list through **Interactive Brokers**. Its Orchestrator decides when to buy, at what level, how much, and when to sell. An independent risk engine can always say no. Live trading stays off until every evidence gate passes and the operator explicitly approves it.
+Velocity swing-trades stocks from the operator's **SI2601** research list through **Interactive Brokers**. Its Orchestrator decides when to buy, at what level, how much, and when to sell. An independent risk engine can always say no. Real money starts only after paper trading and the evidence and safety gates pass, with a $300 test under a cap enforced in code; anything larger needs Gate J and the operator's explicit written approval (`docs/DECISIONS.md` ADR-012).
 
 **Status:** pre-kickoff. The research, product definition, roadmap and proven code library are ready; the build starts with Sprint 0 (see `ROADMAP.md`).
 

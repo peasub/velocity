@@ -1,4 +1,4 @@
-"""S11-P05: earnings release dates, point in time, and the interim blackout rule (ADR-018)."""
+"""S11-P05: earnings release dates, point in time, and the interim blackout rule (ADR-019)."""
 
 from __future__ import annotations
 

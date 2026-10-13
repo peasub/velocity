@@ -1,6 +1,6 @@
 # Earnings in the next weeks (as of the 2026-10-12 close)
 
-Point in time (S11-P05): scheduled dates come from Alpha Vantage's free calendar, counted from the moment Velocity fetched it; without one, the date is estimated from SEC 8-K 2.02 release times. ADR-018 blocks a new entry when the release reacts within 10 sessions.
+Point in time (S11-P05): scheduled dates come from Alpha Vantage's free calendar, counted from the moment Velocity fetched it; without one, the date is estimated from SEC 8-K 2.02 release times. ADR-019 blocks a new entry when the release reacts within 10 sessions.
 
 | Stock | Next release | Source | Reacts on | Sessions away | New entry |
 |---|---|---|---|---|---|
