@@ -3677,7 +3677,11 @@
           "tasks": [
             "Gate on research state (FRESH only; PROVISIONAL never trades alone, RI-4), liquidity and the US-only check",
             "Entry type: buy at the next open unless VH-03 passed for a level; levels re-derived from data, with SI2601's level kept as agree/disagree",
-            "A reason code for every NO TRADE and WATCH; no LLM anywhere (OR-8)"
+            "A reason code for every NO TRADE and WATCH; no LLM anywhere (OR-8)",
+            {
+              "t": "Wire the earnings view (S11-P11 EventsView: saved calendars with their fetch times, FundamentalsStore.events by security) and apply ADR-019's blackout, recording 'date unknown' (Juno S11-P11 J6)",
+              "done": false
+            }
           ],
           "acceptance": [
             "Decision tests on hand-built cases",
@@ -3687,7 +3691,9 @@
             "S11-P01",
             "S08-P02",
             "S08-P04",
-            "S11-P10"
+            "S11-P10",
+            "S11-P11",
+            "S11-P05"
           ]
         },
         {
@@ -4051,7 +4057,7 @@
         {
           "id": "S11-P11",
           "title": "Decision-code allowlist and a clock-bound events view (S11-P01 round 2, N4-N7)",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "depends": [
@@ -4074,6 +4080,22 @@
             {
               "t": "From Juno's S11-P10 review round 2 (N4): refuse a trailing stop that starts at or above its limit entry's price, in submit",
               "done": true
+            },
+            {
+              "t": "Juno S11-P11 round 1, J1 (P2): decision code accepts only `from <allowed module> import <Name>`; 'any name' covers only names an allowed module defines itself (no Path, csv, *, submodules); plant E1, E3-E5, E18 and the peek rule",
+              "done": false
+            },
+            {
+              "t": "J7 (P2): EventsView takes the seam's security id (NYSE:LHX), maps it to a ticker in one tested place, and raises on an id it cannot map",
+              "done": false
+            },
+            {
+              "t": "J8 (P2): no events view means no new entry (fail closed, ADR-019): ctx.events is never silently None",
+              "done": false
+            },
+            {
+              "t": "J2-J5, J9 (P3): relative imports in the approval scan; no dunder attributes in decision code; PARITY rows (a waiting stop is amended only after its entry fills; backtests see estimated earnings dates); verify refuses risk_hash 'stub' outside DEV/BACKTEST; the trail-equals-limit test",
+              "done": false
             }
           ],
           "acceptance": [
@@ -4101,6 +4123,13 @@
               "by": "vera",
               "needs_reply": false,
               "text": "Tested: 45 tests on the checks, 23 of them planted cheats each check must catch. The new test of the decision order fails when its line is removed. All suites pass (739 tests, 286 library tests)."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed: pass with fixes (docs/reviews/S11-P11_REVIEW_2026-10-13.md). Most of it holds, and 13 of 14 planted bugs are caught. Three things to fix before the trading rules use it: ordinary-looking code can still reach earnings dates from the future, the earnings check does not recognise ids like NYSE:LHX, and with no earnings data nothing is blocked. No money is at risk: only the simulator exists."
             }
           ]
         }
@@ -4212,7 +4241,15 @@
             "D18 ceiling as code constants ($300 total, 2 positions, $150 each, $5 planned loss, $15/day and $50 total halts); configuration may only tighten",
             "Vetoes: any short sale, any non-USD or non-US-venue contract (SC-1, SC-2, SC-6), any proposal in a mode that does not match the account",
             "D18 split per the operator ('it needs to be dynamic', 2026-10-12): the $300 total is the operator's (OPERATOR, code ceiling); the per-trade limits are team-adjustable inside it with paper evidence (RISK owner, recorded in config/knobs.toml)",
-            "Veto an entry in a security with no active SI2601 run at decision time; exits are never blocked by it (ADR-013)"
+            "Veto an entry in a security with no active SI2601 run at decision time; exits are never blocked by it (ADR-013)",
+            {
+              "t": "Approval ids unique per process, or the digest registry scoped to a run (Juno S11-P01 round 2 N6; S11-P11 J6)",
+              "done": false
+            },
+            {
+              "t": "Decide whether review may tighten a price (a lower BUY limit, a higher SELL stop, a smaller trail); until then review changes quantities only (DECISIONS, deferred; S11-P11 J6)",
+              "done": false
+            }
           ],
           "acceptance": [
             "Risk tests pass, including the AST test",
@@ -4424,7 +4461,8 @@
         "Acceptance (S04-P04 review F13): every row of ARCHITECTURE §5.4 and every reconciliation class of §5.3 is a test against the fake broker (velocity/broker/fake.py, extended to crash, drop the link, queue during 1100, partially fill and correct executions) before any paper order",
         "Invariant S code (ADR-018): runtime single-instance lock, allocator observes the ledger first, OCA group per position, TRIM after the stop is amended down; register broker.reconnect_settle_seconds in config/knobs.toml",
         "ADR-014: LIVE and LIVE_READ_ONLY (and PAPER from S17) refuse a non-loopback broker.host, with a test; an import test keeps IBKR clients in velocity.broker and the read-only research scripts",
-        "Planning (Atlas, from Juno's S04-P09 review nit 12 and round 2 N4): when S13 is split, order the §5.3 class tests between S13 and S14, and make F13 a real acceptance criterion"
+        "Planning (Atlas, from Juno's S04-P09 review nit 12 and round 2 N4): when S13 is split, order the §5.3 class tests between S13 and S14, and make F13 a real acceptance criterion",
+        "Tick rounding at send (Juno S11-P01 round 2 N7; S11-P11 J6): each price rounded to the contract's minimum tick in the safe direction (BUY limit down, SELL limit up, stops up); a price that cannot be rounded is refused"
       ]
     },
     {
@@ -6932,6 +6970,18 @@
         "by": "atlas",
         "item": "S04-P09",
         "did": "Routed Juno's round 2: S04-P09 back to IN PROGRESS for Rowan (N1-N3 as tasks); N4 recorded on the S13 epic."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "juno",
+        "item": "S11-P11",
+        "did": "Round 1 review: PASS WITH FIXES. J1 (allowlist holes for plain syntax), J7 (EventsView fails open on NYSE:LHX ids), J8 (no view = no blackout) are P2 before S11-P03; J2-J6, J9 P3. 13 of 14 mutants killed; tests 739, resources 286."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "atlas",
+        "item": "S11-P11",
+        "did": "Routed Juno's round 1: S11-P11 back to IN PROGRESS (J1-J5, J7-J9 as tasks); J6: tasks in S11-P03 (wire the events view, the blackout), S12-P02 (registry scope, price tightening; stale 'module-private token' task text corrected) and the S13 epic (tick rounding); S11-P03 now depends on S11-P11 and S11-P05."
       }
     ],
     "last_weekly": "2026-W42"
