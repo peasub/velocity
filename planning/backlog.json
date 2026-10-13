@@ -1,7 +1,7 @@
 {
   "schema": "velocity.backlog.v1",
   "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
-  "updated": "2026-10-12",
+  "updated": "2026-10-13",
   "kickoff": "2026-10-12",
   "current_sprints": [
     "S00"
@@ -4036,7 +4036,7 @@
         {
           "id": "S11-P11",
           "title": "Decision-code allowlist and a clock-bound events view (S11-P01 round 2, N4-N7)",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "depends": [
@@ -4046,19 +4046,19 @@
           "tasks": [
             {
               "t": "N4: an import allowlist for decision folders (anything else fails), replacing the denylist",
-              "done": false
+              "done": true
             },
             {
               "t": "N4: an EventsView in DecisionContext (earnings via velocity.data.earnings at the engine clock) before S11-P03 reads earnings",
-              "done": false
+              "done": true
             },
             {
               "t": "N5-N7: scan and test hygiene, approval/registry/stub hardening, and ARCHITECTURE §2.2 wording (see the review)",
-              "done": false
+              "done": true
             },
             {
               "t": "From Juno's S11-P10 review round 2 (N4): refuse a trailing stop that starts at or above its limit entry's price, in submit",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -4072,6 +4072,20 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "New: the rest of Juno's second look at S11-P01."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Built. Trading rules may now use only an approved list of code, and see earnings dates only through a view tied to the engine's clock, so a rule can never peek at a future date. Approvals are harder to fake: a disguised number is refused, and a test approval can never reach a real account. Two choices are written down for later: for now risk changes only share counts (S12-P02 decides about prices), and rounding prices to IBKR's tick is S13's job."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "vera",
+              "needs_reply": false,
+              "text": "Tested: 45 tests on the checks, 23 of them planted cheats each check must catch. The new test of the decision order fails when its line is removed. All suites pass (739 tests, 286 library tests)."
             }
           ]
         }
@@ -6867,6 +6881,24 @@
         "by": "nova",
         "item": "S11-P10",
         "did": "S11-P10 DONE after three review rounds; S11-P11 (allowlist scan, EventsView, hygiene) is next on the path to S11-P03."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "rowan",
+        "item": "S11-P11",
+        "did": "Built: import allowlist for decision code with FILE_READERS (N4, N5); EventsView, run(earnings=), DecisionContext.events (N4); submit refuses a trail starting at or above its limit entry (S11-P10 N4); exact-type approval digest, mode and date checks, STUB refused by verify outside DEV/BACKTEST (N6); ARCHITECTURE §2.2, §4, §4.4, PARITY (protective TRAIL = daily-amended STP; ticks) and two deferred decisions in DECISIONS (N7)."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "vera",
+        "item": "S11-P11",
+        "did": "test_s11_p11.py (9) and the rewritten seam scans (45 with them), planted in tmp_path; the decide-order mutant is caught; tests 739, resources 286."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "nova",
+        "item": "S11-P11",
+        "did": "S11-P11 to REVIEW; a fresh Juno reviews it (effort max). Juno's S11-P05 review is still running."
       }
     ],
     "last_weekly": "2026-W42"

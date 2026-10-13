@@ -60,9 +60,10 @@
 
 - **The engine loop is the only coordinator.** It calls the Orchestrator, then risk, then the Executor. The Orchestrator never holds a reference to risk, execution or the broker.
 - **Execution accepts only a risk-issued approval.** `Executor.submit` takes `Approved | Shrunk` values (§4.1), never a proposal or a raw order request. An approval:
-  - can be constructed only inside `velocity.risk` (its constructor checks a module-private token; a test fails any other module that builds one);
+  - is made only by `velocity.risk.approval.issue()`: the constructor works only while `issue()` runs, `verify()` checks a digest of every field before any executor queues it, and an AST test fails any other module that reaches `issue` (§4, Built);
   - is recorded in the ledger as a `risk_review` with its `approval_id` before it is returned;
   - carries the decision id, the approved quantity, the price cap, the protective stop, `valid_for_session`, the mode and the risk-settings hash.
+  - Until S12-P02 says otherwise, review changes quantities only: every price passes through unchanged (`_check_verdict`). S12-P02 decides whether review may tighten a price (a lower BUY limit, a higher SELL stop, a smaller trail) before it does so (Juno's S11-P01 review round 2, N7).
 - **Execution re-checks every approval against the ledger** before writing an intent: the `approval_id` exists, belongs to this decision, is unused for this leg (consumption is per `(approval_id, leg)`), is valid for today's session, was issued in the current mode, and the intent's quantity and price are within it. Python cannot make a type truly unforgeable (INFERRED), so the ledger check is the real guard and the type is the first one; an S12 AST test also fails any module other than `velocity.risk` that appends a `risk_review` record.
 - **Every stop re-place or ratchet gets a fresh approval** from `risk.confirm` (§3.1), because the original leg is already consumed.
 - **The shared engine loop gets its risk step now, in every mode** (DE-4): `on_close → orchestrator.decide → risk.review → journal (decision + risk_review) → executor.submit(approvals)`. Until `velocity.risk` exists (S12), `runner.run()` takes an explicit `ApproveAllRisk` stub, named so in the journal, so the backtest prices the same seam live uses. Code change: S11 (with the Orchestrator rename, §4.1).
@@ -137,22 +138,27 @@ Python `Protocol`s, type-checked in CI (S11 adds the check; P03-11). Value types
   - the views must read on the run's clock;
   - each close's proposals are listed before any review, and only real `Proposal`s pass;
   - a repeated `decision_id` is refused;
-  - a verdict must answer its own proposal: same ids and session, the same legs, and quantities no larger. APPROVED means identical; SHRUNK means at least one leg smaller;
+  - a verdict must answer its own proposal: same ids and session, the same legs and prices, and quantities no larger. APPROVED means identical; SHRUNK means at least one leg smaller;
   - the stub may drive only a DEV or BACKTEST executor.
 - `Approval` / `Vetoed` (`velocity/risk/approval.py`): an approval exists only if `issue()` made it (F1):
   - the constructor works only while `issue()` runs, so `Approval(...)` and `dataclasses.replace` raise;
   - copying, pickling and subclassing raise;
   - `issue()` records each approval's digest, one approval per `approval_id`, and `verify()` checks the exact type and that digest, so a value built around the constructor or changed afterwards is refused;
-  - an AST test fails any module outside `velocity/risk`, in `velocity/` or `scripts/`, that imports or calls `issue`, subclasses `Approval` or touches the issuing internals.
+  - the digest takes exact built-in types only: an `int`, `Decimal` or `str` subclass can print one value and hold another, so it is refused. `Approval` also checks that its mode is a known one and its session a date (round 2, N6);
+  - `verify()` refuses a `STUB` approval outside DEV and BACKTEST, whatever its mode label says, so a relabelled stub never reaches an account executor; S13's executors call `verify` too (N6);
+  - the digest registry lives as long as the process and is never emptied, so an id must be unique in the process (the stub numbers its ids). S12-P02 makes its ids unique, or scopes the registry to a run (N6);
+  - an AST test fails any module outside the `velocity/risk` folder (matched by path, not substring), in `velocity/`, `scripts/` or `dashboard/`, that imports or reaches `issue` or the issuing internals (by name, alias, attribute, string, `getattr` or `vars`) or subclasses `Approval`. It is a lint; `verify()` is the runtime check (N5).
 
   The ledger check before every intent stays the real guard (S11-P07).
 - `ResearchView` (`velocity/engine/view.py`): `candidates()` and `now()`, bound to the engine clock. `features.research.research_features(view, ticker, isin=…)` is the decision-code entry; `research_features_at(provider, ticker, now, …)` stays for engine, studies and tests.
+- `EventsView` (`velocity/engine/view.py`, S11-P11): `next_release(symbol)` and `in_blackout(symbol)`, read through `velocity.data.earnings` at the engine clock. A past release counts from its SEC filing time, and a calendar row from when it was fetched (ADR-019). `run(…, earnings=…)` hands it to decisions as `DecisionContext.events`, and refuses one bound to another clock. Decision code reads earnings only this way (round 2, N4).
 - `Executor` (`on_open`, `submit(approvals, session)`, `on_close`, `holdings`, `cash`, `working_orders`) and `SimExecutor` (`velocity/engine/runner.py`). `SimExecutor(portfolio, schedule, store=…, mode=…)` reads the simulated market from its own store and holds no decision view. If an executor does read through a view, `run()` refuses it unless it is on the run's clock. Juno's S11-P01 review, rounds 1 and 2:
   - **`submit` is all or nothing:** every order, a trailing stop's starting close included, is built before anything is recorded. Each approval must pass `verify`, match the executor's mode and session, and be unused for that leg.
-  - **Brackets:** a protective leg is a GTC child of the entry in its approval, for exactly the entry's quantity. It works only after the entry fills, for the shares filled so far, and never for more than approved. On the bar its entry fills inside the bar (a limit or a stop fill), it is matched from that fill price, so it never sells above the entry. It is re-armed for later fills only while the entry still works, and dropped when the entry ends unfilled. A stop at or above a limit entry's price is refused. There is one protective stop per position (S11-P10 review, R1-R3, R5, R8).
+  - **Brackets:** a protective leg is a GTC child of the entry in its approval, for exactly the entry's quantity. It works only after the entry fills, for the shares filled so far, and never for more than approved. On the bar its entry fills inside the bar (a limit or a stop fill), it is matched from that fill price, so it never sells above the entry. It is re-armed for later fills only while the entry still works, and dropped when the entry ends unfilled. A stop at or above a limit entry's price is refused (`Proposal`), and so is a trailing stop that would start there (`submit`, which knows the starting close; S11-P10 review round 2, N4). There is one protective stop per position (S11-P10 review, R1-R3, R5, R8).
   - **One seller:** on each bar, market-on-open orders trade first (the auction), then sell stops, then the rest. A sell is cut to the shares held, a stop never exceeds the shares held, and at FLAT every leftover sell is cancelled (ADR-018; R4, R7).
   - **No stacking:** one working entry and one working exit per security, and an exit may not sell more than is held, until S11-P04 adds cancel and modify. An EXIT while its entry still works sells only the shares held, and the entry may fill later and reopen the position; S11-P03's rules must not assume such an EXIT leaves them flat (R9).
   - **DAY orders end with their session,** even when the stock has no bar that day.
+  - **Ticks:** the simulator fills at any decimal price, because backtests run on adjusted history, which is off the tick grid. S13 owns tick rounding: it rounds each price to the contract's minimum tick at send, in the safe direction (a BUY limit down, a SELL limit up, a stop up), and refuses a price it cannot round (PROPOSED; round 2, N7). PARITY.md lists the difference.
 
 **Planned** (names in brackets are the master prompt's, §31):
 - `RiskEngine` ("RiskManager"): `review(proposal) -> Approved | Shrunk | Vetoed`; `confirm(approval) -> Approved | Shrunk | Vetoed` (send time, §3.1); `halt_state() -> HaltState`. Exposure comes from risk's own `ExposureSource` (§4.3), never from the caller.
@@ -224,7 +230,13 @@ Risk builds its own `Exposure` through an `ExposureSource` given to it at wiring
 ### 4.4 Decision code reads only clock-bound views (DE-1)
 
 - The Orchestrator, `market` and features receive a `MarketView` and a `ResearchView` (`candidates()` with no `as_of`, bound to the engine clock and the run's vintage). The engine supplies `as_of` from `Clock.now()`.
-- Only `data`, `engine` and `studies` may call `MarketData.bars(…, as_of)` or `ResearchProvider.candidates(as_of)` with an explicit time (for example `SimExecutor`'s market bar). `tests/velocity/test_orchestrator_seam.py` fails, in `orchestrator`, `market`, `risk` or `features`, any import of the store, `FileResearchProvider`, the provider module, the runner or `importlib` (relative imports resolved), and any read of `.store`, `.clock`, `._store`, `._clock` or `._provider` or use of `__import__` (Juno's S11-P01 review, F6). The scan is itself tested with planted lines. `features/research.py` reads research through `ResearchView`.
+- Only `data`, `engine` and `studies` may call `MarketData.bars(…, as_of)`, `ResearchProvider.candidates(as_of)` or `earnings.next_release(…, as_of)` with an explicit time (for example `SimExecutor`'s market bar). `features/research.py` reads research through `ResearchView`, and decision code reads earnings through `EventsView`.
+- `tests/velocity/test_orchestrator_seam.py` holds decision code (`orchestrator`, `market`, `risk`, `features`) to an **import allowlist** (Juno's S11-P01 review, F6; round 2, N4, N5):
+  - a short list of standard modules; the decision packages; named types and pure helpers from `engine.fills`, `engine.view`, `data.bars`, `data.universe`, `data.earnings` (`NextRelease` only), `research.botdata` and `research.provider`; and the tested indicators in `resources/`. Anything else fails, a new point-in-time reader included, until someone adds it on purpose (relative imports resolved);
+  - only files named in `FILE_READERS` may read a file, each for a stated reason: today `features/strength.py`, for the sector map (a classification, with no prices or dates);
+  - it also fails any read of `.store`, `.clock` or a view's private fields, `__dict__` or `__getattribute__`, and any use of `vars`, `globals`, `builtins`, `__import__`, `eval`, `exec`, `compile` or `open`.
+
+  The scan is tested on planted copies in a temporary folder. It is a lint against mistakes, not a sandbox: a computed attribute name gets past it, and review catches that. At run time the views are bound to the clock (`bound_to`). Risk is decision code too: if S12-P02 needs its own clock or store, it adds it to the allowlist on purpose, with a reason (N5).
 
 ### 4.5 Where the tested `resources/` modules plug in
 

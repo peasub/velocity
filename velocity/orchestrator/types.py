@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Mapping, Protocol
 from velocity.engine.fills import Kind, Side, TimeInForce
 
 if TYPE_CHECKING:
-    from velocity.engine.view import MarketView, ResearchView
+    from velocity.engine.view import EventsView, MarketView, ResearchView
 
 
 class Action(str, Enum):
@@ -80,8 +80,7 @@ class Leg:
         object.__setattr__(self, "side", side)
         object.__setattr__(self, "kind", kind)
         object.__setattr__(self, "tif", tif)
-        if isinstance(self.quantity, bool) or not isinstance(self.quantity, int) \
-                or not 0 < self.quantity <= MAX_LEG_QUANTITY:
+        if type(self.quantity) is not int or not 0 < self.quantity <= MAX_LEG_QUANTITY:  # no bool, no int subclass
             raise ValueError("a leg's quantity is a positive whole number of shares")
         if self.leg == "entry" and side is not Side.BUY:
             raise ValueError("Velocity is long or flat: an entry is a BUY (SC-1)")
@@ -177,6 +176,7 @@ class DecisionContext:
     holdings: Mapping[str, int]
     cash: Decimal
     working: Mapping[str, tuple[WorkingOrder, ...]] = field(default_factory=dict)
+    events: "EventsView | None" = None  # earnings at the engine clock (S11-P11; ADR-019)
 
 
 class Orchestrator(Protocol):

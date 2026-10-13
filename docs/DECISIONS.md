@@ -467,6 +467,7 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
   - No new entry when the stock's next earnings release reacts within `EARNINGS_BLACKOUT_SESSIONS` sessions (10; PROPOSED knob, `config/knobs.toml`) after the deciding close.
   - The next release is the date on Alpha Vantage's free earnings calendar, counted only from the time Velocity fetched it (raw files in `~/velocity-data/earnings/`). Without one, it is the estimate from SEC 8-K item 2.02 release times public at the decision (`velocity/data/earnings.py`: the earliest of each release a year later and the last release plus whole quarters).
   - A release with an unknown time of day counts as before the open (the earlier, safer reaction).
+  - Decision code reads all this only through `EventsView` (`ctx.events.in_blackout(symbol)`, S11-P11), on the engine clock, never with a time of its own.
   - A stock with no known or estimated date (foreign filers such as TLX, METX, RKV) is not blocked, but the decision records "date unknown". S11-P03 may size it down (PROPOSED).
   - Open positions get an "earnings ahead" flag. Whether to exit before (PROPOSED default: sell at the open of the last session before the reaction) or hold is S11-P03's rule, set by VH-06.
 - **Evidence and test:**
@@ -496,5 +497,7 @@ Each has a package that settles it; until then the "meanwhile" rule holds. None 
 | Short selling, options, futures, FX trading | only after equities are proven, and only by the operator (SC-1, requirements §9) | long or flat US stocks only |
 | The runtime host's Python version | S18 (ADR-015) | 3.12 in CI |
 | Hash pins for the dashboard's Streamlit and altair | before S15 (ADR-015) | the dashboard reads only |
+| Whether risk may tighten a price at review (a lower BUY limit, a higher SELL stop, a smaller trail) | S12-P02 (Juno's S11-P01 review round 2, N7) | review changes quantities only; `_check_verdict` refuses any price change |
+| Rounding prices to IBKR's tick | S13 (N7) | the backtest fills at any decimal (adjusted history); PARITY.md lists the difference |
 
 **Already settled:** the order-path client (ADR-017 rule 8); the modes and the session lifecycle (S04-P08: ARCHITECTURE §2.1 and §3; built in S11 to S14).

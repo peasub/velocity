@@ -289,8 +289,7 @@ def test_the_stop_sells_what_risk_approved() -> None:
 
 @pytest.mark.parametrize("protective", [
     Leg("protective", Side.SELL, Kind.STOP, 10, stop=D("93.5")),
-    Leg("protective", Side.SELL, Kind.TRAILING_STOP, 10, trail=D("5")),
-    Leg("protective", Side.SELL, Kind.TRAILING_STOP, 10, trail=D("2")),
+    Leg("protective", Side.SELL, Kind.TRAILING_STOP, 10, trail=D("7")),  # starts at 93 from the 100 close
 ])
 def test_a_stop_started_inside_the_bar_never_sells_above_its_entry(protective: Leg) -> None:
     """R3: the next bar opens 97 and dips to 93; the limit entry buys at 94 inside the bar. Its stop starts then,
@@ -444,3 +443,16 @@ def test_shrinking_the_entry_but_not_its_stop_is_refused() -> None:
     with pytest.raises(SeamError, match="covers exactly its entry"):
         run(timeline(CAL, DAYS[0], DAYS[1]), clock, MarketView(store, clock, vintage=LOADED), Once(), sim(store),
             EntryOnly())
+
+
+
+@pytest.mark.parametrize("trail", ["5", "2"])
+def test_a_trailing_stop_starting_above_its_limit_entry_is_refused(trail: str) -> None:
+    """S11-P10 review round 2, N4: from a 100 close a trail of 5 or 2 starts at 95 or 98, above a limit entry at 94;
+    it would round-trip at the entry, as a plain STOP there would (refused in Proposal)."""
+    ex = sim(bars([FLAT_BAR, ("97", "98", "93", "96")]))
+    entry = Leg("entry", Side.BUY, Kind.LIMIT, 10, limit=D("94"))
+    leg = Leg("protective", Side.SELL, Kind.TRAILING_STOP, 10, trail=D(trail))
+    with pytest.raises(SeamError, match="would sell at once"):
+        ex.submit([RISK.review(buy(DAYS[0], entry, leg))], DAYS[0])
+    assert ex.working == []

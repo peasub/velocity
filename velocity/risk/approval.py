@@ -18,13 +18,17 @@ import contextvars
 import datetime as dt
 import hashlib
 from dataclasses import dataclass, fields
+from decimal import Decimal
 from typing import Any, Protocol
 
+from velocity.engine.fills import Kind, Side, TimeInForce
 from velocity.orchestrator.types import Leg, Proposal, Reason
 
 _ISSUING: contextvars.ContextVar[bool] = contextvars.ContextVar("velocity_risk_issuing", default=False)
 _ISSUED: dict[str, str] = {}  # approval_id -> digest of the approval issue() made under that id
 VERDICTS = ("APPROVED", "SHRUNK")
+MODES = ("DEV", "BACKTEST", "PAPER", "LIVE_READ_ONLY", "LIVE")
+SIM_MODES = ("DEV", "BACKTEST")
 
 
 @dataclass(frozen=True)
@@ -48,6 +52,8 @@ class Approval:
             raise ValueError("an approval approves at least one Leg, as APPROVED or SHRUNK")
         if not all(isinstance(r, Reason) for r in self.reasons):
             raise ValueError("an approval's reasons are Reason values")
+        if self.mode not in MODES or type(self.valid_for_session) is not dt.date:  # S11-P01 round 2, N6
+            raise ValueError("an approval names a known mode and its session as a date")
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         raise TypeError("Approval cannot be subclassed (ADR-016)")
@@ -62,17 +68,23 @@ class Approval:
         raise TypeError("an approval cannot be copied (ADR-016)")
 
 
+def _plain(value: object) -> object:
+    """``value`` in a fixed form. Exact types only: a subclass can print one value and hold another, so a swapped-in
+    ``int`` or ``Decimal`` subclass is refused rather than digested (Juno's S11-P01 review round 2, N6)."""
+    if type(value) in (Side, Kind, TimeInForce):
+        return value.value  # type: ignore[union-attr]
+    if type(value) is tuple:
+        return [_plain(v) for v in value]  # type: ignore[union-attr]
+    if type(value) in (Leg, Reason):
+        return [_plain(getattr(value, f.name)) for f in fields(value)]  # type: ignore[arg-type]
+    if value is None or type(value) in (str, int, Decimal, dt.date):
+        return value
+    raise TypeError(f"an approval holds plain values only, not a {type(value).__name__}")
+
+
 def _digest(a: Approval) -> str:
     """Every field of an approval, in a fixed text form, hashed: any change after issue() shows."""
-    parts = []
-    for f in fields(Approval):
-        value = getattr(a, f.name, None)
-        if f.name == "legs":
-            value = [[g.leg, g.side.value, g.kind.value, g.quantity, str(g.limit), str(g.stop), str(g.trail),
-                      g.tif.value] for g in value]
-        elif f.name == "reasons":
-            value = [[r.code, r.text] for r in value]
-        parts.append(f"{f.name}={value!r}")
+    parts = [f"{f.name}={_plain(getattr(a, f.name, None))!r}" for f in fields(Approval)]
     return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
 
 
@@ -105,6 +117,10 @@ def verify(approval: object) -> Approval:
     before queueing anything (Juno's S11-P01 review, finding 1)."""
     if type(approval) is not Approval:
         raise TypeError("the executor accepts only risk-issued approvals (ADR-016)")
+    if any(type(g) is not Leg or type(g.quantity) is not int for g in getattr(approval, "legs", ())):
+        raise TypeError("an approval's legs are Leg values with whole-number quantities")  # N6: no int subclass
+    if any(r.code == "STUB" for r in getattr(approval, "reasons", ())) and getattr(approval, "mode", "") not in SIM_MODES:
+        raise TypeError("a stub approval never reaches an executor outside DEV and BACKTEST (N6)")
     if _ISSUED.get(getattr(approval, "approval_id", "")) != _digest(approval):
         raise TypeError(f"approval {getattr(approval, 'approval_id', '?')!r} was not issued by risk, or was changed")
     return approval

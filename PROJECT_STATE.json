@@ -2,13 +2,13 @@
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S04 - Architecture (P01-P06 reviewed; P06 reopened; P07 fixed, waits on the operator's look; S04-P08 and P10 done; S04-P09 in REVIEW (round 2)); S05-P09 and S05-P10 done, S05-P11 done (S05-P12 small leftovers); S11-P02 ledger done (S11-P07 follow-ups); S06-P01 done (S06-P07 follow-ups); S08/S09 building",
-  "current_package": "S11-P11 next (allowlist scan, EventsView, hygiene); S04-P06, S11-P05, S11-P08, S12-P08, S06-P08, S00-P12 in REVIEW; S08-P08 waits on the Gateway login (4,258 of 5,493)",
+  "current_package": "S11-P11 in REVIEW (Juno); Juno reviewing S11-P05; S04-P06, S11-P08, S12-P08, S06-P08, S00-P12 in REVIEW; S08-P08 waits on the Gateway login (4,258 of 5,493)",
   "next_package": "S06 SI2601 contract and archive (team); S13 IBKR items in local sessions",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
   "last_completed_package": "VEL-S11-P10 - simulator order handling (brackets, one seller, no stacking, DAY expiry, atomic submit); Juno PASS after three rounds",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
-  "tests_status": "PASS 2026-10-13 local (Python 3.14): tests 705, resources 291",
+  "tests_status": "PASS 2026-10-13 local: tests 739, resources 286",
   "known_blockers": [
     "IB Gateway on the iMac needs a login (dropped 2026-10-13 06:45 UTC); S08-P08 and the VH runs wait on it"
   ],

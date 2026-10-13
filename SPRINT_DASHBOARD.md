@@ -1,6 +1,6 @@
 # Velocity sprint dashboard
 
-Generated from `planning/backlog.json` (updated 2026-10-12) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
+Generated from `planning/backlog.json` (updated 2026-10-13) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
 Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
@@ -19,7 +19,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 59 of 94 planned packages
-- **Activity** (finished steps in team.log): Nova 37 · Atlas 23 · Sage 4 · Quinn 7 · Rowan 17 · Kai 39 · Vera 17 · Juno 25 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 4 · Ellis 1 · Remy 1
+- **Activity** (finished steps in team.log): Nova 38 · Atlas 23 · Sage 4 · Quinn 7 · Rowan 18 · Kai 39 · Vera 18 · Juno 25 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 4 · Ellis 1 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (2):** S00-P12 (asked 2026-10-13), S08-P08 (asked 2026-10-13)
 
@@ -27,13 +27,13 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-13 · S11-P10: S11-P10 DONE after three review rounds; S11-P11 (allowlist scan, EventsView, hygiene) is next on the path to S11-P03. |
+| 🧭 Nova | Scrum master | 2026-10-13 · S11-P11: S11-P11 to REVIEW; a fresh Juno reviews it (effort max). Juno's S11-P05 review is still running. |
 | 📅 Atlas | Project manager | 2026-10-13 · S11-P01: S11-P01 DONE (the seam's guarantees hold); round-2 must-fixes to S11-P10 and the rest to S11-P11; S11-P03 and S11-P04 now depend on S11-P10. |
 | 🔎 Sage | Researcher | 2026-10-13 · S11-P05: Earnings dates point in time: velocity/data/earnings.py (SEC 8-K 2.02 past releases, Alpha Vantage calendar saved raw with its fetch time, estimate from the past year), scripts/earnings_calendar.py weekly view (RTX and SPWR in blackout today), 7 tests; knob EARNINGS_BLACKOUT_SESSIONS = 10. |
 | 📊 Quinn | Quant | 2026-10-13 · S11-P05: Renumbered the earnings decision to ADR-019 everywhere (ADR-018 is order safety); VH-06 pre-registration Changes note, new SHA-256 9021df3e…. |
-| 📐 Rowan | Architect | 2026-10-13 · S11-P10: Proposal: a BUY has one entry and at most one protective stop, no larger; _check_verdict refuses an approval that protects more than it buys; ARCHITECTURE §4 Built list updated. |
+| 📐 Rowan | Architect | 2026-10-13 · S11-P11: Built: import allowlist for decision code with FILE_READERS (N4, N5); EventsView, run(earnings=), DecisionContext.events (N4); submit refuses a trail starting at or above its limit entry (S11-P10 N4); exact-type approval digest, mode and date checks, STUB refused by verify outside DEV/BACKTEST (N6); ARCHITECTURE §2.2, §4, §4.4, PARITY (protective TRAIL = daily-amended STP; ticks) and two deferred decisions in DECISIONS (N7). |
 | 🔧 Kai | Senior developer | 2026-10-13 · S11-P10: N1: the re-arm restores the stop's role (test fails without it); N3: tests for R7's cap and G, the stale comment fixed; N2 to S11-P04, N4 to S11-P11, N5 and N6 written into PARITY.md's trail rules; tests/velocity 613. |
-| 🧪 Vera | Tester | 2026-10-13 · S11-P10: 13 tests for R1-R10 (stop-out then re-entry through run(), shrunk stop, three intrabar-stop rows, MOO before stops, partly filled BUY STOP, no-bar trail start, stop capped, GTC only, lone protective, unfilled bracket frees the stock, clone in a batch); tests 702 + resources 291; parity exact. |
+| 🧪 Vera | Tester | 2026-10-13 · S11-P11: test_s11_p11.py (9) and the rewritten seam scans (45 with them), planted in tmp_path; the decide-order mutant is caught; tests 739, resources 286. |
 | ✅ Juno | Reviewer | 2026-10-13 · S11-P10: Round 3 (recheck): PASS. N1 closed (re-armed stop shows 'protective', second bracket refused, one stop at a time through run()); N3 closed (each new test fails on its mutant); R10 closed (11 of 12 reverts caught; the survivor is R2's redundant min); parity 98,927.57 / 98,888.084; tests/velocity 613, tests 705. |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |

@@ -14,11 +14,12 @@ import datetime as dt
 
 from velocity.data.bars import Bar, as_utc
 from velocity.data.store import BarStore
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from velocity.engine.clock import Clock
 
 if TYPE_CHECKING:
+    from velocity.data.earnings import NextRelease, Scheduled, Sessions
     from velocity.research.provider import Candidate, ResearchProvider
 
 
@@ -84,3 +85,36 @@ class ResearchView:
 
     def candidates(self) -> list["Candidate"]:
         return self._provider.candidates(self._clock.now())
+
+
+class EventsView:
+    """What decision code may know of earnings (S11-P11; ADR-019): the next release known or estimated at the engine
+    clock's now. Decision code never passes a time, so a calendar fetched later, or an SEC release accepted later,
+    cannot reach a decision (Juno's S11-P01 review, round 2, N4).
+
+    ``releases(symbol, as_of)`` gives the past release times public at ``as_of`` (the wiring maps a ticker to its SEC
+    company and reads ``FundamentalsStore.events``); ``schedule`` is the saved calendar rows (``earnings.parse_calendar``)."""
+
+    def __init__(self, clock: Clock, calendar: "Sessions", schedule: "list[Scheduled]",
+                 releases: "Callable[[str, dt.datetime], list[dt.datetime]]") -> None:
+        self._clock = clock
+        self._calendar = calendar
+        self._schedule = list(schedule)
+        self._releases = releases
+
+    def bound_to(self, clock: Clock) -> bool:
+        return self._clock is clock
+
+    def next_release(self, symbol: str) -> "NextRelease | None":
+        from velocity.data import earnings
+        now = self._clock.now()
+        return earnings.next_release(symbol, self._releases(symbol, now), self._schedule, now, self._calendar)
+
+    def in_blackout(self, symbol: str) -> bool:
+        """ADR-019's interim rule for a new entry decided at the newest closed session."""
+        from velocity.data import earnings
+        session = self._clock.last_closed_session()
+        if session is None:
+            return False
+        return earnings.in_blackout(self.next_release(symbol), session, self._calendar)
+

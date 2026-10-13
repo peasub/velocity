@@ -32,7 +32,7 @@ from velocity.engine.clock import Event, Phase, SimClock
 from velocity.engine.costs import Schedule, cost
 from velocity.engine.fills import Fill, Kind, Side, SimOrder, TimeInForce, match, trail_after_close
 from velocity.engine.portfolio import Portfolio
-from velocity.engine.view import MarketView, ResearchView
+from velocity.engine.view import EventsView, MarketView, ResearchView
 from velocity.orchestrator.types import DecisionContext, Orchestrator, Proposal, WorkingOrder
 from velocity.risk.approval import Approval, RiskEngine, Vetoed, verify
 
@@ -160,6 +160,11 @@ class SimExecutor:
                     high_water = self._last_close(sid, session)
                     if high_water is None:
                         raise SeamError(f"no close for {sid} in the month before {session}: a trailing stop needs one")
+                    entry = next((g for g in approval.legs if g.leg == "entry"), None)
+                    if leg.leg == "protective" and entry is not None and entry.kind is Kind.LIMIT \
+                            and high_water - leg.trail >= entry.limit:  # S11-P10 review round 2, N4
+                        raise SeamError(f"a trailing stop starting at {high_water - leg.trail} would sell at once "
+                                        f"below its limit entry at {entry.limit}")
                 order = SimOrder(f"S{self._count + len(planned) + 1:06d}", sid, leg.side, leg.kind, leg.quantity,
                                  limit=leg.limit, stop=leg.stop, trail=leg.trail, high_water=high_water, tif=leg.tif)
                 planned.append((approval, index, order))
@@ -349,12 +354,14 @@ def _review_line(p: Proposal, verdict: Approval | Vetoed, risk: RiskEngine) -> d
 
 
 def run(events: Iterable[Event], clock: SimClock, view: MarketView, orchestrator: Orchestrator,
-        executor: Executor, risk: RiskEngine, research: ResearchView | None = None) -> list[dict[str, object]]:
+        executor: Executor, risk: RiskEngine, research: ResearchView | None = None,
+        earnings: EventsView | None = None) -> list[dict[str, object]]:
     """Drive one Orchestrator through the events, every proposal through risk, and only approvals to the executor.
     Returns the journal: one ``decision`` line per proposal (NO_TRADE included) and one ``risk_review`` line per
     proposal with legs, in the order they happened."""
     executor_view = getattr(executor, "view", None)  # an executor that reads through a view must share the clock
     if not view.bound_to(clock) or (research is not None and not research.bound_to(clock)) \
+            or (earnings is not None and not earnings.bound_to(clock)) \
             or (executor_view is not None and not executor_view.bound_to(clock)):
         raise SeamError("the views must read on the run's own clock, or the backtest would see the future")
     if getattr(risk, "stub", False) and getattr(executor, "mode", None) not in SIM_MODES:
@@ -367,7 +374,7 @@ def run(events: Iterable[Event], clock: SimClock, view: MarketView, orchestrator
             executor.on_open(event.session)
             continue
         ctx = DecisionContext(event.session, event.at, view, research, executor.holdings(), executor.cash(),
-                              executor.working_orders())
+                              executor.working_orders(), earnings)
         proposals = list(orchestrator.decide(ctx))  # every proposal fixed before any review (finding 3)
         approvals: list[Approval] = []
         for proposal in proposals:
