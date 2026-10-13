@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-13:** The backtest's handling of stop orders passed Juno's final check: stops behave like a real broker's. Next is the last safety step before the trading rules (S11-P11); the rules themselves (S11-P03, S11-P04) also wait for the edge studies, which need the IB Gateway login.
 - **2026-10-13:** Juno found three more problems in how the backtest handles stop orders; Kai fixed them, including one that could make a backtest look better than reality. Juno checks again now.
 - **2026-10-13:** The backtest simulator now handles stop orders like a real broker bracket: a stop exists only after its buy fills, sells never exceed what is held, and repeated exits can't pile up. Juno checks it next. The 20-year price download waits for the IB Gateway login on the iMac.
-- **2026-10-13:** Rowan fixed the safety holes Juno found in the Orchestrator's core: risk approvals can't be faked or reused, and only exactly what risk approved can execute. Juno checks the fixes next; then the trading-rules work can start.
 
 ## Waiting on you
 
@@ -18,8 +18,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 ## Project manager's report
 
-- **Done:** 4 of 21 sprints · 58 of 94 planned packages
-- **Activity** (finished steps in team.log): Nova 36 · Atlas 23 · Sage 4 · Quinn 7 · Rowan 17 · Kai 39 · Vera 17 · Juno 24 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 4 · Ellis 1 · Remy 1
+- **Done:** 4 of 21 sprints · 59 of 94 planned packages
+- **Activity** (finished steps in team.log): Nova 37 · Atlas 23 · Sage 4 · Quinn 7 · Rowan 17 · Kai 39 · Vera 17 · Juno 25 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 4 · Ellis 1 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (2):** S00-P12 (asked 2026-10-13), S08-P08 (asked 2026-10-13)
 
@@ -27,14 +27,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-13 · S11-P10: S11-P10 round 2 started with a fresh local Juno agent (claim held until it reports). |
+| 🧭 Nova | Scrum master | 2026-10-13 · S11-P10: S11-P10 DONE after three review rounds; S11-P11 (allowlist scan, EventsView, hygiene) is next on the path to S11-P03. |
 | 📅 Atlas | Project manager | 2026-10-13 · S11-P01: S11-P01 DONE (the seam's guarantees hold); round-2 must-fixes to S11-P10 and the rest to S11-P11; S11-P03 and S11-P04 now depend on S11-P10. |
 | 🔎 Sage | Researcher | 2026-10-13 · S11-P05: Earnings dates point in time: velocity/data/earnings.py (SEC 8-K 2.02 past releases, Alpha Vantage calendar saved raw with its fetch time, estimate from the past year), scripts/earnings_calendar.py weekly view (RTX and SPWR in blackout today), 7 tests; knob EARNINGS_BLACKOUT_SESSIONS = 10. |
 | 📊 Quinn | Quant | 2026-10-13 · S11-P05: Renumbered the earnings decision to ADR-019 everywhere (ADR-018 is order safety); VH-06 pre-registration Changes note, new SHA-256 9021df3e…. |
 | 📐 Rowan | Architect | 2026-10-13 · S11-P10: Proposal: a BUY has one entry and at most one protective stop, no larger; _check_verdict refuses an approval that protects more than it buys; ARCHITECTURE §4 Built list updated. |
 | 🔧 Kai | Senior developer | 2026-10-13 · S11-P10: N1: the re-arm restores the stop's role (test fails without it); N3: tests for R7's cap and G, the stale comment fixed; N2 to S11-P04, N4 to S11-P11, N5 and N6 written into PARITY.md's trail rules; tests/velocity 613. |
 | 🧪 Vera | Tester | 2026-10-13 · S11-P10: 13 tests for R1-R10 (stop-out then re-entry through run(), shrunk stop, three intrabar-stop rows, MOO before stops, partly filled BUY STOP, no-bar trail start, stop capped, GTC only, lone protective, unfilled bracket frees the stock, clone in a batch); tests 702 + resources 291; parity exact. |
-| ✅ Juno | Reviewer | 2026-10-13 · S11-P10: Round 2: PASS WITH FIXES. R1-R6 and R8 closed, R7, R9 and R10 partly; N1 (P2 regression: a re-armed stop loses its role, so a second bracket is accepted), N3 (tests for R7's cap and G), N2 and N4-N6 (P3, routed). Parity exact; tests 702 + 291; 10 of 12 fix-reverting mutants caught. |
+| ✅ Juno | Reviewer | 2026-10-13 · S11-P10: Round 3 (recheck): PASS. N1 closed (re-armed stop shows 'protective', second bracket refused, one stop at a time through run()); N3 closed (each new test fails on its mutant); R10 closed (11 of 12 reverts caught; the survivor is R2's redundant min); parity 98,927.57 / 98,888.084; tests/velocity 613, tests 705. |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |
@@ -85,7 +85,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 1/9 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
-| S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 2/11 done |
+| S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 3/11 done |
 | S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 0/8 done |
 | S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | NOT STARTED | epic |
 | S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | NOT STARTED | epic |

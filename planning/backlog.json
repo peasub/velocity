@@ -3939,7 +3939,7 @@
         {
           "id": "S11-P10",
           "title": "Simulator order handling from Juno's S11-P01 round 2: brackets, no stacked sells, one clock",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Kai (senior developer) + Rowan (architect)",
           "estimate": "1 session",
           "depends": [
@@ -4023,6 +4023,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Fixed: a re-armed stop keeps its label (Juno's one-line fix), with a test that fails without it. The missing tests are added. Juno's smaller notes are now tasks in S11-P04 and S11-P11, and in the backtest rules (docs/PARITY.md)."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Final recheck: passes. The re-armed stop keeps its label, a second stop is refused, and each new test catches the bug it was written for. Stop orders are now safe to use in backtests."
             }
           ]
         },
@@ -5552,6 +5559,11 @@
       "date": "2026-10-13",
       "by": "nova",
       "text": "Juno found three more problems in how the backtest handles stop orders; Kai fixed them, including one that could make a backtest look better than reality. Juno checks again now."
+    },
+    {
+      "date": "2026-10-13",
+      "by": "nova",
+      "text": "The backtest's handling of stop orders passed Juno's final check: stops behave like a real broker's. Next is the last safety step before the trading rules (S11-P11); the rules themselves (S11-P03, S11-P04) also wait for the edge studies, which need the IB Gateway login."
     }
   ],
   "inbox_replies": [
@@ -6843,6 +6855,18 @@
         "by": "kai",
         "item": "S11-P10",
         "did": "N1: the re-arm restores the stop's role (test fails without it); N3: tests for R7's cap and G, the stale comment fixed; N2 to S11-P04, N4 to S11-P11, N5 and N6 written into PARITY.md's trail rules; tests/velocity 613."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "juno",
+        "item": "S11-P10",
+        "did": "Round 3 (recheck): PASS. N1 closed (re-armed stop shows 'protective', second bracket refused, one stop at a time through run()); N3 closed (each new test fails on its mutant); R10 closed (11 of 12 reverts caught; the survivor is R2's redundant min); parity 98,927.57 / 98,888.084; tests/velocity 613, tests 705."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "nova",
+        "item": "S11-P10",
+        "did": "S11-P10 DONE after three review rounds; S11-P11 (allowlist scan, EventsView, hygiene) is next on the path to S11-P03."
       }
     ],
     "last_weekly": "2026-W42"
