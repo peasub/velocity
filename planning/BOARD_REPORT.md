@@ -1,8 +1,8 @@
 <!-- Written by .github/workflows/board-report.yml from the live board. Do not edit. -->
 # Trello board report (https://trello.com/b/tDdOy0Ng/velocity-bot)
 
-## Waiting on you (0; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
-- none
+## Waiting on you (1; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
+- S08-P08 · Broad research universe: every current US common stock, rules-based (asked 2026-10-13)
 
 ## Inbox ideas (2)
 - start setup up the dashabord like the one from the old bot. (https://trello.com/c/MHGIZYJj) [answered]
