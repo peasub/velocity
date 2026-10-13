@@ -3272,7 +3272,8 @@
           "estimate": "1 session",
           "where": "local",
           "depends": [
-            "S08-P08"
+            "S08-P08",
+            "S11-P05"
           ],
           "goal": "Decide ADR-019's interim earnings rule with evidence: does skipping entries before earnings cut the big overnight losses without costing return?",
           "tasks": [
@@ -3737,7 +3738,7 @@
         {
           "id": "S11-P05",
           "title": "Earnings and event policy",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Sage (researcher)",
           "estimate": "1 session",
           "goal": "No surprise holding through earnings unless a rule says so (OR-2): event dates from SEC 8-K 2.02 times and free calendars.",
@@ -3753,6 +3754,26 @@
             {
               "t": "catalyst-calendar skill output for the weekly view (research only)",
               "done": true
+            },
+            {
+              "t": "Juno S11-P05 round 1, F5 (P1) and F6 (P2), Quinn: one dated VH-06 Changes entry with a new hash, before any outcome: hits counted at actual earnings sessions; PASS set against the actual-date ceiling; a placebo control for arm C; the estimator pinned by commit and function hash; actual releases defined with F1's correction",
+              "done": false
+            },
+            {
+              "t": "F2 and F3 (P2), Sage then Kai: keep the blackout on while an expected date is overdue (with a cap), and a three-way result (clear, blocked, date unknown) through EventsView, recorded in the decision; tests",
+              "done": false
+            },
+            {
+              "t": "F1 (P2; an S05 follow-up): a release_time for reaction sessions that removes the 4-5 hour offset some filers' 8-K times carry (per-filer signature from past filings only; after-17:30 same-day filings flagged; Apple and Amazon checked against EDGAR's Accepted field); known_at stays as stored; a regression test",
+              "done": false
+            },
+            {
+              "t": "F4 (P2): fetch the earnings calendar every day (local cycles: the key is in this Mac's Keychain), refuse a calendar row older than a set age, and score Alpha Vantage's dates against actual releases by 2026-11-20",
+              "done": false
+            },
+            {
+              "t": "F7-F9 (P3): tests (a release at 09:30, a passed scheduled date, the overdue case, a stale calendar, a shifted 8-K time); docs (the 'earnings ahead' flag is S11-P03's, 'date unknown' is recorded, the estimator docstring); earnings_calendar.py opens fundamentals.duckdb read-only and stamps the fetch time after the response",
+              "done": false
             }
           ],
           "acceptance": [
@@ -3794,6 +3815,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Clerical fix before any result: the earnings rule's decision record is ADR-019 (ADR-018 was already the order-safety decision). VH-06's pre-registration records the change; its new SHA-256 is 9021df3ede03ebf4db79e3b170a235354c62b3425a80e5597ef35a4f8c6dccca (original c34256c7…, unchanged design)."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 1: fail, but small (docs/reviews/S11-P05_REVIEW_2026-10-13.md). The dates are never used before Velocity could know them. To fix: the earnings study's success measure can barely pass by design, so Quinn corrects it before any result exists. The date guess skips past a late release, so the blackout misses about 1 in 7 days it should block. Stocks with no known date need an explicit 'unknown'. The calendar must be fetched daily. About a third of companies' SEC times are stored 4-5 hours late."
             }
           ],
           "where": "local"
@@ -7008,6 +7036,18 @@
         "by": "vera",
         "item": "S11-P11",
         "did": "Planted J1-J3 bypasses and Juno's peek rule (reduced), the id, NoEarnings, per-mark stub and trail-equals-limit tests; 7 mutants of the new lines checked (all caught but an unreachable defensive branch, and the stub's redundant marks, then tested one by one); tests 766, resources 286."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "juno",
+        "item": "S11-P05",
+        "did": "Round 1 review: FAIL (1 P1, 5 P2, 3 P3). Point in time PROVEN sound. F5 (P1): VH-06's hit metric caps a perfect blackout at a 27-33% cut against a 50% PASS bar; F1: 8-K times 4-5 h late for 1,061 filers (10.7% of reaction sessions a session late); F2: the estimate jumps past a missed date (14.9% of blackout days missed); F3 no 'unknown'; F4 one calendar fetch only; F6 estimator not pinned. tests 739."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "atlas",
+        "item": "S11-P05",
+        "did": "Routed Juno's round 1: S11-P05 back to IN PROGRESS with F1-F9 as tasks (Quinn F5-F6 first, before any VH-06 outcome); S08-P09 now depends on S11-P05."
       }
     ],
     "last_weekly": "2026-W42"
