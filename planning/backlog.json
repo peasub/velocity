@@ -1490,7 +1490,7 @@
         {
           "id": "S04-P09",
           "title": "Order-safety fixes from Juno's S04-P04 review",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "Design the order path so that double fills, leftover sells and unknown orders are prevented (PROPOSED design; the fake tests the writer contract; OCA and fill behaviour are tested in paper, S17) before S13 writes order code (docs/reviews/S04-P04_REVIEW_2026-10-12.md).",
@@ -1534,6 +1534,14 @@
             {
               "t": "Juno S04-P09 review M3: amend compare-and-set (from_stop/from_quantity; Refused AMEND_STALE in the fake, with a test); an Unknown amend is re-sent only while it is the latest amend and held is unchanged; state the exception in §5.1 rule 2(b); fix the 'harmless' wording (writer.py, ADR-017 rule 6, test docstring)",
               "done": true
+            },
+            {
+              "t": "Juno S04-P09 round 2, N1 (P2): rule P's fallback must not loosen a stop that would have fired: sell the protected quantity as the stop firing (MOO before the open, or a marketable limit), clamp a stop inside the margin to the highest P-compliant price, keep the 8% fallback only with no usable old price; §5.2, §3.2, §5.4",
+              "done": false
+            },
+            {
+              "t": "Juno S04-P09 round 2, N2-N3 (P3): a §5.4 row for the stale-amend ABA case (the executor refuses it, not the writer); state the unknown-cause ratio trade-off and who picks (Remy, Quinn)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -1579,6 +1587,13 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Juno's 3 must-fixes applied: share counts Velocity's own trades cannot explain are never adopted or sold, and Velocity never buys a stock holding an orphan; every stop is checked against a fresh market price (adjusted after splits and dividends, escalated if no price); a stale stop-raise is refused (AMEND_STALE, tested with Juno's reproduction). Should-fixes 4-8 and most nits closed; 2 planning nits go to Atlas. Ready for Juno."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Second look: the three big fixes hold. One new problem in the stop-price rule: if a stock falls through its stop on a morning when Velocity must put that stop back, the rule would set a looser stop 8% lower instead of selling as planned. Rowan fixes the text before S13 builds it; three small notes go with it (docs/reviews/S04-P09_REVIEW_2026-10-12.md, round 2)."
             }
           ]
         },
@@ -4408,7 +4423,8 @@
         "ADR-016: split broker (IbkrReader / IbkrWriter; read-only builds no writer), place() results incl. Refused/Unknown, conId contract check, Flex execution history",
         "Acceptance (S04-P04 review F13): every row of ARCHITECTURE §5.4 and every reconciliation class of §5.3 is a test against the fake broker (velocity/broker/fake.py, extended to crash, drop the link, queue during 1100, partially fill and correct executions) before any paper order",
         "Invariant S code (ADR-018): runtime single-instance lock, allocator observes the ledger first, OCA group per position, TRIM after the stop is amended down; register broker.reconnect_settle_seconds in config/knobs.toml",
-        "ADR-014: LIVE and LIVE_READ_ONLY (and PAPER from S17) refuse a non-loopback broker.host, with a test; an import test keeps IBKR clients in velocity.broker and the read-only research scripts"
+        "ADR-014: LIVE and LIVE_READ_ONLY (and PAPER from S17) refuse a non-loopback broker.host, with a test; an import test keeps IBKR clients in velocity.broker and the read-only research scripts",
+        "Planning (Atlas, from Juno's S04-P09 review nit 12 and round 2 N4): when S13 is split, order the §5.3 class tests between S13 and S14, and make F13 a real acceptance criterion"
       ]
     },
     {
@@ -6899,6 +6915,18 @@
         "by": "nova",
         "item": "S11-P11",
         "did": "S11-P11 to REVIEW; a fresh Juno reviews it (effort max). Juno's S11-P05 review is still running."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "juno",
+        "item": "S04-P09",
+        "did": "Round 2 (recheck, local; the cloud built it): PASS WITH FIXES. M1-M3 closed (39 fake-broker tests; my round-1 repro is a test); new N1 (P2): rule P's 8% fallback loosens a stop that would have fired (gap-through after a split), against tighten-only and the simulator; N2 (P3) ABA stale amend PROVEN on the fake (under-protection; the executor rule covers it, no §5.4 row); N3 (P3) ratio trade-off; N4 (P3) nit 12 unrecorded. tests 739."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "atlas",
+        "item": "S04-P09",
+        "did": "Routed Juno's round 2: S04-P09 back to IN PROGRESS for Rowan (N1-N3 as tasks); N4 recorded on the S13 epic."
       }
     ],
     "last_weekly": "2026-W42"
