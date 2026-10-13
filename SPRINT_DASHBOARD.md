@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-13:** Two downloads run in the background: 20 years of prices (3,641 of 5,493 stocks) and the SEC earnings dates for every stock. Juno is reviewing the Orchestrator's core design; when it passes, the trading-rules work can start.
 - **2026-10-13:** New safety rule while we test it: no new trade in a stock within about two weeks of its earnings report (the dates come from a free calendar and past SEC filings). Today that blocks RTX and SPWR. A study will check the rule once the 20-year price download finishes.
 - **2026-10-12:** Remy, the new senior trader, reviewed how the backtest fills trades. It is cautious, but two risks matter for the $300 test: earnings-day price drops (in the smaller stocks, one in seven opens 10% or more lower) and IBKR's $1 minimum fee on small trades. Both are now in the plan. Every team member has now done real work.
-- **2026-10-12:** Finch checked the old bot's safety code for anything worth reusing. Nothing to copy, but three lessons are now in the plan for Velocity's loss limits: count losses after fees, stop new trades if a result is unknown, and use the stock market's day for the daily limit.
 
 ## Project manager's report
 

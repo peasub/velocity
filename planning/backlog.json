@@ -5240,6 +5240,11 @@
       "date": "2026-10-13",
       "by": "nova",
       "text": "New safety rule while we test it: no new trade in a stock within about two weeks of its earnings report (the dates come from a free calendar and past SEC filings). Today that blocks RTX and SPWR. A study will check the rule once the 20-year price download finishes."
+    },
+    {
+      "date": "2026-10-13",
+      "by": "nova",
+      "text": "Two downloads run in the background: 20 years of prices (3,641 of 5,493 stocks) and the SEC earnings dates for every stock. Juno is reviewing the Orchestrator's core design; when it passes, the trading-rules work can start."
     }
   ],
   "inbox_replies": [
