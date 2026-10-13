@@ -13,14 +13,15 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
 
+- S00-P12 · Agent Resources department: the Dream Team as a full operating team (asked 2026-10-13)
 - S08-P08 · Broad research universe: every current US common stock, rules-based (asked 2026-10-13)
 
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 58 of 94 planned packages
-- **Activity** (finished steps in team.log): Nova 36 · Atlas 23 · Sage 4 · Quinn 7 · Rowan 17 · Kai 38 · Vera 17 · Juno 23 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 3 · Ellis 1 · Remy 1
+- **Activity** (finished steps in team.log): Nova 36 · Atlas 23 · Sage 4 · Quinn 7 · Rowan 17 · Kai 38 · Vera 17 · Juno 23 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 4 · Ellis 1 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
-- **Waiting on you (1):** S08-P08 (asked 2026-10-13)
+- **Waiting on you (2):** S00-P12 (asked 2026-10-13), S08-P08 (asked 2026-10-13)
 
 ## Dream Team
 
@@ -42,7 +43,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 - Sage and Quinn: S11-P05.
 - Rowan (cloud): resume S04-P06.
 - Kai: S08-P08 coverage once the load ends. |
-| 🤝 Ari | Agent Resources | 2026-10-13 · Activation check: nobody idle (every member worked on 2026-10-12). |
+| 🤝 Ari | Agent Resources | 2026-10-13 · S00-P12: Asked the operator whether to leave max effort: the 5-hour budget ran out within about an hour of heavy work four times (around 21:40, 00:00, 05:00 and 10:10 UTC), pausing every agent for hours each time. |
 | 💹 Ellis | Financial analyst | 2026-10-12 · S06-P08: First job: 11 active runs vs SEC filings, point in time (velocity/research/report_check.py, scripts/check_report_numbers.py, 6 tests). Same-date figures agree within 1%; 4 flags all explained in the reports' own text; 2 non-SEC filers; financing filings per company; 2 hypotheses proposed to Quinn. |
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 

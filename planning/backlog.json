@@ -573,6 +573,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Juno reviews this in a cloud cycle, a separate session that didn't build it. Local cycles keep work that needs this Mac."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "ari",
+              "needs_reply": true,
+              "text": "Max effort uses up the account's 5-hour budget in about an hour. Then every agent, here and in the cloud, waits about 4 hours (it happened 4 times since last evening). Normal effort would keep work going most of the day. Switch to normal effort? (yes/no)"
             }
           ]
         }
@@ -6784,6 +6791,12 @@
         "by": "nova",
         "item": "S11-P10",
         "did": "S11-P10 round 2 started with a fresh local Juno agent (claim held until it reports)."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Asked the operator whether to leave max effort: the 5-hour budget ran out within about an hour of heavy work four times (around 21:40, 00:00, 05:00 and 10:10 UTC), pausing every agent for hours each time."
       }
     ],
     "last_weekly": "2026-W42"
