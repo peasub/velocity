@@ -1,7 +1,8 @@
 """Earnings release dates, point in time (S11-P05; OR-2; ADR-019).
 
 Two sources, each counted only from the moment Velocity could have known it:
-- **past releases:** SEC 8-K item 2.02 acceptance times (``FundamentalsStore.events``, S05-P07);
+- **past releases:** SEC 8-K item 2.02 acceptance times (``FundamentalsStore.release_times``: the true times, public
+  from the stored ones; S05-P07, S11-P05 F1);
 - **scheduled releases:** Alpha Vantage's free earnings calendar, saved raw with the time it was fetched
   (``scripts/earnings_calendar.py``; D5, D6). A date first fetched after a decision never reaches that decision.
 
@@ -31,7 +32,8 @@ EARNINGS_OVERDUE_CAP_SESSIONS = 20  # PROPOSED knob: an overdue release keeps th
 CALENDAR_MAX_AGE_DAYS = 3  # PROPOSED knob: an older calendar no longer beats the estimate alone (S11-P05 F4)
 YEAR = dt.timedelta(days=364)  # 52 weeks: the same weekday a year later
 QUARTER = dt.timedelta(days=91)
-SAME_QUARTER = dt.timedelta(days=45)  # a release within this of another one reports the same quarter
+SAME_QUARTER = dt.timedelta(days=45)  # a year-ago release pairs with a release this year at most this far from it
+EARLY = dt.timedelta(days=7)  # a release this much before a scheduled date is that scheduled release, come early
 
 
 class Sessions(Protocol):
@@ -149,14 +151,23 @@ def estimated_next(releases: Iterable[dt.datetime], as_of: dt.datetime) -> dt.da
 
 def expected_after_last(releases: Iterable[dt.datetime], as_of: dt.datetime) -> dt.date | None:
     """The first release expected after the latest one public at ``as_of``, whether or not its day has passed: the
-    earliest of each past release a year later and the latest plus a quarter. A year-ago release that lands within
-    ``SAME_QUARTER`` of the latest one is that same quarter, already reported, so it is skipped."""
+    earliest of each past release a year later and the latest plus a quarter.
+
+    Each release pairs with at most one year-ago release, the nearest within ``SAME_QUARTER``: that one has been
+    reported. A year-ago release left unpaired is still expected, so a company that files twice a quarter (a
+    preliminary 8-K, then full results weeks later, as VG, PACB, DFLI and ABUS do) keeps its second release expected
+    (Juno's S11-P05 review, round 2, G1)."""
     as_of = as_utc(as_of, "as_of")
     past = sorted(r.date() for r in releases if as_utc(r, "release") <= as_of)
     if not past:
         return None
     last = past[-1]
-    return min([d + YEAR for d in past if d + YEAR > last + SAME_QUARTER] + [last + QUARTER])
+    unpaired = sorted(d + YEAR for d in past)
+    for r in past:
+        near = [c for c in unpaired if abs(c - r) <= SAME_QUARTER]
+        if near:
+            unpaired.remove(min(near, key=lambda c: (abs(c - r), c)))
+    return min([c for c in unpaired if c > last] + [last + QUARTER])
 
 
 def _overdue(reaction: dt.date, as_of: dt.datetime, calendar: Sessions, cap: int) -> bool:
@@ -204,7 +215,7 @@ def next_release(symbol: str, releases: Iterable[dt.datetime], calendar_rows: It
     passed = [r for r in _latest_fetch(calendar_rows, symbol, as_of) if r.report_date < as_of.date()]
     if passed:  # the calendar's date has passed: overdue unless a release has come since (a postponement, F4)
         last = max(passed, key=lambda r: r.report_date)
-        came = any(d > last.report_date - SAME_QUARTER for d in public)
+        came = any(d >= last.report_date - EARLY for d in public)  # a preliminary weeks before is not it (G1)
         reaction = scheduled_reaction(last, calendar)
         if not came and _overdue(reaction, as_of, calendar, overdue_cap):
             return NextRelease(last.report_date, "OVERDUE", reaction)

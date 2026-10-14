@@ -178,3 +178,24 @@ def test_a_calendar_fetch_is_due_once_the_newest_is_20_hours_old(tmp_path) -> No
     (tmp_path / "av_calendar_20261013T000017Z.csv").write_text("symbol,\n", encoding="utf-8")
     assert not script.fetch_due(tmp_path, at(2026, 10, 13, 20))
     assert script.fetch_due(tmp_path, at(2026, 10, 13, 20, 1))
+
+
+def test_a_second_release_in_the_quarter_stays_expected() -> None:
+    """Juno's round 2, G1: a company that files a preliminary 8-K and full results three weeks later (VG, PACB, DFLI,
+    ABUS). After this year's preliminary, the full results are still expected, not skipped."""
+    two_a_quarter = [at(2025, 7, 15, 21), at(2025, 8, 5, 21), at(2025, 10, 15, 21), at(2025, 11, 5, 21),
+                     at(2026, 1, 14, 21), at(2026, 2, 4, 21), at(2026, 4, 15, 21), at(2026, 5, 6, 21),
+                     at(2026, 7, 14, 21), at(2026, 8, 4, 21), at(2026, 10, 14, 21)]
+    full = er.next_release("VG", two_a_quarter, [], at(2026, 10, 23, 21), CAL)
+    assert (full.day, full.source) == (D(2026, 11, 4), "ESTIMATED")  # 2025-11-05 + 52 weeks
+    assert er.blackout(full, D(2026, 10, 23), CAL).state == "BLOCKED"
+    prelim_only = [at(2026, 9, 14, 21)]  # a preliminary three weeks before the calendar's date is not that release
+    late = er.next_release("ARRY", prelim_only, rows(), at(2026, 11, 6, 21), CAL)
+    assert (late.day, late.source) == (D(2026, 11, 4), "OVERDUE")
+
+
+def test_the_overdue_cap_is_twenty_sessions_exactly() -> None:
+    """Round 2, G4: still OVERDUE 20 sessions after the expected reaction, the next guess at 21."""
+    after = CAL.sessions(D(2026, 2, 3), D(2026, 3, 31))
+    assert er.next_release("X", YEARLY, [], at(after[20].year, after[20].month, after[20].day, 21), CAL).source == "OVERDUE"
+    assert er.next_release("X", YEARLY, [], at(after[21].year, after[21].month, after[21].day, 21), CAL).source == "ESTIMATED"

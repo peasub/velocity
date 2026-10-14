@@ -12,7 +12,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 60 of 94 planned packages
-- **Activity** (finished steps in team.log): Nova 40 · Atlas 27 · Sage 5 · Quinn 9 · Rowan 21 · Kai 40 · Vera 22 · Juno 31 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 40 · Atlas 27 · Sage 6 · Quinn 10 · Rowan 21 · Kai 40 · Vera 23 · Juno 31 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -22,11 +22,11 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 |---|---|---|
 | 🧭 Nova | Scrum master | 2026-10-14 · S00-P11: Blocker meeting: S00-P01 and S00-P05 still need a Claude session on the iMac (not on the critical path). Stale claims: S00-P12 (answered by the operator), S04-P06 (cloud; resumes from wip/S04-P06) and S08-P09 (waits on S11-P05 and the prices) released; S08-P08's load is running, so Kai's claim stays. Over the WIP limit: Quinn (S08 studies waiting on data), Rowan and Kai (packages waiting on review): the queue is Juno's, so reviews keep first place. |
 | 📅 Atlas | Project manager | 2026-10-14 · Board check: board and backlog match (137 cards). Assigned: Ellis and Kai on S11-P05 F1; Juno on S11-P11 round 3; Kai on S08-P08 coverage after the load; the cloud on S04-P09 (Rowan) and the review queue. |
-| 🔎 Sage | Researcher | 2026-10-13 · S11-P05: F2-F4: OVERDUE for up to 20 sessions (expected or scheduled date passed, no 8-K), SAME_QUARTER guard, stale calendar (3 days) loses to an earlier estimate; F3: Blackout BLOCKED/CLEAR/UNKNOWN, UNKNOWN fails closed; two PROPOSED knobs registered; ADR-019 rewritten to match. |
-| 📊 Quinn | Quant | 2026-10-14 · S11-P05: VH-06 Changes (F1): actual reaction sessions from release_times, pinned by true_acceptance and release_times hashes and the accept_check.csv SHA-256; the pin test now covers 8 functions; ADR-019 points at the new hash. No outcome existed. |
+| 🔎 Sage | Researcher | 2026-10-14 · S11-P05: G1: one-to-one pairing of year-ago releases (SAME_QUARTER as the pairing window) and EARLY (7 days) for a passed scheduled date; VG-style test fails on the old rule; claims corrected (ADR-019, knobs.toml); G2 CatalogException only; G4 docstrings and the 20/21-session cap tests. |
+| 📊 Quinn | Quant | 2026-10-14 · S11-P05: VH-06 Changes (G1, G3) before any outcome: re-pinned expected_after_last, next_release, release_times; stated corrected times, unknown dates in arm B (descriptive drop), the entry gap; previous hashes added; prereg 1b172fdf…; ADR-019 updated. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
 | 🔧 Kai | Senior developer | 2026-10-13 · S11-P05: F9: FundamentalsStore(read_only=True) for the weekly view; fetch time stamped after the response; --fetch-if-due for every local cycle; the system certificate store (Python had none); today's calendar fetched (2026-10-13T20:00:17Z) and EARNINGS_WEEK_2026-10-13 regenerated. |
-| 🧪 Vera | Tester | 2026-10-14 · S11-P05: Tests: the Apple case (summer and winter), an unchecked filer kept as stored, publicity from the stored time, an on-time filer unchanged, filer classing only when checks agree; tests 790, resources 286. |
+| 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
 | ✅ Juno | Reviewer | 2026-10-14 · S11-P05: Round 2: PASS WITH FIXES. F1 closed (all 2,936 shifted checks exact; 17:30 violations 42,047 -> 347), F3-F7, F9 closed; F2 partly (G1); new G1 (P2) the same-quarter guard hides a quarter's second 8-K (621 of 621 days missed before such releases), G2-G4 (P3). Tests 790; 5 of 6 mutants caught (cap off-by-one only by the pin test). |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |

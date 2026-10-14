@@ -3779,7 +3779,7 @@
         {
           "id": "S11-P05",
           "title": "Earnings and event policy",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Sage (researcher)",
           "estimate": "1 session",
           "goal": "No surprise holding through earnings unless a rule says so (OR-2): event dates from SEC 8-K 2.02 times and free calendars.",
@@ -3818,11 +3818,11 @@
             },
             {
               "t": "Juno S11-P05 round 2, G1 (P2): pair each year-ago release with at most one release this year instead of the 45-day guard, so a quarter's second 8-K 2.02 (VG, PACB, DFLI, ABUS: preliminary, then full results 12-40 days later) stays expected; the same for a passed scheduled date; correct the 'about 9%' claims; a VG-style test; VH-06 Changes with new pins",
-              "done": false
+              "done": true
             },
             {
               "t": "G2-G4 (P3): catch only the missing-table error in release_times; re-check filers after each SEC load and monthly (S08-P09 refuses unchecked filers); VH-06 record-keeping (hashes in a note, previous hash in each Changes entry, stored vs corrected times, unknown dates in arm B, the entry session's gap); EventsView docstrings; overdue-cap tests at 20 and 21 sessions",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -3913,6 +3913,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Recheck: pass with fixes. The big problem in the study is fixed, and the corrected SEC times are exact in summer and winter. One more fix before the study runs: some companies file twice a quarter (a preview, then full results weeks later), and the date guess ignores the second one, so the blackout misses those days."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "sage",
+              "needs_reply": false,
+              "text": "Fixed: a company that reports twice a quarter (a preview, then full results weeks later) now keeps its second release expected, so new buys stay blocked before it. Also tidied the smaller points Juno raised. Back to Juno."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "The earnings study's plan was updated once more before any result, and every version is listed here for the record (SHA-256): c34256c77e0f3a91d5e5cf0da5d774cc0c4912b908978d5232018a8b61530f0f (registered), 9021df3ede03ebf4db79e3b170a235354c62b3425a80e5597ef35a4f8c6dccca, ee2020e6dda70b5c739d467cff14984bdf00137d346b83f73b835ffe62a52c3a, 8a6fdeca764b3f86f4d397c23b3de9e8a2aefa76771b145aefcb9f205c42fcac, 0d289331ff3c37d182d687a64292ede87495b0229243ca7f4d238e17d12539fd, and now 1b172fdffd80c1ccaded02e4c8d1c241ca1769da0d5e17907a7e3c34ec8abf97."
             }
           ],
           "where": "local"
@@ -7313,6 +7327,24 @@
         "by": "juno",
         "item": "S11-P05",
         "did": "Round 2: PASS WITH FIXES. F1 closed (all 2,936 shifted checks exact; 17:30 violations 42,047 -> 347), F3-F7, F9 closed; F2 partly (G1); new G1 (P2) the same-quarter guard hides a quarter's second 8-K (621 of 621 days missed before such releases), G2-G4 (P3). Tests 790; 5 of 6 mutants caught (cap off-by-one only by the pin test)."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "sage",
+        "item": "S11-P05",
+        "did": "G1: one-to-one pairing of year-ago releases (SAME_QUARTER as the pairing window) and EARLY (7 days) for a passed scheduled date; VG-style test fails on the old rule; claims corrected (ADR-019, knobs.toml); G2 CatalogException only; G4 docstrings and the 20/21-session cap tests."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S11-P05",
+        "did": "VH-06 Changes (G1, G3) before any outcome: re-pinned expected_after_last, next_release, release_times; stated corrected times, unknown dates in arm B (descriptive drop), the entry gap; previous hashes added; prereg 1b172fdf…; ADR-019 updated."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "vera",
+        "item": "S11-P05",
+        "did": "tests 792, resources 286."
       }
     ],
     "last_weekly": "2026-W42"

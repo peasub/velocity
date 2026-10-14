@@ -11,10 +11,11 @@
     - `reaction_session`: `bd3f3fc80f7db68b67d2361c33553e7687474d3a10ebeb73c2ca227a6d7b6cc3`;
     - `scheduled_reaction`: `103dc5595a9b25b3caf86e8691391eaa66efe4a6fbcb1629f4020aebabb6b98d`;
     - `estimated_next`: `ae57395157788984ba159643b4047724aa9f105fafa9bd7a765cc4eb204adeec`;
-    - `expected_after_last`: `b1e1992aaab34b40bd6f602d89b74c295fdf9420c8483faccb04efd2a8d17eb4`;
+    - `expected_after_last`: `8e4c9f788a0d0625d1db4429d5fd6e30b843429259b592532f59d51cfffd919c`;
     - `_overdue`: `db15da266027cf98e98f911b5449d08da1a496f1757d6462fb84622b4be79ef2`;
-    - `next_release`: `ec1882740e23317309664616aef7e554bf3d619679ae30fda7c695e282eb39c5`;
-    - with `YEAR` 364 days, `QUARTER` 91 days, `SAME_QUARTER` 45 days and an overdue cap of 20 sessions.
+    - `next_release`: `db9ec743df78dc186fc6260afde6fb0688efee6fc70478dc2f98d7b6ce049020`;
+    - with `YEAR` 364 days, `QUARTER` 91 days, `SAME_QUARTER` 45 days (the pairing window), `EARLY` 7 days and an overdue cap of 20 sessions.
+  - The estimate reads the corrected release times (`FundamentalsStore.release_times`, below); a release counts as public only from its stored time.
   - The study runs only with these hashes; any later change is a dated entry under Changes before any outcome.
   - The live rule also uses scheduled dates, so this is the conservative case.
   - A signal whose company has no release history counts as "date unknown". It is kept in every arm, and the unknown share is reported.
@@ -22,9 +23,9 @@
   - a held session's gap is its open over the previous close, minus 1;
   - a release's **actual reaction session** is `reaction_session` of its corrected release time: `FundamentalsStore.release_times`, which undoes the New York offset EDGAR's JSON carries for 1,488 of 3,866 filers (S11-P05, Juno's review F1). The correction is pinned:
     - `true_acceptance`: `b55306bf3966c734effd2f8d5dc75f64e2598aa55d8edca4af1f2f8e87a93f9e`;
-    - `release_times`: `3f8f7c0361c1b69fcaba5cf89227255cc890391b9c095f44485cd268e3a305c0`;
+    - `release_times`: `62e098b5c6239653c39ffe7680b8beb55c9260c2354d3395f1cab977cc62f57e`;
     - the filer classes from `~/velocity-data/sec/accept_check.csv`, SHA-256 `aed4109d534efd869988148cd613d38c11c1f997034805f47c783c6c0a50c6fd` (each filer's newest and oldest release checked against its filing page; every filer's two checks agreed);
-  - a trade is **earnings-hit** when the gap at an actual reaction session inside its hold is 10% or more down. Gaps at other sessions are not counted in the primary metric (they are reported, below).
+  - a trade is **earnings-hit** when the gap at an actual reaction session inside its hold is 10% or more down. Gaps at other sessions are not counted in the primary metric (they are reported, below). The entry session's own opening gap is not counted: the trade buys at that open.
 - **Arms** (one portfolio each, built from the same signals: equal weight, IBKR Fixed costs and 10 bps slippage a side on USD 10,000):
   - **A (control):** all signals.
   - **B (blackout):** drop a signal when its expected release reacts on or before the 20th session of its hold. This is ADR-019 with the window set to the hold.
@@ -32,6 +33,7 @@
   - **B\* (ceiling, not tradable):** drop a signal when an *actual* release reacts inside its hold. It shows the most any blackout could remove, and B is read against it.
   - **C′ (placebo for C):** among trades with no actual or expected release in the hold, exit at the open of session k, drawn with a fixed seed (20261013) from C's distribution of exit sessions. It separates "avoid earnings" from "hold fewer sessions".
   - B\* and C′ are controls, not variants of the rule: they spend no trial.
+  - Arm B keeps "date unknown" signals, as registered. ADR-019 now blocks them in live trading, so arm B is also reported with them dropped: descriptive only, no verdict and no trial.
 - **Primary metrics** (out of sample, B against A and C against A):
   1. the earnings-hit rate (share of trades earnings-hit), relative reduction, with B\*'s reduction shown beside it as the ceiling;
   2. the mean net return per trade, difference in basis points, with its 95% week-clustered interval; for C, also net of C′'s difference.
@@ -60,5 +62,9 @@
   - **Unchanged:** the entries, arms A to C, the 50% and 25% bars and the cost bars, the secondaries and the trial budget (3).
   - **No outcome existed:** S08-P09 has not started (the broad universe's prices are still loading), and Juno ran nothing on price data for the review.
   - Previous SHA-256 `9021df3ede03ebf4db79e3b170a235354c62b3425a80e5597ef35a4f8c6dccca`.
-- **2026-10-13, before any outcome was computed (estimator; Juno's S11-P05 review, F2 and F6; by 📊 Quinn):** the expected release is now `next_release` with no calendar rows, which keeps a late release OVERDUE for up to 20 sessions instead of jumping past it. The pin moves from `estimated_next` alone (commit `b0bf70c`) to the six function hashes above. Nothing else changed, and no outcome existed.
-- **2026-10-14, before any outcome was computed (actual release times; Juno's S11-P05 review, F1 and F6; by 📊 Quinn with 💹 Ellis):** the actual reaction session now uses the corrected release times, pinned above, instead of the interim "that day's session" rule. Nothing else changed, and no outcome existed (the broad universe's prices are still loading).
+- **2026-10-13, before any outcome was computed (estimator; Juno's S11-P05 review, F2 and F6; by 📊 Quinn):** the expected release is now `next_release` with no calendar rows, which keeps a late release OVERDUE for up to 20 sessions instead of jumping past it. The pin moves from `estimated_next` alone (commit `b0bf70c`) to the six function hashes above. Nothing else changed, and no outcome existed. Previous SHA-256 `ee2020e6dda70b5c739d467cff14984bdf00137d346b83f73b835ffe62a52c3a`.
+- **2026-10-14, before any outcome was computed (actual release times; Juno's S11-P05 review, F1 and F6; by 📊 Quinn with 💹 Ellis):** the actual reaction session now uses the corrected release times, pinned above, instead of the interim "that day's session" rule. Nothing else changed, and no outcome existed (the broad universe's prices are still loading). Previous SHA-256 `8a6fdeca764b3f86f4d397c23b3de9e8a2aefa76771b145aefcb9f205c42fcac`.
+- **2026-10-14, before any outcome was computed (estimator and record-keeping; Juno's S11-P05 review round 2, G1 and G3; by 📊 Quinn with 🔎 Sage):**
+  - the estimator pairs each release with at most one year-ago release, so a quarter's second 8-K stays expected (G1); `expected_after_last` and `next_release` are re-pinned above; `release_times` is re-pinned too, because it now catches only the missing-table error (G2; same times);
+  - stated: the estimate reads corrected times; arm B also reported with unknown dates dropped (descriptive); the entry session's opening gap is not counted; the two entries above now name their previous hash;
+  - nothing else changed, and no outcome existed. Previous SHA-256 `0d289331ff3c37d182d687a64292ede87495b0229243ca7f4d238e17d12539fd`.

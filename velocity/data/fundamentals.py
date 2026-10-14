@@ -87,10 +87,12 @@ class FundamentalsStore:
         ``events``. For a filer whose EDGAR JSON is shifted, the stored time is the true time plus the New York
         offset (4 hours in summer, 5 in winter), so the true UTC time is the stored time's New York wall clock.
         A filer not checked yet keeps its stored time."""
+        import duckdb
+
         from velocity.data.sources.sec import true_acceptance
         try:
             shifted = self._db.execute("SELECT shifted FROM sec_time_shift WHERE cik = ?", [cik]).fetchone()
-        except Exception:  # an older store opened read-only has no such table yet: nothing checked
+        except duckdb.CatalogException:  # an older store opened read-only has no such table yet: nothing checked
             shifted = None
         return [true_acceptance(t, bool(shifted and shifted[0])) for t in self.events(cik, kind, as_of)]
 

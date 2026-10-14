@@ -95,7 +95,8 @@ class EventsView:
 
     Both reads take the seam's security id (``NYSE:LHX``) and raise on anything else (Juno's S11-P11 review, J7).
     ``releases(security_id, as_of)`` gives the past release times public at ``as_of`` (the wiring maps the security to
-    its SEC company and reads ``FundamentalsStore.events``); ``schedule`` is the saved calendar rows
+    its SEC company and reads ``FundamentalsStore.release_times``, raising for a security it cannot map);
+    ``schedule`` is the saved calendar rows
     (``earnings.parse_calendar``), matched by ticker."""
 
     def __init__(self, clock: Clock, calendar: "Sessions", schedule: "list[Scheduled]",
