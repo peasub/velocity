@@ -3410,7 +3410,7 @@
         {
           "id": "S08-P02",
           "title": "Study VH-01: trend permission",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "Does only buying stocks in an uptrend help? Pre-registered.",
@@ -3534,13 +3534,20 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Real test, 2019 onward: buying only stocks in an uptrend did 0.13% better per trade than buying every signal, but that is within chance (-0.14% to +0.39%). Verdict INCONCLUSIVE: no proven edge. Only 6 of 34 SI2601 picks were in an uptrend that week. Report: docs/studies/VH01_RESULT_VERDICT_2026-10-14.md. Juno checks the results next."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Correction (Juno's results review, F1 and F4): +0.13% is a mean of weekly differences, not per trade; per trade, uptrend signals averaged 0.48% and all signals 0.62%. INCONCLUSIVE means no proven edge, not 'no edge'. Of all 63 SI2601 picks, 20 (32%) were in an uptrend; 27 came after the last finished week. Juno: PASS WITH FIXES; the fixes are this note and docs/studies/VH_VERDICT_READING_2026-10-14.md. DONE."
             }
           ]
         },
         {
           "id": "S08-P03",
           "title": "Study VH-02: exit shape",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "ATR trailing stop + time limit vs fixed targets vs holding. Let winners run.",
@@ -3555,7 +3562,7 @@
             },
             {
               "t": "Report",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -3593,13 +3600,20 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Real test, 2019 onward: the trailing-stop exit did about the same as simply holding 20 days (+0.04% per trade, -0.39% to +0.59%), with a smaller worst 5% of trades (-16.2% vs -19.2%). Verdict INCONCLUSIVE: no proven edge. Report: docs/studies/VH02_RESULT_VERDICT_2026-10-14.md. Juno checks the results next."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Correction (Juno, F1 and F3): the +0.04% is per signal week. It comes from the 2020 crash: without its 19 weeks the trailing stop trailed simple holding (-0.20%, -0.54% to +0.15%). It cut the worst 5% of trades (-16.2% vs -19.2%), so it is a risk control, not an edge. DONE."
             }
           ]
         },
         {
           "id": "S08-P04",
           "title": "Study VH-03: 'right level' entry vs buying at the next open",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "Does waiting for a pullback level add value, counting the trades it never fills?",
@@ -3614,7 +3628,7 @@
             },
             {
               "t": "Report",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -3652,13 +3666,20 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Real test, 2019 onward: waiting for a lower buy price did worse than buying at the next open (-0.44% per trade); the stocks that never came down rose 3.5% on average. Verdict FAIL: buy at the next open, not at a lower level. Report: docs/studies/VH03_RESULT_VERDICT_2026-10-14.md. Juno checks the results next."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Correction (Juno, F1): the -0.44% is per signal week and its interval includes 0 (-0.97% to +0.07%). So it FAILs by its rule (the metric is at or below 0), but 'costs money' is not proven. Without the 2020 crash weeks: -0.21%. DONE."
             }
           ]
         },
         {
           "id": "S08-P05",
           "title": "Study VH-04: market-condition risk filter",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "Does a market filter cut drawdowns without hurting return?",
@@ -3673,7 +3694,7 @@
             },
             {
               "t": "Report",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -3711,6 +3732,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Real test, 2019 onward: pausing new buys while SPY is below its 200-day average made things worse (worst drop -52.8% vs -40.0%, yearly return -1.0% vs +5.5%); the VIX version failed too. Verdict FAIL: this market filter is dropped. Report: docs/studies/VH04_RESULT_VERDICT_2026-10-14.md. Juno checks the results next."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Correction (Juno, F1 and F2): the -1.0% vs +5.5% is one simulated portfolio. Over 10 shuffles the yearly return moves about 8 points, but the filter failed every time (the drawdown never fell by 10%), and the VIX version too. DONE."
             }
           ]
         },
@@ -4383,6 +4411,15 @@
             "S11-P10",
             "S11-P11",
             "S11-P05"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Input from VH-01 to VH-04 (PROPOSED, docs/studies/VH_VERDICT_READING_2026-10-14.md): buy at the next open, not at a pullback limit; no uptrend rule as an edge; the 3xATR trailing stop only as a risk control; no SPY or VIX pause (drawdown stays with the risk engine). None has a proven edge, and Gate D is not met."
+            }
           ]
         },
         {
@@ -6600,6 +6637,11 @@
       "date": "2026-10-14",
       "by": "nova",
       "text": "The real test of the first four trading rules ran once on 2019-2026 data. None beat the simple 'buy at the next open, hold 20 days' baseline: two are unclear (trend filter, trailing exit) and two failed (waiting for a lower price, pausing when the market is weak). That is useful: we keep the simple entry and drop the market pause. Juno checks the results next. GitHub billing: no money involved; the free minutes ran out and are now used more sparingly."
+    },
+    {
+      "date": "2026-10-14",
+      "by": "nova",
+      "text": "Correction to my last note, after Juno's check: the four results are right, but I put them too strongly. Two rules show no proven edge (that is not the same as no edge), and the two that failed did so by their own pass/fail rules, not by a clear loss. Most of each average comes from the 2020 crash weeks. The simple 'buy at the next open' baseline itself did worse than SPY. So nothing has a proven edge yet; the next rules are written to be safe, not to promise profit."
     }
   ],
   "inbox_replies": [
@@ -8469,6 +8511,18 @@
         "by": "juno",
         "item": "S08-P02",
         "did": "Claimed S08-P02 (local) to review the VH-01..04 verdict results (worktree ../velocity-vhr, branch wip/S08-P02r); S08-P09's review runs in ../velocity-p09."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S08-P02",
+        "did": "VH-01..04 verdict results review: PASS WITH FIXES (verdicts stand; headlines reproduced; F1 notes overstated, F2 VH-04 one seed (FAIL on 10/10), F3 2020 weeks drive the means; F4-F7 P3). docs/reviews/VH_VERDICT_RESULTS_REVIEW_2026-10-14.md."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S08-P02",
+        "did": "Fixes: dated correction notes on S08-P02..P05, docs/studies/VH_VERDICT_READING_2026-10-14.md (reading, S11-P03 proposals, next-study items); S08-P02..P05 DONE."
       }
     ],
     "last_weekly": "2026-W42"
