@@ -592,6 +592,13 @@
               "by": "ari",
               "needs_reply": false,
               "text": "Done: every agent now runs at the 'extra high' effort level (xhigh, one step below max). If you meant to keep max, say 'max'."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2 review: PASS. All 3 must-fix and 8 should-fix items are closed, checked with my own scripts (mutations on scratch copies, the idle check on the real backlog at 5 future dates, the dashboard parsed). 5 small follow-ups (P3), none blocking: docs/reviews/S00-P12_REVIEW_2026-10-13.md, Round 2."
             }
           ]
         }
@@ -7289,6 +7296,12 @@
         "by": "rowan",
         "item": "S11-P11",
         "did": "L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S00-P12",
+        "did": "Round 2: PASS; must-fix 1-3 and should-fix 1-8 closed; N1-N5 (P3) recorded; 17 role-file mutations (2 round-1 sentences caught, 5 rewordings missed: N2); idle at 5 future clocks 0 bad offers; tests 822, dashboard 16, resources 291."
       }
     ],
     "last_weekly": "2026-W42"
