@@ -4,6 +4,8 @@ The hourly cloud routine `trig_01C2P462T36xHb5abH2JHpmn` runs the prompt below. 
 
 Note: the prompt still says "max" effort. The operator's later answer on S00-P12 (2026-10-13: "keep it at extra high") wins, so cycles pass `effort: "xhigh"` (AGENTS.md, `docs/TEAM.md`). Updating the stored routine needs a local session with access to it.
 
+Note: step 6 below is ahead of the stored routine. It says a review is claimed with `--agent juno` (S00-P13; Juno's S00-P12 round 2, N1); the stored routine still says `--agent <owner's member id>`, which for a review is the builder. The next local session with access to the routine copies step 6 into it. Until then, `team_queue.py claim` refuses a builder's claim on their own REVIEW package (exit 1, with a message naming `--agent juno`), so the wrong claim is never written. The stored step 6 names only exit 3, so a cycle may stop at that exit 1 instead of claiming again; Nova's role file (step 3) already says a review claim is signed by Juno.
+
 Note: step 1's `python3 -m venv .venv` gives Python 3.11 in the cloud, which cannot install `requirements/data.txt` (numpy 2.5.4 needs 3.12), so `tests/velocity` cannot run. Cycles build `.venv` with `python3.12` instead (SESSION_HANDOFF.md, cloud venv note).
 
 ---
@@ -36,7 +38,7 @@ EFFORT: the operator asked on 2026-10-12: "use max effort for now tell the agent
 6. Pick and claim:
    - `python3 scripts/team_queue.py next --where cloud`;
    - if `git ls-remote origin wip/<id>` shows a branch, a cycle that hit the usage limit left work there: fetch it and continue from it;
-   - `python3 scripts/team_queue.py claim <id> --by cloud --agent <owner's member id> --push` (exit 3: someone took it, pick again);
+   - `python3 scripts/team_queue.py claim <id> --by cloud --agent <member id> --push`: for a "build" job the owner's member id; for a "review" job `--agent juno`, never the builder (claim refuses a builder's own review). Exit 3: someone took it, pick again;
    - if nothing is ready, let Atlas plan more work; if none can be planned, stop.
 7. Run the work with the team via the Agent tool (effort: "max"), at most 2 agents at once. Tell each member its name and its `by` id. Review jobs go to Juno. Members use their skills listed in docs/TEAM.md (project skills in .claude/skills/). After each finished step, commit to branch wip/<id> and push it: that saves the work and keeps the claim alive. Follow docs/VELOCITY_REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/DATA_CONTRACTS.md and docs/DECISIONS.md.
 8. Definition of Done (docs/TEAM.md). Then close:

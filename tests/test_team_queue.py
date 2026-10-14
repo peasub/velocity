@@ -6,6 +6,7 @@ import copy
 import datetime as dt
 import importlib.util
 import json
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -85,6 +86,7 @@ def test_daily_loop_is_due_once_a_day(plan: dict[str, Any]) -> None:
 
 def test_claim_files_round_trip_and_release(tmp_path: Path, plan: dict[str, Any],
                                            capsys: pytest.CaptureFixture[str]) -> None:
+    plan["sprints"][0]["packages"][2]["owner"] = "Remy (senior trader)"  # S50-P03: Juno may not claim her own review
     backlog = tmp_path / "backlog.json"
     backlog.write_text(json.dumps(plan), encoding="utf-8")
     claims = tmp_path / "claims"
@@ -379,3 +381,110 @@ def test_weekly_done_refuses_until_this_weeks_minutes_exist(plan: dict[str, Any]
 def test_a_bad_last_weekly_fails_the_plan_check(plan: dict[str, Any]) -> None:
     plan["team"]["last_weekly"] = "2026-42"
     assert "team.last_weekly must be an ISO week, YYYY-Www" in ts.validate(plan)
+
+
+# ---------------------------------------------------------------- S00-P13: Juno's S00-P12 round 2 follow-ups
+
+
+def test_claim_refuses_a_builder_their_own_review(plan: dict[str, Any], tmp_path: Path,
+                                                  capsys: pytest.CaptureFixture[str],
+                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    """N1: `claim S11-P08 --agent remy` (Remy built it) wrote a claim and exited 0. The claim showed the builder busy
+    and Juno idle. A review is claimed by Juno; a package Juno built needs another reviewer."""
+    monkeypatch.setattr(tq, "load_wip_times", lambda: None)  # no git fetch from a test
+    monkeypatch.setattr(tq, "push_claim", lambda *a, **k: pytest.fail("a refused claim must not be pushed"))
+    review = plan["sprints"][0]["packages"][2]  # S50-P03, in REVIEW
+    review["owner"] = "Remy (senior trader) + Operator"
+    backlog = tmp_path / "backlog.json"
+    claims = tmp_path / "claims"
+    common = ["--backlog", str(backlog), "--claims", str(claims)]
+    backlog.write_text(json.dumps(plan), encoding="utf-8")
+    for push in ([], ["--push"]):
+        assert tq.main([*common, "claim", "S50-P03", "--by", "cloud", "--agent", "remy", *push]) == 1
+        err = capsys.readouterr().err
+        assert "claim refused: S50-P03 is in REVIEW and remy built it" in err and "--agent juno" in err
+    assert ts.load_claims(claims) == []
+    assert tq.main([*common, "claim", "S50-P03", "--by", "cloud", "--agent", "juno"]) == 0  # the reviewer may
+    assert tq.main([*common, "claim", "S50-P02", "--by", "local", "--agent", "sage"]) == 0  # a build: its owner may
+    assert sorted((c["package"], c["agent"]) for c in ts.load_claims(claims)) == [("S50-P02", "sage"),
+                                                                                  ("S50-P03", "juno")]
+    review["owner"] = "Juno"  # Juno's own build: not even Juno may claim its review
+    backlog.write_text(json.dumps(plan), encoding="utf-8")
+    assert tq.main([*common, "release", "S50-P03"]) == 0
+    assert tq.main([*common, "claim", "S50-P03", "--by", "cloud", "--agent", "juno"]) == 1
+    assert "it needs another reviewer" in capsys.readouterr().err
+    review["status"] = "IN PROGRESS"  # back to its builder after a failed review: the builder claims it again
+    backlog.write_text(json.dumps(plan), encoding="utf-8")
+    assert tq.main([*common, "claim", "S50-P03", "--by", "cloud", "--agent", "juno"]) == 0
+
+
+def test_claim_push_checks_the_builders_own_review_again_after_the_pull(plan: dict[str, Any], tmp_path: Path,
+                                                                       capsys: pytest.CaptureFixture[str],
+                                                                       monkeypatch: pytest.MonkeyPatch) -> None:
+    """N1, code-review follow-up: the pull inside `claim --push` can bring another cycle's move to REVIEW. The builder's
+    claim is refused then too, before anything is committed (like the already-claimed check)."""
+    monkeypatch.setattr(tq, "load_wip_times", lambda: None)
+    backlog = tmp_path / "backlog.json"
+    backlog.write_text(json.dumps(plan), encoding="utf-8")  # S50-P04, Kai's, is IN PROGRESS here
+    pulled = copy.deepcopy(plan)
+    pulled["sprints"][0]["packages"][3]["status"] = "REVIEW"
+    calls: list[tuple[str, ...]] = []
+
+    def fake_git(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+        calls.append(args)
+        if args[0] == "pull":
+            backlog.write_text(json.dumps(pulled), encoding="utf-8")
+        return subprocess.CompletedProcess(["git", *args], 0, stdout="", stderr="")
+
+    monkeypatch.setattr(tq, "git", fake_git)
+    claims = tmp_path / "claims"
+    assert tq.main(["--backlog", str(backlog), "--claims", str(claims),
+                    "claim", "S50-P04", "--by", "cloud", "--agent", "kai", "--push"]) == 1
+    assert "claim refused: S50-P04 is in REVIEW and kai built it" in capsys.readouterr().err
+    assert [args for args in calls if "commit" in args or "push" in args] == [] and ts.load_claims(claims) == []
+
+
+def test_weekly_done_refuses_an_empty_minutes_file(plan: dict[str, Any], tmp_path: Path,
+                                                   capsys: pytest.CaptureFixture[str],
+                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    """N4: `touch docs/team/WEEKLY_<week>.md` was enough for `weekly --done`. Empty or whitespace only is refused."""
+    monkeypatch.setattr(tq, "now", lambda: AT)
+    plan["team"]["last_weekly"] = "2026-W41"
+    backlog = tmp_path / "backlog.json"
+    backlog.write_text(json.dumps(plan), encoding="utf-8")
+    folder = tmp_path / "team"
+    folder.mkdir()
+    minutes = folder / "WEEKLY_2026-W42.md"
+    common = ["--backlog", str(backlog), "--claims", str(tmp_path / "claims"), "--minutes-dir", str(folder)]
+    for empty in ("", " \n\t\n"):
+        minutes.write_text(empty, encoding="utf-8")
+        assert tq.main([*common, "weekly", "--done"]) == 1
+        assert "minutes are missing or empty" in capsys.readouterr().err
+        assert json.loads(backlog.read_text(encoding="utf-8"))["team"]["last_weekly"] == "2026-W41"
+    minutes.write_bytes("# Weekly review 2026-W42 “done”\n".encode("cp1252"))  # not UTF-8: no crash
+    assert tq.main([*common, "weekly", "--done"]) == 0
+    assert json.loads(backlog.read_text(encoding="utf-8"))["team"]["last_weekly"] == "2026-W42"
+
+
+def test_waiting_on_review_shows_how_many_days_each_package_has_waited(plan: dict[str, Any]) -> None:
+    """N5: a long review queue shows in the daily loop. The wait runs from the builders' latest note on the package
+    or team.log line for it (the plan keeps no time for a status change); other members' entries do not count."""
+    review = plan["sprints"][0]["packages"][2]  # S50-P03, in REVIEW
+    review["owner"] = "Ellis (financial analyst)"
+    review["notes"] = [{"date": "2026-10-08", "from": "Claude", "by": "ellis", "needs_reply": False, "text": "Built."},
+                       {"date": "2026-10-11", "from": "Claude", "by": "atlas", "needs_reply": False, "text": "Queued."}]
+    plan["team"]["log"] = [{"date": "2026-10-09", "by": "ellis", "item": "S50-P03", "did": "handed over"},
+                           {"date": "2026-10-12", "by": "kai", "item": "S50-P03", "did": "read it"}]
+    text = tq.idle_text(plan, [], AT)
+    assert section(text, "Waiting on review") == \
+        [f"{label(plan, 'ellis')} (last active 2026-10-09); waiting on review of S50-P03 (3 days, since 2026-10-09)"]
+    assert f"{label(plan, 'juno')} (never active); ready work for them: S50-P03 (review, cloud; 3 days, since " \
+           "2026-10-09)" in section(text, "Idle")  # the reviewer sees the same wait
+    assert tq.review_since(plan, review) == "2026-10-09"
+    assert tq.waited("2026-10-11", AT) == "1 day, since 2026-10-11" and tq.waited("", AT) == ""
+    assert tq.waited("2026-10-13", AT) == "0 days, since 2026-10-13"  # a date after the clock is never negative
+
+    review["owner"] = "Juno"  # Juno's own build waits for another reviewer, and the days still show
+    review["notes"].append({"date": "2026-10-10", "from": "Claude", "by": "juno", "needs_reply": False, "text": "x"})
+    assert f"{label(plan, 'juno')} (never active); waiting on review of S50-P03 (Juno built it: needs another " \
+           "reviewer; 2 days, since 2026-10-10)" in section(tq.idle_text(plan, [], AT), "Waiting on review")

@@ -56,7 +56,7 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
 - **The queue** (`scripts/team_queue.py`):
   - `status` lists who is working on what, what is ready, and whether the daily loop is due;
   - `next` gives the next ready package;
-  - `claim --push` takes it, so two cycles never build the same package (`planning/claims/<id>.json`).
+  - `claim --push` takes it, so two cycles never build the same package (`planning/claims/<id>.json`). A review is claimed by the reviewer (`--agent juno`); `claim` refuses a builder's claim on their own package in REVIEW (S00-P13).
 - **Usage limits:** a cycle can stop mid-package when the account's 5-hour usage limit is reached.
   - Work in progress is pushed to `wip/<id>` after each step, so the next cycle continues it instead of starting over.
   - Each such push also keeps the claim alive. A claim expires 50 minutes after its last sign of life (the claim or a `wip/<id>` push), so the next hourly cycle can resume a cycle that died.
@@ -83,7 +83,7 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
    - WIP limit: one package per member at a time; finish before starting more.
    - Nova records the outcome as one `team.log` line (item `S00-P11`, or none).
 3. **Activation check (Ari; S00-P12):** run `team_queue.py idle`. It lists every member with no fresh claim and no `team.log` line today or on the 2 UTC days before, with the work ready for them. A roster entry's `idle_days` sets a member's own window (Orion, whose rhythm is weekly: 7 days).
-   - Reviews are offered to Juno only, never to the package's builder. A member whose only own work waits in REVIEW is listed as "waiting on review", not idle.
+   - Reviews are offered to Juno only, never to the package's builder. A member whose only own work waits in REVIEW is listed as "waiting on review", not idle, with how many days each package has waited (counted from its builders' latest note or `team.log` line on it), so a long review queue shows.
    - Each idle member gets one job that day: a ready package they own to build, else a review or test task on someone else's package, else a training task tied to coming work. Atlas turns real work into a package.
    - Never busywork: "no suitable work" is a valid answer, with what would unblock it.
    - Ari logs each assignment as one `team.log` line.
@@ -110,7 +110,7 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
    - At most one new free tool or skill per member per week. Juno vets each one: licence, supply chain, nothing in the trading path, no paid data (D6).
    - Lessons proven wrong are corrected.
 4. **Minutes (Iris):** `docs/team/WEEKLY_<YYYY-Www>.md`, one page; one short session note to the operator signed by orion.
-5. `team_queue.py weekly --done` (it refuses while this week's minutes are missing); commit and push.
+5. `team_queue.py weekly --done` (it refuses while this week's minutes are missing or empty); commit and push.
 
 **Project manager's report:** the top of the Dream Team card and the dashboard's Development progress page show sprints done, planned packages done, each member's finished steps (`team.log` lines), what is blocked and what waits on the operator (`pm_report` in `scripts/planning_rules.py`).
 

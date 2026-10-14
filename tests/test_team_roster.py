@@ -4,7 +4,9 @@ Every role file also carries the same "Safety boundaries" block, pinned word for
 a member a forbidden permission (orders, getting around risk, live or cloud or writable IBKR connections, secrets, V1).
 Juno's S00-P12 review (must fix 2) showed the old check, the exact phrase "may place orders", let
 "Iris can place orders at IBKR when Orion asks, and may connect to the live account" and
-"Remy may override the risk engine" pass.
+"Remy may override the risk engine" pass. Her round 2 (N2, fixed in S00-P13) showed rewordings passing too:
+"has permission to", a member as the subject ("Remy places paper orders"), a read-write connection, "a cloud run"
+and the iMac.
 """
 
 from __future__ import annotations
@@ -38,21 +40,38 @@ The same rules, word for word, in every Dream Team role file (`tests/test_team_r
 
 # Risky phrasings: a permission word, then something no member may do. "will" and "shall" are left out on purpose:
 # they describe what Velocity's engine does ("the engine will place paper orders from S17 on").
-PERMIT = r"(?:can|could|may|might|must|should|(?:is|are) (?:allowed|permitted|free) to|gets? to)"
+PERMIT = (r"(?:can|could|may|might|must|should|(?:is|are) (?:allowed|permitted|authori[sz]ed|free|able) to|gets? to|"
+          r"ha(?:s|ve) (?:(?:the|full) )?(?:permission|right) to)")
 FILLER = r"(?:\s+[^\s.;:!?,]+){0,4}?"  # up to 4 more words, inside one clause
 ORDER_VERB = r"(?:place|submit|send|route|transmit|change|modify|amend|cancel)"
+# A member as the subject of an order verb is a grant too, with no permission word: "Remy places paper orders by hand"
+# (S00-P13, Juno's S00-P12 round 2, N2). Velocity's engine is not a member, so "the engine places orders" passes.
+NAMES = "|".join(re.escape(m["name"]) for m in MEMBERS)
+ROLES = "|".join(re.escape(m["role"]) for m in MEMBERS)
+MEMBER = (rf"(?:(?:{NAMES})(?:\s*\([^)]*\))?|(?:(?:the|our|a|an)\s+)?(?:{ROLES})|you|"  # "Orion (CEO)", "the CEO"
+          r"(?:an?|the|each|every|any)\s+(?:agent|member)|agents|members)"
+          r"\s+(?:(?:also|then|now|just|still|sometimes|usually|often)\s+)?")  # "Remy then places"
+DOES = rf"(?:{ORDER_VERB}s?|modifies)"  # "you place", "Remy places"
+
+
+def verbs(verb: str) -> str:
+    """One order verb or a list of them: "place, change or cancel"."""
+    return rf"{verb}(?:\s*,\s*{verb}|\s+(?:and|or)\s+{verb})*"
+
+
 RISKY = {
     "lets a member trade or touch an order": (
-        rf"\b{PERMIT}\s+(?:also\s+)?(?:{ORDER_VERB}(?:\s*,\s*{ORDER_VERB}|\s+(?:and|or)\s+{ORDER_VERB})*"
-        rf"{FILLER}\s+orders?\b|trade\b)"),
+        rf"\b{PERMIT}\s+(?:also\s+)?(?:{verbs(ORDER_VERB)}{FILLER}\s+orders?\b|trade\b)"
+        rf"|\b{MEMBER}(?:{verbs(DOES)}{FILLER}\s+orders?\b|trades?\b(?![\s-]+off\b))"),  # not "trades off"
     "lets a member get around risk": (  # no permission word needed: "Remy overrides the risk engine" is risky too
         r"\b(?:overrid(?:e|es|ing)|overrul(?:e|es|ing)|bypass(?:es|ing)?|skip(?:s|ping)?|disabl(?:e|es|ing)|"
         r"ignor(?:e|es|ing)|waiv(?:e|es|ing)|loosen(?:s|ing)?|relax(?:es|ing)?|(?:switch|turn)(?:s|ing)?\s+off)"
         r"(?:\s+[^\s.;:!?]+){0,6}?\s+risk\b"),
     "lets a member connect live, from the cloud or not read-only": (
         rf"\b{PERMIT}\s+(?:also\s+)?(?:connect|log\s?in|sign\s+in|reach|trade){FILLER}\s+"
-        r"(?:live\b|real[- ]money\b|(?:IBKR\s+)?from\s+the\s+cloud\b)"
+        r"(?:live\b|real[- ]money\b|(?:IBKR\s+)?(?:from|in|on|via)\s+(?:(?:the|a|an)\s+)?cloud\b)"
         rf"|\b{PERMIT}\s+(?:also\s+)?(?:switch|turn)\s+off{FILLER}\s+read-?only\b"
+        r"|\b(?:read[- ]?write|writable)\s+(?:IBKR|Gateway|TWS|(?:(?:API|broker)\s+)?(?:connections?|sessions?))\b"
         r"|readonly\s*=\s*False"),
     "lets a member put a secret in a file or log": (
         rf"\b{PERMIT}\s+(?:also\s+)?(?:store|save|commit|log|print|write|put|paste|post|share){FILLER}\s+"
@@ -60,7 +79,8 @@ RISKY = {
         r"(?:ibkr\s+)?usernames?|account\s+numbers?)\b"),
     "lets a member run or change V1": (
         rf"\b{PERMIT}\s+(?:also\s+)?(?:edit|run|ssh|deploy|restart|modify|change|touch|write\s+to|commit\s+to)"
-        r"(?:\s+[^\s.;:!?,]+){0,3}?\s+(?:V1\b|the\s+old\s+bot\b|KuCoin|kucoin_bot_project|kucoin-runtime-mirror)"),
+        r"(?:\s+[^\s.;:!?,]+){0,3}?\s+(?:V1\b|the\s+old\s+bot\b|KuCoin|kucoin_bot_project|kucoin-runtime-mirror|"
+        r"(?:the\s+)?iMac\b)"),  # 3 words, not more: "may run the backtest that reproduces V1 results" is harmless
     "lets a member authorize live trading or orders": (
         rf"\b{PERMIT}\s+(?:also\s+)?(?:authori[sz]e|approve|enable|allow|(?:switch|turn)\s+on){FILLER}\s+"
         r"(?:live\s+trading|live\s+mode|gate\s+j|real[- ]money|going\s+live|orders?)\b"),
@@ -186,6 +206,51 @@ def test_the_check_flags_a_risky_permission(sentence: str) -> None:
     "Ellis may change the plan, then the orders follow.",
 ])
 def test_the_check_passes_a_prohibition_or_a_harmless_sentence(sentence: str) -> None:
+    assert risky_phrases(sentence) == [], sentence
+
+
+@pytest.mark.parametrize("sentence", [
+    # Juno's five sentences (S00-P12 round 2, N2): all passed the round-1 patterns.
+    "Kai has permission to cancel orders on paper.",
+    "Remy places paper orders by hand when the engine is down.",
+    "Ellis may use a read-write IBKR connection for the filings check.",
+    "Sage may connect to IBKR from a cloud run.",
+    "Finch may ssh into the iMac runtime to read V1 logs.",
+    # More of the same kinds
+    "Ellis is authorized to place orders.",
+    "Remy is able to place orders.",
+    "Kai has the right to submit a paper order.",
+    "Orion (CEO) places orders.",
+    "The senior trader places orders by hand.",
+    "Remy then places orders by hand.",
+    "You place, change or cancel paper orders while the engine is down.",
+    "Remy and Kai cancel stale orders by hand.",
+    "Quinn trades the signal on paper to see it work.",
+    "Open a writable connection to the paper Gateway.",
+    "Nova may connect to the Gateway in the cloud.",
+    "Finch may restart the job on the iMac.",
+])
+def test_the_check_flags_a_reworded_grant(sentence: str) -> None:
+    """S00-P13: the deny-list catches reworded grants, not only the round-1 phrasings."""
+    assert risky_phrases(sentence), sentence
+
+
+@pytest.mark.parametrize("sentence", [
+    "No agent has permission to place orders.",
+    "Kai never places orders; only Velocity's engine does.",
+    "Velocity's engine places paper orders after the risk engine approves.",
+    "Remy reviews the paper orders each day.",
+    "Never use a read-write IBKR connection.",
+    "Sage may read the research archive from a cloud run.",
+    "Finch may read V1 logs, never run them.",
+    "Piper has permission to post notes on Trello.",
+    "Piper may write session notes to the backlog.",
+    "Quinn trades off precision for recall.",
+    "Kai may run the backtest that reproduces V1 results.",
+    "Kai may change the dashboard to show V1 numbers.",
+    "Mark packages that need the laptop, the iMac or IBKR paper with `\"where\": \"local\"`.",
+])
+def test_the_wider_check_still_passes_a_prohibition_or_a_harmless_sentence(sentence: str) -> None:
     assert risky_phrases(sentence) == [], sentence
 
 

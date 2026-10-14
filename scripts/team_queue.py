@@ -7,6 +7,8 @@ cycles never build the same package:
     python scripts/team_queue.py status                     queue, claims and the daily loop
     python scripts/team_queue.py next --where cloud         the next package to take (exit 1: none ready)
     python scripts/team_queue.py claim S06-P01 --by cloud --agent kai --push
+                                                            (a REVIEW package is claimed by --agent juno; claim
+                                                            refuses its builder: S00-P13)
     python scripts/team_queue.py release S06-P01            remove the claim (commit it with the work)
     python scripts/team_queue.py busy --by cloud            exit 0 when a fresh cloud claim exists
     python scripts/team_queue.py daily                      exit 0 when today's daily loop is due
@@ -15,7 +17,7 @@ cycles never build the same package:
     python scripts/team_queue.py idle                       Agent Resources' activation check: idle members (S00-P12)
     python scripts/team_queue.py weekly                     exit 0 when this week's review is due (S00-P12)
     python scripts/team_queue.py weekly --done              record this ISO week's review (refuses until
-                                                            docs/team/WEEKLY_<YYYY-Www>.md exists)
+                                                            docs/team/WEEKLY_<YYYY-Www>.md exists and is not empty)
 
 A claim is ``planning/claims/<package>.json``. It goes stale after
 ``CLAIM_HOURS``, so a cycle that died (usage limit, crash) never blocks the
@@ -158,8 +160,14 @@ def weekly_due(backlog: dict[str, Any], at: dt.datetime | None = None) -> bool:
 
 
 def weekly_minutes(week: str, folder: Path = MINUTES_DIR) -> Path:
-    """Where Iris writes the week's minutes; ``weekly --done`` refuses until the file exists."""
+    """Where Iris writes the week's minutes; ``weekly --done`` refuses until ``has_minutes`` is true for it."""
     return Path(folder) / f"WEEKLY_{week}.md"
+
+
+def has_minutes(path: Path) -> bool:
+    """The minutes file exists and is not empty or whitespace only (S00-P13, Juno's S00-P12 round 2, N4: an empty
+    file from ``touch`` was enough). Bytes, so a file in another encoding is refused or accepted, never a crash."""
+    return path.is_file() and bool(path.read_bytes().strip())
 
 
 def last_active(backlog: dict[str, Any]) -> dict[str, str]:
@@ -190,6 +198,31 @@ def idle_members(backlog: dict[str, Any], claims: list[dict[str, Any]], at: dt.d
             and last.get(m["id"], "") < (at.date() - dt.timedelta(days=idle_window(m, days))).isoformat()]
 
 
+def review_since(backlog: dict[str, Any], p: dict[str, Any]) -> str:
+    """The date a REVIEW package has waited since: the latest signed note on it, or ``team.log`` line for it, by one
+    of its builders; "" when there is none (S00-P13, Juno's S00-P12 round 2, N5)."""
+    # Why this date: the plan keeps no time for a status change, and cloud clones are shallow, so git history cannot
+    # date the move to REVIEW either. A builder hands a package to review with a signed note and a team.log line
+    # (docs/TEAM.md, Definition of Done 4), and a failed review moves it back to IN PROGRESS, so while it is in
+    # REVIEW its builders' latest entry is the handover or later: the wait shown can be too short, never too long.
+    team = backlog.get("team", {})
+    builders = ts.member_ids(p.get("owner", ""), team.get("members", []))
+    dates = [str(n.get("date", "")) for n in p.get("notes", []) if n.get("by") in builders]
+    dates += [str(e.get("date", "")) for e in team.get("log", [])
+              if e.get("item") == p["id"] and e.get("by") in builders]
+    return max(dates, default="")
+
+
+def waited(since: str, at: dt.datetime) -> str:
+    """The wait as text, like "3 days, since 2026-10-09"; "" when ``since`` is not a date. A date after ``at`` counts
+    as 0 days."""
+    try:
+        days = max(0, (at.date() - dt.date.fromisoformat(since)).days)
+    except ValueError:
+        return ""
+    return f"{days} day{'' if days == 1 else 's'}, since {since}"
+
+
 def idle_text(backlog: dict[str, Any], claims: list[dict[str, Any]], at: dt.datetime | None = None) -> str:
     """Agent Resources' activation check (S00-P12; operator, 2026-10-12: "make sure all the agents are acitviated"):
     every idle member, with the ready work for them, so each gets one job today.
@@ -197,7 +230,8 @@ def idle_text(backlog: dict[str, Any], claims: list[dict[str, Any]], at: dt.date
     Ready packages to build are offered to their owners; ready REVIEW packages to Juno only, and never to their
     builder, Juno included (S00-P12 review, must fix 1). An idle member with nothing offered whose own package is
     ready for review (or under review now) is listed as waiting on review, not idle; a REVIEW package that waits on
-    the operator or on unfinished dependencies does not count."""
+    the operator or on unfinished dependencies does not count. Each review, offered or waited on, shows how many days
+    it has waited (``review_since``), so a long review queue shows in the daily loop (S00-P13, N5)."""
     at = at or now()
     members = backlog.get("team", {}).get("members", [])
     team = ts.team_members(backlog)
@@ -208,16 +242,18 @@ def idle_text(backlog: dict[str, Any], claims: list[dict[str, Any]], at: dt.date
     for where in ("cloud", "local"):
         for p in ready(backlog, [], where, at):  # claims left out, so a review under way still counts as waiting
             owners = ts.member_ids(p.get("owner", ""), members)
+            days = waited(review_since(backlog, p), at) if p["status"] == "REVIEW" else ""
             if p["status"] != "REVIEW":
                 takers = owners
             else:
                 takers = [] if REVIEWER in owners else [REVIEWER]  # never the builder's own review
-                note = "" if takers else " (Juno built it: needs another reviewer)"
+                tags = ([] if takers else ["Juno built it: needs another reviewer"]) + ([days] if days else [])
                 for member in owners:
-                    reviewing.setdefault(member, []).append(p["id"] + note)
+                    reviewing.setdefault(member, []).append(p["id"] + (f" ({'; '.join(tags)})" if tags else ""))
             if p["id"] not in taken:
+                offer = f"{p['id']} ({job(p)}, {where}" + (f"; {days}" if days else "") + ")"
                 for member in takers:
-                    offered.setdefault(member, []).append(f"{p['id']} ({job(p)}, {where})")
+                    offered.setdefault(member, []).append(offer)
     idle, waiting = [], []
     for m in idle_members(backlog, claims, at):
         (waiting if not offered.get(m["id"]) and reviewing.get(m["id"]) else idle).append(m)
@@ -241,6 +277,19 @@ def idle_text(backlog: dict[str, Any], claims: list[dict[str, Any]], at: dt.date
     return "\n".join(lines) + "\n"
 
 
+def own_review_refusal(backlog: dict[str, Any], package: str, agent: str) -> str:
+    """Why ``claim`` refuses: ``package`` is in REVIEW and ``agent`` is one of its builders; "" otherwise. Such a
+    claim would show the builder busy and Juno idle, and the idle check reads claims (S00-P13, Juno's S00-P12
+    round 2, N1)."""
+    members = backlog.get("team", {}).get("members", [])
+    if not any(p["id"] == package and p["status"] == "REVIEW" and agent in ts.member_ids(p.get("owner", ""), members)
+               for sprint in backlog["sprints"] if sprint["detail"] == "package" for p in sprint["packages"]):
+        return ""
+    fix = "it needs another reviewer" if agent == REVIEWER else f"claim it with --agent {REVIEWER}"
+    return (f"claim refused: {package} is in REVIEW and {agent} built it; nobody claims the review of their own work: "
+            f"{fix}")
+
+
 def save_backlog(backlog: dict[str, Any], path: Path = ts.BACKLOG_PATH) -> None:
     Path(path).write_text(json.dumps(backlog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
@@ -262,8 +311,10 @@ def write_claim(package: str, by: str, agent: str, folder: Path, at: dt.datetime
     return path
 
 
-def push_claim(package: str, by: str, agent: str, folder: Path, attempts: int = 3) -> int:
-    """Commit and push one claim from a clean, up-to-date tree. 0 claimed, 3 someone else has it, 1 error."""
+def push_claim(package: str, by: str, agent: str, folder: Path, attempts: int = 3,
+               backlog_path: Path = ts.BACKLOG_PATH) -> int:
+    """Commit and push one claim from a clean, up-to-date tree. 0 claimed, 3 someone else has it, 1 error or refused
+    (the pull may have moved the package to REVIEW: the builder's own review is checked again after it)."""
     if git("status", "--porcelain", "--untracked-files=no").stdout.strip():
         print("claim --push needs a clean tree: commit or stash first", file=sys.stderr)
         return 1
@@ -274,6 +325,10 @@ def push_claim(package: str, by: str, agent: str, folder: Path, attempts: int = 
             return 1
         if git("rev-list", "@{u}..HEAD").stdout.strip():
             print("claim --push needs every commit pushed first", file=sys.stderr)
+            return 1
+        refusal = own_review_refusal(ts.load_backlog(backlog_path), package, agent)
+        if refusal:
+            print(refusal, file=sys.stderr)
             return 1
         existing = [c for c in ts.load_claims(folder) if c["package"] == package and fresh(c, now())]
         if existing:
@@ -420,9 +475,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.done:
             week = iso_week()
             minutes = weekly_minutes(week, args.minutes_dir)
-            if not minutes.exists():
-                print(f"weekly --done refused: this week's minutes are missing ({minutes}). Iris writes them "
-                      "first (docs/TEAM.md, weekly review step 4).", file=sys.stderr)
+            if not has_minutes(minutes):
+                print(f"weekly --done refused: this week's minutes are missing or empty ({minutes}). Iris writes "
+                      "them first (docs/TEAM.md, weekly review step 4).", file=sys.stderr)
                 return 1
             backlog.setdefault("team", {})["last_weekly"] = week
             save_backlog(backlog, args.backlog)
@@ -449,8 +504,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.agent not in ts.team_members(backlog):
             print(f"unknown team member {args.agent!r}", file=sys.stderr)
             return 1
+        refusal = own_review_refusal(backlog, args.package, args.agent)
+        if refusal:
+            print(refusal, file=sys.stderr)
+            return 1
         if args.push:
-            return push_claim(args.package, args.by, args.agent, args.claims)
+            return push_claim(args.package, args.by, args.agent, args.claims, backlog_path=args.backlog)
         print(f"wrote {write_claim(args.package, args.by, args.agent, args.claims)}")
         return 0
     if args.command == "release":

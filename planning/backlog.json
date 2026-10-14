@@ -612,32 +612,32 @@
         {
           "id": "S00-P13",
           "title": "Team queue follow-ups from Juno's S00-P12 round 2",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "0.5 session",
           "goal": "Close Juno's P3 follow-ups N1, N2, N4 and N5 (docs/reviews/S00-P12_REVIEW_2026-10-13.md, Round 2), so review independence holds at claim time, not only in the activation check.",
           "tasks": [
             {
               "t": "N1: team_queue.py claim refuses a builder on their own REVIEW package (the reviewer claims it); docs/team/ROUTINE_PROMPT.md step 6 says to claim reviews with --agent juno, and the next local session updates the stored routine to match",
-              "done": false
+              "done": true
             },
             {
               "t": "N2: the roster test's forbidden-permission check also catches reworded grants (e.g. 'has permission to', 'read-write connection')",
-              "done": false
+              "done": true
             },
             {
               "t": "N4: weekly --done refuses an empty minutes file",
-              "done": false
+              "done": true
             },
             {
               "t": "N5: 'waiting on review' shows how many days each package has waited, so a long review queue shows up in the daily loop",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
             {
               "t": "Each item has a test that fails on the old code",
-              "done": false
+              "done": true
             },
             {
               "t": "Checked by Juno",
@@ -651,6 +651,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Planned from Juno's S00-P12 round 2: small team-tooling fixes, none blocking."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built; ready for Juno. N1: claim refuses a builder on their own package in review, also after claim --push pulls; reviews are claimed as juno (routine copy step 6 updated; the stored routine waits for a local session). N2: the roster check catches the 5 reworded grants Juno found. N4: weekly --done refuses empty minutes. N5: each review shows how many days it has waited. Every new test fails on the old code."
             }
           ]
         }
@@ -6120,6 +6127,11 @@
       "date": "2026-10-14",
       "by": "nova",
       "text": "The price download is done and reviewed. The volume puzzle is solved: since November 2025 a trading 'lot' is smaller for expensive stocks, and IBKR leaves out small trades. We now read volume with the right lot size and keep the liquidity rule slightly strict. Juno checks this once more, then the edge studies can start."
+    },
+    {
+      "date": "2026-10-14",
+      "by": "nova",
+      "text": "Small team-tool fixes are built and wait for Juno's check: a builder can no longer review their own work, and the daily list shows how long each review has waited (11 are waiting)."
     }
   ],
   "inbox_replies": [
@@ -7767,6 +7779,18 @@
         "by": "nova",
         "item": "S08-P10",
         "did": "Juno's S08-P10 round 2 started in ../velocity-p10 (claim pushed); S08-P08 DONE; board verified."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "kai",
+        "item": "S00-P13",
+        "did": "N1 claim refuses a builder's own review (rechecked after the pull), ROUTINE_PROMPT step 6 says --agent juno; N2 deny-list catches Juno's 5 rewordings, no false positives in the 15 role files; N4 weekly --done refuses empty minutes; N5 review waits shown in days; 21 new tests fail on old code; tests 879, resources 291."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "nova",
+        "item": "S00-P13",
+        "did": "Cycle: took over the stale S00-P13 claim; Kai built N1, N2, N4, N5 (tests 879, resources 291); in REVIEW for Juno. Open: stored routine step 6 needs a local update; review queue over 3 as a blocker not built."
       }
     ],
     "last_weekly": "2026-W42"

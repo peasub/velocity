@@ -5,14 +5,14 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-14:** Small team-tool fixes are built and wait for Juno's check: a builder can no longer review their own work, and the daily list shows how long each review has waited (11 are waiting).
 - **2026-10-14:** The price download is done and reviewed. The volume puzzle is solved: since November 2025 a trading 'lot' is smaller for expensive stocks, and IBKR leaves out small trades. We now read volume with the right lot size and keep the liquidity rule slightly strict. Juno checks this once more, then the edge studies can start.
 - **2026-10-14:** Juno reviewed the price download and the volume fix. The download is clean, and its smaller problems are fixed. But IBKR's volume is still not the real number of shares traded (up to 7 times off for expensive stocks), so Quinn now picks a better volume source before the studies run.
-- **2026-10-14:** The stored prices now carry real share volumes, so the liquidity rule works (855 to 2,280 stocks a year qualify). Juno is reviewing the price download and the volume fix; after that the edge studies can run.
 
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 63 of 96 planned packages
-- **Activity** (finished steps in team.log): Nova 43 · Atlas 28 · Sage 9 · Quinn 13 · Rowan 21 · Kai 47 · Vera 23 · Juno 37 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 44 · Atlas 28 · Sage 9 · Quinn 13 · Rowan 21 · Kai 48 · Vera 23 · Juno 37 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -20,12 +20,12 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-14 · S08-P10: Juno's S08-P10 round 2 started in ../velocity-p10 (claim pushed); S08-P08 DONE; board verified. |
+| 🧭 Nova | Scrum master | 2026-10-14 · S00-P13: Cycle: took over the stale S00-P13 claim; Kai built N1, N2, N4, N5 (tests 879, resources 291); in REVIEW for Juno. Open: stored routine step 6 needs a local update; review queue over 3 as a blocker not built. |
 | 📅 Atlas | Project manager | 2026-10-14 · S08-P10: New S08-P10 (volume units), owners Sage and Kai, local; S08-P02 to S08-P06 and S08-P09 now depend on it; S08-P09's acceptance says ADR-019 (was ADR-018). |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-14 · S08-P10: velocity/data/volume.py (TIER_START 2025-11-03, round_lot, shares) in panel and coverage SQL; 48-stock check after tiers: median 2.08, IQR 1.5-2.3 (was 0.14-2.7); VH_COMMON dated entry; DATA_CONTRACTS; research note; eligible 2025 2,272, 2026 2,449. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
-| 🔧 Kai | Senior developer | 2026-10-14 · S08-P08: Round 2 fixes: load_panel filters quality after the newest version (test: a SUSPECT re-pull drops the session, fails on the old query); unrounded history counts (4,075 and 2,808); the scope sentence. DONE. |
+| 🔧 Kai | Senior developer | 2026-10-14 · S00-P13: N1 claim refuses a builder's own review (rechecked after the pull), ROUTINE_PROMPT step 6 says --agent juno; N2 deny-list catches Juno's 5 rewordings, no false positives in the 15 role files; N4 weekly --done refuses empty minutes; N5 review waits shown in days; 21 new tests fail on old code; tests 879, resources 291. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
 | ✅ Juno | Reviewer | 2026-10-14 · S08-P08: Round 2: PASS WITH FIXES (P3 only). F1-F3, F6, F7 closed; F4 closed for long breaks (131 shorter ones bridged, INFERRED); F5 untested and filtered before the version pick; F8 open in the report; tests 849. |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
@@ -53,7 +53,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | S00-P10 Dream Team skills and plugins, per member | DONE | Sage (researcher) |
 | S00-P11 Project manager's report, sprint meetings and board checks | DONE | Atlas (project manager) |
 | S00-P12 Agent Resources department: the Dream Team as a full operating team | DONE | Atlas (project manager) |
-| S00-P13 Team queue follow-ups from Juno's S00-P12 round 2 | NOT STARTED | Kai (senior developer) |
+| S00-P13 Team queue follow-ups from Juno's S00-P12 round 2 | REVIEW | Kai (senior developer) |
 
 ## Open decisions (soonest first)
 
