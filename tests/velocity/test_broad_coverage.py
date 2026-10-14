@@ -42,20 +42,41 @@ def test_the_floor_reads_only_the_twenty_sessions_up_to_each_year_end() -> None:
 
 
 
-def test_the_report_and_the_study_panel_read_volume_the_same_way() -> None:
-    """S08-P10 review round 2, G4: a $2,900 stock pulled in October 2026 is counted in 10-share lots in both the
-    coverage SQL and the panel, so its $29M of stored dollar volume a day is $2.9M of shares: not eligible."""
+def test_the_report_and_the_study_panel_read_volume_the_same_way(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """S08-P10 review rounds 2 and 3 (G4, H1, H3): one lot per stock and pull, from its whole history, in both the
+    coverage SQL and the panel: a $2,900 stock (10-share lots), a stock that crossed $1,000 after March (March sets
+    40-share lots), a stock with a break in its bars, and a stock pulled twice under different lots."""
     import pandas as pd
-    from velocity.studies.panel import add_features
-    pulled = dt.datetime(2026, 10, 13, 22, tzinfo=dt.timezone.utc)
-    days = [d.date() for d in pd.bdate_range("2026-03-02", "2026-10-12")]
-    rows = [("NYSE:AZO", d, 2_900.0, 10_000, "OK", pulled) for d in days]
-    rows += [("NYSE:LHX", d, 238.0, 100_000, "OK", pulled) for d in days]  # $23.8M a day, 100-share lots: eligible
-    rows += [("NYSE:LLY", d, 980.0, 6_000, "OK", pulled) for d in days]  # $5.9M stored, 40-share lots: $2.4M, not
-    c = bc.coverage(store(rows))
-    frame = pd.DataFrame([{"security_id": s, "session": pd.Timestamp(d), "open": p, "high": p, "low": p, "close": p,
-                           "volume": float(v), "known_at": k} for s, d, p, v, _, k in rows])
-    panel = add_features(frame)
+    from velocity.data.volume import lot_factors
+    from velocity.studies.panel import add_features, load_panel, split_series
+    utc = dt.timezone.utc
+    october, april = dt.datetime(2026, 10, 13, 22, tzinfo=utc), dt.datetime(2026, 4, 20, 22, tzinfo=utc)
+    def bars(sid, start, end, close, volume, pulled):  # type: ignore[no-untyped-def]
+        return [(sid, d.date(), close(d), volume, pulled) for d in pd.bdate_range(start, end)]
+    rows = bars("NYSE:AZO", "2026-03-02", "2026-10-12", lambda d: 2_900.0, 10_000, october)  # $29M stored: $2.9M
+    rows += bars("NYSE:LHX", "2026-03-02", "2026-10-12", lambda d: 238.0, 100_000, october)  # 100-share lots
+    rows += bars("NYSE:LLY", "2026-03-02", "2026-10-12", lambda d: 980.0 if d.month < 6 else 1_180.0, 15_000, october)
+    rows += bars("NYSE:TEVA", "2026-03-02", "2026-04-30", lambda d: 300.0, 50_000, october)
+    rows += bars("NYSE:TEVA", "2026-08-03", "2026-10-12", lambda d: 300.0, 50_000, october)  # a break: series #2
+    rows += bars("NYSE:MPC", "2025-09-01", "2026-04-17", lambda d: 200.0 if d < pd.Timestamp("2026-03-01") else 460.0,
+                 30_000, april)  # pulled in April: September 2025's $200 sets 100-share lots
+    rows += bars("NYSE:MPC", "2026-04-20", "2026-10-12", lambda d: 460.0, 30_000, october)  # March 2026's $460: 40
+    path = tmp_path / "broad.duckdb"
+    db = duckdb.connect(str(path))
+    db.execute("""CREATE TABLE daily_bar (security_id TEXT, session DATE, open DOUBLE, high DOUBLE, low DOUBLE,
+                  close DOUBLE, volume BIGINT, quality TEXT, con_id BIGINT, known_at TIMESTAMPTZ)""")
+    db.executemany("INSERT INTO daily_bar VALUES (?,?,?,?,?,?,?,?,?,?)",
+                   [(s, d, c, c, c, c, v, "OK", hash(s) % 1000, k) for s, d, c, v, k in rows])
+    factors = {(r.security_id, r.pulled): r.factor for r in lot_factors(db).itertuples()}
+    assert factors[("NYSE:AZO", october.date())] == 0.1 and factors[("NYSE:LHX", october.date())] == 1.0
+    assert factors[("NYSE:LLY", october.date())] == 0.4  # March's $980: 40 shares, though it trades at $1,180 now
+    assert factors[("NYSE:TEVA", october.date())] == 0.4  # one lot for the stock, across its break
+    assert factors[("NYSE:MPC", april.date())] == 1.0 and factors[("NYSE:MPC", october.date())] == 0.4
+    c = bc.coverage(db)
+    db.close()
+    panel = add_features(split_series(load_panel(path, dt.date(2025, 9, 1), dt.date(2026, 10, 12),
+                                                 dt.datetime(2026, 10, 14, tzinfo=utc))))
     last = panel[panel["session"] == panel["session"].max()]
-    assert c["floor"][-1][3] == int(last["eligible"].sum()) == 1
-    assert bool(last.loc[last["security_id"] == "NYSE:LHX", "eligible"].iloc[0])
+    eligible = sorted(s.split("#")[0] for s in last.loc[last["eligible"], "security_id"])
+    assert c["floor"][-1][3] == len(eligible)
+    assert eligible == ["NYSE:LHX", "NYSE:LLY", "NYSE:MPC", "NYSE:TEVA"]  # AZO's $2.9M of shares falls short

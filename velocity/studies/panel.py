@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from velocity.data.bars import as_utc
-from velocity.data.volume import shares
+from velocity.data.volume import lot_factors, shares
 
 NOTIONAL = 10_000.0
 # The broad store's vintage: after its load ended (2026-10-14 00:35:25 UTC). A vintage at midnight hid 484 stocks
@@ -60,10 +60,14 @@ def load_panel(db: Path | str, start: dt.date, end: dt.date, vintage: dt.datetim
             QUALIFY row_number() OVER (PARTITION BY security_id, session ORDER BY known_at DESC) = 1)
         WHERE quality = 'OK'  -- after the newest version is picked: a SUSPECT re-pull never falls back to an older one
         ORDER BY security_id, session""", params).df()
+    lots = lot_factors(con, security_ids, cut)  # one lot per stock and pull, from its whole history (S08-P10, H1)
     con.close()
     df["session"] = pd.to_datetime(df["session"])
-    df["known_at"] = pd.to_datetime(df.pop("known_us"), unit="us", utc=True)  # when each row was pulled (volume lots)
-    return df
+    df["known_at"] = pd.to_datetime(df.pop("known_us"), unit="us", utc=True)
+    df["pulled"] = df["known_at"].dt.date
+    df = df.merge(lots.rename(columns={"factor": "lot_factor"}), on=["security_id", "pulled"], how="left")
+    df["lot_factor"] = df["lot_factor"].fillna(1.0)
+    return df.drop(columns="pulled")
 
 
 def split_series(df: pd.DataFrame, gap_days: int = SERIES_GAP_DAYS) -> pd.DataFrame:
@@ -83,7 +87,7 @@ def add_features(df: pd.DataFrame) -> pd.DataFrame:
     g = out.groupby("security_id", sort=False)
     out["sma50"] = g["close"].transform(lambda s: s.rolling(50, min_periods=50).mean())
     out["sma200"] = g["close"].transform(lambda s: s.rolling(200, min_periods=200).mean())
-    volume = shares(out) if "known_at" in out else out["volume"]  # the round lot at each pull (velocity/data/volume.py)
+    volume = shares(out) if "lot_factor" in out else out["volume"]  # the round lot at each pull (velocity/data/volume.py)
     out["dollar_vol"] = out["close"] * volume
     out["adv20"] = g["dollar_vol"].transform(lambda s: s.rolling(20, min_periods=20).mean())
     prev_close = g["close"].shift(1)

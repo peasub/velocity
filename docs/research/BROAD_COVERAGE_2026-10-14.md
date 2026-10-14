@@ -21,7 +21,7 @@ S08-P08 (ADR-013): every common stock, ADR and REIT listed on NYSE, NASDAQ, AMEX
 
 Eligible = close at least $5 and 20-session average dollar volume at least $5,000,000 (ADR-009; knobs `liquidity_min_price`, `liquidity_min_dollar_volume_20d`), from the 20 sessions up to each year's last complete session (the last one at least 90% of that year's stocks have). `velocity/studies/panel.py` applies the same floor on every day.
 
-**Volume caveat (S08-P10):** IBKR counts round lots and leaves out odd lots. Since November 2025 a round lot is 100, 40, 10 or 1 shares by price, so volume is read with each session's tier (`velocity/data/volume.py`). On a 48-stock sample the consolidated tape was then a median 2.1 times IBKR's count (interquartile range 1.5 to 2.3), so the $5M floor below is stricter than $5M of consolidated volume, roughly $10M (`docs/research/VOLUME_UNITS_2026-10-14.md`).
+**Volume caveat (S08-P10):** IBKR counts round lots and leaves out odd lots. Since November 2025 a round lot is 100, 40, 10 or 1 shares by price, so volume is read with the round lot in force at each pull (`velocity/data/volume.py`). On a 48-stock sample the consolidated tape was then a median 2.1 times IBKR's count (interquartile range 1.5 to 2.3), so the $5M floor below is stricter than $5M of consolidated volume, roughly $10M (`docs/research/VOLUME_UNITS_2026-10-14.md`).
 
 | Year | Session | Stocks with a bar | Eligible |
 |---|---|---|---|

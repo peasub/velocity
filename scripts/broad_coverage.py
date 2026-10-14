@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from velocity.data.universe import MIN_DOLLAR_VOLUME_20D, MIN_PRICE  # noqa: E402  one definition per knob
-from velocity.data.volume import TIER_START  # noqa: E402
+from velocity.data.volume import lot_factors  # noqa: E402
 
 DB = Path.home() / "velocity-data" / "broad.duckdb"
 UNIVERSE = ROOT / "docs" / "research" / "BROAD_UNIVERSE_2026-10-12.csv"
@@ -33,6 +33,8 @@ ADJUSTED_HIGH = 10_000  # an adjusted close above this many dollars marks later 
 
 def coverage(db: Any) -> dict[str, Any]:
     """The numbers of the report, from an open DuckDB connection with ``daily_bar``."""
+    lots = lot_factors(db)  # the same lots the study panel uses
+    db.register("lots", lots)
     per = db.execute("""SELECT security_id, count(*) AS bars, min(session) AS first, max(session) AS last,
                                sum(CASE WHEN quality <> 'OK' THEN 1 ELSE 0 END) AS flagged, min(con_id) AS con_id
                         FROM daily_bar GROUP BY 1""").fetchall()
@@ -40,31 +42,11 @@ def coverage(db: Any) -> dict[str, Any]:
         SELECT security_id, session - lag(session) OVER (PARTITION BY security_id ORDER BY session) AS gap
         FROM daily_bar) WHERE gap > {GAP_DAYS}""").fetchone()[0]
     daily = db.execute(f"""
-        WITH ok AS (SELECT security_id, session, CAST(close AS DOUBLE) AS close, volume,
-                           strftime(session, '%Y-%m') AS ym, CAST(known_at AS DATE) AS pulled
-                    FROM daily_bar WHERE quality = 'OK'),
-        monthly AS (SELECT security_id, ym, avg(close) AS avg_close FROM ok GROUP BY 1, 2),
-        pulls AS (  -- the round lot in force at each pull (velocity/data/volume.py; Juno's S08-P10 review, round 2)
-            SELECT DISTINCT security_id, pulled,
-                   CASE WHEN pulled < DATE '{TIER_START}' THEN NULL
-                        WHEN month(pulled) BETWEEN 5 AND 10 THEN strftime(pulled, '%Y') || '-03'
-                        WHEN month(pulled) >= 11 THEN strftime(pulled, '%Y') || '-09'
-                        ELSE CAST(year(pulled) - 1 AS VARCHAR) || '-09' END AS eval_ym,
-                   strftime(pulled, '%Y-%m') AS pull_ym
-            FROM ok),
-        lots AS (
-            SELECT p.security_id, p.pulled,
-                   CASE WHEN p.eval_ym IS NULL THEN 1.0 ELSE
-                        CASE WHEN coalesce(max_by(m.avg_close, m.ym) FILTER (WHERE m.ym <= p.eval_ym),
-                                           max_by(m.avg_close, m.ym) FILTER (WHERE m.ym <= p.pull_ym)) <= 250 THEN 1.0
-                             WHEN coalesce(max_by(m.avg_close, m.ym) FILTER (WHERE m.ym <= p.eval_ym),
-                                           max_by(m.avg_close, m.ym) FILTER (WHERE m.ym <= p.pull_ym)) <= 1000 THEN 0.4
-                             WHEN coalesce(max_by(m.avg_close, m.ym) FILTER (WHERE m.ym <= p.eval_ym),
-                                           max_by(m.avg_close, m.ym) FILTER (WHERE m.ym <= p.pull_ym)) <= 10000 THEN 0.1
-                             ELSE 0.01 END END AS factor
-            FROM pulls p JOIN monthly m USING (security_id) GROUP BY p.security_id, p.pulled, p.eval_ym),
-        v AS (SELECT ok.security_id, ok.session, ok.close, ok.volume * l.factor AS shares
-              FROM ok JOIN lots l USING (security_id, pulled)),
+        WITH v AS (  -- shares: the round lot at each pull, from velocity.data.volume.lot_factors (S08-P10)
+            SELECT b.security_id, b.session, CAST(b.close AS DOUBLE) AS close, b.volume * l.factor AS shares
+            FROM daily_bar b JOIN lots l
+              ON l.security_id = b.security_id AND l.pulled = CAST(timezone('UTC', b.known_at) AS DATE)
+            WHERE b.quality = 'OK'),
         d AS (
             SELECT security_id, session, close,
                    avg(close * shares) OVER w AS adv20, count(*) OVER w AS n
@@ -151,7 +133,8 @@ def report(c: dict[str, Any], universe: list[dict[str, str]], today: dt.date, lo
         "from the 20 sessions up to each year's last complete session (the last one at least 90% of that year's "
         "stocks have). `velocity/studies/panel.py` applies the same floor on every day.", "",
         "**Volume caveat (S08-P10):** IBKR counts round lots and leaves out odd lots. Since November 2025 a round lot "
-        "is 100, 40, 10 or 1 shares by price, so volume is read with each session's tier (`velocity/data/volume.py`). "
+        "is 100, 40, 10 or 1 shares by price, so volume is read with the round lot in force at each pull "
+        "(`velocity/data/volume.py`). "
         "On a 48-stock sample the consolidated tape was then a median 2.1 times IBKR's count (interquartile range 1.5 "
         "to 2.3), so the $5M floor below is stricter than $5M of consolidated volume, roughly $10M "
         "(`docs/research/VOLUME_UNITS_2026-10-14.md`).",

@@ -12,7 +12,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 63 of 96 planned packages
-- **Activity** (finished steps in team.log): Nova 44 · Atlas 28 · Sage 9 · Quinn 15 · Rowan 21 · Kai 48 · Vera 23 · Juno 38 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 44 · Atlas 28 · Sage 9 · Quinn 16 · Rowan 21 · Kai 48 · Vera 23 · Juno 39 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -23,11 +23,11 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🧭 Nova | Scrum master | 2026-10-14 · S00-P13: Cycle: took over the stale S00-P13 claim; Kai built N1, N2, N4, N5 (tests 879, resources 291); in REVIEW for Juno. Open: stored routine step 6 needs a local update; review queue over 3 as a blocker not built. |
 | 📅 Atlas | Project manager | 2026-10-14 · S08-P10: New S08-P10 (volume units), owners Sage and Kai, local; S08-P02 to S08-P06 and S08-P09 now depend on it; S08-P09's acceptance says ADR-019 (was ADR-018). |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
-| 📊 Quinn | Quant | 2026-10-14 · S05-P08: Tiingo sample complete (400/400); velocity/studies/survivorship.py (signals, delisting exit at last close, 0.70 haircut sensitivity, weekly bias) and scripts/run_survivorship.py with tests; prereg Changes (volume / 2.08, sensitivity / 1), SHA-256 41a0059a18820c11…; run waits on S08-P10. |
+| 📊 Quinn | Quant | 2026-10-14 · S08-P10: H1-H4: volume.lot_factor/lot_factors (whole history, UTC pull dates, first business day), load_panel attaches lot_factor, coverage SQL joins the same table; tests with a break, two pulls, a tier crossing; 3 mutants caught; tests 891. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
 | 🔧 Kai | Senior developer | 2026-10-14 · S00-P13: N1 claim refuses a builder's own review (rechecked after the pull), ROUTINE_PROMPT step 6 says --agent juno; N2 deny-list catches Juno's 5 rewordings, no false positives in the 15 role files; N4 weekly --done refuses empty minutes; N5 review waits shown in days; 21 new tests fail on old code; tests 879, resources 291. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
-| ✅ Juno | Reviewer | 2026-10-14 · S08-P10: Round 2: FAIL. F2-F7 closed; G1 (P1) shares() uses a monthly rule, but lots reset semi-annually and IBKR scales the whole history by the lot at the pull (one lot per stock from March 2026 puts all 48 in 1.04-2.69; 61,548 eligible stock-days pass only by overstatement); G2-G3 (P2), G4-G5 (P3). Tests 852. |
+| ✅ Juno | Reviewer | 2026-10-14 · S08-P10: Round 3: PASS WITH FIXES. G1-G3, G5 closed (APP, LITE, LLY, MCD, VLO, MPC, DUOL all above 1 now; 21 year rows and 9,739 high-price days reproduced); H1 (P2) lot per series and window, not per stock; H2-H4 (P3); tests 890. |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |

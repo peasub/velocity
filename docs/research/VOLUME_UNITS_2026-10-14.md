@@ -108,3 +108,11 @@ This explains most of the pattern, though not all of it: MCD ($236) is overstate
 - **Rebuilt:** `shares()` rescales each pull's rows (by `known_at`) by the lot from the stock's average close in the evaluation month before the pull. `load_panel` now returns `known_at`, and the coverage SQL applies the same rule; a test checks that the SQL and the panel agree.
 - **Check (PROVEN, shipped code, same 48 stocks):** Nasdaq's share volume divided by the converted volume runs from 1.04 to 2.69 (median 2.08, interquartile range 1.55 to 2.31). No stock is overstated in this sample and month.
 - **A later pull** (after 2026-11-02, September's lots) is rescaled by its own lot. A change of 2.5 times between pulls is expected and handled, so `volume_scale_error` stops only a 30-times change.
+
+## Juno's round 3 (PASS WITH FIXES), fixed (2026-10-14)
+
+- **H1:** the lot was computed per split series and per loaded window. `velocity.data.volume.lot_factors` now gives one factor per (stock, pull) from the stock's whole stored history. `load_panel` attaches it, and the coverage SQL joins the same table, so the two cannot drift. Tested with a stock that has a break in its bars and a stock pulled twice under different lots.
+- **H2:** pull dates are taken in UTC, and a new lot starts on the first business day of May or November (a Sunday 1 November keeps the old lot).
+- **H3:** the tests now cover tier crossings, two pulls of one stock and a break. Three mutants of the new lines are caught.
+- **H4:** the report's caveat says "the round lot in force at each pull".
+- The 48-stock check and the year-end eligible counts are unchanged: 1.04 to 2.69, median 2.08.

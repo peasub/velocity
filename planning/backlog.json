@@ -3514,6 +3514,10 @@
             {
               "t": "Juno round 2 (FAIL): G1 (P1) scale each pull's whole history by the round lot in force when it was pulled (semi-annual: March's average for May-October, September's for November-April), keyed by known_at; G2 restate VH_COMMON (not stricter for every stock; the window and the outliers); G3 a later pull's lot; G4 tests (a tier crossing, SQL against Python); G5 the fill cap noted on S11-P06",
               "done": true
+            },
+            {
+              "t": "Juno round 3 (PASS WITH FIXES): H1 one lot per stock and pull from its whole history (lot_factors shared by the panel and the coverage SQL); H2 UTC pull dates and first business days; H3 tests (tier crossing, two pulls, a break; 3 mutants caught); H4 the caveat's wording",
+              "done": true
             }
           ],
           "acceptance": [
@@ -3591,6 +3595,20 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Fixed as Juno found: each download is converted with the lot size in force on the day it was downloaded. Now every sampled stock lines up (IBKR counts 1 to 2.7 times fewer shares than the full tape, never more), so the liquidity rule is never looser than intended in the sample. The study rules record the change. Back to Juno."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Third check: pass with fixes. Every stock I re-checked now lines up, and the report's numbers are right. One more fix before the first study: the lot size must be worked out once per stock, not per stretch of data."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Done: one lot size per stock and download, worked out in one place that both the studies and the report use. Numbers unchanged. Juno takes a last short look."
             }
           ]
         }
@@ -7838,6 +7856,18 @@
         "by": "quinn",
         "item": "S05-P08",
         "did": "Tiingo sample complete (400/400); velocity/studies/survivorship.py (signals, delisting exit at last close, 0.70 haircut sensitivity, weekly bias) and scripts/run_survivorship.py with tests; prereg Changes (volume / 2.08, sensitivity / 1), SHA-256 41a0059a18820c11…; run waits on S08-P10."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S08-P10",
+        "did": "Round 3: PASS WITH FIXES. G1-G3, G5 closed (APP, LITE, LLY, MCD, VLO, MPC, DUOL all above 1 now; 21 year rows and 9,739 high-price days reproduced); H1 (P2) lot per series and window, not per stock; H2-H4 (P3); tests 890."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S08-P10",
+        "did": "H1-H4: volume.lot_factor/lot_factors (whole history, UTC pull dates, first business day), load_panel attaches lot_factor, coverage SQL joins the same table; tests with a break, two pulls, a tier crossing; 3 mutants caught; tests 891."
       }
     ],
     "last_weekly": "2026-W42"
