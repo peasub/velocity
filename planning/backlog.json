@@ -6029,6 +6029,11 @@
       "date": "2026-10-14",
       "by": "nova",
       "text": "The volume problem is understood: IBKR sends volume in lots of 100 shares. The loader now converts it, and the stored prices get a one-time fix as soon as Juno finishes reviewing the price download. Then the edge studies can run."
+    },
+    {
+      "date": "2026-10-14",
+      "by": "nova",
+      "text": "The stored prices now carry real share volumes, so the liquidity rule works (855 to 2,280 stocks a year qualify). Juno is reviewing the price download and the volume fix; after that the edge studies can run."
     }
   ],
   "inbox_replies": [
@@ -7617,6 +7622,11 @@
         "by": "kai",
         "item": "S08-P10",
         "did": "migrate_volume_lots --apply: broad 15,302,236 and bars 128,477 rows x100, recorded once; LHX 2026-10-12 1,554,300 shares (Nasdaq 1,077,026); coverage re-run: eligible at year end 855 (2006) to 2,280 (2025); tests 845."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "nova",
+        "did": "Cycle: the usage limit stopped Juno's S08-P08 review at about 01:40 UTC; after the 05:20 reset the volume migration ran, and Juno reviews S08-P08 (resumed) and S08-P10 in local worktrees."
       }
     ],
     "last_weekly": "2026-W42"

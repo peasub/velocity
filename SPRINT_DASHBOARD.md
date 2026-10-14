@@ -5,14 +5,14 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-14:** The stored prices now carry real share volumes, so the liquidity rule works (855 to 2,280 stocks a year qualify). Juno is reviewing the price download and the volume fix; after that the edge studies can run.
 - **2026-10-14:** The volume problem is understood: IBKR sends volume in lots of 100 shares. The loader now converts it, and the stored prices get a one-time fix as soon as Juno finishes reviewing the price download. Then the edge studies can run.
 - **2026-10-14:** The team's own tools are finished (S00-P12 done): reviews now go only to Juno, never to the person who built the work, and the dashboard's team table no longer breaks on long notes. Juno passed it. Four small follow-ups are in S00-P13.
-- **2026-10-14:** The 20-year price download is complete (5,476 US stocks). On the way we found that IBKR's stored trading volumes are not real share counts (63 to 229 times too small), so a new package fixes that before any study runs. The earnings rules got one more fix after Juno's third check, and Juno is doing a short final check now.
 
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 62 of 96 planned packages
-- **Activity** (finished steps in team.log): Nova 41 · Atlas 28 · Sage 9 · Quinn 11 · Rowan 21 · Kai 44 · Vera 23 · Juno 34 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 42 · Atlas 28 · Sage 9 · Quinn 11 · Rowan 21 · Kai 44 · Vera 23 · Juno 34 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -20,7 +20,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-14 · S00-P12: Resumed S00-P12 from wip, merged main, rebuilt the cloud venv on Python 3.12; added docs/team/ROUTINE_PROMPT.md (should-fix 7); fixed N3; planned S00-P13 for N1, N2, N4, N5; closed S00-P12 DONE. |
+| 🧭 Nova | Scrum master | 2026-10-14 · Cycle: the usage limit stopped Juno's S08-P08 review at about 01:40 UTC; after the 05:20 reset the volume migration ran, and Juno reviews S08-P08 (resumed) and S08-P10 in local worktrees. |
 | 📅 Atlas | Project manager | 2026-10-14 · S08-P10: New S08-P10 (volume units), owners Sage and Kai, local; S08-P02 to S08-P06 and S08-P09 now depend on it; S08-P09's acceptance says ADR-019 (was ADR-018). |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-14 · S11-P05: I1-I3: ADR-019's second-release sentence, 'six changes', the lower-edge note; full prereg hash in a note. S11-P05 DONE. |
