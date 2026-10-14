@@ -40,3 +40,32 @@ def test_one_lot_per_pull_from_the_whole_history() -> None:
 def test_shares_apply_the_factor_the_panel_attached() -> None:
     df = pd.DataFrame({"volume": [10_000.0, 10_000.0], "lot_factor": [0.1, 1.0]})
     assert list(shares(df)) == [1_000.0, 10_000.0]
+
+
+def _store(rows: list[tuple]) -> object:
+    import duckdb
+    db = duckdb.connect(":memory:")
+    db.execute("SET TimeZone = 'America/Vancouver'")  # a local zone, as on this Mac: lot_factors must read UTC days
+    db.execute("CREATE TABLE daily_bar (security_id TEXT, session DATE, close DOUBLE, quality TEXT, known_at TIMESTAMPTZ)")
+    db.executemany("INSERT INTO daily_bar VALUES (?,?,?,'OK',?)", rows)
+    return db
+
+
+def test_a_pull_early_on_2_november_utc_takes_september_s_lot() -> None:
+    """Round 4, I3: 03:00 UTC on Monday 2 November is still Sunday 1 November in Vancouver; the UTC day decides."""
+    from velocity.data.volume import lot_factors
+    utc = dt.timezone.utc
+    pulled = dt.datetime(2026, 11, 2, 3, tzinfo=utc)
+    db = _store([("NYSE:X", dt.date(2026, 3, 16), 980.0, pulled), ("NYSE:X", dt.date(2026, 9, 15), 1_200.0, pulled)])
+    [row] = lot_factors(db).itertuples()
+    assert (row.pulled, row.factor) == (dt.date(2026, 11, 2), 0.1)  # September's $1,200: 10-share lots
+
+
+def test_a_re_pull_after_a_split_takes_the_lot_of_its_own_history() -> None:
+    """Round 4, I1: pulled at $2,000 (10-share lots), then re-pulled after a 10:1 split restated March to $200 (100)."""
+    from velocity.data.volume import lot_factors
+    utc = dt.timezone.utc
+    first, again = dt.datetime(2026, 6, 1, 22, tzinfo=utc), dt.datetime(2026, 10, 13, 22, tzinfo=utc)
+    db = _store([("NYSE:X", dt.date(2026, 3, 16), 2_000.0, first), ("NYSE:X", dt.date(2026, 3, 16), 200.0, again)])
+    factors = {r.pulled: r.factor for r in lot_factors(db).itertuples()}
+    assert factors == {first.date(): 0.1, again.date(): 1.0}

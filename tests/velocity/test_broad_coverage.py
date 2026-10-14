@@ -57,7 +57,8 @@ def test_the_report_and_the_study_panel_read_volume_the_same_way(tmp_path) -> No
     rows += bars("NYSE:LHX", "2026-03-02", "2026-10-12", lambda d: 238.0, 100_000, october)  # 100-share lots
     rows += bars("NYSE:LLY", "2026-03-02", "2026-10-12", lambda d: 980.0 if d.month < 6 else 1_180.0, 15_000, october)
     rows += bars("NYSE:TEVA", "2026-03-02", "2026-04-30", lambda d: 300.0, 50_000, october)
-    rows += bars("NYSE:TEVA", "2026-08-03", "2026-10-12", lambda d: 300.0, 50_000, october)  # a break: series #2
+    rows += bars("NYSE:TEVA", "2026-08-03", "2026-10-12", lambda d: 200.0, 50_000, october)  # a break: series #2 at
+    # $200 would get 100-share lots on its own; the stock's March $300 sets 40 for both series (round 4, I2)
     rows += bars("NYSE:MPC", "2025-09-01", "2026-04-17", lambda d: 200.0 if d < pd.Timestamp("2026-03-01") else 460.0,
                  30_000, april)  # pulled in April: September 2025's $200 sets 100-share lots
     rows += bars("NYSE:MPC", "2026-04-20", "2026-10-12", lambda d: 460.0, 30_000, october)  # March 2026's $460: 40
@@ -79,4 +80,4 @@ def test_the_report_and_the_study_panel_read_volume_the_same_way(tmp_path) -> No
     last = panel[panel["session"] == panel["session"].max()]
     eligible = sorted(s.split("#")[0] for s in last.loc[last["eligible"], "security_id"])
     assert c["floor"][-1][3] == len(eligible)
-    assert eligible == ["NYSE:LHX", "NYSE:LLY", "NYSE:MPC", "NYSE:TEVA"]  # AZO's $2.9M of shares falls short
+    assert eligible == ["NYSE:LHX", "NYSE:LLY", "NYSE:MPC"]  # AZO $2.9M and TEVA#2 $4M of shares fall short

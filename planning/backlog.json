@@ -3476,7 +3476,7 @@
         {
           "id": "S08-P10",
           "title": "Volume units: stored IBKR volume is not in shares (found in S08-P08)",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Sage (researcher) + Kai (senior developer)",
           "estimate": "1 session",
           "where": "local",
@@ -3517,6 +3517,10 @@
             },
             {
               "t": "Juno round 3 (PASS WITH FIXES): H1 one lot per stock and pull from its whole history (lot_factors shared by the panel and the coverage SQL); H2 UTC pull dates and first business days; H3 tests (tier crossing, two pulls, a break; 3 mutants caught); H4 the caveat's wording",
+              "done": true
+            },
+            {
+              "t": "Juno round 4 (PASS WITH FIXES, P3 only): I1 each pull's lot from its own history (newest version known by its UTC day), a split re-pull test; I2 TEVA's price changes across its break; I3 a UTC pull-day test",
               "done": true
             }
           ],
@@ -3609,6 +3613,20 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Done: one lot size per stock and download, worked out in one place that both the studies and the report use. Numbers unchanged. Juno takes a last short look."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Fourth check: passes. Every stock gets the same lot size in the studies and in the report, across all 15.3 million bars; three small test points were left, and none blocks the studies."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "S08-P10 is done: trading volumes are now read correctly enough for the liquidity rule, and the studies can run. First up: the survivorship measurement (S05-P08), then the edge studies."
             }
           ]
         }
@@ -7879,6 +7897,18 @@
         "by": "nova",
         "item": "S08-P10",
         "did": "Juno's round 4 (H1 and the mutants only) started in ../velocity-p10; board verified."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S08-P10",
+        "did": "Round 4: PASS WITH FIXES (P3). H1 closed (0 of 15,301,915 panel rows and 0 coverage rows differ from a per-stock lot; LTM 1.0, CME 0.4 in every window); both round-3 mutants caught; I1-I3 (P3); tests 891."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S08-P10",
+        "did": "I1-I3: lot_factors uses each pull's own history (newest version known by its UTC day), tests for a split re-pull and a 03:00 UTC pull on 2 November, TEVA's break test now discriminates; tests 893. DONE."
       }
     ],
     "last_weekly": "2026-W42"

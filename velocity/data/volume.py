@@ -69,25 +69,33 @@ def lot_factor(monthly_average: dict[str, float], pulled: dt.date) -> float:
 
 
 def lot_factors(con: Any, security_ids: list[str] | None = None, vintage: dt.datetime | None = None) -> pd.DataFrame:
-    """(security_id, pulled, factor) for every pull in ``daily_bar``, from each stock's whole history of OK bars known
-    by ``vintage``. ``con`` is a DuckDB connection; pull dates are taken in UTC."""
+    """(security_id, pulled, factor) for every pull in ``daily_bar``. Each pull's lot comes from the stock's whole
+    history as it stood at that pull: for every session, the newest OK version known by the end of the pull's UTC day
+    (a re-pull after a split restates history, so its lot is its own; Juno's S08-P10 review, round 4, I1). ``con`` is
+    a DuckDB connection; pull dates are taken in UTC."""
     con.execute("SET TimeZone = 'UTC'")
-    where, params = ["quality = 'OK'"], []
+    where, params = [], []
     if vintage is not None:
         where.append("known_at <= ?")
         params.append(vintage)
     if security_ids:
         where.append("security_id IN (SELECT * FROM UNNEST(?))")
         params.append(security_ids)
-    cond = " AND ".join(where)
-    monthly = con.execute(f"""SELECT security_id, strftime(session, '%Y-%m') AS ym, avg(CAST(close AS DOUBLE))
-                              FROM daily_bar WHERE {cond} GROUP BY 1, 2""", params).fetchall()
-    pulls = con.execute(f"""SELECT DISTINCT security_id, CAST(timezone('UTC', known_at) AS DATE)
-                            FROM daily_bar WHERE {cond}""", params).fetchall()
-    averages: dict[str, dict[str, float]] = {}
-    for sid, ym, avg in monthly:
-        averages.setdefault(sid, {})[ym] = float(avg)
-    rows = [(sid, pulled, lot_factor(averages.get(sid, {}), pulled)) for sid, pulled in pulls]
+    cond = " AND ".join(where) or "TRUE"
+    monthly = con.execute(f"""
+        WITH b AS (SELECT security_id, session, CAST(close AS DOUBLE) AS close, quality, known_at,
+                          CAST(timezone('UTC', known_at) AS DATE) AS day FROM daily_bar WHERE {cond}),
+             pulls AS (SELECT DISTINCT security_id, day AS pulled FROM b),
+             seen AS (SELECT p.security_id, p.pulled, b.session, b.close, b.quality
+                      FROM pulls p JOIN b ON b.security_id = p.security_id AND b.day <= p.pulled
+                      QUALIFY row_number() OVER (PARTITION BY p.security_id, p.pulled, b.session
+                                                 ORDER BY b.known_at DESC) = 1)
+        SELECT security_id, pulled, strftime(session, '%Y-%m') AS ym, avg(close)
+        FROM seen WHERE quality = 'OK' GROUP BY 1, 2, 3""", params).fetchall()
+    averages: dict[tuple[str, dt.date], dict[str, float]] = {}
+    for sid, pulled, ym, avg in monthly:
+        averages.setdefault((sid, pulled), {})[ym] = float(avg)
+    rows = [(sid, pulled, lot_factor(months, pulled)) for (sid, pulled), months in averages.items()]
     return pd.DataFrame(rows, columns=["security_id", "pulled", "factor"])
 
 
