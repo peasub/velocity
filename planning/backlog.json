@@ -1,7 +1,7 @@
 {
   "schema": "velocity.backlog.v1",
   "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
-  "updated": "2026-10-13",
+  "updated": "2026-10-14",
   "kickoff": "2026-10-12",
   "current_sprints": [
     "S00"
@@ -5776,6 +5776,11 @@
       "date": "2026-10-13",
       "by": "nova",
       "text": "Trading rules can now use only approved code, and see earnings dates only as of the engine's clock (S11-P11; Juno is checking it). Juno's second look at the order-safety design found one more problem: a stop that should have fired could be moved 8% lower instead of selling; Rowan fixes that before the broker work. The usage limit cut off two of Juno's reviews at 15:00 UTC; both restarted at 19:30. The price download still waits for the Gateway login on the iMac."
+    },
+    {
+      "date": "2026-10-14",
+      "by": "nova",
+      "text": "Your two answers are in: the Gateway is back and the price download is almost done, and agents now run at 'extra high'. The earnings rules were fixed after Juno's review: a late release keeps new buys blocked, a stock with no known date is blocked, and 79,455 SEC times that EDGAR stores 4-5 hours late are corrected. The code check that keeps trading rules from seeing the future was tightened twice. Juno is rechecking both now."
     }
   ],
   "inbox_replies": [
