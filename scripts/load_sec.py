@@ -44,8 +44,11 @@ def main(argv: list[str] | None = None) -> int:
         company = by_ticker.get(r["symbol"])
         if company is None:
             lines.append(f"| {r['security_id']} | not in SEC's list | | | | | |")
+            print(lines[-1], flush=True)
             continue
-        if company.cik in done:
+        if company.cik in done:  # still one row, so the log maps every stock to its CIK (Juno's S08-P09 review, F1)
+            lines.append(f"| {r['security_id']} | {company.cik} {company.name} | already loaded | | | | |")
+            print(lines[-1], flush=True)
             continue
         named = _same_name(company.name, r.get("ibkr_name", "")) if r.get("ibkr_name") else True
         try:

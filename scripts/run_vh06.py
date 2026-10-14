@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import csv
 import datetime as dt
 import hashlib
 import importlib.util
@@ -40,11 +41,32 @@ DATA = Path.home() / "velocity-data"
 PREREG = "VH06_PREREG.md"
 PINNED = ("velocity/data/earnings.py", "velocity/data/sources/sec.py", "velocity/data/fundamentals.py")
 ACCEPT = DATA / "sec" / "accept_check.csv"
-CIK_LOG = DATA / "logs" / "sec_events.log"  # the broad SEC load's table: the stock-to-CIK mapping it used
-VH06_CAVEAT = ("**VH-06 caveat:** 8-K item 2.02 dates the release filing, so a company that announces by press "
-               "release with a later 8-K is dated late (the estimate-error line shows how far); a company with no "
-               "8-K item 2.02 history (foreign filers, for example) is \"date unknown\" and is never counted as "
-               "earnings-hit.")
+# The stock-to-CIK tables the SEC loads printed (SEC's ticker list then): the broad load's log first, then the SI2601
+# load's table for the stocks the broad load skipped as already loaded (Juno's S08-P09 review, F1).
+CIK_SOURCES = (DATA / "logs" / "sec_events.log", ROOT / "docs" / "research" / "SEC_COVERAGE_2026-10-12.md")
+UNIVERSE = ROOT / "docs" / "research" / "BROAD_UNIVERSE_2026-10-12.csv"  # con_ids, to follow renames
+VH06_CAVEAT = ("**VH-06 caveat:** the backtest sees estimated release dates only (no earnings calendar exists before "
+               "2026-10-12), while live trading also uses the calendar (ADR-019), so this is the conservative case; "
+               "8-K item 2.02 dates the release filing, so a company that announces by press release with a later 8-K "
+               "is dated late (the estimate-error line shows how far); a company with no 8-K item 2.02 history "
+               "(foreign filers, for example) is \"date unknown\" and is never counted as earnings-hit.")
+
+
+def load_ciks(sources: tuple[Path, ...] = CIK_SOURCES, universe: Path = UNIVERSE) -> dict[str, int]:
+    """security_id -> CIK. An earlier source wins over a later one; a stock still missing takes the CIK of another id
+    on the same IBKR contract (a rename such as AXNX listed under MIMI)."""
+    ciks: dict[str, int] = {}
+    for source in reversed(sources):
+        ciks.update(vh06.cik_map(source.read_text(encoding="utf-8").splitlines()))
+    by_con: dict[str, list[str]] = {}
+    for row in csv.DictReader(universe.open(encoding="utf-8")):
+        by_con.setdefault(row["con_id"], []).append(row["security_id"])
+    for ids in by_con.values():
+        known = [ciks[i] for i in ids if i in ciks]
+        for i in ids:
+            if i not in ciks and known:
+                ciks[i] = known[0]
+    return ciks
 
 
 def check_pins(prereg: Path = ROOT / "docs" / "studies" / PREREG) -> str:
@@ -56,11 +78,18 @@ def check_pins(prereg: Path = ROOT / "docs" / "studies" / PREREG) -> str:
         source = (ROOT / path).read_text(encoding="utf-8")
         found |= {n.name: hashlib.sha256(ast.get_source_segment(source, n).encode()).hexdigest()
                   for n in ast.walk(ast.parse(source)) if isinstance(n, ast.FunctionDef) and n.name in pins}
-    if len(pins) != 8 or found != pins:
+    if len(pins) != 9 or found != pins:
         raise SystemExit(f"the code differs from VH06_PREREG.md's pins: {sorted(k for k in pins if found.get(k) != pins[k])}")
     if (er.YEAR.days, er.QUARTER.days, er.SAME_QUARTER.days, er.EARLY.days, er.EARNINGS_OVERDUE_CAP_SESSIONS) != \
             (364, 91, 45, 7, 20):
         raise SystemExit("the estimator's constants differ from VH06_PREREG.md")
+    if (vh06.HOLD, vh06.WINDOW, vh06.INTERIM_WINDOW, vh06.HIT, vh06.HIT_5, vh06.SEED) != \
+            (20, 21, 10, -0.10, -0.05, 20261013):
+        raise SystemExit("the study's constants differ from VH06_PREREG.md")
+    for source in CIK_SOURCES:  # the stock-to-CIK tables (F1)
+        pin = re.search(re.escape(source.name) + r"`, SHA-256 `([0-9a-f]{64})`", text)
+        if pin is None or hashlib.sha256(source.read_bytes()).hexdigest() != pin.group(1):
+            raise SystemExit(f"the CIK table {source.name} differs from VH06_PREREG.md's pin")
     m = re.search(r"accept_check\.csv`, SHA-256 `([0-9a-f]{64})`", text)
     got = hashlib.sha256(ACCEPT.read_bytes()).hexdigest() if ACCEPT.exists() else "missing"
     if m is None or got != m.group(1):
@@ -74,21 +103,29 @@ def verdict_guard(out_dir: Path) -> None:
     studies = (ROOT / "docs" / "studies").resolve()
     if studies not in [out_dir.resolve(), *out_dir.resolve().parents]:
         raise SystemExit(f"a verdict run writes under {studies}, not {out_dir}")
-    if subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"], capture_output=True, text=True).stdout.strip():
-        raise SystemExit("a verdict run needs a clean tree (commit or remove every change, untracked files included)")
     done = sorted(ROOT.joinpath("docs").rglob("VH06_RESULT_VERDICT_*.md"))
-    history = subprocess.run(["git", "-C", str(ROOT), "log", "--all", "--name-only", "--format=", "--", "docs"],
-                             capture_output=True, text=True).stdout
-    seen = [line for line in history.splitlines() if Path(line).name.startswith("VH06_RESULT_VERDICT_")]
-    if done or seen:
-        raise SystemExit(f"a VH-06 verdict run already exists ({done[0].relative_to(ROOT) if done else seen[0]}): "
-                         "it is never repeated")
+    if done:
+        raise SystemExit(f"a VH-06 verdict run already exists ({done[0].relative_to(ROOT)}): it is never repeated")
+    if git("status", "--porcelain").strip():
+        raise SystemExit("a verdict run needs a clean tree (commit or remove every change, untracked files included)")
+    seen = [line for line in git("log", "--all", "--name-only", "--format=", "--", "docs").splitlines()
+            if Path(line).name.startswith("VH06_RESULT_VERDICT_")]
+    if seen:
+        raise SystemExit(f"a VH-06 verdict run already exists ({seen[0]}): it is never repeated")
+
+
+def git(*args: str) -> str:
+    """A git answer for ROOT; a failed call stops the run, because no answer is not a clean answer (F3)."""
+    try:
+        return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise SystemExit(f"the verdict guard needs git's answer ({' '.join(args[:2])}): {exc}") from exc
 
 
 def build(db: Path, sec_db: Path, start: str, end: str, batch: int = 200):  # type: ignore[no-untyped-def]
     """Every signal with VH-06's columns, the opens and dates the placebo needs, and the coverage counts."""
     cal = vh06.FastSessions(dt.date(1995, 1, 1), MarketCalendar().last_session)
-    ciks = vh06.cik_map(CIK_LOG.read_text(encoding="utf-8").splitlines())
+    ciks = load_ciks()
     store = FundamentalsStore(str(sec_db), read_only=True)
     checked = store.time_shift_ciks()
     s, e = pd.Timestamp(start), pd.Timestamp(end)
@@ -121,9 +158,10 @@ def build(db: Path, sec_db: Path, start: str, end: str, batch: int = 200):  # ty
     store.close()
     sig = vh06.add_returns(pd.concat(frames, ignore_index=True))
     used = {c for c in sig["cik"].dropna().astype(int) if rel_cache.get(c) is not None}
-    cover = {"no_cik": sig.loc[sig["cik"].isna(), "security_id"].nunique(),
-             "no_releases": sig.loc[sig["cik"].notna() & sig["unknown"], "security_id"].nunique(),
-             "filers": len(used), "unchecked": sorted(used - checked)}
+    base = sig["security_id"].str.split("#").str[0]
+    never = sig["cik"].notna() & sig["cik"].map(lambda c: c is None or c != c or rel_cache.get(int(c)) is None)
+    cover = {"stocks": base.nunique(), "no_cik": sorted(base[sig["cik"].isna()].unique()),
+             "never": base[never].nunique(), "filers": len(used), "unchecked": sorted(used - checked)}
     return sig, np.vstack(opens), np.vstack(dates), cover
 
 
@@ -182,9 +220,11 @@ def report(sig: pd.DataFrame, opens: np.ndarray, dates: np.ndarray, cover: dict,
              f"Run {dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M} UTC by `scripts/run_vh06.py`. Pre-registration: "
              f"`docs/studies/{PREREG}` (SHA-256 {common.sha(PREREG)}); shared design `VH_COMMON.md` (SHA-256 "
              f"{common.sha('VH_COMMON.md')}). {prov}",
-             f"{sig['security_id'].nunique():,} stocks; {len(sig):,} eligible weekly signals in {sig['week'].nunique():,} "
+             f"{cover['stocks']:,} stocks ({sig['security_id'].nunique():,} series); {len(sig):,} eligible weekly "
+             f"signals in {sig['week'].nunique():,} "
              f"weeks. Date unknown (no 8-K item 2.02 release public at the signal close): {sig['unknown'].mean():.1%} of "
-             f"signals; stocks with no SEC CIK {cover['no_cik']:,}, with a CIK but no release {cover['no_releases']:,}; "
+             f"signals; stocks with no SEC CIK {len(cover['no_cik']):,} ({', '.join(cover['no_cik']) or 'none'}), "
+             f"whose company never filed an 8-K item 2.02 release {cover['never']:,}; "
              f"filers with releases {cover['filers']:,}, of them without a time-shift check {len(cover['unchecked'])}.",
              common.CAVEAT, VH06_CAVEAT, "",
              "Earnings-hit: a 10%+ down opening gap at an actual reaction session in the hold (the 20 sessions after the "
@@ -247,6 +287,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.period == "verdict":
         verdict_guard(args.out_dir)
     accept = check_pins()
+    commit = git("rev-parse", "--short", "HEAD").strip()  # recorded before any data is read (F5)
+    dirty = git("status", "--porcelain").strip()
     start, end = common.PERIODS[args.period]
     sig, opens, dates, cover = build(args.db, args.sec_db, start, end)
     if args.period == "verdict" and cover["unchecked"]:
@@ -254,13 +296,11 @@ def main(argv: list[str] | None = None) -> int:
     spy = add_features(load_panel(args.spy_db, dt.date(2005, 1, 1), dt.date(2026, 12, 31), BROAD_VINTAGE, ["ARCA:SPY"]))
     fwd = forward(spy, 20)
     spy_fwd = pd.Series((fwd["exit_open"] / fwd["entry_open"] - 1).to_numpy(), index=fwd["session"])
-    commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True,
-                            text=True).stdout.strip() or "unknown"
-    dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
-    prov = (f"Code: commit `{commit}`{' (with uncommitted changes)' if dirty else ''}; stores: `{args.db.name}`, "
-            f"`{args.spy_db.name}` (SPY) and `{args.sec_db.name}` read at vintage {BROAD_VINTAGE.isoformat()}; filer "
-            f"classes `{ACCEPT.name}` (SHA-256 {accept[:16]}…); CIKs from `{CIK_LOG.name}` (SHA-256 "
-            f"{hashlib.sha256(CIK_LOG.read_bytes()).hexdigest()[:16]}…); intervals: moving blocks of {common.BLOCK} weeks.")
+    cik_src = ", ".join(f"`{p.name}` (SHA-256 {hashlib.sha256(p.read_bytes()).hexdigest()[:16]}…)" for p in CIK_SOURCES)
+    prov = (f"Code: commit `{commit}`{' (with uncommitted changes)' if dirty else ''}; stores: `{args.db.name}` and "
+            f"`{args.spy_db.name}` (SPY) read at vintage {BROAD_VINTAGE.isoformat()}, `{args.sec_db.name}` with each "
+            f"release public from its stored time; filer classes `{ACCEPT.name}` (SHA-256 {accept[:16]}…); CIKs from "
+            f"{cik_src}; intervals: moving blocks of {common.BLOCK} weeks.")
     lines = report(sig, opens, dates, cover, args.period, prov, spy_fwd)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     path = args.out_dir / f"VH06_RESULT_{args.period.upper()}_{dt.datetime.now(dt.timezone.utc):%Y-%m-%d}.md"

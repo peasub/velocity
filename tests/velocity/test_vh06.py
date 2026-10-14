@@ -145,3 +145,49 @@ def test_a_vh06_verdict_run_is_refused_outside_docs_studies_dirty_or_repeated(tm
     subprocess.run(["git", "-C", str(fake), "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x"], check=True)
     with pytest.raises(SystemExit, match="never repeated"):
         runner.verdict_guard(fake / "docs" / "studies")
+
+
+def test_a_reaction_expected_at_the_exit_session_is_blocked_at_21_and_c_sells_the_session_before() -> None:
+    """Juno's S08-P09 review, F4: 2016-04-05 is 21 sessions after Friday 2016-03-04's close (Good Friday is closed),
+    so it is the exit session. A window of 20 would leave it clear."""
+    s = signal("2016-03-04", releases(QUARTERS), gap_on=dt.date(2016, 4, 5))
+    assert s["b"] and s["expected_in"] and s["hit"]  # the exit sells after that open's gap
+    assert s["c_exit_session"] == pd.Timestamp("2016-04-04") and s["c_off"] == 19 and not s["c_hit"]
+
+
+def test_a_reaction_expected_one_session_after_the_exit_is_clear() -> None:
+    s = signal("2016-03-03", releases(QUARTERS), gap_on=dt.date(2016, 4, 5))
+    assert not s["b"] and not s["expected_in"] and not s["actual_in"] and not s["hit"] and s["c_off"] == vh06.HOLD
+
+
+def test_a_reaction_expected_at_the_entry_session_is_blocked_by_b_and_held_by_c() -> None:
+    """The entry buys after that open's gap: B still blocks it (ADR-019 counts it), C holds the full hold."""
+    s = signal("2016-04-04", releases(QUARTERS), gap_on=dt.date(2016, 4, 5))
+    assert s["b"] and not s["expected_in"] and not s["hit"] and s["c_off"] == vh06.HOLD
+
+
+def test_a_shifted_release_is_public_only_from_its_stored_time() -> None:
+    """F4: EDGAR's JSON stored the release 5 hours after it happened; at a close between the two it is not public."""
+    true = dt.datetime(2016, 4, 5, 20, 30, tzinfo=UTC)
+    rel = vh06.Releases.build([true + dt.timedelta(hours=5)], [true], CAL)
+    assert rel.public(dt.datetime(2016, 4, 5, 22, tzinfo=UTC)) == []
+    assert rel.public(dt.datetime(2016, 4, 6, 2, tzinfo=UTC)) == [true]
+
+
+def test_the_cik_map_fills_from_the_si2601_table_and_follows_renames(tmp_path: Path) -> None:
+    log = tmp_path / "sec_events.log"
+    log.write_text("| NYSE:A | 1 A Corp | 0 |\n| NASDAQ:MIMI | 7 Mimi | 0 |\n", encoding="utf-8")
+    table = tmp_path / "SEC_COVERAGE.md"
+    table.write_text("| NYSE:A | 99 Old | x |\n| NYSE:LHX | 202058 L3HARRIS | x |\n", encoding="utf-8")
+    uni = tmp_path / "u.csv"
+    uni.write_text("symbol,status,security_id,con_id\nMIMI,US,NASDAQ:MIMI,5\nAXNX,US,NASDAQ:AXNX,5\nZ,US,NYSE:Z,6\n",
+                   encoding="utf-8")
+    assert runner.load_ciks((log, table), uni) == {"NYSE:A": 1, "NASDAQ:MIMI": 7, "NYSE:LHX": 202058, "NASDAQ:AXNX": 7}
+
+
+def test_the_vh06_guard_stops_when_git_cannot_answer(tmp_path: Path, monkeypatch) -> None:
+    """F3: a folder that is not a repository is not a clean tree."""
+    (tmp_path / "docs" / "studies").mkdir(parents=True)
+    monkeypatch.setattr(runner, "ROOT", tmp_path)
+    with pytest.raises(SystemExit, match="needs git's answer"):
+        runner.verdict_guard(tmp_path / "docs" / "studies")

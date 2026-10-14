@@ -30,7 +30,7 @@ from velocity.studies.paths import hold
 
 HOLD = 20
 WINDOW = HOLD + 1  # ADR-019 counts from the decision close: the entry session, then the 20 sessions of the hold
-INTERIM_WINDOW = 10  # ADR-019's interim knob (EARNINGS_BLACKOUT_SESSIONS): VH-06's first secondary
+INTERIM_WINDOW = 10  # ADR-019's interim value, fixed for this study: VH-06's first secondary (B10)
 HIT = -0.10
 HIT_5 = -0.05
 SEED = 20261013

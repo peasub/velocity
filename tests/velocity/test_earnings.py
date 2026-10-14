@@ -155,7 +155,7 @@ def test_vh06_pins_the_estimator_it_will_run() -> None:
         source = (root / path).read_text()
         found |= {n.name: hashlib.sha256(ast.get_source_segment(source, n).encode()).hexdigest()
                   for n in ast.walk(ast.parse(source)) if isinstance(n, ast.FunctionDef) and n.name in pins}
-    assert len(pins) == 8 and found == pins  # six estimator functions (F6) and the release-time correction (F1)
+    assert len(pins) == 9 and found == pins  # six estimator functions (F6), the release-time correction (F1), blackout
     assert (er.YEAR.days, er.QUARTER.days, er.SAME_QUARTER.days, er.EARLY.days, er.EARNINGS_OVERDUE_CAP_SESSIONS) == \
         (364, 91, 45, 7, 20)
 

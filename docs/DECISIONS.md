@@ -475,7 +475,7 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
   - For held names, S11-P03 reads `ctx.events.next_release`. Whether to exit before a release (PROPOSED default: sell at the open of the last session before the reaction) or hold is S11-P03's rule, set by VH-06. No "earnings ahead" flag is built yet.
 - **Evidence and test:**
   - the dates are tested point in time (`tests/velocity/test_earnings.py`: a calendar fetched after a decision is never used; a moved date replaces the old one only from its fetch);
-  - VH-06 is pre-registered (`docs/studies/VH06_PREREG.md`, SHA-256 `f704087f3c36991b22c0a36123c640309245ea267f35273e10c394d99a46d618` after six changes before any outcome, see its Changes) and runs in S08-P09 on the broad universe;
+  - VH-06 is pre-registered (`docs/studies/VH06_PREREG.md`, SHA-256 `7c2716fe10a58f3f2f8addf0cd112206421cc5d63771485f4aaa186ae77ee6d1` after eight dated changes, none after a verdict-period number, see its Changes) and runs in S08-P09 on the broad universe;
   - the weekly view is `scripts/earnings_calendar.py` (`docs/research/EARNINGS_WEEK_<date>.md`).
 - **Alternatives:**
   - no blackout: rejected for the $300 test, because the measured tail can break D18 in one gap;
