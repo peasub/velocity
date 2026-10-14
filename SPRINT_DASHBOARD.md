@@ -12,7 +12,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 62 of 96 planned packages
-- **Activity** (finished steps in team.log): Nova 42 · Atlas 28 · Sage 9 · Quinn 11 · Rowan 21 · Kai 46 · Vera 23 · Juno 36 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 42 · Atlas 28 · Sage 9 · Quinn 12 · Rowan 21 · Kai 46 · Vera 23 · Juno 36 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -23,7 +23,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🧭 Nova | Scrum master | 2026-10-14 · Cycle: the usage limit stopped Juno's S08-P08 review at about 01:40 UTC; after the 05:20 reset the volume migration ran, and Juno reviews S08-P08 (resumed) and S08-P10 in local worktrees. |
 | 📅 Atlas | Project manager | 2026-10-14 · S08-P10: New S08-P10 (volume units), owners Sage and Kai, local; S08-P02 to S08-P06 and S08-P09 now depend on it; S08-P09's acceptance says ADR-019 (was ADR-018). |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
-| 📊 Quinn | Quant | 2026-10-14 · S11-P05: I1-I3: ADR-019's second-release sentence, 'six changes', the lower-edge note; full prereg hash in a note. S11-P05 DONE. |
+| 📊 Quinn | Quant | 2026-10-14 · S08-P10: 48-stock sample by price band vs Nasdaq: <$5 ~1.2, $5-250 ~2, $250-1,000 ~0.85, >$1,000 ~0.17 (Nasdaq/IBKR). Cause: SEC Rule 600(b)(93) price-tiered round lots (Nov 2025) plus odd lots excluded. Recommendation in the research note: tier-aware conversion, stated undercount, pre-registered in VH_COMMON. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
 | 🔧 Kai | Senior developer | 2026-10-14 · S08-P10: F2-F7: CUTOFF in the migration, ibkr_history.volume_scale_error in load_history, VH_COMMON disclosure, ADR-001 exception, DATA_CONTRACTS volume row, research note, correction notes; F1 to Quinn. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |

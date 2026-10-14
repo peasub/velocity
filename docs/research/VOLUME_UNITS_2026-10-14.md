@@ -63,3 +63,27 @@ Every VH verdict run (S08-P02 to S08-P06, S08-P09) waits on this.
   - High-priced stocks are overstated 4 to 7 times; some large caps are understated 1.5 to 2.3 times. The error depends on the stock, not only on its size.
   - On the monthly options expiry Friday the ratio rose for all 14. INFERRED: IBKR's regular-hours bar misses much of the closing auction.
 - So "0.6 to 2.3 times" above understated the spread, and the converted number is **not** share volume. Next (📊 Quinn, before any VH verdict run): re-sample about 50 stocks spread by price, then choose a consolidated free source or a floor pre-registered on IBKR's scale.
+
+## Quinn's sample by price, and the cause (2026-10-14)
+
+48 stocks, six per price band where available, drawn with a fixed seed from the stocks with a bar on 2026-10-12. The ratio is Nasdaq's share volume divided by the stored IBKR volume (lots × 100), 2026-09-14 to 2026-10-12 (PROVEN; script kept in the session scratchpad):
+
+| Price band | Stocks | Median of medians | Range |
+|---|---|---|---|
+| $0 to $5 | 6 | 1.326 | 1.043 to 1.504 |
+| $5 to $250 | 24 | 2.176 | 0.671 to 2.691 |
+| $250 to $1,000 | 12 | 0.923 | 0.672 to 2.243 |
+| $1,000 to above | 6 | 0.239 | 0.142 to 0.957 |
+
+**The cause** (PROVEN for the rule, INFERRED for IBKR's use of it): since November 2025 the SEC defines a round lot by price, from a stock's average close in the prior month (Reg NMS Rule 600(b)(93)):
+- 100 shares up to $250;
+- 40 shares from $250.01 to $1,000;
+- 10 shares from $1,000.01 to $10,000;
+- 1 share above.
+
+This explains most of the pattern, though not all of it: MCD ($236) is overstated, VLO and MPC (about $440) are understated about 2 times, and EQIX and LLY (just above $1,000) behave like the 40-share tier, perhaps because the prior month's average set their tier. IBKR's "lots" for a $2,900 stock are 10 shares, so ×100 overstates it about 10 times, less the odd lots IBKR leaves out. Below $250, IBKR's round-lot count leaves out odd-lot trades, so it understates by about 1.1 to 2.7 times. Before November 2025 every lot was 100 shares, so the scale changes over time for stocks above $250.
+
+**Recommendation (📊 Quinn, PROPOSED, for Juno's review and a dated VH_COMMON entry before any verdict run):**
+- Read IBKR volume with the round-lot tier of its session: lots × 100 before 2025-11-03; from then, lots × the tier, from the prior month's average close.
+- State the remaining undercount (odd lots left out: about 1.1 to 2.7 times below $250). It makes the $5M floor stricter for most stocks, which is the safe direction for a liquidity screen, and treatment and control share the same universe.
+- Keep a consolidated free source as the alternative if a study needs exact dollar volume. Nasdaq's quote API works, but it is undocumented and covers about 10 years.

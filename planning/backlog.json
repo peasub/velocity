@@ -3468,7 +3468,7 @@
               "done": true
             },
             {
-              "t": "Juno S08-P10 round 1, F1 (P1), Quinn: re-sample about 50 stocks spread by price; choose a consolidated free source or a floor pre-registered on IBKR's scale (a dated VH_COMMON Changes entry) before any VH verdict run",
+              "t": "Juno S08-P10 round 1, F1 (P1), Quinn: re-sample about 50 stocks spread by price; choose a consolidated free source or a floor pre-registered on IBKR's scale (a dated VH_COMMON Changes entry) before any VH verdict run; sampled 48 stocks by price (2026-10-14): the cause is the SEC's price-tiered round lots since 2025-11 plus odd lots left out; recommendation: read volume with the round-lot tier of its session, and state the remaining undercount (research note). To build and pre-register next",
               "done": false
             },
             {
@@ -3523,6 +3523,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Correction to my earlier note: the stored numbers are now IBKR's volume in shares, not the real total of shares traded. The smaller fixes are in; Quinn now chooses how the liquidity rule should read volume."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Found why IBKR's volume is off: since November 2025 a 'lot' is 100, 40, 10 or 1 shares depending on the stock's price, and IBKR's count leaves out small trades under a lot. Next we convert each day by its proper lot size, note the remaining undercount, and lock this into the study rules before any study runs."
             }
           ]
         }
@@ -7696,6 +7703,12 @@
         "by": "kai",
         "item": "S08-P10",
         "did": "F2-F7: CUTOFF in the migration, ibkr_history.volume_scale_error in load_history, VH_COMMON disclosure, ADR-001 exception, DATA_CONTRACTS volume row, research note, correction notes; F1 to Quinn."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S08-P10",
+        "did": "48-stock sample by price band vs Nasdaq: <$5 ~1.2, $5-250 ~2, $250-1,000 ~0.85, >$1,000 ~0.17 (Nasdaq/IBKR). Cause: SEC Rule 600(b)(93) price-tiered round lots (Nov 2025) plus odd lots excluded. Recommendation in the research note: tier-aware conversion, stated undercount, pre-registered in VH_COMMON."
       }
     ],
     "last_weekly": "2026-W42"
