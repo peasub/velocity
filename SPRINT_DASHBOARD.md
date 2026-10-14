@@ -12,7 +12,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 62 of 96 planned packages
-- **Activity** (finished steps in team.log): Nova 41 · Atlas 28 · Sage 9 · Quinn 11 · Rowan 21 · Kai 43 · Vera 23 · Juno 34 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 41 · Atlas 28 · Sage 9 · Quinn 11 · Rowan 21 · Kai 44 · Vera 23 · Juno 34 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -25,7 +25,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-14 · S11-P05: I1-I3: ADR-019's second-release sentence, 'six changes', the lower-edge note; full prereg hash in a note. S11-P05 DONE. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
-| 🔧 Kai | Senior developer | 2026-10-14 · S08-P10: ibkr_history.VOLUME_LOT (knob ibkr_volume_lot, OPERATOR); scripts/migrate_volume_lots.py (dry run: 15,302,236 broad rows, 128,477 SI2601 rows), tests; DATA_CONTRACTS volume row; tests 845. |
+| 🔧 Kai | Senior developer | 2026-10-14 · S08-P10: migrate_volume_lots --apply: broad 15,302,236 and bars 128,477 rows x100, recorded once; LHX 2026-10-12 1,554,300 shares (Nasdaq 1,077,026); coverage re-run: eligible at year end 855 (2006) to 2,280 (2025); tests 845. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
 | ✅ Juno | Reviewer | 2026-10-14 · S00-P12: Round 2: PASS; must-fix 1-3 and should-fix 1-8 closed; N1-N5 (P3) recorded; 17 role-file mutations (2 round-1 sentences caught, 5 rewordings missed: N2); idle at 5 future clocks 0 bad offers; tests 822, dashboard 16, resources 291. |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |

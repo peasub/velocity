@@ -3426,7 +3426,7 @@
         {
           "id": "S08-P10",
           "title": "Volume units: stored IBKR volume is not in shares (found in S08-P08)",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Sage (researcher) + Kai (senior developer)",
           "estimate": "1 session",
           "where": "local",
@@ -3442,12 +3442,12 @@
               "done": true
             },
             {
-              "t": "Quinn and Kai: choose the fix (a documented factor at the adapter, or volume from a free consolidated source), migrate broad.duckdb and bars.duckdb with a recorded migration, and test it; chosen: the factor 100 at the adapter (knob ibkr_volume_lot) and scripts/migrate_volume_lots.py, the residual gap stated (code and tests done; the migration runs once Juno's S08-P08 review stops reading the store)",
-              "done": false
+              "t": "Quinn and Kai: choose the fix (a documented factor at the adapter, or volume from a free consolidated source), migrate broad.duckdb and bars.duckdb with a recorded migration, and test it; chosen: the factor 100 at the adapter (knob ibkr_volume_lot) and scripts/migrate_volume_lots.py, the residual gap stated (code and tests done; the migration runs once Juno's S08-P08 review stops reading the store); migration applied 2026-10-14 05:24 UTC (15,302,236 + 128,477 rows; store_migration)",
+              "done": true
             },
             {
-              "t": "Re-run scripts/broad_coverage.py: the eligible counts per year with real volume",
-              "done": false
+              "t": "Re-run scripts/broad_coverage.py: the eligible counts per year with real volume; done: 855 (2006) to 2,280 (2025) eligible stocks at year end",
+              "done": true
             }
           ],
           "acceptance": [
@@ -3476,6 +3476,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "IBKR's documentation explains it: with a Gateway setting that is on, IBKR sends volume in lots of 100 shares. The loader now converts to shares, and a one-time fix will convert the 15.4 million stored bars once Juno's current review is done. Please keep that Gateway setting as it is."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Done: the 15.4 million stored bars now hold real share counts. With that, the '$5 million a day' rule passes 855 to 2,280 stocks a year instead of about 100. Back to Juno for review."
             }
           ]
         }
@@ -7604,6 +7611,12 @@
         "by": "kai",
         "item": "S08-P10",
         "did": "ibkr_history.VOLUME_LOT (knob ibkr_volume_lot, OPERATOR); scripts/migrate_volume_lots.py (dry run: 15,302,236 broad rows, 128,477 SI2601 rows), tests; DATA_CONTRACTS volume row; tests 845."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "kai",
+        "item": "S08-P10",
+        "did": "migrate_volume_lots --apply: broad 15,302,236 and bars 128,477 rows x100, recorded once; LHX 2026-10-12 1,554,300 shares (Nasdaq 1,077,026); coverage re-run: eligible at year end 855 (2006) to 2,280 (2025); tests 845."
       }
     ],
     "last_weekly": "2026-W42"

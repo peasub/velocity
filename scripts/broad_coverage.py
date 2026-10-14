@@ -84,11 +84,14 @@ def report(c: dict[str, Any], universe: list[dict[str, str]], today: dt.date) ->
         f"${int(MIN_DOLLAR_VOLUME_20D):,} (ADR-009; knobs `liquidity_min_price`, `liquidity_min_dollar_volume_20d`), "
         "from the 20 sessions up to each year's last session. `velocity/studies/panel.py` applies the same floor on "
         "every day.", "",
-        "**Volume caveat (S08-P10):** the stored IBKR volume is not in shares: on six checks (2026-10-14) it was "
-        "1/62 to 1/74 of the daily share volume Nasdaq reports. The eligible counts below read it as stored, so they "
-        "are far too low until S08-P10 fixes the unit; no study has used them.", "",
+        "**Volume caveat (S08-P10):** IBKR sends volume in round lots of 100; the store holds shares since the "
+        "2026-10-14 conversion. IBKR's count still differs from the consolidated tape: on 20 stocks Nasdaq's share "
+        "volume was 0.6 to 2.3 times IBKR's, so the floor is a rough line (`docs/research/VOLUME_UNITS_2026-10-14.md`).",
+        "",
         "| Year | Stocks with a bar that day | Eligible |", "|---|---|---|",
         *[f"| {y} | {n:,} | {e:,} |" for y, n, e in c["floor"]], "",
+        "The last row is the year so far, on the newest session in the store. The load ran from 2026-10-12 to "
+        "2026-10-14, so only the stocks loaded last have a bar on that session.", "",
         "## Caveats (state them beside every result)", "",
         "- **Survivorship bias:** the universe is the stocks listed on 2026-10-12. Companies that delisted before then "
         "are missing, so early years hold only the survivors (fewer stocks above, and better ones). S05-P08 measures "

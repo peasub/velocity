@@ -19,31 +19,33 @@ S08-P08 (ADR-013): every current US-listed common stock, ADR and REIT from the N
 
 Eligible = close at least $5 and 20-session average dollar volume at least $5,000,000 (ADR-009; knobs `liquidity_min_price`, `liquidity_min_dollar_volume_20d`), from the 20 sessions up to each year's last session. `velocity/studies/panel.py` applies the same floor on every day.
 
-**Volume caveat (S08-P10):** the stored IBKR volume is not in shares: on six checks (2026-10-14) it was 1/62 to 1/74 of the daily share volume Nasdaq reports. The eligible counts below read it as stored, so they are far too low until S08-P10 fixes the unit; no study has used them.
+**Volume caveat (S08-P10):** IBKR sends volume in round lots of 100; the store holds shares since the 2026-10-14 conversion. IBKR's count still differs from the consolidated tape: on 20 stocks Nasdaq's share volume was 0.6 to 2.3 times IBKR's, so the floor is a rough line (`docs/research/VOLUME_UNITS_2026-10-14.md`).
 
 | Year | Stocks with a bar that day | Eligible |
 |---|---|---|
-| 2006 | 1,633 | 32 |
-| 2007 | 1,731 | 53 |
-| 2008 | 1,801 | 37 |
-| 2009 | 1,847 | 41 |
-| 2010 | 1,939 | 40 |
-| 2011 | 2,039 | 40 |
-| 2012 | 2,174 | 43 |
-| 2013 | 2,388 | 54 |
-| 2014 | 2,563 | 53 |
-| 2015 | 2,721 | 51 |
-| 2016 | 2,844 | 52 |
-| 2017 | 3,026 | 54 |
-| 2018 | 3,230 | 84 |
-| 2019 | 3,421 | 54 |
-| 2020 | 3,698 | 91 |
-| 2021 | 4,180 | 106 |
-| 2022 | 4,346 | 70 |
-| 2023 | 4,511 | 90 |
-| 2024 | 4,760 | 100 |
-| 2025 | 5,134 | 144 |
-| 2026 | 1,256 | 60 |
+| 2006 | 1,633 | 855 |
+| 2007 | 1,731 | 953 |
+| 2008 | 1,801 | 809 |
+| 2009 | 1,847 | 873 |
+| 2010 | 1,939 | 967 |
+| 2011 | 2,039 | 967 |
+| 2012 | 2,174 | 1,028 |
+| 2013 | 2,388 | 1,257 |
+| 2014 | 2,563 | 1,264 |
+| 2015 | 2,721 | 1,283 |
+| 2016 | 2,844 | 1,410 |
+| 2017 | 3,026 | 1,488 |
+| 2018 | 3,230 | 1,560 |
+| 2019 | 3,421 | 1,602 |
+| 2020 | 3,698 | 1,925 |
+| 2021 | 4,180 | 2,039 |
+| 2022 | 4,346 | 1,790 |
+| 2023 | 4,511 | 1,929 |
+| 2024 | 4,760 | 2,060 |
+| 2025 | 5,134 | 2,280 |
+| 2026 | 1,256 | 822 |
+
+The last row is the year so far, on the newest session in the store. The load ran from 2026-10-12 to 2026-10-14, so only the stocks loaded last have a bar on that session.
 
 ## Caveats (state them beside every result)
 
