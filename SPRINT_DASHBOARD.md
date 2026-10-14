@@ -11,8 +11,8 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Project manager's report
 
-- **Done:** 4 of 21 sprints · 62 of 96 planned packages
-- **Activity** (finished steps in team.log): Nova 42 · Atlas 28 · Sage 9 · Quinn 12 · Rowan 21 · Kai 46 · Vera 23 · Juno 36 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Done:** 4 of 21 sprints · 63 of 96 planned packages
+- **Activity** (finished steps in team.log): Nova 42 · Atlas 28 · Sage 9 · Quinn 12 · Rowan 21 · Kai 47 · Vera 23 · Juno 37 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -25,9 +25,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-14 · S08-P10: 48-stock sample by price band vs Nasdaq: <$5 ~1.2, $5-250 ~2, $250-1,000 ~0.85, >$1,000 ~0.17 (Nasdaq/IBKR). Cause: SEC Rule 600(b)(93) price-tiered round lots (Nov 2025) plus odd lots excluded. Recommendation in the research note: tier-aware conversion, stated undercount, pre-registered in VH_COMMON. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
-| 🔧 Kai | Senior developer | 2026-10-14 · S08-P10: F2-F7: CUTOFF in the migration, ibkr_history.volume_scale_error in load_history, VH_COMMON disclosure, ADR-001 exception, DATA_CONTRACTS volume row, research note, correction notes; F1 to Quinn. |
+| 🔧 Kai | Senior developer | 2026-10-14 · S08-P08: Round 2 fixes: load_panel filters quality after the newest version (test: a SUSPECT re-pull drops the session, fails on the old query); unrounded history counts (4,075 and 2,808); the scope sentence. DONE. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
-| ✅ Juno | Reviewer | 2026-10-14 · S08-P10: Round 1: PASS WITH FIXES. Converted exactly once (checksums ÷100 match 1,258 of 1,259 and 23 of 23); F1 (P1) Nasdaq/IBKR 0.14 (AZO, MELI) to 2.29 (RTX), not share volume; F2-F4 (P2) migration guard per file, no lots check, no VH_COMMON caveat; F5-F7 (P3). |
+| ✅ Juno | Reviewer | 2026-10-14 · S08-P08: Round 2: PASS WITH FIXES (P3 only). F1-F3, F6, F7 closed; F4 closed for long breaks (131 shorter ones bridged, INFERRED); F5 untested and filtered before the version pick; F8 open in the report; tests 849. |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |
@@ -72,7 +72,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 11/12 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 2/8 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
-| S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 1/10 done |
+| S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 2/10 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 5/11 done |

@@ -81,3 +81,19 @@ def test_fundamentals_reads_refuse_naive_times(toronto) -> None:
         store.events(1, "EARNINGS", NAIVE)
     assert store.fact_history(1, "Revenues", AWARE) == []
     assert len(store.fact_history(1, "Revenues", LATE)) == 1
+
+
+def test_a_suspect_bar_is_dropped_and_never_falls_back_to_an_older_version(tmp_path) -> None:
+    """S08-P08 review round 2: the quality filter applies to the newest version known at the vintage. A SUSPECT re-pull
+    leaves the session out; it does not bring back the older OK version."""
+    from dataclasses import replace
+    path = tmp_path / "bars.duckdb"
+    store = BarStore(str(path))
+    ok = make_bar("NYSE:L", "L", SESSION, "10", "10", "10", "10", 1000, "IBKR:TRADES", LATE)
+    redo = replace(make_bar("NYSE:L", "L", SESSION, "10", "10", "0", "10", 1000, "IBKR:TRADES",
+                            LATE + dt.timedelta(days=1)), quality="SUSPECT")
+    store.add([ok])
+    store.add([redo])
+    store.close()
+    assert len(load_panel(path, SESSION, SESSION, LATE + dt.timedelta(hours=1))) == 1  # only the OK version known
+    assert len(load_panel(path, SESSION, SESSION, LATE + dt.timedelta(days=2))) == 0  # newest is SUSPECT: no row

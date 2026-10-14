@@ -36,4 +36,4 @@ def test_the_floor_reads_only_the_twenty_sessions_up_to_each_year_end() -> None:
                      dt.date(2026, 10, 14), {"out_of_range": (1, 9), "refused": {"NONE"}})
     assert "Listed but without any bar: 1 (NYSE:NONE); IBKR refused 1 of them" in text and "Survivorship bias" in text
     assert "| COMMON | 6 | 5 |" in text and "OUT_OF_RANGE: 9 bars of 1 stocks" in text  # the type table (F7)
-    assert "median 0.1 years" in text  # history counted in bars: 31 bars is 0.1 of a 252-bar year
+    assert "median 0.1 years" in text and "0 stocks have 5 years" in text  # history counted in bars: 31 bars is 0.1 of a 252-bar year

@@ -58,7 +58,7 @@ def coverage(db: Any) -> dict[str, Any]:
         floor.append((year, session, listed, ok))
     high = db.execute(f"""SELECT count(DISTINCT security_id) FROM daily_bar WHERE close > {ADJUSTED_HIGH}""").fetchone()[0]
     newest = max((x for _, _, _, x, _, _ in per), default=None)
-    years = sorted(round(b / 252, 1) for _, b, *_ in per)
+    years = sorted(b / 252 for _, b, *_ in per)  # unrounded, so the 5- and 10-year counts are exact
     return {
         "stocks": len(per), "contracts": len({c for *_, c in per if c is not None}),
         "bars": sum(b for _, b, *_ in per), "flagged": sum(f for _, _, _, _, f, _ in per),
@@ -97,14 +97,16 @@ def report(c: dict[str, Any], universe: list[dict[str, str]], today: dt.date, lo
     oor = log["out_of_range"]
     lines = [
         f"# Broad universe price coverage ({today}, UTC)", "",
-        "S08-P08 (ADR-013): every current US-listed common stock, ADR and REIT from the Nasdaq symbol directory, with "
-        "up to 20 years of IBKR daily bars (paper account, read-only). Written by `scripts/broad_coverage.py`.", "",
+        "S08-P08 (ADR-013): every common stock, ADR and REIT listed on NYSE, NASDAQ, AMEX, ARCA or BATS in the Nasdaq "
+        "Trader symbol directory on 2026-10-12 (rebuilt 2026-10-13) and resolved on IBKR paper, with up to 20 years of "
+        "IBKR daily bars (read-only). Left out: symbols with a dotted class suffix (for example BRK.B) and IBKR stock "
+        "types other than COMMON, ADR and REIT (for example ASML, MT, EPD). Written by `scripts/broad_coverage.py`.", "",
         "## Coverage", "",
         f"- **{c['stocks']:,} stocks with history** of {len(listed):,} listed, {c['contracts']:,} IBKR contracts: a "
         "renamed stock can appear under both tickers (MIMI and AXNX, SKK and RNTZ), and the studies count it once "
         f"(`velocity/studies/vh.py`). {c['bars']:,} daily bars from {c['first']} to {c['last']}.",
-        f"- History, counted in bars (252 a year): median {_quantile(ys, 0.5)} years, 10th percentile "
-        f"{_quantile(ys, 0.1)}, 90th {_quantile(ys, 0.9)}; {sum(y >= 5 for y in ys):,} stocks have 5 years or more, "
+        f"- History, counted in bars (252 a year): median {_quantile(ys, 0.5):.1f} years, 10th percentile "
+        f"{_quantile(ys, 0.1):.1f}, 90th {_quantile(ys, 0.9):.1f}; {sum(y >= 5 for y in ys):,} stocks have 5 years or more, "
         f"{sum(y >= 10 for y in ys):,} have 10 or more.",
         f"- {c['gaps']} stocks have a break of more than {GAP_DAYS} days in their bars (TEVA has none from 2012 to "
         "2026); the studies start a new series after each break (`panel.split_series`).",

@@ -1,11 +1,11 @@
 # Broad universe price coverage (2026-10-14, UTC)
 
-S08-P08 (ADR-013): every current US-listed common stock, ADR and REIT from the Nasdaq symbol directory, with up to 20 years of IBKR daily bars (paper account, read-only). Written by `scripts/broad_coverage.py`.
+S08-P08 (ADR-013): every common stock, ADR and REIT listed on NYSE, NASDAQ, AMEX, ARCA or BATS in the Nasdaq Trader symbol directory on 2026-10-12 (rebuilt 2026-10-13) and resolved on IBKR paper, with up to 20 years of IBKR daily bars (read-only). Left out: symbols with a dotted class suffix (for example BRK.B) and IBKR stock types other than COMMON, ADR and REIT (for example ASML, MT, EPD). Written by `scripts/broad_coverage.py`.
 
 ## Coverage
 
 - **5,476 stocks with history** of 5,495 listed, 5,474 IBKR contracts: a renamed stock can appear under both tickers (MIMI and AXNX, SKK and RNTZ), and the studies count it once (`velocity/studies/vh.py`). 15,302,236 daily bars from 2006-10-17 to 2026-10-13.
-- History, counted in bars (252 a year): median 10.5 years, 10th percentile 1.3, 90th 19.9; 4,099 stocks have 5 years or more, 2,822 have 10 or more.
+- History, counted in bars (252 a year): median 10.5 years, 10th percentile 1.3, 90th 19.9; 4,075 stocks have 5 years or more, 2,808 have 10 or more.
 - 155 stocks have a break of more than 31 days in their bars (TEVA has none from 2012 to 2026); the studies start a new series after each break (`panel.split_series`).
 - Bars flagged by the quality gate (SUSPECT): 321; the studies read only `OK` bars. Skipped at load as OUT_OF_RANGE: 9,905 bars of 7 stocks.
 - Listed but without any bar: 19 (NASDAQ:ABAT, NASDAQ:AYTU, NASDAQ:AZIO, NASDAQ:CLBK, NASDAQ:DEFT, NASDAQ:DGXX, NASDAQ:FMST, NASDAQ:INM, NASDAQ:IVF, NASDAQ:MODD, NASDAQ:PCSA, NASDAQ:PMN, NASDAQ:SMTI, NASDAQ:SURG, NASDAQ:TOMZ, NASDAQ:TPCS, NYSE:ATS, NYSE:BGSI, NYSE:GLAS); IBKR refused 18 of them for lack of market-data permission (load log).

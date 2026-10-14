@@ -50,11 +50,13 @@ def load_panel(db: Path | str, start: dt.date, end: dt.date, vintage: dt.datetim
     if security_ids:
         params.append(security_ids)
     df = con.execute(f"""
-        SELECT security_id, session, CAST(open AS DOUBLE) AS "open", CAST(high AS DOUBLE) AS "high",
-               CAST(low AS DOUBLE) AS "low", CAST(close AS DOUBLE) AS "close", CAST(volume AS DOUBLE) AS "volume"
-        FROM daily_bar
-        WHERE session BETWEEN ? AND ? AND known_at <= ? AND quality = 'OK' {where}
-        QUALIFY row_number() OVER (PARTITION BY security_id, session ORDER BY known_at DESC) = 1
+        SELECT security_id, session, "open", "high", "low", "close", "volume" FROM (
+            SELECT security_id, session, quality, CAST(open AS DOUBLE) AS "open", CAST(high AS DOUBLE) AS "high",
+                   CAST(low AS DOUBLE) AS "low", CAST(close AS DOUBLE) AS "close", CAST(volume AS DOUBLE) AS "volume"
+            FROM daily_bar
+            WHERE session BETWEEN ? AND ? AND known_at <= ? {where}
+            QUALIFY row_number() OVER (PARTITION BY security_id, session ORDER BY known_at DESC) = 1)
+        WHERE quality = 'OK'  -- after the newest version is picked: a SUSPECT re-pull never falls back to an older one
         ORDER BY security_id, session""", params).df()
     con.close()
     df["session"] = pd.to_datetime(df["session"])

@@ -2999,7 +2999,7 @@
         {
           "id": "S08-P08",
           "title": "Broad research universe: every current US common stock, rules-based",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1-2 sessions",
           "where": "local",
@@ -3023,6 +3023,10 @@
             },
             {
               "t": "Juno S08-P08 round 1 (PASS WITH FIXES): F1 the VH vintage (BROAD_VINTAGE, and a vintage that hides stocks is refused); F2 the adjusted-price effect stated with its size; F3 one id per IBKR contract; F4 series split at breaks over 31 days, history counted in bars; F5 only OK bars feed the panel; F6-F8 report details, tests, ADR-013",
+              "done": true
+            },
+            {
+              "t": "Juno round 2 (PASS WITH FIXES, P3 only): the quality filter after the newest version is picked, with a test; unrounded 5- and 10-year counts; ADR-013's scope in the report",
               "done": true
             }
           ],
@@ -3110,6 +3114,20 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Fixed all of it: the studies now use a cutoff after the load ended and refuse one that hides stocks, a renamed stock counts once, a long gap starts a new series, and suspect bars are left out. The report now says how much later reverse splits inflate old prices. A correction to my earlier note: AXNX and RNTZ are renamed stocks, not new listings. Back to Juno."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Second check: passes. Every earlier point is closed; three small ones were left, and none needs another round. The volume question (S08-P10) still has to be settled before the studies run."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "S08-P08 is done: 5,474 US stocks with up to 20 years of daily prices, ready for the edge studies once S08-P10 settles the volume."
             }
           ]
         },
@@ -7709,6 +7727,18 @@
         "by": "quinn",
         "item": "S08-P10",
         "did": "48-stock sample by price band vs Nasdaq: <$5 ~1.2, $5-250 ~2, $250-1,000 ~0.85, >$1,000 ~0.17 (Nasdaq/IBKR). Cause: SEC Rule 600(b)(93) price-tiered round lots (Nov 2025) plus odd lots excluded. Recommendation in the research note: tier-aware conversion, stated undercount, pre-registered in VH_COMMON."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S08-P08",
+        "did": "Round 2: PASS WITH FIXES (P3 only). F1-F3, F6, F7 closed; F4 closed for long breaks (131 shorter ones bridged, INFERRED); F5 untested and filtered before the version pick; F8 open in the report; tests 849."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "kai",
+        "item": "S08-P08",
+        "did": "Round 2 fixes: load_panel filters quality after the newest version (test: a SUSPECT re-pull drops the session, fails on the old query); unrounded history counts (4,075 and 2,808); the scope sentence. DONE."
       }
     ],
     "last_weekly": "2026-W42"
