@@ -606,6 +606,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "DONE after Juno's round 2 (PASS). Kai fixed the activation check (reviews go only to Juno; a builder waiting on review is not idle; Orion's window is 7 days), the weekly minutes guard and the team table on the dashboard. N3 is fixed; N1, N2, N4 and N5 go to S00-P13."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "piper",
+              "needs_reply": true,
+              "text": "GitHub has stopped running our automatic checks, the Trello sync and the hourly board report since 13:41 UTC today. Its message: 'recent account payments have failed or your spending limit needs to be increased'. Please check GitHub, Settings, Billing and plans. Until then this Mac runs the tests and updates Trello itself, and the cloud team works without a fresh board report. Reply 'done' when it is fixed, or 'reduce' if you would rather we use fewer GitHub minutes."
             }
           ]
         },
@@ -8145,6 +8152,12 @@
         "by": "kai",
         "item": "S08-P02",
         "did": "Design dry run with the readiness fixes (docs/studies/design_runs/check_2026-10-14/): 4-week blocks widen the intervals (VH-01 -0.55% to +0.03%), control vs SPY, return per session, VIX secondary and SI2601 lines all appear; no verdict-period number."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "piper",
+        "item": "S00-P12",
+        "did": "GitHub Actions refused every job since 13:41 UTC (billing or spending limit: tests, trello-sync, board-report). Board repaired locally with --apply; operator asked (needs_reply)."
       }
     ],
     "last_weekly": "2026-W42"

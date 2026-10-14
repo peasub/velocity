@@ -9,12 +9,18 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 - **2026-10-14:** The volume fix is finished and reviewed. We also measured how much using only today's listed stocks flatters results: almost not at all in our design (-0.05 percentage points per trade). Next come the edge studies.
 - **2026-10-14:** The volume fix passed Juno's third check with one small change, now made: lot sizes are worked out once per stock. Juno takes a last short look; then the survivorship measurement and the edge studies run.
 
+## Waiting on you
+
+Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
+
+- S00-P12 · Agent Resources department: the Dream Team as a full operating team (asked 2026-10-14)
+
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 65 of 98 planned packages
-- **Activity** (finished steps in team.log): Nova 46 · Atlas 28 · Sage 9 · Quinn 21 · Rowan 21 · Kai 52 · Vera 23 · Juno 42 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 46 · Atlas 28 · Sage 9 · Quinn 21 · Rowan 21 · Kai 52 · Vera 23 · Juno 42 · Piper 6 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
-- **Waiting on you (0):** nothing
+- **Waiting on you (1):** S00-P12 (asked 2026-10-14)
 
 ## Dream Team
 
@@ -28,7 +34,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🔧 Kai | Senior developer | 2026-10-14 · S08-P02: Design dry run with the readiness fixes (docs/studies/design_runs/check_2026-10-14/): 4-week blocks widen the intervals (VH-01 -0.55% to +0.03%), control vs SPY, return per session, VIX secondary and SI2601 lines all appear; no verdict-period number. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
 | ✅ Juno | Reviewer | 2026-10-14 · S08-P02: VH verdict readiness, parts 1-5 (no verdict line; usage limit): runner matches the preregs except missing outputs; one-share entry wording; caveat sign reversed and volume missing; no provenance; weak re-run guard; i.i.d. week bootstrap too narrow (lag-1 0.48-0.69; blocks widen 1.6-1.8x); no tests of vh01-vh04. |
-| 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
+| 📋 Piper | Board keeper | 2026-10-14 · S00-P12: GitHub Actions refused every job since 13:41 UTC (billing or spending limit: tests, trello-sync, board-report). Board repaired locally with --apply; operator asked (needs_reply). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |
 | 📝 Iris | Secretary | 2026-10-14 · Minutes of the 2026-10-14 daily loop. Decisions: reviews first; three stale claims released; agents at effort xhigh (operator: "keep it at extra high"). Action items: Ellis and Kai, F1's correction; Juno, S11-P11 round 3; Kai, S08-P08 coverage; Remy, the earnings-rule review; Finch, the time helper; Orion, the W43 agenda. |
