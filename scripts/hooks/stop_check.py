@@ -8,10 +8,11 @@ Checked in this order; the first problem is raised, once per stop:
    plan committed together pass; uncommitted files by their time on disk.
 2. Files this session changed are not committed: commit (the post-commit hook pushes).
 3. This session's commits are not pushed: push, because the push updates the board.
-4. After the push, the hook waits for the GitHub sync and runs
-   ``trello_sync.py --verify``: the token reaches the board and the board matches
-   the plan. A failure is raised once per commit (operator, 2026-10-11: "make sure
-   update is done at each conversation").
+4. After the push, the hook runs ``trello_sync.py --verify``: the token reaches the
+   board and the board matches the plan. A local session syncs the board itself
+   (``--apply``); GitHub's scheduled job syncs cloud pushes every 2 hours (S00-P16:
+   the free Actions minutes). A failure is raised once per commit (operator,
+   2026-10-11: "make sure update is done at each conversation").
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PLAN = ("planning/backlog.json", "SESSION_HANDOFF.md")
 BOOKKEEPING = set(PLAN) | {"PROJECT_STATE.json", "SPRINT_DASHBOARD.md", "planning/BOARD_REPORT.md"}
 OUT_OF_SYNC = 3  # trello_sync.py --verify: the board does not match the plan yet
-NO_CREDENTIALS = 2  # no Trello credentials here (a cloud run): the GitHub Action syncs the board, nothing to verify
+NO_CREDENTIALS = 2  # no Trello credentials here (a cloud run): GitHub's scheduled job syncs the board
 
 
 def git(*args: str) -> str:
@@ -75,22 +76,22 @@ def check_board(record_path: Path, record: dict) -> None:
               "Run sh scripts/git_push_pending.sh, then finish. If GitHub cannot be reached, tell the "
               "operator in one line.")
         return
-    deadline = time.monotonic() + float(os.environ.get("VELOCITY_BOARD_WAIT", "100"))
+    deadline = time.monotonic() + float(os.environ.get("VELOCITY_BOARD_WAIT", "20"))
     while True:
         code, text = verify()
         if code != OUT_OF_SYNC or time.monotonic() >= deadline:
             break
-        time.sleep(10)  # the trello-sync Action usually finishes within 30 seconds of the push
+        time.sleep(10)  # a sync the session started may still be finishing
     record["board_checked"] = head
     try:
         record_path.write_text(json.dumps(record))
     except OSError:
         pass
     if code not in (0, NO_CREDENTIALS):
-        block("The Trello check after the push did not pass: " + text + " Fix it before finishing: "
-              "see the latest run with gh run list --workflow trello-sync.yml -L 3; if it failed, re-run it "
-              "with gh run rerun <id> or run .venv/bin/python scripts/trello_sync.py --apply; then confirm with "
-              "--verify. If it cannot be fixed now, tell the operator in one line.")
+        block("The Trello check after the push did not pass: " + text + " Fix it before finishing: run "
+              ".venv/bin/python scripts/trello_sync.py --apply (GitHub syncs only every 2 hours; by hand: gh "
+              "workflow run trello-sync.yml), then confirm with --verify. If it cannot be fixed now, tell the "
+              "operator in one line.")
 
 
 def main() -> None:

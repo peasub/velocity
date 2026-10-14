@@ -12,7 +12,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 66 of 100 planned packages
-- **Activity** (finished steps in team.log): Nova 47 · Atlas 28 · Sage 9 · Quinn 23 · Rowan 21 · Kai 53 · Vera 23 · Juno 45 · Piper 7 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 47 · Atlas 28 · Sage 9 · Quinn 23 · Rowan 21 · Kai 54 · Vera 23 · Juno 45 · Piper 7 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -25,7 +25,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-14 · S08-P02: Round-3 fixes: vh04_calendar (SPY + entry + exit sessions), VH-02 tail on paired entries, skip reasons, guard check=True and order, all report paths checked first, one VIX file; VH_COMMON dated entry; 6 tests. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
-| 🔧 Kai | Senior developer | 2026-10-14 · S08-P09: vh06.py + run_vh06.py (pins checked at run time, own verdict guard), VH06_PREREG dated clarifications, test_vh06.py (10 tests); sec_accept_check re-run: 0 new filers, hash unchanged; design run started (scratch). |
+| 🔧 Kai | Senior developer | 2026-10-14 · S00-P16: tests.yml scheduled (4h; 3.11 daily; 2 jobs), sync folded into board-report.yml (2h), trello-sync by hand; stop hook asks for --apply; AGENTS.md, TEAM.md, Piper's role file, handoff updated; est. ~750 min/month. Cloud routine copy still says 'refreshed hourly' (routine unchanged). |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
 | ✅ Juno | Reviewer | 2026-10-14 · S08-P02: VH readiness round 3: NO-GO (R3-1 VH-04 calendar misses exits after SPY's last bar; R3-2 VH-02 tail on unpaired trades; R3-3 to R3-6 minor). |
 | 📋 Piper | Board keeper | 2026-10-14 · S00-P12: Recorded the operator's billing comment verbatim; answered with the exact cause (2,000 free private-repo Actions minutes used by ~805 runs, each job billed >= 1 min); S00-P16 planned to trim CI; comments_read_through moved. |
@@ -56,7 +56,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | S00-P13 Team queue follow-ups from Juno's S00-P12 round 2 | DONE | Kai (senior developer) |
 | S00-P14 Breakthrough notes (your Inbox idea) | NOT STARTED | Atlas (project manager) |
 | S00-P15 Team queue follow-ups from Juno's S00-P13 review | NOT STARTED | Kai (senior developer) |
-| S00-P16 Keep GitHub's automatic checks inside the free minutes | NOT STARTED | Kai (senior developer) |
+| S00-P16 Keep GitHub's automatic checks inside the free minutes | REVIEW | Kai (senior developer) |
 
 ## Open decisions (soonest first)
 

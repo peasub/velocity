@@ -229,7 +229,7 @@ The project moved here from a long Claude conversation held in the old bot's fol
 Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 - **The repo is the plan; the board is a view of it.** `planning/backlog.json` holds every sprint, package, task, gate and decision.
-- **The board updates itself.** Every push to GitHub runs the `trello-sync` action, which updates the board within about two minutes.
+- **The board updates itself.** A local session syncs it after each push; GitHub's scheduled job syncs the cloud team's pushes every 2 hours (S00-P16: the free Actions minutes).
 - **Your way in:**
   - put ideas as cards in **Inbox (your ideas)**;
   - answer a decision by **commenting on its card**.

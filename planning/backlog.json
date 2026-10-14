@@ -803,32 +803,32 @@
         {
           "id": "S00-P16",
           "title": "Keep GitHub's automatic checks inside the free minutes",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "0.5 session",
           "goal": "A private repo gets 2,000 free GitHub Actions minutes a month; each job counts at least 1 minute, and 805 runs used them up by 2026-10-14 (operator, S00-P12: \"try a way around it or give me exact reason\"). Stay well under the limit with no payment, and keep the board current without Actions.",
           "tasks": [
             {
-              "t": "tests.yml: one job for planning + tests + velocity on Python 3.12; the resources Python 3.11 job only when resources/ changes; skip pushes that change only notes, claims or the board report",
-              "done": false
+              "t": "tests.yml on a schedule (every 4 hours, pull requests, by hand), not on every push: path filters alone still left about 4,300 minutes a month at this push rate; planning + tests + velocity in one job; Python 3.11 resources once a day",
+              "done": true
             },
             {
-              "t": "trello-sync.yml: run only when planning/backlog.json changes; board-report.yml: every 3 hours, not hourly",
-              "done": false
+              "t": "The board sync moves into board-report.yml, every 2 hours (syncs cloud pushes, then writes the report); trello-sync.yml runs by hand only; the stop hook asks a local session to --apply instead of waiting for GitHub",
+              "done": true
             },
             {
               "t": "Local cycles write planning/BOARD_REPORT.md from the live board and commit it, so cloud runs see the operator's comments while Actions is stopped",
-              "done": false
+              "done": true
             },
             {
               "t": "Update AGENTS.md's CI and board lines and docs/TEAM.md to match; estimate the monthly minutes from this month's runs",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
             {
-              "t": "The estimated monthly minutes at this month's push rate are under 1,000",
-              "done": false
+              "t": "The estimated monthly minutes at this month's push rate are under 1,000 (estimate: tests 6 runs a day x 2 jobs + one 3.11 job = 390; board 12 a day = 360; about 750)",
+              "done": true
             },
             {
               "t": "Checked by Juno",
@@ -842,6 +842,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "New: makes GitHub's free monthly minutes last. Until they reset, this Mac runs the checks and syncs Trello."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Done, for Juno to check: GitHub's checks now run every 4 hours and the board sync every 2 hours, about 750 of the 2,000 free minutes a month. Every session still runs all tests before it commits, and this Mac updates Trello right after each push. Nothing changes for you."
             }
           ]
         }
@@ -8392,6 +8399,12 @@
         "by": "piper",
         "item": "S00-P12",
         "did": "Recorded the operator's billing comment verbatim; answered with the exact cause (2,000 free private-repo Actions minutes used by ~805 runs, each job billed >= 1 min); S00-P16 planned to trim CI; comments_read_through moved."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "kai",
+        "item": "S00-P16",
+        "did": "tests.yml scheduled (4h; 3.11 daily; 2 jobs), sync folded into board-report.yml (2h), trello-sync by hand; stop hook asks for --apply; AGENTS.md, TEAM.md, Piper's role file, handoff updated; est. ~750 min/month. Cloud routine copy still says 'refreshed hourly' (routine unchanged)."
       }
     ],
     "last_weekly": "2026-W42"

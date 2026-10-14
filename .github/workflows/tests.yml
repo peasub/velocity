@@ -1,10 +1,15 @@
 name: tests
 
+# On a schedule, not on every push (S00-P16): a private repo gets 2,000 free Actions minutes a month and each job
+# counts at least one minute; the team pushes about 80 times a day and every session runs the suites before it
+# commits. Every 4 hours: 2 jobs; the Python 3.11 resources job once a day (about 390 minutes a month).
 on:
-  push:
-    branches: ["**"]
+  schedule:
+    - cron: "23 */4 * * *"
+    - cron: "5 6 * * *"
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -17,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.11", "3.12"]
+        python: ["3.12"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -33,30 +38,34 @@ jobs:
       - name: Dashboard shell (headless run with Streamlit)
         run: python -m pytest tests/test_dashboard.py -q
 
-  planning:
-    name: planning backlog and Trello sync
+  resources-311:
+    name: velocity_resources (Python ${{ matrix.python }})
+    if: github.event_name != 'schedule' || github.event.schedule == '5 6 * * *'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - name: Install
-        run: python -m pip install pytest
-      - name: Validate the backlog and dashboard
-        run: python scripts/trello_sync.py --check
+        run: python -m pip install -e "resources[dev]"
+      - name: Compile every Python file
+        run: python -m compileall -q resources/velocity_resources resources/tests resources/examples
       - name: Test
-        # tests/velocity needs the data stack; the velocity job runs it. This job has no Streamlit,
-        # so the headless dashboard test may skip here; the resources job runs it and fails without it.
-        env:
-          VELOCITY_ALLOW_NO_STREAMLIT: "1"
-        run: python -m pytest tests -q --ignore=tests/velocity
+        working-directory: resources
+        run: python -m pytest tests -q
+      - name: Dashboard shell (headless run with Streamlit)
+        run: python -m pytest tests/test_dashboard.py -q
 
-  velocity:
-    name: velocity package (data layer)
+  checks:
+    name: planning checks, tests and the velocity package
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -66,5 +75,13 @@ jobs:
         run: |
           python -m pip install --require-hashes -r requirements/data.txt
           python -m pip install -e resources pytest
-      - name: Test
+      - name: Validate the backlog and dashboard
+        run: python scripts/trello_sync.py --check
+      - name: Test (tests/ without the data layer)
+        # This job has no Streamlit, so the headless dashboard test may skip here; the resources job runs it and fails
+        # without it.
+        env:
+          VELOCITY_ALLOW_NO_STREAMLIT: "1"
+        run: python -m pytest tests -q --ignore=tests/velocity
+      - name: Test (the velocity package)
         run: python -m pytest tests/velocity -q

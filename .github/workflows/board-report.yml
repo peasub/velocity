@@ -1,11 +1,12 @@
 name: board-report
 
-# Copies the Trello board report into planning/BOARD_REPORT.md every hour, so that sessions
-# without Trello credentials (the scheduled cloud agent) can read the operator's comments and ideas.
+# Every 2 hours (S00-P16: the free Actions minutes), one job: makes the board match planning/backlog.json (the
+# cloud agent has no Trello credentials, so its pushes are synced here), then copies the board report into
+# planning/BOARD_REPORT.md, so that sessions without credentials can read the operator's comments and ideas.
 # It commits only when the report changed. Credentials stay in the repo secrets.
 on:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "17 */2 * * *"
   workflow_dispatch:
 
 permissions:
@@ -23,6 +24,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Validate the backlog
+        run: python scripts/trello_sync.py --check
+      - name: Sync the board
+        env:
+          TRELLO_KEY: ${{ secrets.TRELLO_KEY }}
+          TRELLO_TOKEN: ${{ secrets.TRELLO_TOKEN }}
+        run: |
+          if [ -z "$TRELLO_KEY" ] || [ -z "$TRELLO_TOKEN" ]; then
+            echo "::notice title=Trello sync skipped::TRELLO_KEY and TRELLO_TOKEN secrets are missing."
+            exit 0
+          fi
+          python scripts/trello_sync.py --apply
       - name: Write the board report
         env:
           TRELLO_KEY: ${{ secrets.TRELLO_KEY }}
