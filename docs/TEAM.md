@@ -119,6 +119,7 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
 - Each member signs its notes with `"by": "<id>"`. On Trello the comment opens with the member's emoji, name and role, e.g. "🔧 Kai · Senior developer (2026-10-12): …".
 - The **"Dream Team: who is doing what"** card (in "Notes from Claude") shows who is working now, each member's latest activity, and the last 30 activity lines as comments.
 - Every finished step adds one `team.log` line: `{"date", "by", "item", "did"}`. `did` is one line of text; separate several points with ";".
+- A special finding or innovation also gets one `breakthroughs` entry in the backlog (S00-P14; the operator's Inbox idea, 2026-10-14): `{"date", "by", "finding", "label", "source"}`. The finding is one or two short sentences that claim no more than the evidence; the label is PROVEN, INFERRED, PROPOSED or UNVERIFIED; the source is the repo file that holds the evidence (`path`, `path#anchor` or `path:line`). The entries show, newest first, on the "Breakthroughs" card in "Notes from Claude" and on the dashboard; `--check` rejects an entry with a missing field, an unknown label or member, a future date or a source that is not in the repo.
 - All comments are posted through the operator's own Trello token. Real board members would need one Trello account per agent.
 
 ## Definition of Done

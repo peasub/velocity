@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import copy
+import datetime as dt
 import importlib.util
 import io
 import itertools
 import json
 import re
+import shutil
+import subprocess
 import sys
 import urllib.error
 from pathlib import Path
@@ -823,3 +826,192 @@ def test_acceptance_entries_may_be_ticked_objects(backlog: dict[str, Any]) -> No
     assert ts.validate(backlog) == []
     card = next(c for c in ts.desired_board(backlog).cards if c.key == pkg["id"])
     assert card.checklists[ts.CHECKLIST_ACCEPTANCE] == [("ticked one", True), ("open one", False)]
+
+
+# --------------------------------------------------------------------------- breakthroughs (S00-P14)
+
+
+TODAY = dt.date(2026, 10, 14)
+
+
+def breakthrough(**change: Any) -> dict[str, Any]:
+    """A valid entry with the given fields changed; a field set to None is left out."""
+    entry = {"date": "2026-10-13", "by": "quinn", "label": "PROVEN", "source": "AGENTS.md#non-negotiable-rules",
+             "finding": "A finding with its evidence in the repo."}
+    entry.update(change)
+    return {k: v for k, v in entry.items() if v is not None}
+
+
+def test_breakthroughs_are_validated_with_clear_errors(backlog: dict[str, Any]) -> None:
+    """--check: fields present, a known label and member, a real date not after today (UTC), a short finding, and a
+    source file git tracks in the repo (optionally #anchor or :line, within the file)."""
+    good = copy.deepcopy(backlog)
+    good["breakthroughs"] = [breakthrough(), breakthrough(finding="Another one.", source="docs/TEAM.md:1"),
+                             breakthrough(finding="Dated today.", date="2026-10-14", label="UNVERIFIED")]
+    assert ts.validate(good, today=TODAY) == []
+
+    untracked = "is not a file tracked in the repo (check the spelling and letter case; a new file needs git add)"
+    cases = {
+        "breakthrough 1: missing finding, label (each a non-empty text)": breakthrough(finding=None, label="  "),
+        "breakthrough 1: unknown field(s) lable; allowed: date, by, finding, label, source": breakthrough(lable="x"),
+        "breakthrough 1: label 'TRUE' is not one of PROVEN, INFERRED, PROPOSED, UNVERIFIED": breakthrough(label="TRUE"),
+        "breakthrough 1: by 'ghost' is not a team member id": breakthrough(by="ghost"),
+        "breakthrough 1: date is not a real date: '2026-02-30'": breakthrough(date="2026-02-30"),
+        "breakthrough 1: date must be YYYY-MM-DD, got '14 Oct 2026'": breakthrough(date="14 Oct 2026"),
+        "breakthrough 1: date 2026-10-15 is in the future (today is 2026-10-14, UTC)": breakthrough(date="2026-10-15"),
+        f"breakthrough 1: source 'docs/NOPE.md' {untracked}": breakthrough(source="docs/NOPE.md"),
+        f"breakthrough 1: source 'docs/team.md' {untracked}": breakthrough(source="docs/team.md"),  # macOS: on disk
+        f"breakthrough 1: source 'docs' {untracked}": breakthrough(source="docs"),
+        "breakthrough 1: source '../AGENTS.md' must be a path inside the repo (relative, no '..')":
+            breakthrough(source="../AGENTS.md"),
+        "breakthrough 1: source '/etc/hosts' must be a path inside the repo (relative, no '..')":
+            breakthrough(source="/etc/hosts"),
+        "breakthrough 1: source 'AGENTS.md:0' must be a repo path, optionally with #anchor or :line":
+            breakthrough(source="AGENTS.md:0"),
+        "breakthrough 1: source 'AGENTS.md#' must be a repo path, optionally with #anchor or :line":
+            breakthrough(source="AGENTS.md#"),
+        f"breakthrough 1: source has {9 + ts.MAX_SOURCE} characters (at most {ts.MAX_SOURCE})":
+            breakthrough(source="AGENTS.md" + "#" * ts.MAX_SOURCE),
+        "breakthrough 1: must be an object with date, by, finding, label, source": "just text",
+    }
+    for message, entry in cases.items():
+        broken = copy.deepcopy(backlog)
+        broken["breakthroughs"] = [entry]
+        assert message in ts.validate(broken, today=TODAY), (message, ts.validate(broken, today=TODAY))
+
+    lines = (ROOT / "AGENTS.md").read_text(encoding="utf-8").count("\n")
+    broken["breakthroughs"] = [breakthrough(source=f"AGENTS.md:{lines}"), breakthrough(source=f"AGENTS.md:{lines + 1}"),
+                               breakthrough(finding="x " * 200),
+                               breakthrough(finding=" A finding with its evidence\nin the repo. ")]
+    errors = ts.validate(broken, today=TODAY)
+    assert not [e for e in errors if e.startswith("breakthrough 1:")], "the last line is a valid source"
+    assert f"breakthrough 2: source line {lines + 1} is past the end of AGENTS.md ({lines} lines)" in errors
+    assert f"breakthrough 3: finding has 399 characters; keep it to one or two short sentences (at most " \
+           f"{ts.MAX_FINDING})" in errors
+    assert "breakthrough 4: repeats an earlier finding" in errors
+    broken["breakthroughs"] = {"date": "2026-10-13"}
+    assert "breakthroughs must be a list" in ts.validate(broken, today=TODAY)
+
+
+def test_only_check_tests_the_sources_so_a_moved_document_never_stops_the_board(
+        backlog: dict[str, Any], tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    broken = copy.deepcopy(backlog)
+    broken["breakthroughs"] = [breakthrough(source="docs/RENAMED.md:3")]
+    assert ts.validate(broken, root=None) == [], "--report, --verify, --dry-run and --apply skip the source check"
+    path = tmp_path / "backlog.json"
+    path.write_text(json.dumps(broken, ensure_ascii=False), encoding="utf-8")
+    dashboard = tmp_path / "dashboard.md"
+    assert ts.main(["--dashboard", "--backlog", str(path), "--dashboard-path", str(dashboard)]) == 0
+    capsys.readouterr()
+    assert ts.main(["--check", "--backlog", str(path), "--dashboard-path", str(dashboard)]) == 1
+    err = capsys.readouterr().err
+    assert "planning/backlog.json is invalid" in err and "source 'docs/RENAMED.md' is not a file tracked" in err
+    broken["breakthroughs"] = [breakthrough(label="CERTAIN")]
+    assert any("label 'CERTAIN' is not one of" in e for e in ts.validate(broken, root=None))
+
+
+def test_a_source_must_be_tracked_by_git(tmp_path: Path) -> None:
+    """A file on disk that git does not track (a new report not yet added, data/, .env) is not evidence in the repo:
+    CI would not see it. Without git, the file only has to exist."""
+    if not shutil.which("git"):
+        pytest.skip("git not available")
+    (tmp_path / "kept.md").write_text("one\ntwo\n", encoding="utf-8")
+    (tmp_path / "loose.md").write_text("x\n", encoding="utf-8")
+    plan = {"breakthroughs": [breakthrough(source="kept.md:2", finding="a"), breakthrough(source="loose.md", finding="b")]}
+    errors: list[str] = []
+    ts.check_breakthroughs(plan, {"quinn"}, errors, TODAY, tmp_path)  # not a git work tree: disk only
+    assert errors == []
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "add", "kept.md"], check=True)
+    ts.check_breakthroughs(plan, {"quinn"}, errors, TODAY, tmp_path)
+    assert errors == ["breakthrough 2: source 'loose.md' is not a file tracked in the repo (check the spelling and "
+                      "letter case; a new file needs git add)"]
+
+
+def test_the_repo_breakthroughs_are_seeded_and_on_the_card() -> None:
+    plan = ts.load_backlog()
+    assert len(plan["breakthroughs"]) >= 3, "S00-P14 seeds past findings that have written evidence"
+    card = next(c for c in ts.desired_board(plan, []).cards if c.key == ts.BREAKTHROUGHS_KEY)
+    assert all(b["finding"] in card.desc for b in plan["breakthroughs"][-ts.BREAKTHROUGHS_SHOWN:])
+
+
+def test_breakthroughs_get_their_own_card_in_notes_from_claude(backlog: dict[str, Any]) -> None:
+    changed = copy.deepcopy(backlog)
+    changed["breakthroughs"] = [
+        breakthrough(date="2026-10-12", by="rowan", finding="Older finding."),
+        breakthrough(date="2026-10-14", by="sage", label="INFERRED", finding="Newest finding.",
+                     source="docs/TEAM.md:1"),
+        breakthrough(date="2026-10-12", by="kai", finding="Same day, added later.\nOn two lines."),
+    ]
+    assert ts.validate(changed) == []
+    desired = ts.desired_board(changed, [])
+    card = next(c for c in desired.cards if c.key == ts.BREAKTHROUGHS_KEY)
+    assert [c.key for c in desired.cards if c.list_name == ts.NOTES] == [ts.NOTES_KEY, ts.BREAKTHROUGHS_KEY,
+                                                                         ts.TEAM_KEY]
+    assert card.name == "Breakthroughs (2026-10-14)" and card.labels == [] and card.due == ""
+    assert ts.ID_LINE.search(card.desc).group(1) == ts.BREAKTHROUGHS_KEY
+    bullets = [line for line in card.desc.splitlines() if line.startswith("- **")]
+    assert bullets == [
+        "- **2026-10-14** · Sage · INFERRED: Newest finding. (source: `docs/TEAM.md:1`)",
+        "- **2026-10-12** · Kai · PROVEN: Same day, added later. On two lines. "
+        "(source: `AGENTS.md#non-negotiable-rules`)",
+        "- **2026-10-12** · Rowan · PROVEN: Older finding. (source: `AGENTS.md#non-negotiable-rules`)",
+    ]
+    assert card.comments[0] == ("📐 Rowan · Architect (2026-10-12): Breakthrough, PROVEN: Older finding. "
+                                "(source: `AGENTS.md#non-negotiable-rules`)")
+    assert card.comments[-1].startswith("🔎 Sage · Researcher (2026-10-14): Breakthrough, INFERRED: Newest finding.")
+
+    fake = FakeTrello()
+    plain = copy.deepcopy(backlog)
+    plain.pop("breakthroughs", None)
+    run_sync(fake, plain)
+    mine = fake.add_card(ts.NOTES, "Pouria Notes", "the operator's own card")
+    before = copy.deepcopy(mine)
+    fake.writes.clear()
+    log = run_sync(fake, changed)
+    on_board = fake.card(ts.BREAKTHROUGHS_KEY)
+    assert fake.list_name(on_board) == ts.NOTES and on_board["name"] == "Breakthroughs (2026-10-14)"
+    in_notes = sorted((c for c in fake.cards.values() if fake.list_name(c) == ts.NOTES), key=lambda c: c["pos"])
+    assert [m.group(1) for c in in_notes if (m := ts.ID_LINE.search(c["desc"]))] == \
+        [ts.NOTES_KEY, ts.BREAKTHROUGHS_KEY, ts.TEAM_KEY]
+    posted = [a["data"]["text"] for a in fake.actions if a["data"]["card"]["id"] == on_board["id"]]
+    assert posted == card.comments
+    assert mine == before, "the operator's card in 'Notes from Claude' is never touched"
+    assert not [line for line in log if "Pouria Notes" in line]
+    fake.writes.clear()
+    assert run_sync(fake, changed) == [] and fake.writes == []
+    text = ts.report(ts.Board.from_api(fake, ts.BOARD_ID), ts.desired_board(changed), None)
+    assert "## New comments (0)" in text, "the members' own breakthrough comments are not read back as the operator's"
+
+    changed["breakthroughs"] = []
+    run_sync(fake, changed)
+    assert fake.card(ts.BREAKTHROUGHS_KEY)["closed"] is True and mine == before
+
+
+def test_a_long_breakthroughs_list_points_to_the_backlog_and_fits_on_the_card(backlog: dict[str, Any]) -> None:
+    changed = copy.deepcopy(backlog)
+    longest_source = "AGENTS.md#" + "a" * (ts.MAX_SOURCE - len("AGENTS.md#"))
+    changed["breakthroughs"] = [breakthrough(date=f"2026-09-{i:02d}", source=longest_source,
+                                             finding=f"{i:02d}" + "f" * (ts.MAX_FINDING - 2))
+                                for i in range(1, ts.BREAKTHROUGHS_SHOWN + 3)]
+    assert ts.validate(changed, today=TODAY) == []
+    card = next(c for c in ts.desired_board(changed).cards if c.key == ts.BREAKTHROUGHS_KEY)
+    shown = [line for line in card.desc.splitlines() if line.startswith("- **")]
+    assert len(shown) == len(card.comments) == ts.BREAKTHROUGHS_SHOWN
+    assert shown[0].startswith(f"- **2026-09-{ts.BREAKTHROUGHS_SHOWN + 2:02d}**") and "- **2026-09-02**" not in card.desc
+    assert "… and 2 older in `planning/backlog.json`." in card.desc
+    assert len(card.desc) < ts.MAX_TEXT and max(map(len, card.comments)) < ts.MAX_TEXT
+
+
+def test_dashboard_has_a_short_breakthroughs_section(backlog: dict[str, Any]) -> None:
+    changed = copy.deepcopy(backlog)
+    changed["breakthroughs"] = [breakthrough(finding=f"Finding {i}.", date=f"2026-10-0{i}") for i in range(1, 8)]
+    lines = ts.render_dashboard(changed).splitlines()
+    start = lines.index("## Breakthroughs")
+    assert lines.index("## Latest session notes") < start < lines.index("## Project manager's report")
+    assert "(5 of 7; see the board's 'Breakthroughs' card" in lines[start + 2]
+    section = lines[start + 4:lines.index("", start + 4)]
+    assert section == [f"- **2026-10-0{i}** · Quinn · PROVEN: Finding {i}. (source: `AGENTS.md#non-negotiable-rules`)"
+                       for i in (7, 6, 5, 4, 3)]
+    changed["breakthroughs"] = []
+    assert "## Breakthroughs" not in ts.render_dashboard(changed)
