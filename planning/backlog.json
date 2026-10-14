@@ -580,6 +580,18 @@
               "by": "ari",
               "needs_reply": true,
               "text": "Max effort uses up the account's 5-hour budget in about an hour. Then every agent, here and in the cloud, waits about 4 hours (it happened 4 times since last evening). Normal effort would keep work going most of the day. Switch to normal effort? (yes/no)"
+            },
+            {
+              "date": "2026-10-13",
+              "from": "You",
+              "text": "keep it at extra high"
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "ari",
+              "needs_reply": false,
+              "text": "Done: every agent now runs at the 'extra high' effort level (xhigh, one step below max). If you meant to keep max, say 'max'."
             }
           ]
         }
@@ -3002,6 +3014,18 @@
               "by": "kai",
               "needs_reply": true,
               "text": "The price download stopped at 4,258 of 5,493 stocks when the IB Gateway on the iMac dropped its connection (06:45 UTC, 23:45 your time, probably its nightly restart). When you can: log the Gateway in again on the iMac (paper account) and reply 'done'. The download then continues by itself."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "You",
+              "text": "should be connected now"
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Thanks: the Gateway answered at 22:06 UTC and the price download went on by itself. It is near the end of the list (past USB). Two new listings joined the universe on the way (AXNX, RNTZ)."
             }
           ]
         },
@@ -3676,11 +3700,20 @@
           "estimate": "1 session",
           "goal": "Turn a fresh SI2601 candidate plus market data into a decision with reasons, using only rules that passed their studies (OR-1, OR-2, OR-4, RI-3).",
           "tasks": [
-            "Gate on research state (FRESH only; PROVISIONAL never trades alone, RI-4), liquidity and the US-only check",
-            "Entry type: buy at the next open unless VH-03 passed for a level; levels re-derived from data, with SI2601's level kept as agree/disagree",
-            "A reason code for every NO TRADE and WATCH; no LLM anywhere (OR-8)",
             {
-              "t": "Wire the earnings view (S11-P11 EventsView: saved calendars with their fetch times, FundamentalsStore.events by security) and apply ADR-019's blackout, recording 'date unknown' (Juno S11-P11 J6)",
+              "t": "Gate on research state (FRESH only; PROVISIONAL never trades alone, RI-4), liquidity and the US-only check",
+              "done": false
+            },
+            {
+              "t": "Entry type: buy at the next open unless VH-03 passed for a level; levels re-derived from data, with SI2601's level kept as agree/disagree",
+              "done": false
+            },
+            {
+              "t": "A reason code for every NO TRADE and WATCH; no LLM anywhere (OR-8)",
+              "done": false
+            },
+            {
+              "t": "Wire the earnings view (S11-P11 EventsView: saved calendars with their fetch times, FundamentalsStore.events by security) and apply ADR-019's blackout, recording 'date unknown' (Juno S11-P11 J6); the releases source raises for a security it cannot map, so missing data never reads as 'no release' (Juno S11-P11 round 2, K1)",
               "done": false
             }
           ],
@@ -4106,7 +4139,7 @@
         {
           "id": "S11-P11",
           "title": "Decision-code allowlist and a clock-bound events view (S11-P01 round 2, N4-N7)",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "depends": [
@@ -4145,6 +4178,14 @@
             {
               "t": "J2-J5, J9 (P3): relative imports in the approval scan; no dunder attributes in decision code; PARITY rows (a waiting stop is amended only after its entry fills; backtests see estimated earnings dates); verify refuses risk_hash 'stub' outside DEV/BACKTEST; the trail-equals-limit test",
               "done": true
+            },
+            {
+              "t": "Juno S11-P11 round 2, K1 (P2): an EventsView with no data must block (closed by S11-P05 F3: UNKNOWN fails closed); narrow the wording; S11-P03's wiring makes the releases source raise for a security it cannot map",
+              "done": false
+            },
+            {
+              "t": "K2-K4 (P3): scan rules for frame attributes, get_type_hints, file-method references, two-link module chains, assignments to module attributes and the view's _calendar, plus §4.4's out-of-scope sentence; allow ticker_of, LookAheadError, super().__init__ and self.__class__, and names a function rebinds; tests for the no-session branch and ticker_of's case and space check",
+              "done": false
             }
           ],
           "acceptance": [
@@ -4193,6 +4234,13 @@
               "by": "vera",
               "needs_reply": false,
               "text": "Tested: 27 more tests, including Juno's planted bypasses, and each new check fails when its line is removed. All suites pass (766 tests, 286 library tests)."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Second check: pass with fixes. My earlier points are closed. One more: an earnings view with no data in it blocked nothing (today's S11-P05 change already blocks unknown dates). The rest is small: a few deliberate tricks the code check misses, and a few normal lines it wrongly flags."
             }
           ]
         }
@@ -5361,7 +5409,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-12T21:12:52.706Z",
+  "comments_read_through": "2026-10-13T22:06:15.657Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -7105,6 +7153,18 @@
         "by": "ellis",
         "item": "S11-P05",
         "did": "F1 check started: sec.page_accepted/index_accepted read the filing page's Accepted time (New York); scripts/sec_accept_check.py compares each company's newest and oldest stored 2.02 time with its page (read-only store, SecClient pace, resumable; ~/velocity-data/sec/accept_check.csv). First 6 pages: offset 0."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "juno",
+        "item": "S11-P11",
+        "did": "Round 2 review: PASS WITH FIXES. J1, J2, J4, J6-J9 closed; J3 and J5 closed as reported, leftovers in K2. K1 (P2): an empty EventsView blocks nothing; K2-K4 (P3). Tests 766, resources 286; 20 of 22 mutants killed."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Operator: 'keep it at extra high'. All 15 agent files set to effort xhigh; AGENTS.md and TEAM.md updated."
       }
     ],
     "last_weekly": "2026-W42"

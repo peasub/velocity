@@ -36,10 +36,10 @@ In the session the same day: "continue make sure all the agents are acitviated".
 
 At most **2 agents at once** (AGENTS.md: usage limits). More members means more people to rotate work through, not more running at the same time.
 
-**Effort: max** (operator, 2026-10-12: "use max effort for now tell the agents to use max effort. push today"):
-- every agent file sets `effort: max`, and they all run on Opus 5.5;
-- the cloud routine asks Nova to work at maximum effort and to pass `effort: max` to every agent it starts;
-- max effort uses the shared usage budget faster, so cycles may pause at the 5-hour limit more often. Work in progress is pushed to `wip/<id>` after each step, so nothing is lost.
+**Effort: extra high (xhigh)** (operator, 2026-10-13: "keep it at extra high"; on 2026-10-12 it was "use max effort for now tell the agents to use max effort. push today"):
+- every agent file sets `effort: xhigh`, and they all run on Opus 5.5;
+- the cloud routine asks Nova to pass `effort: xhigh` to every agent it starts;
+- high effort uses the shared usage budget faster, so cycles may pause at the 5-hour limit more often. Work in progress is pushed to `wip/<id>` after each step, so nothing is lost.
 
 ## How the work never stops
 

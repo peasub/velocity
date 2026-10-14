@@ -9,19 +9,12 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 - **2026-10-13:** The backtest's handling of stop orders passed Juno's final check: stops behave like a real broker's. Next is the last safety step before the trading rules (S11-P11); the rules themselves (S11-P03, S11-P04) also wait for the edge studies, which need the IB Gateway login.
 - **2026-10-13:** Juno found three more problems in how the backtest handles stop orders; Kai fixed them, including one that could make a backtest look better than reality. Juno checks again now.
 
-## Waiting on you
-
-Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
-
-- S00-P12 · Agent Resources department: the Dream Team as a full operating team (asked 2026-10-13)
-- S08-P08 · Broad research universe: every current US common stock, rules-based (asked 2026-10-13)
-
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 59 of 94 planned packages
-- **Activity** (finished steps in team.log): Nova 38 · Atlas 26 · Sage 5 · Quinn 8 · Rowan 19 · Kai 40 · Vera 20 · Juno 28 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 4 · Ellis 3 · Remy 1
+- **Activity** (finished steps in team.log): Nova 38 · Atlas 26 · Sage 5 · Quinn 8 · Rowan 19 · Kai 40 · Vera 20 · Juno 29 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 5 · Ellis 3 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
-- **Waiting on you (2):** S00-P12 (asked 2026-10-13), S08-P08 (asked 2026-10-13)
+- **Waiting on you (0):** nothing
 
 ## Dream Team
 
@@ -34,7 +27,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📐 Rowan | Architect | 2026-10-13 · S11-P11: Round 1 fixes: seam_scan.py (from-imports only, own names only, no star, no dunders but __name__ and object.__setattr__, file calls only in FILE_READERS, forbidden names as strings, relative imports in the approval scan); EventsView keyed by security id via universe.ticker_of (J7); NoEarnings when no view (J8); verify checks each stub mark (J5); PARITY waiting-stop and earnings rows, ADR-019 lines (J4). |
 | 🔧 Kai | Senior developer | 2026-10-13 · S11-P05: F9: FundamentalsStore(read_only=True) for the weekly view; fetch time stamped after the response; --fetch-if-due for every local cycle; the system certificate store (Python had none); today's calendar fetched (2026-10-13T20:00:17Z) and EARNINGS_WEEK_2026-10-13 regenerated. |
 | 🧪 Vera | Tester | 2026-10-13 · S11-P05: F7 tests: overdue and cap, passed scheduled date, stale calendar, 09:30:00 and holidays, same-quarter guard, three-way view, the VH-06 pin, fetch_due; 5 of 6 mutants caught, then the 6th tested; tests 772+, resources 286. |
-| ✅ Juno | Reviewer | 2026-10-13 · S11-P05: Round 1 review: FAIL (1 P1, 5 P2, 3 P3). Point in time PROVEN sound. F5 (P1): VH-06's hit metric caps a perfect blackout at a 27-33% cut against a 50% PASS bar; F1: 8-K times 4-5 h late for 1,061 filers (10.7% of reaction sessions a session late); F2: the estimate jumps past a missed date (14.9% of blackout days missed); F3 no 'unknown'; F4 one calendar fetch only; F6 estimator not pinned. tests 739. |
+| ✅ Juno | Reviewer | 2026-10-13 · S11-P11: Round 2 review: PASS WITH FIXES. J1, J2, J4, J6-J9 closed; J3 and J5 closed as reported, leftovers in K2. K1 (P2): an empty EventsView blocks nothing; K2-K4 (P3). Tests 766, resources 286; 20 of 22 mutants killed. |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |
@@ -43,7 +36,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 - Sage and Quinn: S11-P05.
 - Rowan (cloud): resume S04-P06.
 - Kai: S08-P08 coverage once the load ends. |
-| 🤝 Ari | Agent Resources | 2026-10-13 · S00-P12: Asked the operator whether to leave max effort: the 5-hour budget ran out within about an hour of heavy work four times (around 21:40, 00:00, 05:00 and 10:10 UTC), pausing every agent for hours each time. |
+| 🤝 Ari | Agent Resources | 2026-10-14 · S00-P12: Operator: 'keep it at extra high'. All 15 agent files set to effort xhigh; AGENTS.md and TEAM.md updated. |
 | 💹 Ellis | Financial analyst | 2026-10-13 · S11-P05: F1 check started: sec.page_accepted/index_accepted read the filing page's Accepted time (New York); scripts/sec_accept_check.py compares each company's newest and oldest stored 2.02 time with its page (read-only store, SecClient pace, resumable; ~/velocity-data/sec/accept_check.csv). First 6 pages: offset 0. |
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 

@@ -151,7 +151,7 @@ How they work:
 
 Run at most **two agents in parallel**: larger waves exhausted the account's usage limits on 2026-10-04.
 
-**Effort:** every Dream Team agent runs with `effort: max` (operator, 2026-10-12: "use max effort for now tell the agents to use max effort"). Pass `effort: "max"` when starting one with the Agent tool.
+**Effort:** every Dream Team agent runs with `effort: xhigh`, "extra high" (operator, 2026-10-13: "keep it at extra high"; before that, 2026-10-12: "use max effort for now tell the agents to use max effort"). Pass `effort: "xhigh"` when starting one with the Agent tool.
 
 ## Communicating with the operator
 Short, plain English. What changed, what is blocked, what decision is needed: one line each. No long tables unless asked.
