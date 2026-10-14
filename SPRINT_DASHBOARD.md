@@ -12,7 +12,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 60 of 95 planned packages
-- **Activity** (finished steps in team.log): Nova 40 · Atlas 28 · Sage 6 · Quinn 10 · Rowan 21 · Kai 41 · Vera 23 · Juno 31 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 40 · Atlas 28 · Sage 7 · Quinn 10 · Rowan 21 · Kai 41 · Vera 23 · Juno 31 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -22,7 +22,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 |---|---|---|
 | 🧭 Nova | Scrum master | 2026-10-14 · S00-P11: Blocker meeting: S00-P01 and S00-P05 still need a Claude session on the iMac (not on the critical path). Stale claims: S00-P12 (answered by the operator), S04-P06 (cloud; resumes from wip/S04-P06) and S08-P09 (waits on S11-P05 and the prices) released; S08-P08's load is running, so Kai's claim stays. Over the WIP limit: Quinn (S08 studies waiting on data), Rowan and Kai (packages waiting on review): the queue is Juno's, so reviews keep first place. |
 | 📅 Atlas | Project manager | 2026-10-14 · S08-P10: New S08-P10 (volume units), owners Sage and Kai, local; S08-P02 to S08-P06 and S08-P09 now depend on it; S08-P09's acceptance says ADR-019 (was ADR-018). |
-| 🔎 Sage | Researcher | 2026-10-14 · S11-P05: G1: one-to-one pairing of year-ago releases (SAME_QUARTER as the pairing window) and EARLY (7 days) for a passed scheduled date; VG-style test fails on the old rule; claims corrected (ADR-019, knobs.toml); G2 CatalogException only; G4 docstrings and the 20/21-session cap tests. |
+| 🔎 Sage | Researcher | 2026-10-14 · S08-P10: Nasdaq API vs stored IBKR volume, 20 stocks x ~21 sessions: median ratio 117.6 (63-229 by stock; up to 3x within a stock); research note with three fix options for Quinn and Kai. |
 | 📊 Quinn | Quant | 2026-10-14 · S11-P05: VH-06 Changes (G1, G3) before any outcome: re-pinned expected_after_last, next_release, release_times; stated corrected times, unknown dates in arm B (descriptive drop), the entry gap; previous hashes added; prereg 1b172fdf…; ADR-019 updated. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
 | 🔧 Kai | Senior developer | 2026-10-14 · S08-P08: Load done 00:35 UTC: 5,476 stocks, 15,302,236 bars 2006-10-17..2026-10-13, 321 SUSPECT, 19 listed without bars; scripts/broad_coverage.py and BROAD_COVERAGE_2026-10-14.md (survivorship, split basis, vintage). Found stored volume is not shares (1/62-1/74 of Nasdaq's share volume on 6 checks): new S08-P10, blocking the VH verdict runs. |

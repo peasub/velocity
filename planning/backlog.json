@@ -3367,7 +3367,7 @@
         {
           "id": "S08-P10",
           "title": "Volume units: stored IBKR volume is not in shares (found in S08-P08)",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Sage (researcher) + Kai (senior developer)",
           "estimate": "1 session",
           "where": "local",
@@ -3379,7 +3379,7 @@
               "done": true
             },
             {
-              "t": "Sage: find IBKR's documented unit and what its daily TRADES volume counts (lots of 100? which trades?), and compare about 50 stocks over 20 sessions with a free consolidated source",
+              "t": "Sage: find IBKR's documented unit and what its daily TRADES volume counts (lots of 100? which trades?), and compare about 50 stocks over 20 sessions with a free consolidated source; measured 2026-10-14 (docs/research/VOLUME_UNITS_2026-10-14.md): 20 stocks, ratio 63-229 by stock, up to 3x within a stock, so no single factor; IBKR's documentation still to read",
               "done": false
             },
             {
@@ -3403,6 +3403,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Found while checking the price download: the trading volumes we store from IBKR are about 70 times smaller than the real number of shares traded, so the rule 'at least $5 million traded a day' lets through only about 100 stocks instead of thousands. No study has used it yet. Sage finds out IBKR's exact unit, then we fix the stored data before any study runs."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "sage",
+              "needs_reply": false,
+              "text": "Measured 20 stocks: the real share volume is 63 to 229 times IBKR's stored number, depending on the stock, so one correction factor won't do. Next: read IBKR's documentation, then the team picks a free source for daily share volume (docs/research/VOLUME_UNITS_2026-10-14.md)."
             }
           ]
         }
@@ -7412,6 +7419,12 @@
         "by": "atlas",
         "item": "S08-P10",
         "did": "New S08-P10 (volume units), owners Sage and Kai, local; S08-P02 to S08-P06 and S08-P09 now depend on it; S08-P09's acceptance says ADR-019 (was ADR-018)."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "sage",
+        "item": "S08-P10",
+        "did": "Nasdaq API vs stored IBKR volume, 20 stocks x ~21 sessions: median ratio 117.6 (63-229 by stock; up to 3x within a stock); research note with three fix options for Quinn and Kai."
       }
     ],
     "last_weekly": "2026-W42"
