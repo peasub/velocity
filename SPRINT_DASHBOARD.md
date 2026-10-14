@@ -5,14 +5,14 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-14:** The survivorship study is done: using only today's listed stocks barely changes our results. The edge studies passed their dry run on 2007-2018 data. Juno is checking the setup before the one real run on 2019 onward, which cannot be redone.
 - **2026-10-14:** The volume fix is finished and reviewed. We also measured how much using only today's listed stocks flatters results: almost not at all in our design (-0.05 percentage points per trade). Next come the edge studies.
 - **2026-10-14:** The volume fix passed Juno's third check with one small change, now made: lot sizes are worked out once per stock. Juno takes a last short look; then the survivorship measurement and the edge studies run.
-- **2026-10-14:** Small team-tool fixes are built and wait for Juno's check: a builder can no longer review their own work, and the daily list shows how long each review has waited (11 are waiting).
 
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 65 of 98 planned packages
-- **Activity** (finished steps in team.log): Nova 45 · Atlas 28 · Sage 9 · Quinn 20 · Rowan 21 · Kai 50 · Vera 23 · Juno 41 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 46 · Atlas 28 · Sage 9 · Quinn 20 · Rowan 21 · Kai 50 · Vera 23 · Juno 41 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -20,7 +20,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-14 · S08-P10: Juno's round 4 (H1 and the mutants only) started in ../velocity-p10; board verified. |
+| 🧭 Nova | Scrum master | 2026-10-14 · S08-P02: Juno's VH verdict-readiness check started in ../velocity-vh (no verdict-period numbers); board verified. |
 | 📅 Atlas | Project manager | 2026-10-14 · S08-P10: New S08-P10 (volume units), owners Sage and Kai, local; S08-P02 to S08-P06 and S08-P09 now depend on it; S08-P09's acceptance says ADR-019 (was ADR-018). |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-14 · S08-P02: One-share minimum in costs_round_trip (990 zero-share signals kept), test, VH_COMMON dated entry before any verdict outcome; next: Juno's readiness check, then --period verdict. |

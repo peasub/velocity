@@ -6341,6 +6341,11 @@
       "date": "2026-10-14",
       "by": "nova",
       "text": "The volume fix is finished and reviewed. We also measured how much using only today's listed stocks flatters results: almost not at all in our design (-0.05 percentage points per trade). Next come the edge studies."
+    },
+    {
+      "date": "2026-10-14",
+      "by": "nova",
+      "text": "The survivorship study is done: using only today's listed stocks barely changes our results. The edge studies passed their dry run on 2007-2018 data. Juno is checking the setup before the one real run on 2019 onward, which cannot be redone."
     }
   ],
   "inbox_replies": [
@@ -8096,6 +8101,12 @@
         "by": "quinn",
         "item": "S08-P02",
         "did": "One-share minimum in costs_round_trip (990 zero-share signals kept), test, VH_COMMON dated entry before any verdict outcome; next: Juno's readiness check, then --period verdict."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "nova",
+        "item": "S08-P02",
+        "did": "Juno's VH verdict-readiness check started in ../velocity-vh (no verdict-period numbers); board verified."
       }
     ],
     "last_weekly": "2026-W42"
