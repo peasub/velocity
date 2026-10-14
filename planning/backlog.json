@@ -7761,6 +7761,12 @@
         "by": "quinn",
         "item": "S08-P10",
         "did": "velocity/data/volume.py (TIER_START 2025-11-03, round_lot, shares) in panel and coverage SQL; 48-stock check after tiers: median 2.08, IQR 1.5-2.3 (was 0.14-2.7); VH_COMMON dated entry; DATA_CONTRACTS; research note; eligible 2025 2,272, 2026 2,449."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "nova",
+        "item": "S08-P10",
+        "did": "Juno's S08-P10 round 2 started in ../velocity-p10 (claim pushed); S08-P08 DONE; board verified."
       }
     ],
     "last_weekly": "2026-W42"
