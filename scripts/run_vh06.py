@@ -46,7 +46,9 @@ ACCEPT = DATA / "sec" / "accept_check.csv"
 CIK_SOURCES = (DATA / "logs" / "sec_events.log", ROOT / "docs" / "research" / "SEC_COVERAGE_2026-10-12.md")
 UNIVERSE = ROOT / "docs" / "research" / "BROAD_UNIVERSE_2026-10-12.csv"  # con_ids, to follow renames
 VH06_CAVEAT = ("**VH-06 caveat:** the backtest sees estimated release dates only (no earnings calendar exists before "
-               "2026-10-12), while live trading also uses the calendar (ADR-019), so this is the conservative case; "
+               "2026-10-12), while live trading also uses the calendar (ADR-019): for the cut in earnings-hits this is the "
+               "conservative case, but live trading may also block stocks the backtest could not date, so its cost "
+               "may differ (Juno's S08-P09 round 2, R2-1); "
                "8-K item 2.02 dates the release filing, so a company that announces by press release with a later 8-K "
                "is dated late (the estimate-error line shows how far); a company with no 8-K item 2.02 history "
                "(foreign filers, for example) is \"date unknown\" and is never counted as earnings-hit.")

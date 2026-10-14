@@ -127,6 +127,10 @@ def test_the_runner_checks_the_pins(tmp_path: Path, monkeypatch) -> None:
     bad.write_text(text.replace("`reaction_session`: `bd3f", "`reaction_session`: `0d3f"), encoding="utf-8")
     with pytest.raises(SystemExit, match="reaction_session"):
         runner.check_pins(bad)
+    if all(src.exists() for src in runner.CIK_SOURCES):  # R2-2: a changed CIK-table pin stops the run
+        bad.write_text(text.replace("`sec_events.log`, SHA-256 `7e93", "`sec_events.log`, SHA-256 `0e93"), encoding="utf-8")
+        with pytest.raises(SystemExit, match="CIK table sec_events.log"):
+            runner.check_pins(bad)
 
 
 def test_a_vh06_verdict_run_is_refused_outside_docs_studies_dirty_or_repeated(tmp_path: Path, monkeypatch) -> None:
