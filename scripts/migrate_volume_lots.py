@@ -25,6 +25,9 @@ from velocity.data.sources.ibkr_history import VOLUME_LOT  # noqa: E402
 MIGRATION = "2026-10-14-volume-lots-to-shares"
 STORES = (Path.home() / "velocity-data" / "broad.duckdb", Path.home() / "velocity-data" / "bars.duckdb")
 SOURCE = "IBKR:TRADES"
+# Only rows loaded before the fixed loader existed hold lots: the broad load ended 2026-10-14 00:35:25 UTC. A store
+# rebuilt later with the fixed loader is never multiplied again (Juno's S08-P10 review, F2).
+CUTOFF = dt.datetime(2026, 10, 14, 0, 35, 26, tzinfo=dt.timezone.utc)
 
 
 def migrate(path: Path, apply: bool, now: dt.datetime) -> str:
@@ -35,13 +38,15 @@ def migrate(path: Path, apply: bool, now: dt.datetime) -> str:
                              ).fetchone()[0]
         if has_log and db.execute("SELECT count(*) FROM store_migration WHERE id = ?", [MIGRATION]).fetchone()[0]:
             return f"{path.name}: already migrated"
-        rows = db.execute("SELECT count(*) FROM daily_bar WHERE source = ?", [SOURCE]).fetchone()[0]
+        rows = db.execute("SELECT count(*) FROM daily_bar WHERE source = ? AND known_at <= ?",
+                          [SOURCE, CUTOFF]).fetchone()[0]
         if not apply:
             return f"{path.name}: would multiply the volume of {rows:,} {SOURCE} rows by {VOLUME_LOT}"
         db.execute("BEGIN TRANSACTION")
         db.execute("""CREATE TABLE IF NOT EXISTS store_migration (
                           id TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL, note TEXT NOT NULL)""")
-        db.execute("UPDATE daily_bar SET volume = volume * ? WHERE source = ?", [VOLUME_LOT, SOURCE])
+        db.execute("UPDATE daily_bar SET volume = volume * ? WHERE source = ? AND known_at <= ?",
+                   [VOLUME_LOT, SOURCE, CUTOFF])
         db.execute("INSERT INTO store_migration VALUES (?, ?, ?)",
                    [MIGRATION, now, f"{SOURCE} volume x{VOLUME_LOT}: IBKR round lots to shares ({rows} rows; S08-P10)"])
         db.execute("COMMIT")

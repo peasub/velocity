@@ -2,20 +2,20 @@
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S04 - Architecture (P01-P06 reviewed; P06 reopened; P07 fixed, waits on the operator's look; S04-P08 and P10 done; S04-P09 in REVIEW (round 2)); S05-P09 and S05-P10 done, S05-P11 done (S05-P12 small leftovers); S11-P02 ledger done (S11-P07 follow-ups); S06-P01 done (S06-P07 follow-ups); S08/S09 building",
-  "current_package": "Juno reviewing S08-P08 and S08-P10 (local worktrees); S04-P09 back to Rowan (cloud)",
+  "current_package": "S08-P08 back in REVIEW (recheck); S08-P10 IN PROGRESS: Quinn's volume-source decision; S04-P09 back to Rowan (cloud)",
   "next_package": "S00-P13 team queue follow-ups (cloud); S06 SI2601 contract and archive (team); S13 IBKR items in local sessions",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
   "last_completed_package": "VEL-S11-P05 - earnings and event policy (ADR-019); Juno PASS after four rounds; VEL-S00-P12 - Dream Team operating model and team tooling (Juno PASS, round 2, cloud)",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
-  "tests_status": "PASS 2026-10-14 local: tests 845, resources 286",
+  "tests_status": "PASS 2026-10-14 local: tests 849, resources 286",
   "known_blockers": [
     "IB Gateway on the iMac needs a login (dropped 2026-10-13 06:45 UTC); S08-P08 and the VH runs wait on it"
   ],
   "decisions_due_soon": [
     "Security: delete the Trello comment on S05-P06 holding the API keys"
   ],
-  "next_action": "Local: record Juno's S08-P08 and S08-P10 reviews; then the VH verdict runs (S08-P02 to P06, P09) and S11-P03. Every local cycle: earnings_calendar.py --fetch-if-due.",
+  "next_action": "Local: Quinn decides S08-P10's volume source (re-sample ~50 stocks by price); Juno rechecks S08-P08; then the VH verdict runs and S11-P03. Every local cycle: earnings_calendar.py --fetch-if-due.",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by GitHub Actions on every push; secrets set 2026-10-10)",
   "updated_at": "2026-10-14"

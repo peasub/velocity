@@ -18,20 +18,37 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from velocity.studies.panel import add_features, costs_round_trip, load_panel, week_ends
+from velocity.data.bars import as_utc
+from velocity.studies.panel import (BROAD_VINTAGE, add_features, costs_round_trip, load_panel, split_series,
+                                     week_ends)
 from velocity.studies.paths import bracket, hold, limit_entry, trailing
 
 H = 20
 LIMIT = 40
 
 
-def _ids(db: Path | str) -> list[str]:
+def _ids(db: Path | str, vintage: dt.datetime) -> list[str]:
+    """One id per IBKR contract, known at ``vintage``. A renamed stock listed under both tickers (MIMI and AXNX, SKK
+    and RNTZ share a conId and bars) counts once, under the ticker loaded last, IBKR's current one (Juno's S08-P08
+    review, F3).
+    A vintage that hides any stock loaded after it is refused (F1)."""
     import duckdb
 
     con = duckdb.connect(str(db), read_only=True)
-    ids = [r[0] for r in con.execute("SELECT DISTINCT security_id FROM daily_bar ORDER BY 1").fetchall()]
+    con.execute("SET TimeZone = 'UTC'")
+    cut = as_utc(vintage, "vintage")
+    hidden = con.execute("SELECT count(*) FROM (SELECT security_id FROM daily_bar GROUP BY 1 HAVING min(known_at) > ?)",
+                         [cut]).fetchone()[0]
+    if hidden:
+        con.close()
+        raise ValueError(f"the vintage {cut.isoformat()} hides {hidden} stocks loaded after it; pass a later one")
+    rows = con.execute("""SELECT security_id, con_id, epoch_us(max(known_at)) AS loaded FROM daily_bar WHERE known_at <= ?
+                          GROUP BY 1, 2 ORDER BY loaded, security_id""", [cut]).fetchall()
     con.close()
-    return ids
+    keep: dict[object, str] = {}
+    for sid, con_id, _ in rows:  # oldest load first, so the ticker loaded last (IBKR's current one) wins
+        keep[sid if con_id is None else con_id] = sid
+    return sorted(set(keep.values()))
 
 
 def _net(entry: list[float], exit_: list[float], days: list[pd.Timestamp], bps: float) -> np.ndarray:
@@ -70,17 +87,17 @@ def _stock_rows(g: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp, ends: s
 
 
 def build_signals(db: Path | str, start: str, end: str, *, batch: int = 200,
-                  vintage: dt.datetime = dt.datetime(2026, 10, 14, tzinfo=dt.timezone.utc)) -> pd.DataFrame:
+                  vintage: dt.datetime = BROAD_VINTAGE) -> pd.DataFrame:
     """Every eligible weekly signal from ``start`` to ``end`` (signal session dates), with all study arms."""
     s, e = pd.Timestamp(start), pd.Timestamp(end)
     load_from = (s - pd.Timedelta(days=420)).date()  # 252 sessions of history before the first signal
-    ids = _ids(db)
+    ids = _ids(db, vintage)
     rows: list[dict] = []
     for k in range(0, len(ids), batch):
         raw = load_panel(db, load_from, dt.date(2026, 12, 31), vintage, ids[k:k + batch])
         if raw.empty:
             continue
-        f = add_features(raw)
+        f = add_features(split_series(raw))
         sess = pd.Series(sorted(f["session"].unique()))
         ends = set(sess[week_ends(sess)])
         for _, g in f.groupby("security_id", sort=False):

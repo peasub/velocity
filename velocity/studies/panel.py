@@ -19,6 +19,10 @@ import pandas as pd
 from velocity.data.bars import as_utc
 
 NOTIONAL = 10_000.0
+# The broad store's vintage: after its load ended (2026-10-14 00:35:25 UTC). A vintage at midnight hid 484 stocks
+# loaded after it (Juno's S08-P08 review, F1); build_signals refuses a vintage that hides any stock.
+BROAD_VINTAGE = dt.datetime(2026, 10, 14, 1, 0, tzinfo=dt.timezone.utc)
+SERIES_GAP_DAYS = 31  # a longer break in a stock's bars starts a new series (F4: e.g. TEVA, none 2012-2026)
 from velocity.data.universe import MIN_DOLLAR_VOLUME_20D, MIN_PRICE  # noqa: E402  one definition per knob
 from velocity.engine.costs import TAF_HOLIDAY as _TAF  # noqa: E402
 
@@ -34,7 +38,8 @@ def load_panel(db: Path | str, start: dt.date, end: dt.date, vintage: dt.datetim
     naive vintage in the machine's local zone and admit later bar versions (ADR-008; Juno's S05-P09 review, N1).
 
     Prices are as stored: IBKR bars are split-adjusted as of the pull, so the history is restated after every
-    split (ADR-001, "Known limitation"; review N2)."""
+    split (ADR-001, "Known limitation"; review N2). Only bars the quality gate passed (``quality = 'OK'``) are read:
+    a SUSPECT bar never feeds a feature or the floor (Juno's S08-P08 review, F5)."""
     import duckdb
 
     cut = as_utc(vintage, "vintage")
@@ -48,12 +53,22 @@ def load_panel(db: Path | str, start: dt.date, end: dt.date, vintage: dt.datetim
         SELECT security_id, session, CAST(open AS DOUBLE) AS "open", CAST(high AS DOUBLE) AS "high",
                CAST(low AS DOUBLE) AS "low", CAST(close AS DOUBLE) AS "close", CAST(volume AS DOUBLE) AS "volume"
         FROM daily_bar
-        WHERE session BETWEEN ? AND ? AND known_at <= ? {where}
+        WHERE session BETWEEN ? AND ? AND known_at <= ? AND quality = 'OK' {where}
         QUALIFY row_number() OVER (PARTITION BY security_id, session ORDER BY known_at DESC) = 1
         ORDER BY security_id, session""", params).df()
     con.close()
     df["session"] = pd.to_datetime(df["session"])
     return df
+
+
+def split_series(df: pd.DataFrame, gap_days: int = SERIES_GAP_DAYS) -> pd.DataFrame:
+    """A stock whose bars break for more than ``gap_days`` calendar days continues as a new series, ``<id>#2`` and so
+    on, so no feature, floor or forward return spans the break (Juno's S08-P08 review, F4)."""
+    out = df.sort_values(["security_id", "session"]).copy()
+    gap = out.groupby("security_id", sort=False)["session"].diff() > pd.Timedelta(days=gap_days)
+    part = gap.groupby(out["security_id"], sort=False).cumsum()
+    out["security_id"] = np.where(part > 0, out["security_id"] + "#" + (part + 1).astype(str), out["security_id"])
+    return out
 
 
 def add_features(df: pd.DataFrame) -> pd.DataFrame:

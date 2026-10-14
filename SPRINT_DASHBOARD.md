@@ -5,14 +5,14 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-14:** Juno reviewed the price download and the volume fix. The download is clean, and its smaller problems are fixed. But IBKR's volume is still not the real number of shares traded (up to 7 times off for expensive stocks), so Quinn now picks a better volume source before the studies run.
 - **2026-10-14:** The stored prices now carry real share volumes, so the liquidity rule works (855 to 2,280 stocks a year qualify). Juno is reviewing the price download and the volume fix; after that the edge studies can run.
 - **2026-10-14:** The volume problem is understood: IBKR sends volume in lots of 100 shares. The loader now converts it, and the stored prices get a one-time fix as soon as Juno finishes reviewing the price download. Then the edge studies can run.
-- **2026-10-14:** The team's own tools are finished (S00-P12 done): reviews now go only to Juno, never to the person who built the work, and the dashboard's team table no longer breaks on long notes. Juno passed it. Four small follow-ups are in S00-P13.
 
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 62 of 96 planned packages
-- **Activity** (finished steps in team.log): Nova 42 · Atlas 28 · Sage 9 · Quinn 11 · Rowan 21 · Kai 44 · Vera 23 · Juno 34 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 42 · Atlas 28 · Sage 9 · Quinn 11 · Rowan 21 · Kai 46 · Vera 23 · Juno 36 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -25,9 +25,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-14 · S11-P05: I1-I3: ADR-019's second-release sentence, 'six changes', the lower-edge note; full prereg hash in a note. S11-P05 DONE. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
-| 🔧 Kai | Senior developer | 2026-10-14 · S08-P10: migrate_volume_lots --apply: broad 15,302,236 and bars 128,477 rows x100, recorded once; LHX 2026-10-12 1,554,300 shares (Nasdaq 1,077,026); coverage re-run: eligible at year end 855 (2006) to 2,280 (2025); tests 845. |
+| 🔧 Kai | Senior developer | 2026-10-14 · S08-P10: F2-F7: CUTOFF in the migration, ibkr_history.volume_scale_error in load_history, VH_COMMON disclosure, ADR-001 exception, DATA_CONTRACTS volume row, research note, correction notes; F1 to Quinn. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
-| ✅ Juno | Reviewer | 2026-10-14 · S00-P12: Round 2: PASS; must-fix 1-3 and should-fix 1-8 closed; N1-N5 (P3) recorded; 17 role-file mutations (2 round-1 sentences caught, 5 rewordings missed: N2); idle at 5 future clocks 0 bad offers; tests 822, dashboard 16, resources 291. |
+| ✅ Juno | Reviewer | 2026-10-14 · S08-P10: Round 1: PASS WITH FIXES. Converted exactly once (checksums ÷100 match 1,258 of 1,259 and 23 of 23); F1 (P1) Nasdaq/IBKR 0.14 (AZO, MELI) to 2.29 (RTX), not share volume; F2-F4 (P2) migration guard per file, no lots check, no VH_COMMON caveat; F5-F7 (P3). |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |

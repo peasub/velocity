@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -24,82 +25,124 @@ from velocity.data.universe import MIN_DOLLAR_VOLUME_20D, MIN_PRICE  # noqa: E40
 
 DB = Path.home() / "velocity-data" / "broad.duckdb"
 UNIVERSE = ROOT / "docs" / "research" / "BROAD_UNIVERSE_2026-10-12.csv"
+LOAD_LOG = Path.home() / "velocity-data" / "logs" / "broad_universe.log"
+GAP_DAYS = 31  # the same break as panel.SERIES_GAP_DAYS
+ADJUSTED_HIGH = 10_000  # an adjusted close above this many dollars marks later reverse splits
 
 
 def coverage(db: Any) -> dict[str, Any]:
     """The numbers of the report, from an open DuckDB connection with ``daily_bar``."""
     per = db.execute("""SELECT security_id, count(*) AS bars, min(session) AS first, max(session) AS last,
-                               sum(CASE WHEN quality <> 'OK' THEN 1 ELSE 0 END) AS flagged
+                               sum(CASE WHEN quality <> 'OK' THEN 1 ELSE 0 END) AS flagged, min(con_id) AS con_id
                         FROM daily_bar GROUP BY 1""").fetchall()
-    floor = db.execute(f"""
+    gaps = db.execute(f"""SELECT count(DISTINCT security_id) FROM (
+        SELECT security_id, session - lag(session) OVER (PARTITION BY security_id ORDER BY session) AS gap
+        FROM daily_bar) WHERE gap > {GAP_DAYS}""").fetchone()[0]
+    daily = db.execute(f"""
         WITH d AS (
             SELECT security_id, session, close,
                    avg(close * volume) OVER w AS adv20, count(*) OVER w AS n
-            FROM daily_bar
-            WINDOW w AS (PARTITION BY security_id ORDER BY session ROWS BETWEEN 19 PRECEDING AND CURRENT ROW)),
-        ends AS (SELECT year(session) AS y, max(session) AS s FROM daily_bar GROUP BY 1)
-        SELECT e.y, count(DISTINCT d.security_id) AS listed,
-               count(DISTINCT CASE WHEN d.n = 20 AND d.close >= {MIN_PRICE} AND d.adv20 >= {MIN_DOLLAR_VOLUME_20D}
-                                   THEN d.security_id END) AS eligible
-        FROM ends e JOIN d ON d.session = e.s GROUP BY 1 ORDER BY 1""").fetchall()
-    years = sorted(round((last - first).days / 365.25, 1) for _, _, first, last, _ in per)
+            FROM daily_bar WHERE quality = 'OK'
+            WINDOW w AS (PARTITION BY security_id ORDER BY session ROWS BETWEEN 19 PRECEDING AND CURRENT ROW))
+        SELECT session, count(*) AS listed,
+               count(CASE WHEN n = 20 AND close >= {MIN_PRICE} AND adv20 >= {MIN_DOLLAR_VOLUME_20D} THEN 1 END) AS ok,
+               count(CASE WHEN n = 20 AND close >= {MIN_PRICE} AND adv20 >= {MIN_DOLLAR_VOLUME_20D}
+                          AND close > {ADJUSTED_HIGH} THEN 1 END) AS high_ok
+        FROM d GROUP BY 1 ORDER BY 1""").fetchall()
+    floor, by_year = [], {}
+    for session, listed, ok, _ in daily:
+        by_year.setdefault(session.year, []).append((session, listed, ok))
+    for year, rows in sorted(by_year.items()):  # the year's last session most stocks have (a complete one)
+        top = max(n for _, n, _ in rows)
+        session, listed, ok = [r for r in rows if r[1] >= 0.9 * top][-1]
+        floor.append((year, session, listed, ok))
+    high = db.execute(f"""SELECT count(DISTINCT security_id) FROM daily_bar WHERE close > {ADJUSTED_HIGH}""").fetchone()[0]
+    newest = max((x for _, _, _, x, _, _ in per), default=None)
+    years = sorted(round(b / 252, 1) for _, b, *_ in per)
     return {
-        "stocks": len(per), "bars": sum(b for _, b, *_ in per), "flagged": sum(f for *_, f in per),
-        "first": min(f for _, _, f, _, _ in per) if per else None, "last": max(x for _, _, _, x, _ in per) if per else None,
-        "years": years, "with_bars": {s for s, *_ in per}, "floor": floor,
+        "stocks": len(per), "contracts": len({c for *_, c in per if c is not None}),
+        "bars": sum(b for _, b, *_ in per), "flagged": sum(f for _, _, _, _, f, _ in per),
+        "first": min((f for _, _, f, _, _, _ in per), default=None), "last": newest,
+        "years": years, "with_bars": {sid for sid, *_ in per}, "floor": floor, "gaps": gaps,
+        "high_days": sum(h for *_, h in daily), "high_stocks": high,
+        "stale": sorted(sid for sid, _, _, last, _, _ in per if newest and (newest - last).days > 30),
     }
+
+
+def load_log(path: Path) -> dict[str, Any]:
+    """What the load log says: bars skipped as OUT_OF_RANGE, and symbols IBKR refused for lack of data permission."""
+    if not path.exists():
+        return {"out_of_range": None, "refused": set()}
+    text = path.read_text(encoding="utf-8", errors="replace")
+    ranges = [int(n) for n in re.findall(r"OUT_OF_RANGE=(\d+)", text)]
+    refused = set(re.findall(r"No market data permissions for .*?symbol='([^']+)'", text))
+    return {"out_of_range": (len(ranges), sum(ranges)), "refused": refused}
 
 
 def _quantile(xs: list[float], q: float) -> float:
     return xs[min(len(xs) - 1, int(q * len(xs)))] if xs else 0.0
 
 
-def report(c: dict[str, Any], universe: list[dict[str, str]], today: dt.date) -> str:
+def report(c: dict[str, Any], universe: list[dict[str, str]], today: dt.date, log: dict[str, Any] | None = None) -> str:
+    log = log or {"out_of_range": None, "refused": set()}
     listed = [r for r in universe if r.get("status") == "US"]
     missing = sorted(r["security_id"] for r in listed if r["security_id"] not in c["with_bars"])
+    refused = [m for m in missing if m.split(":")[-1] in log["refused"]]
     kinds: dict[str, list[int]] = {}
     for r in listed:
         k = kinds.setdefault(r.get("type") or "?", [0, 0])
         k[0] += 1
         k[1] += r["security_id"] in c["with_bars"]
     ys = c["years"]
+    oor = log["out_of_range"]
     lines = [
-        f"# Broad universe price coverage ({today})", "",
+        f"# Broad universe price coverage ({today}, UTC)", "",
         "S08-P08 (ADR-013): every current US-listed common stock, ADR and REIT from the Nasdaq symbol directory, with "
         "up to 20 years of IBKR daily bars (paper account, read-only). Written by `scripts/broad_coverage.py`.", "",
         "## Coverage", "",
-        f"- **{c['stocks']:,} stocks with history** of {len(listed):,} listed; {c['bars']:,} daily bars from {c['first']} "
-        f"to {c['last']}.",
-        f"- History length in years: median {_quantile(ys, 0.5)}, 10th percentile {_quantile(ys, 0.1)}, 90th "
-        f"{_quantile(ys, 0.9)}; {sum(y >= 5 for y in ys):,} stocks have 5 years or more, {sum(y >= 10 for y in ys):,} "
-        f"have 10 or more.",
-        f"- Bars flagged by the quality gate (SUSPECT): {c['flagged']:,}. Bars outside the price range the store holds "
-        "were skipped at load (OUT_OF_RANGE).",
-        f"- Listed but without any bar: {len(missing)} ({', '.join(missing[:15])}{', …' if len(missing) > 15 else ''}). "
-        "Most lack IBKR data permission or have no history yet.", "",
+        f"- **{c['stocks']:,} stocks with history** of {len(listed):,} listed, {c['contracts']:,} IBKR contracts: a "
+        "renamed stock can appear under both tickers (MIMI and AXNX, SKK and RNTZ), and the studies count it once "
+        f"(`velocity/studies/vh.py`). {c['bars']:,} daily bars from {c['first']} to {c['last']}.",
+        f"- History, counted in bars (252 a year): median {_quantile(ys, 0.5)} years, 10th percentile "
+        f"{_quantile(ys, 0.1)}, 90th {_quantile(ys, 0.9)}; {sum(y >= 5 for y in ys):,} stocks have 5 years or more, "
+        f"{sum(y >= 10 for y in ys):,} have 10 or more.",
+        f"- {c['gaps']} stocks have a break of more than {GAP_DAYS} days in their bars (TEVA has none from 2012 to "
+        "2026); the studies start a new series after each break (`panel.split_series`).",
+        f"- Bars flagged by the quality gate (SUSPECT): {c['flagged']:,}; the studies read only `OK` bars."
+        + (f" Skipped at load as OUT_OF_RANGE: {oor[1]:,} bars of {oor[0]} stocks." if oor else ""),
+        f"- Listed but without any bar: {len(missing)}"
+        + (f" ({', '.join(missing)})" if missing else "")
+        + (f"; IBKR refused {len(refused)} of them for lack of market-data permission (load log)." if missing else "."),
+        f"- Stocks whose last bar is more than 30 days before {c['last']}: {len(c['stale'])}"
+        + (f" ({', '.join(c['stale'][:20])}{', …' if len(c['stale']) > 20 else ''})." if c["stale"] else "."), "",
         "| Type | Listed | With bars |", "|---|---|---|",
         *[f"| {k} | {n:,} | {w:,} |" for k, (n, w) in sorted(kinds.items())], "",
         "## Liquidity floor, point in time", "",
         f"Eligible = close at least ${MIN_PRICE} and 20-session average dollar volume at least "
         f"${int(MIN_DOLLAR_VOLUME_20D):,} (ADR-009; knobs `liquidity_min_price`, `liquidity_min_dollar_volume_20d`), "
-        "from the 20 sessions up to each year's last session. `velocity/studies/panel.py` applies the same floor on "
-        "every day.", "",
+        "from the 20 sessions up to each year's last complete session (the last one at least 90% of that year's "
+        "stocks have). `velocity/studies/panel.py` applies the same floor on every day.", "",
         "**Volume caveat (S08-P10):** IBKR sends volume in round lots of 100; the store holds shares since the "
-        "2026-10-14 conversion. IBKR's count still differs from the consolidated tape: on 20 stocks Nasdaq's share "
-        "volume was 0.6 to 2.3 times IBKR's, so the floor is a rough line (`docs/research/VOLUME_UNITS_2026-10-14.md`).",
+        "2026-10-14 conversion. IBKR's count is still not the consolidated share volume: on the stocks checked, "
+        "Nasdaq's share volume was 0.14 to 2.3 times IBKR's, overstated up to 7 times for high-priced stocks (AZO, "
+        "MELI) and understated up to 2.3 times for others (RTX, KO). The floor below is therefore not \"$5M a day\" "
+        "until S08-P10 settles the volume source (`docs/research/VOLUME_UNITS_2026-10-14.md`; Juno's S08-P10 review).",
         "",
-        "| Year | Stocks with a bar that day | Eligible |", "|---|---|---|",
-        *[f"| {y} | {n:,} | {e:,} |" for y, n, e in c["floor"]], "",
-        "The last row is the year so far, on the newest session in the store. The load ran from 2026-10-12 to "
-        "2026-10-14, so only the stocks loaded last have a bar on that session.", "",
+        "| Year | Session | Stocks with a bar | Eligible |", "|---|---|---|---|",
+        *[f"| {y} | {s} | {n:,} | {e:,} |" for y, s, n, e in c["floor"]], "",
         "## Caveats (state them beside every result)", "",
+        "- **Membership is point in time only within the 20-session window.** Two inputs are known only later: the "
+        "stock being listed in October 2026 (survivorship, below), and prices adjusted for later splits.",
         "- **Survivorship bias:** the universe is the stocks listed on 2026-10-12. Companies that delisted before then "
         "are missing, so early years hold only the survivors (fewer stocks above, and better ones). S05-P08 measures "
         "the bias with SEC Form 25 delistings.",
-        "- **Split basis:** IBKR's history is split-adjusted, so the $5 floor reads adjusted closes, not the price "
-        "traded that day (ADR-001's caveat).",
-        "- **Vintage:** the bars were loaded on 2026-10-12 to 2026-10-14; earlier versions were never recorded, so a "
-        "backtest passes the load time as its vintage (ARCHITECTURE §4.4).",
+        f"- **Split basis:** IBKR's history is split-adjusted, so the $5 floor reads adjusted closes, not the price "
+        f"traded that day (ADR-001's caveat). After later reverse splits, {c['high_days']:,} eligible stock-days sit at "
+        f"adjusted closes above ${ADJUSTED_HIGH:,} ({c['high_stocks']} stocks have such closes); FCEL is eligible on "
+        "2010-12-31 at an adjusted $9,987. Such days pass the floor though the stock traded far lower.",
+        "- **Vintage:** the bars were loaded from 2026-10-12 to 2026-10-14 00:35 UTC; earlier versions were never "
+        "recorded, so a backtest passes `panel.BROAD_VINTAGE` (01:00 UTC) as its vintage, and a vintage that hides any "
+        "stock is refused.",
     ]
     return "\n".join(lines) + "\n"
 
@@ -116,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
         db.close()
     with UNIVERSE.open(encoding="utf-8") as f:
         universe = list(csv.DictReader(f))
-    text = report(c, universe, dt.date.today())
+    text = report(c, universe, dt.datetime.now(dt.timezone.utc).date(), load_log(LOAD_LOG))
     if args.out:
         args.out.write_text(text, encoding="utf-8")
         print(f"wrote {args.out}")

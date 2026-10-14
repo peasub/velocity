@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from velocity.data.calendar import MarketCalendar  # noqa: E402
 from velocity.data.quality import check_bars, mark, storable  # noqa: E402
-from velocity.data.sources.ibkr_history import Pacer, fetch  # noqa: E402
+from velocity.data.sources.ibkr_history import Pacer, fetch, volume_scale_error  # noqa: E402
 from velocity.data.store import BarStore  # noqa: E402
 
 
@@ -73,6 +73,13 @@ def main(argv: list[str] | None = None) -> int:
                 print("  three empty answers in a row: pausing 10 minutes", flush=True)
                 ib.sleep(600)
                 empty_streak = 0
+            if batch.bars:  # a changed lots setting on the Gateway stops the load (S08-P10 review, F3)
+                before = {b.session: b.volume for b in store.bars(r["security_id"], batch.bars[0].session,
+                                                                  batch.bars[-1].session, batch.fetched_at)}
+                scale = volume_scale_error(batch.bars, before)
+                if scale:
+                    print(f"FAIL  {r['security_id']}: {scale}; stopping", flush=True)
+                    return 3
             issues = check_bars(batch.bars, cal, expected_last)
             stored = store.add(storable(mark(batch.bars, issues), issues))  # OUT_OF_RANGE bars: counted, not stored
             gates: dict[str, int] = {}

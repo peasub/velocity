@@ -56,3 +56,10 @@ Every VH verdict run (S08-P02 to S08-P06, S08-P09) waits on this.
   - `scripts/migrate_volume_lots.py` converts the rows already stored, once per store, recorded in `store_migration`: 15,302,236 rows in `broad.duckdb` and 128,477 in `bars.duckdb`;
   - DATA_CONTRACTS §1 states the conversion and the remaining gap.
 - **What stays approximate:** after the conversion, Nasdaq's share volume is 0.6 to 2.3 times IBKR's on this sample, which is option 1's gap. A $5M dollar-volume floor is therefore a rough line: it is somewhat stricter for small caps and looser for large caps. Studies state this beside the floor. A consolidated free source (option 1) can replace it later if a study needs precision.
+
+## Juno's review (S08-P10 round 1, 2026-10-14): the gap is larger than this note said
+
+- On 14 stocks spread more widely by price, Nasdaq's share volume divided by the converted IBKR volume ran from **0.14 (AZO, MELI) and 0.23 (NVR)** to **2.04 (KO) and 2.29 (RTX)** (PROVEN, `docs/reviews/S08-P10_REVIEW_2026-10-14.md`).
+  - High-priced stocks are overstated 4 to 7 times; some large caps are understated 1.5 to 2.3 times. The error depends on the stock, not only on its size.
+  - On the monthly options expiry Friday the ratio rose for all 14. INFERRED: IBKR's regular-hours bar misses much of the closing auction.
+- So "0.6 to 2.3 times" above understated the spread, and the converted number is **not** share volume. Next (📊 Quinn, before any VH verdict run): re-sample about 50 stocks spread by price, then choose a consolidated free source or a floor pre-registered on IBKR's scale.

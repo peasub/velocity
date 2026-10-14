@@ -82,3 +82,16 @@ def test_volume_is_stored_in_shares() -> None:
     assert bar.volume == 123456700
     [same] = to_bars([raw(D(2026, 10, 9))], "NYSE:LHX", "LHX", fetched, Closes(), volume_lot=1)
     assert same.volume == 1234567
+
+
+
+def test_a_pull_about_100_times_off_the_stored_volume_stops_the_load() -> None:
+    """S08-P10 review, F3: a Gateway whose lots setting changed sends volume 100 times off; the load refuses it."""
+    from velocity.data.sources.ibkr_history import volume_scale_error
+    fetched = dt.datetime(2026, 10, 20, 1, 0, tzinfo=UTC)
+    days = [D(2026, 10, d) for d in (12, 13, 14, 15, 16)]
+    bars = to_bars([raw(d) for d in days], "NYSE:LHX", "LHX", fetched, Closes())  # 123,456,700 shares each
+    assert volume_scale_error(bars, {d: 123_456_700 for d in days}) is None
+    assert "lots setting" in volume_scale_error(bars, {d: 1_234_567 for d in days})
+    assert "lots setting" in volume_scale_error(bars, {d: 12_345_670_000 for d in days})
+    assert volume_scale_error(bars, {}) is None  # nothing stored yet: nothing to compare

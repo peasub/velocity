@@ -21,8 +21,10 @@ from velocity.data.bars import Bar
 
 # IBKR returns a US stock's historical volume in round lots of 100 while the Gateway's "Send market data in lots for
 # US stocks for dual-mode API clients" setting is on, and in shares when it is off (IBKR's TWS API documentation,
-# "Historical Volume Scaling"). Velocity stores shares (DATA_CONTRACTS §1), so the adapter multiplies by the lot. The
-# Gateway keeps that setting on; knob ibkr_volume_lot (S08-P10; docs/research/VOLUME_UNITS_2026-10-14.md).
+# "Historical Volume Scaling"). Velocity assumes the setting is on (UNVERIFIED on each Gateway; paper and live run
+# separate ones) and multiplies by the lot; ``volume_scale_error`` refuses a pull whose volume is about 100 times off
+# the stored rows, so a changed setting stops the load. IBKR's count is not the consolidated share volume either: see
+# docs/research/VOLUME_UNITS_2026-10-14.md (S08-P10; knob ibkr_volume_lot).
 VOLUME_LOT = 100
 
 
@@ -57,6 +59,19 @@ def to_bars(raw: list[Any], security_id: str, symbol: str, fetched_at: dt.dateti
         out.append(Bar(security_id, symbol, session, _price(b.open), _price(b.high), _price(b.low), _price(b.close),
                        int(b.volume) * volume_lot, source, fetched_at, con_id=con_id))
     return out
+
+
+def volume_scale_error(new: list[Bar], stored: dict[dt.date, int]) -> str | None:
+    """A pull whose volume sits about 100 times above or below the stored rows for the same sessions: the Gateway's
+    lots setting changed, or the lot was applied twice (Juno's S08-P10 review, F3). None when it agrees or nothing
+    overlaps."""
+    ratios = sorted(b.volume / stored[b.session] for b in new if stored.get(b.session) and b.volume)
+    if len(ratios) < 5:
+        return None
+    middle = ratios[len(ratios) // 2]
+    if middle > 30 or middle < 1 / 30:
+        return f"volume is {middle:.3g} times the stored rows for the same sessions: check the Gateway's lots setting"
+    return None
 
 
 def checksum(bars: list[Bar]) -> str:
