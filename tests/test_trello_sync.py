@@ -912,15 +912,16 @@ def test_only_check_tests_the_sources_so_a_moved_document_never_stops_the_board(
 
 def test_a_source_must_be_tracked_by_git(tmp_path: Path) -> None:
     """A file on disk that git does not track (a new report not yet added, data/, .env) is not evidence in the repo:
-    CI would not see it. Without git, the file only has to exist."""
+    CI would not see it. Without git, --check fails closed (Juno, S00-P14 review)."""
     if not shutil.which("git"):
         pytest.skip("git not available")
     (tmp_path / "kept.md").write_text("one\ntwo\n", encoding="utf-8")
     (tmp_path / "loose.md").write_text("x\n", encoding="utf-8")
     plan = {"breakthroughs": [breakthrough(source="kept.md:2", finding="a"), breakthrough(source="loose.md", finding="b")]}
     errors: list[str] = []
-    ts.check_breakthroughs(plan, {"quinn"}, errors, TODAY, tmp_path)  # not a git work tree: disk only
-    assert errors == []
+    ts.check_breakthroughs(plan, {"quinn"}, errors, TODAY, tmp_path)  # not a git work tree: fails closed
+    assert len(errors) == 1 and errors[0].startswith("breakthroughs: git could not list the tracked files")
+    errors.clear()
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     subprocess.run(["git", "-C", str(tmp_path), "add", "kept.md"], check=True)
     ts.check_breakthroughs(plan, {"quinn"}, errors, TODAY, tmp_path)

@@ -6613,9 +6613,9 @@
     {
       "date": "2026-10-12",
       "by": "quinn",
-      "finding": "On the 23 hand-picked names, which all still trade, even buying at every next open and holding 20 sessions beat SPY by 1.32% a trade after costs (95% interval 0.56% to 2.14%). That is mostly hindsight in the choice of stocks, not skill, so edge tests need a broad, rules-based universe.",
+      "finding": "On the 23 hand-picked names, which all still trade, even buying at every next open and holding 20 sessions beat SPY by 1.32% a trade after costs (95% interval 0.56% to 2.14%, likely too narrow). That is mostly hindsight in the choice of stocks, not skill, so edge tests need a broad, rules-based universe.",
       "label": "INFERRED",
-      "source": "docs/studies/S08-P01_BASELINES_2026-10-12.md:12"
+      "source": "docs/studies/S08-P01_BASELINES_2026-10-12.md:26"
     },
     {
       "date": "2026-10-12",
@@ -6627,9 +6627,9 @@
     {
       "date": "2026-10-14",
       "by": "quinn",
-      "finding": "Since November 2025 a round lot depends on the stock's price (100, 40, 10 or 1 shares). Read as lots of that size, at the lot in force at each download, IBKR's stored daily volume is 1.0 to 2.7 times below Nasdaq's share count on 48 sampled stocks, never above.",
-      "label": "PROVEN",
-      "source": "docs/research/VOLUME_UNITS_2026-10-14.md:102"
+      "finding": "Since November 2025 a round lot depends on the stock's price (100, 40, 10 or 1 shares). Converted with the lot in force at each pull, IBKR's stored volume ran 1.04 to 2.69 times below Nasdaq's share count (each stock's median day, 48 stocks, 2026-09-14 to 10-12). That IBKR counts in these lots is inferred.",
+      "label": "INFERRED",
+      "source": "docs/research/VOLUME_UNITS_2026-10-14.md:109"
     },
     {
       "date": "2026-10-14",

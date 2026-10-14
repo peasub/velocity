@@ -206,7 +206,7 @@ def check_day(owner: str, key: str, value: str, errors: list[str]) -> dt.date | 
 
 def tracked_files(root: Path) -> frozenset[str] | None:
     """The paths git tracks under ``root`` (staged files included), or None when git cannot tell (not a work tree,
-    or no git): then a breakthrough's source only has to exist on disk."""
+    or no git): then --check fails closed."""
     try:
         out = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, timeout=30, check=False)
     except (OSError, subprocess.SubprocessError):
@@ -252,6 +252,10 @@ def check_breakthroughs(backlog: dict[str, Any], members: set[str], errors: list
         errors.append("breakthroughs must be a list")
         return
     tracked = tracked_files(root) if root is not None and entries else None
+    if root is not None and entries and tracked is None:
+        errors.append(f"breakthroughs: git could not list the tracked files under {root}, so no source can be "
+                      "checked (run --check inside the repo's git work tree)")
+        return
     seen: set[str] = set()
     for i, entry in enumerate(entries, 1):
         where = f"breakthrough {i}"
