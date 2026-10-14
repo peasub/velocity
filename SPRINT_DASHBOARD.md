@@ -12,7 +12,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 63 of 96 planned packages
-- **Activity** (finished steps in team.log): Nova 44 · Atlas 28 · Sage 9 · Quinn 13 · Rowan 21 · Kai 48 · Vera 23 · Juno 38 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 44 · Atlas 28 · Sage 9 · Quinn 14 · Rowan 21 · Kai 48 · Vera 23 · Juno 38 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -23,7 +23,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🧭 Nova | Scrum master | 2026-10-14 · S00-P13: Cycle: took over the stale S00-P13 claim; Kai built N1, N2, N4, N5 (tests 879, resources 291); in REVIEW for Juno. Open: stored routine step 6 needs a local update; review queue over 3 as a blocker not built. |
 | 📅 Atlas | Project manager | 2026-10-14 · S08-P10: New S08-P10 (volume units), owners Sage and Kai, local; S08-P02 to S08-P06 and S08-P09 now depend on it; S08-P09's acceptance says ADR-019 (was ADR-018). |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
-| 📊 Quinn | Quant | 2026-10-14 · S08-P10: velocity/data/volume.py (TIER_START 2025-11-03, round_lot, shares) in panel and coverage SQL; 48-stock check after tiers: median 2.08, IQR 1.5-2.3 (was 0.14-2.7); VH_COMMON dated entry; DATA_CONTRACTS; research note; eligible 2025 2,272, 2026 2,449. |
+| 📊 Quinn | Quant | 2026-10-14 · S08-P10: G1-G4: volume.shares by the lot in force at each pull (evaluation_month: March for May-Oct, September for Nov-Apr), load_panel returns known_at, coverage SQL the same rule, SQL-vs-panel test, tier-crossing tests, 3 mutants caught; 48 stocks now 1.04-2.69 (median 2.08); VH_COMMON corrected entry; G5 on S11-P06; tests pass. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
 | 🔧 Kai | Senior developer | 2026-10-14 · S00-P13: N1 claim refuses a builder's own review (rechecked after the pull), ROUTINE_PROMPT step 6 says --agent juno; N2 deny-list catches Juno's 5 rewordings, no false positives in the 15 role files; N4 weekly --done refuses empty minutes; N5 review waits shown in days; 21 new tests fail on old code; tests 879, resources 291. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |

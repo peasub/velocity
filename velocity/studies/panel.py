@@ -51,9 +51,10 @@ def load_panel(db: Path | str, start: dt.date, end: dt.date, vintage: dt.datetim
     if security_ids:
         params.append(security_ids)
     df = con.execute(f"""
-        SELECT security_id, session, "open", "high", "low", "close", "volume" FROM (
+        SELECT security_id, session, "open", "high", "low", "close", "volume", known_us FROM (
             SELECT security_id, session, quality, CAST(open AS DOUBLE) AS "open", CAST(high AS DOUBLE) AS "high",
-                   CAST(low AS DOUBLE) AS "low", CAST(close AS DOUBLE) AS "close", CAST(volume AS DOUBLE) AS "volume"
+                   CAST(low AS DOUBLE) AS "low", CAST(close AS DOUBLE) AS "close", CAST(volume AS DOUBLE) AS "volume",
+                   epoch_us(known_at) AS known_us
             FROM daily_bar
             WHERE session BETWEEN ? AND ? AND known_at <= ? {where}
             QUALIFY row_number() OVER (PARTITION BY security_id, session ORDER BY known_at DESC) = 1)
@@ -61,6 +62,7 @@ def load_panel(db: Path | str, start: dt.date, end: dt.date, vintage: dt.datetim
         ORDER BY security_id, session""", params).df()
     con.close()
     df["session"] = pd.to_datetime(df["session"])
+    df["known_at"] = pd.to_datetime(df.pop("known_us"), unit="us", utc=True)  # when each row was pulled (volume lots)
     return df
 
 
@@ -81,7 +83,8 @@ def add_features(df: pd.DataFrame) -> pd.DataFrame:
     g = out.groupby("security_id", sort=False)
     out["sma50"] = g["close"].transform(lambda s: s.rolling(50, min_periods=50).mean())
     out["sma200"] = g["close"].transform(lambda s: s.rolling(200, min_periods=200).mean())
-    out["dollar_vol"] = out["close"] * shares(out)  # round-lot tiers since 2025-11 (velocity/data/volume.py; S08-P10)
+    volume = shares(out) if "known_at" in out else out["volume"]  # the round lot at each pull (velocity/data/volume.py)
+    out["dollar_vol"] = out["close"] * volume
     out["adv20"] = g["dollar_vol"].transform(lambda s: s.rolling(20, min_periods=20).mean())
     prev_close = g["close"].shift(1)
     true_range = pd.concat([out["high"] - out["low"], (out["high"] - prev_close).abs(),

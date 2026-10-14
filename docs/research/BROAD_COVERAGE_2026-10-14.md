@@ -25,31 +25,31 @@ Eligible = close at least $5 and 20-session average dollar volume at least $5,00
 
 | Year | Session | Stocks with a bar | Eligible |
 |---|---|---|---|
-| 2006 | 2006-12-29 | 1,633 | 855 |
-| 2007 | 2007-12-31 | 1,731 | 953 |
-| 2008 | 2008-12-31 | 1,801 | 809 |
-| 2009 | 2009-12-31 | 1,847 | 873 |
-| 2010 | 2010-12-31 | 1,939 | 967 |
-| 2011 | 2011-12-30 | 2,038 | 967 |
-| 2012 | 2012-12-31 | 2,174 | 1,028 |
-| 2013 | 2013-12-31 | 2,388 | 1,257 |
-| 2014 | 2014-12-31 | 2,563 | 1,264 |
-| 2015 | 2015-12-31 | 2,721 | 1,283 |
-| 2016 | 2016-12-30 | 2,844 | 1,410 |
-| 2017 | 2017-12-29 | 3,026 | 1,488 |
-| 2018 | 2018-12-31 | 3,230 | 1,560 |
-| 2019 | 2019-12-31 | 3,420 | 1,602 |
-| 2020 | 2020-12-31 | 3,698 | 1,925 |
-| 2021 | 2021-12-31 | 4,180 | 2,039 |
-| 2022 | 2022-12-30 | 4,346 | 1,790 |
-| 2023 | 2023-12-29 | 4,511 | 1,929 |
-| 2024 | 2024-12-31 | 4,760 | 2,060 |
-| 2025 | 2025-12-31 | 5,134 | 2,272 |
-| 2026 | 2026-10-12 | 5,466 | 2,449 |
+| 2006 | 2006-12-29 | 1,633 | 838 |
+| 2007 | 2007-12-31 | 1,731 | 941 |
+| 2008 | 2008-12-31 | 1,801 | 795 |
+| 2009 | 2009-12-31 | 1,847 | 848 |
+| 2010 | 2010-12-31 | 1,939 | 947 |
+| 2011 | 2011-12-30 | 2,038 | 948 |
+| 2012 | 2012-12-31 | 2,174 | 1,009 |
+| 2013 | 2013-12-31 | 2,388 | 1,248 |
+| 2014 | 2014-12-31 | 2,563 | 1,252 |
+| 2015 | 2015-12-31 | 2,721 | 1,271 |
+| 2016 | 2016-12-30 | 2,844 | 1,398 |
+| 2017 | 2017-12-29 | 3,026 | 1,474 |
+| 2018 | 2018-12-31 | 3,230 | 1,553 |
+| 2019 | 2019-12-31 | 3,420 | 1,591 |
+| 2020 | 2020-12-31 | 3,698 | 1,911 |
+| 2021 | 2021-12-31 | 4,180 | 2,023 |
+| 2022 | 2022-12-30 | 4,346 | 1,777 |
+| 2023 | 2023-12-29 | 4,511 | 1,919 |
+| 2024 | 2024-12-31 | 4,760 | 2,051 |
+| 2025 | 2025-12-31 | 5,134 | 2,278 |
+| 2026 | 2026-10-12 | 5,466 | 2,450 |
 
 ## Caveats (state them beside every result)
 
 - **Membership is point in time only within the 20-session window.** Two inputs are known only later: the stock being listed in October 2026 (survivorship, below), and prices adjusted for later splits.
 - **Survivorship bias:** the universe is the stocks listed on 2026-10-12. Companies that delisted before then are missing, so early years hold only the survivors (fewer stocks above, and better ones). S05-P08 measures the bias with SEC Form 25 delistings.
-- **Split basis:** IBKR's history is split-adjusted, so the $5 floor reads adjusted closes, not the price traded that day (ADR-001's caveat). After later reverse splits, 9,979 eligible stock-days sit at adjusted closes above $10,000 (281 stocks have such closes); FCEL is eligible on 2010-12-31 at an adjusted $9,987. Such days pass the floor though the stock traded far lower.
+- **Split basis:** IBKR's history is split-adjusted, so the $5 floor reads adjusted closes, not the price traded that day (ADR-001's caveat). After later reverse splits, 9,739 eligible stock-days sit at adjusted closes above $10,000 (281 stocks have such closes); FCEL is eligible on 2010-12-31 at an adjusted $9,987. Such days pass the floor though the stock traded far lower.
 - **Vintage:** the bars were loaded from 2026-10-12 to 2026-10-14 00:35 UTC; earlier versions were never recorded, so a backtest passes `panel.BROAD_VINTAGE` (01:00 UTC) as its vintage, and a vintage that hides any stock is refused.

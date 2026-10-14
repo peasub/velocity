@@ -98,3 +98,13 @@ This explains most of the pattern, though not all of it: MCD ($236) is overstate
 - **Left for later:**
   - the simulator's fill cap (`fills.PARTICIPATION`) reads the stored number. It overstates expensive stocks since November 2025, which matters only for orders far larger than the $150 test (S11-P06, parity);
   - a consolidated free source can replace all this if a study needs exact dollar volume.
+
+## Juno's round 2, and the corrected rule (2026-10-14)
+
+- **Why the monthly rule failed** (Juno, PROVEN on the data, INFERRED for the cause):
+  - round lots are reset twice a year: March's average close sets the lot for May to October, and September's for November to April. DUOL's ratio steps on 2025-11-03 and 2026-05-01, not on 2025-12-01;
+  - IBKR counts a pull's whole history in the lot in force at the pull, so APP, LITE and AZO sat below 1 even before November 2025;
+  - LLY stayed on 40-share lots all year.
+- **Rebuilt:** `shares()` rescales each pull's rows (by `known_at`) by the lot from the stock's average close in the evaluation month before the pull. `load_panel` now returns `known_at`, and the coverage SQL applies the same rule; a test checks that the SQL and the panel agree.
+- **Check (PROVEN, shipped code, same 48 stocks):** Nasdaq's share volume divided by the converted volume runs from 1.04 to 2.69 (median 2.08, interquartile range 1.55 to 2.31). No stock is overstated in this sample and month.
+- **A later pull** (after 2026-11-02, September's lots) is rescaled by its own lot. A change of 2.5 times between pulls is expected and handled, so `volume_scale_error` stops only a 30-times change.

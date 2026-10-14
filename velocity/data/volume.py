@@ -1,21 +1,26 @@
 """Share volume from IBKR's stored volume (S08-P10; DATA_CONTRACTS §1; docs/research/VOLUME_UNITS_2026-10-14.md).
 
 The store holds IBKR's daily round-lot count times 100, the size every round lot had before November 2025. Since the
-first business day of November 2025 the SEC sets a stock's round lot by its average close in the prior month (Reg NMS
-Rule 600(b)(93)): 100 shares up to $250, 40 up to $1,000, 10 up to $10,000 and 1 above. ``shares`` rescales a session
-from that date by its tier.
+first business day of November 2025 the SEC sets a stock's round lot by price (Reg NMS Rule 600(b)(93)): 100 shares up
+to $250, 40 up to $1,000, 10 up to $10,000 and 1 above. The lot is reset twice a year: March's average close sets it
+for May to October, and September's for November to April (Juno's S08-P10 review, round 2, G1; INFERRED from the rule
+and from DUOL's steps on 2025-11-03 and 2026-05-01).
 
-Two limits stay (state them beside any result that uses volume):
-- IBKR's count leaves out odd lots, so it runs below the consolidated tape (about 1.1 to 2.7 times below for stocks
-  under $250 on a 48-stock sample);
-- the tier reads split-adjusted closes, which equal the traded price only when no split came later.
+IBKR appears to count a stock's whole history in the lot in force when the bars are pulled (INFERRED; with that one
+lot per stock, the 48-stock sample of 2026-09-14 to 2026-10-12 fell between 1.0 and 2.7 times below the consolidated
+tape). So ``shares`` rescales every row by the lot in force at its own pull time (``known_at``), and a later pull with
+another lot is rescaled by its own.
+
+Limits to state beside any result that uses volume:
+- IBKR's count leaves out odd lots, so it runs below the consolidated tape;
+- the lot is taken from split-adjusted closes, which equal the traded price only when no split came later;
+- the sample covers one month (2026-09-14 to 2026-10-12).
 """
 
 from __future__ import annotations
 
 import datetime as dt
 
-import numpy as np
 import pandas as pd
 
 TIER_START = dt.date(2025, 11, 3)  # the first business day of November 2025: price-tiered round lots begin
@@ -24,22 +29,39 @@ TIERS = ((250.0, 100), (1_000.0, 40), (10_000.0, 10))  # (highest average close,
 
 
 def round_lot(average_close: float) -> int:
-    """The round lot for a stock whose prior-month average close is ``average_close``."""
+    """The round lot for a stock whose evaluation-month average close is ``average_close``."""
     for top, lot in TIERS:
         if average_close <= top:
             return lot
     return 1
 
 
+def evaluation_month(day: dt.date) -> str | None:
+    """The month whose average close sets the round lot in force on ``day`` (``YYYY-MM``), or None before the tiers:
+    March for May to October, September for November to April."""
+    if day < TIER_START:
+        return None
+    if 5 <= day.month <= 10:
+        return f"{day.year}-03"
+    return f"{day.year if day.month >= 11 else day.year - 1}-09"
+
+
 def shares(df: pd.DataFrame) -> pd.Series:
-    """Estimated shares traded per row of a long frame (security_id, session, close, volume as stored). Before
-    ``TIER_START`` the stored number stands; from then each session is rescaled by the round lot of its month, set by
-    the stock's average close in the calendar month before (the first month falls back to the same month)."""
-    session = pd.to_datetime(df["session"])
-    month = session.dt.to_period("M")
-    avg = df.groupby([df["security_id"], month])["close"].mean()
-    prior = avg.groupby(level=0).shift(1).fillna(avg)  # the month before; the first month uses its own average
-    lot = prior.map(round_lot)
-    key = pd.MultiIndex.from_arrays([df["security_id"], month])
-    factor = np.where(session.dt.date >= TIER_START, lot.reindex(key).to_numpy() / STORED_LOT, 1.0)
-    return df["volume"] * factor
+    """Estimated shares traded per row of a long frame with security_id, session, close, volume (as stored) and
+    known_at (UTC, when the row was pulled). Each row is rescaled by the round lot in force at its pull; the lot comes
+    from the stock's average close in the evaluation month, or, when the frame lacks that month, in the latest month
+    it has before the pull."""
+    pulled = pd.to_datetime(df["known_at"], utc=True).dt.date
+    month = pd.to_datetime(df["session"]).dt.strftime("%Y-%m")
+    averages = df.groupby([df["security_id"], month])["close"].mean()
+    factors: dict[tuple[str, dt.date], float] = {}
+    for sid, day in set(zip(df["security_id"], pulled)):
+        wanted = evaluation_month(day)
+        if wanted is None:
+            factors[(sid, day)] = 1.0
+            continue
+        have = averages.loc[sid]
+        before = have[have.index <= wanted] if (have.index <= wanted).any() else have[have.index <= f"{day:%Y-%m}"]
+        average = before.iloc[-1] if len(before) else have.iloc[0]
+        factors[(sid, day)] = round_lot(float(average)) / STORED_LOT
+    return df["volume"] * [factors[(s, d)] for s, d in zip(df["security_id"], pulled)]

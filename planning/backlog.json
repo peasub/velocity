@@ -3469,7 +3469,7 @@
         {
           "id": "S08-P10",
           "title": "Volume units: stored IBKR volume is not in shares (found in S08-P08)",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Sage (researcher) + Kai (senior developer)",
           "estimate": "1 session",
           "where": "local",
@@ -3506,7 +3506,7 @@
             },
             {
               "t": "Juno round 2 (FAIL): G1 (P1) scale each pull's whole history by the round lot in force when it was pulled (semi-annual: March's average for May-October, September's for November-April), keyed by known_at; G2 restate VH_COMMON (not stricter for every stock; the window and the outliers); G3 a later pull's lot; G4 tests (a tier crossing, SQL against Python); G5 the fill cap noted on S11-P06",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -3577,6 +3577,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Second check of the volume fix: fail, but a small fix. The lot sizes change twice a year, not monthly, and IBKR seems to rescale a stock's whole history by the lot in force when the data were downloaded. With that rule all 48 sampled stocks line up (1.0 to 2.7 times below the full count); with ours some were 8 times off. The studies wait for this."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Fixed as Juno found: each download is converted with the lot size in force on the day it was downloaded. Now every sampled stock lines up (IBKR counts 1 to 2.7 times fewer shares than the full tape, never more), so the liquidity rule is never looser than intended in the sample. The study rules record the change. Back to Juno."
             }
           ]
         }
@@ -7812,6 +7819,12 @@
         "by": "juno",
         "item": "S08-P10",
         "did": "Round 2: FAIL. F2-F7 closed; G1 (P1) shares() uses a monthly rule, but lots reset semi-annually and IBKR scales the whole history by the lot at the pull (one lot per stock from March 2026 puts all 48 in 1.04-2.69; 61,548 eligible stock-days pass only by overstatement); G2-G3 (P2), G4-G5 (P3). Tests 852."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S08-P10",
+        "did": "G1-G4: volume.shares by the lot in force at each pull (evaluation_month: March for May-Oct, September for Nov-Apr), load_panel returns known_at, coverage SQL the same rule, SQL-vs-panel test, tier-crossing tests, 3 mutants caught; 48 stocks now 1.04-2.69 (median 2.08); VH_COMMON corrected entry; G5 on S11-P06; tests pass."
       }
     ],
     "last_weekly": "2026-W42"

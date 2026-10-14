@@ -40,16 +40,31 @@ def coverage(db: Any) -> dict[str, Any]:
         SELECT security_id, session - lag(session) OVER (PARTITION BY security_id ORDER BY session) AS gap
         FROM daily_bar) WHERE gap > {GAP_DAYS}""").fetchone()[0]
     daily = db.execute(f"""
-        WITH ok AS (SELECT security_id, session, CAST(close AS DOUBLE) AS close, volume, date_trunc('month', session) AS m
+        WITH ok AS (SELECT security_id, session, CAST(close AS DOUBLE) AS close, volume,
+                           strftime(session, '%Y-%m') AS ym, CAST(known_at AS DATE) AS pulled
                     FROM daily_bar WHERE quality = 'OK'),
-        monthly AS (SELECT security_id, m, avg(close) AS avg_close FROM ok GROUP BY 1, 2),
-        tier AS (SELECT security_id, m, coalesce(lag(avg_close) OVER (PARTITION BY security_id ORDER BY m), avg_close)
-                        AS prior FROM monthly),
-        v AS (  -- shares: round-lot tiers since {TIER_START} (velocity/data/volume.py; S08-P10)
-            SELECT ok.security_id, ok.session, ok.close,
-                   ok.volume * CASE WHEN ok.session < DATE '{TIER_START}' OR t.prior <= 250 THEN 1
-                                    WHEN t.prior <= 1000 THEN 0.4 WHEN t.prior <= 10000 THEN 0.1 ELSE 0.01 END AS shares
-            FROM ok JOIN tier t USING (security_id, m)),
+        monthly AS (SELECT security_id, ym, avg(close) AS avg_close FROM ok GROUP BY 1, 2),
+        pulls AS (  -- the round lot in force at each pull (velocity/data/volume.py; Juno's S08-P10 review, round 2)
+            SELECT DISTINCT security_id, pulled,
+                   CASE WHEN pulled < DATE '{TIER_START}' THEN NULL
+                        WHEN month(pulled) BETWEEN 5 AND 10 THEN strftime(pulled, '%Y') || '-03'
+                        WHEN month(pulled) >= 11 THEN strftime(pulled, '%Y') || '-09'
+                        ELSE CAST(year(pulled) - 1 AS VARCHAR) || '-09' END AS eval_ym,
+                   strftime(pulled, '%Y-%m') AS pull_ym
+            FROM ok),
+        lots AS (
+            SELECT p.security_id, p.pulled,
+                   CASE WHEN p.eval_ym IS NULL THEN 1.0 ELSE
+                        CASE WHEN coalesce(max_by(m.avg_close, m.ym) FILTER (WHERE m.ym <= p.eval_ym),
+                                           max_by(m.avg_close, m.ym) FILTER (WHERE m.ym <= p.pull_ym)) <= 250 THEN 1.0
+                             WHEN coalesce(max_by(m.avg_close, m.ym) FILTER (WHERE m.ym <= p.eval_ym),
+                                           max_by(m.avg_close, m.ym) FILTER (WHERE m.ym <= p.pull_ym)) <= 1000 THEN 0.4
+                             WHEN coalesce(max_by(m.avg_close, m.ym) FILTER (WHERE m.ym <= p.eval_ym),
+                                           max_by(m.avg_close, m.ym) FILTER (WHERE m.ym <= p.pull_ym)) <= 10000 THEN 0.1
+                             ELSE 0.01 END END AS factor
+            FROM pulls p JOIN monthly m USING (security_id) GROUP BY p.security_id, p.pulled, p.eval_ym),
+        v AS (SELECT ok.security_id, ok.session, ok.close, ok.volume * l.factor AS shares
+              FROM ok JOIN lots l USING (security_id, pulled)),
         d AS (
             SELECT security_id, session, close,
                    avg(close * shares) OVER w AS adv20, count(*) OVER w AS n
