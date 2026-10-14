@@ -3442,6 +3442,20 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "All 8 fixed and written into the study rules (dated) before any real result: the real run now refuses an unclean folder or any earlier real run; VH-04 prints the stocks it could not buy, per side; the VIX side-test gets the full analysis; 12 runner tests added (906 pass). A last dry run on 2007-2018 is checking it end to end."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Third check: not yet. Two small things must be fixed first: VH-04 never sold the last positions (their exit day comes after SPY's last price), and VH-02's worst-5% check compared different trades in the last weeks. Plus four minor points. My design re-run matches the builder's exactly. No 2019+ result was looked at."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "All six fixed and recorded in the study rules (dated) before any real result, with tests for each (912 pass). A fresh Juno checks just these fixes next; then the one real run."
             }
           ]
         },
@@ -3676,7 +3690,7 @@
               "done": true
             },
             {
-              "t": "Implement VH-06 in scripts/run_vh_studies.py: arms A (all), B (blackout), C (exit before); hit rate at a 10% gap; mean net return; the estimate's error in sessions",
+              "t": "Implement VH-06 in scripts/run_vh06.py and velocity/studies/vh06.py: arms A (all), B (blackout), C (exit before); hit rate at a 10% gap; mean net return; the estimate's error in sessions",
               "done": false
             },
             {
@@ -3689,7 +3703,7 @@
             },
             {
               "t": "Before VH-06 runs: re-run scripts/sec_accept_check.py for filers the broad load added, and refuse or report filers without a time-shift check (Juno S11-P05 round 2, G2)",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -3718,6 +3732,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "SEC dates loaded for the broad universe: 212,319 earnings releases from 3,866 companies, and 4,081 delisting notices from 1,515. The study runs once the price download finishes."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built the earnings-blackout study code with tests; the study's open design choices are written into its rules before any real result. The SEC timing check covers every company already. A 2007-2018 trial run is going; then Juno reviews it before the one real run."
             }
           ]
         },
@@ -6465,6 +6486,11 @@
       "date": "2026-10-14",
       "by": "nova",
       "text": "Small team-tool fixes (S00-P13) passed Juno's review and are done. The leftover tidy-ups are planned as S00-P15."
+    },
+    {
+      "date": "2026-10-14",
+      "by": "nova",
+      "text": "The 2019-onward test of the first four trading rules is almost ready: Juno's 8 fixes are in and a last check is running. The earnings-blackout study (VH-06) is built; its 2007-2018 trial run is going. GitHub's automatic checks are still stopped by billing, so tests run on this Mac."
     }
   ],
   "inbox_replies": [
@@ -8280,6 +8306,24 @@
         "by": "quinn",
         "item": "S08-P02",
         "did": "Round-2 fixes: clean-tree and git-history verdict guard; VH-04 per-arm entries not bought; VIX secondary as the primary's analysis; VH-02 in bp; provenance names stores and VIX file; VH_COMMON dated entry; tests."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "kai",
+        "item": "S08-P09",
+        "did": "vh06.py + run_vh06.py (pins checked at run time, own verdict guard), VH06_PREREG dated clarifications, test_vh06.py (10 tests); sec_accept_check re-run: 0 new filers, hash unchanged; design run started (scratch)."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S08-P02",
+        "did": "VH readiness round 3: NO-GO (R3-1 VH-04 calendar misses exits after SPY's last bar; R3-2 VH-02 tail on unpaired trades; R3-3 to R3-6 minor)."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S08-P02",
+        "did": "Round-3 fixes: vh04_calendar (SPY + entry + exit sessions), VH-02 tail on paired entries, skip reasons, guard check=True and order, all report paths checked first, one VIX file; VH_COMMON dated entry; 6 tests."
       }
     ],
     "last_weekly": "2026-W42"

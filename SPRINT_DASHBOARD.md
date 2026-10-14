@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-14:** The 2019-onward test of the first four trading rules is almost ready: Juno's 8 fixes are in and a last check is running. The earnings-blackout study (VH-06) is built; its 2007-2018 trial run is going. GitHub's automatic checks are still stopped by billing, so tests run on this Mac.
 - **2026-10-14:** Small team-tool fixes (S00-P13) passed Juno's review and are done. The leftover tidy-ups are planned as S00-P15.
 - **2026-10-14:** The survivorship study is done: using only today's listed stocks barely changes our results. The edge studies passed their dry run on 2007-2018 data. Juno is checking the setup before the one real run on 2019 onward, which cannot be redone.
-- **2026-10-14:** The volume fix is finished and reviewed. We also measured how much using only today's listed stocks flatters results: almost not at all in our design (-0.05 percentage points per trade). Next come the edge studies.
 
 ## Waiting on you
 
@@ -18,7 +18,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 66 of 99 planned packages
-- **Activity** (finished steps in team.log): Nova 47 · Atlas 28 · Sage 9 · Quinn 22 · Rowan 21 · Kai 52 · Vera 23 · Juno 44 · Piper 6 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 47 · Atlas 28 · Sage 9 · Quinn 23 · Rowan 21 · Kai 53 · Vera 23 · Juno 45 · Piper 6 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (1):** S00-P12 (asked 2026-10-14)
 
@@ -29,11 +29,11 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🧭 Nova | Scrum master | 2026-10-14 · S00-P13: Took over the stale cloud claim, merged Juno's saved review from wip/S00-P13, closed the package as DONE; tests 883 + dashboard 16 + resources 286 pass. |
 | 📅 Atlas | Project manager | 2026-10-14 · S08-P10: New S08-P10 (volume units), owners Sage and Kai, local; S08-P02 to S08-P06 and S08-P09 now depend on it; S08-P09's acceptance says ADR-019 (was ADR-018). |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
-| 📊 Quinn | Quant | 2026-10-14 · S08-P02: Round-2 fixes: clean-tree and git-history verdict guard; VH-04 per-arm entries not bought; VIX secondary as the primary's analysis; VH-02 in bp; provenance names stores and VIX file; VH_COMMON dated entry; tests. |
+| 📊 Quinn | Quant | 2026-10-14 · S08-P02: Round-3 fixes: vh04_calendar (SPY + entry + exit sessions), VH-02 tail on paired entries, skip reasons, guard check=True and order, all report paths checked first, one VIX file; VH_COMMON dated entry; 6 tests. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
-| 🔧 Kai | Senior developer | 2026-10-14 · S08-P02: Design dry run with the readiness fixes (docs/studies/design_runs/check_2026-10-14/): 4-week blocks widen the intervals (VH-01 -0.55% to +0.03%), control vs SPY, return per session, VIX secondary and SI2601 lines all appear; no verdict-period number. |
+| 🔧 Kai | Senior developer | 2026-10-14 · S08-P09: vh06.py + run_vh06.py (pins checked at run time, own verdict guard), VH06_PREREG dated clarifications, test_vh06.py (10 tests); sec_accept_check re-run: 0 new filers, hash unchanged; design run started (scratch). |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
-| ✅ Juno | Reviewer | 2026-10-14 · S08-P02: VH verdict readiness round 2: READY WITH FIXES (8 items, P2-P3); review docs/reviews/VH_VERDICT_READINESS_2026-10-14.md. |
+| ✅ Juno | Reviewer | 2026-10-14 · S08-P02: VH readiness round 3: NO-GO (R3-1 VH-04 calendar misses exits after SPY's last bar; R3-2 VH-02 tail on unpaired trades; R3-3 to R3-6 minor). |
 | 📋 Piper | Board keeper | 2026-10-14 · S00-P12: GitHub Actions refused every job since 13:41 UTC (billing or spending limit: tests, trello-sync, board-report). Board repaired locally with --apply; operator asked (needs_reply). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |

@@ -76,15 +76,22 @@ def verdict_guard(out_dir: Path) -> None:
     studies = (ROOT / "docs" / "studies").resolve()
     if studies not in [out_dir.resolve(), *out_dir.resolve().parents]:
         raise SystemExit(f"a verdict run writes under {studies}, not {out_dir}")
-    if subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"], capture_output=True, text=True).stdout.strip():
-        raise SystemExit("a verdict run needs a clean tree (commit or remove every change, untracked files included)")
     done = sorted(ROOT.joinpath("docs").rglob("VH0?_RESULT_VERDICT_*.md"))
-    history = subprocess.run(["git", "-C", str(ROOT), "log", "--all", "--name-only", "--format=", "--", "docs"],
-                             capture_output=True, text=True).stdout
-    seen = [line for line in history.splitlines() if "_RESULT_VERDICT_" in line and Path(line).name.startswith("VH0")]
-    if done or seen:
-        raise SystemExit(f"a verdict run already exists ({(done[0].relative_to(ROOT) if done else seen[0])}): "
-                         "it is never repeated")
+    if done:
+        raise SystemExit(f"a verdict run already exists ({done[0].relative_to(ROOT)}): it is never repeated")
+
+    def git(*args: str) -> str:  # a failed git call stops the run: no answer is not a clean answer (round 3, R3-5)
+        try:
+            return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=True).stdout
+        except subprocess.CalledProcessError as exc:
+            raise SystemExit(f"the verdict guard needs git's answer ({' '.join(args[:2])}): {exc.stderr.strip()}") from exc
+
+    if git("status", "--porcelain").strip():
+        raise SystemExit("a verdict run needs a clean tree (commit or remove every change, untracked files included)")
+    seen = [line for line in git("log", "--all", "--name-only", "--format=", "--", "docs").splitlines()
+            if "_RESULT_VERDICT_" in line and Path(line).name.startswith("VH0")]
+    if seen:
+        raise SystemExit(f"a verdict run already exists ({seen[0]}): it is never repeated")
 
 
 def header(title: str, prereg: str, period: str, sig: pd.DataFrame, prov: str) -> list[str]:
@@ -187,18 +194,21 @@ def vh02(up: pd.DataFrame, period: str, spy_fwd: pd.Series) -> list[str]:
         ts, rs = week_bootstrap(weekly(up, up[f"{arm}_net"], up["net"])), week_bootstrap(weekly(up, up[f"{arm}_net_2x"], up["net_2x"]))
         sec[name] = ts
         out.append(row(name, ts, rs))
-    tail_ok = np.nanpercentile(up["A_net"], 5) >= np.nanpercentile(up["net"], 5)
+    paired = up[up["A_net"].notna()]  # the same entries in every arm: the last weeks have a control but no arm (R3-2)
+    tail_ok = np.percentile(paired["A_net"], 5) >= np.percentile(paired["net"], 5)
     v = verdict(t, r) if period == "verdict" else "design run, no verdict"
     if v == "PASS" and not tail_ok:
         v = "INCONCLUSIVE (its worst 5% of trades is worse than the control's)"
     adj = holm([s.p_two_sided for s in sec.values()])
-    per = {k: up[f"{k}_net"].mean() / up[f"{k}_days"].mean() for k in ("A", "B", "A2")}
+    per = {k: up[f"{k}_net"].mean() / up[f"{k}_days"].mean() for k in ("A", "B", "A2")}  # each over its own trades
     if period != "verdict":
         v = "design run, no verdict"
-    return out + ["", f"Worst 5% of trades: A {pct(np.nanpercentile(up['A_net'], 5))}, hold {pct(np.nanpercentile(up['net'], 5))}.",
+    return out + ["", f"Worst 5% of trades, on the {len(paired):,} entries that have both: A "
+                      f"{pct(np.percentile(paired['A_net'], 5))}, hold {pct(np.percentile(paired['net'], 5))}.",
                   f"Average sessions held: A {up['A_days'].mean():.1f}, B {up['B_days'].mean():.1f}, A2 {up['A2_days'].mean():.1f}, hold 20.",
-                  f"Return per session held (mean net / mean sessions): A {per['A'] * 1e4:.1f} bp, B {per['B'] * 1e4:.1f} "
-                  f"bp, A2 {per['A2'] * 1e4:.1f} bp, hold {up['net'].mean() / 20 * 1e4:.1f} bp.",
+                  f"Return per session held (mean net / mean sessions, each arm over its own trades): A "
+                  f"{per['A'] * 1e4:.1f} bp, B {per['B'] * 1e4:.1f} bp, A2 {per['A2'] * 1e4:.1f} bp, hold "
+                  f"{paired['net'].mean() / 20 * 1e4:.1f} bp (A's entries).",
                   control_line(up, spy_fwd), "", label(v, period), "",
                   "Secondary analyses, Holm-adjusted p: " + "; ".join(f"{n} {p:.3f}" for n, p in zip(sec, adj))]
 
@@ -219,11 +229,11 @@ def vh03(up: pd.DataFrame, period: str, spy_fwd: pd.Series) -> list[str]:
 
 
 def portfolio(up: pd.DataFrame, allow: dict, calendar: list[pd.Timestamp], slots: int = 20, slip: Decimal = Decimal("10"),
-              skipped: list[float] | None = None) -> pd.Series:
+              skipped: list[tuple[str, float]] | None = None) -> pd.Series:
     """Equal-weight portfolio: at most ``slots`` positions, each held 20 sessions, entries in a seeded order. A
     position is sold on its exit day, or on the first calendar day after it when SPY has no bar that day. Entries that
-    cannot be bought (a split-adjusted price above one slot) add their net return to ``skipped`` (Juno's VH readiness
-    review, round 2)."""
+    cannot be bought add (reason, net return) to ``skipped``: "price" when a split-adjusted price is above one slot,
+    "cash" when the order and its fees are above the cash left (Juno's VH readiness review, rounds 2 and 3)."""
     schedule = Schedule(slippage_bps=slip)
     by_entry: dict = {}
     for _, s in up.iterrows():
@@ -244,7 +254,7 @@ def portfolio(up: pd.DataFrame, allow: dict, calendar: list[pd.Timestamp], slots
             c = cost(Side.BUY, qty, px, day.date(), schedule) if qty > 0 else None
             if c is None or c.price * qty + c.fees > cash:
                 if skipped is not None:
-                    skipped.append(float(s["net"]))
+                    skipped.append(("price" if qty == 0 else "cash", float(s["net"])))
                 continue
             cash -= c.price * qty + c.fees
             positions.append({"qty": qty, "exit_session": s["exit_session"], "exit_open": s["exit_open"],
@@ -276,12 +286,12 @@ def block_ci(a: pd.Series, b: pd.Series, block: int = 20, n: int = 1000, seed: i
     return float(np.percentile(draws, 2.5)), float(np.percentile(draws, 97.5))
 
 
-def vix_closes() -> pd.Series:
-    """CBOE's free VIX daily closes (VH-04's secondary), from the newest saved file in ``VIX_DIR``."""
-    files = sorted(VIX_DIR.glob("VIX_History_*.csv"))
-    if not files:
+def vix_closes(path: Path | None = None) -> pd.Series:
+    """CBOE's free VIX daily closes (VH-04's secondary), from ``path`` or else the newest saved file in ``VIX_DIR``."""
+    path = path or max(VIX_DIR.glob("VIX_History_*.csv"), default=None)
+    if path is None:
         return pd.Series(dtype=float)
-    v = pd.read_csv(files[-1])
+    v = pd.read_csv(path)
     return pd.Series(v["CLOSE"].to_numpy(dtype=float), index=pd.to_datetime(v["DATE"], format="%m/%d/%Y"))
 
 
@@ -311,15 +321,28 @@ def filtered(up: pd.DataFrame, allow: dict, cal: list[pd.Timestamp]) -> tuple[di
 
 
 def not_bought(skipped: dict) -> str:
-    """Entries a slot could not buy (a split-adjusted price above one slot), per arm at 10 bps, with their mean net."""
-    arms = [f"{arm} {len(nets)}" + (f" (mean net {pct(float(np.mean(nets)))})" if nets else "")
-            for arm, nets in skipped.items()]
-    return "Entries not bought (split-adjusted price above one slot), at 10 bps: " + "; ".join(arms) + "."
+    """Entries the portfolio could not buy, per arm at 10 bps, by reason, with their mean net (round 3, R3-3)."""
+    reasons = {"price": "split-adjusted price above one slot", "cash": "order and fees above the cash left"}
+    arms = []
+    for arm, entries in skipped.items():
+        parts = []
+        for key, text in reasons.items():
+            nets = [net for why, net in entries if why == key]
+            parts.append(f"{len(nets)} {text}" + (f" (mean net {pct(float(np.mean(nets)))})" if nets else ""))
+        arms.append(f"{arm}: " + ", ".join(parts))
+    return "Entries not bought, at 10 bps: " + "; ".join(arms) + "."
+
+
+def vh04_calendar(up: pd.DataFrame, spy: pd.DataFrame) -> list[pd.Timestamp]:
+    """The portfolio's days: SPY's sessions plus every entry and exit session, so a position is bought and sold on its
+    own days even where SPY has no bar (2026-10-12, after SPY's last bar at the vintage; Juno's round 3, R3-1)."""
+    lo, hi = up["session"].min(), up["exit_session"].max()
+    days = {d for d in spy["session"] if lo <= d <= hi} | set(up["exit_session"]) | {s[0] for s in up["close_sessions"]}
+    return sorted(days)
 
 
 def vh04(up: pd.DataFrame, spy: pd.DataFrame, period: str, vix: pd.Series | None = None) -> list[str]:
-    lo, hi = up["session"].min(), up["exit_session"].max()
-    cal = [d for d in spy["session"] if lo <= d <= hi]
+    cal = vh04_calendar(up, spy)
     allow = dict(zip(spy["session"], spy["close"] > spy["sma200"]))
     res, v, cut, skipped = filtered(up, allow, cal)
     r = res[Decimal("10")]
@@ -367,13 +390,15 @@ def main(argv: list[str] | None = None) -> int:
     reports = {"VH01": head("VH-01 trend permission", "VH01_PREREG.md") + vh01(sig, args.period, spy_fwd, picks),
                "VH02": head("VH-02 exit shape", "VH02_PREREG.md") + vh02(up, args.period, spy_fwd),
                "VH03": head("VH-03 entry level", "VH03_PREREG.md") + vh03(up, args.period, spy_fwd),
-               "VH04": head("VH-04 market filter", "VH04_PREREG.md") + vh04(up, spy, args.period, vix_closes())}
+               "VH04": head("VH-04 market filter", "VH04_PREREG.md") + vh04(up, spy, args.period, vix_closes(vix_file))}
     args.out_dir.mkdir(parents=True, exist_ok=True)
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
-    for k, lines in reports.items():  # dated: a re-run is a new report, never an overwrite (PROTOCOL.md)
-        path = args.out_dir / f"{k}_RESULT_{args.period.upper()}_{stamp}.md"
+    paths = {k: args.out_dir / f"{k}_RESULT_{args.period.upper()}_{stamp}.md" for k in reports}
+    for path in paths.values():  # dated: a re-run is a new report, never an overwrite (PROTOCOL.md); all checked first
         if path.exists():
             raise SystemExit(f"{path} exists: results are never overwritten; a re-run waits for a new day or a new name")
+    for k, lines in reports.items():
+        path = paths[k]
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         print(f"wrote {path}")
     return 0

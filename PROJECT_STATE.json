@@ -8,14 +8,14 @@
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
   "last_completed_package": "VEL-S00-P13 - team queue follow-ups (review claims, minutes, review waits); Juno PASS WITH FIXES, follow-ups S00-P15",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
-  "tests_status": "PASS 2026-10-14 cloud: tests 883 (+ dashboard 16 run alone), resources 286",
+  "tests_status": "PASS 2026-10-14 local: tests 906, resources 291 (CI blocked by billing)",
   "known_blockers": [
-    "IB Gateway on the iMac needs a login (dropped 2026-10-13 06:45 UTC); S08-P08 and the VH runs wait on it"
+    "GitHub Actions refuses every job since 2026-10-14 13:41 UTC (billing or spending limit); tests run locally and the board is synced with trello_sync.py --apply until the operator fixes it"
   ],
   "decisions_due_soon": [
     "Security: delete the Trello comment on S05-P06 holding the API keys"
   ],
-  "next_action": "Local: Juno reviews S05-P08; then the VH-01 to VH-04 verdict runs (scripts/run_vh_studies.py --period verdict) and VH-06 (S08-P09, re-check filers first); then S11-P03.",
+  "next_action": "Local: Juno's round-3 check of the VH-01 to VH-04 runner fixes, then the one verdict run (scripts/run_vh_studies.py --period verdict --out-dir docs/studies) from a clean main; VH-06 (S08-P09) design run, Juno's review, then its verdict run; then S11-P03.",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by GitHub Actions on every push; secrets set 2026-10-10)",
   "updated_at": "2026-10-14"

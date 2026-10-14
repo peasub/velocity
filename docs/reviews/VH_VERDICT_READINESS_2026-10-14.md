@@ -116,3 +116,90 @@ VIX check matched dates only).
    the control line's SPY return is gross. Tests: none yet for `vh02`-`vh04`, `judge`, `portfolio` or the VIX lookup.
 
 verdict: READY WITH FIXES
+
+## Round 3 (2026-10-14)
+
+Reviewer: Juno, at `618cd20` (wip/S08-P02, clean tree; the fixes are `53f21b8`, a rebase of `060d8ef` with identical
+runner, VH_COMMON and test content). No 2019+ VH number was computed or read: for 2019+ I queried session dates only.
+Design period (2007-2018) only, into a scratch folder outside any repo.
+
+**Round-2 items**
+1. Guard: closed (PROVEN, scratch clone). It refuses an untracked file, an untracked new folder, a modified tracked
+   file, an out-dir outside `docs/studies`, and a VERDICT file committed then deleted on the current branch or only on
+   another branch. All three checkouts are worktrees of one repository (`git worktree list`), so `git log --all` run
+   from `~/Documents/velocity` sees every branch. Today: no VERDICT file in history (0 lines) or on disk (the three
+   checkouts, `~/velocity-data`, scratch). Main is clean at `50cb1c5`, which is `618cd20` plus one claim file.
+2. VH-04 entries not bought, per arm: in place. The design run gives unfiltered 10, filtered 4 and VIX arm 3, and
+   VH_COMMON:47 records this. The line's label is wrong for some of the entries (R3-3).
+3. VIX secondary: closed (PROVEN by reading, `run_vh_studies.py`:300-310, :332-339). `filtered()` is the primary's own
+   path: 10 and 20 bps, `block_ci`, `judge` and the 2x rule. It prints its own verdict (verdict period only) and the
+   Holm sentence.
+4. VH_COMMON heading: closed (PROVEN). I recomputed SHA-256 from git:
+   - `88840fe`'s file is `fe4f4684…`, the new entry's "Previous SHA-256";
+   - `5e55b00`'s file is `a8ed980e…`, the earlier entry's "Previous SHA-256". It still has the old heading
+     ("before any verdict-period outcome").
+   The `5e55b00`→`88840fe` diff changes only that heading among the existing lines, and `88840fe`→`53f21b8` only
+   appends. The current file (`d106f30a…`) matches the hash in the design headers.
+5. VH-02 per session: closed. The design run prints "A 0.6 bp, B 0.9 bp, A2 -0.9 bp, hold 1.5 bp".
+6. Provenance: closed (PROVEN). The header names `broad.duckdb`, `bars.duckdb` and `VIX_History_20261014T152839Z.csv`
+   with SHA-256 `75d688f9e8233d34…`, which matches my own `shasum`. With an empty VIX folder a verdict run stops
+   before `build_signals` is called (scratch run; `--db` pointed at a missing file as a backstop).
+7. VH-04 calendar: only partly fixed (R3-1). Interior gaps now sell: the design data has one, 2007-07-02, a broad
+   session with no SPY bar. The case the item named is not fixed.
+8. Wording: closed (CAVEAT :45-47; control line :116). There are 7 new tests (the commit message says 12; the file has
+   11 in all), but two of the fixes are not pinned by any test (R3-4).
+
+Reproduction: I ran the clean `618cd20` code on the design period. Its header says "commit `618cd20`" with no
+"uncommitted changes", and the bodies of VH01 to VH04 are identical to the builder's dry run (`design_r2_copy`). All
+four reports are computed before any file is written (:367-371). `pytest -q tests`: 906 passed (899 + 7).
+`py_compile` is clean.
+
+**Findings, ranked**
+- **R3-1 P2, blocking.** VH-04 never sells the last positions in the verdict window. `run_vh_studies.py`:322 builds the
+  calendar from SPY's sessions only. At the vintage, SPY's last bar is 2026-10-09, while broad has 2026-10-12 for
+  5,466 stocks and 10-13 for 1,256 (PROVEN, dates only).
+  - `hold()` keeps a 2026-09-11 signal: it needs 21 sessions, and its exit is the 10-12 open.
+  - Positions entered on 09-14 (about a quarter of the slots) are therefore never sold. They stay marked at the 10-09
+    close and pay no sell costs. A synthetic case reproduces this (PROVEN, scratch `tail_cal.py`).
+  - VH_COMMON:49, written for the verdict run, says the opposite for exactly 2026-10-12.
+  - The design run cannot show this: its exits run on into 2019, where SPY has bars.
+  - The effect on the numbers is small (INFERRED: one overnight move and one sell cost on about 25% of equity, on the
+    last day of about 7.8 years). The hashed record would still be false.
+  - Fix: build the calendar as SPY's sessions plus `up["exit_session"]` within [lo, hi], or sell what is left at its
+    exit open after the loop. Add a test whose calendar ends before the exit, and correct VH_COMMON with a new dated
+    entry (not an in-place edit).
+- **R3-2 P2, blocking.** VH-02's tail check and per-session line compare different trades in the verdict window
+  (`run_vh_studies.py`:190, :195-201).
+  - The control needs 21 sessions after the signal (`paths.py`:19-21). The A, B and A2 arms return None unless 41
+    exist (`paths.py`:28-29, :49-50). Every series ends on 10-12/13, so the UP signals of about 2026-08-14 to 09-11
+    (about 4 of about 405 weeks) have a control but no arm.
+  - The primary weekly metric pairs the trades (`weekly()` drops the missing ones). The PASS condition "A's worst 5%
+    no worse than the control's" does not: it compares A's percentile over the paired trades with the control's over
+    all of them. The pre-registration says "the same entries are used in every arm".
+  - On design only 15 of 396,952 trades are unpaired (control p5 -13.716% on all trades, -13.715% on the paired ones),
+    so the design run cannot show it.
+  - Fix: compute the tail and the per-session lines on the rows where the arm exists (`up[up["A_net"].notna()]`, and
+    likewise per arm), and record this as a dated VH_COMMON clarification.
+- **R3-3 P3.** The not-bought line (:313-317; VH_COMMON:47) calls every skip "price above one slot". The skip branch
+  (:245-248) also catches an order whose fees push it over the cash left.
+  - On design, my independent loop finds 10 unfiltered skips: 9 above a slot (mean -6.76%, as in round 2) and 1 fees
+    over cash (2009-06-29, +14.8%).
+  - It finds 4 filtered skips: 3 above a slot (-28.43%) and 1 fees over cash (2012-08-13, +1.1%).
+  - Fix: label both reasons, or count them separately.
+- **R3-4 P3, tests.** Two of the fixes are not pinned:
+  - test :84 passes when `<=` is changed back to `==` (I ran the mutant), because the final equity is above 100,000
+    either way (a mark at 51 against a sale at 52);
+  - no test covers the git-history refusal (the mutant `if done:` passes 11 of 11);
+  - none covers the no-VIX stop or `provenance`.
+  Fix: assert the exact sold value (or test R3-1's case), and add a history test like my scratch `guard_check.py`.
+- **R3-5 P3.** The guard ignores git's return code (:79, :82), so a ROOT that is not a repository passes as clean
+  (scratch case). For the real run this has no effect (INFERRED: it runs inside a repository). Use `check=True`.
+  - A verdict file left uncommitted in a sibling worktree is invisible to main's guard. None exists today.
+- **R3-6 P3.** The write loop checks each file just before writing it (:373-378). The guard already rules out an
+  existing verdict file, so only an I/O error could leave a partial set. Check all four paths before the first write.
+  The VIX file is also chosen twice (:353, :281). It is the same rule, so the same file, but `vix_file` could be passed
+  in.
+
+verdict: NO-GO (blocking: R3-1 VH-04's last positions are never sold, and VH_COMMON says otherwise; R3-2 VH-02's tail
+check compares different trades). Both are small fixes that need no 2019+ look. A round-4 check of that diff alone is
+enough; R3-3 to R3-6 can be fixed in the same diff.
