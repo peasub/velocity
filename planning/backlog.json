@@ -6017,6 +6017,11 @@
       "date": "2026-10-14",
       "by": "nova",
       "text": "The team's own tools are finished (S00-P12 done): reviews now go only to Juno, never to the person who built the work, and the dashboard's team table no longer breaks on long notes. Juno passed it. Four small follow-ups are in S00-P13."
+    },
+    {
+      "date": "2026-10-14",
+      "by": "nova",
+      "text": "The volume problem is understood: IBKR sends volume in lots of 100 shares. The loader now converts it, and the stored prices get a one-time fix as soon as Juno finishes reviewing the price download. Then the edge studies can run."
     }
   ],
   "inbox_replies": [

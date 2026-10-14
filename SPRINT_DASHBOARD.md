@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-14:** The volume problem is understood: IBKR sends volume in lots of 100 shares. The loader now converts it, and the stored prices get a one-time fix as soon as Juno finishes reviewing the price download. Then the edge studies can run.
 - **2026-10-14:** The team's own tools are finished (S00-P12 done): reviews now go only to Juno, never to the person who built the work, and the dashboard's team table no longer breaks on long notes. Juno passed it. Four small follow-ups are in S00-P13.
 - **2026-10-14:** The 20-year price download is complete (5,476 US stocks). On the way we found that IBKR's stored trading volumes are not real share counts (63 to 229 times too small), so a new package fixes that before any study runs. The earnings rules got one more fix after Juno's third check, and Juno is doing a short final check now.
-- **2026-10-14:** Your two answers are in: the Gateway is back and the price download is almost done, and agents now run at 'extra high'. The earnings rules were fixed after Juno's review: a late release keeps new buys blocked, a stock with no known date is blocked, and 79,455 SEC times that EDGAR stores 4-5 hours late are corrected. The code check that keeps trading rules from seeing the future was tightened twice. Juno is rechecking both now.
 
 ## Project manager's report
 
