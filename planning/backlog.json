@@ -8549,6 +8549,12 @@
         "by": "kai",
         "item": "S08-P09",
         "did": "Fixes ec66022 on wip/S08-P09: load_ciks (log, SI2601 table, con_id renames; tables pinned), load_sec rows for every company, guard git(), study constants and blackout pinned, report counts and J4 caveat; prereg dated entry (SHA-256 7c2716fe...), ADR-019 cites it; 928 tests. Design re-run started."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "kai",
+        "item": "S08-P09",
+        "did": "Design re-run at ec66022 (docs/studies/design_runs/VH06_RESULT_DESIGN_2026-10-14_run2.md on the branch): 2,152 stocks, unknown 15.9%, 1 no-CIK (TOWN); B 92.3% / -16.2 bp, C 83.1% / -15.0 bp. Juno's round 2 (fixes only) started."
       }
     ],
     "last_weekly": "2026-W42"
