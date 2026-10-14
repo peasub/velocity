@@ -2167,17 +2167,17 @@
         {
           "id": "S05-P08",
           "title": "Measure the survivorship bias with delisted stocks",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Quinn (quant)",
           "estimate": "1-2 sessions",
           "goal": "Put a number on how much free, survivors-only data flatters a backtest (S05-P01 caveat), using delisted names and their prices from free sources.",
           "tasks": [
             {
-              "t": "Delisted US names and dates from SEC Form 25-NSE and Alpha Vantage LISTING_STATUS",
+              "t": "Delisted US names and dates from SEC Form 25-NSE and Alpha Vantage LISTING_STATUS (S05-P08 used Alpha Vantage's LISTING_STATUS only; the Form 25 events are stored for later, S05-P07)",
               "done": true
             },
             {
-              "t": "Count a Form 25 as a stock delisting only when it names the common stock (S05-P07 found notices for bonds and preferreds)",
+              "t": "Count a Form 25 as a stock delisting only when it names the common stock (S05-P07 found notices for bonds and preferreds) (done in S05-P07's loader; not used by this measure)",
               "done": true
             },
             {
@@ -2191,6 +2191,14 @@
             {
               "t": "Pre-register the comparison before running it (Quinn)",
               "done": true
+            },
+            {
+              "t": "Juno round 1 (PASS WITH FIXES): F1-F3 a dated correction in the result (the dividend effect about 0.01 pp; resampled intervals; sign not established; the measure covers the control's mean only) and the VH caveat reworded; F5 weight by loaded files; F6 tests for early delisted signals and the weight",
+              "done": true
+            },
+            {
+              "t": "F4 (recorded): commit the code that builds the 2,204-stock population and draws seed 20261012, and drop non-common lines, before any re-run of this measure",
+              "done": false
             }
           ],
           "acceptance": [
@@ -2230,6 +2238,20 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Measured: leaving out delisted stocks did not make results look better in our design; the gap is -0.05 percentage points per trade, and likely under 0.2 points in truth once dividends are counted fairly. Every study report now cites it (docs/studies/S05-P08_SURVIVORSHIP_RESULT_2026-10-14.md). To Juno for review."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed: pass with fixes. The number reproduces exactly, but the reading claimed too much: the effect is small, about 0.1 points either way, and its direction is not established. Also found: about 1,000 study signals on stocks whose old adjusted price is above $10,000 drop out because $10,000 buys zero shares."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Corrected: survivorship has a small effect in our design (within about 0.1 points per trade), sign unclear, and the study reports now say exactly that. The zero-share problem goes to the edge studies, to fix before their one real run."
             }
           ]
         },
@@ -3253,6 +3275,10 @@
             },
             {
               "t": "Measure overlap with SI2601 picks",
+              "done": false
+            },
+            {
+              "t": "Before the verdict run (Juno S05-P08 review, side note): 990 survivor signals across 89 stocks drop out because a split-adjusted entry above $10,000 buys 0 shares (they average -9.95% gross); decide the fix (e.g. fractional shares in the study's return math) and record it in a dated VH_COMMON entry before any outcome",
               "done": false
             }
           ],
@@ -8035,6 +8061,18 @@
         "by": "kai",
         "item": "S08-P02",
         "did": "run_vh_studies.py dates its result files and refuses to overwrite one (PROTOCOL: a re-run is a new report); design-period run started (docs/studies/design_runs/)."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S05-P08",
+        "did": "Round 1: PASS WITH FIXES. -0.046 pp reproduced independently; F1-F4 (P2): dividend effect 0.012 pp, intervals too narrow (8-week blocks -0.093 to -0.004; stock resample to +0.011), caveat overclaims, population not reproducible and ~49 non-common lines; F5-F7 (P3); side note: 990 zero-share signals."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S05-P08",
+        "did": "Dated correction in the result file; VH caveat reworded; weight = 2,204 / loaded files; tests catch both mutants; Form 25 ticks explained; F4 recorded as a task; zero-share signals routed to S08-P02. DONE."
       }
     ],
     "last_weekly": "2026-W42"

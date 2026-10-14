@@ -38,3 +38,18 @@ def test_tiingo_files_become_adjusted_frames_on_ibkr_s_volume_scale(tmp_path: Pa
     f = delisted_frame(path, volume_divisor=2.08)
     assert f["security_id"].iloc[0] == DELISTED + "ZUO" and f["close"].iloc[0] == 4.84
     assert f["volume"].iloc[0] == pytest.approx(1000.0)
+
+
+
+def test_only_holds_cut_by_the_delisting_exit_at_the_last_close_and_the_weight_counts() -> None:
+    """Juno's S05-P08 review, F6: a delisted stock's signals long before its delisting exit normally after 20 sessions;
+    the weight decides how much the delisted signals pull the week's mean."""
+    survivor = frame("NYSE:S", [20.0] * 400)
+    rising = frame(DELISTED + "R", [20.0 + 0.1 * i for i in range(300)])  # bought out at a premium, then gone
+    sig = signals(pd.concat([survivor, rising]), "2018-12-01", "2019-12-31")
+    r = sig[sig["security_id"] == DELISTED + "R"].sort_values("session")
+    assert r["net_last"].iloc[0] < 0.06  # an early signal: a normal hold (about +4%), not the last close (about +10%)
+    week = weekly_bias(sig, weight=5.51, column="net_last")
+    once = weekly_bias(sig, weight=1.0, column="net_last")
+    shared = week.index.intersection(once.index)[week.loc[week.index.intersection(once.index), "any_delisted"]]
+    assert (week.loc[shared, "bias"].abs() > once.loc[shared, "bias"].abs()).all()  # weight 5.51 pulls harder

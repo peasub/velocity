@@ -46,8 +46,12 @@ def survivor_signals(batch: int = 300) -> pd.DataFrame:
 
 
 def delisted_signals(divisor: float) -> pd.DataFrame:
+    """The delisted sample's signals. A sampled file with no prices drops out, and the weight follows the files that
+    load: 2,204 / 396 when four are empty (Juno's S05-P08 review, F5)."""
+    global WEIGHT
     frames = [delisted_frame(p, divisor) for p in sorted(TIINGO.glob("*.json"))]
     frames = [f for f in frames if not f.empty]
+    WEIGHT = POPULATION / max(len(frames), 1)
     return signals(pd.concat(frames, ignore_index=True), START, END) if frames else pd.DataFrame()
 
 

@@ -21,3 +21,26 @@ Bias = survivors' mean net return per 20-session trade minus the mean with the d
   - many delistings are takeovers and SPAC mergers, which tend to end at a premium.
 - **The haircut sensitivity changes nothing:** no delisted signal (price ≥ $5 at entry) fell below $1 before its prices ended inside a hold. **The volume scale barely matters either:** −0.047 when not divided.
 - **For later reports:** survivorship flattery in this design is small, likely under about 0.2 pp per 20-session trade (INFERRED: the measured bound plus the dividend asymmetry). Every VH report's caveat cites this result.
+
+## Correction after Juno's review (2026-10-14; `docs/reviews/S05-P08_REVIEW_2026-10-14.md`)
+
+The run and its numbers stand: Juno reproduced −0.046 pp exactly with independent code. The reading above overstated three things:
+- **The dividend asymmetry is about 0.01 pp, not 0.1 to 0.2 pp** (PROVEN by Juno). Rebuilding the delisted side price-only and split-adjusted, on the survivors' basis, gives −0.034 pp. This is an exploratory sensitivity, not the registered measure.
+- **The registered interval is too narrow.** Resampling single weeks ignores the overlap of 20-session holds and that 168 stocks carry the effect (PROVEN by Juno):
+  - with 8-week blocks, −0.093 to −0.004;
+  - resampling the sampled stocks, −0.094 to −0.002 (registered basis), −0.096 to +0.004 (volume not divided), −0.082 to +0.011 (price only).
+- **So the sign is not established.** The measured survivorship effect in this design is small, within about ±0.1 pp per 20-session trade, and its sign is unclear. "Likely under 0.2 pp" stays INFERRED; "did not flatter" is withdrawn.
+
+Two more points:
+- SPAC mergers do not drive the sign: −0.045 pp without their 144 signals.
+- The haircut sensitivity could not bite: none of 474 early exits fell below $1.
+
+What the measure covers: the mean of the hold-20 control only. It does not cover a rule's excess over its control, which is what the VH verdicts use.
+
+Known limits of the sample (Juno, F4 and F5):
+- the population of 2,204 cannot be rebuilt from committed code; a rebuild gives 2,336 to 2,369;
+- about 49 sampled lines are not common stocks (rights, warrants, units, CVRs, baby bonds);
+- about 19 stocks that moved to OTC were excluded as reused tickers;
+- 4 sampled files are empty, so the weight should have been 2,204/396.
+
+Each has a small effect: −0.0458 pp without the non-common lines. The script now weights by the files that load.
