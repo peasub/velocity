@@ -3885,6 +3885,10 @@
             {
               "t": "G2-G4 (P3): catch only the missing-table error in release_times; re-check filers after each SEC load and monthly (S08-P09 refuses unchecked filers); VH-06 record-keeping (hashes in a note, previous hash in each Changes entry, stored vs corrected times, unknown dates in arm B, the entry session's gap); EventsView docstrings; overdue-cap tests at 20 and 21 sessions",
               "done": true
+            },
+            {
+              "t": "Juno round 3: H1 (P2) pair a release only with a year-ago date from 45 days before it to 7 after; H2 claims (10.2% missed, 24.1% blocked; the second-release limit stated); H3 tests for a preliminary 8-30 days before a passed scheduled date, and EARLY in the pin test; VH-06 re-pinned",
+              "done": true
             }
           ],
           "acceptance": [
@@ -3989,6 +3993,20 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "The earnings study's plan was updated once more before any result, and every version is listed here for the record (SHA-256): c34256c77e0f3a91d5e5cf0da5d774cc0c4912b908978d5232018a8b61530f0f (registered), 9021df3ede03ebf4db79e3b170a235354c62b3425a80e5597ef35a4f8c6dccca, ee2020e6dda70b5c739d467cff14984bdf00137d346b83f73b835ffe62a52c3a, 8a6fdeca764b3f86f4d397c23b3de9e8a2aefa76771b145aefcb9f205c42fcac, 0d289331ff3c37d182d687a64292ede87495b0229243ca7f4d238e17d12539fd, and now 1b172fdffd80c1ccaded02e4c8d1c241ca1769da0d5e17907a7e3c34ec8abf97."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Third check: pass with fixes. The two-releases-a-quarter fix works as specified; the measured miss rate is now 12.8%. One more gap: a company's very first preview could cancel out the full results expected two weeks later."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "sage",
+              "needs_reply": false,
+              "text": "Fixed that gap: a release now only cancels a date due shortly after it, never two weeks later. Juno measured this version at about 10% of blackout days missed. The study plan was updated before any result (new fingerprint f704087f…)."
             }
           ],
           "where": "local"
@@ -7425,6 +7443,18 @@
         "by": "sage",
         "item": "S08-P10",
         "did": "Nasdaq API vs stored IBKR volume, 20 stocks x ~21 sessions: median ratio 117.6 (63-229 by stock; up to 3x within a stock); research note with three fix options for Quinn and Kai."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S11-P05",
+        "did": "Round 3: PASS WITH FIXES. G1-G4 closed; shipped code = own model on 56,985 days (0 mismatches): 12.8% missed, 22.5% blocked; new H1 (P2) a first-time preliminary pairs away next quarter's release (fix measured: 10.2% missed, 24.1% blocked), H2-H3 (P3). Tests 792."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "sage",
+        "item": "S11-P05",
+        "did": "H1: pairing window from SAME_QUARTER before a release to EARLY after; H2 claims (ADR-019, knobs.toml); H3 tests (preliminary 8/20/30 days before a passed scheduled date; EARLY pinned); VH-06 Changes, prereg f704087f…; tests 795."
       }
     ],
     "last_weekly": "2026-W42"

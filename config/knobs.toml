@@ -53,7 +53,7 @@ owner = "RESEARCH"
 unit = "sessions"
 value = 20
 status = "PROPOSED"
-evidence = "INFERRED: Juno's S11-P05 review (docs/reviews/S11-P05_REVIEW_2026-10-13.md), 21 SI2601 names: F2 measured misses 14.9% without an overdue rule, 9.0% with a cap of 20 sessions; round 2 G1, with one-to-one pairing of year-ago releases and corrected times, 12.9% missed and 22.5% of days blocked; VH-06 runs with the pinned value"
+evidence = "INFERRED: Juno's S11-P05 review (docs/reviews/S11-P05_REVIEW_2026-10-13.md), 21 SI2601 names: F2 measured misses 14.9% without an overdue rule, 9.0% with a cap of 20 sessions; round 3 H1, with one-to-one pairing (from 45 days before a release to 7 after) and corrected times, 10.2% missed and 24.1% of days blocked; VH-06 runs with the pinned value"
 code = "velocity.data.earnings:EARNINGS_OVERDUE_CAP_SESSIONS"
 review = "2027-01-24"
 

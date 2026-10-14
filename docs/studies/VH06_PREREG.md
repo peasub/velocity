@@ -11,10 +11,10 @@
     - `reaction_session`: `bd3f3fc80f7db68b67d2361c33553e7687474d3a10ebeb73c2ca227a6d7b6cc3`;
     - `scheduled_reaction`: `103dc5595a9b25b3caf86e8691391eaa66efe4a6fbcb1629f4020aebabb6b98d`;
     - `estimated_next`: `ae57395157788984ba159643b4047724aa9f105fafa9bd7a765cc4eb204adeec`;
-    - `expected_after_last`: `8e4c9f788a0d0625d1db4429d5fd6e30b843429259b592532f59d51cfffd919c`;
+    - `expected_after_last`: `936c5512f96584ed2e643dc5656d0d3b8a1adbcd3b1711e85618818e81c0a0ab`;
     - `_overdue`: `db15da266027cf98e98f911b5449d08da1a496f1757d6462fb84622b4be79ef2`;
     - `next_release`: `db9ec743df78dc186fc6260afde6fb0688efee6fc70478dc2f98d7b6ce049020`;
-    - with `YEAR` 364 days, `QUARTER` 91 days, `SAME_QUARTER` 45 days (the pairing window), `EARLY` 7 days and an overdue cap of 20 sessions.
+    - with `YEAR` 364 days, `QUARTER` 91 days, `SAME_QUARTER` 45 days and `EARLY` 7 days (a release pairs with a year-ago date from 45 days before it to 7 days after it) and an overdue cap of 20 sessions.
   - The estimate reads the corrected release times (`FundamentalsStore.release_times`, below); a release counts as public only from its stored time.
   - The study runs only with these hashes; any later change is a dated entry under Changes before any outcome.
   - The live rule also uses scheduled dates, so this is the conservative case.
@@ -68,3 +68,4 @@
   - the estimator pairs each release with at most one year-ago release, so a quarter's second 8-K stays expected (G1); `expected_after_last` and `next_release` are re-pinned above; `release_times` is re-pinned too, because it now catches only the missing-table error (G2; same times);
   - stated: the estimate reads corrected times; arm B also reported with unknown dates dropped (descriptive); the entry session's opening gap is not counted; the two entries above now name their previous hash;
   - nothing else changed, and no outcome existed. Previous SHA-256 `0d289331ff3c37d182d687a64292ede87495b0229243ca7f4d238e17d12539fd`.
+- **2026-10-14, before any outcome was computed (estimator; Juno's S11-P05 review round 3, H1; by 📊 Quinn with 🔎 Sage):** a release now pairs only with a year-ago date from 45 days before it to 7 days after it, so a first preliminary no longer uses up the year-ago full results due two weeks later. `expected_after_last` is re-pinned above. The broad prices are loaded, but no VH-06 outcome exists: S08-P09 waits on S11-P05 and on S08-P10 (volume units). Previous SHA-256 `1b172fdffd80c1ccaded02e4c8d1c241ca1769da0d5e17907a7e3c34ec8abf97`.

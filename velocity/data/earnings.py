@@ -153,10 +153,11 @@ def expected_after_last(releases: Iterable[dt.datetime], as_of: dt.datetime) -> 
     """The first release expected after the latest one public at ``as_of``, whether or not its day has passed: the
     earliest of each past release a year later and the latest plus a quarter.
 
-    Each release pairs with at most one year-ago release, the nearest within ``SAME_QUARTER``: that one has been
-    reported. A year-ago release left unpaired is still expected, so a company that files twice a quarter (a
-    preliminary 8-K, then full results weeks later, as VG, PACB, DFLI and ABUS do) keeps its second release expected
-    (Juno's S11-P05 review, round 2, G1)."""
+    Each release pairs with at most one year-ago release: the nearest one dated from ``SAME_QUARTER`` before it to
+    ``EARLY`` after it, which has been reported. A year-ago release left unpaired is still expected, so a company that
+    files twice a quarter (a preliminary 8-K, then full results weeks later, as VG, PACB, DFLI and ABUS do) keeps its
+    second release expected (Juno's S11-P05 review, round 2, G1). The window ends soon after the release, so a first
+    preliminary never uses up the year-ago full results due two weeks later (round 3, H1)."""
     as_of = as_utc(as_of, "as_of")
     past = sorted(r.date() for r in releases if as_utc(r, "release") <= as_of)
     if not past:
@@ -164,7 +165,7 @@ def expected_after_last(releases: Iterable[dt.datetime], as_of: dt.datetime) -> 
     last = past[-1]
     unpaired = sorted(d + YEAR for d in past)
     for r in past:
-        near = [c for c in unpaired if abs(c - r) <= SAME_QUARTER]
+        near = [c for c in unpaired if r - SAME_QUARTER <= c <= r + EARLY]
         if near:
             unpaired.remove(min(near, key=lambda c: (abs(c - r), c)))
     return min([c for c in unpaired if c > last] + [last + QUARTER])

@@ -156,7 +156,8 @@ def test_vh06_pins_the_estimator_it_will_run() -> None:
         found |= {n.name: hashlib.sha256(ast.get_source_segment(source, n).encode()).hexdigest()
                   for n in ast.walk(ast.parse(source)) if isinstance(n, ast.FunctionDef) and n.name in pins}
     assert len(pins) == 8 and found == pins  # six estimator functions (F6) and the release-time correction (F1)
-    assert (er.YEAR.days, er.QUARTER.days, er.SAME_QUARTER.days, er.EARNINGS_OVERDUE_CAP_SESSIONS) == (364, 91, 45, 20)
+    assert (er.YEAR.days, er.QUARTER.days, er.SAME_QUARTER.days, er.EARLY.days, er.EARNINGS_OVERDUE_CAP_SESSIONS) == \
+        (364, 91, 45, 7, 20)
 
 
 def test_last_years_release_of_the_same_quarter_is_not_a_new_expected_date() -> None:
@@ -199,3 +200,22 @@ def test_the_overdue_cap_is_twenty_sessions_exactly() -> None:
     after = CAL.sessions(D(2026, 2, 3), D(2026, 3, 31))
     assert er.next_release("X", YEARLY, [], at(after[20].year, after[20].month, after[20].day, 21), CAL).source == "OVERDUE"
     assert er.next_release("X", YEARLY, [], at(after[21].year, after[21].month, after[21].day, 21), CAL).source == "ESTIMATED"
+
+
+def test_a_first_preliminary_does_not_use_up_the_full_results_due_soon_after() -> None:
+    """Round 3, H1 (DFLI, 2025): a first-ever preliminary on 07-29 must not pair with last year's full-results date
+    (08-13), so the full results stay expected and the blackout holds."""
+    history = [at(2024, 5, 14, 21), at(2024, 8, 13, 21), at(2024, 11, 12, 21), at(2025, 3, 31, 21), at(2025, 5, 13, 21),
+               at(2025, 7, 29, 21)]
+    full = er.next_release("DFLI", history, [], at(2025, 8, 1, 21), CAL)
+    assert (full.day, full.source) == (D(2025, 8, 12), "ESTIMATED")  # 2024-08-13 + 52 weeks
+    assert er.blackout(full, D(2025, 8, 1), CAL).state == "BLOCKED"
+
+
+def test_a_preliminary_weeks_before_a_passed_scheduled_date_is_not_that_release() -> None:
+    """Round 3, H3: a preliminary 8 to 30 days before the calendar's date leaves that date OVERDUE once it passes."""
+    for days_before in (8, 20, 30):
+        prelim = [dt.datetime.combine(D(2026, 11, 4) - dt.timedelta(days=days_before), dt.time(21), UTC)]
+        assert er.next_release("ARRY", prelim, rows(), at(2026, 11, 6, 21), CAL).source == "OVERDUE"
+    on_time = [at(2026, 11, 2, 21)]  # two days early: that release
+    assert er.next_release("ARRY", on_time, rows(), at(2026, 11, 6, 21), CAL).source != "OVERDUE"
