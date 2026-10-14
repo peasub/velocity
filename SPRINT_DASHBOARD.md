@@ -11,7 +11,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Project manager's report
 
-- **Done:** 4 of 21 sprints · 64 of 98 planned packages
+- **Done:** 4 of 21 sprints · 64 of 99 planned packages
 - **Activity** (finished steps in team.log): Nova 45 · Atlas 28 · Sage 9 · Quinn 17 · Rowan 21 · Kai 48 · Vera 23 · Juno 40 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
@@ -37,7 +37,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 10/14 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 10/15 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -55,6 +55,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | S00-P12 Agent Resources department: the Dream Team as a full operating team | DONE | Atlas (project manager) |
 | S00-P13 Team queue follow-ups from Juno's S00-P12 round 2 | REVIEW | Kai (senior developer) |
 | S00-P14 Breakthrough notes (your Inbox idea) | NOT STARTED | Atlas (project manager) |
+| S00-P15 Team queue follow-ups from Juno's S00-P13 review | NOT STARTED | Kai (senior developer) |
 
 ## Open decisions (soonest first)
 
@@ -65,7 +66,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 10/14 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 10/15 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |

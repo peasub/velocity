@@ -618,7 +618,7 @@
           "goal": "Close Juno's P3 follow-ups N1, N2, N4 and N5 (docs/reviews/S00-P12_REVIEW_2026-10-13.md, Round 2), so review independence holds at claim time, not only in the activation check.",
           "tasks": [
             {
-              "t": "N1: team_queue.py claim refuses a builder on their own REVIEW package (the reviewer claims it); docs/team/ROUTINE_PROMPT.md step 6 says to claim reviews with --agent juno, and the next local session updates the stored routine to match",
+              "t": "N1: team_queue.py claim refuses a builder on their own REVIEW package (the reviewer claims it); docs/team/ROUTINE_PROMPT.md step 6 says to claim reviews with --agent juno (updating the stored routine moved to S00-P15)",
               "done": true
             },
             {
@@ -658,6 +658,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Built; ready for Juno. N1: claim refuses a builder on their own package in review, also after claim --push pulls; reviews are claimed as juno (routine copy step 6 updated; the stored routine waits for a local session). N2: the roster check catches the 5 reworded grants Juno found. N4: weekly --done refuses empty minutes. N5: each review shows how many days it has waited. Every new test fails on the old code."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review: PASS WITH FIXES (docs/reviews/S00-P13_REVIEW_2026-10-14.md). N1, N2, N4 and N5 work and every new test fails on the old code. Before DONE: fix the review-wait comment, reopen the stored-routine step, and put N5's second half in the plan. F4-F8 are P3 follow-ups."
             }
           ]
         },
@@ -699,6 +706,71 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Planned from your Inbox idea: a separate 'Breakthroughs' card for special findings, each with its evidence label."
+            }
+          ]
+        },
+        {
+          "id": "S00-P15",
+          "title": "Team queue follow-ups from Juno's S00-P13 review",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "0.5 session",
+          "goal": "Close Juno's S00-P13 follow-ups (docs/reviews/S00-P13_REVIEW_2026-10-14.md F2-F8, O1), so review claims and the review queue cannot drift.",
+          "tasks": [
+            {
+              "t": "F2 (local session): update the stored cloud routine to match docs/team/ROUTINE_PROMPT.md step 6 (claim reviews with --agent juno)",
+              "done": false
+            },
+            {
+              "t": "F3/N5 second half: a review queue over 3 counts as a blocker in the daily loop, and next serves the oldest review first",
+              "done": false
+            },
+            {
+              "t": "F1: record the date of each move to REVIEW so the review wait is exact; --check requires it",
+              "done": false
+            },
+            {
+              "t": "F4: a package in REVIEW can only be claimed by juno; --agent becomes required",
+              "done": false
+            },
+            {
+              "t": "F5: --check rejects owner parts that are not roster names",
+              "done": false
+            },
+            {
+              "t": "F6: guard role-file safety lines by pinned hash instead of a word deny-list",
+              "done": false
+            },
+            {
+              "t": "F7: has_minutes treats BOM, no-break space and NUL-only files as empty",
+              "done": false
+            },
+            {
+              "t": "F8: --check rejects notes dated in the future",
+              "done": false
+            },
+            {
+              "t": "O1: claim refuses package ids not in the plan",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "Each item has a test that fails on the old code",
+              "done": false
+            },
+            {
+              "t": "Checked by Juno",
+              "done": false
+            }
+          ],
+          "notes": [
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Planned from Juno's S00-P13 review: small team-tooling fixes, none blocking."
             }
           ]
         }
