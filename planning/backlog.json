@@ -660,6 +660,47 @@
               "text": "Built; ready for Juno. N1: claim refuses a builder on their own package in review, also after claim --push pulls; reviews are claimed as juno (routine copy step 6 updated; the stored routine waits for a local session). N2: the roster check catches the 5 reworded grants Juno found. N4: weekly --done refuses empty minutes. N5: each review shows how many days it has waited. Every new test fails on the old code."
             }
           ]
+        },
+        {
+          "id": "S00-P14",
+          "title": "Breakthrough notes (your Inbox idea)",
+          "status": "NOT STARTED",
+          "owner": "Atlas (project manager)",
+          "estimate": "0.5 session",
+          "goal": "Operator Inbox idea, 2026-10-14: \"develop new note for the break  through findings and innovations. special finding . oplact it in the note from Claude\". A separate, short list of special findings and innovations, shown on the board next to the Notes from Claude card.",
+          "tasks": [
+            {
+              "t": "A 'breakthroughs' list in planning/backlog.json (date, by, finding, evidence label and source link); --check validates it",
+              "done": false
+            },
+            {
+              "t": "trello_sync.py shows it on its own card in 'Notes from Claude' and on the dashboard",
+              "done": false
+            },
+            {
+              "t": "Seed it with past findings that already have evidence (e.g. the IBKR lot-size volume finding, the hindsight bias of the 23 names), each labelled PROVEN/INFERRED with its source",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "Tests for the new list and card",
+              "done": false
+            },
+            {
+              "t": "Checked by Juno",
+              "done": false
+            }
+          ],
+          "notes": [
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Planned from your Inbox idea: a separate 'Breakthroughs' card for special findings, each with its evidence label."
+            }
+          ]
         }
       ]
     },
@@ -1811,6 +1852,48 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Thanks: ADR-017 is now accepted in your words. S13 builds on it."
+            }
+          ]
+        },
+        {
+          "id": "S04-P11",
+          "title": "Puzzle picture of build progress (your Inbox idea)",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "goal": "Operator Inbox idea, 2026-10-14: \"dvelop a graphic visual completion of pieces being completed like a puzzle being completed or modlule bing installed on a system. something easily representing the staut of the project in the development progress tab of dashbaord.\" One picture where each piece of Velocity fills in as its packages finish.",
+          "tasks": [
+            {
+              "t": "Map each sprint to a named system piece (data, research input, engine, edge test, risk, broker, dashboard...) laid out as one system picture",
+              "done": false
+            },
+            {
+              "t": "Draw it on the Development progress tab from planning/backlog.json: done pieces filled, in-progress pieces part-filled, not-started pieces outlined",
+              "done": false
+            },
+            {
+              "t": "Plain-English label and percentage per piece; read-only, no new data source",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "Headless dashboard test covers the picture",
+              "done": false
+            },
+            {
+              "t": "Checked by Juno",
+              "done": false
+            },
+            "Operator looks at it and says it is easy to read"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Planned from your Inbox idea: a puzzle-style picture on the Development progress tab; each piece fills in as its packages finish."
             }
           ]
         }
@@ -6284,6 +6367,18 @@
       "date": "2026-10-12",
       "by": "atlas",
       "text": "Got it: this is package S00-P12, the Agent Resources department (CEO, HR, engineering, research, financial analyst, senior trader, secretary, meetings and training). Starting now."
+    },
+    {
+      "card": "eksgmYfo",
+      "date": "2026-10-14",
+      "by": "piper",
+      "text": "Got it: package S00-P14. Special findings and innovations get their own 'Breakthroughs' card next to Notes from Claude, each with its evidence."
+    },
+    {
+      "card": "P0UUzGVg",
+      "date": "2026-10-14",
+      "by": "piper",
+      "text": "Got it: package S04-P11. A puzzle-style picture on the Development progress tab; each piece of Velocity fills in as it is finished."
     }
   ],
   "team": {
