@@ -9,18 +9,12 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 - **2026-10-14:** The 2019-onward test of the first four trading rules is almost ready: Juno's 8 fixes are in and a last check is running. The earnings-blackout study (VH-06) is built; its 2007-2018 trial run is going. GitHub's automatic checks are still stopped by billing, so tests run on this Mac.
 - **2026-10-14:** Small team-tool fixes (S00-P13) passed Juno's review and are done. The leftover tidy-ups are planned as S00-P15.
 
-## Waiting on you
-
-Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
-
-- S00-P12 · Agent Resources department: the Dream Team as a full operating team (asked 2026-10-14)
-
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 66 of 100 planned packages
 - **Activity** (finished steps in team.log): Nova 47 · Atlas 28 · Sage 9 · Quinn 23 · Rowan 21 · Kai 53 · Vera 23 · Juno 45 · Piper 7 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
-- **Waiting on you (1):** S00-P12 (asked 2026-10-14)
+- **Waiting on you (0):** nothing
 
 ## Dream Team
 
