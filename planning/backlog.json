@@ -3819,7 +3819,7 @@
         {
           "id": "S08-P09",
           "title": "Run VH-06: the earnings blackout study",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Quinn (quant) + Kai (senior developer)",
           "estimate": "1 session",
           "where": "local",
@@ -3840,7 +3840,7 @@
             },
             {
               "t": "Run per docs/studies/PROTOCOL.md (in-sample design, then one out-of-sample pass) and write docs/studies/VH06_<date>.md with the pre-registration hash",
-              "done": false
+              "done": true
             },
             {
               "t": "Replace ADR-019's interim rule with the verdict (keep, change the window, or exit-before)",
@@ -3905,6 +3905,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Second check: PASS. All six fixes are right, my own code matches the re-run exactly, and 928 tests pass. The real 2019-onward run may go."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Real test, 2019 onward, run once: skipping buys whose 20-day hold contains an expected earnings date cut the trades hit by a 10%+ earnings gap by 93%, at a cost of about 0.15% per trade (per signal week). Selling before earnings cut them by 86%, at about 0.23%. Both verdicts are INCONCLUSIVE: the cost sits between the pass bar (0.10%) and the fail bar (0.30%). By the study's rules, the blackout stays as a safety rule, not a profit claim. Report: docs/studies/VH06_RESULT_VERDICT_2026-10-14.md. Juno checks it next."
             }
           ]
         },
@@ -6686,6 +6693,11 @@
       "date": "2026-10-14",
       "by": "nova",
       "text": "Your 'breakthroughs' idea is done: special findings now have their own card under Notes from Claude, each with its evidence label. Juno caught one finding that claimed too much; it was reworded before it ever reached the board."
+    },
+    {
+      "date": "2026-10-14",
+      "by": "nova",
+      "text": "The earnings-blackout test (VH-06) ran once on 2019-2026 data. Not buying before an expected earnings date avoided 93% of the trades hit by a big earnings drop, but it cost about 0.15% per trade, which is between the study's pass and fail lines, so the verdict is 'inconclusive'. The blackout stays as a safety rule, not as a way to make more money. Juno checks the result next."
     }
   ],
   "breakthroughs": [
@@ -8651,6 +8663,12 @@
         "by": "juno",
         "item": "S00-P14",
         "did": "S00-P14 round 2: PASS; follow-ups (anchors, board-keeper rule, nits) moved to S00-P15."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S08-P09",
+        "did": "The one VH-06 verdict run at b18aba3 (clean, 21:12 UTC; 3,910 stocks, 746,865 signals): B INCONCLUSIVE (-93.2% hits, -15.4 bp), C INCONCLUSIVE (-85.8%, -23.0 bp), B10 -51.3% / -4.7 bp (Holm p 0.165). Report committed unedited. S08-P09 to REVIEW."
       }
     ],
     "last_weekly": "2026-W42"

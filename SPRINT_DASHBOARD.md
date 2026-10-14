@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-14:** The earnings-blackout test (VH-06) ran once on 2019-2026 data. Not buying before an expected earnings date avoided 93% of the trades hit by a big earnings drop, but it cost about 0.15% per trade, which is between the study's pass and fail lines, so the verdict is 'inconclusive'. The blackout stays as a safety rule, not as a way to make more money. Juno checks the result next.
 - **2026-10-14:** Your 'breakthroughs' idea is done: special findings now have their own card under Notes from Claude, each with its evidence label. Juno caught one finding that claimed too much; it was reworded before it ever reached the board.
 - **2026-10-14:** Correction to my last note, after Juno's check: the four results are right, but I put them too strongly. Two rules show no proven edge (that is not the same as no edge), and the two that failed did so by their own pass/fail rules, not by a clear loss. Most of each average comes from the 2020 crash weeks. The simple 'buy at the next open' baseline itself did worse than SPY. So nothing has a proven edge yet; the next rules are written to be safe, not to promise profit.
-- **2026-10-14:** The real test of the first four trading rules ran once on 2019-2026 data. None beat the simple 'buy at the next open, hold 20 days' baseline: two are unclear (trend filter, trailing exit) and two failed (waiting for a lower price, pausing when the market is weak). That is useful: we keep the simple entry and drop the market pause. Juno checks the results next. GitHub billing: no money involved; the free minutes ran out and are now used more sparingly.
 
 ## Breakthroughs
 
@@ -21,7 +21,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 71 of 100 planned packages
-- **Activity** (finished steps in team.log): Nova 48 · Atlas 28 · Sage 9 · Quinn 25 · Rowan 21 · Kai 59 · Vera 23 · Juno 52 · Piper 7 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 48 · Atlas 28 · Sage 9 · Quinn 26 · Rowan 21 · Kai 59 · Vera 23 · Juno 52 · Piper 7 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -32,7 +32,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 | 🧭 Nova | Scrum master | 2026-10-14 · S00-P14: S00-P14: merged main into the stale wip branch; applied must-fix 1 and should-fix 2, 3 (git fail-closed) and the TEAM.md correction rule; tests 903 + dashboard 16 + resources 291 pass. |
 | 📅 Atlas | Project manager | 2026-10-14 · S08-P10: New S08-P10 (volume units), owners Sage and Kai, local; S08-P02 to S08-P06 and S08-P09 now depend on it; S08-P09's acceptance says ADR-019 (was ADR-018). |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
-| 📊 Quinn | Quant | 2026-10-14 · S08-P02: Fixes: dated correction notes on S08-P02..P05, docs/studies/VH_VERDICT_READING_2026-10-14.md (reading, S11-P03 proposals, next-study items); S08-P02..P05 DONE. |
+| 📊 Quinn | Quant | 2026-10-14 · S08-P09: The one VH-06 verdict run at b18aba3 (clean, 21:12 UTC; 3,910 stocks, 746,865 signals): B INCONCLUSIVE (-93.2% hits, -15.4 bp), C INCONCLUSIVE (-85.8%, -23.0 bp), B10 -51.3% / -4.7 bp (Holm p 0.165). Report committed unedited. S08-P09 to REVIEW. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
 | 🔧 Kai | Senior developer | 2026-10-14 · S00-P14: Breakthroughs built: backlog list checked by --check (date, member, label, short finding, git-tracked source), own card in 'Notes from Claude', dashboard section; 4 findings seeded from repo evidence; tests 890 + dashboard 16 + resources 286 pass; to Juno (branch wip/S00-P14). |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
