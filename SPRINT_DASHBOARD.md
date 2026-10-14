@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-14:** Juno's third check of the 2019-onward test found 2 small bugs; both are fixed and a fourth check is running. The earnings-blackout study's 2007-2018 trial run worked; Juno is reviewing it now.
 - **2026-10-14:** The 2019-onward test of the first four trading rules is almost ready: Juno's 8 fixes are in and a last check is running. The earnings-blackout study (VH-06) is built; its 2007-2018 trial run is going. GitHub's automatic checks are still stopped by billing, so tests run on this Mac.
 - **2026-10-14:** Small team-tool fixes (S00-P13) passed Juno's review and are done. The leftover tidy-ups are planned as S00-P15.
-- **2026-10-14:** The survivorship study is done: using only today's listed stocks barely changes our results. The edge studies passed their dry run on 2007-2018 data. Juno is checking the setup before the one real run on 2019 onward, which cannot be redone.
 
 ## Waiting on you
 
