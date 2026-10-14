@@ -3841,7 +3841,7 @@
         {
           "id": "S11-P05",
           "title": "Earnings and event policy",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Sage (researcher)",
           "estimate": "1 session",
           "goal": "No surprise holding through earnings unless a rule says so (OR-2): event dates from SEC 8-K 2.02 times and free calendars.",
@@ -3888,6 +3888,10 @@
             },
             {
               "t": "Juno round 3: H1 (P2) pair a release only with a year-ago date from 45 days before it to 7 after; H2 claims (10.2% missed, 24.1% blocked; the second-release limit stated); H3 tests for a preliminary 8-30 days before a passed scheduled date, and EARLY in the pin test; VH-06 re-pinned",
+              "done": true
+            },
+            {
+              "t": "Juno round 4 (PASS WITH FIXES, wording only): I1 ADR-019's second-release sentence, I2 the full prereg hash and 'six changes', I3 the pairing window's lower edge noted",
               "done": true
             }
           ],
@@ -4007,6 +4011,27 @@
               "by": "sage",
               "needs_reply": false,
               "text": "Fixed that gap: a release now only cancels a date due shortly after it, never two weeks later. Juno measured this version at about 10% of blackout days missed. The study plan was updated before any result (new fingerprint f704087f…)."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Fourth check: passes. The shipped rule matches my own model on every one of 56,985 days and the stated numbers hold; only two sentences and a record needed fixing."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "For the record, the earnings study's current plan fingerprint (SHA-256) is f704087f3c36991b22c0a36123c640309245ea267f35273e10c394d99a46d618 (six changes, all before any result)."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "S11-P05 is done after four review rounds: earnings dates are known only from when we could know them, a late release keeps new buys blocked, unknown dates are blocked, and SEC times are corrected. The trading rules (S11-P03) now wait only on the edge studies, which wait on the volume fix (S08-P10)."
             }
           ],
           "where": "local"
@@ -7460,6 +7485,18 @@
         "by": "sage",
         "item": "S11-P05",
         "did": "H1: pairing window from SAME_QUARTER before a release to EARLY after; H2 claims (ADR-019, knobs.toml); H3 tests (preliminary 8/20/30 days before a passed scheduled date; EARLY pinned); VH-06 Changes, prereg f704087f…; tests 795."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S11-P05",
+        "did": "Round 4: PASS WITH FIXES (wording). H1 closed (0 of 56,985 days differ from my model; 10.2% missed, 24.1% blocked, 234 of 621); H3 closed (6 mutants caught without the pin test); I1-I3 (P3) wording and records."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S11-P05",
+        "did": "I1-I3: ADR-019's second-release sentence, 'six changes', the lower-edge note; full prereg hash in a note. S11-P05 DONE."
       }
     ],
     "last_weekly": "2026-W42"
