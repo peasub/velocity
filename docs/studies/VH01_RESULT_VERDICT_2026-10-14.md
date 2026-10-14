@@ -1,0 +1,18 @@
+# VH-01 trend permission: verdict period (2019-01-01 to 2026-12-31)
+
+Run 2026-10-14 20:33 UTC by `scripts/run_vh_studies.py`. Pre-registration: `docs/studies/VH01_PREREG.md` (SHA-256 741b3316156373f10a1e4723c5e0c2c515cc3fb1f88545f801d8383e381df4a9); shared design `VH_COMMON.md` (SHA-256 ad877f1b8f9f7328176303b27eeb9526affe8b602b6906e938c50b70db05cb06). Code: commit `0ac2c03`; stores: `broad.duckdb` and `bars.duckdb` (SPY) read at vintage 2026-10-14T01:00:00+00:00; VIX `VIX_History_20261014T152839Z.csv` (SHA-256 75d688f9e8233d34…); intervals: moving blocks of 4 weeks.
+3,911 stocks; 746,865 eligible weekly signals (425,379 in an uptrend) in 402 weeks.
+**Caveats:** survivorship (current listings only; S05-P08: adding delisted stocks raised the hold-20 control's mean by 0.05 pp per 20-session trade, sign not established (resampled interval about -0.01 to +0.09); a rule's excess over its control was not measured: docs/studies/S05-P08_SURVIVORSHIP_RESULT_2026-10-14.md); volume: IBKR's round-lot count read with the lot in force at each pull (velocity/data/volume.py), 1.04 to 2.69 times below the consolidated tape on a 48-stock sample of one month (2026-09-14 to 2026-10-12), not verified for other periods; there the $5M floor was roughly $10M of consolidated volume; price returns only (no dividends); split-adjusted prices: IBKR restates the whole bar history after every split, so earlier days are seen on the scale of the latest split (a look-ahead in price scale). The $5 price floor (where a study uses one) and the per-share commission (USD 0.005 a share, min USD 1, max 1%) are applied to these adjusted prices, not to the prices traded that day: before a later reverse split a stock can pass the floor while it traded below $5, and its commission is understated; before a later forward split the commission is overstated. Not corrected until a raw-price source with split history exists (ADR-001).
+
+| Comparison | Weeks | Mean weekly difference (net) | 95% interval | p | At 2× slippage |
+|---|---|---|---|---|---|
+| UP (close > SMA200), primary vs all | 402 | 0.13% | -0.14% to 0.39% | 0.344 | 0.13% (-0.14% to 0.39%) |
+| SMA50 > SMA200 vs all | 402 | 0.23% | -0.08% to 0.51% | 0.144 | 0.23% (-0.08% to 0.51%) |
+| 12-1 momentum > 0 vs all | 402 | 0.25% | -0.03% to 0.51% | 0.072 | 0.25% (-0.03% to 0.51%) |
+
+**Primary verdict: INCONCLUSIVE** (evidence: PROVEN on this universe from 2019-01-01, out of sample; INFERRED beyond it, under the caveats above)
+
+Secondary analyses, Holm-adjusted p: SMA50 > SMA200 0.145; 12-1 momentum > 0 0.145
+
+Control (buy at the next open, sell 20 sessions later): mean net 0.62% per trade; SPY over the same sessions 1.33% (gross, price only).
+SI2601 picks that were UP on their signal session: 6 of 34 eligible picks (18%); 29 picks were not eligible signals that week.
