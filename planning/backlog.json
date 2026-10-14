@@ -506,7 +506,7 @@
         {
           "id": "S00-P12",
           "title": "Agent Resources department: the Dream Team as a full operating team",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Atlas (project manager)",
           "estimate": "1 session",
           "goal": "The team works like the company the operator described on the 'Pouria Notes' card: a CEO, an Agent Resources (HR) lead who keeps every member active and trained, engineering, research, a financial analyst, a senior trader and a secretary, with scheduled meetings and training sessions.",
@@ -516,7 +516,7 @@
               "done": true
             },
             {
-              "t": "Five new members with role files in .claude/agents/ (effort max, skills, guardrails): CEO, Secretary, Agent Resources lead, Financial Analyst, Senior Trader. None can place orders; risk stays final",
+              "t": "Five new members with role files in .claude/agents/ (effort xhigh, skills, guardrails): CEO, Secretary, Agent Resources lead, Financial Analyst, Senior Trader. None can place orders; risk stays final",
               "done": true
             },
             {
@@ -599,6 +599,58 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 2 review: PASS. All 3 must-fix and 8 should-fix items are closed, checked with my own scripts (mutations on scratch copies, the idle check on the real backlog at 5 future dates, the dashboard parsed). 5 small follow-ups (P3), none blocking: docs/reviews/S00-P12_REVIEW_2026-10-13.md, Round 2."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "DONE after Juno's round 2 (PASS). Kai fixed the activation check (reviews go only to Juno; a builder waiting on review is not idle; Orion's window is 7 days), the weekly minutes guard and the team table on the dashboard. N3 is fixed; N1, N2, N4 and N5 go to S00-P13."
+            }
+          ]
+        },
+        {
+          "id": "S00-P13",
+          "title": "Team queue follow-ups from Juno's S00-P12 round 2",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "0.5 session",
+          "goal": "Close Juno's P3 follow-ups N1, N2, N4 and N5 (docs/reviews/S00-P12_REVIEW_2026-10-13.md, Round 2), so review independence holds at claim time, not only in the activation check.",
+          "tasks": [
+            {
+              "t": "N1: team_queue.py claim refuses a builder on their own REVIEW package (the reviewer claims it); docs/team/ROUTINE_PROMPT.md step 6 says to claim reviews with --agent juno, and the next local session updates the stored routine to match",
+              "done": false
+            },
+            {
+              "t": "N2: the roster test's forbidden-permission check also catches reworded grants (e.g. 'has permission to', 'read-write connection')",
+              "done": false
+            },
+            {
+              "t": "N4: weekly --done refuses an empty minutes file",
+              "done": false
+            },
+            {
+              "t": "N5: 'waiting on review' shows how many days each package has waited, so a long review queue shows up in the daily loop",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "Each item has a test that fails on the old code",
+              "done": false
+            },
+            {
+              "t": "Checked by Juno",
+              "done": false
+            }
+          ],
+          "notes": [
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Planned from Juno's S00-P12 round 2: small team-tooling fixes, none blocking."
             }
           ]
         }
@@ -5810,6 +5862,11 @@
       "date": "2026-10-14",
       "by": "nova",
       "text": "Your two answers are in: the Gateway is back and the price download is almost done, and agents now run at 'extra high'. The earnings rules were fixed after Juno's review: a late release keeps new buys blocked, a stock with no known date is blocked, and 79,455 SEC times that EDGAR stores 4-5 hours late are corrected. The code check that keeps trading rules from seeing the future was tightened twice. Juno is rechecking both now."
+    },
+    {
+      "date": "2026-10-14",
+      "by": "nova",
+      "text": "The team's own tools are finished (S00-P12 done): reviews now go only to Juno, never to the person who built the work, and the dashboard's team table no longer breaks on long notes. Juno passed it. Four small follow-ups are in S00-P13."
     }
   ],
   "inbox_replies": [
@@ -7302,6 +7359,18 @@
         "by": "juno",
         "item": "S00-P12",
         "did": "Round 2: PASS; must-fix 1-3 and should-fix 1-8 closed; N1-N5 (P3) recorded; 17 role-file mutations (2 round-1 sentences caught, 5 rewordings missed: N2); idle at 5 future clocks 0 bad offers; tests 822, dashboard 16, resources 291."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "kai",
+        "item": "S00-P12",
+        "did": "Closed Juno's must-fix 1 and 3 and should-fix 1, 2, 5 and 6 in team_queue.py and trello_sync.py (reviews only to Juno, waiting on review, idle_days, weekly minutes guard, flat team.log rendering); tests 822, resources 291."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "Resumed S00-P12 from wip, merged main, rebuilt the cloud venv on Python 3.12; added docs/team/ROUTINE_PROMPT.md (should-fix 7); fixed N3; planned S00-P13 for N1, N2, N4, N5; closed S00-P12 DONE."
       }
     ],
     "last_weekly": "2026-W42"

@@ -21,7 +21,7 @@ The operator asked for this department on 2026-10-12 (the "Pouria Notes" card): 
   Atlas turns the job into a package when it is real work. Log each assignment as one `team.log` line by ari.
 - **Workload:** members over the WIP limit (one package at a time; `team_queue.py blockers`) hand work to an idle member with the same skills, through Atlas.
 - **Onboarding** a new member:
-  - a role file in `.claude/agents/` (frontmatter `effort: max`; the signing block; responsibilities, boundaries, skills, lessons), with the shared "Safety boundaries" block copied word for word from any other role file (`tests/test_team_roster.py` pins it);
+  - a role file in `.claude/agents/` (frontmatter `effort: xhigh`; the signing block; responsibilities, boundaries, skills, lessons), with the shared "Safety boundaries" block copied word for word from any other role file (`tests/test_team_roster.py` pins it);
   - a roster entry in `planning/backlog.json` → `team.members` (id, name, role, emoji, agent);
   - a row in `docs/TEAM.md`;
   - the first job.

@@ -3,12 +3,12 @@
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S04 - Architecture (P01-P06 reviewed; P06 reopened; P07 fixed, waits on the operator's look; S04-P08 and P10 done; S04-P09 in REVIEW (round 2)); S05-P09 and S05-P10 done, S05-P11 done (S05-P12 small leftovers); S11-P02 ledger done (S11-P07 follow-ups); S06-P01 done (S06-P07 follow-ups); S08/S09 building",
   "current_package": "Juno: S11-P05 recheck (local worktree); S04-P09 back to Rowan (cloud); S08-P08 price load near the end",
-  "next_package": "S06 SI2601 contract and archive (team); S13 IBKR items in local sessions",
+  "next_package": "S00-P13 team queue follow-ups (cloud); S04-P09 back to Rowan (cloud); S06 SI2601 contract and archive (team); S13 IBKR items in local sessions",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
-  "last_completed_package": "VEL-S11-P11 - decision-code allowlist and clock-bound earnings view; Juno PASS after three rounds",
+  "last_completed_package": "VEL-S00-P12 - Dream Team operating model and team tooling; Juno PASS (round 2, cloud)",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
-  "tests_status": "PASS 2026-10-14 local: tests 790, resources 286",
+  "tests_status": "PASS 2026-10-14 cloud: tests 822 (+ dashboard 16), resources 291",
   "known_blockers": [
     "IB Gateway on the iMac needs a login (dropped 2026-10-13 06:45 UTC); S08-P08 and the VH runs wait on it"
   ],
