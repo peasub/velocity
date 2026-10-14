@@ -309,7 +309,8 @@ def test_only_risk_takes_the_risk_section_and_the_allow_list(cfg: Path, local: P
             s.risk_contract_for_risk(caller)
     contract = s.risk_contract_for_risk("velocity.risk")
     assert contract.section["max_position_usd"] == Decimal("150") and contract.allow_list == (FAKE_ACCOUNT,)
-    assert FAKE_ACCOUNT not in repr(s) and "150" not in repr(s)
+    # whole values only: the repr's hex hashes and commit id may contain the digits 150 by chance (seen 2026-10-14)
+    assert FAKE_ACCOUNT not in repr(s) and not re.search(r"(?<![0-9a-f])150(?![0-9a-f])", repr(s))
     assert s.get("portfolio", "max_positions") == 2
 
 

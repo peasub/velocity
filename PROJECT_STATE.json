@@ -2,20 +2,18 @@
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S04 - Architecture (P01-P06 reviewed; P06 reopened; P07 fixed, waits on the operator's look; S04-P08 and P10 done; S04-P09 in REVIEW (round 2)); S05-P09 and S05-P10 done, S05-P11 done (S05-P12 small leftovers); S11-P02 ledger done (S11-P07 follow-ups); S06-P01 done (S06-P07 follow-ups); S08/S09 building",
-  "current_package": "S08-P02 to P05: the VH verdict run after Juno's readiness check (local); S04-P09 back to Rowan (cloud)",
+  "current_package": "S08-P02 to P05 in REVIEW (VH-01..04 verdicts recorded); S08-P09 VH-06 in Juno's review; S00-P16 in REVIEW",
   "next_package": "Juno reviews (incl. S00-P13); S06 SI2601 contract and archive (team); S13 IBKR items in local sessions",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
-  "last_completed_package": "VEL-S00-P13 - team queue follow-ups (review claims, minutes, review waits); Juno PASS WITH FIXES, follow-ups S00-P15",
+  "last_completed_package": "VEL-S08-P02..P05 verdict run (2026-10-14): VH-01 INCONCLUSIVE, VH-02 INCONCLUSIVE, VH-03 FAIL, VH-04 FAIL",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
   "tests_status": "PASS 2026-10-14 local: tests 912, resources 291 (CI blocked by billing)",
-  "known_blockers": [
-    "GitHub Actions refuses every job since 2026-10-14 13:41 UTC (billing or spending limit); tests run locally and the board is synced with trello_sync.py --apply until the operator fixes it"
-  ],
+  "known_blockers": [],
   "decisions_due_soon": [
     "Security: delete the Trello comment on S05-P06 holding the API keys"
   ],
-  "next_action": "Local: Juno's round-4 check of the VH-01 to VH-04 runner (581e189), then the one verdict run from a clean main; Juno's S08-P09 review (VH-06 code and design run), merge wip/S08-P09, then its verdict run; then S11-P03.",
+  "next_action": "Local: Juno reviews the VH-01..04 verdict results and S08-P09 (VH-06); then VH-06's one verdict run from a clean main after merging wip/S08-P09; then S11-P03 (the Orchestrator's rules, now informed by VH-01..04: buy at the next open; no SPY-trend pause).",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by GitHub Actions on every push; secrets set 2026-10-10)",
   "updated_at": "2026-10-14"
