@@ -185,11 +185,12 @@ def test_owner_text_maps_to_team_members(plan: dict[str, Any]) -> None:
 # ---------------------------------------------------------------- S00-P12: Agent Resources' activation check, weekly review
 
 
-def test_idle_members_are_those_without_a_log_line_in_two_days_or_a_claim(plan: dict[str, Any]) -> None:
+def test_idle_members_have_no_claim_and_no_log_line_today_or_the_2_days_before(plan: dict[str, Any]) -> None:
+    """S00-P12 review, should fix 1: the window is today plus 2 full UTC days before, not about one day."""
     plan["team"]["log"] = [
         {"date": "2026-10-12", "by": "kai", "did": "built"},  # today
-        {"date": "2026-10-11", "by": "juno", "did": "reviewed"},  # yesterday: still active
-        {"date": "2026-10-10", "by": "sage", "did": "researched"},  # two days ago: idle
+        {"date": "2026-10-10", "by": "juno", "did": "reviewed"},  # 2 UTC days before: still active
+        {"date": "2026-10-09", "by": "sage", "did": "researched"},  # 3 days before: idle
     ]
     claims = [{"package": "S50-P02", "by": "local", "agent": "quinn", "at": "2026-10-12T05:30:00Z"}]
     idle = [m["id"] for m in tq.idle_members(plan, claims, AT)]
@@ -202,26 +203,177 @@ def test_the_activation_check_names_each_idle_members_ready_work(plan: dict[str,
     plan["team"]["log"] = []
     text = tq.idle_text(plan, [], AT)
     assert "Sage" in text and "S50-P02 (build, local)" in text  # Sage owns the ready local package
-    assert "Juno" in text and "S50-P03 (review, cloud)" in text
     assert "never active" in text and "give a package or a training task" in text
+    # The fixture's S50-P03 is Juno's own package: not even Juno is offered its review (the old test expected that)
+    assert "S50-P03 (review" not in text
+    assert "Juno · Reviewer (never active); waiting on review of S50-P03 (Juno built it: needs another reviewer)" \
+        in text
+
+
+def section(text: str, heading: str) -> list[str]:
+    """The bullets under the activation check's "## <heading> (" section."""
+    found, inside = [], False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            inside = line.startswith(f"## {heading} (")
+        elif inside and line.startswith("- "):
+            found.append(line[2:])
+    return found
+
+
+def member(plan: dict[str, Any], member_id: str) -> dict[str, Any]:
+    return next(m for m in plan["team"]["members"] if m["id"] == member_id)
+
+
+def label(plan: dict[str, Any], member_id: str) -> str:
+    m = member(plan, member_id)
+    return f"{m['emoji']} {m['name']} · {m['role']}"
+
+
+def test_a_builder_is_never_offered_the_review_of_their_own_package(plan: dict[str, Any]) -> None:
+    """S00-P12 review, must fix 1: an idle builder (not Juno) owns the REVIEW package. Juno gets the review; the
+    builder, with nothing else ready, is waiting on review, not idle. The old fixture made Juno the owner."""
+    plan["sprints"][0]["packages"][2]["owner"] = "Ellis (financial analyst)"  # S50-P03, in REVIEW
+    plan["team"]["log"] = []  # everyone idle, Juno included
+    text = tq.idle_text(plan, [], AT)
+    idle = section(text, "Idle")
+    assert [line for line in idle if "S50-P03" in line] == \
+        [f"{label(plan, 'juno')} (never active); ready work for them: S50-P03 (review, cloud)"]
+    assert not any(line.startswith(label(plan, "ellis")) for line in idle)
+    assert section(text, "Waiting on review") == \
+        [f"{label(plan, 'ellis')} (never active); waiting on review of S50-P03"]
+
+    plan["team"]["log"] = [{"date": "2026-10-12", "by": "juno", "did": "reviewed"}]  # Juno is busy
+    text = tq.idle_text(plan, [], AT)
+    assert "S50-P03 (review" not in text  # still nobody else's job
+    assert section(text, "Waiting on review") == \
+        [f"{label(plan, 'ellis')} (never active); waiting on review of S50-P03"]
+
+
+def test_a_review_under_way_still_counts_and_one_waiting_on_the_operator_does_not(plan: dict[str, Any]) -> None:
+    """Code-review follow-up: Juno's fresh claim keeps the builder waiting on review; a REVIEW package with a question
+    waiting on the operator is nobody's job yet, so its builder is idle and gets work from Ari."""
+    review = plan["sprints"][0]["packages"][2]  # S50-P03, in REVIEW
+    review["owner"] = "Ellis (financial analyst)"
+    plan["team"]["log"] = []
+    claim = [{"package": "S50-P03", "by": "cloud", "agent": "juno", "at": "2026-10-12T05:45:00Z"}]
+    text = tq.idle_text(plan, claim, AT)
+    assert section(text, "Waiting on review") == \
+        [f"{label(plan, 'ellis')} (never active); waiting on review of S50-P03"]
+    assert "S50-P03 (review" not in text  # Juno holds it, so it is not offered again
+
+    review["notes"] = [{"date": "2026-10-12", "from": "Claude", "needs_reply": True, "text": "OK to close?"}]
+    text = tq.idle_text(plan, [], AT)
+    assert section(text, "Waiting on review") == ["none"] and "S50-P03" not in text
+    assert f"{label(plan, 'ellis')} (never active); ready work for them: none (give a package or a training task)" \
+        in section(text, "Idle")
+
+
+def test_the_reviewer_is_on_the_roster() -> None:
+    reviewer = next(m for m in ts.load_backlog()["team"]["members"] if m["id"] == tq.REVIEWER)
+    assert (reviewer["name"], reviewer["agent"]) == ("Juno", "velocity-reviewer")
+
+
+def test_a_builder_with_ready_work_of_their_own_is_idle_and_offered_only_that(plan: dict[str, Any]) -> None:
+    pkgs = plan["sprints"][0]["packages"]
+    pkgs[1]["owner"] = "Ellis (financial analyst)"  # S50-P02, ready to build (local)
+    pkgs[2]["owner"] = "Ellis (financial analyst) + Operator"  # S50-P03, in REVIEW
+    plan["team"]["log"] = []
+    text = tq.idle_text(plan, [], AT)
+    assert f"{label(plan, 'ellis')} (never active); ready work for them: S50-P02 (build, local)" \
+        in section(text, "Idle")
+    assert section(text, "Waiting on review") == ["none"]
+
+
+def test_a_roster_idle_days_sets_a_members_own_window(plan: dict[str, Any]) -> None:
+    """S00-P12 review, should fix 1: Orion's rhythm is weekly, so his window is 7 UTC days before today."""
+    member(plan, "orion")["idle_days"] = 7
+    plan["team"]["log"] = [{"date": "2026-10-05", "by": "orion", "did": "weekly review"},  # 7 days before
+                           {"date": "2026-10-09", "by": "iris", "did": "minutes"}]  # 3 days before
+    idle = [m["id"] for m in tq.idle_members(plan, [], AT)]
+    assert "orion" not in idle and "iris" in idle
+    assert "orion" in [m["id"] for m in tq.idle_members(plan, [], AT + dt.timedelta(days=1))]
+    text = tq.idle_text(plan, [], AT)
+    assert "no fresh claim and no team.log line today or on the 2 UTC days before (own windows, in days: Orion 7)" \
+        in text
+    assert "two days" not in text and "in 2 days" not in text
 
 
 def test_nobody_idle_says_so(plan: dict[str, Any]) -> None:
     plan["team"]["log"] = [{"date": "2026-10-12", "by": m["id"], "did": "x"} for m in plan["team"]["members"]]
-    assert tq.idle_members(plan, [], AT) == [] and "- none" in tq.idle_text(plan, [], AT)
+    assert tq.idle_members(plan, [], AT) == [] and section(tq.idle_text(plan, [], AT), "Idle") == [
+        "none: every member has a fresh claim or a team.log line within their window"]
 
 
-def test_weekly_review_is_due_once_an_iso_week(plan: dict[str, Any], tmp_path: Path) -> None:
+def test_idle_through_main_prints_the_check_and_exits_0(plan: dict[str, Any], tmp_path: Path,
+                                                        capsys: pytest.CaptureFixture[str],
+                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    """S00-P12 review, should fix 6: the command itself, as Ari runs it."""
+    monkeypatch.setattr(tq, "now", lambda: AT)
+    monkeypatch.setattr(tq, "load_wip_times", lambda: None)  # no git fetch from a test
+    plan["sprints"][0]["packages"][2]["owner"] = "Rowan (architect)"  # S50-P03, in REVIEW
+    plan["team"]["log"] = [{"date": "2026-10-12", "by": m["id"], "did": "x"} for m in plan["team"]["members"]
+                           if m["id"] not in ("sage", "rowan")]
+    backlog = tmp_path / "backlog.json"
+    backlog.write_text(json.dumps(plan), encoding="utf-8")
+    assert tq.main(["--backlog", str(backlog), "--claims", str(tmp_path / "claims"), "idle"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("# Activation check (Agent Resources leads)\n")
+    assert f"## Idle (1)\n- {label(plan, 'sage')} (never active); ready work for them: S50-P02 (build, local)\n" in out
+    assert f"## Waiting on review (1; not idle: Juno reviews their work, never her own)\n- {label(plan, 'rowan')} " \
+           "(never active); waiting on review of S50-P03\n" in out
+
+
+def test_weekly_review_is_due_once_an_iso_week(plan: dict[str, Any]) -> None:
     assert tq.iso_week(AT) == "2026-W42"  # Monday 2026-10-12
     plan["team"]["last_weekly"] = "2026-W41"
     assert tq.weekly_due(plan, AT)
     plan["team"]["last_weekly"] = "2026-W42"
     assert not tq.weekly_due(plan, AT) and not tq.weekly_due(plan, AT + dt.timedelta(days=6))  # Sunday
     assert tq.weekly_due(plan, AT + dt.timedelta(days=7))
-    path = tmp_path / "backlog.json"
-    path.write_text(json.dumps(plan), encoding="utf-8")
-    assert tq.main(["--backlog", str(path), "--claims", str(tmp_path / "claims"), "weekly", "--done"]) == 0
-    assert json.loads(path.read_text())["team"]["last_weekly"] == tq.iso_week()
+
+
+def test_weekly_through_main_exits_0_when_due_and_1_when_done(plan: dict[str, Any], tmp_path: Path,
+                                                              capsys: pytest.CaptureFixture[str],
+                                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    """S00-P12 review, should fix 6: `weekly` without --done, through main()."""
+    monkeypatch.setattr(tq, "now", lambda: AT)
+    backlog = tmp_path / "backlog.json"
+    common = ["--backlog", str(backlog), "--claims", str(tmp_path / "claims")]
+    for last, code, said in (("2026-W41", 0, "due\n"), ("2026-W42", 1, "done this week\n")):
+        plan["team"]["last_weekly"] = last
+        backlog.write_text(json.dumps(plan), encoding="utf-8")
+        assert tq.main([*common, "weekly"]) == code
+        assert capsys.readouterr().out == said
+    assert json.loads(backlog.read_text(encoding="utf-8"))["team"]["last_weekly"] == "2026-W42"  # only read
+
+
+def test_weekly_done_refuses_until_this_weeks_minutes_exist(plan: dict[str, Any], tmp_path: Path,
+                                                            capsys: pytest.CaptureFixture[str],
+                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    """S00-P12 review, should fix 5: no review is recorded without Iris's docs/team/WEEKLY_<YYYY-Www>.md."""
+    assert tq.weekly_minutes("2026-W42") == ROOT / "docs" / "team" / "WEEKLY_2026-W42.md"
+    monkeypatch.setattr(tq, "now", lambda: AT)
+    plan["team"]["last_weekly"] = "2026-W41"
+    backlog = tmp_path / "backlog.json"
+    backlog.write_text(json.dumps(plan), encoding="utf-8")
+    minutes = tmp_path / "team"
+    common = ["--backlog", str(backlog), "--claims", str(tmp_path / "claims"), "--minutes-dir", str(minutes)]
+
+    def recorded() -> str:
+        return json.loads(backlog.read_text(encoding="utf-8"))["team"]["last_weekly"]
+
+    assert tq.main([*common, "weekly", "--done"]) == 1
+    err = capsys.readouterr().err
+    assert "weekly --done refused" in err and str(minutes / "WEEKLY_2026-W42.md") in err
+    assert recorded() == "2026-W41"
+    minutes.mkdir()
+    (minutes / "WEEKLY_2026-W41.md").write_text("# last week", encoding="utf-8")  # last week's do not count
+    assert tq.main([*common, "weekly", "--done"]) == 1 and recorded() == "2026-W41"
+    (minutes / "WEEKLY_2026-W42.md").write_text("# Weekly review 2026-W42", encoding="utf-8")
+    assert tq.main([*common, "weekly", "--done"]) == 0
+    assert recorded() == "2026-W42"
+    assert tq.main([*common, "weekly"]) == 1
 
 
 def test_a_bad_last_weekly_fails_the_plan_check(plan: dict[str, Any]) -> None:

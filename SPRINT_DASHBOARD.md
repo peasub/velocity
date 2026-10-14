@@ -5,14 +5,14 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-14:** The team's own tools are finished (S00-P12 done): reviews now go only to Juno, never to the person who built the work, and the dashboard's team table no longer breaks on long notes. Juno passed it. Four small follow-ups are in S00-P13.
 - **2026-10-14:** The 20-year price download is complete (5,476 US stocks). On the way we found that IBKR's stored trading volumes are not real share counts (63 to 229 times too small), so a new package fixes that before any study runs. The earnings rules got one more fix after Juno's third check, and Juno is doing a short final check now.
 - **2026-10-14:** Your two answers are in: the Gateway is back and the price download is almost done, and agents now run at 'extra high'. The earnings rules were fixed after Juno's review: a late release keeps new buys blocked, a stock with no known date is blocked, and 79,455 SEC times that EDGAR stores 4-5 hours late are corrected. The code check that keeps trading rules from seeing the future was tightened twice. Juno is rechecking both now.
-- **2026-10-13:** Trading rules can now use only approved code, and see earnings dates only as of the engine's clock (S11-P11; Juno is checking it). Juno's second look at the order-safety design found one more problem: a stop that should have fired could be moved 8% lower instead of selling; Rowan fixes that before the broker work. The usage limit cut off two of Juno's reviews at 15:00 UTC; both restarted at 19:30. The price download still waits for the Gateway login on the iMac.
 
 ## Project manager's report
 
-- **Done:** 4 of 21 sprints · 61 of 95 planned packages
-- **Activity** (finished steps in team.log): Nova 40 · Atlas 28 · Sage 8 · Quinn 11 · Rowan 21 · Kai 41 · Vera 23 · Juno 33 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Done:** 4 of 21 sprints · 62 of 96 planned packages
+- **Activity** (finished steps in team.log): Nova 41 · Atlas 28 · Sage 8 · Quinn 11 · Rowan 21 · Kai 42 · Vera 23 · Juno 34 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -20,14 +20,14 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-14 · S00-P11: Blocker meeting: S00-P01 and S00-P05 still need a Claude session on the iMac (not on the critical path). Stale claims: S00-P12 (answered by the operator), S04-P06 (cloud; resumes from wip/S04-P06) and S08-P09 (waits on S11-P05 and the prices) released; S08-P08's load is running, so Kai's claim stays. Over the WIP limit: Quinn (S08 studies waiting on data), Rowan and Kai (packages waiting on review): the queue is Juno's, so reviews keep first place. |
+| 🧭 Nova | Scrum master | 2026-10-14 · S00-P12: Resumed S00-P12 from wip, merged main, rebuilt the cloud venv on Python 3.12; added docs/team/ROUTINE_PROMPT.md (should-fix 7); fixed N3; planned S00-P13 for N1, N2, N4, N5; closed S00-P12 DONE. |
 | 📅 Atlas | Project manager | 2026-10-14 · S08-P10: New S08-P10 (volume units), owners Sage and Kai, local; S08-P02 to S08-P06 and S08-P09 now depend on it; S08-P09's acceptance says ADR-019 (was ADR-018). |
 | 🔎 Sage | Researcher | 2026-10-14 · S11-P05: H1: pairing window from SAME_QUARTER before a release to EARLY after; H2 claims (ADR-019, knobs.toml); H3 tests (preliminary 8/20/30 days before a passed scheduled date; EARLY pinned); VH-06 Changes, prereg f704087f…; tests 795. |
 | 📊 Quinn | Quant | 2026-10-14 · S11-P05: I1-I3: ADR-019's second-release sentence, 'six changes', the lower-edge note; full prereg hash in a note. S11-P05 DONE. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
-| 🔧 Kai | Senior developer | 2026-10-14 · S08-P08: Load done 00:35 UTC: 5,476 stocks, 15,302,236 bars 2006-10-17..2026-10-13, 321 SUSPECT, 19 listed without bars; scripts/broad_coverage.py and BROAD_COVERAGE_2026-10-14.md (survivorship, split basis, vintage). Found stored volume is not shares (1/62-1/74 of Nasdaq's share volume on 6 checks): new S08-P10, blocking the VH verdict runs. |
+| 🔧 Kai | Senior developer | 2026-10-14 · S00-P12: Closed Juno's must-fix 1 and 3 and should-fix 1, 2, 5 and 6 in team_queue.py and trello_sync.py (reviews only to Juno, waiting on review, idle_days, weekly minutes guard, flat team.log rendering); tests 822, resources 291. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
-| ✅ Juno | Reviewer | 2026-10-14 · S11-P05: Round 4: PASS WITH FIXES (wording). H1 closed (0 of 56,985 days differ from my model; 10.2% missed, 24.1% blocked, 234 of 621); H3 closed (6 mutants caught without the pin test); I1-I3 (P3) wording and records. |
+| ✅ Juno | Reviewer | 2026-10-14 · S00-P12: Round 2: PASS; must-fix 1-3 and should-fix 1-8 closed; N1-N5 (P3) recorded; 17 role-file mutations (2 round-1 sentences caught, 5 rewordings missed: N2); idle at 5 future clocks 0 bad offers; tests 822, dashboard 16, resources 291. |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |
@@ -37,7 +37,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 9/12 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 10/13 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -52,7 +52,8 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | S00-P09 Connect the IBKR account (read-only API) | DONE | Operator + AI dev |
 | S00-P10 Dream Team skills and plugins, per member | DONE | Sage (researcher) |
 | S00-P11 Project manager's report, sprint meetings and board checks | DONE | Atlas (project manager) |
-| S00-P12 Agent Resources department: the Dream Team as a full operating team | REVIEW | Atlas (project manager) |
+| S00-P12 Agent Resources department: the Dream Team as a full operating team | DONE | Atlas (project manager) |
+| S00-P13 Team queue follow-ups from Juno's S00-P12 round 2 | NOT STARTED | Kai (senior developer) |
 
 ## Open decisions (soonest first)
 
@@ -63,7 +64,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 9/12 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 10/13 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |

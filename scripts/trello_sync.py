@@ -53,7 +53,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from planning_rules import member_ids, open_question, pm_report, pm_report_lines, sprint_status  # noqa: E402  (shared with the operator dashboard)
+from planning_rules import member_ids, one_line, open_question, pm_report, pm_report_lines, sprint_status  # noqa: E402  (shared with the operator dashboard)
 
 ROOT = Path(__file__).resolve().parent.parent
 BACKLOG_PATH = ROOT / "planning" / "backlog.json"
@@ -159,6 +159,8 @@ def check_team(backlog: dict[str, Any], known: set[str], errors: list[str]) -> s
         if member["id"] in members:
             errors.append(f"team: duplicate member {member['id']!r}")
         members.add(member["id"])
+        if "idle_days" in member and not (type(member["idle_days"]) is int and member["idle_days"] >= 1):
+            errors.append(f"team: {member['id']}'s idle_days must be a whole number of days, 1 or more")
     if team.get("last_daily") and not DATE.match(str(team["last_daily"])):
         errors.append("team.last_daily must be YYYY-MM-DD")
     if team.get("last_weekly") and not re.match(r"^\d{4}-W\d{2}$", str(team["last_weekly"])):
@@ -391,7 +393,7 @@ def as_stored(text: str) -> str:
 
 
 def comment_key(text: str) -> str:
-    return " ".join(as_stored(text).split()).casefold()
+    return one_line(as_stored(text)).casefold()
 
 
 def team_members(backlog: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -439,20 +441,22 @@ def load_claims(folder: Path = CLAIMS_DIR) -> list[dict[str, Any]]:
     return claims
 
 
+def log_text(entry: dict[str, Any]) -> str:
+    """One team.log line as shown on the board and the dashboard: "<item>: <did>", always on one line."""
+    return one_line((f"{entry['item']}: " if entry.get("item") else "") + entry["did"])
+
+
 def team_card(backlog: dict[str, Any], team: dict[str, dict[str, Any]], claims: list[dict[str, Any]]) -> Card:
     info = backlog["team"]
     log = info.get("log", [])
     latest = {entry["by"]: entry for entry in log}  # log order is the order added: the last one wins
-
-    def did(entry: dict[str, Any]) -> str:
-        return (f"{entry['item']}: " if entry.get("item") else "") + entry["did"]
 
     departments: dict[str, list[str]] = {}
     for m in info["members"]:
         entry = latest.get(m["id"])
         departments.setdefault(m.get("department", "Team"), []).append(
             f"- {m['emoji']} **{m['name']}**, {m['role']}: "
-            + (f"{entry['date']} · {did(entry)}" if entry else "no activity yet"))
+            + (f"{entry['date']} · {log_text(entry)}" if entry else "no activity yet"))
     members = []
     for name in sorted(departments, key=lambda d: DEPARTMENTS.index(d) if d in DEPARTMENTS else len(DEPARTMENTS)):
         members += ["", f"*{name}*", *departments[name]]
@@ -474,7 +478,7 @@ def team_card(backlog: dict[str, Any], team: dict[str, dict[str, Any]], claims: 
     return Card(
         key=TEAM_KEY, name=f"{info['name']}: who is doing what", list_name=NOTES,
         desc=with_footer(body, TEAM_KEY), labels=[], due="", due_complete=False,
-        comments=[f"{speaker(team, e['by'])} ({e['date']}): {did(e)}" for e in log[-TEAM_LOG_SHOWN:]],
+        comments=[f"{speaker(team, e['by'])} ({e['date']}): {log_text(e)}" for e in log[-TEAM_LOG_SHOWN:]],
     )
 
 
@@ -1096,8 +1100,7 @@ def render_dashboard(backlog: dict[str, Any]) -> str:
         out += [f"## {team['name']}", "", "| Member | Role | Latest activity |", "|---|---|---|"]
         for m in team["members"]:
             entry = latest.get(m["id"])
-            activity = (f"{entry['date']} · " + (f"{entry['item']}: " if entry.get("item") else "") + entry["did"]
-                        if entry else "no activity yet")
+            activity = f"{entry['date']} · {log_text(entry)}" if entry else "no activity yet"
             out.append(f"| {m['emoji']} {m['name']} | {m['role']} | {activity.replace('|', '/')} |")
         out.append("")
     for sprint in current:

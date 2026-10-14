@@ -687,6 +687,69 @@ def test_team_card_shows_members_activity_and_claims(backlog: dict[str, Any]) ->
     assert "| 🧪 Vera | Tester | 2026-10-12 · S05-P05: All checks pass. |" in ts.render_dashboard(changed)
 
 
+def members_section(desc: str) -> list[str]:
+    """The Dream Team card's "Members and their latest activity" lines: department headings and member bullets."""
+    part = desc.split("**Members and their latest activity**", 1)[1].split("\n\n**Daily loop**", 1)[0]
+    return [line for line in part.splitlines()[1:] if line]
+
+
+def test_team_card_shows_the_7_departments_with_every_member_once(backlog: dict[str, Any]) -> None:
+    """S00-P12 review, should fix 6: the 7 departments in AGENTS.md's order, all 15 members, each once, in their own."""
+    members = backlog["team"]["members"]
+    card = next(c for c in ts.desired_board(backlog, []).cards if c.key == ts.TEAM_KEY)
+    lines = members_section(card.desc)
+    headings = [line.strip("*") for line in lines if re.fullmatch(r"\*[^*]+\*", line)]
+    assert headings == list(ts.DEPARTMENTS) == ["Leadership", "Agent Resources", "Program office", "Engineering",
+                                                "Research", "Trading desk", "Quality"]
+    bullets = [line for line in lines if line.startswith("- ")]
+    assert len(members) == len(bullets) == 15 and len(lines) == 7 + 15  # nothing else: no stray bullet lines
+    placed, department = {}, ""
+    for line in lines:
+        if line in (f"*{d}*" for d in ts.DEPARTMENTS):
+            department = line.strip("*")
+            continue
+        found = [m for m in members if line.startswith(f"- {m['emoji']} **{m['name']}**, {m['role']}: ")]
+        assert len(found) == 1 and found[0]["name"] not in placed, line
+        placed[found[0]["name"]] = department
+    assert placed == {m["name"]: m["department"] for m in members}
+
+
+def test_a_multi_line_did_stays_one_bullet_one_comment_and_one_table_row(backlog: dict[str, Any]) -> None:
+    """S00-P12 review, must fix 3: Iris's minutes over 5 lines ended the dashboard's team table at Iris and put her
+    action items on the Dream Team card as fake bullets."""
+    changed = copy.deepcopy(backlog)
+    changed["team"]["log"].append({"date": "2026-10-14", "by": "iris", "item": "S00-P12",
+                                   "did": "Minutes.\n- Juno: review S06-P08\n\n- Kai:\tfix L1 |  today\r\n"})
+    flat = "S00-P12: Minutes. - Juno: review S06-P08 - Kai: fix L1 | today"
+    card = next(c for c in ts.desired_board(changed, []).cards if c.key == ts.TEAM_KEY)
+    assert "📝 **Iris**, Secretary: 2026-10-14 · " + flat in card.desc
+    assert not [line for line in card.desc.splitlines() if line.startswith(("- Juno", "- Kai"))]
+    assert len(members_section(card.desc)) == 7 + 15
+    assert card.comments[-1] == "📝 Iris · Secretary (2026-10-14): " + flat
+    assert not [c for c in card.comments if "\n" in c or "\t" in c]
+
+    dashboard = ts.render_dashboard(changed).splitlines()
+    start = dashboard.index(f"## {changed['team']['name']}") + 2
+    table = dashboard[start:dashboard.index("", start)]
+    members = changed["team"]["members"]
+    assert len(table) == 2 + len(members) and all(line.startswith("| ") and line.endswith(" |") for line in table[2:])
+    assert [line.split(" | ")[0] for line in table[2:]] == [f"| {m['emoji']} {m['name']}" for m in members]
+    assert "| 📝 Iris | Secretary | 2026-10-14 · " + flat.replace("|", "/") + " |" in table
+    assert ts.one_line(" a\n\n b\tc ") == "a b c"
+
+
+def test_a_members_idle_days_must_be_a_positive_whole_number(backlog: dict[str, Any]) -> None:
+    """S00-P12 review, should fix 1: a roster entry may set its own idle window (Orion: 7 days)."""
+    message = "team: nova's idle_days must be a whole number of days, 1 or more"
+    for bad in (0, -1, "7", 2.5, True, None):
+        changed = copy.deepcopy(backlog)
+        changed["team"]["members"][0]["idle_days"] = bad
+        assert message in ts.validate(changed), bad
+    changed["team"]["members"][0]["idle_days"] = 3
+    assert message not in ts.validate(changed)
+    assert next(m for m in backlog["team"]["members"] if m["id"] == "orion")["idle_days"] == 7
+
+
 def test_team_entries_are_validated(backlog: dict[str, Any]) -> None:
     bad = copy.deepcopy(backlog)
     bad["team"]["members"].append(dict(bad["team"]["members"][0]))

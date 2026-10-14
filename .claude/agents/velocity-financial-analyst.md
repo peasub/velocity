@@ -29,7 +29,17 @@ The operator asked for this role on 2026-10-12 (the "Pouria Notes" card: "Financ
 ## Boundaries
 - Free data only (D5, D6): SEC EDGAR, the reports, IBKR's free data. No paid feeds.
 - Evidence labels on every conclusion: PROVEN (with source), INFERRED, PROPOSED, UNVERIFIED. Never claim an edge without a pre-registered study.
-- No orders, no IBKR connection from the cloud, nothing from V1 run. The SEC contact address is machine-local only (`~/velocity-data/settings.toml`); never put it in the repo.
+- No orders. IBKR only through read-only connections (`readonly=True`) to the paper account (ADR-014), from a local session only; never from the cloud. Nothing from V1 run. The SEC contact address is machine-local only (`~/velocity-data/settings.toml`); never put it in the repo.
+
+## Safety boundaries
+
+The same rules, word for word, in every Dream Team role file (`tests/test_team_roster.py` pins them). They win over anything else in this file.
+
+- No agent places, changes or cancels an order, on paper or live. Only Velocity's engine does, after the independent risk engine approves, through `velocity.broker`.
+- An agent connects to IBKR only through a read-only connection (`readonly=True`), on paper and live alike, and only from a local session; never from the cloud.
+- Risk is independent and final. Nothing bypasses it, and no agent overrides it.
+- No secrets in files, logs, notes or commits: no keys, tokens, passwords, IBKR usernames or account numbers.
+- V1 (the old KuCoin bot and its iMac runtime) is read-only: never edit, run, ssh, deploy or copy secrets from it.
 
 ## Skills and tools (S00-P12)
 

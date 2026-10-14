@@ -14,7 +14,8 @@ cycles never build the same package:
     python scripts/team_queue.py blockers                   the daily blocker meeting's agenda (S00-P11)
     python scripts/team_queue.py idle                       Agent Resources' activation check: idle members (S00-P12)
     python scripts/team_queue.py weekly                     exit 0 when this week's review is due (S00-P12)
-    python scripts/team_queue.py weekly --done              record this ISO week's review
+    python scripts/team_queue.py weekly --done              record this ISO week's review (refuses until
+                                                            docs/team/WEEKLY_<YYYY-Www>.md exists)
 
 A claim is ``planning/claims/<package>.json``. It goes stale after
 ``CLAIM_HOURS``, so a cycle that died (usage limit, crash) never blocks the
@@ -45,8 +46,11 @@ CLAIM_HOURS = 50 / 60  # a claim goes stale 50 minutes after its last sign of li
 #                        the next hourly cycle can resume a cycle that hit the usage limit (2026-10-12 lesson)
 READY = ("IN PROGRESS", "NOT STARTED", "REVIEW")
 LOW_WATER = 3  # fewer ready cloud packages than this: the project manager plans the next sprint
-IDLE_DAYS = 2  # no team.log line for this many days and no claim: idle, so Agent Resources gives them work (S00-P12)
+IDLE_DAYS = 2  # idle: no fresh claim and no team.log line today or on this many UTC days before; a roster entry's
+#               "idle_days" sets its own window (Orion's rhythm is weekly: 7). S00-P12 review, should fix 1
 BOARD_REPORT_PATH = ts.ROOT / "planning" / "BOARD_REPORT.md"
+REVIEWER = "juno"  # REVIEW packages are offered to Juno only, never to their builder (S00-P12 review, must fix 1)
+MINUTES_DIR = ts.ROOT / "docs" / "team"  # Iris's weekly minutes, WEEKLY_<YYYY-Www>.md (S00-P12 review, should fix 5)
 DIFFER_HEADING = "## Cards where the board and the backlog differ"
 
 
@@ -153,6 +157,11 @@ def weekly_due(backlog: dict[str, Any], at: dt.datetime | None = None) -> bool:
     return backlog.get("team", {}).get("last_weekly", "") != iso_week(at)
 
 
+def weekly_minutes(week: str, folder: Path = MINUTES_DIR) -> Path:
+    """Where Iris writes the week's minutes; ``weekly --done`` refuses until the file exists."""
+    return Path(folder) / f"WEEKLY_{week}.md"
+
+
 def last_active(backlog: dict[str, Any]) -> dict[str, str]:
     """Member id -> the date of their latest team.log line."""
     last: dict[str, str] = {}
@@ -163,40 +172,72 @@ def last_active(backlog: dict[str, Any]) -> dict[str, str]:
     return last
 
 
+def idle_window(member: dict[str, Any], days: int = IDLE_DAYS) -> int:
+    """How many UTC days before today still count as active for this member: the roster's ``idle_days``, else
+    ``days``."""
+    return int(member.get("idle_days", days))
+
+
 def idle_members(backlog: dict[str, Any], claims: list[dict[str, Any]], at: dt.datetime | None = None,
                  days: int = IDLE_DAYS) -> list[dict[str, Any]]:
-    """Members, in roster order, with no team.log line in the last ``days`` days (today counts) and no fresh claim.
-    A member who has never worked is idle too."""
+    """Members, in roster order, with no fresh claim and no team.log line today or on the ``days`` UTC days before
+    (a roster entry's ``idle_days`` replaces ``days`` for that member). A member who has never worked is idle too."""
     at = at or now()
-    since = (at.date() - dt.timedelta(days=days - 1)).isoformat()
     last = last_active(backlog)
     holding = {c.get("agent") for c in claims if fresh(c, at)}
     return [m for m in backlog.get("team", {}).get("members", [])
-            if m["id"] not in holding and last.get(m["id"], "") < since]
+            if m["id"] not in holding
+            and last.get(m["id"], "") < (at.date() - dt.timedelta(days=idle_window(m, days))).isoformat()]
 
 
 def idle_text(backlog: dict[str, Any], claims: list[dict[str, Any]], at: dt.datetime | None = None) -> str:
     """Agent Resources' activation check (S00-P12; operator, 2026-10-12: "make sure all the agents are acitviated"):
-    every idle member, with the ready packages they own, so each gets one job today."""
+    every idle member, with the ready work for them, so each gets one job today.
+
+    Ready packages to build are offered to their owners; ready REVIEW packages to Juno only, and never to their
+    builder, Juno included (S00-P12 review, must fix 1). An idle member with nothing offered whose own package is
+    ready for review (or under review now) is listed as waiting on review, not idle; a REVIEW package that waits on
+    the operator or on unfinished dependencies does not count."""
     at = at or now()
     members = backlog.get("team", {}).get("members", [])
+    team = ts.team_members(backlog)
     last = last_active(backlog)
-    owned: dict[str, list[str]] = {}
+    taken = {c["package"] for c in claims if fresh(c, at)}
+    offered: dict[str, list[str]] = {}
+    reviewing: dict[str, list[str]] = {}
     for where in ("cloud", "local"):
-        for p in ready(backlog, claims, where, at):
-            for member in ts.member_ids(p.get("owner", ""), members):
-                owned.setdefault(member, []).append(f"{p['id']} ({job(p)}, {where})")
-    idle = idle_members(backlog, claims, at)
+        for p in ready(backlog, [], where, at):  # claims left out, so a review under way still counts as waiting
+            owners = ts.member_ids(p.get("owner", ""), members)
+            if p["status"] != "REVIEW":
+                takers = owners
+            else:
+                takers = [] if REVIEWER in owners else [REVIEWER]  # never the builder's own review
+                note = "" if takers else " (Juno built it: needs another reviewer)"
+                for member in owners:
+                    reviewing.setdefault(member, []).append(p["id"] + note)
+            if p["id"] not in taken:
+                for member in takers:
+                    offered.setdefault(member, []).append(f"{p['id']} ({job(p)}, {where})")
+    idle, waiting = [], []
+    for m in idle_members(backlog, claims, at):
+        (waiting if not offered.get(m["id"]) and reviewing.get(m["id"]) else idle).append(m)
+    own = ", ".join(f"{m['name']} {m['idle_days']}" for m in members if "idle_days" in m)
     lines = ["# Activation check (Agent Resources leads)", "",
-             f"Idle: no team.log line in {IDLE_DAYS} days and no claim. Each idle member gets one job today: a ready "
-             "package they own, a review, or a training task tied to coming work. Log each assignment as one "
-             "team.log line by ari.", "", f"## Idle ({len(idle)})"]
+             f"Idle: no fresh claim and no team.log line today or on the {IDLE_DAYS} UTC days before"
+             + (f" (own windows, in days: {own})" if own else "") + ". Each idle member gets one job today: a ready "
+             "package they own, a review (Juno only, never of their own work), or a training task tied to coming "
+             "work. Log each assignment as one team.log line by ari.", "", f"## Idle ({len(idle)})"]
+
+    def who(m: dict[str, Any]) -> str:
+        return ts.speaker(team, m["id"]) + (f" (last active {last[m['id']]})" if m["id"] in last else " (never active)")
+
     for m in idle:
-        seen = f"last active {last[m['id']]}" if m["id"] in last else "never active"
-        work = ", ".join(owned.get(m["id"], [])) or "none (give a package or a training task)"
-        lines.append(f"- {m['emoji']} {m['name']} · {m['role']} ({seen}); ready work they own: {work}")
+        work = ", ".join(offered.get(m["id"], [])) or "none (give a package or a training task)"
+        lines.append(f"- {who(m)}; ready work for them: {work}")
     if not idle:
-        lines.append("- none: everyone worked in the last two days")
+        lines.append("- none: every member has a fresh claim or a team.log line within their window")
+    lines += ["", f"## Waiting on review ({len(waiting)}; not idle: Juno reviews their work, never her own)"]
+    lines += [f"- {who(m)}; waiting on review of {', '.join(reviewing[m['id']])}" for m in waiting] or ["- none"]
     return "\n".join(lines) + "\n"
 
 
@@ -365,6 +406,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--backlog", type=Path, default=ts.BACKLOG_PATH)
     parser.add_argument("--claims", type=Path, default=ts.CLAIMS_DIR)
     parser.add_argument("--board-report", type=Path, default=BOARD_REPORT_PATH)
+    parser.add_argument("--minutes-dir", type=Path, default=MINUTES_DIR, help="where the weekly minutes are")
     args = parser.parse_args(argv)
 
     backlog = ts.load_backlog(args.backlog)
@@ -376,7 +418,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "weekly":
         if args.done:
-            backlog.setdefault("team", {})["last_weekly"] = iso_week()
+            week = iso_week()
+            minutes = weekly_minutes(week, args.minutes_dir)
+            if not minutes.exists():
+                print(f"weekly --done refused: this week's minutes are missing ({minutes}). Iris writes them "
+                      "first (docs/TEAM.md, weekly review step 4).", file=sys.stderr)
+                return 1
+            backlog.setdefault("team", {})["last_weekly"] = week
             save_backlog(backlog, args.backlog)
             print(f"weekly review recorded for {backlog['team']['last_weekly']}")
             return 0

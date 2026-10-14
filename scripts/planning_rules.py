@@ -10,6 +10,12 @@ from dataclasses import dataclass
 from typing import Any
 
 
+def one_line(text: str) -> str:
+    """Text with every run of whitespace, line breaks included, made one space: a team.log ``did`` stays one table
+    row on the dashboard and one bullet on the Trello card (S00-P12 review, must fix 3)."""
+    return " ".join(str(text).split())
+
+
 def open_question(entry: dict[str, Any]) -> dict[str, Any] | None:
     """Claude's latest note that needs the operator's answer, or None once a later note of theirs answers it."""
     waiting = None
