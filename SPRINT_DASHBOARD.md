@@ -11,8 +11,8 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Project manager's report
 
-- **Done:** 4 of 21 sprints · 60 of 94 planned packages
-- **Activity** (finished steps in team.log): Nova 40 · Atlas 27 · Sage 6 · Quinn 10 · Rowan 21 · Kai 40 · Vera 23 · Juno 31 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Done:** 4 of 21 sprints · 60 of 95 planned packages
+- **Activity** (finished steps in team.log): Nova 40 · Atlas 28 · Sage 6 · Quinn 10 · Rowan 21 · Kai 41 · Vera 23 · Juno 31 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -21,11 +21,11 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | Member | Role | Latest activity |
 |---|---|---|
 | 🧭 Nova | Scrum master | 2026-10-14 · S00-P11: Blocker meeting: S00-P01 and S00-P05 still need a Claude session on the iMac (not on the critical path). Stale claims: S00-P12 (answered by the operator), S04-P06 (cloud; resumes from wip/S04-P06) and S08-P09 (waits on S11-P05 and the prices) released; S08-P08's load is running, so Kai's claim stays. Over the WIP limit: Quinn (S08 studies waiting on data), Rowan and Kai (packages waiting on review): the queue is Juno's, so reviews keep first place. |
-| 📅 Atlas | Project manager | 2026-10-14 · Board check: board and backlog match (137 cards). Assigned: Ellis and Kai on S11-P05 F1; Juno on S11-P11 round 3; Kai on S08-P08 coverage after the load; the cloud on S04-P09 (Rowan) and the review queue. |
+| 📅 Atlas | Project manager | 2026-10-14 · S08-P10: New S08-P10 (volume units), owners Sage and Kai, local; S08-P02 to S08-P06 and S08-P09 now depend on it; S08-P09's acceptance says ADR-019 (was ADR-018). |
 | 🔎 Sage | Researcher | 2026-10-14 · S11-P05: G1: one-to-one pairing of year-ago releases (SAME_QUARTER as the pairing window) and EARLY (7 days) for a passed scheduled date; VG-style test fails on the old rule; claims corrected (ADR-019, knobs.toml); G2 CatalogException only; G4 docstrings and the 20/21-session cap tests. |
 | 📊 Quinn | Quant | 2026-10-14 · S11-P05: VH-06 Changes (G1, G3) before any outcome: re-pinned expected_after_last, next_release, release_times; stated corrected times, unknown dates in arm B (descriptive drop), the entry gap; previous hashes added; prereg 1b172fdf…; ADR-019 updated. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
-| 🔧 Kai | Senior developer | 2026-10-13 · S11-P05: F9: FundamentalsStore(read_only=True) for the weekly view; fetch time stamped after the response; --fetch-if-due for every local cycle; the system certificate store (Python had none); today's calendar fetched (2026-10-13T20:00:17Z) and EARNINGS_WEEK_2026-10-13 regenerated. |
+| 🔧 Kai | Senior developer | 2026-10-14 · S08-P08: Load done 00:35 UTC: 5,476 stocks, 15,302,236 bars 2006-10-17..2026-10-13, 321 SUSPECT, 19 listed without bars; scripts/broad_coverage.py and BROAD_COVERAGE_2026-10-14.md (survivorship, split basis, vintage). Found stored volume is not shares (1/62-1/74 of Nasdaq's share volume on 6 checks): new S08-P10, blocking the VH verdict runs. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
 | ✅ Juno | Reviewer | 2026-10-14 · S11-P05: Round 2: PASS WITH FIXES. F1 closed (all 2,936 shifted checks exact; 17:30 violations 42,047 -> 347), F3-F7, F9 closed; F2 partly (G1); new G1 (P2) the same-quarter guard hides a quarter's second 8-K (621 of 621 days missed before such releases), G2-G4 (P3). Tests 790; 5 of 6 mutants caught (cap off-by-one only by the pin test). |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
@@ -71,7 +71,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | IN PROGRESS | 11/12 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 2/8 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
-| S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 1/9 done |
+| S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 1/10 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 4/11 done |

@@ -2940,7 +2940,7 @@
         {
           "id": "S08-P08",
           "title": "Broad research universe: every current US common stock, rules-based",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "1-2 sessions",
           "where": "local",
@@ -2955,12 +2955,12 @@
               "done": true
             },
             {
-              "t": "Apply the liquidity floor per day (price >= $5, 20-day dollar volume >= $5M; ADR-009), point in time",
-              "done": false
+              "t": "Apply the liquidity floor per day (price >= $5, 20-day dollar volume >= $5M; ADR-009), point in time (done in velocity/studies/panel.py from the 20 sessions up to each day; the volume it reads is not in shares yet: S08-P10)",
+              "done": true
             },
             {
-              "t": "Coverage report; state the survivorship bias (S05-P08 measures it)",
-              "done": false
+              "t": "Coverage report; state the survivorship bias (S05-P08 measures it) (docs/research/BROAD_COVERAGE_2026-10-14.md, scripts/broad_coverage.py)",
+              "done": true
             }
           ],
           "acceptance": [
@@ -3026,6 +3026,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Thanks: the Gateway answered at 22:06 UTC and the price download went on by itself. It is near the end of the list (past USB). Two new listings joined the universe on the way (AXNX, RNTZ)."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "The price download is complete: 5,476 of 5,495 listed stocks have history, 15.3 million daily bars back to 2006 (docs/research/BROAD_COVERAGE_2026-10-14.md). The report states the survivorship bias. One problem found on the way is now its own package (S08-P10): stored volumes are not in shares."
             }
           ]
         },
@@ -3054,7 +3061,8 @@
             "Verdict: PASS / FAIL / INCONCLUSIVE"
           ],
           "depends": [
-            "S08-P08"
+            "S08-P08",
+            "S08-P10"
           ],
           "notes": [
             {
@@ -3105,7 +3113,8 @@
             "Verdict recorded"
           ],
           "depends": [
-            "S08-P08"
+            "S08-P08",
+            "S08-P10"
           ],
           "notes": [
             {
@@ -3156,7 +3165,8 @@
             "Verdict recorded"
           ],
           "depends": [
-            "S08-P08"
+            "S08-P08",
+            "S08-P10"
           ],
           "notes": [
             {
@@ -3207,7 +3217,8 @@
             "Verdict recorded"
           ],
           "depends": [
-            "S08-P08"
+            "S08-P08",
+            "S08-P10"
           ],
           "notes": [
             {
@@ -3254,7 +3265,8 @@
             "Study registered and running"
           ],
           "depends": [
-            "S08-P08"
+            "S08-P08",
+            "S08-P10"
           ],
           "notes": [
             {
@@ -3297,7 +3309,8 @@
           "where": "local",
           "depends": [
             "S08-P08",
-            "S11-P05"
+            "S11-P05",
+            "S08-P10"
           ],
           "goal": "Decide ADR-019's interim earnings rule with evidence: does skipping entries before earnings cut the big overnight losses without costing return?",
           "tasks": [
@@ -3324,7 +3337,7 @@
           ],
           "acceptance": [
             "Report with the pre-registration hash and a PASS, FAIL or INCONCLUSIVE verdict",
-            "ADR-018 updated",
+            "ADR-019 updated",
             "Checked by Juno"
           ],
           "notes": [
@@ -3348,6 +3361,48 @@
               "by": "kai",
               "needs_reply": false,
               "text": "SEC dates loaded for the broad universe: 212,319 earnings releases from 3,866 companies, and 4,081 delisting notices from 1,515. The study runs once the price download finishes."
+            }
+          ]
+        },
+        {
+          "id": "S08-P10",
+          "title": "Volume units: stored IBKR volume is not in shares (found in S08-P08)",
+          "status": "NOT STARTED",
+          "owner": "Sage (researcher) + Kai (senior developer)",
+          "estimate": "1 session",
+          "where": "local",
+          "depends": [],
+          "goal": "Every stored bar's volume is in shares, as DATA_CONTRACTS §1 says, so the $5M dollar-volume floor (ADR-009, VH_COMMON) and the simulator's fill cap (fills.PARTICIPATION) read real volume.",
+          "tasks": [
+            {
+              "t": "Evidence (Kai, 2026-10-14, PROVEN on 6 checks): stored IBKR TRADES daily volume is 1/62 to 1/74 of the daily share volume Nasdaq's free quote API reports (LHX 10-12: 15,543 vs 1,077,026; AAPL 10-12: 394,942 vs 25,900,600); useRTH is on. So the unit is not shares, and not a clean lot of 100",
+              "done": true
+            },
+            {
+              "t": "Sage: find IBKR's documented unit and what its daily TRADES volume counts (lots of 100? which trades?), and compare about 50 stocks over 20 sessions with a free consolidated source",
+              "done": false
+            },
+            {
+              "t": "Quinn and Kai: choose the fix (a documented factor at the adapter, or volume from a free consolidated source), migrate broad.duckdb and bars.duckdb with a recorded migration, and test it",
+              "done": false
+            },
+            {
+              "t": "Re-run scripts/broad_coverage.py: the eligible counts per year with real volume",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Stored volume agrees with a free consolidated source within a stated tolerance on a sample",
+            "The liquidity floor and the fill cap read shares; no VH verdict run before this",
+            "Checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Found while checking the price download: the trading volumes we store from IBKR are about 70 times smaller than the real number of shares traded, so the rule 'at least $5 million traded a day' lets through only about 100 stocks instead of thousands. No study has used it yet. Sage finds out IBKR's exact unit, then we fix the stored data before any study runs."
             }
           ]
         }
@@ -7345,6 +7400,18 @@
         "by": "vera",
         "item": "S11-P05",
         "did": "tests 792, resources 286."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "kai",
+        "item": "S08-P08",
+        "did": "Load done 00:35 UTC: 5,476 stocks, 15,302,236 bars 2006-10-17..2026-10-13, 321 SUSPECT, 19 listed without bars; scripts/broad_coverage.py and BROAD_COVERAGE_2026-10-14.md (survivorship, split basis, vintage). Found stored volume is not shares (1/62-1/74 of Nasdaq's share volume on 6 checks): new S08-P10, blocking the VH verdict runs."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "atlas",
+        "item": "S08-P10",
+        "did": "New S08-P10 (volume units), owners Sage and Kai, local; S08-P02 to S08-P06 and S08-P09 now depend on it; S08-P09's acceptance says ADR-019 (was ADR-018)."
       }
     ],
     "last_weekly": "2026-W42"
