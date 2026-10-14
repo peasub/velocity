@@ -3520,6 +3520,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "All six fixed and recorded in the study rules (dated) before any real result, with tests for each (912 pass). A fresh Juno checks just these fixes next; then the one real run."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Fourth check: GO. All six fixes are right, the trial run reproduces, and 912 tests pass. Two tiny follow-ups (more tests, one label) do not block the real run."
             }
           ]
         },
@@ -8405,6 +8412,12 @@
         "by": "kai",
         "item": "S00-P16",
         "did": "tests.yml scheduled (4h; 3.11 daily; 2 jobs), sync folded into board-report.yml (2h), trello-sync by hand; stop hook asks for --apply; AGENTS.md, TEAM.md, Piper's role file, handoff updated; est. ~750 min/month. Cloud routine copy still says 'refreshed hourly' (routine unchanged)."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S08-P02",
+        "did": "VH readiness round 4: GO (R3-1 to R3-6 closed; mutants fail; design reproduces; 912 tests). P3 follow-ups R4-1 (5 surviving mutants), R4-2 (cash-short entry with qty 0 labelled price)."
       }
     ],
     "last_weekly": "2026-W42"
