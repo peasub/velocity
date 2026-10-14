@@ -2098,11 +2098,11 @@
               "done": true
             },
             {
-              "t": "Daily prices for a sample of delisted names from Tiingo's free plan (personal use, within its limits)",
-              "done": false
+              "t": "Daily prices for a sample of delisted names from Tiingo's free plan (personal use, within its limits) (400 of 400 saved in ~/velocity-data/survivorship/tiingo/)",
+              "done": true
             },
             {
-              "t": "Same simple rule run with and without the delisted names; report the gap",
+              "t": "Same simple rule run with and without the delisted names; report the gap; runner built (velocity/studies/survivorship.py, scripts/run_survivorship.py, tests); it runs once S08-P10's volume rule passes Juno",
               "done": false
             },
             {
@@ -2133,6 +2133,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Pre-registered (docs/studies/SURVIVORSHIP_PREREG.md, SHA-256 0e6b6c6660bcfe731db399afee1bdca433f154b93edbd120fa3da5f28fef1176; written before any delisted price was fetched, committed as the download began): 400 of 2,204 stocks delisted since 2019 are being downloaded from Tiingo in the background (~8 hours, 50 an hour). Alpha Vantage gave the delisted list with dates; reused tickers are left out so each stock gets its own prices. The bias number comes once the broad universe (S08-P08) is loaded."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "The prices of all 400 sampled delisted stocks are in, and the program that measures how much leaving them out flatters results is built and tested. Before any result, I recorded one change: their volume is put on IBKR's scale so both groups face the same liquidity rule (plan fingerprint 41a0059a18820c11f9d073e058155469b9dfc2ba6dcdfffd4ee5f5cab8decf0c). It runs as soon as Juno passes the volume fix."
             }
           ]
         },
@@ -7825,6 +7832,12 @@
         "by": "quinn",
         "item": "S08-P10",
         "did": "G1-G4: volume.shares by the lot in force at each pull (evaluation_month: March for May-Oct, September for Nov-Apr), load_panel returns known_at, coverage SQL the same rule, SQL-vs-panel test, tier-crossing tests, 3 mutants caught; 48 stocks now 1.04-2.69 (median 2.08); VH_COMMON corrected entry; G5 on S11-P06; tests pass."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S05-P08",
+        "did": "Tiingo sample complete (400/400); velocity/studies/survivorship.py (signals, delisting exit at last close, 0.70 haircut sensitivity, weekly bias) and scripts/run_survivorship.py with tests; prereg Changes (volume / 2.08, sensitivity / 1), SHA-256 41a0059a18820c11…; run waits on S08-P10."
       }
     ],
     "last_weekly": "2026-W42"

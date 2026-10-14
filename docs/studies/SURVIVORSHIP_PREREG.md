@@ -30,4 +30,4 @@
 
 ## Changes
 
-None.
+- **2026-10-14, before any outcome was computed (the volume scale; S08-P10; by 📊 Quinn):** the survivors' volume is IBKR's round-lot count converted to shares (`velocity.data.volume.shares`), which ran a median 2.08 times below the consolidated tape on a 48-stock sample. Tiingo's volume is consolidated. To hold both groups to the same $5M floor, the delisted stocks' volume is divided by 2.08 (primary), and not divided (sensitivity). Prices stay as registered (Tiingo adjusted open and close). The run is `scripts/run_survivorship.py`. Previous SHA-256 `0e6b6c6660bcfe731db399afee1bdca433f154b93edbd120fa3da5f28fef1176`.
