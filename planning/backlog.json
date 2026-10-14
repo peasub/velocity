@@ -3866,6 +3866,20 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Built the earnings-blackout study code with tests; the study's open design choices are written into its rules before any real result. The SEC timing check covers every company already. A 2007-2018 trial run is going; then Juno reviews it before the one real run."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review: PASS WITH FIXES. My own code reproduces every 2007-2018 number exactly, and nothing looks ahead. To fix before the real run: 21 stocks (including SI2601 names like PODD, RTX, TMDX) were missing their SEC company IDs; one test failed; the one-run guard was weaker than VH-01's. Plus small items."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "All fixed and written into the study rules (dated) before any real result: the company-ID map now reads both SEC tables and follows renames; the guard, tests and report wording are fixed. VH-06's pre-registration SHA-256 is now 7c2716fe10a58f3f2f8addf0cd112206421cc5d63771485f4aaa186ae77ee6d1 (ADR-019 cites it). 928 tests pass. A fresh Juno checks the fixes next."
             }
           ]
         },
@@ -8523,6 +8537,18 @@
         "by": "quinn",
         "item": "S08-P02",
         "did": "Fixes: dated correction notes on S08-P02..P05, docs/studies/VH_VERDICT_READING_2026-10-14.md (reading, S11-P03 proposals, next-study items); S08-P02..P05 DONE."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S08-P09",
+        "did": "VH-06 review: PASS WITH FIXES (design numbers reproduce exactly; F1 P1 CIK map misses 21 stocks; F2 knob-comment test; F3 guard git; F4-F6 P3). docs/reviews/S08-P09_REVIEW_2026-10-14.md on wip/S08-P09."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "kai",
+        "item": "S08-P09",
+        "did": "Fixes ec66022 on wip/S08-P09: load_ciks (log, SI2601 table, con_id renames; tables pinned), load_sec rows for every company, guard git(), study constants and blackout pinned, report counts and J4 caveat; prereg dated entry (SHA-256 7c2716fe...), ADR-019 cites it; 928 tests. Design re-run started."
       }
     ],
     "last_weekly": "2026-W42"
