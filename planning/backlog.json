@@ -6179,6 +6179,11 @@
       "date": "2026-10-14",
       "by": "nova",
       "text": "Small team-tool fixes are built and wait for Juno's check: a builder can no longer review their own work, and the daily list shows how long each review has waited (11 are waiting)."
+    },
+    {
+      "date": "2026-10-14",
+      "by": "nova",
+      "text": "The volume fix passed Juno's third check with one small change, now made: lot sizes are worked out once per stock. Juno takes a last short look; then the survivorship measurement and the edge studies run."
     }
   ],
   "inbox_replies": [
@@ -7868,6 +7873,12 @@
         "by": "quinn",
         "item": "S08-P10",
         "did": "H1-H4: volume.lot_factor/lot_factors (whole history, UTC pull dates, first business day), load_panel attaches lot_factor, coverage SQL joins the same table; tests with a break, two pulls, a tier crossing; 3 mutants caught; tests 891."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "nova",
+        "item": "S08-P10",
+        "did": "Juno's round 4 (H1 and the mutants only) started in ../velocity-p10; board verified."
       }
     ],
     "last_weekly": "2026-W42"
