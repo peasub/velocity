@@ -42,3 +42,9 @@
     - 12-1 momentum needs 253 closes, so a signal with only 252 sessions counts as not momentum.
   - **Reports** carry the run time (UTC), the git commit, the stores and vintage, and the corrected survivorship and volume caveats. A second verdict run is refused.
   - Previous SHA-256 `a8ed980ee895e5cc143833c5aa8bf51a290c4207cd83d7428e1879d077400ffd`.
+- **2026-10-14, before any verdict-period treatment-versus-control number (VH-04 and a record; Juno's VH readiness review, round 2; by 📊 Quinn):**
+  - **A heading edited in place:** the one-share entry above first said "before any verdict-period outcome". S05-P08 had already computed 2019-2026 control-arm means, so it now says "before any verdict-period treatment-versus-control number". Only the heading changed; the entry above's "Previous SHA-256" covers the old text.
+  - **VH-04 entries that cannot be bought:** VH-04 sizes each entry at one equal-weight slot, so an entry whose split-adjusted price is above a slot buys no shares and is skipped. The one-share minimum does not carry over, because forcing a share breaks equal weight. The report prints, per arm, how many entries were skipped and their mean net return, so the reader can see how far this cuts either way. Sizing is unchanged.
+  - **VH-04's VIX < 25 secondary** is the primary's analysis with the VIX rule in place of the drawdown rule: the same two bars at 10 and 20 bps, the same 4-week-block interval, and its own PASS / FAIL / INCONCLUSIVE line. VH-04 has no p-values, so Holm leaves it unchanged; the report says so.
+  - **VH-04's calendar:** SPY has no bar on some exchange sessions (2026-10-12 and 2026-10-13 in the store). A position whose exit session falls on such a day is sold on the next day in the calendar at its exit open, not left marked at its last close.
+  - Previous SHA-256 `fe4f4684c38322a801be307a3b0a907028140bb65536fa99a3d880cf7462d5a7`.

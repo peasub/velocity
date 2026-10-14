@@ -3428,6 +3428,20 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "All of it is fixed and written into the study rules before any real result: wider, honest intervals, the missing report lines, and a guard so the one real run can never be repeated. A dry run on 2007-2018 checks the new lines now; then Juno gives the go."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Second readiness check: ready, with 8 small fixes first. The earlier gaps are closed and the dry run reproduces. Still open: the one-run guard ignored a dirty folder; VH-04 quietly skipped stocks priced above one slot; the VIX side-test was thinner than the main test; a few wording and test gaps. No 2019+ result was looked at."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "All 8 fixed and written into the study rules (dated) before any real result: the real run now refuses an unclean folder or any earlier real run; VH-04 prints the stocks it could not buy, per side; the VIX side-test gets the full analysis; 12 runner tests added (906 pass). A last dry run on 2007-2018 is checking it end to end."
             }
           ]
         },
@@ -8254,6 +8268,18 @@
         "by": "nova",
         "item": "S00-P13",
         "did": "Took over the stale cloud claim, merged Juno's saved review from wip/S00-P13, closed the package as DONE; tests 883 + dashboard 16 + resources 286 pass."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S08-P02",
+        "did": "VH verdict readiness round 2: READY WITH FIXES (8 items, P2-P3); review docs/reviews/VH_VERDICT_READINESS_2026-10-14.md."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S08-P02",
+        "did": "Round-2 fixes: clean-tree and git-history verdict guard; VH-04 per-arm entries not bought; VIX secondary as the primary's analysis; VH-02 in bp; provenance names stores and VIX file; VH_COMMON dated entry; tests."
       }
     ],
     "last_weekly": "2026-W42"

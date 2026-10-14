@@ -108,7 +108,7 @@ def test_vh_report_headers_carry_the_real_sha256_of_the_studies() -> None:
     prereg = hashlib.sha256((root / "docs/studies/VH01_PREREG.md").read_bytes()).hexdigest()
     assert vh.sha("VH_COMMON.md") == common
     sig = pd.DataFrame({"security_id": ["A", "B"], "week": [1, 1], "up": [True, False]})
-    text = "\n".join(vh.header("VH-01 trend permission", "VH01_PREREG.md", "design", sig))
+    text = "\n".join(vh.header("VH-01 trend permission", "VH01_PREREG.md", "design", sig, "Provenance: test."))
     assert f"SHA-256 {prereg}" in text and f"SHA-256 {common}" in text and vh.CAVEAT in text
 
 

@@ -70,3 +70,49 @@ No verdict-period (2019+) VH number was computed: my own code loads bars only to
 
 `pytest -q tests`: 895 passed (PROVEN); `py_compile` clean; reverting the one-share line fails its test (in-memory
 mutant). No test covers `vh01`-`vh04`, `holm`, VH-04's `judge`/`portfolio` or the overwrite refusal.
+
+## Round 2 (2026-10-14)
+
+Reviewer: Juno, at `8b344c5` (wip/S08-P02, clean tree). Read-only DuckDB; no 2019+ VH signal built or run (for 2019+ my
+VIX check matched dates only).
+
+**Round-1 findings closed (PROVEN, by reading and a scratch run)**
+- Outputs: SPY beside the control, evidence labels, VH-01's SI2601 share, VH-02's return per session, VH-04's VIX line,
+  VH-03's zone line disclosed as not run. Clarifications (control timing, simple ATR, 12-1 needing 253 closes) are in
+  VH_COMMON. Survivorship sign corrected; volume caveat present; UTC run time, commit and vintage in every header.
+- Intervals: `week_bootstrap(block=1)` makes the old RNG calls (other callers unchanged). The dry-run 4-week intervals
+  match my independent ones (VH-01 -0.55 to +0.03 vs -0.57 to +0.03; VH-03 at 2x -0.06 to +0.59 vs -0.06 to +0.59).
+  8-week blocks are about 10-15% wider (INFERRED: worth a sensitivity line, not required).
+- Reproduction: the runner at clean `8b344c5`, design period into scratch, gives bodies identical to
+  `design_runs/check_2026-10-14/` (those headers say `d7cef3b` "with uncommitted changes").
+- VIX alignment: both indexes are naive midnight dates; 0 mismatches against my own CSV parse on the 585 design signal
+  sessions; every SPY session has a VIX date (3,019 in 2007-2018; 1,954 to 2026-10-09); no duplicate dates.
+- Prereg hashes unchanged; no `*RESULT_VERDICT*` file in either worktree, scratch, `~/velocity-data` or git history.
+  `pytest -q tests`: 899 passed; `py_compile` clean.
+
+**Open, ranked (fix all before the run; none needs a 2019+ look)**
+1. P2 guard (`run_vh_studies.py`:61-68, :311-317, PROVEN by reading): a dirty tree is only labelled, untracked files
+   are ignored (`--untracked-files=no`), and the "already run" check sees only this checkout's `docs/`, so a verdict
+   written in `velocity-vh` is invisible to `~/Documents/velocity` until merged. Fix: refuse `--period verdict` when
+   `git status --porcelain` (untracked included) is non-empty or `git log --all --name-only` holds a VERDICT file.
+2. P2 VH-04 sizing (:217-222): an entry priced above one slot is skipped in both arms, a hindsight selection by later
+   reverse splits that VH_COMMON's one-share entry removed from VH-01 to VH-03 only. Design (PROVEN, scratch): 9
+   unfiltered and 3 filtered entries skipped, mean net -6.8% and -28.4%; forcing one share breaks equal weight instead
+   (unfiltered CAGR -4.08% to -6.79%; cut 55.7% to 56.0%). VH_COMMON already counts 990 signals above $10,000 in
+   2019-2026, so the verdict effect is larger and of unknown sign (INFERRED). Fix: notional (fractional) sizing, or
+   at least print the skipped entries per arm; a dated VH_COMMON entry either way.
+3. P2 VH-04 VIX secondary (:291-299): "the same" analysis runs only at 10 bps, with no 2x judgement and no 4-week
+   interval of the return difference. Holm over one secondary is the identity (`holm([0.5]) == [0.5]`, tested) and
+   VH-04 has no p-values, so Holm adds nothing; the line should say so.
+4. P3 VH_COMMON:29: the one-share entry's heading was edited in place ("before any verdict-period outcome" to "...
+   treatment-versus-control number"); the new entry's "Previous SHA-256" covers it but no text records it. Add a line.
+5. P3 VH-02 (:176-182): two decimals of a percent print "A 0.01%, A2 -0.01%, hold 0.01%" on design; print basis points.
+6. P3 provenance (:67-68, :256-262): store names are hard-coded whatever `--db`/`--spy-db` say; the VIX file
+   (`VIX_History_20261014T152839Z.csv`) is neither named nor hashed; a missing VIX file prints "not run" instead of
+   failing closed.
+7. P3 VH-04 calendar (round 1, open): SPY lacks 2026-10-12/13, so holds exiting then (2026-09-11 signals) are marked at
+   the 10-09 close, never sold. Small; use SPY plus stock sessions (identical on design).
+8. P3 wording: the volume caveat's "the $5M floor is roughly $10M" generalises a one-month sample that VH_COMMON limits;
+   the control line's SPY return is gross. Tests: none yet for `vh02`-`vh04`, `judge`, `portfolio` or the VIX lookup.
+
+verdict: READY WITH FIXES

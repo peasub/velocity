@@ -43,7 +43,8 @@ CAVEAT = ("**Caveats:** survivorship (current listings only; S05-P08: adding del
           "+0.09); a rule's excess over its control was not measured: "
           "docs/studies/S05-P08_SURVIVORSHIP_RESULT_2026-10-14.md); volume: IBKR's round-lot count read with the lot in "
           "force at each pull (velocity/data/volume.py), 1.04 to 2.69 times below the consolidated tape on a 48-stock "
-          "sample of 2026-09-14 to 2026-10-12, so the $5M floor is roughly $10M of consolidated volume; "
+          "sample of one month (2026-09-14 to 2026-10-12), not verified for other periods; there the $5M floor was "
+          "roughly $10M of consolidated volume; "
           "price returns only (no dividends); "
           f"{SPLIT_BASIS_CAVEAT}")
 
@@ -58,24 +59,42 @@ def sha(name: str) -> str:
     return hashlib.sha256((ROOT / "docs" / "studies" / name).read_bytes()).hexdigest()
 
 
-def provenance() -> str:
-    """The code and data a report came from (Juno's VH readiness review, part 3)."""
+def provenance(db: Path, spy_db: Path, vix_file: Path | None) -> str:
+    """The code and data a report came from (Juno's VH readiness review, parts 3 and round 2)."""
     commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True,
                             text=True).stdout.strip() or "unknown"
-    dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
-                           capture_output=True, text=True).stdout.strip()
-    return (f"Code: commit `{commit}`{' (with uncommitted changes)' if dirty else ''}; stores: `broad.duckdb` and "
-            f"`bars.duckdb` (SPY) read at vintage {VINTAGE.isoformat()}; intervals: moving blocks of {BLOCK} weeks.")
+    dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
+    vix = (f"; VIX `{vix_file.name}` (SHA-256 {hashlib.sha256(vix_file.read_bytes()).hexdigest()[:16]}…)"
+           if vix_file else "; no VIX file")
+    return (f"Code: commit `{commit}`{' (with uncommitted changes)' if dirty else ''}; stores: `{db.name}` and "
+            f"`{spy_db.name}` (SPY) read at vintage {VINTAGE.isoformat()}{vix}; intervals: moving blocks of {BLOCK} weeks.")
 
 
-def header(title: str, prereg: str, period: str, sig: pd.DataFrame) -> list[str]:
+def verdict_guard(out_dir: Path) -> None:
+    """One verdict run, ever (PROTOCOL.md; Juno's VH readiness review, round 2): from a clean tree, written under
+    docs/studies, and never when a verdict file exists on disk or anywhere in the repo's history."""
+    studies = (ROOT / "docs" / "studies").resolve()
+    if studies not in [out_dir.resolve(), *out_dir.resolve().parents]:
+        raise SystemExit(f"a verdict run writes under {studies}, not {out_dir}")
+    if subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"], capture_output=True, text=True).stdout.strip():
+        raise SystemExit("a verdict run needs a clean tree (commit or remove every change, untracked files included)")
+    done = sorted(ROOT.joinpath("docs").rglob("VH0?_RESULT_VERDICT_*.md"))
+    history = subprocess.run(["git", "-C", str(ROOT), "log", "--all", "--name-only", "--format=", "--", "docs"],
+                             capture_output=True, text=True).stdout
+    seen = [line for line in history.splitlines() if "_RESULT_VERDICT_" in line and Path(line).name.startswith("VH0")]
+    if done or seen:
+        raise SystemExit(f"a verdict run already exists ({(done[0].relative_to(ROOT) if done else seen[0])}): "
+                         "it is never repeated")
+
+
+def header(title: str, prereg: str, period: str, sig: pd.DataFrame, prov: str) -> list[str]:
     """A report's opening lines, with the hashes of the pre-registration and shared design it ran under."""
     start, end = PERIODS[period]
     up = sig[sig["up"]]
     return [f"# {title}: {period} period ({start} to {end})", "",
             f"Run {dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M} UTC by `scripts/run_vh_studies.py`. "
             f"Pre-registration: `docs/studies/{prereg}` (SHA-256 {sha(prereg)}); shared design `VH_COMMON.md` "
-            f"(SHA-256 {sha('VH_COMMON.md')}). {provenance()}",
+            f"(SHA-256 {sha('VH_COMMON.md')}). {prov}",
             f"{sig['security_id'].nunique():,} stocks; {len(sig):,} eligible weekly signals ({len(up):,} in an uptrend) "
             f"in {sig['week'].nunique():,} weeks.",
             CAVEAT, ""]
@@ -94,7 +113,7 @@ def control_line(sig: pd.DataFrame, spy_fwd: pd.Series) -> str:
     """PROTOCOL.md: the control's mean beside SPY's return over the same sessions (next open to the open 20 later)."""
     spy = sig["session"].map(spy_fwd)
     return (f"Control (buy at the next open, sell 20 sessions later): mean net {pct(sig['net'].mean())} per trade; SPY "
-            f"over the same sessions {pct(spy.mean())}.")
+            f"over the same sessions {pct(spy.mean())} (gross, price only).")
 
 
 def pct(x: float | None) -> str:
@@ -178,8 +197,8 @@ def vh02(up: pd.DataFrame, period: str, spy_fwd: pd.Series) -> list[str]:
         v = "design run, no verdict"
     return out + ["", f"Worst 5% of trades: A {pct(np.nanpercentile(up['A_net'], 5))}, hold {pct(np.nanpercentile(up['net'], 5))}.",
                   f"Average sessions held: A {up['A_days'].mean():.1f}, B {up['B_days'].mean():.1f}, A2 {up['A2_days'].mean():.1f}, hold 20.",
-                  f"Return per session held (mean net / mean sessions): A {pct(per['A'])}, B {pct(per['B'])}, "
-                  f"A2 {pct(per['A2'])}, hold {pct(up['net'].mean() / 20)}.",
+                  f"Return per session held (mean net / mean sessions): A {per['A'] * 1e4:.1f} bp, B {per['B'] * 1e4:.1f} "
+                  f"bp, A2 {per['A2'] * 1e4:.1f} bp, hold {up['net'].mean() / 20 * 1e4:.1f} bp.",
                   control_line(up, spy_fwd), "", label(v, period), "",
                   "Secondary analyses, Holm-adjusted p: " + "; ".join(f"{n} {p:.3f}" for n, p in zip(sec, adj))]
 
@@ -199,8 +218,12 @@ def vh03(up: pd.DataFrame, period: str, spy_fwd: pd.Series) -> list[str]:
                   "finished (VH_COMMON Changes, 2026-10-14)."]
 
 
-def portfolio(up: pd.DataFrame, allow: dict, calendar: list[pd.Timestamp], slots: int = 20, slip: Decimal = Decimal("10")) -> pd.Series:
-    """Equal-weight portfolio: at most ``slots`` positions, each held 20 sessions, entries in a seeded order."""
+def portfolio(up: pd.DataFrame, allow: dict, calendar: list[pd.Timestamp], slots: int = 20, slip: Decimal = Decimal("10"),
+              skipped: list[float] | None = None) -> pd.Series:
+    """Equal-weight portfolio: at most ``slots`` positions, each held 20 sessions, entries in a seeded order. A
+    position is sold on its exit day, or on the first calendar day after it when SPY has no bar that day. Entries that
+    cannot be bought (a split-adjusted price above one slot) add their net return to ``skipped`` (Juno's VH readiness
+    review, round 2)."""
     schedule = Schedule(slippage_bps=slip)
     by_entry: dict = {}
     for _, s in up.iterrows():
@@ -208,7 +231,7 @@ def portfolio(up: pd.DataFrame, allow: dict, calendar: list[pd.Timestamp], slots
             by_entry.setdefault(s["close_sessions"][0], []).append(s)
     cash, positions, equity, curve = Decimal("100000"), [], Decimal("100000"), {}
     for day in calendar:
-        for p in [p for p in positions if p["exit_session"] == day]:
+        for p in [p for p in positions if p["exit_session"] <= day]:
             c = cost(Side.SELL, p["qty"], Decimal(repr(p["exit_open"])), day.date(), schedule)
             cash += c.price * p["qty"] - c.fees
             positions.remove(p)
@@ -218,10 +241,10 @@ def portfolio(up: pd.DataFrame, allow: dict, calendar: list[pd.Timestamp], slots
             px = Decimal(repr(s["entry_open"]))
             alloc = min(cash, equity / slots)
             qty = int(alloc / (px * (1 + schedule.slippage_bps / 10000))) if px > 0 else 0
-            if qty <= 0:
-                continue
-            c = cost(Side.BUY, qty, px, day.date(), schedule)
-            if c.price * qty + c.fees > cash:
+            c = cost(Side.BUY, qty, px, day.date(), schedule) if qty > 0 else None
+            if c is None or c.price * qty + c.fees > cash:
+                if skipped is not None:
+                    skipped.append(float(s["net"]))
                 continue
             cash -= c.price * qty + c.fees
             positions.append({"qty": qty, "exit_session": s["exit_session"], "exit_open": s["exit_open"],
@@ -262,39 +285,58 @@ def vix_closes() -> pd.Series:
     return pd.Series(v["CLOSE"].to_numpy(dtype=float), index=pd.to_datetime(v["DATE"], format="%m/%d/%Y"))
 
 
+def judge(r: tuple) -> tuple[str, float]:
+    """VH-04's bars: PASS when the worst drawdown is cut by 25% or more at a CAGR cost of at most 1 point; FAIL below a
+    10% cut or above a 3-point cost; else INCONCLUSIVE."""
+    (bc, bd), (fc, fd), _ = r
+    cut = 1 - fd / bd if bd < 0 else 0.0
+    if cut >= 0.25 and (bc - fc) <= 0.01:
+        return "PASS", cut
+    if cut < 0.10 or (bc - fc) > 0.03:
+        return "FAIL", cut
+    return "INCONCLUSIVE", cut
+
+
+def filtered(up: pd.DataFrame, allow: dict, cal: list[pd.Timestamp]) -> tuple[dict, str, float, dict]:
+    """One filter's analysis at 10 and 20 bps: the results, the verdict, the drawdown cut and, per arm, the net
+    returns of entries not bought at 10 bps."""
+    res, skipped = {}, {"unfiltered": [], "filtered": []}
+    for slip in (Decimal("10"), Decimal("20")):
+        base = portfolio(up, {}, cal, slip=slip, skipped=skipped["unfiltered"] if slip == 10 else None)
+        filt = portfolio(up, allow, cal, slip=slip, skipped=skipped["filtered"] if slip == 10 else None)
+        res[slip] = (stats(base), stats(filt), block_ci(filt, base))
+    v10, cut = judge(res[Decimal("10")])
+    v20, _ = judge(res[Decimal("20")])
+    return res, (v10 if v10 != "PASS" or v20 == "PASS" else "INCONCLUSIVE (fails at 2× slippage)"), cut, skipped
+
+
+def not_bought(skipped: dict) -> str:
+    """Entries a slot could not buy (a split-adjusted price above one slot), per arm at 10 bps, with their mean net."""
+    arms = [f"{arm} {len(nets)}" + (f" (mean net {pct(float(np.mean(nets)))})" if nets else "")
+            for arm, nets in skipped.items()]
+    return "Entries not bought (split-adjusted price above one slot), at 10 bps: " + "; ".join(arms) + "."
+
+
 def vh04(up: pd.DataFrame, spy: pd.DataFrame, period: str, vix: pd.Series | None = None) -> list[str]:
     lo, hi = up["session"].min(), up["exit_session"].max()
     cal = [d for d in spy["session"] if lo <= d <= hi]
     allow = dict(zip(spy["session"], spy["close"] > spy["sma200"]))
-    out = ["| Arm | CAGR | Worst drawdown |", "|---|---|---|"]
-    res = {}
-    for slip in (Decimal("10"), Decimal("20")):
-        base, filt = portfolio(up, {}, cal, slip=slip), portfolio(up, allow, cal, slip=slip)
-        res[slip] = (stats(base), stats(filt), block_ci(filt, base))
-        if slip == 10:
-            out += [f"| Unfiltered | {pct(res[slip][0][0])} | {pct(res[slip][0][1])} |",
-                    f"| Filtered (SPY > SMA200) | {pct(res[slip][1][0])} | {pct(res[slip][1][1])} |"]
-    def judge(r):  # noqa: E306
-        (bc, bd), (fc, fd), _ = r
-        cut = 1 - fd / bd if bd < 0 else 0.0
-        if cut >= 0.25 and (bc - fc) <= 0.01:
-            return "PASS", cut
-        if cut < 0.10 or (bc - fc) > 0.03:
-            return "FAIL", cut
-        return "INCONCLUSIVE", cut
-    v10, cut = judge(res[Decimal("10")])
-    v20, _ = judge(res[Decimal("20")])
-    final = (v10 if v10 != "PASS" or v20 == "PASS" else "INCONCLUSIVE (fails at 2× slippage)") if period == "verdict" else "design run, no verdict"
-    lo_ci, hi_ci = res[Decimal("10")][2]
-    lines = out + ["", f"Drawdown cut: {cut * 100:.1f}% (relative). Return difference (filtered − unfiltered), annualised, "
-                       f"95% interval from 4-week blocks: {pct(lo_ci)} to {pct(hi_ci)}.", "", label(final, period)]
-    if vix is not None and len(vix):  # the registered secondary: VIX < 25 at the signal close (Holm with one: unchanged)
-        vallow = {d: bool(vix.get(d, float("nan")) < 25) for d in spy["session"]}
-        base, filt = portfolio(up, {}, cal), portfolio(up, vallow, cal)
-        (bc, bd), (fc, fd) = stats(base), stats(filt)
-        vcut = 1 - fd / bd if bd < 0 else 0.0
-        lines += ["", f"Secondary, VIX < 25 at the signal close: CAGR {pct(fc)}, worst drawdown {pct(fd)}; drawdown cut "
-                      f"{vcut * 100:.1f}% (relative to unfiltered {pct(bd)})."]
+    res, v, cut, skipped = filtered(up, allow, cal)
+    r = res[Decimal("10")]
+    lo_ci, hi_ci = r[2]
+    lines = ["| Arm | CAGR | Worst drawdown |", "|---|---|---|",
+             f"| Unfiltered | {pct(r[0][0])} | {pct(r[0][1])} |", f"| Filtered (SPY > SMA200) | {pct(r[1][0])} | {pct(r[1][1])} |",
+             "", f"Drawdown cut: {cut * 100:.1f}% (relative). Return difference (filtered − unfiltered), annualised, "
+                 f"95% interval from 4-week blocks: {pct(lo_ci)} to {pct(hi_ci)}.",
+             not_bought(skipped), "", label(v, period)]
+    if vix is not None and len(vix):  # the registered secondary, as the primary's analysis (10 and 20 bps, blocks)
+        vres, vv, vcut, vskipped = filtered(up, {d: bool(vix.get(d, float("nan")) < 25) for d in spy["session"]}, cal)
+        vr = vres[Decimal("10")]
+        lines += ["", f"Secondary, VIX < 25 at the signal close: CAGR {pct(vr[1][0])}, worst drawdown {pct(vr[1][1])}; "
+                      f"drawdown cut {vcut * 100:.1f}%; 95% interval of the return difference {pct(vr[2][0])} to "
+                      f"{pct(vr[2][1])}; secondary verdict: {vv if period == 'verdict' else 'design run, no verdict'}. "
+                      "VH-04 has no p-values, so Holm leaves this unchanged. "
+                      + not_bought({"filtered": vskipped["filtered"]})]
     else:
         lines += ["", "Secondary, VIX < 25: not run (no VIX history saved)."]
     return lines
@@ -308,13 +350,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out-dir", type=Path, required=True)
     args = ap.parse_args(argv)
     start, end = PERIODS[args.period]
-    if args.period == "verdict":  # one verdict run, ever (PROTOCOL.md; Juno's VH readiness review, part 3)
-        studies = (ROOT / "docs" / "studies").resolve()
-        if studies not in [args.out_dir.resolve(), *args.out_dir.resolve().parents]:
-            raise SystemExit(f"a verdict run writes under {studies}, not {args.out_dir}")
-        done = sorted(ROOT.joinpath("docs").rglob("VH0?_RESULT_VERDICT_*.md"))
-        if done:
-            raise SystemExit(f"a verdict run already exists ({done[0].relative_to(ROOT)}): it is never repeated")
+    vix_file = max(VIX_DIR.glob("VIX_History_*.csv"), default=None)
+    if args.period == "verdict":
+        verdict_guard(args.out_dir)
+        if vix_file is None:
+            raise SystemExit(f"VH-04's registered secondary needs CBOE's VIX history in {VIX_DIR}")
     sig = build_signals(args.db, start, end)
     up = sig[sig["up"]]
     spy = add_features(load_panel(args.spy_db, dt.date(2005, 1, 1), dt.date(2026, 12, 31), VINTAGE, ["ARCA:SPY"]))
@@ -322,7 +362,8 @@ def main(argv: list[str] | None = None) -> int:
     spy_fwd = pd.Series((fwd["exit_open"] / fwd["entry_open"] - 1).to_numpy(), index=fwd["session"])
     runs = pd.read_csv(ROOT / "docs" / "studies" / "VH05_RUNS.csv")
     picks = runs[(pd.to_datetime(runs["run"]) >= pd.Timestamp(start)) & (pd.to_datetime(runs["run"]) <= pd.Timestamp(end))]
-    head = lambda title, prereg: header(title, prereg, args.period, sig)  # noqa: E731
+    prov = provenance(args.db, args.spy_db, vix_file)
+    head = lambda title, prereg: header(title, prereg, args.period, sig, prov)  # noqa: E731
     reports = {"VH01": head("VH-01 trend permission", "VH01_PREREG.md") + vh01(sig, args.period, spy_fwd, picks),
                "VH02": head("VH-02 exit shape", "VH02_PREREG.md") + vh02(up, args.period, spy_fwd),
                "VH03": head("VH-03 entry level", "VH03_PREREG.md") + vh03(up, args.period, spy_fwd),

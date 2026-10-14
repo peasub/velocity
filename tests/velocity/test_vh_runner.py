@@ -66,3 +66,70 @@ def test_a_verdict_run_is_refused_outside_docs_studies_and_when_one_exists(tmp_p
     monkeypatch.setattr(vh, "ROOT", fake_root)
     with pytest.raises(SystemExit, match="never repeated"):
         vh.main(["--db", "x", "--spy-db", "y", "--period", "verdict", "--out-dir", str(fake_root / "docs" / "studies")])
+
+
+def test_vh04_judges_by_its_two_bars() -> None:
+    assert vh.judge(((0.05, -0.40), (0.045, -0.20), None))[0] == "PASS"  # 50% cut for half a point of CAGR
+    assert vh.judge(((0.05, -0.40), (0.01, -0.20), None))[0] == "FAIL"  # costs 4 points
+    assert vh.judge(((0.05, -0.40), (0.05, -0.38), None))[0] == "FAIL"  # a 5% cut
+    assert vh.judge(((0.05, -0.40), (0.03, -0.30), None))[0] == "INCONCLUSIVE"
+
+
+def trades(exit_day: str, entry: float = 50.0) -> pd.DataFrame:
+    sessions = [pd.Timestamp("2026-10-01"), pd.Timestamp("2026-10-02")]
+    return pd.DataFrame([{"session": pd.Timestamp("2026-09-30"), "close_sessions": sessions, "closes": [50.0, 51.0],
+                          "entry_open": entry, "exit_open": 52.0, "exit_session": pd.Timestamp(exit_day), "net": 0.03}])
+
+
+def test_a_position_whose_exit_day_has_no_spy_bar_is_sold_the_next_calendar_day() -> None:
+    """Round 2, item 7: SPY lacks 2026-10-12/13, so a hold exiting then must still be sold."""
+    cal = [pd.Timestamp(d) for d in ("2026-10-01", "2026-10-02", "2026-10-05", "2026-10-14")]
+    curve = vh.portfolio(trades("2026-10-13"), {}, cal)
+    assert curve.iloc[-1] > 100_000  # sold at 52 on 10-14, not left at the last mark
+
+
+def test_an_entry_priced_above_one_slot_is_counted_as_skipped() -> None:
+    skipped: list[float] = []
+    cal = [pd.Timestamp(d) for d in ("2026-10-01", "2026-10-02", "2026-10-05")]
+    vh.portfolio(trades("2026-10-05", entry=9_000.0), {}, cal, skipped=skipped)  # a $5,000 slot buys 0 shares
+    assert skipped == [0.03]
+
+
+def test_vix_closes_read_cboe_s_file(tmp_path: Path, monkeypatch) -> None:
+    (tmp_path / "VIX_History_20261014T000000Z.csv").write_text(
+        "DATE,OPEN,HIGH,LOW,CLOSE\n10/12/2026,15.39,15.53,15.11,15.21\n10/13/2026,15.61,15.61,15.17,15.27\n",
+        encoding="utf-8")
+    monkeypatch.setattr(vh, "VIX_DIR", tmp_path)
+    vix = vh.vix_closes()
+    assert vix[pd.Timestamp("2026-10-13")] == 15.27 and len(vix) == 2
+
+
+def test_vh02_and_vh03_report_their_lines() -> None:
+    sig = signals()
+    up = sig[sig["up"]].copy()
+    for arm, extra in (("A", 0.001), ("B", 0.0), ("A2", -0.001)):
+        up[f"{arm}_net"], up[f"{arm}_net_2x"], up[f"{arm}_days"] = up["net"] + extra, up["net_2x"] + extra, 20.0
+    up["L1_net"], up["L1_net_2x"], up["L05_net"], up["L05_net_2x"] = up["net"], up["net_2x"], up["net"], up["net_2x"]
+    up["L1_fill"], up["L05_fill"] = 1.0, 1.0
+    spy = pd.Series(0.01, index=sig["session"].unique())
+    two = "\n".join(vh.vh02(up, "verdict", spy))
+    assert "A: 3×ATR trail + 40 sessions vs hold 20 (primary)" in two and " bp, hold " in two and "(gross, price only)" in two
+    three = "\n".join(vh.vh03(up, "verdict", spy))
+    assert "Limit at close − 1×ATR" in three and "SI2601-zone limit (descriptive): not run" in three
+
+
+def test_a_verdict_run_is_refused_from_a_tree_with_untracked_files(tmp_path: Path, monkeypatch) -> None:
+    """Round 2, item 1: a dirty tree, untracked files included, stops the verdict run before any data is read."""
+    import subprocess
+    fake_root = tmp_path / "repo"
+    (fake_root / "docs" / "studies").mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(fake_root)], check=True)
+    (fake_root / "scratch.txt").write_text("x", encoding="utf-8")
+    monkeypatch.setattr(vh, "ROOT", fake_root)
+    with pytest.raises(SystemExit, match="clean tree"):
+        vh.main(["--db", "x", "--spy-db", "y", "--period", "verdict", "--out-dir", str(fake_root / "docs" / "studies")])
+
+
+def test_entries_not_bought_are_reported_per_arm() -> None:
+    line = vh.not_bought({"unfiltered": [0.1, -0.3], "filtered": []})
+    assert line == "Entries not bought (split-adjusted price above one slot), at 10 bps: unfiltered 2 (mean net -10.00%); filtered 0."
