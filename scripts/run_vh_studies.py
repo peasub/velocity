@@ -14,6 +14,7 @@ import datetime as dt
 import hashlib
 import math
 import random
+import subprocess
 import sys
 from decimal import Decimal
 from pathlib import Path
@@ -28,17 +29,28 @@ sys.path.insert(0, str(ROOT / "resources"))
 from velocity.engine.costs import Schedule, cost  # noqa: E402
 from velocity.engine.fills import Side  # noqa: E402
 from velocity.studies.baselines import SPLIT_BASIS_CAVEAT  # noqa: E402
-from velocity.studies.panel import BROAD_VINTAGE, add_features, load_panel  # noqa: E402
-from velocity.studies.stats import verdict, week_bootstrap  # noqa: E402
+from velocity.studies.panel import BROAD_VINTAGE, add_features, forward, load_panel  # noqa: E402
+from velocity.studies.stats import verdict  # noqa: E402
+from velocity.studies.stats import week_bootstrap as _week_bootstrap  # noqa: E402
 from velocity.studies.vh import build_signals  # noqa: E402
 
 PERIODS = {"design": ("2007-01-01", "2018-12-31"), "verdict": ("2019-01-01", "2026-12-31")}
 VINTAGE = BROAD_VINTAGE  # after the broad load ended (Juno's S08-P08 review, F1)
-CAVEAT = ("**Caveats:** survivorship (current listings only; S05-P08 found the hold-20 control's mean moved by "
-          "-0.05 pp per 20-session trade when delisted stocks are added, sign not established (resampled interval "
-          "about -0.09 to +0.01); a rule's excess over its control was not measured: "
-          "docs/studies/S05-P08_SURVIVORSHIP_RESULT_2026-10-14.md); price returns only (no dividends); "
+BLOCK = 4  # weeks per resampled block: a 20-session hold spans about four signal weeks (VH_COMMON Changes, 2026-10-14)
+VIX_DIR = Path.home() / "velocity-data" / "vix"  # CBOE's free VIX history (VH-04's secondary)
+CAVEAT = ("**Caveats:** survivorship (current listings only; S05-P08: adding delisted stocks raised the hold-20 "
+          "control's mean by 0.05 pp per 20-session trade, sign not established (resampled interval about -0.01 to "
+          "+0.09); a rule's excess over its control was not measured: "
+          "docs/studies/S05-P08_SURVIVORSHIP_RESULT_2026-10-14.md); volume: IBKR's round-lot count read with the lot in "
+          "force at each pull (velocity/data/volume.py), 1.04 to 2.69 times below the consolidated tape on a 48-stock "
+          "sample of 2026-09-14 to 2026-10-12, so the $5M floor is roughly $10M of consolidated volume; "
+          "price returns only (no dividends); "
           f"{SPLIT_BASIS_CAVEAT}")
+
+
+def week_bootstrap(values: list[float]):  # type: ignore[no-untyped-def]
+    """The registered week-clustered bootstrap, with moving blocks of ``BLOCK`` weeks (VH_COMMON Changes, 2026-10-14)."""
+    return _week_bootstrap(values, block=BLOCK)
 
 
 def sha(name: str) -> str:
@@ -46,16 +58,43 @@ def sha(name: str) -> str:
     return hashlib.sha256((ROOT / "docs" / "studies" / name).read_bytes()).hexdigest()
 
 
+def provenance() -> str:
+    """The code and data a report came from (Juno's VH readiness review, part 3)."""
+    commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True,
+                            text=True).stdout.strip() or "unknown"
+    dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
+                           capture_output=True, text=True).stdout.strip()
+    return (f"Code: commit `{commit}`{' (with uncommitted changes)' if dirty else ''}; stores: `broad.duckdb` and "
+            f"`bars.duckdb` (SPY) read at vintage {VINTAGE.isoformat()}; intervals: moving blocks of {BLOCK} weeks.")
+
+
 def header(title: str, prereg: str, period: str, sig: pd.DataFrame) -> list[str]:
     """A report's opening lines, with the hashes of the pre-registration and shared design it ran under."""
     start, end = PERIODS[period]
     up = sig[sig["up"]]
     return [f"# {title}: {period} period ({start} to {end})", "",
-            f"Run {dt.date.today()} by `scripts/run_vh_studies.py`. Pre-registration: `docs/studies/{prereg}` "
-            f"(SHA-256 {sha(prereg)}); shared design `VH_COMMON.md` (SHA-256 {sha('VH_COMMON.md')}).",
+            f"Run {dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M} UTC by `scripts/run_vh_studies.py`. "
+            f"Pre-registration: `docs/studies/{prereg}` (SHA-256 {sha(prereg)}); shared design `VH_COMMON.md` "
+            f"(SHA-256 {sha('VH_COMMON.md')}). {provenance()}",
             f"{sig['security_id'].nunique():,} stocks; {len(sig):,} eligible weekly signals ({len(up):,} in an uptrend) "
             f"in {sig['week'].nunique():,} weeks.",
             CAVEAT, ""]
+
+
+def label(v: str, period: str) -> str:
+    """The verdict line with its evidence label (PROTOCOL.md §3)."""
+    if period != "verdict":
+        return "**Primary verdict: design run, no verdict**"
+    start, end = PERIODS[period]
+    return (f"**Primary verdict: {v}** (evidence: PROVEN on this universe from {start}, out of sample; INFERRED beyond "
+            "it, under the caveats above)")
+
+
+def control_line(sig: pd.DataFrame, spy_fwd: pd.Series) -> str:
+    """PROTOCOL.md: the control's mean beside SPY's return over the same sessions (next open to the open 20 later)."""
+    spy = sig["session"].map(spy_fwd)
+    return (f"Control (buy at the next open, sell 20 sessions later): mean net {pct(sig['net'].mean())} per trade; SPY "
+            f"over the same sessions {pct(spy.mean())}.")
 
 
 def pct(x: float | None) -> str:
@@ -83,7 +122,7 @@ def row(name: str, t, r) -> str:
 HEAD = ["| Comparison | Weeks | Mean weekly difference (net) | 95% interval | p | At 2× slippage |", "|---|---|---|---|---|---|"]
 
 
-def vh01(sig: pd.DataFrame, period: str) -> list[str]:
+def vh01(sig: pd.DataFrame, period: str, spy_fwd: pd.Series, picks: pd.DataFrame) -> list[str]:
     rules = {"UP (close > SMA200), primary": "up", "SMA50 > SMA200": "golden", "12-1 momentum > 0": "mom"}
     out, tests = HEAD[:], {}
     for name, flag in rules.items():
@@ -97,11 +136,30 @@ def vh01(sig: pd.DataFrame, period: str) -> list[str]:
     t, r = tests[list(rules)[0]]
     sec = list(rules)[1:]
     adj = holm([tests[n][0].p_two_sided for n in sec])
-    return out + ["", f"**Primary verdict: {verdict(t, r) if period == 'verdict' else 'design run, no verdict'}**", "",
-                  "Secondary analyses, Holm-adjusted p: " + "; ".join(f"{n} {p:.3f}" for n, p in zip(sec, adj))]
+    return out + ["", label(verdict(t, r), period), "",
+                  "Secondary analyses, Holm-adjusted p: " + "; ".join(f"{n} {p:.3f}" for n, p in zip(sec, adj)), "",
+                  control_line(sig, spy_fwd), si2601_up_share(sig, picks)]
 
 
-def vh02(up: pd.DataFrame, period: str) -> list[str]:
+def si2601_up_share(sig: pd.DataFrame, picks: pd.DataFrame) -> str:
+    """VH-01's descriptive line: the share of SI2601's weekly picks (VH05_RUNS.csv) that were UP on their signal
+    session, among picks that were eligible signals in the same week."""
+    if picks.empty:
+        return "SI2601 picks that were UP: no picks in this period."
+    ticker = sig["security_id"].str.split(":").str[-1]
+    found = []
+    for _, pk in picks.iterrows():
+        day = pd.Timestamp(pk["run"])
+        rows = sig[(ticker == pk["ticker"]) & (sig["session"] <= day) & (sig["session"] > day - pd.Timedelta(days=7))]
+        if len(rows):
+            found.append(bool(rows.iloc[-1]["up"]))
+    if not found:
+        return f"SI2601 picks that were UP: none of the {len(picks)} picks was an eligible signal in its week."
+    return (f"SI2601 picks that were UP on their signal session: {sum(found)} of {len(found)} eligible picks "
+            f"({sum(found) / len(found):.0%}); {len(picks) - len(found)} picks were not eligible signals that week.")
+
+
+def vh02(up: pd.DataFrame, period: str, spy_fwd: pd.Series) -> list[str]:
     out = HEAD[:]
     t, r = week_bootstrap(weekly(up, up["A_net"], up["net"])), week_bootstrap(weekly(up, up["A_net_2x"], up["net_2x"]))
     out.append(row("A: 3×ATR trail + 40 sessions vs hold 20 (primary)", t, r))
@@ -115,13 +173,18 @@ def vh02(up: pd.DataFrame, period: str) -> list[str]:
     if v == "PASS" and not tail_ok:
         v = "INCONCLUSIVE (its worst 5% of trades is worse than the control's)"
     adj = holm([s.p_two_sided for s in sec.values()])
+    per = {k: up[f"{k}_net"].mean() / up[f"{k}_days"].mean() for k in ("A", "B", "A2")}
+    if period != "verdict":
+        v = "design run, no verdict"
     return out + ["", f"Worst 5% of trades: A {pct(np.nanpercentile(up['A_net'], 5))}, hold {pct(np.nanpercentile(up['net'], 5))}.",
                   f"Average sessions held: A {up['A_days'].mean():.1f}, B {up['B_days'].mean():.1f}, A2 {up['A2_days'].mean():.1f}, hold 20.",
-                  "", f"**Primary verdict: {v}**", "",
+                  f"Return per session held (mean net / mean sessions): A {pct(per['A'])}, B {pct(per['B'])}, "
+                  f"A2 {pct(per['A2'])}, hold {pct(up['net'].mean() / 20)}.",
+                  control_line(up, spy_fwd), "", label(v, period), "",
                   "Secondary analyses, Holm-adjusted p: " + "; ".join(f"{n} {p:.3f}" for n, p in zip(sec, adj))]
 
 
-def vh03(up: pd.DataFrame, period: str) -> list[str]:
+def vh03(up: pd.DataFrame, period: str, spy_fwd: pd.Series) -> list[str]:
     out = HEAD[:]
     t, r = week_bootstrap(weekly(up, up["L1_net"], up["net"])), week_bootstrap(weekly(up, up["L1_net_2x"], up["net_2x"]))
     out.append(row("Limit at close − 1×ATR (5 sessions) vs next open, intention to treat (primary)", t, r))
@@ -130,8 +193,10 @@ def vh03(up: pd.DataFrame, period: str) -> list[str]:
     missed = up[up["L1_fill"].isna()]
     return out + ["", f"Fill rate: 1×ATR {up['L1_fill'].notna().mean() * 100:.1f}%, 0.5×ATR {up['L05_fill'].notna().mean() * 100:.1f}%.",
                   f"Signals the 1×ATR level never filled earned {pct(missed['net'].mean())} on average at the next open (what the level missed).",
-                  "", f"**Primary verdict: {verdict(t, r) if period == 'verdict' else 'design run, no verdict'}**", "",
-                  f"Secondary analysis, 0.5×ATR: p = {ts.p_two_sided:.3f} (Holm with one secondary: unchanged)."]
+                  control_line(up, spy_fwd), "", label(verdict(t, r), period), "",
+                  f"Secondary analysis, 0.5×ATR: p = {ts.p_two_sided:.3f} (Holm with one secondary: unchanged).",
+                  "SI2601-zone limit (descriptive): not run; BOT DATA's 16 runs begin in 2026-08, too few holds have "
+                  "finished (VH_COMMON Changes, 2026-10-14)."]
 
 
 def portfolio(up: pd.DataFrame, allow: dict, calendar: list[pd.Timestamp], slots: int = 20, slip: Decimal = Decimal("10")) -> pd.Series:
@@ -188,7 +253,16 @@ def block_ci(a: pd.Series, b: pd.Series, block: int = 20, n: int = 1000, seed: i
     return float(np.percentile(draws, 2.5)), float(np.percentile(draws, 97.5))
 
 
-def vh04(up: pd.DataFrame, spy: pd.DataFrame, period: str) -> list[str]:
+def vix_closes() -> pd.Series:
+    """CBOE's free VIX daily closes (VH-04's secondary), from the newest saved file in ``VIX_DIR``."""
+    files = sorted(VIX_DIR.glob("VIX_History_*.csv"))
+    if not files:
+        return pd.Series(dtype=float)
+    v = pd.read_csv(files[-1])
+    return pd.Series(v["CLOSE"].to_numpy(dtype=float), index=pd.to_datetime(v["DATE"], format="%m/%d/%Y"))
+
+
+def vh04(up: pd.DataFrame, spy: pd.DataFrame, period: str, vix: pd.Series | None = None) -> list[str]:
     lo, hi = up["session"].min(), up["exit_session"].max()
     cal = [d for d in spy["session"] if lo <= d <= hi]
     allow = dict(zip(spy["session"], spy["close"] > spy["sma200"]))
@@ -212,8 +286,18 @@ def vh04(up: pd.DataFrame, spy: pd.DataFrame, period: str) -> list[str]:
     v20, _ = judge(res[Decimal("20")])
     final = (v10 if v10 != "PASS" or v20 == "PASS" else "INCONCLUSIVE (fails at 2× slippage)") if period == "verdict" else "design run, no verdict"
     lo_ci, hi_ci = res[Decimal("10")][2]
-    return out + ["", f"Drawdown cut: {cut * 100:.1f}% (relative). Return difference (filtered − unfiltered), annualised, "
-                      f"95% interval from 4-week blocks: {pct(lo_ci)} to {pct(hi_ci)}.", "", f"**Primary verdict: {final}**"]
+    lines = out + ["", f"Drawdown cut: {cut * 100:.1f}% (relative). Return difference (filtered − unfiltered), annualised, "
+                       f"95% interval from 4-week blocks: {pct(lo_ci)} to {pct(hi_ci)}.", "", label(final, period)]
+    if vix is not None and len(vix):  # the registered secondary: VIX < 25 at the signal close (Holm with one: unchanged)
+        vallow = {d: bool(vix.get(d, float("nan")) < 25) for d in spy["session"]}
+        base, filt = portfolio(up, {}, cal), portfolio(up, vallow, cal)
+        (bc, bd), (fc, fd) = stats(base), stats(filt)
+        vcut = 1 - fd / bd if bd < 0 else 0.0
+        lines += ["", f"Secondary, VIX < 25 at the signal close: CAGR {pct(fc)}, worst drawdown {pct(fd)}; drawdown cut "
+                      f"{vcut * 100:.1f}% (relative to unfiltered {pct(bd)})."]
+    else:
+        lines += ["", "Secondary, VIX < 25: not run (no VIX history saved)."]
+    return lines
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -224,14 +308,25 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out-dir", type=Path, required=True)
     args = ap.parse_args(argv)
     start, end = PERIODS[args.period]
+    if args.period == "verdict":  # one verdict run, ever (PROTOCOL.md; Juno's VH readiness review, part 3)
+        studies = (ROOT / "docs" / "studies").resolve()
+        if studies not in [args.out_dir.resolve(), *args.out_dir.resolve().parents]:
+            raise SystemExit(f"a verdict run writes under {studies}, not {args.out_dir}")
+        done = sorted(ROOT.joinpath("docs").rglob("VH0?_RESULT_VERDICT_*.md"))
+        if done:
+            raise SystemExit(f"a verdict run already exists ({done[0].relative_to(ROOT)}): it is never repeated")
     sig = build_signals(args.db, start, end)
     up = sig[sig["up"]]
     spy = add_features(load_panel(args.spy_db, dt.date(2005, 1, 1), dt.date(2026, 12, 31), VINTAGE, ["ARCA:SPY"]))
+    fwd = forward(spy, 20)
+    spy_fwd = pd.Series((fwd["exit_open"] / fwd["entry_open"] - 1).to_numpy(), index=fwd["session"])
+    runs = pd.read_csv(ROOT / "docs" / "studies" / "VH05_RUNS.csv")
+    picks = runs[(pd.to_datetime(runs["run"]) >= pd.Timestamp(start)) & (pd.to_datetime(runs["run"]) <= pd.Timestamp(end))]
     head = lambda title, prereg: header(title, prereg, args.period, sig)  # noqa: E731
-    reports = {"VH01": head("VH-01 trend permission", "VH01_PREREG.md") + vh01(sig, args.period),
-               "VH02": head("VH-02 exit shape", "VH02_PREREG.md") + vh02(up, args.period),
-               "VH03": head("VH-03 entry level", "VH03_PREREG.md") + vh03(up, args.period),
-               "VH04": head("VH-04 market filter", "VH04_PREREG.md") + vh04(up, spy, args.period)}
+    reports = {"VH01": head("VH-01 trend permission", "VH01_PREREG.md") + vh01(sig, args.period, spy_fwd, picks),
+               "VH02": head("VH-02 exit shape", "VH02_PREREG.md") + vh02(up, args.period, spy_fwd),
+               "VH03": head("VH-03 entry level", "VH03_PREREG.md") + vh03(up, args.period, spy_fwd),
+               "VH04": head("VH-04 market filter", "VH04_PREREG.md") + vh04(up, spy, args.period, vix_closes())}
     args.out_dir.mkdir(parents=True, exist_ok=True)
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
     for k, lines in reports.items():  # dated: a re-run is a new report, never an overwrite (PROTOCOL.md)

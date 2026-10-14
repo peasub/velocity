@@ -12,7 +12,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 65 of 98 planned packages
-- **Activity** (finished steps in team.log): Nova 46 · Atlas 28 · Sage 9 · Quinn 20 · Rowan 21 · Kai 50 · Vera 23 · Juno 41 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 46 · Atlas 28 · Sage 9 · Quinn 21 · Rowan 21 · Kai 51 · Vera 23 · Juno 42 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -23,11 +23,11 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🧭 Nova | Scrum master | 2026-10-14 · S08-P02: Juno's VH verdict-readiness check started in ../velocity-vh (no verdict-period numbers); board verified. |
 | 📅 Atlas | Project manager | 2026-10-14 · S08-P10: New S08-P10 (volume units), owners Sage and Kai, local; S08-P02 to S08-P06 and S08-P09 now depend on it; S08-P09's acceptance says ADR-019 (was ADR-018). |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
-| 📊 Quinn | Quant | 2026-10-14 · S08-P02: One-share minimum in costs_round_trip (990 zero-share signals kept), test, VH_COMMON dated entry before any verdict outcome; next: Juno's readiness check, then --period verdict. |
+| 📊 Quinn | Quant | 2026-10-14 · S08-P02: VH_COMMON dated entry (blocks of 4 weeks, outputs, the SI2601-zone line not run, clarifications) before any verdict-period treatment-vs-control number; the one-share entry's wording corrected. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
-| 🔧 Kai | Senior developer | 2026-10-14 · S08-P02: Design-period run (2007-2018): 2,159 stocks, 647,263 signals, 585 weeks; four reports in docs/studies/design_runs/ (no verdict). |
+| 🔧 Kai | Senior developer | 2026-10-14 · S08-P02: week_bootstrap(block=), runner: BLOCK=4, provenance, corrected caveats, evidence labels, SPY beside the control, VH-01 SI2601 share, VH-02 return per session, VH-04 VIX secondary (CBOE file), one-verdict guard; tests/velocity/test_vh_runner.py. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
-| ✅ Juno | Reviewer | 2026-10-14 · S05-P08: Round 1: PASS WITH FIXES. -0.046 pp reproduced independently; F1-F4 (P2): dividend effect 0.012 pp, intervals too narrow (8-week blocks -0.093 to -0.004; stock resample to +0.011), caveat overclaims, population not reproducible and ~49 non-common lines; F5-F7 (P3); side note: 990 zero-share signals. |
+| ✅ Juno | Reviewer | 2026-10-14 · S08-P02: VH verdict readiness, parts 1-5 (no verdict line; usage limit): runner matches the preregs except missing outputs; one-share entry wording; caveat sign reversed and volume missing; no provenance; weak re-run guard; i.i.d. week bootstrap too narrow (lag-1 0.48-0.69; blocks widen 1.6-1.8x); no tests of vh01-vh04. |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |

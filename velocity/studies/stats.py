@@ -18,18 +18,26 @@ class WeekTest:
     p_two_sided: float | None
 
 
-def week_bootstrap(values: Sequence[float], *, n_boot: int = 2000, seed: int = 0, alpha: float = 0.05) -> WeekTest:
-    """One value per independent week: the mean, a percentile interval, and a bootstrap two-sided p-value
-    for "mean = 0" (shifted-null method)."""
+def week_bootstrap(values: Sequence[float], *, n_boot: int = 2000, seed: int = 0, alpha: float = 0.05,
+                   block: int = 1) -> WeekTest:
+    """One value per week, in time order: the mean, a percentile interval, and a bootstrap two-sided p-value for
+    "mean = 0" (shifted-null method). ``block`` > 1 resamples runs of that many consecutive weeks (a moving-block
+    bootstrap), for weekly values that overlap: 20-session holds span about four signal weeks (Juno's VH readiness
+    review; VH_COMMON Changes, 2026-10-14)."""
     xs = [float(v) for v in values if v is not None and math.isfinite(v)]
     if len(xs) < 2:
         return WeekTest(len(xs), statistics.fmean(xs) if xs else float("nan"), None, None, None)
     rng = random.Random(seed)
     mean = statistics.fmean(xs)
     centred = [x - mean for x in xs]
+    size = max(1, min(block, len(xs)))
     draws, null = [], []
     for _ in range(n_boot):
-        idx = [rng.randrange(len(xs)) for _ in xs]
+        idx: list[int] = []
+        while len(idx) < len(xs):
+            start = rng.randrange(len(xs) - size + 1)
+            idx.extend(range(start, start + size))
+        idx = idx[:len(xs)]
         draws.append(statistics.fmean(xs[i] for i in idx))
         null.append(statistics.fmean(centred[i] for i in idx))
     draws.sort()

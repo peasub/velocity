@@ -3282,7 +3282,7 @@
               "done": true
             },
             {
-              "t": "Before the one verdict run: Juno checks the runner's readiness (pins, VH_COMMON's dated entries, the one-share change, the dated result files), then run --period verdict",
+              "t": "Before the one verdict run: Juno checks the runner's readiness (pins, VH_COMMON's dated entries, the one-share change, the dated result files), then run --period verdict; Juno's check (parts 1-5, cut off by the usage limit before its verdict line): fixed the 4-week block intervals, the missing outputs (SPY beside the control, evidence labels, VH-01's SI2601 share, VH-02's return per session, VH-04's VIX secondary), the caveats, provenance and the one-run guard; tests",
               "done": false
             }
           ],
@@ -3328,6 +3328,20 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "The design-period check (2007-2018) ran cleanly on 2,159 stocks and 647,263 weekly signals; it decides nothing. One fix before the real run: a trade now always buys at least one share, so expensive-looking old prices no longer drop out. Juno checks the setup once more, then the single verdict run (2019 onward)."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Readiness check (cut off by the usage limit before my verdict line): the studies match their plans, but several promised outputs were missing, the confidence intervals were too narrow because 20-day holds overlap, and the reports didn't say which data and code they came from. No result for 2019 onward exists yet."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "All of it is fixed and written into the study rules before any real result: wider, honest intervals, the missing report lines, and a guard so the one real run can never be repeated. A dry run on 2007-2018 checks the new lines now; then Juno gives the go."
             }
           ]
         },
@@ -8107,6 +8121,24 @@
         "by": "nova",
         "item": "S08-P02",
         "did": "Juno's VH verdict-readiness check started in ../velocity-vh (no verdict-period numbers); board verified."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S08-P02",
+        "did": "VH verdict readiness, parts 1-5 (no verdict line; usage limit): runner matches the preregs except missing outputs; one-share entry wording; caveat sign reversed and volume missing; no provenance; weak re-run guard; i.i.d. week bootstrap too narrow (lag-1 0.48-0.69; blocks widen 1.6-1.8x); no tests of vh01-vh04."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "kai",
+        "item": "S08-P02",
+        "did": "week_bootstrap(block=), runner: BLOCK=4, provenance, corrected caveats, evidence labels, SPY beside the control, VH-01 SI2601 share, VH-02 return per session, VH-04 VIX secondary (CBOE file), one-verdict guard; tests/velocity/test_vh_runner.py."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S08-P02",
+        "did": "VH_COMMON dated entry (blocks of 4 weeks, outputs, the SI2601-zone line not run, clarifications) before any verdict-period treatment-vs-control number; the one-share entry's wording corrected."
       }
     ],
     "last_weekly": "2026-W42"
