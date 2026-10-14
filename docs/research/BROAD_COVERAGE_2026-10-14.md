@@ -21,7 +21,7 @@ S08-P08 (ADR-013): every common stock, ADR and REIT listed on NYSE, NASDAQ, AMEX
 
 Eligible = close at least $5 and 20-session average dollar volume at least $5,000,000 (ADR-009; knobs `liquidity_min_price`, `liquidity_min_dollar_volume_20d`), from the 20 sessions up to each year's last complete session (the last one at least 90% of that year's stocks have). `velocity/studies/panel.py` applies the same floor on every day.
 
-**Volume caveat (S08-P10):** IBKR sends volume in round lots of 100; the store holds shares since the 2026-10-14 conversion. IBKR's count is still not the consolidated share volume: on the stocks checked, Nasdaq's share volume was 0.14 to 2.3 times IBKR's, overstated up to 7 times for high-priced stocks (AZO, MELI) and understated up to 2.3 times for others (RTX, KO). The floor below is therefore not "$5M a day" until S08-P10 settles the volume source (`docs/research/VOLUME_UNITS_2026-10-14.md`; Juno's S08-P10 review).
+**Volume caveat (S08-P10):** IBKR counts round lots and leaves out odd lots. Since November 2025 a round lot is 100, 40, 10 or 1 shares by price, so volume is read with each session's tier (`velocity/data/volume.py`). On a 48-stock sample the consolidated tape was then a median 2.1 times IBKR's count (interquartile range 1.5 to 2.3), so the $5M floor below is stricter than $5M of consolidated volume, roughly $10M (`docs/research/VOLUME_UNITS_2026-10-14.md`).
 
 | Year | Session | Stocks with a bar | Eligible |
 |---|---|---|---|
@@ -44,12 +44,12 @@ Eligible = close at least $5 and 20-session average dollar volume at least $5,00
 | 2022 | 2022-12-30 | 4,346 | 1,790 |
 | 2023 | 2023-12-29 | 4,511 | 1,929 |
 | 2024 | 2024-12-31 | 4,760 | 2,060 |
-| 2025 | 2025-12-31 | 5,134 | 2,280 |
-| 2026 | 2026-10-12 | 5,466 | 2,450 |
+| 2025 | 2025-12-31 | 5,134 | 2,272 |
+| 2026 | 2026-10-12 | 5,466 | 2,449 |
 
 ## Caveats (state them beside every result)
 
 - **Membership is point in time only within the 20-session window.** Two inputs are known only later: the stock being listed in October 2026 (survivorship, below), and prices adjusted for later splits.
 - **Survivorship bias:** the universe is the stocks listed on 2026-10-12. Companies that delisted before then are missing, so early years hold only the survivors (fewer stocks above, and better ones). S05-P08 measures the bias with SEC Form 25 delistings.
-- **Split basis:** IBKR's history is split-adjusted, so the $5 floor reads adjusted closes, not the price traded that day (ADR-001's caveat). After later reverse splits, 10,026 eligible stock-days sit at adjusted closes above $10,000 (281 stocks have such closes); FCEL is eligible on 2010-12-31 at an adjusted $9,987. Such days pass the floor though the stock traded far lower.
+- **Split basis:** IBKR's history is split-adjusted, so the $5 floor reads adjusted closes, not the price traded that day (ADR-001's caveat). After later reverse splits, 9,979 eligible stock-days sit at adjusted closes above $10,000 (281 stocks have such closes); FCEL is eligible on 2010-12-31 at an adjusted $9,987. Such days pass the floor though the stock traded far lower.
 - **Vintage:** the bars were loaded from 2026-10-12 to 2026-10-14 00:35 UTC; earlier versions were never recorded, so a backtest passes `panel.BROAD_VINTAGE` (01:00 UTC) as its vintage, and a vintage that hides any stock is refused.

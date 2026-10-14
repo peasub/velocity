@@ -3462,7 +3462,7 @@
         {
           "id": "S08-P10",
           "title": "Volume units: stored IBKR volume is not in shares (found in S08-P08)",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Sage (researcher) + Kai (senior developer)",
           "estimate": "1 session",
           "where": "local",
@@ -3487,10 +3487,14 @@
             },
             {
               "t": "Juno S08-P10 round 1, F1 (P1), Quinn: re-sample about 50 stocks spread by price; choose a consolidated free source or a floor pre-registered on IBKR's scale (a dated VH_COMMON Changes entry) before any VH verdict run; sampled 48 stocks by price (2026-10-14): the cause is the SEC's price-tiered round lots since 2025-11 plus odd lots left out; recommendation: read volume with the round-lot tier of its session, and state the remaining undercount (research note). To build and pre-register next",
-              "done": false
+              "done": true
             },
             {
               "t": "F2-F7: migration limited to rows loaded up to 2026-10-14 00:35:26 UTC; volume_scale_error stops a load 100 times off; VH_COMMON disclosure; ADR-001 exception; exact cutoff in DATA_CONTRACTS; correction note",
+              "done": true
+            },
+            {
+              "t": "Quinn: velocity/data/volume.py (round-lot tiers from 2025-11-03) used by the panel and the coverage report; VH_COMMON dated entry (the floor reads it, $5M kept, about $10M consolidated); DATA_CONTRACTS; checked on the 48 stocks: median 2.1 times below the tape",
               "done": true
             }
           ],
@@ -3548,6 +3552,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Found why IBKR's volume is off: since November 2025 a 'lot' is 100, 40, 10 or 1 shares depending on the stock's price, and IBKR's count leaves out small trades under a lot. Next we convert each day by its proper lot size, note the remaining undercount, and lock this into the study rules before any study runs."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Decided: we read IBKR's volume with the proper lot size for each day. It then counts about half of all shares traded (it leaves out small trades), so the '$5 million a day' rule is effectively about $10 million: a little stricter, which is the safe side. This is written into the study rules before any study runs. Back to Juno."
             }
           ]
         }
@@ -6104,6 +6115,11 @@
       "date": "2026-10-14",
       "by": "nova",
       "text": "Juno reviewed the price download and the volume fix. The download is clean, and its smaller problems are fixed. But IBKR's volume is still not the real number of shares traded (up to 7 times off for expensive stocks), so Quinn now picks a better volume source before the studies run."
+    },
+    {
+      "date": "2026-10-14",
+      "by": "nova",
+      "text": "The price download is done and reviewed. The volume puzzle is solved: since November 2025 a trading 'lot' is smaller for expensive stocks, and IBKR leaves out small trades. We now read volume with the right lot size and keep the liquidity rule slightly strict. Juno checks this once more, then the edge studies can start."
     }
   ],
   "inbox_replies": [
@@ -7739,6 +7755,12 @@
         "by": "kai",
         "item": "S08-P08",
         "did": "Round 2 fixes: load_panel filters quality after the newest version (test: a SUSPECT re-pull drops the session, fails on the old query); unrounded history counts (4,075 and 2,808); the scope sentence. DONE."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S08-P10",
+        "did": "velocity/data/volume.py (TIER_START 2025-11-03, round_lot, shares) in panel and coverage SQL; 48-stock check after tiers: median 2.08, IQR 1.5-2.3 (was 0.14-2.7); VH_COMMON dated entry; DATA_CONTRACTS; research note; eligible 2025 2,272, 2026 2,449."
       }
     ],
     "last_weekly": "2026-W42"

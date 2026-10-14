@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 
 from velocity.data.bars import as_utc
+from velocity.data.volume import shares
 
 NOTIONAL = 10_000.0
 # The broad store's vintage: after its load ended (2026-10-14 00:35:25 UTC). A vintage at midnight hid 484 stocks
@@ -80,7 +81,7 @@ def add_features(df: pd.DataFrame) -> pd.DataFrame:
     g = out.groupby("security_id", sort=False)
     out["sma50"] = g["close"].transform(lambda s: s.rolling(50, min_periods=50).mean())
     out["sma200"] = g["close"].transform(lambda s: s.rolling(200, min_periods=200).mean())
-    out["dollar_vol"] = out["close"] * out["volume"]
+    out["dollar_vol"] = out["close"] * shares(out)  # round-lot tiers since 2025-11 (velocity/data/volume.py; S08-P10)
     out["adv20"] = g["dollar_vol"].transform(lambda s: s.rolling(20, min_periods=20).mean())
     prev_close = g["close"].shift(1)
     true_range = pd.concat([out["high"] - out["low"], (out["high"] - prev_close).abs(),

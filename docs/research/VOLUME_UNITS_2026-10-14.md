@@ -87,3 +87,14 @@ This explains most of the pattern, though not all of it: MCD ($236) is overstate
 - Read IBKR volume with the round-lot tier of its session: lots × 100 before 2025-11-03; from then, lots × the tier, from the prior month's average close.
 - State the remaining undercount (odd lots left out: about 1.1 to 2.7 times below $250). It makes the $5M floor stricter for most stocks, which is the safe direction for a liquidity screen, and treatment and control share the same universe.
 - Keep a consolidated free source as the alternative if a study needs exact dollar volume. Nasdaq's quote API works, but it is undocumented and covers about 10 years.
+
+## Decision (📊 Quinn, 2026-10-14; PROPOSED until Juno's review)
+
+- **Built:** `velocity/data/volume.py`. `shares()` rescales sessions from 2025-11-03 by the round lot of the prior month's average close. The study panel's dollar volume and the coverage report use it.
+- **Check on the same 48 stocks** (PROVEN, with the shipped conversion): Nasdaq's share volume divided by the converted volume has a median of 2.08 and an interquartile range of 1.5 to 2.3. Before the tiers, the range was 0.14 to 2.7. The extremes:
+  - MCD at 0.67 is the one stock still overstated;
+  - LLY and EQIX at 8.5 to 9.6, and VLO and MPC at 4.8 to 5.6, are understated more than the rest. Their tier by the store's prior-month average differs from the one IBKR applied (INFERRED), and each such error lowers their volume: the safe side for a floor.
+- **The floor:** $5M stays, read on this scale, so it sits near $10M of consolidated volume. This is pre-registered in `VH_COMMON.md` (Changes, 2026-10-14) before any verdict run.
+- **Left for later:**
+  - the simulator's fill cap (`fills.PARTICIPATION`) reads the stored number. It overstates expensive stocks since November 2025, which matters only for orders far larger than the $150 test (S11-P06, parity);
+  - a consolidated free source can replace all this if a study needs exact dollar volume.

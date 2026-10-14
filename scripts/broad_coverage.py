@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from velocity.data.universe import MIN_DOLLAR_VOLUME_20D, MIN_PRICE  # noqa: E402  one definition per knob
+from velocity.data.volume import TIER_START  # noqa: E402
 
 DB = Path.home() / "velocity-data" / "broad.duckdb"
 UNIVERSE = ROOT / "docs" / "research" / "BROAD_UNIVERSE_2026-10-12.csv"
@@ -39,10 +40,20 @@ def coverage(db: Any) -> dict[str, Any]:
         SELECT security_id, session - lag(session) OVER (PARTITION BY security_id ORDER BY session) AS gap
         FROM daily_bar) WHERE gap > {GAP_DAYS}""").fetchone()[0]
     daily = db.execute(f"""
-        WITH d AS (
+        WITH ok AS (SELECT security_id, session, CAST(close AS DOUBLE) AS close, volume, date_trunc('month', session) AS m
+                    FROM daily_bar WHERE quality = 'OK'),
+        monthly AS (SELECT security_id, m, avg(close) AS avg_close FROM ok GROUP BY 1, 2),
+        tier AS (SELECT security_id, m, coalesce(lag(avg_close) OVER (PARTITION BY security_id ORDER BY m), avg_close)
+                        AS prior FROM monthly),
+        v AS (  -- shares: round-lot tiers since {TIER_START} (velocity/data/volume.py; S08-P10)
+            SELECT ok.security_id, ok.session, ok.close,
+                   ok.volume * CASE WHEN ok.session < DATE '{TIER_START}' OR t.prior <= 250 THEN 1
+                                    WHEN t.prior <= 1000 THEN 0.4 WHEN t.prior <= 10000 THEN 0.1 ELSE 0.01 END AS shares
+            FROM ok JOIN tier t USING (security_id, m)),
+        d AS (
             SELECT security_id, session, close,
-                   avg(close * volume) OVER w AS adv20, count(*) OVER w AS n
-            FROM daily_bar WHERE quality = 'OK'
+                   avg(close * shares) OVER w AS adv20, count(*) OVER w AS n
+            FROM v
             WINDOW w AS (PARTITION BY security_id ORDER BY session ROWS BETWEEN 19 PRECEDING AND CURRENT ROW))
         SELECT session, count(*) AS listed,
                count(CASE WHEN n = 20 AND close >= {MIN_PRICE} AND adv20 >= {MIN_DOLLAR_VOLUME_20D} THEN 1 END) AS ok,
@@ -124,11 +135,11 @@ def report(c: dict[str, Any], universe: list[dict[str, str]], today: dt.date, lo
         f"${int(MIN_DOLLAR_VOLUME_20D):,} (ADR-009; knobs `liquidity_min_price`, `liquidity_min_dollar_volume_20d`), "
         "from the 20 sessions up to each year's last complete session (the last one at least 90% of that year's "
         "stocks have). `velocity/studies/panel.py` applies the same floor on every day.", "",
-        "**Volume caveat (S08-P10):** IBKR sends volume in round lots of 100; the store holds shares since the "
-        "2026-10-14 conversion. IBKR's count is still not the consolidated share volume: on the stocks checked, "
-        "Nasdaq's share volume was 0.14 to 2.3 times IBKR's, overstated up to 7 times for high-priced stocks (AZO, "
-        "MELI) and understated up to 2.3 times for others (RTX, KO). The floor below is therefore not \"$5M a day\" "
-        "until S08-P10 settles the volume source (`docs/research/VOLUME_UNITS_2026-10-14.md`; Juno's S08-P10 review).",
+        "**Volume caveat (S08-P10):** IBKR counts round lots and leaves out odd lots. Since November 2025 a round lot "
+        "is 100, 40, 10 or 1 shares by price, so volume is read with each session's tier (`velocity/data/volume.py`). "
+        "On a 48-stock sample the consolidated tape was then a median 2.1 times IBKR's count (interquartile range 1.5 "
+        "to 2.3), so the $5M floor below is stricter than $5M of consolidated volume, roughly $10M "
+        "(`docs/research/VOLUME_UNITS_2026-10-14.md`).",
         "",
         "| Year | Session | Stocks with a bar | Eligible |", "|---|---|---|---|",
         *[f"| {y} | {s} | {n:,} | {e:,} |" for y, s, n, e in c["floor"]], "",
