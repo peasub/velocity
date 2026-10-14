@@ -1,6 +1,6 @@
 {
   "schema": "velocity.backlog.v1",
-  "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
+  "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning). Breakthroughs: special findings {date, by, finding, label, source}, shown newest first on the board's 'Breakthroughs' card (S00-P14).",
   "updated": "2026-10-14",
   "kickoff": "2026-10-12",
   "current_sprints": [
@@ -697,28 +697,28 @@
         {
           "id": "S00-P14",
           "title": "Breakthrough notes (your Inbox idea)",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Atlas (project manager)",
           "estimate": "0.5 session",
           "goal": "Operator Inbox idea, 2026-10-14: \"develop new note for the break  through findings and innovations. special finding . oplact it in the note from Claude\". A separate, short list of special findings and innovations, shown on the board next to the Notes from Claude card.",
           "tasks": [
             {
               "t": "A 'breakthroughs' list in planning/backlog.json (date, by, finding, evidence label and source link); --check validates it",
-              "done": false
+              "done": true
             },
             {
               "t": "trello_sync.py shows it on its own card in 'Notes from Claude' and on the dashboard",
-              "done": false
+              "done": true
             },
             {
               "t": "Seed it with past findings that already have evidence (e.g. the IBKR lot-size volume finding, the hindsight bias of the 23 names), each labelled PROVEN/INFERRED with its source",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
             {
               "t": "Tests for the new list and card",
-              "done": false
+              "done": true
             },
             {
               "t": "Checked by Juno",
@@ -732,6 +732,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Planned from your Inbox idea: a separate 'Breakthroughs' card for special findings, each with its evidence label."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built: a Breakthroughs list in the plan, checked on every --check (real date, team member, short finding, evidence label, source file in the repo). It has its own card next to the session notes and a short section on the dashboard. Seeded with 4 past findings, each with its label and source. To Juno for review."
             }
           ]
         },
@@ -6602,6 +6609,36 @@
       "text": "The real test of the first four trading rules ran once on 2019-2026 data. None beat the simple 'buy at the next open, hold 20 days' baseline: two are unclear (trend filter, trailing exit) and two failed (waiting for a lower price, pausing when the market is weak). That is useful: we keep the simple entry and drop the market pause. Juno checks the results next. GitHub billing: no money involved; the free minutes ran out and are now used more sparingly."
     }
   ],
+  "breakthroughs": [
+    {
+      "date": "2026-10-12",
+      "by": "quinn",
+      "finding": "On the 23 hand-picked names, which all still trade, even buying at every next open and holding 20 sessions beat SPY by 1.32% a trade after costs (95% interval 0.56% to 2.14%). That is mostly hindsight in the choice of stocks, not skill, so edge tests need a broad, rules-based universe.",
+      "label": "INFERRED",
+      "source": "docs/studies/S08-P01_BASELINES_2026-10-12.md:12"
+    },
+    {
+      "date": "2026-10-12",
+      "by": "rowan",
+      "finding": "A 38-line home-built daily engine and NautilusTrader 1.231.0 gave identical results on a year of real bars for 4 stocks (159 fills, same commissions, same final cash). NautilusTrader's first run silently doubled the minimum commission on every trade: a thin opening tick split each order in two.",
+      "label": "PROVEN",
+      "source": "docs/research/engine_spike/README.md:17"
+    },
+    {
+      "date": "2026-10-14",
+      "by": "quinn",
+      "finding": "Since November 2025 a round lot depends on the stock's price (100, 40, 10 or 1 shares). Read as lots of that size, at the lot in force at each download, IBKR's stored daily volume is 1.0 to 2.7 times below Nasdaq's share count on 48 sampled stocks, never above.",
+      "label": "PROVEN",
+      "source": "docs/research/VOLUME_UNITS_2026-10-14.md:102"
+    },
+    {
+      "date": "2026-10-14",
+      "by": "quinn",
+      "finding": "In our design, leaving out delisted stocks shifted the 20-session control's mean by only -0.046 percentage points a trade (400 sampled delisted stocks, 2019-2026): within about ±0.1 points, sign not established. It covers the control's mean, not a rule's excess over it.",
+      "label": "PROVEN",
+      "source": "docs/studies/S05-P08_SURVIVORSHIP_RESULT_2026-10-14.md:25"
+    }
+  ],
   "inbox_replies": [
     {
       "card": "DMxxpyEp",
@@ -8469,6 +8506,12 @@
         "by": "juno",
         "item": "S08-P02",
         "did": "Claimed S08-P02 (local) to review the VH-01..04 verdict results (worktree ../velocity-vhr, branch wip/S08-P02r); S08-P09's review runs in ../velocity-p09."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "kai",
+        "item": "S00-P14",
+        "did": "Breakthroughs built: backlog list checked by --check (date, member, label, short finding, git-tracked source), own card in 'Notes from Claude', dashboard section; 4 findings seeded from repo evidence; tests 890 + dashboard 16 + resources 286 pass; to Juno (branch wip/S00-P14)."
       }
     ],
     "last_weekly": "2026-W42"

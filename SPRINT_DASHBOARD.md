@@ -9,10 +9,19 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 - **2026-10-14:** Juno's third check of the 2019-onward test found 2 small bugs; both are fixed and a fourth check is running. The earnings-blackout study's 2007-2018 trial run worked; Juno is reviewing it now.
 - **2026-10-14:** The 2019-onward test of the first four trading rules is almost ready: Juno's 8 fixes are in and a last check is running. The earnings-blackout study (VH-06) is built; its 2007-2018 trial run is going. GitHub's automatic checks are still stopped by billing, so tests run on this Mac.
 
+## Breakthroughs
+
+Special findings, newest first, each with its evidence label and source (4 of 4; see the board's 'Breakthroughs' card and `planning/backlog.json`).
+
+- **2026-10-14** · Quinn · PROVEN: In our design, leaving out delisted stocks shifted the 20-session control's mean by only -0.046 percentage points a trade (400 sampled delisted stocks, 2019-2026): within about ±0.1 points, sign not established. It covers the control's mean, not a rule's excess over it. (source: `docs/studies/S05-P08_SURVIVORSHIP_RESULT_2026-10-14.md:25`)
+- **2026-10-14** · Quinn · PROVEN: Since November 2025 a round lot depends on the stock's price (100, 40, 10 or 1 shares). Read as lots of that size, at the lot in force at each download, IBKR's stored daily volume is 1.0 to 2.7 times below Nasdaq's share count on 48 sampled stocks, never above. (source: `docs/research/VOLUME_UNITS_2026-10-14.md:102`)
+- **2026-10-12** · Rowan · PROVEN: A 38-line home-built daily engine and NautilusTrader 1.231.0 gave identical results on a year of real bars for 4 stocks (159 fills, same commissions, same final cash). NautilusTrader's first run silently doubled the minimum commission on every trade: a thin opening tick split each order in two. (source: `docs/research/engine_spike/README.md:17`)
+- **2026-10-12** · Quinn · INFERRED: On the 23 hand-picked names, which all still trade, even buying at every next open and holding 20 sessions beat SPY by 1.32% a trade after costs (95% interval 0.56% to 2.14%). That is mostly hindsight in the choice of stocks, not skill, so edge tests need a broad, rules-based universe. (source: `docs/studies/S08-P01_BASELINES_2026-10-12.md:12`)
+
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 66 of 100 planned packages
-- **Activity** (finished steps in team.log): Nova 47 · Atlas 28 · Sage 9 · Quinn 24 · Rowan 21 · Kai 55 · Vera 23 · Juno 47 · Piper 7 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 47 · Atlas 28 · Sage 9 · Quinn 24 · Rowan 21 · Kai 56 · Vera 23 · Juno 47 · Piper 7 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -25,7 +34,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-14 · S08-P02: The one VH-01..04 verdict run at 0ac2c03 (clean, 20:33 UTC; 3,911 stocks, 746,865 signals, 402 weeks): VH-01 INCONCLUSIVE, VH-02 INCONCLUSIVE, VH-03 FAIL, VH-04 FAIL (VIX secondary FAIL). Reports committed unedited (6511937). S08-P02..P05 to REVIEW. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
-| 🔧 Kai | Senior developer | 2026-10-14 · S08-P02: tests/velocity/test_config.py: the repr check matched '150' inside a hex hash of the new commit id; it now matches whole values only. |
+| 🔧 Kai | Senior developer | 2026-10-14 · S00-P14: Breakthroughs built: backlog list checked by --check (date, member, label, short finding, git-tracked source), own card in 'Notes from Claude', dashboard section; 4 findings seeded from repo evidence; tests 890 + dashboard 16 + resources 286 pass; to Juno (branch wip/S00-P14). |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
 | ✅ Juno | Reviewer | 2026-10-14 · S08-P02: Claimed S08-P02 (local) to review the VH-01..04 verdict results (worktree ../velocity-vhr, branch wip/S08-P02r); S08-P09's review runs in ../velocity-p09. |
 | 📋 Piper | Board keeper | 2026-10-14 · S00-P12: Recorded the operator's billing comment verbatim; answered with the exact cause (2,000 free private-repo Actions minutes used by ~805 runs, each job billed >= 1 min); S00-P16 planned to trim CI; comments_read_through moved. |
@@ -54,7 +63,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | S00-P11 Project manager's report, sprint meetings and board checks | DONE | Atlas (project manager) |
 | S00-P12 Agent Resources department: the Dream Team as a full operating team | DONE | Atlas (project manager) |
 | S00-P13 Team queue follow-ups from Juno's S00-P12 round 2 | DONE | Kai (senior developer) |
-| S00-P14 Breakthrough notes (your Inbox idea) | NOT STARTED | Atlas (project manager) |
+| S00-P14 Breakthrough notes (your Inbox idea) | REVIEW | Atlas (project manager) |
 | S00-P15 Team queue follow-ups from Juno's S00-P13 review | NOT STARTED | Kai (senior developer) |
 | S00-P16 Keep GitHub's automatic checks inside the free minutes | REVIEW | Kai (senior developer) |
 
