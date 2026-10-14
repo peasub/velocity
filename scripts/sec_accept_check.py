@@ -10,6 +10,10 @@ It only reads (``fundamentals.duckdb`` read-only, SEC over HTTPS at SecClient's 
 stopped. The rows decide how S11-P05 corrects release times; ``known_at`` stays as stored, because late is safe.
 
     .venv/bin/python scripts/sec_accept_check.py [--limit N]
+    .venv/bin/python scripts/sec_accept_check.py --apply   # record each filer's class in fundamentals.duckdb
+
+``--apply`` marks a filer shifted when every checked filing is 240 or 300 minutes late (the New York offset), and
+not shifted when every one is on time. Anything else is printed and left unmarked (it keeps its stored times).
 """
 
 from __future__ import annotations
@@ -45,10 +49,45 @@ def targets(db_path: Path) -> list[tuple[int, str, dt.date, dt.datetime]]:
     return [(int(c), a, f, dt.datetime.fromtimestamp(us / 1e6, dt.timezone.utc)) for c, a, f, us in rows]
 
 
+def classify(rows: list[dict[str, str]]) -> tuple[dict[int, tuple[bool, str]], list[int]]:
+    """Per filer: (shifted, evidence) when its checked filings agree; the rest are returned unclassified."""
+    by: dict[int, list[dict[str, str]]] = {}
+    for r in rows:
+        by.setdefault(int(r["cik"]), []).append(r)
+    out, odd = {}, []
+    for cik, rs in by.items():
+        offsets = {int(r["offset_minutes"]) for r in rs if r["offset_minutes"] != ""}
+        evidence = ";".join(f"{r['accession']}:{r['offset_minutes']}" for r in rs)
+        if offsets == {0}:
+            out[cik] = (False, evidence)
+        elif offsets and offsets <= {240, 300}:
+            out[cik] = (True, evidence)
+        else:
+            odd.append(cik)
+    return out, odd
+
+
+def apply(now: dt.datetime) -> int:
+    from velocity.data.fundamentals import FundamentalsStore
+    with OUT.open(encoding="utf-8") as f:
+        classes, odd = classify(list(csv.DictReader(f)))
+    store = FundamentalsStore(str(DATA / "fundamentals.duckdb"))
+    try:
+        n = store.set_time_shifts((cik, shifted, now, ev) for cik, (shifted, ev) in classes.items())
+    finally:
+        store.close()
+    shifted = sum(s for s, _ in classes.values())
+    print(f"recorded {n} filers: {shifted} shifted, {n - shifted} on time; unclassified {len(odd)}: {odd[:20]}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--limit", type=int, default=0, help="stop after this many new pages (0: all)")
+    ap.add_argument("--apply", action="store_true", help="record each filer's class in fundamentals.duckdb")
     args = ap.parse_args(argv)
+    if args.apply:
+        return apply(dt.datetime.now(dt.timezone.utc))
     done = set()
     if OUT.exists():
         with OUT.open(encoding="utf-8") as f:

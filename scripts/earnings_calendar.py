@@ -112,7 +112,7 @@ def main(argv: list[str] | None = None) -> int:
              "| Stock | Next release | Source | Reacts on | Sessions away | New entry |", "|---|---|---|---|---|---|"]
     try:
         for t in tickers():
-            releases = store.events(ciks[t], "EARNINGS", now) if t in ciks else []
+            releases = store.release_times(ciks[t], "EARNINGS", now) if t in ciks else []  # true times (F1)
             nxt = er.next_release(t, releases, rows, now, cal)
             answer = er.blackout(nxt, decided, cal)
             if nxt is None:  # ambiguity fails closed (S11-P05 review, F3); S11-P03 may size it down instead

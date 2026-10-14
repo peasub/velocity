@@ -3771,7 +3771,7 @@
         {
           "id": "S11-P05",
           "title": "Earnings and event policy",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Sage (researcher)",
           "estimate": "1 session",
           "goal": "No surprise holding through earnings unless a rule says so (OR-2): event dates from SEC 8-K 2.02 times and free calendars.",
@@ -3798,7 +3798,7 @@
             },
             {
               "t": "F1 (P2; an S05 follow-up): a release_time for reaction sessions that removes the 4-5 hour offset some filers' 8-K times carry (per-filer signature from past filings only; after-17:30 same-day filings flagged; Apple and Amazon checked against EDGAR's Accepted field); known_at stays as stored; a regression test; plus the F7 test of a shifted 8-K time. Cause PROVEN 2026-10-13: EDGAR's submissions JSON itself is late for some filers (Apple 8-K 0000320193-26-000018: page Accepted 16:30:28 ET, JSON 2026-07-31T00:30:28Z; Amazon the same; Microsoft, agent-filed, correct). Self- vs agent-filed does not separate them (impossible after-17:30 same-day times in both groups), so check each filer against its filing index pages (about 8,000 requests at 8 a second), point in time",
-              "done": false
+              "done": true
             },
             {
               "t": "F4 (P2): fetch the earnings calendar every day (local cycles: the key is in this Mac's Keychain), refuse a calendar row older than a set age, and score Alpha Vantage's dates against actual releases by 2026-11-20",
@@ -3876,6 +3876,20 @@
               "by": "ellis",
               "needs_reply": false,
               "text": "Found why some SEC times are late: EDGAR's own data file is off by the New York time offset for some companies. Apple's filing page says 16:30 New York time; EDGAR's data file says 00:30 UTC the next day, 4 hours late. Microsoft's is right. Next: check each company against its filing pages and correct the release times."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "ellis",
+              "needs_reply": false,
+              "text": "Fixed the late SEC times. I checked every company's newest and oldest earnings filing against EDGAR's own filing page: 1,488 of 3,866 companies are always 4-5 hours late in EDGAR's data file, the rest are always right, and no company changes. Their 79,455 earnings times are now corrected for working out the reaction day. When Velocity could first know of a filing still uses the later time, the safe side."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "The earnings study now uses the corrected times, and they are locked by fingerprints like the date guess. Nothing was run on prices. S11-P05 is back with Juno."
             }
           ],
           "where": "local"
@@ -7217,6 +7231,24 @@
         "date": "2026-10-14",
         "by": "iris",
         "did": "Minutes of the 2026-10-14 daily loop. Decisions: reviews first; three stale claims released; agents at effort xhigh (operator: \"keep it at extra high\"). Action items: Ellis and Kai, F1's correction; Juno, S11-P11 round 3; Kai, S08-P08 coverage; Remy, the earnings-rule review; Finch, the time helper; Orion, the W43 agenda."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "ellis",
+        "item": "S11-P05",
+        "did": "F1: page check of 7,622 filings (each filer's newest and oldest): 1,488 filers +240/300 min in every check, 2,378 on time, 0 mixed, 0 other; sec_time_shift table (scripts/sec_accept_check.py --apply); sec.true_acceptance and FundamentalsStore.release_times correct 79,455 of 212,319 earnings times; known_at unchanged (late is safe); the weekly view uses true times."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S11-P05",
+        "did": "VH-06 Changes (F1): actual reaction sessions from release_times, pinned by true_acceptance and release_times hashes and the accept_check.csv SHA-256; the pin test now covers 8 functions; ADR-019 points at the new hash. No outcome existed."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "vera",
+        "item": "S11-P05",
+        "did": "Tests: the Apple case (summer and winter), an unchecked filer kept as stored, publicity from the stored time, an on-time filer unchanged, filer classing only when checks agree; tests 790, resources 286."
       }
     ],
     "last_weekly": "2026-W42"

@@ -167,6 +167,15 @@ def index_accepted(client: SecClient, cik: int, accession: str) -> dt.datetime |
     return None if html is None else page_accepted(html)
 
 
+def true_acceptance(stored: dt.datetime, shifted: bool) -> dt.datetime:
+    """The true acceptance time. For a shifted filer EDGAR's JSON holds the true UTC time plus the New York offset
+    (Apple: page 16:30:28 New York, JSON 00:30:28 UTC the next day), so the true UTC time is the stored time's New York
+    wall clock (S11-P05, Juno's review F1; offsets measured: 240 or 300 minutes, never anything else)."""
+    if not shifted:
+        return stored
+    return stored.astimezone(NY).replace(tzinfo=dt.timezone.utc)
+
+
 def known_at(filed: dt.date, accepted: dt.datetime | None) -> dt.datetime:
     """When a filing became public: EDGAR's acceptance time, or else the start of the next New York day."""
     if accepted is not None:

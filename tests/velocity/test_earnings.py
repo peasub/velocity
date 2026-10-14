@@ -150,10 +150,12 @@ def test_vh06_pins_the_estimator_it_will_run() -> None:
 
     root = Path(__file__).resolve().parents[2]
     pins = dict(re.findall(r"- `(\w+)`: `([0-9a-f]{64})`", (root / "docs/studies/VH06_PREREG.md").read_text()))
-    source = (root / "velocity/data/earnings.py").read_text()
-    found = {n.name: hashlib.sha256(ast.get_source_segment(source, n).encode()).hexdigest()
-             for n in ast.parse(source).body if isinstance(n, ast.FunctionDef) and n.name in pins}
-    assert len(pins) == 6 and found == pins
+    found = {}
+    for path in ("velocity/data/earnings.py", "velocity/data/sources/sec.py", "velocity/data/fundamentals.py"):
+        source = (root / path).read_text()
+        found |= {n.name: hashlib.sha256(ast.get_source_segment(source, n).encode()).hexdigest()
+                  for n in ast.walk(ast.parse(source)) if isinstance(n, ast.FunctionDef) and n.name in pins}
+    assert len(pins) == 8 and found == pins  # six estimator functions (F6) and the release-time correction (F1)
     assert (er.YEAR.days, er.QUARTER.days, er.SAME_QUARTER.days, er.EARNINGS_OVERDUE_CAP_SESSIONS) == (364, 91, 45, 20)
 
 

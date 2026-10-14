@@ -20,7 +20,10 @@
   - A signal whose company has no release history counts as "date unknown". It is kept in every arm, and the unknown share is reported.
 - **Outcome, measured with the actual releases:**
   - a held session's gap is its open over the previous close, minus 1;
-  - a release's **actual reaction session** is `reaction_session` of its corrected release time (S11-P05, Juno's review F1; the correction is pinned by commit before the run). Without that correction, an 8-K accepted at or before 16:00 ET counts at that day's session, and a later one at the next session;
+  - a release's **actual reaction session** is `reaction_session` of its corrected release time: `FundamentalsStore.release_times`, which undoes the New York offset EDGAR's JSON carries for 1,488 of 3,866 filers (S11-P05, Juno's review F1). The correction is pinned:
+    - `true_acceptance`: `b55306bf3966c734effd2f8d5dc75f64e2598aa55d8edca4af1f2f8e87a93f9e`;
+    - `release_times`: `3f8f7c0361c1b69fcaba5cf89227255cc890391b9c095f44485cd268e3a305c0`;
+    - the filer classes from `~/velocity-data/sec/accept_check.csv`, SHA-256 `aed4109d534efd869988148cd613d38c11c1f997034805f47c783c6c0a50c6fd` (each filer's newest and oldest release checked against its filing page; every filer's two checks agreed);
   - a trade is **earnings-hit** when the gap at an actual reaction session inside its hold is 10% or more down. Gaps at other sessions are not counted in the primary metric (they are reported, below).
 - **Arms** (one portfolio each, built from the same signals: equal weight, IBKR Fixed costs and 10 bps slippage a side on USD 10,000):
   - **A (control):** all signals.
@@ -58,3 +61,4 @@
   - **No outcome existed:** S08-P09 has not started (the broad universe's prices are still loading), and Juno ran nothing on price data for the review.
   - Previous SHA-256 `9021df3ede03ebf4db79e3b170a235354c62b3425a80e5597ef35a4f8c6dccca`.
 - **2026-10-13, before any outcome was computed (estimator; Juno's S11-P05 review, F2 and F6; by 📊 Quinn):** the expected release is now `next_release` with no calendar rows, which keeps a late release OVERDUE for up to 20 sessions instead of jumping past it. The pin moves from `estimated_next` alone (commit `b0bf70c`) to the six function hashes above. Nothing else changed, and no outcome existed.
+- **2026-10-14, before any outcome was computed (actual release times; Juno's S11-P05 review, F1 and F6; by 📊 Quinn with 💹 Ellis):** the actual reaction session now uses the corrected release times, pinned above, instead of the interim "that day's session" rule. Nothing else changed, and no outcome existed (the broad universe's prices are still loading).

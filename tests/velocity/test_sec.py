@@ -120,3 +120,38 @@ def test_the_filing_page_gives_the_true_acceptance_time_in_new_york_time() -> No
                       opener=lambda req, t: (seen.append(req.full_url), Resp(PAGE.encode()))[1])
     assert sec.index_accepted(c, 320193, "0000320193-26-000018") == dt.datetime(2026, 7, 30, 20, 30, 28, tzinfo=UTC)
     assert seen == [url]
+
+
+def test_a_shifted_filers_times_are_corrected_and_publicity_stays_as_stored(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """S11-P05 F1: Apple's JSON says 00:30:28 UTC on 07-31 for a 16:30:28 New York acceptance on 07-30. The release time
+    becomes 20:30:28 UTC on 07-30 (21:30 in winter); the event is still public only from the stored time."""
+    stored = dt.datetime(2026, 7, 31, 0, 30, 28, tzinfo=UTC)
+    assert sec.true_acceptance(stored, True) == dt.datetime(2026, 7, 30, 20, 30, 28, tzinfo=UTC)
+    assert sec.true_acceptance(dt.datetime(2026, 1, 30, 2, 30, 28, tzinfo=UTC), True) == \
+        dt.datetime(2026, 1, 29, 21, 30, 28, tzinfo=UTC)
+    assert sec.true_acceptance(stored, False) == stored
+    store = FundamentalsStore(str(tmp_path / "f.duckdb"))
+    f = sec.Filing("0000320193-26-000018", "8-K", dt.date(2026, 7, 30), stored, ("2.02",))
+    store.add_events(320193, "EARNINGS", [f])
+    store.add_events(789019, "EARNINGS", [sec.Filing("0001193125-26-1", "8-K", dt.date(2026, 7, 29),
+                                                     dt.datetime(2026, 7, 29, 20, 4, 53, tzinfo=UTC), ("2.02",))])
+    assert store.release_times(320193, "EARNINGS", stored) == [stored]  # not checked yet: as stored
+    store.set_time_shifts([(320193, True, stored, "page"), (789019, False, stored, "page")])
+    assert store.release_times(320193, "EARNINGS", stored) == [dt.datetime(2026, 7, 30, 20, 30, 28, tzinfo=UTC)]
+    assert store.release_times(320193, "EARNINGS", stored - dt.timedelta(seconds=1)) == []  # public from the stored time
+    assert store.release_times(789019, "EARNINGS", stored) == [dt.datetime(2026, 7, 29, 20, 4, 53, tzinfo=UTC)]
+    store.close()
+
+
+def test_filers_are_classed_only_when_every_checked_filing_agrees() -> None:
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location(
+        "sec_accept_check", Path(__file__).resolve().parents[2] / "scripts" / "sec_accept_check.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)  # type: ignore[union-attr]
+    rows = [{"cik": "1", "accession": "a", "offset_minutes": "240"}, {"cik": "1", "accession": "b", "offset_minutes": "300"},
+            {"cik": "2", "accession": "c", "offset_minutes": "0"}, {"cik": "3", "accession": "d", "offset_minutes": "0"},
+            {"cik": "3", "accession": "e", "offset_minutes": "240"}, {"cik": "4", "accession": "f", "offset_minutes": ""}]
+    classes, odd = script.classify(rows)
+    assert {k: v[0] for k, v in classes.items()} == {1: True, 2: False} and sorted(odd) == [3, 4]

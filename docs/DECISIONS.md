@@ -465,7 +465,7 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
   - Under D18, one such gap on a $150 position costs more than the $15 daily halt and three times the $5 planned loss.
 - **Decision (interim):**
   - No new entry when the stock's next earnings release reacts within `EARNINGS_BLACKOUT_SESSIONS` sessions (10; PROPOSED knob, `config/knobs.toml`) after the deciding close.
-  - The next release is the date on Alpha Vantage's free earnings calendar, counted only from the time Velocity received it (raw files in `~/velocity-data/earnings/`; local cycles fetch it daily). Without one, it is the estimate from SEC 8-K item 2.02 release times public at the decision (`velocity/data/earnings.py`: the earliest of each release a year later and the last release plus whole quarters).
+  - The next release is the date on Alpha Vantage's free earnings calendar, counted only from the time Velocity received it (raw files in `~/velocity-data/earnings/`; local cycles fetch it daily). Without one, it is the estimate from SEC 8-K item 2.02 release times public at the decision (`velocity/data/earnings.py`: the earliest of each release a year later and the last release plus whole quarters). Release times are the true ones (`FundamentalsStore.release_times`): EDGAR's JSON carries 1,488 of 3,866 filers' times shifted by the New York offset, measured against the filing pages; publicity still counts from the stored time (Juno's S11-P05 review, F1).
   - **A release that is late stays expected** (Juno's S11-P05 review, F2, F4): when the expected or scheduled date passes with no release, it is OVERDUE and blocks new entries for up to `EARNINGS_OVERDUE_CAP_SESSIONS` sessions (20; PROPOSED knob), instead of the guess jumping past it. On 21 SI2601 names this cuts the missed blackout days from 14.9% to about 9% (Juno's measurement). A calendar older than `CALENDAR_MAX_AGE_DAYS` (3; PROPOSED knob) no longer beats the estimate alone: the earlier of the two counts.
   - A release with an unknown time of day counts as before the open (the earlier, safer reaction).
   - Decision code reads all this only through `EventsView` (`ctx.events.in_blackout(security_id)`, S11-P11), on the engine clock, never with a time of its own; the seam scan holds decision code to that (a lint, ARCHITECTURE §4.4).
@@ -475,7 +475,7 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
   - For held names, S11-P03 reads `ctx.events.next_release`. Whether to exit before a release (PROPOSED default: sell at the open of the last session before the reaction) or hold is S11-P03's rule, set by VH-06. No "earnings ahead" flag is built yet.
 - **Evidence and test:**
   - the dates are tested point in time (`tests/velocity/test_earnings.py`: a calendar fetched after a decision is never used; a moved date replaces the old one only from its fetch);
-  - VH-06 is pre-registered (`docs/studies/VH06_PREREG.md`, SHA-256 `8a6fdeca764b3f86f4d397c23b3de9e8a2aefa76771b145aefcb9f205c42fcac` after three changes before any outcome, see its Changes) and runs in S08-P09 on the broad universe;
+  - VH-06 is pre-registered (`docs/studies/VH06_PREREG.md`, SHA-256 `0d289331ff3c37d182d687a64292ede87495b0229243ca7f4d238e17d12539fd` after four changes before any outcome, see its Changes) and runs in S08-P09 on the broad universe;
   - the weekly view is `scripts/earnings_calendar.py` (`docs/research/EARNINGS_WEEK_<date>.md`).
 - **Alternatives:**
   - no blackout: rejected for the $300 test, because the measured tail can break D18 in one gap;
