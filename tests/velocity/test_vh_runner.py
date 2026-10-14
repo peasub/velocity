@@ -82,17 +82,30 @@ def trades(exit_day: str, entry: float = 50.0) -> pd.DataFrame:
 
 
 def test_a_position_whose_exit_day_has_no_spy_bar_is_sold_the_next_calendar_day() -> None:
-    """Round 2, item 7: SPY lacks 2026-10-12/13, so a hold exiting then must still be sold."""
-    cal = [pd.Timestamp(d) for d in ("2026-10-01", "2026-10-02", "2026-10-05", "2026-10-14")]
-    curve = vh.portfolio(trades("2026-10-13"), {}, cal)
-    assert curve.iloc[-1] > 100_000  # sold at 52 on 10-14, not left at the last mark
+    """Round 2, item 7: a hold exiting on a day the calendar lacks is sold on the next day, for the same cash as on
+    its own day (round 3, R3-4: an exact comparison, which fails if a missed day leaves it marked)."""
+    days = ("2026-10-01", "2026-10-02", "2026-10-05", "2026-10-13", "2026-10-14")
+    full = vh.portfolio(trades("2026-10-13"), {}, [pd.Timestamp(d) for d in days])
+    gap = vh.portfolio(trades("2026-10-13"), {}, [pd.Timestamp(d) for d in days if d != "2026-10-13"])
+    assert gap.iloc[-1] == pytest.approx(full.iloc[-1]) and full.iloc[-1] != pytest.approx(full.iloc[-3])
+
+
+def test_vh04_s_calendar_reaches_exits_after_spy_s_last_bar() -> None:
+    """Round 3, R3-1: SPY's last bar at the vintage is 2026-10-09; positions exiting 2026-10-12 must still be sold."""
+    up = trades("2026-10-12")
+    spy = pd.DataFrame({"session": pd.to_datetime(["2026-09-30", "2026-10-02", "2026-10-09"])})
+    cal = vh.vh04_calendar(up, spy)
+    assert cal == [pd.Timestamp(d) for d in ("2026-09-30", "2026-10-01", "2026-10-02", "2026-10-09", "2026-10-12")]
+    curve = vh.portfolio(up, {}, cal)
+    sold = vh.portfolio(up, {}, cal + [pd.Timestamp("2026-10-13")])
+    assert curve.iloc[-1] == pytest.approx(sold.iloc[-1])  # nothing left to sell after 10-12
 
 
 def test_an_entry_priced_above_one_slot_is_counted_as_skipped() -> None:
     skipped: list[float] = []
     cal = [pd.Timestamp(d) for d in ("2026-10-01", "2026-10-02", "2026-10-05")]
     vh.portfolio(trades("2026-10-05", entry=9_000.0), {}, cal, skipped=skipped)  # a $5,000 slot buys 0 shares
-    assert skipped == [0.03]
+    assert skipped == [("price", 0.03)]
 
 
 def test_vix_closes_read_cboe_s_file(tmp_path: Path, monkeypatch) -> None:
@@ -130,6 +143,78 @@ def test_a_verdict_run_is_refused_from_a_tree_with_untracked_files(tmp_path: Pat
         vh.main(["--db", "x", "--spy-db", "y", "--period", "verdict", "--out-dir", str(fake_root / "docs" / "studies")])
 
 
-def test_entries_not_bought_are_reported_per_arm() -> None:
-    line = vh.not_bought({"unfiltered": [0.1, -0.3], "filtered": []})
-    assert line == "Entries not bought (split-adjusted price above one slot), at 10 bps: unfiltered 2 (mean net -10.00%); filtered 0."
+def test_entries_not_bought_are_reported_per_arm_and_reason() -> None:
+    line = vh.not_bought({"unfiltered": [("price", 0.1), ("price", -0.3), ("cash", 0.02)], "filtered": []})
+    assert line == ("Entries not bought, at 10 bps: unfiltered: 2 split-adjusted price above one slot (mean net -10.00%), "
+                    "1 order and fees above the cash left (mean net 2.00%); filtered: 0 split-adjusted price above one "
+                    "slot, 0 order and fees above the cash left.")
+
+
+def repo(tmp_path: Path) -> Path:
+    """A git repository with one commit and an empty docs/studies (git log needs a commit)."""
+    import subprocess
+    root = tmp_path / "repo"
+    (root / "docs" / "studies").mkdir(parents=True)
+    (root / "README").write_text("x", encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    commit(root, "init")
+    return root
+
+
+def commit(root: Path, msg: str) -> None:
+    import subprocess
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(root), "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", msg], check=True)
+
+
+def test_a_verdict_file_anywhere_in_git_history_refuses_the_run(tmp_path: Path, monkeypatch) -> None:
+    """Round 3, R3-4: a verdict file committed and then deleted still refuses a second run."""
+    root = repo(tmp_path)
+    report = root / "docs" / "studies" / "VH02_RESULT_VERDICT_2026-10-15.md"
+    report.write_text("x", encoding="utf-8")
+    commit(root, "verdict")
+    report.unlink()
+    commit(root, "gone")
+    monkeypatch.setattr(vh, "ROOT", root)
+    with pytest.raises(SystemExit, match="never repeated"):
+        vh.verdict_guard(root / "docs" / "studies")
+
+
+def test_the_guard_stops_when_git_cannot_answer(tmp_path: Path, monkeypatch) -> None:
+    """Round 3, R3-5: a folder that is not a repository is not a clean tree."""
+    (tmp_path / "docs" / "studies").mkdir(parents=True)
+    monkeypatch.setattr(vh, "ROOT", tmp_path)
+    with pytest.raises(SystemExit, match="needs git's answer"):
+        vh.verdict_guard(tmp_path / "docs" / "studies")
+
+
+def test_a_verdict_run_with_no_vix_history_stops_before_reading_data(tmp_path: Path, monkeypatch) -> None:
+    root = repo(tmp_path)
+    monkeypatch.setattr(vh, "ROOT", root)
+    monkeypatch.setattr(vh, "VIX_DIR", tmp_path / "no-vix")
+    monkeypatch.setattr(vh, "build_signals", lambda *a, **k: pytest.fail("data was read"))
+    with pytest.raises(SystemExit, match="VIX history"):
+        vh.main(["--db", "x", "--spy-db", "y", "--period", "verdict", "--out-dir", str(root / "docs" / "studies")])
+
+
+def test_provenance_names_the_stores_passed_and_the_vix_file(tmp_path: Path) -> None:
+    import hashlib
+    vix = tmp_path / "VIX_History_20261014T000000Z.csv"
+    vix.write_text("DATE,OPEN,HIGH,LOW,CLOSE\n", encoding="utf-8")
+    text = vh.provenance(Path("/a/other.duckdb"), Path("/b/spy.duckdb"), vix)
+    assert "`other.duckdb` and `spy.duckdb` (SPY)" in text and vix.name in text
+    assert hashlib.sha256(vix.read_bytes()).hexdigest()[:16] in text and "moving blocks of 4 weeks" in text
+
+
+def test_vh02_s_tail_check_reads_only_entries_every_arm_has() -> None:
+    """Round 3, R3-2: the last weeks have a control but no arm; the worst 5% compares the same entries."""
+    sig = signals()
+    up = sig[sig["up"]].copy().reset_index(drop=True)
+    for arm in ("A", "B", "A2"):
+        up[f"{arm}_net"], up[f"{arm}_net_2x"], up[f"{arm}_days"] = up["net"], up["net_2x"], 20.0
+    up["L1_net"] = up["L1_net_2x"] = up["L05_net"] = up["L05_net_2x"] = up["net"]
+    late = up.index[-4:]
+    up.loc[late, "net"], up.loc[late, "net_2x"] = -0.5, -0.5  # four control-only trades, very bad
+    up.loc[late, ["A_net", "A_net_2x", "B_net", "B_net_2x", "A2_net", "A2_net_2x"]] = np.nan
+    text = "\n".join(vh.vh02(up, "verdict", pd.Series(0.01, index=sig["session"].unique())))
+    assert "on the 36 entries that have both: A 2.00%, hold 2.00%" in text

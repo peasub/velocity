@@ -48,3 +48,9 @@
   - **VH-04's VIX < 25 secondary** is the primary's analysis with the VIX rule in place of the drawdown rule: the same two bars at 10 and 20 bps, the same 4-week-block interval, and its own PASS / FAIL / INCONCLUSIVE line. VH-04 has no p-values, so Holm leaves it unchanged; the report says so.
   - **VH-04's calendar:** SPY has no bar on some exchange sessions (2026-10-12 and 2026-10-13 in the store). A position whose exit session falls on such a day is sold on the next day in the calendar at its exit open, not left marked at its last close.
   - Previous SHA-256 `fe4f4684c38322a801be307a3b0a907028140bb65536fa99a3d880cf7462d5a7`.
+- **2026-10-14, before any verdict-period treatment-versus-control number (corrections; Juno's VH readiness review, round 3; by 📊 Quinn):**
+  - **VH-04's calendar, corrected:** the entry above said a position exiting on 2026-10-12 is sold the next day. That held only inside SPY's bars: SPY's last bar at the vintage is 2026-10-09, so such positions were never sold. The portfolio's days are now SPY's sessions plus every entry and exit session of the signals, so each position is bought and sold on its own days.
+  - **VH-02's worst-5% condition** compares A and the control on the same entries (the rows where A has a result), as "the same entries are used in every arm" requires. In the last weeks of a period the control has a result and the 40-session arms do not. The return per session reads each arm over its own trades, and the control over A's.
+  - **VH-04's entries not bought** are counted by reason: a split-adjusted price above one slot, or an order and fees above the cash left.
+  - **The one-run guard** stops when git cannot answer, and the runner checks all four report names before writing any.
+  - Previous SHA-256 `d106f30a7cc27e8d5df650c0c11b76e48870393b54acfb86d59f307968c0b008`.
