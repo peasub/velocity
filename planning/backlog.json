@@ -5916,6 +5916,11 @@
       "date": "2026-10-14",
       "by": "nova",
       "text": "Your two answers are in: the Gateway is back and the price download is almost done, and agents now run at 'extra high'. The earnings rules were fixed after Juno's review: a late release keeps new buys blocked, a stock with no known date is blocked, and 79,455 SEC times that EDGAR stores 4-5 hours late are corrected. The code check that keeps trading rules from seeing the future was tightened twice. Juno is rechecking both now."
+    },
+    {
+      "date": "2026-10-14",
+      "by": "nova",
+      "text": "The 20-year price download is complete (5,476 US stocks). On the way we found that IBKR's stored trading volumes are not real share counts (63 to 229 times too small), so a new package fixes that before any study runs. The earnings rules got one more fix after Juno's third check, and Juno is doing a short final check now."
     }
   ],
   "inbox_replies": [
