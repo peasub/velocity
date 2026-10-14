@@ -12,7 +12,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 70 of 100 planned packages
-- **Activity** (finished steps in team.log): Nova 47 · Atlas 28 · Sage 9 · Quinn 25 · Rowan 21 · Kai 56 · Vera 23 · Juno 49 · Piper 7 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 47 · Atlas 28 · Sage 9 · Quinn 25 · Rowan 21 · Kai 57 · Vera 23 · Juno 49 · Piper 7 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -25,7 +25,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-14 · S08-P02: Fixes: dated correction notes on S08-P02..P05, docs/studies/VH_VERDICT_READING_2026-10-14.md (reading, S11-P03 proposals, next-study items); S08-P02..P05 DONE. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
-| 🔧 Kai | Senior developer | 2026-10-14 · S08-P09: Fixes ec66022 on wip/S08-P09: load_ciks (log, SI2601 table, con_id renames; tables pinned), load_sec rows for every company, guard git(), study constants and blackout pinned, report counts and J4 caveat; prereg dated entry (SHA-256 7c2716fe...), ADR-019 cites it; 928 tests. Design re-run started. |
+| 🔧 Kai | Senior developer | 2026-10-14 · S08-P09: Design re-run at ec66022 (docs/studies/design_runs/VH06_RESULT_DESIGN_2026-10-14_run2.md on the branch): 2,152 stocks, unknown 15.9%, 1 no-CIK (TOWN); B 92.3% / -16.2 bp, C 83.1% / -15.0 bp. Juno's round 2 (fixes only) started. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
 | ✅ Juno | Reviewer | 2026-10-14 · S08-P09: VH-06 review: PASS WITH FIXES (design numbers reproduce exactly; F1 P1 CIK map misses 21 stocks; F2 knob-comment test; F3 guard git; F4-F6 P3). docs/reviews/S08-P09_REVIEW_2026-10-14.md on wip/S08-P09. |
 | 📋 Piper | Board keeper | 2026-10-14 · S00-P12: Recorded the operator's billing comment verbatim; answered with the exact cause (2,000 free private-repo Actions minutes used by ~805 runs, each job billed >= 1 min); S00-P16 planned to trim CI; comments_read_through moved. |
