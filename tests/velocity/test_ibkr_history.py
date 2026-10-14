@@ -21,7 +21,7 @@ def test_floats_become_exact_decimals_and_a_partial_session_is_dropped() -> None
     fetched = dt.datetime(2026, 10, 9, 19, 0, tzinfo=UTC)  # before Friday's close
     bars = to_bars([raw(D(2026, 10, 8), 213.0388), raw(D(2026, 10, 9))], "NYSE:LHX", "LHX", fetched, Closes())
     assert [b.session for b in bars] == [D(2026, 10, 8)]
-    assert bars[0].close == Decimal("213.0388") and bars[0].volume == 1234567 and bars[0].known_at == fetched
+    assert bars[0].close == Decimal("213.0388") and bars[0].volume == 123456700 and bars[0].known_at == fetched
 
 
 def test_checksum_is_stable_and_changes_with_the_data() -> None:
@@ -73,3 +73,12 @@ def test_fetch_keeps_the_contract_id_on_every_bar() -> None:
     assert [b.con_id for b in batch.bars] == [202225, 202225]
     unqualified = fetch(FakeIB(), SimpleNamespace(symbol="LHX", conId=0), "NYSE:LHX", 1, Closes(), pacer, now=when)
     assert {b.con_id for b in unqualified.bars} == {None}  # ib_async's unqualified 0 is not an id
+
+
+def test_volume_is_stored_in_shares() -> None:
+    """S08-P10: IBKR's round lots of 100 become shares (DATA_CONTRACTS §1); a Gateway sending shares sets the lot to 1."""
+    fetched = dt.datetime(2026, 10, 10, 1, 0, tzinfo=UTC)
+    [bar] = to_bars([raw(D(2026, 10, 9))], "NYSE:LHX", "LHX", fetched, Closes())
+    assert bar.volume == 123456700
+    [same] = to_bars([raw(D(2026, 10, 9))], "NYSE:LHX", "LHX", fetched, Closes(), volume_lot=1)
+    assert same.volume == 1234567

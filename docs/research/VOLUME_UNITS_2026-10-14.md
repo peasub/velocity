@@ -47,3 +47,12 @@ The stored daily `volume` from IBKR `TRADES` bars (`useRTH=True`, `velocity/data
 3. **Liquidity from price and IBKR's volume rank**, a relative floor. It needs a new pre-registered choice before any VH run.
 
 Every VH verdict run (S08-P02 to S08-P06, S08-P09) waits on this.
+
+## IBKR's documentation, and the fix chosen (2026-10-14)
+
+- **What IBKR says** (TWS API documentation, "Historical Volume Scaling", read through a web search summary; the page does not load for scripts): historical volume comes back in round lots while the Gateway's "Send market data in lots for US stocks for dual-mode API clients" setting is on, and in shares when it is off. Our numbers fit lots (UNVERIFIED that the iMac Gateway has the setting on; the measured scale says so).
+- **Fix (📊 Quinn and 🔧 Kai, PROPOSED until Juno's review):**
+  - `ibkr_history.to_bars` multiplies by `VOLUME_LOT` (100; knob `ibkr_volume_lot`, owner OPERATOR, because it follows the Gateway setting; 1 if the operator turns the setting off);
+  - `scripts/migrate_volume_lots.py` converts the rows already stored, once per store, recorded in `store_migration`: 15,302,236 rows in `broad.duckdb` and 128,477 in `bars.duckdb`;
+  - DATA_CONTRACTS §1 states the conversion and the remaining gap.
+- **What stays approximate:** after the conversion, Nasdaq's share volume is 0.6 to 2.3 times IBKR's on this sample, which is option 1's gap. A $5M dollar-volume floor is therefore a rough line: it is somewhat stricter for small caps and looser for large caps. Studies state this beside the floor. A consolidated free source (option 1) can replace it later if a study needs precision.

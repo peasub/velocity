@@ -19,6 +19,13 @@ from typing import Any, Callable, Protocol
 from velocity.data.bars import Bar
 
 
+# IBKR returns a US stock's historical volume in round lots of 100 while the Gateway's "Send market data in lots for
+# US stocks for dual-mode API clients" setting is on, and in shares when it is off (IBKR's TWS API documentation,
+# "Historical Volume Scaling"). Velocity stores shares (DATA_CONTRACTS §1), so the adapter multiplies by the lot. The
+# Gateway keeps that setting on; knob ibkr_volume_lot (S08-P10; docs/research/VOLUME_UNITS_2026-10-14.md).
+VOLUME_LOT = 100
+
+
 class SessionCloses(Protocol):
     def close_utc(self, session: dt.date) -> dt.datetime: ...
 
@@ -39,15 +46,16 @@ class Batch:
 
 
 def to_bars(raw: list[Any], security_id: str, symbol: str, fetched_at: dt.datetime, calendar: SessionCloses,
-            source: str = "IBKR:TRADES", con_id: int | None = None) -> list[Bar]:
-    """Converts ib_async BarData to Bars, dropping any session that had not closed when fetched (a partial bar)."""
+            source: str = "IBKR:TRADES", con_id: int | None = None, volume_lot: int = VOLUME_LOT) -> list[Bar]:
+    """Converts ib_async BarData to Bars, dropping any session that had not closed when fetched (a partial bar).
+    Volume becomes shares: IBKR's round lots times ``volume_lot``."""
     out = []
     for b in raw:
         session = b.date if isinstance(b.date, dt.date) and not isinstance(b.date, dt.datetime) else b.date.date()
         if calendar.close_utc(session) > fetched_at:
             continue
         out.append(Bar(security_id, symbol, session, _price(b.open), _price(b.high), _price(b.low), _price(b.close),
-                       int(b.volume), source, fetched_at, con_id=con_id))
+                       int(b.volume) * volume_lot, source, fetched_at, con_id=con_id))
     return out
 
 

@@ -117,6 +117,16 @@ evidence = "UNVERIFIED: no fill data yet; every study also runs at 2x; paper fil
 code = "velocity.engine.costs:Schedule.slippage_bps"
 review = "2027-04-19"
 
+[knobs.ibkr_volume_lot]
+section = "data"
+owner = "OPERATOR"
+unit = "shares per unit of IBKR historical volume"
+value = 100
+status = "PROPOSED"
+evidence = "IBKR TWS API docs (Historical Volume Scaling): round lots while the Gateway's 'Send market data in lots for US stocks for dual-mode API clients' is on; stored volume was 1/63 to 1/229 of Nasdaq's share volume on 20 stocks (docs/research/VOLUME_UNITS_2026-10-14.md). If the operator turns the setting off, this becomes 1"
+code = "velocity.data.sources.ibkr_history:VOLUME_LOT"
+review = "2026-11-20"
+
 [knobs.liquidity_min_price]
 section = "universe"
 owner = "RESEARCH"
