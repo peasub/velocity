@@ -12,7 +12,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 59 of 94 planned packages
-- **Activity** (finished steps in team.log): Nova 38 · Atlas 26 · Sage 5 · Quinn 8 · Rowan 20 · Kai 40 · Vera 21 · Juno 29 · Piper 5 · Finch 1 · Orion 1 · Iris 2 · Ari 5 · Ellis 3 · Remy 1
+- **Activity** (finished steps in team.log): Nova 40 · Atlas 27 · Sage 5 · Quinn 8 · Rowan 20 · Kai 40 · Vera 21 · Juno 29 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 3 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -20,8 +20,8 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-13 · S11-P11: S11-P11 to REVIEW; a fresh Juno reviews it (effort max). Juno's S11-P05 review is still running. |
-| 📅 Atlas | Project manager | 2026-10-13 · S11-P05: Routed Juno's round 1: S11-P05 back to IN PROGRESS with F1-F9 as tasks (Quinn F5-F6 first, before any VH-06 outcome); S08-P09 now depends on S11-P05. |
+| 🧭 Nova | Scrum master | 2026-10-14 · S00-P11: Blocker meeting: S00-P01 and S00-P05 still need a Claude session on the iMac (not on the critical path). Stale claims: S00-P12 (answered by the operator), S04-P06 (cloud; resumes from wip/S04-P06) and S08-P09 (waits on S11-P05 and the prices) released; S08-P08's load is running, so Kai's claim stays. Over the WIP limit: Quinn (S08 studies waiting on data), Rowan and Kai (packages waiting on review): the queue is Juno's, so reviews keep first place. |
+| 📅 Atlas | Project manager | 2026-10-14 · Board check: board and backlog match (137 cards). Assigned: Ellis and Kai on S11-P05 F1; Juno on S11-P11 round 3; Kai on S08-P08 coverage after the load; the cloud on S04-P09 (Rowan) and the review queue. |
 | 🔎 Sage | Researcher | 2026-10-13 · S11-P05: F2-F4: OVERDUE for up to 20 sessions (expected or scheduled date passed, no 8-K), SAME_QUARTER guard, stale calendar (3 days) loses to an earlier estimate; F3: Blackout BLOCKED/CLEAR/UNKNOWN, UNKNOWN fails closed; two PROPOSED knobs registered; ADR-019 rewritten to match. |
 | 📊 Quinn | Quant | 2026-10-13 · S11-P05: VH-06 Changes (F5, F6), before any outcome: earnings-hit metric at actual reaction sessions, B* ceiling and C' placebo controls, 'what the verdict decides'; estimator pinned by six function hashes (test fails on an unpinned change); ADR-019 points at hash 8a6fdeca…; S08-P09 waits on S11-P05. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: Round 2 fixes: K1 wording (ADR-019, ARCHITECTURE §4) and S11-P03's wiring rule; K2 rules (frame and annotation routes, file-method references, module chains link by link, assignments to module attributes, setattr/delattr, _calendar) and §4.4's out-of-scope sentence; K3 (ticker_of, LookAheadError, __class__, __init__, rebound names). |
@@ -31,12 +31,8 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |
-| 📝 Iris | Secretary | 2026-10-13 · Minutes of the 2026-10-13 daily loop. Decisions: reviews first; local cycles take cloud work when idle; lessons added for Kai, Nova (2), Ellis, Remy, Finch and Atlas; Juno checks them at the next review. Action items:
-- Juno: S11-P01 review (local, running).
-- Sage and Quinn: S11-P05.
-- Rowan (cloud): resume S04-P06.
-- Kai: S08-P08 coverage once the load ends. |
-| 🤝 Ari | Agent Resources | 2026-10-14 · S00-P12: Operator: 'keep it at extra high'. All 15 agent files set to effort xhigh; AGENTS.md and TEAM.md updated. |
+| 📝 Iris | Secretary | 2026-10-14 · Minutes of the 2026-10-14 daily loop. Decisions: reviews first; three stale claims released; agents at effort xhigh (operator: "keep it at extra high"). Action items: Ellis and Kai, F1's correction; Juno, S11-P11 round 3; Kai, S08-P08 coverage; Remy, the earnings-rule review; Finch, the time helper; Orion, the W43 agenda. |
+| 🤝 Ari | Agent Resources | 2026-10-14 · Activation check: Piper, Finch, Orion and Remy idle since 2026-10-12. Jobs: Piper keeps today's board and notes; Remy reviews the new earnings rules from a trader's view (20-session overdue cap, unknown dates blocked, ADR-019) when S11-P05 goes back to review; Finch checks resources/ for a tested New York time helper for F1's correction; Orion prepares the W43 review agenda (reviews as the bottleneck). |
 | 💹 Ellis | Financial analyst | 2026-10-13 · S11-P05: F1 check started: sec.page_accepted/index_accepted read the filing page's Accepted time (New York); scripts/sec_accept_check.py compares each company's newest and oldest stored 2.02 time with its page (read-only store, SecClient pace, resumable; ~/velocity-data/sec/accept_check.csv). First 6 pages: offset 0. |
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 

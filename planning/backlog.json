@@ -5970,7 +5970,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-10-13",
+    "last_daily": "2026-10-14",
     "log": [
       {
         "date": "2026-10-12",
@@ -7191,6 +7191,32 @@
         "by": "vera",
         "item": "S11-P11",
         "did": "K2 plants, a clean normal-rule test, K4 tests (no closed session; ticker_of case and spaces); 6 of 6 mutants of the new rules killed; tests 788, resources 286."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "nova",
+        "did": "Stand-up. Yesterday: S11-P11 reviewed twice and fixed (round 3 with Juno now); S11-P05 failed review, all fixed except F1, whose cause is proven (EDGAR's JSON is 4-5 h late for some filers; the page check found 2,936 of 7,622 filings shifted); S04-P09 round 2 back to Rowan; the Gateway is back and the price load is near the end (past W); effort set to xhigh. Today: F1's correction (Ellis, Kai), then Juno's S11-P05 recheck; S08-P08 coverage once the load ends; S11-P03 waits on S11-P05 and S11-P11."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Blocker meeting: S00-P01 and S00-P05 still need a Claude session on the iMac (not on the critical path). Stale claims: S00-P12 (answered by the operator), S04-P06 (cloud; resumes from wip/S04-P06) and S08-P09 (waits on S11-P05 and the prices) released; S08-P08's load is running, so Kai's claim stays. Over the WIP limit: Quinn (S08 studies waiting on data), Rowan and Kai (packages waiting on review): the queue is Juno's, so reviews keep first place."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "ari",
+        "did": "Activation check: Piper, Finch, Orion and Remy idle since 2026-10-12. Jobs: Piper keeps today's board and notes; Remy reviews the new earnings rules from a trader's view (20-session overdue cap, unknown dates blocked, ADR-019) when S11-P05 goes back to review; Finch checks resources/ for a tested New York time helper for F1's correction; Orion prepares the W43 review agenda (reviews as the bottleneck)."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "atlas",
+        "did": "Board check: board and backlog match (137 cards). Assigned: Ellis and Kai on S11-P05 F1; Juno on S11-P11 round 3; Kai on S08-P08 coverage after the load; the cloud on S04-P09 (Rowan) and the review queue."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "iris",
+        "did": "Minutes of the 2026-10-14 daily loop. Decisions: reviews first; three stale claims released; agents at effort xhigh (operator: \"keep it at extra high\"). Action items: Ellis and Kai, F1's correction; Juno, S11-P11 round 3; Kai, S08-P08 coverage; Remy, the earnings-rule review; Finch, the time helper; Orion, the W43 agenda."
       }
     ],
     "last_weekly": "2026-W42"
