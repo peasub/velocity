@@ -179,7 +179,8 @@ def test_every_proposal_is_fixed_before_risk_reviews_any() -> None:
 # --------------------------------------------------------------------------- Juno's S11-P11 review, J5, J7, J8
 
 
-@pytest.mark.parametrize("sid", ["LHX", "TSE:SHOP", "NYSE:", "nyse:lhx", "NYSE:LHX:B"])
+@pytest.mark.parametrize("sid", ["LHX", "TSE:SHOP", "NYSE:", "nyse:lhx", "NYSE:LHX:B", "NYSE:lhx", "NYSE:LHX ",
+                                 "NYSE: LHX"])
 def test_the_events_view_refuses_an_id_it_cannot_key(sid: str) -> None:
     """J7: an id the earnings data cannot be keyed by raises; it never reads as "no release"."""
     clock = SimClock(CAL)
@@ -243,3 +244,20 @@ def test_the_view_gives_adr_019s_three_way_answer() -> None:
     assert (filed.blackout(SID).state, filed.blackout(SID).reason) == ("CLEAR", "ESTIMATED")  # next: a quarter on
     none = NoEarnings().blackout(SID)
     assert (none.state, none.reason, none.blocks_entry) == ("BLOCKED", "NO_DATA", True)
+
+
+
+class NoCloseYet:
+    """A clock with no closed session yet (round 2, K4)."""
+
+    def now(self) -> dt.datetime:
+        return LOADED
+
+    def last_closed_session(self) -> None:
+        return None
+
+
+def test_with_no_closed_session_there_is_no_entry() -> None:
+    ev = EventsView(NoCloseYet(), CAL, [], lambda sid, at: [])  # type: ignore[arg-type]
+    answer = ev.blackout(SID)
+    assert (answer.state, answer.reason, ev.in_blackout(SID)) == ("BLOCKED", "NO_DATA", True)

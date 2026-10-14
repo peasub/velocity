@@ -4139,7 +4139,7 @@
         {
           "id": "S11-P11",
           "title": "Decision-code allowlist and a clock-bound events view (S11-P01 round 2, N4-N7)",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "depends": [
@@ -4181,11 +4181,11 @@
             },
             {
               "t": "Juno S11-P11 round 2, K1 (P2): an EventsView with no data must block (closed by S11-P05 F3: UNKNOWN fails closed); narrow the wording; S11-P03's wiring makes the releases source raise for a security it cannot map",
-              "done": false
+              "done": true
             },
             {
               "t": "K2-K4 (P3): scan rules for frame attributes, get_type_hints, file-method references, two-link module chains, assignments to module attributes and the view's _calendar, plus §4.4's out-of-scope sentence; allow ticker_of, LookAheadError, super().__init__ and self.__class__, and names a function rebinds; tests for the no-session branch and ticker_of's case and space check",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -4241,6 +4241,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Second check: pass with fixes. My earlier points are closed. One more: an earnings view with no data in it blocked nothing (today's S11-P05 change already blocks unknown dates). The rest is small: a few deliberate tricks the code check misses, and a few normal lines it wrongly flags."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Fixed Juno's second-round points: the code check now also catches the deliberate tricks Juno found, and no longer flags normal lines the trading rules will need. The empty-earnings case already blocks since yesterday's S11-P05 change. Back to Juno."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "vera",
+              "needs_reply": false,
+              "text": "Tested: Juno's 8 new tricks are planted and caught, a normal rule scans clean, and the two untested branches have tests. 6 of 6 planted bugs in the new rules are caught. All suites pass (788 tests)."
             }
           ]
         }
@@ -7165,6 +7179,18 @@
         "by": "ari",
         "item": "S00-P12",
         "did": "Operator: 'keep it at extra high'. All 15 agent files set to effort xhigh; AGENTS.md and TEAM.md updated."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "rowan",
+        "item": "S11-P11",
+        "did": "Round 2 fixes: K1 wording (ADR-019, ARCHITECTURE §4) and S11-P03's wiring rule; K2 rules (frame and annotation routes, file-method references, module chains link by link, assignments to module attributes, setattr/delattr, _calendar) and §4.4's out-of-scope sentence; K3 (ticker_of, LookAheadError, __class__, __init__, rebound names)."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "vera",
+        "item": "S11-P11",
+        "did": "K2 plants, a clean normal-rule test, K4 tests (no closed session; ticker_of case and spaces); 6 of 6 mutants of the new rules killed; tests 788, resources 286."
       }
     ],
     "last_weekly": "2026-W42"

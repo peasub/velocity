@@ -163,6 +163,15 @@ PLANTED_DECISION = {
     "s = ctx.market.__getstate__()": "reads .__getstate__",
     "r = ctx.market.__reduce_ex__(2)": "reads .__reduce_ex__",
     "object.__setattr__(ctx.market, '_clock', other)": "names '_clock'",
+    # round 2, K2: deliberate routes, refused anyway
+    "g = (x for x in [1])\nf = g.gi_frame.f_back.f_locals": "reads .gi_frame",
+    "from typing import get_type_hints": "imports typing.get_type_hints",
+    "import typing\nh = typing.get_type_hints(Rule)": "reads .get_type_hints",
+    "read = SECTOR_MAPS[0].read_text\nread()": "reads .read_text",
+    "from velocity.features import registry\np = registry.strength.Path": "reaches registry.strength.Path",
+    "from velocity.risk import approval\napproval.SIM_MODES = approval.MODES": "assigns to approval.SIM_MODES",
+    "setattr(stub, 'SIM_MODES', ())": "uses setattr",
+    "c = ctx.events._calendar": "reads ._calendar",
 }
 PLANTED_APPROVALS = {
     "from velocity.risk import approval as ra\ngrant = ra.issue": "reaches .issue",
@@ -240,3 +249,24 @@ def test_a_named_reader_may_read_its_file_and_no_one_else_may(tmp_path: Path) ->
         path.write_text("import csv\nfrom pathlib import Path\nrows = open(Path('x.csv'))\n", encoding="utf-8")
     found = scan_decision_code(tmp_path)
     assert found and all(f.startswith("velocity/features/other.py") for f in found)
+
+
+def test_a_normal_rule_scans_clean(tmp_path: Path) -> None:
+    """Round 2, K3: lines S11-P03 is likely to write are not flagged: ticker_of, LookAheadError, super().__init__,
+    self.__class__, and a parameter that happens to share a module alias's name."""
+    folder = tmp_path / "velocity" / "orchestrator"
+    folder.mkdir(parents=True)
+    (folder / "rule.py").write_text(
+        "from velocity.data.universe import ticker_of\n"
+        "from velocity.engine.view import LookAheadError\n"
+        "from velocity.features import strength\n\n\n"
+        "class Rule(object):\n"
+        "    def __init__(self) -> None:\n"
+        "        super().__init__()\n"
+        "        self.name = self.__class__.__name__\n\n"
+        "    def decide(self, ctx, strength=None):\n"
+        "        try:\n"
+        "            return strength.score if strength else ticker_of('NYSE:LHX')\n"
+        "        except LookAheadError:\n"
+        "            return None\n", encoding="utf-8")
+    assert scan_decision_code(tmp_path) == []
