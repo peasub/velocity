@@ -232,8 +232,11 @@ def main(argv: list[str] | None = None) -> int:
                "VH03": head("VH-03 entry level", "VH03_PREREG.md") + vh03(up, args.period),
                "VH04": head("VH-04 market filter", "VH04_PREREG.md") + vh04(up, spy, args.period)}
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    for k, lines in reports.items():
-        path = args.out_dir / f"{k}_RESULT_{args.period.upper()}.md"
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
+    for k, lines in reports.items():  # dated: a re-run is a new report, never an overwrite (PROTOCOL.md)
+        path = args.out_dir / f"{k}_RESULT_{args.period.upper()}_{stamp}.md"
+        if path.exists():
+            raise SystemExit(f"{path} exists: results are never overwritten; a re-run waits for a new day or a new name")
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         print(f"wrote {path}")
     return 0

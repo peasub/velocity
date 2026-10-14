@@ -12,7 +12,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 64 of 98 planned packages
-- **Activity** (finished steps in team.log): Nova 45 · Atlas 28 · Sage 9 · Quinn 18 · Rowan 21 · Kai 48 · Vera 23 · Juno 40 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 45 · Atlas 28 · Sage 9 · Quinn 18 · Rowan 21 · Kai 49 · Vera 23 · Juno 40 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -25,7 +25,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-14 · S05-P08: Run: survivors 3,904 stocks / 745,875 signals 2019-2026; bias -0.046 pp per 20-session trade (95% -0.071 to -0.021, 402 weeks); haircut and volume-scale sensitivities -0.046 / -0.047; reading added; VH CAVEAT cites it. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
-| 🔧 Kai | Senior developer | 2026-10-14 · S00-P13: N1 claim refuses a builder's own review (rechecked after the pull), ROUTINE_PROMPT step 6 says --agent juno; N2 deny-list catches Juno's 5 rewordings, no false positives in the 15 role files; N4 weekly --done refuses empty minutes; N5 review waits shown in days; 21 new tests fail on old code; tests 879, resources 291. |
+| 🔧 Kai | Senior developer | 2026-10-14 · S08-P02: run_vh_studies.py dates its result files and refuses to overwrite one (PROTOCOL: a re-run is a new report); design-period run started (docs/studies/design_runs/). |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
 | ✅ Juno | Reviewer | 2026-10-14 · S08-P10: Round 4: PASS WITH FIXES (P3). H1 closed (0 of 15,301,915 panel rows and 0 coverage rows differ from a per-stock lot; LTM 1.0, CME 0.4 in every window); both round-3 mutants caught; I1-I3 (P3); tests 891. |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |

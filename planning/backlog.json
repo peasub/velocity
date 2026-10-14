@@ -3284,6 +3284,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Hash trail for the shared design, VH_COMMON.md, amended before any outcome: 67f42b83 (commit 9ff5da8, registration) -> 2f52e575 (b8d7032, the 252-session clarification) -> 709c9ab8 (70f4e19, the split-basis caveat, disclosure only). The hypotheses, controls and pass/kill bars are unchanged. Every result now prints the hashes it ran under."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "With the price data and the volume fix done, the studies' design-period check (2007-2018, no verdict) is running on all 5,474 stocks. If it looks sound, the one verdict run (2019 onward) follows."
             }
           ]
         },
@@ -8022,6 +8029,12 @@
         "by": "quinn",
         "item": "S05-P08",
         "did": "Run: survivors 3,904 stocks / 745,875 signals 2019-2026; bias -0.046 pp per 20-session trade (95% -0.071 to -0.021, 402 weeks); haircut and volume-scale sensitivities -0.046 / -0.047; reading added; VH CAVEAT cites it."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "kai",
+        "item": "S08-P02",
+        "did": "run_vh_studies.py dates its result files and refuses to overwrite one (PROTOCOL: a re-run is a new report); design-period run started (docs/studies/design_runs/)."
       }
     ],
     "last_weekly": "2026-W42"
