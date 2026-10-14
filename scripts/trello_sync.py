@@ -21,6 +21,15 @@ card returns to the list its status gives it. Done holds only finished work.
 "tell me" …) without saying ``needs_reply`` true or false, unless the operator
 has answered after it.
 
+Breakthroughs (S00-P14; the operator's Inbox idea of 2026-10-14): the backlog's
+``breakthroughs`` list holds special findings and innovations, each
+``{"date", "by", "finding", "label", "source"}``. They show, newest first, on
+their own "Breakthroughs" card in "Notes from Claude" and in a short dashboard
+section. ``--check`` requires a real date that is not in the future (UTC), a
+team member, a short finding, an evidence label (PROVEN, INFERRED, PROPOSED or
+UNVERIFIED) and a source file that git tracks in the repo (``path``,
+``path#anchor`` or ``path:line``); the board modes skip the source check.
+
     python scripts/trello_sync.py --check       validate the backlog and dashboard (no network)
     python scripts/trello_sync.py --dashboard   regenerate SPRINT_DASHBOARD.md
     python scripts/trello_sync.py --dry-run     show what a sync would change (writes nothing)
@@ -97,6 +106,15 @@ DEPARTMENTS = ("Leadership", "Agent Resources", "Program office", "Engineering",
 CLAIMS_DIR = ROOT / "planning" / "claims"
 MEMBER_ID = re.compile(r"^[a-z]+$")
 NOTES_SHOWN = 10
+BREAKTHROUGHS_KEY = "BREAKTHROUGHS"
+BREAKTHROUGH_FIELDS = ("date", "by", "finding", "label", "source")
+EVIDENCE_LABELS = ("PROVEN", "INFERRED", "PROPOSED", "UNVERIFIED")  # AGENTS.md: evidence labels on conclusions
+MAX_FINDING = 320  # characters: one or two short sentences
+MAX_SOURCE = 200  # characters; with MAX_FINDING, the card's shown entries stay well under Trello's MAX_TEXT
+BREAKTHROUGHS_SHOWN = 20  # on the card; older ones stay in the backlog
+BREAKTHROUGHS_ON_DASHBOARD = 5
+# A source is a repo path, optionally with "#anchor" or ":line" (a line number from 1).
+SOURCE = re.compile(r"^(?P<path>[^#:]+?)(?:#(?P<anchor>\S+)|:(?P<line>[1-9]\d*))?$")
 ID_LINE = re.compile(r"^velocity-id:\s*([A-Za-z0-9-]+)\s*$", re.MULTILINE)
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # Wording that asks the operator for something; such a note must say whether it needs a reply.
@@ -174,8 +192,108 @@ def check_team(backlog: dict[str, Any], known: set[str], errors: list[str]) -> s
     return members
 
 
-def validate(backlog: dict[str, Any]) -> list[str]:
-    """Return every problem found; an empty list means the backlog is valid."""
+def check_day(owner: str, key: str, value: str, errors: list[str]) -> dt.date | None:
+    """A YYYY-MM-DD field as a date; on a wrong form or a day that does not exist, an error and None."""
+    if not DATE.match(value):
+        errors.append(f"{owner}: {key} must be YYYY-MM-DD, got {value!r}")
+        return None
+    try:
+        return dt.date.fromisoformat(value)
+    except ValueError:
+        errors.append(f"{owner}: {key} is not a real date: {value!r}")
+        return None
+
+
+def tracked_files(root: Path) -> frozenset[str] | None:
+    """The paths git tracks under ``root`` (staged files included), or None when git cannot tell (not a work tree,
+    or no git): then --check fails closed."""
+    try:
+        out = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, timeout=30, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode != 0:
+        return None
+    return frozenset(out.stdout.decode("utf-8", "surrogateescape").split("\0")) - {""}
+
+
+def check_source(where: str, source: str, root: Path, tracked: frozenset[str] | None, errors: list[str]) -> None:
+    """A breakthrough's source: a file git tracks (exact letter case, as CI sees it), optionally with #anchor or
+    :line. A line must exist in the file; an anchor is not checked."""
+    if len(source) > MAX_SOURCE:
+        errors.append(f"{where}: source has {len(source)} characters (at most {MAX_SOURCE})")
+        return
+    match = SOURCE.match(source)
+    if not match:
+        errors.append(f"{where}: source {source!r} must be a repo path, optionally with #anchor or :line")
+        return
+    rel = Path(match["path"].strip())
+    if rel.is_absolute() or ".." in rel.parts:
+        errors.append(f"{where}: source {source!r} must be a path inside the repo (relative, no '..')")
+        return
+    target = root / rel
+    if not target.is_file() or (tracked is not None and rel.as_posix() not in tracked):
+        errors.append(f"{where}: source {rel.as_posix()!r} is not a file tracked in the repo (check the spelling "
+                      "and letter case; a new file needs git add)")
+        return
+    if match["line"]:
+        text = target.read_text(encoding="utf-8", errors="replace")
+        lines = text.count("\n") + (1 if text and not text.endswith("\n") else 0)  # as git and editors count
+        if int(match["line"]) > lines:
+            errors.append(f"{where}: source line {match['line']} is past the end of {rel.as_posix()} "
+                          f"({lines} lines)")
+
+
+def check_breakthroughs(backlog: dict[str, Any], members: set[str], errors: list[str], today: dt.date,
+                        root: Path | None) -> None:
+    """S00-P14: special findings, each dated (a real day, not after today in UTC), signed by a team member, short and
+    labelled PROVEN, INFERRED, PROPOSED or UNVERIFIED. With a ``root``, each source must also be a file there."""
+    entries = backlog.get("breakthroughs", [])
+    if not isinstance(entries, list):
+        errors.append("breakthroughs must be a list")
+        return
+    tracked = tracked_files(root) if root is not None and entries else None
+    if root is not None and entries and tracked is None:
+        errors.append(f"breakthroughs: git could not list the tracked files under {root}, so no source can be "
+                      "checked (run --check inside the repo's git work tree)")
+        return
+    seen: set[str] = set()
+    for i, entry in enumerate(entries, 1):
+        where = f"breakthrough {i}"
+        if not isinstance(entry, dict):
+            errors.append(f"{where}: must be an object with {', '.join(BREAKTHROUGH_FIELDS)}")
+            continue
+        missing = [k for k in BREAKTHROUGH_FIELDS if not (isinstance(entry.get(k), str) and entry[k].strip())]
+        if missing:
+            errors.append(f"{where}: missing {', '.join(missing)} (each a non-empty text)")
+        extra = sorted(set(entry) - set(BREAKTHROUGH_FIELDS))
+        if extra:
+            errors.append(f"{where}: unknown field(s) {', '.join(extra)}; allowed: {', '.join(BREAKTHROUGH_FIELDS)}")
+        if "date" not in missing:
+            when = check_day(where, "date", entry["date"], errors)
+            if when is not None and when > today:
+                errors.append(f"{where}: date {entry['date']} is in the future (today is {today.isoformat()}, UTC)")
+        if "by" not in missing and entry["by"] not in members:
+            errors.append(f"{where}: by {entry['by']!r} is not a team member id")
+        if "label" not in missing and entry["label"] not in EVIDENCE_LABELS:
+            errors.append(f"{where}: label {entry['label']!r} is not one of {', '.join(EVIDENCE_LABELS)}")
+        if "finding" not in missing:
+            finding = one_line(entry["finding"])
+            if len(finding) > MAX_FINDING:
+                errors.append(f"{where}: finding has {len(finding)} characters; keep it to one or two short "
+                              f"sentences (at most {MAX_FINDING})")
+            if finding.casefold() in seen:
+                errors.append(f"{where}: repeats an earlier finding")
+            seen.add(finding.casefold())
+        if "source" not in missing and root is not None:
+            check_source(where, entry["source"].strip(), root, tracked, errors)
+
+
+def validate(backlog: dict[str, Any], *, root: Path | None = ROOT, today: dt.date | None = None) -> list[str]:
+    """Return every problem found; an empty list means the backlog is valid.
+
+    ``root``: the repo in which each breakthrough's source must be a tracked file. ``--check`` passes it; the board
+    modes pass None, so a renamed or shortened document never stops a sync, a report or ``--verify``.
+    ``today`` (default: today in UTC) is the latest date a breakthrough may carry."""
     errors: list[str] = []
     if backlog.get("schema") != SCHEMA:
         errors.append(f"schema must be {SCHEMA!r}")
@@ -189,6 +307,7 @@ def validate(backlog: dict[str, Any]) -> list[str]:
     if "" in known:
         errors.append("an entry has no id")
     members = check_team(backlog, known, errors)
+    check_breakthroughs(backlog, members, errors, today or dt.datetime.now(dt.timezone.utc).date(), root)
     stages = backlog.get("stages", {})
     sprint_ids = {s.get("id") for s in backlog.get("sprints", [])}
     for current in backlog.get("current_sprints", []):
@@ -197,14 +316,7 @@ def validate(backlog: dict[str, Any]) -> list[str]:
 
     def check_dates(owner: str, entry: dict[str, Any], *keys: str) -> None:
         for key in keys:
-            value = str(entry.get(key, ""))
-            if not DATE.match(value):
-                errors.append(f"{owner}: {key} must be YYYY-MM-DD, got {value!r}")
-                continue
-            try:
-                dt.date.fromisoformat(value)
-            except ValueError:
-                errors.append(f"{owner}: {key} is not a real date: {value!r}")
+            check_day(owner, key, str(entry.get(key, "")), errors)
 
     def check_status(owner: str, entry: dict[str, Any]) -> None:
         status = entry.get("status")
@@ -353,10 +465,46 @@ def waiting_block(note: dict[str, Any], home: str) -> str:
             f"with a comment on this card. Once your answer is recorded, {after}.\n\n")
 
 
+def newest_first(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Dated entries, newest first; of the entries from the same day, the one added last comes first."""
+    indexed = list(enumerate(entries))
+    return [e for _, e in sorted(indexed, key=lambda pair: (pair[1]["date"], pair[0]), reverse=True)]
+
+
 def latest_notes(backlog: dict[str, Any]) -> list[dict[str, Any]]:
-    """Session notes, newest first; notes from the same day keep the order they were added."""
-    notes = list(enumerate(backlog.get("session_notes", [])))
-    return [n for _, n in sorted(notes, key=lambda pair: (pair[1]["date"], pair[0]), reverse=True)]
+    """Session notes, newest first."""
+    return newest_first(backlog.get("session_notes", []))
+
+
+def breakthrough_text(entry: dict[str, Any]) -> str:
+    """One breakthrough's label, finding and source on one line (the card, its comment and the dashboard)."""
+    return f"{entry['label']}: {one_line(entry['finding'])} (source: `{entry['source'].strip()}`)"
+
+
+def breakthrough_bullet(entry: dict[str, Any], team: dict[str, dict[str, Any]]) -> str:
+    member = team.get(entry["by"])
+    return f"- **{entry['date']}** · {member['name'] if member else entry['by']} · {breakthrough_text(entry)}"
+
+
+def breakthroughs_card(backlog: dict[str, Any], team: dict[str, dict[str, Any]]) -> Card | None:
+    """S00-P14: the special findings on their own card in 'Notes from Claude', newest first. Each one is also posted
+    once as a comment from the member who made it, like the session notes."""
+    found = newest_first(backlog.get("breakthroughs", []))
+    if not found:
+        return None
+    shown = found[:BREAKTHROUGHS_SHOWN]
+    older = len(found) - len(shown)
+    body = ("Special findings and innovations, newest first. Each carries its evidence label (PROVEN, INFERRED, "
+            "PROPOSED or UNVERIFIED) and the file in the repo that holds the evidence. The list is `breakthroughs` "
+            "in `planning/backlog.json`.\n\n"
+            + "\n".join(breakthrough_bullet(b, team) for b in shown)
+            + (f"\n\n… and {older} older in `planning/backlog.json`." if older else ""))
+    return Card(
+        key=BREAKTHROUGHS_KEY, name=f"Breakthroughs ({found[0]['date']})", list_name=NOTES,
+        desc=with_footer(body, BREAKTHROUGHS_KEY), labels=[], due="", due_complete=False,
+        comments=[said(team, {"date": b["date"], "by": b["by"], "text": "Breakthrough, " + breakthrough_text(b)})
+                  for b in reversed(shown)],
+    )
 
 
 def stage_label(backlog: dict[str, Any], stage: str) -> str:
@@ -503,6 +651,9 @@ def desired_board(backlog: dict[str, Any], claims: list[dict[str, Any]] | None =
             desc=with_footer(body, NOTES_KEY), labels=[], due="", due_complete=False,
             comments=[said(team, n) for n in reversed(notes[:NOTES_SHOWN])],
         ))
+    special = breakthroughs_card(backlog, team)
+    if special:
+        cards.append(special)  # next to the session notes (the operator's Inbox idea, 2026-10-14)
     if team:
         cards.append(team_card(backlog, team, claims or []))
 
@@ -1087,6 +1238,15 @@ def render_dashboard(backlog: dict[str, Any]) -> str:
         out += ["## Latest session notes", ""]
         out += [f"- **{n['date']}:** {n['text']}" for n in notes[:3]]
         out.append("")
+    found = newest_first(backlog.get("breakthroughs", []))
+    if found:
+        members = team_members(backlog)
+        shown = found[:BREAKTHROUGHS_ON_DASHBOARD]
+        out += ["## Breakthroughs", "",
+                f"Special findings, newest first, each with its evidence label and source ({len(shown)} of "
+                f"{len(found)}; see the board's 'Breakthroughs' card and `planning/backlog.json`).", ""]
+        out += [breakthrough_bullet(b, members) for b in shown]
+        out.append("")
     waiting = desired_board(backlog).waiting
     if waiting:
         out += ["## Waiting on you", "",
@@ -1177,7 +1337,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     backlog = load_backlog(args.backlog)
-    errors = validate(backlog)
+    errors = validate(backlog, root=ROOT if args.check else None)
     if errors:
         print("planning/backlog.json is invalid:", file=sys.stderr)
         for error in errors:

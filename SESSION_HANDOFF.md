@@ -75,6 +75,7 @@
     - the study protocol;
     - VH-05 pre-registered.
     - Finding: the 23 hand-picked names are hindsight-biased, so the broad universe S08-P08 is being built locally (about 5,900 stocks, IBKR paper).
+- **S00-P14 (breakthroughs, your Inbox idea) is DONE** (cloud, 2026-10-14): a 'Breakthroughs' card in Notes from Claude and a dashboard section, 4 findings seeded; Juno passed it on round 2 (`docs/reviews/S00-P14_REVIEW_2026-10-14.md`). Follow-ups in S00-P15.
 - **Next:**
   - S08-P08: the universe file is done (5,493 US stocks, `docs/research/BROAD_UNIVERSE_2026-10-12.csv`); its 20-year history is loading into `~/velocity-data/broad.duckdb` (detached, about 10 stocks a minute, log `~/velocity-data/logs/broad_universe.log`). Then coverage, the VH-01 to VH-04 verdict runs, and the S05-P08 bias measurement;
   - cloud cycles: reviews first (Juno: S06-P07, S11-P01, S11-P07, S04-P09 round 2), then S11-P03 onward.

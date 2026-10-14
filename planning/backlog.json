@@ -697,32 +697,32 @@
         {
           "id": "S00-P14",
           "title": "Breakthrough notes (your Inbox idea)",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Atlas (project manager)",
           "estimate": "0.5 session",
           "goal": "Operator Inbox idea, 2026-10-14: \"develop new note for the break  through findings and innovations. special finding . oplact it in the note from Claude\". A separate, short list of special findings and innovations, shown on the board next to the Notes from Claude card.",
           "tasks": [
             {
               "t": "A 'breakthroughs' list in planning/backlog.json (date, by, finding, evidence label and source link); --check validates it",
-              "done": false
+              "done": true
             },
             {
               "t": "trello_sync.py shows it on its own card in 'Notes from Claude' and on the dashboard",
-              "done": false
+              "done": true
             },
             {
               "t": "Seed it with past findings that already have evidence (e.g. the IBKR lot-size volume finding, the hindsight bias of the 23 names), each labelled PROVEN/INFERRED with its source",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
             {
               "t": "Tests for the new list and card",
-              "done": false
+              "done": true
             },
             {
               "t": "Checked by Juno",
-              "done": false
+              "done": true
             }
           ],
           "notes": [
@@ -732,6 +732,20 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Planned from your Inbox idea: a separate 'Breakthroughs' card for special findings, each with its evidence label."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built: a Breakthroughs list in the plan, checked on every --check (real date, team member, short finding, evidence label, source file in the repo). It has its own card next to the session notes and a short section on the dashboard. Seeded with 4 past findings, each with its label and source. To Juno for review."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review: pass with fixes, then PASS on round 2 (docs/reviews/S00-P14_REVIEW_2026-10-14.md). The volume finding is now scoped to what was measured and labelled INFERRED."
             }
           ]
         },
@@ -777,6 +791,10 @@
             },
             {
               "t": "O1: claim refuses package ids not in the plan",
+              "done": false
+            },
+            {
+              "t": "S00-P14 follow-ups (Juno's review items 4, 5, nits 6, 8, 9): check breakthrough anchors, say in TEAM.md what --check checks, point entries 2 and 4 at their evidence lines, add the correction rule to velocity-board-keeper.md",
               "done": false
             }
           ],
@@ -6663,6 +6681,41 @@
       "date": "2026-10-14",
       "by": "nova",
       "text": "Correction to my last note, after Juno's check: the four results are right, but I put them too strongly. Two rules show no proven edge (that is not the same as no edge), and the two that failed did so by their own pass/fail rules, not by a clear loss. Most of each average comes from the 2020 crash weeks. The simple 'buy at the next open' baseline itself did worse than SPY. So nothing has a proven edge yet; the next rules are written to be safe, not to promise profit."
+    },
+    {
+      "date": "2026-10-14",
+      "by": "nova",
+      "text": "Your 'breakthroughs' idea is done: special findings now have their own card under Notes from Claude, each with its evidence label. Juno caught one finding that claimed too much; it was reworded before it ever reached the board."
+    }
+  ],
+  "breakthroughs": [
+    {
+      "date": "2026-10-12",
+      "by": "quinn",
+      "finding": "On the 23 hand-picked names, which all still trade, even buying at every next open and holding 20 sessions beat SPY by 1.32% a trade after costs (95% interval 0.56% to 2.14%, likely too narrow). That is mostly hindsight in the choice of stocks, not skill, so edge tests need a broad, rules-based universe.",
+      "label": "INFERRED",
+      "source": "docs/studies/S08-P01_BASELINES_2026-10-12.md:26"
+    },
+    {
+      "date": "2026-10-12",
+      "by": "rowan",
+      "finding": "A 38-line home-built daily engine and NautilusTrader 1.231.0 gave identical results on a year of real bars for 4 stocks (159 fills, same commissions, same final cash). NautilusTrader's first run silently doubled the minimum commission on every trade: a thin opening tick split each order in two.",
+      "label": "PROVEN",
+      "source": "docs/research/engine_spike/README.md:17"
+    },
+    {
+      "date": "2026-10-14",
+      "by": "quinn",
+      "finding": "Since November 2025 a round lot depends on the stock's price (100, 40, 10 or 1 shares). Converted with the lot in force at each pull, IBKR's stored volume ran 1.04 to 2.69 times below Nasdaq's share count (each stock's median day, 48 stocks, 2026-09-14 to 10-12). That IBKR counts in these lots is inferred.",
+      "label": "INFERRED",
+      "source": "docs/research/VOLUME_UNITS_2026-10-14.md:109"
+    },
+    {
+      "date": "2026-10-14",
+      "by": "quinn",
+      "finding": "In our design, leaving out delisted stocks shifted the 20-session control's mean by only -0.046 percentage points a trade (400 sampled delisted stocks, 2019-2026): within about ±0.1 points, sign not established. It covers the control's mean, not a rule's excess over it.",
+      "label": "PROVEN",
+      "source": "docs/studies/S05-P08_SURVIVORSHIP_RESULT_2026-10-14.md:25"
     }
   ],
   "inbox_replies": [
@@ -8574,6 +8627,30 @@
         "by": "kai",
         "item": "S08-P09",
         "did": "wip/S08-P09 merged into main (fast-forward to 8ed15db); worktree removed. Next: the one VH-06 verdict run."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "kai",
+        "item": "S00-P14",
+        "did": "Breakthroughs built: backlog list checked by --check (date, member, label, short finding, git-tracked source), own card in 'Notes from Claude', dashboard section; 4 findings seeded from repo evidence; tests 890 + dashboard 16 + resources 286 pass; to Juno (branch wip/S00-P14)."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S00-P14",
+        "did": "S00-P14 review: PASS WITH FIXES (1 must-fix: breakthrough 3 said more than its evidence), 4 should-fix, 4 nits; 7 new tests fail on main; 27/30 mutants caught."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "nova",
+        "item": "S00-P14",
+        "did": "S00-P14: merged main into the stale wip branch; applied must-fix 1 and should-fix 2, 3 (git fail-closed) and the TEAM.md correction rule; tests 903 + dashboard 16 + resources 291 pass."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S00-P14",
+        "did": "S00-P14 round 2: PASS; follow-ups (anchors, board-keeper rule, nits) moved to S00-P15."
       }
     ],
     "last_weekly": "2026-W42"
