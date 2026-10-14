@@ -3410,7 +3410,7 @@
         {
           "id": "S08-P02",
           "title": "Study VH-01: trend permission",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "Does only buying stocks in an uptrend help? Pre-registered.",
@@ -3421,11 +3421,11 @@
             },
             {
               "t": "Run on long history",
-              "done": false
+              "done": true
             },
             {
               "t": "Measure overlap with SI2601 picks",
-              "done": false
+              "done": true
             },
             {
               "t": "Before the verdict run (Juno S05-P08 review, side note): 990 survivor signals across 89 stocks drop out because a split-adjusted entry above $10,000 buys 0 shares (they average -9.95% gross); decide the fix (e.g. fractional shares in the study's return math) and record it in a dated VH_COMMON entry before any outcome; fixed: at least one share (panel.costs_round_trip), test, VH_COMMON dated entry",
@@ -3433,7 +3433,7 @@
             },
             {
               "t": "Before the one verdict run: Juno checks the runner's readiness (pins, VH_COMMON's dated entries, the one-share change, the dated result files), then run --period verdict; Juno's check (parts 1-5, cut off by the usage limit before its verdict line): fixed the 4-week block intervals, the missing outputs (SPY beside the control, evidence labels, VH-01's SI2601 share, VH-02's return per session, VH-04's VIX secondary), the caveats, provenance and the one-run guard; tests",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -3527,13 +3527,27 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Fourth check: GO. All six fixes are right, the trial run reproduces, and 912 tests pass. Two tiny follow-ups (more tests, one label) do not block the real run."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Real test, 2019 onward: buying only stocks in an uptrend did 0.13% better per trade than buying every signal, but that is within chance (-0.14% to +0.39%). Verdict INCONCLUSIVE: no proven edge. Only 6 of 34 SI2601 picks were in an uptrend that week. Report: docs/studies/VH01_RESULT_VERDICT_2026-10-14.md. Juno checks the results next."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Correction (Juno's results review, F1 and F4): +0.13% is a mean of weekly differences, not per trade; per trade, uptrend signals averaged 0.48% and all signals 0.62%. INCONCLUSIVE means no proven edge, not 'no edge'. Of all 63 SI2601 picks, 20 (32%) were in an uptrend; 27 came after the last finished week. Juno: PASS WITH FIXES; the fixes are this note and docs/studies/VH_VERDICT_READING_2026-10-14.md. DONE."
             }
           ]
         },
         {
           "id": "S08-P03",
           "title": "Study VH-02: exit shape",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "ATR trailing stop + time limit vs fixed targets vs holding. Let winners run.",
@@ -3544,11 +3558,11 @@
             },
             {
               "t": "Run",
-              "done": false
+              "done": true
             },
             {
               "t": "Report",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -3579,13 +3593,27 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Hash trail for the shared design, VH_COMMON.md, amended before any outcome: 67f42b83 (commit 9ff5da8, registration) -> 2f52e575 (b8d7032, the 252-session clarification) -> 709c9ab8 (70f4e19, the split-basis caveat, disclosure only). The hypotheses, controls and pass/kill bars are unchanged. Every result now prints the hashes it ran under."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Real test, 2019 onward: the trailing-stop exit did about the same as simply holding 20 days (+0.04% per trade, -0.39% to +0.59%), with a smaller worst 5% of trades (-16.2% vs -19.2%). Verdict INCONCLUSIVE: no proven edge. Report: docs/studies/VH02_RESULT_VERDICT_2026-10-14.md. Juno checks the results next."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Correction (Juno, F1 and F3): the +0.04% is per signal week. It comes from the 2020 crash: without its 19 weeks the trailing stop trailed simple holding (-0.20%, -0.54% to +0.15%). It cut the worst 5% of trades (-16.2% vs -19.2%), so it is a risk control, not an edge. DONE."
             }
           ]
         },
         {
           "id": "S08-P04",
           "title": "Study VH-03: 'right level' entry vs buying at the next open",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "Does waiting for a pullback level add value, counting the trades it never fills?",
@@ -3596,11 +3624,11 @@
             },
             {
               "t": "Run (intention-to-treat)",
-              "done": false
+              "done": true
             },
             {
               "t": "Report",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -3631,13 +3659,27 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Hash trail for the shared design, VH_COMMON.md, amended before any outcome: 67f42b83 (commit 9ff5da8, registration) -> 2f52e575 (b8d7032, the 252-session clarification) -> 709c9ab8 (70f4e19, the split-basis caveat, disclosure only). The hypotheses, controls and pass/kill bars are unchanged. Every result now prints the hashes it ran under."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Real test, 2019 onward: waiting for a lower buy price did worse than buying at the next open (-0.44% per trade); the stocks that never came down rose 3.5% on average. Verdict FAIL: buy at the next open, not at a lower level. Report: docs/studies/VH03_RESULT_VERDICT_2026-10-14.md. Juno checks the results next."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Correction (Juno, F1): the -0.44% is per signal week and its interval includes 0 (-0.97% to +0.07%). So it FAILs by its rule (the metric is at or below 0), but 'costs money' is not proven. Without the 2020 crash weeks: -0.21%. DONE."
             }
           ]
         },
         {
           "id": "S08-P05",
           "title": "Study VH-04: market-condition risk filter",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "Does a market filter cut drawdowns without hurting return?",
@@ -3648,11 +3690,11 @@
             },
             {
               "t": "Run",
-              "done": false
+              "done": true
             },
             {
               "t": "Report",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -3683,6 +3725,20 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Hash trail for the shared design, VH_COMMON.md, amended before any outcome: 67f42b83 (commit 9ff5da8, registration) -> 2f52e575 (b8d7032, the 252-session clarification) -> 709c9ab8 (70f4e19, the split-basis caveat, disclosure only). The hypotheses, controls and pass/kill bars are unchanged. Every result now prints the hashes it ran under."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Real test, 2019 onward: pausing new buys while SPY is below its 200-day average made things worse (worst drop -52.8% vs -40.0%, yearly return -1.0% vs +5.5%); the VIX version failed too. Verdict FAIL: this market filter is dropped. Report: docs/studies/VH04_RESULT_VERDICT_2026-10-14.md. Juno checks the results next."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Correction (Juno, F1 and F2): the -1.0% vs +5.5% is one simulated portfolio. Over 10 shuffles the yearly return moves about 8 points, but the filter failed every time (the drawdown never fell by 10%), and the VIX version too. DONE."
             }
           ]
         },
@@ -3810,6 +3866,20 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Built the earnings-blackout study code with tests; the study's open design choices are written into its rules before any real result. The SEC timing check covers every company already. A 2007-2018 trial run is going; then Juno reviews it before the one real run."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review: PASS WITH FIXES. My own code reproduces every 2007-2018 number exactly, and nothing looks ahead. To fix before the real run: 21 stocks (including SI2601 names like PODD, RTX, TMDX) were missing their SEC company IDs; one test failed; the one-run guard was weaker than VH-01's. Plus small items."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "All fixed and written into the study rules (dated) before any real result: the company-ID map now reads both SEC tables and follows renames; the guard, tests and report wording are fixed. VH-06's pre-registration SHA-256 is now 7c2716fe10a58f3f2f8addf0cd112206421cc5d63771485f4aaa186ae77ee6d1 (ADR-019 cites it). 928 tests pass. A fresh Juno checks the fixes next."
             }
           ]
         },
@@ -4355,6 +4425,15 @@
             "S11-P10",
             "S11-P11",
             "S11-P05"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Input from VH-01 to VH-04 (PROPOSED, docs/studies/VH_VERDICT_READING_2026-10-14.md): buy at the next open, not at a pullback limit; no uptrend rule as an edge; the 3xATR trailing stop only as a risk control; no SPY or VIX pause (drawdown stays with the risk engine). None has a proven edge, and Gate D is not met."
+            }
           ]
         },
         {
@@ -6567,6 +6646,16 @@
       "date": "2026-10-14",
       "by": "nova",
       "text": "Juno's third check of the 2019-onward test found 2 small bugs; both are fixed and a fourth check is running. The earnings-blackout study's 2007-2018 trial run worked; Juno is reviewing it now."
+    },
+    {
+      "date": "2026-10-14",
+      "by": "nova",
+      "text": "The real test of the first four trading rules ran once on 2019-2026 data. None beat the simple 'buy at the next open, hold 20 days' baseline: two are unclear (trend filter, trailing exit) and two failed (waiting for a lower price, pausing when the market is weak). That is useful: we keep the simple entry and drop the market pause. Juno checks the results next. GitHub billing: no money involved; the free minutes ran out and are now used more sparingly."
+    },
+    {
+      "date": "2026-10-14",
+      "by": "nova",
+      "text": "Correction to my last note, after Juno's check: the four results are right, but I put them too strongly. Two rules show no proven edge (that is not the same as no edge), and the two that failed did so by their own pass/fail rules, not by a clear loss. Most of each average comes from the 2020 crash weeks. The simple 'buy at the next open' baseline itself did worse than SPY. So nothing has a proven edge yet; the next rules are written to be safe, not to promise profit."
     }
   ],
   "inbox_replies": [
@@ -8418,6 +8507,48 @@
         "by": "juno",
         "item": "S08-P02",
         "did": "VH readiness round 4: GO (R3-1 to R3-6 closed; mutants fail; design reproduces; 912 tests). P3 follow-ups R4-1 (5 surviving mutants), R4-2 (cash-short entry with qty 0 labelled price)."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S08-P02",
+        "did": "The one VH-01..04 verdict run at 0ac2c03 (clean, 20:33 UTC; 3,911 stocks, 746,865 signals, 402 weeks): VH-01 INCONCLUSIVE, VH-02 INCONCLUSIVE, VH-03 FAIL, VH-04 FAIL (VIX secondary FAIL). Reports committed unedited (6511937). S08-P02..P05 to REVIEW."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "kai",
+        "item": "S08-P02",
+        "did": "tests/velocity/test_config.py: the repr check matched '150' inside a hex hash of the new commit id; it now matches whole values only."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S08-P02",
+        "did": "Claimed S08-P02 (local) to review the VH-01..04 verdict results (worktree ../velocity-vhr, branch wip/S08-P02r); S08-P09's review runs in ../velocity-p09."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S08-P02",
+        "did": "VH-01..04 verdict results review: PASS WITH FIXES (verdicts stand; headlines reproduced; F1 notes overstated, F2 VH-04 one seed (FAIL on 10/10), F3 2020 weeks drive the means; F4-F7 P3). docs/reviews/VH_VERDICT_RESULTS_REVIEW_2026-10-14.md."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S08-P02",
+        "did": "Fixes: dated correction notes on S08-P02..P05, docs/studies/VH_VERDICT_READING_2026-10-14.md (reading, S11-P03 proposals, next-study items); S08-P02..P05 DONE."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S08-P09",
+        "did": "VH-06 review: PASS WITH FIXES (design numbers reproduce exactly; F1 P1 CIK map misses 21 stocks; F2 knob-comment test; F3 guard git; F4-F6 P3). docs/reviews/S08-P09_REVIEW_2026-10-14.md on wip/S08-P09."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "kai",
+        "item": "S08-P09",
+        "did": "Fixes ec66022 on wip/S08-P09: load_ciks (log, SI2601 table, con_id renames; tables pinned), load_sec rows for every company, guard git(), study constants and blackout pinned, report counts and J4 caveat; prereg dated entry (SHA-256 7c2716fe...), ADR-019 cites it; 928 tests. Design re-run started."
       }
     ],
     "last_weekly": "2026-W42"

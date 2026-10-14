@@ -5,14 +5,14 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-14:** Correction to my last note, after Juno's check: the four results are right, but I put them too strongly. Two rules show no proven edge (that is not the same as no edge), and the two that failed did so by their own pass/fail rules, not by a clear loss. Most of each average comes from the 2020 crash weeks. The simple 'buy at the next open' baseline itself did worse than SPY. So nothing has a proven edge yet; the next rules are written to be safe, not to promise profit.
+- **2026-10-14:** The real test of the first four trading rules ran once on 2019-2026 data. None beat the simple 'buy at the next open, hold 20 days' baseline: two are unclear (trend filter, trailing exit) and two failed (waiting for a lower price, pausing when the market is weak). That is useful: we keep the simple entry and drop the market pause. Juno checks the results next. GitHub billing: no money involved; the free minutes ran out and are now used more sparingly.
 - **2026-10-14:** Juno's third check of the 2019-onward test found 2 small bugs; both are fixed and a fourth check is running. The earnings-blackout study's 2007-2018 trial run worked; Juno is reviewing it now.
-- **2026-10-14:** The 2019-onward test of the first four trading rules is almost ready: Juno's 8 fixes are in and a last check is running. The earnings-blackout study (VH-06) is built; its 2007-2018 trial run is going. GitHub's automatic checks are still stopped by billing, so tests run on this Mac.
-- **2026-10-14:** Small team-tool fixes (S00-P13) passed Juno's review and are done. The leftover tidy-ups are planned as S00-P15.
 
 ## Project manager's report
 
-- **Done:** 5 of 21 sprints · 66 of 100 planned packages
-- **Activity** (finished steps in team.log): Nova 47 · Atlas 28 · Sage 9 · Quinn 23 · Rowan 21 · Kai 54 · Vera 23 · Juno 46 · Piper 7 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Done:** 5 of 21 sprints · 70 of 100 planned packages
+- **Activity** (finished steps in team.log): Nova 47 · Atlas 28 · Sage 9 · Quinn 25 · Rowan 21 · Kai 56 · Vera 23 · Juno 49 · Piper 7 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -23,11 +23,11 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🧭 Nova | Scrum master | 2026-10-14 · S00-P13: Took over the stale cloud claim, merged Juno's saved review from wip/S00-P13, closed the package as DONE; tests 883 + dashboard 16 + resources 286 pass. |
 | 📅 Atlas | Project manager | 2026-10-14 · S08-P10: New S08-P10 (volume units), owners Sage and Kai, local; S08-P02 to S08-P06 and S08-P09 now depend on it; S08-P09's acceptance says ADR-019 (was ADR-018). |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
-| 📊 Quinn | Quant | 2026-10-14 · S08-P02: Round-3 fixes: vh04_calendar (SPY + entry + exit sessions), VH-02 tail on paired entries, skip reasons, guard check=True and order, all report paths checked first, one VIX file; VH_COMMON dated entry; 6 tests. |
+| 📊 Quinn | Quant | 2026-10-14 · S08-P02: Fixes: dated correction notes on S08-P02..P05, docs/studies/VH_VERDICT_READING_2026-10-14.md (reading, S11-P03 proposals, next-study items); S08-P02..P05 DONE. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
-| 🔧 Kai | Senior developer | 2026-10-14 · S00-P16: tests.yml scheduled (4h; 3.11 daily; 2 jobs), sync folded into board-report.yml (2h), trello-sync by hand; stop hook asks for --apply; AGENTS.md, TEAM.md, Piper's role file, handoff updated; est. ~750 min/month. Cloud routine copy still says 'refreshed hourly' (routine unchanged). |
+| 🔧 Kai | Senior developer | 2026-10-14 · S08-P09: Fixes ec66022 on wip/S08-P09: load_ciks (log, SI2601 table, con_id renames; tables pinned), load_sec rows for every company, guard git(), study constants and blackout pinned, report counts and J4 caveat; prereg dated entry (SHA-256 7c2716fe...), ADR-019 cites it; 928 tests. Design re-run started. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
-| ✅ Juno | Reviewer | 2026-10-14 · S08-P02: VH readiness round 4: GO (R3-1 to R3-6 closed; mutants fail; design reproduces; 912 tests). P3 follow-ups R4-1 (5 surviving mutants), R4-2 (cash-short entry with qty 0 labelled price). |
+| ✅ Juno | Reviewer | 2026-10-14 · S08-P09: VH-06 review: PASS WITH FIXES (design numbers reproduce exactly; F1 P1 CIK map misses 21 stocks; F2 knob-comment test; F3 guard git; F4-F6 P3). docs/reviews/S08-P09_REVIEW_2026-10-14.md on wip/S08-P09. |
 | 📋 Piper | Board keeper | 2026-10-14 · S00-P12: Recorded the operator's billing comment verbatim; answered with the exact cause (2,000 free private-repo Actions minutes used by ~805 runs, each job billed >= 1 min); S00-P16 planned to trim CI; comments_read_through moved. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |
@@ -75,7 +75,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | DONE | 12/12 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 2/8 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
-| S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 3/10 done |
+| S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 7/10 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 5/11 done |
