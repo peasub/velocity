@@ -6,9 +6,9 @@
   "next_package": "Juno reviews (incl. S00-P13); S06 SI2601 contract and archive (team); S13 IBKR items in local sessions",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
-  "last_completed_package": "VEL-S08-P10 - volume units (IBKR round lots, price-tiered lots at each pull); Juno PASS after four rounds",
+  "last_completed_package": "VEL-S00-P13 - team queue follow-ups (review claims, minutes, review waits); Juno PASS WITH FIXES, follow-ups S00-P15",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
-  "tests_status": "PASS 2026-10-14 local: tests 895, resources 286",
+  "tests_status": "PASS 2026-10-14 cloud: tests 883 (+ dashboard 16 run alone), resources 286",
   "known_blockers": [
     "IB Gateway on the iMac needs a login (dropped 2026-10-13 06:45 UTC); S08-P08 and the VH runs wait on it"
   ],

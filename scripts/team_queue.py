@@ -199,12 +199,20 @@ def idle_members(backlog: dict[str, Any], claims: list[dict[str, Any]], at: dt.d
 
 
 def review_since(backlog: dict[str, Any], p: dict[str, Any]) -> str:
-    """The date a REVIEW package has waited since: the latest signed note on it, or ``team.log`` line for it, by one
-    of its builders; "" when there is none (S00-P13, Juno's S00-P12 round 2, N5)."""
+    """A hint at the date a REVIEW package has waited since (not exact; see the comment below): the latest signed
+    note on it, or ``team.log`` line for it, by one of its builders; "" when there is none (S00-P13, Juno's S00-P12
+    round 2, N5)."""
     # Why this date: the plan keeps no time for a status change, and cloud clones are shallow, so git history cannot
     # date the move to REVIEW either. A builder hands a package to review with a signed note and a team.log line
-    # (docs/TEAM.md, Definition of Done 4), and a failed review moves it back to IN PROGRESS, so while it is in
-    # REVIEW its builders' latest entry is the handover or later: the wait shown can be too short, never too long.
+    # (docs/TEAM.md, Definition of Done 4), so the latest entry by its builders (the members its owner string names)
+    # stands in for the handover. It is a hint, and the wait shown can be off either way (Juno's S00-P13 review, F1):
+    # - too short when a builder writes about the package after the handover;
+    # - too long when members outside the owner string make the handover: when S11-P05 went back to REVIEW at
+    #   ecd37bb (2026-10-14) through Ellis's and Quinn's work, its owner, Sage, had last signed on 2026-10-13, so its
+    #   wait ran one day too long.
+    # A handover signed on a branch counts from the day it was signed there, which can be before main shows the
+    # package in REVIEW (S04-P06: 2026-10-12 on its branch, 2026-10-13 on main). An exact wait needs the plan to
+    # record the date of each move to REVIEW.
     team = backlog.get("team", {})
     builders = ts.member_ids(p.get("owner", ""), team.get("members", []))
     dates = [str(n.get("date", "")) for n in p.get("notes", []) if n.get("by") in builders]
