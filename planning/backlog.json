@@ -520,7 +520,7 @@
               "done": true
             },
             {
-              "t": "Activation check: team_queue.py idle names every member with no activity in 2 days; Agent Resources gives each one work or a training task in the daily loop",
+              "t": "Activation check: team_queue.py idle names every member with no fresh claim and no team.log line today or on the 2 UTC days before (roster idle_days overrides; Orion 7); reviews go to Juno only, and a builder whose own work waits in REVIEW shows as waiting on review; Agent Resources gives each one work or a training task in the daily loop",
               "done": true
             },
             {
