@@ -100,7 +100,7 @@ def test_every_member_has_a_role_file_that_signs_with_its_id() -> None:
         text = path.read_text(encoding="utf-8")
         head = frontmatter(text)
         assert re.search(rf"^name: {re.escape(m['agent'])}$", head, re.M), m["id"]
-        assert re.search(r"^effort: max$", head, re.M), f"{m['id']}: effort: max (operator, 2026-10-12)"
+        assert re.search(r"^effort: xhigh$", head, re.M), f"{m['id']}: effort: xhigh (operator, 2026-10-13: \"keep it at extra high\")"
         assert f'"by": "{m["id"]}"' in text, f"{m['id']}: the file must say how to sign"
         assert m["name"] in text and m["emoji"] in text, m["id"]
 

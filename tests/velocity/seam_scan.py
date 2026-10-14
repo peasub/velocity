@@ -1,0 +1,262 @@
+"""The AST scans behind ARCHITECTURE §4.4 and ADR-016: decision code reads only through its clock-bound views, and only
+velocity.risk makes approvals (Juno's S11-P01 review F6, round 2 N4-N5; S11-P11 review J1-J3).
+
+They are a lint against mistakes, not a sandbox. A computed attribute name gets past them, and review catches that;
+at run time the views are bound to the engine clock. The tests in ``test_orchestrator_seam.py`` run both scans on the
+repo and on planted copies in a temporary folder.
+"""
+
+from __future__ import annotations
+
+import ast
+import functools
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCES = (ROOT, ROOT / "resources")  # where the allowed modules' own source is read
+DECISION_CODE = ("velocity/orchestrator", "velocity/market", "velocity/risk", "velocity/features")
+REQUIRED = ("velocity/orchestrator", "velocity/risk", "velocity/features")  # a rename must not empty the scan
+VELOCITY_TOPS = ("velocity", "velocity_resources")
+
+# The import allowlist (round 2, N4). Velocity modules come only as `from <module> import <Name>`: a plain
+# `import velocity.x` binds `velocity`, and through it every loaded module (S11-P11 review, J1).
+ALLOWED_STDLIB = {"__future__", "dataclasses", "decimal", "enum", "typing", "types", "datetime", "contextvars",
+                  "hashlib", "itertools", "functools", "math", "statistics", "collections", "abc", "re"}
+ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines itself, or an allowed submodule
+    "velocity.orchestrator": None, "velocity.orchestrator.types": None,
+    "velocity.risk": None, "velocity.risk.approval": None, "velocity.risk.stub": None, "velocity.risk.ceiling": None,
+    "velocity.features": None, "velocity.features.trend": None, "velocity.features.volatility": None,
+    "velocity.features.strength": None, "velocity.features.registry": None, "velocity.features.research": None,
+    "velocity.engine.fills": {"Kind", "Side", "TimeInForce"},
+    "velocity.engine.view": {"MarketView", "ResearchView", "EventsView", "NoEarnings", "LookAheadError"},
+    "velocity.data.bars": {"Bar", "as_utc"},
+    "velocity.data.universe": {"_same_name", "ticker_of"},
+    "velocity.data.earnings": {"NextRelease", "Blackout"},
+    "velocity.research.botdata": {"normalize_isin"},
+    "velocity.research.provider": {"Candidate", "ResearchProvider"},
+    "velocity_resources.indicators": None, "velocity_resources.indicators.decimal_indicators": None,
+}
+# A file read is the plainest way around the views, so only these files may read one, each for a stated reason.
+FILE_READERS = {"velocity/features/strength.py": "the sector map, a classification from IBKR contract details: no "
+                                                 "prices, no dates (S09-P03)"}
+FILE_MODULES = {"pathlib", "csv"}
+FILE_CALLS = {"open", "read_text", "read_bytes", "iterdir", "glob", "rglob"}
+# A view's sources and clock: flagged as attributes and as strings (getattr, vars, object.__setattr__).
+FORBIDDEN_ATTRS = {"store", "clock", "_store", "_clock", "_provider", "_vintage", "_releases", "_schedule",
+                   "_calendar"}
+FORBIDDEN_NAMES = {"__import__", "_LATEST", "vars", "builtins", "__builtins__", "globals", "locals", "eval", "exec",
+                   "compile", "open", "setattr", "delattr", "get_type_hints", *VELOCITY_TOPS}
+# Frames and annotations reach other code's state (a generator's caller, string annotations evaluated as imports):
+# S11-P11 review round 2, K2. Flagged as attributes too.
+INTROSPECTION = {"gi_frame", "cr_frame", "ag_frame", "gi_code", "f_back", "f_locals", "f_globals", "f_builtins",
+                 "tb_frame", "tb_next", "get_type_hints"}
+# Dunders reach module globals and object state (`__globals__`, `__getstate__`, `__reduce_ex__`: J3). Decision code
+# may use a type's name and class, a parent's __init__, and object.__setattr__ inside a frozen dataclass's
+# __post_init__ (K3).
+ALLOWED_DUNDERS = {"__name__", "__class__", "__init__"}
+
+
+def module_of(path: Path, root: Path) -> str:
+    """The module a file defines; a package's ``__init__`` keeps its name, so level-1 imports resolve to the package."""
+    return ".".join(path.relative_to(root).with_suffix("").parts)
+
+
+def absolute(node: ast.ImportFrom, module: str) -> str:
+    """The module an ImportFrom names, a relative import resolved from the importing ``module``."""
+    if not node.level:
+        return node.module or ""
+    parent = module.split(".")[:-node.level]
+    return ".".join(parent + ([node.module] if node.module else []))
+
+
+def _source(module: str, root: Path) -> tuple[Path, str] | None:
+    """A velocity or velocity_resources module's file and module name: in the scanned tree first, then the repo."""
+    rel = Path(*module.split("."))
+    for base in (root, *SOURCES):
+        if (base / rel).with_suffix(".py").is_file():
+            return (base / rel).with_suffix(".py"), module
+        if (base / rel / "__init__.py").is_file():
+            return base / rel / "__init__.py", f"{module}.__init__"
+    return None
+
+
+@functools.lru_cache(maxsize=None)
+def _definitions(path: Path, module: str) -> tuple[frozenset[str], dict[str, tuple[str, str]]]:
+    """A module's own top-level names (def, class, assignment) and what it imported: local name -> (module, name)."""
+    own: set[str] = set()
+    imported: dict[str, tuple[str, str]] = {}
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            own.add(node.name)
+        elif isinstance(node, ast.Assign):
+            own.update(t.id for t in node.targets if isinstance(t, ast.Name))
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            own.add(node.target.id)
+        elif isinstance(node, ast.Import):
+            imported.update({a.asname or a.name.split(".")[0]: (a.name, "") for a in node.names})
+        elif isinstance(node, ast.ImportFrom):
+            imported.update({a.asname or a.name: (absolute(node, module), a.name) for a in node.names})
+    return frozenset(own - set(imported)), imported
+
+
+def gives(module: str, name: str, root: Path, depth: int = 0) -> bool:
+    """Whether decision code may take ``name`` from ``module``: a listed name; for an "any name" module, a name it
+    defines itself, an allowed submodule, or a re-export another allowed module gives. Never a name it merely imported,
+    such as ``Path``, ``csv`` or a store (S11-P11 review, J1)."""
+    if module not in ALLOWED_VELOCITY or depth > 4:
+        return False
+    names = ALLOWED_VELOCITY[module]
+    if names is not None:
+        return name in names
+    if f"{module}.{name}" in ALLOWED_VELOCITY:
+        return True
+    found = _source(module, root)
+    if found is None:
+        return False
+    own, imported = _definitions(*found)
+    if name in own:
+        return True
+    source, original = imported.get(name, ("", ""))
+    return bool(original) and gives(source, original, root, depth + 1)
+
+
+def _stdlib(module: str, reads_files: bool) -> bool:
+    top = module.split(".")[0]
+    return top in ALLOWED_STDLIB or (reads_files and top in FILE_MODULES)
+
+
+def module_named(node: ast.AST, aliases: dict[str, str], root: Path) -> str | None:
+    """The allowed module an expression names: an alias (``strength``), or a module reached through one
+    (``registry.strength``), so a chain is checked link by link (S11-P11 review round 2, K2)."""
+    if isinstance(node, ast.Name):
+        return aliases.get(node.id)
+    if isinstance(node, ast.Attribute):
+        parent = module_named(node.value, aliases, root)
+        if parent is None:
+            return None
+        if f"{parent}.{node.attr}" in ALLOWED_VELOCITY:
+            return f"{parent}.{node.attr}"
+        found = _source(parent, root)
+        source, original = _definitions(*found)[1].get(node.attr, ("", "")) if found else ("", "")
+        target = f"{source}.{original}" if original else source
+        return target if target in ALLOWED_VELOCITY else None
+    return None
+
+
+def _bound(fn: ast.AST) -> set[str]:
+    """The names a function binds (parameters and assignments), which hide a module alias of the same name (K3)."""
+    a = fn.args  # type: ignore[attr-defined]
+    names = {x.arg for x in (*a.posonlyargs, *a.args, *a.kwonlyargs, a.vararg, a.kwarg) if x is not None}
+    body = fn.body if isinstance(fn.body, list) else [fn.body]  # type: ignore[attr-defined]
+    return names | {n.id for b in body for n in ast.walk(b) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+
+
+def _scoped(node: ast.AST, aliases: dict[str, str]):  # type: ignore[no-untyped-def]
+    """Every node with the module aliases visible in its scope."""
+    yield node, aliases
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+        bound = _bound(node)
+        aliases = {k: v for k, v in aliases.items() if k not in bound}
+    for child in ast.iter_child_nodes(node):
+        yield from _scoped(child, aliases)
+
+
+def _faults(node: ast.AST, module: str, root: Path, reads_files: bool, aliases: dict[str, str]) -> list[str]:
+    """What one node of a decision file does that decision code may not."""
+    if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Delete)):
+        targets = node.targets if isinstance(node, (ast.Assign, ast.Delete)) else [node.target]
+        return [f"assigns to {ast.unparse(t)}" for t in targets
+                if isinstance(t, ast.Attribute) and module_named(t.value, aliases, root)]
+    if isinstance(node, ast.Import):
+        return [f"imports {a.name}" + (" (plain import: use from … import Name)" if a.name.split(".")[0] in
+                                       VELOCITY_TOPS else "") for a in node.names if not _stdlib(a.name, reads_files)
+                or a.name.split(".")[0] in VELOCITY_TOPS]
+    if isinstance(node, ast.ImportFrom):
+        source = absolute(node, module)
+        out = []
+        for a in node.names:
+            if a.name == "*":
+                out.append(f"imports * from {source}")
+            elif a.name in FORBIDDEN_NAMES:
+                out.append(f"imports {source}.{a.name}")
+            elif not (gives(source, a.name, root) if source.split(".")[0] in VELOCITY_TOPS
+                      else _stdlib(source, reads_files)):
+                out.append(f"imports {source}.{a.name}")
+        return out
+    if isinstance(node, ast.Attribute):
+        dunder = node.attr.startswith("__") and node.attr.endswith("__")
+        set_attr = node.attr == "__setattr__" and isinstance(node.value, ast.Name) and node.value.id == "object"
+        file_ref = node.attr in FILE_CALLS - {"open"} and not reads_files  # a method reference reads too (K2)
+        if node.attr in FORBIDDEN_ATTRS | INTROSPECTION or file_ref \
+                or (dunder and node.attr not in ALLOWED_DUNDERS and not set_attr):
+            return [f"reads .{node.attr}"]
+        parent = module_named(node.value, aliases, root)
+        if parent is not None and not gives(parent, node.attr, root):
+            return [f"reaches {ast.unparse(node)}, which is not {parent}'s own"]
+        return []
+    if isinstance(node, ast.Name) and node.id in FORBIDDEN_NAMES and not (reads_files and node.id == "open"):
+        return [f"uses {node.id}"]
+    if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in FORBIDDEN_ATTRS:
+        return [f"names {node.value!r}"]
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in FILE_CALLS \
+            and not reads_files:
+        return [f"calls .{node.func.attr}()"]
+    return []
+
+
+def scan_decision_code(root: Path) -> list[str]:
+    """Everything decision code under ``root`` may not do (ARCHITECTURE §4.4)."""
+    bad = []
+    for folder in DECISION_CODE:
+        for path in sorted((root / folder).rglob("*.py")) if (root / folder).exists() else []:
+            where = path.relative_to(root)
+            module = module_of(path, root)
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            aliases = {a.asname or a.name: f"{absolute(n, module)}.{a.name}" for n in ast.walk(tree)
+                       if isinstance(n, ast.ImportFrom) for a in n.names
+                       if f"{absolute(n, module)}.{a.name}" in ALLOWED_VELOCITY}  # names bound to allowed modules
+            reads_files = where.as_posix() in FILE_READERS
+            for node, visible in _scoped(tree, aliases):
+                bad += [f"{where}:{getattr(node, 'lineno', 0)} {why}"
+                        for why in _faults(node, module, root, reads_files, visible)]
+    return bad
+
+
+def scan_approvals(root: Path) -> list[str]:
+    """Outside the velocity/risk folder (velocity/, scripts/, dashboard/), nothing imports or reaches issue or the
+    issuing internals, by name, alias, relative import, attribute, string, getattr or vars, and nothing subclasses
+    Approval (ADR-016; round 2 N5; S11-P11 review J2)."""
+    offenders = []
+    files = [p for folder in ("velocity", "scripts", "dashboard") for p in sorted((root / folder).rglob("*.py"))
+             if (root / folder).exists()]
+    for path in files:
+        where = path.relative_to(root)
+        if where.parts[:2] == ("velocity", "risk"):
+            continue
+        module = module_of(path, root)
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        aliases = {"issue", "Approval"}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and absolute(node, module).startswith("velocity.risk"):
+                for a in node.names:
+                    if a.name in ("issue", "*") or a.name.startswith("_"):
+                        offenders.append(f"{where}:{node.lineno} imports {a.name}")
+                    if a.name in ("issue", "Approval") and a.asname:
+                        aliases.add(a.asname)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                fn = node.func
+                name = fn.id if isinstance(fn, ast.Name) else fn.attr if isinstance(fn, ast.Attribute) else ""
+                if name in aliases:
+                    offenders.append(f"{where}:{node.lineno} calls {name}")
+            elif isinstance(node, ast.Attribute) and node.attr in ("issue", "_ISSUING", "_ISSUED"):
+                offenders.append(f"{where}:{node.lineno} reaches .{node.attr}")
+            elif isinstance(node, ast.Constant) and node.value in ("issue", "_ISSUING", "_ISSUED"):
+                offenders.append(f"{where}:{node.lineno} names {node.value!r}")
+            elif isinstance(node, ast.ClassDef) and any(
+                    (b.id if isinstance(b, ast.Name) else b.attr if isinstance(b, ast.Attribute) else "") == "Approval"
+                    for b in node.bases):
+                offenders.append(f"{where}:{node.lineno} subclasses Approval")
+            elif isinstance(node, ast.Name) and node.id in ("_ISSUING", "_ISSUED"):
+                offenders.append(f"{where}:{node.lineno} touches {node.id}")
+    return offenders

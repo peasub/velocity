@@ -40,10 +40,10 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
 
 **Safety boundaries:** every role file carries the same "Safety boundaries" block, word for word: orders, read-only IBKR connections, risk, secrets and V1. `tests/test_team_roster.py` pins the block's text. It also fails on any role file that grants a forbidden permission, for example "may place orders", "may override the risk engine" or "may connect to the live account".
 
-**Effort: max** (operator, 2026-10-12: "use max effort for now tell the agents to use max effort. push today"):
-- every agent file sets `effort: max`, and they all run on Opus 5.5;
-- the cloud routine asks Nova to work at maximum effort and to pass `effort: max` to every agent it starts;
-- max effort uses the shared usage budget faster, so cycles may pause at the 5-hour limit more often. Work in progress is pushed to `wip/<id>` after each step, so nothing is lost.
+**Effort: extra high (xhigh)** (operator, 2026-10-13: "keep it at extra high"; on 2026-10-12 it was "use max effort for now tell the agents to use max effort. push today"):
+- every agent file sets `effort: xhigh`, and they all run on Opus 5.5;
+- the cloud routine asks Nova to pass `effort: xhigh` to every agent it starts;
+- high effort uses the shared usage budget faster, so cycles may pause at the 5-hour limit more often. Work in progress is pushed to `wip/<id>` after each step, so nothing is lost.
 
 ## How the work never stops
 
@@ -52,7 +52,7 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
   - `team_queue.py next --where local` offers local work only, never a cloud package;
   - when it finds nothing (exit 1), the local cycle runs `next --where cloud` explicitly and claims that package with `--by local`, instead of stopping. The operator asked on 2026-10-12: "why did you stop. continue working on the project".
 - **Every local cycle** also runs `scripts/mirror_botdata.py`, which copies any new BOT DATA run from the synced Drive folder into Velocity's archive with its hash. It warns when no run has arrived for 7 days.
-- **Once a day**, a local cycle also runs `scripts/earnings_calendar.py --fetch` (S11-P05). It saves Alpha Vantage's free earnings calendar with the time it was fetched (one of the 25 free calls a day) and refreshes the earnings view for ADR-019's blackout.
+- **Every local cycle** runs `scripts/earnings_calendar.py --fetch-if-due` (S11-P05). When the newest saved calendar is older than 20 hours, it saves Alpha Vantage's free earnings calendar with the time the answer arrived (one of the 25 free calls a day), and it refreshes the earnings view for ADR-019's blackout. The cloud cannot fetch: the key is in this Mac's Keychain. A calendar older than `CALENDAR_MAX_AGE_DAYS` (3) no longer beats the estimate alone (Juno's S11-P05 review, F4).
 - **The queue** (`scripts/team_queue.py`):
   - `status` lists who is working on what, what is ready, and whether the daily loop is due;
   - `next` gives the next ready package;

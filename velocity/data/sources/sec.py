@@ -21,6 +21,7 @@ from __future__ import annotations
 import datetime as dt
 import gzip
 import json
+import re
 import time
 import tomllib
 import urllib.error
@@ -65,6 +66,15 @@ class SecClient:
         self.sleep, self.clock, self._last, self.calls = sleep, clock, -1e9, 0
 
     def get_json(self, url: str) -> Any:
+        body = self.get(url)
+        return None if body is None else json.loads(body)
+
+    def get_text(self, url: str) -> str | None:
+        body = self.get(url)
+        return None if body is None else body.decode("utf-8", errors="replace")
+
+    def get(self, url: str) -> bytes | None:
+        """One paced request, with backoff on 403, 429 and 5xx; None for a 404."""
         for attempt in range(self.attempts):
             wait = self.min_interval - (self.clock() - self._last)
             if wait > 0:
@@ -77,7 +87,7 @@ class SecClient:
                     body = resp.read()
                     if resp.headers.get("Content-Encoding") == "gzip":
                         body = gzip.decompress(body)
-                    return json.loads(body)
+                    return body
             except urllib.error.HTTPError as exc:
                 if exc.code == 404:
                     return None
@@ -137,6 +147,33 @@ def filings(client: SecClient, cik: int) -> list[Filing]:
     for page in sub["filings"].get("files", []):
         out += _rows(client.get_json(SUBMISSIONS_URL.format(name=page["name"])) or {})
     return sorted(out, key=lambda f: (f.filed, f.accession))
+
+
+INDEX_URL = "https://www.sec.gov/Archives/edgar/data/{cik}/{folder}/{accession}-index.htm"
+_ACCEPTED = re.compile(r"Accepted</div>\s*<div class=\"info\">(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)<")
+
+
+def page_accepted(html: str) -> dt.datetime | None:
+    """The "Accepted" time on a filing's EDGAR index page, which EDGAR shows in New York time, in UTC. For some filers
+    the submissions JSON is 4-5 hours later than this page (Juno's S11-P05 review, F1; PROVEN on Apple and Amazon)."""
+    m = _ACCEPTED.search(html)
+    if m is None:
+        return None
+    return dt.datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S").replace(tzinfo=NY).astimezone(dt.timezone.utc)
+
+
+def index_accepted(client: SecClient, cik: int, accession: str) -> dt.datetime | None:
+    html = client.get_text(INDEX_URL.format(cik=cik, folder=accession.replace("-", ""), accession=accession))
+    return None if html is None else page_accepted(html)
+
+
+def true_acceptance(stored: dt.datetime, shifted: bool) -> dt.datetime:
+    """The true acceptance time. For a shifted filer EDGAR's JSON holds the true UTC time plus the New York offset
+    (Apple: page 16:30:28 New York, JSON 00:30:28 UTC the next day), so the true UTC time is the stored time's New York
+    wall clock (S11-P05, Juno's review F1; offsets measured: 240 or 300 minutes, never anything else)."""
+    if not shifted:
+        return stored
+    return stored.astimezone(NY).replace(tzinfo=dt.timezone.utc)
 
 
 def known_at(filed: dt.date, accepted: dt.datetime | None) -> dt.datetime:

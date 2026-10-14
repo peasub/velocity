@@ -47,6 +47,26 @@ evidence = "UNVERIFIED: interim fail-closed default (ADR-019) until study VH-06;
 code = "velocity.data.earnings:EARNINGS_BLACKOUT_SESSIONS"
 review = "2027-01-24"
 
+[knobs.earnings_overdue_cap_sessions]
+section = "research"
+owner = "RESEARCH"
+unit = "sessions"
+value = 20
+status = "PROPOSED"
+evidence = "INFERRED: Juno's S11-P05 review F2 (docs/reviews/S11-P05_REVIEW_2026-10-13.md), 21 SI2601 names: missed blackout days 14.9% today, 9.0% with an overdue cap of 20 sessions (29.6% of days blocked), 6.1% uncapped (36.8%); VH-06 runs with the pinned value"
+code = "velocity.data.earnings:EARNINGS_OVERDUE_CAP_SESSIONS"
+review = "2027-01-24"
+
+[knobs.earnings_calendar_max_age_days]
+section = "research"
+owner = "RESEARCH"
+unit = "days"
+value = 3
+status = "PROPOSED"
+evidence = "UNVERIFIED: Juno's S11-P05 review F4 example; Alpha Vantage's dates are scored against 8-K releases by 2026-11-20"
+code = "velocity.data.earnings:CALENDAR_MAX_AGE_DAYS"
+review = "2026-11-20"
+
 [knobs.report_request_repeat_hours]
 section = "research"
 owner = "RESEARCH"

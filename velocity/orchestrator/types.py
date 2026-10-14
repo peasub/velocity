@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Mapping, Protocol
 from velocity.engine.fills import Kind, Side, TimeInForce
 
 if TYPE_CHECKING:
-    from velocity.engine.view import MarketView, ResearchView
+    from velocity.engine.view import EventsView, MarketView, NoEarnings, ResearchView
 
 
 class Action(str, Enum):
@@ -80,8 +80,7 @@ class Leg:
         object.__setattr__(self, "side", side)
         object.__setattr__(self, "kind", kind)
         object.__setattr__(self, "tif", tif)
-        if isinstance(self.quantity, bool) or not isinstance(self.quantity, int) \
-                or not 0 < self.quantity <= MAX_LEG_QUANTITY:
+        if type(self.quantity) is not int or not 0 < self.quantity <= MAX_LEG_QUANTITY:  # no bool, no int subclass
             raise ValueError("a leg's quantity is a positive whole number of shares")
         if self.leg == "entry" and side is not Side.BUY:
             raise ValueError("Velocity is long or flat: an entry is a BUY (SC-1)")
@@ -89,6 +88,8 @@ class Leg:
             raise ValueError(f"long or flat (SC-1): a {self.leg} leg is a SELL")
         if self.leg == "protective" and kind not in (Kind.STOP, Kind.TRAILING_STOP):
             raise ValueError("a protective leg is a stop or a trailing stop")
+        if self.leg == "protective" and tif is not TimeInForce.GTC:
+            raise ValueError("a protective stop rests until filled or cancelled: GTC (ADR-017 rule 4; S11-P10 review, R8)")
         uses = _PRICE_OF[kind]
         for name in ("limit", "stop", "trail"):
             value = getattr(self, name)
@@ -133,11 +134,15 @@ class Proposal:
         roles = {g.leg for g in self.legs}
         if self.action is Action.BUY and ("entry" not in roles or "exit" in roles):
             raise ValueError("a BUY needs an entry leg and carries no exit leg")
-        if self.action is Action.BUY:  # one bracket: one entry, at most one protective stop, never larger (round 2, N1)
+        if self.action is Action.BUY:  # one bracket: one entry, at most one protective stop for exactly its shares
             entries = [g for g in self.legs if g.leg == "entry"]
             stops = [g for g in self.legs if g.leg == "protective"]
-            if len(entries) != 1 or len(stops) > 1 or any(g.quantity > entries[0].quantity for g in stops):
-                raise ValueError("a BUY has one entry leg and at most one protective stop, no larger than the entry")
+            if len(entries) != 1 or len(stops) > 1 or any(g.quantity != entries[0].quantity for g in stops):
+                raise ValueError("a BUY has one entry leg and at most one protective stop, for exactly the entry's "
+                                 "quantity (round 2, N1; S11-P10 review, R2)")
+            entry = entries[0]
+            if entry.kind is Kind.LIMIT and any(g.kind is Kind.STOP and g.stop >= entry.limit for g in stops):
+                raise ValueError("a protective stop at or above its limit entry's price would sell at once (R3)")
         if self.action in (Action.TRIM, Action.EXIT) and ("exit" not in roles or roles - {"exit"}):
             raise ValueError(f"a {self.action.value} carries exit legs only")
 
@@ -171,6 +176,12 @@ class DecisionContext:
     holdings: Mapping[str, int]
     cash: Decimal
     working: Mapping[str, tuple[WorkingOrder, ...]] = field(default_factory=dict)
+    events: "EventsView | NoEarnings | None" = None  # earnings at the engine clock (S11-P11; ADR-019)
+
+    def __post_init__(self) -> None:
+        if self.events is None:  # no earnings data: every new entry is in blackout (Juno's S11-P11 review, J8)
+            from velocity.engine.view import NoEarnings
+            object.__setattr__(self, "events", NoEarnings())
 
 
 class Orchestrator(Protocol):

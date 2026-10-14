@@ -1,7 +1,7 @@
 {
   "schema": "velocity.backlog.v1",
   "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
-  "updated": "2026-10-12",
+  "updated": "2026-10-14",
   "kickoff": "2026-10-12",
   "current_sprints": [
     "S00"
@@ -573,6 +573,25 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Juno reviews this in a cloud cycle, a separate session that didn't build it. Local cycles keep work that needs this Mac."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "ari",
+              "needs_reply": true,
+              "text": "Max effort uses up the account's 5-hour budget in about an hour. Then every agent, here and in the cloud, waits about 4 hours (it happened 4 times since last evening). Normal effort would keep work going most of the day. Switch to normal effort? (yes/no)"
+            },
+            {
+              "date": "2026-10-13",
+              "from": "You",
+              "text": "keep it at extra high"
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "ari",
+              "needs_reply": false,
+              "text": "Done: every agent now runs at the 'extra high' effort level (xhigh, one step below max). If you meant to keep max, say 'max'."
             }
           ]
         }
@@ -1483,7 +1502,7 @@
         {
           "id": "S04-P09",
           "title": "Order-safety fixes from Juno's S04-P04 review",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "Design the order path so that double fills, leftover sells and unknown orders are prevented (PROPOSED design; the fake tests the writer contract; OCA and fill behaviour are tested in paper, S17) before S13 writes order code (docs/reviews/S04-P04_REVIEW_2026-10-12.md).",
@@ -1527,6 +1546,14 @@
             {
               "t": "Juno S04-P09 review M3: amend compare-and-set (from_stop/from_quantity; Refused AMEND_STALE in the fake, with a test); an Unknown amend is re-sent only while it is the latest amend and held is unchanged; state the exception in §5.1 rule 2(b); fix the 'harmless' wording (writer.py, ADR-017 rule 6, test docstring)",
               "done": true
+            },
+            {
+              "t": "Juno S04-P09 round 2, N1 (P2): rule P's fallback must not loosen a stop that would have fired: sell the protected quantity as the stop firing (MOO before the open, or a marketable limit), clamp a stop inside the margin to the highest P-compliant price, keep the 8% fallback only with no usable old price; §5.2, §3.2, §5.4",
+              "done": false
+            },
+            {
+              "t": "Juno S04-P09 round 2, N2-N3 (P3): a §5.4 row for the stale-amend ABA case (the executor refuses it, not the writer); state the unknown-cause ratio trade-off and who picks (Remy, Quinn)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -1572,6 +1599,13 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Juno's 3 must-fixes applied: share counts Velocity's own trades cannot explain are never adopted or sold, and Velocity never buys a stock holding an orphan; every stop is checked against a fresh market price (adjusted after splits and dividends, escalated if no price); a stale stop-raise is refused (AMEND_STALE, tested with Juno's reproduction). Should-fixes 4-8 and most nits closed; 2 planning nits go to Atlas. Ready for Juno."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Second look: the three big fixes hold. One new problem in the stop-price rule: if a stock falls through its stop on a morning when Velocity must put that stop back, the rule would set a looser stop 8% lower instead of selling as planned. Rowan fixes the text before S13 builds it; three small notes go with it (docs/reviews/S04-P09_REVIEW_2026-10-12.md, round 2)."
             }
           ]
         },
@@ -2980,6 +3014,18 @@
               "by": "kai",
               "needs_reply": true,
               "text": "The price download stopped at 4,258 of 5,493 stocks when the IB Gateway on the iMac dropped its connection (06:45 UTC, 23:45 your time, probably its nightly restart). When you can: log the Gateway in again on the iMac (paper account) and reply 'done'. The download then continues by itself."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "You",
+              "text": "should be connected now"
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Thanks: the Gateway answered at 22:06 UTC and the price download went on by itself. It is near the end of the list (past USB). Two new listings joined the universe on the way (AXNX, RNTZ)."
             }
           ]
         },
@@ -3250,7 +3296,8 @@
           "estimate": "1 session",
           "where": "local",
           "depends": [
-            "S08-P08"
+            "S08-P08",
+            "S11-P05"
           ],
           "goal": "Decide ADR-019's interim earnings rule with evidence: does skipping entries before earnings cut the big overnight losses without costing return?",
           "tasks": [
@@ -3653,9 +3700,26 @@
           "estimate": "1 session",
           "goal": "Turn a fresh SI2601 candidate plus market data into a decision with reasons, using only rules that passed their studies (OR-1, OR-2, OR-4, RI-3).",
           "tasks": [
-            "Gate on research state (FRESH only; PROVISIONAL never trades alone, RI-4), liquidity and the US-only check",
-            "Entry type: buy at the next open unless VH-03 passed for a level; levels re-derived from data, with SI2601's level kept as agree/disagree",
-            "A reason code for every NO TRADE and WATCH; no LLM anywhere (OR-8)"
+            {
+              "t": "Gate on research state (FRESH only; PROVISIONAL never trades alone, RI-4), liquidity and the US-only check",
+              "done": false
+            },
+            {
+              "t": "Entry type: buy at the next open unless VH-03 passed for a level; levels re-derived from data, with SI2601's level kept as agree/disagree",
+              "done": false
+            },
+            {
+              "t": "A reason code for every NO TRADE and WATCH; no LLM anywhere (OR-8)",
+              "done": false
+            },
+            {
+              "t": "Wire the earnings view (S11-P11 EventsView: saved calendars with their fetch times, FundamentalsStore.events by security) and apply ADR-019's blackout, recording 'date unknown' (Juno S11-P11 J6); the releases source raises for a security it cannot map, so missing data never reads as 'no release' (Juno S11-P11 round 2, K1)",
+              "done": false
+            },
+            {
+              "t": "Juno S11-P11 round 3, L2-L3 (recorded): the scan's alias scoping misses global, comprehension and default-argument cases, and flags a module-level comprehension reusing an alias name; Juno rechecks L1 here",
+              "done": false
+            }
           ],
           "acceptance": [
             "Decision tests on hand-built cases",
@@ -3665,7 +3729,9 @@
             "S11-P01",
             "S08-P02",
             "S08-P04",
-            "S11-P10"
+            "S11-P10",
+            "S11-P11",
+            "S11-P05"
           ]
         },
         {
@@ -3676,10 +3742,26 @@
           "estimate": "1 session",
           "goal": "Every BUY carries its exit plan (OR-3): the default unless VH-02 says otherwise.",
           "tasks": [
-            "Protective stop at entry (resting GTC at IBKR in S13); ATR trail and time limit per VH-02's verdict",
-            "TRIM and EXIT decisions from the plan, never from a new opinion mid-trade",
-            "Tests: the trail ratchets on closes only; the time limit exits at the open",
-            "Engine Executor gains cancel and modify with OCA semantics, so the backtest prices ADR-018's one-seller rule (stop and exit cannot both sell; leftover sells cancelled when flat; S04-P04 review F3)"
+            {
+              "t": "Protective stop at entry (resting GTC at IBKR in S13); ATR trail and time limit per VH-02's verdict",
+              "done": false
+            },
+            {
+              "t": "TRIM and EXIT decisions from the plan, never from a new opinion mid-trade",
+              "done": false
+            },
+            {
+              "t": "Tests: the trail ratchets on closes only; the time limit exits at the open",
+              "done": false
+            },
+            {
+              "t": "Engine Executor gains cancel and modify with OCA semantics, so the backtest prices ADR-018's one-seller rule (stop and exit cannot both sell; leftover sells cancelled when flat; S04-P04 review F3)",
+              "done": false
+            },
+            {
+              "t": "From Juno's S11-P10 review round 2 (N2): size the stop by Invariant S (held less any working TRIM) once amend is modelled; until then refuse a TRIM that is not market-on-open (ADR-018 rule 3)",
+              "done": false
+            }
           ],
           "acceptance": [
             "Exit tests pass and match velocity/engine/fills.py rules"
@@ -3708,6 +3790,26 @@
             },
             {
               "t": "catalyst-calendar skill output for the weekly view (research only)",
+              "done": true
+            },
+            {
+              "t": "Juno S11-P05 round 1, F5 (P1) and F6 (P2), Quinn: one dated VH-06 Changes entry with a new hash, before any outcome: hits counted at actual earnings sessions; PASS set against the actual-date ceiling; a placebo control for arm C; the estimator pinned by commit and function hash; actual releases defined with F1's correction",
+              "done": true
+            },
+            {
+              "t": "F2 and F3 (P2), Sage then Kai: keep the blackout on while an expected date is overdue (with a cap), and a three-way result (clear, blocked, date unknown) through EventsView, recorded in the decision; tests",
+              "done": true
+            },
+            {
+              "t": "F1 (P2; an S05 follow-up): a release_time for reaction sessions that removes the 4-5 hour offset some filers' 8-K times carry (per-filer signature from past filings only; after-17:30 same-day filings flagged; Apple and Amazon checked against EDGAR's Accepted field); known_at stays as stored; a regression test; plus the F7 test of a shifted 8-K time. Cause PROVEN 2026-10-13: EDGAR's submissions JSON itself is late for some filers (Apple 8-K 0000320193-26-000018: page Accepted 16:30:28 ET, JSON 2026-07-31T00:30:28Z; Amazon the same; Microsoft, agent-filed, correct). Self- vs agent-filed does not separate them (impossible after-17:30 same-day times in both groups), so check each filer against its filing index pages (about 8,000 requests at 8 a second), point in time",
+              "done": true
+            },
+            {
+              "t": "F4 (P2): fetch the earnings calendar every day (local cycles: the key is in this Mac's Keychain), refuse a calendar row older than a set age, and score Alpha Vantage's dates against actual releases by 2026-11-20",
+              "done": true
+            },
+            {
+              "t": "F7-F9 (P3): tests (a release at 09:30, holidays and early closes, a passed scheduled date, the overdue case, a stale calendar); docs (the 'earnings ahead' flag is S11-P03's, 'date unknown', the estimator docstring); earnings_calendar.py opens fundamentals.duckdb read-only and stamps the fetch time after the response",
               "done": true
             }
           ],
@@ -3750,6 +3852,48 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Clerical fix before any result: the earnings rule's decision record is ADR-019 (ADR-018 was already the order-safety decision). VH-06's pre-registration records the change; its new SHA-256 is 9021df3ede03ebf4db79e3b170a235354c62b3425a80e5597ef35a4f8c6dccca (original c34256c7…, unchanged design)."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 1: fail, but small (docs/reviews/S11-P05_REVIEW_2026-10-13.md). The dates are never used before Velocity could know them. To fix: the earnings study's success measure can barely pass by design, so Quinn corrects it before any result exists. The date guess skips past a late release, so the blackout misses about 1 in 7 days it should block. Stocks with no known date need an explicit 'unknown'. The calendar must be fetched daily. About a third of companies' SEC times are stored 4-5 hours late."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Fixed the earnings study's plan before any result exists: it now counts only big drops on earnings days, so a working blackout can pass; two control arms show the best possible result and separate 'avoid earnings' from 'hold fewer days'. The date guess it uses is now locked by fingerprints, and a test fails if anyone changes it without a dated note. Nothing was run on prices."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "sage",
+              "needs_reply": false,
+              "text": "Fixed the earnings dates: a late release now keeps new buys blocked for up to 20 trading days instead of the guess skipping past it; a stock with no known date is blocked unless the trading rules size it down on purpose; an old calendar no longer wins on its own; and the calendar is now fetched every day (today's fetch worked). Still to do: about a third of companies' SEC times are stored 4-5 hours late."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "ellis",
+              "needs_reply": false,
+              "text": "Found why some SEC times are late: EDGAR's own data file is off by the New York time offset for some companies. Apple's filing page says 16:30 New York time; EDGAR's data file says 00:30 UTC the next day, 4 hours late. Microsoft's is right. Next: check each company against its filing pages and correct the release times."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "ellis",
+              "needs_reply": false,
+              "text": "Fixed the late SEC times. I checked every company's newest and oldest earnings filing against EDGAR's own filing page: 1,488 of 3,866 companies are always 4-5 hours late in EDGAR's data file, the rest are always right, and no company changes. Their 79,455 earnings times are now corrected for working out the reaction day. When Velocity could first know of a filing still uses the later time, the safe side."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "The earnings study now uses the corrected times, and they are locked by fingerprints like the date guess. Nothing was run on prices. S11-P05 is back with Juno."
             }
           ],
           "where": "local"
@@ -3916,7 +4060,7 @@
         {
           "id": "S11-P10",
           "title": "Simulator order handling from Juno's S11-P01 round 2: brackets, no stacked sells, one clock",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Kai (senior developer) + Rowan (architect)",
           "estimate": "1 session",
           "depends": [
@@ -3943,6 +4087,14 @@
             {
               "t": "N3: submit builds every SimOrder before committing anything (true all or nothing); MarketView.vintage read-only",
               "done": true
+            },
+            {
+              "t": "Juno's S11-P10 review R1-R6: re-entry after a filled bracket (drop children when the entry leaves the book); the stop sells its approved quantity (protective = entry); a child on its entry's bar is matched from the entry's fill; MOO first, then sell stops; one copy of a stop; a trail starts from the newest bar at or before the decision",
+              "done": true
+            },
+            {
+              "t": "R7-R10: stops capped at the shares held, protective legs GTC only, docstrings and docs match, state pruned, reuse compared by approval_id, the round-2 probes and mutation survivors as tests",
+              "done": true
             }
           ],
           "acceptance": [
@@ -3964,13 +4116,48 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Fixed the simulator gaps from Juno's second look:\n- a stop now only exists once its buy has filled, and only for the shares bought;\n- a sell can never exceed the shares held, and leftover sells are cancelled when a position is closed;\n- repeated exits no longer pile up;\n- day orders end on time, even on days without data;\n- trailing stops start from the right price.\n13 new tests; the backtest still matches to the cent. Juno checks next."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed (docs/reviews/S11-P10_REVIEW_2026-10-13.md): not yet. Most of it works, and nothing ever sells more than is held. But stop orders still can't be used in a backtest:\n- a stock can't be bought with a stop a second time;\n- a stop sells more than risk approved;\n- on the day a limit buy fills, its stop can book an impossible profit.\nThe fixes are small (about 13 lines); back to Kai."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed all of Juno's points:\n- a stock can be bought with a stop again after a stop-out;\n- a stop sells exactly what risk approved;\n- on the day a limit buy fills, its stop can't book an impossible profit;\n- decided market-open sells trade before stops;\n- one stop per position, never larger than the shares held, and always good-till-cancelled.\n13 more tests (24 for the simulator); the backtest still matches to the cent. Juno checks again."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2 (same review file): pass with fixes. Seven of ten points are closed and the backtest matches to the cent. One must-fix: a re-armed stop lost its label, so a second stop could slip in. Plus three missing tests. A short recheck is enough after that."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed: a re-armed stop keeps its label (Juno's one-line fix), with a test that fails without it. The missing tests are added. Juno's smaller notes are now tasks in S11-P04 and S11-P11, and in the backtest rules (docs/PARITY.md)."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Final recheck: passes. The re-armed stop keeps its label, a second stop is refused, and each new test catches the bug it was written for. Stop orders are now safe to use in backtests."
             }
           ]
         },
         {
           "id": "S11-P11",
           "title": "Decision-code allowlist and a clock-bound events view (S11-P01 round 2, N4-N7)",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "depends": [
@@ -3980,15 +4167,47 @@
           "tasks": [
             {
               "t": "N4: an import allowlist for decision folders (anything else fails), replacing the denylist",
-              "done": false
+              "done": true
             },
             {
               "t": "N4: an EventsView in DecisionContext (earnings via velocity.data.earnings at the engine clock) before S11-P03 reads earnings",
-              "done": false
+              "done": true
             },
             {
               "t": "N5-N7: scan and test hygiene, approval/registry/stub hardening, and ARCHITECTURE §2.2 wording (see the review)",
-              "done": false
+              "done": true
+            },
+            {
+              "t": "From Juno's S11-P10 review round 2 (N4): refuse a trailing stop that starts at or above its limit entry's price, in submit",
+              "done": true
+            },
+            {
+              "t": "Juno S11-P11 round 1, J1 (P2): decision code accepts only `from <allowed module> import <Name>`; 'any name' covers only names an allowed module defines itself (no Path, csv, *, submodules); plant E1, E3-E5, E18 and the peek rule",
+              "done": true
+            },
+            {
+              "t": "J7 (P2): EventsView takes the seam's security id (NYSE:LHX), maps it to a ticker in one tested place, and raises on an id it cannot map",
+              "done": true
+            },
+            {
+              "t": "J8 (P2): no events view means no new entry (fail closed, ADR-019): ctx.events is never silently None",
+              "done": true
+            },
+            {
+              "t": "J2-J5, J9 (P3): relative imports in the approval scan; no dunder attributes in decision code; PARITY rows (a waiting stop is amended only after its entry fills; backtests see estimated earnings dates); verify refuses risk_hash 'stub' outside DEV/BACKTEST; the trail-equals-limit test",
+              "done": true
+            },
+            {
+              "t": "Juno S11-P11 round 2, K1 (P2): an EventsView with no data must block (closed by S11-P05 F3: UNKNOWN fails closed); narrow the wording; S11-P03's wiring makes the releases source raise for a security it cannot map",
+              "done": true
+            },
+            {
+              "t": "K2-K4 (P3): scan rules for frame attributes, get_type_hints, file-method references, two-link module chains, assignments to module attributes and the view's _calendar, plus §4.4's out-of-scope sentence; allow ticker_of, LookAheadError, super().__init__ and self.__class__, and names a function rebinds; tests for the no-session branch and ticker_of's case and space check",
+              "done": true
+            },
+            {
+              "t": "Juno round 3, L1 (P3): EventsView.next_release's docstring says None blocks by default",
+              "done": true
             }
           ],
           "acceptance": [
@@ -4002,6 +4221,76 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "New: the rest of Juno's second look at S11-P01."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Built. Trading rules may now use only an approved list of code, and see earnings dates only through a view tied to the engine's clock, so a rule can never peek at a future date. Approvals are harder to fake: a disguised number is refused, and a test approval can never reach a real account. Two choices are written down for later: for now risk changes only share counts (S12-P02 decides about prices), and rounding prices to IBKR's tick is S13's job."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "vera",
+              "needs_reply": false,
+              "text": "Tested: 45 tests on the checks, 23 of them planted cheats each check must catch. The new test of the decision order fails when its line is removed. All suites pass (739 tests, 286 library tests)."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed: pass with fixes (docs/reviews/S11-P11_REVIEW_2026-10-13.md). Most of it holds, and 13 of 14 planted bugs are caught. Three things to fix before the trading rules use it: ordinary-looking code can still reach earnings dates from the future, the earnings check does not recognise ids like NYSE:LHX, and with no earnings data nothing is blocked. No money is at risk: only the simulator exists."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Fixed Juno's three main points. The code check now refuses the import styles that let a rule reach earnings dates from the future. The earnings check understands ids like NYSE:LHX and refuses ids it cannot read. With no earnings data, no new buy is allowed. Also fixed the six smaller points. A correction to my earlier note: 'can never' was too strong; these checks catch mistakes, and the ledger check stays the real guard. Back to Juno."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "vera",
+              "needs_reply": false,
+              "text": "Tested: 27 more tests, including Juno's planted bypasses, and each new check fails when its line is removed. All suites pass (766 tests, 286 library tests)."
+            },
+            {
+              "date": "2026-10-13",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Second check: pass with fixes. My earlier points are closed. One more: an earnings view with no data in it blocked nothing (today's S11-P05 change already blocks unknown dates). The rest is small: a few deliberate tricks the code check misses, and a few normal lines it wrongly flags."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Fixed Juno's second-round points: the code check now also catches the deliberate tricks Juno found, and no longer flags normal lines the trading rules will need. The empty-earnings case already blocks since yesterday's S11-P05 change. Back to Juno."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "vera",
+              "needs_reply": false,
+              "text": "Tested: Juno's 8 new tricks are planted and caught, a normal rule scans clean, and the two untested branches have tests. 6 of 6 planted bugs in the new rules are caught. All suites pass (788 tests)."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Third check: passes. All my earlier points are closed; one comment line needed fixing, and I'll check it again in the trading rules' review. The safety checks around the trading rules are now in place."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "S11-P11 is done after three review rounds. The trading rules (S11-P03) now wait only on S11-P05's recheck and the edge studies."
             }
           ]
         }
@@ -4113,7 +4402,15 @@
             "D18 ceiling as code constants ($300 total, 2 positions, $150 each, $5 planned loss, $15/day and $50 total halts); configuration may only tighten",
             "Vetoes: any short sale, any non-USD or non-US-venue contract (SC-1, SC-2, SC-6), any proposal in a mode that does not match the account",
             "D18 split per the operator ('it needs to be dynamic', 2026-10-12): the $300 total is the operator's (OPERATOR, code ceiling); the per-trade limits are team-adjustable inside it with paper evidence (RISK owner, recorded in config/knobs.toml)",
-            "Veto an entry in a security with no active SI2601 run at decision time; exits are never blocked by it (ADR-013)"
+            "Veto an entry in a security with no active SI2601 run at decision time; exits are never blocked by it (ADR-013)",
+            {
+              "t": "Approval ids unique per process, or the digest registry scoped to a run (Juno S11-P01 round 2 N6; S11-P11 J6)",
+              "done": false
+            },
+            {
+              "t": "Decide whether review may tighten a price (a lower BUY limit, a higher SELL stop, a smaller trail); until then review changes quantities only (DECISIONS, deferred; S11-P11 J6)",
+              "done": false
+            }
           ],
           "acceptance": [
             "Risk tests pass, including the AST test",
@@ -4324,7 +4621,9 @@
         "ADR-016: split broker (IbkrReader / IbkrWriter; read-only builds no writer), place() results incl. Refused/Unknown, conId contract check, Flex execution history",
         "Acceptance (S04-P04 review F13): every row of ARCHITECTURE §5.4 and every reconciliation class of §5.3 is a test against the fake broker (velocity/broker/fake.py, extended to crash, drop the link, queue during 1100, partially fill and correct executions) before any paper order",
         "Invariant S code (ADR-018): runtime single-instance lock, allocator observes the ledger first, OCA group per position, TRIM after the stop is amended down; register broker.reconnect_settle_seconds in config/knobs.toml",
-        "ADR-014: LIVE and LIVE_READ_ONLY (and PAPER from S17) refuse a non-loopback broker.host, with a test; an import test keeps IBKR clients in velocity.broker and the read-only research scripts"
+        "ADR-014: LIVE and LIVE_READ_ONLY (and PAPER from S17) refuse a non-loopback broker.host, with a test; an import test keeps IBKR clients in velocity.broker and the read-only research scripts",
+        "Planning (Atlas, from Juno's S04-P09 review nit 12 and round 2 N4): when S13 is split, order the §5.3 class tests between S13 and S14, and make F13 a real acceptance criterion",
+        "Tick rounding at send (Juno S11-P01 round 2 N7; S11-P11 J6): each price rounded to the contract's minimum tick in the safe direction (BUY limit down, SELL limit up, stops up); a price that cannot be rounded is refused"
       ]
     },
     {
@@ -5160,7 +5459,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-12T21:12:52.706Z",
+  "comments_read_through": "2026-10-13T22:06:15.657Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -5484,6 +5783,26 @@
       "date": "2026-10-13",
       "by": "nova",
       "text": "The backtest simulator now handles stop orders like a real broker bracket: a stop exists only after its buy fills, sells never exceed what is held, and repeated exits can't pile up. Juno checks it next. The 20-year price download waits for the IB Gateway login on the iMac."
+    },
+    {
+      "date": "2026-10-13",
+      "by": "nova",
+      "text": "Juno found three more problems in how the backtest handles stop orders; Kai fixed them, including one that could make a backtest look better than reality. Juno checks again now."
+    },
+    {
+      "date": "2026-10-13",
+      "by": "nova",
+      "text": "The backtest's handling of stop orders passed Juno's final check: stops behave like a real broker's. Next is the last safety step before the trading rules (S11-P11); the rules themselves (S11-P03, S11-P04) also wait for the edge studies, which need the IB Gateway login."
+    },
+    {
+      "date": "2026-10-13",
+      "by": "nova",
+      "text": "Trading rules can now use only approved code, and see earnings dates only as of the engine's clock (S11-P11; Juno is checking it). Juno's second look at the order-safety design found one more problem: a stop that should have fired could be moved 8% lower instead of selling; Rowan fixes that before the broker work. The usage limit cut off two of Juno's reviews at 15:00 UTC; both restarted at 19:30. The price download still waits for the Gateway login on the iMac."
+    },
+    {
+      "date": "2026-10-14",
+      "by": "nova",
+      "text": "Your two answers are in: the Gateway is back and the price download is almost done, and agents now run at 'extra high'. The earnings rules were fixed after Juno's review: a late release keeps new buys blocked, a stock with no known date is blocked, and 79,455 SEC times that EDGAR stores 4-5 hours late are corrected. The code check that keeps trading rules from seeing the future was tightened twice. Juno is rechecking both now."
     }
   ],
   "inbox_replies": [
@@ -5692,7 +6011,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-10-13",
+    "last_daily": "2026-10-14",
     "log": [
       {
         "date": "2026-10-12",
@@ -6727,6 +7046,248 @@
         "by": "nova",
         "item": "S11-P10",
         "did": "S11-P10's review started with a fresh local Juno agent (independent of the builders); the claim is held until it reports."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "juno",
+        "item": "S11-P10",
+        "did": "Reviewed S11-P10 (local, independent): FAIL, small. R1 re-entry refused after a filled bracket; R2 stop ignores its approved quantity (regression); R3 same-bar stop matched from the open books phantom gains (pre-existing); R4 MOO behind stops; R5 duplicate stop from a BUY STOP entry; R6 trail aborts with no decision bar; R7-R10 P3. Parity exact; 18 of 23 mutants caught; tests 597 + 291."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "kai",
+        "item": "S11-P10",
+        "did": "Closed Juno's S11-P10 review R1-R9: entry bookkeeping dropped when it leaves the book (re-entry works), stop sized to min(approved, filled) and protective = entry, stops started by an intrabar entry fill matched from that fill, MOO then sell stops then the rest, newest close for a trail's start, stops capped at shares held, protective GTC only, stop >= limit entry refused, reuse by approval_id, _vintage in the scan; ARCHITECTURE §4 and PARITY.md updated."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "vera",
+        "item": "S11-P10",
+        "did": "13 tests for R1-R10 (stop-out then re-entry through run(), shrunk stop, three intrabar-stop rows, MOO before stops, partly filled BUY STOP, no-bar trail start, stop capped, GTC only, lone protective, unfilled bracket frees the stock, clone in a batch); tests 702 + resources 291; parity exact."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "nova",
+        "item": "S11-P10",
+        "did": "Definition of Done checked; back to REVIEW (round 2) for a fresh Juno."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "nova",
+        "item": "S11-P10",
+        "did": "S11-P10 round 2 started with a fresh local Juno agent (claim held until it reports)."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Asked the operator whether to leave max effort: the 5-hour budget ran out within about an hour of heavy work four times (around 21:40, 00:00, 05:00 and 10:10 UTC), pausing every agent for hours each time."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "juno",
+        "item": "S11-P10",
+        "did": "Round 2: PASS WITH FIXES. R1-R6 and R8 closed, R7, R9 and R10 partly; N1 (P2 regression: a re-armed stop loses its role, so a second bracket is accepted), N3 (tests for R7's cap and G), N2 and N4-N6 (P3, routed). Parity exact; tests 702 + 291; 10 of 12 fix-reverting mutants caught."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "kai",
+        "item": "S11-P10",
+        "did": "N1: the re-arm restores the stop's role (test fails without it); N3: tests for R7's cap and G, the stale comment fixed; N2 to S11-P04, N4 to S11-P11, N5 and N6 written into PARITY.md's trail rules; tests/velocity 613."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "juno",
+        "item": "S11-P10",
+        "did": "Round 3 (recheck): PASS. N1 closed (re-armed stop shows 'protective', second bracket refused, one stop at a time through run()); N3 closed (each new test fails on its mutant); R10 closed (11 of 12 reverts caught; the survivor is R2's redundant min); parity 98,927.57 / 98,888.084; tests/velocity 613, tests 705."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "nova",
+        "item": "S11-P10",
+        "did": "S11-P10 DONE after three review rounds; S11-P11 (allowlist scan, EventsView, hygiene) is next on the path to S11-P03."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "rowan",
+        "item": "S11-P11",
+        "did": "Built: import allowlist for decision code with FILE_READERS (N4, N5); EventsView, run(earnings=), DecisionContext.events (N4); submit refuses a trail starting at or above its limit entry (S11-P10 N4); exact-type approval digest, mode and date checks, STUB refused by verify outside DEV/BACKTEST (N6); ARCHITECTURE §2.2, §4, §4.4, PARITY (protective TRAIL = daily-amended STP; ticks) and two deferred decisions in DECISIONS (N7)."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "vera",
+        "item": "S11-P11",
+        "did": "test_s11_p11.py (9) and the rewritten seam scans (45 with them), planted in tmp_path; the decide-order mutant is caught; tests 739, resources 286."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "nova",
+        "item": "S11-P11",
+        "did": "S11-P11 to REVIEW; a fresh Juno reviews it (effort max). Juno's S11-P05 review is still running."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "juno",
+        "item": "S04-P09",
+        "did": "Round 2 (recheck, local; the cloud built it): PASS WITH FIXES. M1-M3 closed (39 fake-broker tests; my round-1 repro is a test); new N1 (P2): rule P's 8% fallback loosens a stop that would have fired (gap-through after a split), against tighten-only and the simulator; N2 (P3) ABA stale amend PROVEN on the fake (under-protection; the executor rule covers it, no §5.4 row); N3 (P3) ratio trade-off; N4 (P3) nit 12 unrecorded. tests 739."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "atlas",
+        "item": "S04-P09",
+        "did": "Routed Juno's round 2: S04-P09 back to IN PROGRESS for Rowan (N1-N3 as tasks); N4 recorded on the S13 epic."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "juno",
+        "item": "S11-P11",
+        "did": "Round 1 review: PASS WITH FIXES. J1 (allowlist holes for plain syntax), J7 (EventsView fails open on NYSE:LHX ids), J8 (no view = no blackout) are P2 before S11-P03; J2-J6, J9 P3. 13 of 14 mutants killed; tests 739, resources 286."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "atlas",
+        "item": "S11-P11",
+        "did": "Routed Juno's round 1: S11-P11 back to IN PROGRESS (J1-J5, J7-J9 as tasks); J6: tasks in S11-P03 (wire the events view, the blackout), S12-P02 (registry scope, price tightening; stale 'module-private token' task text corrected) and the S13 epic (tick rounding); S11-P03 now depends on S11-P11 and S11-P05."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "rowan",
+        "item": "S11-P11",
+        "did": "Round 1 fixes: seam_scan.py (from-imports only, own names only, no star, no dunders but __name__ and object.__setattr__, file calls only in FILE_READERS, forbidden names as strings, relative imports in the approval scan); EventsView keyed by security id via universe.ticker_of (J7); NoEarnings when no view (J8); verify checks each stub mark (J5); PARITY waiting-stop and earnings rows, ADR-019 lines (J4)."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "vera",
+        "item": "S11-P11",
+        "did": "Planted J1-J3 bypasses and Juno's peek rule (reduced), the id, NoEarnings, per-mark stub and trail-equals-limit tests; 7 mutants of the new lines checked (all caught but an unreachable defensive branch, and the stub's redundant marks, then tested one by one); tests 766, resources 286."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "juno",
+        "item": "S11-P05",
+        "did": "Round 1 review: FAIL (1 P1, 5 P2, 3 P3). Point in time PROVEN sound. F5 (P1): VH-06's hit metric caps a perfect blackout at a 27-33% cut against a 50% PASS bar; F1: 8-K times 4-5 h late for 1,061 filers (10.7% of reaction sessions a session late); F2: the estimate jumps past a missed date (14.9% of blackout days missed); F3 no 'unknown'; F4 one calendar fetch only; F6 estimator not pinned. tests 739."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "atlas",
+        "item": "S11-P05",
+        "did": "Routed Juno's round 1: S11-P05 back to IN PROGRESS with F1-F9 as tasks (Quinn F5-F6 first, before any VH-06 outcome); S08-P09 now depends on S11-P05."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "quinn",
+        "item": "S11-P05",
+        "did": "VH-06 Changes (F5, F6), before any outcome: earnings-hit metric at actual reaction sessions, B* ceiling and C' placebo controls, 'what the verdict decides'; estimator pinned by six function hashes (test fails on an unpinned change); ADR-019 points at hash 8a6fdeca…; S08-P09 waits on S11-P05."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "sage",
+        "item": "S11-P05",
+        "did": "F2-F4: OVERDUE for up to 20 sessions (expected or scheduled date passed, no 8-K), SAME_QUARTER guard, stale calendar (3 days) loses to an earlier estimate; F3: Blackout BLOCKED/CLEAR/UNKNOWN, UNKNOWN fails closed; two PROPOSED knobs registered; ADR-019 rewritten to match."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "kai",
+        "item": "S11-P05",
+        "did": "F9: FundamentalsStore(read_only=True) for the weekly view; fetch time stamped after the response; --fetch-if-due for every local cycle; the system certificate store (Python had none); today's calendar fetched (2026-10-13T20:00:17Z) and EARNINGS_WEEK_2026-10-13 regenerated."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "vera",
+        "item": "S11-P05",
+        "did": "F7 tests: overdue and cap, passed scheduled date, stale calendar, 09:30:00 and holidays, same-quarter guard, three-way view, the VH-06 pin, fetch_due; 5 of 6 mutants caught, then the 6th tested; tests 772+, resources 286."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "ellis",
+        "item": "S11-P05",
+        "did": "F1 cause PROVEN: EDGAR submissions JSON acceptanceDateTime is +4 h (EDT) for some filers vs the filing index page (Apple, Amazon self-filed; Microsoft agent-filed correct). Accession-prefix split fails (impossible after-17:30 same-day times: 25,551 of 133,925 agent-filed, 16,496 of 78,394 self-filed), so the fix checks filers against index pages."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "ellis",
+        "item": "S11-P05",
+        "did": "F1 check started: sec.page_accepted/index_accepted read the filing page's Accepted time (New York); scripts/sec_accept_check.py compares each company's newest and oldest stored 2.02 time with its page (read-only store, SecClient pace, resumable; ~/velocity-data/sec/accept_check.csv). First 6 pages: offset 0."
+      },
+      {
+        "date": "2026-10-13",
+        "by": "juno",
+        "item": "S11-P11",
+        "did": "Round 2 review: PASS WITH FIXES. J1, J2, J4, J6-J9 closed; J3 and J5 closed as reported, leftovers in K2. K1 (P2): an empty EventsView blocks nothing; K2-K4 (P3). Tests 766, resources 286; 20 of 22 mutants killed."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Operator: 'keep it at extra high'. All 15 agent files set to effort xhigh; AGENTS.md and TEAM.md updated."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "rowan",
+        "item": "S11-P11",
+        "did": "Round 2 fixes: K1 wording (ADR-019, ARCHITECTURE §4) and S11-P03's wiring rule; K2 rules (frame and annotation routes, file-method references, module chains link by link, assignments to module attributes, setattr/delattr, _calendar) and §4.4's out-of-scope sentence; K3 (ticker_of, LookAheadError, __class__, __init__, rebound names)."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "vera",
+        "item": "S11-P11",
+        "did": "K2 plants, a clean normal-rule test, K4 tests (no closed session; ticker_of case and spaces); 6 of 6 mutants of the new rules killed; tests 788, resources 286."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "nova",
+        "did": "Stand-up. Yesterday: S11-P11 reviewed twice and fixed (round 3 with Juno now); S11-P05 failed review, all fixed except F1, whose cause is proven (EDGAR's JSON is 4-5 h late for some filers; the page check found 2,936 of 7,622 filings shifted); S04-P09 round 2 back to Rowan; the Gateway is back and the price load is near the end (past W); effort set to xhigh. Today: F1's correction (Ellis, Kai), then Juno's S11-P05 recheck; S08-P08 coverage once the load ends; S11-P03 waits on S11-P05 and S11-P11."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Blocker meeting: S00-P01 and S00-P05 still need a Claude session on the iMac (not on the critical path). Stale claims: S00-P12 (answered by the operator), S04-P06 (cloud; resumes from wip/S04-P06) and S08-P09 (waits on S11-P05 and the prices) released; S08-P08's load is running, so Kai's claim stays. Over the WIP limit: Quinn (S08 studies waiting on data), Rowan and Kai (packages waiting on review): the queue is Juno's, so reviews keep first place."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "ari",
+        "did": "Activation check: Piper, Finch, Orion and Remy idle since 2026-10-12. Jobs: Piper keeps today's board and notes; Remy reviews the new earnings rules from a trader's view (20-session overdue cap, unknown dates blocked, ADR-019) when S11-P05 goes back to review; Finch checks resources/ for a tested New York time helper for F1's correction; Orion prepares the W43 review agenda (reviews as the bottleneck)."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "atlas",
+        "did": "Board check: board and backlog match (137 cards). Assigned: Ellis and Kai on S11-P05 F1; Juno on S11-P11 round 3; Kai on S08-P08 coverage after the load; the cloud on S04-P09 (Rowan) and the review queue."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "iris",
+        "did": "Minutes of the 2026-10-14 daily loop. Decisions: reviews first; three stale claims released; agents at effort xhigh (operator: \"keep it at extra high\"). Action items: Ellis and Kai, F1's correction; Juno, S11-P11 round 3; Kai, S08-P08 coverage; Remy, the earnings-rule review; Finch, the time helper; Orion, the W43 agenda."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "ellis",
+        "item": "S11-P05",
+        "did": "F1: page check of 7,622 filings (each filer's newest and oldest): 1,488 filers +240/300 min in every check, 2,378 on time, 0 mixed, 0 other; sec_time_shift table (scripts/sec_accept_check.py --apply); sec.true_acceptance and FundamentalsStore.release_times correct 79,455 of 212,319 earnings times; known_at unchanged (late is safe); the weekly view uses true times."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S11-P05",
+        "did": "VH-06 Changes (F1): actual reaction sessions from release_times, pinned by true_acceptance and release_times hashes and the accept_check.csv SHA-256; the pin test now covers 8 functions; ADR-019 points at the new hash. No outcome existed."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "vera",
+        "item": "S11-P05",
+        "did": "Tests: the Apple case (summer and winter), an unchecked filer kept as stored, publicity from the stored time, an on-time filer unchanged, filer classing only when checks agree; tests 790, resources 286."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S11-P11",
+        "did": "Round 3: PASS WITH FIXES; K1-K4 closed; L1 (P3) docstring fix; L2-L3 recorded; tests 788, resources 286; 6/6 mutants killed."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "rowan",
+        "item": "S11-P11",
+        "did": "L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE."
       }
     ],
     "last_weekly": "2026-W42"

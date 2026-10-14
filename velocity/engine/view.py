@@ -14,11 +14,13 @@ import datetime as dt
 
 from velocity.data.bars import Bar, as_utc
 from velocity.data.store import BarStore
-from typing import TYPE_CHECKING
+from velocity.data.universe import ticker_of
+from typing import TYPE_CHECKING, Callable
 
 from velocity.engine.clock import Clock
 
 if TYPE_CHECKING:
+    from velocity.data.earnings import Blackout, NextRelease, Scheduled, Sessions
     from velocity.research.provider import Candidate, ResearchProvider
 
 
@@ -84,3 +86,68 @@ class ResearchView:
 
     def candidates(self) -> list["Candidate"]:
         return self._provider.candidates(self._clock.now())
+
+
+class EventsView:
+    """What decision code may know of earnings (S11-P11; ADR-019): the next release known or estimated at the engine
+    clock's now. Decision code never passes a time, so a calendar fetched later, or an SEC release accepted later,
+    cannot reach a decision (Juno's S11-P01 review, round 2, N4).
+
+    Both reads take the seam's security id (``NYSE:LHX``) and raise on anything else (Juno's S11-P11 review, J7).
+    ``releases(security_id, as_of)`` gives the past release times public at ``as_of`` (the wiring maps the security to
+    its SEC company and reads ``FundamentalsStore.events``); ``schedule`` is the saved calendar rows
+    (``earnings.parse_calendar``), matched by ticker."""
+
+    def __init__(self, clock: Clock, calendar: "Sessions", schedule: "list[Scheduled]",
+                 releases: "Callable[[str, dt.datetime], list[dt.datetime]]") -> None:
+        self._clock = clock
+        self._calendar = calendar
+        self._schedule = list(schedule)
+        self._releases = releases
+
+    def bound_to(self, clock: Clock) -> bool:
+        return self._clock is clock
+
+    def next_release(self, security_id: str) -> "NextRelease | None":
+        """The next release, or None when this stock has no known or estimated date. None is not a go-ahead:
+        ``blackout()`` answers UNKNOWN for it, which blocks a new entry by default (ADR-019; Juno's S11-P11 review,
+        round 3, L1)."""
+        from velocity.data import earnings
+        ticker = ticker_of(security_id)
+        now = self._clock.now()
+        return earnings.next_release(ticker, self._releases(security_id, now), self._schedule, now, self._calendar)
+
+    def blackout(self, security_id: str) -> "Blackout":
+        """ADR-019's three-way answer (BLOCKED, CLEAR, UNKNOWN) for a new entry decided at the newest closed session
+        (Juno's S11-P05 review, F3)."""
+        from velocity.data import earnings
+        release = self.next_release(security_id)
+        session = self._clock.last_closed_session()
+        if session is None:  # no closed session yet: nothing to count from, so no entry (fail closed)
+            return earnings.Blackout("BLOCKED", "NO_DATA", release)
+        return earnings.blackout(release, session, self._calendar)
+
+    def in_blackout(self, security_id: str) -> bool:
+        """True unless the answer is CLEAR: a stock with no known date is blocked too (ambiguity fails closed)."""
+        return self.blackout(security_id).blocks_entry
+
+
+class NoEarnings:
+    """The earnings view of a run without earnings data. Every new entry is in blackout, because ADR-019 fails closed,
+    and ``next_release`` raises rather than answer "no date known" (Juno's S11-P11 review, J8). ``DecisionContext``
+    uses it whenever no ``EventsView`` is given, so ``ctx.events`` is never missing."""
+
+    def bound_to(self, clock: Clock) -> bool:
+        return True  # it reads nothing, so no clock can leak through it
+
+    def next_release(self, security_id: str) -> "NextRelease | None":
+        ticker_of(security_id)
+        raise LookupError("this run has no earnings data (pass run(..., earnings=EventsView(...))); ADR-019 fails closed")
+
+    def blackout(self, security_id: str) -> "Blackout":
+        from velocity.data import earnings
+        ticker_of(security_id)
+        return earnings.Blackout("BLOCKED", "NO_DATA")
+
+    def in_blackout(self, security_id: str) -> bool:
+        return self.blackout(security_id).blocks_entry

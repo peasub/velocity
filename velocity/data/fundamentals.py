@@ -23,16 +23,23 @@ _SCHEMA = [
     """CREATE TABLE IF NOT EXISTS sec_event (
         cik BIGINT NOT NULL, kind TEXT NOT NULL, form TEXT NOT NULL, accession TEXT NOT NULL,
         filed DATE NOT NULL, known_at TIMESTAMPTZ NOT NULL, PRIMARY KEY (cik, kind, accession))""",
+    # Whether EDGAR's submissions JSON carries a filer's acceptance times shifted by the New York offset, measured
+    # against its filing pages (S11-P05, Juno's review F1; scripts/sec_accept_check.py).
+    """CREATE TABLE IF NOT EXISTS sec_time_shift (
+        cik BIGINT PRIMARY KEY, shifted BOOLEAN NOT NULL, checked_at TIMESTAMPTZ NOT NULL, evidence TEXT NOT NULL)""",
 ]
 
 
 class FundamentalsStore:
-    def __init__(self, path: str = ":memory:") -> None:
+    def __init__(self, path: str = ":memory:", read_only: bool = False) -> None:
+        """``read_only`` opens an existing store for reading only, so a report can run beside a long load (S11-P05
+        review, F9)."""
         import duckdb
-        self._db = duckdb.connect(path)
+        self._db = duckdb.connect(path, read_only=read_only)
         self._db.execute("SET TimeZone = 'UTC'")
-        for ddl in _SCHEMA:
-            self._db.execute(ddl)
+        if not read_only:
+            for ddl in _SCHEMA:
+                self._db.execute(ddl)
 
     def add_facts(self, facts: Iterable[Fact]) -> int:
         """Append facts not stored yet (same company, concept, unit, period and filing are kept once)."""
@@ -72,6 +79,27 @@ class FundamentalsStore:
         rows = self._db.execute("""SELECT epoch_us(known_at) FROM sec_event WHERE cik = ? AND kind = ? AND known_at <= ?
                                    ORDER BY known_at""", [cik, kind, as_utc(as_of, "as_of")]).fetchall()
         return [_EPOCH + dt.timedelta(microseconds=r[0]) for r in rows]
+
+    def release_times(self, cik: int, kind: str, as_of: dt.datetime) -> list[dt.datetime]:
+        """When each event known by ``as_of`` really happened, for reaction sessions and release days (S11-P05 F1).
+
+        Publicity still counts from the stored ``known_at`` (late is safe), so the set of events is the same as
+        ``events``. For a filer whose EDGAR JSON is shifted, the stored time is the true time plus the New York
+        offset (4 hours in summer, 5 in winter), so the true UTC time is the stored time's New York wall clock.
+        A filer not checked yet keeps its stored time."""
+        from velocity.data.sources.sec import true_acceptance
+        try:
+            shifted = self._db.execute("SELECT shifted FROM sec_time_shift WHERE cik = ?", [cik]).fetchone()
+        except Exception:  # an older store opened read-only has no such table yet: nothing checked
+            shifted = None
+        return [true_acceptance(t, bool(shifted and shifted[0])) for t in self.events(cik, kind, as_of)]
+
+    def set_time_shifts(self, rows: Iterable[tuple[int, bool, dt.datetime, str]]) -> int:
+        """Record (cik, shifted, checked_at, evidence) per filer; a later check replaces an earlier one."""
+        rows = [(c, s, as_utc(t, "checked_at"), e) for c, s, t, e in rows]
+        if rows:
+            self._db.executemany("INSERT OR REPLACE INTO sec_time_shift VALUES (?,?,?,?)", rows)
+        return len(rows)
 
     def event_ciks(self) -> set[int]:
         """Companies with any event stored, so a long load can resume where it stopped (S08-P09)."""
