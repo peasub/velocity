@@ -613,6 +613,18 @@
               "by": "piper",
               "needs_reply": true,
               "text": "GitHub has stopped running our automatic checks, the Trello sync and the hourly board report since 13:41 UTC today. Its message: 'recent account payments have failed or your spending limit needs to be increased'. Please check GitHub, Settings, Billing and plans. Until then this Mac runs the tests and updates Trello itself, and the cloud team works without a fresh board report. Reply 'done' when it is fixed, or 'reduce' if you would rather we use fewer GitHub minutes."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "You",
+              "text": "i dont understand the the problem arent both of these free? i never paid anything to have a billing issue, try a way around it or give me exact reason"
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "piper",
+              "needs_reply": false,
+              "text": "Exact reason: nothing was charged and no payment failed. GitHub is free, but a private repo gets 2,000 free minutes of automatic checks a month. Each push runs 5 small jobs, and GitHub counts each as at least 1 minute. The team made about 805 runs since Oct 10 (about 2,170 minutes), so the free minutes ran out on Oct 14. With no card on file GitHub stops rather than charging, and its message wrongly mentions payments. Trello stays free. Way around, already working: this Mac runs the tests and updates Trello and the board report itself. Next, Kai trims the checks so they stay under the free minutes once they reset next month (S00-P16). Nothing for you to do."
             }
           ]
         },
@@ -785,6 +797,58 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Planned from Juno's S00-P13 review: small team-tooling fixes, none blocking."
+            }
+          ]
+        },
+        {
+          "id": "S00-P16",
+          "title": "Keep GitHub's automatic checks inside the free minutes",
+          "status": "REVIEW",
+          "owner": "Kai (senior developer)",
+          "estimate": "0.5 session",
+          "goal": "A private repo gets 2,000 free GitHub Actions minutes a month; each job counts at least 1 minute, and 805 runs used them up by 2026-10-14 (operator, S00-P12: \"try a way around it or give me exact reason\"). Stay well under the limit with no payment, and keep the board current without Actions.",
+          "tasks": [
+            {
+              "t": "tests.yml on a schedule (every 4 hours, pull requests, by hand), not on every push: path filters alone still left about 4,300 minutes a month at this push rate; planning + tests + velocity in one job; Python 3.11 resources once a day",
+              "done": true
+            },
+            {
+              "t": "The board sync moves into board-report.yml, every 2 hours (syncs cloud pushes, then writes the report); trello-sync.yml runs by hand only; the stop hook asks a local session to --apply instead of waiting for GitHub",
+              "done": true
+            },
+            {
+              "t": "Local cycles write planning/BOARD_REPORT.md from the live board and commit it, so cloud runs see the operator's comments while Actions is stopped",
+              "done": true
+            },
+            {
+              "t": "Update AGENTS.md's CI and board lines and docs/TEAM.md to match; estimate the monthly minutes from this month's runs",
+              "done": true
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "The estimated monthly minutes at this month's push rate are under 1,000 (estimate: tests 6 runs a day x 2 jobs + one 3.11 job = 390; board 12 a day = 360; about 750)",
+              "done": true
+            },
+            {
+              "t": "Checked by Juno",
+              "done": false
+            }
+          ],
+          "notes": [
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "New: makes GitHub's free monthly minutes last. Until they reset, this Mac runs the checks and syncs Trello."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Done, for Juno to check: GitHub's checks now run every 4 hours and the board sync every 2 hours, about 750 of the 2,000 free minutes a month. Every session still runs all tests before it commits, and this Mac updates Trello right after each push. Nothing changes for you."
             }
           ]
         }
@@ -3456,6 +3520,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "All six fixed and recorded in the study rules (dated) before any real result, with tests for each (912 pass). A fresh Juno checks just these fixes next; then the one real run."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Fourth check: GO. All six fixes are right, the trial run reproduces, and 912 tests pass. Two tiny follow-ups (more tests, one label) do not block the real run."
             }
           ]
         },
@@ -6087,7 +6158,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-13T22:06:15.657Z",
+  "comments_read_through": "2026-10-14T16:34:21.636Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -6491,6 +6562,11 @@
       "date": "2026-10-14",
       "by": "nova",
       "text": "The 2019-onward test of the first four trading rules is almost ready: Juno's 8 fixes are in and a last check is running. The earnings-blackout study (VH-06) is built; its 2007-2018 trial run is going. GitHub's automatic checks are still stopped by billing, so tests run on this Mac."
+    },
+    {
+      "date": "2026-10-14",
+      "by": "nova",
+      "text": "Juno's third check of the 2019-onward test found 2 small bugs; both are fixed and a fourth check is running. The earnings-blackout study's 2007-2018 trial run worked; Juno is reviewing it now."
     }
   ],
   "inbox_replies": [
@@ -8324,6 +8400,24 @@
         "by": "quinn",
         "item": "S08-P02",
         "did": "Round-3 fixes: vh04_calendar (SPY + entry + exit sessions), VH-02 tail on paired entries, skip reasons, guard check=True and order, all report paths checked first, one VIX file; VH_COMMON dated entry; 6 tests."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "piper",
+        "item": "S00-P12",
+        "did": "Recorded the operator's billing comment verbatim; answered with the exact cause (2,000 free private-repo Actions minutes used by ~805 runs, each job billed >= 1 min); S00-P16 planned to trim CI; comments_read_through moved."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "kai",
+        "item": "S00-P16",
+        "did": "tests.yml scheduled (4h; 3.11 daily; 2 jobs), sync folded into board-report.yml (2h), trello-sync by hand; stop hook asks for --apply; AGENTS.md, TEAM.md, Piper's role file, handoff updated; est. ~750 min/month. Cloud routine copy still says 'refreshed hourly' (routine unchanged)."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S08-P02",
+        "did": "VH readiness round 4: GO (R3-1 to R3-6 closed; mutants fail; design reproduces; 912 tests). P3 follow-ups R4-1 (5 surviving mutants), R4-2 (cash-short entry with qty 0 labelled price)."
       }
     ],
     "last_weekly": "2026-W42"

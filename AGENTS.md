@@ -62,7 +62,7 @@
 ## Git and GitHub
 - **Repo:** `~/Documents/velocity`, a private GitHub repo `peasub/velocity` (origin, HTTPS, macOS Keychain credentials). Default branch `main`.
 - **Branches:**
-  - Commit small, logical steps to `main`, which must always pass CI.
+  - Commit small, logical steps to `main`, which must always pass the suites (run locally before every commit; CI runs on a schedule).
   - Use a short-lived branch `vel/<package-id>-<slug>` only for risky or multi-session work. Merge it fast-forward and delete it.
   - Never rewrite pushed history; never force-push.
 - **Commit messages:**
@@ -76,7 +76,7 @@
      - A clock-based macOS LaunchAgent was tried and removed (2026-10-10): macOS privacy protection blocks background jobs from reading `~/Documents` unless they are granted disk access.
   3. **End every work session** with a commit, so nothing lives only on disk.
 - **Tags at milestones** (master prompt §57 as amended by D12 and D4; ADR-012): `v0.1-discovery`, `v0.2-forensic-audit`, `v0.3-architecture`, `v0.4-data`, `v0.5-backtest`, `v0.6-models`, `v0.7-si2601`, `v0.8-ibkr-read-only`, `v0.9-paper`, `v0.95-test-dollars`, `v1.0-live-ready`. Push tags with `git push origin <tag>`.
-- **CI:** `.github/workflows/tests.yml` runs on every push: the `resources/` tests on Python 3.11 and 3.12 (plus the dashboard test); the planning checks and `tests/`; and `tests/velocity` with the hash-pinned `requirements/data.txt`. Add each new test suite to CI when it is created.
+- **CI:** `.github/workflows/tests.yml` runs every 4 hours, on pull requests and by hand, not on every push (S00-P16: a private repo gets 2,000 free Actions minutes a month, each job counts at least one minute, and per-push checks used them all by 2026-10-14): the `resources/` tests on Python 3.12 (plus the dashboard test; Python 3.11 once a day); the planning checks, `tests/` and `tests/velocity` with the hash-pinned `requirements/data.txt`, in one job. So every session runs the suites itself before it commits. Add each new test suite to CI when it is created.
 - **Never commit:**
   - secrets (`.env`, keys, IBKR usernames or account numbers);
   - licensed market data (`/data/`);
@@ -87,7 +87,7 @@
 - **`planning/backlog.json` is the plan:** sprints, packages, tasks, acceptance criteria, gates and the operator's decisions.
   - `SPRINT_DASHBOARD.md` is generated from it (`python scripts/trello_sync.py --dashboard`). CI fails when the dashboard is stale or the backlog is invalid (`--check`).
 - **The Trello board is a one-way view:** https://trello.com/b/tDdOy0Ng/velocity-bot.
-  - Every push to `main` runs `.github/workflows/trello-sync.yml`, which makes the board match the backlog.
+  - A local session makes the board match the backlog itself after each push (`trello_sync.py --apply`, then `--verify`); `.github/workflows/board-report.yml` does it every 2 hours for cloud pushes (S00-P16). `.github/workflows/trello-sync.yml` runs by hand only.
   - It needs the repo secrets `TRELLO_KEY` and `TRELLO_TOKEN`, and skips without them.
   - Managed cards carry a `velocity-id:` line. The operator's own cards are never touched.
 - **The operator's channel back:**
@@ -110,17 +110,17 @@
     - to finish the routine if this session changed files after the plan was last updated, or left them uncommitted;
     - to push unpushed commits.
   - **After each new commit is pushed**, the same hook waits for the sync and runs `--verify`.
-    - If the board does not match the plan, the session fixes it before finishing: re-run the `trello-sync` Action, or run `--apply` locally.
+    - If the board does not match the plan, the session fixes it before finishing: run `--apply` locally (or start the `trello-sync` Action by hand).
     - The operator asked for this on 2026-10-11: "put the trello to check the connection and make sure update is done at each conversation".
 - **Cloud runs** (the scheduled routine) have no Trello credentials.
-  - The session start reads `planning/BOARD_REPORT.md`, which `.github/workflows/board-report.yml` refreshes every hour.
+  - The session start reads `planning/BOARD_REPORT.md`, which `.github/workflows/board-report.yml` refreshes every 2 hours (local sessions may refresh and commit it too).
   - Run `git pull --rebase` before pushing, because that job also commits.
 - **End every session** by updating the backlog. The `velocity-board-keeper` agent does this:
   - update statuses, ticks and notes;
   - add a plain-English `session_notes` entry for the operator, shown on the board's "Notes from Claude" card and on the dashboard;
   - update `SESSION_HANDOFF.md` and `PROJECT_STATE.json`;
   - commit.
-- Never write to Trello from a local session unless asked, or unless you are repairing a failed sync that the end-of-session check found. Never print or commit Trello credentials.
+- A local session writes to Trello only through `trello_sync.py --apply` after its own pushes (S00-P16), or when asked. Never print or commit Trello credentials.
 
 ## V1 is evidence, not code to run
 - V1 (`~/Documents/kucoin_bot_project`, the iMac runtime, `~/kucoin-runtime-mirror`, the Obsidian vault "VELOCITY BOT") is a **live trading system owned by another workstream**. Read only. Never edit, run, ssh, deploy, or copy secrets from it.

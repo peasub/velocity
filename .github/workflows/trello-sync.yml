@@ -1,12 +1,11 @@
 name: trello-sync
 
-# Mirrors planning/backlog.json onto the Trello board after every push to main.
-# Needs the repository secrets TRELLO_KEY and TRELLO_TOKEN; without them the
-# job validates the backlog and skips the sync (see SESSION_HANDOFF.md).
+# Mirrors planning/backlog.json onto the Trello board, by hand only (a repair). The scheduled sync is a step of
+# board-report.yml, every 2 hours; local sessions run trello_sync.py --apply after they push (S00-P16: the free
+# Actions minutes). Needs the repository secrets TRELLO_KEY and TRELLO_TOKEN; without them the job validates the
+# backlog and skips the sync (see SESSION_HANDOFF.md).
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

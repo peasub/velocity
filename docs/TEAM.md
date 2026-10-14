@@ -124,7 +124,7 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
 ## Definition of Done
 
 1. Every acceptance criterion is met and has a test or a cited document.
-2. All suites pass locally, and CI is green after the push.
+2. All suites pass locally before the commit (CI runs on a schedule, S00-P16; a red scheduled run is fixed first).
 3. No secrets, no orders, no IBKR connection that is not read-only (paper or live), nothing from V1 run (the "Safety boundaries" block in every role file).
 4. The backlog, dashboard, handoff and state are updated, with signed notes, `team.log` lines and one short session note.
 5. Anything the operator must decide is on a card with `needs_reply`.

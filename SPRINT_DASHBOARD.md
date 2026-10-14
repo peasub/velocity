@@ -5,22 +5,16 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-14:** Juno's third check of the 2019-onward test found 2 small bugs; both are fixed and a fourth check is running. The earnings-blackout study's 2007-2018 trial run worked; Juno is reviewing it now.
 - **2026-10-14:** The 2019-onward test of the first four trading rules is almost ready: Juno's 8 fixes are in and a last check is running. The earnings-blackout study (VH-06) is built; its 2007-2018 trial run is going. GitHub's automatic checks are still stopped by billing, so tests run on this Mac.
 - **2026-10-14:** Small team-tool fixes (S00-P13) passed Juno's review and are done. The leftover tidy-ups are planned as S00-P15.
-- **2026-10-14:** The survivorship study is done: using only today's listed stocks barely changes our results. The edge studies passed their dry run on 2007-2018 data. Juno is checking the setup before the one real run on 2019 onward, which cannot be redone.
-
-## Waiting on you
-
-Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
-
-- S00-P12 · Agent Resources department: the Dream Team as a full operating team (asked 2026-10-14)
 
 ## Project manager's report
 
-- **Done:** 5 of 21 sprints · 66 of 99 planned packages
-- **Activity** (finished steps in team.log): Nova 47 · Atlas 28 · Sage 9 · Quinn 23 · Rowan 21 · Kai 53 · Vera 23 · Juno 45 · Piper 6 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Done:** 5 of 21 sprints · 66 of 100 planned packages
+- **Activity** (finished steps in team.log): Nova 47 · Atlas 28 · Sage 9 · Quinn 23 · Rowan 21 · Kai 54 · Vera 23 · Juno 46 · Piper 7 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
-- **Waiting on you (1):** S00-P12 (asked 2026-10-14)
+- **Waiting on you (0):** nothing
 
 ## Dream Team
 
@@ -31,10 +25,10 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-14 · S08-P02: Round-3 fixes: vh04_calendar (SPY + entry + exit sessions), VH-02 tail on paired entries, skip reasons, guard check=True and order, all report paths checked first, one VIX file; VH_COMMON dated entry; 6 tests. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
-| 🔧 Kai | Senior developer | 2026-10-14 · S08-P09: vh06.py + run_vh06.py (pins checked at run time, own verdict guard), VH06_PREREG dated clarifications, test_vh06.py (10 tests); sec_accept_check re-run: 0 new filers, hash unchanged; design run started (scratch). |
+| 🔧 Kai | Senior developer | 2026-10-14 · S00-P16: tests.yml scheduled (4h; 3.11 daily; 2 jobs), sync folded into board-report.yml (2h), trello-sync by hand; stop hook asks for --apply; AGENTS.md, TEAM.md, Piper's role file, handoff updated; est. ~750 min/month. Cloud routine copy still says 'refreshed hourly' (routine unchanged). |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
-| ✅ Juno | Reviewer | 2026-10-14 · S08-P02: VH readiness round 3: NO-GO (R3-1 VH-04 calendar misses exits after SPY's last bar; R3-2 VH-02 tail on unpaired trades; R3-3 to R3-6 minor). |
-| 📋 Piper | Board keeper | 2026-10-14 · S00-P12: GitHub Actions refused every job since 13:41 UTC (billing or spending limit: tests, trello-sync, board-report). Board repaired locally with --apply; operator asked (needs_reply). |
+| ✅ Juno | Reviewer | 2026-10-14 · S08-P02: VH readiness round 4: GO (R3-1 to R3-6 closed; mutants fail; design reproduces; 912 tests). P3 follow-ups R4-1 (5 surviving mutants), R4-2 (cash-short entry with qty 0 labelled price). |
+| 📋 Piper | Board keeper | 2026-10-14 · S00-P12: Recorded the operator's billing comment verbatim; answered with the exact cause (2,000 free private-repo Actions minutes used by ~805 runs, each job billed >= 1 min); S00-P16 planned to trim CI; comments_read_through moved. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |
 | 📝 Iris | Secretary | 2026-10-14 · Minutes of the 2026-10-14 daily loop. Decisions: reviews first; three stale claims released; agents at effort xhigh (operator: "keep it at extra high"). Action items: Ellis and Kai, F1's correction; Juno, S11-P11 round 3; Kai, S08-P08 coverage; Remy, the earnings-rule review; Finch, the time helper; Orion, the W43 agenda. |
@@ -43,7 +37,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 11/15 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 11/16 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -62,6 +56,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S00-P13 Team queue follow-ups from Juno's S00-P12 round 2 | DONE | Kai (senior developer) |
 | S00-P14 Breakthrough notes (your Inbox idea) | NOT STARTED | Atlas (project manager) |
 | S00-P15 Team queue follow-ups from Juno's S00-P13 review | NOT STARTED | Kai (senior developer) |
+| S00-P16 Keep GitHub's automatic checks inside the free minutes | REVIEW | Kai (senior developer) |
 
 ## Open decisions (soonest first)
 
@@ -72,7 +67,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 11/15 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 11/16 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |

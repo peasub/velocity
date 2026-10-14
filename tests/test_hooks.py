@@ -130,7 +130,7 @@ def test_stop_checks_the_board_after_each_new_commit(repo: Path) -> None:
     reply = json.loads(hook(repo, "stop_check.py", {"session_id": "t4"}, FAKE_VERIFY_CODE="3",
                             FAKE_VERIFY_TEXT="Trello connection OK, but the board does not match the plan yet."))
     assert reply["decision"] == "block" and "does not match the plan" in reply["reason"]
-    assert "gh run list --workflow trello-sync.yml" in reply["reason"]
+    assert "scripts/trello_sync.py --apply" in reply["reason"]
     assert hook(repo, "stop_check.py", {"session_id": "t4"}, FAKE_VERIFY_CODE="3") == "", "asked once per commit"
     touch_plan(repo)
     commit(repo, "plan again")
