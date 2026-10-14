@@ -8669,6 +8669,12 @@
         "by": "quinn",
         "item": "S08-P09",
         "did": "The one VH-06 verdict run at b18aba3 (clean, 21:12 UTC; 3,910 stocks, 746,865 signals): B INCONCLUSIVE (-93.2% hits, -15.4 bp), C INCONCLUSIVE (-85.8%, -23.0 bp), B10 -51.3% / -4.7 bp (Holm p 0.165). Report committed unedited. S08-P09 to REVIEW."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S08-P09",
+        "did": "Claimed S08-P09 (local) to review the VH-06 verdict result (worktree ../velocity-p09r, branch wip/S08-P09r)."
       }
     ],
     "last_weekly": "2026-W42"
