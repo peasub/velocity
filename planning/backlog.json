@@ -5976,7 +5976,8 @@
         "role": "CEO",
         "emoji": "👔",
         "agent": "velocity-ceo",
-        "department": "Leadership"
+        "department": "Leadership",
+        "idle_days": 7
       },
       {
         "id": "iris",

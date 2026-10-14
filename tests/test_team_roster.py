@@ -187,3 +187,10 @@ def test_the_check_flags_a_risky_permission(sentence: str) -> None:
 ])
 def test_the_check_passes_a_prohibition_or_a_harmless_sentence(sentence: str) -> None:
     assert risky_phrases(sentence) == [], sentence
+
+
+def test_nova_can_delegate_to_every_member() -> None:
+    """S00-P12 review, should fix 2: Nova's delegation list names every other member with its agent id."""
+    text = (AGENTS / "velocity-scrum-master.md").read_text(encoding="utf-8")
+    missing = [m["name"] for m in MEMBERS if m["id"] != "nova" and f"{m['name']} (`{m['agent']}`)" not in text]
+    assert missing == [] and len(MEMBERS) == 15
