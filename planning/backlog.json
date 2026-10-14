@@ -3278,7 +3278,11 @@
               "done": false
             },
             {
-              "t": "Before the verdict run (Juno S05-P08 review, side note): 990 survivor signals across 89 stocks drop out because a split-adjusted entry above $10,000 buys 0 shares (they average -9.95% gross); decide the fix (e.g. fractional shares in the study's return math) and record it in a dated VH_COMMON entry before any outcome",
+              "t": "Before the verdict run (Juno S05-P08 review, side note): 990 survivor signals across 89 stocks drop out because a split-adjusted entry above $10,000 buys 0 shares (they average -9.95% gross); decide the fix (e.g. fractional shares in the study's return math) and record it in a dated VH_COMMON entry before any outcome; fixed: at least one share (panel.costs_round_trip), test, VH_COMMON dated entry",
+              "done": true
+            },
+            {
+              "t": "Before the one verdict run: Juno checks the runner's readiness (pins, VH_COMMON's dated entries, the one-share change, the dated result files), then run --period verdict",
               "done": false
             }
           ],
@@ -3317,6 +3321,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "With the price data and the volume fix done, the studies' design-period check (2007-2018, no verdict) is running on all 5,474 stocks. If it looks sound, the one verdict run (2019 onward) follows."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "The design-period check (2007-2018) ran cleanly on 2,159 stocks and 647,263 weekly signals; it decides nothing. One fix before the real run: a trade now always buys at least one share, so expensive-looking old prices no longer drop out. Juno checks the setup once more, then the single verdict run (2019 onward)."
             }
           ]
         },
@@ -8073,6 +8084,18 @@
         "by": "quinn",
         "item": "S05-P08",
         "did": "Dated correction in the result file; VH caveat reworded; weight = 2,204 / loaded files; tests catch both mutants; Form 25 ticks explained; F4 recorded as a task; zero-share signals routed to S08-P02. DONE."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "kai",
+        "item": "S08-P02",
+        "did": "Design-period run (2007-2018): 2,159 stocks, 647,263 signals, 585 weeks; four reports in docs/studies/design_runs/ (no verdict)."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S08-P02",
+        "did": "One-share minimum in costs_round_trip (990 zero-share signals kept), test, VH_COMMON dated entry before any verdict outcome; next: Juno's readiness check, then --period verdict."
       }
     ],
     "last_weekly": "2026-W42"

@@ -12,7 +12,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 65 of 98 planned packages
-- **Activity** (finished steps in team.log): Nova 45 · Atlas 28 · Sage 9 · Quinn 19 · Rowan 21 · Kai 49 · Vera 23 · Juno 41 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 45 · Atlas 28 · Sage 9 · Quinn 20 · Rowan 21 · Kai 50 · Vera 23 · Juno 41 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -23,9 +23,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🧭 Nova | Scrum master | 2026-10-14 · S08-P10: Juno's round 4 (H1 and the mutants only) started in ../velocity-p10; board verified. |
 | 📅 Atlas | Project manager | 2026-10-14 · S08-P10: New S08-P10 (volume units), owners Sage and Kai, local; S08-P02 to S08-P06 and S08-P09 now depend on it; S08-P09's acceptance says ADR-019 (was ADR-018). |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
-| 📊 Quinn | Quant | 2026-10-14 · S05-P08: Dated correction in the result file; VH caveat reworded; weight = 2,204 / loaded files; tests catch both mutants; Form 25 ticks explained; F4 recorded as a task; zero-share signals routed to S08-P02. DONE. |
+| 📊 Quinn | Quant | 2026-10-14 · S08-P02: One-share minimum in costs_round_trip (990 zero-share signals kept), test, VH_COMMON dated entry before any verdict outcome; next: Juno's readiness check, then --period verdict. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
-| 🔧 Kai | Senior developer | 2026-10-14 · S08-P02: run_vh_studies.py dates its result files and refuses to overwrite one (PROTOCOL: a re-run is a new report); design-period run started (docs/studies/design_runs/). |
+| 🔧 Kai | Senior developer | 2026-10-14 · S08-P02: Design-period run (2007-2018): 2,159 stocks, 647,263 signals, 585 weeks; four reports in docs/studies/design_runs/ (no verdict). |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
 | ✅ Juno | Reviewer | 2026-10-14 · S05-P08: Round 1: PASS WITH FIXES. -0.046 pp reproduced independently; F1-F4 (P2): dividend effect 0.012 pp, intervals too narrow (8-week blocks -0.093 to -0.004; stock resample to +0.011), caveat overclaims, population not reproducible and ~49 non-common lines; F5-F7 (P3); side note: 990 zero-share signals. |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |

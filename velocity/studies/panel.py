@@ -118,7 +118,9 @@ def costs_round_trip(entry: np.ndarray, exit_: np.ndarray, exit_day: pd.Series, 
     On split-adjusted prices the share count, and so the per-share commission, is off by the later split ratio
     (SPLIT_BASIS_CAVEAT in velocity/studies/baselines.py; Juno's S05-P09 review, N2)."""
     slip = slippage_bps / 10_000
-    qty = np.floor(notional / entry)
+    # At least one share: a split-adjusted entry above the notional (a later reverse split) would buy none and drop
+    # out, a loss-heavy group (Juno's S05-P08 review; VH_COMMON Changes, 2026-10-14).
+    qty = np.maximum(np.floor(notional / entry), 1.0)
     buy_px, sell_px = entry * (1 + slip), exit_ * (1 - slip)
 
     def commission(q: np.ndarray, px: np.ndarray) -> np.ndarray:

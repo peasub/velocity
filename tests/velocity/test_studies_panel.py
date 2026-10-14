@@ -75,3 +75,10 @@ def test_a_long_break_starts_a_new_series() -> None:
     parts = split_series(df)
     assert sorted(parts["security_id"].unique()) == ["X:A", "X:A#2"]
     assert parts.groupby("security_id").size().tolist() == [20, 20]
+
+
+
+def test_an_entry_above_the_notional_buys_one_share_and_stays() -> None:
+    """A split-adjusted $12,000 entry (a later reverse split) is priced as one share, not dropped."""
+    gross, net = costs_round_trip(np.array([12_000.0]), np.array([10_800.0]), pd.Series([pd.Timestamp("2015-03-02")]))
+    assert gross[0] == pytest.approx(-0.10) and -0.11 < net[0] < -0.10
