@@ -34,7 +34,9 @@ from velocity.studies.vh import build_signals  # noqa: E402
 
 PERIODS = {"design": ("2007-01-01", "2018-12-31"), "verdict": ("2019-01-01", "2026-12-31")}
 VINTAGE = BROAD_VINTAGE  # after the broad load ended (Juno's S08-P08 review, F1)
-CAVEAT = ("**Caveats:** survivorship (current listings only; S05-P08); price returns only (no dividends); "
+CAVEAT = ("**Caveats:** survivorship (current listings only; S05-P08 measured -0.05 pp per 20-session trade, 95% "
+          "interval -0.07 to -0.02, a conservative bound, likely under 0.2 pp in truth: "
+          "docs/studies/S05-P08_SURVIVORSHIP_RESULT_2026-10-14.md); price returns only (no dividends); "
           f"{SPLIT_BASIS_CAVEAT}")
 
 

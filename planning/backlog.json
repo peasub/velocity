@@ -2167,7 +2167,7 @@
         {
           "id": "S05-P08",
           "title": "Measure the survivorship bias with delisted stocks",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Quinn (quant)",
           "estimate": "1-2 sessions",
           "goal": "Put a number on how much free, survivors-only data flatters a backtest (S05-P01 caveat), using delisted names and their prices from free sources.",
@@ -2186,7 +2186,7 @@
             },
             {
               "t": "Same simple rule run with and without the delisted names; report the gap; runner built (velocity/studies/survivorship.py, scripts/run_survivorship.py, tests); it runs once S08-P10's volume rule passes Juno",
-              "done": false
+              "done": true
             },
             {
               "t": "Pre-register the comparison before running it (Quinn)",
@@ -2223,6 +2223,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "The prices of all 400 sampled delisted stocks are in, and the program that measures how much leaving them out flatters results is built and tested. Before any result, I recorded one change: their volume is put on IBKR's scale so both groups face the same liquidity rule (plan fingerprint 41a0059a18820c11f9d073e058155469b9dfc2ba6dcdfffd4ee5f5cab8decf0c). It runs as soon as Juno passes the volume fix."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Measured: leaving out delisted stocks did not make results look better in our design; the gap is -0.05 percentage points per trade, and likely under 0.2 points in truth once dividends are counted fairly. Every study report now cites it (docs/studies/S05-P08_SURVIVORSHIP_RESULT_2026-10-14.md). To Juno for review."
             }
           ]
         },
@@ -6285,6 +6292,11 @@
       "date": "2026-10-14",
       "by": "nova",
       "text": "The volume fix passed Juno's third check with one small change, now made: lot sizes are worked out once per stock. Juno takes a last short look; then the survivorship measurement and the edge studies run."
+    },
+    {
+      "date": "2026-10-14",
+      "by": "nova",
+      "text": "The volume fix is finished and reviewed. We also measured how much using only today's listed stocks flatters results: almost not at all in our design (-0.05 percentage points per trade). Next come the edge studies."
     }
   ],
   "inbox_replies": [
@@ -8004,6 +8016,12 @@
         "by": "quinn",
         "item": "S08-P10",
         "did": "I1-I3: lot_factors uses each pull's own history (newest version known by its UTC day), tests for a split re-pull and a 03:00 UTC pull on 2 November, TEVA's break test now discriminates; tests 893. DONE."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "quinn",
+        "item": "S05-P08",
+        "did": "Run: survivors 3,904 stocks / 745,875 signals 2019-2026; bias -0.046 pp per 20-session trade (95% -0.071 to -0.021, 402 weeks); haircut and volume-scale sensitivities -0.046 / -0.047; reading added; VH CAVEAT cites it."
       }
     ],
     "last_weekly": "2026-W42"
