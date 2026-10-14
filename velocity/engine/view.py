@@ -109,8 +109,9 @@ class EventsView:
         return self._clock is clock
 
     def next_release(self, security_id: str) -> "NextRelease | None":
-        """The next release, or None when this stock has no known or estimated date (ADR-019: not blocked, but the
-        decision records that the date is unknown)."""
+        """The next release, or None when this stock has no known or estimated date. None is not a go-ahead:
+        ``blackout()`` answers UNKNOWN for it, which blocks a new entry by default (ADR-019; Juno's S11-P11 review,
+        round 3, L1)."""
         from velocity.data import earnings
         ticker = ticker_of(security_id)
         now = self._clock.now()

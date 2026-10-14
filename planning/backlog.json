@@ -3715,6 +3715,10 @@
             {
               "t": "Wire the earnings view (S11-P11 EventsView: saved calendars with their fetch times, FundamentalsStore.events by security) and apply ADR-019's blackout, recording 'date unknown' (Juno S11-P11 J6); the releases source raises for a security it cannot map, so missing data never reads as 'no release' (Juno S11-P11 round 2, K1)",
               "done": false
+            },
+            {
+              "t": "Juno S11-P11 round 3, L2-L3 (recorded): the scan's alias scoping misses global, comprehension and default-argument cases, and flags a module-level comprehension reusing an alias name; Juno rechecks L1 here",
+              "done": false
             }
           ],
           "acceptance": [
@@ -4153,7 +4157,7 @@
         {
           "id": "S11-P11",
           "title": "Decision-code allowlist and a clock-bound events view (S11-P01 round 2, N4-N7)",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "depends": [
@@ -4199,6 +4203,10 @@
             },
             {
               "t": "K2-K4 (P3): scan rules for frame attributes, get_type_hints, file-method references, two-link module chains, assignments to module attributes and the view's _calendar, plus §4.4's out-of-scope sentence; allow ticker_of, LookAheadError, super().__init__ and self.__class__, and names a function rebinds; tests for the no-session branch and ticker_of's case and space check",
+              "done": true
+            },
+            {
+              "t": "Juno round 3, L1 (P3): EventsView.next_release's docstring says None blocks by default",
               "done": true
             }
           ],
@@ -4269,6 +4277,20 @@
               "by": "vera",
               "needs_reply": false,
               "text": "Tested: Juno's 8 new tricks are planted and caught, a normal rule scans clean, and the two untested branches have tests. 6 of 6 planted bugs in the new rules are caught. All suites pass (788 tests)."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Third check: passes. All my earlier points are closed; one comment line needed fixing, and I'll check it again in the trading rules' review. The safety checks around the trading rules are now in place."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "S11-P11 is done after three review rounds. The trading rules (S11-P03) now wait only on S11-P05's recheck and the edge studies."
             }
           ]
         }
@@ -7254,6 +7276,18 @@
         "by": "vera",
         "item": "S11-P05",
         "did": "Tests: the Apple case (summer and winter), an unchecked filer kept as stored, publicity from the stored time, an on-time filer unchanged, filer classing only when checks agree; tests 790, resources 286."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S11-P11",
+        "did": "Round 3: PASS WITH FIXES; K1-K4 closed; L1 (P3) docstring fix; L2-L3 recorded; tests 788, resources 286; 6/6 mutants killed."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "rowan",
+        "item": "S11-P11",
+        "did": "L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE."
       }
     ],
     "last_weekly": "2026-W42"
