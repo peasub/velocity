@@ -8139,6 +8139,12 @@
         "by": "quinn",
         "item": "S08-P02",
         "did": "VH_COMMON dated entry (blocks of 4 weeks, outputs, the SI2601-zone line not run, clarifications) before any verdict-period treatment-vs-control number; the one-share entry's wording corrected."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "kai",
+        "item": "S08-P02",
+        "did": "Design dry run with the readiness fixes (docs/studies/design_runs/check_2026-10-14/): 4-week blocks widen the intervals (VH-01 -0.55% to +0.03%), control vs SPY, return per session, VIX secondary and SI2601 lines all appear; no verdict-period number."
       }
     ],
     "last_weekly": "2026-W42"

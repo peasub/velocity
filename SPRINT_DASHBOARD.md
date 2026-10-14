@@ -12,7 +12,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 65 of 98 planned packages
-- **Activity** (finished steps in team.log): Nova 46 · Atlas 28 · Sage 9 · Quinn 21 · Rowan 21 · Kai 51 · Vera 23 · Juno 42 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 46 · Atlas 28 · Sage 9 · Quinn 21 · Rowan 21 · Kai 52 · Vera 23 · Juno 42 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -25,7 +25,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-14 · S08-P02: VH_COMMON dated entry (blocks of 4 weeks, outputs, the SI2601-zone line not run, clarifications) before any verdict-period treatment-vs-control number; the one-share entry's wording corrected. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
-| 🔧 Kai | Senior developer | 2026-10-14 · S08-P02: week_bootstrap(block=), runner: BLOCK=4, provenance, corrected caveats, evidence labels, SPY beside the control, VH-01 SI2601 share, VH-02 return per session, VH-04 VIX secondary (CBOE file), one-verdict guard; tests/velocity/test_vh_runner.py. |
+| 🔧 Kai | Senior developer | 2026-10-14 · S08-P02: Design dry run with the readiness fixes (docs/studies/design_runs/check_2026-10-14/): 4-week blocks widen the intervals (VH-01 -0.55% to +0.03%), control vs SPY, return per session, VIX secondary and SI2601 lines all appear; no verdict-period number. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
 | ✅ Juno | Reviewer | 2026-10-14 · S08-P02: VH verdict readiness, parts 1-5 (no verdict line; usage limit): runner matches the preregs except missing outputs; one-share entry wording; caveat sign reversed and volume missing; no provenance; weak re-run guard; i.i.d. week bootstrap too narrow (lag-1 0.48-0.69; blocks widen 1.6-1.8x); no tests of vh01-vh04. |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
