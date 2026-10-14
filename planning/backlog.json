@@ -8463,6 +8463,12 @@
         "by": "kai",
         "item": "S08-P02",
         "did": "tests/velocity/test_config.py: the repr check matched '150' inside a hex hash of the new commit id; it now matches whole values only."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S08-P02",
+        "did": "Claimed S08-P02 (local) to review the VH-01..04 verdict results (worktree ../velocity-vhr, branch wip/S08-P02r); S08-P09's review runs in ../velocity-p09."
       }
     ],
     "last_weekly": "2026-W42"
