@@ -3469,7 +3469,7 @@
         {
           "id": "S08-P10",
           "title": "Volume units: stored IBKR volume is not in shares (found in S08-P08)",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Sage (researcher) + Kai (senior developer)",
           "estimate": "1 session",
           "where": "local",
@@ -3503,6 +3503,10 @@
             {
               "t": "Quinn: velocity/data/volume.py (round-lot tiers from 2025-11-03) used by the panel and the coverage report; VH_COMMON dated entry (the floor reads it, $5M kept, about $10M consolidated); DATA_CONTRACTS; checked on the 48 stocks: median 2.1 times below the tape",
               "done": true
+            },
+            {
+              "t": "Juno round 2 (FAIL): G1 (P1) scale each pull's whole history by the round lot in force when it was pulled (semi-annual: March's average for May-October, September's for November-April), keyed by known_at; G2 restate VH_COMMON (not stricter for every stock; the window and the outliers); G3 a later pull's lot; G4 tests (a tier crossing, SQL against Python); G5 the fill cap noted on S11-P06",
+              "done": false
             }
           ],
           "acceptance": [
@@ -3566,6 +3570,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Decided: we read IBKR's volume with the proper lot size for each day. It then counts about half of all shares traded (it leaves out small trades), so the '$5 million a day' rule is effectively about $10 million: a little stricter, which is the safe side. This is written into the study rules before any study runs. Back to Juno."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Second check of the volume fix: fail, but a small fix. The lot sizes change twice a year, not monthly, and IBKR seems to rescale a stock's whole history by the lot in force when the data were downloaded. With that rule all 48 sampled stocks line up (1.0 to 2.7 times below the full count); with ours some were 8 times off. The studies wait for this."
             }
           ]
         }
@@ -4210,6 +4221,10 @@
             },
             {
               "t": "From Juno's S11-P01 review (F8): replay a sample of each pre-registered VH rule's trades through run() and SimExecutor and report the difference from velocity/studies/paths.py before Gate D relies on it",
+              "done": false
+            },
+            {
+              "t": "Parity: the simulator's fill cap (fills.PARTICIPATION, fills.py:92) reads the stored IBKR volume; read it through velocity.data.volume like the study panel (Juno S08-P10 round 2, G5)",
               "done": false
             }
           ],
@@ -7791,6 +7806,12 @@
         "by": "nova",
         "item": "S00-P13",
         "did": "Cycle: took over the stale S00-P13 claim; Kai built N1, N2, N4, N5 (tests 879, resources 291); in REVIEW for Juno. Open: stored routine step 6 needs a local update; review queue over 3 as a blocker not built."
+      },
+      {
+        "date": "2026-10-14",
+        "by": "juno",
+        "item": "S08-P10",
+        "did": "Round 2: FAIL. F2-F7 closed; G1 (P1) shares() uses a monthly rule, but lots reset semi-annually and IBKR scales the whole history by the lot at the pull (one lot per stock from March 2026 puts all 48 in 1.04-2.69; 61,548 eligible stock-days pass only by overstatement); G2-G3 (P2), G4-G5 (P3). Tests 852."
       }
     ],
     "last_weekly": "2026-W42"

@@ -12,7 +12,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 ## Project manager's report
 
 - **Done:** 4 of 21 sprints · 63 of 96 planned packages
-- **Activity** (finished steps in team.log): Nova 44 · Atlas 28 · Sage 9 · Quinn 13 · Rowan 21 · Kai 48 · Vera 23 · Juno 37 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 44 · Atlas 28 · Sage 9 · Quinn 13 · Rowan 21 · Kai 48 · Vera 23 · Juno 38 · Piper 5 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -27,7 +27,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
 | 🔧 Kai | Senior developer | 2026-10-14 · S00-P13: N1 claim refuses a builder's own review (rechecked after the pull), ROUTINE_PROMPT step 6 says --agent juno; N2 deny-list catches Juno's 5 rewordings, no false positives in the 15 role files; N4 weekly --done refuses empty minutes; N5 review waits shown in days; 21 new tests fail on old code; tests 879, resources 291. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
-| ✅ Juno | Reviewer | 2026-10-14 · S08-P08: Round 2: PASS WITH FIXES (P3 only). F1-F3, F6, F7 closed; F4 closed for long breaks (131 shorter ones bridged, INFERRED); F5 untested and filtered before the version pick; F8 open in the report; tests 849. |
+| ✅ Juno | Reviewer | 2026-10-14 · S08-P10: Round 2: FAIL. F2-F7 closed; G1 (P1) shares() uses a monthly rule, but lots reset semi-annually and IBKR scales the whole history by the lot at the pull (one lot per stock from March 2026 puts all 48 in 1.04-2.69; 61,548 eligible stock-days pass only by overstatement); G2-G3 (P2), G4-G5 (P3). Tests 852. |
 | 📋 Piper | Board keeper | 2026-10-12 · Recorded 4 operator comments word for word (S04-P06 no separate go; S04-P07 dashboard accepted, now DONE; Inbox 'good'; Pouria Notes 'done'); withdrew S08-P08's moot Gateway questions; comments read through 21:12 UTC. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |
