@@ -17,8 +17,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 ## Project manager's report
 
-- **Done:** 5 of 21 sprints · 66 of 99 planned packages
-- **Activity** (finished steps in team.log): Nova 47 · Atlas 28 · Sage 9 · Quinn 23 · Rowan 21 · Kai 53 · Vera 23 · Juno 45 · Piper 6 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Done:** 5 of 21 sprints · 66 of 100 planned packages
+- **Activity** (finished steps in team.log): Nova 47 · Atlas 28 · Sage 9 · Quinn 23 · Rowan 21 · Kai 53 · Vera 23 · Juno 45 · Piper 7 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (1):** S00-P12 (asked 2026-10-14)
 
@@ -34,7 +34,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔧 Kai | Senior developer | 2026-10-14 · S08-P09: vh06.py + run_vh06.py (pins checked at run time, own verdict guard), VH06_PREREG dated clarifications, test_vh06.py (10 tests); sec_accept_check re-run: 0 new filers, hash unchanged; design run started (scratch). |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
 | ✅ Juno | Reviewer | 2026-10-14 · S08-P02: VH readiness round 3: NO-GO (R3-1 VH-04 calendar misses exits after SPY's last bar; R3-2 VH-02 tail on unpaired trades; R3-3 to R3-6 minor). |
-| 📋 Piper | Board keeper | 2026-10-14 · S00-P12: GitHub Actions refused every job since 13:41 UTC (billing or spending limit: tests, trello-sync, board-report). Board repaired locally with --apply; operator asked (needs_reply). |
+| 📋 Piper | Board keeper | 2026-10-14 · S00-P12: Recorded the operator's billing comment verbatim; answered with the exact cause (2,000 free private-repo Actions minutes used by ~805 runs, each job billed >= 1 min); S00-P16 planned to trim CI; comments_read_through moved. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |
 | 📝 Iris | Secretary | 2026-10-14 · Minutes of the 2026-10-14 daily loop. Decisions: reviews first; three stale claims released; agents at effort xhigh (operator: "keep it at extra high"). Action items: Ellis and Kai, F1's correction; Juno, S11-P11 round 3; Kai, S08-P08 coverage; Remy, the earnings-rule review; Finch, the time helper; Orion, the W43 agenda. |
@@ -43,7 +43,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 11/15 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 11/16 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -62,6 +62,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S00-P13 Team queue follow-ups from Juno's S00-P12 round 2 | DONE | Kai (senior developer) |
 | S00-P14 Breakthrough notes (your Inbox idea) | NOT STARTED | Atlas (project manager) |
 | S00-P15 Team queue follow-ups from Juno's S00-P13 review | NOT STARTED | Kai (senior developer) |
+| S00-P16 Keep GitHub's automatic checks inside the free minutes | NOT STARTED | Kai (senior developer) |
 
 ## Open decisions (soonest first)
 
@@ -72,7 +73,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 11/15 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 11/16 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
