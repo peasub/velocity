@@ -103,6 +103,14 @@ class FundamentalsStore:
             self._db.executemany("INSERT OR REPLACE INTO sec_time_shift VALUES (?,?,?,?)", rows)
         return len(rows)
 
+    def time_shift_ciks(self) -> set[int]:
+        """Filers whose EDGAR time shift has been checked (VH-06 refuses a verdict run with releases from any other)."""
+        import duckdb
+        try:
+            return {c for (c,) in self._db.execute("SELECT cik FROM sec_time_shift").fetchall()}
+        except duckdb.CatalogException:  # an older store opened read-only has no such table: nothing checked
+            return set()
+
     def event_ciks(self) -> set[int]:
         """Companies with any event stored, so a long load can resume where it stopped (S08-P09)."""
         return {c for (c,) in self._db.execute("SELECT DISTINCT cik FROM sec_event").fetchall()}
