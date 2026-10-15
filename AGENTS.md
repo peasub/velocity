@@ -87,7 +87,7 @@
 - **`planning/backlog.json` is the plan:** sprints, packages, tasks, acceptance criteria, gates and the operator's decisions.
   - `SPRINT_DASHBOARD.md` is generated from it (`python scripts/trello_sync.py --dashboard`). CI fails when the dashboard is stale or the backlog is invalid (`--check`).
 - **The Trello board is a one-way view:** https://trello.com/b/tDdOy0Ng/velocity-bot.
-  - A local session makes the board match the backlog itself after each push (`trello_sync.py --apply`, then `--verify`); `.github/workflows/board-report.yml` does it every 2 hours for cloud pushes (S00-P16). `.github/workflows/trello-sync.yml` runs by hand only.
+  - A local session makes the board match the backlog itself after each push (`trello_sync.py --apply`, then `--verify`); `.github/workflows/board-report.yml` does it every 2 hours at best for cloud pushes (S00-P16). `--apply` refuses to run off `main`, with an uncommitted backlog, or when `main` differs from `origin/main`, so a stale checkout cannot move cards back. `.github/workflows/trello-sync.yml` runs by hand only.
   - It needs the repo secrets `TRELLO_KEY` and `TRELLO_TOKEN`, and skips without them.
   - Managed cards carry a `velocity-id:` line. The operator's own cards are never touched.
 - **The operator's channel back:**
@@ -113,7 +113,7 @@
     - If the board does not match the plan, the session fixes it before finishing: run `--apply` locally (or start the `trello-sync` Action by hand).
     - The operator asked for this on 2026-10-11: "put the trello to check the connection and make sure update is done at each conversation".
 - **Cloud runs** (the scheduled routine) have no Trello credentials.
-  - The session start reads `planning/BOARD_REPORT.md`, which `.github/workflows/board-report.yml` refreshes every 2 hours (local sessions may refresh and commit it too).
+  - The session start reads `planning/BOARD_REPORT.md`, which `.github/workflows/board-report.yml` refreshes every 2 hours at best (GitHub runs scheduled jobs late or skips them). Local cycles refresh it too, with `trello_sync.py --report --report-file planning/BOARD_REPORT.md`, and commit it.
   - Run `git pull --rebase` before pushing, because that job also commits.
 - **End every session** by updating the backlog. The `velocity-board-keeper` agent does this:
   - update statuses, ticks and notes;

@@ -35,10 +35,10 @@ What this means for the design (each point follows the master prompt and the V1 
 | `resources/` | **proven V1 code**, copied (never moved), decoupled, fixed and tested, ready to attach as the `velocity_resources` package. See its `README.md` | designer / extractor / builder |
 | `.claude/agents/` | the **agent team**: researcher, designer, thinker, pm, reviewer, extractor, board-keeper | Claude Code sessions opened in this repo |
 | `README.md` | the GitHub landing page: what Velocity is and where to start | anyone opening the repo |
-| `.github/workflows/tests.yml` | CI: runs the `resources/` test suite on every push | everyone (a red CI blocks merging) |
+| `.github/workflows/tests.yml` | CI: the test suites, every 4 hours and on pull requests (S00-P16: the free Actions minutes; every session also runs them before it commits) | everyone (a red run is fixed first) |
 | `.githooks/`, `scripts/git_push_pending.sh`, `.claude/settings.json` | automatic push after every commit, plus a catch-up push at the start of every Claude Code session | runs on its own |
 | `SESSION_HANDOFF.md`, `PROJECT_STATE.json` | where things stand, how to resume from this folder's VS Code window, and the Trello setup steps | the operator and every session |
-| `planning/backlog.json` → `SPRINT_DASHBOARD.md` and the Trello board | **the plan**: sprints, packages, tasks, gates, decisions. The dashboard and the board (https://trello.com/b/tDdOy0Ng/velocity-bot) are generated from it by `scripts/trello_sync.py` and `.github/workflows/trello-sync.yml` | everyone |
+| `planning/backlog.json` → `SPRINT_DASHBOARD.md` and the Trello board | **the plan**: sprints, packages, tasks, gates, decisions. The dashboard and the board (https://trello.com/b/tDdOy0Ng/velocity-bot) are generated from it by `scripts/trello_sync.py`: local sessions sync after each push, and `.github/workflows/board-report.yml` every 2 hours at best | everyone |
 | `.vscode/` | VS Code settings: the `.venv` interpreter, the test panel, recommended extensions | the operator |
 
 ## How to start the first build session

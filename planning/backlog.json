@@ -797,6 +797,10 @@
             {
               "t": "S00-P14 follow-ups (Juno's review items 4, 5, nits 6, 8, 9): check breakthrough anchors, say in TEAM.md what --check checks, point entries 2 and 4 at their evidence lines, add the correction rule to velocity-board-keeper.md",
               "done": true
+            },
+            {
+              "t": "With F2's routine update: docs/team/ROUTINE_PROMPT.md and the stored routine say the board report is refreshed every 2 hours at best (and by local cycles), not hourly (Juno's S00-P16 review)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -850,8 +854,7 @@
         {
           "id": "S00-P16",
           "title": "Keep GitHub's automatic checks inside the free minutes",
-          "status": "REVIEW",
-          "review_since": "2026-10-14",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "0.5 session",
           "goal": "A private repo gets 2,000 free GitHub Actions minutes a month; each job counts at least 1 minute, and 805 runs used them up by 2026-10-14 (operator, S00-P12: \"try a way around it or give me exact reason\"). Stay well under the limit with no payment, and keep the board current without Actions.",
@@ -880,7 +883,7 @@
             },
             {
               "t": "Checked by Juno",
-              "done": false
+              "done": true
             }
           ],
           "notes": [
@@ -897,6 +900,20 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Done, for Juno to check: GitHub's checks now run every 4 hours and the board sync every 2 hours, about 750 of the 2,000 free minutes a month. Every session still runs all tests before it commits, and this Mac updates Trello right after each push. Nothing changes for you."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Checked: PASS WITH FIXES. The cause is confirmed (1,991 jobs ran, about 2,006 minutes, the first refused job at 11:07 UTC on Oct 14). Fix: a board update from an out-of-date copy could undo card moves. Also, GitHub runs scheduled jobs late or skips them, so 'every 2 hours' is a best case. The estimate was a bit low and some older text was out of date."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed: a board update now refuses to run from an out-of-date copy of the plan; the daily extra check costs one job, not three; the old wording is corrected everywhere; this Mac now also refreshes the board report the cloud team reads. Correction to my earlier note: GitHub's board update runs every 2 hours at best, since it sometimes runs late. DONE."
             }
           ]
         }
@@ -1546,8 +1563,7 @@
         {
           "id": "S04-P06",
           "title": "ADRs and authoritative AGENTS.md",
-          "status": "REVIEW",
-          "review_since": "2026-10-12",
+          "status": "DONE",
           "owner": "Rowan (architect)",
           "estimate": "0.5 session",
           "goal": "Record every architecture decision; make AGENTS.md authoritative (master prompt §59).",
@@ -1632,6 +1648,20 @@
               "by": "nova",
               "needs_reply": false,
               "text": "The cloud's S04-P06 work was saved on its branch when the usage limit stopped that cycle; it is now merged. Two clean-ups in the merge: the operator is referred to without 'he' or 'his', and the earnings rule moved to ADR-019 (ADR-018 is order safety). Juno reviews next."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Second check of the decision records: PASS WITH FIXES (text only). Every quote of yours matches your own words; the $300 cap is in the code; going above it still needs your written OK after the test. I accepted the team's four additions to the real-money path, within what you said. A few records needed status lines and small corrections."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Fixed all of Juno's points: the statistics record now matches the studies, each record states its status, the broker record says which part you approved, and Gate I now says the paper review is sent to you and the $300 test does not wait for a reply (your words: \"dont wait for me to say go you can always go\"). DONE."
             }
           ]
         },
@@ -1808,7 +1838,8 @@
         {
           "id": "S04-P09",
           "title": "Order-safety fixes from Juno's S04-P04 review",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
+          "review_since": "2026-10-15",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "Design the order path so that double fills, leftover sells and unknown orders are prevented (PROPOSED design; the fake tests the writer contract; OCA and fill behaviour are tested in paper, S17) before S13 writes order code (docs/reviews/S04-P04_REVIEW_2026-10-12.md).",
@@ -1855,11 +1886,15 @@
             },
             {
               "t": "Juno S04-P09 round 2, N1 (P2): rule P's fallback must not loosen a stop that would have fired: sell the protected quantity as the stop firing (MOO before the open, or a marketable limit), clamp a stop inside the margin to the highest P-compliant price, keep the 8% fallback only with no usable old price; §5.2, §3.2, §5.4",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S04-P09 round 2, N2-N3 (P3): a §5.4 row for the stale-amend ABA case (the executor refuses it, not the writer); state the unknown-cause ratio trade-off and who picks (Remy, Quinn)",
-              "done": false
+              "done": true
+            },
+            {
+              "t": "Juno S04-P09 round 3, R1-R6: no stop-fired sale beside an UNKNOWN or CANCEL_PENDING sell (Invariant S (a)'s quantity); the general rule reads the adjusted stop; a raise the price went through is sold as the stop firing; the clamp rounds down (S13 tick exception); ABA overclaims fixed; the sale's leg and check; S13 items for Remy and Quinn",
+              "done": true
             }
           ],
           "acceptance": [
@@ -1912,6 +1947,27 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Second look: the three big fixes hold. One new problem in the stop-price rule: if a stock falls through its stop on a morning when Velocity must put that stop back, the rule would set a looser stop 8% lower instead of selling as planned. Rowan fixes the text before S13 builds it; three small notes go with it (docs/reviews/S04-P09_REVIEW_2026-10-12.md, round 2)."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Juno's three round-2 points are written in: if a stock has already fallen through its stop when Velocity must put the stop back, it now sells as the stop would have (as the backtest assumes), never sets a looser stop; a stale stop change is caught by the executor (with a test case listed); and the trade-off for unknown overnight moves is stated for Remy and Quinn to choose. Back to Juno for a short recheck."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Third look: the split case is fixed, but one important gap: the new 'sell as the stop fired' rule could send a second sale next to a stop whose state is unknown, which could sell twice. Plus smaller points (the adjusted price, stop raises the price already passed, rounding)."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Fixed: Velocity never sends that sale while another sale on the same stock is in an unknown state (it waits and alerts); it compares with the adjusted stop; a stop raise the price already passed is handled like the stop firing; the small clamp rounds down so it stays valid. The two practical choices go to Remy and Quinn before the broker build. Back to Juno for a short recheck."
             }
           ]
         },
@@ -3854,8 +3910,7 @@
         {
           "id": "S08-P09",
           "title": "Run VH-06: the earnings blackout study",
-          "status": "REVIEW",
-          "review_since": "2026-10-14",
+          "status": "DONE",
           "owner": "Quinn (quant) + Kai (senior developer)",
           "estimate": "1 session",
           "where": "local",
@@ -3880,7 +3935,7 @@
             },
             {
               "t": "Replace ADR-019's interim rule with the verdict (keep, change the window, or exit-before)",
-              "done": false
+              "done": true
             },
             {
               "t": "Before VH-06 runs: re-run scripts/sec_accept_check.py for filers the broad load added, and refuse or report filers without a time-shift check (Juno S11-P05 round 2, G2)",
@@ -3948,6 +4003,20 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Real test, 2019 onward, run once: skipping buys whose 20-day hold contains an expected earnings date cut the trades hit by a 10%+ earnings gap by 93%, at a cost of about 0.15% per trade (per signal week). Selling before earnings cut them by 86%, at about 0.23%. Both verdicts are INCONCLUSIVE: the cost sits between the pass bar (0.10%) and the fail bar (0.30%). By the study's rules, the blackout stays as a safety rule, not a profit claim. Report: docs/studies/VH06_RESULT_VERDICT_2026-10-14.md. Juno checks it next."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Checked the earnings-blackout result: the verdict stands (INCONCLUSIVE for both), and my own code reproduces every number. The first note understated the cost: 0.15% is a within-week figure; averaged over all trades it is about 0.34%. Much of it comes from stocks with no known earnings date, which live trading blocks anyway."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Correction to my note: the blackout cuts earnings-gap hits by about 93%, but its cost is not settled (from about +0.05% to -0.34% per trade, depending on how it is measured). So it stays a safety rule, not a profit claim. Proposed for the trading rules: block 21 days ahead (not 10, which only catches about half), keep blocking stocks with no known date, and sell held stocks before their earnings. Reading: docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019 updated. DONE."
             }
           ]
         },
@@ -4480,6 +4549,10 @@
             {
               "t": "Juno S11-P11 round 3, L2-L3 (recorded): the scan's alias scoping misses global, comprehension and default-argument cases, and flags a module-level comprehension reusing an alias name; Juno rechecks L1 here",
               "done": false
+            },
+            {
+              "t": "Earnings blackout per ADR-019's VH-06 verdict (PROPOSED, Juno reviews first): EARNINGS_BLACKOUT_SESSIONS to the longest planned hold + 1 (21), with evidence, owner and rollback in the knob registry; unknown dates stay blocked; held names sell at the open before the expected release; cost stated as not settled (docs/studies/VH06_VERDICT_READING_2026-10-15.md)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -4501,6 +4574,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Input from VH-01 to VH-04 (PROPOSED, docs/studies/VH_VERDICT_READING_2026-10-14.md): buy at the next open, not at a pullback limit; no uptrend rule as an edge; the 3xATR trailing stop only as a risk control; no SPY or VIX pause (drawdown stays with the risk engine). None has a proven edge, and Gate D is not met."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Input from VH-06 (PROPOSED): the earnings blackout stays a safety rule; window 21 days, not 10; unknown dates blocked; sell held names before earnings; expect about half of candidate buys to be blocked."
             }
           ]
         },
@@ -5473,7 +5553,8 @@
         "Invariant S code (ADR-018): runtime single-instance lock, allocator observes the ledger first, OCA group per position, TRIM after the stop is amended down; register broker.reconnect_settle_seconds in config/knobs.toml",
         "ADR-014: LIVE and LIVE_READ_ONLY (and PAPER from S17) refuse a non-loopback broker.host, with a test; an import test keeps IBKR clients in velocity.broker and the read-only research scripts",
         "Planning (Atlas, from Juno's S04-P09 review nit 12 and round 2 N4): when S13 is split, order the §5.3 class tests between S13 and S14, and make F13 a real acceptance criterion",
-        "Tick rounding at send (Juno S11-P01 round 2 N7; S11-P11 J6): each price rounded to the contract's minimum tick in the safe direction (BUY limit down, SELL limit up, stops up); a price that cannot be rounded is refused"
+        "Tick rounding at send (Juno S11-P01 round 2 N7; S11-P11 J6): each price rounded to the contract's minimum tick in the safe direction (BUY limit down, SELL limit up, stops up); a price that cannot be rounded is refused; the one exception: rule P's clamp is rounded down to the tick (a stop rounded up that then fails rule P is rounded down instead; Juno S04-P09 round 3, R4)",
+        "Stop execution practice (Juno S04-P09 rounds 2-3, N3 and R6 b): Remy and Quinn choose the unknown-cause ratio trade-off (ARCHITECTURE §5.2 rule P) and the 'sold as the stop firing' practice (the marketable limit's price, and what happens if it does not fill in a falling market) before S13 builds them"
       ]
     },
     {
@@ -5686,7 +5767,7 @@
       "due": "2027-04-18",
       "stage": "5",
       "status": "NOT STARTED",
-      "criteria": "At least 20 trading days on IBKR's paper account; zero unexplained mismatches between Velocity and IBKR; every order traced from decision to fill; protective stops resting at IBKR; a Gateway restart and the weekly re-login handled; the daily ($15) and total ($50) loss halts tested; daily reports correct; the operator agrees it runs smoothly."
+      "criteria": "At least 20 trading days on IBKR's paper account; zero unexplained mismatches between Velocity and IBKR; every order traced from decision to fill; protective stops resting at IBKR; a Gateway restart and the weekly re-login handled; the daily ($15) and total ($50) loss halts tested; daily reports correct; the Gate I review is sent to the operator, and S16 does not wait for a reply (ADR-012 item 3; operator, S04-P06, 2026-10-12: \"dont wait for me to say go you can always go\")."
     },
     {
       "id": "GATE-J",
@@ -6738,6 +6819,11 @@
       "date": "2026-10-14",
       "by": "nova",
       "text": "The earnings-blackout test (VH-06) ran once on 2019-2026 data. Not buying before an expected earnings date avoided 93% of the trades hit by a big earnings drop, but it cost about 0.15% per trade, which is between the study's pass and fail lines, so the verdict is 'inconclusive'. The blackout stays as a safety rule, not as a way to make more money. Juno checks the result next."
+    },
+    {
+      "date": "2026-10-15",
+      "by": "nova",
+      "text": "Correction after Juno's check of the earnings test: the blackout clearly avoids most big earnings drops, but what it costs is not settled (somewhere between a small gain and about 0.34% per trade). It stays a safety rule. Next, the trading rules: block buys 21 days before earnings, keep the simple next-open entry, no market pause."
     }
   ],
   "breakthroughs": [
@@ -8752,6 +8838,78 @@
         "by": "juno",
         "item": "S00-P15",
         "did": "Review PASS WITH FIXES (docs/reviews/S00-P15_REVIEW_2026-10-15.md): F1, F3-F8, O1 and the S00-P14 follow-ups work; 27 new tests fail on old code; 38/39 mutants caught; review_since backfill 11/11 recomputed; 122 pinned lines read. 1 must-fix (TEAM.md --check wording), 4 should-fix, 7 nits; 'Checked by Juno' left open."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "juno",
+        "item": "S08-P09",
+        "did": "VH-06 verdict results review: PASS WITH FIXES (verdict stands, all numbers reproduced; F1 notes understated cost (pooled -33.7 bp); F2 unknown-date stocks drive B's cost; F3 window 10 removes ~half; F4-F5 P3). docs/reviews/VH06_VERDICT_RESULTS_REVIEW_2026-10-14.md."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "quinn",
+        "item": "S08-P09",
+        "did": "Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "nova",
+        "item": "S04-P06",
+        "did": "Local cycle: S08-P09 DONE; S11-P03 now unblocked (cloud); claimed S04-P06 for Juno's round-2 review (worktree ../velocity-p06r); Juno's S00-P16 review runs in ../velocity-p16r."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "juno",
+        "item": "S04-P06",
+        "did": "S04-P06 round 2: PASS WITH FIXES (F1-F3, F6-F8 closed; ADR-012 items 2a, 2b, 3, 6 accepted; R1 ADR-004 stale, R2 ADR-017 status, R3-R7 P3). docs/reviews/S04-P06_REVIEW_2026-10-12.md."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "rowan",
+        "item": "S04-P06",
+        "did": "Fixes: ADR-004 (4-week blocks, VH-06, VH-05 only pre-registered), ADR-017 ACCEPTED in part with Status and cross-refs, Status lines ADR-016/018/019, ADR-016 labels, ADR-019 consequences and broad-universe label, ADR-014 no unquoted permission, ADR-015 CI wording, ADR-012 status/consequences, GATE-I last criterion, deferred row removed, ADR-002 Context/Evidence. S04-P06 DONE."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "rowan",
+        "item": "S04-P09",
+        "did": "Round-2 N1-N3 in ARCHITECTURE §3.2, §5.2 rule P, the UNPROTECTED row and two §5.4 rows, and ADR-018 rule 4; N4 already on the S13 epic (Atlas). To REVIEW."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "juno",
+        "item": "S04-P09",
+        "did": "Claimed S04-P09 (local) for the round-3 recheck of N1-N3 (worktree ../velocity-p09s)."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "juno",
+        "item": "S00-P16",
+        "did": "S00-P16 review: PASS WITH FIXES (P2: estimate ~810-837 min with the daily run; a stale local --apply reverts cards; schedules fire late or skip; stale wording; P3: timeout, concurrency, check failure, hook test). docs/reviews/S00-P16_REVIEW_2026-10-15.md."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "kai",
+        "item": "S00-P16",
+        "did": "Fixes: trello_sync stale_checkout guard for --apply (+test), --report-file; tests.yml daily run = 3.11 job only, pip cache, tests run after a failed check; board-report timeout, shared concurrency, check continue-on-error; wording in hooks, START_HERE, AGENTS, Piper, handoff, state; hook test pins the new message; ROUTINE_PROMPT wording moved to S00-P15. S00-P16 DONE."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "juno",
+        "item": "S04-P09",
+        "did": "Round 3: PASS WITH FIXES (R1 P1: stop-fired sale beside an UNKNOWN sell could short; R2 unadjusted compare; R3 passed ratchet; R4 clamp rounding; R5-R6 P3). In docs/reviews/S04-P09_REVIEW_2026-10-12.md."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "rowan",
+        "item": "S04-P09",
+        "did": "R1-R6 in ARCHITECTURE §3.1, §4.2, §5.1, §5.2 rule P, §5.4 (4 rows) and ADR-018 rule 4; Atlas: S13 tick exception and a Remy/Quinn practice item. Short recheck next."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "nova",
+        "item": "S04-P09",
+        "did": "Juno's round-4 recheck of R1-R6 started (worktree ../velocity-p09t). Note: one full-suite run before the R1-R6 commit showed 1 failure that did not reproduce in 6 reruns (936 passed); watch for a flaky test."
       }
     ],
     "last_weekly": "2026-W42"

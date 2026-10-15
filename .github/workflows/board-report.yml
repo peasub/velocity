@@ -1,6 +1,6 @@
 name: board-report
 
-# Every 2 hours (S00-P16: the free Actions minutes), one job: makes the board match planning/backlog.json (the
+# Every 2 hours at best (GitHub may run scheduled jobs late or skip them; S00-P16: the free Actions minutes), one job: makes the board match planning/backlog.json (the
 # cloud agent has no Trello credentials, so its pushes are synced here), then copies the board report into
 # planning/BOARD_REPORT.md, so that sessions without credentials can read the operator's comments and ideas.
 # It commits only when the report changed. Credentials stay in the repo secrets.
@@ -13,20 +13,24 @@ permissions:
   contents: write
 
 concurrency:
-  group: board-report
+  group: trello-sync  # shared with trello-sync.yml, so two board writers never run at once
   cancel-in-progress: false
 
 jobs:
   report:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Validate the backlog
+        id: check
+        continue-on-error: true  # an invalid backlog is not synced, but the report is still written
         run: python scripts/trello_sync.py --check
       - name: Sync the board
+        if: steps.check.outcome == 'success'
         env:
           TRELLO_KEY: ${{ secrets.TRELLO_KEY }}
           TRELLO_TOKEN: ${{ secrets.TRELLO_TOKEN }}

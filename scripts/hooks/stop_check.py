@@ -7,7 +7,7 @@ Checked in this order; the first problem is raised, once per stop:
    PROJECT_STATE.json). Committed files are compared by commit time, so work and
    plan committed together pass; uncommitted files by their time on disk.
 2. Files this session changed are not committed: commit (the post-commit hook pushes).
-3. This session's commits are not pushed: push, because the push updates the board.
+3. This session's commits are not pushed: push; the board mirrors only the pushed plan.
 4. After the push, the hook runs ``trello_sync.py --verify``: the token reaches the
    board and the board matches the plan. A local session syncs the board itself
    (``--apply``); GitHub's scheduled job syncs cloud pushes every 2 hours (S00-P16:
@@ -125,14 +125,14 @@ def main() -> None:
                 "routine: update planning/backlog.json (statuses, ticks, notes, a session_notes entry "
                 "in plain English for the operator), SESSION_HANDOFF.md 'Where things stand' and "
                 "PROJECT_STATE.json; run scripts/trello_sync.py --dashboard and --check; then commit "
-                "so that the push updates the Trello board. If the work is mid-task and the operator "
+                "and push, then sync the board (trello_sync.py --apply). If the work is mid-task and the operator "
                 "is answering a question, say so in one line instead."
             )
             return
     dirty = [path for path in sorted(uncommitted) if path not in baseline]
     if dirty:
         block(f"{len(dirty)} file(s) changed in this session are not committed. Commit now "
-              "(the post-commit hook pushes, and the push updates the Trello board), "
+              "(the post-commit hook pushes; then sync the board with trello_sync.py --apply), "
               "or say in one line why the work must stay uncommitted.")
         return
     check_board(record_path, record)

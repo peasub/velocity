@@ -409,6 +409,7 @@ def test_apply_without_credentials_refuses(monkeypatch: pytest.MonkeyPatch, caps
     monkeypatch.delenv("TRELLO_KEY", raising=False)
     monkeypatch.delenv("TRELLO_TOKEN", raising=False)
     monkeypatch.setattr(ts, "keychain", lambda service: "")
+    monkeypatch.setattr(ts, "stale_checkout", lambda: None)  # this test is about credentials, not the checkout
     assert ts.main(["--apply"]) == 2
     assert "No Trello credentials" in capsys.readouterr().err
 
@@ -1175,3 +1176,27 @@ def test_a_package_in_review_records_when_it_moved_there(backlog: dict[str, Any]
     real = ts.load_backlog()
     assert all(p.get("review_since") for s in real["sprints"] if s["detail"] == "package" for p in s["packages"]
                if p["status"] == "REVIEW")
+
+
+def fake_git(answers: dict[str, str], fail: str = ""):
+    """A stand-in for subprocess.run that answers git sub-commands by their first word(s)."""
+    def run(cmd, **_):
+        key = " ".join(cmd[3:5])
+        rc = 1 if fail and key.startswith(fail) else 0
+        out = next((v for k, v in answers.items() if key.startswith(k)), "")
+        return subprocess.CompletedProcess(cmd, rc, stdout=out, stderr="boom" if rc else "")
+    return run
+
+
+def test_a_local_apply_runs_only_from_a_pushed_main(monkeypatch) -> None:
+    """Juno's S00-P16 review: an --apply from a stale checkout moved finished cards back to Review."""
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    ok = {"rev-parse --abbrev-ref": "main", "status --porcelain": "", "fetch -q": "", "rev-parse HEAD": "abc",
+          "rev-parse origin/main": "abc"}
+    assert ts.stale_checkout(fake_git(ok)) is None
+    assert "not on main" in ts.stale_checkout(fake_git({**ok, "rev-parse --abbrev-ref": "wip/x"}))
+    assert "uncommitted" in ts.stale_checkout(fake_git({**ok, "status --porcelain": " M planning/backlog.json"}))
+    assert "origin/main" in ts.stale_checkout(fake_git({**ok, "rev-parse origin/main": "def"}))
+    assert "could not confirm" in ts.stale_checkout(fake_git(ok, fail="fetch"))
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert ts.stale_checkout(fake_git({**ok, "rev-parse --abbrev-ref": "wip/x"})) is None
