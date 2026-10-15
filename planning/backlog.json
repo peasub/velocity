@@ -903,7 +903,7 @@
         {
           "id": "S00-P17",
           "title": "Breakthroughs in plain words (your comment)",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "0.25 session",
           "where": "local",
@@ -911,24 +911,32 @@
           "tasks": [
             {
               "t": "A required `meaning` field (one plain sentence, at most 160 characters), checked by --check; shown first on the card, its comments and the dashboard",
-              "done": false
+              "done": true
             },
             {
               "t": "Write the meaning of every breakthrough so far; add the VH-01..04 and VH-06 verdict findings",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
             {
               "t": "Tests cover the field, its limit and the new layout",
-              "done": false
+              "done": true
             },
             {
               "t": "Checked by Juno",
               "done": false
             }
           ],
-          "notes": []
+          "notes": [
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Done, for Juno to check: every breakthrough now starts with what it means in plain words, then the technical detail. The two new ones: the four trading ideas did not beat simply buying and holding; skipping stocks with earnings coming up avoids most big earnings drops."
+            }
+          ]
         }
       ]
     },
@@ -6834,6 +6842,7 @@
     {
       "date": "2026-10-12",
       "by": "quinn",
+      "meaning": "Testing on stocks we already know did well makes any rule look good, so real tests use a broad list of stocks chosen by a rule.",
       "finding": "On the 23 hand-picked names, which all still trade, even buying at every next open and holding 20 sessions beat SPY by 1.32% a trade after costs (95% interval 0.56% to 2.14%, likely too narrow). That is mostly hindsight in the choice of stocks, not skill, so edge tests need a broad, rules-based universe.",
       "label": "INFERRED",
       "source": "docs/studies/S08-P01_BASELINES_2026-10-12.md:26"
@@ -6841,6 +6850,7 @@
     {
       "date": "2026-10-12",
       "by": "rowan",
+      "meaning": "Our own small backtest engine gives the same answers as a big professional one, and it caught a hidden cost bug in that one.",
       "finding": "A 38-line home-built daily engine and NautilusTrader 1.231.0 gave identical results on a year of real bars for 4 stocks (159 fills, same commissions, same final cash). NautilusTrader's first run silently doubled the minimum commission on every trade: a thin opening tick split each order in two.",
       "label": "PROVEN",
       "source": "docs/research/engine_spike/README.md:17"
@@ -6848,6 +6858,7 @@
     {
       "date": "2026-10-14",
       "by": "quinn",
+      "meaning": "IBKR counts trading volume in lots that changed size in 2025; we now convert them, so the liquidity filter picks the right stocks.",
       "finding": "Since November 2025 a round lot depends on the stock's price (100, 40, 10 or 1 shares). Converted with the lot in force at each pull, IBKR's stored volume ran 1.04 to 2.69 times below Nasdaq's share count (each stock's median day, 48 stocks, 2026-09-14 to 10-12). That IBKR counts in these lots is inferred.",
       "label": "INFERRED",
       "source": "docs/research/VOLUME_UNITS_2026-10-14.md:109"
@@ -6855,9 +6866,26 @@
     {
       "date": "2026-10-14",
       "by": "quinn",
+      "meaning": "Leaving out stocks that later disappeared barely changes our baseline numbers, so this common backtest trap is small for us.",
       "finding": "In our design, leaving out delisted stocks shifted the 20-session control's mean by only -0.046 percentage points a trade (400 sampled delisted stocks, 2019-2026): within about ±0.1 points, sign not established. It covers the control's mean, not a rule's excess over it.",
       "label": "PROVEN",
       "source": "docs/studies/S05-P08_SURVIVORSHIP_RESULT_2026-10-14.md:25"
+    },
+    {
+      "date": "2026-10-14",
+      "by": "quinn",
+      "meaning": "Four ideas that sound smart did not beat simply buying and holding, so Velocity keeps the simple entry and still needs a real edge.",
+      "finding": "In the one 2019-2026 test, none of four rules (uptrend filter, trailing exit, buying lower, market pause) beat buying at the next open and holding 20 sessions: two INCONCLUSIVE, two FAIL; the baseline itself trailed SPY.",
+      "label": "PROVEN",
+      "source": "docs/studies/VH_VERDICT_READING_2026-10-14.md"
+    },
+    {
+      "date": "2026-10-14",
+      "by": "quinn",
+      "meaning": "Skipping stocks with earnings coming up avoids most big earnings drops; it stays a safety rule, as its cost in profit is not clear yet.",
+      "finding": "Not buying when an expected earnings release reacts within the 20-session hold avoided 93% of the trades hit by a 10%+ earnings gap (2019-2026, broad universe); the cost is not settled, so the verdict is INCONCLUSIVE.",
+      "label": "PROVEN",
+      "source": "docs/studies/VH06_VERDICT_READING_2026-10-15.md"
     }
   ],
   "inbox_replies": [
@@ -8908,6 +8936,12 @@
         "by": "piper",
         "item": "S00-P14",
         "did": "Recorded the operator's Breakthroughs comment verbatim; S00-P17 planned (plain meaning per breakthrough); comments_read_through moved."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "kai",
+        "item": "S00-P17",
+        "did": "Required breakthrough `meaning` (<= 160 chars) in --check; plain meaning first on the card, comments and dashboard; meanings for the 4 entries; 2 new entries (VH-01..04, VH-06); tests. Also: --apply checks credentials before the git guard (the flaky test_apply_without_credentials_refuses failed whenever the backlog was uncommitted)."
       }
     ],
     "last_weekly": "2026-W42"

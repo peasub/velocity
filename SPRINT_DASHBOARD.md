@@ -11,17 +11,18 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Breakthroughs
 
-Special findings, newest first, each with its evidence label and source (4 of 4; see the board's 'Breakthroughs' card and `planning/backlog.json`).
+Special findings, newest first, each in plain words first, then its evidence label, finding and source (5 of 6; see the board's 'Breakthroughs' card and `planning/backlog.json`).
 
-- **2026-10-14** · Quinn · PROVEN: In our design, leaving out delisted stocks shifted the 20-session control's mean by only -0.046 percentage points a trade (400 sampled delisted stocks, 2019-2026): within about ±0.1 points, sign not established. It covers the control's mean, not a rule's excess over it. (source: `docs/studies/S05-P08_SURVIVORSHIP_RESULT_2026-10-14.md:25`)
-- **2026-10-14** · Quinn · INFERRED: Since November 2025 a round lot depends on the stock's price (100, 40, 10 or 1 shares). Converted with the lot in force at each pull, IBKR's stored volume ran 1.04 to 2.69 times below Nasdaq's share count (each stock's median day, 48 stocks, 2026-09-14 to 10-12). That IBKR counts in these lots is inferred. (source: `docs/research/VOLUME_UNITS_2026-10-14.md:109`)
-- **2026-10-12** · Rowan · PROVEN: A 38-line home-built daily engine and NautilusTrader 1.231.0 gave identical results on a year of real bars for 4 stocks (159 fills, same commissions, same final cash). NautilusTrader's first run silently doubled the minimum commission on every trade: a thin opening tick split each order in two. (source: `docs/research/engine_spike/README.md:17`)
-- **2026-10-12** · Quinn · INFERRED: On the 23 hand-picked names, which all still trade, even buying at every next open and holding 20 sessions beat SPY by 1.32% a trade after costs (95% interval 0.56% to 2.14%, likely too narrow). That is mostly hindsight in the choice of stocks, not skill, so edge tests need a broad, rules-based universe. (source: `docs/studies/S08-P01_BASELINES_2026-10-12.md:26`)
+- **2026-10-14** · Quinn · Skipping stocks with earnings coming up avoids most big earnings drops; it stays a safety rule, as its cost in profit is not clear yet. (PROVEN: Not buying when an expected earnings release reacts within the 20-session hold avoided 93% of the trades hit by a 10%+ earnings gap (2019-2026, broad universe); the cost is not settled, so the verdict is INCONCLUSIVE. Source: `docs/studies/VH06_VERDICT_READING_2026-10-15.md`)
+- **2026-10-14** · Quinn · Four ideas that sound smart did not beat simply buying and holding, so Velocity keeps the simple entry and still needs a real edge. (PROVEN: In the one 2019-2026 test, none of four rules (uptrend filter, trailing exit, buying lower, market pause) beat buying at the next open and holding 20 sessions: two INCONCLUSIVE, two FAIL; the baseline itself trailed SPY. Source: `docs/studies/VH_VERDICT_READING_2026-10-14.md`)
+- **2026-10-14** · Quinn · Leaving out stocks that later disappeared barely changes our baseline numbers, so this common backtest trap is small for us. (PROVEN: In our design, leaving out delisted stocks shifted the 20-session control's mean by only -0.046 percentage points a trade (400 sampled delisted stocks, 2019-2026): within about ±0.1 points, sign not established. It covers the control's mean, not a rule's excess over it. Source: `docs/studies/S05-P08_SURVIVORSHIP_RESULT_2026-10-14.md:25`)
+- **2026-10-14** · Quinn · IBKR counts trading volume in lots that changed size in 2025; we now convert them, so the liquidity filter picks the right stocks. (INFERRED: Since November 2025 a round lot depends on the stock's price (100, 40, 10 or 1 shares). Converted with the lot in force at each pull, IBKR's stored volume ran 1.04 to 2.69 times below Nasdaq's share count (each stock's median day, 48 stocks, 2026-09-14 to 10-12). That IBKR counts in these lots is inferred. Source: `docs/research/VOLUME_UNITS_2026-10-14.md:109`)
+- **2026-10-12** · Rowan · Our own small backtest engine gives the same answers as a big professional one, and it caught a hidden cost bug in that one. (PROVEN: A 38-line home-built daily engine and NautilusTrader 1.231.0 gave identical results on a year of real bars for 4 stocks (159 fills, same commissions, same final cash). NautilusTrader's first run silently doubled the minimum commission on every trade: a thin opening tick split each order in two. Source: `docs/research/engine_spike/README.md:17`)
 
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 74 of 101 planned packages
-- **Activity** (finished steps in team.log): Nova 52 · Atlas 29 · Sage 9 · Quinn 27 · Rowan 24 · Kai 60 · Vera 23 · Juno 58 · Piper 8 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 52 · Atlas 29 · Sage 9 · Quinn 27 · Rowan 24 · Kai 61 · Vera 23 · Juno 58 · Piper 8 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -34,7 +35,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-15 · S04-P09: R1-R6 in ARCHITECTURE §3.1, §4.2, §5.1, §5.2 rule P, §5.4 (4 rows) and ADR-018 rule 4; Atlas: S13 tick exception and a Remy/Quinn practice item. Short recheck next. |
-| 🔧 Kai | Senior developer | 2026-10-15 · S00-P16: Fixes: trello_sync stale_checkout guard for --apply (+test), --report-file; tests.yml daily run = 3.11 job only, pip cache, tests run after a failed check; board-report timeout, shared concurrency, check continue-on-error; wording in hooks, START_HERE, AGENTS, Piper, handoff, state; hook test pins the new message; ROUTINE_PROMPT wording moved to S00-P15. S00-P16 DONE. |
+| 🔧 Kai | Senior developer | 2026-10-15 · S00-P17: Required breakthrough `meaning` (<= 160 chars) in --check; plain meaning first on the card, comments and dashboard; meanings for the 4 entries; 2 new entries (VH-01..04, VH-06); tests. Also: --apply checks credentials before the git guard (the flaky test_apply_without_credentials_refuses failed whenever the backlog was uncommitted). |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
 | ✅ Juno | Reviewer | 2026-10-15 · S04-P09: Round 3: PASS WITH FIXES (R1 P1: stop-fired sale beside an UNKNOWN sell could short; R2 unadjusted compare; R3 passed ratchet; R4 clamp rounding; R5-R6 P3). In docs/reviews/S04-P09_REVIEW_2026-10-12.md. |
 | 📋 Piper | Board keeper | 2026-10-15 · S00-P14: Recorded the operator's Breakthroughs comment verbatim; S00-P17 planned (plain meaning per breakthrough); comments_read_through moved. |
@@ -66,7 +67,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 | S00-P14 Breakthrough notes (your Inbox idea) | DONE | Atlas (project manager) |
 | S00-P15 Team queue follow-ups from Juno's S00-P13 review | NOT STARTED | Kai (senior developer) |
 | S00-P16 Keep GitHub's automatic checks inside the free minutes | DONE | Kai (senior developer) |
-| S00-P17 Breakthroughs in plain words (your comment) | IN PROGRESS | Kai (senior developer) |
+| S00-P17 Breakthroughs in plain words (your comment) | REVIEW | Kai (senior developer) |
 
 ## Open decisions (soonest first)
 

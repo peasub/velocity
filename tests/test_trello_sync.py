@@ -837,7 +837,7 @@ TODAY = dt.date(2026, 10, 14)
 def breakthrough(**change: Any) -> dict[str, Any]:
     """A valid entry with the given fields changed; a field set to None is left out."""
     entry = {"date": "2026-10-13", "by": "quinn", "label": "PROVEN", "source": "AGENTS.md#non-negotiable-rules",
-             "finding": "A finding with its evidence in the repo."}
+             "finding": "A finding with its evidence in the repo.", "meaning": "What it means."}
     entry.update(change)
     return {k: v for k, v in entry.items() if v is not None}
 
@@ -853,7 +853,7 @@ def test_breakthroughs_are_validated_with_clear_errors(backlog: dict[str, Any]) 
     untracked = "is not a file tracked in the repo (check the spelling and letter case; a new file needs git add)"
     cases = {
         "breakthrough 1: missing finding, label (each a non-empty text)": breakthrough(finding=None, label="  "),
-        "breakthrough 1: unknown field(s) lable; allowed: date, by, finding, label, source": breakthrough(lable="x"),
+        "breakthrough 1: unknown field(s) lable; allowed: date, by, meaning, finding, label, source": breakthrough(lable="x"),
         "breakthrough 1: label 'TRUE' is not one of PROVEN, INFERRED, PROPOSED, UNVERIFIED": breakthrough(label="TRUE"),
         "breakthrough 1: by 'ghost' is not a team member id": breakthrough(by="ghost"),
         "breakthrough 1: date is not a real date: '2026-02-30'": breakthrough(date="2026-02-30"),
@@ -872,7 +872,10 @@ def test_breakthroughs_are_validated_with_clear_errors(backlog: dict[str, Any]) 
             breakthrough(source="AGENTS.md#"),
         f"breakthrough 1: source has {9 + ts.MAX_SOURCE} characters (at most {ts.MAX_SOURCE})":
             breakthrough(source="AGENTS.md" + "#" * ts.MAX_SOURCE),
-        "breakthrough 1: must be an object with date, by, finding, label, source": "just text",
+        "breakthrough 1: must be an object with date, by, meaning, finding, label, source": "just text",
+        "breakthrough 1: missing meaning (each a non-empty text)": breakthrough(meaning=None),
+        f"breakthrough 1: meaning has {ts.MAX_MEANING + 1} characters; say it in one plain sentence (at most "
+        f"{ts.MAX_MEANING})": breakthrough(meaning="m" * (ts.MAX_MEANING + 1)),
     }
     for message, entry in cases.items():
         broken = copy.deepcopy(backlog)
@@ -952,15 +955,16 @@ def test_breakthroughs_get_their_own_card_in_notes_from_claude(backlog: dict[str
     assert card.name == "Breakthroughs (2026-10-14)" and card.labels == [] and card.due == ""
     assert ts.ID_LINE.search(card.desc).group(1) == ts.BREAKTHROUGHS_KEY
     bullets = [line for line in card.desc.splitlines() if line.startswith("- **")]
-    assert bullets == [
-        "- **2026-10-14** · Sage · INFERRED: Newest finding. (source: `docs/TEAM.md:1`)",
-        "- **2026-10-12** · Kai · PROVEN: Same day, added later. On two lines. "
-        "(source: `AGENTS.md#non-negotiable-rules`)",
-        "- **2026-10-12** · Rowan · PROVEN: Older finding. (source: `AGENTS.md#non-negotiable-rules`)",
+    assert bullets == [  # the plain meaning first (operator, 2026-10-14; S00-P17)
+        "- **2026-10-14** · Sage · What it means. (INFERRED: Newest finding. Source: `docs/TEAM.md:1`)",
+        "- **2026-10-12** · Kai · What it means. (PROVEN: Same day, added later. On two lines. "
+        "Source: `AGENTS.md#non-negotiable-rules`)",
+        "- **2026-10-12** · Rowan · What it means. (PROVEN: Older finding. Source: `AGENTS.md#non-negotiable-rules`)",
     ]
-    assert card.comments[0] == ("📐 Rowan · Architect (2026-10-12): Breakthrough, PROVEN: Older finding. "
-                                "(source: `AGENTS.md#non-negotiable-rules`)")
-    assert card.comments[-1].startswith("🔎 Sage · Researcher (2026-10-14): Breakthrough, INFERRED: Newest finding.")
+    assert card.comments[0] == ("📐 Rowan · Architect (2026-10-12): Breakthrough: What it means. (PROVEN: Older "
+                                "finding. Source: `AGENTS.md#non-negotiable-rules`)")
+    assert card.comments[-1].startswith("🔎 Sage · Researcher (2026-10-14): Breakthrough: What it means. (INFERRED: "
+                                        "Newest finding.")
 
     fake = FakeTrello()
     plain = copy.deepcopy(backlog)
@@ -993,7 +997,8 @@ def test_a_long_breakthroughs_list_points_to_the_backlog_and_fits_on_the_card(ba
     changed = copy.deepcopy(backlog)
     longest_source = "AGENTS.md#" + "a" * (ts.MAX_SOURCE - len("AGENTS.md#"))
     changed["breakthroughs"] = [breakthrough(date=f"2026-09-{i:02d}", source=longest_source,
-                                             finding=f"{i:02d}" + "f" * (ts.MAX_FINDING - 2))
+                                             finding=f"{i:02d}" + "f" * (ts.MAX_FINDING - 2),
+                                             meaning=f"{i:02d}" + "m" * (ts.MAX_MEANING - 2))
                                 for i in range(1, ts.BREAKTHROUGHS_SHOWN + 3)]
     assert ts.validate(changed, today=TODAY) == []
     card = next(c for c in ts.desired_board(changed).cards if c.key == ts.BREAKTHROUGHS_KEY)
@@ -1012,7 +1017,8 @@ def test_dashboard_has_a_short_breakthroughs_section(backlog: dict[str, Any]) ->
     assert lines.index("## Latest session notes") < start < lines.index("## Project manager's report")
     assert "(5 of 7; see the board's 'Breakthroughs' card" in lines[start + 2]
     section = lines[start + 4:lines.index("", start + 4)]
-    assert section == [f"- **2026-10-0{i}** · Quinn · PROVEN: Finding {i}. (source: `AGENTS.md#non-negotiable-rules`)"
+    assert section == [f"- **2026-10-0{i}** · Quinn · What it means. (PROVEN: Finding {i}. Source: "
+                       "`AGENTS.md#non-negotiable-rules`)"
                        for i in (7, 6, 5, 4, 3)]
     changed["breakthroughs"] = []
     assert "## Breakthroughs" not in ts.render_dashboard(changed)
