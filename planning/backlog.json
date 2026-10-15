@@ -1,7 +1,7 @@
 {
   "schema": "velocity.backlog.v1",
   "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
-  "updated": "2026-10-14",
+  "updated": "2026-10-15",
   "kickoff": "2026-10-12",
   "current_sprints": [
     "S00"
@@ -752,7 +752,8 @@
         {
           "id": "S00-P15",
           "title": "Team queue follow-ups from Juno's S00-P13 review",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
+          "review_since": "2026-10-15",
           "owner": "Kai (senior developer)",
           "estimate": "0.5 session",
           "goal": "Close Juno's S00-P13 follow-ups (docs/reviews/S00-P13_REVIEW_2026-10-14.md F2-F8, O1), so review claims and the review queue cannot drift.",
@@ -763,45 +764,45 @@
             },
             {
               "t": "F3/N5 second half: a review queue over 3 counts as a blocker in the daily loop, and next serves the oldest review first",
-              "done": false
+              "done": true
             },
             {
               "t": "F1: record the date of each move to REVIEW so the review wait is exact; --check requires it",
-              "done": false
+              "done": true
             },
             {
               "t": "F4: a package in REVIEW can only be claimed by juno; --agent becomes required",
-              "done": false
+              "done": true
             },
             {
               "t": "F5: --check rejects owner parts that are not roster names",
-              "done": false
+              "done": true
             },
             {
               "t": "F6: guard role-file safety lines by pinned hash instead of a word deny-list",
-              "done": false
+              "done": true
             },
             {
               "t": "F7: has_minutes treats BOM, no-break space and NUL-only files as empty",
-              "done": false
+              "done": true
             },
             {
               "t": "F8: --check rejects notes dated in the future",
-              "done": false
+              "done": true
             },
             {
               "t": "O1: claim refuses package ids not in the plan",
-              "done": false
+              "done": true
             },
             {
               "t": "S00-P14 follow-ups (Juno's review items 4, 5, nits 6, 8, 9): check breakthrough anchors, say in TEAM.md what --check checks, point entries 2 and 4 at their evidence lines, add the correction rule to velocity-board-keeper.md",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
             {
               "t": "Each item has a test that fails on the old code",
-              "done": false
+              "done": true
             },
             {
               "t": "Checked by Juno",
@@ -815,6 +816,27 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Planned from Juno's S00-P13 review: small team-tooling fixes, none blocking."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built on wip/S00-P15, all but F2. F1: review_since records the UTC date of each move to REVIEW; --check requires it in REVIEW and refuses it elsewhere. F3: next serves reviews first, oldest first (Juno's own builds last); blockers lists a review queue over 3. F4: --agent required, only juno claims a review. F5, F8, F6 (122 guarded role-file lines pinned by hash), F7, O1 and the S00-P14 follow-ups done. Tests 966, resources 291."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "F1 backfill, how: for the 11 packages in REVIEW, the first-parent commit on main that last moved each to REVIEW (for a merge, the branch commit that made the move), its time in UTC, from a full clone. S04-P06 counts from its branch commit (2026-10-12 23:38 UTC), as Juno's S00-P13 review did. Anyone merging: a package moved to REVIEW elsewhere needs review_since; a package leaving REVIEW drops it."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Open: F2 (copy step 6 into the stored routine) needs a local session. With reviews first, a cloud cycle that claims a review with the owner's id is now refused at once (exit 1, the message names --agent juno), so F2 matters more. Not built: claim --job (optional in F4), and refusing claims on DONE packages. Nit 6's tests kill the two mutants; the old code was already right there."
             }
           ]
         },
@@ -8711,6 +8733,12 @@
         "date": "2026-10-15",
         "by": "iris",
         "did": "Minutes: decisions: Nova takes over stale S00-P15 for Kai this cycle; Juno's review queue goes oldest first (S08-P09, then S12-P08, S11-P08); action items: Nova pushes wip/S00-P15 right after the claim (new lesson, for Juno to check); iMac blockers stay with the operator."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "kai",
+        "item": "S00-P15",
+        "did": "Built Juno's S00-P13 follow-ups F1, F3-F8 and O1 and the S00-P14 follow-ups on wip/S00-P15: review_since recorded and checked; oldest review first; review queue over 3 a blocker; only juno claims a review; roster owners; no future dates; role-file lines pinned by hash; blank-looking minutes refused; unknown ids refused; anchors and line ranges checked; dashboard shows Breakthroughs. F2 left for a local session. In REVIEW."
       }
     ],
     "last_weekly": "2026-W42"

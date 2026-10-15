@@ -2,13 +2,13 @@
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S04 - Architecture (P01-P06 reviewed; P06 reopened; P07 fixed, waits on the operator's look; S04-P08 and P10 done; S04-P09 in REVIEW (round 2)); S05-P09 and S05-P10 done, S05-P11 done (S05-P12 small leftovers); S11-P02 ledger done (S11-P07 follow-ups); S06-P01 done (S06-P07 follow-ups); S08/S09 building",
-  "current_package": "S08-P09 in REVIEW (VH-06 verdict: B and C INCONCLUSIVE); S00-P16 in REVIEW",
+  "current_package": "S08-P09 in REVIEW (VH-06 verdict: B and C INCONCLUSIVE); S00-P16 in REVIEW; S00-P15 in REVIEW (team queue follow-ups, branch wip/S00-P15; F2 needs a local session)",
   "next_package": "Juno reviews (incl. S00-P13); S06 SI2601 contract and archive (team); S13 IBKR items in local sessions",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
-  "last_completed_package": "VEL-S08-P02..P05 (2026-10-14): VH-01 INCONCLUSIVE, VH-02 INCONCLUSIVE, VH-03 FAIL, VH-04 FAIL; Juno PASS WITH FIXES, fixes recorded",
+  "last_completed_package": "VEL-S08-P02..P05 (2026-10-14): VH-01 INCONCLUSIVE, VH-02 INCONCLUSIVE, VH-03 FAIL, VH-04 FAIL; Juno PASS WITH FIXES, fixes recorded; S00-P14 breakthroughs DONE (2026-10-14, Juno round 2 PASS)",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
-  "tests_status": "PASS 2026-10-14 local: tests 912, resources 291 (CI blocked by billing)",
+  "tests_status": "PASS 2026-10-15 cloud on wip/S00-P15: tests 966 (1 skipped), resources 291 (CI blocked by billing)",
   "known_blockers": [],
   "decisions_due_soon": [
     "Security: delete the Trello comment on S05-P06 holding the API keys"
@@ -16,5 +16,5 @@
   "next_action": "Local: Juno reviews the VH-06 verdict results; then ADR-019 records the verdict (stays a risk rule); then S11-P03 (Orchestrator rules) with docs/studies/VH_VERDICT_READING_2026-10-14.md and VH-06.",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by GitHub Actions on every push; secrets set 2026-10-10)",
-  "updated_at": "2026-10-14"
+  "updated_at": "2026-10-15"
 }

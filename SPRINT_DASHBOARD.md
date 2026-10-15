@@ -1,6 +1,6 @@
 # Velocity sprint dashboard
 
-Generated from `planning/backlog.json` (updated 2026-10-14) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
+Generated from `planning/backlog.json` (updated 2026-10-15) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
 Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
@@ -21,7 +21,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 71 of 100 planned packages
-- **Activity** (finished steps in team.log): Nova 50 · Atlas 29 · Sage 9 · Quinn 26 · Rowan 21 · Kai 59 · Vera 23 · Juno 53 · Piper 7 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 50 · Atlas 29 · Sage 9 · Quinn 26 · Rowan 21 · Kai 60 · Vera 23 · Juno 53 · Piper 7 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -34,7 +34,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-14 · S08-P09: The one VH-06 verdict run at b18aba3 (clean, 21:12 UTC; 3,910 stocks, 746,865 signals): B INCONCLUSIVE (-93.2% hits, -15.4 bp), C INCONCLUSIVE (-85.8%, -23.0 bp), B10 -51.3% / -4.7 bp (Holm p 0.165). Report committed unedited. S08-P09 to REVIEW. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
-| 🔧 Kai | Senior developer | 2026-10-14 · S00-P14: Breakthroughs built: backlog list checked by --check (date, member, label, short finding, git-tracked source), own card in 'Notes from Claude', dashboard section; 4 findings seeded from repo evidence; tests 890 + dashboard 16 + resources 286 pass; to Juno (branch wip/S00-P14). |
+| 🔧 Kai | Senior developer | 2026-10-15 · S00-P15: Built Juno's S00-P13 follow-ups F1, F3-F8 and O1 and the S00-P14 follow-ups on wip/S00-P15: review_since recorded and checked; oldest review first; review queue over 3 a blocker; only juno claims a review; roster owners; no future dates; role-file lines pinned by hash; blank-looking minutes refused; unknown ids refused; anchors and line ranges checked; dashboard shows Breakthroughs. F2 left for a local session. In REVIEW. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
 | ✅ Juno | Reviewer | 2026-10-14 · S08-P09: Claimed S08-P09 (local) to review the VH-06 verdict result (worktree ../velocity-p09r, branch wip/S08-P09r). |
 | 📋 Piper | Board keeper | 2026-10-14 · S00-P12: Recorded the operator's billing comment verbatim; answered with the exact cause (2,000 free private-repo Actions minutes used by ~805 runs, each job billed >= 1 min); S00-P16 planned to trim CI; comments_read_through moved. |
@@ -64,7 +64,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 | S00-P12 Agent Resources department: the Dream Team as a full operating team | DONE | Atlas (project manager) |
 | S00-P13 Team queue follow-ups from Juno's S00-P12 round 2 | DONE | Kai (senior developer) |
 | S00-P14 Breakthrough notes (your Inbox idea) | DONE | Atlas (project manager) |
-| S00-P15 Team queue follow-ups from Juno's S00-P13 review | NOT STARTED | Kai (senior developer) |
+| S00-P15 Team queue follow-ups from Juno's S00-P13 review | REVIEW | Kai (senior developer) |
 | S00-P16 Keep GitHub's automatic checks inside the free minutes | REVIEW | Kai (senior developer) |
 
 ## Open decisions (soonest first)
