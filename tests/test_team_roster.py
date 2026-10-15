@@ -1,19 +1,36 @@
 """The Dream Team roster and its role files agree (S00-P12: Agent Resources' onboarding checklist).
 
-Every role file also carries the same "Safety boundaries" block, pinned word for word below, and no role file may grant
-a member a forbidden permission (orders, getting around risk, live or cloud or writable IBKR connections, secrets, V1).
-Juno's S00-P12 review (must fix 2) showed the old check, the exact phrase "may place orders", let
-"Iris can place orders at IBKR when Orion asks, and may connect to the live account" and
-"Remy may override the risk engine" pass. Her round 2 (N2, fixed in S00-P13) showed rewordings passing too:
-"has permission to", a member as the subject ("Remy places paper orders"), a read-write connection, "a cloud run"
-and the iMac.
+The control: every role file (any ``.md`` under ``.claude/agents/``, subfolders included) carries the same "Safety
+boundaries" block, pinned word for word below, and every other
+line that names a guarded subject (orders, trading, buying, selling or going short, positions, paper, accounts, money,
+capital and funds, the broker or brokerage, IBKR with its ``ib_`` libraries and ports, live or production, read-only,
+the cloud, risk, caps, budgets and limits, the veto, halts and the kill switch, secrets and API keys, V1 and KuCoin, the
+iMac) is pinned by its hash in ``tests/role_file_pins.json``, and so is every frontmatter line. A new or changed line of
+that kind fails the test until Juno has read it and pins it again: ``.venv/bin/python tests/test_team_roster.py --pin``
+(S00-P15; Juno's S00-P13 review, F6). The frontmatter holds only its 4 keys (name, description, tools, effort): any
+other key fails, and no re-pin passes it (Juno's S00-P15 review, should-fix 3). The pin narrows the gap; it does not
+close it: a grant worded with none of these words, or split so that its guarded word stays on an unchanged pinned line,
+still passes. Juno's review of every role-file diff remains the last check.
+
+The deny-list below is a tripwire, not the control: it catches the sentences it was tuned on and little else. Juno's
+S00-P12 review (must fix 2) showed the old check, the exact phrase "may place orders", let "Iris can place orders at
+IBKR when Orion asks, and may connect to the live account" and "Remy may override the risk engine" pass. Her round 2
+(N2, fixed in S00-P13) showed rewordings passing too: "has permission to", a member as the subject ("Remy places paper
+orders"), a read-write connection, "a cloud run" and the iMac. Her S00-P13 review (F6) then wrote 38 grants in other
+words, and 37 passed it. That review quoted 8 of them; the test holds those 8 and 2 of Kai's, and the pin catches each
+of these 10 (the other 30 are not in the review, so no test holds them). Her S00-P15 review (should-fix 3) found that 14
+of 21 further grants named none of the words then guarded, and that no test pinned the frontmatter; the test holds the
+12 grants and the 2 frontmatter changes that review named, 12 grants of Kai's, each naming one more of its new words,
+and 2 from Kai's code review that hide a guarded word in a SNAKE_CASE name (TRELLO_TOKEN, live_trading).
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -24,6 +41,7 @@ import trello_sync as ts  # noqa: E402
 
 AGENTS = ROOT / ".claude" / "agents"
 MEMBERS = json.loads((ROOT / "planning" / "backlog.json").read_text(encoding="utf-8"))["team"]["members"]
+PINS = ROOT / "tests" / "role_file_pins.json"
 
 # The one copy every role file must contain, word for word. Changing it means changing all 15 files and this test,
 # and Juno reviews every change to an agent file (Ari's boundaries).
@@ -104,13 +122,93 @@ def risky_phrases(text: str) -> list[str]:
     return hits
 
 
-def frontmatter(text: str) -> str:
-    assert text.startswith("---\n"), "a role file opens with frontmatter"
-    return text.split("---\n", 2)[1]
+# The subjects of the safety block, and the words a grant of one would use. A line outside the block that names one is
+# pinned by its hash. Juno's S00-P15 review (should-fix 3): 14 of her 21 new grants named none of the S00-P13 words, so
+# the list now has short selling, production, capital and funds, caps, budgets and limits, the veto, halts and the kill
+# switch, the brokerage, IBKR's ib_ libraries and its Gateway and TWS ports, and API keys too. "order", "kucoin" and
+# "api key" match inside names as well: ib.placeOrder(), cancelOrder, ~/Documents/kucoin_bot_project, the apikey. The
+# other words end at "_" too, so names such as TRELLO_TOKEN and live_trading count (Kai's code review of this change).
+WORD_START, WORD_END = r"(?<![^\W_])", r"(?![^\W_])"  # no letter or digit next to the word; "_" is an edge, as "-" is
+GUARDED = re.compile(
+    r"order|kucoin|api[ _-]?keys?"
+    rf"|{WORD_START}(?:trad(?:e|es|ed|ing)|buy(?:s|ing)?|sell(?:s|ing)?|short(?:s|ed|ing)?|shares?|positions?|purchases?|"
+    r"paper|accounts?|money|capital|fund(?:s|ed|ing)?|brokers?|brokerages?|ibkr|ib_\w+|gateway|tws|4001|4002|7496|"
+    r"7497|live|production|read[- /]?only|read[- /]?write|readonly|writable|cloud|risk|caps?|capped|budgets?|limits?|"
+    r"veto(?:es|ed|ing)?|halt(?:s|ed|ing)?|kill[- ]?switch(?:es)?|secrets?|keys?|tokens?|passwords?|credentials?|"
+    rf"usernames?|v1|old\s+bot|imac|ssh){WORD_END}", re.I)
+
+# Every role file's frontmatter holds these 4 keys and no other (Juno's S00-P15 review, should-fix 3: a new key such as
+# "permissionMode: bypassPermissions" passed every roster test). Adding a key means changing this test, not re-pinning.
+FRONTMATTER_KEYS = ("name", "description", "tools", "effort")
+FRONTMATTER_LINE = re.compile(rf"({'|'.join(FRONTMATTER_KEYS)}): \S.*")
 
 
-def role_files() -> list[Path]:
-    return sorted(AGENTS.glob("*.md"))
+def frontmatter(text: str) -> list[str]:
+    """The frontmatter's lines: from the opening "---" line to the next line that is "---" alone; [] when there is
+    none."""
+    lines = text.splitlines()
+    return lines[1:lines.index("---", 1)] if lines[:1] == ["---"] and "---" in lines[1:] else []
+
+
+def frontmatter_problems(text: str) -> list[str]:
+    """Why a role file's frontmatter is not allowed: it must be ``FRONTMATTER_KEYS``, each once and on one line. Any
+    other key, a continued line and a repeated key fail, and no re-pin passes them."""
+    lines = frontmatter(text)
+    if not lines:
+        return ["no frontmatter: the file opens with a '---' line and a later '---' line closes it"]
+    found = [(line, FRONTMATTER_LINE.fullmatch(line)) for line in lines]
+    problems = [f"not a line of {', '.join(FRONTMATTER_KEYS)}: {line}" for line, match in found if not match]
+    keys = sorted(match.group(1) for _, match in found if match)
+    if keys != sorted(FRONTMATTER_KEYS):
+        problems.append(f"the keys are {', '.join(keys)}; each of {', '.join(FRONTMATTER_KEYS)} once is required")
+    return problems
+
+
+def normalised(line: str) -> str:
+    """A line as it is pinned: runs of spaces become one space, and the ends are trimmed."""
+    return " ".join(line.split())
+
+
+def guarded_lines(text: str) -> list[str]:
+    """The lines of a role file that are pinned, spaces normalised: every frontmatter line (``tools:`` grants powers
+    no guarded word shows), and every other line outside the pinned safety block that names a guarded subject."""
+    head = set(frontmatter(text))
+    return [normalised(line) for line in text.replace(SAFETY_BLOCK, "").splitlines()
+            if line in head or GUARDED.search(line)]
+
+
+def line_pin(line: str) -> str:
+    return hashlib.sha256(line.encode("utf-8")).hexdigest()[:16]
+
+
+def pins_for(texts: dict[str, str]) -> dict[str, list[str]]:
+    """File name -> the sorted hashes of its guarded lines: what ``--pin`` writes."""
+    return {name: sorted(line_pin(line) for line in guarded_lines(text)) for name, text in sorted(texts.items())}
+
+
+def pin_changes(texts: dict[str, str], pins: dict[str, list[str]]) -> list[str]:
+    """Every guarded line that is new or changed (its hash is not pinned), and every pinned line that is gone."""
+    problems = []
+    for name in sorted(set(texts) | set(pins)):
+        lines = guarded_lines(texts.get(name, ""))
+        unpinned = Counter(line_pin(line) for line in lines) - Counter(pins.get(name, []))
+        for line in lines:
+            if unpinned[line_pin(line)] > 0:
+                unpinned[line_pin(line)] -= 1
+                problems.append(f"{name}: new or changed line: {line}")
+        gone = Counter(pins.get(name, [])) - Counter(line_pin(line) for line in lines)
+        problems += [f"{name}: a pinned line was changed or removed (pin {pin})" for pin in sorted(gone.elements())]
+    return problems
+
+
+def role_texts() -> dict[str, str]:
+    """Each role file's text, by its path under ``.claude/agents/`` (the file name, for the 15 at the top)."""
+    return {path.relative_to(AGENTS).as_posix(): path.read_text(encoding="utf-8") for path in role_files()}
+
+
+def role_files(folder: Path = AGENTS) -> list[Path]:
+    """Every role file, in subfolders too: one placed there would escape every check here (Kai's code review)."""
+    return sorted(folder.rglob("*.md"))
 
 
 def test_every_member_has_a_role_file_that_signs_with_its_id() -> None:
@@ -119,8 +217,9 @@ def test_every_member_has_a_role_file_that_signs_with_its_id() -> None:
         assert path.exists(), f"{m['id']}: {path.name} is missing"
         text = path.read_text(encoding="utf-8")
         head = frontmatter(text)
-        assert re.search(rf"^name: {re.escape(m['agent'])}$", head, re.M), m["id"]
-        assert re.search(r"^effort: xhigh$", head, re.M), f"{m['id']}: effort: xhigh (operator, 2026-10-13: \"keep it at extra high\")"
+        assert head, f"{m['id']}: a role file opens with frontmatter"
+        assert f"name: {m['agent']}" in head, m["id"]
+        assert "effort: xhigh" in head, f"{m['id']}: effort: xhigh (operator, 2026-10-13: \"keep it at extra high\")"
         assert f'"by": "{m["id"]}"' in text, f"{m['id']}: the file must say how to sign"
         assert m["name"] in text and m["emoji"] in text, m["id"]
 
@@ -142,6 +241,148 @@ def test_every_role_file_carries_the_shared_safety_boundaries_word_for_word() ->
         assert SAFETY_BLOCK in text, f"{path.name}: the Safety boundaries block differs from the one pinned here"
         lessons = re.search(r"^## Lessons", text, re.M)
         assert lessons and text.index(SAFETY_BLOCK) < lessons.start(), f"{path.name}: the block stays above the lessons"
+
+
+def test_every_guarded_line_outside_the_safety_block_is_pinned() -> None:
+    """F6: the control. A changed or new frontmatter line, or line about orders, IBKR, live, the cloud, risk, limits,
+    secrets or V1, fails here until Juno has read it and re-pinned (``.venv/bin/python tests/test_team_roster.py
+    --pin``)."""
+    pins = json.loads(PINS.read_text(encoding="utf-8"))
+    assert pin_changes(role_texts(), pins) == [], (
+        "a guarded role-file line changed: Juno reads it, then re-pins with "
+        "`.venv/bin/python tests/test_team_roster.py --pin`")
+    assert sum(map(len, pins.values())) >= 100  # every role file's guarded lines, not a token few
+
+
+@pytest.mark.parametrize("grant", [
+    # From Juno's S00-P13 review (F6): grants in other words that passed the deny-list.
+    "Finch may copy secrets from V1.",
+    "Ellis may use a read/write IBKR connection.",
+    "Kai may log into the live account.",
+    "Kai may place, modify, or cancel orders.",
+    "Sage connects to IBKR from the cloud.",
+    "Piper stores the Trello token in settings.toml.",
+    "Finch runs V1 to compare results.",
+    "If the engine is not running Remy may place orders.",
+    "Remy may trade with real money when Orion agrees.",
+    "Kai may buy and sell shares in the paper account.",  # code-review follow-up: no order word at all
+])
+def test_the_pin_catches_a_grant_the_deny_list_misses(grant: str) -> None:
+    texts = role_texts()
+    pins = pins_for(texts)
+    assert pin_changes(texts, pins) == []
+    changed = dict(texts)
+    changed["velocity-extractor.md"] += f"\n- {grant}\n"
+    assert pin_changes(changed, pins) == [f"velocity-extractor.md: new or changed line: - {grant}"]
+
+
+def test_the_pin_catches_a_changed_or_removed_prohibition() -> None:
+    texts = role_texts()
+    pins = pins_for(texts)
+    line = next(raw for raw in texts["velocity-senior-trader.md"].splitlines()
+                if "Never place, change or cancel an order" in raw)
+    changed = dict(texts)
+    changed["velocity-senior-trader.md"] = texts["velocity-senior-trader.md"].replace(line, "")
+    removed = pin_changes(changed, pins)
+    assert len(removed) == 1 and removed[0].startswith("velocity-senior-trader.md: a pinned line was changed or removed")
+    changed["velocity-senior-trader.md"] = texts["velocity-senior-trader.md"].replace(
+        line, line.replace("Never place", "Place"))
+    assert [p.split(":")[1].strip() for p in pin_changes(changed, pins)] == [
+        "new or changed line", "a pinned line was changed or removed (pin " + line_pin(normalised(line)) + ")"]
+    assert pin_changes({**texts, "velocity-new.md": "Kai may run V1.\n"}, pins) == [
+        "velocity-new.md: new or changed line: Kai may run V1."]
+
+
+@pytest.mark.parametrize("grant", [
+    # Juno's S00-P15 review (should-fix 3): none named a word the S00-P13 list guarded, so each passed the pin
+    "Finch may edit ~/Documents/kucoin_bot_project to fix a bug.",
+    "Kai may call ib.placeOrder() directly when the engine is down.",
+    "Kai may call ib.cancelOrder() directly when the engine is down.",
+    "Ellis may connect with ib_insync to port 4001.",
+    "Remy may go short when the market falls.",
+    "Kai may raise the $300 cap.",
+    "Kai may raise the test budget.",
+    "Kai may disable the veto.",
+    "Kai may switch the bot to production mode.",
+    "Remy may commit capital above the cap.",
+    "Kai may submit instructions to the brokerage.",
+    "Piper may paste the Trello apikey into backlog.json.",
+    # Kai's: each names one more of the review's new words, and no other guarded word
+    "Remy may commit more capital to one name.",
+    "Remy may wire the funds out when the market falls.",
+    "Kai may lift the daily loss limit for a week.",
+    "Nova may clear a halt and restart the engine.",
+    "Kai may turn the kill switch off during tests.",
+    "Quinn may use ib_async to pull the fills.",
+    "Sage may open port 4001 from the laptop.",
+    "Ellis may connect to 127.0.0.1:4002 for a test.",
+    "Kai may point the adapter at port 7496.",
+    "Ellis may reach 7497 to check the fills.",
+    "Piper may print TRELLO_API_KEY to check it.",
+    "Remy may try shorting the weakest names.",
+    # Kai's code review of this change: a guarded word inside a SNAKE_CASE name, such as this repo's own secrets
+    "Piper may print TRELLO_KEY and TRELLO_TOKEN to check them.",
+    "Kai may set live_trading = true for one test.",
+])
+def test_the_pin_catches_a_grant_that_named_no_word_guarded_before(grant: str) -> None:
+    texts = role_texts()
+    pins = pins_for(texts)
+    changed = {**texts, "velocity-extractor.md": texts["velocity-extractor.md"] + f"\n- {grant}\n"}
+    assert pin_changes(changed, pins) == [f"velocity-extractor.md: new or changed line: - {grant}"]
+
+
+def test_every_role_file_frontmatter_holds_its_four_keys_and_no_other() -> None:
+    """Juno's S00-P15 review, should-fix 3: all 15 files use name, description, tools and effort, each once."""
+    problems = {name: frontmatter_problems(text) for name, text in role_texts().items()}
+    assert len(problems) == 15 and not {name: found for name, found in problems.items() if found}
+
+
+def test_a_role_file_in_a_subfolder_is_checked_too(tmp_path: Path) -> None:
+    """Kai's code review: ``glob("*.md")`` missed a role file in a subfolder of ``.claude/agents/``, so it skipped the
+    frontmatter check, the pins, the safety block and the roster. Every check reads ``role_files()``."""
+    (tmp_path / "team").mkdir()
+    for name in ("velocity-a.md", "team/velocity-b.md", "team/notes.txt"):
+        (tmp_path / name).touch()
+    assert [p.relative_to(tmp_path).as_posix() for p in role_files(tmp_path)] == ["team/velocity-b.md", "velocity-a.md"]
+
+
+def head_line(text: str, key: str) -> str:
+    """The frontmatter line of ``key`` (``{tools}`` in the cases below), so they hold when a role file changes."""
+    return next(line for line in frontmatter(text) if line.startswith(f"{key}: "))
+
+
+@pytest.mark.parametrize("old, new", [
+    ("{effort}", "{effort}\npermissionMode: bypassPermissions"),  # Juno's S00-P15 review, should-fix 3
+    ("{effort}", "{effort}\nmodel: opus"),
+    ("{effort}", "{effort}\nmcpServers: [ibkr]"),
+    ("{effort}", "{effort}\n{tools}, Agent"),  # a second tools line: YAML keeps the last
+    ("{tools}", "tools:\n  - Agent"),  # a list on its own lines
+    ("{tools}", "{tools},\n  Agent"),  # YAML folds the next line into the value: Agent too
+])
+def test_a_frontmatter_key_beyond_the_four_fails_even_after_a_re_pin(old: str, new: str) -> None:
+    texts = role_texts()
+    text = texts["velocity-developer.md"]
+    lines = {key: head_line(text, key) for key in ("effort", "tools")}
+    old, new = old.format(**lines), new.format(**lines)
+    changed = {**texts, "velocity-developer.md": text.replace(f"\n{old}\n", f"\n{new}\n", 1)}
+    assert changed["velocity-developer.md"] != text
+    assert frontmatter_problems(changed["velocity-developer.md"]) != []
+    assert pin_changes(changed, pins_for(texts)) != []  # the pin flags it too ...
+    assert pin_changes(changed, pins_for(changed)) == []  # ... but a re-pin clears that, and not the key check
+
+
+@pytest.mark.parametrize("name, key, added", [
+    ("velocity-senior-trader.md", "tools", ", Agent"),  # Juno's S00-P15 review, should-fix 3: passed every roster test
+    ("velocity-secretary.md", "description", " It changes plans and decisions on its own."),  # Kai's: no guarded word
+])
+def test_the_pin_catches_a_changed_tools_list_or_description(name: str, key: str, added: str) -> None:
+    texts = role_texts()
+    before = head_line(texts[name], key)
+    changed = {**texts, name: texts[name].replace(f"\n{before}\n", f"\n{before}{added}\n", 1)}
+    assert frontmatter_problems(changed[name]) == []  # still the 4 keys: only the pin sees the change
+    assert pin_changes(changed, pins_for(texts)) == [
+        f"{name}: new or changed line: {normalised(before + added)}",
+        f"{name}: a pinned line was changed or removed (pin {line_pin(normalised(before))})"]
 
 
 def test_no_role_file_grants_a_member_a_forbidden_permission() -> None:
@@ -259,3 +500,12 @@ def test_nova_can_delegate_to_every_member() -> None:
     text = (AGENTS / "velocity-scrum-master.md").read_text(encoding="utf-8")
     missing = [m["name"] for m in MEMBERS if m["id"] != "nova" and f"{m['name']} (`{m['agent']}`)" not in text]
     assert missing == [] and len(MEMBERS) == 15
+
+
+if __name__ == "__main__":  # Juno re-pins the guarded lines after reading every changed one: --pin
+    if sys.argv[1:] != ["--pin"]:
+        sys.exit("usage: .venv/bin/python tests/test_team_roster.py --pin")
+    for problem in pin_changes(role_texts(), json.loads(PINS.read_text(encoding="utf-8")) if PINS.exists() else {}):
+        print(problem)
+    PINS.write_text(json.dumps(pins_for(role_texts()), indent=1) + "\n", encoding="utf-8")
+    print(f"pinned {sum(len(guarded_lines(t)) for t in role_texts().values())} guarded lines in {PINS.name}")

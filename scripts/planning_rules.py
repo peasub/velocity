@@ -6,14 +6,32 @@ all show, so that the views cannot drift apart (S04-P07 review, finding 2).
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any
+
+NOT_MEMBERS = ("Operator", "AI dev")  # owners outside the team roster
+OWNER_PART = re.compile(r"^\s*(?P<name>[^()]+?)\s*(?:\([^()]*\))?\s*$")  # "Name" or "Name (role)"
 
 
 def one_line(text: str) -> str:
     """Text with every run of whitespace, line breaks included, made one space: a team.log ``did`` stays one table
     row on the dashboard and one bullet on the Trello card (S00-P12 review, must fix 3)."""
     return " ".join(str(text).split())
+
+
+def newest_first(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Dated entries, newest first; of the entries from the same day, the one added last comes first."""
+    indexed = list(enumerate(entries))
+    return [e for _, e in sorted(indexed, key=lambda pair: (pair[1].get("date", ""), pair[0]), reverse=True)]
+
+
+def breakthrough_text(entry: dict[str, Any]) -> str:
+    """One breakthrough on one line: the board's card and comment, SPRINT_DASHBOARD.md and the operator dashboard all
+    show this text (S00-P14; S00-P15). What it means in plain words comes first, then the label, the finding and the
+    source (operator, 2026-10-14: "good we need to oconver this to a meaning simple meaning"; S00-P17)."""
+    return (f"{one_line(entry['meaning'])} ({entry['label']}: {one_line(entry['finding'])} "
+            f"Source: `{entry['source'].strip()}`)")
 
 
 def open_question(entry: dict[str, Any]) -> dict[str, Any] | None:
@@ -56,6 +74,19 @@ def member_ids(owner: str, members: list[dict[str, Any]]) -> list[str]:
         if name in by_name and by_name[name] not in found:
             found.append(by_name[name])
     return found
+
+
+def unknown_owner_parts(owner: str, members: list[dict[str, Any]]) -> list[str]:
+    """The parts of an owner, split on "+", that are not "Name" or "Name (role)" with a roster name, "Operator" or
+    "AI dev". ``member_ids`` would miss a builder in them: "Rowan and Kai", "Rowan (architect), Kai (senior
+    developer)" (S00-P15; Juno's S00-P13 review, F5)."""
+    known = {m["name"].casefold() for m in members} | {name.casefold() for name in NOT_MEMBERS}
+    bad = []
+    for part in owner.split("+"):
+        match = OWNER_PART.match(part)
+        if not match or match["name"].casefold() not in known:
+            bad.append(part.strip())
+    return bad
 
 
 def entries(backlog: dict[str, Any]) -> list[dict[str, Any]]:

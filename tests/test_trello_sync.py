@@ -409,6 +409,7 @@ def test_apply_without_credentials_refuses(monkeypatch: pytest.MonkeyPatch, caps
     monkeypatch.delenv("TRELLO_KEY", raising=False)
     monkeypatch.delenv("TRELLO_TOKEN", raising=False)
     monkeypatch.setattr(ts, "keychain", lambda service: "")
+    monkeypatch.setattr(ts, "stale_checkout", lambda: None)  # this test is about credentials, not the checkout
     assert ts.main(["--apply"]) == 2
     assert "No Trello credentials" in capsys.readouterr().err
 
@@ -831,7 +832,8 @@ def test_acceptance_entries_may_be_ticked_objects(backlog: dict[str, Any]) -> No
 # --------------------------------------------------------------------------- breakthroughs (S00-P14)
 
 
-TODAY = dt.date(2026, 10, 14)
+TODAY = dt.datetime.now(dt.timezone.utc).date()  # the real plan's newest notes and team.log lines are not after it
+TOMORROW = TODAY + dt.timedelta(days=1)
 
 
 def breakthrough(**change: Any) -> dict[str, Any]:
@@ -847,7 +849,7 @@ def test_breakthroughs_are_validated_with_clear_errors(backlog: dict[str, Any]) 
     source file git tracks in the repo (optionally #anchor or :line, within the file)."""
     good = copy.deepcopy(backlog)
     good["breakthroughs"] = [breakthrough(), breakthrough(finding="Another one.", source="docs/TEAM.md:1"),
-                             breakthrough(finding="Dated today.", date="2026-10-14", label="UNVERIFIED")]
+                             breakthrough(finding="Dated today.", date=TODAY.isoformat(), label="UNVERIFIED")]
     assert ts.validate(good, today=TODAY) == []
 
     untracked = "is not a file tracked in the repo (check the spelling and letter case; a new file needs git add)"
@@ -858,7 +860,7 @@ def test_breakthroughs_are_validated_with_clear_errors(backlog: dict[str, Any]) 
         "breakthrough 1: by 'ghost' is not a team member id": breakthrough(by="ghost"),
         "breakthrough 1: date is not a real date: '2026-02-30'": breakthrough(date="2026-02-30"),
         "breakthrough 1: date must be YYYY-MM-DD, got '14 Oct 2026'": breakthrough(date="14 Oct 2026"),
-        "breakthrough 1: date 2026-10-15 is in the future (today is 2026-10-14, UTC)": breakthrough(date="2026-10-15"),
+        f"breakthrough 1: date {TOMORROW} is in the future (today is {TODAY}, UTC)": breakthrough(date=str(TOMORROW)),
         f"breakthrough 1: source 'docs/NOPE.md' {untracked}": breakthrough(source="docs/NOPE.md"),
         f"breakthrough 1: source 'docs/team.md' {untracked}": breakthrough(source="docs/team.md"),  # macOS: on disk
         f"breakthrough 1: source 'docs' {untracked}": breakthrough(source="docs"),
@@ -995,7 +997,8 @@ def test_breakthroughs_get_their_own_card_in_notes_from_claude(backlog: dict[str
 
 def test_a_long_breakthroughs_list_points_to_the_backlog_and_fits_on_the_card(backlog: dict[str, Any]) -> None:
     changed = copy.deepcopy(backlog)
-    longest_source = "AGENTS.md#" + "a" * (ts.MAX_SOURCE - len("AGENTS.md#"))
+    longest_source = "AGENTS.md:10" + ",1" * ((ts.MAX_SOURCE - len("AGENTS.md:10")) // 2)  # anchors are checked now
+    assert len(longest_source) == ts.MAX_SOURCE
     changed["breakthroughs"] = [breakthrough(date=f"2026-09-{i:02d}", source=longest_source,
                                              finding=f"{i:02d}" + "f" * (ts.MAX_FINDING - 2),
                                              meaning=f"{i:02d}" + "m" * (ts.MAX_MEANING - 2))
@@ -1022,6 +1025,163 @@ def test_dashboard_has_a_short_breakthroughs_section(backlog: dict[str, Any]) ->
                        for i in (7, 6, 5, 4, 3)]
     changed["breakthroughs"] = []
     assert "## Breakthroughs" not in ts.render_dashboard(changed)
+
+
+# --------------------------------------------------------------------------- S00-P15 (Juno's S00-P13 and S00-P14 reviews)
+
+
+def test_a_source_anchor_must_be_a_heading_of_the_markdown_file(backlog: dict[str, Any]) -> None:
+    """S00-P14 review, item 4: an anchor was never checked, so "AGENTS.md#no-such-heading-anywhere" passed."""
+    changed = copy.deepcopy(backlog)
+    changed["breakthroughs"] = [breakthrough(source="AGENTS.md#git-and-github"),
+                                breakthrough(source="docs/TEAM.md#definition-of-done", finding="Two.")]
+    assert ts.validate(changed, today=TODAY) == []
+    cases = {
+        "AGENTS.md#no-such-heading-anywhere": "breakthrough 1: source anchor #no-such-heading-anywhere is not a "
+        "heading in AGENTS.md (GitHub's anchor of a '#' heading: its text in lower case, punctuation dropped, spaces "
+        "as hyphens)",
+        "AGENTS.md#Git-and-GitHub": "breakthrough 1: source anchor #Git-and-GitHub is not a heading in AGENTS.md",
+        "scripts/trello_sync.py#main": "breakthrough 1: source anchor #main needs a Markdown file; cite :lines instead",
+    }
+    for source, message in cases.items():
+        changed["breakthroughs"] = [breakthrough(source=source)]
+        errors = ts.validate(changed, today=TODAY)
+        assert len(errors) == 1 and errors[0].startswith(message), (source, errors)
+
+
+def test_heading_anchors_follow_githubs_rules() -> None:
+    text = "\n".join([
+        "# Review: S00-P13 (team queue)", "## What checks out (PROVEN)", "## What checks out (PROVEN)",
+        "### `--check` and [the board](https://trello.com) ###", "## 🔧 Kai · Senior developer", "#not-a-heading",
+        "```", "# inside a fence", "```", "    # indented code", "~~~python", "## also fenced", "~~~", "##",
+        "````markdown", "```bash", "# a fenced example", "```", "## still fenced", "````", "## After the fences",
+        "```python", "# a comment", "```python", "# still code: an info string never closes a fence", "```",
+        "Underlined", "=========="])
+    assert ts.heading_anchors(text) == {"review-s00-p13-team-queue", "what-checks-out-proven",
+                                        "what-checks-out-proven-1", "--check-and-the-board", "-kai--senior-developer",
+                                        "", "after-the-fences"}
+
+
+def test_a_source_may_cite_line_ranges_and_lists(backlog: dict[str, Any]) -> None:
+    """Juno's S00-P14 review, item 4: point each entry at the lines that hold its numbers, e.g. ":21-23 and :32"."""
+    lines = (ROOT / "AGENTS.md").read_text(encoding="utf-8").count("\n")
+    changed = copy.deepcopy(backlog)
+    changed["breakthroughs"] = [breakthrough(source="AGENTS.md:21-23,32"),
+                                breakthrough(source=f"AGENTS.md:1-{lines}", finding="Two.")]
+    assert ts.validate(changed, today=TODAY) == []
+    cases = {f"AGENTS.md:5-{lines + 1}": f"breakthrough 1: source line {lines + 1} is past the end of AGENTS.md "
+                                         f"({lines} lines)",
+             "AGENTS.md:8-3": "breakthrough 1: source lines 8-3 run backwards",
+             "AGENTS.md:3,": "breakthrough 1: source 'AGENTS.md:3,' must be a repo path",
+             "AGENTS.md:0-3": "breakthrough 1: source 'AGENTS.md:0-3' must be a repo path"}
+    for source, message in cases.items():
+        changed["breakthroughs"] = [breakthrough(source=source)]
+        errors = ts.validate(changed, today=TODAY)
+        assert len(errors) == 1 and errors[0].startswith(message), (source, errors)
+
+
+def test_the_repo_breakthroughs_cite_the_lines_that_hold_their_evidence() -> None:
+    """Juno's S00-P14 review, item 4 and nit 7: entries 2 and 4 cited section headings, not their evidence lines."""
+    sources = [b["source"] for b in ts.load_backlog()["breakthroughs"][:4]]
+    assert sources[1] == "docs/research/engine_spike/README.md:21-23,32"
+    assert sources[3] == "docs/studies/S05-P08_SURVIVORSHIP_RESULT_2026-10-14.md:27-38"
+
+
+def test_the_last_line_counts_without_a_trailing_newline(tmp_path: Path) -> None:
+    """S00-P14 review, nit 6: a mutant that dropped the count of a last line with no newline survived every test."""
+    if not shutil.which("git"):
+        pytest.skip("git not available")
+    (tmp_path / "short.md").write_text("one\ntwo", encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "add", "short.md"], check=True)
+    errors: list[str] = []
+    plan = {"breakthroughs": [breakthrough(source="short.md:2", finding="a"),
+                              breakthrough(source="short.md:1-2", finding="b"),
+                              breakthrough(source="short.md:3", finding="c")]}
+    ts.check_breakthroughs(plan, {"quinn"}, errors, TODAY, tmp_path)
+    assert errors == ["breakthrough 3: source line 3 is past the end of short.md (2 lines)"]
+
+
+def test_today_defaults_to_the_utc_date(backlog: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    """S00-P14 review, nit 6: a mutant that took the local date for `today` survived every test. Here the clock is
+    23:30 UTC on 2030-01-01, while the machine's local date is already 2030-01-02."""
+    instant = dt.datetime(2030, 1, 1, 23, 30, tzinfo=dt.timezone.utc)
+
+    class Clock(dt.datetime):
+        @classmethod
+        def now(cls, tz: dt.tzinfo | None = None) -> dt.datetime:  # type: ignore[override]
+            return instant.astimezone(tz) if tz else instant.replace(tzinfo=None) + dt.timedelta(hours=10)
+
+    class Calendar(dt.date):
+        @classmethod
+        def today(cls) -> dt.date:  # type: ignore[override]
+            return dt.date(2030, 1, 2)
+
+    monkeypatch.setattr(ts, "dt", type("dt", (), {"datetime": Clock, "date": Calendar, "timezone": dt.timezone,
+                                                  "timedelta": dt.timedelta}))
+    changed = copy.deepcopy(backlog)
+    changed["breakthroughs"] = [breakthrough(date="2030-01-01")]
+    assert ts.validate(changed, root=None) == []
+    changed["breakthroughs"] = [breakthrough(date="2030-01-02")]
+    assert ts.validate(changed, root=None) == [
+        "breakthrough 1: date 2030-01-02 is in the future (today is 2030-01-01, UTC)"]
+
+
+def test_notes_and_log_lines_dated_in_the_future_are_rejected(backlog: dict[str, Any]) -> None:
+    """F8: a note and a team.log line dated 2027-01-01 passed --check, and the review's wait showed "0 days"."""
+    changed = copy.deepcopy(backlog)
+    pkg = package(changed, "S06-P01")
+    pkg["notes"] = [{"date": str(TODAY), "from": "Claude", "by": "remy", "needs_reply": False, "text": "Today."},
+                    {"date": str(TOMORROW), "from": "Claude", "by": "remy", "needs_reply": False, "text": "Later."}]
+    changed["team"]["log"].append({"date": str(TOMORROW), "by": "remy", "item": "S06-P01", "did": "x"})
+    changed["session_notes"].append({"date": str(TOMORROW), "by": "nova", "text": "x"})
+    assert ts.validate(changed, today=TODAY) == [
+        f"team.log: remy's line of {TOMORROW} is dated in the future (today is {TODAY}, UTC)",
+        f"S06-P01: note of {TOMORROW} is dated in the future (today is {TODAY}, UTC)",
+        f"session note of {TOMORROW} is dated in the future (today is {TODAY}, UTC)"]
+    assert ts.validate(changed, today=TOMORROW) == []
+
+
+def test_owner_parts_must_be_roster_names(backlog: dict[str, Any]) -> None:
+    """F5: owners joined by "and", "," or "&" hid their builders from claim, the idle check and the review wait."""
+    changed = copy.deepcopy(backlog)
+    pkg = package(changed, "S06-P01")
+    for owner in ("Quinn (quant) + Operator", "AI dev + Operator", "Rowan (architect) + Kai (senior developer)",
+                  "KAI", "Juno (reviewer)"):
+        pkg["owner"] = owner
+        assert ts.validate(changed, today=TODAY) == [], owner
+    for owner, bad in (("Rowan and Kai", ["Rowan and Kai"]),
+                       ("Rowan (architect), Kai (senior developer)", ["Rowan (architect), Kai (senior developer)"]),
+                       ("Rowan & Kai", ["Rowan & Kai"]), ("Kai + ", [""]), ("Kai (dev) + Bob (intern)", ["Bob (intern)"]),
+                       ("the team", ["the team"])):
+        pkg["owner"] = owner
+        assert ts.validate(changed, today=TODAY) == [
+            f"S06-P01: owner part {part!r} is not a team member's name, Operator or AI dev; write each owner as "
+            "'Name' or 'Name (role)' and join them with ' + '" for part in bad], owner
+
+
+def test_a_package_in_review_records_when_it_moved_there(backlog: dict[str, Any]) -> None:
+    """F1: the review wait was a hint from the builders' latest note. The plan now records the UTC date of each move
+    to REVIEW (``review_since``), --check requires it while the package is in REVIEW and refuses it otherwise (so a
+    package back in REVIEW after a failed review gets a fresh date)."""
+    changed = copy.deepcopy(backlog)
+    pkg = package(changed, "S06-P01")
+    pkg.pop("review_since", None)
+    pkg["status"] = "REVIEW"
+    assert ts.validate(changed, today=TODAY) == [
+        "S06-P01: a package in REVIEW needs review_since, the UTC date (YYYY-MM-DD) it moved to REVIEW"]
+    for since, error in ((str(TODAY), None), ("2026-10-12", None),
+                         ("12 Oct", "S06-P01: review_since must be YYYY-MM-DD, got '12 Oct'"),
+                         ("2026-02-30", "S06-P01: review_since is not a real date: '2026-02-30'"),
+                         (str(TOMORROW), f"S06-P01: review_since {TOMORROW} is in the future (today is {TODAY}, UTC)")):
+        pkg["review_since"] = since
+        assert ts.validate(changed, today=TODAY) == ([error] if error else []), since
+    pkg.update(status="DONE", review_since="2026-10-12")
+    assert ts.validate(changed, today=TODAY) == [
+        "S06-P01: review_since belongs to a package in REVIEW only; remove it when the package leaves REVIEW"]
+    real = ts.load_backlog()
+    assert all(p.get("review_since") for s in real["sprints"] if s["detail"] == "package" for p in s["packages"]
+               if p["status"] == "REVIEW")
 
 
 def fake_git(answers: dict[str, str], fail: str = ""):

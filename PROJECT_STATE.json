@@ -1,20 +1,20 @@
 {
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
-  "current_sprint": "S04 - Architecture (P01-P06 reviewed; P06 reopened; P07 fixed, waits on the operator's look; S04-P08 and P10 done; S04-P09 in REVIEW (round 2)); S05-P09 and S05-P10 done, S05-P11 done (S05-P12 small leftovers); S11-P02 ledger done (S11-P07 follow-ups); S06-P01 done (S06-P07 follow-ups); S08/S09 building",
-  "current_package": "S00-P16 in REVIEW (Juno); next S11-P03 (Orchestrator rules)",
-  "next_package": "Juno reviews (incl. S00-P13); S06 SI2601 contract and archive (team); S13 IBKR items in local sessions",
+  "current_sprint": "S04 - Architecture (P01-P08, P10 and S13-P01 DONE; S04-P09 in REVIEW, round 4; S04-P11 not started); S05 DONE; S06-P02, P04, P07 and P08 in REVIEW; S08 verdicts recorded (S08-P06 VH-05 in progress); S11-P07, S11-P08, S12-P01 and S12-P08 in REVIEW; S11-P03 next",
+  "current_package": "None claimed. S00-P17 and S04-P09 are in REVIEW",
+  "next_package": "Juno's reviews, the oldest first; S00-P19 (R2-3 keys in board text first); then S11-P03 (Orchestrator rules); S00-P18 and S13 IBKR items in local sessions",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
-  "last_completed_package": "VEL-S08-P09 (2026-10-15): VH-06 B and C INCONCLUSIVE; blackout stays a risk rule; Juno PASS WITH FIXES, fixes recorded",
+  "last_completed_package": "VEL-S00-P15 (2026-10-15, cloud): team-queue follow-ups; Juno round 2 PASS WITH FIXES, R2-1 fixed; F2 moved to S00-P18 (local); follow-ups S00-P19",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
-  "tests_status": "PASS 2026-10-14 local: tests 912, resources 291 (CI blocked by billing)",
+  "tests_status": "PASS 2026-10-15 cloud, main after S00-P15: tests 1005 (1 skipped), resources 291 (CI blocked by billing)",
   "known_blockers": [],
   "decisions_due_soon": [
     "Security: delete the Trello comment on S05-P06 holding the API keys"
   ],
-  "next_action": "Local: Juno's S00-P16 review; then S11-P03 (Orchestrator rules) from docs/studies/VH_VERDICT_READING_2026-10-14.md, VH06_VERDICT_READING_2026-10-15.md and ADR-019's PROPOSED changes.",
+  "next_action": "Local: F2 first (copy docs/team/ROUTINE_PROMPT.md steps 3, 5 and 6 into the stored routine; Juno's S00-P15 review, should-fix 4); then S11-P03 (Orchestrator rules) from docs/studies/VH_VERDICT_READING_2026-10-14.md, VH06_VERDICT_READING_2026-10-15.md and ADR-019's PROPOSED changes.",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by local sessions after each push and by GitHub's scheduled job every 2 hours at best, S00-P16; secrets set 2026-10-10)",
-  "updated_at": "2026-10-14"
+  "updated_at": "2026-10-15"
 }

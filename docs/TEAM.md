@@ -38,7 +38,10 @@ In the session the same day: "continue make sure all the agents are acitviated".
 
 At most **2 agents at once** (AGENTS.md: usage limits). More members means more people to rotate work through, not more running at the same time. Two agents running at once share the session's scratchpad, so each names its scratch folders after itself and the package (2026-10-13: two folders named `mut` collided).
 
-**Safety boundaries:** every role file carries the same "Safety boundaries" block, word for word: orders, read-only IBKR connections, risk, secrets and V1. `tests/test_team_roster.py` pins the block's text. It also fails on any role file that grants a forbidden permission, for example "may place orders", "may override the risk engine" or "may connect to the live account".
+**Safety boundaries:** every role file carries the same "Safety boundaries" block, word for word: orders, read-only IBKR connections, risk, secrets and V1. `tests/test_team_roster.py` pins the block's text.
+- It also pins, by hash, every frontmatter line and every other role-file line that names a guarded subject (inside code names too, such as `placeOrder`, `kucoin_bot_project` or `TRELLO_TOKEN`; role files in subfolders of `.claude/agents/` count): orders, trading, buying, selling or going short, positions, paper, accounts, money, capital and funds, the broker or brokerage, IBKR with its `ib_` libraries and its Gateway and TWS ports, live or production, read-only, the cloud, risk, caps, budgets and limits, the veto, halts and the kill switch, secrets and API keys, V1 and KuCoin, the iMac (`tests/role_file_pins.json`; S00-P15, widened after Juno's S00-P15 review, should-fix 3). A new or changed line of that kind, a new lesson included, fails the test until Juno has read it and re-pins: `.venv/bin/python tests/test_team_roster.py --pin`. The pin narrows the gap but does not close it: a grant worded without any guarded word still passes, so Juno reads every role-file diff.
+- The frontmatter holds exactly 4 keys, each once and on one line: `name`, `description`, `tools` and `effort`. Any other key (for example `permissionMode`) fails the test, and no re-pin passes it: adding a key means changing the test, which Juno reviews.
+- A deny-list of risky phrasings ("may place orders", "may override the risk engine", "may connect to the live account") stays as a tripwire, not the control: reworded grants pass it (Juno's S00-P13 review, F6).
 
 **Effort: extra high (xhigh)** (operator, 2026-10-13: "keep it at extra high"; on 2026-10-12 it was "use max effort for now tell the agents to use max effort. push today"):
 - every agent file sets `effort: xhigh`, and they all run on Opus 5.5;
@@ -55,8 +58,10 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
 - **Every local cycle** runs `scripts/earnings_calendar.py --fetch-if-due` (S11-P05). When the newest saved calendar is older than 20 hours, it saves Alpha Vantage's free earnings calendar with the time the answer arrived (one of the 25 free calls a day), and it refreshes the earnings view for ADR-019's blackout. The cloud cannot fetch: the key is in this Mac's Keychain. A calendar older than `CALENDAR_MAX_AGE_DAYS` (3) no longer beats the estimate alone (Juno's S11-P05 review, F4).
 - **The queue** (`scripts/team_queue.py`):
   - `status` lists who is working on what, what is ready, and whether the daily loop is due;
-  - `next` gives the next ready package;
-  - `claim --push` takes it, so two cycles never build the same package (`planning/claims/<id>.json`). A review is claimed by the reviewer (`--agent juno`); `claim` refuses a builder's claim on their own package in REVIEW (S00-P13).
+  - `next` gives the next ready package: reviews first, the oldest first, then builds in plan order (S00-P15), so finishing work comes before starting more. A review of a package Juno built comes after every build, because a member who did not build it must take it (`next` says so); the blocker meeting still counts it in the review queue, and lists it when that queue is over 3;
+  - `claim --push` takes it, so two cycles never build the same package (`planning/claims/<id>.json`). `--agent` is required. A review is claimed by the reviewer (`--agent juno`) and by nobody else; a package Juno built is reviewed by a member who did not build it. `claim` refuses any other review claim, and an id that is not a package in the plan (S00-P13, S00-P15).
+- **Moving a package to REVIEW** sets its `review_since` to that day's UTC date (`YYYY-MM-DD`); moving it out of REVIEW (DONE, or back to IN PROGRESS after a failed review) removes it. `--check` enforces both.
+  - A package that stays in REVIEW from one review round to the next (its fixes made while it waits there, as S12-P01's were) keeps its first `review_since`. Its wait counts from that first move, not from the latest round.
 - **Usage limits:** a cycle can stop mid-package when the account's 5-hour usage limit is reached.
   - Work in progress is pushed to `wip/<id>` after each step, so the next cycle continues it instead of starting over.
   - Each such push also keeps the claim alive. A claim expires 50 minutes after its last sign of life (the claim or a `wip/<id>` push), so the next hourly cycle can resume a cycle that died.
@@ -77,19 +82,19 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
 ## Daily loop (the first cycle of each UTC day)
 
 1. **Stand-up:** Nova logs yesterday, today and blockers.
-2. **Blocker meeting (Nova; S00-P11):** run `team_queue.py blockers`. It lists everything blocked, waiting on the operator, stale claims, members over the WIP limit, and cards where the board and the backlog differ.
+2. **Blocker meeting (Nova; S00-P11):** run `team_queue.py blockers`. It lists everything blocked, waiting on the operator, stale claims, members over the WIP limit, a review queue over 3 packages (oldest first, with each wait; S00-P15), and cards where the board and the backlog differ.
    - Each item gets one owner and one next step.
    - Anything blocked more than a day gets a quick 5 whys, to find the root cause instead of the symptom (lean).
    - WIP limit: one package per member at a time; finish before starting more.
    - Nova records the outcome as one `team.log` line (item `S00-P11`, or none).
 3. **Activation check (Ari; S00-P12):** run `team_queue.py idle`. It lists every member with no fresh claim and no `team.log` line today or on the 2 UTC days before, with the work ready for them. A roster entry's `idle_days` sets a member's own window (Orion, whose rhythm is weekly: 7 days).
-   - Reviews are offered to Juno only, never to the package's builder. A member whose only own work waits in REVIEW is listed as "waiting on review", not idle, with how many days each package has waited (counted from its builders' latest note or `team.log` line on it), so a long review queue shows.
+   - Reviews are offered to Juno only, never to the package's builder. A member whose only own work waits in REVIEW is listed as "waiting on review", not idle, with how many days each package has waited (counted from its `review_since`), so a long review queue shows.
    - Each idle member gets one job that day: a ready package they own to build, else a review or test task on someone else's package, else a training task tied to coming work. Atlas turns real work into a package.
    - Never busywork: "no suitable work" is a valid answer, with what would unblock it.
    - Ari logs each assignment as one `team.log` line.
 4. **Skills:**
    - each member who worked adds or sharpens at most 3 lessons in its own agent file (`## Lessons`), from evidence only;
-   - Juno checks that nothing in AGENTS.md or a file's boundaries is weakened.
+   - Juno checks that nothing in AGENTS.md or a file's boundaries is weakened, reads every changed role-file line, and then re-pins any lesson that names a guarded subject (`.venv/bin/python tests/test_team_roster.py --pin`; see "Safety boundaries" above).
 5. **Board check (Atlas):** read the "Cards where the board and the backlog differ" section of `planning/BOARD_REPORT.md`.
    - A card the operator moved is recorded in the backlog if it shows real progress; otherwise the next sync puts it back.
    - A package that is finished, or reopened, gets its backlog status fixed, so the next sync moves its card to the right list.
@@ -119,8 +124,25 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
 - Each member signs its notes with `"by": "<id>"`. On Trello the comment opens with the member's emoji, name and role, e.g. "🔧 Kai · Senior developer (2026-10-12): …".
 - The **"Dream Team: who is doing what"** card (in "Notes from Claude") shows who is working now, each member's latest activity, and the last 30 activity lines as comments.
 - Every finished step adds one `team.log` line: `{"date", "by", "item", "did"}`. `did` is one line of text; separate several points with ";".
-- A special finding or innovation also gets one `breakthroughs` entry in the backlog (S00-P14; the operator's Inbox idea, 2026-10-14): `{"date", "by", "finding", "label", "source"}`. The finding is one or two short sentences that claim no more than the evidence; the label is PROVEN, INFERRED, PROPOSED or UNVERIFIED; the source is the repo file that holds the evidence (`path`, `path#anchor` or `path:line`). The entries show, newest first, on the "Breakthroughs" card in "Notes from Claude" and on the dashboard; `--check` rejects an entry with a missing field, an unknown label or member, a future date or a source that is not in the repo. Entries are never edited once posted: a correction or withdrawal is a new dated entry that names the one it corrects, because the board keeps the old comment.
+- A special finding or innovation also gets one `breakthroughs` entry in the backlog (S00-P14; the operator's Inbox idea, 2026-10-14): `{"date", "by", "finding", "label", "source"}`.
+  - The finding is one or two short sentences that claim no more than the evidence; the label is PROVEN, INFERRED, PROPOSED or UNVERIFIED.
+  - The source is the repo file that holds the evidence: `path`, `path#heading-anchor` (GitHub's anchor of a Markdown `#` heading), or `path:lines`, the lines that hold the numbers (`:26`, `:27-38`, `:21-23,32`). Prefer the lines that hold the evidence to a section heading.
+  - The entries show, newest first, on the "Breakthroughs" card in "Notes from Claude", on `SPRINT_DASHBOARD.md` and on the operator dashboard.
+  - Entries are never edited once posted: a correction or withdrawal is a new dated entry that names the one it corrects, because the board keeps the old comment. Pointing a source at more exact lines is the one change allowed (Juno's S00-P14 review, item 4); the card then shows the entry's comment a second time, with the new source.
+- **The operator's comments on the "Notes from Claude" cards** (session notes, Breakthroughs, Dream Team) are recorded word for word as a `{"from": "You"}` note on the package or decision they are about, and answered there: those cards are rewritten on every sync and keep no conversation. A comment about no entry is handled like an Inbox idea.
 - All comments are posted through the operator's own Trello token. Real board members would need one Trello account per agent.
+
+## What `trello_sync.py --check` checks
+
+It runs in CI (on CI's schedule), and a lighter form runs inside every board mode (`--report`, `--verify`, `--apply`, `--dashboard`): there it skips the breakthrough-source checks and the dashboard match, which only the full `--check` makes. No hook runs it before a commit: each session runs it itself before committing (S00-P15; Juno's S00-P14 review, item 4; wording fixed after Juno's S00-P15 review, must-fix 1 and round 2, R2-1).
+- **It checks:**
+  - the plan's shape: ids unique and known, statuses, dates in YYYY-MM-DD form, dependencies, checklists, a `blocked_reason` for BLOCKED, the operator's answer on a DONE decision;
+  - notes: a `by` signature, when a note has one, names a team member (an unsigned note still passes), `needs_reply` set on any note that asks the operator something, and no note, session note or `team.log` line dated after today (UTC);
+  - the team roster and `team.log`; every package owner part is a roster name, "Operator" or "AI dev", joined with " + ";
+  - `review_since` on every package in REVIEW (a real date, not in the future), and on no other package;
+  - breakthroughs: every field, a known label and member, a short finding, a date not in the future, and a source file git tracks, whose cited lines exist and whose anchor is one of the file's `#` headings (underlined headings and HTML anchors are not read: cite their lines);
+  - `SPRINT_DASHBOARD.md` matches the plan.
+- **It does not check** whether a finding is true, whether a cited line or heading still holds the evidence after the file changed (only that it exists), whether a date is a real day ("2026-02-30" passes in notes, session notes, `team.log` lines, `updated`, `kickoff` and `last_daily`), whether `review_since` matches git history, or whether an owner really did the work. Reviews check those.
 
 ## Definition of Done
 
