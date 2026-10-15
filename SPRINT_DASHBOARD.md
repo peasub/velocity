@@ -20,8 +20,8 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 
 ## Project manager's report
 
-- **Done:** 5 of 21 sprints · 72 of 100 planned packages
-- **Activity** (finished steps in team.log): Nova 51 · Atlas 29 · Sage 9 · Quinn 27 · Rowan 21 · Kai 59 · Vera 23 · Juno 54 · Piper 7 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
+- **Done:** 5 of 21 sprints · 73 of 100 planned packages
+- **Activity** (finished steps in team.log): Nova 51 · Atlas 29 · Sage 9 · Quinn 27 · Rowan 22 · Kai 59 · Vera 23 · Juno 55 · Piper 7 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -33,10 +33,10 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 | 📅 Atlas | Project manager | 2026-10-15 · Board check: board and backlog match; 19 packages ready for cloud, 1 for local (at least 3 with owners); no PLAN NEEDED. |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
-| 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
+| 📐 Rowan | Architect | 2026-10-15 · S04-P06: Fixes: ADR-004 (4-week blocks, VH-06, VH-05 only pre-registered), ADR-017 ACCEPTED in part with Status and cross-refs, Status lines ADR-016/018/019, ADR-016 labels, ADR-019 consequences and broad-universe label, ADR-014 no unquoted permission, ADR-015 CI wording, ADR-012 status/consequences, GATE-I last criterion, deferred row removed, ADR-002 Context/Evidence. S04-P06 DONE. |
 | 🔧 Kai | Senior developer | 2026-10-14 · S00-P14: Breakthroughs built: backlog list checked by --check (date, member, label, short finding, git-tracked source), own card in 'Notes from Claude', dashboard section; 4 findings seeded from repo evidence; tests 890 + dashboard 16 + resources 286 pass; to Juno (branch wip/S00-P14). |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
-| ✅ Juno | Reviewer | 2026-10-15 · S08-P09: VH-06 verdict results review: PASS WITH FIXES (verdict stands, all numbers reproduced; F1 notes understated cost (pooled -33.7 bp); F2 unknown-date stocks drive B's cost; F3 window 10 removes ~half; F4-F5 P3). docs/reviews/VH06_VERDICT_RESULTS_REVIEW_2026-10-14.md. |
+| ✅ Juno | Reviewer | 2026-10-15 · S04-P06: S04-P06 round 2: PASS WITH FIXES (F1-F3, F6-F8 closed; ADR-012 items 2a, 2b, 3, 6 accepted; R1 ADR-004 stale, R2 ADR-017 status, R3-R7 P3). docs/reviews/S04-P06_REVIEW_2026-10-12.md. |
 | 📋 Piper | Board keeper | 2026-10-14 · S00-P12: Recorded the operator's billing comment verbatim; answered with the exact cause (2,000 free private-repo Actions minutes used by ~805 runs, each job billed >= 1 min); S00-P16 planned to trim CI; comments_read_through moved. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |
@@ -80,7 +80,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
-| S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 9/12 done |
+| S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 10/12 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | DONE | 12/12 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 2/8 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |

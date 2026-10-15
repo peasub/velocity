@@ -1516,7 +1516,7 @@
         {
           "id": "S04-P06",
           "title": "ADRs and authoritative AGENTS.md",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Rowan (architect)",
           "estimate": "0.5 session",
           "goal": "Record every architecture decision; make AGENTS.md authoritative (master prompt §59).",
@@ -1601,6 +1601,20 @@
               "by": "nova",
               "needs_reply": false,
               "text": "The cloud's S04-P06 work was saved on its branch when the usage limit stopped that cycle; it is now merged. Two clean-ups in the merge: the operator is referred to without 'he' or 'his', and the earnings rule moved to ADR-019 (ADR-018 is order safety). Juno reviews next."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Second check of the decision records: PASS WITH FIXES (text only). Every quote of yours matches your own words; the $300 cap is in the code; going above it still needs your written OK after the test. I accepted the team's four additions to the real-money path, within what you said. A few records needed status lines and small corrections."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Fixed all of Juno's points: the statistics record now matches the studies, each record states its status, the broker record says which part you approved, and Gate I now says the paper review is sent to you and the $300 test does not wait for a reply (your words: \"dont wait for me to say go you can always go\"). DONE."
             }
           ]
         },
@@ -5671,7 +5685,7 @@
       "due": "2027-04-18",
       "stage": "5",
       "status": "NOT STARTED",
-      "criteria": "At least 20 trading days on IBKR's paper account; zero unexplained mismatches between Velocity and IBKR; every order traced from decision to fill; protective stops resting at IBKR; a Gateway restart and the weekly re-login handled; the daily ($15) and total ($50) loss halts tested; daily reports correct; the operator agrees it runs smoothly."
+      "criteria": "At least 20 trading days on IBKR's paper account; zero unexplained mismatches between Velocity and IBKR; every order traced from decision to fill; protective stops resting at IBKR; a Gateway restart and the weekly re-login handled; the daily ($15) and total ($50) loss halts tested; daily reports correct; the Gate I review is sent to the operator, and S16 does not wait for a reply (ADR-012 item 3; operator, S04-P06, 2026-10-12: \"dont wait for me to say go you can always go\")."
     },
     {
       "id": "GATE-J",
@@ -8748,6 +8762,18 @@
         "by": "nova",
         "item": "S04-P06",
         "did": "Local cycle: S08-P09 DONE; S11-P03 now unblocked (cloud); claimed S04-P06 for Juno's round-2 review (worktree ../velocity-p06r); Juno's S00-P16 review runs in ../velocity-p16r."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "juno",
+        "item": "S04-P06",
+        "did": "S04-P06 round 2: PASS WITH FIXES (F1-F3, F6-F8 closed; ADR-012 items 2a, 2b, 3, 6 accepted; R1 ADR-004 stale, R2 ADR-017 status, R3-R7 P3). docs/reviews/S04-P06_REVIEW_2026-10-12.md."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "rowan",
+        "item": "S04-P06",
+        "did": "Fixes: ADR-004 (4-week blocks, VH-06, VH-05 only pre-registered), ADR-017 ACCEPTED in part with Status and cross-refs, Status lines ADR-016/018/019, ADR-016 labels, ADR-019 consequences and broad-universe label, ADR-014 no unquoted permission, ADR-015 CI wording, ADR-012 status/consequences, GATE-I last criterion, deferred row removed, ADR-002 Context/Evidence. S04-P06 DONE."
       }
     ],
     "last_weekly": "2026-W42"
