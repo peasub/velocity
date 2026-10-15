@@ -20,8 +20,8 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 
 ## Project manager's report
 
-- **Done:** 5 of 21 sprints · 74 of 100 planned packages
-- **Activity** (finished steps in team.log): Nova 52 · Atlas 29 · Sage 9 · Quinn 27 · Rowan 24 · Kai 60 · Vera 23 · Juno 58 · Piper 7 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
+- **Done:** 5 of 21 sprints · 74 of 101 planned packages
+- **Activity** (finished steps in team.log): Nova 52 · Atlas 29 · Sage 9 · Quinn 27 · Rowan 24 · Kai 60 · Vera 23 · Juno 58 · Piper 8 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -37,7 +37,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 | 🔧 Kai | Senior developer | 2026-10-15 · S00-P16: Fixes: trello_sync stale_checkout guard for --apply (+test), --report-file; tests.yml daily run = 3.11 job only, pip cache, tests run after a failed check; board-report timeout, shared concurrency, check continue-on-error; wording in hooks, START_HERE, AGENTS, Piper, handoff, state; hook test pins the new message; ROUTINE_PROMPT wording moved to S00-P15. S00-P16 DONE. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
 | ✅ Juno | Reviewer | 2026-10-15 · S04-P09: Round 3: PASS WITH FIXES (R1 P1: stop-fired sale beside an UNKNOWN sell could short; R2 unadjusted compare; R3 passed ratchet; R4 clamp rounding; R5-R6 P3). In docs/reviews/S04-P09_REVIEW_2026-10-12.md. |
-| 📋 Piper | Board keeper | 2026-10-14 · S00-P12: Recorded the operator's billing comment verbatim; answered with the exact cause (2,000 free private-repo Actions minutes used by ~805 runs, each job billed >= 1 min); S00-P16 planned to trim CI; comments_read_through moved. |
+| 📋 Piper | Board keeper | 2026-10-15 · S00-P14: Recorded the operator's Breakthroughs comment verbatim; S00-P17 planned (plain meaning per breakthrough); comments_read_through moved. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |
 | 📝 Iris | Secretary | 2026-10-15 · Minutes: decisions: Nova takes over stale S00-P15 for Kai this cycle; Juno's review queue goes oldest first (S08-P09, then S12-P08, S11-P08); action items: Nova pushes wip/S00-P15 right after the claim (new lesson, for Juno to check); iMac blockers stay with the operator. |
@@ -46,7 +46,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 13/16 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 13/17 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -66,6 +66,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 | S00-P14 Breakthrough notes (your Inbox idea) | DONE | Atlas (project manager) |
 | S00-P15 Team queue follow-ups from Juno's S00-P13 review | NOT STARTED | Kai (senior developer) |
 | S00-P16 Keep GitHub's automatic checks inside the free minutes | DONE | Kai (senior developer) |
+| S00-P17 Breakthroughs in plain words (your comment) | IN PROGRESS | Kai (senior developer) |
 
 ## Open decisions (soonest first)
 
@@ -76,7 +77,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 13/16 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 13/17 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |

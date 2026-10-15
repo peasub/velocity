@@ -746,6 +746,18 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Review: pass with fixes, then PASS on round 2 (docs/reviews/S00-P14_REVIEW_2026-10-14.md). The volume finding is now scoped to what was measured and labelled INFERRED."
+            },
+            {
+              "date": "2026-10-14",
+              "from": "You",
+              "text": "good we need to oconver this to a meaning simple meaning"
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "piper",
+              "needs_reply": false,
+              "text": "Recorded. Each breakthrough now gets a plain 'what it means' line, shown first on the card and the dashboard, with the technical detail after it (new package S00-P17)."
             }
           ]
         },
@@ -887,6 +899,36 @@
               "text": "Fixed: a board update now refuses to run from an out-of-date copy of the plan; the daily extra check costs one job, not three; the old wording is corrected everywhere; this Mac now also refreshes the board report the cloud team reads. Correction to my earlier note: GitHub's board update runs every 2 hours at best, since it sometimes runs late. DONE."
             }
           ]
+        },
+        {
+          "id": "S00-P17",
+          "title": "Breakthroughs in plain words (your comment)",
+          "status": "IN PROGRESS",
+          "owner": "Kai (senior developer)",
+          "estimate": "0.25 session",
+          "where": "local",
+          "goal": "Each breakthrough says what it means in plain words, first, before the technical finding (operator, Breakthroughs card, 2026-10-14: \"good we need to oconver this to a meaning simple meaning\").",
+          "tasks": [
+            {
+              "t": "A required `meaning` field (one plain sentence, at most 160 characters), checked by --check; shown first on the card, its comments and the dashboard",
+              "done": false
+            },
+            {
+              "t": "Write the meaning of every breakthrough so far; add the VH-01..04 and VH-06 verdict findings",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "Tests cover the field, its limit and the new layout",
+              "done": false
+            },
+            {
+              "t": "Checked by Juno",
+              "done": false
+            }
+          ],
+          "notes": []
         }
       ]
     },
@@ -6352,7 +6394,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-14T16:34:21.636Z",
+  "comments_read_through": "2026-10-14T22:00:37.265Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -8860,6 +8902,12 @@
         "by": "nova",
         "item": "S04-P09",
         "did": "Juno's round-4 recheck of R1-R6 started (worktree ../velocity-p09t). Note: one full-suite run before the R1-R6 commit showed 1 failure that did not reproduce in 6 reruns (936 passed); watch for a flaky test."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "piper",
+        "item": "S00-P14",
+        "did": "Recorded the operator's Breakthroughs comment verbatim; S00-P17 planned (plain meaning per breakthrough); comments_read_through moved."
       }
     ],
     "last_weekly": "2026-W42"
