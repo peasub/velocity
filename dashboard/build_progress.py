@@ -18,7 +18,8 @@ BACKLOG_PATH = ROOT / "planning" / "backlog.json"
 STATUSES = ("NOT STARTED", "IN PROGRESS", "REVIEW", "BLOCKED", "DONE", "DEFERRED")
 
 sys.path.insert(0, str(ROOT / "scripts"))
-from planning_rules import entries, open_question, pm_report, sprint_status  # noqa: E402,F401  (pm_report: app.py)
+from planning_rules import (  # noqa: E402,F401  (pm_report: app.py)
+    breakthrough_text, entries, newest_first, open_question, pm_report, sprint_status)
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,7 @@ class Progress:
     next_gates: list[dict[str, str]]
     waiting: list[Waiting]
     notes: list[dict[str, str]] = field(default_factory=list)
+    breakthroughs: list[dict[str, str]] = field(default_factory=list)  # newest first: date, name, text (S00-P15)
 
     @property
     def packages_done(self) -> int:
@@ -79,7 +81,7 @@ def load_backlog(path: Path = BACKLOG_PATH) -> dict[str, Any]:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-def summarize(backlog: dict[str, Any], notes: int = 5, gates: int = 3) -> Progress:
+def summarize(backlog: dict[str, Any], notes: int = 5, gates: int = 3, breakthroughs: int = 5) -> Progress:
     by_status = {s: 0 for s in STATUSES}
     rows: list[SprintRow] = []
     current = set(backlog.get("current_sprints", []))
@@ -99,8 +101,9 @@ def summarize(backlog: dict[str, Any], notes: int = 5, gates: int = 3) -> Progre
         if q:
             waiting.append(Waiting(entry.get("id", ""), entry.get("title") or entry.get("name", ""),
                                    q.get("date", ""), q.get("text", "")))
-    indexed = list(enumerate(backlog.get("session_notes", [])))
-    latest = [n for _, n in sorted(indexed, key=lambda pair: (pair[1].get("date", ""), pair[0]), reverse=True)]
+    names = {m["id"]: m["name"] for m in backlog.get("team", {}).get("members", [])}
     return Progress(by_status, rows,
                     [{"id": g["id"], "title": g.get("title", ""), "due": g.get("due", "")} for g in open_gates[:gates]],
-                    waiting, latest[:notes])
+                    waiting, newest_first(backlog.get("session_notes", []))[:notes],
+                    [{"date": b["date"], "name": names.get(b["by"], b["by"]), "text": breakthrough_text(b)}
+                     for b in newest_first(backlog.get("breakthroughs", []))[:breakthroughs]])

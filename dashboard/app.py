@@ -98,3 +98,9 @@ else:
     section("Notes from Claude", "The latest session notes, newest first.")
     for n in p.notes:
         st.markdown(f"- **{md(n.get('date', ''))}**: {md(n.get('text', ''))}")
+
+    if p.breakthroughs:  # Juno's S00-P14 review, nit 8: the list was on the board and SPRINT_DASHBOARD.md only
+        section("Breakthroughs", "Special findings, newest first, each with its evidence label and the repo file "
+                                 "that holds the evidence (planning/backlog.json).")
+        for b in p.breakthroughs:
+            st.markdown(f"- **{md(b['date'])}** · {md(b['name'])} · {md(b['text'])}")

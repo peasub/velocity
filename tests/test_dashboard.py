@@ -145,6 +145,25 @@ def test_notes_newest_first_same_day_latest_added_first() -> None:
     assert [n["text"] for n in pg.summarize(backlog()).notes] == ["third", "second", "first"]
 
 
+def test_breakthroughs_newest_first_with_the_members_name() -> None:
+    """Juno's S00-P14 review, nit 8: the operator dashboard shows the Breakthroughs list too, as the board does."""
+    data = backlog()
+    data["team"] = {"members": [{"id": "quinn", "name": "Quinn"}], "log": []}
+    data["breakthroughs"] = [{"date": f"2026-10-0{i}", "by": "quinn" if i % 2 else "ghost", "label": "PROVEN",
+                              "finding": f"F{i}.", "source": "AGENTS.md:1"} for i in range(1, 8)]
+    data["breakthroughs"].append({**data["breakthroughs"][-1], "finding": "Same day, added later."})
+    shown = pg.summarize(data).breakthroughs
+    assert [(b["date"], b["name"], b["text"]) for b in shown] == [
+        ("2026-10-07", "Quinn", "PROVEN: Same day, added later. (source: `AGENTS.md:1`)"),
+        ("2026-10-07", "Quinn", "PROVEN: F7. (source: `AGENTS.md:1`)"),
+        ("2026-10-06", "ghost", "PROVEN: F6. (source: `AGENTS.md:1`)"),
+        ("2026-10-05", "Quinn", "PROVEN: F5. (source: `AGENTS.md:1`)"),
+        ("2026-10-04", "ghost", "PROVEN: F4. (source: `AGENTS.md:1`)")]
+    assert [b["text"] for b in shown] == \
+        [ts.breakthrough_text(b) for b in ts.newest_first(data["breakthroughs"])][:5]  # the board's order and text
+    assert pg.summarize(backlog()).breakthroughs == []
+
+
 def test_parity_with_trello_board_on_every_sprint() -> None:
     real = pg.load_backlog()
     rows = pg.summarize(real).sprints
@@ -208,6 +227,9 @@ def test_app_runs_headless_read_only_and_honest(no_side_effects: None) -> None:
     page = "\n".join(m.value for m in at.markdown)
     assert "Project manager&#x27;s report" in page or "Project manager's report" in page
     assert f"{pm.sprints_done} of {pm.sprints_total}" in page and "Finished steps per member" in page
+
+    for b in p.breakthroughs:  # S00-P15: the Breakthroughs list, as on the board
+        assert f"**{b['date']}** · {b['name']} · {b['text']}" in page.replace("\\$", "$")
 
     at.radio[0].set_value("Trading").run()
     assert not at.exception
