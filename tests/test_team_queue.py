@@ -556,6 +556,18 @@ def test_a_review_queue_over_3_is_a_blocker_listed_oldest_first(plan: dict[str, 
     assert "## Review queue (3; within the limit of 3)" in tq.blockers_text(plan, [], "", AT)
 
 
+def test_a_local_review_counts_in_the_blocker_meetings_review_queue(plan: dict[str, Any]) -> None:
+    """Juno's S00-P15 review, nit 6: limiting ``review_queue`` to cloud packages passed every test, because none put
+    a local review in it. A local review waits on Juno too, so it counts toward the limit and is listed."""
+    reviews(plan, "2026-10-10", "2026-10-09")[1]["where"] = "local"  # S50-P11; with S50-P03 (10-11): 3 waiting
+    assert ids(tq.review_queue(plan, AT)) == ["S50-P11", "S50-P10", "S50-P03"]
+    assert "## Review queue (3; within the limit of 3)" in tq.blockers_text(plan, [], "", AT)
+    reviews(plan, "2026-10-12")
+    text = tq.blockers_text(plan, [], "", AT)
+    assert "## Review queue (4; over the limit of 3" in text
+    assert "- S50-P11 Review 1 [owner Kai (senior developer); local]: 3 days, since 2026-10-09\n" in text
+
+
 def test_a_review_is_claimed_by_juno_only_and_agent_is_required(plan: dict[str, Any], tmp_path: Path,
                                                                 capsys: pytest.CaptureFixture[str],
                                                                 monkeypatch: pytest.MonkeyPatch) -> None:

@@ -4,7 +4,10 @@ The hourly cloud routine `trig_01C2P462T36xHb5abH2JHpmn` runs the prompt below. 
 
 Note: the prompt still says "max" effort. The operator's later answer on S00-P12 (2026-10-13: "keep it at extra high") wins, so cycles pass `effort: "xhigh"` (AGENTS.md, `docs/TEAM.md`). Updating the stored routine needs a local session with access to it.
 
-Note: step 6 below is ahead of the stored routine. It says a review is claimed with `--agent juno` (S00-P13; Juno's S00-P12 round 2, N1); the stored routine still says `--agent <owner's member id>`, which for a review is the builder. The next local session with access to the routine copies step 6 into it. Until then, `team_queue.py claim` refuses every review claim that is not Juno's (exit 1, with a message naming `--agent juno`); a package Juno built is reviewed by a member who did not build it. Since S00-P15 `--agent` is required (Juno's S00-P13 review, F4). The stored step 6 names only exit 3, so a cycle may stop at that exit 1 instead of claiming again; Nova's role file (step 3) already says a review claim is signed by Juno.
+Note: steps 3, 5 and 6 below are ahead of the stored routine. The next local session with access to the routine copies them into it (S00-P15, F2; Juno's S00-P15 review, should-fix 4):
+- step 3: GitHub's scheduled job refreshes the board report every 2 hours at best, and local cycles refresh it too; the stored routine still says "refreshed hourly" (Juno's S00-P16 review);
+- step 5: Juno reads every changed role-file line, then re-pins with `.venv/bin/python tests/test_team_roster.py --pin`. Until then, a new lesson that names a guarded subject fails the roster test (S00-P15, F6);
+- step 6: a review is claimed with `--agent juno` (S00-P13; Juno's S00-P12 round 2, N1); the stored routine still says `--agent <owner's member id>`, which for a review is the builder. Until step 6 is copied, `team_queue.py claim` refuses every review claim that is not Juno's (exit 1, with a message naming `--agent juno`); a package Juno built is reviewed by a member who did not build it. Since S00-P15 `--agent` is required (Juno's S00-P13 review, F4). The stored step 6 names only exit 3, so a cycle may stop at that exit 1 instead of claiming again; Nova's role file (step 3) already says a review claim is signed by Juno.
 
 Note: step 1's `python3 -m venv .venv` gives Python 3.11 in the cloud, which cannot install `requirements/data.txt` (numpy 2.5.4 needs 3.12), so `tests/velocity` cannot run. Cycles build `.venv` with `python3.12` instead (SESSION_HANDOFF.md, cloud venv note).
 
@@ -21,7 +24,7 @@ EFFORT: the operator asked on 2026-10-12: "use max effort for now tell the agent
    - .venv/bin/pip install -q -e "resources[dev]" pytest;
    - .venv/bin/pip install -q --require-hashes -r requirements/data.txt.
 2. If `python3 scripts/team_queue.py busy --by cloud` exits 0, another cloud cycle is still working: stop.
-3. Read: AGENTS.md (its rules win), SESSION_HANDOFF.md, PROJECT_STATE.json, docs/TEAM.md, then planning/BOARD_REPORT.md (the operator's Trello comments and Inbox ideas, refreshed hourly).
+3. Read: AGENTS.md (its rules win), SESSION_HANDOFF.md, PROJECT_STATE.json, docs/TEAM.md, then planning/BOARD_REPORT.md (the operator's Trello comments and Inbox ideas; GitHub's scheduled job refreshes it every 2 hours at best, and local cycles refresh it too, so it may be hours old).
 4. Operator input first (Piper):
    - record each new comment word for word as a {"from": "You"} note in planning/backlog.json, but only comments after the backlog's comments_read_through (a local session may already have recorded them: never record one twice; never copy anything that looks like a key or password: write [key hidden]);
    - add Inbox ideas to the plan, with a signed inbox_replies entry;
@@ -30,7 +33,7 @@ EFFORT: the operator asked on 2026-10-12: "use max effort for now tell the agent
    - stand-up: one team.log line from nova (yesterday, today, blockers);
    - blocker meeting (Nova): `python3 scripts/team_queue.py blockers`; every item gets one owner and one next step;
    - activation check (Ari): `python3 scripts/team_queue.py idle`; every idle member gets one job today (a ready package they own, a review or test task, or a training task tied to coming work; Atlas turns real work into a package). The operator asked: "continue make sure all the agents are acitviated";
-   - skills: each member who worked in the last day adds or sharpens at most 3 lessons in its own agent file, from evidence; Juno checks nothing is weakened;
+   - skills: each member who worked in the last day adds or sharpens at most 3 lessons in its own agent file, from evidence; Juno checks nothing is weakened, reads every changed role-file line, then re-pins with `.venv/bin/python tests/test_team_roster.py --pin` (a lesson that names a guarded subject fails the roster test until then);
    - Atlas assigns: `python3 scripts/team_queue.py status`; keep at least 3 packages ready with owners; on PLAN NEEDED split the named epic sprint into packages;
    - minutes (Iris): one team.log line with the decisions and action items;
    - `python3 scripts/team_queue.py daily --done`; commit 'team: daily loop <date>'; git pull --rebase; git push.
@@ -38,7 +41,7 @@ EFFORT: the operator asked on 2026-10-12: "use max effort for now tell the agent
 6. Pick and claim:
    - `python3 scripts/team_queue.py next --where cloud`;
    - if `git ls-remote origin wip/<id>` shows a branch, a cycle that hit the usage limit left work there: fetch it and continue from it;
-   - `python3 scripts/team_queue.py claim <id> --by cloud --agent <member id> --push`: for a "build" job the owner's member id; for a "review" job `--agent juno`, never the builder (claim refuses a builder's own review). Exit 3: someone took it, pick again;
+   - `python3 scripts/team_queue.py claim <id> --by cloud --agent <member id> --push` (`--agent` is required): for a "build" job the owner's member id; for a "review" job `--agent juno`, never the builder; when `next` says Juno built it, a member who did not build it. Exit 3: someone took it, pick again. Exit 1: read the message (a refused review claim names who claims it), then fix the claim or pick again;
    - if nothing is ready, let Atlas plan more work; if none can be planned, stop.
 7. Run the work with the team via the Agent tool (effort: "max"), at most 2 agents at once. Tell each member its name and its `by` id. Review jobs go to Juno. Members use their skills listed in docs/TEAM.md (project skills in .claude/skills/). After each finished step, commit to branch wip/<id> and push it: that saves the work and keeps the claim alive. Follow docs/VELOCITY_REQUIREMENTS.md, docs/ARCHITECTURE.md, docs/DATA_CONTRACTS.md and docs/DECISIONS.md.
 8. Definition of Done (docs/TEAM.md). Then close:
