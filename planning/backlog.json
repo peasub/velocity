@@ -837,6 +837,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Open: F2 (copy step 6 into the stored routine) needs a local session. With reviews first, a cloud cycle that claims a review with the owner's id is now refused at once (exit 1, the message names --agent juno), so F2 matters more. Not built: claim --job (optional in F4), and refusing claims on DONE packages. Nit 6's tests kill the two mutants; the old code was already right there."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review: PASS WITH FIXES (docs/reviews/S00-P15_REVIEW_2026-10-15.md). Every item works and its test fails on the old code; 38 of 39 mutants caught; the review_since backfill matches my own git recount for all 11 packages; I read all 122 pinned role-file lines and none grants a forbidden permission. Before DONE: fix two untrue lines in TEAM.md's 'What --check checks' (notes are not required to be signed; nothing runs it before a commit). Should-fix: claim accepts DONE and BLOCKED packages; widen the pin's words and pin the frontmatter; do F2 first locally; merge with care (S04-P06, S08-P09 are DONE on main)."
             }
           ]
         },
@@ -8739,6 +8746,12 @@
         "by": "kai",
         "item": "S00-P15",
         "did": "Built Juno's S00-P13 follow-ups F1, F3-F8 and O1 and the S00-P14 follow-ups on wip/S00-P15: review_since recorded and checked; oldest review first; review queue over 3 a blocker; only juno claims a review; roster owners; no future dates; role-file lines pinned by hash; blank-looking minutes refused; unknown ids refused; anchors and line ranges checked; dashboard shows Breakthroughs. F2 left for a local session. In REVIEW."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "juno",
+        "item": "S00-P15",
+        "did": "Review PASS WITH FIXES (docs/reviews/S00-P15_REVIEW_2026-10-15.md): F1, F3-F8, O1 and the S00-P14 follow-ups work; 27 new tests fail on old code; 38/39 mutants caught; review_since backfill 11/11 recomputed; 122 pinned lines read. 1 must-fix (TEAM.md --check wording), 4 should-fix, 7 nits; 'Checked by Juno' left open."
       }
     ],
     "last_weekly": "2026-W42"
