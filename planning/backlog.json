@@ -1861,6 +1861,10 @@
             {
               "t": "Juno S04-P09 round 2, N2-N3 (P3): a §5.4 row for the stale-amend ABA case (the executor refuses it, not the writer); state the unknown-cause ratio trade-off and who picks (Remy, Quinn)",
               "done": true
+            },
+            {
+              "t": "Juno S04-P09 round 3, R1-R6: no stop-fired sale beside an UNKNOWN or CANCEL_PENDING sell (Invariant S (a)'s quantity); the general rule reads the adjusted stop; a raise the price went through is sold as the stop firing; the clamp rounds down (S13 tick exception); ABA overclaims fixed; the sale's leg and check; S13 items for Remy and Quinn",
+              "done": true
             }
           ],
           "acceptance": [
@@ -1920,6 +1924,20 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Juno's three round-2 points are written in: if a stock has already fallen through its stop when Velocity must put the stop back, it now sells as the stop would have (as the backtest assumes), never sets a looser stop; a stale stop change is caught by the executor (with a test case listed); and the trade-off for unknown overnight moves is stated for Remy and Quinn to choose. Back to Juno for a short recheck."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Third look: the split case is fixed, but one important gap: the new 'sell as the stop fired' rule could send a second sale next to a stop whose state is unknown, which could sell twice. Plus smaller points (the adjusted price, stop raises the price already passed, rounding)."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Fixed: Velocity never sends that sale while another sale on the same stock is in an unknown state (it waits and alerts); it compares with the adjusted stop; a stop raise the price already passed is handled like the stop firing; the small clamp rounds down so it stays valid. The two practical choices go to Remy and Quinn before the broker build. Back to Juno for a short recheck."
             }
           ]
         },
@@ -5497,7 +5515,8 @@
         "Invariant S code (ADR-018): runtime single-instance lock, allocator observes the ledger first, OCA group per position, TRIM after the stop is amended down; register broker.reconnect_settle_seconds in config/knobs.toml",
         "ADR-014: LIVE and LIVE_READ_ONLY (and PAPER from S17) refuse a non-loopback broker.host, with a test; an import test keeps IBKR clients in velocity.broker and the read-only research scripts",
         "Planning (Atlas, from Juno's S04-P09 review nit 12 and round 2 N4): when S13 is split, order the §5.3 class tests between S13 and S14, and make F13 a real acceptance criterion",
-        "Tick rounding at send (Juno S11-P01 round 2 N7; S11-P11 J6): each price rounded to the contract's minimum tick in the safe direction (BUY limit down, SELL limit up, stops up); a price that cannot be rounded is refused"
+        "Tick rounding at send (Juno S11-P01 round 2 N7; S11-P11 J6): each price rounded to the contract's minimum tick in the safe direction (BUY limit down, SELL limit up, stops up); a price that cannot be rounded is refused; the one exception: rule P's clamp is rounded down to the tick (a stop rounded up that then fails rule P is rounded down instead; Juno S04-P09 round 3, R4)",
+        "Stop execution practice (Juno S04-P09 rounds 2-3, N3 and R6 b): Remy and Quinn choose the unknown-cause ratio trade-off (ARCHITECTURE §5.2 rule P) and the 'sold as the stop firing' practice (the marketable limit's price, and what happens if it does not fill in a falling market) before S13 builds them"
       ]
     },
     {
@@ -8823,6 +8842,18 @@
         "by": "kai",
         "item": "S00-P16",
         "did": "Fixes: trello_sync stale_checkout guard for --apply (+test), --report-file; tests.yml daily run = 3.11 job only, pip cache, tests run after a failed check; board-report timeout, shared concurrency, check continue-on-error; wording in hooks, START_HERE, AGENTS, Piper, handoff, state; hook test pins the new message; ROUTINE_PROMPT wording moved to S00-P15. S00-P16 DONE."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "juno",
+        "item": "S04-P09",
+        "did": "Round 3: PASS WITH FIXES (R1 P1: stop-fired sale beside an UNKNOWN sell could short; R2 unadjusted compare; R3 passed ratchet; R4 clamp rounding; R5-R6 P3). In docs/reviews/S04-P09_REVIEW_2026-10-12.md."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "rowan",
+        "item": "S04-P09",
+        "did": "R1-R6 in ARCHITECTURE §3.1, §4.2, §5.1, §5.2 rule P, §5.4 (4 rows) and ADR-018 rule 4; Atlas: S13 tick exception and a Remy/Quinn practice item. Short recheck next."
       }
     ],
     "last_weekly": "2026-W42"
