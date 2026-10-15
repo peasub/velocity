@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-15:** Juno checked the SI2601 report reader (S06-P02). It works for one program, but two at once can lose the time a report first arrived, so Kai will make one job the only writer. One question for you on S06-P02: how should Velocity's request for a fresh report reach Stock Bro?
 - **2026-10-15:** Team-tooling cleanup S00-P15 is done and checked by Juno. One thing found for next time: if you paste a key into an Inbox card's title or text, the board report could copy it into git. Please paste keys only into the Keychain. A fix (S00-P19) is next in the queue.
 - **2026-10-15:** Correction after Juno's check of the earnings test: the blackout clearly avoids most big earnings drops, but what it costs is not settled (somewhere between a small gain and about 0.34% per trade). It stays a safety rule. Next, the trading rules: block buys 21 days before earnings, keep the simple next-open entry, no market pause.
-- **2026-10-14:** The earnings-blackout test (VH-06) ran once on 2019-2026 data. Not buying before an expected earnings date avoided 93% of the trades hit by a big earnings drop, but it cost about 0.15% per trade, which is between the study's pass and fail lines, so the verdict is 'inconclusive'. The blackout stays as a safety rule, not as a way to make more money. Juno checks the result next.
 
 ## Breakthroughs
 
@@ -19,25 +19,31 @@ Special findings, newest first, each in plain words first, then its evidence lab
 - **2026-10-14** · Quinn · IBKR counts trading volume in lots that changed size in 2025; we now convert them, so the liquidity filter picks the right stocks. (INFERRED: Since November 2025 a round lot depends on the stock's price (100, 40, 10 or 1 shares). Converted with the lot in force at each pull, IBKR's stored volume ran 1.04 to 2.69 times below Nasdaq's share count (each stock's median day, 48 stocks, 2026-09-14 to 10-12). That IBKR counts in these lots is inferred. Source: `docs/research/VOLUME_UNITS_2026-10-14.md:109`)
 - **2026-10-12** · Rowan · Our own small backtest engine gives the same answers as a big professional one, and it caught a hidden cost bug in that one. (PROVEN: A 38-line home-built daily engine and NautilusTrader 1.231.0 gave identical results on a year of real bars for 4 stocks (159 fills, same commissions, same final cash). NautilusTrader's first run silently doubled the minimum commission on every trade: a thin opening tick split each order in two. Source: `docs/research/engine_spike/README.md:21-23,32`)
 
+## Waiting on you
+
+Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
+
+- S06-P02 · File-based ResearchProvider (asked 2026-10-15)
+
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 75 of 103 planned packages
-- **Activity** (finished steps in team.log): Nova 53 · Atlas 30 · Sage 9 · Quinn 27 · Rowan 24 · Kai 63 · Vera 23 · Juno 60 · Piper 8 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 54 · Atlas 30 · Sage 9 · Quinn 27 · Rowan 24 · Kai 63 · Vera 23 · Juno 61 · Piper 8 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
-- **Waiting on you (0):** nothing
+- **Waiting on you (1):** S06-P02 (asked 2026-10-15)
 
 ## Dream Team
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-15 · S00-P15: Re-claimed the stale claim, merged main (S00-P17) into wip/S00-P15 with breakthrough_text kept once in planning_rules.py; fixed R2-1 wording in TEAM.md; closed S00-P15; F2 split to S00-P18 (local). |
+| 🧭 Nova | Scrum master | 2026-10-15 · S06-P02: Back to IN PROGRESS for Kai with Juno's must-fix and should-fix tasks; trigger task added to S11-P03; asked the operator how a report request reaches Stock Bro (needs_reply). |
 | 📅 Atlas | Project manager | 2026-10-15 · S00-P18: Planned S00-P18 (stored routine, local) and S00-P19 (R2-2 to R2-5, R2-3 first). |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-15 · S04-P09: R1-R6 in ARCHITECTURE §3.1, §4.2, §5.1, §5.2 rule P, §5.4 (4 rows) and ADR-018 rule 4; Atlas: S13 tick exception and a Remy/Quinn practice item. Short recheck next. |
 | 🔧 Kai | Senior developer | 2026-10-15 · S00-P15: Should-fix 3 (wider guarded words, frontmatter allow-list, 195 pins), nits 6, 8, 9, 11, ROUTINE_PROMPT.md steps 3/5/6; 37 new tests. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
-| ✅ Juno | Reviewer | 2026-10-15 · S00-P15: Round 2 review: PASS WITH FIXES; 24 of 26 mutants caught; read 74 new pins; follow-ups R2-2 to R2-5. |
+| ✅ Juno | Reviewer | 2026-10-15 · S06-P02: Reviewed the file-based ResearchProvider: PASS WITH FIXES, 2 must-fix (one writer for first-seen times; fresh-report task only half built) |
 | 📋 Piper | Board keeper | 2026-10-15 · S00-P14: Recorded the operator's Breakthroughs comment verbatim; S00-P17 planned (plain meaning per breakthrough); comments_read_through moved. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |

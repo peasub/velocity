@@ -2960,8 +2960,7 @@
         {
           "id": "S06-P02",
           "title": "File-based ResearchProvider",
-          "status": "REVIEW",
-          "review_since": "2026-10-12",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Velocity reads SI2601 runs without caring where they came from.",
@@ -2979,11 +2978,19 @@
               "done": true
             },
             {
-              "t": "Request a fresh Stock Bro report when a trade decision needs one, without asking (operator Inbox, 2026-10-12: \"if you need run si2601 report for your trading decision whitout me asking\")",
+              "t": "Write a request for a fresh Stock Bro report into a request list (built). The decision-path trigger is S11-P03; how a request reaches Stock Bro waits on the operator (operator Inbox, 2026-10-12: \"if you need run si2601 report for your trading decision whitout me asking\")",
               "done": true
             },
             {
               "t": "From S04-P03 review P03-10 (routed by Atlas, S04-P08): one writer for arrivals.json",
+              "done": false
+            },
+            {
+              "t": "Juno's S06-P02 review must-fix 1 (P1): the S06-P03 mirror job is the only writer of first-seen times (arrivals.json), on the wall clock and under a lock; the provider only reads; a replay clock never writes",
+              "done": false
+            },
+            {
+              "t": "Juno's S06-P02 review should-fix items (P2: one unreadable entry must not stop the feed; warn when a newer run is rejected and an older one is served; refuse naive clocks. P3: request list hardening, rejected future-dated reports listed, price_basis reads price_timestamp_utc first, tests for the 9 surviving mutants, doc lines)",
               "done": false
             }
           ],
@@ -3009,6 +3016,20 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Added P03-10 from Juno's S04-P03 review: arrivals.json must have only one writer. Small task, done with this package's review fixes."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review: PASS WITH FIXES (docs/reviews/S06-P02_REVIEW_2026-10-15.md). In one process a report is never shown early, and reruns, duplicates and stale runs work. Must-fix: two processes reading the same folder lose and move first-seen times and can break arrivals.json; one writer (the mirror job) is needed. The fresh-report request is only half built."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": true,
+              "text": "Question: when Velocity wants a fresh SI2601 report for a stock, how should the request reach Stock Bro? For example a file in the Drive folder Stock Bro watches, or a Telegram message to you. Velocity already writes the request; nothing delivers it yet."
             }
           ]
         },
@@ -4698,6 +4719,10 @@
             },
             {
               "t": "Earnings blackout per ADR-019's VH-06 verdict (PROPOSED, Juno reviews first): EARNINGS_BLACKOUT_SESSIONS to the longest planned hold + 1 (21), with evidence, owner and rollback in the knob registry; unknown dates stay blocked; held names sell at the open before the expected release; cost stated as not settled (docs/studies/VH06_VERDICT_READING_2026-10-15.md)",
+              "done": false
+            },
+            {
+              "t": "From Juno's S06-P02 review: when a decision needs a fresher SI2601 report, the engine records a report request (ResearchProvider request list); it does nothing in DEV and BACKTEST",
               "done": false
             }
           ],
@@ -6975,6 +7000,11 @@
       "date": "2026-10-15",
       "by": "nova",
       "text": "Team-tooling cleanup S00-P15 is done and checked by Juno. One thing found for next time: if you paste a key into an Inbox card's title or text, the board report could copy it into git. Please paste keys only into the Keychain. A fix (S00-P19) is next in the queue."
+    },
+    {
+      "date": "2026-10-15",
+      "by": "nova",
+      "text": "Juno checked the SI2601 report reader (S06-P02). It works for one program, but two at once can lose the time a report first arrived, so Kai will make one job the only writer. One question for you on S06-P02: how should Velocity's request for a fresh report reach Stock Bro?"
     }
   ],
   "breakthroughs": [
@@ -9117,6 +9147,18 @@
         "by": "atlas",
         "item": "S00-P18",
         "did": "Planned S00-P18 (stored routine, local) and S00-P19 (R2-2 to R2-5, R2-3 first)."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "juno",
+        "item": "S06-P02",
+        "did": "Reviewed the file-based ResearchProvider: PASS WITH FIXES, 2 must-fix (one writer for first-seen times; fresh-report task only half built)"
+      },
+      {
+        "date": "2026-10-15",
+        "by": "nova",
+        "item": "S06-P02",
+        "did": "Back to IN PROGRESS for Kai with Juno's must-fix and should-fix tasks; trigger task added to S11-P03; asked the operator how a report request reaches Stock Bro (needs_reply)."
       }
     ],
     "last_weekly": "2026-W42"
