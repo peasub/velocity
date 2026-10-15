@@ -621,6 +621,17 @@ def test_claim_refuses_an_id_that_is_not_a_package_in_the_plan(plan: dict[str, A
     assert tq.claim_refusal(plan, "S50-P02", "sage") == ""
 
 
+def test_claim_refuses_a_package_with_no_work_left(plan: dict[str, Any]) -> None:
+    """Juno's S00-P15 review, should-fix 2: `claim` took DONE, BLOCKED and DEFERRED packages, and the stray
+    claim made `busy --by cloud` exit 0."""
+    package = next(p for s in plan["sprints"] if s["detail"] == "package" for p in s["packages"] if p["id"] == "S50-P02")
+    for status in ("DONE", "BLOCKED", "DEFERRED"):
+        package["status"] = status
+        assert tq.claim_refusal(plan, "S50-P02", "sage") == f"claim refused: S50-P02 is {status}: there is no work on it to claim"
+    package["status"] = "IN PROGRESS"
+    assert tq.claim_refusal(plan, "S50-P02", "sage") == ""
+
+
 @pytest.mark.parametrize("blank", [
     "\ufeff",  # a byte-order mark alone
     "\u00a0\n",  # a no-break space

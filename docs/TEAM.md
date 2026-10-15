@@ -132,10 +132,10 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
 
 ## What `trello_sync.py --check` checks
 
-It runs in CI and before every commit (S00-P15; Juno's S00-P14 review, item 4).
+It runs in CI (on CI's schedule) and inside every board mode (`--report`, `--verify`, `--apply`, `--dashboard`). No hook runs it before a commit: each session runs it itself before committing (S00-P15; Juno's S00-P14 review, item 4; wording fixed after Juno's S00-P15 review, must-fix 1).
 - **It checks:**
   - the plan's shape: ids unique and known, statuses, real dates, dependencies, checklists, a `blocked_reason` for BLOCKED, the operator's answer on a DONE decision;
-  - notes: signed by a team member, `needs_reply` set on any note that asks the operator something, and no note, session note or `team.log` line dated after today (UTC);
+  - notes: a `by` signature, when a note has one, names a team member (an unsigned note still passes), `needs_reply` set on any note that asks the operator something, and no note, session note or `team.log` line dated after today (UTC);
   - the team roster and `team.log`; every package owner part is a roster name, "Operator" or "AI dev", joined with " + ";
   - `review_since` on every package in REVIEW (a real date, not in the future), and on no other package;
   - breakthroughs: every field, a known label and member, a short finding, a date not in the future, and a source file git tracks, whose cited lines exist and whose anchor is one of the file's `#` headings (underlined headings and HTML anchors are not read: cite their lines);
