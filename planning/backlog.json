@@ -3220,8 +3220,7 @@
         {
           "id": "S06-P07",
           "title": "Research contract follow-ups from Juno's S06-P01 review",
-          "status": "REVIEW",
-          "review_since": "2026-10-12",
+          "status": "IN PROGRESS",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "Close findings 5 and 7-11 of docs/reviews/S06-P01_REVIEW_2026-10-12.md before research levels feed the Orchestrator (S11-P03).",
@@ -3245,6 +3244,14 @@
             {
               "t": "F11 rest: UTF-8 BOM, duplicate JSON keys, a TIE warning, active_runs leaves its input unchanged, ISIN country code; RUN_ID_CONFLICT files show in the provider's rejected list",
               "done": true
+            },
+            {
+              "t": "Juno's S06-P07 review must-fix 1 (P2, regression): ISIN-less reruns that spell the company name differently no longer count as another company: honour supersedes_run_id on the same ticker and framework (with a warning); decide the unlinked case in ADR-010 (Juno recommends AMBIGUOUS, fail closed); tests; rename the 'spelled differently' test",
+              "done": false
+            },
+            {
+              "t": "Juno's S06-P07 review should-fix and nits (2-7): mirror_botdata.py --report applies the arrival check and gets tests; refused files do not silence the archive's stale-feed alarm; a non-text entry or stop warns; tests for mutants M09, M30, M43, M46, M48, M53; DATA_CONTRACTS.md lines 61-62 and 79 and the 5-minute slack wording; small input warnings",
+              "done": false
             }
           ],
           "acceptance": [
@@ -3264,6 +3271,20 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Closed Juno's findings 5 and 7-11 on the research reports: a report's file name and id are checked against what it says inside; a report dated after Velocity received it is refused; two companies sharing a ticker (Telix and Talanx) no longer replace each other; scores must be real numbers; zero or negative prices are dropped with a warning; the blank template's id is refused. 54 new tests. All 16 real reports still pass (11 in use). Juno checks next."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review: PASS WITH FIXES (docs/reviews/S06-P07_REVIEW_2026-10-15.md). Findings 5 and 8-11 are closed, and no report shows early. Must-fix: the fix for two companies on one ticker made a rerun with a differently written company name look like a new company, so an old BUY run can be served as fresh."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Back to IN PROGRESS for Rowan (must-fix 1, small). Nothing trades on research yet: S11-P03 has not started."
             }
           ]
         },
@@ -7080,6 +7101,11 @@
       "date": "2026-10-15",
       "by": "nova",
       "text": "Juno checked the history of past SI2601 runs (S06-P04). The dates are right, but one study bought a few hours before 4 of the reports existed, and reports are matched by file name only. Kai fixes both; rebuilding past runs from your archive is a new local package, S06-P09."
+    },
+    {
+      "date": "2026-10-15",
+      "by": "nova",
+      "text": "Juno also checked Rowan's research-report checks (S06-P07). Most problems are fixed, but one fix lets an old buy signal look fresh when a later report spells the company name differently. Rowan fixes it before trading rules use research."
     }
   ],
   "breakthroughs": [
@@ -9252,6 +9278,18 @@
         "by": "nova",
         "item": "S06-P04",
         "did": "Back to IN PROGRESS for Kai with Juno's must-fix and should-fix tasks; correction note on the replay claim; review claim released"
+      },
+      {
+        "date": "2026-10-15",
+        "by": "juno",
+        "item": "S06-P07",
+        "did": "Reviewed the research contract follow-ups: PASS WITH FIXES, 1 must-fix (ISIN-less rerun with a different company name served as another company), 4 should-fix; flaky resources test test_process_supervisor.py:327 noted (O4)"
+      },
+      {
+        "date": "2026-10-15",
+        "by": "nova",
+        "item": "S06-P07",
+        "did": "Back to IN PROGRESS for Rowan with Juno's must-fix and should-fix tasks; review claim released"
       }
     ],
     "last_weekly": "2026-W42"
