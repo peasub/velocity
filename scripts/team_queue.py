@@ -5,10 +5,12 @@ Every work cycle (the hourly cloud routine, or a local session) uses it so two
 cycles never build the same package:
 
     python scripts/team_queue.py status                     queue, claims and the daily loop
-    python scripts/team_queue.py next --where cloud         the next package to take (exit 1: none ready)
+    python scripts/team_queue.py next --where cloud         the next package to take (exit 1: none ready); reviews
+                                                            first, the oldest first (S00-P15)
     python scripts/team_queue.py claim S06-P01 --by cloud --agent kai --push
-                                                            (a REVIEW package is claimed by --agent juno; claim
-                                                            refuses its builder: S00-P13)
+                                                            (--agent is required; a REVIEW package is claimed by
+                                                            --agent juno, never by its builder, and an id that is
+                                                            not a package in the plan is refused: S00-P13, S00-P15)
     python scripts/team_queue.py release S06-P01            remove the claim (commit it with the work)
     python scripts/team_queue.py busy --by cloud            exit 0 when a fresh cloud claim exists
     python scripts/team_queue.py daily                      exit 0 when today's daily loop is due
@@ -27,6 +29,8 @@ clean tree, so a cycle that loses the race finds out before it starts work.
 Ready means: in a sprint planned at package level; NOT STARTED or IN PROGRESS
 (or REVIEW with no question waiting on the operator: a reviewer's job); every
 ``depends`` entry DONE; no question waiting on the operator; not claimed.
+Reviews come first, the oldest first (by ``review_since``), then builds in plan
+order: finishing work comes before starting more.
 Packages with ``"where": "local"`` need the operator's machines (IBKR paper,
 the iMac) and are only offered to local sessions.
 """
@@ -38,6 +42,7 @@ import datetime as dt
 import json
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -52,6 +57,7 @@ IDLE_DAYS = 2  # idle: no fresh claim and no team.log line today or on this many
 #               "idle_days" sets its own window (Orion's rhythm is weekly: 7). S00-P12 review, should fix 1
 BOARD_REPORT_PATH = ts.ROOT / "planning" / "BOARD_REPORT.md"
 REVIEWER = "juno"  # REVIEW packages are offered to Juno only, never to their builder (S00-P12 review, must fix 1)
+REVIEW_QUEUE_LIMIT = 3  # more packages waiting on review than this is a blocker (S00-P15; Juno's S00-P13 review, F3)
 MINUTES_DIR = ts.ROOT / "docs" / "team"  # Iris's weekly minutes, WEEKLY_<YYYY-Www>.md (S00-P12 review, should fix 5)
 DIFFER_HEADING = "## Cards where the board and the backlog differ"
 
@@ -109,7 +115,9 @@ def statuses(backlog: dict[str, Any]) -> dict[str, str]:
 
 def ready(backlog: dict[str, Any], claims: list[dict[str, Any]], where: str,
           at: dt.datetime | None = None) -> list[dict[str, Any]]:
-    """Packages a cycle in ``where`` ("cloud" or "local") may take, best first.
+    """Packages a cycle in ``where`` ("cloud" or "local") may take, best first: reviews Juno can take, the oldest
+    first; then builds in plan order; then reviews of packages Juno built, which need another reviewer, so they never
+    hold the head of the queue (S00-P15; Juno's S00-P13 review, F3).
 
     Cloud gets packages not marked local; local gets only packages marked local (the usage budget is shared)."""
     at = at or now()
@@ -128,7 +136,10 @@ def ready(backlog: dict[str, Any], claims: list[dict[str, Any]], where: str,
             if place != where:  # usage is shared: local cycles take local work only, the cloud does the rest
                 continue
             found.append(p)
-    return found
+    members = backlog.get("team", {}).get("members", [])
+    reviews = sorted((p for p in found if p["status"] == "REVIEW"), key=review_since)  # stable: plan order on ties
+    juno_built = [p for p in reviews if REVIEWER in ts.member_ids(p.get("owner", ""), members)]
+    return [p for p in reviews if p not in juno_built] + [p for p in found if p["status"] != "REVIEW"] + juno_built
 
 
 def next_epic(backlog: dict[str, Any]) -> dict[str, Any] | None:
@@ -143,6 +154,15 @@ def next_epic(backlog: dict[str, Any]) -> dict[str, Any] | None:
 
 def job(p: dict[str, Any]) -> str:
     return "review" if p["status"] == "REVIEW" else "build"
+
+
+def next_line(backlog: dict[str, Any], p: dict[str, Any]) -> str:
+    """What ``next`` prints: the id and the job, and for a package Juno built, who claims its review."""
+    line = f"{p['id']} {job(p)}"
+    members = backlog.get("team", {}).get("members", [])
+    if p["status"] == "REVIEW" and REVIEWER in ts.member_ids(p.get("owner", ""), members):
+        line += " (Juno built it: claim it with --agent <a member who did not build it>)"
+    return line
 
 
 def daily_due(backlog: dict[str, Any], at: dt.datetime | None = None) -> bool:
@@ -165,9 +185,15 @@ def weekly_minutes(week: str, folder: Path = MINUTES_DIR) -> Path:
 
 
 def has_minutes(path: Path) -> bool:
-    """The minutes file exists and is not empty or whitespace only (S00-P13, Juno's S00-P12 round 2, N4: an empty
-    file from ``touch`` was enough). Bytes, so a file in another encoding is refused or accepted, never a crash."""
-    return path.is_file() and bool(path.read_bytes().strip())
+    """The minutes file exists and holds more than whitespace (S00-P13, Juno's S00-P12 round 2, N4: an empty file from
+    ``touch`` was enough). Characters that only look blank do not count either: a byte-order mark, a no-break or
+    ideographic space, NUL bytes and other control or format characters (S00-P15; Juno's S00-P13 review, F7). Read
+    as UTF-16 after a UTF-16 byte-order mark, else as UTF-8, with bad bytes replaced: never a crash."""
+    if not path.is_file():
+        return False
+    data = path.read_bytes()
+    text = data.decode("utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8", errors="replace")
+    return any(not (ch.isspace() or unicodedata.category(ch) in ("Cc", "Cf")) for ch in text)
 
 
 def last_active(backlog: dict[str, Any]) -> dict[str, str]:
@@ -198,27 +224,19 @@ def idle_members(backlog: dict[str, Any], claims: list[dict[str, Any]], at: dt.d
             and last.get(m["id"], "") < (at.date() - dt.timedelta(days=idle_window(m, days))).isoformat()]
 
 
-def review_since(backlog: dict[str, Any], p: dict[str, Any]) -> str:
-    """A hint at the date a REVIEW package has waited since (not exact; see the comment below): the latest signed
-    note on it, or ``team.log`` line for it, by one of its builders; "" when there is none (S00-P13, Juno's S00-P12
-    round 2, N5)."""
-    # Why this date: the plan keeps no time for a status change, and cloud clones are shallow, so git history cannot
-    # date the move to REVIEW either. A builder hands a package to review with a signed note and a team.log line
-    # (docs/TEAM.md, Definition of Done 4), so the latest entry by its builders (the members its owner string names)
-    # stands in for the handover. It is a hint, and the wait shown can be off either way (Juno's S00-P13 review, F1):
-    # - too short when a builder writes about the package after the handover;
-    # - too long when members outside the owner string make the handover: when S11-P05 went back to REVIEW at
-    #   ecd37bb (2026-10-14) through Ellis's and Quinn's work, its owner, Sage, had last signed on 2026-10-13, so its
-    #   wait ran one day too long.
-    # A handover signed on a branch counts from the day it was signed there, which can be before main shows the
-    # package in REVIEW (S04-P06: 2026-10-12 on its branch, 2026-10-13 on main). An exact wait needs the plan to
-    # record the date of each move to REVIEW.
-    team = backlog.get("team", {})
-    builders = ts.member_ids(p.get("owner", ""), team.get("members", []))
-    dates = [str(n.get("date", "")) for n in p.get("notes", []) if n.get("by") in builders]
-    dates += [str(e.get("date", "")) for e in team.get("log", [])
-              if e.get("item") == p["id"] and e.get("by") in builders]
-    return max(dates, default="")
+def review_since(p: dict[str, Any]) -> str:
+    """The UTC date a REVIEW package moved to REVIEW, as the plan records it (``review_since``; ``--check`` requires it
+    while the package is in REVIEW); "" when it is missing (S00-P15; Juno's S00-P13 review, F1). It replaces the
+    S00-P13 hint, the builders' latest signed note or ``team.log`` line, which ran short when a builder wrote after
+    the handover and long when someone else made it."""
+    return str(p.get("review_since", ""))
+
+
+def review_queue(backlog: dict[str, Any], at: dt.datetime | None = None) -> list[dict[str, Any]]:
+    """Packages waiting on review, cloud and local, the oldest first. Claims are left out, so a review under way still
+    waits; a REVIEW package with a question waiting on the operator, or with unfinished dependencies, does not."""
+    found = [p for where in ("cloud", "local") for p in ready(backlog, [], where, at) if p["status"] == "REVIEW"]
+    return sorted(found, key=review_since)
 
 
 def waited(since: str, at: dt.datetime) -> str:
@@ -239,7 +257,8 @@ def idle_text(backlog: dict[str, Any], claims: list[dict[str, Any]], at: dt.date
     builder, Juno included (S00-P12 review, must fix 1). An idle member with nothing offered whose own package is
     ready for review (or under review now) is listed as waiting on review, not idle; a REVIEW package that waits on
     the operator or on unfinished dependencies does not count. Each review, offered or waited on, shows how many days
-    it has waited (``review_since``), so a long review queue shows in the daily loop (S00-P13, N5)."""
+    it has waited since its recorded move to REVIEW (``review_since``), so a long review queue shows in the daily loop
+    (S00-P13, N5; S00-P15, F1)."""
     at = at or now()
     members = backlog.get("team", {}).get("members", [])
     team = ts.team_members(backlog)
@@ -250,7 +269,7 @@ def idle_text(backlog: dict[str, Any], claims: list[dict[str, Any]], at: dt.date
     for where in ("cloud", "local"):
         for p in ready(backlog, [], where, at):  # claims left out, so a review under way still counts as waiting
             owners = ts.member_ids(p.get("owner", ""), members)
-            days = waited(review_since(backlog, p), at) if p["status"] == "REVIEW" else ""
+            days = waited(review_since(p), at) if p["status"] == "REVIEW" else ""
             if p["status"] != "REVIEW":
                 takers = owners
             else:
@@ -285,17 +304,30 @@ def idle_text(backlog: dict[str, Any], claims: list[dict[str, Any]], at: dt.date
     return "\n".join(lines) + "\n"
 
 
-def own_review_refusal(backlog: dict[str, Any], package: str, agent: str) -> str:
-    """Why ``claim`` refuses: ``package`` is in REVIEW and ``agent`` is one of its builders; "" otherwise. Such a
-    claim would show the builder busy and Juno idle, and the idle check reads claims (S00-P13, Juno's S00-P12
-    round 2, N1)."""
-    members = backlog.get("team", {}).get("members", [])
-    if not any(p["id"] == package and p["status"] == "REVIEW" and agent in ts.member_ids(p.get("owner", ""), members)
-               for sprint in backlog["sprints"] if sprint["detail"] == "package" for p in sprint["packages"]):
+def claim_refusal(backlog: dict[str, Any], package: str, agent: str) -> str:
+    """Why ``claim`` refuses ``agent`` on ``package``; "" when it may claim it.
+
+    - The id is not a package in the plan, letter case included (S00-P15; Juno's S00-P13 review, O1: a stray claim
+      on "S99-P99" made ``busy --by cloud`` stop other cloud cycles).
+    - The package is in REVIEW and ``agent`` built it: its owner string names them (S00-P13, N1).
+    - The package is in REVIEW and ``agent`` is not Juno: a review is Juno's job. Only a package Juno built is
+      reviewed by another member, one who did not build it (S00-P15, F4: a claim signed ``nova``, the old default,
+      showed Nova busy and took the review off Juno's list)."""
+    found = [p for sprint in backlog["sprints"] if sprint["detail"] == "package"
+             for p in sprint["packages"] if p["id"] == package]
+    if not found:
+        return f"claim refused: {package} is not a package in the plan (check the id and its letter case)"
+    if found[0]["status"] != "REVIEW":
         return ""
-    fix = "it needs another reviewer" if agent == REVIEWER else f"claim it with --agent {REVIEWER}"
-    return (f"claim refused: {package} is in REVIEW and {agent} built it; nobody claims the review of their own work: "
-            f"{fix}")
+    builders = ts.member_ids(found[0].get("owner", ""), backlog.get("team", {}).get("members", []))
+    if agent in builders:
+        fix = ("it needs another reviewer, a member who did not build it" if agent == REVIEWER
+               else f"claim it with --agent {REVIEWER}")
+        return (f"claim refused: {package} is in REVIEW and {agent} built it; nobody claims the review of their own "
+                f"work: {fix}")
+    if agent != REVIEWER and REVIEWER not in builders:
+        return f"claim refused: {package} is in REVIEW and its review is {REVIEWER}'s job: claim it with --agent {REVIEWER}"
+    return ""
 
 
 def save_backlog(backlog: dict[str, Any], path: Path = ts.BACKLOG_PATH) -> None:
@@ -322,7 +354,7 @@ def write_claim(package: str, by: str, agent: str, folder: Path, at: dt.datetime
 def push_claim(package: str, by: str, agent: str, folder: Path, attempts: int = 3,
                backlog_path: Path = ts.BACKLOG_PATH) -> int:
     """Commit and push one claim from a clean, up-to-date tree. 0 claimed, 3 someone else has it, 1 error or refused
-    (the pull may have moved the package to REVIEW: the builder's own review is checked again after it)."""
+    (the pull may have moved the package to REVIEW or out of the plan: ``claim_refusal`` is checked again after it)."""
     if git("status", "--porcelain", "--untracked-files=no").stdout.strip():
         print("claim --push needs a clean tree: commit or stash first", file=sys.stderr)
         return 1
@@ -334,7 +366,7 @@ def push_claim(package: str, by: str, agent: str, folder: Path, attempts: int = 
         if git("rev-list", "@{u}..HEAD").stdout.strip():
             print("claim --push needs every commit pushed first", file=sys.stderr)
             return 1
-        refusal = own_review_refusal(ts.load_backlog(backlog_path), package, agent)
+        refusal = claim_refusal(ts.load_backlog(backlog_path), package, agent)
         if refusal:
             print(refusal, file=sys.stderr)
             return 1
@@ -415,7 +447,8 @@ def work_in_progress(backlog: dict[str, Any], live_claims: list[dict[str, Any]])
 
 def blockers_text(backlog: dict[str, Any], claims: list[dict[str, Any]], board_report: str = "",
                   at: dt.datetime | None = None) -> str:
-    """The daily blocker meeting's agenda (S00-P11): every stuck item with its owner, for Nova to run."""
+    """The daily blocker meeting's agenda (S00-P11): every stuck item with its owner, for Nova to run. A review queue
+    longer than ``REVIEW_QUEUE_LIMIT`` is one of them, listed the oldest first (S00-P15)."""
     at = at or now()
     team = ts.team_members(backlog)
     report = ts.pm_report(backlog)
@@ -439,6 +472,14 @@ def blockers_text(backlog: dict[str, Any], claims: list[dict[str, Any]], board_r
     over = {member: pkgs for member, pkgs in wip.items() if len(pkgs) > 1}
     lines += ["", f"## Over the WIP limit ({len(over)}; started, unfinished or claimed packages per member)"]
     lines += [f"- {who(member)} ({len(pkgs)}): {', '.join(pkgs)}" for member, pkgs in over.items()] or ["- none"]
+    queue = review_queue(backlog, at)  # S00-P15; Juno's S00-P13 review, F3 (N5's second half)
+    if len(queue) > REVIEW_QUEUE_LIMIT:
+        lines += ["", f"## Review queue ({len(queue)}; over the limit of {REVIEW_QUEUE_LIMIT}, so a blocker: Juno "
+                      "reviews the oldest first, and Ari gives each waiting builder other work)"]
+        lines += [f"- {p['id']} {p['title']} [owner {p['owner']}; {p.get('where', 'cloud')}]: "
+                  + (waited(review_since(p), at) or "no review_since recorded") for p in queue]
+    else:
+        lines += ["", f"## Review queue ({len(queue)}; within the limit of {REVIEW_QUEUE_LIMIT})", "- not a blocker"]
     moved = board_differences(board_report)
     lines += ["", f"## Board and backlog differ ({len(moved)}; Atlas's board check)"]
     lines += [f"- {m}" for m in moved] or ["- none"]
@@ -454,7 +495,7 @@ def main(argv: list[str] | None = None) -> int:
     claim = sub.add_parser("claim")
     claim.add_argument("package")
     claim.add_argument("--by", choices=("cloud", "local"), required=True)
-    claim.add_argument("--agent", default="nova", help="the team member doing it (team roster id)")
+    claim.add_argument("--agent", required=True, help="the team member doing it (team roster id); a review: juno")
     claim.add_argument("--push", action="store_true", help="commit and push the claim on its own")
     release = sub.add_parser("release")
     release.add_argument("package")
@@ -506,13 +547,13 @@ def main(argv: list[str] | None = None) -> int:
         if not queue:
             print("nothing ready")
             return 1
-        print(f"{queue[0]['id']} {job(queue[0])}")
+        print(next_line(backlog, queue[0]))
         return 0
     if args.command == "claim":
         if args.agent not in ts.team_members(backlog):
             print(f"unknown team member {args.agent!r}", file=sys.stderr)
             return 1
-        refusal = own_review_refusal(backlog, args.package, args.agent)
+        refusal = claim_refusal(backlog, args.package, args.agent)
         if refusal:
             print(refusal, file=sys.stderr)
             return 1

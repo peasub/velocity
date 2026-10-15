@@ -467,24 +467,180 @@ def test_weekly_done_refuses_an_empty_minutes_file(plan: dict[str, Any], tmp_pat
 
 
 def test_waiting_on_review_shows_how_many_days_each_package_has_waited(plan: dict[str, Any]) -> None:
-    """N5: a long review queue shows in the daily loop. The wait runs from the builders' latest note on the package
-    or team.log line for it (the plan keeps no time for a status change); other members' entries do not count."""
+    """N5, made exact in S00-P15 (Juno's S00-P13 review, F1): the wait runs from the recorded move to REVIEW
+    (``review_since``), not from the builders' latest note or team.log line, which ran short or long."""
     review = plan["sprints"][0]["packages"][2]  # S50-P03, in REVIEW
     review["owner"] = "Ellis (financial analyst)"
+    review["review_since"] = "2026-10-09"
     review["notes"] = [{"date": "2026-10-08", "from": "Claude", "by": "ellis", "needs_reply": False, "text": "Built."},
-                       {"date": "2026-10-11", "from": "Claude", "by": "atlas", "needs_reply": False, "text": "Queued."}]
-    plan["team"]["log"] = [{"date": "2026-10-09", "by": "ellis", "item": "S50-P03", "did": "handed over"},
-                           {"date": "2026-10-12", "by": "kai", "item": "S50-P03", "did": "read it"}]
+                       {"date": "2026-10-11", "from": "Claude", "by": "ellis", "needs_reply": False, "text": "Note."}]
+    plan["team"]["log"] = [{"date": "2026-10-09", "by": "ellis", "item": "S50-P03", "did": "handed over"}]
     text = tq.idle_text(plan, [], AT)
     assert section(text, "Waiting on review") == \
         [f"{label(plan, 'ellis')} (last active 2026-10-09); waiting on review of S50-P03 (3 days, since 2026-10-09)"]
     assert f"{label(plan, 'juno')} (never active); ready work for them: S50-P03 (review, cloud; 3 days, since " \
            "2026-10-09)" in section(text, "Idle")  # the reviewer sees the same wait
-    assert tq.review_since(plan, review) == "2026-10-09"
+    assert tq.review_since(review) == "2026-10-09"  # the old hint gave 2026-10-11, Ellis's later note
     assert tq.waited("2026-10-11", AT) == "1 day, since 2026-10-11" and tq.waited("", AT) == ""
     assert tq.waited("2026-10-13", AT) == "0 days, since 2026-10-13"  # a date after the clock is never negative
 
     review["owner"] = "Juno"  # Juno's own build waits for another reviewer, and the days still show
-    review["notes"].append({"date": "2026-10-10", "from": "Claude", "by": "juno", "needs_reply": False, "text": "x"})
+    review["review_since"] = "2026-10-10"
     assert f"{label(plan, 'juno')} (never active); waiting on review of S50-P03 (Juno built it: needs another " \
            "reviewer; 2 days, since 2026-10-10)" in section(tq.idle_text(plan, [], AT), "Waiting on review")
+    del review["review_since"]  # an invalid plan (--check refuses it): no days are made up
+    assert tq.review_since(review) == "" and "since" not in tq.idle_text(plan, [], AT)
+
+
+# ---------------------------------------------------------------- S00-P15: Juno's S00-P13 review follow-ups
+
+
+def reviews(plan: dict[str, Any], *dates: str) -> list[dict[str, Any]]:
+    """Date the fixture's S50-P03 review 2026-10-11, and add one REVIEW package per date, in that plan order."""
+    next(p for p in plan["sprints"][0]["packages"] if p["id"] == "S50-P03")["review_since"] = "2026-10-11"
+    first = sum(p["id"] >= "S50-P10" for p in plan["sprints"][0]["packages"])  # S50-P10, S50-P11 … on each call
+    added = [{"id": f"S50-P{10 + i}", "title": f"Review {i}", "status": "REVIEW", "review_since": day,
+              "owner": "Kai (senior developer)", "estimate": "1", "goal": "g", "tasks": ["t"], "acceptance": ["a"]}
+             for i, day in enumerate(dates, first)]
+    plan["sprints"][0]["packages"] += added
+    return added
+
+
+def test_next_serves_the_oldest_review_first(plan: dict[str, Any], tmp_path: Path,
+                                             capsys: pytest.CaptureFixture[str],
+                                             monkeypatch: pytest.MonkeyPatch) -> None:
+    """F3: `next` served packages in plan order, so S00-P13 (in REVIEW since 10-14) came before 9 reviews waiting
+    since 10-12. Reviews now come first, the oldest first (plan order on the same day), then builds. A review of a
+    package Juno built comes last: `claim --agent juno` refuses it, so at the head it would stop every cycle."""
+    monkeypatch.setattr(tq, "load_wip_times", lambda: None)
+    plan["sprints"][0]["packages"][3]["notes"] = []  # S50-P04, a build, is ready too and comes first in the plan
+    plan["sprints"][0]["packages"].insert(0, plan["sprints"][0]["packages"].pop(3))
+    reviews(plan, "2026-10-12", "2026-10-09", "2026-10-12")  # S50-P10, S50-P11, S50-P12
+    plan["sprints"][0]["packages"][3]["owner"] = "Kai (senior developer)"  # S50-P03 (the fixture's is Juno's)
+    reviews(plan, "2026-10-01")[0]["owner"] = "Juno (reviewer) + Kai (senior developer)"  # S50-P13, the oldest
+    assert ids(tq.ready(plan, [], "cloud", AT)) == ["S50-P11", "S50-P03", "S50-P10", "S50-P12", "S50-P04", "S50-P13"]
+    backlog = tmp_path / "backlog.json"
+    common = ["--backlog", str(backlog), "--claims", str(tmp_path / "claims")]
+    backlog.write_text(json.dumps(plan), encoding="utf-8")
+    assert tq.main([*common, "next", "--where", "cloud"]) == 0
+    assert capsys.readouterr().out == "S50-P11 review\n"
+    plan["sprints"][0]["packages"] = [p for p in plan["sprints"][0]["packages"] if p["id"] in ("S50-P01", "S50-P13")]
+    backlog.write_text(json.dumps(plan), encoding="utf-8")
+    assert tq.main([*common, "next", "--where", "cloud"]) == 0
+    assert capsys.readouterr().out == \
+        "S50-P13 review (Juno built it: claim it with --agent <a member who did not build it>)\n"
+
+
+def test_a_review_queue_over_3_is_a_blocker_listed_oldest_first(plan: dict[str, Any]) -> None:
+    """F3 (N5's second half): more than 3 packages waiting on review is a blocker in the daily meeting, so Ari can give
+    the waiting builders other work. A review under way still waits; one waiting on the operator does not count."""
+    reviews(plan, "2026-10-10", "2026-10-09")  # with S50-P03 (2026-10-11): 3 waiting, within the limit
+    text = tq.blockers_text(plan, [], "", AT)
+    assert "## Review queue (3; within the limit of 3)\n- not a blocker\n" in text
+    added = reviews(plan, "2026-10-12")
+    claims = [{"package": "S50-P03", "by": "cloud", "agent": "juno", "at": "2026-10-12T05:50:00Z"}]  # under way
+    text = tq.blockers_text(plan, claims, "", AT)
+    assert "## Review queue (4; over the limit of 3, so a blocker: Juno reviews the oldest first, and Ari gives " \
+           "each waiting builder other work)\n" \
+           "- S50-P11 Review 1 [owner Kai (senior developer); cloud]: 3 days, since 2026-10-09\n" \
+           "- S50-P10 Review 0 [owner Kai (senior developer); cloud]: 2 days, since 2026-10-10\n" \
+           "- S50-P03 Review one [owner Juno; cloud]: 1 day, since 2026-10-11\n" \
+           "- S50-P12 Review 2 [owner Kai (senior developer); cloud]: 0 days, since 2026-10-12\n" in text
+    added[0]["notes"] = [{"date": "2026-10-12", "from": "Claude", "needs_reply": True, "text": "OK to close?"}]
+    assert "## Review queue (3; within the limit of 3)" in tq.blockers_text(plan, [], "", AT)
+
+
+def test_a_review_is_claimed_by_juno_only_and_agent_is_required(plan: dict[str, Any], tmp_path: Path,
+                                                                capsys: pytest.CaptureFixture[str],
+                                                                monkeypatch: pytest.MonkeyPatch) -> None:
+    """F4: `claim S11-P08 --by cloud` signed the review `nova` (the --agent default) and exited 0, and so did any
+    member outside the owner string. Now --agent is required, and a REVIEW package is claimed by Juno only; a package
+    Juno built is reviewed by another member who did not build it."""
+    monkeypatch.setattr(tq, "load_wip_times", lambda: None)
+    review = plan["sprints"][0]["packages"][2]  # S50-P03, in REVIEW
+    review["owner"] = "Remy (senior trader)"
+    backlog = tmp_path / "backlog.json"
+    claims = tmp_path / "claims"
+    common = ["--backlog", str(backlog), "--claims", str(claims)]
+    backlog.write_text(json.dumps(plan), encoding="utf-8")
+    with pytest.raises(SystemExit) as exit_info:
+        tq.main([*common, "claim", "S50-P03", "--by", "cloud"])
+    assert exit_info.value.code == 2 and "--agent" in capsys.readouterr().err
+    for agent in ("nova", "kai", "quinn"):  # the old default, and members outside the owner string
+        assert tq.main([*common, "claim", "S50-P03", "--by", "cloud", "--agent", agent]) == 1
+        assert f"S50-P03 is in REVIEW and its review is juno's job: claim it with --agent juno" in \
+            capsys.readouterr().err
+    assert ts.load_claims(claims) == []
+    review["owner"] = "Juno (reviewer) + Kai (senior developer)"  # Juno built it: another non-builder reviews it
+    backlog.write_text(json.dumps(plan), encoding="utf-8")
+    for agent in ("juno", "kai"):
+        assert tq.main([*common, "claim", "S50-P03", "--by", "cloud", "--agent", agent]) == 1
+        assert "built it; nobody claims the review of their own work" in capsys.readouterr().err
+    assert tq.main([*common, "claim", "S50-P03", "--by", "cloud", "--agent", "vera"]) == 0
+    assert [(c["package"], c["agent"]) for c in ts.load_claims(claims)] == [("S50-P03", "vera")]
+
+
+def test_claim_push_refuses_a_non_reviewer_after_the_pull_moves_the_package_to_review(
+        plan: dict[str, Any], tmp_path: Path, capsys: pytest.CaptureFixture[str],
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """F4 through `claim --push`: the check after the pull covers every member, not only the builders."""
+    monkeypatch.setattr(tq, "load_wip_times", lambda: None)
+    backlog = tmp_path / "backlog.json"
+    backlog.write_text(json.dumps(plan), encoding="utf-8")  # S50-P04, Kai's, is IN PROGRESS here
+    pulled = copy.deepcopy(plan)
+    pulled["sprints"][0]["packages"][3].update(status="REVIEW", review_since="2026-10-12")
+    calls: list[tuple[str, ...]] = []
+
+    def fake_git(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+        calls.append(args)
+        if args[0] == "pull":
+            backlog.write_text(json.dumps(pulled), encoding="utf-8")
+        return subprocess.CompletedProcess(["git", *args], 0, stdout="", stderr="")
+
+    monkeypatch.setattr(tq, "git", fake_git)
+    claims = tmp_path / "claims"
+    assert tq.main(["--backlog", str(backlog), "--claims", str(claims),
+                    "claim", "S50-P04", "--by", "cloud", "--agent", "vera", "--push"]) == 1
+    assert "S50-P04 is in REVIEW and its review is juno's job" in capsys.readouterr().err
+    assert [args for args in calls if "commit" in args or "push" in args] == [] and ts.load_claims(claims) == []
+
+
+def test_claim_refuses_an_id_that_is_not_a_package_in_the_plan(plan: dict[str, Any], tmp_path: Path,
+                                                               capsys: pytest.CaptureFixture[str],
+                                                               monkeypatch: pytest.MonkeyPatch) -> None:
+    """O1: `claim S99-P99` and `claim s11-p08` wrote claim files and exited 0; a fresh stray cloud claim made
+    `busy --by cloud` exit 0, so other cloud cycles stopped for up to 50 minutes."""
+    monkeypatch.setattr(tq, "load_wip_times", lambda: None)
+    monkeypatch.setattr(tq, "push_claim", lambda *a, **k: pytest.fail("a refused claim must not be pushed"))
+    backlog = tmp_path / "backlog.json"
+    claims = tmp_path / "claims"
+    common = ["--backlog", str(backlog), "--claims", str(claims)]
+    backlog.write_text(json.dumps(plan), encoding="utf-8")
+    for package in ("S99-P99", "s50-p02", "S51", "one"):  # unknown, wrong case, an epic sprint, an epic's line
+        for push in ([], ["--push"]):
+            assert tq.main([*common, "claim", package, "--by", "cloud", "--agent", "kai", *push]) == 1
+            assert f"claim refused: {package} is not a package in the plan" in capsys.readouterr().err
+    assert ts.load_claims(claims) == [] and tq.main([*common, "busy", "--by", "cloud"]) == 1
+    assert tq.claim_refusal(plan, "S50-P02", "sage") == ""
+
+
+@pytest.mark.parametrize("blank", [
+    "\ufeff",  # a byte-order mark alone
+    "\u00a0\n",  # a no-break space
+    "\u3000",  # an ideographic space
+    "\x00\x00\x00",  # NUL bytes
+    "\ufeff \u200b\t\x00\r\n",  # all of them, with a zero-width space
+])
+def test_minutes_that_only_look_blank_are_refused(tmp_path: Path, blank: str) -> None:
+    """F7: each of these passed `has_minutes` on its own."""
+    minutes = tmp_path / "WEEKLY_2026-W42.md"
+    minutes.write_bytes(blank.encode("utf-8"))
+    assert not tq.has_minutes(minutes)
+    minutes.write_bytes((blank + "# Weekly review").encode("utf-8"))
+    assert tq.has_minutes(minutes)
+    minutes.write_bytes(blank.encode("utf-16"))  # UTF-16, with its byte-order mark
+    assert not tq.has_minutes(minutes)
+    minutes.write_bytes((blank + "# Weekly review").encode("utf-16"))
+    assert tq.has_minutes(minutes)
+    minutes.write_bytes(b"\x93# Weekly review\x94")  # cp1252, not UTF-8: read, never a crash
+    assert tq.has_minutes(minutes)
