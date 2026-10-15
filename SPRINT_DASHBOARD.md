@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-15:** Juno checked Remy's trading-desk review (S11-P08). The cost numbers are right, but the draft playbook could buy at the open with no price limit, so a jump at the open could break the $150 and $5 test limits. Remy revises it; nothing trades yet.
 - **2026-10-15:** Juno checked Kai's fixes to the decision record (S11-P07). A cut-off or emptied record now refuses to open, but a few checks are weaker than claimed, and each order must be tied to its exact risk approval before paper orders start. Kai fixes these; nothing trades yet.
 - **2026-10-15:** Juno checked Ellis's comparison of the research reports with SEC filings (S06-P08). The code is sound, but the summary overstated how much was compared, and some dilution risks (convertibles, warrants, going concern) were not checked yet. Ellis corrects both.
-- **2026-10-15:** Juno also checked Rowan's research-report checks (S06-P07). Most problems are fixed, but one fix lets an old buy signal look fresh when a later report spells the company name differently. Rowan fixes it before trading rules use research.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 75 of 104 planned packages
-- **Activity** (finished steps in team.log): Nova 58 · Atlas 31 · Sage 9 · Quinn 27 · Rowan 24 · Kai 63 · Vera 23 · Juno 65 · Piper 8 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 59 · Atlas 31 · Sage 9 · Quinn 27 · Rowan 24 · Kai 63 · Vera 23 · Juno 66 · Piper 8 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (1):** S06-P02 (asked 2026-10-15)
 
@@ -36,14 +36,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-15 · S11-P07: Back to IN PROGRESS for Kai with Juno's must-fix and should-fix tasks; F8 unticked; outcome records (task 5) flagged to Atlas; review claim released |
+| 🧭 Nova | Scrum master | 2026-10-15 · S11-P08: Took over the stale review claim; back to IN PROGRESS for Remy with M1-M3 and S1-S8 as tasks; task 2 unticked; review claim released. Dashboard test failed once then passed (possible flake, for Vera) |
 | 📅 Atlas | Project manager | 2026-10-15 · S06-P09: Planned S06-P09 (local, Kai): rebuild past runs from archived files, SHA-256 matched; O1 re-run of S08-P01 section 4; replay guard task on S11-P03 |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-15 · S04-P09: R1-R6 in ARCHITECTURE §3.1, §4.2, §5.1, §5.2 rule P, §5.4 (4 rows) and ADR-018 rule 4; Atlas: S13 tick exception and a Remy/Quinn practice item. Short recheck next. |
 | 🔧 Kai | Senior developer | 2026-10-15 · S00-P15: Should-fix 3 (wider guarded words, frontmatter allow-list, 195 pins), nits 6, 8, 9, 11, ROUTINE_PROMPT.md steps 3/5/6; 37 new tests. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
-| ✅ Juno | Reviewer | 2026-10-15 · S11-P07: Reviewed the ledger follow-ups: PASS WITH FIXES. 4 must-fix (approval legs compared raw; runbook re-anchor routes; anchor claims; account guard) and 6 should-fix, including P1 approval binding before S13. Added 16 tests that catch the 13 surviving mutants (docs/reviews/S11-P07_REVIEW_2026-10-15.md) |
+| ✅ Juno | Reviewer | 2026-10-15 · S11-P08: Reviewed Remy's trader review: PASS WITH FIXES; 3 must-fix (entry price bound under D18, unrouted findings, playbook vs VH verdicts and OR-1/3/4), 8 should-fix; 10 tests added (tests/velocity/test_trader_review_s11p08.py) |
 | 📋 Piper | Board keeper | 2026-10-15 · S00-P14: Recorded the operator's Breakthroughs comment verbatim; S00-P17 planned (plain meaning per breakthrough); comments_read_through moved. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |

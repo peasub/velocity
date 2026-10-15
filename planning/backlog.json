@@ -5219,8 +5219,7 @@
         {
           "id": "S11-P08",
           "title": "Senior trader's review of the fill rules and the decision seam",
-          "status": "REVIEW",
-          "review_since": "2026-10-12",
+          "status": "IN PROGRESS",
           "owner": "Remy (senior trader)",
           "estimate": "1 session",
           "goal": "Before the Orchestrator's rules are written (S11-P03 to P06), a trading-desk view checks that the engine's fills, costs and order legs match how US small caps really trade.",
@@ -5231,11 +5230,27 @@
             },
             {
               "t": "Each gap becomes a fix (Rowan or Kai) or a hypothesis to pre-register (Quinn)",
-              "done": true
+              "done": false
             },
             {
               "t": "A one-page entry, stop and exit playbook draft for S11-P03, marked PROPOSED",
               "done": true
+            },
+            {
+              "t": "Juno M1 (P1): every entry is a limit order (PAPER and LIVE) capped at decision close plus a set ATR multiple; size from that limit; risk vetoes a LIVE entry with no price bound; measure the cost of skipped gap-ups (Remy playbook, Quinn S11-P03/S12-P03, Kai S12-P02)",
+              "done": false
+            },
+            {
+              "t": "Juno M2 (P2): route the unrouted findings as tasks with one owner each: 2a VH results at D18 size (Quinn), 2b cost-share check in S12-P03 (Quinn), 3 half-tick slippage floor and stop-slippage setting (Kai) plus sensitivity runs (Quinn), 5 opening-order volume cap (Quinn), 6 no entry in a halted stock in S13 (Rowan), should-fix S3 (Nova/Atlas)",
+              "done": false
+            },
+            {
+              "t": "Juno M3 (P2): dated playbook revision in line with VH verdicts and OR-1/OR-3/OR-4: next-open entry with M1's cap; DAY limits can fill later in the session; no SI2601 invalidation stop; stop as bracket child (ADR-017 rule 5); no fixed target; time stop unstudied; target/time exits in the stop's OCA group; 21-session earnings window; no entry if one share exceeds the cap (Remy)",
+              "done": false
+            },
+            {
+              "t": "Juno should-fix S1-S8 (docs/reviews/S11-P08_REVIEW_2026-10-15.md): finding 1 addendum (Remy); 46% only for $100-$150 and IBKR 1%-under-$1 rule UNVERIFIED (Remy, Quinn, Sage); exit legs MOO/LMT only and OrderIntent refuses TRAIL (Rowan, Kai); gap past target books target (Kai, Vera); cite S08-P10 volume (Remy); halt claims labels (Remy, Rowan); finding 4 closed for stops (Remy); owner mismatches (Atlas)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -5257,6 +5272,20 @@
               "by": "remy",
               "needs_reply": false,
               "text": "Trader's review done (docs/reviews/S11-P08_TRADER_REVIEW_2026-10-12.md). The backtest's fill rules are cautious. Two risks matter for the $300 test. First, on earnings days the small names opened 10%+ lower 13% of the time, and one such gap costs more than the $15 daily limit. Second, the $1 minimum commission eats about half of a $5 planned loss. Six findings, each with an owner, plus a draft playbook. Juno checks next."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review: PASS WITH FIXES (docs/reviews/S11-P08_REVIEW_2026-10-15.md). Remy's fill and cost claims check out. To fix: the playbook lets a market-on-open buy through with no price limit, so a jump at the open can break the $150 and $5 test limits; four findings never became tasks; the playbook must follow the study verdicts."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Back to IN PROGRESS for Remy with Juno's must-fix tasks; task 2 unticked until the open findings are routed. Review claim released."
             }
           ]
         },
@@ -7166,6 +7195,11 @@
       "date": "2026-10-15",
       "by": "nova",
       "text": "Juno checked Kai's fixes to the decision record (S11-P07). A cut-off or emptied record now refuses to open, but a few checks are weaker than claimed, and each order must be tied to its exact risk approval before paper orders start. Kai fixes these; nothing trades yet."
+    },
+    {
+      "date": "2026-10-15",
+      "by": "nova",
+      "text": "Juno checked Remy's trading-desk review (S11-P08). The cost numbers are right, but the draft playbook could buy at the open with no price limit, so a jump at the open could break the $150 and $5 test limits. Remy revises it; nothing trades yet."
     }
   ],
   "breakthroughs": [
@@ -9374,6 +9408,18 @@
         "by": "nova",
         "item": "S11-P07",
         "did": "Back to IN PROGRESS for Kai with Juno's must-fix and should-fix tasks; F8 unticked; outcome records (task 5) flagged to Atlas; review claim released"
+      },
+      {
+        "date": "2026-10-15",
+        "by": "juno",
+        "item": "S11-P08",
+        "did": "Reviewed Remy's trader review: PASS WITH FIXES; 3 must-fix (entry price bound under D18, unrouted findings, playbook vs VH verdicts and OR-1/3/4), 8 should-fix; 10 tests added (tests/velocity/test_trader_review_s11p08.py)"
+      },
+      {
+        "date": "2026-10-15",
+        "by": "nova",
+        "item": "S11-P08",
+        "did": "Took over the stale review claim; back to IN PROGRESS for Remy with M1-M3 and S1-S8 as tasks; task 2 unticked; review claim released. Dashboard test failed once then passed (possible flake, for Vera)"
       }
     ],
     "last_weekly": "2026-W42"
