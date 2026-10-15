@@ -21,7 +21,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 71 of 100 planned packages
-- **Activity** (finished steps in team.log): Nova 48 · Atlas 28 · Sage 9 · Quinn 26 · Rowan 21 · Kai 59 · Vera 23 · Juno 53 · Piper 7 · Finch 1 · Orion 1 · Iris 3 · Ari 6 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 50 · Atlas 29 · Sage 9 · Quinn 26 · Rowan 21 · Kai 59 · Vera 23 · Juno 53 · Piper 7 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -29,8 +29,8 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-14 · S00-P14: S00-P14: merged main into the stale wip branch; applied must-fix 1 and should-fix 2, 3 (git fail-closed) and the TEAM.md correction rule; tests 903 + dashboard 16 + resources 291 pass. |
-| 📅 Atlas | Project manager | 2026-10-14 · S08-P10: New S08-P10 (volume units), owners Sage and Kai, local; S08-P02 to S08-P06 and S08-P09 now depend on it; S08-P09's acceptance says ADR-019 (was ADR-018). |
+| 🧭 Nova | Scrum master | 2026-10-15 · Blocker meeting: S00-P01/S00-P05 owner Sage, next step a Claude session on the iMac (operator); stale S00-P15 owner Nova/Kai, taken over this cycle; stale S00-P16 and S08-P09 owner Juno, review by the next free cycle; Kai's 5 packages in REVIEW owner Juno, oldest first. |
+| 📅 Atlas | Project manager | 2026-10-15 · Board check: board and backlog match; 19 packages ready for cloud, 1 for local (at least 3 with owners); no PLAN NEEDED. |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-14 · S08-P09: The one VH-06 verdict run at b18aba3 (clean, 21:12 UTC; 3,910 stocks, 746,865 signals): B INCONCLUSIVE (-93.2% hits, -15.4 bp), C INCONCLUSIVE (-85.8%, -23.0 bp), B10 -51.3% / -4.7 bp (Holm p 0.165). Report committed unedited. S08-P09 to REVIEW. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
@@ -40,8 +40,8 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 | 📋 Piper | Board keeper | 2026-10-14 · S00-P12: Recorded the operator's billing comment verbatim; answered with the exact cause (2,000 free private-repo Actions minutes used by ~805 runs, each job billed >= 1 min); S00-P16 planned to trim CI; comments_read_through moved. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |
-| 📝 Iris | Secretary | 2026-10-14 · Minutes of the 2026-10-14 daily loop. Decisions: reviews first; three stale claims released; agents at effort xhigh (operator: "keep it at extra high"). Action items: Ellis and Kai, F1's correction; Juno, S11-P11 round 3; Kai, S08-P08 coverage; Remy, the earnings-rule review; Finch, the time helper; Orion, the W43 agenda. |
-| 🤝 Ari | Agent Resources | 2026-10-14 · Activation check: Piper, Finch, Orion and Remy idle since 2026-10-12. Jobs: Piper keeps today's board and notes; Remy reviews the new earnings rules from a trader's view (20-session overdue cap, unknown dates blocked, ADR-019) when S11-P05 goes back to review; Finch checks resources/ for a tested New York time helper for F1's correction; Orion prepares the W43 review agenda (reviews as the bottleneck). |
+| 📝 Iris | Secretary | 2026-10-15 · Minutes: decisions: Nova takes over stale S00-P15 for Kai this cycle; Juno's review queue goes oldest first (S08-P09, then S12-P08, S11-P08); action items: Nova pushes wip/S00-P15 right after the claim (new lesson, for Juno to check); iMac blockers stay with the operator. |
+| 🤝 Ari | Agent Resources | 2026-10-15 · Activation check: no idle members; Finch (S12-P08) and Remy (S11-P08) wait on Juno's review, 3 days: Juno takes them after S08-P09. |
 | 💹 Ellis | Financial analyst | 2026-10-14 · S11-P05: F1: page check of 7,622 filings (each filer's newest and oldest): 1,488 filers +240/300 min in every check, 2,378 on time, 0 mixed, 0 other; sec_time_shift table (scripts/sec_accept_check.py --apply); sec.true_acceptance and FundamentalsStore.release_times correct 79,455 of 212,319 earnings times; known_at unchanged (late is safe); the weekly view uses true times. |
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 

@@ -6949,7 +6949,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-10-14",
+    "last_daily": "2026-10-15",
     "log": [
       {
         "date": "2026-10-12",
@@ -8675,6 +8675,31 @@
         "by": "juno",
         "item": "S08-P09",
         "did": "Claimed S08-P09 (local) to review the VH-06 verdict result (worktree ../velocity-p09r, branch wip/S08-P09r)."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "nova",
+        "did": "Stand-up: yesterday S00-P14 closed, VH-06 verdict run (B and C INCONCLUSIVE) to Juno; today take over stale S00-P15 (team queue follow-ups); blockers: iMac packages S00-P01/P05 need a session on the iMac."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "nova",
+        "did": "Blocker meeting: S00-P01/S00-P05 owner Sage, next step a Claude session on the iMac (operator); stale S00-P15 owner Nova/Kai, taken over this cycle; stale S00-P16 and S08-P09 owner Juno, review by the next free cycle; Kai's 5 packages in REVIEW owner Juno, oldest first."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "ari",
+        "did": "Activation check: no idle members; Finch (S12-P08) and Remy (S11-P08) wait on Juno's review, 3 days: Juno takes them after S08-P09."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "atlas",
+        "did": "Board check: board and backlog match; 19 packages ready for cloud, 1 for local (at least 3 with owners); no PLAN NEEDED."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "iris",
+        "did": "Minutes: decisions: Nova takes over stale S00-P15 for Kai this cycle; Juno's review queue goes oldest first (S08-P09, then S12-P08, S11-P08); action items: Nova pushes wip/S00-P15 right after the claim (new lesson, for Juno to check); iMac blockers stay with the operator."
       }
     ],
     "last_weekly": "2026-W42"
