@@ -117,9 +117,10 @@ CLAIMS_DIR = ROOT / "planning" / "claims"
 MEMBER_ID = re.compile(r"^[a-z]+$")
 NOTES_SHOWN = 10
 BREAKTHROUGHS_KEY = "BREAKTHROUGHS"
-BREAKTHROUGH_FIELDS = ("date", "by", "finding", "label", "source")
+BREAKTHROUGH_FIELDS = ("date", "by", "meaning", "finding", "label", "source")
 EVIDENCE_LABELS = ("PROVEN", "INFERRED", "PROPOSED", "UNVERIFIED")  # AGENTS.md: evidence labels on conclusions
 MAX_FINDING = 320  # characters: one or two short sentences
+MAX_MEANING = 160  # characters: one plain sentence, read first (operator, 2026-10-14; S00-P17)
 MAX_SOURCE = 200  # characters; with MAX_FINDING, the card's shown entries stay well under Trello's MAX_TEXT
 BREAKTHROUGHS_SHOWN = 20  # on the card; older ones stay in the backlog
 BREAKTHROUGHS_ON_DASHBOARD = 5
@@ -343,6 +344,9 @@ def check_breakthroughs(backlog: dict[str, Any], members: set[str], errors: list
             if finding.casefold() in seen:
                 errors.append(f"{where}: repeats an earlier finding")
             seen.add(finding.casefold())
+        if "meaning" not in missing and len(one_line(entry["meaning"])) > MAX_MEANING:
+            errors.append(f"{where}: meaning has {len(one_line(entry['meaning']))} characters; say it in one plain "
+                          f"sentence (at most {MAX_MEANING})")
         if "source" not in missing and root is not None:
             check_source(where, entry["source"].strip(), root, tracked, errors)
 
@@ -572,15 +576,15 @@ def breakthroughs_card(backlog: dict[str, Any], team: dict[str, dict[str, Any]])
         return None
     shown = found[:BREAKTHROUGHS_SHOWN]
     older = len(found) - len(shown)
-    body = ("Special findings and innovations, newest first. Each carries its evidence label (PROVEN, INFERRED, "
-            "PROPOSED or UNVERIFIED) and the file in the repo that holds the evidence. The list is `breakthroughs` "
-            "in `planning/backlog.json`.\n\n"
+    body = ("Special findings and innovations, newest first. Each says what it means in plain words first; in brackets "
+            "come its evidence label (PROVEN, INFERRED, PROPOSED or UNVERIFIED), the finding and the file in the repo "
+            "that holds the evidence. The list is `breakthroughs` in `planning/backlog.json`.\n\n"
             + "\n".join(breakthrough_bullet(b, team) for b in shown)
             + (f"\n\n… and {older} older in `planning/backlog.json`." if older else ""))
     return Card(
         key=BREAKTHROUGHS_KEY, name=f"Breakthroughs ({found[0]['date']})", list_name=NOTES,
         desc=with_footer(body, BREAKTHROUGHS_KEY), labels=[], due="", due_complete=False,
-        comments=[said(team, {"date": b["date"], "by": b["by"], "text": "Breakthrough, " + breakthrough_text(b)})
+        comments=[said(team, {"date": b["date"], "by": b["by"], "text": "Breakthrough: " + breakthrough_text(b)})
                   for b in reversed(shown)],
     )
 
@@ -1321,7 +1325,7 @@ def render_dashboard(backlog: dict[str, Any]) -> str:
         members = team_members(backlog)
         shown = found[:BREAKTHROUGHS_ON_DASHBOARD]
         out += ["## Breakthroughs", "",
-                f"Special findings, newest first, each with its evidence label and source ({len(shown)} of "
+                f"Special findings, newest first, each in plain words first, then its evidence label, finding and source ({len(shown)} of "
                 f"{len(found)}; see the board's 'Breakthroughs' card and `planning/backlog.json`).", ""]
         out += [breakthrough_bullet(b, members) for b in shown]
         out.append("")
@@ -1479,13 +1483,13 @@ def main(argv: list[str] | None = None) -> int:
                 args.report_file.write_text("<!-- Written from the live board by scripts/trello_sync.py --report "
                                             "--report-file. Do not edit. -->\n" + text, encoding="utf-8")
             return 0
-        if args.apply and (reason := stale_checkout()):
-            print(f"Refused: {reason}. The board mirrors the pushed plan on main.", file=sys.stderr)
-            return 3
         if args.apply and not creds:
             print("No Trello credentials: set TRELLO_KEY and TRELLO_TOKEN, or add the Keychain items "
                   "velocity-trello-key and velocity-trello-token (see SESSION_HANDOFF.md).", file=sys.stderr)
             return 2
+        if args.apply and (reason := stale_checkout()):  # after the credentials, so no test depends on git's state
+            print(f"Refused: {reason}. The board mirrors the pushed plan on main.", file=sys.stderr)
+            return 3
         try:
             board, client = read_board(args.board, creds)
         except TrelloError as exc:

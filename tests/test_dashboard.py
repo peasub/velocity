@@ -150,15 +150,15 @@ def test_breakthroughs_newest_first_with_the_members_name() -> None:
     data = backlog()
     data["team"] = {"members": [{"id": "quinn", "name": "Quinn"}], "log": []}
     data["breakthroughs"] = [{"date": f"2026-10-0{i}", "by": "quinn" if i % 2 else "ghost", "label": "PROVEN",
-                              "finding": f"F{i}.", "source": "AGENTS.md:1"} for i in range(1, 8)]
+                              "meaning": f"M{i}.", "finding": f"F{i}.", "source": "AGENTS.md:1"} for i in range(1, 8)]
     data["breakthroughs"].append({**data["breakthroughs"][-1], "finding": "Same day, added later."})
     shown = pg.summarize(data).breakthroughs
     assert [(b["date"], b["name"], b["text"]) for b in shown] == [
-        ("2026-10-07", "Quinn", "PROVEN: Same day, added later. (source: `AGENTS.md:1`)"),
-        ("2026-10-07", "Quinn", "PROVEN: F7. (source: `AGENTS.md:1`)"),
-        ("2026-10-06", "ghost", "PROVEN: F6. (source: `AGENTS.md:1`)"),
-        ("2026-10-05", "Quinn", "PROVEN: F5. (source: `AGENTS.md:1`)"),
-        ("2026-10-04", "ghost", "PROVEN: F4. (source: `AGENTS.md:1`)")]
+        ("2026-10-07", "Quinn", "M7. (PROVEN: Same day, added later. Source: `AGENTS.md:1`)"),
+        ("2026-10-07", "Quinn", "M7. (PROVEN: F7. Source: `AGENTS.md:1`)"),
+        ("2026-10-06", "ghost", "M6. (PROVEN: F6. Source: `AGENTS.md:1`)"),
+        ("2026-10-05", "Quinn", "M5. (PROVEN: F5. Source: `AGENTS.md:1`)"),
+        ("2026-10-04", "ghost", "M4. (PROVEN: F4. Source: `AGENTS.md:1`)")]
     assert [b["text"] for b in shown] == \
         [ts.breakthrough_text(b) for b in ts.newest_first(data["breakthroughs"])][:5]  # the board's order and text
     assert pg.summarize(backlog()).breakthroughs == []

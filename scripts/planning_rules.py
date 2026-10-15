@@ -27,9 +27,11 @@ def newest_first(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def breakthrough_text(entry: dict[str, Any]) -> str:
-    """One breakthrough's label, finding and source on one line: the board's card and comment, SPRINT_DASHBOARD.md
-    and the operator dashboard all show this text (S00-P14; S00-P15)."""
-    return f"{entry['label']}: {one_line(entry['finding'])} (source: `{entry['source'].strip()}`)"
+    """One breakthrough on one line: the board's card and comment, SPRINT_DASHBOARD.md and the operator dashboard all
+    show this text (S00-P14; S00-P15). What it means in plain words comes first, then the label, the finding and the
+    source (operator, 2026-10-14: "good we need to oconver this to a meaning simple meaning"; S00-P17)."""
+    return (f"{one_line(entry['meaning'])} ({entry['label']}: {one_line(entry['finding'])} "
+            f"Source: `{entry['source'].strip()}`)")
 
 
 def open_question(entry: dict[str, Any]) -> dict[str, Any] | None:
