@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-15:** Correction after Juno's check of the earnings test: the blackout clearly avoids most big earnings drops, but what it costs is not settled (somewhere between a small gain and about 0.34% per trade). It stays a safety rule. Next, the trading rules: block buys 21 days before earnings, keep the simple next-open entry, no market pause.
 - **2026-10-14:** The earnings-blackout test (VH-06) ran once on 2019-2026 data. Not buying before an expected earnings date avoided 93% of the trades hit by a big earnings drop, but it cost about 0.15% per trade, which is between the study's pass and fail lines, so the verdict is 'inconclusive'. The blackout stays as a safety rule, not as a way to make more money. Juno checks the result next.
 - **2026-10-14:** Your 'breakthroughs' idea is done: special findings now have their own card under Notes from Claude, each with its evidence label. Juno caught one finding that claimed too much; it was reworded before it ever reached the board.
-- **2026-10-14:** Correction to my last note, after Juno's check: the four results are right, but I put them too strongly. Two rules show no proven edge (that is not the same as no edge), and the two that failed did so by their own pass/fail rules, not by a clear loss. Most of each average comes from the 2020 crash weeks. The simple 'buy at the next open' baseline itself did worse than SPY. So nothing has a proven edge yet; the next rules are written to be safe, not to promise profit.
 
 ## Breakthroughs
 
@@ -20,8 +20,8 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 
 ## Project manager's report
 
-- **Done:** 5 of 21 sprints · 71 of 100 planned packages
-- **Activity** (finished steps in team.log): Nova 50 · Atlas 29 · Sage 9 · Quinn 26 · Rowan 21 · Kai 59 · Vera 23 · Juno 53 · Piper 7 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
+- **Done:** 5 of 21 sprints · 72 of 100 planned packages
+- **Activity** (finished steps in team.log): Nova 50 · Atlas 29 · Sage 9 · Quinn 27 · Rowan 21 · Kai 59 · Vera 23 · Juno 54 · Piper 7 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -32,11 +32,11 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 | 🧭 Nova | Scrum master | 2026-10-15 · Blocker meeting: S00-P01/S00-P05 owner Sage, next step a Claude session on the iMac (operator); stale S00-P15 owner Nova/Kai, taken over this cycle; stale S00-P16 and S08-P09 owner Juno, review by the next free cycle; Kai's 5 packages in REVIEW owner Juno, oldest first. |
 | 📅 Atlas | Project manager | 2026-10-15 · Board check: board and backlog match; 19 packages ready for cloud, 1 for local (at least 3 with owners); no PLAN NEEDED. |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
-| 📊 Quinn | Quant | 2026-10-14 · S08-P09: The one VH-06 verdict run at b18aba3 (clean, 21:12 UTC; 3,910 stocks, 746,865 signals): B INCONCLUSIVE (-93.2% hits, -15.4 bp), C INCONCLUSIVE (-85.8%, -23.0 bp), B10 -51.3% / -4.7 bp (Holm p 0.165). Report committed unedited. S08-P09 to REVIEW. |
+| 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-14 · S11-P11: L1: EventsView.next_release's docstring now says None means UNKNOWN, which blocks by default. S11-P11 DONE. |
 | 🔧 Kai | Senior developer | 2026-10-14 · S00-P14: Breakthroughs built: backlog list checked by --check (date, member, label, short finding, git-tracked source), own card in 'Notes from Claude', dashboard section; 4 findings seeded from repo evidence; tests 890 + dashboard 16 + resources 286 pass; to Juno (branch wip/S00-P14). |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
-| ✅ Juno | Reviewer | 2026-10-14 · S08-P09: Claimed S08-P09 (local) to review the VH-06 verdict result (worktree ../velocity-p09r, branch wip/S08-P09r). |
+| ✅ Juno | Reviewer | 2026-10-15 · S08-P09: VH-06 verdict results review: PASS WITH FIXES (verdict stands, all numbers reproduced; F1 notes understated cost (pooled -33.7 bp); F2 unknown-date stocks drive B's cost; F3 window 10 removes ~half; F4-F5 P3). docs/reviews/VH06_VERDICT_RESULTS_REVIEW_2026-10-14.md. |
 | 📋 Piper | Board keeper | 2026-10-14 · S00-P12: Recorded the operator's billing comment verbatim; answered with the exact cause (2,000 free private-repo Actions minutes used by ~805 runs, each job billed >= 1 min); S00-P16 planned to trim CI; comments_read_through moved. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |
@@ -84,7 +84,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | DONE | 12/12 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 2/8 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
-| S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 7/10 done |
+| S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 8/10 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 5/11 done |

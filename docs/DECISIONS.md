@@ -482,6 +482,15 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
   - let unknown dates through: rejected (S11-P05 review, F3), because it fails open on the stocks Velocity knows least about. Blocking them bars the foreign filers unless S11-P03 sizes them down on purpose. VH-06 reports how many signals have no date.
 - **Rollback:** the knob (0 turns the blackout off), or the one function `blackout`.
 - **What VH-06 decides** (its Changes, 2026-10-13; Juno's S11-P05 review, F5): the window, the exit policy for held names and the rule's cost. The blackout itself rests on the tail evidence: if VH-06 shows it does not cut earnings-gap exposure, the date source is fixed first, and the rule stays.
+- **VH-06's verdict (2026-10-15; S08-P09):** INCONCLUSIVE for both arms (`docs/studies/VH06_RESULT_VERDICT_2026-10-14.md`, one run at `b18aba3`; reading `docs/studies/VH06_VERDICT_READING_2026-10-15.md`; Juno's review `docs/reviews/VH06_VERDICT_RESULTS_REVIEW_2026-10-14.md`, PASS WITH FIXES).
+  - A blackout over the hold (window 21) cut the trades hit by a 10%+ earnings gap by 93.2%; selling before the release cut them by 85.8% (PROVEN, 2019 onward).
+  - The cost is not settled: -15.4 bp as registered (within week), from about +5 bp to -34 bp per trade depending on the weighting and on date-unknown stocks (post hoc, descriptive).
+  - So, by the prereg, the blackout stays a risk rule, not an edge claim.
+  - **PROPOSED for S11-P03** (Juno reviews before the knob moves):
+    - the window becomes the longest planned hold + 1 (21 for a 20-session hold); at 10 it removes only about half of the earnings-hits (41% to 51%);
+    - unknown dates stay blocked;
+    - held names sell at the open before the expected release, as a risk rule;
+    - the cost is stated as not settled, and about half of the candidate buys are expected to be blocked.
 
 ## Deferred decisions
 

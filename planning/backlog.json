@@ -3819,7 +3819,7 @@
         {
           "id": "S08-P09",
           "title": "Run VH-06: the earnings blackout study",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Quinn (quant) + Kai (senior developer)",
           "estimate": "1 session",
           "where": "local",
@@ -3844,7 +3844,7 @@
             },
             {
               "t": "Replace ADR-019's interim rule with the verdict (keep, change the window, or exit-before)",
-              "done": false
+              "done": true
             },
             {
               "t": "Before VH-06 runs: re-run scripts/sec_accept_check.py for filers the broad load added, and refuse or report filers without a time-shift check (Juno S11-P05 round 2, G2)",
@@ -3912,6 +3912,20 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Real test, 2019 onward, run once: skipping buys whose 20-day hold contains an expected earnings date cut the trades hit by a 10%+ earnings gap by 93%, at a cost of about 0.15% per trade (per signal week). Selling before earnings cut them by 86%, at about 0.23%. Both verdicts are INCONCLUSIVE: the cost sits between the pass bar (0.10%) and the fail bar (0.30%). By the study's rules, the blackout stays as a safety rule, not a profit claim. Report: docs/studies/VH06_RESULT_VERDICT_2026-10-14.md. Juno checks it next."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Checked the earnings-blackout result: the verdict stands (INCONCLUSIVE for both), and my own code reproduces every number. The first note understated the cost: 0.15% is a within-week figure; averaged over all trades it is about 0.34%. Much of it comes from stocks with no known earnings date, which live trading blocks anyway."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Correction to my note: the blackout cuts earnings-gap hits by about 93%, but its cost is not settled (from about +0.05% to -0.34% per trade, depending on how it is measured). So it stays a safety rule, not a profit claim. Proposed for the trading rules: block 21 days ahead (not 10, which only catches about half), keep blocking stocks with no known date, and sell held stocks before their earnings. Reading: docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019 updated. DONE."
             }
           ]
         },
@@ -4444,6 +4458,10 @@
             {
               "t": "Juno S11-P11 round 3, L2-L3 (recorded): the scan's alias scoping misses global, comprehension and default-argument cases, and flags a module-level comprehension reusing an alias name; Juno rechecks L1 here",
               "done": false
+            },
+            {
+              "t": "Earnings blackout per ADR-019's VH-06 verdict (PROPOSED, Juno reviews first): EARNINGS_BLACKOUT_SESSIONS to the longest planned hold + 1 (21), with evidence, owner and rollback in the knob registry; unknown dates stay blocked; held names sell at the open before the expected release; cost stated as not settled (docs/studies/VH06_VERDICT_READING_2026-10-15.md)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -4465,6 +4483,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Input from VH-01 to VH-04 (PROPOSED, docs/studies/VH_VERDICT_READING_2026-10-14.md): buy at the next open, not at a pullback limit; no uptrend rule as an edge; the 3xATR trailing stop only as a risk control; no SPY or VIX pause (drawdown stays with the risk engine). None has a proven edge, and Gate D is not met."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Input from VH-06 (PROPOSED): the earnings blackout stays a safety rule; window 21 days, not 10; unknown dates blocked; sell held names before earnings; expect about half of candidate buys to be blocked."
             }
           ]
         },
@@ -6698,6 +6723,11 @@
       "date": "2026-10-14",
       "by": "nova",
       "text": "The earnings-blackout test (VH-06) ran once on 2019-2026 data. Not buying before an expected earnings date avoided 93% of the trades hit by a big earnings drop, but it cost about 0.15% per trade, which is between the study's pass and fail lines, so the verdict is 'inconclusive'. The blackout stays as a safety rule, not as a way to make more money. Juno checks the result next."
+    },
+    {
+      "date": "2026-10-15",
+      "by": "nova",
+      "text": "Correction after Juno's check of the earnings test: the blackout clearly avoids most big earnings drops, but what it costs is not settled (somewhere between a small gain and about 0.34% per trade). It stays a safety rule. Next, the trading rules: block buys 21 days before earnings, keep the simple next-open entry, no market pause."
     }
   ],
   "breakthroughs": [
@@ -8700,6 +8730,18 @@
         "date": "2026-10-15",
         "by": "iris",
         "did": "Minutes: decisions: Nova takes over stale S00-P15 for Kai this cycle; Juno's review queue goes oldest first (S08-P09, then S12-P08, S11-P08); action items: Nova pushes wip/S00-P15 right after the claim (new lesson, for Juno to check); iMac blockers stay with the operator."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "juno",
+        "item": "S08-P09",
+        "did": "VH-06 verdict results review: PASS WITH FIXES (verdict stands, all numbers reproduced; F1 notes understated cost (pooled -33.7 bp); F2 unknown-date stocks drive B's cost; F3 window 10 removes ~half; F4-F5 P3). docs/reviews/VH06_VERDICT_RESULTS_REVIEW_2026-10-14.md."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "quinn",
+        "item": "S08-P09",
+        "did": "Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE."
       }
     ],
     "last_weekly": "2026-W42"
