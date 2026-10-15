@@ -8854,6 +8854,12 @@
         "by": "rowan",
         "item": "S04-P09",
         "did": "R1-R6 in ARCHITECTURE §3.1, §4.2, §5.1, §5.2 rule P, §5.4 (4 rows) and ADR-018 rule 4; Atlas: S13 tick exception and a Remy/Quinn practice item. Short recheck next."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "nova",
+        "item": "S04-P09",
+        "did": "Juno's round-4 recheck of R1-R6 started (worktree ../velocity-p09t). Note: one full-suite run before the R1-R6 commit showed 1 failure that did not reproduce in 6 reruns (936 passed); watch for a flaky test."
       }
     ],
     "last_weekly": "2026-W42"
