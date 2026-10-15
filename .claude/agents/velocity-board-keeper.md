@@ -49,7 +49,7 @@ The SessionStart hook (`scripts/hooks/session_start.py`) already prints the chec
    - **Housekeeping:** update `updated` and `current_sprints`.
 3. Run `python scripts/trello_sync.py --dashboard`, then `--check`, then `python -m pytest tests -q`. All must pass.
 4. Update `PROJECT_STATE.json` and the "Where things stand" section of `SESSION_HANDOFF.md`. The Stop hook (`scripts/hooks/stop_check.py`) asks for this routine whenever files changed after the plan was last updated, or were left uncommitted.
-5. Commit with `VEL-<package-id>: update plan: <what changed>`, or `docs: update plan` for planning-only changes. The post-commit hook pushes. In a local session, then run `python scripts/trello_sync.py --apply` (GitHub syncs only every 2 hours, S00-P16).
+5. Commit with `VEL-<package-id>: update plan: <what changed>`, or `docs: update plan` for planning-only changes. The post-commit hook pushes. In a local session, then run `python scripts/trello_sync.py --apply` from an up-to-date `main` (it refuses otherwise; GitHub syncs only every 2 hours at best, S00-P16), and refresh the cloud's copy of the board report: `python scripts/trello_sync.py --report --report-file planning/BOARD_REPORT.md`, committed.
 6. Confirm that the update is on the board: `scripts/trello_sync.py --verify` must print "the board matches the plan". A cloud run has no credentials; GitHub's scheduled job syncs its pushes. The Stop hook runs the same check after every new commit.
 
 ## Boundaries

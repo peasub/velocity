@@ -1319,6 +1319,32 @@ def read_board(board_id: str, creds: tuple[str, str] | None, *, with_comments: b
     return read_public(board_id), None
 
 
+def stale_checkout(run: Callable[..., Any] = subprocess.run) -> str | None:
+    """Why a local ``--apply`` must not run here, or None. The board mirrors the pushed plan: applying from a branch,
+    an unpushed or stale ``main``, or an uncommitted backlog would move cards back (Juno's S00-P16 review). GitHub's
+    scheduled job checks out the current ``main`` and is not checked."""
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        return None
+
+    def git(*args: str) -> str:
+        out = run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, timeout=60)
+        if out.returncode != 0:
+            raise RuntimeError(out.stderr.strip()[:200] or f"git {args[0]} failed")
+        return out.stdout.strip()
+
+    try:
+        if git("rev-parse", "--abbrev-ref", "HEAD") != "main":
+            return "this checkout is not on main"
+        if git("status", "--porcelain", "--", "planning/backlog.json"):
+            return "planning/backlog.json has uncommitted changes"
+        git("fetch", "-q", "origin", "main")
+        if git("rev-parse", "HEAD") != git("rev-parse", "origin/main"):
+            return "main is not the same as origin/main (pull --rebase and push first)"
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        return f"git could not confirm the checkout ({exc})"
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -1334,6 +1360,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--board", default=BOARD_ID)
     parser.add_argument("--since", help="--report: only comments after this time (default: comments_read_through)")
     parser.add_argument("--all", action="store_true", help="--report: show every comment")
+    parser.add_argument("--report-file", type=Path,
+                        help="--report: also write it to this file (planning/BOARD_REPORT.md for cloud runs; S00-P16)")
     args = parser.parse_args(argv)
 
     backlog = load_backlog(args.backlog)
@@ -1367,8 +1395,15 @@ def main(argv: list[str] | None = None) -> int:
         if args.report:
             board, _ = read_board(args.board, creds, with_comments=True)
             since = None if args.all else (args.since or backlog.get("comments_read_through"))
-            print(report(board, desired, since), end="")
+            text = report(board, desired, since)
+            print(text, end="")
+            if args.report_file:
+                args.report_file.write_text("<!-- Written from the live board by scripts/trello_sync.py --report "
+                                            "--report-file. Do not edit. -->\n" + text, encoding="utf-8")
             return 0
+        if args.apply and (reason := stale_checkout()):
+            print(f"Refused: {reason}. The board mirrors the pushed plan on main.", file=sys.stderr)
+            return 3
         if args.apply and not creds:
             print("No Trello credentials: set TRELLO_KEY and TRELLO_TOKEN, or add the Keychain items "
                   "velocity-trello-key and velocity-trello-token (see SESSION_HANDOFF.md).", file=sys.stderr)

@@ -20,8 +20,8 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 
 ## Project manager's report
 
-- **Done:** 5 of 21 sprints · 73 of 100 planned packages
-- **Activity** (finished steps in team.log): Nova 51 · Atlas 29 · Sage 9 · Quinn 27 · Rowan 23 · Kai 59 · Vera 23 · Juno 56 · Piper 7 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
+- **Done:** 5 of 21 sprints · 74 of 100 planned packages
+- **Activity** (finished steps in team.log): Nova 51 · Atlas 29 · Sage 9 · Quinn 27 · Rowan 23 · Kai 60 · Vera 23 · Juno 57 · Piper 7 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -34,9 +34,9 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-15 · S04-P09: Round-2 N1-N3 in ARCHITECTURE §3.2, §5.2 rule P, the UNPROTECTED row and two §5.4 rows, and ADR-018 rule 4; N4 already on the S13 epic (Atlas). To REVIEW. |
-| 🔧 Kai | Senior developer | 2026-10-14 · S00-P14: Breakthroughs built: backlog list checked by --check (date, member, label, short finding, git-tracked source), own card in 'Notes from Claude', dashboard section; 4 findings seeded from repo evidence; tests 890 + dashboard 16 + resources 286 pass; to Juno (branch wip/S00-P14). |
+| 🔧 Kai | Senior developer | 2026-10-15 · S00-P16: Fixes: trello_sync stale_checkout guard for --apply (+test), --report-file; tests.yml daily run = 3.11 job only, pip cache, tests run after a failed check; board-report timeout, shared concurrency, check continue-on-error; wording in hooks, START_HERE, AGENTS, Piper, handoff, state; hook test pins the new message; ROUTINE_PROMPT wording moved to S00-P15. S00-P16 DONE. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
-| ✅ Juno | Reviewer | 2026-10-15 · S04-P09: Claimed S04-P09 (local) for the round-3 recheck of N1-N3 (worktree ../velocity-p09s). |
+| ✅ Juno | Reviewer | 2026-10-15 · S00-P16: S00-P16 review: PASS WITH FIXES (P2: estimate ~810-837 min with the daily run; a stale local --apply reverts cards; schedules fire late or skip; stale wording; P3: timeout, concurrency, check failure, hook test). docs/reviews/S00-P16_REVIEW_2026-10-15.md. |
 | 📋 Piper | Board keeper | 2026-10-14 · S00-P12: Recorded the operator's billing comment verbatim; answered with the exact cause (2,000 free private-repo Actions minutes used by ~805 runs, each job billed >= 1 min); S00-P16 planned to trim CI; comments_read_through moved. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-12 · S00-P12: Chaired the first weekly review (2026-W42). Top 3: (1) Juno clears the 7 reviews; (2) Gate D: finish the 20-year history load, then the VH-01..04 verdict runs (Quinn, Kai); (3) the decision path: Remy's trader review, then S11-P03 and the risk core S12-P02 (Rowan, Kai). |
@@ -46,7 +46,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 12/16 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 13/16 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -65,7 +65,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 | S00-P13 Team queue follow-ups from Juno's S00-P12 round 2 | DONE | Kai (senior developer) |
 | S00-P14 Breakthrough notes (your Inbox idea) | DONE | Atlas (project manager) |
 | S00-P15 Team queue follow-ups from Juno's S00-P13 review | NOT STARTED | Kai (senior developer) |
-| S00-P16 Keep GitHub's automatic checks inside the free minutes | REVIEW | Kai (senior developer) |
+| S00-P16 Keep GitHub's automatic checks inside the free minutes | DONE | Kai (senior developer) |
 
 ## Open decisions (soonest first)
 
@@ -76,7 +76,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 12/16 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 13/16 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |

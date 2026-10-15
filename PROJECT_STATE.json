@@ -15,6 +15,6 @@
   ],
   "next_action": "Local: Juno's S00-P16 review; then S11-P03 (Orchestrator rules) from docs/studies/VH_VERDICT_READING_2026-10-14.md, VH06_VERDICT_READING_2026-10-15.md and ADR-019's PROPOSED changes.",
   "planning_source": "planning/backlog.json",
-  "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by GitHub Actions on every push; secrets set 2026-10-10)",
+  "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by local sessions after each push and by GitHub's scheduled job every 2 hours at best, S00-P16; secrets set 2026-10-10)",
   "updated_at": "2026-10-14"
 }

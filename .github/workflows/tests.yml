@@ -2,7 +2,8 @@ name: tests
 
 # On a schedule, not on every push (S00-P16): a private repo gets 2,000 free Actions minutes a month and each job
 # counts at least one minute; the team pushes about 80 times a day and every session runs the suites before it
-# commits. Every 4 hours: 2 jobs; the Python 3.11 resources job once a day (about 390 minutes a month).
+# commits. Every 4 hours: 2 jobs; the daily 06:05 run has only the Python 3.11 resources job (about 13 jobs a day, about
+# 390 minutes a month at under a minute each). GitHub may run scheduled jobs late or skip them.
 on:
   schedule:
     - cron: "23 */4 * * *"
@@ -17,6 +18,7 @@ permissions:
 jobs:
   resources:
     name: velocity_resources (Python ${{ matrix.python }})
+    if: github.event.schedule != '5 6 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -28,6 +30,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: resources/pyproject.toml
       - name: Install
         run: python -m pip install -e "resources[dev]"
       - name: Compile every Python file
@@ -52,6 +56,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: resources/pyproject.toml
       - name: Install
         run: python -m pip install -e "resources[dev]"
       - name: Compile every Python file
@@ -64,6 +70,7 @@ jobs:
 
   checks:
     name: planning checks, tests and the velocity package
+    if: github.event.schedule != '5 6 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -71,6 +78,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements/data.txt
       - name: Install (pinned by hash)
         run: |
           python -m pip install --require-hashes -r requirements/data.txt
@@ -78,10 +87,12 @@ jobs:
       - name: Validate the backlog and dashboard
         run: python scripts/trello_sync.py --check
       - name: Test (tests/ without the data layer)
+        if: success() || failure()  # a failed backlog check still runs the tests
         # This job has no Streamlit, so the headless dashboard test may skip here; the resources job runs it and fails
         # without it.
         env:
           VELOCITY_ALLOW_NO_STREAMLIT: "1"
         run: python -m pytest tests -q --ignore=tests/velocity
       - name: Test (the velocity package)
+        if: success() || failure()
         run: python -m pytest tests/velocity -q

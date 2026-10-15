@@ -796,6 +796,10 @@
             {
               "t": "S00-P14 follow-ups (Juno's review items 4, 5, nits 6, 8, 9): check breakthrough anchors, say in TEAM.md what --check checks, point entries 2 and 4 at their evidence lines, add the correction rule to velocity-board-keeper.md",
               "done": false
+            },
+            {
+              "t": "With F2's routine update: docs/team/ROUTINE_PROMPT.md and the stored routine say the board report is refreshed every 2 hours at best (and by local cycles), not hourly (Juno's S00-P16 review)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -821,7 +825,7 @@
         {
           "id": "S00-P16",
           "title": "Keep GitHub's automatic checks inside the free minutes",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "0.5 session",
           "goal": "A private repo gets 2,000 free GitHub Actions minutes a month; each job counts at least 1 minute, and 805 runs used them up by 2026-10-14 (operator, S00-P12: \"try a way around it or give me exact reason\"). Stay well under the limit with no payment, and keep the board current without Actions.",
@@ -850,7 +854,7 @@
             },
             {
               "t": "Checked by Juno",
-              "done": false
+              "done": true
             }
           ],
           "notes": [
@@ -867,6 +871,20 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Done, for Juno to check: GitHub's checks now run every 4 hours and the board sync every 2 hours, about 750 of the 2,000 free minutes a month. Every session still runs all tests before it commits, and this Mac updates Trello right after each push. Nothing changes for you."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Checked: PASS WITH FIXES. The cause is confirmed (1,991 jobs ran, about 2,006 minutes, the first refused job at 11:07 UTC on Oct 14). Fix: a board update from an out-of-date copy could undo card moves. Also, GitHub runs scheduled jobs late or skips them, so 'every 2 hours' is a best case. The estimate was a bit low and some older text was out of date."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed: a board update now refuses to run from an out-of-date copy of the plan; the daily extra check costs one job, not three; the old wording is corrected everywhere; this Mac now also refreshes the board report the cloud team reads. Correction to my earlier note: GitHub's board update runs every 2 hours at best, since it sometimes runs late. DONE."
             }
           ]
         }
@@ -8793,6 +8811,18 @@
         "by": "juno",
         "item": "S04-P09",
         "did": "Claimed S04-P09 (local) for the round-3 recheck of N1-N3 (worktree ../velocity-p09s)."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "juno",
+        "item": "S00-P16",
+        "did": "S00-P16 review: PASS WITH FIXES (P2: estimate ~810-837 min with the daily run; a stale local --apply reverts cards; schedules fire late or skip; stale wording; P3: timeout, concurrency, check failure, hook test). docs/reviews/S00-P16_REVIEW_2026-10-15.md."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "kai",
+        "item": "S00-P16",
+        "did": "Fixes: trello_sync stale_checkout guard for --apply (+test), --report-file; tests.yml daily run = 3.11 job only, pip cache, tests run after a failed check; board-report timeout, shared concurrency, check continue-on-error; wording in hooks, START_HERE, AGENTS, Piper, handoff, state; hook test pins the new message; ROUTINE_PROMPT wording moved to S00-P15. S00-P16 DONE."
       }
     ],
     "last_weekly": "2026-W42"

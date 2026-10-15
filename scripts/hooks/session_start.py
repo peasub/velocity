@@ -87,7 +87,8 @@ def main() -> None:
     code, status = trello_check()
     if code == NO_CREDENTIALS:
         status = ("Skipped: no Trello credentials on this machine (cloud run). The board report below comes from "
-                  "planning/BOARD_REPORT.md, refreshed hourly by GitHub; every push still syncs the board.")
+                  "planning/BOARD_REPORT.md, refreshed by GitHub every 2 hours at best and by local cycles; GitHub's "
+                  "scheduled job syncs this run's pushes to the board (S00-P16).")
     print("\n## Trello connection (checked now)\n" + status)
     if code not in (0, NO_CREDENTIALS):
         print("ACTION: the Trello check did not pass. Say so in your first reply and fix it before other work "
