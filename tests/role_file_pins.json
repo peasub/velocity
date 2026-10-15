@@ -1,0 +1,154 @@
+{
+ "velocity-agent-resources.md": [
+  "40856f4014671c62",
+  "57fef7127088c71d",
+  "a194b413b2976cbf",
+  "b4a67584a09a654e"
+ ],
+ "velocity-board-keeper.md": [
+  "510c20de2d9851ae",
+  "7b53228b1c3168c1",
+  "852689b968526dc7",
+  "ae2b12bec782b8c6",
+  "f24d4cf135a6c76c"
+ ],
+ "velocity-ceo.md": [
+  "1ad0015a3936b0dc",
+  "5d29a9da7298c19d",
+  "67e5be0228a91d25",
+  "ab0bc67e76b52f00",
+  "fb1435174917541a",
+  "fb97636cd2da1b8d"
+ ],
+ "velocity-designer.md": [
+  "01def5afe19bc7e5",
+  "196bdba78e8ed35e",
+  "2030f4f890a534fa",
+  "5d90aef986de100f",
+  "603d0f864a2c0b1d",
+  "7f6ea94709fd76a8",
+  "972538e4657618e0",
+  "9e10a9e48031cd84",
+  "a048d9651491495a",
+  "ae2b12bec782b8c6",
+  "af313c4be0527925",
+  "dcd0c0f84b16c250",
+  "fd01ac3173072b3c"
+ ],
+ "velocity-developer.md": [
+  "1af4bf6fdb5e4e01",
+  "443ac3342e5aeea0",
+  "ae2b12bec782b8c6",
+  "c2178d8522127a46",
+  "d426d37a42de2b87",
+  "d5d5a3f29146a246",
+  "e6cc9f1335291cb2",
+  "feeb85252bf669df"
+ ],
+ "velocity-extractor.md": [
+  "01def5afe19bc7e5",
+  "20f0e8bcf3932bc3",
+  "2616c314546dd5ac",
+  "577010d30ba103df",
+  "62842727be20aa54",
+  "86faa80ffc99b0a2",
+  "ae2b12bec782b8c6",
+  "b3e8a901167d1be2",
+  "e4fb9d1d7fce92b5",
+  "eb49d6ac852986d3"
+ ],
+ "velocity-financial-analyst.md": [
+  "258c54534f7909bb",
+  "2775677899f9fb4e",
+  "3fd73c1c14949645",
+  "6c573da161beaea9",
+  "93c7007a154e2a29",
+  "cc2b8a2ad8532d7f"
+ ],
+ "velocity-pm.md": [
+  "01def5afe19bc7e5",
+  "1e4fa676fbb8ae01",
+  "297e10817e39e585",
+  "605a88132005408e",
+  "75d15d721f320988",
+  "a785e336bbf72138",
+  "ae2b12bec782b8c6",
+  "d5482e1d5b853643",
+  "dbc72d7a6fd2f262",
+  "fd77fefcf52d359d"
+ ],
+ "velocity-researcher.md": [
+  "01def5afe19bc7e5",
+  "1167007a38004963",
+  "53c4ebcce5eb888a",
+  "546eba779f782b7c",
+  "6e82ad278df79b6a",
+  "99862cafd16c7776",
+  "ae2b12bec782b8c6",
+  "c7ee1dbd3801d8f2",
+  "ec86bd9abc19af15"
+ ],
+ "velocity-reviewer.md": [
+  "01def5afe19bc7e5",
+  "1418b83161026c58",
+  "727c3893a8bddb22",
+  "9766387bc5d734c6",
+  "a80102483fe7fc36",
+  "ae2b12bec782b8c6",
+  "c18a535fed6c0602"
+ ],
+ "velocity-scrum-master.md": [
+  "15b5e43d05d9d058",
+  "1994051dbc1ed211",
+  "28e8f97f2a070789",
+  "54d3a568a07e695c",
+  "610d5651f5ce0619",
+  "782a686f2ae8fe9f",
+  "7b9144e9353c29d7",
+  "7d227343417072e7",
+  "8c8904f965771600",
+  "a8974bf73b7bce8c",
+  "ae2b12bec782b8c6",
+  "b541152c39c64a65",
+  "ba04d37e8d9d31e6",
+  "ce4b340d973c8565",
+  "fe9f1f32b7aeb254",
+  "fff589d7a0e7d847"
+ ],
+ "velocity-secretary.md": [
+  "6d86fc85691d0706"
+ ],
+ "velocity-senior-trader.md": [
+  "011d7d1a75867ed6",
+  "12c12de95caffb20",
+  "145fc8d99bdab006",
+  "1c80e9edb03adb4d",
+  "225521811515b0e2",
+  "2f676b67d00e6b4c",
+  "3a970042ab17fdb3",
+  "3c491867a813af04",
+  "3e094d8865563edd",
+  "403c08253069e1c7",
+  "59464cc0a1585289",
+  "7824c71fa6e3412d",
+  "9a87d86e785281eb",
+  "dbbaab2fae20b8d2",
+  "e1da3ae8a7596280"
+ ],
+ "velocity-tester.md": [
+  "065fe1eb511ebf0d",
+  "1b87d9a7309e53f8",
+  "ae2b12bec782b8c6"
+ ],
+ "velocity-thinker.md": [
+  "01def5afe19bc7e5",
+  "12f191a5c2b6bfe9",
+  "26a9eefc864b3016",
+  "51be6455cb3023b2",
+  "5d81e695f2e6b9dd",
+  "9577ce6e84c59df2",
+  "add6de7be773f7f7",
+  "ae2b12bec782b8c6",
+  "e279c604fb28910f"
+ ]
+}
