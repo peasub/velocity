@@ -136,10 +136,12 @@ def ready(backlog: dict[str, Any], claims: list[dict[str, Any]], where: str,
             if place != where:  # usage is shared: local cycles take local work only, the cloud does the rest
                 continue
             found.append(p)
-    members = backlog.get("team", {}).get("members", [])
-    reviews = sorted((p for p in found if p["status"] == "REVIEW"), key=review_since)  # stable: plan order on ties
-    juno_built = [p for p in reviews if REVIEWER in ts.member_ids(p.get("owner", ""), members)]
-    return [p for p in reviews if p not in juno_built] + [p for p in found if p["status"] != "REVIEW"] + juno_built
+    def rank(p: dict[str, Any]) -> tuple[int, str]:
+        if p["status"] != "REVIEW":
+            return 1, ""
+        return (2 if reviewer_built(backlog, p) else 0), review_since(p)
+
+    return sorted(found, key=rank)  # stable: plan order within a rank and on the same day
 
 
 def next_epic(backlog: dict[str, Any]) -> dict[str, Any] | None:
@@ -156,11 +158,15 @@ def job(p: dict[str, Any]) -> str:
     return "review" if p["status"] == "REVIEW" else "build"
 
 
+def reviewer_built(backlog: dict[str, Any], p: dict[str, Any]) -> bool:
+    """Juno is one of the package's builders (its owner string names her), so another member reviews it."""
+    return REVIEWER in ts.member_ids(p.get("owner", ""), backlog.get("team", {}).get("members", []))
+
+
 def next_line(backlog: dict[str, Any], p: dict[str, Any]) -> str:
     """What ``next`` prints: the id and the job, and for a package Juno built, who claims its review."""
     line = f"{p['id']} {job(p)}"
-    members = backlog.get("team", {}).get("members", [])
-    if p["status"] == "REVIEW" and REVIEWER in ts.member_ids(p.get("owner", ""), members):
+    if p["status"] == "REVIEW" and reviewer_built(backlog, p):
         line += " (Juno built it: claim it with --agent <a member who did not build it>)"
     return line
 
@@ -313,13 +319,13 @@ def claim_refusal(backlog: dict[str, Any], package: str, agent: str) -> str:
     - The package is in REVIEW and ``agent`` is not Juno: a review is Juno's job. Only a package Juno built is
       reviewed by another member, one who did not build it (S00-P15, F4: a claim signed ``nova``, the old default,
       showed Nova busy and took the review off Juno's list)."""
-    found = [p for sprint in backlog["sprints"] if sprint["detail"] == "package"
-             for p in sprint["packages"] if p["id"] == package]
-    if not found:
+    found = next((p for sprint in backlog["sprints"] if sprint["detail"] == "package"
+                  for p in sprint["packages"] if p["id"] == package), None)
+    if found is None:
         return f"claim refused: {package} is not a package in the plan (check the id and its letter case)"
-    if found[0]["status"] != "REVIEW":
+    if found["status"] != "REVIEW":
         return ""
-    builders = ts.member_ids(found[0].get("owner", ""), backlog.get("team", {}).get("members", []))
+    builders = ts.member_ids(found.get("owner", ""), backlog.get("team", {}).get("members", []))
     if agent in builders:
         fix = ("it needs another reviewer, a member who did not build it" if agent == REVIEWER
                else f"claim it with --agent {REVIEWER}")

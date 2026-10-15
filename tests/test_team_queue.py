@@ -418,16 +418,9 @@ def test_claim_refuses_a_builder_their_own_review(plan: dict[str, Any], tmp_path
     assert tq.main([*common, "claim", "S50-P03", "--by", "cloud", "--agent", "juno"]) == 0
 
 
-def test_claim_push_checks_the_builders_own_review_again_after_the_pull(plan: dict[str, Any], tmp_path: Path,
-                                                                       capsys: pytest.CaptureFixture[str],
-                                                                       monkeypatch: pytest.MonkeyPatch) -> None:
-    """N1, code-review follow-up: the pull inside `claim --push` can bring another cycle's move to REVIEW. The builder's
-    claim is refused then too, before anything is committed (like the already-claimed check)."""
+def pull_brings(monkeypatch: pytest.MonkeyPatch, backlog: Path, pulled: dict[str, Any]) -> list[tuple[str, ...]]:
+    """Fake git for `claim --push`: the pull writes ``pulled`` to the backlog. Returns the git calls made."""
     monkeypatch.setattr(tq, "load_wip_times", lambda: None)
-    backlog = tmp_path / "backlog.json"
-    backlog.write_text(json.dumps(plan), encoding="utf-8")  # S50-P04, Kai's, is IN PROGRESS here
-    pulled = copy.deepcopy(plan)
-    pulled["sprints"][0]["packages"][3]["status"] = "REVIEW"
     calls: list[tuple[str, ...]] = []
 
     def fake_git(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -437,6 +430,19 @@ def test_claim_push_checks_the_builders_own_review_again_after_the_pull(plan: di
         return subprocess.CompletedProcess(["git", *args], 0, stdout="", stderr="")
 
     monkeypatch.setattr(tq, "git", fake_git)
+    return calls
+
+
+def test_claim_push_checks_the_builders_own_review_again_after_the_pull(plan: dict[str, Any], tmp_path: Path,
+                                                                       capsys: pytest.CaptureFixture[str],
+                                                                       monkeypatch: pytest.MonkeyPatch) -> None:
+    """N1, code-review follow-up: the pull inside `claim --push` can bring another cycle's move to REVIEW. The builder's
+    claim is refused then too, before anything is committed (like the already-claimed check)."""
+    backlog = tmp_path / "backlog.json"
+    backlog.write_text(json.dumps(plan), encoding="utf-8")  # S50-P04, Kai's, is IN PROGRESS here
+    pulled = copy.deepcopy(plan)
+    pulled["sprints"][0]["packages"][3]["status"] = "REVIEW"
+    calls = pull_brings(monkeypatch, backlog, pulled)
     claims = tmp_path / "claims"
     assert tq.main(["--backlog", str(backlog), "--claims", str(claims),
                     "claim", "S50-P04", "--by", "cloud", "--agent", "kai", "--push"]) == 1
@@ -584,20 +590,11 @@ def test_claim_push_refuses_a_non_reviewer_after_the_pull_moves_the_package_to_r
         plan: dict[str, Any], tmp_path: Path, capsys: pytest.CaptureFixture[str],
         monkeypatch: pytest.MonkeyPatch) -> None:
     """F4 through `claim --push`: the check after the pull covers every member, not only the builders."""
-    monkeypatch.setattr(tq, "load_wip_times", lambda: None)
     backlog = tmp_path / "backlog.json"
     backlog.write_text(json.dumps(plan), encoding="utf-8")  # S50-P04, Kai's, is IN PROGRESS here
     pulled = copy.deepcopy(plan)
     pulled["sprints"][0]["packages"][3].update(status="REVIEW", review_since="2026-10-12")
-    calls: list[tuple[str, ...]] = []
-
-    def fake_git(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
-        calls.append(args)
-        if args[0] == "pull":
-            backlog.write_text(json.dumps(pulled), encoding="utf-8")
-        return subprocess.CompletedProcess(["git", *args], 0, stdout="", stderr="")
-
-    monkeypatch.setattr(tq, "git", fake_git)
+    calls = pull_brings(monkeypatch, backlog, pulled)
     claims = tmp_path / "claims"
     assert tq.main(["--backlog", str(backlog), "--claims", str(claims),
                     "claim", "S50-P04", "--by", "cloud", "--agent", "vera", "--push"]) == 1
