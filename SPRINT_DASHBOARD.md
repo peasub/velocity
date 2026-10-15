@@ -21,7 +21,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 72 of 100 planned packages
-- **Activity** (finished steps in team.log): Nova 50 · Atlas 29 · Sage 9 · Quinn 27 · Rowan 21 · Kai 59 · Vera 23 · Juno 54 · Piper 7 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 51 · Atlas 29 · Sage 9 · Quinn 27 · Rowan 21 · Kai 59 · Vera 23 · Juno 54 · Piper 7 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -29,7 +29,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-15 · Blocker meeting: S00-P01/S00-P05 owner Sage, next step a Claude session on the iMac (operator); stale S00-P15 owner Nova/Kai, taken over this cycle; stale S00-P16 and S08-P09 owner Juno, review by the next free cycle; Kai's 5 packages in REVIEW owner Juno, oldest first. |
+| 🧭 Nova | Scrum master | 2026-10-15 · S04-P06: Local cycle: S08-P09 DONE; S11-P03 now unblocked (cloud); claimed S04-P06 for Juno's round-2 review (worktree ../velocity-p06r); Juno's S00-P16 review runs in ../velocity-p16r. |
 | 📅 Atlas | Project manager | 2026-10-15 · Board check: board and backlog match; 19 packages ready for cloud, 1 for local (at least 3 with owners); no PLAN NEEDED. |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |

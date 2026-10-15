@@ -8742,6 +8742,12 @@
         "by": "quinn",
         "item": "S08-P09",
         "did": "Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "nova",
+        "item": "S04-P06",
+        "did": "Local cycle: S08-P09 DONE; S11-P03 now unblocked (cloud); claimed S04-P06 for Juno's round-2 review (worktree ../velocity-p06r); Juno's S00-P16 review runs in ../velocity-p16r."
       }
     ],
     "last_weekly": "2026-W42"
