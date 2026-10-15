@@ -8787,6 +8787,12 @@
         "by": "rowan",
         "item": "S04-P09",
         "did": "Round-2 N1-N3 in ARCHITECTURE §3.2, §5.2 rule P, the UNPROTECTED row and two §5.4 rows, and ADR-018 rule 4; N4 already on the S13 epic (Atlas). To REVIEW."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "juno",
+        "item": "S04-P09",
+        "did": "Claimed S04-P09 (local) for the round-3 recheck of N1-N3 (worktree ../velocity-p09s)."
       }
     ],
     "last_weekly": "2026-W42"
