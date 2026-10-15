@@ -764,15 +764,14 @@
         {
           "id": "S00-P15",
           "title": "Team queue follow-ups from Juno's S00-P13 review",
-          "status": "REVIEW",
-          "review_since": "2026-10-15",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "0.5 session",
           "goal": "Close Juno's S00-P13 follow-ups (docs/reviews/S00-P13_REVIEW_2026-10-14.md F2-F8, O1), so review claims and the review queue cannot drift.",
           "tasks": [
             {
-              "t": "F2 (local session): update the stored cloud routine to match docs/team/ROUTINE_PROMPT.md step 6 (claim reviews with --agent juno)",
-              "done": false
+              "t": "F2 (local session): moved to S00-P18; the repo half (docs/team/ROUTINE_PROMPT.md step 6) is done",
+              "done": true
             },
             {
               "t": "F3/N5 second half: a review queue over 3 counts as a blocker in the daily loop, and next serves the oldest review first",
@@ -811,8 +810,8 @@
               "done": true
             },
             {
-              "t": "With F2's routine update: docs/team/ROUTINE_PROMPT.md and the stored routine say the board report is refreshed every 2 hours at best (and by local cycles), not hourly (Juno's S00-P16 review)",
-              "done": false
+              "t": "docs/team/ROUTINE_PROMPT.md says the board report is refreshed every 2 hours at best (and by local cycles); the stored routine's copy moved to S00-P18",
+              "done": true
             }
           ],
           "acceptance": [
@@ -822,7 +821,7 @@
             },
             {
               "t": "Checked by Juno",
-              "done": false
+              "done": true
             }
           ],
           "notes": [
@@ -860,6 +859,27 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Review: PASS WITH FIXES (docs/reviews/S00-P15_REVIEW_2026-10-15.md). Every item works and its test fails on the old code; 38 of 39 mutants caught; the review_since backfill matches my own git recount for all 11 packages; I read all 122 pinned role-file lines and none grants a forbidden permission. Before DONE: fix two untrue lines in TEAM.md's 'What --check checks' (notes are not required to be signed; nothing runs it before a commit). Should-fix: claim accepts DONE and BLOCKED packages; widen the pin's words and pin the frontmatter; do F2 first locally; merge with care (S04-P06, S08-P09 are DONE on main)."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed Juno's round 1: TEAM.md's --check lines made true; claim refuses DONE, BLOCKED and DEFERRED packages; wider guarded words plus a frontmatter key allow-list, 195 role-file lines pinned (each new one read first); a test for a local review in the blocker queue; TEAM.md nits 8 and 9; PROJECT_STATE.json; ROUTINE_PROMPT.md steps 3, 5 and 6."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2: PASS WITH FIXES (docs/reviews/S00-P15_REVIEW_2026-10-15.md). Every fix holds; all my round-1 grants are now caught; I read the 74 newly pinned lines and none grants a forbidden permission; both merges kept both sides. One wording fix (R2-1) before DONE; R2-2 to R2-5 are follow-ups; F2 may move to its own local package."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Closed: R2-1 fixed in TEAM.md (board modes run a lighter check; dates are checked for form only). F2 moved to S00-P18 (local). Juno's follow-ups R2-2 to R2-5 are S00-P19, R2-3 (keys in Inbox card text) first."
             }
           ]
         },
@@ -965,6 +985,81 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Done, for Juno to check: every breakthrough now starts with what it means in plain words, then the technical detail. The two new ones: the four trading ideas did not beat simply buying and holding; skipping stocks with earnings coming up avoids most big earnings drops."
+            }
+          ]
+        },
+        {
+          "id": "S00-P18",
+          "title": "Update the stored cloud routine (F2, local)",
+          "status": "NOT STARTED",
+          "owner": "Nova (scrum master)",
+          "estimate": "0.1 session",
+          "where": "local",
+          "goal": "The stored cloud routine matches docs/team/ROUTINE_PROMPT.md steps 3, 5 and 6 (Juno's S00-P13 review F2; S00-P15 review items 4 and round 2).",
+          "tasks": [
+            {
+              "t": "Copy steps 3 (board report every 2 hours at best), 5 (Juno re-pins with tests/test_team_roster.py --pin) and 6 (claim with --agent; reviews with --agent juno) into the stored routine",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "The stored routine's text matches ROUTINE_PROMPT.md, shown by a diff in the note",
+              "done": false
+            }
+          ],
+          "notes": [
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Split from S00-P15: only a local session can edit the stored routine. Until then a cloud cycle that claims a review with the owner's id is refused (exit 1) and may stop: lost cycles, not a safety risk."
+            }
+          ]
+        },
+        {
+          "id": "S00-P19",
+          "title": "Juno's S00-P15 round-2 follow-ups (keys in board text, role-file pins)",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "0.5 session",
+          "goal": "Close Juno's S00-P15 round-2 follow-ups R2-2 to R2-5 (docs/reviews/S00-P15_REVIEW_2026-10-15.md), R2-3 first.",
+          "tasks": [
+            {
+              "t": "R2-3 (P2): --report hides anything that looks like a key in Inbox card names and descriptions and in other card names, not only in comments, so BOARD_REPORT.md never commits one; add the [key hidden] rule to velocity-board-keeper.md",
+              "done": false
+            },
+            {
+              "t": "R2-2: pin every role-file line (deleting a protective line must fail the roster test)",
+              "done": false
+            },
+            {
+              "t": "R2-4: TEAM.md says who re-pins role-file lines (Juno, after reading them)",
+              "done": false
+            },
+            {
+              "t": "R2-5 nits: test the word 'capped'; CLOSED_STATUSES as an allow-list; drop the redundant stale_checkout stub; session_start.py comment says every 2 hours, not hourly",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "Each item has a test that fails on the old code",
+              "done": false
+            },
+            {
+              "t": "Checked by Juno",
+              "done": false
+            }
+          ],
+          "notes": [
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Planned from Juno's S00-P15 round-2 review. R2-3 matters most: a key pasted into an Inbox card would be copied into git by the board report. Today's report holds none."
             }
           ]
         }
@@ -6875,6 +6970,11 @@
       "date": "2026-10-15",
       "by": "nova",
       "text": "Correction after Juno's check of the earnings test: the blackout clearly avoids most big earnings drops, but what it costs is not settled (somewhere between a small gain and about 0.34% per trade). It stays a safety rule. Next, the trading rules: block buys 21 days before earnings, keep the simple next-open entry, no market pause."
+    },
+    {
+      "date": "2026-10-15",
+      "by": "nova",
+      "text": "Team-tooling cleanup S00-P15 is done and checked by Juno. One thing found for next time: if you paste a key into an Inbox card's title or text, the board report could copy it into git. Please paste keys only into the Keychain. A fix (S00-P19) is next in the queue."
     }
   ],
   "breakthroughs": [
@@ -8993,6 +9093,30 @@
         "by": "kai",
         "item": "S00-P17",
         "did": "Required breakthrough `meaning` (<= 160 chars) in --check; plain meaning first on the card, comments and dashboard; meanings for the 4 entries; 2 new entries (VH-01..04, VH-06); tests. Also: --apply checks credentials before the git guard (the flaky test_apply_without_credentials_refuses failed whenever the backlog was uncommitted)."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "nova",
+        "item": "S00-P15",
+        "did": "Re-claimed the stale claim, merged main (S00-P17) into wip/S00-P15 with breakthrough_text kept once in planning_rules.py; fixed R2-1 wording in TEAM.md; closed S00-P15; F2 split to S00-P18 (local)."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "kai",
+        "item": "S00-P15",
+        "did": "Should-fix 3 (wider guarded words, frontmatter allow-list, 195 pins), nits 6, 8, 9, 11, ROUTINE_PROMPT.md steps 3/5/6; 37 new tests."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "juno",
+        "item": "S00-P15",
+        "did": "Round 2 review: PASS WITH FIXES; 24 of 26 mutants caught; read 74 new pins; follow-ups R2-2 to R2-5."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "atlas",
+        "item": "S00-P18",
+        "did": "Planned S00-P18 (stored routine, local) and S00-P19 (R2-2 to R2-5, R2-3 first)."
       }
     ],
     "last_weekly": "2026-W42"
