@@ -3094,16 +3094,11 @@
         {
           "id": "S06-P04",
           "title": "Point-in-time reconstruction of past runs",
-          "status": "REVIEW",
-          "review_since": "2026-10-12",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Use only research that existed at the time (no re-scoring the past).",
           "tasks": [
-            {
-              "t": "Rebuild past runs from archived files only",
-              "done": false
-            },
             {
               "t": "Document gaps",
               "done": true
@@ -3111,6 +3106,22 @@
             {
               "t": "History table from Drive upload times (velocity/research/history.py, scripts/botdata_history.py)",
               "done": true
+            },
+            {
+              "t": "Juno's S06-P04 review must-fix 1 (P2): build the provider's published times with one helper that refuses repeated names and times without a zone; apply a Drive time only when the file's size matches (its SHA-256 once Drive is listed again)",
+              "done": false
+            },
+            {
+              "t": "Juno's S06-P04 review must-fix 2 (P2, leakage): history.first_decision(known_at, calendar), the first close a run can act on, with tests and a README rule (S08-P01 section 4 bought before 4 of 16 runs reached Drive)",
+              "done": false
+            },
+            {
+              "t": "Juno's S06-P04 review must-fix 3 (records): README 'Gaps' updated; a replay over the real archive is not safe until S06-P09 is done",
+              "done": false
+            },
+            {
+              "t": "Juno's S06-P04 review should-fix and nits (4-12): one point-in-time path and one clock-error rule; no silent drops in history(); --reports folder is botdata/archive (also DATA_CONTRACTS.md:143), rows with SHA-256 and contract result; tests for the surviving mutants (H20 first); PARITY.md research row; PROTOCOL.md:27 wording; known_at not rounded down; empty manifest",
+              "done": false
             }
           ],
           "acceptance": [
@@ -3123,6 +3134,20 @@
               "by": "kai",
               "needs_reply": false,
               "text": "History table done: 16 runs, 11 stocks, each counted from the time it reached Drive (docs/research/botdata/). Two same-day reruns, one upload 80 min late, no clock errors. The provider can replay the past from these times. Reading each file's own clocks waits for S06-P03 (files on disk). Juno reviews next."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review: PASS WITH FIXES (docs/reviews/S06-P04_REVIEW_2026-10-15.md). All of Kai's numbers recompute and no run shows before its Drive time. Must-fix: Drive times are matched by file name only, and study S08-P01 bought before 4 of the 16 runs existed. Rebuilding past runs moves to S06-P09."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Correction to Kai's 2026-10-12 note: the provider cannot yet replay the past safely over the real archive; that needs S06-P09 and S06-P02's must-fix 1. Back to IN PROGRESS for Kai."
             }
           ]
         },
@@ -3289,6 +3314,47 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Juno reviews this in a cloud cycle (independent of the session that built it). The real reports and SEC data stay on this Mac, so Juno checks the code, tests and reasoning and marks the rest as not rechecked."
+            }
+          ]
+        },
+        {
+          "id": "S06-P09",
+          "title": "Rebuild past runs from archived files (Juno's S06-P04 review)",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "where": "local",
+          "goal": "Past SI2601 runs replay from the archived files themselves, each matched to its Drive entry by contents, so research is never re-scored or shown early.",
+          "depends": [
+            "S06-P02",
+            "S06-P04"
+          ],
+          "tasks": [
+            {
+              "t": "Rebuild past runs from archived files only (moved from S06-P04); needs the archive on the operator's Mac and S06-P02's must-fix 1 (one writer of arrivals.json)",
+              "done": false
+            },
+            {
+              "t": "Match each archived file to its Drive entry by SHA-256; record the manifest's origin (script, query, listing time)",
+              "done": false
+            },
+            {
+              "t": "O1 for Quinn: re-run S08-P01 section 4 with history.first_decision as a new dated report (keep the old one); count stocks, not files",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Each archived file's SHA-256 matched to its Drive entry",
+            "Replay over the real archive never serves a run before its Drive time (test)",
+            "New dated S08-P01 section 4 report"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Planned from Juno's S06-P04 review (must-fix 3, O1, O2). Local, because the archive lives on the Mac."
             }
           ]
         }
@@ -4723,6 +4789,10 @@
             },
             {
               "t": "From Juno's S06-P02 review: when a decision needs a fresher SI2601 report, the engine records a report request (ResearchProvider request list); it does nothing in DEV and BACKTEST",
+              "done": false
+            },
+            {
+              "t": "From Juno's S06-P04 review: no replay result that uses SI2601 research counts until S06-P09 is done",
               "done": false
             }
           ],
@@ -7005,6 +7075,11 @@
       "date": "2026-10-15",
       "by": "nova",
       "text": "Juno checked the SI2601 report reader (S06-P02). It works for one program, but two at once can lose the time a report first arrived, so Kai will make one job the only writer. One question for you on S06-P02: how should Velocity's request for a fresh report reach Stock Bro?"
+    },
+    {
+      "date": "2026-10-15",
+      "by": "nova",
+      "text": "Juno checked the history of past SI2601 runs (S06-P04). The dates are right, but one study bought a few hours before 4 of the reports existed, and reports are matched by file name only. Kai fixes both; rebuilding past runs from your archive is a new local package, S06-P09."
     }
   ],
   "breakthroughs": [
@@ -9159,6 +9234,24 @@
         "by": "nova",
         "item": "S06-P02",
         "did": "Back to IN PROGRESS for Kai with Juno's must-fix and should-fix tasks; trigger task added to S11-P03; asked the operator how a report request reaches Stock Bro (needs_reply)."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "juno",
+        "item": "S06-P04",
+        "did": "Reviewed the run history table: PASS WITH FIXES, 3 must-fix (Drive times matched by name only; S08-P01 buys before 4 runs existed; move the rebuild task and correct the replay claim)"
+      },
+      {
+        "date": "2026-10-15",
+        "by": "atlas",
+        "item": "S06-P09",
+        "did": "Planned S06-P09 (local, Kai): rebuild past runs from archived files, SHA-256 matched; O1 re-run of S08-P01 section 4; replay guard task on S11-P03"
+      },
+      {
+        "date": "2026-10-15",
+        "by": "nova",
+        "item": "S06-P04",
+        "did": "Back to IN PROGRESS for Kai with Juno's must-fix and should-fix tasks; correction note on the replay claim; review claim released"
       }
     ],
     "last_weekly": "2026-W42"
