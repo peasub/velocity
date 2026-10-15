@@ -1791,7 +1791,7 @@
         {
           "id": "S04-P09",
           "title": "Order-safety fixes from Juno's S04-P04 review",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "Design the order path so that double fills, leftover sells and unknown orders are prevented (PROPOSED design; the fake tests the writer contract; OCA and fill behaviour are tested in paper, S17) before S13 writes order code (docs/reviews/S04-P04_REVIEW_2026-10-12.md).",
@@ -1838,11 +1838,11 @@
             },
             {
               "t": "Juno S04-P09 round 2, N1 (P2): rule P's fallback must not loosen a stop that would have fired: sell the protected quantity as the stop firing (MOO before the open, or a marketable limit), clamp a stop inside the margin to the highest P-compliant price, keep the 8% fallback only with no usable old price; §5.2, §3.2, §5.4",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S04-P09 round 2, N2-N3 (P3): a §5.4 row for the stale-amend ABA case (the executor refuses it, not the writer); state the unknown-cause ratio trade-off and who picks (Remy, Quinn)",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -1895,6 +1895,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Second look: the three big fixes hold. One new problem in the stop-price rule: if a stock falls through its stop on a morning when Velocity must put that stop back, the rule would set a looser stop 8% lower instead of selling as planned. Rowan fixes the text before S13 builds it; three small notes go with it (docs/reviews/S04-P09_REVIEW_2026-10-12.md, round 2)."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Juno's three round-2 points are written in: if a stock has already fallen through its stop when Velocity must put the stop back, it now sells as the stop would have (as the backtest assumes), never sets a looser stop; a stale stop change is caught by the executor (with a test case listed); and the trade-off for unknown overnight moves is stated for Remy and Quinn to choose. Back to Juno for a short recheck."
             }
           ]
         },
@@ -8774,6 +8781,12 @@
         "by": "rowan",
         "item": "S04-P06",
         "did": "Fixes: ADR-004 (4-week blocks, VH-06, VH-05 only pre-registered), ADR-017 ACCEPTED in part with Status and cross-refs, Status lines ADR-016/018/019, ADR-016 labels, ADR-019 consequences and broad-universe label, ADR-014 no unquoted permission, ADR-015 CI wording, ADR-012 status/consequences, GATE-I last criterion, deferred row removed, ADR-002 Context/Evidence. S04-P06 DONE."
+      },
+      {
+        "date": "2026-10-15",
+        "by": "rowan",
+        "item": "S04-P09",
+        "did": "Round-2 N1-N3 in ARCHITECTURE §3.2, §5.2 rule P, the UNPROTECTED row and two §5.4 rows, and ADR-018 rule 4; N4 already on the S13 epic (Atlas). To REVIEW."
       }
     ],
     "last_weekly": "2026-W42"

@@ -21,7 +21,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 73 of 100 planned packages
-- **Activity** (finished steps in team.log): Nova 51 · Atlas 29 · Sage 9 · Quinn 27 · Rowan 22 · Kai 59 · Vera 23 · Juno 55 · Piper 7 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 51 · Atlas 29 · Sage 9 · Quinn 27 · Rowan 23 · Kai 59 · Vera 23 · Juno 55 · Piper 7 · Finch 1 · Orion 1 · Iris 4 · Ari 7 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -33,7 +33,7 @@ Special findings, newest first, each with its evidence label and source (4 of 4;
 | 📅 Atlas | Project manager | 2026-10-15 · Board check: board and backlog match; 19 packages ready for cloud, 1 for local (at least 3 with owners); no PLAN NEEDED. |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
-| 📐 Rowan | Architect | 2026-10-15 · S04-P06: Fixes: ADR-004 (4-week blocks, VH-06, VH-05 only pre-registered), ADR-017 ACCEPTED in part with Status and cross-refs, Status lines ADR-016/018/019, ADR-016 labels, ADR-019 consequences and broad-universe label, ADR-014 no unquoted permission, ADR-015 CI wording, ADR-012 status/consequences, GATE-I last criterion, deferred row removed, ADR-002 Context/Evidence. S04-P06 DONE. |
+| 📐 Rowan | Architect | 2026-10-15 · S04-P09: Round-2 N1-N3 in ARCHITECTURE §3.2, §5.2 rule P, the UNPROTECTED row and two §5.4 rows, and ADR-018 rule 4; N4 already on the S13 epic (Atlas). To REVIEW. |
 | 🔧 Kai | Senior developer | 2026-10-14 · S00-P14: Breakthroughs built: backlog list checked by --check (date, member, label, short finding, git-tracked source), own card in 'Notes from Claude', dashboard section; 4 findings seeded from repo evidence; tests 890 + dashboard 16 + resources 286 pass; to Juno (branch wip/S00-P14). |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
 | ✅ Juno | Reviewer | 2026-10-15 · S04-P06: S04-P06 round 2: PASS WITH FIXES (F1-F3, F6-F8 closed; ADR-012 items 2a, 2b, 3, 6 accepted; R1 ADR-004 stale, R2 ADR-017 status, R3-R7 P3). docs/reviews/S04-P06_REVIEW_2026-10-12.md. |

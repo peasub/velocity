@@ -117,6 +117,7 @@ RK-3's four policies are **STOP_ENTRIES**, **CANCEL_PENDING_ENTRIES**, **REDUCE*
 | Operator's kill command | the policy the operator names; FLATTEN only on the operator's command | as named | removed only by FLATTEN |
 
 - Velocity never REDUCEs or sells shares its own executions do not explain (§5.3 `UNEXPLAINED_QTY`, review S04-P09 M1).
+- A stop the price has already gone through (rule P, §5.2) is sold as the stop firing: that is the approved protective leg, not a sale started by risk (review S04-P09 round 2, N1).
 - Risk never starts a sale on its own for a market-driven breach: that would be an exit rule no study has priced (OR-3, OR-4). The backtest's risk step applies the same table (DE-4).
 - "Pending" means **entry** orders only (requirements §7 says the same since S04-P08); a resting stop is never cancelled by a halt, a mismatch or a disconnect. Placing, re-placing or ratcheting a stop is always allowed and still passes risk, which may only tighten it and checks its price against a fresh reference (§5.2 rule P).
 - The order-level detail is §5: split-aware expected quantities (§5.2), one seller per position (Invariant S), `CANCEL_PENDING`, and the reconciliation classes (§5.3).
@@ -318,8 +319,13 @@ Per `con_id`. `held` is the quantity IBKR reports; `expected` is the ledger's bo
 - **Re-place after IBKR cancelled the stop** (GTC auto-cancel on a split, stock distribution, dividend over 3% or special dividend; ADR-017 evidence 6). The old price is adjusted first, then checked by P:
   - a `SPLIT` in the data: `old_stop × split factor`;
   - a cash distribution in the data: `old_stop × (1 − amount / last_close_before_ex)`;
-  - no action in the data (the free feed is late, or the cause is unknown): wait for the session's first regular-hours trade (a stop with `outsideRth=false` could not trigger before it anyway), then `old_stop × (reference / last_close_before_ex)`;
-  - if the adjusted price still fails P: `reference × (1 − risk.stop_fallback_pct)`, and the operator is flagged.
+  - no action in the data (the free feed is late, or the cause is unknown): wait for the session's first regular-hours trade (a stop with `outsideRth=false` could not trigger before it anyway), then `old_stop × (reference / last_close_before_ex)`. **Trade-off** (review S04-P09 round 2, N3): the ratio counts the whole overnight move as the corporate action, so news on the same morning keeps the stop's distance below the new price and the planned stop-out does not happen (about one stop distance of extra loss at most); the unadjusted price would instead sell at fair value on a purely mechanical drop (commissions and the rest of the trade, no capital). Remy and Quinn choose before S13; one option is to keep the ratio but cap it at the largest drop the known causes explain, and escalate to the operator beyond that;
+  - if the adjusted price still fails P (review S04-P09 round 2, N1: a fallback must never loosen a stop that would have fired):
+    - **the adjusted stop is at or above the fresh reference** (the price has gone through it: the stop would have fired): it is treated as the stop firing. The protected quantity is sold in the position's OCA group, as a MOO before the open or a marketable limit in the session. This is the approved protective leg the position already had, not a new sale started by risk (OR-3, OR-4), and it matches the backtest, where a gap through a stop fills at the open (`velocity/engine/fills.py`);
+    - **the adjusted stop is below the reference but inside the margin:** it is clamped to the highest price P allows, `reference × (1 − risk.stop_reference_margin_pct) − min_tick` (the smallest loosening);
+    - **no usable old price at all:** `reference × (1 − risk.stop_fallback_pct)`;
+    - the operator is flagged in every case.
+- The same holds whenever the price falls through the old stop while the position is `UNPROTECTED` for any reason, not only after a corporate action: the stop is treated as having fired.
 - **No fresh reference price** (data missing or stale, or the link down): no stop is sent on a guessed price. The position stays `UNPROTECTED`, and that is escalated, never silent:
   - Telegram, urgent, at once and again every `risk.unprotected_alert_minutes` while it lasts;
   - red on the dashboard and in the daily summary; reconciliation is not CLEAN (Invariant S fails), so entries stop account-wide;
@@ -333,7 +339,7 @@ Per `con_id`. `held` is the quantity IBKR reports; `expected` is the ledger's bo
 | `ENTRY_PENDING` | first fill | `OPEN_POSITION` if the stop works at `held`, else `UNPROTECTED` | amend the stop to `held` (bracket child on partial fills: V13-05) |
 | `OPEN_POSITION` | more entry fills, or the entry's remainder expires | `OPEN_POSITION` | stop amended to `held` |
 | `OPEN_POSITION` | stop missing (IBKR GTC auto-cancel), or stop quantity ≠ (a) | `UNPROTECTED` | none yet |
-| `UNPROTECTED` | stop placed or amended to (a), at a rule-P price, and acknowledged | `OPEN_POSITION` | **always allowed**, also during a halt, a mismatch or after a reconnect (§3.2); risk may only tighten it (on the adjusted price) |
+| `UNPROTECTED` | stop placed or amended to (a), at a rule-P price, and acknowledged | `OPEN_POSITION` | **always allowed**, also during a halt, a mismatch or after a reconnect (§3.2); risk may only tighten it (on the adjusted price); a stop the price has gone through is sold as the stop firing (rule P), never loosened |
 | `UNPROTECTED` | another stop intent for the position is `UNKNOWN` | `UNPROTECTED` | re-placed in the same OCA group only once OCA joining is verified in paper (S17); until then, and under ADR-018's rollback, not re-placed: alert, the old stop is probably working (review S04-P09 F4) |
 | `UNPROTECTED` | no fresh reference price | `UNPROTECTED` | no send; escalation per rule P |
 | `OPEN_POSITION` | split or distribution known (`corporate_action`) | `OPEN_POSITION` | `expected` × ratio (splits); if IBKR cancelled the stop, `UNPROTECTED` → re-placed at `held` and the adjusted price (rule P) |
@@ -387,7 +393,9 @@ Runs at every start, after every reconnect (rule 5) and daily after the close (m
 | TRIM not filled at the open, or `UNKNOWN` | stop amended back to `held` right after the opening auction; an `UNKNOWN` TRIM counts as working until `ABANDONED` (§5.2) |
 | The stop fills while a TRIM still works | cancel the TRIM, then a stop for the shares still held (§5.2) |
 | IBKR cancels a resting stop (split, large dividend) | `UNPROTECTED` → re-placed at `held` and the adjusted price (rule P: split factor or dividend factor); never at or above a fresh reference price; always allowed; notify |
-| Stop cancelled by a corporate action the data does not know yet (late split, special dividend, spin-off) | wait for the first regular-hours trade; re-place at `old_stop × (reference / last_close_before_ex)`, checked by rule P, else the fallback price and an operator flag; a changed `held` is `UNEXPLAINED_QTY`; Telegram, urgent (review S04-P09 M2) |
+| Stop cancelled by a corporate action the data does not know yet (late split, special dividend, spin-off) | wait for the first regular-hours trade; re-place at `old_stop × (reference / last_close_before_ex)`, checked by rule P, else rule P's fallbacks (sold as the stop firing, clamped inside the margin, or the fallback price with no usable old price) and an operator flag; a changed `held` is `UNEXPLAINED_QTY`; Telegram, urgent (review S04-P09 M2) |
+| The price has gone through the (adjusted) stop while the position is `UNPROTECTED` (a gap overnight, a cancelled stop) | treated as the stop firing: the protected quantity sold in the OCA group, as a MOO before the open or a marketable limit in the session; never a looser stop; operator flagged; matches the backtest's gap fill (review S04-P09 round 2, N1) |
+| An `Unknown` amend re-sent after a later amend restored its from-values (ABA) | refused by the executor, which re-sends only the latest amend with `held` unchanged; the writer's `AMEND_STALE` cannot see this case, so S13 tests the executor rule (review S04-P09 round 2, N2) |
 | No fresh reference price for a stop | no send on a guessed price; `UNPROTECTED` escalated: urgent Telegram, repeated, dashboard red, entries stopped; the stop is placed at the first fresh price (rule P) |
 | A stop re-placed while the previous stop intent is `UNKNOWN` | same OCA group only once OCA joining is verified (S17); until then not re-placed, alert. If the old stop surfaces after `ABANDONED`: `ERROR` → `CANCEL_PENDING` (§5.1) |
 | Stop ratchet fails or is unknown | the old stop keeps working; alert; the same amend is re-sent only while it is the latest and `held` is unchanged, else a new amend from a fresh reading (never cancel first) |
