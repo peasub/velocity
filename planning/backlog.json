@@ -5144,8 +5144,7 @@
         {
           "id": "S11-P07",
           "title": "Ledger follow-ups from Juno's S11-P02 review",
-          "status": "REVIEW",
-          "review_since": "2026-10-12",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Close F4, F8 (rest), F9 and F10 of docs/reviews/S11-P02_REVIEW_2026-10-12.md and the DE-3 outcome records, before any PAPER order.",
@@ -5156,7 +5155,7 @@
             },
             {
               "t": "F8: ISO times without an offset refused; order_intent needs a known approval and decision; a fill needs a known intent; one-time ids compared on plain values",
-              "done": true
+              "done": false
             },
             {
               "t": "F9: refuse account numbers in clear in any record",
@@ -5168,6 +5167,18 @@
             },
             {
               "t": "Outcome records later fill each decision's return and its controls' (DE-3)",
+              "done": false
+            },
+            {
+              "t": "Juno's S11-P07 review must-fix 1-4: approval legs compared on plain values (log.py:271); runbook routes that re-anchor an older or cut-off ledger closed (deleted .head then adopt; restoring a backup with its .head), rows for 'unreadable' and 'already open', the adopt command expands ~; anchor claims corrected (log.py docstring, DATA_CONTRACTS.md:87, test_ledger.py docstring, handoff, Kai's note: a folder restored with its .head still opens); the account guard as strict as redact",
+              "done": false
+            },
+            {
+              "t": "Juno's should-fix 5 (P1, before S13 writes any intent): the ledger binds each intent to its exact approval (same decision, mode, size, not vetoed, not the approve-all stub in PAPER, no intent for NO_TRADE); until then ARCHITECTURE.md and approval.py stop calling it the real guard",
+              "done": false
+            },
+            {
+              "t": "Juno's should-fix 6-10: a seq-0 anchor at creation; F_FULLFSYNC on macOS; keep tests/velocity/test_ledger_review_s11p07.py (catches 13 surviving mutants); wider naive-time and non-UTC detection; lock that survives a deleted .lock or a symlinked path. Notes 11-14 as small fixes",
               "done": false
             }
           ],
@@ -5188,6 +5199,20 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Closed F4, F8-F10: a cut-off, emptied or restored ledger now refuses to open (a small marker beside it); an order can only be written after its decision and a risk approval, a fill only after its order; account numbers in clear and times without a zone are refused; one ledger file holds everything; repair steps in docs/runbooks/LEDGER_REPAIR.md. Outcome records stay open until the Orchestrator writes through the ledger. 36 ledger tests. Juno checks next."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review: PASS WITH FIXES (docs/reviews/S11-P07_REVIEW_2026-10-15.md). A cut-off or emptied ledger now refuses to open, but restoring a whole backup folder is not caught and a few checks are weaker than claimed: 4 must-fix. One bigger item: each order must match its exact risk approval before paper orders start. I added 16 tests."
+            },
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Back to IN PROGRESS for Kai; F8 unticked (half done). Atlas: the outcome records (task 5, DE-3) need their own home before this package closes. Nothing writes to the ledger yet."
             }
           ]
         },
@@ -7136,6 +7161,11 @@
       "date": "2026-10-15",
       "by": "nova",
       "text": "Juno checked Ellis's comparison of the research reports with SEC filings (S06-P08). The code is sound, but the summary overstated how much was compared, and some dilution risks (convertibles, warrants, going concern) were not checked yet. Ellis corrects both."
+    },
+    {
+      "date": "2026-10-15",
+      "by": "nova",
+      "text": "Juno checked Kai's fixes to the decision record (S11-P07). A cut-off or emptied record now refuses to open, but a few checks are weaker than claimed, and each order must be tied to its exact risk approval before paper orders start. Kai fixes these; nothing trades yet."
     }
   ],
   "breakthroughs": [
@@ -9332,6 +9362,18 @@
         "by": "nova",
         "item": "S06-P08",
         "did": "Back to IN PROGRESS for Ellis with Juno's must-fix and should-fix tasks; task 2 unticked; review claim released"
+      },
+      {
+        "date": "2026-10-15",
+        "by": "juno",
+        "item": "S11-P07",
+        "did": "Reviewed the ledger follow-ups: PASS WITH FIXES. 4 must-fix (approval legs compared raw; runbook re-anchor routes; anchor claims; account guard) and 6 should-fix, including P1 approval binding before S13. Added 16 tests that catch the 13 surviving mutants (docs/reviews/S11-P07_REVIEW_2026-10-15.md)"
+      },
+      {
+        "date": "2026-10-15",
+        "by": "nova",
+        "item": "S11-P07",
+        "did": "Back to IN PROGRESS for Kai with Juno's must-fix and should-fix tasks; F8 unticked; outcome records (task 5) flagged to Atlas; review claim released"
       }
     ],
     "last_weekly": "2026-W42"

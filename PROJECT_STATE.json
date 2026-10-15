@@ -1,9 +1,9 @@
 {
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
-  "current_sprint": "S04 - Architecture (P01-P08, P10 and S13-P01 DONE; S04-P09 in REVIEW, round 4; S04-P11 not started); S05 DONE; S06-P02 and P04 in progress (Juno's fixes), P07 and P08 in progress (Juno's fixes), P09 planned (local); S08 verdicts recorded (S08-P06 VH-05 in progress); S11-P07, S11-P08, S12-P01 and S12-P08 in REVIEW; S11-P03 next",
+  "current_sprint": "S04 - Architecture (P01-P08, P10 and S13-P01 DONE; S04-P09 in REVIEW, round 4; S04-P11 not started); S05 DONE; S06-P02 and P04 in progress (Juno's fixes), P07 and P08 in progress (Juno's fixes), P09 planned (local); S08 verdicts recorded (S08-P06 VH-05 in progress); S11-P07 in progress (Juno's fixes); S11-P08, S12-P01 and S12-P08 in REVIEW; S11-P03 next",
   "current_package": "None claimed. S00-P17 and S04-P09 are in REVIEW",
-  "next_package": "Juno's reviews, the oldest first; S06-P02 and S06-P04 fixes (Kai), S06-P07 fix (Rowan), S06-P08 fixes (Ellis); S00-P19 (R2-3 keys in board text first); then S11-P03 (Orchestrator rules); S00-P18, S06-P09 and S13 IBKR items in local sessions",
+  "next_package": "Juno's reviews, the oldest first; S06-P02 and S06-P04 fixes (Kai), S06-P07 fix (Rowan), S06-P08 fixes (Ellis), S11-P07 fixes (Kai); S00-P19 (R2-3 keys in board text first); then S11-P03 (Orchestrator rules); S00-P18, S06-P09 and S13 IBKR items in local sessions",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
   "last_completed_package": "VEL-S00-P15 (2026-10-15, cloud): team-queue follow-ups; Juno round 2 PASS WITH FIXES, R2-1 fixed; F2 moved to S00-P18 (local); follow-ups S00-P19",
