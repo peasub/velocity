@@ -409,7 +409,9 @@ def test_apply_without_credentials_refuses(monkeypatch: pytest.MonkeyPatch, caps
     monkeypatch.delenv("TRELLO_KEY", raising=False)
     monkeypatch.delenv("TRELLO_TOKEN", raising=False)
     monkeypatch.setattr(ts, "keychain", lambda service: "")
-    monkeypatch.setattr(ts, "stale_checkout", lambda: None)  # this test is about credentials, not the checkout
+    # Not a stub: main() checks the credentials first, so this test never depends on git's state (Juno's S00-P15
+    # review, R2-5: the old stub returned None and hid the order).
+    monkeypatch.setattr(ts, "stale_checkout", lambda: pytest.fail("--apply checks the credentials before the checkout"))
     assert ts.main(["--apply"]) == 2
     assert "No Trello credentials" in capsys.readouterr().err
 
@@ -775,6 +777,62 @@ def test_key_like_strings_in_comments_are_hidden_from_the_report() -> None:
     assert "ABCD1234EFGH5678" not in text and "0123456789abcdef" not in text
     assert text.count("[key hidden]") == 2 and text.startswith("Done alpha vantage")
     assert ts.mask_keys("S05-P06 runs on 2026-10-12 with LHX and NVDA") == "S05-P06 runs on 2026-10-12 with LHX and NVDA"
+
+
+MADE_UP_KEY = "".join(f"{i:x}q" for i in range(16))  # a made-up key: 32 letters and digits, mixed
+
+
+def test_a_key_after_an_underscore_is_hidden_too() -> None:
+    """S00-P19: ``\\b`` counts "_" as a letter, so the body of a GitHub-style token (``ghp_`` and 36 letters and
+    digits) was shown whole. Snake-case names stay as they are."""
+    token = "ghp" + "_" + MADE_UP_KEY + "Ab3d"
+    assert ts.mask_keys(f"use {token} for the push") == "use ghp_[key hidden] for the push"
+    assert ts.mask_keys("TRELLO_TOKEN and live_trading in test_vh06_known_answer") == (
+        "TRELLO_TOKEN and live_trading in test_vh06_known_answer")
+
+
+def test_report_hides_keys_in_every_text_the_board_supplies(backlog: dict[str, Any]) -> None:
+    """Juno's S00-P15 review, R2-3: the report hid keys in comments only. A key pasted into an Inbox card's name or
+    description, or into the name of a card or list the operator added, reached planning/BOARD_REPORT.md, which is
+    committed. The board's names of managed cards and the names in a comment line are board text too."""
+    key = MADE_UP_KEY
+    fake = FakeTrello()
+    run_sync(fake, backlog)
+    fake.add_card(ts.INBOX, f"Idea {key} name", f"Idea {key} text.")
+    fake.add_list(f"List {key}")
+    fake.add_card(f"List {key}", f"Loose {key} card")
+    fake.add_card(ts.BACKLOG, f"Backlog {key} card")
+    decision = next(d for d in backlog["decisions"] if d["status"] != "DONE")
+    managed = fake.card(decision["id"])
+    managed.update(name=f"Renamed {key} card", idList=next(x["id"] for x in fake.lists.values() if x["name"] == ts.DONE))
+    fake.actions.append({"type": "commentCard", "date": "2026-10-12T09:00:00.000Z",
+                         "memberCreator": {"fullName": f"Who {key}"},
+                         "data": {"text": f"Comment {key} text", "card": {"name": f"On {key} card"}}})
+    text = ts.report(ts.Board.from_api(fake, ts.BOARD_ID, with_comments=True), ts.desired_board(backlog))
+    assert key[:10] not in text
+    for shown in ("- Idea [key hidden] name (https://trello.com/c/x) [NEW]: Idea [key hidden] text.",
+                  "- Loose [key hidden] card in 'List [key hidden]'",
+                  "- Backlog [key hidden] card in 'Backlog'",
+                  "- Renamed [key hidden] card: on the board in 'Done'",
+                  "Who [key hidden] on 'On [key hidden] card': Comment [key hidden] text"):
+        assert shown in text, shown
+
+
+def test_report_hides_a_key_before_it_cuts_a_long_description_or_comment(backlog: dict[str, Any]) -> None:
+    """S00-P19: the report cuts a description at 300 characters and a comment at 500. Hiding after the cut would show
+    the key's first 10 characters, too few to look like a key."""
+    key = MADE_UP_KEY
+    fake = FakeTrello()
+    run_sync(fake, backlog)
+    fake.add_card(ts.INBOX, "Long idea", "word " * 58 + key)  # the key starts at 290
+    fake.actions.append({"type": "commentCard", "date": "2026-10-12T09:00:00.000Z",
+                         "memberCreator": {"fullName": "Operator"},
+                         "data": {"text": "word " * 98 + key, "card": {"name": "D1 · x"}}})  # the key starts at 490
+    lines = ts.report(ts.Board.from_api(fake, ts.BOARD_ID, with_comments=True), ts.desired_board(backlog)).splitlines()
+    idea = next(line for line in lines if line.startswith("- Long idea"))
+    comment = next(line for line in lines if "Operator on 'D1 · x'" in line)
+    for line in (idea, comment):  # each cut lands inside "[key hidden]", none inside the key
+        assert line.endswith("word [key hidde") and key[:10] not in line, line
 
 
 def test_pm_report_counts_sprints_packages_activity_and_stuck_items(backlog: dict[str, Any]) -> None:

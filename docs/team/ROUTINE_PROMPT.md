@@ -6,7 +6,7 @@ Note: the prompt still says "max" effort. The operator's later answer on S00-P12
 
 Note: steps 3, 5 and 6 below are ahead of the stored routine. The next local session with access to the routine copies them into it (S00-P15, F2; Juno's S00-P15 review, should-fix 4):
 - step 3: GitHub's scheduled job refreshes the board report every 2 hours at best, and local cycles refresh it too; the stored routine still says "refreshed hourly" (Juno's S00-P16 review);
-- step 5: Juno reads every changed role-file line, then re-pins with `.venv/bin/python tests/test_team_roster.py --pin`. Until then, a new lesson that names a guarded subject fails the roster test (S00-P15, F6);
+- step 5: Juno reads every changed role-file line, then re-pins with `.venv/bin/python tests/test_team_roster.py --pin`. Until then, every new or changed role-file line, a new lesson included, fails the roster test (S00-P15, F6; every line since S00-P19). In the daily loop only Juno re-pins (Juno's S00-P15 review, R2-4);
 - step 6: a review is claimed with `--agent juno` (S00-P13; Juno's S00-P12 round 2, N1); the stored routine still says `--agent <owner's member id>`, which for a review is the builder. Until step 6 is copied, `team_queue.py claim` refuses every review claim that is not Juno's (exit 1, with a message naming `--agent juno`); a package Juno built is reviewed by a member who did not build it. Since S00-P15 `--agent` is required (Juno's S00-P13 review, F4). The stored step 6 names only exit 3, so a cycle may stop at that exit 1 instead of claiming again; Nova's role file (step 3) already says a review claim is signed by Juno.
 
 Note: step 1's `python3 -m venv .venv` gives Python 3.11 in the cloud, which cannot install `requirements/data.txt` (numpy 2.5.4 needs 3.12), so `tests/velocity` cannot run. Cycles build `.venv` with `python3.12` instead (SESSION_HANDOFF.md, cloud venv note).
@@ -33,7 +33,7 @@ EFFORT: the operator asked on 2026-10-12: "use max effort for now tell the agent
    - stand-up: one team.log line from nova (yesterday, today, blockers);
    - blocker meeting (Nova): `python3 scripts/team_queue.py blockers`; every item gets one owner and one next step;
    - activation check (Ari): `python3 scripts/team_queue.py idle`; every idle member gets one job today (a ready package they own, a review or test task, or a training task tied to coming work; Atlas turns real work into a package). The operator asked: "continue make sure all the agents are acitviated";
-   - skills: each member who worked in the last day adds or sharpens at most 3 lessons in its own agent file, from evidence; Juno checks nothing is weakened, reads every changed role-file line, then re-pins with `.venv/bin/python tests/test_team_roster.py --pin` (a lesson that names a guarded subject fails the roster test until then);
+   - skills: each member who worked in the last day adds or sharpens at most 3 lessons in its own agent file, from evidence; Juno checks nothing is weakened, reads every changed role-file line, then re-pins with `.venv/bin/python tests/test_team_roster.py --pin` (every new lesson fails the roster test until then; in the daily loop only Juno re-pins);
    - Atlas assigns: `python3 scripts/team_queue.py status`; keep at least 3 packages ready with owners; on PLAN NEEDED split the named epic sprint into packages;
    - minutes (Iris): one team.log line with the decisions and action items;
    - `python3 scripts/team_queue.py daily --done`; commit 'team: daily loop <date>'; git pull --rebase; git push.

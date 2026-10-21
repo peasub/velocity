@@ -1246,17 +1246,29 @@ def sync(board: Board, desired: Desired, w: Writer, client: TrelloClient | None 
 # --------------------------------------------------------------------------- report
 
 
-KEY_LIKE = re.compile(r"\b(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{14,}\b")
+KEY_LIKE = re.compile(r"(?<![A-Za-z0-9])(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{14,}(?![A-Za-z0-9])")
 
 
 def mask_keys(text: str) -> str:
-    """Hide anything shaped like an API key or token (14+ letters and digits, mixed) before a comment is printed or
-    committed (planning/BOARD_REPORT.md). The operator once pasted keys in a comment (2026-10-12)."""
+    """Hide anything shaped like an API key or token (14+ letters and digits, mixed) before board text is printed or
+    committed (planning/BOARD_REPORT.md). The operator once pasted keys in a comment (2026-10-12). A "_" ends the run,
+    as a "-" does, so the body of a token written as ``ghp_<36 letters and digits>`` is hidden too (S00-P19)."""
     return KEY_LIKE.sub("[key hidden]", text)
 
 
+def board_text(value: Any, limit: int | None = None) -> str:
+    """Text typed on the board, as the report shows it: on one line, keys hidden, then cut to ``limit``. The keys go
+    before the cut, so a key that runs across the cut leaves no part of itself behind (S00-P19)."""
+    text = mask_keys(" ".join(str(value or "").split()))
+    return text if limit is None else text[:limit]
+
+
 def report(board: Board, desired: Desired, since: str | None = None) -> str:
-    """Read-only summary for an AI session: what the operator added or changed on the board."""
+    """Read-only summary for an AI session: what the operator added or changed on the board.
+
+    Every line passes through ``mask_keys``, so no key-shaped text from the board reaches the session or
+    planning/BOARD_REPORT.md, which is committed: not in a comment, an Inbox card's name or description, or the name of
+    a card, list or member (S00-P19; Juno's S00-P15 review, R2-3: only comments were masked)."""
     list_names = {lst["id"]: name for name, lst in board.lists.items()}
     lines = [f"# Trello board report ({BOARD_URL})", ""]
     lines.append(f"## Waiting on you ({len(desired.waiting)}; Claude asked, no answer recorded yet; "
@@ -1268,7 +1280,7 @@ def report(board: Board, desired: Desired, since: str | None = None) -> str:
     inbox = [c for c in board.cards if not c.get("closed") and c.get("idList") == inbox_id]
     lines.append(f"## Inbox ideas ({len(inbox)})")
     for card in inbox:
-        desc = " ".join((card.get("desc") or "").split())[:300]
+        desc = board_text(card.get("desc"), 300)
         short = str(card.get("shortUrl", "")).rsplit("/", 1)[-1]
         mark = " [answered]" if short in desired.inbox_replies else " [NEW]"
         lines.append(f"- {card['name']} ({card.get('shortUrl', '')}){mark}" + (f": {desc}" if desc else ""))
@@ -1295,11 +1307,11 @@ def report(board: Board, desired: Desired, since: str | None = None) -> str:
     for action in comments:
         data = action.get("data", {})
         who = (action.get("memberCreator") or {}).get("fullName", "someone")
-        text = mask_keys(" ".join(str(data.get("text", "")).split()))[:500]
+        text = board_text(data.get("text"), 500)
         lines.append(f"- {action.get('date', '')} {who} on '{data.get('card', {}).get('name', '?')}': {text}")
     if not comments:
         lines.append("- none")
-    return "\n".join(lines) + "\n"
+    return mask_keys("\n".join(lines) + "\n")
 
 
 # --------------------------------------------------------------------------- dashboard

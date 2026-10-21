@@ -1021,25 +1021,95 @@
         {
           "id": "S00-P19",
           "title": "Juno's S00-P15 round-2 follow-ups (keys in board text, role-file pins)",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "0.5 session",
           "goal": "Close Juno's S00-P15 round-2 follow-ups R2-2 to R2-5 (docs/reviews/S00-P15_REVIEW_2026-10-15.md), R2-3 first.",
           "tasks": [
             {
               "t": "R2-3 (P2): --report hides anything that looks like a key in Inbox card names and descriptions and in other card names, not only in comments, so BOARD_REPORT.md never commits one; add the [key hidden] rule to velocity-board-keeper.md",
-              "done": false
+              "done": true
             },
             {
               "t": "R2-2: pin every role-file line (deleting a protective line must fail the roster test)",
-              "done": false
+              "done": true
             },
             {
               "t": "R2-4: TEAM.md says who re-pins role-file lines (Juno, after reading them)",
-              "done": false
+              "done": true
             },
             {
               "t": "R2-5 nits: test the word 'capped'; CLOSED_STATUSES as an allow-list; drop the redundant stale_checkout stub; session_start.py comment says every 2 hours, not hourly",
+              "done": true
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "Each item has a test that fails on the old code",
+              "done": true
+            },
+            {
+              "t": "Checked by Juno",
+              "done": true
+            }
+          ],
+          "notes": [
+            {
+              "date": "2026-10-15",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Planned from Juno's S00-P15 round-2 review. R2-3 matters most: a key pasted into an Inbox card would be copied into git by the board report. Today's report holds none."
+            },
+            {
+              "date": "2026-10-21",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built on wip/S00-P19: the board report hides key-shaped text in every line, not only comments (R2-3); every role-file line is pinned in order, and TEAM.md says Juno re-pins (R2-2, R2-4); claim takes only READY statuses, the hook comment says every 2 hours, the word 'capped' is tested (R2-5). The stale_checkout stub became a guard that the credentials are checked first, rather than being dropped."
+            },
+            {
+              "date": "2026-10-21",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Juno's review: PASS (docs/reviews/S00-P19_REVIEW_2026-10-21.md). R2-2 to R2-5 work; every behaviour item has a test that fails on main's code. No must-fix. Follow-ups: S1 the sync log shows board text unmasked; S2 IBKR account numbers and other non-key secrets still reach BOARD_REPORT.md (P2, first); S3 the report cuts long comments without a mark; S4 Juno would re-pin her own role file; five nits."
+            },
+            {
+              "date": "2026-10-21",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "DONE. Juno's should-fix S1-S4 and nits N1-N5 are package S00-P20 (Kai), S2 first."
+            }
+          ]
+        },
+        {
+          "id": "S00-P20",
+          "title": "Juno's S00-P19 follow-ups (account numbers and other secrets in board text)",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "0.5 session",
+          "goal": "Close Juno's S00-P19 should-fix S1-S4 and nits N1-N5 (docs/reviews/S00-P19_REVIEW_2026-10-21.md), S2 first.",
+          "tasks": [
+            {
+              "t": "S2 (P2): the board report also hides IBKR account ids (U1234567, DU7654321) with a test; velocity-board-keeper.md names account numbers and usernames in the [key hidden] rule",
+              "done": false
+            },
+            {
+              "t": "S1: the sync's change log (--verify, --apply) hides keys in board text (checklist items, stale card names), with a test",
+              "done": false
+            },
+            {
+              "t": "S3: a cut comment or description ends with a mark, and the rule says to read it whole on its card",
+              "done": false
+            },
+            {
+              "t": "S4: TEAM.md says another member re-pins Juno's own role-file changes",
+              "done": false
+            },
+            {
+              "t": "Nits N1-N5: mask edge tests; pin the safety block's position; --pin prints removed lines; long link ids (N4) and the unpinned skill files and settings (N5) fixed or recorded as declined",
               "done": false
             }
           ],
@@ -1055,11 +1125,11 @@
           ],
           "notes": [
             {
-              "date": "2026-10-15",
+              "date": "2026-10-21",
               "from": "Claude",
               "by": "atlas",
               "needs_reply": false,
-              "text": "Planned from Juno's S00-P15 round-2 review. R2-3 matters most: a key pasted into an Inbox card would be copied into git by the board report. Today's report holds none."
+              "text": "Planned from Juno's S00-P19 review. S2 matters most: an IBKR account number pasted on the board would be committed in the board report. Today's report holds none."
             }
           ]
         }
@@ -7266,6 +7336,11 @@
       "date": "2026-10-21",
       "by": "nova",
       "text": "Juno's fourth look at the order-safety design: Velocity can no longer sell the same shares twice, but a stock could be left without a stop while Velocity waits for proof. Rowan fixes that paragraph before any broker code is written."
+    },
+    {
+      "date": "2026-10-21",
+      "by": "nova",
+      "text": "The board report now hides anything that looks like a key in every line, and every line of the team's role files is locked, so no rule can vanish unseen. Juno passed it. Next: also hide IBKR account numbers (S00-P20)."
     }
   ],
   "breakthroughs": [
@@ -9567,6 +9642,36 @@
         "by": "nova",
         "item": "S04-P09",
         "did": "Took over the stale review claim (local, 10-15); round 4 recorded; back to IN PROGRESS for Rowan (R7) and Atlas (R8-R10 to S13); claim released. Cloud .venv lacks duckdb/exchange_calendars (data.txt install did not take on Python 3.11): Kai to check."
+      },
+      {
+        "date": "2026-10-21",
+        "by": "nova",
+        "item": "S00-P19",
+        "did": "Took over the stale cloud claim (07:10); merged main into wip/S00-P19; suites pass on a Python 3.12 venv (tests 1,094, resources 286, dashboard 17); in review with Juno. The 3.11 venv lacked duckdb: build .venv with python3.12, as the handoff says."
+      },
+      {
+        "date": "2026-10-21",
+        "by": "kai",
+        "item": "S00-P19",
+        "did": "Built R2-2 to R2-5 on wip/S00-P19 (3 commits): masking in every report line, every role-file line pinned, READY allow-list for claim, hook comment."
+      },
+      {
+        "date": "2026-10-21",
+        "by": "juno",
+        "item": "S00-P19",
+        "did": "Reviewed S00-P19: PASS, no must-fix; 4 should-fix (S2, account numbers in the board report, first) and 5 nits for a follow-up (docs/reviews/S00-P19_REVIEW_2026-10-21.md)"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "atlas",
+        "item": "S00-P20",
+        "did": "Planned S00-P20 (Kai) from Juno's S00-P19 follow-ups, S2 first."
+      },
+      {
+        "date": "2026-10-21",
+        "by": "nova",
+        "item": "S00-P19",
+        "did": "Closed S00-P19 DONE after Juno's PASS; merged wip/S00-P19 to main; claim released."
       }
     ],
     "last_weekly": "2026-W43"
