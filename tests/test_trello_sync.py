@@ -828,7 +828,8 @@ def test_a_long_id_inside_a_link_stays_hidden() -> None:
     cannot open the link. Not unmasking ids in links was decided in S00-P20: no rule on a link's shape tells an id
     from a key. Trello's API takes ``?key=…&token=…``, a bot token sits in the path of its link, a document shared
     with anyone who has the link opens by its id alone, and GitHub tokens were 40 hex digits, like a commit SHA,
-    before 2021. Piper opens such a link on its card in a local session."""
+    before 2021. Such an id stays hidden; if it matters, Piper asks the operator in a reply note (S00-P21; Juno's
+    S00-P20 review, F1: no tool reads a card unmasked)."""
     sha = "".join(f"{i % 10}{'abcdef'[i % 6]}" for i in range(20))  # 40 hex digits, like a commit SHA
     for link in (f"https://github.com/peasub/velocity/commit/{sha}",
                  f"https://docs.google.com/document/d/1{MADE_UP_KEY}/edit",
