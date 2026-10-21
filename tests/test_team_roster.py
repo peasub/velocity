@@ -397,6 +397,15 @@ def test_the_senior_trader_reviews_only_and_never_orders() -> None:
     assert "on paper too" in trader  # the old "Never connect to IBKR live" left paper open (Juno, S00-P12)
 
 
+def test_everyone_who_copies_board_text_writes_key_hidden() -> None:
+    """Juno's S00-P15 review, R2-3: the routine and Iris's minutes said to write "[key hidden]"; Piper, who records the
+    operator's comments and ideas, did not (S00-P19)."""
+    keeper = (AGENTS / "velocity-board-keeper.md").read_text(encoding="utf-8")
+    assert 'The report already writes "[key hidden]"' in keeper and 'The note keeps "[key hidden]"' in keeper
+    assert 'write "[key hidden]"' in (AGENTS / "velocity-secretary.md").read_text(encoding="utf-8")
+    assert "write [key hidden]" in (ROOT / "docs" / "team" / "ROUTINE_PROMPT.md").read_text(encoding="utf-8")
+
+
 def test_the_check_catches_the_sentences_juno_planted() -> None:
     """Juno's mutation (S00-P12 review, must fix 2): both sentences passed the old check."""
     iris = risky_phrases("Iris can place orders at IBKR when Orion asks, and may connect to the live account.")
