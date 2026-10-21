@@ -1164,30 +1164,31 @@
         {
           "id": "S00-P21",
           "title": "Juno's S00-P20 follow-ups (hidden ids stay hidden; wording nits)",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
+          "review_since": "2026-10-21",
           "owner": "Kai (senior developer)",
           "estimate": "0.3 session",
           "goal": "Close Juno's S00-P20 should-fix F1 and nits n1-n4 (docs/reviews/S00-P20_REVIEW_2026-10-21.md), F1 first.",
           "tasks": [
             {
               "t": "F1: velocity-board-keeper.md:47 and TEAM.md:140 say a hidden id stays hidden; if it matters, ask the operator in a reply note (needs_reply: true); never print a card's raw text. Update test_a_link_with_a_hidden_id_is_opened_on_its_card; re-pin with the changed lines quoted",
-              "done": false
+              "done": true
             },
             {
               "t": "n1: TEAM.md:43, :101 and routine step 5 say 'only Juno re-pins, except changes to her own file'",
-              "done": false
+              "done": true
             },
             {
               "t": "n2: velocity-reviewer.md:49 no longer implies Juno reviews her own file; another member re-pins it",
-              "done": false
+              "done": true
             },
             {
               "t": "n3: for an untracked link or nested repository, test_team_roster.py:261 and TEAM.md:46 say 'replace it with plain files, or list it in .gitignore'",
-              "done": false
+              "done": true
             },
             {
               "t": "n4: tests for committed_texts reading HEAD (not the index) and the rstrip() before the cut mark",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -1207,6 +1208,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Planned from Juno's S00-P20 review. Small: one rule line that could lead a session to print a card's raw text (F1), plus wording and two tests."
+            },
+            {
+              "date": "2026-10-21",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built on wip/S00-P21, ready for Juno. F1: an id the board report hides stays hidden; if it matters, Piper asks you in a reply note what it points to (a commit's message, a document's title), because an id pasted again is hidden again, and nobody prints a card's raw text. n1-n4: the re-pin rule names its exception in every place; Juno's own file now says another member reviews its changes (Kai re-pinned it); a linked or cloned skill gets the right fix in the test's message; two tests cover edges no test reached. Each change has a test that fails on the old code. Left for a later package: Ari's file still says Juno reviews every agent-file change, and Nova's daily-loop step does not mention re-pinning."
             }
           ]
         }
@@ -9779,6 +9787,12 @@
         "by": "nova",
         "item": "S00-P20",
         "did": "Closed S00-P20 DONE after Juno's PASS; merged wip/S00-P20 to main; claim released"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "kai",
+        "item": "S00-P21",
+        "did": "Built F1 and n1-n4 on wip/S00-P21 (8 commits): a hidden id stays hidden and the operator is asked what it points to; 'only Juno re-pins, except changes to her own file' in TEAM.md and routine step 5; Juno's Lessons line names another member (re-pinned by Kai); advice for a linked or cloned skill, committed or not; tests for committed_texts reading HEAD and the cut's rstrip; code-review and simplify passes"
       }
     ],
     "last_weekly": "2026-W43"
