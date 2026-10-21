@@ -955,6 +955,13 @@ def test_a_cut_comment_or_description_ends_with_a_mark_and_whole_shows_it_all(
     assert "python scripts/trello_sync.py --report --whole\n" in workflow
 
 
+def test_a_cut_right_after_a_space_leaves_one_space_before_the_mark() -> None:
+    """Juno's S00-P20 review, n4: no test cut a text right after a space, so dropping the ``rstrip()`` before the cut
+    mark passed every test (two spaces before "…"). Board text has its spaces collapsed first, so a double space could
+    only come from the cut."""
+    assert ts.board_text("word " * 120, 500) == "word " * 99 + "word … [cut]"
+
+
 def test_the_sync_log_hides_keys_and_account_ids_in_board_text(
         monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     """Juno's S00-P19 review, S1: the sync's change log quoted board text as the board holds it, and --verify prints

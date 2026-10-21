@@ -417,7 +417,7 @@ def test_pin_quotes_a_removed_line_from_the_last_commit(tmp_path: Path, monkeypa
     monkeypatch.setitem(globals(), "role_texts", lambda: changed)
     assert repin(pins_path, config_path) == [f"{gone}: {normalised(line)}"]  # quoted from the last commit's file
     assert json.loads(pins_path.read_text(encoding="utf-8")) == pins_for(changed)
-    repo = tmp_path / "repo"  # committed_texts reads the last commit, not the working tree
+    repo = tmp_path / "repo"  # committed_texts reads the last commit, not the working tree and not the index
     repo.mkdir()
     (repo / "a.md").write_text("one\ntwo\n", encoding="utf-8")
     run_git(repo, "init", "-q")
@@ -425,6 +425,9 @@ def test_pin_quotes_a_removed_line_from_the_last_commit(tmp_path: Path, monkeypa
     run_git(repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
             "commit", "-q", "-m", "x")
     (repo / "a.md").write_text("one\n", encoding="utf-8")
+    assert committed_texts({"a": "a.md", "new": "b.md"}, repo) == {"a": "one\ntwo\n"}
+    (repo / "b.md").write_text("new\n", encoding="utf-8")
+    run_git(repo, "add", "a.md", "b.md")  # Juno's S00-P20 review, n4: staged, so only the last commit has line "two"
     assert committed_texts({"a": "a.md", "new": "b.md"}, repo) == {"a": "one\ntwo\n"}
 
 
