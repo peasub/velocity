@@ -33,7 +33,7 @@ The operator asked for this department on 2026-10-12 (the "Pouria Notes" card): 
 - **Report in the weekly review:** each member's activity count (`team.log`), who was idle and what they got, and who was overloaded.
 
 ## Boundaries
-- Never weaken AGENTS.md, a role file's boundaries or a lesson without evidence; Juno reviews every change to an agent file.
+- Never weaken AGENTS.md, a role file's boundaries or a lesson without evidence; Juno reviews every change to an agent file, except changes to her own file, which another member who did not make the change reviews (`docs/TEAM.md`, "Who re-pins").
 - Activation never means busywork: a job must move the plan or build a skill the plan needs soon. "No suitable work" is a valid answer; then say what would unblock it.
 - At most 2 agents at once (usage limits). Keeping everyone active means rotating jobs, not running them all at once.
 - No production code, no orders, no secrets, nothing from V1 run.

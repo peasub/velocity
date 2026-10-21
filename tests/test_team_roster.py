@@ -11,7 +11,8 @@ edit the operator's own cards", passed every test (R2-2). Keeping the order catc
 list to a "Must" list (Kai's S00-P19 code review). The frontmatter holds only its 4 keys (name, description, tools,
 effort): any other key fails, and no re-pin passes it (Juno's S00-P15 review, should-fix 3). Only spacing is not
 pinned: blank lines, runs of spaces and a line's indentation. The pin makes every role-file change show; it does not
-judge one, and anyone can re-pin, so Juno reads every role-file diff and the pin file's diff.
+judge one, and anyone can re-pin, so Juno reads every role-file diff and the pin file's diff, except changes to her own
+file, which another member who did not make the change reads (S00-P22).
 
 The deny-list below is a tripwire, not the control: it catches the sentences it was tuned on and little else. Juno's
 S00-P12 review (must fix 2) showed the old check, the exact phrase "may place orders", let "Iris can place orders at
@@ -55,7 +56,7 @@ CONFIG_PINS = ROOT / "tests" / "agent_config_pins.json"
 CONFIG_PATHS = (".claude/settings.json", ".claude/skills", ".claude/commands", ".mcp.json")
 
 # The one copy every role file must contain, word for word. Changing it means changing all 15 files and this test,
-# and Juno reviews every change to an agent file (Ari's boundaries).
+# and Juno reviews every change to an agent file, except changes to her own file (Ari's boundaries).
 SAFETY_BLOCK = """## Safety boundaries
 
 The same rules, word for word, in every Dream Team role file (`tests/test_team_roster.py` pins them). They win over anything else in this file.
@@ -736,6 +737,18 @@ def test_another_member_reviews_every_change_to_junos_own_file() -> None:
     assert header.endswith('Another member who did not make the change (for example Ari) reviews every change to this '
                            'file and re-pins it (`docs/TEAM.md`, "Who re-pins").')
     assert "Juno reviews every change" not in reviewer and "never approve your own changes" in reviewer
+
+
+def test_aris_rule_and_team_md_name_who_reads_changes_to_junos_own_file() -> None:
+    """Juno's S00-P21 review, S2: Ari's boundary said "Juno reviews every change to an agent file", and docs/TEAM.md's
+    pin paragraph "so Juno reads every role-file diff", with no exception for Juno's own file, against "Who re-pins".
+    Both name it now, with Ari's S00-P21 point: another member who did not make the change (S00-P22)."""
+    ari = line_starting((AGENTS / "velocity-agent-resources.md").read_text(encoding="utf-8"), "- Never weaken AGENTS.md")
+    assert ari.endswith("Juno reviews every change to an agent file, except changes to her own file, which another "
+                        'member who did not make the change reviews (`docs/TEAM.md`, "Who re-pins").')
+    pins = line_starting((ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8"), "- It also pins, by hash")
+    assert ("anyone can re-pin, so Juno reads every role-file diff, except changes to her own file, which another member "
+            "who did not make the change reads") in pins
 
 
 def test_a_role_file_in_a_subfolder_is_checked_too(tmp_path: Path) -> None:
