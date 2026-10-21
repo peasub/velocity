@@ -757,16 +757,23 @@ def test_a_cut_comment_is_read_whole_before_it_is_recorded() -> None:
     assert f'comment that ends in \\"{mark}\\" is read whole first (scripts/trello_sync.py --report --whole)' in hook
 
 
-def test_a_link_with_a_hidden_id_is_opened_on_its_card() -> None:
+def test_a_hidden_id_stays_hidden_and_the_operator_is_asked() -> None:
     """Juno's S00-P19 review, N4: a commit SHA or a Google Docs id in a link shows as "[key hidden]". The mask keeps
-    hiding it (links can carry keys), and Piper reads such an id on its card in a local session (S00-P20). Kai's code
-    review: so for a short id outside a link that starts like an account id, such as the fingerprint f704087f."""
+    hiding it (links can carry keys), and so a short id outside a link that starts like an account id, such as the
+    fingerprint f704087f (Kai's S00-P20 code review). Her S00-P20 review, F1: the rule then sent a session to read
+    such an id on its card, but no tool reads a card unmasked (``--report --whole`` hides keys too), so code written
+    for it would print a key beside the id into the session as well. The id stays hidden; if it matters, the operator
+    is asked in a reply note (S00-P21)."""
     keeper = (AGENTS / "velocity-board-keeper.md").read_text(encoding="utf-8")
-    assert ('Where "[key hidden]" may stand for an id, not a key, such as a commit SHA, a fingerprint or the id in a '
-            "Google Docs link, read it on its card in a local session") in keeper
-    assert ts.mask_keys("fingerprint f704087f") == "fingerprint [key hidden]f"  # what the line is for
     team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
-    assert "Links are not exempt, because a link can carry a key" in team
+    assert ('Where "[key hidden]" may stand for an id, not a key, such as a commit SHA, a fingerprint or the id in a '
+            'Google Docs link, leave it hidden: the note keeps "[key hidden]"') in keeper
+    assert "Such an id stays hidden" in team and "Links are not exempt, because a link can carry a key" in team
+    for text in (keeper, team):
+        assert "matters, ask the operator in a reply note (`needs_reply`: true)" in text
+        assert "Never print a card's raw text: no tool reads a card unmasked" in text
+        assert "read it on its card" not in text and "is read on its card" not in text  # F1's old words
+    assert ts.mask_keys("fingerprint f704087f") == "fingerprint [key hidden]f"  # what the rule is for
     assert 'write "[key hidden]"' in (AGENTS / "velocity-secretary.md").read_text(encoding="utf-8")
     assert "write [key hidden]" in (ROOT / "docs" / "team" / "ROUTINE_PROMPT.md").read_text(encoding="utf-8")
 
