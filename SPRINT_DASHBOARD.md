@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 79 of 108 planned packages
-- **Activity** (finished steps in team.log): Nova 70 · Atlas 36 · Sage 9 · Quinn 27 · Rowan 24 · Kai 68 · Vera 23 · Juno 73 · Piper 8 · Finch 1 · Orion 2 · Iris 6 · Ari 12 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 70 · Atlas 36 · Sage 9 · Quinn 27 · Rowan 24 · Kai 69 · Vera 23 · Juno 73 · Piper 8 · Finch 1 · Orion 2 · Iris 6 · Ari 12 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (1):** S06-P02 (asked 2026-10-15)
 
@@ -41,7 +41,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-15 · S04-P09: R1-R6 in ARCHITECTURE §3.1, §4.2, §5.1, §5.2 rule P, §5.4 (4 rows) and ADR-018 rule 4; Atlas: S13 tick exception and a Remy/Quinn practice item. Short recheck next. |
-| 🔧 Kai | Senior developer | 2026-10-21 · S00-P22: Built S1-S4, Ari's point and m1-m2 on wip/S00-P22 (6 new tests, each fails on main); code-review fixes in f422d43 |
+| 🔧 Kai | Senior developer | 2026-10-21 · S00-P23: Built S00-P23 on wip/S00-P23 (8 commits): S2 --pin is main(argv), tested on pin copies and in a sandbox (R13, R14 and 5 more mutants killed; old and new command line identical on 11 inputs); n1 a scoped --pin with a pin file missing writes nothing and says restore; n2 the git-add advice before the refusal, both on stderr; n3 routine :7 and :10 asserted; n4 each name once; S1 Ari's words in TEAM.md:43 and Juno's :49; Ari's points in Juno's :45, TEAM.md:120, Ari's :31, routine :11 and :42; r3 S00-P18 names step 5b; code-review (5 of 11 fixed) and simplify passes; tests/ 1128 passed |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
 | ✅ Juno | Reviewer | 2026-10-21 · S00-P22: Reviewed S00-P22: PASS, no must-fix; each behaviour change fails on main (H1 7, H2 4); 35 of 41 mutants caught; pins recomputed (588 and 303); 2 should-fix, 4 nits, 4 records |
 | 📋 Piper | Board keeper | 2026-10-15 · S00-P14: Recorded the operator's Breakthroughs comment verbatim; S00-P17 planned (plain meaning per breakthrough); comments_read_through moved. |
@@ -79,7 +79,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S00-P20 Juno's S00-P19 follow-ups (account numbers and other secrets in board text) | DONE | Kai (senior developer) |
 | S00-P21 Juno's S00-P20 follow-ups (hidden ids stay hidden; wording nits) | DONE | Kai (senior developer) |
 | S00-P22 Juno's S00-P21 follow-ups (who checks Juno's own changes) | DONE | Kai (senior developer) |
-| S00-P23 Juno's S00-P22 follow-ups (one answer on who re-pins; test the --pin command) | NOT STARTED | Kai (senior developer) |
+| S00-P23 Juno's S00-P22 follow-ups (one answer on who re-pins; test the --pin command) | REVIEW | Kai (senior developer) |
 
 ## Open decisions (soonest first)
 
