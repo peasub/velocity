@@ -978,15 +978,23 @@ def test_team_md_says_who_re_pins() -> None:
     and re-pinned by Juno alone, against "never approve your own changes" (velocity-reviewer.md); another member does
     it now (S00-P20). Her S00-P20 review, n1: "In the daily loop only Juno re-pins" stood before its own exception, so
     each place says "only Juno re-pins, except changes to her own file" (S00-P21). Ari's S00-P21 check: "another
-    member" could be the one who made the change; it is one who did not (S00-P22)."""
+    member" could be the one who made the change; it is one who did not (S00-P22). Her S00-P22 review, S1: then the
+    rule said that member re-pins Juno's file, and the next sentence that a builder may re-pin any role file; Ari
+    picked the builder rule: in a package the builder may re-pin it, and that member's read is recorded in a signed
+    note before DONE; outside a package, that member re-pins it (S00-P23)."""
     team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
     rule = line_starting(team, "- **Who re-pins:**")
     for words in ("Juno, after reading every changed line",
                   "In the daily loop only Juno re-pins, except changes to her own file",
-                  "A change to Juno's own role file is read and re-pinned by another member who did not make the change "
-                  "(for example Ari), as a package Juno built is reviewed by a member who did not build it",
+                  "A change to Juno's own role file is read by another member who did not make the change (for example "
+                  "Ari), as a package Juno built is reviewed by a member who did not build it (Juno's S00-P19 review, "
+                  "S4; Ari's S00-P21 check).",
+                  "In a package the builder may re-pin it like any role file (next sentence), and that member records "
+                  "the read in a signed note before DONE; outside a package, as in the daily loop, that member re-pins "
+                  "it (Juno's S00-P22 review, S1). A builder whose package changes a role file may re-pin",
                   "the commit body lists every changed line", "the `tests/role_file_pins.json` diff in the review"):
         assert words in rule, words
+    assert "read and re-pinned by another member" not in team  # S1: the old words, which left the builder out
     # --pin re-pins every file at once, so the daily loop says in which order (Kai's code review), and the member who
     # re-pins Juno's file names it alone (Juno's S00-P21 review, S4; Kai's S00-P22 code review)
     assert ("Juno re-pins the others' changes before she adds her own lessons; then another member (for example Ari) "
@@ -1032,11 +1040,13 @@ def test_novas_daily_loop_says_who_re_pins_as_team_md_does() -> None:
 def test_another_member_reviews_every_change_to_junos_own_file() -> None:
     """Juno's S00-P20 review, n2: her own Lessons header said "Juno reviews every change", the self-review her S00-P19
     review (S4) took out of docs/TEAM.md. It names another member now, who also re-pins the file (S00-P21), and Ari's
-    S00-P21 check: one who did not make the change (S00-P22)."""
+    S00-P21 check: one who did not make the change (S00-P22). Her S00-P22 review, S1, as Ari decided it: in a package
+    the builder may re-pin it, so that member re-pins it outside a package, as in the daily loop (S00-P23)."""
     reviewer = (AGENTS / "velocity-reviewer.md").read_text(encoding="utf-8")
     header = line_starting(reviewer, "Add or sharpen at most 3 lessons a day")
     assert header.endswith('Another member who did not make the change (for example Ari) reviews every change to this '
-                           'file and re-pins it (`docs/TEAM.md`, "Who re-pins").')
+                           'file; outside a package, as in the daily loop, that member also re-pins it (`docs/TEAM.md`, '
+                           '"Who re-pins").')
     assert "Juno reviews every change" not in reviewer and "never approve your own changes" in reviewer
 
 
