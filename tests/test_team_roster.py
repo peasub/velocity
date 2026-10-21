@@ -33,6 +33,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from collections import Counter
 from difflib import SequenceMatcher
@@ -179,13 +180,16 @@ def pins_for(texts: dict[str, str]) -> dict[str, list[str]]:
     return {name: [line_pin(line) for line in pinned_lines(text)] for name, text in sorted(texts.items())}
 
 
-def pin_changes(texts: dict[str, str], pins: dict[str, list[str]]) -> list[str]:
-    """Every line that is new, changed or moved (not where its pin is), and every pinned line that is gone. "[]" means
-    each file's lines are its pins, in the same order."""
+def pin_changes(texts: dict[str, str], pins: dict[str, list[str]], before: dict[str, str] | None = None) -> list[str]:
+    """Every line that is new, changed or moved (not where its pin is), and every pinned line that is gone, in the
+    file's order. "[]" means each file's lines are its pins, in the same order. ``before`` holds the files the pins
+    were made from (``--pin`` reads the last commit): with it, a removed line is quoted, not only named by its pin
+    (Juno's S00-P19 review, N3: a deleted rule is the line a reviewer most needs to read)."""
     problems = []
     for name in sorted(set(texts) | set(pins)):
         lines = pinned_lines(texts.get(name, ""))
         now, was = [line_pin(line) for line in lines], pins.get(name, [])
+        quoted = {line_pin(line): line for line in pinned_lines((before or {}).get(name, ""))}
         added: list[int] = []  # where a line of the file is not matched by its pin, in the file's order
         removed: list[str] = []  # the pins not matched by a line
         for tag, i1, i2, j1, j2 in SequenceMatcher(None, was, now, autojunk=False).get_opcodes():
@@ -200,8 +204,34 @@ def pin_changes(texts: dict[str, str], pins: dict[str, list[str]]) -> list[str]:
                 problems.append(f"{name}: a pinned line moved: {lines[j]}")
             else:
                 problems.append(f"{name}: new or changed line: {lines[j]}")
-        problems += [f"{name}: a pinned line was changed or removed (pin {pin})" for pin in sorted(gone.elements())]
+        for pin in removed:  # in the order of the pins, which is the old file's order
+            if gone[pin] > 0:
+                gone[pin] -= 1
+                problems.append(f"{name}: a pinned line was changed or removed (pin {pin})"
+                                + (f": {quoted[pin]}" if pin in quoted else ""))
     return problems
+
+
+def committed_texts(paths: dict[str, str], root: Path = ROOT) -> dict[str, str]:
+    """Name -> the text of the file at ``paths[name]`` (a path from the repo root) in the last commit, for ``--pin``
+    to quote a removed line. A file git cannot show (a new one, or no git) is left out."""
+    found = {}
+    for name, path in paths.items():
+        out = subprocess.run(["git", "-C", str(root), "show", f"HEAD:{path}"], capture_output=True, timeout=60)
+        if out.returncode == 0:
+            found[name] = out.stdout.decode("utf-8", "replace")
+    return found
+
+
+def repin(pins_path: Path = PINS) -> list[str]:
+    """``--pin``: pin every role-file line as it is now, and return every change since the last pins, a removed line
+    quoted from the last commit, for the commit body (docs/TEAM.md, "Who re-pins"; Juno's S00-P19 review, N3)."""
+    texts = role_texts()
+    pins = json.loads(pins_path.read_text(encoding="utf-8")) if pins_path.exists() else {}
+    before = committed_texts({name: (AGENTS / name).relative_to(ROOT).as_posix() for name in set(texts) | set(pins)})
+    changes = pin_changes(texts, pins, before)
+    pins_path.write_text(json.dumps(pins_for(texts), indent=1) + "\n", encoding="utf-8")
+    return changes
 
 
 def role_texts() -> dict[str, str]:
@@ -310,6 +340,32 @@ def test_moving_the_safety_block_fails_the_pin() -> None:
     moved = developer.replace(SAFETY_BLOCK, "", 1).replace("**Must:**\n", SAFETY_BLOCK + "\n**Must:**\n", 1)
     assert pin_changes({**texts, "velocity-developer.md": moved}, pins) == [
         f"velocity-developer.md: a pinned line moved: {SAFETY_PLACE}"]
+
+
+def test_pin_quotes_a_removed_line_from_the_last_commit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Juno's S00-P19 review, N3: --pin named a removed line only by its pin ("a pinned line was changed or removed
+    (pin ecb39323809377a0)"), yet TEAM.md says the commit body lists every changed line and "--pin prints them". A
+    deleted rule, R2-2's case, is the line a reviewer most needs to read. --pin now quotes it from the last commit."""
+    texts = role_texts()
+    name = "velocity-board-keeper.md"
+    line = next(raw for raw in texts[name].splitlines() if "Never archive or edit the operator's own cards" in raw)
+    changed = {**texts, name: texts[name].replace(f"{line}\n", "", 1)}
+    gone = f"{name}: a pinned line was changed or removed (pin {line_pin(normalised(line))})"
+    assert pin_changes(changed, pins_for(texts)) == [gone]
+    assert pin_changes(changed, pins_for(texts), texts) == [f"{gone}: {normalised(line)}"]
+    pins_path = tmp_path / "pins.json"  # --pin itself, on a copy of the pins, with the line gone from the file
+    pins_path.write_text(json.dumps(pins_for(texts)), encoding="utf-8")
+    monkeypatch.setitem(globals(), "role_texts", lambda: changed)
+    assert repin(pins_path) == [f"{gone}: {normalised(line)}"]  # quoted from the last commit's file
+    assert json.loads(pins_path.read_text(encoding="utf-8")) == pins_for(changed)
+    repo = tmp_path / "repo"  # committed_texts reads the last commit, not the working tree
+    repo.mkdir()
+    (repo / "a.md").write_text("one\ntwo\n", encoding="utf-8")
+    for args in (["init", "-q"], ["add", "a.md"], ["-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                                                    "-c", "commit.gpgsign=false", "commit", "-q", "-m", "x"]):
+        subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, timeout=60)
+    (repo / "a.md").write_text("one\n", encoding="utf-8")
+    assert committed_texts({"a": "a.md", "new": "b.md"}, repo) == {"a": "one\ntwo\n"}
 
 
 def test_the_pin_catches_a_line_moved_from_never_to_must() -> None:
@@ -690,11 +746,9 @@ def test_nova_can_delegate_to_every_member() -> None:
 if __name__ == "__main__":  # Juno re-pins after reading every changed line (docs/TEAM.md, "Safety boundaries"): --pin
     if sys.argv[1:] != ["--pin"]:
         sys.exit("usage: .venv/bin/python tests/test_team_roster.py --pin")
-    texts = role_texts()
-    changes = pin_changes(texts, json.loads(PINS.read_text(encoding="utf-8")) if PINS.exists() else {})
+    changes = repin()
     for problem in changes:
         print(problem)
-    pins = pins_for(texts)
-    PINS.write_text(json.dumps(pins, indent=1) + "\n", encoding="utf-8")
+    pins = json.loads(PINS.read_text(encoding="utf-8"))
     print(f"pinned {sum(map(len, pins.values()))} role-file lines in {PINS.name}"
           + (f"; a builder who re-pins lists the {len(changes)} change(s) above in the commit body" if changes else ""))
