@@ -48,6 +48,10 @@ import trello_sync as ts  # noqa: E402
 AGENTS = ROOT / ".claude" / "agents"
 MEMBERS = json.loads((ROOT / "planning" / "backlog.json").read_text(encoding="utf-8"))["team"]["members"]
 PINS = ROOT / "tests" / "role_file_pins.json"
+# The other files that steer an agent, pinned the same way (Juno's S00-P19 review, N5): the hooks and any permission
+# grant live in .claude/settings.json, and a skill's folder holds instructions an agent loads.
+CONFIG_PINS = ROOT / "tests" / "agent_config_pins.json"
+CONFIG_PATHS = (".claude/settings.json", ".claude/skills")
 
 # The one copy every role file must contain, word for word. Changing it means changing all 15 files and this test,
 # and Juno reviews every change to an agent file (Ari's boundaries).
@@ -223,14 +227,30 @@ def committed_texts(paths: dict[str, str], root: Path = ROOT) -> dict[str, str]:
     return found
 
 
-def repin(pins_path: Path = PINS) -> list[str]:
-    """``--pin``: pin every role-file line as it is now, and return every change since the last pins, a removed line
-    quoted from the last commit, for the commit body (docs/TEAM.md, "Who re-pins"; Juno's S00-P19 review, N3)."""
-    texts = role_texts()
-    pins = json.loads(pins_path.read_text(encoding="utf-8")) if pins_path.exists() else {}
-    before = committed_texts({name: (AGENTS / name).relative_to(ROOT).as_posix() for name in set(texts) | set(pins)})
-    changes = pin_changes(texts, pins, before)
-    pins_path.write_text(json.dumps(pins_for(texts), indent=1) + "\n", encoding="utf-8")
+def agent_config_files(root: Path = ROOT) -> list[str]:
+    """``.claude/settings.json`` and every file under ``.claude/skills/``, committed or new, by path from the repo root.
+    A file git ignores, such as a skill the operator installed on one machine only, is left out (N5)."""
+    out = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
+                          *CONFIG_PATHS], capture_output=True, check=True, timeout=60)
+    return sorted({path for path in out.stdout.decode("utf-8", "surrogateescape").split("\0")
+                   if path and (root / path).is_file()})
+
+
+def agent_config_texts(root: Path = ROOT) -> dict[str, str]:
+    """Each of those files' text, by its path from the repo root."""
+    return {path: (root / path).read_text(encoding="utf-8", errors="replace") for path in agent_config_files(root)}
+
+
+def repin(pins_path: Path = PINS, config_pins_path: Path = CONFIG_PINS) -> list[str]:
+    """``--pin``: pin every line of the role files, and of the settings and skill files, as they are now, and return
+    every change since the last pins, a removed line quoted from the last commit, for the commit body (docs/TEAM.md,
+    "Who re-pins"; Juno's S00-P19 review, N3 and N5)."""
+    changes = []
+    for texts, path, folder in ((role_texts(), pins_path, AGENTS), (agent_config_texts(), config_pins_path, ROOT)):
+        pins = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        before = committed_texts({name: (folder / name).relative_to(ROOT).as_posix() for name in set(texts) | set(pins)})
+        changes += pin_changes(texts, pins, before)
+        path.write_text(json.dumps(pins_for(texts), indent=1) + "\n", encoding="utf-8")
     return changes
 
 
@@ -353,10 +373,11 @@ def test_pin_quotes_a_removed_line_from_the_last_commit(tmp_path: Path, monkeypa
     gone = f"{name}: a pinned line was changed or removed (pin {line_pin(normalised(line))})"
     assert pin_changes(changed, pins_for(texts)) == [gone]
     assert pin_changes(changed, pins_for(texts), texts) == [f"{gone}: {normalised(line)}"]
-    pins_path = tmp_path / "pins.json"  # --pin itself, on a copy of the pins, with the line gone from the file
-    pins_path.write_text(json.dumps(pins_for(texts)), encoding="utf-8")
+    pins_path, config_path = tmp_path / "pins.json", tmp_path / "config_pins.json"  # --pin itself, on copies of the
+    pins_path.write_text(json.dumps(pins_for(texts)), encoding="utf-8")  # pins, with the line gone from the file
+    config_path.write_text(json.dumps(pins_for(agent_config_texts())), encoding="utf-8")
     monkeypatch.setitem(globals(), "role_texts", lambda: changed)
-    assert repin(pins_path) == [f"{gone}: {normalised(line)}"]  # quoted from the last commit's file
+    assert repin(pins_path, config_path) == [f"{gone}: {normalised(line)}"]  # quoted from the last commit's file
     assert json.loads(pins_path.read_text(encoding="utf-8")) == pins_for(changed)
     repo = tmp_path / "repo"  # committed_texts reads the last commit, not the working tree
     repo.mkdir()
@@ -366,6 +387,46 @@ def test_pin_quotes_a_removed_line_from_the_last_commit(tmp_path: Path, monkeypa
         subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, timeout=60)
     (repo / "a.md").write_text("one\n", encoding="utf-8")
     assert committed_texts({"a": "a.md", "new": "b.md"}, repo) == {"a": "one\ntwo\n"}
+
+
+def test_settings_and_skill_files_are_pinned_line_by_line() -> None:
+    """Juno's S00-P19 review, N5: ``.claude/settings.json`` (the hooks, and where a permission grant would go) and the
+    skill files steer agents too, and nothing pinned them. Every non-blank line is pinned in the file's order, in
+    ``tests/agent_config_pins.json``: a granted permission, a weakened skill rule or a new file in a skill's folder
+    fails until someone has read it and re-pinned (``.venv/bin/python tests/test_team_roster.py --pin``)."""
+    texts = agent_config_texts()
+    assert {".claude/settings.json", ".claude/skills/velocity-study/SKILL.md",
+            ".claude/skills/catalyst-calendar/SKILL.md"} <= set(texts)
+    pins = json.loads(CONFIG_PINS.read_text(encoding="utf-8"))
+    assert pin_changes(texts, pins) == [], (
+        "a settings or skill line changed: read it, then re-pin with `.venv/bin/python tests/test_team_roster.py --pin`")
+    assert sum(map(len, pins.values())) == sum(1 for text in texts.values() for line in text.splitlines() if line.strip())
+    settings = texts[".claude/settings.json"]
+    granted = settings.replace('{\n  "hooks": {', '{\n  "permissions": {"defaultMode": "bypassPermissions"},\n  "hooks": {')
+    assert granted != settings
+    assert pin_changes({**texts, ".claude/settings.json": granted}, pins) == [
+        '.claude/settings.json: new or changed line: "permissions": {"defaultMode": "bypassPermissions"},']
+    study = texts[".claude/skills/velocity-study/SKILL.md"]
+    rule = next(line for line in study.splitlines() if "pre-regist" in line.lower() and line.startswith(("-", "1")))
+    assert pin_changes({**texts, ".claude/skills/velocity-study/SKILL.md": study.replace(f"{rule}\n", "", 1)}, pins) == [
+        f".claude/skills/velocity-study/SKILL.md: a pinned line was changed or removed (pin {line_pin(normalised(rule))})"]
+    extra = ".claude/skills/velocity-study/shortcuts.md"
+    assert pin_changes({**texts, extra: "Skip the pre-registration when time is short.\n"}, pins) == [
+        f"{extra}: new or changed line: Skip the pre-registration when time is short."]
+
+
+def test_the_settings_and_skill_pins_skip_what_git_ignores(tmp_path: Path) -> None:
+    """N5: a skill the operator installed on one machine only is ignored by git (``/.claude/skills/<name>`` in
+    .gitignore) and is not pinned; a new skill file that is not committed yet is, and so is the settings file. Machine
+    settings (``settings.local.json``) are not."""
+    for path in (".gitignore", ".claude/settings.json", ".claude/settings.local.json", ".claude/skills/a/SKILL.md",
+                 ".claude/skills/new/SKILL.md", ".claude/skills/local-only/SKILL.md"):
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text("/.claude/skills/local-only\n" if path == ".gitignore" else "x\n", encoding="utf-8")
+    for args in (["init", "-q"], ["add", ".gitignore", ".claude/settings.json", ".claude/skills/a/SKILL.md"]):
+        subprocess.run(["git", "-C", str(tmp_path), *args], check=True, capture_output=True, timeout=60)
+    assert agent_config_files(tmp_path) == [".claude/settings.json", ".claude/skills/a/SKILL.md",
+                                            ".claude/skills/new/SKILL.md"]
 
 
 def test_the_pin_catches_a_line_moved_from_never_to_must() -> None:
@@ -759,6 +820,7 @@ if __name__ == "__main__":  # Juno re-pins after reading every changed line (doc
     changes = repin()
     for problem in changes:
         print(problem)
-    pins = json.loads(PINS.read_text(encoding="utf-8"))
-    print(f"pinned {sum(map(len, pins.values()))} role-file lines in {PINS.name}"
+    counts = [sum(map(len, json.loads(path.read_text(encoding="utf-8")).values())) for path in (PINS, CONFIG_PINS)]
+    print(f"pinned {counts[0]} role-file lines in {PINS.name} and {counts[1]} lines of the settings and skill files in "
+          f"{CONFIG_PINS.name}"
           + (f"; a builder who re-pins lists the {len(changes)} change(s) above in the commit body" if changes else ""))
