@@ -671,6 +671,10 @@ def line_starting(text: str, start: str) -> str:
     return next(line for line in text.splitlines() if line.lstrip().startswith(start))
 
 
+# "only Juno re-pins" without its exception, in any case and across a line break (Juno's S00-P20 review, n1)
+ONLY_JUNO_WITHOUT_EXCEPTION = re.compile(r"only\s+Juno\s+re-pins(?!, except changes to her own file)", re.I)
+
+
 def test_team_md_says_who_re_pins() -> None:
     """Juno's S00-P15 review, R2-4: Kai re-pinned 74 lines himself while docs/TEAM.md said Juno re-pins, and in a daily
     loop nothing made the one who re-pins be Juno (S00-P19). Her S00-P19 review, S4: then Juno's own lessons were read
@@ -697,8 +701,29 @@ def test_team_md_says_who_re_pins() -> None:
     for line in (rule, line_starting(team, "- Juno checks that nothing"), step5, line_starting(routine, "- step 5:")):
         assert "only Juno re-pins, except changes to her own file" in line, line
     for text in (team, routine):
-        assert not re.search(r"only\s+Juno\s+re-pins(?!, except changes to her own file)", text, re.I)
+        assert not ONLY_JUNO_WITHOUT_EXCEPTION.search(text)
     assert "never approve your own changes" in (AGENTS / "velocity-reviewer.md").read_text(encoding="utf-8")
+
+
+def test_novas_daily_loop_says_who_re_pins_as_team_md_does() -> None:
+    """Juno's S00-P21 review, S1: Nova runs every cycle from her role file, and its daily-loop skills step said only
+    "Juno checks the diff": no re-pin, no order and no own-file exception, so after the lessons step whoever ran
+    ``--pin`` could pass the lessons unread, Juno's own included. The step copies docs/TEAM.md's words now (S00-P22),
+    and no role file says "only Juno re-pins" without the exception."""
+    skills = line_starting((ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8"), "- Juno checks that nothing")
+    nova = (AGENTS / "velocity-scrum-master.md").read_text(encoding="utf-8")
+    step = line_starting(nova, "4. **Skills:**")
+    for words in ("reads every changed role-file line, and then re-pins (`.venv/bin/python tests/test_team_roster.py "
+                  "--pin`)",
+                  "Every new lesson fails the roster test until then, and in the daily loop only Juno re-pins, except "
+                  "changes to her own file",
+                  "`--pin` re-pins every file at once, so the order matters: Juno re-pins the others' changes before she "
+                  "adds her own lessons; then another member (for example Ari) reads her changed lines and runs the "
+                  "re-pin, so nobody passes their own change."):
+        assert words in skills and words in step, words
+    assert 'Juno checks that nothing in AGENTS.md, a file\'s boundaries or its "Safety boundaries" block is weakened' \
+        in step  # the old check stays
+    assert not [name for name, text in role_texts().items() if ONLY_JUNO_WITHOUT_EXCEPTION.search(text)]
 
 
 def test_another_member_reviews_every_change_to_junos_own_file() -> None:
