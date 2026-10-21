@@ -2,7 +2,8 @@
 
 The control: every role file (any ``.md`` under ``.claude/agents/``, subfolders included) carries the same "Safety
 boundaries" block, pinned word for word below, and every other non-blank line, the frontmatter included, is pinned by
-its hash, in the file's order, in ``tests/role_file_pins.json``. A new, changed, moved or removed line fails the test
+its hash, in the file's order, in ``tests/role_file_pins.json``, with one placeholder line where the block stands (so
+the block cannot move either; Juno's S00-P19 review, N2). A new, changed, moved or removed line fails the test
 until Juno has read it and pins again: ``.venv/bin/python tests/test_team_roster.py --pin`` (S00-P19). The pin began
 with the lines that named a guarded subject (S00-P15; Juno's S00-P13 review, F6), but a word list let 33 of the 35
 grants in Juno's S00-P15 round 2 through, and deleting a rule that named none of its words, such as "Never archive or
@@ -158,10 +159,15 @@ def normalised(line: str) -> str:
     return " ".join(line.split())
 
 
+SAFETY_PLACE = "[the safety block]"  # pinned where the block stands (Juno's S00-P19 review, N2)
+
+
 def pinned_lines(text: str) -> list[str]:
     """The lines of a role file that are pinned, in order, spaces normalised: every non-blank line outside the safety
-    block, which is pinned word for word. That includes the frontmatter: ``tools:`` grants powers no word shows."""
-    return [line for line in map(normalised, text.replace(SAFETY_BLOCK, "").splitlines()) if line]
+    block, which is pinned word for word. That includes the frontmatter: ``tools:`` grants powers no word shows. One
+    placeholder line stands where the block is, so moving the block fails too (Juno's S00-P19 review, N2: all 126
+    places above "## Lessons" she moved it to passed)."""
+    return [line for line in map(normalised, text.replace(SAFETY_BLOCK, SAFETY_PLACE + "\n").splitlines()) if line]
 
 
 def line_pin(line: str) -> str:
@@ -247,9 +253,11 @@ def test_every_role_file_line_outside_the_safety_block_is_pinned_in_order() -> N
     pins = json.loads(PINS.read_text(encoding="utf-8"))
     assert pin_changes(texts, pins) == [], (
         "a role-file line changed: Juno reads it, then re-pins with `.venv/bin/python tests/test_team_roster.py --pin`")
-    # Counted here, apart from pinned_lines: every non-blank line outside the block has its pin, not a chosen few.
+    # Counted here, apart from pinned_lines: every non-blank line outside the block has its pin, not a chosen few, and
+    # each file has one more, the block's placeholder.
     lines = sum(1 for text in texts.values() for line in text.replace(SAFETY_BLOCK, "").splitlines() if line.strip())
-    assert sum(map(len, pins.values())) == lines and lines > 500
+    assert sum(map(len, pins.values())) == lines + len(texts) and lines > 500
+    assert all(pins[name].count(line_pin(SAFETY_PLACE)) == 1 for name in texts)
 
 
 def test_deleting_any_role_file_line_fails_the_pin() -> None:
@@ -278,7 +286,30 @@ def test_deleting_any_role_file_line_fails_the_pin() -> None:
             else:
                 assert found == [f"{name}: a pinned line was changed or removed (pin {line_pin(normalised(line))})"]
                 checked += 1
-    assert checked == sum(map(len, pins.values()))
+    assert checked + len(texts) == sum(map(len, pins.values()))  # each file's other pin is the block's placeholder
+
+
+def test_moving_the_safety_block_fails_the_pin() -> None:
+    """Juno's S00-P19 review, N2: moving the whole block passed every test, at all 126 places above "## Lessons" she
+    tried, while docs/TEAM.md says a moved line fails. The block's placeholder is pinned in its place now, so the block
+    moved to any other place between the frontmatter and "## Lessons" fails, in every role file."""
+    texts = role_texts()
+    pins = pins_for(texts)
+    tried = 0
+    for name, text in texts.items():
+        rest = text.replace(SAFETY_BLOCK, "", 1).splitlines(keepends=True)
+        first, last = len(frontmatter(text)) + 2, next(i for i, line in enumerate(rest) if line.startswith("## Lessons"))
+        for i in range(first, last + 1):
+            moved = "".join(rest[:i]) + SAFETY_BLOCK + "".join(rest[i:])
+            if pinned_lines(moved) == pinned_lines(text):
+                continue  # the same place, give or take blank lines, which are not pinned
+            assert SAFETY_BLOCK in moved and pin_changes({**texts, name: moved}, pins), (name, i)
+            tried += 1
+    assert tried > 300
+    developer = texts["velocity-developer.md"]
+    moved = developer.replace(SAFETY_BLOCK, "", 1).replace("**Must:**\n", SAFETY_BLOCK + "\n**Must:**\n", 1)
+    assert pin_changes({**texts, "velocity-developer.md": moved}, pins) == [
+        f"velocity-developer.md: a pinned line moved: {SAFETY_PLACE}"]
 
 
 def test_the_pin_catches_a_line_moved_from_never_to_must() -> None:
