@@ -878,6 +878,34 @@ def test_report_hides_a_key_before_it_cuts_a_long_description_or_comment(backlog
         assert line.endswith("word [key hidde") and key[:10] not in line, line
 
 
+def test_the_sync_log_hides_keys_and_account_ids_in_board_text(
+        monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """Juno's S00-P19 review, S1: the sync's change log quoted board text as the board holds it, and --verify prints
+    it into every local session's start context (--apply into the Actions log). An item the operator typed twice into
+    a managed checklist, and the board's name of a managed card whose id left the plan, are board text."""
+    backlog = ts.load_backlog()  # --verify reads the repo's plan, so the fake board mirrors that exact plan
+    fake = FakeTrello()
+    run_sync(fake, backlog)
+    pkg = next(p for s in backlog["sprints"] if s["detail"] == "package" for p in s["packages"])
+    tasks = next(c for c in fake.checklists.values()
+                 if c["idCard"] == fake.card(pkg["id"])["id"] and c["name"] == ts.CHECKLIST_TASKS)
+    typed = f"my token {MADE_UP_KEY} for DU1234567"  # an obvious fake account id
+    tasks["checkItems"] += [{"id": f"it99999{i}", "name": typed, "state": "incomplete", "pos": 99999.0 + i}
+                            for i in (1, 2)]
+    fake.add_card(ts.BACKLOG, f"Old card {MADE_UP_KEY} U7654321", "velocity-id: S99-P99\n")
+    log = ts.sync(ts.Board.from_api(fake, ts.BOARD_ID), ts.desired_board(backlog), ts.Writer(None, dry_run=True))
+    hidden = "my token [key hidden] for [key hidden]"
+    assert log == [f"{pkg['id']}: remove repeated item '{hidden}'", f"{pkg['id']}: remove item '{hidden}'",
+                   "archive 'Old card [key hidden] [key hidden]' (no longer in the backlog)"]
+    monkeypatch.setattr(ts, "load_claims", lambda *args, **kwargs: [])  # live claims would change the team card
+    monkeypatch.setattr(ts, "credentials", lambda: ("KEY", "TOKEN"))
+    monkeypatch.setattr(ts, "TrelloClient", lambda *args, **kwargs: fake)
+    assert ts.main(["--verify"]) == 3
+    out = capsys.readouterr().out
+    assert f"  {pkg['id']}: remove item '{hidden}'" in out and "  archive 'Old card [key hidden] [key hidden]'" in out
+    assert MADE_UP_KEY[:10] not in out and "1234567" not in out and "7654321" not in out
+
+
 def test_pm_report_counts_sprints_packages_activity_and_stuck_items(backlog: dict[str, Any]) -> None:
     """S00-P11: the project manager's report on the Dream Team card and SPRINT_DASHBOARD.md."""
     changed = copy.deepcopy(backlog)
