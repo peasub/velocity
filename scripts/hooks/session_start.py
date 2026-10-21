@@ -106,7 +106,8 @@ def main() -> None:
         print("\nBoard report timed out; run scripts/trello_sync.py --report later.")
     print("\nFIRST: give the operator a short brief from these notes: the Trello check, what is waiting on "
           "them, new comments and ideas, what changed, what is next. Record any comment as a note in "
-          "planning/backlog.json, with the operator's own words, and move comments_read_through forward. "
+          "planning/backlog.json, with the operator's own words, and move comments_read_through forward; a "
+          "comment that ends in \"… [cut]\" is read whole first (scripts/trello_sync.py --report --whole). "
           "When a note of yours asks the operator something, give it \"needs_reply\": true so its card moves "
           "to 'Your decisions'. LAST: before you finish, update the plan and leave notes "
           "(velocity-board-keeper routine).")

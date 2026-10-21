@@ -601,8 +601,9 @@ def test_team_md_says_who_re_pins() -> None:
                   "the commit body lists every changed line", "the `tests/role_file_pins.json` diff in the review"):
         assert words in rule, words
     assert "only Juno re-pins in the daily loop" in team  # the daily loop's skills step says it too
-    assert "When Juno's own role file changed, another member (for example Ari) reads those lines and runs the re-pin" \
-        in team
+    # --pin re-pins every file at once, so the daily loop says in which order (Kai's code review)
+    assert ("Juno re-pins the others' changes before she adds her own lessons; then another member (for example Ari) "
+            "reads her changed lines and runs the re-pin") in team
     routine = (ROOT / "docs" / "team" / "ROUTINE_PROMPT.md").read_text(encoding="utf-8")
     assert "in the daily loop only Juno re-pins, and a change to Juno's own role file is read and re-pinned by another " \
            "member, for example Ari" in routine
@@ -693,16 +694,22 @@ def test_a_cut_comment_is_read_whole_before_it_is_recorded() -> None:
     assert "A cloud cycle does not record it and keeps `comments_read_through` before its time" in keeper
     team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
     assert f'a longer one ends in "{mark}"' in team and "It is read whole on its card in a local session" in team
+    assert "The committed `planning/BOARD_REPORT.md` is written whole" in team  # Kai's code review: the cloud's copy
     routine = (ROOT / "docs" / "team" / "ROUTINE_PROMPT.md").read_text(encoding="utf-8")
     assert f'a comment that ends in "{mark}" is longer than the report shows: leave it for a local session' in routine
+    assert f'an idea whose description ends in "{mark}" waits for a local session to read it whole' in routine
+    hook = (ROOT / "scripts" / "hooks" / "session_start.py").read_text(encoding="utf-8")
+    assert f'comment that ends in \\"{mark}\\" is read whole first (scripts/trello_sync.py --report --whole)' in hook
 
 
 def test_a_link_with_a_hidden_id_is_opened_on_its_card() -> None:
     """Juno's S00-P19 review, N4: a commit SHA or a Google Docs id in a link shows as "[key hidden]". The mask keeps
-    hiding it (links can carry keys), and Piper opens such a link on its card in a local session (S00-P20)."""
+    hiding it (links can carry keys), and Piper reads such an id on its card in a local session (S00-P20). Kai's code
+    review: so for a short id outside a link that starts like an account id, such as the fingerprint f704087f."""
     keeper = (AGENTS / "velocity-board-keeper.md").read_text(encoding="utf-8")
-    assert ('A link whose id shows as "[key hidden]", such as a commit SHA or a Google Docs id, is opened on its card '
-            "in a local session") in keeper
+    assert ('Where "[key hidden]" may stand for an id, not a key, such as a commit SHA, a fingerprint or the id in a '
+            "Google Docs link, read it on its card in a local session") in keeper
+    assert ts.mask_keys("fingerprint f704087f") == "fingerprint [key hidden]f"  # what the line is for
     team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
     assert "Links are not exempt, because a link can carry a key" in team
     assert 'write "[key hidden]"' in (AGENTS / "velocity-secretary.md").read_text(encoding="utf-8")

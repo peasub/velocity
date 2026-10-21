@@ -902,11 +902,14 @@ def test_report_hides_a_key_before_it_cuts_a_long_description_or_comment(backlog
 
 
 def test_a_cut_comment_or_description_ends_with_a_mark_and_whole_shows_it_all(
-        backlog: dict[str, Any], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+        backlog: dict[str, Any], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+        tmp_path: Path) -> None:
     """Juno's S00-P19 review, S3: the report cut a comment at 500 characters and an Inbox description at 300 with no
     mark, and a cloud cycle records each comment word for word from planning/BOARD_REPORT.md. Her scenario: a
-    600-character answer, "yes, but only if …", recorded as the whole answer. Now a cut text ends in " … [cut]", and
-    a local session reads it whole with --report --whole (keys still hidden)."""
+    600-character answer, "yes, but only if …", recorded as the whole answer. Now a cut text ends in " … [cut]" and
+    its section says how to read it whole (--report --whole, keys still hidden). The committed report is written
+    whole (--report-file, and --whole in board-report.yml), because a cloud cycle cannot read a card (Kai's code
+    review)."""
     answer = "yes, but only if " + "the paper fills look right " * 22 + "and U7654321 stays out of it."
     idea = "build it " * 40 + "after S13"
     assert len(answer) > ts.COMMENT_SHOWN == 500 and len(idea) > ts.DESC_SHOWN == 300
@@ -920,8 +923,12 @@ def test_a_cut_comment_or_description_ends_with_a_mark_and_whole_shows_it_all(
     cut = next(line for line in lines if "Operator on 'D1 · x'" in line)
     assert cut.endswith(answer[:500].rstrip() + " … [cut]") and "U7654321" not in cut
     assert next(line for line in lines if line.startswith("- Long idea")).endswith(idea[:300].rstrip() + " … [cut]")
+    notes = [line for line in lines if line.startswith("Cut here (1): ")]
+    assert len(notes) == 2 and all("`scripts/trello_sync.py --report --whole`" in line for line in notes)
+    assert lines[lines.index(notes[1]) - 1].startswith("## New comments (")  # under its section's heading
+    assert notes[1].endswith("before you record it, and keep comments_read_through before it.")
     whole = ts.report(board, ts.desired_board(backlog), whole=True)
-    assert "[cut]" not in whole and f": {idea}" in whole
+    assert "[cut]" not in whole and "Cut here" not in whole and f": {idea}" in whole
     assert ts.mask_keys(answer) in whole and "and [key hidden] stays out of it." in whole
     # text at the limit is not cut; a cut never splits a mark, and a mark that ends the text leaves nothing to cut
     assert ts.board_text("x" * 500, 500) == "x" * 500
@@ -930,10 +937,17 @@ def test_a_cut_comment_or_description_ends_with_a_mark_and_whole_shows_it_all(
     monkeypatch.setattr(ts, "load_claims", lambda *args, **kwargs: [])
     monkeypatch.setattr(ts, "credentials", lambda: ("KEY", "TOKEN"))
     monkeypatch.setattr(ts, "TrelloClient", lambda *args, **kwargs: fake)
-    assert ts.main(["--report", "--whole"]) == 0
+    # --all: the repo's comments_read_through moves on, and the fake comment must stay in view (Kai's code review)
+    assert ts.main(["--report", "--all", "--whole"]) == 0
     out = capsys.readouterr().out
     assert "and [key hidden] stays out of it." in out and "[cut]" not in out
-    assert ts.main(["--report"]) == 0 and "… [cut]" in capsys.readouterr().out
+    assert ts.main(["--report", "--all"]) == 0 and "… [cut]" in capsys.readouterr().out
+    written = tmp_path / "BOARD_REPORT.md"
+    assert ts.main(["--report", "--all", "--report-file", str(written)]) == 0
+    assert "and [key hidden] stays out of it." in written.read_text(encoding="utf-8") and "[cut]" not in written.read_text(
+        encoding="utf-8") and "[cut]" not in capsys.readouterr().out
+    workflow = (ROOT / ".github" / "workflows" / "board-report.yml").read_text(encoding="utf-8")
+    assert "python scripts/trello_sync.py --report --whole\n" in workflow
 
 
 def test_the_sync_log_hides_keys_and_account_ids_in_board_text(

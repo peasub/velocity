@@ -1302,8 +1302,9 @@ def report(board: Board, desired: Desired, since: str | None = None, *, whole: b
     since S00-P20).
 
     A comment longer than ``COMMENT_SHOWN`` characters, or an Inbox description longer than ``DESC_SHOWN``, is cut
-    and ends in " … [cut]". With ``whole`` (``--report --whole``, for a local session that reads such a comment before
-    recording it) nothing is cut; keys stay hidden."""
+    and ends in " … [cut]", and its section says how to read it whole. With ``whole`` nothing is cut, keys still
+    hidden: a local session reads a cut text so (``--report --whole``), and the committed report is written so
+    (``--report-file``, and board-report.yml), because a cloud cycle cannot read a card (S00-P20; Kai's code review)."""
     desc_shown, comment_shown = (None, None) if whole else (DESC_SHOWN, COMMENT_SHOWN)
     list_names = {lst["id"]: name for name, lst in board.lists.items()}
     lines = [f"# Trello board report ({BOARD_URL})", ""]
@@ -1315,8 +1316,9 @@ def report(board: Board, desired: Desired, since: str | None = None, *, whole: b
     managed_ids = {c["id"] for cards in board.managed().values() for c in cards}
     inbox = [c for c in board.cards if not c.get("closed") and c.get("idList") == inbox_id]
     lines.append(f"## Inbox ideas ({len(inbox)})")
-    for card in inbox:
-        desc = board_text(card.get("desc"), desc_shown)
+    descs = [board_text(card.get("desc"), desc_shown) for card in inbox]
+    lines += cut_note(descs, "before you plan or answer it")
+    for card, desc in zip(inbox, descs):
         short = str(card.get("shortUrl", "")).rsplit("/", 1)[-1]
         mark = " [answered]" if short in desired.inbox_replies else " [NEW]"
         lines.append(f"- {card['name']} ({card.get('shortUrl', '')}){mark}" + (f": {desc}" if desc else ""))
@@ -1340,14 +1342,23 @@ def report(board: Board, desired: Desired, since: str | None = None, *, whole: b
     comments = [a for a in board.comments if (not since or str(a.get("date", "")) > since)
                 and not str(a.get("data", {}).get("text", "")).startswith(desired.prefixes)]
     lines += ["", f"## New comments ({len(comments)}{' after ' + since if since else ''})"]
-    for action in comments:
+    texts = [board_text(action.get("data", {}).get("text"), comment_shown) for action in comments]
+    lines += cut_note(texts, "before you record it, and keep comments_read_through before it")
+    for action, text in zip(comments, texts):
         data = action.get("data", {})
         who = (action.get("memberCreator") or {}).get("fullName", "someone")
-        text = board_text(data.get("text"), comment_shown)
         lines.append(f"- {action.get('date', '')} {who} on '{data.get('card', {}).get('name', '?')}': {text}")
     if not comments:
         lines.append("- none")
     return mask_keys("\n".join(lines) + "\n")
+
+
+def cut_note(texts: list[str], then: str) -> list[str]:
+    """The line under a report section that says how to read its cut texts, or none: the instruction goes with the
+    text, whichever rules its reader follows (S00-P20; Kai's code review)."""
+    cut = sum(text.endswith(CUT_MARK) for text in texts)
+    return [f"Cut here ({cut}): a text that ends in \"{CUT_MARK.strip()}\" is longer. Read it whole on its card in a "
+            f"local session (`scripts/trello_sync.py --report --whole`) {then}."] if cut else []
 
 
 # --------------------------------------------------------------------------- dashboard
@@ -1494,7 +1505,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="--report: show long comments and Inbox descriptions whole, keys still hidden (a local "
                              "session reads a comment that ends in '… [cut]' this way; S00-P20)")
     parser.add_argument("--report-file", type=Path,
-                        help="--report: also write it to this file (planning/BOARD_REPORT.md for cloud runs; S00-P16)")
+                        help="--report: also write it to this file, whole, as --whole (planning/BOARD_REPORT.md for "
+                             "cloud runs, which cannot read a card; S00-P16, S00-P20)")
     args = parser.parse_args(argv)
 
     backlog = load_backlog(args.backlog)
@@ -1528,7 +1540,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.report:
             board, _ = read_board(args.board, creds, with_comments=True)
             since = None if args.all else (args.since or backlog.get("comments_read_through"))
-            text = report(board, desired, since, whole=args.whole)
+            text = report(board, desired, since, whole=args.whole or args.report_file is not None)
             print(text, end="")
             if args.report_file:
                 args.report_file.write_text("<!-- Written from the live board by scripts/trello_sync.py --report "

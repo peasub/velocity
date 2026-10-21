@@ -49,9 +49,10 @@ jobs:
             echo "::notice title=Board report skipped::TRELLO_KEY and TRELLO_TOKEN secrets are missing."
             exit 0
           fi
+          # --whole: nothing is cut, keys stay hidden; a cloud cycle cannot read a card to see the rest (S00-P20)
           {
             echo "<!-- Written by .github/workflows/board-report.yml from the live board. Do not edit. -->"
-            python scripts/trello_sync.py --report
+            python scripts/trello_sync.py --report --whole
           } > planning/BOARD_REPORT.md
       - name: Commit if changed
         run: |
