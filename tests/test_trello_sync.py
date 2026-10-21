@@ -784,11 +784,18 @@ MADE_UP_KEY = "".join(f"{i:x}q" for i in range(16))  # a made-up key: 32 letters
 
 def test_a_key_after_an_underscore_is_hidden_too() -> None:
     """S00-P19: ``\\b`` counts "_" as a letter, so the body of a GitHub-style token (``ghp_`` and 36 letters and
-    digits) was shown whole. Snake-case names stay as they are."""
+    digits) was shown whole. Snake-case names stay as they are. Juno's S00-P19 review, N1: three edges had no test
+    (her mutants T5, T6 and T7 passed every test): a "_" right after a key, the 14-character threshold, and a long
+    word with no digit."""
     token = "ghp" + "_" + MADE_UP_KEY + "Ab3d"
     assert ts.mask_keys(f"use {token} for the push") == "use ghp_[key hidden] for the push"
     assert ts.mask_keys("TRELLO_TOKEN and live_trading in test_vh06_known_answer") == (
         "TRELLO_TOKEN and live_trading in test_vh06_known_answer")
+    assert ts.mask_keys(f"{MADE_UP_KEY}_old and {MADE_UP_KEY}") == "[key hidden]_old and [key hidden]"  # T5: the end
+    assert ts.mask_keys(MADE_UP_KEY[:13]) == MADE_UP_KEY[:13]  # T6: 13 letters and digits stay ...
+    assert ts.mask_keys(MADE_UP_KEY[:14]) == "[key hidden]"  # ... and 14 are hidden
+    words = "reconciliation and abcdefghijklmnopqrstuvwxyzABCDEFGHIJ need a digit to look like a key"  # T7
+    assert ts.mask_keys(words) == words
 
 
 @pytest.mark.parametrize("account", [
