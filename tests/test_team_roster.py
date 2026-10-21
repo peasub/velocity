@@ -751,6 +751,21 @@ def test_aris_rule_and_team_md_name_who_reads_changes_to_junos_own_file() -> Non
             "who did not make the change reads") in pins
 
 
+def test_another_member_checks_junos_own_new_tools() -> None:
+    """Juno's S00-P21 review, S3: a new tool needed "Juno's check" in her own role file too, and docs/TEAM.md ("Juno
+    vets each one") and Ari's training session ("vetted by Juno") named nobody else, so a new tool for Juno was vetted
+    by Juno. Another member checks hers now (S00-P22)."""
+    reviewer = (AGENTS / "velocity-reviewer.md").read_text(encoding="utf-8")
+    assert line_starting(reviewer, "Only reviewed, free tools") == (
+        "Only reviewed, free tools; nothing in the trading path; a new tool needs another member's check, not Juno's, "
+        "and a note in `docs/TEAM.md`.")
+    assert "Juno's check" not in reviewer
+    assert "Juno vets each one, and another member vets Juno's own" in (ROOT / "docs" / "TEAM.md").read_text(
+        encoding="utf-8")
+    assert "each one is vetted by Juno, and Juno's own by another member:" in (
+        AGENTS / "velocity-agent-resources.md").read_text(encoding="utf-8")
+
+
 def test_a_role_file_in_a_subfolder_is_checked_too(tmp_path: Path) -> None:
     """Kai's code review: ``glob("*.md")`` missed a role file in a subfolder of ``.claude/agents/``, so it skipped the
     frontmatter check, the pins, the safety block and the roster. Every check reads ``role_files()``."""

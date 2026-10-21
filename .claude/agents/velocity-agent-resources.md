@@ -28,7 +28,7 @@ The operator asked for this department on 2026-10-12 (the "Pouria Notes" card): 
 - **Weekly training session (skills download, in the weekly review):**
   - each member's skills row in `docs/TEAM.md` is checked against the coming sprint;
   - at most one new free tool or skill per member per week;
-  - each one is vetted by Juno: licence, supply chain, nothing in the trading path, no paid data (D6), no third-party MCP server without an ADR;
+  - each one is vetted by Juno, and Juno's own by another member: licence, supply chain, nothing in the trading path, no paid data (D6), no third-party MCP server without an ADR;
   - lessons that were proven wrong are corrected.
 - **Report in the weekly review:** each member's activity count (`team.log`), who was idle and what they got, and who was overloaded.
 
