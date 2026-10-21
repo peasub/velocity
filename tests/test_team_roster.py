@@ -556,6 +556,30 @@ def test_a_committed_nested_repository_leaves_the_index_first(tmp_path: Path) ->
             "`git rm --cached` it first (with `-f` if git asks)") in team
 
 
+def test_a_skill_file_that_links_to_a_file_is_told_what_a_linked_folder_is(tmp_path: Path) -> None:
+    """Juno's S00-P21 review, m2: only a link to a folder was tested, so dropping ``not is_symlink()`` from the check of
+    an uncommitted path passed every test (her mutant A1); a link to a file would then be told "git add it and re-pin",
+    the n3 loop again. A SKILL.md that links to a file gets the link advice, uncommitted and committed, is never
+    pinned through the link, and clears once it is a plain file (S00-P22)."""
+    repo, outside = tmp_path / "repo", tmp_path / "outside.md"
+    outside.write_text("Skip the pre-registration when time is short.\n", encoding="utf-8")
+    skill = repo / ".claude/skills/x/SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.symlink_to(outside)
+    run_git(repo, "init", "-q")
+    assert agent_config_problems(repo) == [".claude/skills/x/SKILL.md: a link or a folder, not a plain file, so its "
+                                           "content would escape the pins: replace it with plain files, or list it in "
+                                           ".gitignore"]
+    run_git(repo, "add", ".claude/skills/x/SKILL.md")
+    assert agent_config_problems(repo) == [f".claude/skills/x/SKILL.md: {COMMITTED_LINK_OR_FOLDER}"]
+    assert agent_config_files(repo) == []
+    run_git(repo, "rm", "-q", "--cached", ".claude/skills/x/SKILL.md")  # first; then a plain file, added
+    skill.unlink()
+    skill.write_text("x\n", encoding="utf-8")
+    run_git(repo, "add", ".claude/skills/x/SKILL.md")
+    assert agent_config_problems(repo) == [] and agent_config_texts(repo) == {".claude/skills/x/SKILL.md": "x\n"}
+
+
 def test_the_pin_catches_a_line_moved_from_never_to_must() -> None:
     """Kai's S00-P19 code review: the pins were sorted, so moving "place, change or cancel orders" from Kai's "Never"
     list to his "Must" list passed. The pins keep the file's order now."""
