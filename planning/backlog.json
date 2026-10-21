@@ -7200,6 +7200,11 @@
       "date": "2026-10-15",
       "by": "nova",
       "text": "Juno checked Remy's trading-desk review (S11-P08). The cost numbers are right, but the draft playbook could buy at the open with no price limit, so a jump at the open could break the $150 and $5 test limits. Remy revises it; nothing trades yet."
+    },
+    {
+      "date": "2026-10-21",
+      "by": "orion",
+      "text": "No work ran Oct 16-20; we don't know why. GitHub still refuses our automatic jobs (a billing problem), so we cannot see your Trello comments after Oct 14. Please open one Claude session on your Mac this week. This week: finish checks, then the safety limits."
     }
   ],
   "breakthroughs": [
@@ -9447,8 +9452,26 @@
         "date": "2026-10-21",
         "by": "iris",
         "did": "Minutes 2026-10-21: decisions: reviews before builds (queue 4 > 3), Juno takes S12-P01 now; WIP: Kai finishes S11-P07 before new builds; actions: Juno S12-P01 then S12-P08 (cloud); Kai S11-P07; Rowan S06-P07; Quinn S08-P06; Ellis S06-P08; Remy S11-P08; Vera dashboard flake; Piper refresh BOARD_REPORT.md (local); Nova flag the 6-day gap to the operator; skills step skipped: no member worked in the last day"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "orion",
+        "item": "S00-P12",
+        "did": "Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "W43 training session: skills gaps for Quinn (no DSR/PSR/PBO code yet), Remy (IBKR pages blocked from cloud), Piper (KEY_LIKE masks comments only), Ellis (going concern needs filing text); proposed for Juno to vet: hypothesis (Vera), EDGAR full-text search (Ellis, conditional); 4 lessons to correct (Ari, Ellis, Remy, Nova); training tasks for Sage, Vera, Atlas, Piper; correction: Quinn -> S08-P07 first"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "iris",
+        "item": "S00-P12",
+        "did": "Minutes of the 2026-W43 weekly review: docs/team/WEEKLY_2026-W43.md (held Wednesday: no cycle ran 10-16 to 10-20, cause UNVERIFIED, so those daily loops were missed); decisions: top 3 (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19), (2) reviews before builds (Juno; S12-P01 round 2 in progress, then S12-P08, S04-P09), (3) Gate D on evidence (Quinn; S08-P07); Quinn takes S08-P07 before S11-P03 and S08-P06 waits on S06-P04 must-fix 2 (corrects today's activation line); keep one-shot verdict runs; change: a stale board report is a blocker (PROPOSED); action items: Juno S12-P01, S12-P08, S04-P09, then S00-P17 (local); Piper refresh BOARD_REPORT.md and record comments after 2026-10-14 22:00 UTC (local); Nova S00-P18 and mirror_botdata.py (local); Kai S11-P07, then S12-P02; Rowan S06-P07; Ellis S06-P08; Remy S11-P08 M1-M3; Quinn S08-P07; Sage hypotheses for Quinn; Vera Gate F test list on S12-P02; Atlas stale-report check package; Ari, Ellis, Remy and Nova each correct their own lesson for Juno's re-pin; Iris next daily minutes"
       }
     ],
-    "last_weekly": "2026-W42"
+    "last_weekly": "2026-W43"
   }
 }
