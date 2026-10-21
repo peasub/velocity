@@ -863,19 +863,55 @@ def test_report_hides_keys_in_every_text_the_board_supplies(backlog: dict[str, A
 
 def test_report_hides_a_key_before_it_cuts_a_long_description_or_comment(backlog: dict[str, Any]) -> None:
     """S00-P19: the report cuts a description at 300 characters and a comment at 500. Hiding after the cut would show
-    the key's first 10 characters, too few to look like a key."""
+    the key's first 10 characters, too few to look like a key. Since S00-P20 the cut keeps the mark whole and ends in
+    " … [cut]"."""
     key = MADE_UP_KEY
     fake = FakeTrello()
     run_sync(fake, backlog)
-    fake.add_card(ts.INBOX, "Long idea", "word " * 58 + key)  # the key starts at 290
+    fake.add_card(ts.INBOX, "Long idea", "word " * 58 + key + " tail")  # the key starts at 290
     fake.actions.append({"type": "commentCard", "date": "2026-10-12T09:00:00.000Z",
                          "memberCreator": {"fullName": "Operator"},
-                         "data": {"text": "word " * 98 + key, "card": {"name": "D1 · x"}}})  # the key starts at 490
+                         "data": {"text": "word " * 98 + key + " tail", "card": {"name": "D1 · x"}}})  # starts at 490
     lines = ts.report(ts.Board.from_api(fake, ts.BOARD_ID, with_comments=True), ts.desired_board(backlog)).splitlines()
     idea = next(line for line in lines if line.startswith("- Long idea"))
     comment = next(line for line in lines if "Operator on 'D1 · x'" in line)
-    for line in (idea, comment):  # each cut lands inside "[key hidden]", none inside the key
-        assert line.endswith("word [key hidde") and key[:10] not in line, line
+    for line in (idea, comment):  # each cut lands inside "[key hidden]", none inside the key; the mark stays whole
+        assert line.endswith("word [key hidden] … [cut]") and key[:10] not in line, line
+
+
+def test_a_cut_comment_or_description_ends_with_a_mark_and_whole_shows_it_all(
+        backlog: dict[str, Any], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """Juno's S00-P19 review, S3: the report cut a comment at 500 characters and an Inbox description at 300 with no
+    mark, and a cloud cycle records each comment word for word from planning/BOARD_REPORT.md. Her scenario: a
+    600-character answer, "yes, but only if …", recorded as the whole answer. Now a cut text ends in " … [cut]", and
+    a local session reads it whole with --report --whole (keys still hidden)."""
+    answer = "yes, but only if " + "the paper fills look right " * 22 + "and U7654321 stays out of it."
+    idea = "build it " * 40 + "after S13"
+    assert len(answer) > ts.COMMENT_SHOWN == 500 and len(idea) > ts.DESC_SHOWN == 300
+    fake = FakeTrello()
+    run_sync(fake, backlog)
+    fake.add_card(ts.INBOX, "Long idea", idea)
+    fake.actions.append({"type": "commentCard", "date": "2026-10-21T09:00:00.000Z",
+                         "memberCreator": {"fullName": "Operator"}, "data": {"text": answer, "card": {"name": "D1 · x"}}})
+    board = ts.Board.from_api(fake, ts.BOARD_ID, with_comments=True)
+    lines = ts.report(board, ts.desired_board(backlog)).splitlines()
+    cut = next(line for line in lines if "Operator on 'D1 · x'" in line)
+    assert cut.endswith(answer[:500].rstrip() + " … [cut]") and "U7654321" not in cut
+    assert next(line for line in lines if line.startswith("- Long idea")).endswith(idea[:300].rstrip() + " … [cut]")
+    whole = ts.report(board, ts.desired_board(backlog), whole=True)
+    assert "[cut]" not in whole and f": {idea}" in whole
+    assert ts.mask_keys(answer) in whole and "and [key hidden] stays out of it." in whole
+    # text at the limit is not cut; a cut never splits a mark, and a mark that ends the text leaves nothing to cut
+    assert ts.board_text("x" * 500, 500) == "x" * 500
+    assert ts.board_text("w " * 249 + MADE_UP_KEY + " more", 500) == "w " * 249 + "[key hidden] … [cut]"
+    assert ts.board_text("w " * 249 + MADE_UP_KEY, 500) == "w " * 249 + "[key hidden]"
+    monkeypatch.setattr(ts, "load_claims", lambda *args, **kwargs: [])
+    monkeypatch.setattr(ts, "credentials", lambda: ("KEY", "TOKEN"))
+    monkeypatch.setattr(ts, "TrelloClient", lambda *args, **kwargs: fake)
+    assert ts.main(["--report", "--whole"]) == 0
+    out = capsys.readouterr().out
+    assert "and [key hidden] stays out of it." in out and "[cut]" not in out
+    assert ts.main(["--report"]) == 0 and "… [cut]" in capsys.readouterr().out
 
 
 def test_the_sync_log_hides_keys_and_account_ids_in_board_text(

@@ -4,8 +4,9 @@ The hourly cloud routine `trig_01C2P462T36xHb5abH2JHpmn` runs the prompt below. 
 
 Note: the prompt still says "max" effort. The operator's later answer on S00-P12 (2026-10-13: "keep it at extra high") wins, so cycles pass `effort: "xhigh"` (AGENTS.md, `docs/TEAM.md`). Updating the stored routine needs a local session with access to it.
 
-Note: steps 3, 5 and 6 below are ahead of the stored routine. The next local session with access to the routine copies them into it (S00-P15, F2; Juno's S00-P15 review, should-fix 4):
+Note: steps 3, 4, 5 and 6 below are ahead of the stored routine. The next local session with access to the routine copies them into it (S00-P15, F2; Juno's S00-P15 review, should-fix 4):
 - step 3: GitHub's scheduled job refreshes the board report every 2 hours at best, and local cycles refresh it too; the stored routine still says "refreshed hourly" (Juno's S00-P16 review);
+- step 4: never copy an account number or username either; a comment that ends in "… [cut]" waits for a local session, which reads it whole, and comments_read_through stays before it (S00-P20; Juno's S00-P19 review, S2 and S3);
 - step 5: Juno reads every changed role-file line, then re-pins with `.venv/bin/python tests/test_team_roster.py --pin`. Until then, every new or changed role-file line, a new lesson included, fails the roster test (S00-P15, F6; every line since S00-P19). In the daily loop only Juno re-pins (Juno's S00-P15 review, R2-4);
 - step 6: a review is claimed with `--agent juno` (S00-P13; Juno's S00-P12 round 2, N1); the stored routine still says `--agent <owner's member id>`, which for a review is the builder. Until step 6 is copied, `team_queue.py claim` refuses every review claim that is not Juno's (exit 1, with a message naming `--agent juno`); a package Juno built is reviewed by a member who did not build it. Since S00-P15 `--agent` is required (Juno's S00-P13 review, F4). The stored step 6 names only exit 3, so a cycle may stop at that exit 1 instead of claiming again; Nova's role file (step 3) already says a review claim is signed by Juno.
 
@@ -26,7 +27,7 @@ EFFORT: the operator asked on 2026-10-12: "use max effort for now tell the agent
 2. If `python3 scripts/team_queue.py busy --by cloud` exits 0, another cloud cycle is still working: stop.
 3. Read: AGENTS.md (its rules win), SESSION_HANDOFF.md, PROJECT_STATE.json, docs/TEAM.md, then planning/BOARD_REPORT.md (the operator's Trello comments and Inbox ideas; GitHub's scheduled job refreshes it every 2 hours at best, and local cycles refresh it too, so it may be hours old).
 4. Operator input first (Piper):
-   - record each new comment word for word as a {"from": "You"} note in planning/backlog.json, but only comments after the backlog's comments_read_through (a local session may already have recorded them: never record one twice; never copy anything that looks like a key or password: write [key hidden]);
+   - record each new comment word for word as a {"from": "You"} note in planning/backlog.json, but only comments after the backlog's comments_read_through (a local session may already have recorded them: never record one twice; never copy anything that looks like a key, password, account number or username: write [key hidden]; a comment that ends in "… [cut]" is longer than the report shows: leave it for a local session to read whole, and keep comments_read_through before it);
    - add Inbox ideas to the plan, with a signed inbox_replies entry;
    - move comments_read_through.
 5. Daily loop, if `python3 scripts/team_queue.py daily` exits 0 (docs/TEAM.md):

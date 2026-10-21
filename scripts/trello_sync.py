@@ -42,7 +42,7 @@ does not check: ``docs/TEAM.md``.
     python scripts/trello_sync.py --dashboard   regenerate SPRINT_DASHBOARD.md
     python scripts/trello_sync.py --dry-run     show what a sync would change (writes nothing)
     python scripts/trello_sync.py --apply       sync the board
-    python scripts/trello_sync.py --report      read-only: Inbox ideas, comments, moved cards
+    python scripts/trello_sync.py --report      read-only: Inbox ideas, comments, moved cards (--whole: uncut)
     python scripts/trello_sync.py --verify      read-only: the connection works and the board matches the plan
 
 Credentials: TRELLO_KEY and TRELLO_TOKEN from the environment, or from the
@@ -1274,20 +1274,37 @@ def mask_keys(text: str) -> str:
     return ACCOUNT_LIKE.sub(KEY_MARK, KEY_LIKE.sub(KEY_MARK, text))
 
 
+CUT_MARK = " … [cut]"
+DESC_SHOWN = 300  # characters of an Inbox card's description that the report shows
+COMMENT_SHOWN = 500  # characters of a comment that the report shows
+
+
 def board_text(value: Any, limit: int | None = None) -> str:
     """Text typed on the board, as the report shows it: on one line, keys hidden, then cut to ``limit``. The keys go
-    before the cut, so a key that runs across the cut leaves no part of itself behind (S00-P19)."""
+    before the cut, so a key that runs across the cut leaves no part of itself behind (S00-P19).
+
+    A cut text ends in " … [cut]", so a cut comment is never taken for the operator's whole words, and a cut never
+    splits a "[key hidden]" mark (S00-P20; Juno's S00-P19 review, S3: a 600-character answer, "yes, but only if …",
+    would have been recorded cut at 500)."""
     text = mask_keys(" ".join(str(value or "").split()))
-    return text if limit is None else text[:limit]
+    if limit is None or len(text) <= limit:
+        return text
+    end = next((m.end() for m in re.finditer(re.escape(KEY_MARK), text) if m.start() < limit < m.end()), limit)
+    return text if end >= len(text) else text[:end].rstrip() + CUT_MARK
 
 
-def report(board: Board, desired: Desired, since: str | None = None) -> str:
+def report(board: Board, desired: Desired, since: str | None = None, *, whole: bool = False) -> str:
     """Read-only summary for an AI session: what the operator added or changed on the board.
 
     Every line passes through ``mask_keys``, so no key-shaped text and no IBKR account id from the board reaches the
     session or planning/BOARD_REPORT.md, which is committed: not in a comment, an Inbox card's name or description, or
     the name of a card, list or member (S00-P19; Juno's S00-P15 review, R2-3: only comments were masked; account ids
-    since S00-P20)."""
+    since S00-P20).
+
+    A comment longer than ``COMMENT_SHOWN`` characters, or an Inbox description longer than ``DESC_SHOWN``, is cut
+    and ends in " … [cut]". With ``whole`` (``--report --whole``, for a local session that reads such a comment before
+    recording it) nothing is cut; keys stay hidden."""
+    desc_shown, comment_shown = (None, None) if whole else (DESC_SHOWN, COMMENT_SHOWN)
     list_names = {lst["id"]: name for name, lst in board.lists.items()}
     lines = [f"# Trello board report ({BOARD_URL})", ""]
     lines.append(f"## Waiting on you ({len(desired.waiting)}; Claude asked, no answer recorded yet; "
@@ -1299,7 +1316,7 @@ def report(board: Board, desired: Desired, since: str | None = None) -> str:
     inbox = [c for c in board.cards if not c.get("closed") and c.get("idList") == inbox_id]
     lines.append(f"## Inbox ideas ({len(inbox)})")
     for card in inbox:
-        desc = board_text(card.get("desc"), 300)
+        desc = board_text(card.get("desc"), desc_shown)
         short = str(card.get("shortUrl", "")).rsplit("/", 1)[-1]
         mark = " [answered]" if short in desired.inbox_replies else " [NEW]"
         lines.append(f"- {card['name']} ({card.get('shortUrl', '')}){mark}" + (f": {desc}" if desc else ""))
@@ -1326,7 +1343,7 @@ def report(board: Board, desired: Desired, since: str | None = None) -> str:
     for action in comments:
         data = action.get("data", {})
         who = (action.get("memberCreator") or {}).get("fullName", "someone")
-        text = board_text(data.get("text"), 500)
+        text = board_text(data.get("text"), comment_shown)
         lines.append(f"- {action.get('date', '')} {who} on '{data.get('card', {}).get('name', '?')}': {text}")
     if not comments:
         lines.append("- none")
@@ -1473,6 +1490,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--board", default=BOARD_ID)
     parser.add_argument("--since", help="--report: only comments after this time (default: comments_read_through)")
     parser.add_argument("--all", action="store_true", help="--report: show every comment")
+    parser.add_argument("--whole", action="store_true",
+                        help="--report: show long comments and Inbox descriptions whole, keys still hidden (a local "
+                             "session reads a comment that ends in '… [cut]' this way; S00-P20)")
     parser.add_argument("--report-file", type=Path,
                         help="--report: also write it to this file (planning/BOARD_REPORT.md for cloud runs; S00-P16)")
     args = parser.parse_args(argv)
@@ -1508,7 +1528,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.report:
             board, _ = read_board(args.board, creds, with_comments=True)
             since = None if args.all else (args.since or backlog.get("comments_read_through"))
-            text = report(board, desired, since)
+            text = report(board, desired, since, whole=args.whole)
             print(text, end="")
             if args.report_file:
                 args.report_file.write_text("<!-- Written from the live board by scripts/trello_sync.py --report "

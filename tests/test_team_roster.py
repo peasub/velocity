@@ -524,6 +524,21 @@ def test_everyone_who_copies_board_text_writes_key_hidden() -> None:
     assert "Never copy a key, token, password, account number or username from the board" in keeper
     team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
     assert "The mask is a heuristic for keys and account ids, not for every secret" in team
+
+
+def test_a_cut_comment_is_read_whole_before_it_is_recorded() -> None:
+    """Juno's S00-P19 review, S3: the report cut long comments with no mark, Piper's rule called "[key hidden]" the one
+    change to the operator's exact words, and a cloud cycle records each comment word for word from the report. The
+    rules now name the mark the report writes (``ts.CUT_MARK``) and say to read such a comment whole first (S00-P20)."""
+    mark = ts.CUT_MARK.strip()
+    keeper = (AGENTS / "velocity-board-keeper.md").read_text(encoding="utf-8")
+    assert f'A comment or Inbox description that ends in "{mark}" is longer than the report shows' in keeper
+    assert "Read it whole on its card in a local session (`trello_sync.py --report --whole`)" in keeper
+    assert "A cloud cycle does not record it and keeps `comments_read_through` before its time" in keeper
+    team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
+    assert f'a longer one ends in "{mark}"' in team and "It is read whole on its card in a local session" in team
+    routine = (ROOT / "docs" / "team" / "ROUTINE_PROMPT.md").read_text(encoding="utf-8")
+    assert f'a comment that ends in "{mark}" is longer than the report shows: leave it for a local session' in routine
     assert 'write "[key hidden]"' in (AGENTS / "velocity-secretary.md").read_text(encoding="utf-8")
     assert "write [key hidden]" in (ROOT / "docs" / "team" / "ROUTINE_PROMPT.md").read_text(encoding="utf-8")
 
