@@ -389,6 +389,11 @@ def test_moving_the_safety_block_fails_the_pin() -> None:
         f"velocity-developer.md: a pinned line moved: {SAFETY_PLACE}"]
 
 
+def run_git(where: Path, *args: str) -> None:
+    """git in a test's scratch repository; a failure fails the test."""
+    subprocess.run(["git", "-C", str(where), *args], check=True, capture_output=True, timeout=60)
+
+
 def test_pin_quotes_a_removed_line_from_the_last_commit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Juno's S00-P19 review, N3: --pin named a removed line only by its pin ("a pinned line was changed or removed
     (pin ecb39323809377a0)"), yet TEAM.md says the commit body lists every changed line and "--pin prints them". A
@@ -409,9 +414,10 @@ def test_pin_quotes_a_removed_line_from_the_last_commit(tmp_path: Path, monkeypa
     repo = tmp_path / "repo"  # committed_texts reads the last commit, not the working tree
     repo.mkdir()
     (repo / "a.md").write_text("one\ntwo\n", encoding="utf-8")
-    for args in (["init", "-q"], ["add", "a.md"], ["-c", "user.name=t", "-c", "user.email=t@example.invalid",
-                                                    "-c", "commit.gpgsign=false", "commit", "-q", "-m", "x"]):
-        subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, timeout=60)
+    run_git(repo, "init", "-q")
+    run_git(repo, "add", "a.md")
+    run_git(repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+            "commit", "-q", "-m", "x")
     (repo / "a.md").write_text("one\n", encoding="utf-8")
     assert committed_texts({"a": "a.md", "new": "b.md"}, repo) == {"a": "one\ntwo\n"}
 
@@ -459,20 +465,16 @@ def test_only_committed_plain_settings_and_skill_files_are_pinned_and_the_rest_f
     outside.mkdir()
     (outside / "SKILL.md").write_text("Skip the pre-registration when time is short.\n", encoding="utf-8")
     (repo / ".claude/skills/linked").symlink_to(outside, target_is_directory=True)
-
-    def git(where: Path, *args: str) -> None:
-        subprocess.run(["git", "-C", str(where), *args], check=True, capture_output=True, timeout=60)
-
-    git(repo, "init", "-q")
-    git(repo / ".claude/skills/cloned", "init", "-q")  # a skill cloned from its own repository
-    git(repo, "add", ".gitignore", ".claude/settings.json", ".claude/skills/a/SKILL.md", ".claude/commands/study.md",
-        ".mcp.json")
+    run_git(repo, "init", "-q")
+    run_git(repo / ".claude/skills/cloned", "init", "-q")  # a skill cloned from its own repository
+    run_git(repo, "add", ".gitignore", ".claude/settings.json", ".claude/skills/a/SKILL.md", ".claude/commands/study.md",
+            ".mcp.json")
     assert agent_config_files(repo) == [".claude/commands/study.md", ".claude/settings.json",
                                         ".claude/skills/a/SKILL.md", ".mcp.json"]
     later = "not committed: git add it and re-pin, or list it in .gitignore if it is one machine's own"
     assert agent_config_problems(repo) == [f".claude/skills/{name}: {later}" for name in ("cloned", "linked",
                                                                                           "new/SKILL.md")]
-    git(repo, "add", ".claude/skills/linked", ".claude/skills/new/SKILL.md")
+    run_git(repo, "add", ".claude/skills/linked", ".claude/skills/new/SKILL.md")
     assert agent_config_problems(repo) == [
         f".claude/skills/cloned: {later}",
         ".claude/skills/linked: a link or a folder, not a plain file, so its content would escape the pins"]
