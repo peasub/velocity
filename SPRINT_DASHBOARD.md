@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 78 of 107 planned packages
-- **Activity** (finished steps in team.log): Nova 68 · Atlas 35 · Sage 9 · Quinn 27 · Rowan 24 · Kai 67 · Vera 23 · Juno 72 · Piper 8 · Finch 1 · Orion 2 · Iris 6 · Ari 10 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 69 · Atlas 35 · Sage 9 · Quinn 27 · Rowan 24 · Kai 67 · Vera 23 · Juno 72 · Piper 8 · Finch 1 · Orion 2 · Iris 6 · Ari 10 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (1):** S06-P02 (asked 2026-10-15)
 
@@ -36,7 +36,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-21 · S00-P21: Closed S00-P21 DONE after Juno's and Ari's PASS; Kai's commits brought onto main; claim released |
+| 🧭 Nova | Scrum master | 2026-10-21 · S00-P22: Took over Kai's stale claim; wip/S00-P22 built and green on Python 3.12 (tests/ 1124 passed, resources 291, dashboard 17); moved to REVIEW for Juno, Ari reads Juno's own-file lines |
 | 📅 Atlas | Project manager | 2026-10-21 · S00-P22: Planned S00-P22 from Juno's S00-P21 review (S1-S4, m1-m2) and Ari's wording point |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
@@ -78,7 +78,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S00-P19 Juno's S00-P15 round-2 follow-ups (keys in board text, role-file pins) | DONE | Kai (senior developer) |
 | S00-P20 Juno's S00-P19 follow-ups (account numbers and other secrets in board text) | DONE | Kai (senior developer) |
 | S00-P21 Juno's S00-P20 follow-ups (hidden ids stay hidden; wording nits) | DONE | Kai (senior developer) |
-| S00-P22 Juno's S00-P21 follow-ups (who checks Juno's own changes) | NOT STARTED | Kai (senior developer) |
+| S00-P22 Juno's S00-P21 follow-ups (who checks Juno's own changes) | REVIEW | Kai (senior developer) |
 
 ## Open decisions (soonest first)
 

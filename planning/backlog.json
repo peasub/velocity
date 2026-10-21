@@ -1241,34 +1241,35 @@
         {
           "id": "S00-P22",
           "title": "Juno's S00-P21 follow-ups (who checks Juno's own changes)",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
+          "review_since": "2026-10-21",
           "owner": "Kai (senior developer)",
           "estimate": "0.3 session",
           "goal": "Close Juno's S00-P21 should-fix S1-S4 and nits m1-m2 (docs/reviews/S00-P21_REVIEW_2026-10-21.md) and Ari's wording point, S1 first.",
           "tasks": [
             {
               "t": "S1: Nova's daily-loop step 4 (velocity-scrum-master.md:24) copies docs/TEAM.md:101: Juno re-pins, another member re-pins Juno's own file",
-              "done": false
+              "done": true
             },
             {
               "t": "S2: velocity-agent-resources.md:36 and docs/TEAM.md:42 name the exception: another member reads changes to Juno's own file (Juno reviews this change to Ari's file)",
-              "done": false
+              "done": true
             },
             {
               "t": "S3: another member checks Juno's own new tools (velocity-reviewer.md:45, docs/TEAM.md:119, velocity-agent-resources.md:31); a member other than Juno and the builder reads and re-pins Juno's :45",
-              "done": false
+              "done": true
             },
             {
               "t": "S4 (optional): --pin <file> re-pins only the named files, with a test that other files' pins stay untouched",
-              "done": false
+              "done": true
             },
             {
               "t": "Ari's point: 'another member' reads 'another member who did not make the change' (velocity-reviewer.md:49, docs/TEAM.md:43)",
-              "done": false
+              "done": true
             },
             {
               "t": "Nits: m1 a committed nested repository is told 'git rm --cached it first' (test_team_roster.py:263, TEAM.md:46); m2 a test for an uncommitted link to a file",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -1288,6 +1289,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Planned from Juno's S00-P21 review and Ari's check. All small wording fixes so nobody checks their own change, plus one optional tool option and two tests."
+            },
+            {
+              "date": "2026-10-21",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built on wip/S00-P22, ready for Juno. Nobody checks their own change now: Nova's daily step names who re-pins; Ari's file and TEAM.md say another member, who did not make the change, reads Juno's own file and checks her own new tools; --pin <file> re-pins only the named files, and the daily loop re-pins Juno's file alone. A cloned skill is told to drop its .git and git rm --cached it. Each change has a test that fails on the old code."
             }
           ]
         }
@@ -9901,6 +9909,12 @@
         "by": "nova",
         "item": "S00-P21",
         "did": "Closed S00-P21 DONE after Juno's and Ari's PASS; Kai's commits brought onto main; claim released"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "nova",
+        "item": "S00-P22",
+        "did": "Took over Kai's stale claim; wip/S00-P22 built and green on Python 3.12 (tests/ 1124 passed, resources 291, dashboard 17); moved to REVIEW for Juno, Ari reads Juno's own-file lines"
       }
     ],
     "last_weekly": "2026-W43"
