@@ -817,6 +817,21 @@ def test_ibkr_account_ids_are_hidden_too(account: str) -> None:
     assert ts.mask_keys(ts.mask_keys(f"use {account}")) == "use [key hidden]"  # masking twice changes nothing
 
 
+def test_a_long_id_inside_a_link_stays_hidden() -> None:
+    """Juno's S00-P19 review, N4: a commit SHA or a Google Docs id in a link shows as "[key hidden]", so a cloud cycle
+    cannot open the link. Not unmasking ids in links was decided in S00-P20: no rule on a link's shape tells an id
+    from a key. Trello's API takes ``?key=…&token=…``, a bot token sits in the path of its link, a document shared
+    with anyone who has the link opens by its id alone, and GitHub tokens were 40 hex digits, like a commit SHA,
+    before 2021. Piper opens such a link on its card in a local session."""
+    sha = "".join(f"{i % 10}{'abcdef'[i % 6]}" for i in range(20))  # 40 hex digits, like a commit SHA
+    for link in (f"https://github.com/peasub/velocity/commit/{sha}",
+                 f"https://docs.google.com/document/d/1{MADE_UP_KEY}/edit",
+                 f"https://api.trello.com/1/cards?key={MADE_UP_KEY}&token={MADE_UP_KEY * 2}",
+                 f"https://api.telegram.org/bot123456789:{MADE_UP_KEY}/sendMessage"):
+        masked = ts.mask_keys(link)
+        assert "[key hidden]" in masked and MADE_UP_KEY[:10] not in masked and sha[:10] not in masked, link
+
+
 def test_the_account_mask_keeps_the_plans_ids_dates_links_and_tickers() -> None:
     """S00-P20: what the report keeps showing. An account id needs 5 digits after its prefix, and a digit before the
     prefix stops a match, so the plan's ids, dates, short links and tickers stay as they are."""
