@@ -996,6 +996,9 @@ def test_team_md_says_who_re_pins() -> None:
     assert ("in the daily loop only Juno re-pins, except changes to her own file: another member, for example Ari, "
             "reads those and re-pins her file alone with `--pin velocity-reviewer.md`, so Juno re-pins before she adds "
             "her own lessons") in step5
+    # Juno's S00-P22 review, n3: the note on step 5 names the scoped re-pin too (S00-P23)
+    assert ("another member, for example Ari, reads those and re-pins her file alone (`--pin velocity-reviewer.md`; her "
+            "S00-P21 review, S4), so Juno re-pins before she adds her own lessons") in line_starting(routine, "- step 5:")
     # n1: the rule, the daily loop's skills step, routine step 5 and the note on it each name the exception, and no
     # "only Juno re-pins" in either file goes without it, in any case (Kai's code review)
     for line in (rule, line_starting(team, "- Juno checks that nothing"), step5, line_starting(routine, "- step 5:")):
@@ -1067,6 +1070,10 @@ def test_another_member_checks_junos_own_new_tools() -> None:
     routine = (ROOT / "docs" / "team" / "ROUTINE_PROMPT.md").read_text(encoding="utf-8")
     assert "any new tool vetted by Juno, and Juno's own by another member" in line_starting(routine, "5b. Weekly review")
     assert "- step 5b: Juno's own new tools are vetted by another member" in routine  # ahead of the stored routine
+    # Juno's S00-P22 review, n3: the list of steps ahead of the stored routine names every step with a note (S00-P23)
+    ahead = re.findall(r"^- step (\w+):", routine, re.M)
+    assert ahead == ["3", "4", "5", "5b", "6"]
+    assert f"Note: steps {', '.join(ahead[:-1])} and {ahead[-1]} below are ahead of the stored routine." in routine
 
 
 def test_a_role_file_in_a_subfolder_is_checked_too(tmp_path: Path) -> None:
