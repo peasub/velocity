@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-21:** The board report and the sync log now also hide IBKR account numbers, and long comments are marked as cut. Juno passed it (S00-P20). Small follow-ups are planned in S00-P21.
 - **2026-10-21:** The board report now hides anything that looks like a key in every line, and every line of the team's role files is locked, so no rule can vanish unseen. Juno passed it. Next: also hide IBKR account numbers (S00-P20).
 - **2026-10-21:** Juno's fourth look at the order-safety design: Velocity can no longer sell the same shares twice, but a stock could be left without a stop while Velocity waits for proof. Rowan fixes that paragraph before any broker code is written.
-- **2026-10-21:** Juno checked Finch's look at the old bot's safety code. The main call holds (copy none of it), but one proven piece was missed, and the daily loss stop needs to say which day's buys it blocks. Finch fixes both.
 
 ## Breakthroughs
 
@@ -27,8 +27,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 ## Project manager's report
 
-- **Done:** 5 of 21 sprints · 76 of 105 planned packages
-- **Activity** (finished steps in team.log): Nova 66 · Atlas 33 · Sage 9 · Quinn 27 · Rowan 24 · Kai 65 · Vera 23 · Juno 70 · Piper 8 · Finch 1 · Orion 2 · Iris 6 · Ari 9 · Ellis 4 · Remy 1
+- **Done:** 5 of 21 sprints · 77 of 106 planned packages
+- **Activity** (finished steps in team.log): Nova 67 · Atlas 34 · Sage 9 · Quinn 27 · Rowan 24 · Kai 65 · Vera 23 · Juno 71 · Piper 8 · Finch 1 · Orion 2 · Iris 6 · Ari 9 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (1):** S06-P02 (asked 2026-10-15)
 
@@ -36,14 +36,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-21 · S00-P19: Closed S00-P19 DONE after Juno's PASS; merged wip/S00-P19 to main; claim released. |
-| 📅 Atlas | Project manager | 2026-10-21 · S00-P20: Planned S00-P20 (Kai) from Juno's S00-P19 follow-ups, S2 first. |
+| 🧭 Nova | Scrum master | 2026-10-21 · S00-P20: Closed S00-P20 DONE after Juno's PASS; merged wip/S00-P20 to main; claim released |
+| 📅 Atlas | Project manager | 2026-10-21 · S00-P21: Planned S00-P21 (F1, n1-n4); added step 4 to S00-P18 (F2); added the account-id mask check to S13 (F3) |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-15 · S04-P09: R1-R6 in ARCHITECTURE §3.1, §4.2, §5.1, §5.2 rule P, §5.4 (4 rows) and ADR-018 rule 4; Atlas: S13 tick exception and a Remy/Quinn practice item. Short recheck next. |
 | 🔧 Kai | Senior developer | 2026-10-21 · S00-P20: Built S1-S4 and N1-N5 on wip/S00-P20 (12 commits): account ids hidden in the report and the sync log; '… [cut]' mark, --report --whole and a whole committed report; Juno's own role file re-pinned by another member; the safety block's place pinned, --pin quotes removed lines, settings and skills pinned; declined: unmasking ids in links, sharing redact.py's account pattern |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
-| ✅ Juno | Reviewer | 2026-10-21 · S00-P19: Reviewed S00-P19: PASS, no must-fix; 4 should-fix (S2, account numbers in the board report, first) and 5 nits for a follow-up (docs/reviews/S00-P19_REVIEW_2026-10-21.md) |
+| ✅ Juno | Reviewer | 2026-10-21 · S00-P20: Reviewed S00-P20: PASS, no must-fix; 3 should-fix (F1 Piper's id-read line, F2 S00-P18 step 4, F3 real paper id check) and 4 nits for a follow-up (docs/reviews/S00-P20_REVIEW_2026-10-21.md) |
 | 📋 Piper | Board keeper | 2026-10-15 · S00-P14: Recorded the operator's Breakthroughs comment verbatim; S00-P17 planned (plain meaning per breakthrough); comments_read_through moved. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |
@@ -53,7 +53,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 15/20 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 16/21 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -76,7 +76,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S00-P17 Breakthroughs in plain words (your comment) | REVIEW | Kai (senior developer) |
 | S00-P18 Update the stored cloud routine (F2, local) | NOT STARTED | Nova (scrum master) |
 | S00-P19 Juno's S00-P15 round-2 follow-ups (keys in board text, role-file pins) | DONE | Kai (senior developer) |
-| S00-P20 Juno's S00-P19 follow-ups (account numbers and other secrets in board text) | REVIEW | Kai (senior developer) |
+| S00-P20 Juno's S00-P19 follow-ups (account numbers and other secrets in board text) | DONE | Kai (senior developer) |
+| S00-P21 Juno's S00-P20 follow-ups (hidden ids stay hidden; wording nits) | NOT STARTED | Kai (senior developer) |
 
 ## Open decisions (soonest first)
 
@@ -87,7 +88,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 15/20 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 16/21 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |

@@ -995,10 +995,10 @@
           "owner": "Nova (scrum master)",
           "estimate": "0.1 session",
           "where": "local",
-          "goal": "The stored cloud routine matches docs/team/ROUTINE_PROMPT.md steps 3, 5 and 6 (Juno's S00-P13 review F2; S00-P15 review items 4 and round 2).",
+          "goal": "The stored cloud routine matches docs/team/ROUTINE_PROMPT.md steps 3, 4, 5 and 6 (Juno's S00-P13 review F2; S00-P15 review items 4 and round 2).",
           "tasks": [
             {
-              "t": "Copy steps 3 (board report every 2 hours at best), 5 (Juno re-pins with tests/test_team_roster.py --pin) and 6 (claim with --agent; reviews with --agent juno) into the stored routine",
+              "t": "Copy steps 3 (board report every 2 hours at best), 4 (a cut comment is not recorded as the whole answer; Juno's S00-P20 review F2), 5 (Juno re-pins with tests/test_team_roster.py --pin) and 6 (claim with --agent; reviews with --agent juno) into the stored routine",
               "done": false
             }
           ],
@@ -1015,6 +1015,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Split from S00-P15: only a local session can edit the stored routine. Until then a cloud cycle that claims a review with the owner's id is refused (exit 1) and may stop: lost cycles, not a safety risk."
+            },
+            {
+              "date": "2026-10-21",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Step 4 added (Juno's S00-P20 review F2): ROUTINE_PROMPT.md now marks it as ahead of the stored routine too."
             }
           ]
         },
@@ -1087,8 +1094,7 @@
         {
           "id": "S00-P20",
           "title": "Juno's S00-P19 follow-ups (account numbers and other secrets in board text)",
-          "status": "REVIEW",
-          "review_since": "2026-10-21",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "0.5 session",
           "goal": "Close Juno's S00-P19 should-fix S1-S4 and nits N1-N5 (docs/reviews/S00-P19_REVIEW_2026-10-21.md), S2 first.",
@@ -1117,11 +1123,11 @@
           "acceptance": [
             {
               "t": "Each item has a test that fails on the old code",
-              "done": false
+              "done": true
             },
             {
               "t": "Checked by Juno",
-              "done": false
+              "done": true
             }
           ],
           "notes": [
@@ -1138,6 +1144,69 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Built on wip/S00-P20, ready for Juno. The board report and the sync log now hide IBKR account numbers (U…, DU…, F…, DF…, I…, DI…) as well as keys. A long comment ends in '… [cut]', and the report copy the cloud reads is now written whole, so a cut answer is never recorded as your full answer. Another member re-pins Juno's own role-file changes. Nits done: mask edge tests, the safety block's place is pinned, --pin quotes removed lines, settings.json and the skill files are pinned too. Not done, with reasons in the commits: unmasking ids inside links (a link can carry a key) and sharing one account rule with the trading logs' redactor (it belongs with S11-P07). The mask cannot spot usernames or passwords, so those should never go on the board."
+            },
+            {
+              "date": "2026-10-21",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed S00-P20: PASS, no must-fix (docs/reviews/S00-P20_REVIEW_2026-10-21.md). Account numbers are now hidden in the board report and the sync log; long comments end in '… [cut]' and the committed report is whole; settings and skill files are pinned too. Three small follow-ups (F1-F3) and four nits; F1 first: Piper's new line asks to read hidden ids on the card, which has no safe tool."
+            },
+            {
+              "date": "2026-10-21",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Closed DONE after Juno's PASS; merged wip/S00-P20 to main. F1 and nits n1-n4 go to S00-P21, F2 to S00-P18, F3 to an S13 task."
+            }
+          ]
+        },
+        {
+          "id": "S00-P21",
+          "title": "Juno's S00-P20 follow-ups (hidden ids stay hidden; wording nits)",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "0.3 session",
+          "goal": "Close Juno's S00-P20 should-fix F1 and nits n1-n4 (docs/reviews/S00-P20_REVIEW_2026-10-21.md), F1 first.",
+          "tasks": [
+            {
+              "t": "F1: velocity-board-keeper.md:47 and TEAM.md:140 say a hidden id stays hidden; if it matters, ask the operator in a reply note (needs_reply: true); never print a card's raw text. Update test_a_link_with_a_hidden_id_is_opened_on_its_card; re-pin with the changed lines quoted",
+              "done": false
+            },
+            {
+              "t": "n1: TEAM.md:43, :101 and routine step 5 say 'only Juno re-pins, except changes to her own file'",
+              "done": false
+            },
+            {
+              "t": "n2: velocity-reviewer.md:49 no longer implies Juno reviews her own file; another member re-pins it",
+              "done": false
+            },
+            {
+              "t": "n3: for an untracked link or nested repository, test_team_roster.py:261 and TEAM.md:46 say 'replace it with plain files, or list it in .gitignore'",
+              "done": false
+            },
+            {
+              "t": "n4: tests for committed_texts reading HEAD (not the index) and the rstrip() before the cut mark",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "Each item that changes behaviour has a test that fails on the old code",
+              "done": false
+            },
+            {
+              "t": "Checked by a reviewer who did not build it (Juno; another member re-pins Juno's own file)",
+              "done": false
+            }
+          ],
+          "notes": [
+            {
+              "date": "2026-10-21",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Planned from Juno's S00-P20 review. Small: one rule line that could lead a session to print a card's raw text (F1), plus wording and two tests."
             }
           ]
         }
@@ -6019,7 +6088,8 @@
         "ADR-014: LIVE and LIVE_READ_ONLY (and PAPER from S17) refuse a non-loopback broker.host, with a test; an import test keeps IBKR clients in velocity.broker and the read-only research scripts",
         "Planning (Atlas, from Juno's S04-P09 review nit 12 and round 2 N4): when S13 is split, order the §5.3 class tests between S13 and S14, and make F13 a real acceptance criterion",
         "Tick rounding at send (Juno S11-P01 round 2 N7; S11-P11 J6): each price rounded to the contract's minimum tick in the safe direction (BUY limit down, SELL limit up, stops up); a price that cannot be rounded is refused; the one exception: rule P's clamp is rounded down to the tick (a stop rounded up that then fails rule P is rounded down instead; Juno S04-P09 round 3, R4)",
-        "Stop execution practice (Juno S04-P09 rounds 2-3, N3 and R6 b): Remy and Quinn choose the unknown-cause ratio trade-off (ARCHITECTURE §5.2 rule P) and the 'sold as the stop firing' practice (the marketable limit's price, and what happens if it does not fill in a falling market) before S13 builds them"
+        "Stop execution practice (Juno S04-P09 rounds 2-3, N3 and R6 b): Remy and Quinn choose the unknown-cause ratio trade-off (ARCHITECTURE §5.2 rule P) and the 'sold as the stop firing' practice (the marketable limit's price, and what happens if it does not fill in a falling market) before S13 builds them",
+        "Account-id mask check (Juno S00-P20 review F3, local): mask_keys(<real paper account id>) == '[key hidden]', printing only True or False; widen the shape in scripts/trello_sync.py if it fails"
       ]
     },
     {
@@ -7349,6 +7419,11 @@
       "date": "2026-10-21",
       "by": "nova",
       "text": "The board report now hides anything that looks like a key in every line, and every line of the team's role files is locked, so no rule can vanish unseen. Juno passed it. Next: also hide IBKR account numbers (S00-P20)."
+    },
+    {
+      "date": "2026-10-21",
+      "by": "nova",
+      "text": "The board report and the sync log now also hide IBKR account numbers, and long comments are marked as cut. Juno passed it (S00-P20). Small follow-ups are planned in S00-P21."
     }
   ],
   "breakthroughs": [
@@ -9686,6 +9761,24 @@
         "by": "kai",
         "item": "S00-P20",
         "did": "Built S1-S4 and N1-N5 on wip/S00-P20 (12 commits): account ids hidden in the report and the sync log; '… [cut]' mark, --report --whole and a whole committed report; Juno's own role file re-pinned by another member; the safety block's place pinned, --pin quotes removed lines, settings and skills pinned; declined: unmasking ids in links, sharing redact.py's account pattern"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "juno",
+        "item": "S00-P20",
+        "did": "Reviewed S00-P20: PASS, no must-fix; 3 should-fix (F1 Piper's id-read line, F2 S00-P18 step 4, F3 real paper id check) and 4 nits for a follow-up (docs/reviews/S00-P20_REVIEW_2026-10-21.md)"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "atlas",
+        "item": "S00-P21",
+        "did": "Planned S00-P21 (F1, n1-n4); added step 4 to S00-P18 (F2); added the account-id mask check to S13 (F3)"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "nova",
+        "item": "S00-P20",
+        "did": "Closed S00-P20 DONE after Juno's PASS; merged wip/S00-P20 to main; claim released"
       }
     ],
     "last_weekly": "2026-W43"
