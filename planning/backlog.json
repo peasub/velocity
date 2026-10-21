@@ -995,10 +995,10 @@
           "owner": "Nova (scrum master)",
           "estimate": "0.1 session",
           "where": "local",
-          "goal": "The stored cloud routine matches docs/team/ROUTINE_PROMPT.md steps 3, 4, 5 and 6 (Juno's S00-P13 review F2; S00-P15 review items 4 and round 2).",
+          "goal": "The stored cloud routine matches docs/team/ROUTINE_PROMPT.md steps 3, 4, 5, 5b and 6 (Juno's S00-P13 review F2; S00-P15 review items 4 and round 2).",
           "tasks": [
             {
-              "t": "Copy steps 3 (board report every 2 hours at best), 4 (a cut comment is not recorded as the whole answer; Juno's S00-P20 review F2), 5 (Juno re-pins with tests/test_team_roster.py --pin) and 6 (claim with --agent; reviews with --agent juno) into the stored routine",
+              "t": "Copy steps 3 (board report every 2 hours at best), 4 (a cut comment is not recorded as the whole answer; Juno's S00-P20 review F2), 5 (Juno re-pins with tests/test_team_roster.py --pin), 5b (Juno's own new tools are vetted by another member who did not propose them; Juno's S00-P22 review r3) and 6 (claim with --agent; reviews with --agent juno) into the stored routine",
               "done": false
             }
           ],
@@ -1022,6 +1022,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Step 4 added (Juno's S00-P20 review F2): ROUTINE_PROMPT.md now marks it as ahead of the stored routine too."
+            },
+            {
+              "date": "2026-10-21",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Step 5b added to the task and the goal (Juno's S00-P22 review, r3): a new tool for Juno is checked by another member who did not propose it. ROUTINE_PROMPT.md already marks 5b as ahead of the stored routine."
             }
           ]
         },
