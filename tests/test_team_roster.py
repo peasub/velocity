@@ -48,10 +48,11 @@ import trello_sync as ts  # noqa: E402
 AGENTS = ROOT / ".claude" / "agents"
 MEMBERS = json.loads((ROOT / "planning" / "backlog.json").read_text(encoding="utf-8"))["team"]["members"]
 PINS = ROOT / "tests" / "role_file_pins.json"
-# The other files that steer an agent, pinned the same way (Juno's S00-P19 review, N5): the hooks and any permission
-# grant live in .claude/settings.json, and a skill's folder holds instructions an agent loads.
+# Settings and skills, pinned the same way (Juno's S00-P19 review, N5): the hooks and any permission grant live in
+# .claude/settings.json, and a skill's folder holds instructions an agent loads. Slash commands and project tool servers
+# (.claude/commands, .mcp.json) would steer agents too; none exists yet, and one added is pinned (Kai's code review).
 CONFIG_PINS = ROOT / "tests" / "agent_config_pins.json"
-CONFIG_PATHS = (".claude/settings.json", ".claude/skills")
+CONFIG_PATHS = (".claude/settings.json", ".claude/skills", ".claude/commands", ".mcp.json")
 
 # The one copy every role file must contain, word for word. Changing it means changing all 15 files and this test,
 # and Juno reviews every change to an agent file (Ari's boundaries).
@@ -221,23 +222,49 @@ def committed_texts(paths: dict[str, str], root: Path = ROOT) -> dict[str, str]:
     to quote a removed line. A file git cannot show (a new one, or no git) is left out."""
     found = {}
     for name, path in paths.items():
-        out = subprocess.run(["git", "-C", str(root), "show", f"HEAD:{path}"], capture_output=True, timeout=60)
+        try:
+            out = subprocess.run(["git", "-C", str(root), "show", f"HEAD:{path}"], capture_output=True, timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            continue
         if out.returncode == 0:
             found[name] = out.stdout.decode("utf-8", "replace")
     return found
 
 
+def config_paths(root: Path, *which: str) -> list[str]:
+    """The paths under ``CONFIG_PATHS`` that ``git ls-files <which>`` lists, from the repo root. Git, not the disk, says
+    which files belong to the repo; without git this fails with a clear message (N5)."""
+    try:
+        out = subprocess.run(["git", "-C", str(root), "ls-files", "-z", *which, "--", *CONFIG_PATHS],
+                             capture_output=True, check=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RuntimeError(f"git could not list the settings and skill files in {root} ({exc}); pins need the "
+                           "repo's git work tree") from None
+    return sorted({path.rstrip("/") for path in out.stdout.decode("utf-8", "surrogateescape").split("\0") if path})
+
+
 def agent_config_files(root: Path = ROOT) -> list[str]:
-    """``.claude/settings.json`` and every file under ``.claude/skills/``, committed or new, by path from the repo root.
-    A file git ignores, such as a skill the operator installed on one machine only, is left out (N5)."""
-    out = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
-                          *CONFIG_PATHS], capture_output=True, check=True, timeout=60)
-    return sorted({path for path in out.stdout.decode("utf-8", "surrogateescape").split("\0")
-                   if path and (root / path).is_file()})
+    """The settings and skill files that are pinned: every plain file under ``CONFIG_PATHS`` that git tracks (a staged
+    one included), by path from the repo root. A file git ignores, such as a skill the operator installed on one
+    machine only, is never read (N5)."""
+    return [path for path in config_paths(root, "--cached")
+            if (root / path).is_file() and not (root / path).is_symlink()]
+
+
+def agent_config_problems(root: Path = ROOT) -> list[str]:
+    """What no re-pin passes under ``CONFIG_PATHS`` (Kai's code review of N5): a link or a folder (a nested git
+    repository, a submodule), whose content an agent loads but the pins never read, and a file that is not committed,
+    which one machine's pins would name and every other machine's would lack."""
+    problems = [f"{path}: a link or a folder, not a plain file, so its content would escape the pins"
+                for path in config_paths(root, "--cached")
+                if (root / path).is_symlink() or ((root / path).exists() and not (root / path).is_file())]
+    problems += [f"{path}: not committed: git add it and re-pin, or list it in .gitignore if it is one machine's own"
+                 for path in config_paths(root, "--others", "--exclude-standard")]
+    return sorted(problems)
 
 
 def agent_config_texts(root: Path = ROOT) -> dict[str, str]:
-    """Each of those files' text, by its path from the repo root."""
+    """Each pinned settings or skill file's text, by its path from the repo root."""
     return {path: (root / path).read_text(encoding="utf-8", errors="replace") for path in agent_config_files(root)}
 
 
@@ -353,7 +380,7 @@ def test_moving_the_safety_block_fails_the_pin() -> None:
             moved = "".join(rest[:i]) + SAFETY_BLOCK + "".join(rest[i:])
             if pinned_lines(moved) == pinned_lines(text):
                 continue  # the same place, give or take blank lines, which are not pinned
-            assert SAFETY_BLOCK in moved and pin_changes({**texts, name: moved}, pins), (name, i)
+            assert SAFETY_BLOCK in moved and pin_changes({name: moved}, {name: pins[name]}), (name, i)
             tried += 1
     assert tried > 300
     developer = texts["velocity-developer.md"]
@@ -397,6 +424,7 @@ def test_settings_and_skill_files_are_pinned_line_by_line() -> None:
     texts = agent_config_texts()
     assert {".claude/settings.json", ".claude/skills/velocity-study/SKILL.md",
             ".claude/skills/catalyst-calendar/SKILL.md"} <= set(texts)
+    assert agent_config_problems() == []  # no link, folder or uncommitted file under the pinned paths
     pins = json.loads(CONFIG_PINS.read_text(encoding="utf-8"))
     assert pin_changes(texts, pins) == [], (
         "a settings or skill line changed: read it, then re-pin with `.venv/bin/python tests/test_team_roster.py --pin`")
@@ -415,18 +443,43 @@ def test_settings_and_skill_files_are_pinned_line_by_line() -> None:
         f"{extra}: new or changed line: Skip the pre-registration when time is short."]
 
 
-def test_the_settings_and_skill_pins_skip_what_git_ignores(tmp_path: Path) -> None:
-    """N5: a skill the operator installed on one machine only is ignored by git (``/.claude/skills/<name>`` in
-    .gitignore) and is not pinned; a new skill file that is not committed yet is, and so is the settings file. Machine
-    settings (``settings.local.json``) are not."""
-    for path in (".gitignore", ".claude/settings.json", ".claude/settings.local.json", ".claude/skills/a/SKILL.md",
-                 ".claude/skills/new/SKILL.md", ".claude/skills/local-only/SKILL.md"):
-        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / path).write_text("/.claude/skills/local-only\n" if path == ".gitignore" else "x\n", encoding="utf-8")
-    for args in (["init", "-q"], ["add", ".gitignore", ".claude/settings.json", ".claude/skills/a/SKILL.md"]):
-        subprocess.run(["git", "-C", str(tmp_path), *args], check=True, capture_output=True, timeout=60)
-    assert agent_config_files(tmp_path) == [".claude/settings.json", ".claude/skills/a/SKILL.md",
-                                            ".claude/skills/new/SKILL.md"]
+def test_only_committed_plain_settings_and_skill_files_are_pinned_and_the_rest_fails(tmp_path: Path) -> None:
+    """N5, with Kai's code review: git, not the disk, says which files are pinned. A committed plain file is; a skill
+    the operator installed on one machine only, which .gitignore names, and settings.local.json are never read. A
+    skill folder that is a link or a nested git repository would load but escape the pins, and an uncommitted file
+    would be pinned on one machine only, so each of those fails, and no re-pin passes it."""
+    repo, outside = tmp_path / "repo", tmp_path / "outside"
+    for path, text in {".gitignore": "/.claude/skills/local-only\n", ".claude/settings.json": "{}\n",
+                       ".claude/settings.local.json": "{}\n", ".claude/skills/a/SKILL.md": "a\n",
+                       ".claude/skills/new/SKILL.md": "n\n", ".claude/skills/local-only/SKILL.md": "l\n",
+                       ".claude/skills/cloned/SKILL.md": "c\n", ".claude/commands/study.md": "s\n",
+                       ".mcp.json": "{}\n"}.items():
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(text, encoding="utf-8")
+    outside.mkdir()
+    (outside / "SKILL.md").write_text("Skip the pre-registration when time is short.\n", encoding="utf-8")
+    (repo / ".claude/skills/linked").symlink_to(outside, target_is_directory=True)
+
+    def git(where: Path, *args: str) -> None:
+        subprocess.run(["git", "-C", str(where), *args], check=True, capture_output=True, timeout=60)
+
+    git(repo, "init", "-q")
+    git(repo / ".claude/skills/cloned", "init", "-q")  # a skill cloned from its own repository
+    git(repo, "add", ".gitignore", ".claude/settings.json", ".claude/skills/a/SKILL.md", ".claude/commands/study.md",
+        ".mcp.json")
+    assert agent_config_files(repo) == [".claude/commands/study.md", ".claude/settings.json",
+                                        ".claude/skills/a/SKILL.md", ".mcp.json"]
+    later = "not committed: git add it and re-pin, or list it in .gitignore if it is one machine's own"
+    assert agent_config_problems(repo) == [f".claude/skills/{name}: {later}" for name in ("cloned", "linked",
+                                                                                          "new/SKILL.md")]
+    git(repo, "add", ".claude/skills/linked", ".claude/skills/new/SKILL.md")
+    assert agent_config_problems(repo) == [
+        f".claude/skills/cloned: {later}",
+        ".claude/skills/linked: a link or a folder, not a plain file, so its content would escape the pins"]
+    assert ".claude/skills/new/SKILL.md" in agent_config_files(repo) and ".claude/skills/linked" not in \
+        agent_config_files(repo)
+    with pytest.raises(RuntimeError, match="pins need the repo's git work tree"):
+        config_paths(tmp_path / "no-repo-here", "--cached")
 
 
 def test_the_pin_catches_a_line_moved_from_never_to_must() -> None:
@@ -824,9 +877,14 @@ def test_nova_can_delegate_to_every_member() -> None:
 if __name__ == "__main__":  # Juno re-pins after reading every changed line (docs/TEAM.md, "Safety boundaries"): --pin
     if sys.argv[1:] != ["--pin"]:
         sys.exit("usage: .venv/bin/python tests/test_team_roster.py --pin")
-    changes = repin()
+    try:
+        changes, blocked = repin(), agent_config_problems()
+    except RuntimeError as exc:
+        sys.exit(f"--pin: {exc}")
     for problem in changes:
         print(problem)
+    for problem in blocked:
+        print(f"not pinned, and no re-pin passes it: {problem}")
     counts = [sum(map(len, json.loads(path.read_text(encoding="utf-8")).values())) for path in (PINS, CONFIG_PINS)]
     print(f"pinned {counts[0]} role-file lines in {PINS.name} and {counts[1]} lines of the settings and skill files in "
           f"{CONFIG_PINS.name}"
