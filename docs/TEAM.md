@@ -96,7 +96,7 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
    - Ari logs each assignment as one `team.log` line.
 4. **Skills:**
    - each member who worked adds or sharpens at most 3 lessons in its own agent file (`## Lessons`), from evidence only;
-   - Juno checks that nothing in AGENTS.md or a file's boundaries is weakened, reads every changed role-file line, and then re-pins (`.venv/bin/python tests/test_team_roster.py --pin`). Every new lesson fails the roster test until then, and only Juno re-pins in the daily loop (see "Safety boundaries" above). When Juno's own role file changed, another member (for example Ari) reads those lines and runs the re-pin, so nobody passes their own change.
+   - Juno checks that nothing in AGENTS.md or a file's boundaries is weakened, reads every changed role-file line, and then re-pins (`.venv/bin/python tests/test_team_roster.py --pin`). Every new lesson fails the roster test until then, and only Juno re-pins in the daily loop (see "Safety boundaries" above). `--pin` re-pins every file at once, so the order matters: Juno re-pins the others' changes before she adds her own lessons; then another member (for example Ari) reads her changed lines and runs the re-pin, so nobody passes their own change.
 5. **Board check (Atlas):** read the "Cards where the board and the backlog differ" section of `planning/BOARD_REPORT.md`.
    - A card the operator moved is recorded in the backlog if it shows real progress; otherwise the next sync puts it back.
    - A package that is finished, or reopened, gets its backlog status fixed, so the next sync moves its card to the right list.
@@ -135,10 +135,10 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
 - **Keys in board text** (S00-P19, S00-P20): `trello_sync.py --report`, and so `planning/BOARD_REPORT.md`, writes "[key hidden]" for anything shaped like a key or token, and for IBKR account ids (`U…`, `DU…`, `F…`, `DF…`, `I…` or `DI…` and 5 or more digits). So does the sync's change log, which `--verify` prints into a local session's start notes and `--apply` into the Actions log.
   - The mask is a heuristic for keys and account ids, not for every secret: usernames, passwords, and keys without digits or cut into short pieces pass it (Juno's S00-P19 review, S2).
   - So nobody copies a key, token, password, account number or username from the board: write "[key hidden]" (`velocity-board-keeper.md`).
-  - A long id inside a link, such as a commit SHA or a Google Docs id, is hidden too, and the link is opened on its card in a local session. Links are not exempt, because a link can carry a key: a `?key=…&token=…` query, a bot token in the path, or the id of a document shared with anyone who has the link (Juno's S00-P19 review, N4).
-- **Long board text** (S00-P20; Juno's S00-P19 review, S3): the report shows 500 characters of a comment and 300 of an Inbox description, and a longer one ends in "… [cut]".
+  - A long id inside a link, such as a commit SHA or a Google Docs id, is hidden too, and so is a short id that starts like an account id (`f704087…`, `df53945`). Such an id is read on its card in a local session. Links are not exempt, because a link can carry a key: a `?key=…&token=…` query, a bot token in the path, or the id of a document shared with anyone who has the link (Juno's S00-P19 review, N4).
+- **Long board text** (S00-P20; Juno's S00-P19 review, S3): the report a local session prints shows 500 characters of a comment and 300 of an Inbox description, and a longer one ends in "… [cut]", with a "Cut here" line in its section.
   - It is read whole on its card in a local session (`trello_sync.py --report --whole`, keys still hidden) before it is recorded, so a cut answer is never recorded as the operator's whole words.
-  - A cloud cycle leaves it unrecorded and keeps `comments_read_through` before its time, so the next report shows it again.
+  - The committed `planning/BOARD_REPORT.md` is written whole (`--report-file`, and `--whole` in `board-report.yml`), because a cloud cycle cannot read a card. A cloud cycle that still meets a cut text leaves it unrecorded and keeps `comments_read_through` before its time, so the next report shows it again.
 - All comments are posted through the operator's own Trello token. Real board members would need one Trello account per agent.
 
 ## What `trello_sync.py --check` checks
