@@ -38,7 +38,6 @@ import shutil
 import subprocess
 import sys
 from collections import Counter
-from collections.abc import Collection
 from difflib import SequenceMatcher
 from pathlib import Path
 
@@ -255,7 +254,7 @@ def agent_config_files(root: Path = ROOT) -> list[str]:
 
 
 LINK_OR_FOLDER = "a link or a folder, not a plain file, so its content would escape the pins"
-PLAIN_OR_IGNORED = "replace it with plain files, or list it in .gitignore"
+PLAIN_OR_IGNORED = "replace it with plain files (no .git inside), or list it in .gitignore"
 
 
 def agent_config_problems(root: Path = ROOT) -> list[str]:
@@ -265,7 +264,8 @@ def agent_config_problems(root: Path = ROOT) -> list[str]:
     plain files or go into .gitignore, not to be committed: ``git add`` only makes it a committed link or folder, which
     fails too (Juno's S00-P20 review, n3). A committed one leaves git's index first: a nested repository replaced
     with plain files before ``git rm --cached`` stays a gitlink (Juno's S00-P21 review, m1), and git asks for ``-f``
-    when the gitlink was only staged (Kai's probe, S00-P22)."""
+    when the gitlink was only staged (Kai's probe, S00-P22). Plain files have no .git inside: a folder that keeps its
+    own .git is added back as a gitlink (Kai's S00-P22 code review)."""
     problems = [f"{path}: {LINK_OR_FOLDER}: git rm --cached it first (with -f if git asks); then {PLAIN_OR_IGNORED} "
                 "if it is one machine's own"
                 for path in config_paths(root, "--cached")
@@ -282,24 +282,28 @@ def agent_config_texts(root: Path = ROOT) -> dict[str, str]:
     return {path: (root / path).read_text(encoding="utf-8", errors="replace") for path in agent_config_files(root)}
 
 
-def repin(pins_path: Path = PINS, config_pins_path: Path = CONFIG_PINS, only: Collection[str] | None = None) -> list[str]:
+def repin(pins_path: Path = PINS, config_pins_path: Path = CONFIG_PINS, only: list[str] | None = None) -> list[str]:
     """``--pin``: pin every line of the role files, and of the settings and skill files, as they are now, and return
     every change since the last pins, a removed line quoted from the last commit, for the commit body (docs/TEAM.md,
     "Who re-pins"; Juno's S00-P19 review, N3 and N5). ``only`` (``--pin <file>...``, each named as ``--pin`` prints
-    it) re-pins and reports those files alone, and every other file's pins stay as they were: the member who re-pins
-    Juno's own file does not sweep their own new lines in with hers (Juno's S00-P21 review, S4). A name that is no
-    role, settings or skill file fails before either pin file is written."""
+    it) re-pins and reports those files alone, and every other file's pins stay as they were (a pin file none of them
+    is in is not even rewritten): the member who re-pins Juno's own file does not sweep their own new lines in with
+    hers (Juno's S00-P21 review, S4). A name that is no role file and no settings or skill file git tracks fails before
+    either pin file is written."""
     sets = [(role_texts(), pins_path, AGENTS), (agent_config_texts(), config_pins_path, ROOT)]
     olds = [json.loads(path.read_text(encoding="utf-8")) if path.exists() else {} for _, path, _ in sets]
     names = [set(texts) | set(pins) for (texts, _, _), pins in zip(sets, olds)]
     if only is not None:
         unknown = sorted(set(only).difference(*names))
         if unknown:
-            raise RuntimeError(f"no role, settings or skill file is named {', '.join(unknown)}; name each as --pin "
-                               "prints it, such as velocity-reviewer.md or .claude/settings.json")
+            raise RuntimeError(f"no role file, and no settings or skill file that git tracks, is named "
+                               f"{', '.join(unknown)}; name each as --pin prints it, such as velocity-reviewer.md or "
+                               ".claude/settings.json")
         names = [found & set(only) for found in names]
     changes = []
     for (texts, path, folder), pins, chosen in zip(sets, olds, names):
+        if only is not None and not chosen:
+            continue
         now = {name: text for name, text in texts.items() if name in chosen}
         before = committed_texts({name: (folder / name).relative_to(ROOT).as_posix() for name in chosen})
         changes += pin_changes(now, {name: lines for name, lines in pins.items() if name in chosen}, before)
@@ -421,6 +425,12 @@ def run_git(where: Path, *args: str) -> None:
     subprocess.run(["git", "-C", str(where), *args], check=True, capture_output=True, timeout=60)
 
 
+def commit_staged(where: Path) -> None:
+    """A commit of what is staged in a test's scratch repository, with a throwaway author and no signing."""
+    run_git(where, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+            "commit", "-q", "-m", "x")
+
+
 def test_pin_quotes_a_removed_line_from_the_last_commit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Juno's S00-P19 review, N3: --pin named a removed line only by its pin ("a pinned line was changed or removed
     (pin ecb39323809377a0)"), yet TEAM.md says the commit body lists every changed line and "--pin prints them". A
@@ -443,8 +453,7 @@ def test_pin_quotes_a_removed_line_from_the_last_commit(tmp_path: Path, monkeypa
     (repo / "a.md").write_text("one\ntwo\n", encoding="utf-8")
     run_git(repo, "init", "-q")
     run_git(repo, "add", "a.md")
-    run_git(repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
-            "commit", "-q", "-m", "x")
+    commit_staged(repo)
     (repo / "a.md").write_text("one\n", encoding="utf-8")
     assert committed_texts({"a": "a.md", "new": "b.md"}, repo) == {"a": "one\ntwo\n"}
     (repo / "b.md").write_text("new\n", encoding="utf-8")
@@ -483,7 +492,8 @@ def test_pin_with_file_names_re_pins_those_files_and_leaves_every_other_pin(tmp_
         f"{ari}: new or changed line: - Ari's own new lesson."]  # the role pins did not move either
     written = pins_path.read_bytes(), config_path.read_bytes()
     for wrong in (f".claude/agents/{juno}", "velocity-nobody.md"):
-        with pytest.raises(RuntimeError, match=f"no role, settings or skill file is named {re.escape(wrong)};"):
+        with pytest.raises(RuntimeError, match="no role file, and no settings or skill file that git tracks, is "
+                                               f"named {re.escape(wrong)};"):
             repin(pins_path, config_path, only=[ari, wrong])
         assert (pins_path.read_bytes(), config_path.read_bytes()) == written  # nothing written, not even Ari's pins
     gone = "velocity-extractor.md"
@@ -492,9 +502,13 @@ def test_pin_with_file_names_re_pins_those_files_and_leaves_every_other_pin(tmp_
     assert len(removed) == len(pins_for(texts)[gone]) and all(
         line.startswith(f"{gone}: a pinned line was changed or removed") for line in removed)
     assert gone not in json.loads(pins_path.read_text(encoding="utf-8"))
+    config_path.unlink()  # none of the named files is a settings or skill file: that pin file is not written
+    assert repin(pins_path, config_path, only=[ari]) == [f"{ari}: new or changed line: - Ari's own new lesson."]
+    assert not config_path.exists()
     team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
     assert "`--pin <file>...` re-pins only the named files and prints only their changes" in team
     assert "The member who re-pins Juno's own file names it alone" in team
+    assert "`--pin` with no file named re-pins both pin files" in team
 
 
 def test_settings_and_skill_files_are_pinned_line_by_line() -> None:
@@ -526,14 +540,8 @@ def test_settings_and_skill_files_are_pinned_line_by_line() -> None:
 
 # What a committed link or folder is told, spelled out here too (Juno's S00-P21 review, m1)
 COMMITTED_LINK_OR_FOLDER = ("a link or a folder, not a plain file, so its content would escape the pins: git rm --cached "
-                            "it first (with -f if git asks); then replace it with plain files, or list it in .gitignore "
-                            "if it is one machine's own")
-
-
-def commit_staged(where: Path) -> None:
-    """A commit of what is staged in a test's scratch repository, with a throwaway author and no signing."""
-    run_git(where, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
-            "commit", "-q", "-m", "x")
+                            "it first (with -f if git asks); then replace it with plain files (no .git inside), or list "
+                            "it in .gitignore if it is one machine's own")
 
 
 def test_only_committed_plain_settings_and_skill_files_are_pinned_and_the_rest_fails(tmp_path: Path) -> None:
@@ -562,7 +570,8 @@ def test_only_committed_plain_settings_and_skill_files_are_pinned_and_the_rest_f
     assert agent_config_files(repo) == [".claude/commands/study.md", ".claude/settings.json",
                                         ".claude/skills/a/SKILL.md", ".mcp.json"]
     # the words a reader sees, spelled out here rather than built from LINK_OR_FOLDER, so a change to them shows
-    link = "a link or a folder, not a plain file, so its content would escape the pins: replace it with plain files"
+    link = ("a link or a folder, not a plain file, so its content would escape the pins: replace it with plain files "
+            "(no .git inside)")
     later = "not committed: git add it and re-pin, or list it in .gitignore if it is one machine's own"
     assert agent_config_problems(repo) == [f".claude/skills/cloned: {link}, or list it in .gitignore",  # n3: not
                                            f".claude/skills/linked: {link}, or list it in .gitignore",  # "git add it"
@@ -603,7 +612,10 @@ def test_a_committed_nested_repository_leaves_the_index_first(tmp_path: Path) ->
     run_git(repo, "add", ".claude/skills/staged")  # staged is a gitlink in the index only
     assert agent_config_problems(repo) == [f".claude/skills/cloned: {COMMITTED_LINK_OR_FOLDER}",
                                            f".claude/skills/staged: {COMMITTED_LINK_OR_FOLDER}"]
-    run_git(repo, "rm", "-q", "--cached", ".claude/skills/cloned")  # first; then plain files, added
+    run_git(repo, "rm", "-q", "--cached", ".claude/skills/cloned")  # first ...
+    run_git(repo, "add", ".claude/skills/cloned")  # ... but its own .git still inside: a gitlink again
+    assert agent_config_problems(repo)[0] == f".claude/skills/cloned: {COMMITTED_LINK_OR_FOLDER}"
+    run_git(repo, "rm", "-q", "--cached", ".claude/skills/cloned")  # first; then plain files (no .git inside), added
     shutil.rmtree(repo / ".claude/skills/cloned/.git")
     run_git(repo, "add", ".claude/skills/cloned")
     run_git(repo, "rm", "-q", "--cached", "-f", ".claude/skills/staged")  # first, with -f; then .gitignore
@@ -611,8 +623,8 @@ def test_a_committed_nested_repository_leaves_the_index_first(tmp_path: Path) ->
     assert agent_config_problems(repo) == []
     assert agent_config_files(repo) == [".claude/settings.json", ".claude/skills/cloned/SKILL.md"]
     team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
-    assert ("Replace a link or a folder with plain files, or list it in `.gitignore`; if it is committed, "
-            "`git rm --cached` it first (with `-f` if git asks)") in team
+    assert ("Replace a link or a folder with plain files (no `.git` inside), or list it in `.gitignore`; if it is "
+            "committed, `git rm --cached` it first (with `-f` if git asks)") in team
 
 
 def test_a_skill_file_that_links_to_a_file_is_told_what_a_linked_folder_is(tmp_path: Path) -> None:
@@ -627,8 +639,8 @@ def test_a_skill_file_that_links_to_a_file_is_told_what_a_linked_folder_is(tmp_p
     skill.symlink_to(outside)
     run_git(repo, "init", "-q")
     assert agent_config_problems(repo) == [".claude/skills/x/SKILL.md: a link or a folder, not a plain file, so its "
-                                           "content would escape the pins: replace it with plain files, or list it in "
-                                           ".gitignore"]
+                                           "content would escape the pins: replace it with plain files (no .git "
+                                           "inside), or list it in .gitignore"]
     run_git(repo, "add", ".claude/skills/x/SKILL.md")
     assert agent_config_problems(repo) == [f".claude/skills/x/SKILL.md: {COMMITTED_LINK_OR_FOLDER}"]
     assert agent_config_files(repo) == []
@@ -822,13 +834,15 @@ def test_team_md_says_who_re_pins() -> None:
                   "(for example Ari), as a package Juno built is reviewed by a member who did not build it",
                   "the commit body lists every changed line", "the `tests/role_file_pins.json` diff in the review"):
         assert words in rule, words
-    # --pin re-pins every file at once, so the daily loop says in which order (Kai's code review)
+    # --pin re-pins every file at once, so the daily loop says in which order (Kai's code review), and the member who
+    # re-pins Juno's file names it alone (Juno's S00-P21 review, S4; Kai's S00-P22 code review)
     assert ("Juno re-pins the others' changes before she adds her own lessons; then another member (for example Ari) "
-            "reads her changed lines and runs the re-pin") in team
+            "reads her changed lines and re-pins her file alone (`--pin velocity-reviewer.md`)") in team
     routine = (ROOT / "docs" / "team" / "ROUTINE_PROMPT.md").read_text(encoding="utf-8")
     step5 = line_starting(routine, "- skills:")
     assert ("in the daily loop only Juno re-pins, except changes to her own file: another member, for example Ari, "
-            "reads and re-pins those, so Juno re-pins before she adds her own lessons") in step5
+            "reads those and re-pins her file alone with `--pin velocity-reviewer.md`, so Juno re-pins before she adds "
+            "her own lessons") in step5
     # n1: the rule, the daily loop's skills step, routine step 5 and the note on it each name the exception, and no
     # "only Juno re-pins" in either file goes without it, in any case (Kai's code review)
     for line in (rule, line_starting(team, "- Juno checks that nothing"), step5, line_starting(routine, "- step 5:")):
@@ -850,9 +864,9 @@ def test_novas_daily_loop_says_who_re_pins_as_team_md_does() -> None:
                   "--pin`)",
                   "Every new lesson fails the roster test until then, and in the daily loop only Juno re-pins, except "
                   "changes to her own file",
-                  "`--pin` re-pins every file at once, so the order matters: Juno re-pins the others' changes before she "
-                  "adds her own lessons; then another member (for example Ari) reads her changed lines and runs the "
-                  "re-pin, so nobody passes their own change."):
+                  "`--pin` with no file named re-pins every file at once, so the order matters: Juno re-pins the others' "
+                  "changes before she adds her own lessons; then another member (for example Ari) reads her changed "
+                  "lines and re-pins her file alone (`--pin velocity-reviewer.md`), so nobody passes their own change."):
         assert words in skills and words in step, words
     assert 'Juno checks that nothing in AGENTS.md, a file\'s boundaries or its "Safety boundaries" block is weakened' \
         in step  # the old check stays
@@ -877,9 +891,11 @@ def test_aris_rule_and_team_md_name_who_reads_changes_to_junos_own_file() -> Non
     ari = line_starting((AGENTS / "velocity-agent-resources.md").read_text(encoding="utf-8"), "- Never weaken AGENTS.md")
     assert ari.endswith("Juno reviews every change to an agent file, except changes to her own file, which another "
                         'member who did not make the change reviews (`docs/TEAM.md`, "Who re-pins").')
-    pins = line_starting((ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8"), "- It also pins, by hash")
+    team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
     assert ("anyone can re-pin, so Juno reads every role-file diff, except changes to her own file, which another member "
-            "who did not make the change reads") in pins
+            "who did not make the change reads") in line_starting(team, "- It also pins, by hash")
+    assert ("diff in the review (Juno's S00-P15 review, R2-4), except the lines of her own file, which another member who "
+            "did not make the change reads") in line_starting(team, "- **Who re-pins:**")  # after a builder's re-pin
 
 
 def test_another_member_checks_junos_own_new_tools() -> None:
@@ -895,6 +911,9 @@ def test_another_member_checks_junos_own_new_tools() -> None:
         encoding="utf-8")
     assert "each one is vetted by Juno, and Juno's own by another member:" in (
         AGENTS / "velocity-agent-resources.md").read_text(encoding="utf-8")
+    routine = (ROOT / "docs" / "team" / "ROUTINE_PROMPT.md").read_text(encoding="utf-8")
+    assert "any new tool vetted by Juno, and Juno's own by another member" in line_starting(routine, "5b. Weekly review")
+    assert "- step 5b: Juno's own new tools are vetted by another member" in routine  # ahead of the stored routine
 
 
 def test_a_role_file_in_a_subfolder_is_checked_too(tmp_path: Path) -> None:
@@ -1129,6 +1148,8 @@ if __name__ == "__main__":  # Juno re-pins after reading every changed line (doc
     for problem in blocked:
         print(f"not pinned, and no re-pin passes it: {problem}")
     counts = [sum(map(len, json.loads(path.read_text(encoding="utf-8")).values())) for path in (PINS, CONFIG_PINS)]
-    print(f"pinned {counts[0]} role-file lines in {PINS.name} and {counts[1]} lines of the settings and skill files in "
-          f"{CONFIG_PINS.name}" + (f", re-pinning only {', '.join(only)}" if only else "")
+    print((f"re-pinned only {', '.join(only)}; {PINS.name} holds {counts[0]} role-file pins and {CONFIG_PINS.name} "
+           f"{counts[1]} pins of the settings and skill files" if only else
+           f"pinned {counts[0]} role-file lines in {PINS.name} and {counts[1]} lines of the settings and skill files in "
+           f"{CONFIG_PINS.name}")
           + (f"; a builder who re-pins lists the {len(changes)} change(s) above in the commit body" if changes else ""))
