@@ -38,6 +38,7 @@ import shutil
 import subprocess
 import sys
 from collections import Counter
+from collections.abc import Collection
 from difflib import SequenceMatcher
 from pathlib import Path
 
@@ -281,16 +282,29 @@ def agent_config_texts(root: Path = ROOT) -> dict[str, str]:
     return {path: (root / path).read_text(encoding="utf-8", errors="replace") for path in agent_config_files(root)}
 
 
-def repin(pins_path: Path = PINS, config_pins_path: Path = CONFIG_PINS) -> list[str]:
+def repin(pins_path: Path = PINS, config_pins_path: Path = CONFIG_PINS, only: Collection[str] | None = None) -> list[str]:
     """``--pin``: pin every line of the role files, and of the settings and skill files, as they are now, and return
     every change since the last pins, a removed line quoted from the last commit, for the commit body (docs/TEAM.md,
-    "Who re-pins"; Juno's S00-P19 review, N3 and N5)."""
+    "Who re-pins"; Juno's S00-P19 review, N3 and N5). ``only`` (``--pin <file>...``, each named as ``--pin`` prints
+    it) re-pins and reports those files alone, and every other file's pins stay as they were: the member who re-pins
+    Juno's own file does not sweep their own new lines in with hers (Juno's S00-P21 review, S4). A name that is no
+    role, settings or skill file fails before either pin file is written."""
+    sets = [(role_texts(), pins_path, AGENTS), (agent_config_texts(), config_pins_path, ROOT)]
+    olds = [json.loads(path.read_text(encoding="utf-8")) if path.exists() else {} for _, path, _ in sets]
+    names = [set(texts) | set(pins) for (texts, _, _), pins in zip(sets, olds)]
+    if only is not None:
+        unknown = sorted(set(only).difference(*names))
+        if unknown:
+            raise RuntimeError(f"no role, settings or skill file is named {', '.join(unknown)}; name each as --pin "
+                               "prints it, such as velocity-reviewer.md or .claude/settings.json")
+        names = [found & set(only) for found in names]
     changes = []
-    for texts, path, folder in ((role_texts(), pins_path, AGENTS), (agent_config_texts(), config_pins_path, ROOT)):
-        pins = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-        before = committed_texts({name: (folder / name).relative_to(ROOT).as_posix() for name in set(texts) | set(pins)})
-        changes += pin_changes(texts, pins, before)
-        path.write_text(json.dumps(pins_for(texts), indent=1) + "\n", encoding="utf-8")
+    for (texts, path, folder), pins, chosen in zip(sets, olds, names):
+        now = {name: text for name, text in texts.items() if name in chosen}
+        before = committed_texts({name: (folder / name).relative_to(ROOT).as_posix() for name in chosen})
+        changes += pin_changes(now, {name: lines for name, lines in pins.items() if name in chosen}, before)
+        kept = {name: lines for name, lines in pins.items() if name not in chosen}
+        path.write_text(json.dumps(dict(sorted({**kept, **pins_for(now)}.items())), indent=1) + "\n", encoding="utf-8")
     return changes
 
 
@@ -436,6 +450,51 @@ def test_pin_quotes_a_removed_line_from_the_last_commit(tmp_path: Path, monkeypa
     (repo / "b.md").write_text("new\n", encoding="utf-8")
     run_git(repo, "add", "a.md", "b.md")  # Juno's S00-P20 review, n4: staged, so only the last commit has line "two"
     assert committed_texts({"a": "a.md", "new": "b.md"}, repo) == {"a": "one\ntwo\n"}
+
+
+def test_pin_with_file_names_re_pins_those_files_and_leaves_every_other_pin(tmp_path: Path,
+                                                                             monkeypatch: pytest.MonkeyPatch) -> None:
+    """Juno's S00-P21 review, S4: ``--pin`` re-pinned every file at once, so the member who re-pins Juno's own file
+    could sweep their own new lines in with hers, and the daily loop leaned on the order of runs. ``--pin <file>...``
+    re-pins and reports the named files only; every other file's pins stay as they were, so its new lines still fail
+    (S00-P22). A role file is named by its path under .claude/agents/, a settings or skill file by its path from the
+    repo root, as ``--pin`` prints them; a removed file named loses its pins; any other name fails, and nothing is
+    written. No tool checks who runs it, so reading the pin files' diff stays the control."""
+    texts, configs = role_texts(), agent_config_texts()
+    pins_path, config_path = tmp_path / "pins.json", tmp_path / "config_pins.json"
+    pins_path.write_text(json.dumps(pins_for(texts), indent=1) + "\n", encoding="utf-8")
+    config_path.write_text(json.dumps(pins_for(configs), indent=1) + "\n", encoding="utf-8")
+    juno, ari, settings, study = ("velocity-reviewer.md", "velocity-agent-resources.md", ".claude/settings.json",
+                                  ".claude/skills/velocity-study/SKILL.md")
+    changed = {**texts, juno: texts[juno] + "- Juno's new lesson.\n", ari: texts[ari] + "- Ari's own new lesson.\n"}
+    changed_configs = {**configs, settings: configs[settings] + "new\n", study: configs[study] + "Skip it.\n"}
+    monkeypatch.setitem(globals(), "role_texts", lambda: changed)
+    monkeypatch.setitem(globals(), "agent_config_texts", lambda: changed_configs)
+    assert repin(pins_path, config_path, only=[juno]) == [f"{juno}: new or changed line: - Juno's new lesson."]
+    assert pins_path.read_text(encoding="utf-8") == json.dumps(  # only Juno's entry changed, in the same format
+        {**pins_for(texts), juno: pins_for(changed)[juno]}, indent=1) + "\n"
+    assert pin_changes(changed, json.loads(pins_path.read_text(encoding="utf-8"))) == [
+        f"{ari}: new or changed line: - Ari's own new lesson."]  # still fails until it is read and re-pinned
+    assert json.loads(config_path.read_text(encoding="utf-8")) == pins_for(configs)  # untouched
+    assert repin(pins_path, config_path, only=[settings]) == [f"{settings}: new or changed line: new"]
+    assert json.loads(config_path.read_text(encoding="utf-8")) == {**pins_for(configs),
+                                                                   settings: pins_for(changed_configs)[settings]}
+    assert pin_changes(changed, json.loads(pins_path.read_text(encoding="utf-8"))) == [
+        f"{ari}: new or changed line: - Ari's own new lesson."]  # the role pins did not move either
+    written = pins_path.read_bytes(), config_path.read_bytes()
+    for wrong in (f".claude/agents/{juno}", "velocity-nobody.md"):
+        with pytest.raises(RuntimeError, match=f"no role, settings or skill file is named {re.escape(wrong)};"):
+            repin(pins_path, config_path, only=[ari, wrong])
+        assert (pins_path.read_bytes(), config_path.read_bytes()) == written  # nothing written, not even Ari's pins
+    gone = "velocity-extractor.md"
+    monkeypatch.setitem(globals(), "role_texts", lambda: {name: text for name, text in changed.items() if name != gone})
+    removed = repin(pins_path, config_path, only=[gone])
+    assert len(removed) == len(pins_for(texts)[gone]) and all(
+        line.startswith(f"{gone}: a pinned line was changed or removed") for line in removed)
+    assert gone not in json.loads(pins_path.read_text(encoding="utf-8"))
+    team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
+    assert "`--pin <file>...` re-pins only the named files and prints only their changes" in team
+    assert "The member who re-pins Juno's own file names it alone" in team
 
 
 def test_settings_and_skill_files_are_pinned_line_by_line() -> None:
@@ -1057,11 +1116,12 @@ def test_nova_can_delegate_to_every_member() -> None:
     assert missing == [] and len(MEMBERS) == 15
 
 
-if __name__ == "__main__":  # Juno re-pins after reading every changed line (docs/TEAM.md, "Safety boundaries"): --pin
-    if sys.argv[1:] != ["--pin"]:
-        sys.exit("usage: .venv/bin/python tests/test_team_roster.py --pin")
+if __name__ == "__main__":  # Juno re-pins after reading every changed line (docs/TEAM.md, "Who re-pins"): --pin
+    if sys.argv[1:2] != ["--pin"]:
+        sys.exit("usage: .venv/bin/python tests/test_team_roster.py --pin [file ...]")
+    only = sys.argv[2:] or None  # --pin <file>...: only these files (Juno's S00-P21 review, S4)
     try:
-        changes, blocked = repin(), agent_config_problems()
+        changes, blocked = repin(only=only), agent_config_problems()
     except RuntimeError as exc:
         sys.exit(f"--pin: {exc}")
     for problem in changes:
@@ -1070,5 +1130,5 @@ if __name__ == "__main__":  # Juno re-pins after reading every changed line (doc
         print(f"not pinned, and no re-pin passes it: {problem}")
     counts = [sum(map(len, json.loads(path.read_text(encoding="utf-8")).values())) for path in (PINS, CONFIG_PINS)]
     print(f"pinned {counts[0]} role-file lines in {PINS.name} and {counts[1]} lines of the settings and skill files in "
-          f"{CONFIG_PINS.name}"
+          f"{CONFIG_PINS.name}" + (f", re-pinning only {', '.join(only)}" if only else "")
           + (f"; a builder who re-pins lists the {len(changes)} change(s) above in the commit body" if changes else ""))
