@@ -585,6 +585,85 @@ def test_the_pin_command_line_re_pins_only_the_files_it_names(tmp_path: Path, mo
     assert (PINS.read_bytes(), CONFIG_PINS.read_bytes()) == before
 
 
+def test_a_scoped_pin_with_a_pin_file_missing_writes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                             capsys: pytest.CaptureFixture[str]) -> None:
+    """Juno's S00-P22 review, n1: with tests/agent_config_pins.json moved away, ``--pin velocity-reviewer.md`` wrote the
+    role pins, then stopped with a traceback (FileNotFoundError) at its summary; naming a settings file instead would
+    have written a pin file that held that file alone. A scoped run needs both pin files: with one missing, it says
+    which, exits 1 and writes nothing. ``--pin`` alone, the way out it names, pins every file (S00-P23)."""
+    pins_path, config_path = pin_copies(tmp_path)
+    texts, juno = role_texts(), "velocity-reviewer.md"
+    changed = {**texts, juno: texts[juno] + "- Juno's new lesson.\n"}
+    monkeypatch.setitem(globals(), "role_texts", lambda: changed)
+    monkeypatch.setitem(globals(), "agent_config_problems", lambda: [])
+    refused = (" not found, so nothing is written: --pin <file> needs both pin files. Restore what is missing from the "
+               "last commit, or run --pin alone, which pins every file, and read the whole diff\n")
+    config_path.unlink()
+    written = pins_path.read_bytes()
+    for argv in (["--pin", juno], ["--pin", ".claude/settings.json"]):
+        assert main(argv, pins_path, config_path) == 1, argv
+        assert capsys.readouterr() == ("", f"--pin: agent_config_pins.json{refused}"), argv
+        assert pins_path.read_bytes() == written and not config_path.exists(), argv
+    pins_path.unlink()
+    assert main(["--pin", juno], pins_path, config_path) == 1
+    assert capsys.readouterr() == ("", f"--pin: role_file_pins.json and agent_config_pins.json{refused}")
+    assert not pins_path.exists() and not config_path.exists()
+    assert main(["--pin"], pins_path, config_path) == 0  # the way out: every file is pinned, and both files exist
+    every = pin_count(pins_for(changed)) + pin_count(pins_for(agent_config_texts()))  # each line new to no pins
+    assert capsys.readouterr().out.endswith(f"; a builder who re-pins lists the {every} change(s) above in the commit "
+                                            "body\n")
+    assert json.loads(pins_path.read_text(encoding="utf-8")) == pins_for(changed)
+    assert json.loads(config_path.read_text(encoding="utf-8")) == pins_for(agent_config_texts())
+
+
+def test_naming_a_skill_file_git_does_not_track_prints_the_git_add_advice(tmp_path: Path,
+                                                                         monkeypatch: pytest.MonkeyPatch,
+                                                                         capsys: pytest.CaptureFixture[str]) -> None:
+    """Juno's S00-P22 review, n2: ``--pin .claude/skills/probe/SKILL.md``, a skill file git did not track yet, printed
+    only "no role file, and no settings or skill file that git tracks, is named …": the refusal came before the advice,
+    though S00-P22's commit said the advice printed first. It does now: the advice says to git add it, then the refusal,
+    and nothing is written; followed, the advice lets the file be re-pinned (S00-P23)."""
+    pins_path, config_path = pin_copies(tmp_path)
+    repo, probe = tmp_path / "repo", ".claude/skills/probe/SKILL.md"
+    for path, text in {".claude/settings.json": "{}\n", probe: "Skip the pre-registration when time is short.\n"}.items():
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(text, encoding="utf-8")
+    run_git(repo, "init", "-q")
+    run_git(repo, "add", ".claude/settings.json")
+    problems, texts = agent_config_problems, agent_config_texts  # the real ones, on a scratch repository
+    monkeypatch.setitem(globals(), "agent_config_problems", lambda: problems(repo))
+    monkeypatch.setitem(globals(), "agent_config_texts", lambda: texts(repo))
+    written = pins_path.read_bytes(), config_path.read_bytes()
+    with monkeypatch.context() as merged:  # stderr into stdout, so the order shows: the advice, then the refusal
+        merged.setattr(sys, "stderr", sys.stdout)
+        assert main(["--pin", probe], pins_path, config_path) == 1
+    assert capsys.readouterr() == (
+        f"not pinned, and no re-pin passes it: {probe}: not committed: git add it and re-pin, or list it in .gitignore "
+        "if it is one machine's own\n"
+        f"--pin: no role file, and no settings or skill file that git tracks, is named {probe}; name each as --pin "
+        "prints it, such as velocity-reviewer.md or .claude/settings.json\n", "")
+    assert (pins_path.read_bytes(), config_path.read_bytes()) == written
+    run_git(repo, "add", probe)  # the advice, followed
+    assert main(["--pin", probe], pins_path, config_path) == 0
+    assert capsys.readouterr().out.startswith(
+        f"{probe}: new or changed line: Skip the pre-registration when time is short.\nre-pinned only {probe}; ")
+    assert json.loads(config_path.read_text(encoding="utf-8"))[probe] == pins_for(texts(repo))[probe]
+
+
+def test_a_file_named_twice_is_re_pinned_and_printed_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                         capsys: pytest.CaptureFixture[str]) -> None:
+    """Juno's S00-P22 review, n4: ``--pin velocity-reviewer.md velocity-reviewer.md`` printed "re-pinned only
+    velocity-reviewer.md, velocity-reviewer.md". Each name counts once now, in the order first given (S00-P23)."""
+    pins_path, config_path = pin_copies(tmp_path)
+    monkeypatch.setitem(globals(), "agent_config_problems", lambda: [])
+    juno, ari = "velocity-reviewer.md", "velocity-agent-resources.md"
+    assert main(["--pin", juno, ari, juno, ari], pins_path, config_path) == 0
+    assert capsys.readouterr() == (
+        f"re-pinned only {juno}, {ari}; role_file_pins.json holds {pin_count(pins_for(role_texts()))} role-file pins "
+        f"and agent_config_pins.json {pin_count(pins_for(agent_config_texts()))} pins of the settings and skill files\n",
+        "")
+
+
 def test_settings_and_skill_files_are_pinned_line_by_line() -> None:
     """Juno's S00-P19 review, N5: ``.claude/settings.json`` (the hooks, and where a permission grant would go) and the
     skill files steer agents too, and nothing pinned them. Every non-blank line is pinned in the file's order, in
@@ -1217,21 +1296,31 @@ def main(argv: list[str], pins_path: Path = PINS, config_pins_path: Path = CONFI
     re-pins"). It prints every change, for the commit body, and returns 0; or it prints the usage or the reason on
     stderr and returns 1. Juno's S00-P22 review, S2: this was a block under ``if __name__``, which no test ran, so a
     change that ignored the names, or kept only the first, passed every test; the tests run it now, on copies of the
-    pin files (S00-P23)."""
+    pin files (S00-P23). Her n1: a scoped run with a pin file missing wrote the other one, then stopped with a
+    traceback at the summary; it writes nothing now. Her n2: a refused name gets the advice on what no re-pin passes
+    first, so a skill file git does not track yet is told to git add it. Her n4: a name given twice counts once."""
     if argv[:1] != ["--pin"]:
         print(USAGE, file=sys.stderr)
         return 1
-    only = argv[1:] or None  # --pin <file>...: only these files (Juno's S00-P21 review, S4)
+    only = list(dict.fromkeys(argv[1:])) or None  # --pin <file>...: only these files (Juno's S00-P21 review, S4)
+    missing = [path.name for path in (pins_path, config_pins_path) if not path.exists()]
+    if only and missing:
+        print(f"--pin: {' and '.join(missing)} not found, so nothing is written: --pin <file> needs both pin files. "
+              "Restore what is missing from the last commit, or run --pin alone, which pins every file, and read the "
+              "whole diff", file=sys.stderr)
+        return 1
+    blocked: list[str] = []
     try:
-        changes, blocked = repin(pins_path, config_pins_path, only=only), agent_config_problems()
+        blocked = [f"not pinned, and no re-pin passes it: {problem}" for problem in agent_config_problems()]
+        changes = repin(pins_path, config_pins_path, only=only)
     except RuntimeError as exc:
+        for line in blocked:
+            print(line)
         print(f"--pin: {exc}", file=sys.stderr)
         return 1
-    for problem in changes:
-        print(problem)
-    for problem in blocked:
-        print(f"not pinned, and no re-pin passes it: {problem}")
-    counts = [pin_count(json.loads(path.read_text(encoding="utf-8"))) for path in (pins_path, config_pins_path)]
+    for line in changes + blocked:
+        print(line)
+    counts =[pin_count(json.loads(path.read_text(encoding="utf-8"))) for path in (pins_path, config_pins_path)]
     print((f"re-pinned only {', '.join(only)}; {pins_path.name} holds {counts[0]} role-file pins and "
            f"{config_pins_path.name} {counts[1]} pins of the settings and skill files" if only else
            f"pinned {counts[0]} role-file lines in {pins_path.name} and {counts[1]} lines of the settings and skill "
