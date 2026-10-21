@@ -497,8 +497,8 @@ def test_only_committed_plain_settings_and_skill_files_are_pinned_and_the_rest_f
     assert ".claude/skills/new/SKILL.md" in agent_config_files(repo) and ".claude/skills/linked" not in \
         agent_config_files(repo)
     run_git(repo, "rm", "-q", "--cached", ".claude/skills/linked")  # the advice, followed, clears both
-    (repo / ".gitignore").write_text("/.claude/skills/local-only\n/.claude/skills/linked\n/.claude/skills/cloned\n",
-                                     encoding="utf-8")
+    with (repo / ".gitignore").open("a", encoding="utf-8") as ignore:
+        ignore.write("/.claude/skills/linked\n/.claude/skills/cloned\n")
     assert agent_config_problems(repo) == []
     with pytest.raises(RuntimeError, match="pins need the repo's git work tree"):
         config_paths(tmp_path / "no-repo-here", "--cached")
@@ -666,6 +666,11 @@ def test_a_role_file_without_frontmatter_fails(text: str) -> None:
         "no frontmatter: the file opens with a '---' line and a later '---' line closes it"]
 
 
+def line_starting(text: str, start: str) -> str:
+    """The first line of ``text`` that starts with ``start``, its indentation aside."""
+    return next(line for line in text.splitlines() if line.lstrip().startswith(start))
+
+
 def test_team_md_says_who_re_pins() -> None:
     """Juno's S00-P15 review, R2-4: Kai re-pinned 74 lines himself while docs/TEAM.md said Juno re-pins, and in a daily
     loop nothing made the one who re-pins be Juno (S00-P19). Her S00-P19 review, S4: then Juno's own lessons were read
@@ -673,7 +678,7 @@ def test_team_md_says_who_re_pins() -> None:
     it now (S00-P20). Her S00-P20 review, n1: "In the daily loop only Juno re-pins" stood before its own exception, so
     each place says "only Juno re-pins, except changes to her own file" (S00-P21)."""
     team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
-    rule = next(line for line in team.splitlines() if line.startswith("- **Who re-pins:**"))
+    rule = line_starting(team, "- **Who re-pins:**")
     for words in ("Juno, after reading every changed line",
                   "In the daily loop only Juno re-pins, except changes to her own file",
                   "A change to Juno's own role file is read and re-pinned by another member (for example Ari), as a "
@@ -684,17 +689,15 @@ def test_team_md_says_who_re_pins() -> None:
     assert ("Juno re-pins the others' changes before she adds her own lessons; then another member (for example Ari) "
             "reads her changed lines and runs the re-pin") in team
     routine = (ROOT / "docs" / "team" / "ROUTINE_PROMPT.md").read_text(encoding="utf-8")
-    step5 = next(line for line in routine.splitlines() if line.lstrip().startswith("- skills:"))
+    step5 = line_starting(routine, "- skills:")
     assert ("in the daily loop only Juno re-pins, except changes to her own file: another member, for example Ari, "
             "reads and re-pins those, so Juno re-pins before she adds her own lessons") in step5
     # n1: the rule, the daily loop's skills step, routine step 5 and the note on it each name the exception, and no
     # "only Juno re-pins" in either file goes without it, in any case (Kai's code review)
-    places = (rule, next(line for line in team.splitlines() if line.lstrip().startswith("- Juno checks that nothing")),
-              step5, next(line for line in routine.splitlines() if line.startswith("- step 5:")))
-    assert all("only Juno re-pins, except changes to her own file" in line for line in places)
+    for line in (rule, line_starting(team, "- Juno checks that nothing"), step5, line_starting(routine, "- step 5:")):
+        assert "only Juno re-pins, except changes to her own file" in line, line
     for text in (team, routine):
-        assert all(after.startswith(", except changes to her own file")
-                   for after in re.findall(r"only\s+Juno\s+re-pins(.{0,32})", text, re.I | re.S))
+        assert not re.search(r"only\s+Juno\s+re-pins(?!, except changes to her own file)", text, re.I)
     assert "never approve your own changes" in (AGENTS / "velocity-reviewer.md").read_text(encoding="utf-8")
 
 
@@ -702,7 +705,7 @@ def test_another_member_reviews_every_change_to_junos_own_file() -> None:
     """Juno's S00-P20 review, n2: her own Lessons header said "Juno reviews every change", the self-review her S00-P19
     review (S4) took out of docs/TEAM.md. It names another member now, who also re-pins the file (S00-P21)."""
     reviewer = (AGENTS / "velocity-reviewer.md").read_text(encoding="utf-8")
-    header = next(line for line in reviewer.splitlines() if line.startswith("Add or sharpen at most 3 lessons a day"))
+    header = line_starting(reviewer, "Add or sharpen at most 3 lessons a day")
     assert header.endswith('Another member (for example Ari) reviews every change to this file and re-pins it '
                            '(`docs/TEAM.md`, "Who re-pins").')
     assert "Juno reviews every change" not in reviewer and "never approve your own changes" in reviewer
