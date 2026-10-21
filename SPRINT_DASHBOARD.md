@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 75 of 104 planned packages
-- **Activity** (finished steps in team.log): Nova 64 · Atlas 32 · Sage 9 · Quinn 27 · Rowan 24 · Kai 63 · Vera 23 · Juno 69 · Piper 8 · Finch 1 · Orion 2 · Iris 6 · Ari 9 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 65 · Atlas 32 · Sage 9 · Quinn 27 · Rowan 24 · Kai 63 · Vera 23 · Juno 69 · Piper 8 · Finch 1 · Orion 2 · Iris 6 · Ari 9 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (1):** S06-P02 (asked 2026-10-15)
 
@@ -36,7 +36,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-21 · S04-P09: Took over the stale review claim (local, 10-15); round 4 recorded; back to IN PROGRESS for Rowan (R7) and Atlas (R8-R10 to S13); claim released. Cloud .venv lacks duckdb/exchange_calendars (data.txt install did not take on Python 3.11): Kai to check. |
+| 🧭 Nova | Scrum master | 2026-10-21 · S00-P19: Took over the stale cloud claim (07:10); merged main into wip/S00-P19; suites pass on a Python 3.12 venv (tests 1,094, resources 286, dashboard 17); in review with Juno. The 3.11 venv lacked duckdb: build .venv with python3.12, as the handoff says. |
 | 📅 Atlas | Project manager | 2026-10-21 · Board check: 0 cards differ (BOARD_REPORT.md dated 2026-10-14; stale, board-report Action not committing since); queue: 6 ready cloud packages (>= 3), owners set; no PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |

@@ -9567,6 +9567,12 @@
         "by": "nova",
         "item": "S04-P09",
         "did": "Took over the stale review claim (local, 10-15); round 4 recorded; back to IN PROGRESS for Rowan (R7) and Atlas (R8-R10 to S13); claim released. Cloud .venv lacks duckdb/exchange_calendars (data.txt install did not take on Python 3.11): Kai to check."
+      },
+      {
+        "date": "2026-10-21",
+        "by": "nova",
+        "item": "S00-P19",
+        "did": "Took over the stale cloud claim (07:10); merged main into wip/S00-P19; suites pass on a Python 3.12 venv (tests 1,094, resources 286, dashboard 17); in review with Juno. The 3.11 venv lacked duckdb: build .venv with python3.12, as the handoff says."
       }
     ],
     "last_weekly": "2026-W43"
