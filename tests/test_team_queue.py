@@ -644,6 +644,16 @@ def test_claim_refuses_a_package_with_no_work_left(plan: dict[str, Any]) -> None
     assert tq.claim_refusal(plan, "S50-P02", "sage") == ""
 
 
+def test_claim_refuses_a_status_the_plan_does_not_know(plan: dict[str, Any]) -> None:
+    """Juno's S00-P15 review, R2-5: CLOSED_STATUSES was a deny-list, so a status outside the plan's (a typo, a new
+    one) was claimable. `claim` now allows only the statuses `next` offers, and so fails closed (S00-P19)."""
+    package = next(p for s in plan["sprints"] if s["detail"] == "package" for p in s["packages"] if p["id"] == "S50-P02")
+    for status in ("ON HOLD", "done", "IN PROGRES"):
+        package["status"] = status
+        assert tq.claim_refusal(plan, "S50-P02", "sage") == f"claim refused: S50-P02 is {status}: there is no work on it to claim"
+    assert set(ts.STATUSES) - set(tq.READY) == {"DONE", "BLOCKED", "DEFERRED"}  # each known status: claimable or not
+
+
 @pytest.mark.parametrize("blank", [
     "\ufeff",  # a byte-order mark alone
     "\u00a0\n",  # a no-break space

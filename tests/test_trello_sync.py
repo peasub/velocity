@@ -409,7 +409,9 @@ def test_apply_without_credentials_refuses(monkeypatch: pytest.MonkeyPatch, caps
     monkeypatch.delenv("TRELLO_KEY", raising=False)
     monkeypatch.delenv("TRELLO_TOKEN", raising=False)
     monkeypatch.setattr(ts, "keychain", lambda service: "")
-    monkeypatch.setattr(ts, "stale_checkout", lambda: None)  # this test is about credentials, not the checkout
+    # Not a stub: main() checks the credentials first, so this test never depends on git's state (Juno's S00-P15
+    # review, R2-5: the old stub returned None and hid the order).
+    monkeypatch.setattr(ts, "stale_checkout", lambda: pytest.fail("--apply checks the credentials before the checkout"))
     assert ts.main(["--apply"]) == 2
     assert "No Trello credentials" in capsys.readouterr().err
 

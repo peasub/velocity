@@ -36,7 +36,8 @@ def section(text: str, heading: str) -> str:
 
 
 NO_CREDENTIALS = 2  # trello_sync.py --verify: no Trello credentials on this machine (a cloud run)
-BOARD_REPORT = ROOT / "planning" / "BOARD_REPORT.md"  # written hourly by .github/workflows/board-report.yml
+# Written by .github/workflows/board-report.yml every 2 hours at best (S00-P16), and by local cycles.
+BOARD_REPORT = ROOT / "planning" / "BOARD_REPORT.md"
 
 
 def trello_check() -> tuple[int, str]:

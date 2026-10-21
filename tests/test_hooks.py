@@ -171,6 +171,17 @@ def test_stop_wants_the_plan_in_the_same_or_a_later_commit_than_the_work(repo: P
     assert reply["decision"] == "block" and "board-keeper" in reply["reason"]
 
 
+def test_the_start_hook_says_how_often_github_writes_the_board_report() -> None:
+    """Juno's S00-P15 review, R2-5: after S00-P16 moved board-report.yml to every 2 hours, session_start.py still said
+    the report is "written hourly" (S00-P19)."""
+    workflow = (ROOT / ".github" / "workflows" / "board-report.yml").read_text(encoding="utf-8")
+    assert 'cron: "17 */2 * * *"' in workflow
+    start = (ROOT / "scripts" / "hooks" / "session_start.py").read_text(encoding="utf-8").splitlines()
+    above = start[start.index('BOARD_REPORT = ROOT / "planning" / "BOARD_REPORT.md"') - 1]
+    assert above.startswith("# Written by .github/workflows/board-report.yml every 2 hours")
+    assert not [line for line in start if "hourly" in line]
+
+
 def test_cloud_run_without_trello_credentials_reads_the_report_file_and_is_not_blocked(repo: Path) -> None:
     (repo / "planning" / "BOARD_REPORT.md").write_text("# Trello board report\n- a comment from the operator\n")
     out = hook(repo, "session_start.py", {"session_id": "c1"}, FAKE_VERIFY_CODE="2", FAKE_REPORT_FAIL="1")

@@ -310,9 +310,6 @@ def idle_text(backlog: dict[str, Any], claims: list[dict[str, Any]], at: dt.date
     return "\n".join(lines) + "\n"
 
 
-CLOSED_STATUSES = ("DONE", "BLOCKED", "DEFERRED")
-
-
 def claim_refusal(backlog: dict[str, Any], package: str, agent: str) -> str:
     """Why ``claim`` refuses ``agent`` on ``package``; "" when it may claim it.
 
@@ -322,13 +319,14 @@ def claim_refusal(backlog: dict[str, Any], package: str, agent: str) -> str:
     - The package is in REVIEW and ``agent`` is not Juno: a review is Juno's job. Only a package Juno built is
       reviewed by another member, one who did not build it (S00-P15, F4: a claim signed ``nova``, the old default,
       showed Nova busy and took the review off Juno's list).
-    - The package is DONE, BLOCKED or DEFERRED: there is no work to take, and a stray claim made ``busy --by cloud``
-      exit 0 (Juno's S00-P15 review, should-fix 2)."""
+    - The package's status is not one ``next`` offers (``READY``): DONE, BLOCKED or DEFERRED leave no work to take, and
+      a stray claim made ``busy --by cloud`` exit 0 (Juno's S00-P15 review, should-fix 2). ``READY`` is an allow-list,
+      so a status the plan does not know is refused too (S00-P19; her round 2, R2-5)."""
     found = next((p for sprint in backlog["sprints"] if sprint["detail"] == "package"
                   for p in sprint["packages"] if p["id"] == package), None)
     if found is None:
         return f"claim refused: {package} is not a package in the plan (check the id and its letter case)"
-    if found["status"] in CLOSED_STATUSES:
+    if found["status"] not in READY:
         return f"claim refused: {package} is {found['status']}: there is no work on it to claim"
     if found["status"] != "REVIEW":
         return ""
