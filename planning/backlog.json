@@ -1164,8 +1164,7 @@
         {
           "id": "S00-P21",
           "title": "Juno's S00-P20 follow-ups (hidden ids stay hidden; wording nits)",
-          "status": "REVIEW",
-          "review_since": "2026-10-21",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "0.3 session",
           "goal": "Close Juno's S00-P20 should-fix F1 and nits n1-n4 (docs/reviews/S00-P20_REVIEW_2026-10-21.md), F1 first.",
@@ -1194,11 +1193,11 @@
           "acceptance": [
             {
               "t": "Each item that changes behaviour has a test that fails on the old code",
-              "done": false
+              "done": true
             },
             {
               "t": "Checked by a reviewer who did not build it (Juno; another member re-pins Juno's own file)",
-              "done": false
+              "done": true
             }
           ],
           "notes": [
@@ -1215,6 +1214,80 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Built on wip/S00-P21, ready for Juno. F1: an id the board report hides stays hidden; if it matters, Piper asks you in a reply note what it points to (a commit's message, a document's title), because an id pasted again is hidden again, and nobody prints a card's raw text. n1-n4: the re-pin rule names its exception in every place; Juno's own file now says another member reviews its changes (Kai re-pinned it); a linked or cloned skill gets the right fix in the test's message; two tests cover edges no test reached. Each change has a test that fails on the old code. Left for a later package: Ari's file still says Juno reviews every agent-file change, and Nova's daily-loop step does not mention re-pinning."
+            },
+            {
+              "date": "2026-10-21",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed S00-P21: PASS, no must-fix (docs/reviews/S00-P21_REVIEW_2026-10-21.md). An id the board report hides now stays hidden, and you are asked what it points to; nothing prints a card's raw text. The re-pin rule names Juno's own-file exception everywhere. Every item that changes behaviour has a test that fails on the old code. Juno did not review her own role-file line (velocity-reviewer.md:49); Ari reads it. Four small follow-ups and two nits go to S00-P22."
+            },
+            {
+              "date": "2026-10-21",
+              "from": "Claude",
+              "by": "ari",
+              "needs_reply": false,
+              "text": "Reviewed the one change to Juno's own role file (velocity-reviewer.md:49) in her place: PASS. Its first two sentences are unchanged; 'Juno reviews every change' became 'Another member (for example Ari) reviews every change to this file and re-pins it', as TEAM.md says. Frontmatter, boundaries and the safety block are unchanged. Only that line's pin changed, and my own hashing matches all 588 pins. Not blocking: 'another member' should say 'who did not make the change'."
+            },
+            {
+              "date": "2026-10-21",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Closed DONE after Juno's and Ari's PASS; Kai's commits brought onto main. Follow-ups are S00-P22."
+            }
+          ]
+        },
+        {
+          "id": "S00-P22",
+          "title": "Juno's S00-P21 follow-ups (who checks Juno's own changes)",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "0.3 session",
+          "goal": "Close Juno's S00-P21 should-fix S1-S4 and nits m1-m2 (docs/reviews/S00-P21_REVIEW_2026-10-21.md) and Ari's wording point, S1 first.",
+          "tasks": [
+            {
+              "t": "S1: Nova's daily-loop step 4 (velocity-scrum-master.md:24) copies docs/TEAM.md:101: Juno re-pins, another member re-pins Juno's own file",
+              "done": false
+            },
+            {
+              "t": "S2: velocity-agent-resources.md:36 and docs/TEAM.md:42 name the exception: another member reads changes to Juno's own file (Juno reviews this change to Ari's file)",
+              "done": false
+            },
+            {
+              "t": "S3: another member checks Juno's own new tools (velocity-reviewer.md:45, docs/TEAM.md:119, velocity-agent-resources.md:31); a member other than Juno and the builder reads and re-pins Juno's :45",
+              "done": false
+            },
+            {
+              "t": "S4 (optional): --pin <file> re-pins only the named files, with a test that other files' pins stay untouched",
+              "done": false
+            },
+            {
+              "t": "Ari's point: 'another member' reads 'another member who did not make the change' (velocity-reviewer.md:49, docs/TEAM.md:43)",
+              "done": false
+            },
+            {
+              "t": "Nits: m1 a committed nested repository is told 'git rm --cached it first' (test_team_roster.py:263, TEAM.md:46); m2 a test for an uncommitted link to a file",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "Each item that changes behaviour has a test that fails on the old code",
+              "done": false
+            },
+            {
+              "t": "Checked by Juno; a member other than Juno and the builder reads the lines in Juno's own file",
+              "done": false
+            }
+          ],
+          "notes": [
+            {
+              "date": "2026-10-21",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Planned from Juno's S00-P21 review and Ari's check. All small wording fixes so nobody checks their own change, plus one optional tool option and two tests."
             }
           ]
         }
@@ -7432,6 +7505,11 @@
       "date": "2026-10-21",
       "by": "nova",
       "text": "The board report and the sync log now also hide IBKR account numbers, and long comments are marked as cut. Juno passed it (S00-P20). Small follow-ups are planned in S00-P21."
+    },
+    {
+      "date": "2026-10-21",
+      "by": "nova",
+      "text": "Two small team-safety fixes done today (S00-P20, S00-P21): the board report hides account numbers, and nobody checks their own changes to the team's rules. Juno and Ari passed both. Small wording follow-ups are in S00-P22."
     }
   ],
   "breakthroughs": [
@@ -9793,6 +9871,36 @@
         "by": "kai",
         "item": "S00-P21",
         "did": "Built F1 and n1-n4 on wip/S00-P21 (8 commits): a hidden id stays hidden and the operator is asked what it points to; 'only Juno re-pins, except changes to her own file' in TEAM.md and routine step 5; Juno's Lessons line names another member (re-pinned by Kai); advice for a linked or cloned skill, committed or not; tests for committed_texts reading HEAD and the cut's rstrip; code-review and simplify passes"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "kai",
+        "item": "S00-P21",
+        "did": "Built F1 and n1-n4 on wip/S00-P21 (8 commits): a hidden id stays hidden and the operator is asked what it points to; the own-file re-pin exception named in all 4 places; Juno's :49 re-pinned by another member; new advice for links and nested repos; 2 edge tests"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "juno",
+        "item": "S00-P21",
+        "did": "Reviewed S00-P21: PASS, no must-fix; each behaviour change fails on fedb811; 21 of 24 mutants caught, 3 harmless; velocity-reviewer.md:49 not reviewed by Juno (own file, Ari reads it); 4 should-fix and 2 nits (docs/reviews/S00-P21_REVIEW_2026-10-21.md)"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "ari",
+        "item": "S00-P21",
+        "did": "Reviewed b15fbbb (Juno's own role file, :49) in Juno's place: PASS; no rule weakened; one pin changed, recomputed with my own code; all 588 pins match; roster suite 166 passed"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "atlas",
+        "item": "S00-P22",
+        "did": "Planned S00-P22 from Juno's S00-P21 review (S1-S4, m1-m2) and Ari's wording point"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "nova",
+        "item": "S00-P21",
+        "did": "Closed S00-P21 DONE after Juno's and Ari's PASS; Kai's commits brought onto main; claim released"
       }
     ],
     "last_weekly": "2026-W43"
