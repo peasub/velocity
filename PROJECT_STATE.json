@@ -1,15 +1,18 @@
 {
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
-  "current_sprint": "S04 - Architecture (P01-P08, P10 and S13-P01 DONE; S04-P09 in REVIEW, round 4; S04-P11 not started); S05 DONE; S06-P02 and P04 in progress (Juno's fixes), P07 and P08 in progress (Juno's fixes), P09 planned (local); S08 verdicts recorded (S08-P06 VH-05 in progress); S11-P07 and S11-P08 in progress (Juno's fixes); S12-P01 and S12-P08 in REVIEW; S11-P03 next",
-  "current_package": "None claimed. S00-P17 and S04-P09 are in REVIEW",
-  "next_package": "Juno's reviews, the oldest first; S06-P02 and S06-P04 fixes (Kai), S06-P07 fix (Rowan), S06-P08 fixes (Ellis), S11-P07 fixes (Kai), S11-P08 fixes (Remy); S00-P19 (R2-3 keys in board text first); then S11-P03 (Orchestrator rules); S00-P18, S06-P09 and S13 IBKR items in local sessions",
+  "current_sprint": "S04 - Architecture (P01-P08, P10 and S13-P01 DONE; S04-P09 in REVIEW, round 4; S04-P11 not started); S05 DONE; S06-P02 and P04 in progress (Juno's fixes), P07 and P08 in progress (Juno's fixes), P09 planned (local); S08 verdicts recorded (S08-P06 VH-05 in progress); S11-P07 and S11-P08 in progress (Juno's fixes); S12-P01 in progress (Juno round 2 PASS WITH FIXES, R2-M1 for Kai); S12-P08 in REVIEW; S11-P03 next",
+  "current_package": "None claimed. Review queue: S12-P08, S04-P09, S00-P17 (local)",
+  "next_package": "Juno: S12-P08, then S04-P09; Kai: S11-P07 fixes, then S12-P01 R2-M1, then S12-P02; Quinn: S08-P07 (Gate D trial count, DSR/PBO); Rowan S06-P07; Ellis S06-P08; Remy S11-P08; local: refresh the board report, S00-P18, S00-P17 review",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
   "last_completed_package": "VEL-S00-P15 (2026-10-15, cloud): team-queue follow-ups; Juno round 2 PASS WITH FIXES, R2-1 fixed; F2 moved to S00-P18 (local); follow-ups S00-P19",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
-  "tests_status": "PASS 2026-10-15 cloud (Python 3.12), main after S06-P04 review: tests 1005 (1 skipped), resources 291 (CI blocked by billing)",
-  "known_blockers": [],
+  "tests_status": "PASS 2026-10-21 cloud (Python 3.11): tests/velocity 814 (1 skipped, 1 xfailed), tests 235, resources 286; GitHub Actions refuses every job (billing: 'recent account payments have failed or your spending limit needs to be increased', run 39522394468)",
+  "known_blockers": [
+    "GitHub Actions refuses every job since 2026-10-14 (billing); no CI, BOARD_REPORT.md frozen since 2026-10-14, cloud notes reach Trello only via a local --apply",
+    "No cycle ran 2026-10-16 to 2026-10-20 (cause UNVERIFIED)"
+  ],
   "decisions_due_soon": [
     "Security: delete the Trello comment on S05-P06 holding the API keys",
     "S06-P02: how a request for a fresh SI2601 report reaches Stock Bro"
@@ -17,5 +20,5 @@
   "next_action": "Local: F2 first (copy docs/team/ROUTINE_PROMPT.md steps 3, 5 and 6 into the stored routine; Juno's S00-P15 review, should-fix 4); then S11-P03 (Orchestrator rules) from docs/studies/VH_VERDICT_READING_2026-10-14.md, VH06_VERDICT_READING_2026-10-15.md and ADR-019's PROPOSED changes.",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by local sessions after each push and by GitHub's scheduled job every 2 hours at best, S00-P16; secrets set 2026-10-10)",
-  "updated_at": "2026-10-15"
+  "updated_at": "2026-10-21"
 }

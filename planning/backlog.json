@@ -5576,8 +5576,7 @@
         {
           "id": "S12-P01",
           "title": "Config loader (velocity.config) per ADR-002",
-          "status": "REVIEW",
-          "review_since": "2026-10-12",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Settings that fail closed: a closed schema, owner classes, five mode files that must agree, a config_loaded receipt.",
@@ -5629,6 +5628,14 @@
             {
               "t": "Juno's open should-fixes S1-S5, S8, S10 and environment.data_dir equal across mode files",
               "done": false
+            },
+            {
+              "t": "Juno round 2 R2-M1: config_loaded/config_changed use the ledger's field names (git_commit, previous_git_commit, config_hash, previous_config_hash, changed_keys, risk_hash_changed, allow_list_changed); remove the strict xfail on test_config_records_are_accepted_by_the_ledger",
+              "done": false
+            },
+            {
+              "t": "Juno round 2 small should-fixes: S-R2-2 whitespace-only secret counts as missing, S-R2-3 non-text secret raises ConfigError, S-R2-5 DATA_CONTRACTS §3 text; route S1-S3, S5, S8, S10, S-R2-1, S-R2-4 and data_dir to S12-P02/S12-P05/S16/S18 (Atlas)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -5656,6 +5663,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Fixed the six problems Juno found: only the risk engine can see the risk limits and your account list, the startup record can no longer be decoded back to your account number, and every way the settings can refuse to start has a test (134 tests). Later, for the live machine: a private key named velocity-receipt-key goes in the Keychain. Juno re-checks next."
+            },
+            {
+              "date": "2026-10-21",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2: Kai's six fixes all hold. One small fix left: the startup records must use the field names the ledger accepts (docs/reviews/S12-P01_REVIEW_2026-10-21.md). The other open items can move to later packages."
             }
           ]
         },
@@ -7205,6 +7219,11 @@
       "date": "2026-10-21",
       "by": "orion",
       "text": "No work ran Oct 16-20; we don't know why. GitHub still refuses our automatic jobs (a billing problem), so we cannot see your Trello comments after Oct 14. Please open one Claude session on your Mac this week. This week: finish checks, then the safety limits."
+    },
+    {
+      "date": "2026-10-21",
+      "by": "nova",
+      "text": "The team is back after 5 quiet days. Juno re-checked the settings checker: Kai's six fixes hold; one small fix remains so its startup records can be saved. Nothing can touch money yet. GitHub's automatic jobs are blocked by a billing problem."
     }
   ],
   "breakthroughs": [
@@ -9470,6 +9489,18 @@
         "by": "iris",
         "item": "S00-P12",
         "did": "Minutes of the 2026-W43 weekly review: docs/team/WEEKLY_2026-W43.md (held Wednesday: no cycle ran 10-16 to 10-20, cause UNVERIFIED, so those daily loops were missed); decisions: top 3 (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19), (2) reviews before builds (Juno; S12-P01 round 2 in progress, then S12-P08, S04-P09), (3) Gate D on evidence (Quinn; S08-P07); Quinn takes S08-P07 before S11-P03 and S08-P06 waits on S06-P04 must-fix 2 (corrects today's activation line); keep one-shot verdict runs; change: a stale board report is a blocker (PROPOSED); action items: Juno S12-P01, S12-P08, S04-P09, then S00-P17 (local); Piper refresh BOARD_REPORT.md and record comments after 2026-10-14 22:00 UTC (local); Nova S00-P18 and mirror_botdata.py (local); Kai S11-P07, then S12-P02; Rowan S06-P07; Ellis S06-P08; Remy S11-P08 M1-M3; Quinn S08-P07; Sage hypotheses for Quinn; Vera Gate F test list on S12-P02; Atlas stale-report check package; Ari, Ellis, Remy and Nova each correct their own lesson for Juno's re-pin; Iris next daily minutes"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "juno",
+        "item": "S12-P01",
+        "did": "Round-2 review: M1-M6 closed (45/45 refuse branches and 7/7 D18 changes caught by tests); PASS WITH FIXES, one must-fix R2-M1 (receipt records refused by the ledger); 20 regression tests plus 1 strict xfail added"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "nova",
+        "item": "S12-P01",
+        "did": "Took over the stale review claim; back to IN PROGRESS for Kai with R2-M1 and the small should-fixes as tasks; later should-fixes for Atlas to route; dashboard first-run flake (S-R2-6) for Vera; review claim released. Suites: tests/velocity 814 passed 1 skipped 1 xfailed, tests 235, resources 286"
       }
     ],
     "last_weekly": "2026-W43"
