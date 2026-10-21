@@ -647,21 +647,26 @@ def test_team_md_says_who_re_pins() -> None:
     """Juno's S00-P15 review, R2-4: Kai re-pinned 74 lines himself while docs/TEAM.md said Juno re-pins, and in a daily
     loop nothing made the one who re-pins be Juno (S00-P19). Her S00-P19 review, S4: then Juno's own lessons were read
     and re-pinned by Juno alone, against "never approve your own changes" (velocity-reviewer.md); another member does
-    it now (S00-P20)."""
+    it now (S00-P20). Her S00-P20 review, n1: "In the daily loop only Juno re-pins" stood before its own exception, so
+    each place says "only Juno re-pins, except changes to her own file" (S00-P21)."""
     team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
     rule = next(line for line in team.splitlines() if line.startswith("- **Who re-pins:**"))
-    for words in ("Juno, after reading every changed line", "In the daily loop only Juno re-pins",
+    for words in ("Juno, after reading every changed line",
+                  "In the daily loop only Juno re-pins, except changes to her own file",
                   "A change to Juno's own role file is read and re-pinned by another member (for example Ari), as a "
                   "package Juno built is reviewed by a member who did not build it",
                   "the commit body lists every changed line", "the `tests/role_file_pins.json` diff in the review"):
         assert words in rule, words
-    assert "only Juno re-pins in the daily loop" in team  # the daily loop's skills step says it too
     # --pin re-pins every file at once, so the daily loop says in which order (Kai's code review)
     assert ("Juno re-pins the others' changes before she adds her own lessons; then another member (for example Ari) "
             "reads her changed lines and runs the re-pin") in team
     routine = (ROOT / "docs" / "team" / "ROUTINE_PROMPT.md").read_text(encoding="utf-8")
-    assert "in the daily loop only Juno re-pins, and a change to Juno's own role file is read and re-pinned by another " \
-           "member, for example Ari" in routine
+    assert ("in the daily loop only Juno re-pins, except changes to her own file: another member, for example Ari, "
+            "reads and re-pins those, so Juno re-pins before she adds her own lessons") in routine  # step 5
+    # n1: the rule and the daily loop's skills step in TEAM.md, routine step 5 and the note on it: each names the
+    # exception, and none is left without it
+    for text in (team, routine):
+        assert text.count("only Juno re-pins") == text.count("only Juno re-pins, except changes to her own file") == 2
     assert "never approve your own changes" in (AGENTS / "velocity-reviewer.md").read_text(encoding="utf-8")
 
 
