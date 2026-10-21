@@ -180,6 +180,14 @@ def run_sync(fake: FakeTrello, backlog: dict[str, Any], *, dry_run: bool = False
     return ts.sync(board, ts.desired_board(backlog), writer, fake)
 
 
+def serve(monkeypatch: pytest.MonkeyPatch, fake: FakeTrello) -> None:
+    """Point main() at the fake board: made-up credentials, the fake as the Trello client, and no live claims,
+    which would change the team card."""
+    monkeypatch.setattr(ts, "load_claims", lambda *args, **kwargs: [])
+    monkeypatch.setattr(ts, "credentials", lambda: ("KEY", "TOKEN"))
+    monkeypatch.setattr(ts, "TrelloClient", lambda *args, **kwargs: fake)
+
+
 @pytest.fixture()
 def backlog() -> dict[str, Any]:
     """The repo's plan, plus one open decision when the plan has none: the sync tests need one to work on."""
@@ -638,9 +646,7 @@ def test_verify_reports_the_connection_and_whether_the_board_matches(
     backlog = ts.load_backlog()  # --verify reads the repo's plan, so the fake board must mirror that exact plan
     fake = FakeTrello()
     run_sync(fake, backlog)
-    monkeypatch.setattr(ts, "load_claims", lambda *args, **kwargs: [])  # live claims would change the team card
-    monkeypatch.setattr(ts, "credentials", lambda: ("KEY", "TOKEN"))
-    monkeypatch.setattr(ts, "TrelloClient", lambda *args, **kwargs: fake)
+    serve(monkeypatch, fake)
     assert ts.main(["--verify"]) == 0
     assert "Trello connection OK: the board matches the plan" in capsys.readouterr().out
     writes = len(fake.writes)
@@ -934,9 +940,7 @@ def test_a_cut_comment_or_description_ends_with_a_mark_and_whole_shows_it_all(
     assert ts.board_text("x" * 500, 500) == "x" * 500
     assert ts.board_text("w " * 249 + MADE_UP_KEY + " more", 500) == "w " * 249 + "[key hidden] … [cut]"
     assert ts.board_text("w " * 249 + MADE_UP_KEY, 500) == "w " * 249 + "[key hidden]"
-    monkeypatch.setattr(ts, "load_claims", lambda *args, **kwargs: [])
-    monkeypatch.setattr(ts, "credentials", lambda: ("KEY", "TOKEN"))
-    monkeypatch.setattr(ts, "TrelloClient", lambda *args, **kwargs: fake)
+    serve(monkeypatch, fake)
     # --all: the repo's comments_read_through moves on, and the fake comment must stay in view (Kai's code review)
     assert ts.main(["--report", "--all", "--whole"]) == 0
     out = capsys.readouterr().out
@@ -969,9 +973,7 @@ def test_the_sync_log_hides_keys_and_account_ids_in_board_text(
     hidden = "my token [key hidden] for [key hidden]"
     assert log == [f"{pkg['id']}: remove repeated item '{hidden}'", f"{pkg['id']}: remove item '{hidden}'",
                    "archive 'Old card [key hidden] [key hidden]' (no longer in the backlog)"]
-    monkeypatch.setattr(ts, "load_claims", lambda *args, **kwargs: [])  # live claims would change the team card
-    monkeypatch.setattr(ts, "credentials", lambda: ("KEY", "TOKEN"))
-    monkeypatch.setattr(ts, "TrelloClient", lambda *args, **kwargs: fake)
+    serve(monkeypatch, fake)
     assert ts.main(["--verify"]) == 3
     out = capsys.readouterr().out
     assert f"  {pkg['id']}: remove item '{hidden}'" in out and "  archive 'Old card [key hidden] [key hidden]'" in out
