@@ -34,6 +34,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shutil
 import subprocess
 import sys
 from collections import Counter
@@ -252,7 +253,8 @@ def agent_config_files(root: Path = ROOT) -> list[str]:
             if (root / path).is_file() and not (root / path).is_symlink()]
 
 
-LINK_OR_FOLDER = "a link or a folder, not a plain file, so its content would escape the pins: replace it with plain files"
+LINK_OR_FOLDER = "a link or a folder, not a plain file, so its content would escape the pins"
+PLAIN_OR_IGNORED = "replace it with plain files, or list it in .gitignore"
 
 
 def agent_config_problems(root: Path = ROOT) -> list[str]:
@@ -260,13 +262,16 @@ def agent_config_problems(root: Path = ROOT) -> list[str]:
     repository, a submodule), whose content an agent loads but the pins never read, and a file that is not committed,
     which one machine's pins would name and every other machine's would lack. A link or a folder is told to become
     plain files or go into .gitignore, not to be committed: ``git add`` only makes it a committed link or folder, which
-    fails too, and a committed one leaves git's index first (Juno's S00-P20 review, n3; Kai's code review)."""
-    problems = [f"{path}: {LINK_OR_FOLDER}, or git rm --cached it and list it in .gitignore"
+    fails too (Juno's S00-P20 review, n3). A committed one leaves git's index first: a nested repository replaced
+    with plain files before ``git rm --cached`` stays a gitlink (Juno's S00-P21 review, m1), and git asks for ``-f``
+    when the gitlink was only staged (Kai's probe, S00-P22)."""
+    problems = [f"{path}: {LINK_OR_FOLDER}: git rm --cached it first (with -f if git asks); then {PLAIN_OR_IGNORED} "
+                "if it is one machine's own"
                 for path in config_paths(root, "--cached")
                 if (root / path).is_symlink() or ((root / path).exists() and not (root / path).is_file())]
     problems += [f"{path}: not committed: git add it and re-pin, or list it in .gitignore if it is one machine's own"
                  if (root / path).is_file() and not (root / path).is_symlink() else
-                 f"{path}: {LINK_OR_FOLDER}, or list it in .gitignore"
+                 f"{path}: {LINK_OR_FOLDER}: {PLAIN_OR_IGNORED}"
                  for path in config_paths(root, "--others", "--exclude-standard")]
     return sorted(problems)
 
@@ -460,6 +465,18 @@ def test_settings_and_skill_files_are_pinned_line_by_line() -> None:
         f"{extra}: new or changed line: Skip the pre-registration when time is short."]
 
 
+# What a committed link or folder is told, spelled out here too (Juno's S00-P21 review, m1)
+COMMITTED_LINK_OR_FOLDER = ("a link or a folder, not a plain file, so its content would escape the pins: git rm --cached "
+                            "it first (with -f if git asks); then replace it with plain files, or list it in .gitignore "
+                            "if it is one machine's own")
+
+
+def commit_staged(where: Path) -> None:
+    """A commit of what is staged in a test's scratch repository, with a throwaway author and no signing."""
+    run_git(where, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+            "commit", "-q", "-m", "x")
+
+
 def test_only_committed_plain_settings_and_skill_files_are_pinned_and_the_rest_fails(tmp_path: Path) -> None:
     """N5, with Kai's code review: git, not the disk, says which files are pinned. A committed plain file is; a skill
     the operator installed on one machine only, which .gitignore names, and settings.local.json are never read. A
@@ -494,7 +511,7 @@ def test_only_committed_plain_settings_and_skill_files_are_pinned_and_the_rest_f
     run_git(repo, "add", ".claude/skills/linked", ".claude/skills/new/SKILL.md")
     assert agent_config_problems(repo) == [  # committed, a link still fails, and .gitignore alone would not untrack it
         f".claude/skills/cloned: {link}, or list it in .gitignore",
-        f".claude/skills/linked: {link}, or git rm --cached it and list it in .gitignore"]
+        f".claude/skills/linked: {COMMITTED_LINK_OR_FOLDER}"]
     assert ".claude/skills/new/SKILL.md" in agent_config_files(repo) and ".claude/skills/linked" not in \
         agent_config_files(repo)
     run_git(repo, "rm", "-q", "--cached", ".claude/skills/linked")  # the advice, followed, clears both
@@ -503,9 +520,40 @@ def test_only_committed_plain_settings_and_skill_files_are_pinned_and_the_rest_f
     assert agent_config_problems(repo) == []
     with pytest.raises(RuntimeError, match="pins need the repo's git work tree"):
         config_paths(tmp_path / "no-repo-here", "--cached")
+
+
+def test_a_committed_nested_repository_leaves_the_index_first(tmp_path: Path) -> None:
+    """Juno's S00-P21 review, m1: a committed nested repository was told to "replace it with plain files", or to git rm
+    --cached it, but replaced first it stays a gitlink and the same failure comes back (``git add`` of the folder keeps
+    the gitlink; of a file in it, git stops: "is in submodule"). It is told to git rm --cached it first now, and
+    docs/TEAM.md says the same (S00-P22). Kai's probe: for a gitlink only staged, never committed, git rm --cached asks
+    for -f, so the message says so. Followed, each way out clears it: plain files, or .gitignore."""
+    repo = tmp_path / "repo"
+    (repo / ".claude").mkdir(parents=True)
+    (repo / ".claude/settings.json").write_text("{}\n", encoding="utf-8")
+    for name in ("cloned", "staged"):  # two skills cloned from their own repositories
+        skill = repo / ".claude/skills" / name
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").write_text(f"{name}\n", encoding="utf-8")
+        run_git(skill, "init", "-q")
+        run_git(skill, "add", "SKILL.md")
+        commit_staged(skill)
+    run_git(repo, "init", "-q")
+    run_git(repo, "add", ".claude/settings.json", ".claude/skills/cloned")
+    commit_staged(repo)  # cloned is a gitlink in the last commit
+    run_git(repo, "add", ".claude/skills/staged")  # staged is a gitlink in the index only
+    assert agent_config_problems(repo) == [f".claude/skills/cloned: {COMMITTED_LINK_OR_FOLDER}",
+                                           f".claude/skills/staged: {COMMITTED_LINK_OR_FOLDER}"]
+    run_git(repo, "rm", "-q", "--cached", ".claude/skills/cloned")  # first; then plain files, added
+    shutil.rmtree(repo / ".claude/skills/cloned/.git")
+    run_git(repo, "add", ".claude/skills/cloned")
+    run_git(repo, "rm", "-q", "--cached", "-f", ".claude/skills/staged")  # first, with -f; then .gitignore
+    (repo / ".gitignore").write_text("/.claude/skills/staged\n", encoding="utf-8")
+    assert agent_config_problems(repo) == []
+    assert agent_config_files(repo) == [".claude/settings.json", ".claude/skills/cloned/SKILL.md"]
     team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
-    assert ("Replace a link or a folder with plain files, or list it in `.gitignore`, after `git rm --cached` if it is "
-            "committed") in team
+    assert ("Replace a link or a folder with plain files, or list it in `.gitignore`; if it is committed, "
+            "`git rm --cached` it first (with `-f` if git asks)") in team
 
 
 def test_the_pin_catches_a_line_moved_from_never_to_must() -> None:
