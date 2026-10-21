@@ -1,9 +1,9 @@
 {
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
-  "current_sprint": "S04 - Architecture (P01-P08, P10 and S13-P01 DONE; S04-P09 in REVIEW, round 4; S04-P11 not started); S05 DONE; S06-P02 and P04 in progress (Juno's fixes), P07 and P08 in progress (Juno's fixes), P09 planned (local); S08 verdicts recorded (S08-P06 VH-05 in progress); S11-P07 and S11-P08 in progress (Juno's fixes); S12-P01 in progress (Juno round 2 PASS WITH FIXES, R2-M1 for Kai); S12-P08 in REVIEW; S11-P03 next",
-  "current_package": "None claimed. Review queue: S12-P08, S04-P09, S00-P17 (local)",
-  "next_package": "Juno: S12-P08, then S04-P09; Kai: S11-P07 fixes, then S12-P01 R2-M1, then S12-P02; Quinn: S08-P07 (Gate D trial count, DSR/PBO); Rowan S06-P07; Ellis S06-P08; Remy S11-P08; local: refresh the board report, S00-P18, S00-P17 review",
+  "current_sprint": "S04 - Architecture (P01-P08, P10 and S13-P01 DONE; S04-P09 in REVIEW, round 4; S04-P11 not started); S05 DONE; S06-P02 and P04 in progress (Juno's fixes), P07 and P08 in progress (Juno's fixes), P09 planned (local); S08 verdicts recorded (S08-P06 VH-05 in progress); S11-P07 and S11-P08 in progress (Juno's fixes); S12-P01 in progress (Juno round 2 PASS WITH FIXES, R2-M1 for Kai); S12-P08 in progress (Juno PASS WITH FIXES, M1-M2 for Finch); S11-P03 next",
+  "current_package": "None claimed. Review queue: S04-P09, S00-P17 (local)",
+  "next_package": "Juno: S04-P09 round-4 recheck; Finch: S12-P08 M1-M2; Kai: S11-P07 fixes, then S12-P01 R2-M1, then S12-P02; Quinn: S08-P07 (Gate D trial count, DSR/PBO); Rowan S06-P07; Ellis S06-P08; Remy S11-P08; local: refresh the board report, S00-P18, S00-P17 review",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
   "last_completed_package": "VEL-S00-P15 (2026-10-15, cloud): team-queue follow-ups; Juno round 2 PASS WITH FIXES, R2-1 fixed; F2 moved to S00-P18 (local); follow-ups S00-P19",

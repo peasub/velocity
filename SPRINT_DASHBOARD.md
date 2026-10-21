@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-21:** Juno checked Finch's look at the old bot's safety code. The main call holds (copy none of it), but one proven piece was missed, and the daily loss stop needs to say which day's buys it blocks. Finch fixes both.
 - **2026-10-21:** The team is back after 5 quiet days. Juno re-checked the settings checker: Kai's six fixes hold; one small fix remains so its startup records can be saved. Nothing can touch money yet. GitHub's automatic jobs are blocked by a billing problem.
 - **2026-10-21:** No work ran Oct 16-20; we don't know why. GitHub still refuses our automatic jobs (a billing problem), so we cannot see your Trello comments after Oct 14. Please open one Claude session on your Mac this week. This week: finish checks, then the safety limits.
-- **2026-10-15:** Juno checked Remy's trading-desk review (S11-P08). The cost numbers are right, but the draft playbook could buy at the open with no price limit, so a jump at the open could break the $150 and $5 test limits. Remy revises it; nothing trades yet.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 75 of 104 planned packages
-- **Activity** (finished steps in team.log): Nova 62 · Atlas 32 · Sage 9 · Quinn 27 · Rowan 24 · Kai 63 · Vera 23 · Juno 67 · Piper 8 · Finch 1 · Orion 2 · Iris 6 · Ari 9 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 63 · Atlas 32 · Sage 9 · Quinn 27 · Rowan 24 · Kai 63 · Vera 23 · Juno 68 · Piper 8 · Finch 1 · Orion 2 · Iris 6 · Ari 9 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (1):** S06-P02 (asked 2026-10-15)
 
@@ -36,14 +36,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-21 · S12-P01: Took over the stale review claim; back to IN PROGRESS for Kai with R2-M1 and the small should-fixes as tasks; later should-fixes for Atlas to route; dashboard first-run flake (S-R2-6) for Vera; review claim released. Suites: tests/velocity 814 passed 1 skipped 1 xfailed, tests 235, resources 286 |
+| 🧭 Nova | Scrum master | 2026-10-21 · S12-P08: Back to IN PROGRESS for Finch with M1, M2 and S1-S6 as tasks (M1/M2 cloud-doable; spot-check local); review claim released; review queue now 2 (S04-P09, S00-P17) |
 | 📅 Atlas | Project manager | 2026-10-21 · Board check: 0 cards differ (BOARD_REPORT.md dated 2026-10-14; stale, board-report Action not committing since); queue: 6 ready cloud packages (>= 3), owners set; no PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-15 · S04-P09: R1-R6 in ARCHITECTURE §3.1, §4.2, §5.1, §5.2 rule P, §5.4 (4 rows) and ADR-018 rule 4; Atlas: S13 tick exception and a Remy/Quinn practice item. Short recheck next. |
 | 🔧 Kai | Senior developer | 2026-10-15 · S00-P15: Should-fix 3 (wider guarded words, frontmatter allow-list, 195 pins), nits 6, 8, 9, 11, ROUTINE_PROMPT.md steps 3/5/6; 37 new tests. |
 | 🧪 Vera | Tester | 2026-10-14 · S11-P05: tests 792, resources 286. |
-| ✅ Juno | Reviewer | 2026-10-21 · S12-P01: Round-2 review: M1-M6 closed (45/45 refuse branches and 7/7 D18 changes caught by tests); PASS WITH FIXES, one must-fix R2-M1 (receipt records refused by the ledger); 20 regression tests plus 1 strict xfail added |
+| ✅ Juno | Reviewer | 2026-10-21 · S12-P08: Reviewed Finch's V1 safety-code scout: PASS WITH FIXES. M1 exit_accounting outbox omitted and unrouted; M2 daily-halt blocking window undefined, D18 over-attributed; S1-S6 (V1 commit, citations, S190 history, RNA-B01 test, fence alert, nits). docs/reviews/S12-P08_REVIEW_2026-10-21.md |
 | 📋 Piper | Board keeper | 2026-10-15 · S00-P14: Recorded the operator's Breakthroughs comment verbatim; S00-P17 planned (plain meaning per breakthrough); comments_read_through moved. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |

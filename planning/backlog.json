@@ -5840,8 +5840,7 @@
         {
           "id": "S12-P08",
           "title": "Scout the old bot for proven halt, kill-switch and reconciliation code",
-          "status": "REVIEW",
-          "review_since": "2026-10-12",
+          "status": "IN PROGRESS",
           "owner": "Finch (code curator)",
           "estimate": "1 session",
           "goal": "Before S12-P05 (loss halts, kill switch) and S14 (reconciliation), know which proven V1 code can be reused through resources/, so nothing V1 already proved is rebuilt.",
@@ -5857,6 +5856,18 @@
             {
               "t": "Extract the ones that fit into resources/ with tests and provenance, or record why not",
               "done": true
+            },
+            {
+              "t": "Juno review M1: add exit_accounting.py (V1 settlement outbox, copy in resources/reference_only/) as a candidate row; Atlas routes the pattern to S13 executions/Flex and S12-P05 with the dependency",
+              "done": false
+            },
+            {
+              "t": "Juno review M2: S12-P05 day-boundary task states that a halt from session T's losses blocks T+1's entries, tested on backtest and live paths; 'no in-day recovery' labelled a PROPOSED team rule, not D18",
+              "done": false
+            },
+            {
+              "t": "Juno review should-fixes S1-S6: V1 commit read, RNA-M06/M02 citations, S190 halt history, RNA-B01 test in S12-P07 and HALT row, a way out of the unknown-result block, note nits; local spot-check of UNVERIFIED claims (review file)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -5878,6 +5889,13 @@
               "by": "finch",
               "needs_reply": false,
               "text": "Scanned the old bot's safety code (read-only): 7 candidates, none worth copying. Each is tied to the old bot's single-coin setup, and Velocity's design already covers the same ground. Six lessons kept (docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md). Three were new and are now tasks in S12-P05: count losses after fees, block new entries when a result is unknown, use the exchange's trading day. Juno checks next."
+            },
+            {
+              "date": "2026-10-21",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed Finch's scout of the old bot's safety code: PASS WITH FIXES. It misses the old bot's proven settlement module, and the daily-halt task could block nothing as worded. Details in docs/reviews/S12-P08_REVIEW_2026-10-21.md."
             }
           ]
         }
@@ -7224,6 +7242,11 @@
       "date": "2026-10-21",
       "by": "nova",
       "text": "The team is back after 5 quiet days. Juno re-checked the settings checker: Kai's six fixes hold; one small fix remains so its startup records can be saved. Nothing can touch money yet. GitHub's automatic jobs are blocked by a billing problem."
+    },
+    {
+      "date": "2026-10-21",
+      "by": "nova",
+      "text": "Juno checked Finch's look at the old bot's safety code. The main call holds (copy none of it), but one proven piece was missed, and the daily loss stop needs to say which day's buys it blocks. Finch fixes both."
     }
   ],
   "breakthroughs": [
@@ -9501,6 +9524,18 @@
         "by": "nova",
         "item": "S12-P01",
         "did": "Took over the stale review claim; back to IN PROGRESS for Kai with R2-M1 and the small should-fixes as tasks; later should-fixes for Atlas to route; dashboard first-run flake (S-R2-6) for Vera; review claim released. Suites: tests/velocity 814 passed 1 skipped 1 xfailed, tests 235, resources 286"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "juno",
+        "item": "S12-P08",
+        "did": "Reviewed Finch's V1 safety-code scout: PASS WITH FIXES. M1 exit_accounting outbox omitted and unrouted; M2 daily-halt blocking window undefined, D18 over-attributed; S1-S6 (V1 commit, citations, S190 history, RNA-B01 test, fence alert, nits). docs/reviews/S12-P08_REVIEW_2026-10-21.md"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "nova",
+        "item": "S12-P08",
+        "did": "Back to IN PROGRESS for Finch with M1, M2 and S1-S6 as tasks (M1/M2 cloud-doable; spot-check local); review claim released; review queue now 2 (S04-P09, S00-P17)"
       }
     ],
     "last_weekly": "2026-W43"
