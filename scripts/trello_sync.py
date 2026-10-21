@@ -1246,14 +1246,27 @@ def sync(board: Board, desired: Desired, w: Writer, client: TrelloClient | None 
 # --------------------------------------------------------------------------- report
 
 
+KEY_MARK = "[key hidden]"  # the one mark the team's rules name (velocity-board-keeper.md, ROUTINE_PROMPT.md step 4)
 KEY_LIKE = re.compile(r"(?<![A-Za-z0-9])(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{14,}(?![A-Za-z0-9])")
+# An IBKR account id: a prefix, then 5 or more digits (S00-P20; Juno's S00-P19 review, S2). U (an individual or client
+# account) and DU (paper) are the kinds Velocity's own checks know (scripts/ibkr_check.account_kind, velocity/config);
+# F and DF (an advisor's master account, and its paper twin) are in velocity/reporting/redact.py too. I and DI (an
+# introducing broker's) are the prefixes Juno's S11-P07 review named as missed there (INFERRED: no prefix was checked
+# against IBKR's documentation here). As in redact.py, only a digit stops a match, so an id glued to letters or "_" is
+# hidden too. Unlike it, lower case counts: the operator often types in lower case.
+ACCOUNT_LIKE = re.compile(r"(?<![0-9])D?[UFI]\d{5,}(?![0-9])", re.IGNORECASE)
 
 
 def mask_keys(text: str) -> str:
-    """Hide anything shaped like an API key or token (14+ letters and digits, mixed) before board text is printed or
-    committed (planning/BOARD_REPORT.md). The operator once pasted keys in a comment (2026-10-12). A "_" ends the run,
-    as a "-" does, so the body of a token written as ``ghp_<36 letters and digits>`` is hidden too (S00-P19)."""
-    return KEY_LIKE.sub("[key hidden]", text)
+    """Hide anything shaped like an API key or token (14+ letters and digits, mixed), and IBKR account ids such as
+    U1234567 or DU1234567 (``ACCOUNT_LIKE``), before board text is printed or committed (planning/BOARD_REPORT.md).
+    The operator once pasted keys in a comment (2026-10-12). A "_" ends the run, as a "-" does, so the body of a token
+    written as ``ghp_<36 letters and digits>`` is hidden too (S00-P19). Both become "[key hidden]".
+
+    This is a heuristic for keys and account ids, not a check for every secret (S00-P20; Juno's S00-P19 review, S2):
+    a username, a password, and a key without digits or cut into short pieces by "-", "_" or "/" pass it. So nobody
+    copies one from the board (velocity-board-keeper.md)."""
+    return ACCOUNT_LIKE.sub(KEY_MARK, KEY_LIKE.sub(KEY_MARK, text))
 
 
 def board_text(value: Any, limit: int | None = None) -> str:
@@ -1266,9 +1279,10 @@ def board_text(value: Any, limit: int | None = None) -> str:
 def report(board: Board, desired: Desired, since: str | None = None) -> str:
     """Read-only summary for an AI session: what the operator added or changed on the board.
 
-    Every line passes through ``mask_keys``, so no key-shaped text from the board reaches the session or
-    planning/BOARD_REPORT.md, which is committed: not in a comment, an Inbox card's name or description, or the name of
-    a card, list or member (S00-P19; Juno's S00-P15 review, R2-3: only comments were masked)."""
+    Every line passes through ``mask_keys``, so no key-shaped text and no IBKR account id from the board reaches the
+    session or planning/BOARD_REPORT.md, which is committed: not in a comment, an Inbox card's name or description, or
+    the name of a card, list or member (S00-P19; Juno's S00-P15 review, R2-3: only comments were masked; account ids
+    since S00-P20)."""
     list_names = {lst["id"]: name for name, lst in board.lists.items()}
     lines = [f"# Trello board report ({BOARD_URL})", ""]
     lines.append(f"## Waiting on you ({len(desired.waiting)}; Claude asked, no answer recorded yet; "

@@ -131,6 +131,9 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
   - The entries show, newest first, on the "Breakthroughs" card in "Notes from Claude", on `SPRINT_DASHBOARD.md` and on the operator dashboard.
   - Entries are never edited once posted: a correction or withdrawal is a new dated entry that names the one it corrects, because the board keeps the old comment. Pointing a source at more exact lines is the one change allowed (Juno's S00-P14 review, item 4); the card then shows the entry's comment a second time, with the new source.
 - **The operator's comments on the "Notes from Claude" cards** (session notes, Breakthroughs, Dream Team) are recorded word for word as a `{"from": "You"}` note on the package or decision they are about, and answered there: those cards are rewritten on every sync and keep no conversation. A comment about no entry is handled like an Inbox idea.
+- **Keys in board text** (S00-P19, S00-P20): `trello_sync.py --report`, and so `planning/BOARD_REPORT.md`, writes "[key hidden]" for anything shaped like a key or token, and for IBKR account ids (`U…`, `DU…`, `F…`, `DF…`, `I…` or `DI…` and 5 or more digits).
+  - The mask is a heuristic for keys and account ids, not for every secret: usernames, passwords, and keys without digits or cut into short pieces pass it (Juno's S00-P19 review, S2).
+  - So nobody copies a key, token, password, account number or username from the board: write "[key hidden]" (`velocity-board-keeper.md`).
 - All comments are posted through the operator's own Trello token. Real board members would need one Trello account per agent.
 
 ## What `trello_sync.py --check` checks
