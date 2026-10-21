@@ -1,7 +1,7 @@
 {
   "schema": "velocity.backlog.v1",
   "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
-  "updated": "2026-10-15",
+  "updated": "2026-10-21",
   "kickoff": "2026-10-12",
   "current_sprints": [
     "S00"
@@ -1984,8 +1984,7 @@
         {
           "id": "S04-P09",
           "title": "Order-safety fixes from Juno's S04-P04 review",
-          "status": "REVIEW",
-          "review_since": "2026-10-15",
+          "status": "IN PROGRESS",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "Design the order path so that double fills, leftover sells and unknown orders are prevented (PROPOSED design; the fake tests the writer contract; OCA and fill behaviour are tested in paper, S17) before S13 writes order code (docs/reviews/S04-P04_REVIEW_2026-10-12.md).",
@@ -2041,6 +2040,14 @@
             {
               "t": "Juno S04-P09 round 3, R1-R6: no stop-fired sale beside an UNKNOWN or CANCEL_PENDING sell (Invariant S (a)'s quantity); the general rule reads the adjusted stop; a raise the price went through is sold as the stop firing; the clamp rounds down (S13 tick exception); ABA overclaims fixed; the sale's leg and check; S13 items for Remy and Quinn",
               "done": true
+            },
+            {
+              "t": "Juno round 4 R7 (P2): the stop-fired sale and the stop re-place may go ahead once a fresh, settled read of all open orders shows no sell order for the stock (sized from shares held now); ABANDONED stays the condition for new entries; the wait ends on any terminal state (CANCEL_PENDING never becomes ABANDONED); repeating escalation as in §5.2; FLATTEN in this state stated; two §5.4 rows. Then Juno rechecks R7 only",
+              "done": false
+            },
+            {
+              "t": "Juno round 4 P3 nits to the S13 epic (Atlas): R8 guard scope (never vs until S17, wrong-size working stop, ERROR state), R9 ratio adjustment only when the cause is unknown, R10 stop-fired sale vs ledger one-intent-per-leg, approval date and EXIT purpose; R3/R4/R6(c) wording nits (review file round 4)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -2114,6 +2121,13 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Fixed: Velocity never sends that sale while another sale on the same stock is in an unknown state (it waits and alerts); it compares with the adjusted stop; a stop raise the price already passed is handled like the stop firing; the small clamp rounds down so it stays valid. The two practical choices go to Remy and Quinn before the broker build. Back to Juno for a short recheck."
+            },
+            {
+              "date": "2026-10-21",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Fourth look: the fix that stops Velocity selling twice holds, but its wait can leave a stock with no stop. If Velocity is unsure whether a stop order reached IBKR, it now waits for proof that can take days (for example after a split the free data has not shown yet). Rowan fixes one paragraph and two rows; three small points go to S13 (round 4 in docs/reviews/S04-P09_REVIEW_2026-10-12.md)."
             }
           ]
         },
@@ -7247,6 +7261,11 @@
       "date": "2026-10-21",
       "by": "nova",
       "text": "Juno checked Finch's look at the old bot's safety code. The main call holds (copy none of it), but one proven piece was missed, and the daily loss stop needs to say which day's buys it blocks. Finch fixes both."
+    },
+    {
+      "date": "2026-10-21",
+      "by": "nova",
+      "text": "Juno's fourth look at the order-safety design: Velocity can no longer sell the same shares twice, but a stock could be left without a stop while Velocity waits for proof. Rowan fixes that paragraph before any broker code is written."
     }
   ],
   "breakthroughs": [
@@ -9536,6 +9555,18 @@
         "by": "nova",
         "item": "S12-P08",
         "did": "Back to IN PROGRESS for Finch with M1, M2 and S1-S6 as tasks (M1/M2 cloud-doable; spot-check local); review claim released; review queue now 2 (S04-P09, S00-P17)"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "juno",
+        "item": "S04-P09",
+        "did": "Round 4: PASS WITH FIXES, not DONE (R7 P2: the wait for ABANDONED is unreachable for CANCEL_PENDING and can last days for UNKNOWN with no stop; R2-R6 closed; R8-R10 P3 for S13). tests 1,065 passed (scratch 3.12 venv), resources 291, broker fake 39."
+      },
+      {
+        "date": "2026-10-21",
+        "by": "nova",
+        "item": "S04-P09",
+        "did": "Took over the stale review claim (local, 10-15); round 4 recorded; back to IN PROGRESS for Rowan (R7) and Atlas (R8-R10 to S13); claim released. Cloud .venv lacks duckdb/exchange_calendars (data.txt install did not take on Python 3.11): Kai to check."
       }
     ],
     "last_weekly": "2026-W43"
