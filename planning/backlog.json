@@ -1087,30 +1087,31 @@
         {
           "id": "S00-P20",
           "title": "Juno's S00-P19 follow-ups (account numbers and other secrets in board text)",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
+          "review_since": "2026-10-21",
           "owner": "Kai (senior developer)",
           "estimate": "0.5 session",
           "goal": "Close Juno's S00-P19 should-fix S1-S4 and nits N1-N5 (docs/reviews/S00-P19_REVIEW_2026-10-21.md), S2 first.",
           "tasks": [
             {
               "t": "S2 (P2): the board report also hides IBKR account ids (U1234567, DU7654321) with a test; velocity-board-keeper.md names account numbers and usernames in the [key hidden] rule",
-              "done": false
+              "done": true
             },
             {
               "t": "S1: the sync's change log (--verify, --apply) hides keys in board text (checklist items, stale card names), with a test",
-              "done": false
+              "done": true
             },
             {
               "t": "S3: a cut comment or description ends with a mark, and the rule says to read it whole on its card",
-              "done": false
+              "done": true
             },
             {
               "t": "S4: TEAM.md says another member re-pins Juno's own role-file changes",
-              "done": false
+              "done": true
             },
             {
               "t": "Nits N1-N5: mask edge tests; pin the safety block's position; --pin prints removed lines; long link ids (N4) and the unpinned skill files and settings (N5) fixed or recorded as declined",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -1130,6 +1131,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Planned from Juno's S00-P19 review. S2 matters most: an IBKR account number pasted on the board would be committed in the board report. Today's report holds none."
+            },
+            {
+              "date": "2026-10-21",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built on wip/S00-P20, ready for Juno. The board report and the sync log now hide IBKR account numbers (U…, DU…, F…, DF…, I…, DI…) as well as keys. A long comment ends in '… [cut]', and the report copy the cloud reads is now written whole, so a cut answer is never recorded as your full answer. Another member re-pins Juno's own role-file changes. Nits done: mask edge tests, the safety block's place is pinned, --pin quotes removed lines, settings.json and the skill files are pinned too. Not done, with reasons in the commits: unmasking ids inside links (a link can carry a key) and sharing one account rule with the trading logs' redactor (it belongs with S11-P07). The mask cannot spot usernames or passwords, so those should never go on the board."
             }
           ]
         }
@@ -9672,6 +9680,12 @@
         "by": "nova",
         "item": "S00-P19",
         "did": "Closed S00-P19 DONE after Juno's PASS; merged wip/S00-P19 to main; claim released."
+      },
+      {
+        "date": "2026-10-21",
+        "by": "kai",
+        "item": "S00-P20",
+        "did": "Built S1-S4 and N1-N5 on wip/S00-P20 (12 commits): account ids hidden in the report and the sync log; '… [cut]' mark, --report --whole and a whole committed report; Juno's own role file re-pinned by another member; the safety block's place pinned, --pin quotes removed lines, settings and skills pinned; declined: unmasking ids in links, sharing redact.py's account pattern"
       }
     ],
     "last_weekly": "2026-W43"
