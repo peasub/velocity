@@ -1014,7 +1014,12 @@ def read_public(board_id: str, opener: Opener = urlopen) -> Board:
 
 
 class Writer:
-    """Routes board writes to Trello, or only records them in a dry run."""
+    """Routes board writes to Trello, or only records them in a dry run.
+
+    The change log goes through ``mask_keys``: some lines quote board text (an item the operator typed into a managed
+    checklist, the board's name of a stale card), and ``--verify`` prints the log into every local session's start
+    context, ``--apply`` into the Actions log (S00-P20; Juno's S00-P19 review, S1). Only the log is masked, never what
+    is sent to the board."""
 
     def __init__(self, client: TrelloClient | None, dry_run: bool) -> None:
         self.client = client
@@ -1023,7 +1028,7 @@ class Writer:
         self._fake = 0
 
     def write(self, note: str, method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
-        self.log.append(note)
+        self.log.append(mask_keys(note))
         if self.dry_run or self.client is None:
             self._fake += 1
             return {"id": f"dry-run-{self._fake}"}
