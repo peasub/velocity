@@ -515,9 +515,15 @@ def test_the_senior_trader_reviews_only_and_never_orders() -> None:
 
 def test_everyone_who_copies_board_text_writes_key_hidden() -> None:
     """Juno's S00-P15 review, R2-3: the routine and Iris's minutes said to write "[key hidden]"; Piper, who records the
-    operator's comments and ideas, did not (S00-P19)."""
+    operator's comments and ideas, did not (S00-P19). Her S00-P19 review, S2: Piper's rule named keys, tokens and
+    passwords, but not the account numbers and usernames the safety block names, and it did not say the mask is a
+    heuristic (S00-P20)."""
     keeper = (AGENTS / "velocity-board-keeper.md").read_text(encoding="utf-8")
     assert 'The report already writes "[key hidden]"' in keeper and 'The note keeps "[key hidden]"' in keeper
+    assert "a token or an IBKR account number" in keeper and "The report's mask is a heuristic" in keeper
+    assert "Never copy a key, token, password, account number or username from the board" in keeper
+    team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
+    assert "The mask is a heuristic for keys and account ids, not for every secret" in team
     assert 'write "[key hidden]"' in (AGENTS / "velocity-secretary.md").read_text(encoding="utf-8")
     assert "write [key hidden]" in (ROOT / "docs" / "team" / "ROUTINE_PROMPT.md").read_text(encoding="utf-8")
 

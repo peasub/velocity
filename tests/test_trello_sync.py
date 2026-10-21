@@ -791,6 +791,49 @@ def test_a_key_after_an_underscore_is_hidden_too() -> None:
         "TRELLO_TOKEN and live_trading in test_vh06_known_answer")
 
 
+@pytest.mark.parametrize("account", [
+    "U1234567", "DU7654321",  # Juno's S00-P19 review, S2: a live and a paper id passed the mask
+    "U123456", "U12345678", "DU12345",  # shorter and longer ids: 5 or more digits, as velocity/reporting/redact.py
+    "F1234567", "DF1234567", "I1234567", "DI1234567",  # an advisor's and an introducing broker's, and their paper twins
+    "du7654321", "u1234567",  # typed in lower case
+])
+def test_ibkr_account_ids_are_hidden_too(account: str) -> None:
+    """S00-P20 (Juno's S00-P19 review, S2): "account U1234567 and paper DU7654321" reached the committed report as it
+    was. An id glued to "_", letters or brackets is hidden too; only a digit before or after it stops a match. All
+    the ids here are obvious fakes."""
+    for text, shown in ((f"use {account} for paper", "use [key hidden] for paper"),
+                        (f"positions_{account}.csv", "positions_[key hidden].csv"),
+                        (f"acct{account}", "acct[key hidden]"),
+                        (f"({account})", "([key hidden])"),
+                        (f"{account}a", "[key hidden]a")):
+        assert ts.mask_keys(text) == shown, text
+    assert ts.mask_keys(ts.mask_keys(f"use {account}")) == "use [key hidden]"  # masking twice changes nothing
+
+
+def test_the_account_mask_keeps_the_plans_ids_dates_links_and_tickers() -> None:
+    """S00-P20: what the report keeps showing. An account id needs 5 digits after its prefix, and a digit before the
+    prefix stops a match, so the plan's ids, dates, short links and tickers stay as they are."""
+    text = ("S00-P19, ADR-012 and GATE-A for SI2601 (2026-10-21, 2026-10-14T22:00:37.265Z) at "
+            "https://trello.com/c/eksgmYfo on https://trello.com/b/tDdOy0Ng/velocity-bot; D18 caps $300,000 (D4); "
+            "F and U fell 2% on I-95 news in the U.S.; DU…, DU1234, U1234 and 1U12345 stay; commit dbf7719")
+    assert ts.mask_keys(text) == text
+
+
+def test_report_hides_an_account_id_in_a_comment_and_an_inbox_card(backlog: dict[str, Any]) -> None:
+    """S00-P20 (Juno's S00-P19 review, S2): her failure scenario. While the paper account is set up (S13), the operator
+    comments "use DU1234567", and the next scheduled run commits the report. Obvious fake ids."""
+    fake = FakeTrello()
+    run_sync(fake, backlog)
+    fake.add_card(ts.INBOX, "Paper is DU1234567", "live U7654321 later")
+    fake.actions.append({"type": "commentCard", "date": "2026-10-21T09:00:00.000Z",
+                         "memberCreator": {"fullName": "Operator"},
+                         "data": {"text": "use DU1234567; live is u7654321", "card": {"name": "S13-P01 · x"}}})
+    text = ts.report(ts.Board.from_api(fake, ts.BOARD_ID, with_comments=True), ts.desired_board(backlog))
+    assert "1234567" not in text and "7654321" not in text
+    assert "- Paper is [key hidden] (https://trello.com/c/x) [NEW]: live [key hidden] later" in text
+    assert "Operator on 'S13-P01 · x': use [key hidden]; live is [key hidden]" in text
+
+
 def test_report_hides_keys_in_every_text_the_board_supplies(backlog: dict[str, Any]) -> None:
     """Juno's S00-P15 review, R2-3: the report hid keys in comments only. A key pasted into an Inbox card's name or
     description, or into the name of a card or list the operator added, reached planning/BOARD_REPORT.md, which is
