@@ -511,6 +511,80 @@ def test_pin_with_file_names_re_pins_those_files_and_leaves_every_other_pin(tmp_
     assert "`--pin` with no file named re-pins both pin files" in team
 
 
+def pin_copies(tmp_path: Path) -> tuple[Path, Path]:
+    """Both pin files, made from the files as they are now, in the repo's format and under its file names, in
+    ``tmp_path``: the command line's tests write these, never the repo's own."""
+    pins_path, config_path = tmp_path / PINS.name, tmp_path / CONFIG_PINS.name
+    pins_path.write_text(json.dumps(pins_for(role_texts()), indent=1) + "\n", encoding="utf-8")
+    config_path.write_text(json.dumps(pins_for(agent_config_texts()), indent=1) + "\n", encoding="utf-8")
+    return pins_path, config_path
+
+
+def pin_count(pins: dict[str, list[str]]) -> int:
+    """How many pins a pin file holds, in all its files."""
+    return sum(map(len, pins.values()))
+
+
+def test_the_pin_command_line_re_pins_only_the_files_it_names(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                               capsys: pytest.CaptureFixture[str]) -> None:
+    """Juno's S00-P22 review, S2: no test ran the command line. With the old block put back, ``--pin
+    velocity-reviewer.md`` printed the usage and every test passed; so did a command line that ignored the names, so
+    that every file was re-pinned and the member's own new lines were swept in with Juno's, or that kept only the first
+    name. ``main`` runs it now, on copies of the pin files: one name, two names, a bad name (exit 1, nothing written),
+    the usage and ``--pin`` alone; and the module's own command line runs ``main`` (S00-P23)."""
+    pins_path, config_path = pin_copies(tmp_path)
+    texts, configs = role_texts(), agent_config_texts()
+    roles, settings_pins = pin_count(pins_for(texts)), pin_count(pins_for(configs))
+    juno, ari, settings, study = ("velocity-reviewer.md", "velocity-agent-resources.md", ".claude/settings.json",
+                                  ".claude/skills/velocity-study/SKILL.md")
+    changed = {**texts, juno: texts[juno] + "- Juno's new lesson.\n", ari: texts[ari] + "- Ari's own new lesson.\n"}
+    changed_configs = {**configs, settings: configs[settings] + "new\n", study: configs[study] + "Skip it.\n"}
+    monkeypatch.setitem(globals(), "role_texts", lambda: changed)
+    monkeypatch.setitem(globals(), "agent_config_texts", lambda: changed_configs)
+    monkeypatch.setitem(globals(), "agent_config_problems", lambda: [])  # the repo's own state stays out of this test
+    assert main(["--pin", juno], pins_path, config_path) == 0  # one name: only Juno's line is re-pinned and printed
+    assert capsys.readouterr() == (
+        f"{juno}: new or changed line: - Juno's new lesson.\n"
+        f"re-pinned only {juno}; role_file_pins.json holds {roles + 1} role-file pins and agent_config_pins.json "
+        f"{settings_pins} pins of the settings and skill files; a builder who re-pins lists the 1 change(s) above in "
+        "the commit body\n", "")
+    assert pin_changes(changed, json.loads(pins_path.read_text(encoding="utf-8"))) == [
+        f"{ari}: new or changed line: - Ari's own new lesson."]  # still fails until it is read and re-pinned
+    assert json.loads(config_path.read_text(encoding="utf-8")) == pins_for(configs)
+    assert main(["--pin", ari, settings], pins_path, config_path) == 0  # two names, one in each pin file: both
+    assert capsys.readouterr() == (
+        f"{ari}: new or changed line: - Ari's own new lesson.\n{settings}: new or changed line: new\n"
+        f"re-pinned only {ari}, {settings}; role_file_pins.json holds {roles + 2} role-file pins and "
+        f"agent_config_pins.json {settings_pins + 1} pins of the settings and skill files; a builder who re-pins lists "
+        "the 2 change(s) above in the commit body\n", "")
+    assert pin_changes(changed_configs, json.loads(config_path.read_text(encoding="utf-8"))) == [
+        f"{study}: new or changed line: Skip it."]
+    written = pins_path.read_bytes(), config_path.read_bytes()
+    assert main(["--pin", study, "velocity-nobody.md"], pins_path, config_path) == 1  # a bad name beside a good one
+    assert capsys.readouterr() == ("", "--pin: no role file, and no settings or skill file that git tracks, is named "
+                                       "velocity-nobody.md; name each as --pin prints it, such as velocity-reviewer.md "
+                                       "or .claude/settings.json\n")
+    assert (pins_path.read_bytes(), config_path.read_bytes()) == written  # nothing written, not even the study's
+    for argv in ([], ["--pins"], ["-h"], [juno], [study, "--pin"]):
+        assert main(argv, pins_path, config_path) == 1, argv
+        assert capsys.readouterr() == ("", f"{USAGE}\n"), argv
+    assert (pins_path.read_bytes(), config_path.read_bytes()) == written
+    assert main(["--pin"], pins_path, config_path) == 0  # --pin alone re-pins every file
+    assert capsys.readouterr() == (
+        f"{study}: new or changed line: Skip it.\n"
+        f"pinned {roles + 2} role-file lines in role_file_pins.json and {settings_pins + 2} lines of the settings and "
+        "skill files in agent_config_pins.json; a builder who re-pins lists the 1 change(s) above in the commit body\n",
+        "")
+    assert json.loads(pins_path.read_text(encoding="utf-8")) == pins_for(changed)
+    assert json.loads(config_path.read_text(encoding="utf-8")) == pins_for(changed_configs)
+    before = PINS.read_bytes(), CONFIG_PINS.read_bytes()  # the module's own command line: a bad name writes nothing
+    run = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "--pin", "velocity-nobody.md"],
+                         cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert run.returncode == 1 and run.stderr.startswith(
+        "--pin: no role file, and no settings or skill file that git tracks, is named velocity-nobody.md;"), run.stderr
+    assert (PINS.read_bytes(), CONFIG_PINS.read_bytes()) == before
+
+
 def test_settings_and_skill_files_are_pinned_line_by_line() -> None:
     """Juno's S00-P19 review, N5: ``.claude/settings.json`` (the hooks, and where a permission grant would go) and the
     skill files steer agents too, and nothing pinned them. Every non-blank line is pinned in the file's order, in
@@ -1135,21 +1209,36 @@ def test_nova_can_delegate_to_every_member() -> None:
     assert missing == [] and len(MEMBERS) == 15
 
 
-if __name__ == "__main__":  # Juno re-pins after reading every changed line (docs/TEAM.md, "Who re-pins"): --pin
-    if sys.argv[1:2] != ["--pin"]:
-        sys.exit("usage: .venv/bin/python tests/test_team_roster.py --pin [file ...]")
-    only = sys.argv[2:] or None  # --pin <file>...: only these files (Juno's S00-P21 review, S4)
+USAGE = "usage: .venv/bin/python tests/test_team_roster.py --pin [file ...]"
+
+
+def main(argv: list[str], pins_path: Path = PINS, config_pins_path: Path = CONFIG_PINS) -> int:
+    """The command line, ``--pin [file ...]``: Juno re-pins after reading every changed line (docs/TEAM.md, "Who
+    re-pins"). It prints every change, for the commit body, and returns 0; or it prints the usage or the reason on
+    stderr and returns 1. Juno's S00-P22 review, S2: this was a block under ``if __name__``, which no test ran, so a
+    change that ignored the names, or kept only the first, passed every test; the tests run it now, on copies of the
+    pin files (S00-P23)."""
+    if argv[:1] != ["--pin"]:
+        print(USAGE, file=sys.stderr)
+        return 1
+    only = argv[1:] or None  # --pin <file>...: only these files (Juno's S00-P21 review, S4)
     try:
-        changes, blocked = repin(only=only), agent_config_problems()
+        changes, blocked = repin(pins_path, config_pins_path, only=only), agent_config_problems()
     except RuntimeError as exc:
-        sys.exit(f"--pin: {exc}")
+        print(f"--pin: {exc}", file=sys.stderr)
+        return 1
     for problem in changes:
         print(problem)
     for problem in blocked:
         print(f"not pinned, and no re-pin passes it: {problem}")
-    counts = [sum(map(len, json.loads(path.read_text(encoding="utf-8")).values())) for path in (PINS, CONFIG_PINS)]
-    print((f"re-pinned only {', '.join(only)}; {PINS.name} holds {counts[0]} role-file pins and {CONFIG_PINS.name} "
-           f"{counts[1]} pins of the settings and skill files" if only else
-           f"pinned {counts[0]} role-file lines in {PINS.name} and {counts[1]} lines of the settings and skill files in "
-           f"{CONFIG_PINS.name}")
+    counts = [pin_count(json.loads(path.read_text(encoding="utf-8"))) for path in (pins_path, config_pins_path)]
+    print((f"re-pinned only {', '.join(only)}; {pins_path.name} holds {counts[0]} role-file pins and "
+           f"{config_pins_path.name} {counts[1]} pins of the settings and skill files" if only else
+           f"pinned {counts[0]} role-file lines in {pins_path.name} and {counts[1]} lines of the settings and skill "
+           f"files in {config_pins_path.name}")
           + (f"; a builder who re-pins lists the {len(changes)} change(s) above in the commit body" if changes else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
