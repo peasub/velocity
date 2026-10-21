@@ -1452,6 +1452,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Planned from Juno's S00-P23 review and Vera's read. Small: one sentence that reads two ways, a test message that misses Juno's exception, three test gaps. Juno's outside points (o1 drafting counts as making; o2 --check on DONE with open acceptance) wait for a later plan."
+            },
+            {
+              "date": "2026-10-21",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "S1 decided: option (a), scope it. In a package every changed line is listed in the commit body and read in the review, so naming Juno's file alone adds nothing there (Juno found the same pins either way); outside a package nothing reads after the re-pin, so that is where the rule protects, and (a) keeps Ari's 'like any role file' at :43 true. New TEAM.md:44 sentence: \"Outside a package, the member who re-pins Juno's own file names it alone, so their own new lines are not swept in with hers; in a package, the builder may name it with the other files the commit body lists (Juno's S00-P23 review, S1).\""
             }
           ]
         }
@@ -10147,6 +10154,12 @@
         "by": "nova",
         "item": "S00-P23",
         "did": "Closed S00-P23 DONE after Juno's PASS and Vera's read; Kai's commits brought onto main; claim released; follow-ups S00-P24"
+      },
+      {
+        "date": "2026-10-21",
+        "by": "atlas",
+        "item": "S00-P24",
+        "did": "Decided S1 (TEAM.md:44): option (a); outside a package Juno's file is re-pinned alone, in a package the builder may name it with the files the commit body lists; the new sentence is in S00-P24's notes for Kai"
       }
     ],
     "last_weekly": "2026-W43"

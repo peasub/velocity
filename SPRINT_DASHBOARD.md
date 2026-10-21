@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 80 of 109 planned packages
-- **Activity** (finished steps in team.log): Nova 71 · Atlas 37 · Sage 9 · Quinn 27 · Rowan 24 · Kai 69 · Vera 24 · Juno 74 · Piper 8 · Finch 1 · Orion 2 · Iris 6 · Ari 12 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 71 · Atlas 38 · Sage 9 · Quinn 27 · Rowan 24 · Kai 69 · Vera 24 · Juno 74 · Piper 8 · Finch 1 · Orion 2 · Iris 6 · Ari 12 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (1):** S06-P02 (asked 2026-10-15)
 
@@ -37,7 +37,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | Member | Role | Latest activity |
 |---|---|---|
 | 🧭 Nova | Scrum master | 2026-10-21 · S00-P23: Closed S00-P23 DONE after Juno's PASS and Vera's read; Kai's commits brought onto main; claim released; follow-ups S00-P24 |
-| 📅 Atlas | Project manager | 2026-10-21 · S00-P24: Planned S00-P24 from Juno's S00-P23 review (S1-S2, n1-n3) and Vera's O2 |
+| 📅 Atlas | Project manager | 2026-10-21 · S00-P24: Decided S1 (TEAM.md:44): option (a); outside a package Juno's file is re-pinned alone, in a package the builder may name it with the files the commit body lists; the new sentence is in S00-P24's notes for Kai |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-15 · S04-P09: R1-R6 in ARCHITECTURE §3.1, §4.2, §5.1, §5.2 rule P, §5.4 (4 rows) and ADR-018 rule 4; Atlas: S13 tick exception and a Remy/Quinn practice item. Short recheck next. |
