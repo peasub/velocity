@@ -514,10 +514,10 @@ def test_pin_with_file_names_re_pins_those_files_and_leaves_every_other_pin(tmp_
 def pin_copies(tmp_path: Path) -> tuple[Path, Path]:
     """Both pin files, made from the files as they are now, in the repo's format and under its file names, in
     ``tmp_path``: the command line's tests write these, never the repo's own."""
-    pins_path, config_path = tmp_path / PINS.name, tmp_path / CONFIG_PINS.name
-    pins_path.write_text(json.dumps(pins_for(role_texts()), indent=1) + "\n", encoding="utf-8")
-    config_path.write_text(json.dumps(pins_for(agent_config_texts()), indent=1) + "\n", encoding="utf-8")
-    return pins_path, config_path
+    copies = tmp_path / PINS.name, tmp_path / CONFIG_PINS.name
+    for path, texts in zip(copies, (role_texts(), agent_config_texts())):
+        path.write_text(json.dumps(pins_for(texts), indent=1) + "\n", encoding="utf-8")
+    return copies
 
 
 def pin_count(pins: dict[str, list[str]]) -> int:
@@ -560,10 +560,10 @@ def test_the_pin_command_line_re_pins_only_the_files_it_names(tmp_path: Path, mo
     assert pin_changes(changed_configs, json.loads(config_path.read_text(encoding="utf-8"))) == [
         f"{study}: new or changed line: Skip it."]
     written = pins_path.read_bytes(), config_path.read_bytes()
+    refused = ("--pin: no role file, and no settings or skill file that git tracks, is named velocity-nobody.md; name "
+               "each as --pin prints it, such as velocity-reviewer.md or .claude/settings.json\n")
     assert main(["--pin", study, "velocity-nobody.md"], pins_path, config_path) == 1  # a bad name beside a good one
-    assert capsys.readouterr() == ("", "--pin: no role file, and no settings or skill file that git tracks, is named "
-                                       "velocity-nobody.md; name each as --pin prints it, such as velocity-reviewer.md "
-                                       "or .claude/settings.json\n")
+    assert capsys.readouterr() == ("", refused)
     assert (pins_path.read_bytes(), config_path.read_bytes()) == written  # nothing written, not even the study's
     for argv in ([], ["--pins"], ["-h"], [juno], [study, "--pin"]):
         assert main(argv, pins_path, config_path) == 1, argv
@@ -584,15 +584,14 @@ def test_the_pin_command_line_re_pins_only_the_files_it_names(tmp_path: Path, mo
                  "planning/backlog.json"):
         (box / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / path, box / path)
-    for pins in (PINS, CONFIG_PINS):
-        (box / "tests" / pins.name).write_text("{}\n", encoding="utf-8")
+    boxed = [box / "tests" / pin_file.name for pin_file in (PINS, CONFIG_PINS)]
+    for pin_file in boxed:
+        pin_file.write_text("{}\n", encoding="utf-8")
     run_git(box, "init", "-q")
     run = subprocess.run([sys.executable, "-B", str(box / "tests" / "test_team_roster.py"), "--pin",
                           "velocity-nobody.md"], cwd=box, capture_output=True, text=True, timeout=120)
-    assert (run.returncode, run.stdout, run.stderr) == (
-        1, "", "--pin: no role file, and no settings or skill file that git tracks, is named velocity-nobody.md; name "
-        "each as --pin prints it, such as velocity-reviewer.md or .claude/settings.json\n")
-    assert [(box / "tests" / pins.name).read_text(encoding="utf-8") for pins in (PINS, CONFIG_PINS)] == ["{}\n"] * 2
+    assert (run.returncode, run.stdout, run.stderr) == (1, "", refused)
+    assert [pin_file.read_text(encoding="utf-8") for pin_file in boxed] == ["{}\n"] * 2
 
 
 def test_a_scoped_pin_with_a_pin_file_missing_writes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
@@ -610,25 +609,24 @@ def test_a_scoped_pin_with_a_pin_file_missing_writes_nothing(tmp_path: Path, mon
     monkeypatch.setitem(globals(), "agent_config_problems", lambda: [])
     refused = (" not found, so nothing is written: --pin <file> keeps every other file's pins, so it needs both pin "
                "files. Restore from the last commit: git checkout HEAD -- ")
-    saved = pins_path.read_bytes(), config_path.read_bytes()
+    saved_pins, saved_config = pins_path.read_bytes(), config_path.read_bytes()
     config_path.unlink()
     for argv in (["--pin", juno], ["--pin", ".claude/settings.json"]):
         assert main(argv, pins_path, config_path) == 1, argv
         assert capsys.readouterr() == ("", f"--pin: agent_config_pins.json{refused}{config_path}\n"), argv
-        assert pins_path.read_bytes() == saved[0] and not config_path.exists(), argv
+        assert pins_path.read_bytes() == saved_pins and not config_path.exists(), argv
     pins_path.unlink()
     assert main(["--pin", juno], pins_path, config_path) == 1
     assert capsys.readouterr() == (
         "", f"--pin: role_file_pins.json and agent_config_pins.json{refused}{pins_path} {config_path}\n")
     assert not pins_path.exists() and not config_path.exists()
-    pins_path.write_bytes(saved[0])  # restored, as the message says: the same run works
-    config_path.write_bytes(saved[1])
+    pins_path.write_bytes(saved_pins)  # restored, as the message says: the same run works
+    config_path.write_bytes(saved_config)
     assert main(["--pin", juno], pins_path, config_path) == 0
     assert capsys.readouterr().out.startswith(
         f"{juno}: new or changed line: - Juno's new lesson.\nre-pinned only {juno}; ")
     config_path.unlink()
     assert main(["--pin"], pins_path, config_path) == 0
-    capsys.readouterr()
     assert json.loads(config_path.read_text(encoding="utf-8")) == pins_for(agent_config_texts())
 
 
