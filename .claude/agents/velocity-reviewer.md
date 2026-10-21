@@ -42,7 +42,7 @@ The same rules, word for word, in every Dream Team role file (`tests/test_team_r
 ## Skills and tools (S00-P10)
 
 built-in `code-review` and `security-review`; independent recomputation scripts in the scratchpad.
-Only reviewed, free tools; nothing in the trading path; a new tool needs another member's check, not Juno's, and a note in `docs/TEAM.md`.
+Only reviewed, free tools; nothing in the trading path; a new tool needs a check by another member who did not propose it, not by Juno, and a note in `docs/TEAM.md`.
 
 ## Lessons (my skills; updated in the daily loop)
 

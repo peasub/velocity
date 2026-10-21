@@ -1067,19 +1067,26 @@ def test_aris_rule_and_team_md_name_who_reads_changes_to_junos_own_file() -> Non
 def test_another_member_checks_junos_own_new_tools() -> None:
     """Juno's S00-P21 review, S3: a new tool needed "Juno's check" in her own role file too, and docs/TEAM.md ("Juno
     vets each one") and Ari's training session ("vetted by Juno") named nobody else, so a new tool for Juno was vetted
-    by Juno. Another member checks hers now (S00-P22)."""
+    by Juno. Another member checks hers now (S00-P22). Ari's S00-P22 points: a member who did not propose the tool, and
+    docs/TEAM.md's list of checks names third-party MCP servers, as Ari's list does (S00-P23)."""
     reviewer = (AGENTS / "velocity-reviewer.md").read_text(encoding="utf-8")
     assert line_starting(reviewer, "Only reviewed, free tools") == (
-        "Only reviewed, free tools; nothing in the trading path; a new tool needs another member's check, not Juno's, "
-        "and a note in `docs/TEAM.md`.")
+        "Only reviewed, free tools; nothing in the trading path; a new tool needs a check by another member who did not "
+        "propose it, not by Juno, and a note in `docs/TEAM.md`.")
     assert "Juno's check" not in reviewer
-    assert "Juno vets each one, and another member vets Juno's own" in (ROOT / "docs" / "TEAM.md").read_text(
-        encoding="utf-8")
-    assert "each one is vetted by Juno, and Juno's own by another member:" in (
-        AGENTS / "velocity-agent-resources.md").read_text(encoding="utf-8")
+    checks = ("licence, supply chain, nothing in the trading path, no paid data (D6), no third-party MCP server without "
+              "an ADR")  # one list in both places
+    assert line_starting((ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8"), "- At most one new free tool").strip() \
+        == ("- At most one new free tool or skill per member per week. Juno vets each one, and another member who did "
+            "not propose it vets Juno's own (Juno's S00-P21 review, S3; Ari's S00-P22 point): " + checks + ".")
+    assert line_starting((AGENTS / "velocity-agent-resources.md").read_text(encoding="utf-8"),
+                         "- each one is vetted by Juno").strip() == (
+        f"- each one is vetted by Juno, and Juno's own by another member who did not propose it: {checks};")
     routine = (ROOT / "docs" / "team" / "ROUTINE_PROMPT.md").read_text(encoding="utf-8")
-    assert "any new tool vetted by Juno, and Juno's own by another member" in line_starting(routine, "5b. Weekly review")
-    assert "- step 5b: Juno's own new tools are vetted by another member" in routine  # ahead of the stored routine
+    assert "any new tool vetted by Juno, and Juno's own by another member who did not propose it);" in line_starting(
+        routine, "5b. Weekly review")
+    assert ("- step 5b: Juno's own new tools are vetted by another member who did not propose them, not by Juno "
+            "(S00-P22, S00-P23;") in routine  # ahead of the stored routine
     # Juno's S00-P22 review, n3: the list of steps ahead of the stored routine names every step with a note (S00-P23)
     ahead = re.findall(r"^- step (\w+):", routine, re.M)
     assert ahead == ["3", "4", "5", "5b", "6"]

@@ -117,7 +117,7 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
    - the week's **top 3 priorities**, each with an owner.
 3. **Training session (Ari): skills download.**
    - Each member's skills row below is checked against the coming sprint.
-   - At most one new free tool or skill per member per week. Juno vets each one, and another member vets Juno's own (Juno's S00-P21 review, S3): licence, supply chain, nothing in the trading path, no paid data (D6).
+   - At most one new free tool or skill per member per week. Juno vets each one, and another member who did not propose it vets Juno's own (Juno's S00-P21 review, S3; Ari's S00-P22 point): licence, supply chain, nothing in the trading path, no paid data (D6), no third-party MCP server without an ADR.
    - Lessons proven wrong are corrected.
 4. **Minutes (Iris):** `docs/team/WEEKLY_<YYYY-Www>.md`, one page; one short session note to the operator signed by orion.
 5. `team_queue.py weekly --done` (it refuses while this week's minutes are missing or empty); commit and push.
