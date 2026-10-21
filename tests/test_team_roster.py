@@ -680,13 +680,14 @@ def test_team_md_says_who_re_pins() -> None:
     loop nothing made the one who re-pins be Juno (S00-P19). Her S00-P19 review, S4: then Juno's own lessons were read
     and re-pinned by Juno alone, against "never approve your own changes" (velocity-reviewer.md); another member does
     it now (S00-P20). Her S00-P20 review, n1: "In the daily loop only Juno re-pins" stood before its own exception, so
-    each place says "only Juno re-pins, except changes to her own file" (S00-P21)."""
+    each place says "only Juno re-pins, except changes to her own file" (S00-P21). Ari's S00-P21 check: "another
+    member" could be the one who made the change; it is one who did not (S00-P22)."""
     team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
     rule = line_starting(team, "- **Who re-pins:**")
     for words in ("Juno, after reading every changed line",
                   "In the daily loop only Juno re-pins, except changes to her own file",
-                  "A change to Juno's own role file is read and re-pinned by another member (for example Ari), as a "
-                  "package Juno built is reviewed by a member who did not build it",
+                  "A change to Juno's own role file is read and re-pinned by another member who did not make the change "
+                  "(for example Ari), as a package Juno built is reviewed by a member who did not build it",
                   "the commit body lists every changed line", "the `tests/role_file_pins.json` diff in the review"):
         assert words in rule, words
     # --pin re-pins every file at once, so the daily loop says in which order (Kai's code review)
@@ -728,11 +729,12 @@ def test_novas_daily_loop_says_who_re_pins_as_team_md_does() -> None:
 
 def test_another_member_reviews_every_change_to_junos_own_file() -> None:
     """Juno's S00-P20 review, n2: her own Lessons header said "Juno reviews every change", the self-review her S00-P19
-    review (S4) took out of docs/TEAM.md. It names another member now, who also re-pins the file (S00-P21)."""
+    review (S4) took out of docs/TEAM.md. It names another member now, who also re-pins the file (S00-P21), and Ari's
+    S00-P21 check: one who did not make the change (S00-P22)."""
     reviewer = (AGENTS / "velocity-reviewer.md").read_text(encoding="utf-8")
     header = line_starting(reviewer, "Add or sharpen at most 3 lessons a day")
-    assert header.endswith('Another member (for example Ari) reviews every change to this file and re-pins it '
-                           '(`docs/TEAM.md`, "Who re-pins").')
+    assert header.endswith('Another member who did not make the change (for example Ari) reviews every change to this '
+                           'file and re-pins it (`docs/TEAM.md`, "Who re-pins").')
     assert "Juno reviews every change" not in reviewer and "never approve your own changes" in reviewer
 
 

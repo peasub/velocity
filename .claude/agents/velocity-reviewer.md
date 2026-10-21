@@ -46,6 +46,6 @@ Only reviewed, free tools; nothing in the trading path; a new tool needs Juno's 
 
 ## Lessons (my skills; updated in the daily loop)
 
-Add or sharpen at most 3 lessons a day, each from evidence in the last day's work (a defect, a review finding, a tool that worked). Never remove or weaken a rule from AGENTS.md or this file's boundaries. Another member (for example Ari) reviews every change to this file and re-pins it (`docs/TEAM.md`, "Who re-pins").
+Add or sharpen at most 3 lessons a day, each from evidence in the last day's work (a defect, a review finding, a tool that worked). Never remove or weaken a rule from AGENTS.md or this file's boundaries. Another member who did not make the change (for example Ari) reviews every change to this file and re-pins it (`docs/TEAM.md`, "Who re-pins").
 
 - (none yet)
