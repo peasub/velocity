@@ -251,20 +251,21 @@ def agent_config_files(root: Path = ROOT) -> list[str]:
             if (root / path).is_file() and not (root / path).is_symlink()]
 
 
-LINK_OR_FOLDER = "a link or a folder, not a plain file, so its content would escape the pins"
+LINK_OR_FOLDER = "a link or a folder, not a plain file, so its content would escape the pins: replace it with plain files"
 
 
 def agent_config_problems(root: Path = ROOT) -> list[str]:
     """What no re-pin passes under ``CONFIG_PATHS`` (Kai's code review of N5): a link or a folder (a nested git
     repository, a submodule), whose content an agent loads but the pins never read, and a file that is not committed,
-    which one machine's pins would name and every other machine's would lack. An uncommitted link or folder is told to
-    become plain files or go into .gitignore, not to be committed: ``git add`` only makes it a committed link or folder,
-    which fails too (Juno's S00-P20 review, n3)."""
-    problems = [f"{path}: {LINK_OR_FOLDER}" for path in config_paths(root, "--cached")
+    which one machine's pins would name and every other machine's would lack. A link or a folder is told to become
+    plain files or go into .gitignore, not to be committed: ``git add`` only makes it a committed link or folder, which
+    fails too, and a committed one leaves git's index first (Juno's S00-P20 review, n3; Kai's code review)."""
+    problems = [f"{path}: {LINK_OR_FOLDER}, or git rm --cached it and list it in .gitignore"
+                for path in config_paths(root, "--cached")
                 if (root / path).is_symlink() or ((root / path).exists() and not (root / path).is_file())]
     problems += [f"{path}: not committed: git add it and re-pin, or list it in .gitignore if it is one machine's own"
                  if (root / path).is_file() and not (root / path).is_symlink() else
-                 f"{path}: {LINK_OR_FOLDER}: replace it with plain files, or list it in .gitignore"
+                 f"{path}: {LINK_OR_FOLDER}, or list it in .gitignore"
                  for path in config_paths(root, "--others", "--exclude-standard")]
     return sorted(problems)
 
@@ -464,7 +465,8 @@ def test_only_committed_plain_settings_and_skill_files_are_pinned_and_the_rest_f
     skill folder that is a link or a nested git repository would load but escape the pins, and an uncommitted file
     would be pinned on one machine only, so each of those fails, and no re-pin passes it. Juno's S00-P20 review, n3:
     an uncommitted link or folder was told "git add it and re-pin", and then failed again as a committed one; it is
-    told to become plain files or go into .gitignore now, and docs/TEAM.md says the same (S00-P21)."""
+    told to become plain files or go into .gitignore now, a committed one after ``git rm --cached`` (Kai's code
+    review), docs/TEAM.md says the same, and doing so clears it (S00-P21)."""
     repo, outside = tmp_path / "repo", tmp_path / "outside"
     for path, text in {".gitignore": "/.claude/skills/local-only\n", ".claude/settings.json": "{}\n",
                        ".claude/settings.local.json": "{}\n", ".claude/skills/a/SKILL.md": "a\n",
@@ -482,19 +484,27 @@ def test_only_committed_plain_settings_and_skill_files_are_pinned_and_the_rest_f
             ".mcp.json")
     assert agent_config_files(repo) == [".claude/commands/study.md", ".claude/settings.json",
                                         ".claude/skills/a/SKILL.md", ".mcp.json"]
-    link = "a link or a folder, not a plain file, so its content would escape the pins"
-    replace = f"{link}: replace it with plain files, or list it in .gitignore"  # n3: not "git add it"
+    # the words a reader sees, spelled out here rather than built from LINK_OR_FOLDER, so a change to them shows
+    link = "a link or a folder, not a plain file, so its content would escape the pins: replace it with plain files"
     later = "not committed: git add it and re-pin, or list it in .gitignore if it is one machine's own"
-    assert agent_config_problems(repo) == [f".claude/skills/cloned: {replace}", f".claude/skills/linked: {replace}",
+    assert agent_config_problems(repo) == [f".claude/skills/cloned: {link}, or list it in .gitignore",  # n3: not
+                                           f".claude/skills/linked: {link}, or list it in .gitignore",  # "git add it"
                                            f".claude/skills/new/SKILL.md: {later}"]
     run_git(repo, "add", ".claude/skills/linked", ".claude/skills/new/SKILL.md")
-    assert agent_config_problems(repo) == [f".claude/skills/cloned: {replace}", f".claude/skills/linked: {link}"]
+    assert agent_config_problems(repo) == [  # committed, a link still fails, and .gitignore alone would not untrack it
+        f".claude/skills/cloned: {link}, or list it in .gitignore",
+        f".claude/skills/linked: {link}, or git rm --cached it and list it in .gitignore"]
     assert ".claude/skills/new/SKILL.md" in agent_config_files(repo) and ".claude/skills/linked" not in \
         agent_config_files(repo)
+    run_git(repo, "rm", "-q", "--cached", ".claude/skills/linked")  # the advice, followed, clears both
+    (repo / ".gitignore").write_text("/.claude/skills/local-only\n/.claude/skills/linked\n/.claude/skills/cloned\n",
+                                     encoding="utf-8")
+    assert agent_config_problems(repo) == []
     with pytest.raises(RuntimeError, match="pins need the repo's git work tree"):
         config_paths(tmp_path / "no-repo-here", "--cached")
     team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
-    assert "Replace a link or a folder with plain files, or list it in `.gitignore`" in team
+    assert ("Replace a link or a folder with plain files, or list it in `.gitignore`, after `git rm --cached` if it is "
+            "committed") in team
 
 
 def test_the_pin_catches_a_line_moved_from_never_to_must() -> None:
@@ -674,12 +684,17 @@ def test_team_md_says_who_re_pins() -> None:
     assert ("Juno re-pins the others' changes before she adds her own lessons; then another member (for example Ari) "
             "reads her changed lines and runs the re-pin") in team
     routine = (ROOT / "docs" / "team" / "ROUTINE_PROMPT.md").read_text(encoding="utf-8")
+    step5 = next(line for line in routine.splitlines() if line.lstrip().startswith("- skills:"))
     assert ("in the daily loop only Juno re-pins, except changes to her own file: another member, for example Ari, "
-            "reads and re-pins those, so Juno re-pins before she adds her own lessons") in routine  # step 5
-    # n1: the rule and the daily loop's skills step in TEAM.md, routine step 5 and the note on it: each names the
-    # exception, and none is left without it
+            "reads and re-pins those, so Juno re-pins before she adds her own lessons") in step5
+    # n1: the rule, the daily loop's skills step, routine step 5 and the note on it each name the exception, and no
+    # "only Juno re-pins" in either file goes without it, in any case (Kai's code review)
+    places = (rule, next(line for line in team.splitlines() if line.lstrip().startswith("- Juno checks that nothing")),
+              step5, next(line for line in routine.splitlines() if line.startswith("- step 5:")))
+    assert all("only Juno re-pins, except changes to her own file" in line for line in places)
     for text in (team, routine):
-        assert text.count("only Juno re-pins") == text.count("only Juno re-pins, except changes to her own file") == 2
+        assert all(after.startswith(", except changes to her own file")
+                   for after in re.findall(r"only\s+Juno\s+re-pins(.{0,32})", text, re.I | re.S))
     assert "never approve your own changes" in (AGENTS / "velocity-reviewer.md").read_text(encoding="utf-8")
 
 
@@ -797,8 +812,9 @@ def test_a_hidden_id_stays_hidden_and_the_operator_is_asked() -> None:
     assert ('Where "[key hidden]" may stand for an id, not a key, such as a commit SHA, a fingerprint or the id in a '
             'Google Docs link, leave it hidden: the note keeps "[key hidden]"') in keeper
     assert "Such an id stays hidden" in team and "Links are not exempt, because a link can carry a key" in team
-    for text in (keeper, team):
-        assert "matters, ask the operator in a reply note (`needs_reply`: true)" in text
+    for text in (keeper, team):  # Kai's code review: ask what the id points to, as an id pasted again is hidden again
+        assert ("matters, ask the operator in a reply note (`needs_reply`: true) what it points to, such as the "
+                "commit's message or the document's title") in text
         assert "Never print a card's raw text: no tool reads a card unmasked" in text
         assert "read it on its card" not in text and "is read on its card" not in text  # F1's old words
     assert ts.mask_keys("fingerprint f704087f") == "fingerprint [key hidden]f"  # what the rule is for
