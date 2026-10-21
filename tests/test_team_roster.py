@@ -670,6 +670,16 @@ def test_team_md_says_who_re_pins() -> None:
     assert "never approve your own changes" in (AGENTS / "velocity-reviewer.md").read_text(encoding="utf-8")
 
 
+def test_another_member_reviews_every_change_to_junos_own_file() -> None:
+    """Juno's S00-P20 review, n2: her own Lessons header said "Juno reviews every change", the self-review her S00-P19
+    review (S4) took out of docs/TEAM.md. It names another member now, who also re-pins the file (S00-P21)."""
+    reviewer = (AGENTS / "velocity-reviewer.md").read_text(encoding="utf-8")
+    header = next(line for line in reviewer.splitlines() if line.startswith("Add or sharpen at most 3 lessons a day"))
+    assert header.endswith('Another member (for example Ari) reviews every change to this file and re-pins it '
+                           '(`docs/TEAM.md`, "Who re-pins").')
+    assert "Juno reviews every change" not in reviewer and "never approve your own changes" in reviewer
+
+
 def test_a_role_file_in_a_subfolder_is_checked_too(tmp_path: Path) -> None:
     """Kai's code review: ``glob("*.md")`` missed a role file in a subfolder of ``.claude/agents/``, so it skipped the
     frontmatter check, the pins, the safety block and the roster. Every check reads ``role_files()``."""
