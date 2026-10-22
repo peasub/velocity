@@ -78,10 +78,13 @@ else:
     for b in pm.blocked:
         st.error(f"**Blocked: {md(b.id)} · {md(b.title)}** (owner: {md(b.owner)})\n\n{md(b.why)}")
 
-    # S04-P11, the operator's Inbox idea of 2026-10-14: the whole build as one picture of pieces filling in.
+    # S04-P11, the operator's Inbox idea of 2026-10-14: the whole build as one picture of pieces filling in. Each stage
+    # also says whether its gates are passed (Juno's review, S1).
     section("Build picture", "Velocity as one system: one piece per sprint, stages in build order. A piece fills in "
-                             "as its planned packages finish; the Sprints list below has the same numbers.")
-    render_html(picture_html(build_picture(p.sprints, backlog.get("stages", {}))))
+                             "as its planned packages finish; the Sprints list below has the same numbers. A filled "
+                             "piece means its packages are finished, not that its results are good or its gate is "
+                             "passed.")
+    render_html(picture_html(build_picture(p.sprints, backlog.get("stages", {}), backlog.get("gates", []))))
 
     section("Waiting on you", "Questions Claude asked on the board that have no answer recorded yet.")
     if not p.waiting:
