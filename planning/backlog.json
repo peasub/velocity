@@ -2463,7 +2463,7 @@
             },
             {
               "t": "Juno round 4 R7 (P2): the stop-fired sale and the stop re-place may go ahead once a fresh, settled read of all open orders shows no sell order for the stock (sized from shares held now); ABANDONED stays the condition for new entries; the wait ends on any terminal state (CANCEL_PENDING never becomes ABANDONED); repeating escalation as in §5.2; FLATTEN in this state stated; two §5.4 rows. Then Juno rechecks R7 only",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno round 4 P3 nits to the S13 epic (Atlas): R8 guard scope (never vs until S17, wrong-size working stop, ERROR state), R9 ratio adjustment only when the cause is unknown, R10 stop-fired sale vs ledger one-intent-per-leg, approval date and EXIT purpose; R3/R4/R6(c) wording nits (review file round 4)",
@@ -2548,6 +2548,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Fourth look: the fix that stops Velocity selling twice holds, but its wait can leave a stock with no stop. If Velocity is unsure whether a stop order reached IBKR, it now waits for proof that can take days (for example after a split the free data has not shown yet). Rowan fixes one paragraph and two rows; three small points go to S13 (round 4 in docs/reviews/S04-P09_REVIEW_2026-10-12.md)."
+            },
+            {
+              "date": "2026-10-22",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Fixed the wait that could leave a stock with no stop. If Velocity is unsure whether an earlier sell order reached IBKR, it no longer waits days for full proof before protecting the stock. As soon as a fresh look at IBKR's open orders (connected, after the settle time) shows no sell order on that stock, it places the stop, or sells if the price has already gone through the stop, sized to the shares held at that moment, so it still never sells twice. A finished cancel or fill also ends the wait. New buys in that stock still wait for the full proof. While it waits, the alert repeats and says no stop was found. Juno's two small points R8 and R9 are folded in; R10 and the wording points stay for Atlas to move to S13. Back to Juno for a recheck."
             }
           ]
         },
@@ -10230,6 +10237,12 @@
         "by": "nova",
         "item": "S00-P24",
         "did": "Resumed Kai's stale claim; Kai built it, Juno PASS (no must-fix, no should-fix; nits parked in the review, no follow-up package); closed DONE; main fast-forwarded to wip/S00-P24; claim released"
+      },
+      {
+        "date": "2026-10-22",
+        "by": "rowan",
+        "item": "S04-P09",
+        "did": "R7: one-seller guard written once in ARCHITECTURE §5.2 (wait ends on any terminal state, or on a connected, settled read of all clients' open orders with no sell in the con_id; sized from held read after; ABANDONED still gates entries; repeating escalation; FLATTEN under the guard); §5.1 rule 2 (c), §5.2 rows, §5.3 MISSING_AT_BROKER, §5.4 two rows rewritten and two added, §8 F4, ADR-018 rules 1 and 4, DATA_CONTRACTS §4 guard evidence. R8 (one rule before and after S17, ERROR, wrong-size stop via the rollback) and R9 folded in. tests/ 1150 passed, resources/ 291"
       }
     ],
     "last_weekly": "2026-W43"

@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 81 of 109 planned packages
-- **Activity** (finished steps in team.log): Nova 74 · Atlas 39 · Sage 9 · Quinn 27 · Rowan 24 · Kai 70 · Vera 24 · Juno 75 · Piper 8 · Finch 1 · Orion 2 · Iris 7 · Ari 13 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 74 · Atlas 39 · Sage 9 · Quinn 27 · Rowan 25 · Kai 70 · Vera 24 · Juno 75 · Piper 8 · Finch 1 · Orion 2 · Iris 7 · Ari 13 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (1):** S06-P02 (asked 2026-10-15)
 
@@ -40,7 +40,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📅 Atlas | Project manager | 2026-10-22 · Board check: 0 cards differ, 0 waiting on the operator (BOARD_REPORT.md from 2026-10-21 10:42 UTC); queue: 16 ready cloud packages (>= 3), owners set; no PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
-| 📐 Rowan | Architect | 2026-10-15 · S04-P09: R1-R6 in ARCHITECTURE §3.1, §4.2, §5.1, §5.2 rule P, §5.4 (4 rows) and ADR-018 rule 4; Atlas: S13 tick exception and a Remy/Quinn practice item. Short recheck next. |
+| 📐 Rowan | Architect | 2026-10-22 · S04-P09: R7: one-seller guard written once in ARCHITECTURE §5.2 (wait ends on any terminal state, or on a connected, settled read of all clients' open orders with no sell in the con_id; sized from held read after; ABANDONED still gates entries; repeating escalation; FLATTEN under the guard); §5.1 rule 2 (c), §5.2 rows, §5.3 MISSING_AT_BROKER, §5.4 two rows rewritten and two added, §8 F4, ADR-018 rules 1 and 4, DATA_CONTRACTS §4 guard evidence. R8 (one rule before and after S17, ERROR, wrong-size stop via the rollback) and R9 folded in. tests/ 1150 passed, resources/ 291 |
 | 🔧 Kai | Senior developer | 2026-10-22 · S00-P24: Built S2, S1, n1-n3 and Vera's O2 on wip/S00-P24 (8 commits): the pin failure names Juno's own-file exception and the scoped re-pin (and the settings hint, from code review); TEAM.md:44 is Atlas's sentence; TEAM.md:43-44 checked whole; success-path advice tested; an autouse guard so no roster test writes the repo's pin files; every Lessons header keeps the rule; each fails on the old code (D24, C24, C26, C27, 3 O2 mutants); no pin changed; tests/ 1133 passed |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
 | ✅ Juno | Reviewer | 2026-10-22 · S00-P24: Reviewed S00-P24: PASS, no must-fix or should-fix; each behaviour change fails on the old code (H1, H2a, H2b); 35 of 39 mutants caught; pins recomputed (588 and 303, unchanged); the real --pin unaffected by the guard; 3 parking-list nits, 2 records |
