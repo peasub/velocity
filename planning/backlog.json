@@ -2787,6 +2787,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Checked the build picture: PASS WITH FIXES, nothing that must be fixed first. Every piece and every sprint bar matches my own count from the plan (82 of 109 planned packages done; Project setup 83% with 2 blocked). Text from the plan cannot break the page, and it still only reads the plan: no network, nothing new installed. Five small fixes for Kai, about half a session: say on the page that a filled piece means work finished, not a good result or a passed gate (the Edge test piece shows 80% in green, but no edge has been found yet); test the colours that carry meaning (the red 'blocked' outline could vanish with every test passing); check the piece names against the plan, not a fixed list; make the legend's 'Blocked work 1' say it counts sprints (the report above it says 'Blocked 2', counting packages); and add the screenshot tool to docs/TEAM.md. Review: docs/reviews/S04-P11_REVIEW_2026-10-22.md"
+            },
+            {
+              "date": "2026-10-22",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Juno's five fixes are in. The section now says that a filled piece means its work is finished, not that its results are good or its gate is passed, and each stage lists its gates: today all ten read 'not passed', Gate D under the Edge test included. The legend says 'Sprints with blocked work 1', each piece shows its sprint id (S05 and so on) in a corner, so no mouse is needed to find it in the Sprints list, and docs/TEAM.md now notes the screenshot tool. New tests pin the colours that carry meaning (the red 'blocked' outline among them) and check every piece name against the plan's sprints; all 36 deliberate faults I planted were caught. Next: Juno checks it again, then you look at it."
             }
           ]
         }
@@ -10336,6 +10343,12 @@
         "by": "juno",
         "item": "S04-P11",
         "did": "Reviewed S04-P11: PASS WITH FIXES, no must-fix. Own recount and a guarded headless render: all 21 pieces, 21 bars, the legend and stage counts match (82/109, 5/21; S00 83% · 2 blocked); hostile backlog text stays text; 0 writes, 0 connections, no new dependency. Should-fix S1 (P2: Edge test 80% green while no edge is found and every gate is open), S2 (12 of my 18 mutants survive: the colours that carry meaning are not pinned), S3 (the names test pins S00-S20, not the plan), S4 (legend 'Blocked work 1' vs the PM report's 'Blocked 2'), S5 (TEAM.md note for Playwright; my check passes). Kai's 22 of 22 mutants reproduce. tests/ 1160 passed, 1 skipped, 1 xfailed; dashboard 27; resources 291; --check OK"
+      },
+      {
+        "date": "2026-10-22",
+        "by": "kai",
+        "item": "S04-P11",
+        "did": "Juno's S1-S5 on wip/S04-P11: S1 the section sentence (a filled piece = packages finished, not good results or a passed gate) and each stage's gates under its heading from backlog gates, only DONE = passed, a stage with a gate but no sprint yet still shown (my code review: no gate dropped); S2 blocked selector .vp-piece.vp-blocked/.vp-swatch.vp-blocked .vp-edge (outranks every look rule), a stylesheet-declaration test per look, a DONE epic, a REVIEW epic and a sprint in progress at 0% in staged_backlog(); S3 PIECE_NAMES checked against the plan's sprint ids, each pinned to the sprint name it was written for (NAMED_FOR); S4 legend 'Sprints with blocked work'; S5 Playwright line in docs/TEAM.md (roster pins pass, nothing to re-pin); nits: sprint id in each piece's corner (22.8 px clear of the longest caption in the page font), the reused pieces variable renamed, 'phone' wording; extra: AppTest imported before the write guard (the headless test failed in a fresh venv, on main too); simplify and code-review run; 36 of 36 mutants caught on a scratch clone, Juno's J01-J06, J08 and J17 included; Python 3.12 with the hashed data.txt: tests/ 1162 passed, 1 skipped, 1 xfailed; dashboard 29; resources 291; --check OK; still REVIEW for Juno's round 2"
       }
     ],
     "last_weekly": "2026-W43"

@@ -111,7 +111,7 @@ def test_progress_logic_never_writes(ui: object, no_side_effects: None) -> None:
     real = pg.load_backlog()
     p = pg.summarize(real)
     assert p.packages_total > 0 and p.sprints
-    markup = pic.picture_html(pic.build_picture(p.sprints, real["stages"]))
+    markup = pic.picture_html(pic.build_picture(p.sprints, real["stages"], real["gates"]))
     assert markup.count('<svg class="vp-piece') == len(p.sprints)
 
 
@@ -204,7 +204,8 @@ def ui():
 
 
 def staged_backlog() -> dict:
-    """backlog() with build stages, plus every state the board can give a sprint."""
+    """backlog() with build stages and their gates, plus every state the board can give a sprint: an epic DONE, in
+    REVIEW or BLOCKED, and a sprint under way with nothing done yet (Juno's S04-P11 review, S2)."""
     data = backlog()
     data["stages"] = {"2": "2 Research engine", "1": "1 Foundation"}  # out of order on purpose
     for sprint, stage in zip(data["sprints"], ("1", "1", "2")):
@@ -222,34 +223,52 @@ def staged_backlog() -> dict:
         {"id": "S08", "name": "Eight", "stage": "1", "detail": "package", "packages": [
             {"id": "S08-P01", "title": "j", "status": "DONE"},
             {"id": "S08-P02", "title": "k", "status": "BLOCKED"}]},
+        {"id": "S09", "name": "Nine", "stage": "2", "detail": "epic", "status": "DONE", "packages": ["w"]},
+        {"id": "S10", "name": "Ten", "stage": "2", "detail": "epic", "status": "REVIEW", "packages": ["v"]},
+        {"id": "S11", "name": "Eleven", "stage": "1", "detail": "package", "packages": [  # as S12 on 2026-10-22
+            {"id": "S11-P01", "title": "l", "status": "REVIEW"},
+            {"id": "S11-P02", "title": "m", "status": "NOT STARTED"}]},
+    ]
+    data["gates"] = [  # in plan order; only a DONE gate is passed
+        {"id": "GATE-A", "title": "Gate A: discovery complete", "stage": "1", "due": "2026-11-01",
+         "status": "IN PROGRESS"},
+        {"id": "GATE-B", "title": "Gate B: backtest trustworthy", "stage": "2", "due": "2026-11-15",
+         "status": "REVIEW"},
+        {"id": "GATE-0", "title": "Gate 0: set up", "stage": "1", "due": "2026-10-01", "status": "DONE"},
     ]
     return data
 
 
 def _picture(data: dict):
-    return pic.build_picture(pg.summarize(data).sprints, data["stages"])
+    return pic.build_picture(pg.summarize(data).sprints, data["stages"], data.get("gates", []))
 
 
 def test_picture_pieces_follow_the_board_status() -> None:
     picture = _picture(staged_backlog())
     assert [(s.key, s.name, [x.sprint for x in s.pieces]) for s in picture.stages] == [
-        ("1", "1 Foundation", ["S01", "S02", "S07", "S08"]),
-        ("2", "2 Research engine", ["S03", "S04", "S05", "S06"])]
+        ("1", "1 Foundation", ["S01", "S02", "S07", "S08", "S11"]),
+        ("2", "2 Research engine", ["S03", "S04", "S05", "S06", "S09", "S10"])]
     assert {x.sprint: (x.look, x.percent, x.caption, x.blocked) for x in picture.pieces} == {
         "S01": (pic.PART, 50, "50% · in progress", False),  # 1 of the 2 planned: the DEFERRED one is left out
         "S02": (pic.FILLED, 100, "100% · done", False),  # DONE on the board, though 1 of its 2 packages is DEFERRED
         "S07": (pic.PART, 66, "66% · in progress", False),  # 2 of 3, rounded down: never more than is done
         "S08": (pic.PART, 50, "50% · 1 blocked", True),  # under way, with a blocked package: it shows
+        "S11": (pic.PART, 0, "0% · in progress", False),  # under way, nothing done yet: part-filled, with no fill
         "S03": (pic.OUTLINED, 0, "0% · not started", False),  # an epic, not split into packages yet
         "S04": (pic.OUTLINED, 0, "0% · 1 blocked", True),
         "S05": (pic.OUTLINED, 0, "0% · deferred", False),
         "S06": (pic.OUTLINED, 0, "0% · blocked", True),
+        "S09": (pic.FILLED, 100, "100% · done", False),  # an epic DONE: full, with no packages to count
+        "S10": (pic.PART, 0, "0% · review", False),  # an epic in REVIEW is under way, not "not started"
     }
     titles = {x.sprint: x.title for x in picture.pieces}  # the Sprints list's own words (SprintRow.counts)
     assert titles["S01"] == "S01 · One: IN PROGRESS, 1/3 done (1 deferred)"
     assert titles["S03"] == "S03 · Three: NOT STARTED, not yet planned"
-    assert (picture.count(pic.FILLED), picture.count(pic.PART), picture.count(pic.OUTLINED)) == (1, 3, 4)
-    assert [s.done for s in picture.stages] == [1, 0]
+    assert (picture.count(pic.FILLED), picture.count(pic.PART), picture.count(pic.OUTLINED)) == (2, 5, 4)
+    assert [s.done for s in picture.stages] == [1, 1]
+    # Each stage's gates, in plan order, under its heading (Juno's review, S1).
+    assert [[g.line for g in s.gates] for s in picture.stages] == [
+        ["Gate A: not passed", "Gate 0: passed"], ["Gate B: not passed"]]
 
 
 @pytest.mark.parametrize("real", [False, True], ids=["fixture", "real backlog"])
@@ -292,12 +311,86 @@ def test_every_sprint_in_the_plan_is_exactly_one_piece() -> None:
     assert len(set(labels)) == len(labels) and all(0 < len(x) <= pic.MAX_LABEL for x in labels)
 
 
-def test_the_planned_sprints_have_named_pieces() -> None:
-    """Task 1: each sprint of the plan (S00 to S20 on 2026-10-22) is a named piece of the system. A sprint added
-    later gets a piece named after itself until it is named here."""
-    assert set(pic.PIECE_NAMES) == {f"S{i:02d}" for i in range(21)}
+# Each piece name, with the plan's name for the sprint it was written for (2026-10-22). A sprint renamed or re-scoped
+# in the plan fails the test below until someone re-reads its piece name in dashboard/build_picture.py and updates
+# both (Juno's S04-P11 review, S3).
+NAMED_FOR = {
+    "S00": ("Project setup", "Environment discovery & project setup"),
+    "S01": ("V1 lessons", "V1 forensic audit (formal documents)"),
+    "S02": ("SI2601 audit", "SI2601 research archive audit"),
+    "S03": ("Requirements", "Requirements"),
+    "S04": ("Architecture", "Architecture"),
+    "S05": ("Market data", "Data foundation"),
+    "S06": ("Research input", "SI2601 contract and weekly archive"),
+    "S07": ("Backtest engine", "Backtest engine"),
+    "S08": ("Edge test", "Edge test: does the Orchestrator's logic beat simple controls?"),
+    "S09": ("Feature engine", "Feature engine"),
+    "S10": ("Locked rules", "Rule locking and model governance"),
+    "S11": ("Orchestrator", "Orchestrator"),
+    "S12": ("Risk engine", "Portfolio and independent risk"),
+    "S13": ("IBKR broker link", "IBKR adapter (live account, read-only first)"),
+    "S14": ("Reconciliation", "Reconciliation and recovery"),
+    "S15": ("Dashboard", "Operator dashboard"),
+    "S16": ("Test-dollar run", "Small-dollar live test (replaces shadow)"),
+    "S17": ("Paper trading", "Paper trading on IBKR's paper account"),
+    "S18": ("Operations", "Hardening and operations"),
+    "S19": ("Readiness review", "Live-readiness review"),
+    "S20": ("Scale-up", "Scale up beyond test dollars"),
+}
+
+
+def test_every_sprint_in_the_plan_has_the_piece_name_written_for_it() -> None:
+    """Task 1: each sprint of the plan is a named piece of the system. Juno's S04-P11 review, S3: the test pinned S00
+    to S20 by range, so with S21 added and S12 renamed every test passed, while S21 fell back to its own name and
+    S12 kept a name written for another scope. The names are now checked against the plan's sprint ids, and each is
+    pinned to the sprint name it was written for."""
+    plan = {s["id"]: s["name"] for s in pg.load_backlog()["sprints"]}
+    assert sorted(pic.PIECE_NAMES) == sorted(plan) == sorted(NAMED_FOR), \
+        "a sprint was added to or removed from the plan: name its piece in PIECE_NAMES and pin it in NAMED_FOR"
+    for sid, name in plan.items():
+        assert (pic.PIECE_NAMES[sid], name) == NAMED_FOR[sid], (
+            f"{sid}: the plan calls it {name!r} and its piece {pic.PIECE_NAMES[sid]!r}, a name written for "
+            f"{NAMED_FOR[sid][1]!r}: re-read the piece name in dashboard/build_picture.py, then update both")
     names = list(pic.PIECE_NAMES.values())
     assert len(set(names)) == len(names) and all(0 < len(n) <= pic.MAX_LABEL for n in names)
+    assert all(pic.corner_id(sid) == sid for sid in plan)  # every sprint id fits a piece's corner whole
+
+
+@pytest.mark.usefixtures("ui")
+def test_each_stage_says_whether_its_gates_are_passed() -> None:
+    """Juno's S04-P11 review, S1: the Edge test piece read "80% · in progress", mostly green, while every gate was
+    open, the go/no-go Gate D included. A filled piece means finished packages, not good results or a passed gate, so
+    under each stage's heading the plan's gates for that stage say whether they are passed. Only a DONE gate is."""
+    title = "Gate D: GO / NO-GO, does the logic beat simple controls?"
+    assert pic.gate_name({"id": "GATE-D", "title": title}) == "Gate D"  # as the title opens on the board
+    assert pic.gate_name({"id": "GATE-K", "title": " Launch\n review "}) == "Launch review"  # no colon: the title
+    assert pic.gate_name({"id": "GATE-K", "title": "A gate title with no colon and too long"}) == "A gate title with…"
+    assert pic.gate_name({"id": "GATE-K", "title": ""}) == "GATE-K" and pic.gate_name({}) == "Gate"
+    data = staged_backlog()
+    for status in pg.STATUSES:
+        data["gates"][0]["status"] = status
+        assert _picture(data).stages[0].gates[0].line == f"Gate A: {'passed' if status == 'DONE' else 'not passed'}"
+    # No gate is dropped: one whose stage has no sprint yet, or that names no stage, still shows (Kai's code review).
+    data = staged_backlog()
+    data["stages"]["3"] = "3 Edge test"
+    data["gates"] += [{"id": "GATE-D", "title": title, "stage": "3", "status": "NOT STARTED"},
+                      {"id": "GATE-X", "title": "Gate X: no stage", "status": "NOT STARTED"}]
+    picture = _picture(data)
+    assert [(s.key, s.name, len(s.pieces), [g.line for g in s.gates]) for s in picture.stages] == [
+        ("1", "1 Foundation", 5, ["Gate A: not passed", "Gate 0: passed"]),
+        ("2", "2 Research engine", 6, ["Gate B: not passed"]),
+        ("3", "3 Edge test", 0, ["Gate D: not passed"]), ("", "Stage ?", 0, ["Gate X: not passed"])]
+    markup = pic.picture_html(picture)
+    assert '<b>3 Edge test</b><span>no sprint yet</span><span>Gate D: not passed</span></div></div>' in markup
+    del data["gates"][-2:]  # and a stage with neither a sprint nor a gate is still left out
+    assert [s.key for s in _picture(data).stages] == ["1", "2"]
+    real = pg.load_backlog()
+    picture = _picture(real)
+    expected: dict[str, list[str]] = {stage.key: [] for stage in picture.stages}
+    for gate in real["gates"]:  # every gate once, under its own stage, in plan order; none dropped
+        expected.setdefault(str(gate["stage"]), []).append(
+            f"{gate['title'].split(':')[0]}: {'passed' if gate['status'] == 'DONE' else 'not passed'}")
+    assert {stage.key: [g.line for g in stage.gates] for stage in picture.stages} == expected
 
 
 def test_a_new_sprint_or_stage_still_gets_its_piece() -> None:
@@ -310,6 +403,10 @@ def test_a_new_sprint_or_stage_still_gets_its_piece() -> None:
     assert pic.piece_label("S99", "") == "S99"
     for name in ("x" * 40, "a " * 30, "abcdefgh ijklmnopq rest", edge):
         assert len(pic.piece_label("S99", name)) <= pic.MAX_LABEL
+    # The id in a piece's corner, as the board and the Sprints list name the sprint; a long one never reaches the
+    # caption beside it.
+    assert (pic.corner_id("S05"), pic.corner_id("S100"), pic.corner_id("S1000"), pic.corner_id("")) == \
+        ("S05", "S100", "S10…", "")
     data = staged_backlog()
     data["stages"]["10"] = "10 Later"  # by number: after 2, not before it
     data["sprints"][0]["stage"] = "10"
@@ -336,6 +433,8 @@ def test_picture_html_draws_each_piece_its_way() -> None:
             assert f'style="z-index:{len(stage.pieces) - i}"' in head  # above the next piece: its knob overlaps it
             assert f"<title>{html.escape(piece.title)}</title>" in svg  # the hover text
             assert f">{html.escape(piece.label)}</text>" in svg and f">{html.escape(piece.caption)}</text>" in svg
+            # The sprint id in the corner, at the caption's height and in its colours, so no mouse is needed for it.
+            assert f'<text class="vp-note vp-id" x="{pic.PIECE_W - 12}" y="41">{piece.sprint}</text>' in svg
             assert ('class="vp-ring"' in svg) == (i < len(stage.pieces) - 1)  # a knob into the next piece, if any
             fills = re.findall(r'<rect class="vp-bar" width="([\d.]+)"', svg)
             if piece.look == pic.PART and piece.percent:  # part-filled: the fill ends at its percentage
@@ -347,6 +446,7 @@ def test_picture_html_draws_each_piece_its_way() -> None:
     assert next(drawn, None) is None
     # Every class the markup uses has a rule in the stylesheet (a misspelt one left part-filled pieces black).
     css = pic.stylesheet()
+    assert _declared(_css_rules(css), ".vp-id", "text-anchor") == "end"  # the id ends 12 px inside the right edge
     used = {c for attr in re.findall(r'class="([^"]+)"', markup) for c in attr.split()}
     assert used - set(re.findall(r"\.([a-z][a-z0-9-]*)", css)) == set()
     for look in (pic.FILLED, pic.PART, pic.OUTLINED):
@@ -355,13 +455,19 @@ def test_picture_html_draws_each_piece_its_way() -> None:
     assert len(ids) == len(set(ids)) == 3  # one clip per part-filled piece, unique on the page
     assert pic.fill_edge(0) == pytest.approx(0.75) and pic.fill_edge(100) == pytest.approx(pic.PIECE_W - 0.75)
     assert pic.fill_edge(50) == pytest.approx(pic.PIECE_W / 2)
-    # The legend: the looks add up to every piece (deferred ones apart); blocked work is marked on top of them.
-    for name, n in (("Done", 1), ("In progress", 3), ("Not started", 3), ("Deferred", 1), ("Blocked work", 3)):
+    # The legend: the looks add up to every piece (deferred ones apart); blocked work is marked on top of them, and
+    # its key says that it counts sprints, beside the PM report's count of packages (Juno's review, S4).
+    for name, n in (("Done", 2), ("In progress", 5), ("Not started", 3), ("Deferred", 1),
+                    ("Sprints with blocked work", 3)):
         assert f"{name} <b>{n}</b>" in markup, name
-    assert "<b>1 Foundation</b><span>1 of 4 done</span>" in markup
-    assert "<b>2 Research engine</b><span>0 of 4 done</span>" in markup
+    assert '<span class="vp-key"><svg class="vp-swatch vp-part-filled vp-blocked" ' in markup  # its red outline
+    assert "11 pieces, one per sprint, each marked with its sprint id." in markup
+    # Each stage's heading, then whether each of its gates is passed (Juno's review, S1).
+    assert ("<b>1 Foundation</b><span>1 of 5 done</span><span>Gate A: not passed</span><span>Gate 0: passed</span>"
+            "</div>") in markup
+    assert "<b>2 Research engine</b><span>1 of 6 done</span><span>Gate B: not passed</span></div>" in markup
     plain = pic.picture_html(_picture(backlog() | {"stages": {}}))
-    assert "Blocked work <b>" not in plain and "Deferred <b>" not in plain
+    assert "blocked work <b>" not in plain and "Deferred <b>" not in plain
 
 
 @pytest.mark.usefixtures("ui")
@@ -371,13 +477,17 @@ def test_picture_escapes_backlog_text_and_stays_on_one_line() -> None:
     data["stages"]["2"] = "2 Research\n\nengine"  # a line break would end the HTML block and spill the rest as text
     data["sprints"][0]["name"] = '<script>alert(1)</script> "$5" & more'
     data["sprints"][1]["name"] = "Two\r\nlines"
+    data["sprints"][3]["id"] = 'S"<4'  # an id reaches an attribute, the hover text and the piece's corner
+    data["gates"][0]["title"] = 'G<b>"$1"</b>\nX: y'  # a gate's title reaches its stage's heading
     markup = pic.picture_html(_picture(data))
     assert "\n" not in markup and "\r" not in markup
     assert markup.count('<svg class="vp-piece') == len(data["sprints"])
-    assert "<script>" not in markup and "<i>" not in markup
+    assert "<script>" not in markup and "<i>" not in markup and '<b>"' not in markup and "<4" not in markup
     assert "&lt;script&gt;alert(1)&lt;/script&gt; &quot;&#36;5&quot; &amp; more" in markup
     assert "1 &lt;i&gt;Found&lt;/i&gt; &amp; co" in markup and "<b>2 Research engine</b>" in markup
     assert "S02 · Two lines: DONE" in markup
+    assert 'data-sprint="S&quot;&lt;4"' in markup and ">S&quot;&lt;4</text>" in markup
+    assert "<span>G&lt;b&gt;&quot;&#36;1&quot;&lt;/b&gt; X: not passed</span>" in markup
     assert "$" not in markup  # a "$" would start LaTeX math in Streamlit's markdown
 
 
@@ -398,7 +508,58 @@ def test_contrast_known_answers() -> None:
     assert _contrast("#777777", "#ffffff") == pytest.approx(4.48, abs=0.01)  # WCAG's classic borderline grey
 
 
-def test_picture_reads_in_light_and_dark_themes_and_on_a_phone(ui) -> None:
+def _css_rules(css: str) -> list[tuple[str, dict[str, str]]]:
+    """The stylesheet's rules outside its @media block, in order, as (selector, declarations): one entry for each
+    selector of a selector list."""
+    rules = []
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css.split("@media", 1)[0]):
+        declarations = dict(d.split(":", 1) for d in body.split(";") if d.strip())
+        rules += [(selector.strip(), declarations) for selector in selectors.split(",")]
+    return rules
+
+
+def _declared(rules: list[tuple[str, dict[str, str]]], selector: str, prop: str) -> str | None:
+    """What the last rule for exactly this selector declares for ``prop``."""
+    values = [d[prop] for s, d in rules if s == selector and prop in d]
+    return values[-1] if values else None
+
+
+def _specificity(selector: str) -> int:
+    """Classes and pseudo-classes, the only kinds of simple selector the picture's stylesheet uses."""
+    return len(re.findall(r"[.:][a-z]", selector))
+
+
+def test_the_looks_that_carry_meaning_are_pinned(ui) -> None:
+    """Juno's S04-P11 review, S2: 12 of her 18 mutants survived, among them the blocked outline drawn amber, its rule
+    moved before the look rules, the alert token set to amber, the part-fill drawn in the base colour and the dashed
+    outline dropped. The stylesheet's own declarations for each look are read back here."""
+    rules = _css_rules(pic.stylesheet())
+    tokens = next(d for s, d in rules if s == ".vp")  # the picture's colour tokens
+    d = ui.DARK
+    # Done: the whole body in the fill colour.
+    assert _declared(rules, f".vp-{pic.FILLED} .vp-body", "fill") == "var(--vp-fill)"
+    # In progress: the base colour, with the done share drawn over it in the fill colour; the two differ.
+    assert _declared(rules, f".vp-{pic.PART} .vp-body", "fill") == "var(--vp-base)"
+    assert _declared(rules, ".vp-bar", "fill") == "var(--vp-fill)"
+    assert tokens["--vp-fill"] == f"var(--green-soft,{d.green_soft})"
+    assert tokens["--vp-base"] == f"var(--panel2,{d.panel2})" and d.green_soft != d.panel2
+    # Not started: a dashed outline.
+    dashes = _declared(rules, f".vp-{pic.OUTLINED} .vp-edge", "stroke-dasharray")
+    assert dashes and all(float(x) > 0 for x in dashes.split())
+    # Blocked work: a red outline, on a piece and on its legend swatch, whatever the look and the order of the rules.
+    assert tokens["--vp-alert"] == f"var(--red,{d.red})"
+    edges = {s: decl["stroke"] for s, decl in rules if s.endswith(" .vp-edge") and "stroke" in decl}
+    blocked = (".vp-piece.vp-blocked .vp-edge", ".vp-swatch.vp-blocked .vp-edge")
+    looks = {s: colour for s, colour in edges.items() if s not in blocked}
+    assert set(looks) == {f".vp-{look} .vp-edge" for look in (pic.FILLED, pic.PART, pic.OUTLINED)}
+    for selector in blocked:
+        assert edges.get(selector) == "var(--vp-alert)", selector
+        assert all(_specificity(selector) > _specificity(s) for s in looks), selector  # rule order cannot matter
+    assert all(tokens[colour.removeprefix("var(").removesuffix(")")] != tokens["--vp-alert"]
+               for colour in looks.values())  # red is no look's own colour
+
+
+def test_picture_reads_in_light_and_dark_themes_and_in_a_narrow_window(ui) -> None:
     css = pic.stylesheet()
     root = css[css.index(".vp{"):css.index("}", css.index(".vp{"))]
     # Its own surface and text colour: nothing is inherited from the page's theme, light or dark.
@@ -421,7 +582,8 @@ def test_picture_reads_in_light_and_dark_themes_and_on_a_phone(ui) -> None:
         assert _contrast(edge, d.panel) >= 3, edge
     assert _contrast(d.green, d.panel2) >= 3
     # Narrow screens: the stages wrap, and the pieces keep a fixed size (the text never shrinks). Two stages side by
-    # side (2 pieces, the 14 px gap, 2 x 10 px padding, 2 px border) still fit a 375 px phone's 346 px column.
+    # side (2 pieces, the 14 px gap, 2 x 10 px padding, 2 px border) still fit the 346 px column of a 375 px wide
+    # window (the server binds to 127.0.0.1, so a narrow window, not a phone).
     assert ".vp-board{display:flex;flex-wrap:wrap" in css
     assert "@media (max-width:760px){.vp{padding:12px 10px 14px}.vp-board{column-gap:14px}}" in css
     assert 2 * pic.PIECE_W + 14 + 2 * 10 + 2 <= 346
@@ -451,12 +613,19 @@ def _require(module: str):
         raise
 
 
-def test_app_runs_headless_read_only_and_honest(no_side_effects: None) -> None:
+@pytest.fixture
+def apptest():
+    """Streamlit's AppTest, imported before any write guard is on. pytest rewrites the asserts of every module named
+    like a test file, streamlit/testing/v1/app_test.py included, and caches the result as a .pyc on its first import:
+    in a fresh venv the guard refused that cache write, so the headless test failed unless another suite had imported
+    AppTest first (CI's resources job does; 2026-10-22, a fresh cloud venv)."""
     _require("streamlit")
     _require("velocity_resources.ui")
-    from streamlit.testing.v1 import AppTest
+    return _require("streamlit.testing.v1").AppTest
 
-    at = AppTest.from_file(str(ROOT / "dashboard" / "app.py"), default_timeout=60).run()
+
+def test_app_runs_headless_read_only_and_honest(apptest, no_side_effects: None) -> None:  # apptest first: unguarded
+    at = apptest.from_file(str(ROOT / "dashboard" / "app.py"), default_timeout=60).run()
     assert not at.exception
     hero = next(m.value for m in at.markdown if "class='hero'" in m.value)
     p = pg.summarize(pg.load_backlog())
@@ -479,11 +648,19 @@ def test_app_runs_headless_read_only_and_honest(no_side_effects: None) -> None:
         assert f"**{b['date']}** · {b['name']} · {b['text']}" in page.replace("\\$", "$")
 
     # S04-P11: the build picture is on the page, drawn by the pure function from the plan, a piece per sprint.
-    picture = pic.build_picture(p.sprints, pg.load_backlog()["stages"])
+    real = pg.load_backlog()
+    picture = pic.build_picture(p.sprints, real["stages"], real["gates"])
     markup = pic.picture_html(picture)
     assert markup in [m.value for m in at.markdown] and "Build picture" in page
     drawn = re.findall(r'<svg class="vp-piece [^"]*" data-sprint="([^"]+)"', markup)
     assert drawn == [x.sprint for x in picture.pieces] and sorted(drawn) == sorted(r.id for r in p.sprints)
+    # Juno's review, S1: what a filled piece does not mean is said beside the picture, and each gate of the plan is
+    # under its stage's heading, passed only when DONE.
+    assert ("A filled piece means its packages are finished, not that its results are good or its gate is "
+            "passed.") in page
+    for gate in real["gates"]:
+        passed = "passed" if gate["status"] == "DONE" else "not passed"
+        assert f"<span>{html.escape(pic.gate_name(gate))}: {passed}</span>" in markup, gate["id"]
     # One progress rule on the page: each sprint's bar is as long as its piece's percentage, and its count reads as
     # in the piece's hover text.
     for row in p.sprints:

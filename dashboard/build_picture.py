@@ -10,9 +10,11 @@ Pure and read-only, like build_progress.py, and standard library only until it d
 sprint rows of ``build_progress.summarize`` (the board's rules) into pieces, and ``picture_html`` draws them as inline
 SVG in the dashboard's palette (velocity_resources.ui). Nothing here reads a file, opens a connection or imports
 Streamlit; app.py renders the markup. A piece's percentage is ``SprintRow.percent``, the same number as its sprint's
-bar, so the page has one progress rule.
+bar, so the page has one progress rule. A filled piece means its packages are finished, not that its results are good
+or its gate is passed, so under each stage's heading the plan's gates for that stage say whether they are passed
+(Juno's S04-P11 review, S1).
 
-Readable in light and dark themes and at narrow widths: the picture brings its own surface and text colours (the
+Readable in light and dark themes and in a narrow window: the picture brings its own surface and text colours (the
 dashboard's tokens, with the DARK palette as fallback), so it never takes a text colour from the page's theme; its
 pieces have a fixed size, so the text never shrinks, and the stages wrap onto new rows instead.
 """
@@ -23,14 +25,16 @@ import html
 import itertools
 import math
 from dataclasses import dataclass
-from typing import Mapping, Sequence
+from typing import Any, Mapping, Sequence
 
 from build_progress import SprintRow, one_line
 
 FILLED, PART, OUTLINED = "filled", "part-filled", "outlined"
 
 # Each sprint as a named piece of the system. A sprint missing here still gets its own piece, named after the sprint,
-# so the picture never drops one; tests/test_dashboard.py checks that every sprint in the plan has a name here.
+# so the picture never drops one. tests/test_dashboard.py checks these against the plan: every sprint of the plan has
+# a name here, and each name is pinned to the sprint name it was written for, so a sprint added, renamed or re-scoped
+# fails the test until its piece name is re-read (Juno's S04-P11 review, S3).
 PIECE_NAMES: dict[str, str] = {
     "S00": "Project setup",
     "S01": "V1 lessons",
@@ -55,8 +59,9 @@ PIECE_NAMES: dict[str, str] = {
     "S20": "Scale-up",
 }
 MAX_LABEL = 18  # characters: at 13 px a label this long still fits on one line of a piece
+MAX_ID = 4  # characters: a longer sprint id is cut in a piece's corner, so it never runs into the caption beside it
 
-PIECE_W, PIECE_H = 150, 56  # px, fixed: two stages side by side still fit a 375 px phone
+PIECE_W, PIECE_H = 150, 56  # px, fixed: two stages side by side still fit a 375 px wide window
 _STROKE = 1.5
 _HALF = _STROKE / 2  # outlines sit half a stroke inside the box, so they are never cut
 _R = 8  # corner radius
@@ -83,10 +88,21 @@ class Piece:
 
 
 @dataclass(frozen=True)
+class Gate:
+    name: str  # as its title opens on the board, e.g. "Gate D"
+    passed: bool  # DONE on the board; any other status, however far along, is not passed
+
+    @property
+    def line(self) -> str:
+        return f"{self.name}: {'passed' if self.passed else 'not passed'}"
+
+
+@dataclass(frozen=True)
 class Stage:
     key: str  # a key of backlog["stages"], e.g. "1"
     name: str  # e.g. "1 Foundation"
     pieces: tuple[Piece, ...]
+    gates: tuple[Gate, ...] = ()  # the plan's gates of this stage, in plan order
 
     @property
     def done(self) -> int:
@@ -105,15 +121,32 @@ class Picture:
         return sum(p.look == look for p in self.pieces)
 
 
+def _fit(name: str, limit: int = MAX_LABEL) -> str:
+    """``name`` cut after a whole word to fit ``limit`` characters, with the "…"."""
+    if len(name) <= limit:
+        return name
+    window = name[:limit]  # a space at its end still leaves limit - 1 whole characters before it
+    cut = window.rsplit(" ", 1)[0].rstrip(" ,.:;&(-") if " " in window else ""
+    return (cut or name[:limit - 1]) + "…"
+
+
 def piece_label(sprint_id: str, sprint_name: str) -> str:
     """The piece's name; a sprint not in PIECE_NAMES is named after itself, cut after a whole word to fit MAX_LABEL
     with the "…"."""
-    name = PIECE_NAMES.get(sprint_id) or one_line(sprint_name) or sprint_id
-    if len(name) <= MAX_LABEL:
-        return name
-    window = name[:MAX_LABEL]  # a space at its end still leaves MAX_LABEL - 1 whole characters before it
-    cut = window.rsplit(" ", 1)[0].rstrip(" ,.:;&(-") if " " in window else ""
-    return (cut or name[:MAX_LABEL - 1]) + "…"
+    return _fit(PIECE_NAMES.get(sprint_id) or one_line(sprint_name) or sprint_id)
+
+
+def gate_name(gate: Mapping[str, Any]) -> str:
+    """The gate's short name, as its title opens on the board: "Gate D" from "Gate D: GO / NO-GO, …". A title with no
+    colon is the name, cut like a piece's; a gate with no title goes by its id."""
+    title = one_line(gate.get("title") or "")
+    return _fit(title.split(":", 1)[0].strip() or one_line(gate.get("id") or "") or "Gate")
+
+
+def corner_id(sprint_id: str) -> str:
+    """The sprint id shown in a piece's corner, as the board and the Sprints list name the sprint ("S05"); cut to
+    MAX_ID characters, with the "…"."""
+    return _fit(one_line(sprint_id), MAX_ID)
 
 
 def _look(status: str) -> str:
@@ -127,17 +160,26 @@ def _word(row: SprintRow) -> str:
     return f"{row.blocked} blocked" if row.blocked else row.status.lower()
 
 
-def build_picture(rows: Sequence[SprintRow], stage_names: Mapping[str, str]) -> Picture:
+def build_picture(rows: Sequence[SprintRow], stage_names: Mapping[str, str],
+                  gates: Sequence[Mapping[str, Any]] = ()) -> Picture:
     """Every sprint row as exactly one piece. Stages in build order, by stage number ("1" to "6"), then any stage the
-    plan does not name; inside a stage, the sprints in plan order. A stage with no sprint is left out."""
+    plan does not name; inside a stage, the sprints in plan order. ``gates`` are the plan's (``backlog["gates"]``):
+    each goes under its own stage, in plan order, and only a DONE gate is passed. A stage with neither a sprint nor a
+    gate is left out; one with a gate but no sprint yet still shows, so no gate is ever dropped."""
     groups: dict[str, list[Piece]] = {key: [] for key in sorted(stage_names, key=lambda k: (len(k), k))}
     for row in rows:
         groups.setdefault(row.stage, []).append(Piece(
             sprint=row.id, label=piece_label(row.id, row.name), look=_look(row.status), percent=row.percent,
             word=_word(row), title=f"{row.id} · {row.name}: {row.status}, {row.counts}", status=row.status,
             blocked=row.blocked > 0 or row.status == "BLOCKED"))
-    return Picture(tuple(Stage(key, stage_names.get(key) or f"Stage {key or '?'}", tuple(pieces))
-                         for key, pieces in groups.items() if pieces))
+    checkpoints: dict[str, list[Gate]] = {}
+    for gate in gates:
+        key = str(gate.get("stage", ""))
+        checkpoints.setdefault(key, []).append(Gate(gate_name(gate), passed=gate.get("status") == "DONE"))
+        groups.setdefault(key, [])
+    return Picture(tuple(Stage(key, stage_names.get(key) or f"Stage {key or '?'}", tuple(pieces),
+                               tuple(checkpoints.get(key, ())))
+                         for key, pieces in groups.items() if pieces or key in checkpoints))
 
 
 # --------------------------------------------------------------------- drawing
@@ -194,7 +236,8 @@ def _piece_svg(piece: Piece, knob: bool, layer: int, clip: str) -> str:
                    f'<line class="vp-end" x1="{_n(edge - 1)}" y1="0" x2="{_n(edge - 1)}" y2="{height}"/></g>')
     out.append(f'<path class="vp-edge" d="{outline}"/>')
     out.append(f'<text class="vp-name" x="12" y="23">{_esc(piece.label)}</text>'
-               f'<text class="vp-note" x="12" y="41">{_esc(piece.caption)}</text></svg>')
+               f'<text class="vp-note" x="12" y="41">{_esc(piece.caption)}</text>'
+               f'<text class="vp-note vp-id" x="{PIECE_W - 12}" y="41">{_esc(corner_id(piece.sprint))}</text></svg>')
     return "".join(out)
 
 
@@ -240,35 +283,41 @@ def stylesheet() -> str:
         f".vp-edge{{fill:none;stroke-width:{_n(_STROKE)}}}.vp-{FILLED} .vp-edge{{stroke:var(--vp-done)}}"
         f".vp-{PART} .vp-edge{{stroke:var(--vp-part)}}"
         f".vp-{OUTLINED} .vp-edge{{stroke:var(--vp-todo);stroke-dasharray:5 4}}"
-        f".vp-swatch.vp-{OUTLINED} .vp-edge{{stroke-dasharray:3 2}}.vp-blocked .vp-edge{{stroke:var(--vp-alert)}}"
+        f".vp-swatch.vp-{OUTLINED} .vp-edge{{stroke-dasharray:3 2}}"
+        # Blocked work: more specific than every look's edge rule, so the red outline never depends on rule order.
+        ".vp-piece.vp-blocked .vp-edge,.vp-swatch.vp-blocked .vp-edge{stroke:var(--vp-alert)}"
         ".vp-name{font-size:13px;font-weight:600;fill:var(--vp-ink)}.vp-note{font-size:12px;fill:var(--vp-ink)}"
-        f".vp-{OUTLINED} .vp-name,.vp-{OUTLINED} .vp-note{{fill:var(--vp-ink2)}}"
-        # Narrow screens: a slimmer frame, so two stages still sit side by side on a 375 px phone.
+        f".vp-{OUTLINED} .vp-name,.vp-{OUTLINED} .vp-note{{fill:var(--vp-ink2)}}.vp-id{{text-anchor:end}}"
+        # Narrow screens: a slimmer frame, so two stages still sit side by side in a 375 px wide window.
         "@media (max-width:760px){.vp{padding:12px 10px 14px}.vp-board{column-gap:14px}}"
     )
 
 
 def picture_html(picture: Picture) -> str:
     """The picture as one line of HTML with inline SVG (no blank line or indent, which markdown would break on), for
-    ``render_html``: a legend with the count of each look, then one column of interlocking pieces per stage."""
-    pieces = picture.pieces
-    deferred = sum(p.status == "DEFERRED" for p in pieces)
-    blocked = sum(p.blocked for p in pieces)
+    ``render_html``: a legend with the count of each look, then one column of interlocking pieces per stage, under
+    the stage's heading and whether each of its gates is passed."""
+    every_piece = picture.pieces
+    deferred = sum(p.status == "DEFERRED" for p in every_piece)
+    blocked = sum(p.blocked for p in every_piece)
     keys = [(FILLED, False, "Done", picture.count(FILLED)), (PART, False, "In progress", picture.count(PART)),
             (OUTLINED, False, "Not started", picture.count(OUTLINED) - deferred)]  # these add up to every piece
     if deferred:
         keys.append((OUTLINED, False, "Deferred", deferred))
-    if blocked:  # on top of the looks: red outlines, whatever the fill
-        keys.append((PART, True, "Blocked work", blocked))
+    if blocked:  # on top of the looks: red outlines, whatever the fill; it counts sprints, not packages (Juno's S4)
+        keys.append((PART, True, "Sprints with blocked work", blocked))
     legend = "".join(f'<span class="vp-key">{_swatch(look, alert)}{name} <b>{n}</b></span>'
                      for look, alert, name, n in keys)
-    legend += f"<span>{len(pieces)} pieces, one per sprint. Hover a piece for its sprint.</span>"
+    legend += (f"<span>{len(every_piece)} pieces, one per sprint, each marked with its sprint id. Hover a piece for "
+               "the sprint's full name.</span>")
     clips, stages = itertools.count(), []
     for stage in picture.stages:
         n = len(stage.pieces)
-        pieces = "".join(_piece_svg(piece, knob=i < n - 1, layer=n - i, clip=f"vp-clip-{next(clips)}")
+        column = "".join(_piece_svg(piece, knob=i < n - 1, layer=n - i, clip=f"vp-clip-{next(clips)}")
                          for i, piece in enumerate(stage.pieces))
+        gates = "".join(f"<span>{_esc(gate.line)}</span>" for gate in stage.gates)
+        count = f"{stage.done} of {n} done" if n else "no sprint yet"  # a stage that has only its gates so far
         stages.append(f'<div class="vp-stage"><div class="vp-head"><b>{_esc(stage.name)}</b>'
-                      f"<span>{stage.done} of {len(stage.pieces)} done</span></div>{pieces}</div>")
+                      f"<span>{count}</span>{gates}</div>{column}</div>")
     return (f'<style>{stylesheet()}</style><div class="vp" role="group" aria-label="Build picture">'
             f'<div class="vp-legend">{legend}</div><div class="vp-board">{"".join(stages)}</div></div>')

@@ -180,7 +180,7 @@ The operator asked for this on 2026-10-12: "donalod each indivisual team memebr 
 | 🔎 Sage | `catalyst-calendar` (from Anthropic's financial-services, Apache-2.0, vendored in `.claude/skills/`); web search; Drive (read-only); SEC EDGAR; IBKR free news |
 | 📊 Quinn | `velocity-study` (our own skill); built-in `dataviz`; `velocity/studies/`; `resources/stats` |
 | 📐 Rowan | built-in `simplify` |
-| 🔧 Kai | built-in `simplify` and `code-review` |
+| 🔧 Kai | built-in `simplify` and `code-review`; Playwright (Apache-2.0, preinstalled in the cloud image) for screenshots of the local dashboard, run from the scratchpad only against 127.0.0.1 and `file://` pages, never in the repo, CI or the trading path (Juno checked it on 2026-10-22, S04-P11 review, S5) |
 | 🧪 Vera | built-in `code-review`; pytest; the leakage test |
 | ✅ Juno | built-in `code-review` and `security-review` |
 | 📋 Piper | `trello_sync.py`; `mirror_botdata.py` |
