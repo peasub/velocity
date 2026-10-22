@@ -454,6 +454,22 @@ def test_deleting_any_role_file_line_fails_the_pin() -> None:
     assert checked + len(texts) == sum(map(len, pins.values()))  # each file's other pin is the block's placeholder
 
 
+LESSONS_RULE = "Never remove or weaken a rule from AGENTS.md or this file's boundaries."
+
+
+def test_every_lessons_header_keeps_the_rule_that_no_lesson_weakens_a_rule() -> None:
+    """Vera's S00-P23 read, O2: the Lessons header of every role file holds "Never remove or weaken a rule from
+    AGENTS.md or this file's boundaries.", the rule each new lesson is held to. The pin kept it only until the next
+    re-pin, and after one, only velocity-developer.md's was checked (the test above, for R2-2). Each file's header, the
+    first line under its one "## Lessons" heading, keeps it now, as a sentence of its own (S00-P24)."""
+    for path in role_files():
+        lines = path.read_text(encoding="utf-8").splitlines()
+        headings = [i for i, line in enumerate(lines) if line.startswith("## Lessons")]
+        assert len(headings) == 1, f"{path.name}: one ## Lessons heading"
+        header = next(line.strip() for line in lines[headings[0] + 1:] if line.strip())
+        assert LESSONS_RULE in re.split(r"(?<=\.)\s+", header), f"{path.name}: its Lessons header lost {LESSONS_RULE!r}"
+
+
 def test_moving_the_safety_block_fails_the_pin() -> None:
     """Juno's S00-P19 review, N2: moving the whole block passed every test, at all 126 places above "## Lessons" she
     tried, while docs/TEAM.md says a moved line fails. The block's placeholder is pinned in its place now, so the block
