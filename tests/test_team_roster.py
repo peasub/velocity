@@ -497,7 +497,10 @@ def test_pin_with_file_names_re_pins_those_files_and_leaves_every_other_pin(tmp_
     re-pins and reports the named files only; every other file's pins stay as they were, so its new lines still fail
     (S00-P22). A role file is named by its path under .claude/agents/, a settings or skill file by its path from the
     repo root, as ``--pin`` prints them; a removed file named loses its pins; any other name fails, and nothing is
-    written. No tool checks who runs it, so reading the pin files' diff stays the control."""
+    written. No tool checks who runs it, so reading the pin files' diff stays the control. Her S00-P23 review, S1:
+    docs/TEAM.md's "The member who re-pins Juno's own file names it alone" read as binding a builder too, against "like
+    any role file"; Atlas scoped it: alone outside a package, and in a package with the files the commit body lists
+    (S00-P24). Her n1: that line is checked whole, so a sentence added to it fails."""
     texts, configs = role_texts(), agent_config_texts()
     pins_path, config_path = tmp_path / "pins.json", tmp_path / "config_pins.json"
     pins_path.write_text(json.dumps(pins_for(texts), indent=1) + "\n", encoding="utf-8")
@@ -535,8 +538,15 @@ def test_pin_with_file_names_re_pins_those_files_and_leaves_every_other_pin(tmp_
     assert repin(pins_path, config_path, only=[ari]) == [f"{ari}: new or changed line: - Ari's own new lesson."]
     assert not config_path.exists()
     team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
-    assert "`--pin <file>...` re-pins only the named files and prints only their changes" in team
-    assert "The member who re-pins Juno's own file names it alone" in team
+    assert line_starting(team, "- `--pin <file>...`").strip() == (  # the whole line, so an added sentence fails (n1)
+        "- `--pin <file>...` re-pins only the named files and prints only their changes; every other file's pins stay as "
+        "they were, so its new lines still fail. A role file is named by its path under `.claude/agents/`, a settings or "
+        "skill file by its path from the repo root, as `--pin` prints them (`--pin velocity-reviewer.md`, `--pin "
+        ".claude/settings.json`). Outside a package, the member who re-pins Juno's own file names it alone, so their own "
+        "new lines are not swept in with hers; in a package, the builder may name it with the other files the commit "
+        "body lists (Juno's S00-P23 review, S1). No tool checks who runs it, so the pin files' diff is still read "
+        "(Juno's S00-P21 review, S4).")
+    assert "The member who re-pins Juno's own file names it alone" not in team  # S1: it read as binding a builder too
     assert "`--pin` with no file named re-pins both pin files" in team
 
 
