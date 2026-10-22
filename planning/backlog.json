@@ -2471,7 +2471,7 @@
             },
             {
               "t": "Juno round 5 R11 (P2): a sell order Velocity cannot match (the operator's manual stop, or its own lost order under keys that do not round-trip) must block both lifts of the one-seller guard and the plain re-place, or be subtracted from (a); rule 2 (c) keeps a sell intent UNKNOWN while one is open; one §5.4 row; Remy picks. R12-R14 (settle period from the send, position lag, TRIM clause vs rule c) in the same pass if they fit. Then Juno rechecks R11",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno round 5 parking list to the S13 epic (Atlas): rejected-cancel row; the rollback also removes a stop; found blocking orders and the read after S17; price base after a lost re-place; a lost order surfacing after the read and the reqAllOpenOrders V13 check; (a)'s wording and planned exits under the guard; the state after a stop-fired sale (review file round 5, Park 1-8)",
@@ -2570,6 +2570,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Fifth look: the fix for the long wait works. Velocity now protects a stock as soon as a settled look at IBKR shows no other sell order, and new buys still wait for full proof. One gap is left, and it is older than this fix. If a sell order Velocity cannot recognise is working on the stock (a stop the operator placed by hand after the 'no stop found' alert, or Velocity's own lost order), Velocity can still add its own full-size stop beside it, so a gap could sell twice. Rowan adds one rule and one test row, then a short recheck. Three smaller points go in the same pass if they fit; the nits are parked for S13."
+            },
+            {
+              "date": "2026-10-22",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Closed Juno's last gap in the 'never sell twice' rule. If a sell order Velocity cannot recognise is working on a stock (a stop the operator placed by hand, or Velocity's own order that came back without its tags), Velocity now counts it: it never cancels it, sizes its own stop and sales to the shares that order leaves, sends nothing if it covers them all, and shrinks its own stop if one is already working. While such an order is open, Velocity never treats its own unsure order as gone, re-checks every 15 minutes and at each reconciliation, and sends an urgent alert naming the order. Remy confirms this choice, or switches to 'send nothing beside it', before S13. Juno's three smaller points are done too (R12-R14): the settle time also counts from the last unsure send, the guess that IBKR updates the position before a filled order disappears is labelled unverified and checked against the day's executions, and the rule for an unsure TRIM now says one thing. Back to Juno for a recheck."
             }
           ]
         },
@@ -10264,6 +10271,12 @@
         "by": "juno",
         "item": "S04-P09",
         "did": "Round 5 recheck of abb0570: PASS WITH FIXES. R7, R8, R9 closed (§5.1 state facts parsed; the guard modelled on the adversarial cases). Must-fix R11 (P2): a sell order Velocity cannot match blocks only the read-lift; the terminal lift (ABANDONED by key) and the plain re-place can still add a second full-size seller. Should-fix R12 (settle period from reconnects only), R13 (position lag), R14 (TRIM clause vs rule c). 8 parking items for the S13 epic. tests/ 1150 passed, resources 291, --check OK"
+      },
+      {
+        "date": "2026-10-22",
+        "by": "rowan",
+        "item": "S04-P09",
+        "did": "R11-R14 (Juno round 5). R11: a sell order Velocity cannot match (FOREIGN_ORDER: a manual order, or Velocity's lost order) is subtracted from Invariant S (a) and every Velocity sell (nothing sent at 0; a larger working stop amended down, cancelled at 0); rule 2 (c) keeps a sell intent UNKNOWN while one is open; the guard's read lifts on no matchable sell (unmatched ones subtracted); escalation names it; re-read every risk.unprotected_alert_minutes and at reconciliation; Remy's pick (subtract or send nothing) an open item before S13; one §5.4 row, §5.3 FOREIGN_ORDER, ADR-018 rules 1, 3, 4, DATA_CONTRACTS §4-5. R12 settle period from the later of reconnect and the last Unknown send; R13 held must agree with today's executions before a guarded send and in rule 2 (c)'s position check (UNVERIFIED, S17); R14 TRIM clause aligned in (c) and two rows. tests/ 1150 passed, resources/ 291"
       }
     ],
     "last_weekly": "2026-W43"
