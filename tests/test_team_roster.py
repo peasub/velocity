@@ -38,8 +38,10 @@ import shutil
 import subprocess
 import sys
 from collections import Counter
+from collections.abc import Iterator
 from difflib import SequenceMatcher
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -320,6 +322,32 @@ def role_texts() -> dict[str, str]:
 def role_files(folder: Path = AGENTS) -> list[Path]:
     """Every role file, in subfolders too: one placed there would escape every check here (Kai's code review)."""
     return sorted(folder.rglob("*.md"))
+
+
+@pytest.fixture(autouse=True)
+def the_repos_own_pin_files_stay_as_they_are(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """No test here writes the repo's own pin files (Juno's S00-P23 review, n3). With its paths dropped, as in
+    ``repin(only=only)`` in ``main`` (her C24), the command line's test wrote its planted "- Juno's new lesson." into
+    tests/role_file_pins.json: 5 tests failed, but the working tree kept a pin of a line that does not exist. Now a
+    write to either file fails the test that tries it, naming the file, before a byte is written; and a test that
+    changed one some other way fails at its end, with the file's bytes put back (S00-P24)."""
+    kept = {path.resolve(): path.read_bytes() if path.exists() else None for path in (PINS, CONFIG_PINS)}
+    write_text = Path.write_text
+
+    def refuse(path: Path, *args: Any, **kwargs: Any) -> int:
+        if path.resolve() in kept:
+            raise AssertionError(f"a test tried to write the repo's own {path.name}; tests write copies (pin_copies)")
+        return write_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", refuse)
+    yield
+    changed = [path for path, data in kept.items() if (path.read_bytes() if path.exists() else None) != data]
+    for path in changed:
+        if kept[path] is None:
+            path.unlink()
+        else:
+            path.write_bytes(kept[path])
+    assert not changed, f"a test changed the repo's own {' and '.join(path.name for path in changed)}; put back"
 
 
 def test_every_member_has_a_role_file_that_signs_with_its_id() -> None:
@@ -749,6 +777,27 @@ def test_a_file_named_twice_is_re_pinned_and_printed_once(tmp_path: Path, monkey
         f"re-pinned only {juno}, {ari}; role_file_pins.json holds {pin_count(pins_for(changed))} role-file pins and "
         f"agent_config_pins.json {pin_count(pins_for(agent_config_texts()))} pins of the settings and skill files; a "
         "builder who re-pins lists the 1 change(s) above in the commit body\n", "")
+
+
+def test_main_with_its_paths_dropped_cannot_write_the_repos_own_pin_files(tmp_path: Path,
+                                                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    """Juno's S00-P23 review, n3: the command line's tests run ``main`` in this process, on copies of the pin files;
+    with its paths dropped (her C24), the repo's own were written. The guard, the fixture
+    ``the_repos_own_pin_files_stay_as_they_are``, refuses that now. First, writing each file's own bytes back must be
+    refused: harmless if the guard were gone, and then the test stops before the next step could write. Then ``main``
+    with a ``repin`` that drops its paths fails, naming the file, and both files keep their bytes (S00-P24)."""
+    saved = [path.read_bytes() for path in (PINS, CONFIG_PINS)]
+    for path, data in zip((PINS, CONFIG_PINS), saved):
+        with pytest.raises(AssertionError, match=f"a test tried to write the repo's own {re.escape(path.name)};"):
+            path.write_text(data.decode("utf-8"), encoding="utf-8", newline="")
+    pins_path, config_path = pin_copies(tmp_path)
+    texts, juno, real_repin = role_texts(), "velocity-reviewer.md", repin
+    monkeypatch.setitem(globals(), "role_texts", lambda: {**texts, juno: texts[juno] + "- Juno's new lesson.\n"})
+    monkeypatch.setitem(globals(), "agent_config_problems", lambda: [])
+    monkeypatch.setitem(globals(), "repin", lambda *paths, only=None: real_repin(only=only))  # C24: the defaults
+    with pytest.raises(AssertionError, match=f"a test tried to write the repo's own {re.escape(PINS.name)};"):
+        main(["--pin", juno], pins_path, config_path)
+    assert [path.read_bytes() for path in (PINS, CONFIG_PINS)] == saved
 
 
 def test_settings_and_skill_files_are_pinned_line_by_line() -> None:
