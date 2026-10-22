@@ -2801,6 +2801,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Checked Kai's fixes: PASS WITH FIXES, nothing that must be fixed first. All five of my earlier fixes are in and work. The page now says that a filled piece means work finished, not a good result, and every stage lists its gates: all ten read 'not passed', Gate D under the Edge test included. The red 'blocked' outline and the other colours that carry meaning are now tested, piece names are checked against the plan, and the legend says 'Sprints with blocked work 1'. Every number still matches my own count (82 of 109 planned packages done, 5 of 21 sprints), text from the plan cannot break the page, and it still only reads the plan. Three small fixes are left, about 20 minutes: write down that a gate is marked done only when it is passed, so a failed go/no-go can never show 'passed'; two tests would fail by mistake if a gate were renamed; and one test step should stay inside the no-write check. Review: docs/reviews/S04-P11_REVIEW_ROUND2_2026-10-22.md"
+            },
+            {
+              "date": "2026-10-22",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Juno's last small fixes are in. docs/TEAM.md now has the rule that a gate is marked done only when it is passed; a failed go/no-go stays blocked, with a note. The picture's 'passed' relies on that rule. Each stage now lists its gates by due date, so stage 5 reads G, I, H: paper trading before the $300 test. Two tests that would have failed by mistake after a gate rename now build the gate line as the page does, and one test step is back inside the no-write check, where a write I planted is caught. Next: Juno checks this small change, then you look at it."
             }
           ]
         }
@@ -10362,6 +10369,12 @@
         "by": "juno",
         "item": "S04-P11",
         "did": "Round 2 of S04-P11 (7607560): PASS WITH FIXES, no must-fix. S1-S5 and the nits are fixed (PROVEN): own recount = guarded headless render (21 pieces, 21 bars, legend, 6 stage heads with all 10 gates 'not passed'; 82/109, 5/21); audit hook: 0 writes, 0 connections in the run; 13 hostile variants: 0 problems; corner id 22.8 px clear in the page font; own mutants 41 of 43 caught (2 guard gaps that predate the package: io.FileIO, mkdir), 3 controls pass; Kai's 36: 35 caught (M22 runs warm on 3.12); the cold-cache fixture fix reproduced. New P3: R2-1 'passed' = DONE with no written rule (a NO-GO set DONE would read passed); R2-2 two oracles fail on valid gate retitles (long name, '$'); R2-3 the fixture imports the UI kit unguarded (isolated runs); nits R2-4 stage 5 gate order, R2-5 're-scoped' comment. tests/ 1162 passed, 1 skipped, 1 xfailed; dashboard 29; resources 291; roster 181; --check OK"
+      },
+      {
+        "date": "2026-10-22",
+        "by": "kai",
+        "item": "S04-P11",
+        "did": "Juno's round 2 on wip/S04-P11: R2-1 one line in docs/TEAM.md beside the Definition of Done (a gate is DONE only when passed; a NO-GO stays BLOCKED with its blocked_reason and a signed verdict note), pinned in the gates test; R2-2 both real-backlog gate oracles use one helper, _gate_line (gate_name), and the headless one escapes with the page's _esc: Juno's GATE-J and GATE-H retitles pass (old head: 2 fail); R2-3 the apptest fixture imports only AppTest and the test body imports the UI kit under the guard: cold cache (caches purged, fresh PYTHONPYCACHEPREFIX) 1 passed alone and 30 for the file, the swapped-order control fails on pytest's .pyc, a planted import-time write is caught cold and warm with no file written (old head: not caught; a whole-file run still imports the kit unguarded through the ui fixture, Juno's stated limit); R2-4 build_progress.by_due shared by Next gates and each stage's gates (stage 5 G, I, H), with a known-answer test; R2-5 two comments now say added or renamed; 10 of 10 mutants caught on scratch clones (7 order and rule, 3 gate_name); code-review 7 findings: the oracle's order now comes from by_due and the R2-3 comment states its scope, 5 left (2 wrong or invalid-plan only, 3 beyond scope; a --check rule for DONE gates PROPOSED for Atlas); simplify: one shared test helper; tests/ 1163 passed, 1 skipped, 1 xfailed; test_dashboard 30; resources 291; roster 181; --check OK"
       }
     ],
     "last_weekly": "2026-W43"

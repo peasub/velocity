@@ -27,14 +27,14 @@ import math
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
-from build_progress import SprintRow, one_line
+from build_progress import SprintRow, by_due, one_line
 
 FILLED, PART, OUTLINED = "filled", "part-filled", "outlined"
 
 # Each sprint as a named piece of the system. A sprint missing here still gets its own piece, named after the sprint,
 # so the picture never drops one. tests/test_dashboard.py checks these against the plan: every sprint of the plan has
-# a name here, and each name is pinned to the sprint name it was written for, so a sprint added, renamed or re-scoped
-# fails the test until its piece name is re-read (Juno's S04-P11 review, S3).
+# a name here, and each name is pinned to the sprint name it was written for, so a sprint added or renamed fails the
+# test until its piece name is re-read (Juno's S04-P11 review, S3). A sprint re-scoped under its old name passes it.
 PIECE_NAMES: dict[str, str] = {
     "S00": "Project setup",
     "S01": "V1 lessons",
@@ -90,7 +90,7 @@ class Piece:
 @dataclass(frozen=True)
 class Gate:
     name: str  # as its title opens on the board, e.g. "Gate D"
-    passed: bool  # DONE on the board; any other status, however far along, is not passed
+    passed: bool  # DONE on the board, which a gate is only when passed (docs/TEAM.md); any other status is not passed
 
     @property
     def line(self) -> str:
@@ -102,7 +102,7 @@ class Stage:
     key: str  # a key of backlog["stages"], e.g. "1"
     name: str  # e.g. "1 Foundation"
     pieces: tuple[Piece, ...]
-    gates: tuple[Gate, ...] = ()  # the plan's gates of this stage, in plan order
+    gates: tuple[Gate, ...] = ()  # the plan's gates of this stage, by due date (build_progress.by_due)
 
     @property
     def done(self) -> int:
@@ -164,8 +164,9 @@ def build_picture(rows: Sequence[SprintRow], stage_names: Mapping[str, str],
                   gates: Sequence[Mapping[str, Any]] = ()) -> Picture:
     """Every sprint row as exactly one piece. Stages in build order, by stage number ("1" to "6"), then any stage the
     plan does not name; inside a stage, the sprints in plan order. ``gates`` are the plan's (``backlog["gates"]``):
-    each goes under its own stage, in plan order, and only a DONE gate is passed. A stage with neither a sprint nor a
-    gate is left out; one with a gate but no sprint yet still shows, so no gate is ever dropped."""
+    each goes under its own stage, by due date as "Next gates" lists them (Juno's S04-P11 review, round 2, R2-4), and
+    only a DONE gate is passed. A stage with neither a sprint nor a gate is left out; one with a gate but no sprint yet
+    still shows, so no gate is ever dropped."""
     groups: dict[str, list[Piece]] = {key: [] for key in sorted(stage_names, key=lambda k: (len(k), k))}
     for row in rows:
         groups.setdefault(row.stage, []).append(Piece(
@@ -173,7 +174,7 @@ def build_picture(rows: Sequence[SprintRow], stage_names: Mapping[str, str],
             word=_word(row), title=f"{row.id} · {row.name}: {row.status}, {row.counts}", status=row.status,
             blocked=row.blocked > 0 or row.status == "BLOCKED"))
     checkpoints: dict[str, list[Gate]] = {}
-    for gate in gates:
+    for gate in by_due(gates):
         key = str(gate.get("stage", ""))
         checkpoints.setdefault(key, []).append(Gate(gate_name(gate), passed=gate.get("status") == "DONE"))
         groups.setdefault(key, [])
