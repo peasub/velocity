@@ -405,6 +405,13 @@ def test_every_role_file_line_outside_the_safety_block_is_pinned_in_order() -> N
     assert all(pins[name].count(line_pin(SAFETY_PLACE)) == 1 for name in texts)
 
 
+def failure_hint(test: Callable[[], None]) -> str:
+    """The message ``test`` fails with, what a member reads, without the comparison pytest adds on the lines below."""
+    with pytest.raises(AssertionError) as failure:
+        test()
+    return str(failure.value).splitlines()[0]
+
+
 def test_a_waiting_line_in_junos_own_file_is_told_who_reads_and_re_pins_it(monkeypatch: pytest.MonkeyPatch) -> None:
     """Juno's S00-P23 review, S2: with a new lesson in Juno's own file, the pin test said "Juno reads it, then re-pins
     with `.venv/bin/python tests/test_team_roster.py --pin`": Juno passing her own change, and a re-pin of every file
@@ -412,9 +419,7 @@ def test_a_waiting_line_in_junos_own_file_is_told_who_reads_and_re_pins_it(monke
     not make the change, and the scoped re-pin, as docs/TEAM.md does; read here from the failure itself (S00-P24)."""
     texts, juno = role_texts(), "velocity-reviewer.md"
     monkeypatch.setitem(globals(), "role_texts", lambda: {**texts, juno: texts[juno] + "- Juno's new lesson.\n"})
-    with pytest.raises(AssertionError) as failure:
-        test_every_role_file_line_outside_the_safety_block_is_pinned_in_order()
-    hint = str(failure.value).splitlines()[0]  # pytest adds the comparison on the lines below
+    hint = failure_hint(test_every_role_file_line_outside_the_safety_block_is_pinned_in_order)
     for words in ("Juno reads it, then re-pins the files she read",
                   "a change to her own file is read by another member who did not make it",
                   "outside a package that member re-pins it alone (`--pin velocity-reviewer.md`)",
@@ -856,9 +861,7 @@ def test_a_waiting_settings_or_skill_line_is_told_the_scoped_re_pin(monkeypatch:
     (S00-P24)."""
     texts, settings = agent_config_texts(), ".claude/settings.json"
     monkeypatch.setitem(globals(), "agent_config_texts", lambda: {**texts, settings: texts[settings] + "new\n"})
-    with pytest.raises(AssertionError) as failure:
-        test_settings_and_skill_files_are_pinned_line_by_line()
-    hint = str(failure.value).splitlines()[0]  # pytest adds the comparison on the lines below
+    hint = failure_hint(test_settings_and_skill_files_are_pinned_line_by_line)
     assert "re-pin only the files read (`.venv/bin/python tests/test_team_roster.py --pin <file>...`" in hint
     assert "tests/test_team_roster.py --pin`" not in hint  # no longer "re-pin every file"
 
