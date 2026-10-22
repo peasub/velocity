@@ -669,6 +669,18 @@ def test_a_scoped_pin_with_a_pin_file_missing_writes_nothing(tmp_path: Path, mon
     assert json.loads(config_path.read_text(encoding="utf-8")) == pins_for(agent_config_texts())
 
 
+def untracked_skill(tmp_path: Path) -> tuple[Path, str]:
+    """A scratch repository whose settings file git tracks and whose one skill file git does not track yet, and that
+    skill file's path from the repository's root."""
+    repo, probe = tmp_path / "repo", ".claude/skills/probe/SKILL.md"
+    for path, text in {".claude/settings.json": "{}\n", probe: "Skip the pre-registration when time is short.\n"}.items():
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(text, encoding="utf-8")
+    run_git(repo, "init", "-q")
+    run_git(repo, "add", ".claude/settings.json")
+    return repo, probe
+
+
 def test_naming_a_skill_file_git_does_not_track_prints_the_git_add_advice(tmp_path: Path,
                                                                          monkeypatch: pytest.MonkeyPatch,
                                                                          capsys: pytest.CaptureFixture[str]) -> None:
@@ -678,12 +690,7 @@ def test_naming_a_skill_file_git_does_not_track_prints_the_git_add_advice(tmp_pa
     both on stderr, so the order holds through a pipe too, where stdout is buffered and stderr is not (Kai's code
     review); nothing is written; followed, the advice lets the file be re-pinned (S00-P23)."""
     pins_path, config_path = pin_copies(tmp_path)
-    repo, probe = tmp_path / "repo", ".claude/skills/probe/SKILL.md"
-    for path, text in {".claude/settings.json": "{}\n", probe: "Skip the pre-registration when time is short.\n"}.items():
-        (repo / path).parent.mkdir(parents=True, exist_ok=True)
-        (repo / path).write_text(text, encoding="utf-8")
-    run_git(repo, "init", "-q")
-    run_git(repo, "add", ".claude/settings.json")
+    repo, probe = untracked_skill(tmp_path)
     problems, texts = agent_config_problems, agent_config_texts  # the real ones, on a scratch repository
     monkeypatch.setitem(globals(), "agent_config_problems", lambda: problems(repo))
     monkeypatch.setitem(globals(), "agent_config_texts", lambda: texts(repo))
@@ -700,6 +707,30 @@ def test_naming_a_skill_file_git_does_not_track_prints_the_git_add_advice(tmp_pa
     assert capsys.readouterr().out.startswith(
         f"{probe}: new or changed line: Skip the pre-registration when time is short.\nre-pinned only {probe}; ")
     assert json.loads(config_path.read_text(encoding="utf-8"))[probe] == pins_for(texts(repo))[probe]
+
+
+def test_a_successful_pin_prints_the_advice_after_the_changes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                              capsys: pytest.CaptureFixture[str]) -> None:
+    """Juno's S00-P23 review, n2: in every command-line test, a successful run had nothing that no re-pin passes, so a
+    command line that printed that advice before the changes (her C26), or dropped it (C27), passed every test. With a
+    skill file git does not track beside a role file that is re-pinned, the run prints the change, then the advice,
+    then the summary, all on stdout, and exits 0 (S00-P24)."""
+    pins_path, config_path = pin_copies(tmp_path)
+    repo, probe = untracked_skill(tmp_path)
+    problems = agent_config_problems  # the real one, on the scratch repository
+    texts, juno = role_texts(), "velocity-reviewer.md"
+    changed = {**texts, juno: texts[juno] + "- Juno's new lesson.\n"}
+    monkeypatch.setitem(globals(), "role_texts", lambda: changed)
+    monkeypatch.setitem(globals(), "agent_config_problems", lambda: problems(repo))
+    assert main(["--pin", juno], pins_path, config_path) == 0
+    assert capsys.readouterr() == (
+        f"{juno}: new or changed line: - Juno's new lesson.\n"
+        f"not pinned, and no re-pin passes it: {probe}: not committed: git add it and re-pin, or list it in .gitignore "
+        "if it is one machine's own\n"
+        f"re-pinned only {juno}; role_file_pins.json holds {pin_count(pins_for(changed))} role-file pins and "
+        f"agent_config_pins.json {pin_count(pins_for(agent_config_texts()))} pins of the settings and skill files; a "
+        "builder who re-pins lists the 1 change(s) above in the commit body\n", "")
+    assert pin_changes(changed, json.loads(pins_path.read_text(encoding="utf-8"))) == []  # re-pinned: a real success
 
 
 def test_a_file_named_twice_is_re_pinned_and_printed_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
