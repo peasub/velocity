@@ -354,18 +354,47 @@ def test_every_role_file_carries_the_shared_safety_boundaries_word_for_word() ->
         assert lessons and text.index(SAFETY_BLOCK) < lessons.start(), f"{path.name}: the block stays above the lessons"
 
 
+# What the pin test says while a role-file line waits, the copy of "Who re-pins" a member sees at that moment (Juno's
+# S00-P23 review, S2): it said "Juno reads it, then re-pins with ... --pin", so a daily loop that followed it had Juno
+# pass her own new lesson, and --pin alone swept in every other waiting line. It names her file's exception now.
+ROLE_PIN_HINT = (
+    "a role-file line changed: Juno reads it, then re-pins the files she read (`.venv/bin/python "
+    "tests/test_team_roster.py --pin <file>...`); a change to her own file is read by another member who did not make "
+    "it, and outside a package that member re-pins it alone (`--pin velocity-reviewer.md`); in a package the builder "
+    'may re-pin only if the commit body lists every changed line (docs/TEAM.md, "Who re-pins")')
+
+
 def test_every_role_file_line_outside_the_safety_block_is_pinned_in_order() -> None:
     """The control (S00-P15, F6; every line since S00-P19, R2-2). A new, changed, moved or removed line fails here
-    until Juno has read it and re-pinned (``.venv/bin/python tests/test_team_roster.py --pin``)."""
+    until it is read and re-pinned, and the failure says who does both, Juno's own file included (S00-P24)."""
     texts = role_texts()
     pins = json.loads(PINS.read_text(encoding="utf-8"))
-    assert pin_changes(texts, pins) == [], (
-        "a role-file line changed: Juno reads it, then re-pins with `.venv/bin/python tests/test_team_roster.py --pin`")
+    assert pin_changes(texts, pins) == [], ROLE_PIN_HINT
     # Counted here, apart from pinned_lines: every non-blank line outside the block has its pin, not a chosen few, and
     # each file has one more, the block's placeholder.
     lines = sum(1 for text in texts.values() for line in text.replace(SAFETY_BLOCK, "").splitlines() if line.strip())
     assert sum(map(len, pins.values())) == lines + len(texts) and lines > 500
     assert all(pins[name].count(line_pin(SAFETY_PLACE)) == 1 for name in texts)
+
+
+def test_a_waiting_line_in_junos_own_file_is_told_who_reads_and_re_pins_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Juno's S00-P23 review, S2: with a new lesson in Juno's own file, the pin test said "Juno reads it, then re-pins
+    with `.venv/bin/python tests/test_team_roster.py --pin`": Juno passing her own change, and a re-pin of every file
+    that sweeps in any other waiting line. What it says now names the exception for her file, another member who did
+    not make the change, and the scoped re-pin, as docs/TEAM.md does; read here from the failure itself (S00-P24)."""
+    texts, juno = role_texts(), "velocity-reviewer.md"
+    monkeypatch.setitem(globals(), "role_texts", lambda: {**texts, juno: texts[juno] + "- Juno's new lesson.\n"})
+    with pytest.raises(AssertionError) as failure:
+        test_every_role_file_line_outside_the_safety_block_is_pinned_in_order()
+    hint = str(failure.value).splitlines()[0]  # pytest adds the comparison on the lines below
+    for words in ("Juno reads it, then re-pins the files she read",
+                  "a change to her own file is read by another member who did not make it",
+                  "outside a package that member re-pins it alone (`--pin velocity-reviewer.md`)",
+                  'in a package the builder may re-pin only if the commit body lists every changed line (docs/TEAM.md, '
+                  '"Who re-pins")'):
+        assert words in hint, words
+    assert "tests/test_team_roster.py --pin`" not in hint  # no longer "re-pin every file"
+    assert not ONLY_JUNO_WITHOUT_EXCEPTION.search(hint)
 
 
 def test_deleting_any_role_file_line_fails_the_pin() -> None:
