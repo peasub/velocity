@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 5 of 21 sprints · 80 of 109 planned packages
-- **Activity** (finished steps in team.log): Nova 73 · Atlas 39 · Sage 9 · Quinn 27 · Rowan 24 · Kai 70 · Vera 24 · Juno 74 · Piper 8 · Finch 1 · Orion 2 · Iris 7 · Ari 13 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 73 · Atlas 39 · Sage 9 · Quinn 27 · Rowan 24 · Kai 70 · Vera 24 · Juno 75 · Piper 8 · Finch 1 · Orion 2 · Iris 7 · Ari 13 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (1):** S06-P02 (asked 2026-10-15)
 
@@ -43,7 +43,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📐 Rowan | Architect | 2026-10-15 · S04-P09: R1-R6 in ARCHITECTURE §3.1, §4.2, §5.1, §5.2 rule P, §5.4 (4 rows) and ADR-018 rule 4; Atlas: S13 tick exception and a Remy/Quinn practice item. Short recheck next. |
 | 🔧 Kai | Senior developer | 2026-10-22 · S00-P24: Built S2, S1, n1-n3 and Vera's O2 on wip/S00-P24 (8 commits): the pin failure names Juno's own-file exception and the scoped re-pin (and the settings hint, from code review); TEAM.md:44 is Atlas's sentence; TEAM.md:43-44 checked whole; success-path advice tested; an autouse guard so no roster test writes the repo's pin files; every Lessons header keeps the rule; each fails on the old code (D24, C24, C26, C27, 3 O2 mutants); no pin changed; tests/ 1133 passed |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
-| ✅ Juno | Reviewer | 2026-10-21 · S00-P23: Reviewed S00-P23: PASS, no must-fix; each change fails on the old code (H1 3, H2 4, H3 3); 49 of 53 mutants caught; pins recomputed (588 and 303); Kai's one-run re-pin equals two runs; 2 should-fix, 3 nits, 2 records |
+| ✅ Juno | Reviewer | 2026-10-22 · S00-P24: Reviewed S00-P24: PASS, no must-fix or should-fix; each behaviour change fails on the old code (H1, H2a, H2b); 35 of 39 mutants caught; pins recomputed (588 and 303, unchanged); the real --pin unaffected by the guard; 3 parking-list nits, 2 records |
 | 📋 Piper | Board keeper | 2026-10-15 · S00-P14: Recorded the operator's Breakthroughs comment verbatim; S00-P17 planned (plain meaning per breakthrough); comments_read_through moved. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |

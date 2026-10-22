@@ -1442,7 +1442,7 @@
             },
             {
               "t": "Checked by Juno; a member other than Juno and the builder reads any line changed in Juno's own file",
-              "done": false
+              "done": true
             }
           ],
           "notes": [
@@ -1466,6 +1466,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Built on wip/S00-P24, ready for Juno. When a role-file line waits, the roster test now names Juno's own-file exception and the scoped re-pin (--pin velocity-reviewer.md). TEAM.md:44 has Atlas's sentence, and TEAM.md:43 and :44 are checked as whole lines. The advice on a successful --pin run is tested, no roster test can write the repo's own pin files, and every role file's Lessons header must keep \"Never remove or weaken a rule\". Each change has a test that fails on the old code. One addition from my code review: the settings and skill message no longer says to re-pin every file, which would sweep in Juno's waiting lessons. No role file or pin changed."
+            },
+            {
+              "date": "2026-10-22",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed S00-P24: PASS, no must-fix and no should-fix. When a role-file line waits, the roster test now names the exception for Juno's own file and the scoped re-pin (--pin velocity-reviewer.md), and the settings hint is scoped too. TEAM.md:44 is Atlas's sentence word for word, and :43 and :44 are checked as whole lines. The success-path advice, the pin-file guard and Vera's Lessons rule each catch a change the old tests let through. Each behaviour change fails on the old code; 35 of 39 mutants are caught; my own hashing gives the same pins (588 and 303, unchanged); tests/ 1150 passed. Three nits go on a parking list, not a new package. Acceptance 1 is met, for Nova to tick; the status is still NOT STARTED, for Nova to set at close. Review: docs/reviews/S00-P24_REVIEW_2026-10-22.md"
             }
           ]
         }
@@ -10199,6 +10206,12 @@
         "by": "kai",
         "item": "S00-P24",
         "did": "Built S2, S1, n1-n3 and Vera's O2 on wip/S00-P24 (8 commits): the pin failure names Juno's own-file exception and the scoped re-pin (and the settings hint, from code review); TEAM.md:44 is Atlas's sentence; TEAM.md:43-44 checked whole; success-path advice tested; an autouse guard so no roster test writes the repo's pin files; every Lessons header keeps the rule; each fails on the old code (D24, C24, C26, C27, 3 O2 mutants); no pin changed; tests/ 1133 passed"
+      },
+      {
+        "date": "2026-10-22",
+        "by": "juno",
+        "item": "S00-P24",
+        "did": "Reviewed S00-P24: PASS, no must-fix or should-fix; each behaviour change fails on the old code (H1, H2a, H2b); 35 of 39 mutants caught; pins recomputed (588 and 303, unchanged); the real --pin unaffected by the guard; 3 parking-list nits, 2 records"
       }
     ],
     "last_weekly": "2026-W43"
