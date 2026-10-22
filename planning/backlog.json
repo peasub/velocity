@@ -2736,28 +2736,29 @@
         {
           "id": "S04-P11",
           "title": "Puzzle picture of build progress (your Inbox idea)",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
+          "review_since": "2026-10-22",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Operator Inbox idea, 2026-10-14: \"dvelop a graphic visual completion of pieces being completed like a puzzle being completed or modlule bing installed on a system. something easily representing the staut of the project in the development progress tab of dashbaord.\" One picture where each piece of Velocity fills in as its packages finish.",
           "tasks": [
             {
               "t": "Map each sprint to a named system piece (data, research input, engine, edge test, risk, broker, dashboard...) laid out as one system picture",
-              "done": false
+              "done": true
             },
             {
               "t": "Draw it on the Development progress tab from planning/backlog.json: done pieces filled, in-progress pieces part-filled, not-started pieces outlined",
-              "done": false
+              "done": true
             },
             {
               "t": "Plain-English label and percentage per piece; read-only, no new data source",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
             {
               "t": "Headless dashboard test covers the picture",
-              "done": false
+              "done": true
             },
             {
               "t": "Checked by Juno",
@@ -2772,6 +2773,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Planned from your Inbox idea: a puzzle-style picture on the Development progress tab; each piece fills in as its packages finish."
+            },
+            {
+              "date": "2026-10-22",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built: the Development progress tab now shows a build picture, Velocity as 21 puzzle pieces (one per sprint) in six stage columns, in build order. A done piece is filled green, a piece in progress fills from the left as its planned packages finish, a piece not started is a dashed outline, and a red outline marks blocked work (today Project setup: 83% · 2 blocked). Hover a piece to see its sprint. The sprint bars below now leave deferred packages out, as the headline does, so a finished sprint shows a full bar. It reads only the plan, keeps its own colours for light and dark themes, and fits two stages side by side on a phone. Next: Juno checks it, then you look at it."
             }
           ]
         }
@@ -10309,6 +10317,12 @@
         "by": "nova",
         "item": "S04-P09",
         "did": "Resumed Rowan's stale claim at Juno's round 6; Juno PASS (de816d9); round 4-6 parking moved to one S13 epic item; closed DONE; claim released"
+      },
+      {
+        "date": "2026-10-22",
+        "by": "kai",
+        "item": "S04-P11",
+        "did": "Built on wip/S04-P11: dashboard/build_picture.py (pure, typed) draws the 21 sprints as interlocking SVG jigsaw pieces in 6 stage columns on the Development progress tab: filled = DONE, part-filled to SprintRow.percent (DONE of planned packages, DEFERRED left out, rounded down), dashed outline = not started, red outline = blocked work; the sprint bars use the same percent (S01 80 to 100%, S06 22 to 28%) and count text; own surface and text colours (dashboard tokens, DARK fallback); fixed-size pieces, 2 stages per row on a 375 px phone; looked at in Chromium at 1440/1100/760/375 px and in Streamlit's light theme; simplify and code-review run on the diff, 8 review findings fixed or noted; 10 new tests, 22 of 22 mutants caught; tests/ 1160 passed, resources/ 291, --check OK. In REVIEW"
       }
     ],
     "last_weekly": "2026-W43"

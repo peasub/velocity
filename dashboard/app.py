@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import streamlit as st  # noqa: E402
 
+from build_picture import build_picture, picture_html  # noqa: E402
 from build_progress import load_backlog, pm_report, summarize  # noqa: E402
 from velocity_resources.ui import (  # noqa: E402
     DARK,
@@ -77,6 +78,11 @@ else:
     for b in pm.blocked:
         st.error(f"**Blocked: {md(b.id)} · {md(b.title)}** (owner: {md(b.owner)})\n\n{md(b.why)}")
 
+    # S04-P11, the operator's Inbox idea of 2026-10-14: the whole build as one picture of pieces filling in.
+    section("Build picture", "Velocity as one system: one piece per sprint, stages in build order. A piece fills in "
+                             "as its planned packages finish; the Sprints list below has the same numbers.")
+    render_html(picture_html(build_picture(p.sprints, backlog.get("stages", {}))))
+
     section("Waiting on you", "Questions Claude asked on the board that have no answer recorded yet.")
     if not p.waiting:
         st.success("Nothing is waiting on you.")
@@ -89,11 +95,10 @@ else:
     section("Sprints", "Package progress per sprint. Later sprints are split into packages when they come near.")
     for s in p.sprints:
         label = f"{s.id} · {s.name}" + ("  (current)" if s.current else "")
-        share = s.done / s.total if s.total else (1.0 if s.status == "DONE" else 0.0)
-        count = "not yet planned" if s.epic else s.progress
         colour = PILL.get(s.status, "red" if "blocked" in s.status else "grey")
         render_html(f"<div>{html.escape(label)} {pill(s.status, colour)} "
-                    f"<small>{html.escape(f'{s.start} → {s.end} · {count}')}</small></div>" + bar(share, DARK.green))
+                    f"<small>{html.escape(f'{s.start} → {s.end} · {s.counts}')}</small></div>"
+                    + bar(s.percent / 100, DARK.green))  # the build picture's number, so both agree (S04-P11)
 
     section("Notes from Claude", "The latest session notes, newest first.")
     for n in p.notes:
