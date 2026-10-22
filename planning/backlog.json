@@ -1420,19 +1420,19 @@
           "tasks": [
             {
               "t": "S2: the roster test's failure message (test_team_roster.py:363) names the exception for Juno's own file and --pin velocity-reviewer.md",
-              "done": false
+              "done": true
             },
             {
               "t": "S1: TEAM.md:44 ('names it alone') gives one answer with :43 for a builder; Ari or Atlas picks (only outside a package, or the builder too); the assertion at test_team_roster.py:510 follows",
-              "done": false
+              "done": true
             },
             {
               "t": "n1: TEAM.md:43 is checked as a whole line, so an added sentence fails; n2: a test for the advice printed on a successful --pin run; n3: an in-process --pin test that cannot write the repo's real pin files even if main drops its paths",
-              "done": false
+              "done": true
             },
             {
               "t": "Vera's O2: a test that every role file's Lessons header keeps 'Never remove or weaken a rule from AGENTS.md or this file's boundaries.'",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -1459,6 +1459,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "S1 decided: option (a), scope it. In a package every changed line is listed in the commit body and read in the review, so naming Juno's file alone adds nothing there (Juno found the same pins either way); outside a package nothing reads after the re-pin, so that is where the rule protects, and (a) keeps Ari's 'like any role file' at :43 true. New TEAM.md:44 sentence: \"Outside a package, the member who re-pins Juno's own file names it alone, so their own new lines are not swept in with hers; in a package, the builder may name it with the other files the commit body lists (Juno's S00-P23 review, S1).\""
+            },
+            {
+              "date": "2026-10-22",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built on wip/S00-P24, ready for Juno. When a role-file line waits, the roster test now names Juno's own-file exception and the scoped re-pin (--pin velocity-reviewer.md). TEAM.md:44 has Atlas's sentence, and TEAM.md:43 and :44 are checked as whole lines. The advice on a successful --pin run is tested, no roster test can write the repo's own pin files, and every role file's Lessons header must keep \"Never remove or weaken a rule\". Each change has a test that fails on the old code. One addition from my code review: the settings and skill message no longer says to re-pin every file, which would sweep in Juno's waiting lessons. No role file or pin changed."
             }
           ]
         }
@@ -10186,6 +10193,12 @@
         "date": "2026-10-22",
         "by": "iris",
         "did": "Minutes 2026-10-22: decisions: Nova resumes S00-P24 now; Kai's next is S11-P07, no new build before it; team-tool nits go to a parking list, not new packages (PROPOSED, Orion to confirm); actions: Quinn S08-P07; Rowan S06-P07; Ellis S06-P08; Remy S11-P08; Finch S12-P08; Sage hypotheses literature; Piper board report (local); skills step: no lesson edits today (role files are hash-pinned; the four W43 corrections still wait on their owners and Juno's re-pin)"
+      },
+      {
+        "date": "2026-10-22",
+        "by": "kai",
+        "item": "S00-P24",
+        "did": "Built S2, S1, n1-n3 and Vera's O2 on wip/S00-P24 (8 commits): the pin failure names Juno's own-file exception and the scoped re-pin (and the settings hint, from code review); TEAM.md:44 is Atlas's sentence; TEAM.md:43-44 checked whole; success-path advice tested; an autouse guard so no roster test writes the repo's pin files; every Lessons header keeps the rule; each fails on the old code (D24, C24, C26, C27, 3 O2 mutants); no pin changed; tests/ 1133 passed"
       }
     ],
     "last_weekly": "2026-W43"
