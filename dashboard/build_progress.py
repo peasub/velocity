@@ -18,8 +18,8 @@ BACKLOG_PATH = ROOT / "planning" / "backlog.json"
 STATUSES = ("NOT STARTED", "IN PROGRESS", "REVIEW", "BLOCKED", "DONE", "DEFERRED")
 
 sys.path.insert(0, str(ROOT / "scripts"))
-from planning_rules import (  # noqa: E402,F401  (pm_report: app.py)
-    breakthrough_text, entries, newest_first, open_question, pm_report, sprint_status)
+from planning_rules import (  # noqa: E402,F401  (pm_report: app.py; one_line: build_picture.py)
+    breakthrough_text, entries, newest_first, one_line, open_question, pm_report, sprint_status)
 
 
 @dataclass(frozen=True)
@@ -33,10 +33,36 @@ class SprintRow:
     done: int
     total: int  # every package, DEFERRED included (the board's rule); 0 for an epic sprint
     current: bool
+    deferred: int = 0  # the DEFERRED packages among total
+    blocked: int = 0  # the BLOCKED packages among total
+    stage: str = ""  # the sprint's build stage, a key of backlog["stages"] ("1" to "6")
 
     @property
     def epic(self) -> bool:
         return self.progress == "epic"
+
+    @property
+    def counts(self) -> str:
+        """The package count in words, as the Sprints list and the build picture's hover text show it: "4/5 done
+        (1 deferred)", or "not yet planned" for an epic."""
+        if self.epic:
+            return "not yet planned"
+        return self.progress + (f" ({self.deferred} deferred)" if self.deferred else "")
+
+    @property
+    def planned(self) -> int:
+        """Packages still in the plan: every package but the DEFERRED ones (the headline's rule; 0 for an epic)."""
+        return self.total - self.deferred
+
+    @property
+    def percent(self) -> int:
+        """How much of the sprint is done, 0-100: its DONE packages out of the planned ones (DEFERRED left out, as in
+        the headline and the board's DONE rule), rounded down, so only a sprint the board calls DONE reads 100. A
+        sprint with nothing planned (an epic, not split into packages yet) reads 100 when DONE, else 0. The sprint
+        bars and the build picture both use this one number (S04-P11)."""
+        if self.planned:
+            return 100 * self.done // self.planned
+        return 100 if self.status == "DONE" else 0
 
 
 @dataclass(frozen=True)
@@ -92,7 +118,8 @@ def summarize(backlog: dict[str, Any], notes: int = 5, gates: int = 3, breakthro
             by_status[p["status"]] = by_status.get(p["status"], 0) + 1
         rows.append(SprintRow(sprint["id"], sprint.get("name", ""), sprint.get("start", ""), sprint.get("end", ""),
                               status, progress, sum(p["status"] == "DONE" for p in pkgs), len(pkgs),
-                              sprint["id"] in current))
+                              sprint["id"] in current, deferred=sum(p["status"] == "DEFERRED" for p in pkgs),
+                              blocked=sum(p["status"] == "BLOCKED" for p in pkgs), stage=str(sprint.get("stage", ""))))
     open_gates = sorted((g for g in backlog.get("gates", []) if g.get("status") != "DONE"),
                         key=lambda g: g.get("due") or "9999")
     waiting = []
