@@ -2808,6 +2808,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Juno's last small fixes are in. docs/TEAM.md now has the rule that a gate is marked done only when it is passed; a failed go/no-go stays blocked, with a note. The picture's 'passed' relies on that rule. Each stage now lists its gates by due date, so stage 5 reads G, I, H: paper trading before the $300 test. Two tests that would have failed by mistake after a gate rename now build the gate line as the page does, and one test step is back inside the no-write check, where a write I planted is caught. Next: Juno checks this small change, then you look at it."
+            },
+            {
+              "date": "2026-10-22",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Checked Kai's last small fixes: PASS, nothing left for me. All five are in and work. The rule that a gate is marked done only when it is passed is now written in the team rules (docs/TEAM.md), and a test fails if it goes missing, so the picture's 'passed' cannot quietly mean something else. Each stage lists its gates by due date, so stage 5 reads G, I, H: paper trading before the $300 test. Renaming a gate no longer breaks the tests by mistake, and the no-write check covers the UI kit again when the test runs on its own: a write I planted is caught. Every number still matches my own count (82 of 109 planned packages done, 5 of 21 sprints), and all suites pass. Kai's idea that the plan check should refuse a gate marked done without a recorded 'go' is a good follow-up for Atlas; for Gate D and Gate J that 'go' must be your own words. Left before done: your own look at the picture, to say whether it is easy to read. Review: docs/reviews/S04-P11_REVIEW_ROUND2_2026-10-22.md"
             }
           ]
         }
@@ -10375,6 +10382,12 @@
         "by": "kai",
         "item": "S04-P11",
         "did": "Juno's round 2 on wip/S04-P11: R2-1 one line in docs/TEAM.md beside the Definition of Done (a gate is DONE only when passed; a NO-GO stays BLOCKED with its blocked_reason and a signed verdict note), pinned in the gates test; R2-2 both real-backlog gate oracles use one helper, _gate_line (gate_name), and the headless one escapes with the page's _esc: Juno's GATE-J and GATE-H retitles pass (old head: 2 fail); R2-3 the apptest fixture imports only AppTest and the test body imports the UI kit under the guard: cold cache (caches purged, fresh PYTHONPYCACHEPREFIX) 1 passed alone and 30 for the file, the swapped-order control fails on pytest's .pyc, a planted import-time write is caught cold and warm with no file written (old head: not caught; a whole-file run still imports the kit unguarded through the ui fixture, Juno's stated limit); R2-4 build_progress.by_due shared by Next gates and each stage's gates (stage 5 G, I, H), with a known-answer test; R2-5 two comments now say added or renamed; 10 of 10 mutants caught on scratch clones (7 order and rule, 3 gate_name); code-review 7 findings: the oracle's order now comes from by_due and the R2-3 comment states its scope, 5 left (2 wrong or invalid-plan only, 3 beyond scope; a --check rule for DONE gates PROPOSED for Atlas); simplify: one shared test helper; tests/ 1163 passed, 1 skipped, 1 xfailed; test_dashboard 30; resources 291; roster 181; --check OK"
+      },
+      {
+        "date": "2026-10-22",
+        "by": "juno",
+        "item": "S04-P11",
+        "did": "Closing check of S04-P11 (9b97a84..25f1b73): PASS, no must-fix. R2-1 to R2-5 fixed (PROVEN): R2-1 TEAM.md:167 gate rule pinned (K11-K13 caught), its reasons hold (board Done, team_queue DONE-only dependencies, S16 needs GATE-D), --check allows BLOCKED with a blocked_reason; R2-2 my two retitles: new head 30 passed, old head 2 failed; R2-3 a planted UI-kit write is caught alone, cold and warm, no file written (old head and import back in the fixture: passes, written; swapped fixture order errors; whole-file run is the stated limit); R2-4 stage 5 G, I, H = my own recount = guarded render, Next gates identical at both heads incl. no-date, same-day and DONE cases; R2-5 comments. Numbers 82/109, 5/21, legend 5/7/9/1; 0 writes and 0 connections in the warm run; own mutants 14 of 14 caught, 2 controls pass. P3 for the follow-up: CC-1 the line does not name who decides (Gate D and J: the operator), CC-2 the gate card has no 'Blocked because'. Agree with Kai's --check proposal for Atlas (a structured verdict, the operator's words for D and J, tests that fail without it). tests/ 1163 passed, 1 skipped, 1 xfailed; dashboard 30; resources 291; roster 181; --check OK"
       }
     ],
     "last_weekly": "2026-W43"
