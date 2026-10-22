@@ -1037,19 +1037,23 @@ def test_team_md_says_who_re_pins() -> None:
     member" could be the one who made the change; it is one who did not (S00-P22). Her S00-P22 review, S1: then the
     rule said that member re-pins Juno's file, and the next sentence that a builder may re-pin any role file; Ari
     picked the builder rule: in a package the builder may re-pin it, and that member's read is recorded in a signed
-    note before DONE; outside a package, that member re-pins it (S00-P23)."""
+    note before DONE; outside a package, that member re-pins it (S00-P23). Her S00-P23 review, n1: the rule was checked
+    by its phrases, so "The builder also reads Juno's lines." added to it passed every test; the whole line is checked
+    now (S00-P24)."""
     team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
     rule = line_starting(team, "- **Who re-pins:**")
-    for words in ("Juno, after reading every changed line",
-                  "In the daily loop only Juno re-pins, except changes to her own file",
-                  "A change to Juno's own role file is read by another member who did not make the change (for example "
-                  "Ari), as a package Juno built is reviewed by a member who did not build it (Juno's S00-P19 review, "
-                  "S4; Ari's S00-P21 check).",
-                  "In a package the builder may re-pin it like any role file (next sentence), and that member records "
-                  "the read in a signed note before DONE; outside a package, as in the daily loop, that member re-pins "
-                  "it (Juno's S00-P22 review, S1). A builder whose package changes a role file may re-pin",
-                  "the commit body lists every changed line", "the `tests/role_file_pins.json` diff in the review"):
-        assert words in rule, words
+    assert rule.strip() == (  # the whole line, so a sentence added to it fails too (Juno's S00-P23 review, n1)
+        "- **Who re-pins:** Juno, after reading every changed line. In the daily loop only Juno re-pins, except changes to "
+        "her own file (Juno's S00-P20 review, n1). A change to Juno's own role file is read by another member who did "
+        "not make the change (for example Ari), as a package Juno built is reviewed by a member who did not build it "
+        "(Juno's S00-P19 review, S4; Ari's S00-P21 check). In a package the builder may re-pin it like any role file "
+        "(next sentence), and that member records the read in a signed note before DONE; outside a package, as in the "
+        "daily loop, that member re-pins it (Juno's S00-P22 review, S1). A builder whose package changes a role file "
+        "may re-pin in that package's commit only if the commit body lists every changed line (`--pin` prints them, and "
+        "quotes a removed line from the last commit: Juno's S00-P19 review, N3); Juno then reads the role-file diff and "
+        "the `tests/role_file_pins.json` diff in the review (Juno's S00-P15 review, R2-4), except the lines of her own "
+        "file, which another member who did not make the change reads; for settings and skills, their diff and the "
+        "`tests/agent_config_pins.json` diff.")
     assert "read and re-pinned by another member" not in team  # S1: the old words, which left the builder out
     # --pin re-pins every file at once, so the daily loop says in which order (Kai's code review), and the member who
     # re-pins Juno's file names it alone (Juno's S00-P21 review, S4; Kai's S00-P22 code review)
