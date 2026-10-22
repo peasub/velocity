@@ -2404,7 +2404,7 @@
         {
           "id": "S04-P09",
           "title": "Order-safety fixes from Juno's S04-P04 review",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "Design the order path so that double fills, leftover sells and unknown orders are prevented (PROPOSED design; the fake tests the writer contract; OCA and fill behaviour are tested in paper, S17) before S13 writes order code (docs/reviews/S04-P04_REVIEW_2026-10-12.md).",
@@ -2467,7 +2467,7 @@
             },
             {
               "t": "Juno round 4 P3 nits to the S13 epic (Atlas): R8 guard scope (never vs until S17, wrong-size working stop, ERROR state), R9 ratio adjustment only when the cause is unknown, R10 stop-fired sale vs ledger one-intent-per-leg, approval date and EXIT purpose; R3/R4/R6(c) wording nits (review file round 4)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno round 5 R11 (P2): a sell order Velocity cannot match (the operator's manual stop, or its own lost order under keys that do not round-trip) must block both lifts of the one-seller guard and the plain re-place, or be subtracted from (a); rule 2 (c) keeps a sell intent UNKNOWN while one is open; one §5.4 row; Remy picks. R12-R14 (settle period from the send, position lag, TRIM clause vs rule c) in the same pass if they fit. Then Juno rechecks R11",
@@ -2475,7 +2475,7 @@
             },
             {
               "t": "Juno round 5 parking list to the S13 epic (Atlas): rejected-cancel row; the rollback also removes a stop; found blocking orders and the read after S17; price base after a lost re-place; a lost order surfacing after the read and the reqAllOpenOrders V13 check; (a)'s wording and planned exits under the guard; the state after a stop-fired sale (review file round 5, Park 1-8); round 6 adds Park 9-12: a fresh all-clients open-orders read before every Velocity sell, R13's 'agrees' baseline and a foreign order's fills, adopt a found lone stop instead of cancelling it, Remy's UNEXPLAINED_QTY formula and wording (R11's cancel at 0 joins Park 2) (review file round 6)",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -2584,6 +2584,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Sixth look: Rowan's fix closes the last gap. If a sell order Velocity cannot recognise is working on a stock (a stop placed by hand, or Velocity's own order that lost its tags), Velocity now counts it and never adds a second full-size seller beside it, and the three smaller points are done too. Nothing earlier got weaker; the one cost, that shares covered by a hand-placed limit sell keep no Velocity stop below them, is written down for Remy to confirm before the broker build. Verdict PASS: four small points go to the S13 list, and Nova can close the package."
+            },
+            {
+              "date": "2026-10-22",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Closed: Juno passed the sixth look with nothing left to fix. The small leftover points are now one item in the S13 broker epic, including Remy's choice for a sell order Velocity did not place."
             }
           ]
         },
@@ -6398,7 +6405,8 @@
         "Planning (Atlas, from Juno's S04-P09 review nit 12 and round 2 N4): when S13 is split, order the §5.3 class tests between S13 and S14, and make F13 a real acceptance criterion",
         "Tick rounding at send (Juno S11-P01 round 2 N7; S11-P11 J6): each price rounded to the contract's minimum tick in the safe direction (BUY limit down, SELL limit up, stops up); a price that cannot be rounded is refused; the one exception: rule P's clamp is rounded down to the tick (a stop rounded up that then fails rule P is rounded down instead; Juno S04-P09 round 3, R4)",
         "Stop execution practice (Juno S04-P09 rounds 2-3, N3 and R6 b): Remy and Quinn choose the unknown-cause ratio trade-off (ARCHITECTURE §5.2 rule P) and the 'sold as the stop firing' practice (the marketable limit's price, and what happens if it does not fill in a falling market) before S13 builds them",
-        "Account-id mask check (Juno S00-P20 review F3, local): mask_keys(<real paper account id>) == '[key hidden]', printing only True or False; widen the shape in scripts/trello_sync.py if it fails"
+        "Account-id mask check (Juno S00-P20 review F3, local): mask_keys(<real paper account id>) == '[key hidden]', printing only True or False; widen the shape in scripts/trello_sync.py if it fails",
+        "Order-safety leftovers (Juno S04-P09 rounds 4-6, docs/reviews/S04-P09_REVIEW_2026-10-12.md): round 4 R10 and the R3/R4/R6(c) wording nits; round 5 Park 1-8; round 6 Park 9-12 (fresh all-clients open-order read before every sell, 'agrees with today's executions' defined, adopt a found lone stop, Remy's UNEXPLAINED_QTY formula); Remy confirms R11's 'subtract' or switches to 'send nothing' before S13 builds"
       ]
     },
     {
@@ -7753,6 +7761,11 @@
       "date": "2026-10-22",
       "by": "nova",
       "text": "S00-P24 done: the last small fixes to the team's checking tools; Juno passed it with nothing left to fix. No more follow-up packages for these tools: the team goes back to the real work (risk checks, the edge-test verdict, the order-safety design)."
+    },
+    {
+      "date": "2026-10-22",
+      "by": "nova",
+      "text": "S04-P09 done: the order-safety design passed Juno's sixth and last check. Velocity's rules now never sell the same shares twice, even when IBKR's answer is unclear or a sell order Velocity did not place is working, and a stock is not left without a stop for days. Leftover small points wait in the S13 broker build."
     }
   ],
   "breakthroughs": [
@@ -10290,6 +10303,12 @@
         "by": "juno",
         "item": "S04-P09",
         "did": "Round 6 recheck of 249a06a: PASS. R11 closed: a sell order Velocity cannot match keeps a sell intent UNKNOWN (rule 2 c) and is subtracted from (a) and every Velocity sell; both round-5 scenarios now send nothing (model: 100 sold vs 100 held, was 200). R12-R14 applied. Nothing earlier weakened (R7's split case still re-places; one stated protection trade-off for Remy). Park 9-12 to the S13 epic: fresh all-clients read before every sell, R13's 'agrees' baseline and foreign fills, adopt a found lone stop, Remy's UNEXPLAINED_QTY formula and wording. Own model, no Velocity imports. tests/ 1150 passed, 1 skipped, 1 xfailed; resources 291; broker fake 39; --check OK"
+      },
+      {
+        "date": "2026-10-22",
+        "by": "nova",
+        "item": "S04-P09",
+        "did": "Resumed Rowan's stale claim at Juno's round 6; Juno PASS (de816d9); round 4-6 parking moved to one S13 epic item; closed DONE; claim released"
       }
     ],
     "last_weekly": "2026-W43"

@@ -1,12 +1,12 @@
 {
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
-  "current_sprint": "S04 - Architecture (P01-P08, P10 and S13-P01 DONE; S04-P09 in progress (Juno round 4 PASS WITH FIXES, R7 for Rowan); S04-P11 not started); S05 DONE; S06-P02 and P04 in progress (Juno's fixes), P07 and P08 in progress (Juno's fixes), P09 planned (local); S08 verdicts recorded (S08-P06 VH-05 in progress); S11-P07 and S11-P08 in progress (Juno's fixes); S12-P01 in progress (Juno round 2 PASS WITH FIXES, R2-M1 for Kai); S12-P08 in progress (Juno PASS WITH FIXES, M1-M2 for Finch); S11-P03 next",
+  "current_sprint": "S04 - Architecture (P01-P08, P10 and S13-P01 DONE; S04-P09 DONE (Juno round 6 PASS, 2026-10-22); S04-P11 not started); S05 DONE; S06-P02 and P04 in progress (Juno's fixes), P07 and P08 in progress (Juno's fixes), P09 planned (local); S08 verdicts recorded (S08-P06 VH-05 in progress); S11-P07 and S11-P08 in progress (Juno's fixes); S12-P01 in progress (Juno round 2 PASS WITH FIXES, R2-M1 for Kai); S12-P08 in progress (Juno PASS WITH FIXES, M1-M2 for Finch); S11-P03 next",
   "current_package": "None claimed. Review queue: S00-P17 (local)",
-  "next_package": "Kai: S11-P07 fixes, then S12-P01 R2-M1, then S12-P02; Quinn: S08-P07; Rowan: S06-P07, then S04-P09 R7; Finch: S12-P08 M1-M2; Ellis S06-P08; Remy S11-P08; local: refresh the board report, S00-P18, S00-P17 review",
+  "next_package": "Kai: S11-P07 fixes, then S12-P01 R2-M1, then S12-P02; Quinn: S08-P07; Rowan: S06-P07; Finch: S12-P08 M1-M2; Ellis S06-P08; Remy S11-P08; local: refresh the board report, S00-P18, S00-P17 review",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
-  "last_completed_package": "VEL-S00-P24 (2026-10-22, cloud): Juno's S00-P23 follow-ups (TEAM.md:44 one answer; roster test hints scoped; pin-file write guard; Lessons-header rule test); Juno PASS, no follow-up package",
+  "last_completed_package": "VEL-S04-P09 (2026-10-22, cloud): order-safety design fixes from Juno's S04-P04 review; Juno round 6 PASS; leftovers in one S13 epic item (incl. Remy's subtract-or-send-nothing choice)",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
   "tests_status": "PASS 2026-10-22 cloud (Python 3.12 venv): tests 1,150 (1 skipped, 1 xfailed, dashboard included), resources 291",
   "known_blockers": [
@@ -20,5 +20,5 @@
   "next_action": "Local: F2 first (copy docs/team/ROUTINE_PROMPT.md steps 3, 4, 5 and 6 into the stored routine; Juno's S00-P15 review, should-fix 4); then S11-P03 (Orchestrator rules) from docs/studies/VH_VERDICT_READING_2026-10-14.md, VH06_VERDICT_READING_2026-10-15.md and ADR-019's PROPOSED changes.",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by local sessions after each push and by GitHub's scheduled job every 2 hours at best, S00-P16; secrets set 2026-10-10)",
-  "updated_at": "2026-10-21"
+  "updated_at": "2026-10-22"
 }
