@@ -229,7 +229,7 @@ def staged_backlog() -> dict:
             {"id": "S11-P01", "title": "l", "status": "REVIEW"},
             {"id": "S11-P02", "title": "m", "status": "NOT STARTED"}]},
     ]
-    data["gates"] = [  # in plan order; only a DONE gate is passed
+    data["gates"] = [  # Gate 0 is due first but listed last; only a DONE gate is passed
         {"id": "GATE-A", "title": "Gate A: discovery complete", "stage": "1", "due": "2026-11-01",
          "status": "IN PROGRESS"},
         {"id": "GATE-B", "title": "Gate B: backtest trustworthy", "stage": "2", "due": "2026-11-15",
@@ -241,6 +241,12 @@ def staged_backlog() -> dict:
 
 def _picture(data: dict):
     return pic.build_picture(pg.summarize(data).sprints, data["stages"], data.get("gates", []))
+
+
+def _gate_line(gate: dict) -> str:
+    """A gate's line as the page builds it: its name by ``gate_name``, passed only when DONE. The two real-backlog
+    checks share it, so they cannot drift from the page or from each other (Juno's round 2, R2-2)."""
+    return f"{pic.gate_name(gate)}: {'passed' if gate['status'] == 'DONE' else 'not passed'}"
 
 
 def test_picture_pieces_follow_the_board_status() -> None:
@@ -266,9 +272,9 @@ def test_picture_pieces_follow_the_board_status() -> None:
     assert titles["S03"] == "S03 · Three: NOT STARTED, not yet planned"
     assert (picture.count(pic.FILLED), picture.count(pic.PART), picture.count(pic.OUTLINED)) == (2, 5, 4)
     assert [s.done for s in picture.stages] == [1, 1]
-    # Each stage's gates, in plan order, under its heading (Juno's review, S1).
+    # Each stage's gates, by due date, under its heading (Juno's review, S1, and round 2, R2-4).
     assert [[g.line for g in s.gates] for s in picture.stages] == [
-        ["Gate A: not passed", "Gate 0: passed"], ["Gate B: not passed"]]
+        ["Gate 0: passed", "Gate A: not passed"], ["Gate B: not passed"]]
 
 
 @pytest.mark.parametrize("real", [False, True], ids=["fixture", "real backlog"])
@@ -311,9 +317,9 @@ def test_every_sprint_in_the_plan_is_exactly_one_piece() -> None:
     assert len(set(labels)) == len(labels) and all(0 < len(x) <= pic.MAX_LABEL for x in labels)
 
 
-# Each piece name, with the plan's name for the sprint it was written for (2026-10-22). A sprint renamed or re-scoped
-# in the plan fails the test below until someone re-reads its piece name in dashboard/build_picture.py and updates
-# both (Juno's S04-P11 review, S3).
+# Each piece name, with the plan's name for the sprint it was written for (2026-10-22). A sprint added or renamed in
+# the plan fails the test below until someone re-reads its piece name in dashboard/build_picture.py and updates both
+# (Juno's S04-P11 review, S3). A sprint re-scoped under its old name passes it (round 2, R2-5).
 NAMED_FOR = {
     "S00": ("Project setup", "Environment discovery & project setup"),
     "S01": ("V1 lessons", "V1 forensic audit (formal documents)"),
@@ -368,8 +374,13 @@ def test_each_stage_says_whether_its_gates_are_passed() -> None:
     assert pic.gate_name({"id": "GATE-K", "title": ""}) == "GATE-K" and pic.gate_name({}) == "Gate"
     data = staged_backlog()
     for status in pg.STATUSES:
-        data["gates"][0]["status"] = status
-        assert _picture(data).stages[0].gates[0].line == f"Gate A: {'passed' if status == 'DONE' else 'not passed'}"
+        data["gates"][0]["status"] = status  # Gate A's
+        assert [g.line for g in _picture(data).stages[0].gates] == [
+            "Gate 0: passed", f"Gate A: {'passed' if status == 'DONE' else 'not passed'}"], status
+    # The word "passed" is honest because a gate is DONE only when it is passed, the rule docs/TEAM.md states beside
+    # the Definition of Done; a NO-GO stays BLOCKED (Juno's round 2, R2-1).
+    team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
+    assert "a gate's status is DONE only when it is passed" in team and "a NO-GO stays BLOCKED" in team
     # No gate is dropped: one whose stage has no sprint yet, or that names no stage, still shows (Kai's code review).
     data = staged_backlog()
     data["stages"]["3"] = "3 Edge test"
@@ -377,7 +388,7 @@ def test_each_stage_says_whether_its_gates_are_passed() -> None:
                       {"id": "GATE-X", "title": "Gate X: no stage", "status": "NOT STARTED"}]
     picture = _picture(data)
     assert [(s.key, s.name, len(s.pieces), [g.line for g in s.gates]) for s in picture.stages] == [
-        ("1", "1 Foundation", 5, ["Gate A: not passed", "Gate 0: passed"]),
+        ("1", "1 Foundation", 5, ["Gate 0: passed", "Gate A: not passed"]),
         ("2", "2 Research engine", 6, ["Gate B: not passed"]),
         ("3", "3 Edge test", 0, ["Gate D: not passed"]), ("", "Stage ?", 0, ["Gate X: not passed"])]
     markup = pic.picture_html(picture)
@@ -387,10 +398,22 @@ def test_each_stage_says_whether_its_gates_are_passed() -> None:
     real = pg.load_backlog()
     picture = _picture(real)
     expected: dict[str, list[str]] = {stage.key: [] for stage in picture.stages}
-    for gate in real["gates"]:  # every gate once, under its own stage, in plan order; none dropped
-        expected.setdefault(str(gate["stage"]), []).append(
-            f"{gate['title'].split(':')[0]}: {'passed' if gate['status'] == 'DONE' else 'not passed'}")
+    for gate in pg.by_due(real["gates"]):  # each once, under its own stage, in the page's order
+        expected.setdefault(str(gate["stage"]), []).append(_gate_line(gate))
     assert {stage.key: [g.line for g in stage.gates] for stage in picture.stages} == expected
+
+
+def test_a_stages_gates_come_by_due_date_as_next_gates_lists_them() -> None:
+    """Juno's S04-P11 review, round 2, R2-4: stage 5 listed its gates in plan order, G, H, I, as if the $300 test
+    (Gate H, due 2027-06-27) came before paper trading (Gate I, due 2027-04-18). A stage's gates come by due date now,
+    as "Next gates" lists them: gates due the same day in plan order, and one with no date last."""
+    data = staged_backlog()
+    data["gates"] = [{"id": f"GATE-{x}", "title": f"Gate {x}: t", "stage": "1", "due": due, "status": "NOT STARTED"}
+                     for x, due in (("G", "2027-03-21"), ("H", "2027-06-27"), ("N", ""), ("I", "2027-04-18"),
+                                    ("E", "2027-03-21"))]
+    assert [g.name for g in _picture(data).stages[0].gates] == ["Gate G", "Gate E", "Gate I", "Gate H", "Gate N"]
+    assert [g["id"] for g in pg.summarize(data, gates=5).next_gates] == [
+        "GATE-G", "GATE-E", "GATE-I", "GATE-H", "GATE-N"]
 
 
 def test_a_new_sprint_or_stage_still_gets_its_piece() -> None:
@@ -463,7 +486,7 @@ def test_picture_html_draws_each_piece_its_way() -> None:
     assert '<span class="vp-key"><svg class="vp-swatch vp-part-filled vp-blocked" ' in markup  # its red outline
     assert "11 pieces, one per sprint, each marked with its sprint id." in markup
     # Each stage's heading, then whether each of its gates is passed (Juno's review, S1).
-    assert ("<b>1 Foundation</b><span>1 of 5 done</span><span>Gate A: not passed</span><span>Gate 0: passed</span>"
+    assert ("<b>1 Foundation</b><span>1 of 5 done</span><span>Gate 0: passed</span><span>Gate A: not passed</span>"
             "</div>") in markup
     assert "<b>2 Research engine</b><span>1 of 6 done</span><span>Gate B: not passed</span></div>" in markup
     plain = pic.picture_html(_picture(backlog() | {"stages": {}}))
@@ -618,13 +641,15 @@ def apptest():
     """Streamlit's AppTest, imported before any write guard is on. pytest rewrites the asserts of every module named
     like a test file, streamlit/testing/v1/app_test.py included, and caches the result as a .pyc on its first import:
     in a fresh venv the guard refused that cache write, so the headless test failed unless another suite had imported
-    AppTest first (CI's resources job does; 2026-10-22, a fresh cloud venv)."""
-    _require("streamlit")
-    _require("velocity_resources.ui")
+    AppTest first (CI's resources job does; 2026-10-22, a fresh cloud venv). Only AppTest: the test imports the UI kit
+    itself, under the guard (Juno's round 2, R2-3)."""
     return _require("streamlit.testing.v1").AppTest
 
 
 def test_app_runs_headless_read_only_and_honest(apptest, no_side_effects: None) -> None:  # apptest first: unguarded
+    # Under the guard: a write when the UI kit is first imported fails the test. Run alone, this is the first import;
+    # in a whole-file run the `ui` fixture has imported the kit unguarded before (Juno's round 2, R2-3).
+    _require("velocity_resources.ui")
     at = apptest.from_file(str(ROOT / "dashboard" / "app.py"), default_timeout=60).run()
     assert not at.exception
     hero = next(m.value for m in at.markdown if "class='hero'" in m.value)
@@ -658,9 +683,8 @@ def test_app_runs_headless_read_only_and_honest(apptest, no_side_effects: None) 
     # under its stage's heading, passed only when DONE.
     assert ("A filled piece means its packages are finished, not that its results are good or its gate is "
             "passed.") in page
-    for gate in real["gates"]:
-        passed = "passed" if gate["status"] == "DONE" else "not passed"
-        assert f"<span>{html.escape(pic.gate_name(gate))}: {passed}</span>" in markup, gate["id"]
+    for gate in real["gates"]:  # escaped as the page escapes backlog text (Juno's round 2, R2-2)
+        assert f"<span>{pic._esc(_gate_line(gate))}</span>" in markup, gate["id"]
     # One progress rule on the page: each sprint's bar is as long as its piece's percentage, and its count reads as
     # in the piece's hover text.
     for row in p.sprints:

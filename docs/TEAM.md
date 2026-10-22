@@ -164,6 +164,8 @@ It runs in CI (on CI's schedule), and a lighter form runs inside every board mod
 4. The backlog, dashboard, handoff and state are updated, with signed notes, `team.log` lines and one short session note.
 5. Anything the operator must decide is on a card with `needs_reply`.
 
+**Gates:** a gate's status is DONE only when it is passed, because the board, the dashboard and `team_queue.py` read DONE as passed (S16, the test-dollar run, waits on Gate D); a NO-GO stays BLOCKED, with its `blocked_reason` and the verdict in a signed note (Juno's S04-P11 review, round 2, R2-1).
+
 ## Retirement
 
 - **When every sprint is DONE:** Nova writes `planning/TEAM_STATUS.md` (RETIRED) and asks the operator to delete the routine (https://claude.ai/code/routines).

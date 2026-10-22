@@ -11,7 +11,7 @@ import json
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable, Mapping
 
 ROOT = Path(__file__).resolve().parent.parent
 BACKLOG_PATH = ROOT / "planning" / "backlog.json"
@@ -107,6 +107,12 @@ def load_backlog(path: Path = BACKLOG_PATH) -> dict[str, Any]:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
+def by_due(gates: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """Gates by due date, the earliest first, as "Next gates" and the build picture's stage headings list them: gates
+    due the same day keep their plan order (the sort is stable), and a gate with no date comes last (S04-P11)."""
+    return sorted(gates, key=lambda g: str(g.get("due") or "9999"))
+
+
 def summarize(backlog: dict[str, Any], notes: int = 5, gates: int = 3, breakthroughs: int = 5) -> Progress:
     by_status = {s: 0 for s in STATUSES}
     rows: list[SprintRow] = []
@@ -120,8 +126,7 @@ def summarize(backlog: dict[str, Any], notes: int = 5, gates: int = 3, breakthro
                               status, progress, sum(p["status"] == "DONE" for p in pkgs), len(pkgs),
                               sprint["id"] in current, deferred=sum(p["status"] == "DEFERRED" for p in pkgs),
                               blocked=sum(p["status"] == "BLOCKED" for p in pkgs), stage=str(sprint.get("stage", ""))))
-    open_gates = sorted((g for g in backlog.get("gates", []) if g.get("status") != "DONE"),
-                        key=lambda g: g.get("due") or "9999")
+    open_gates = by_due(g for g in backlog.get("gates", []) if g.get("status") != "DONE")
     waiting = []
     for entry in entries(backlog):
         q = open_question(entry)
