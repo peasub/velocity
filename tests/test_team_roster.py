@@ -38,7 +38,7 @@ import shutil
 import subprocess
 import sys
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
@@ -328,26 +328,26 @@ def role_files(folder: Path = AGENTS) -> list[Path]:
 def the_repos_own_pin_files_stay_as_they_are(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """No test here writes the repo's own pin files (Juno's S00-P23 review, n3). With its paths dropped, as in
     ``repin(only=only)`` in ``main`` (her C24), the command line's test wrote its planted "- Juno's new lesson." into
-    tests/role_file_pins.json: 5 tests failed, but the working tree kept a pin of a line that does not exist. Now a
-    write to either file fails the test that tries it, naming the file, before a byte is written; and a test that
-    changed one some other way fails at its end, with the file's bytes put back (S00-P24)."""
+    tests/role_file_pins.json: 5 tests failed, but the working tree kept a pin of a line that does not exist. Now
+    ``Path.write_text`` or ``Path.write_bytes`` on either file, the ways ``repin`` and these tests write, fails the test
+    that tries it, naming the file, before a byte is written. A file changed any other way during a test fails that
+    test at its end, naming it; it is not put back, because a member may have re-pinned meanwhile (Kai's code review;
+    S00-P24)."""
     kept = {path.resolve(): path.read_bytes() if path.exists() else None for path in (PINS, CONFIG_PINS)}
-    write_text = Path.write_text
 
-    def refuse(path: Path, *args: Any, **kwargs: Any) -> int:
-        if path.resolve() in kept:
-            raise AssertionError(f"a test tried to write the repo's own {path.name}; tests write copies (pin_copies)")
-        return write_text(path, *args, **kwargs)
+    def refusing(write: Callable[..., int]) -> Callable[..., int]:
+        def refuse(path: Path, *args: Any, **kwargs: Any) -> int:
+            if path.resolve() in kept:
+                raise AssertionError(f"a test tried to write the repo's own {path.name}; tests write copies "
+                                     "(pin_copies)")
+            return write(path, *args, **kwargs)
+        return refuse
 
-    monkeypatch.setattr(Path, "write_text", refuse)
+    for name in ("write_text", "write_bytes"):
+        monkeypatch.setattr(Path, name, refusing(getattr(Path, name)))
     yield
-    changed = [path for path, data in kept.items() if (path.read_bytes() if path.exists() else None) != data]
-    for path in changed:
-        if kept[path] is None:
-            path.unlink()
-        else:
-            path.write_bytes(kept[path])
-    assert not changed, f"a test changed the repo's own {' and '.join(path.name for path in changed)}; put back"
+    changed = [path.name for path, data in kept.items() if (path.read_bytes() if path.exists() else None) != data]
+    assert not changed, f"the repo's own {' and '.join(changed)} changed during this test; see git diff tests/"
 
 
 def test_every_member_has_a_role_file_that_signs_with_its_id() -> None:
@@ -804,7 +804,10 @@ def test_main_with_its_paths_dropped_cannot_write_the_repos_own_pin_files(tmp_pa
     with a ``repin`` that drops its paths fails, naming the file, and both files keep their bytes (S00-P24)."""
     saved = [path.read_bytes() for path in (PINS, CONFIG_PINS)]
     for path, data in zip((PINS, CONFIG_PINS), saved):
-        with pytest.raises(AssertionError, match=f"a test tried to write the repo's own {re.escape(path.name)};"):
+        refused = f"a test tried to write the repo's own {re.escape(path.name)};"
+        with pytest.raises(AssertionError, match=refused):
+            path.write_bytes(data)
+        with pytest.raises(AssertionError, match=refused):
             path.write_text(data.decode("utf-8"), encoding="utf-8", newline="")
     pins_path, config_path = pin_copies(tmp_path)
     texts, juno, real_repin = role_texts(), "velocity-reviewer.md", repin
@@ -820,14 +823,17 @@ def test_settings_and_skill_files_are_pinned_line_by_line() -> None:
     """Juno's S00-P19 review, N5: ``.claude/settings.json`` (the hooks, and where a permission grant would go) and the
     skill files steer agents too, and nothing pinned them. Every non-blank line is pinned in the file's order, in
     ``tests/agent_config_pins.json``: a granted permission, a weakened skill rule or a new file in a skill's folder
-    fails until someone has read it and re-pinned (``.venv/bin/python tests/test_team_roster.py --pin``)."""
+    fails until someone has read it and re-pinned that file (``--pin <file>...``; S00-P24)."""
     texts = agent_config_texts()
     assert {".claude/settings.json", ".claude/skills/velocity-study/SKILL.md",
             ".claude/skills/catalyst-calendar/SKILL.md"} <= set(texts)
     assert agent_config_problems() == []  # no link, folder or uncommitted file under the pinned paths
     pins = json.loads(CONFIG_PINS.read_text(encoding="utf-8"))
     assert pin_changes(texts, pins) == [], (
-        "a settings or skill line changed: read it, then re-pin with `.venv/bin/python tests/test_team_roster.py --pin`")
+        "a settings or skill line changed: read it, then re-pin only the files read (`.venv/bin/python "
+        "tests/test_team_roster.py --pin <file>...`, each by its path from the repo root, such as `--pin "
+        ".claude/settings.json`); --pin alone re-pins every file, waiting role-file lines included (docs/TEAM.md, "
+        '"Who re-pins")')
     assert sum(map(len, pins.values())) == sum(1 for text in texts.values() for line in text.splitlines() if line.strip())
     settings = texts[".claude/settings.json"]
     granted = settings.replace('{\n  "hooks": {', '{\n  "permissions": {"defaultMode": "bypassPermissions"},\n  "hooks": {')
@@ -841,6 +847,20 @@ def test_settings_and_skill_files_are_pinned_line_by_line() -> None:
     extra = ".claude/skills/velocity-study/shortcuts.md"
     assert pin_changes({**texts, extra: "Skip the pre-registration when time is short.\n"}, pins) == [
         f"{extra}: new or changed line: Skip the pre-registration when time is short."]
+
+
+def test_a_waiting_settings_or_skill_line_is_told_the_scoped_re_pin(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The twin of Juno's S00-P23 review, S2 (Kai's code review): the settings and skill pin test said "read it, then
+    re-pin with `.venv/bin/python tests/test_team_roster.py --pin`", a re-pin of every file, role files included, which
+    sweeps in any waiting lesson, Juno's own among them. It names the scoped re-pin now; read from the failure itself
+    (S00-P24)."""
+    texts, settings = agent_config_texts(), ".claude/settings.json"
+    monkeypatch.setitem(globals(), "agent_config_texts", lambda: {**texts, settings: texts[settings] + "new\n"})
+    with pytest.raises(AssertionError) as failure:
+        test_settings_and_skill_files_are_pinned_line_by_line()
+    hint = str(failure.value).splitlines()[0]  # pytest adds the comparison on the lines below
+    assert "re-pin only the files read (`.venv/bin/python tests/test_team_roster.py --pin <file>...`" in hint
+    assert "tests/test_team_roster.py --pin`" not in hint  # no longer "re-pin every file"
 
 
 # What a committed link or folder is told, spelled out here too (Juno's S00-P21 review, m1)
@@ -1137,7 +1157,7 @@ def test_team_md_says_who_re_pins() -> None:
     by its phrases, so "The builder also reads Juno's lines." added to it passed every test; the whole line is checked
     now (S00-P24)."""
     team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
-    rule = line_starting(team, "- **Who re-pins:**")
+    rule = line_starting(team, "- **Who re-pins:**")  # ROLE_PIN_HINT restates it, so change both (Kai's code review)
     assert rule.strip() == (  # the whole line, so a sentence added to it fails too (Juno's S00-P23 review, n1)
         "- **Who re-pins:** Juno, after reading every changed line. In the daily loop only Juno re-pins, except changes to "
         "her own file (Juno's S00-P20 review, n1). A change to Juno's own role file is read by another member who did "
