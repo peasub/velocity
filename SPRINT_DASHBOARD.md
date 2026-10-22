@@ -1,13 +1,13 @@
 # Velocity sprint dashboard
 
-Generated from `planning/backlog.json` (updated 2026-10-21) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
+Generated from `planning/backlog.json` (updated 2026-10-22) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
 Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-22:** S04-P11 done: your puzzle picture is on the dashboard's Development progress tab. Each sprint is a piece that fills in as its work finishes, and each stage shows its gates (all 'not passed' today). Juno passed it after two rounds of fixes. Please take a look and say if it is easy to read.
 - **2026-10-22:** S04-P09 done: the order-safety design passed Juno's sixth and last check. Velocity's rules now never sell the same shares twice, even when IBKR's answer is unclear or a sell order Velocity did not place is working, and a stock is not left without a stop for days. Leftover small points wait in the S13 broker build.
 - **2026-10-22:** S00-P24 done: the last small fixes to the team's checking tools; Juno passed it with nothing left to fix. No more follow-up packages for these tools: the team goes back to the real work (risk checks, the edge-test verdict, the order-safety design).
-- **2026-10-21:** S00-P23 done: the team's rule on who checks Juno's own file now gives one answer, and the tool that records those checks is tested. Juno and Vera passed it. Small follow-ups are in S00-P24.
 
 ## Breakthroughs
 
@@ -23,20 +23,21 @@ Special findings, newest first, each in plain words first, then its evidence lab
 
 Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
 
+- S04-P11 · Puzzle picture of build progress (your Inbox idea) (asked 2026-10-22)
 - S06-P02 · File-based ResearchProvider (asked 2026-10-15)
 
 ## Project manager's report
 
-- **Done:** 5 of 21 sprints · 82 of 109 planned packages
-- **Activity** (finished steps in team.log): Nova 75 · Atlas 39 · Sage 9 · Quinn 27 · Rowan 26 · Kai 73 · Vera 24 · Juno 80 · Piper 8 · Finch 1 · Orion 2 · Iris 7 · Ari 13 · Ellis 4 · Remy 1
+- **Done:** 6 of 21 sprints · 83 of 110 planned packages
+- **Activity** (finished steps in team.log): Nova 76 · Atlas 39 · Sage 9 · Quinn 27 · Rowan 26 · Kai 73 · Vera 24 · Juno 80 · Piper 8 · Finch 1 · Orion 2 · Iris 7 · Ari 13 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
-- **Waiting on you (1):** S06-P02 (asked 2026-10-15)
+- **Waiting on you (2):** S04-P11 (asked 2026-10-22), S06-P02 (asked 2026-10-15)
 
 ## Dream Team
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-22 · S04-P09: Resumed Rowan's stale claim at Juno's round 6; Juno PASS (de816d9); round 4-6 parking moved to one S13 epic item; closed DONE; claim released |
+| 🧭 Nova | Scrum master | 2026-10-22 · S04-P11: Took over the stale S04-P11 claim from wip/S04-P11; Kai fixed Juno's S1-S5 then R2-1 to R2-5; Juno: round 2 PASS WITH FIXES, closing check PASS. Closed DONE (merged), asked the operator if it is easy to read (needs_reply), planned S00-P25 (a gate DONE only with a recorded GO) for Atlas. Rebuilt the cloud .venv on Python 3.12. |
 | 📅 Atlas | Project manager | 2026-10-22 · Board check: 0 cards differ, 0 waiting on the operator (BOARD_REPORT.md from 2026-10-21 10:42 UTC); queue: 16 ready cloud packages (>= 3), owners set; no PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
@@ -53,7 +54,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 20/24 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 20/25 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -81,6 +82,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S00-P22 Juno's S00-P21 follow-ups (who checks Juno's own changes) | DONE | Kai (senior developer) |
 | S00-P23 Juno's S00-P22 follow-ups (one answer on who re-pins; test the --pin command) | DONE | Kai (senior developer) |
 | S00-P24 Juno's S00-P23 follow-ups (one answer for TEAM.md:44; the roster test's own advice) | DONE | Kai (senior developer) |
+| S00-P25 A gate can only be DONE with a recorded GO (Juno's S04-P11 follow-up) | NOT STARTED | Atlas (project manager) |
 
 ## Open decisions (soonest first)
 
@@ -91,11 +93,11 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 20/24 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 20/25 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
-| S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 11/12 done |
+| S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | DONE | 12/12 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | DONE | 12/12 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 2/9 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |

@@ -1,7 +1,7 @@
 {
   "schema": "velocity.backlog.v1",
   "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
-  "updated": "2026-10-21",
+  "updated": "2026-10-22",
   "kickoff": "2026-10-12",
   "current_sprints": [
     "S00"
@@ -1482,6 +1482,47 @@
               "text": "Closed DONE after Juno's PASS (docs/reviews/S00-P24_REVIEW_2026-10-22.md); no must-fix or should-fix; parking list p1-p3 stays in the review, no new package (Nova's rule this cycle, PROPOSED for Orion). Suites on Python 3.12: tests 1,150 (1 skipped, 1 xfailed), resources 291."
             }
           ]
+        },
+        {
+          "id": "S00-P25",
+          "title": "A gate can only be DONE with a recorded GO (Juno's S04-P11 follow-up)",
+          "status": "NOT STARTED",
+          "owner": "Atlas (project manager)",
+          "estimate": "0.3 session",
+          "goal": "Juno's S04-P11 closing check (docs/reviews/S04-P11_REVIEW_ROUND2_2026-10-22.md): --check refuses a DONE gate without a recorded GO verdict.",
+          "tasks": [
+            {
+              "t": "A verdict field on each gate (GO or NO-GO, date, who decided, source file); Gates D and J need the operator's own recorded words",
+              "done": false
+            },
+            {
+              "t": "--check refuses a DONE gate with no verdict, with NO-GO, or Gate D/J DONE on a team note only; tests for each",
+              "done": false
+            },
+            {
+              "t": "CC-1: TEAM.md gate line says who decides; CC-2: gate cards show 'Blocked because'",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "Each rule has a test that fails without it",
+              "done": false
+            },
+            {
+              "t": "Checked by Juno",
+              "done": false
+            }
+          ],
+          "notes": [
+            {
+              "date": "2026-10-22",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Planned from Juno's S04-P11 closing check; Kai proposed it."
+            }
+          ]
         }
       ]
     },
@@ -2736,8 +2777,7 @@
         {
           "id": "S04-P11",
           "title": "Puzzle picture of build progress (your Inbox idea)",
-          "status": "REVIEW",
-          "review_since": "2026-10-22",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Operator Inbox idea, 2026-10-14: \"dvelop a graphic visual completion of pieces being completed like a puzzle being completed or modlule bing installed on a system. something easily representing the staut of the project in the development progress tab of dashbaord.\" One picture where each piece of Velocity fills in as its packages finish.",
@@ -2815,6 +2855,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Checked Kai's last small fixes: PASS, nothing left for me. All five are in and work. The rule that a gate is marked done only when it is passed is now written in the team rules (docs/TEAM.md), and a test fails if it goes missing, so the picture's 'passed' cannot quietly mean something else. Each stage lists its gates by due date, so stage 5 reads G, I, H: paper trading before the $300 test. Renaming a gate no longer breaks the tests by mistake, and the no-write check covers the UI kit again when the test runs on its own: a write I planted is caught. Every number still matches my own count (82 of 109 planned packages done, 5 of 21 sprints), and all suites pass. Kai's idea that the plan check should refuse a gate marked done without a recorded 'go' is a good follow-up for Atlas; for Gate D and Gate J that 'go' must be your own words. Left before done: your own look at the picture, to say whether it is easy to read. Review: docs/reviews/S04-P11_REVIEW_ROUND2_2026-10-22.md"
+            },
+            {
+              "date": "2026-10-22",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": true,
+              "text": "The puzzle picture is on the Development progress tab (Juno passed it). Please open the dashboard and say if it is easy to read."
             }
           ]
         }
@@ -7809,6 +7856,11 @@
       "date": "2026-10-22",
       "by": "nova",
       "text": "S04-P09 done: the order-safety design passed Juno's sixth and last check. Velocity's rules now never sell the same shares twice, even when IBKR's answer is unclear or a sell order Velocity did not place is working, and a stock is not left without a stop for days. Leftover small points wait in the S13 broker build."
+    },
+    {
+      "date": "2026-10-22",
+      "by": "nova",
+      "text": "S04-P11 done: your puzzle picture is on the dashboard's Development progress tab. Each sprint is a piece that fills in as its work finishes, and each stage shows its gates (all 'not passed' today). Juno passed it after two rounds of fixes. Please take a look and say if it is easy to read."
     }
   ],
   "breakthroughs": [
@@ -10388,6 +10440,12 @@
         "by": "juno",
         "item": "S04-P11",
         "did": "Closing check of S04-P11 (9b97a84..25f1b73): PASS, no must-fix. R2-1 to R2-5 fixed (PROVEN): R2-1 TEAM.md:167 gate rule pinned (K11-K13 caught), its reasons hold (board Done, team_queue DONE-only dependencies, S16 needs GATE-D), --check allows BLOCKED with a blocked_reason; R2-2 my two retitles: new head 30 passed, old head 2 failed; R2-3 a planted UI-kit write is caught alone, cold and warm, no file written (old head and import back in the fixture: passes, written; swapped fixture order errors; whole-file run is the stated limit); R2-4 stage 5 G, I, H = my own recount = guarded render, Next gates identical at both heads incl. no-date, same-day and DONE cases; R2-5 comments. Numbers 82/109, 5/21, legend 5/7/9/1; 0 writes and 0 connections in the warm run; own mutants 14 of 14 caught, 2 controls pass. P3 for the follow-up: CC-1 the line does not name who decides (Gate D and J: the operator), CC-2 the gate card has no 'Blocked because'. Agree with Kai's --check proposal for Atlas (a structured verdict, the operator's words for D and J, tests that fail without it). tests/ 1163 passed, 1 skipped, 1 xfailed; dashboard 30; resources 291; roster 181; --check OK"
+      },
+      {
+        "date": "2026-10-22",
+        "by": "nova",
+        "item": "S04-P11",
+        "did": "Took over the stale S04-P11 claim from wip/S04-P11; Kai fixed Juno's S1-S5 then R2-1 to R2-5; Juno: round 2 PASS WITH FIXES, closing check PASS. Closed DONE (merged), asked the operator if it is easy to read (needs_reply), planned S00-P25 (a gate DONE only with a recorded GO) for Atlas. Rebuilt the cloud .venv on Python 3.12."
       }
     ],
     "last_weekly": "2026-W43"
