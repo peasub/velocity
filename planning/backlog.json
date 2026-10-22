@@ -2468,6 +2468,14 @@
             {
               "t": "Juno round 4 P3 nits to the S13 epic (Atlas): R8 guard scope (never vs until S17, wrong-size working stop, ERROR state), R9 ratio adjustment only when the cause is unknown, R10 stop-fired sale vs ledger one-intent-per-leg, approval date and EXIT purpose; R3/R4/R6(c) wording nits (review file round 4)",
               "done": false
+            },
+            {
+              "t": "Juno round 5 R11 (P2): a sell order Velocity cannot match (the operator's manual stop, or its own lost order under keys that do not round-trip) must block both lifts of the one-seller guard and the plain re-place, or be subtracted from (a); rule 2 (c) keeps a sell intent UNKNOWN while one is open; one §5.4 row; Remy picks. R12-R14 (settle period from the send, position lag, TRIM clause vs rule c) in the same pass if they fit. Then Juno rechecks R11",
+              "done": false
+            },
+            {
+              "t": "Juno round 5 parking list to the S13 epic (Atlas): rejected-cancel row; the rollback also removes a stop; found blocking orders and the read after S17; price base after a lost re-place; a lost order surfacing after the read and the reqAllOpenOrders V13 check; (a)'s wording and planned exits under the guard; the state after a stop-fired sale (review file round 5, Park 1-8)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -2555,6 +2563,13 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Fixed the wait that could leave a stock with no stop. If Velocity is unsure whether an earlier sell order reached IBKR, it no longer waits days for full proof before protecting the stock. As soon as a fresh look at IBKR's open orders (connected, after the settle time) shows no sell order on that stock, it places the stop, or sells if the price has already gone through the stop, sized to the shares held at that moment, so it still never sells twice. A finished cancel or fill also ends the wait. New buys in that stock still wait for the full proof. While it waits, the alert repeats and says no stop was found. Juno's two small points R8 and R9 are folded in; R10 and the wording points stay for Atlas to move to S13. Back to Juno for a recheck."
+            },
+            {
+              "date": "2026-10-22",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Fifth look: the fix for the long wait works. Velocity now protects a stock as soon as a settled look at IBKR shows no other sell order, and new buys still wait for full proof. One gap is left, and it is older than this fix. If a sell order Velocity cannot recognise is working on the stock (a stop the operator placed by hand after the 'no stop found' alert, or Velocity's own lost order), Velocity can still add its own full-size stop beside it, so a gap could sell twice. Rowan adds one rule and one test row, then a short recheck. Three smaller points go in the same pass if they fit; the nits are parked for S13."
             }
           ]
         },
@@ -10243,6 +10258,12 @@
         "by": "rowan",
         "item": "S04-P09",
         "did": "R7: one-seller guard written once in ARCHITECTURE §5.2 (wait ends on any terminal state, or on a connected, settled read of all clients' open orders with no sell in the con_id; sized from held read after; ABANDONED still gates entries; repeating escalation; FLATTEN under the guard); §5.1 rule 2 (c), §5.2 rows, §5.3 MISSING_AT_BROKER, §5.4 two rows rewritten and two added, §8 F4, ADR-018 rules 1 and 4, DATA_CONTRACTS §4 guard evidence. R8 (one rule before and after S17, ERROR, wrong-size stop via the rollback) and R9 folded in. tests/ 1150 passed, resources/ 291"
+      },
+      {
+        "date": "2026-10-22",
+        "by": "juno",
+        "item": "S04-P09",
+        "did": "Round 5 recheck of abb0570: PASS WITH FIXES. R7, R8, R9 closed (§5.1 state facts parsed; the guard modelled on the adversarial cases). Must-fix R11 (P2): a sell order Velocity cannot match blocks only the read-lift; the terminal lift (ABANDONED by key) and the plain re-place can still add a second full-size seller. Should-fix R12 (settle period from reconnects only), R13 (position lag), R14 (TRIM clause vs rule c). 8 parking items for the S13 epic. tests/ 1150 passed, resources 291, --check OK"
       }
     ],
     "last_weekly": "2026-W43"
