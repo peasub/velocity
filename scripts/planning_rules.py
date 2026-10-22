@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 NOT_MEMBERS = ("Operator", "AI dev")  # owners outside the team roster
+OPERATOR = "You"  # who wrote the operator's own notes ({"from": "You"}); never a member id, which is lower case
 OWNER_PART = re.compile(r"^\s*(?P<name>[^()]+?)\s*(?:\([^()]*\))?\s*$")  # "Name" or "Name (role)"
 
 
@@ -38,7 +39,7 @@ def open_question(entry: dict[str, Any]) -> dict[str, Any] | None:
     """Claude's latest note that needs the operator's answer, or None once a later note of theirs answers it."""
     waiting = None
     for note in entry.get("notes", []):
-        if note.get("from") == "You":
+        if note.get("from") == OPERATOR:
             waiting = None
         elif note.get("from") == "Claude" and note.get("needs_reply") is True:
             waiting = note

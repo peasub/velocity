@@ -1,6 +1,6 @@
 {
   "schema": "velocity.backlog.v1",
-  "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
+  "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning). Gate verdict (S00-P25): {\"result\": \"GO\" or \"NO-GO\", \"date\", \"by\": a member id or \"You\" (the operator), \"source\": a tracked file}; a DONE gate needs a GO, a GO needs DONE, a NO-GO keeps the gate BLOCKED, by is \"You\" on GATE-D and GATE-J, and a verdict by \"You\" needs the operator's own words in a note from \"You\" of that date (docs/TEAM.md).",
   "updated": "2026-10-22",
   "kickoff": "2026-10-12",
   "current_sprints": [
@@ -1521,6 +1521,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Planned from Juno's S04-P11 closing check; Kai proposed it."
+            },
+            {
+              "date": "2026-10-22",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built the check that a gate can be marked done only with a recorded 'go'. Each gate can now carry its decision: GO or NO-GO, the date, who decided and the file with the evidence. The plan check refuses a gate marked done without a GO, a GO on a gate that is not done, and a NO-GO on a gate that is not blocked. Gate D (does the logic beat simple controls) and Gate J (going beyond the test dollars) are yours alone: the decision must be yours, with your own words recorded on the gate that day, and a team member's note never counts. Gate cards now also show the decision and why a gate is blocked. All 10 gates are still not started, so the board does not change today. The new tests caught all 28 faults I planted. Next: Juno checks it."
             }
           ]
         }
@@ -10446,6 +10453,12 @@
         "by": "nova",
         "item": "S04-P11",
         "did": "Took over the stale S04-P11 claim from wip/S04-P11; Kai fixed Juno's S1-S5 then R2-1 to R2-5; Juno: round 2 PASS WITH FIXES, closing check PASS. Closed DONE (merged), asked the operator if it is easy to read (needs_reply), planned S00-P25 (a gate DONE only with a recorded GO) for Atlas. Rebuilt the cloud .venv on Python 3.12."
+      },
+      {
+        "date": "2026-10-22",
+        "by": "kai",
+        "item": "S00-P25",
+        "did": "Built in Nova's working tree (not committed): scripts/trello_sync.py check_gate_verdicts, a gate's verdict {result GO|NO-GO, date, by, source}; --check refuses DONE with no verdict, DONE with NO-GO, NO-GO not BLOCKED, GO not DONE (my code review), a malformed verdict (object; missing or unknown field; result; date form, real day, future; by a member or You; source tracked, checked like a breakthrough's, skipped by the board modes, no git fails closed); GATE-D and GATE-J by You only, and a verdict by You needs a You note of that date, a team note never counts (CC-1); gate card shows Verdict and Blocked because (CC-2), SPRINT_DASHBOARD.md adds the verdict to the gate's status (unchanged today); docs/TEAM.md who decides, the --check list and its limits; backlog note documents the field; OPERATOR shared in planning_rules; simplify: check_fields and check_day(latest) shared with breakthroughs and review_since; 18 new test cases; 28 of 28 mutants caught and 2 controls pass on a scratch clone, cold cache; Python 3.12 with the hashed data.txt: tests/ 1181 passed, 1 skipped, 1 xfailed; resources 291; .venv 3.11 (no duckdb): tests/ without tests/velocity 367; --check OK"
       }
     ],
     "last_weekly": "2026-W43"

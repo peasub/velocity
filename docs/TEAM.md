@@ -146,15 +146,19 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
 
 ## What `trello_sync.py --check` checks
 
-It runs in CI (on CI's schedule), and a lighter form runs inside every board mode (`--report`, `--verify`, `--apply`, `--dashboard`): there it skips the breakthrough-source checks and the dashboard match, which only the full `--check` makes. No hook runs it before a commit: each session runs it itself before committing (S00-P15; Juno's S00-P14 review, item 4; wording fixed after Juno's S00-P15 review, must-fix 1 and round 2, R2-1).
+It runs in CI (on CI's schedule), and a lighter form runs inside every board mode (`--report`, `--verify`, `--apply`, `--dashboard`): there it skips the source checks (breakthroughs and gate verdicts) and the dashboard match, which only the full `--check` makes. No hook runs it before a commit: each session runs it itself before committing (S00-P15; Juno's S00-P14 review, item 4; wording fixed after Juno's S00-P15 review, must-fix 1 and round 2, R2-1).
 - **It checks:**
   - the plan's shape: ids unique and known, statuses, dates in YYYY-MM-DD form, dependencies, checklists, a `blocked_reason` for BLOCKED, the operator's answer on a DONE decision;
   - notes: a `by` signature, when a note has one, names a team member (an unsigned note still passes), `needs_reply` set on any note that asks the operator something, and no note, session note or `team.log` line dated after today (UTC);
   - the team roster and `team.log`; every package owner part is a roster name, "Operator" or "AI dev", joined with " + ";
   - `review_since` on every package in REVIEW (a real date, not in the future), and on no other package;
   - breakthroughs: every field, a known label and member, a short finding, a date not in the future, and a source file git tracks, whose cited lines exist and whose anchor is one of the file's `#` headings (underlined headings and HTML anchors are not read: cite their lines);
+  - gate verdicts (S00-P25):
+    - a DONE gate has a `verdict` with result GO; a GO is only on a DONE gate, and a NO-GO only on a BLOCKED one;
+    - every field, a date not in the future, a source checked like a breakthrough's, and `by` a team member or "You";
+    - `by` is "You" on Gates D and J, and a verdict by "You" needs a `{"from": "You"}` note on the gate dated the verdict's day;
   - `SPRINT_DASHBOARD.md` matches the plan.
-- **It does not check** whether a finding is true, whether a cited line or heading still holds the evidence after the file changed (only that it exists), whether a date is a real day ("2026-02-30" passes in notes, session notes, `team.log` lines, `updated`, `kickoff` and `last_daily`), whether `review_since` matches git history, or whether an owner really did the work. Reviews check those.
+- **It does not check** whether a finding is true, whether a cited line or heading still holds the evidence after the file changed (only that it exists), whether a date is a real day ("2026-02-30" passes in notes, session notes, `team.log` lines, `updated`, `kickoff` and `last_daily`), whether `review_since` matches git history, whether a verdict's source and the operator's note really say GO (no text is matched), whether Juno reviewed a team gate's evidence, whether the operator's words came after the results they rest on (Gate J: after the test results, ADR-012 rule 5), or whether an owner really did the work. Reviews check those.
 
 ## Definition of Done
 
@@ -164,7 +168,10 @@ It runs in CI (on CI's schedule), and a lighter form runs inside every board mod
 4. The backlog, dashboard, handoff and state are updated, with signed notes, `team.log` lines and one short session note.
 5. Anything the operator must decide is on a card with `needs_reply`.
 
-**Gates:** a gate's status is DONE only when it is passed, because the board, the dashboard and `team_queue.py` read DONE as passed (S16, the test-dollar run, waits on Gate D); a NO-GO stays BLOCKED, with its `blocked_reason` and the verdict in a signed note (Juno's S04-P11 review, round 2, R2-1).
+**Gates:** a gate's status is DONE only when it is passed, because the board, the dashboard and `team_queue.py` read DONE as passed (S16, the test-dollar run, waits on Gate D); a NO-GO stays BLOCKED, with its `blocked_reason` (Juno's S04-P11 review, round 2, R2-1). The decision is the gate's `verdict` in the backlog: `result` GO or NO-GO, its `date`, who decided (`by`) and the file with the evidence (`source`). `--check` refuses a DONE gate without a GO (S00-P25).
+- **Who decides** (Juno's S04-P11 closing check, CC-1): Gate D and Gate J are the operator's (`docs/studies/PROTOCOL.md` §4; ADR-012 rule 5). Their verdict is by "You" (the plan's name for the operator, as in its notes), and the operator's own words are recorded on the gate as a `{"from": "You"}` note of that date; a team member's note is never enough.
+- The other gates are the team's: Atlas, who owns the gates, records the verdict once Juno has reviewed the evidence.
+- A verdict that is replaced (a NO-GO gate reopened, for example) stays in the plan as a signed note on the gate, and its source is never edited: results are never deleted or overwritten (AGENTS.md).
 
 ## Retirement
 

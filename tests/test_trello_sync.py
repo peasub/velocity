@@ -1417,3 +1417,197 @@ def test_a_local_apply_runs_only_from_a_pushed_main(monkeypatch) -> None:
     assert "could not confirm" in ts.stale_checkout(fake_git(ok, fail="fetch"))
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
     assert ts.stale_checkout(fake_git({**ok, "rev-parse --abbrev-ref": "wip/x"})) is None
+
+
+# --------------------------------------------------------------------------- gate verdicts (S00-P25)
+
+
+VERDICT_SOURCE = "docs/studies/PROTOCOL.md#4-who-decides"
+UNTRACKED = "is not a file tracked in the repo (check the spelling and letter case; a new file needs git add)"
+
+
+def verdict(**change: Any) -> dict[str, Any]:
+    """A valid gate verdict with the given fields changed; a field set to None is left out."""
+    entry = {"result": "GO", "date": "2026-10-20", "by": "atlas", "source": VERDICT_SOURCE}
+    entry.update(change)
+    return {k: v for k, v in entry.items() if v is not None}
+
+
+def operator_note(day: str = "2026-10-20") -> dict[str, Any]:
+    """The operator's own words, recorded as decisions are: a note from "You"."""
+    return {"date": day, "from": "You", "text": "go"}
+
+
+def open_gate(plan: dict[str, Any], gid: str) -> dict[str, Any]:
+    """The plan's gate, without a verdict or a blocked_reason, so each test starts from an open gate."""
+    for entry in plan["gates"]:
+        if entry["id"] == gid:
+            entry.pop("verdict", None)
+            entry.pop("blocked_reason", None)
+            return entry
+    raise KeyError(gid)
+
+
+def test_a_done_gate_needs_a_verdict(backlog: dict[str, Any]) -> None:
+    """Juno's S04-P11 closing check: a gate is DONE only when it is passed, so a DONE gate records its GO. A gate that
+    is not DONE needs none."""
+    changed = copy.deepcopy(backlog)
+    open_gate(changed, "GATE-C")["status"] = "DONE"
+    assert ts.validate(changed, today=TODAY) == [
+        "GATE-C: a DONE gate needs a verdict with result GO, its date, by and source (a gate is DONE only when it is "
+        "passed)"]
+    open_gate(changed, "GATE-C")["verdict"] = verdict()
+    assert ts.validate(changed, today=TODAY) == []
+
+
+def test_a_done_gate_with_a_no_go_verdict_is_refused(backlog: dict[str, Any]) -> None:
+    """R2-1's failure: Gate D ends NO-GO and someone sets it DONE because the decision is made."""
+    changed = copy.deepcopy(backlog)
+    open_gate(changed, "GATE-C").update(status="DONE", verdict=verdict(result="NO-GO"))
+    assert ts.validate(changed, today=TODAY) == [
+        "GATE-C: a DONE gate's verdict must be GO, not NO-GO (a NO-GO stays BLOCKED)"]
+
+
+def test_a_no_go_verdict_keeps_the_gate_blocked(backlog: dict[str, Any]) -> None:
+    """A NO-GO keeps its gate BLOCKED, and BLOCKED needs its blocked_reason (docs/TEAM.md, beside the Definition of
+    Done)."""
+    changed = copy.deepcopy(backlog)
+    gate = open_gate(changed, "GATE-C")
+    gate["verdict"] = verdict(result="NO-GO")
+    for status in ("NOT STARTED", "IN PROGRESS", "REVIEW", "DEFERRED"):
+        gate["status"] = status
+        assert ts.validate(changed, today=TODAY) == [
+            f"GATE-C: a NO-GO verdict keeps the gate BLOCKED, with a blocked_reason; status is {status!r}"], status
+    gate.update(status="BLOCKED", blocked_reason="")
+    assert ts.validate(changed, today=TODAY) == ["GATE-C: BLOCKED needs a blocked_reason"]
+    gate["blocked_reason"] = "Costs are not realistic yet."
+    assert ts.validate(changed, today=TODAY) == []
+
+
+def test_a_go_verdict_is_only_on_a_done_gate(backlog: dict[str, Any]) -> None:
+    """The pairing's other half (Kai's code review): a GO on a gate still open or BLOCKED passed, and the board read
+    "BLOCKED (GO …)". A GO passes the gate, so it goes with DONE, and an open gate has no verdict."""
+    changed = copy.deepcopy(backlog)
+    gate = open_gate(changed, "GATE-C")
+    gate["verdict"] = verdict()
+    for status in ("NOT STARTED", "IN PROGRESS", "REVIEW", "DEFERRED", "BLOCKED"):
+        gate.update(status=status, blocked_reason="Waiting for the data.")
+        assert ts.validate(changed, today=TODAY) == [
+            f"GATE-C: a GO verdict passes the gate, so its status is DONE; status is {status!r}"], status
+    gate.pop("blocked_reason")
+    gate["status"] = "DONE"
+    assert ts.validate(changed, today=TODAY) == []
+
+
+@pytest.mark.parametrize("given, message", [
+    ("GO", "must be an object with result, date, by, source"),
+    (verdict(result=None, source="  "), "missing result, source (each a non-empty text)"),
+    (verdict(reason="x"), "unknown field(s) reason; allowed: result, date, by, source"),
+    (verdict(result="PASS"), "result 'PASS' is not GO or NO-GO"),
+    (verdict(date="20 Oct 2026"), "date must be YYYY-MM-DD, got '20 Oct 2026'"),
+    (verdict(date="2026-02-30"), "date is not a real date: '2026-02-30'"),
+    (verdict(date=str(TOMORROW)), f"date {TOMORROW} is in the future (today is {TODAY}, UTC)"),
+    (verdict(by="ghost"), "by 'ghost' is not a team member id or 'You' (the operator)"),
+    (verdict(source="docs/NOPE.md"), f"source 'docs/NOPE.md' {UNTRACKED}"),
+], ids=["object", "fields", "unknown-field", "result", "date-form", "real-date", "future", "by", "source"])
+def test_a_malformed_verdict_is_refused(backlog: dict[str, Any], given: Any, message: str) -> None:
+    """Each verdict field as Juno proposed: GO or NO-GO, the date, who decided and a source git tracks, checked like a
+    breakthrough's."""
+    changed = copy.deepcopy(backlog)
+    open_gate(changed, "GATE-C").update(status="DONE", verdict=given)
+    assert ts.validate(changed, today=TODAY) == [f"GATE-C verdict: {message}"]
+
+
+def test_only_check_tests_a_verdicts_source_and_it_fails_closed_without_git(
+        backlog: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    """As a breakthrough's source: the board modes skip it, so a moved document never stops a sync, and --check fails
+    closed when git cannot list the tracked files."""
+    changed = copy.deepcopy(backlog)
+    open_gate(changed, "GATE-C").update(status="DONE", verdict=verdict(source="docs/RENAMED.md"))
+    assert ts.validate(changed, root=None, today=TODAY) == []
+    assert ts.validate(changed, today=TODAY) == [f"GATE-C verdict: source 'docs/RENAMED.md' {UNTRACKED}"]
+    monkeypatch.setattr(ts, "tracked_files", lambda root: None)  # git cannot tell, whatever its environment
+    errors: list[str] = []
+    ts.check_gate_verdicts({"gates": [{"id": "GATE-C", "status": "DONE", "verdict": verdict()}]}, {"atlas"}, errors,
+                           TODAY, ROOT)
+    assert errors == [f"gate verdicts: git could not list the tracked files under {ROOT}, so no source can be "
+                      "checked (run --check inside the repo's git work tree)"]
+
+
+@pytest.mark.parametrize("gid", ["GATE-D", "GATE-J"])  # literal, so a gate dropped from OPERATOR_GATES fails here
+def test_gates_d_and_j_are_decided_by_the_operator_alone(backlog: dict[str, Any], gid: str) -> None:
+    """CC-1: docs/studies/PROTOCOL.md §4 gives Gate D to the operator, and ADR-012 rule 5 needs the operator's own
+    written words on Gate J. A team member's verdict there, GO or NO-GO, is refused; on Gate C the team decides."""
+    changed = copy.deepcopy(backlog)
+
+    def by_team(member: str) -> str:
+        return (f"{gid} verdict: {gid} is the operator's decision, so by must be 'You', not {member!r} "
+                "(docs/studies/PROTOCOL.md §4; ADR-012 rule 5)")
+
+    gate = open_gate(changed, gid)
+    gate.update(status="DONE", verdict=verdict(by="atlas"), notes=[operator_note()])
+    assert ts.validate(changed, today=TODAY) == [by_team("atlas")]
+    gate.update(status="BLOCKED", blocked_reason="The studies did not beat the controls.",
+                verdict=verdict(result="NO-GO", by="juno"))
+    assert ts.validate(changed, today=TODAY) == [by_team("juno")]
+    gate.update(status="DONE", verdict=verdict(by="You"))
+    gate.pop("blocked_reason")
+    assert ts.validate(changed, today=TODAY) == []
+    open_gate(changed, "GATE-C").update(status="DONE", verdict=verdict(by="atlas"))
+    assert ts.validate(changed, today=TODAY) == []
+    team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
+    assert "Gate D and Gate J are the operator's" in team and "a team member's note is never enough" in team
+
+
+def test_a_verdict_by_the_operator_needs_their_own_words_on_the_gate(backlog: dict[str, Any]) -> None:
+    """Juno's third test: Gate D DONE on a team note alone fails. A verdict by "You" needs the operator's own words, a
+    note from "You" on the gate of the verdict's date; a team member's signed note that the operator agreed, or the
+    operator's note of another day, is never enough. The same holds on every gate."""
+    changed = copy.deepcopy(backlog)
+    team_note = {"date": "2026-10-20", "from": "Claude", "by": "atlas", "needs_reply": False,
+                 "text": "The operator agreed on the call."}
+    for gid in ("GATE-D", "GATE-J", "GATE-C"):
+        gate = open_gate(changed, gid)
+        gate.update(status="DONE", verdict=verdict(by="You"), notes=[team_note])
+        no_words = (f"{gid} verdict: a verdict by 'You' needs the operator's own words on the gate: a note from 'You' "
+                    "dated 2026-10-20 (a team member's note is never enough)")
+        assert ts.validate(changed, today=TODAY) == [no_words], gid
+        gate["notes"] = [team_note, operator_note("2026-10-19")]
+        assert ts.validate(changed, today=TODAY) == [no_words], gid
+        gate["notes"].append(operator_note())
+        assert ts.validate(changed, today=TODAY) == [], gid
+    # A future date is one error, not a second one asking for a note that would itself be dated in the future.
+    open_gate(changed, "GATE-C").update(verdict=verdict(by="You", date=str(TOMORROW)), notes=[])
+    assert ts.validate(changed, today=TODAY) == [
+        f"GATE-C verdict: date {TOMORROW} is in the future (today is {TODAY}, UTC)"]
+
+
+def test_a_gate_card_shows_its_verdict_and_why_it_is_blocked(backlog: dict[str, Any]) -> None:
+    """CC-2: sprint and package cards say "Blocked because" and a gate card did not, while BLOCKED is now a gate's
+    NO-GO state. The card shows the verdict too, and SPRINT_DASHBOARD.md adds it to the gate's status."""
+    changed = copy.deepcopy(backlog)
+    gate = open_gate(changed, "GATE-C")
+    gate["status"] = "NOT STARTED"
+
+    def card() -> list[str]:
+        desc = next(c for c in ts.desired_board(changed, []).cards if c.key == "GATE-C").desc
+        return [line for line in desc.splitlines() if line.startswith("- **")]
+
+    def row() -> str:
+        return next(line for line in ts.render_dashboard(changed).splitlines()
+                    if line.startswith(f"| {gate['title']} |"))
+
+    head = [f"- **Due:** {gate['due']}", f"- **Stage:** {changed['stages'][gate['stage']]}"]
+    assert card() == head + ["- **Status:** NOT STARTED"]
+    assert row() == f"| {gate['title']} | {gate['due']} | NOT STARTED |"
+    gate.update(status="BLOCKED", blocked_reason="Costs are not realistic yet.", verdict=verdict(result="NO-GO"))
+    assert ts.validate(changed, today=TODAY) == []
+    assert card() == head + ["- **Status:** BLOCKED",
+                             f"- **Verdict:** NO-GO on 2026-10-20 by Atlas (source: `{VERDICT_SOURCE}`)",
+                             "- **Blocked because:** Costs are not realistic yet."]
+    assert row() == f"| {gate['title']} | {gate['due']} | BLOCKED (NO-GO on 2026-10-20 by Atlas) |"
+    gate.pop("blocked_reason")
+    gate.update(status="DONE", verdict=verdict(by="You"), notes=[operator_note()])
+    assert ts.validate(changed, today=TODAY) == []
+    assert card() == head + ["- **Status:** DONE", f"- **Verdict:** GO on 2026-10-20 by You (source: `{VERDICT_SOURCE}`)"]
+    assert row() == f"| {gate['title']} | {gate['due']} | DONE (GO on 2026-10-20 by You) |"

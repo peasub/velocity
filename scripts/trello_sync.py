@@ -38,6 +38,16 @@ and ``team.log`` lines may not be dated after today (UTC), and every part of a
 package owner is a roster name, "Operator" or "AI dev". What ``--check`` does and
 does not check: ``docs/TEAM.md``.
 
+Gate verdicts (S00-P25; Juno's S04-P11 closing check): a gate records its
+decision as ``"verdict": {"result", "date", "by", "source"}``: GO or NO-GO, the
+day it was decided (not after today, UTC), who decided (a team member id, or
+"You": the operator, as the plan's notes name them) and the file with the
+evidence, checked like a breakthrough's source. A DONE gate needs a GO, a GO
+needs DONE, and a NO-GO keeps the gate BLOCKED. Gate D and Gate J are the
+operator's to decide, so their verdict is by "You"; a verdict by "You" needs the
+operator's own words on the gate, a note from "You" of the verdict's date. A team
+member's note is never enough.
+
     python scripts/trello_sync.py --check       validate the backlog and dashboard (no network)
     python scripts/trello_sync.py --dashboard   regenerate SPRINT_DASHBOARD.md
     python scripts/trello_sync.py --dry-run     show what a sync would change (writes nothing)
@@ -71,8 +81,8 @@ from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from planning_rules import (  # noqa: E402  (shared with the operator dashboard)
-    breakthrough_text, member_ids, newest_first, one_line, open_question, pm_report, pm_report_lines, sprint_status,
-    unknown_owner_parts)
+    OPERATOR, breakthrough_text, member_ids, newest_first, one_line, open_question, pm_report, pm_report_lines,
+    sprint_status, unknown_owner_parts)
 
 ROOT = Path(__file__).resolve().parent.parent
 BACKLOG_PATH = ROOT / "planning" / "backlog.json"
@@ -124,6 +134,9 @@ MAX_MEANING = 160  # characters: one plain sentence, read first (operator, 2026-
 MAX_SOURCE = 200  # characters; with MAX_FINDING, the card's shown entries stay well under Trello's MAX_TEXT
 BREAKTHROUGHS_SHOWN = 20  # on the card; older ones stay in the backlog
 BREAKTHROUGHS_ON_DASHBOARD = 5
+VERDICT_FIELDS = ("result", "date", "by", "source")  # a gate's decision (S00-P25)
+VERDICT_RESULTS = ("GO", "NO-GO")
+OPERATOR_GATES = ("GATE-D", "GATE-J")  # the operator decides them: docs/studies/PROTOCOL.md §4; ADR-012 rule 5
 # A source is a repo path, optionally with "#anchor" (a Markdown heading's anchor) or ":lines": line numbers from 1,
 # ranges and lists, such as ":26", ":27-38" or ":21-23,32".
 LINES = r"[1-9]\d*(?:-[1-9]\d*)?"
@@ -210,16 +223,32 @@ def check_team(backlog: dict[str, Any], known: set[str], errors: list[str], toda
     return members
 
 
-def check_day(owner: str, key: str, value: str, errors: list[str]) -> dt.date | None:
-    """A YYYY-MM-DD field as a date; on a wrong form or a day that does not exist, an error and None."""
+def check_day(owner: str, key: str, value: str, errors: list[str], latest: dt.date | None = None) -> dt.date | None:
+    """A YYYY-MM-DD field as a date; on a wrong form, a day that does not exist or a day after ``latest`` (today in
+    UTC), an error and None."""
     if not DATE.match(value):
         errors.append(f"{owner}: {key} must be YYYY-MM-DD, got {value!r}")
         return None
     try:
-        return dt.date.fromisoformat(value)
+        day = dt.date.fromisoformat(value)
     except ValueError:
         errors.append(f"{owner}: {key} is not a real date: {value!r}")
         return None
+    if latest is not None and day > latest:
+        errors.append(f"{owner}: {key} {value} is in the future (today is {latest.isoformat()}, UTC)")
+        return None
+    return day
+
+
+def check_fields(where: str, entry: dict[str, Any], fields: tuple[str, ...], errors: list[str]) -> list[str]:
+    """Each of ``fields`` a non-empty text and no other field; returns the missing ones."""
+    missing = [k for k in fields if not (isinstance(entry.get(k), str) and entry[k].strip())]
+    if missing:
+        errors.append(f"{where}: missing {', '.join(missing)} (each a non-empty text)")
+    extra = sorted(set(entry) - set(fields))
+    if extra:
+        errors.append(f"{where}: unknown field(s) {', '.join(extra)}; allowed: {', '.join(fields)}")
+    return missing
 
 
 def tracked_files(root: Path) -> frozenset[str] | None:
@@ -322,16 +351,9 @@ def check_breakthroughs(backlog: dict[str, Any], members: set[str], errors: list
         if not isinstance(entry, dict):
             errors.append(f"{where}: must be an object with {', '.join(BREAKTHROUGH_FIELDS)}")
             continue
-        missing = [k for k in BREAKTHROUGH_FIELDS if not (isinstance(entry.get(k), str) and entry[k].strip())]
-        if missing:
-            errors.append(f"{where}: missing {', '.join(missing)} (each a non-empty text)")
-        extra = sorted(set(entry) - set(BREAKTHROUGH_FIELDS))
-        if extra:
-            errors.append(f"{where}: unknown field(s) {', '.join(extra)}; allowed: {', '.join(BREAKTHROUGH_FIELDS)}")
+        missing = check_fields(where, entry, BREAKTHROUGH_FIELDS, errors)
         if "date" not in missing:
-            when = check_day(where, "date", entry["date"], errors)
-            if when is not None and when > today:
-                errors.append(f"{where}: date {entry['date']} is in the future (today is {today.isoformat()}, UTC)")
+            check_day(where, "date", entry["date"], errors, latest=today)
         if "by" not in missing and entry["by"] not in members:
             errors.append(f"{where}: by {entry['by']!r} is not a team member id")
         if "label" not in missing and entry["label"] not in EVIDENCE_LABELS:
@@ -351,13 +373,69 @@ def check_breakthroughs(backlog: dict[str, Any], members: set[str], errors: list
             check_source(where, entry["source"].strip(), root, tracked, errors)
 
 
+def check_gate_verdicts(backlog: dict[str, Any], members: set[str], errors: list[str], today: dt.date,
+                        root: Path | None) -> None:
+    """S00-P25 (Juno's S04-P11 closing check): a gate is DONE only with a recorded GO, and a NO-GO keeps it BLOCKED.
+    So a GO goes with DONE, a NO-GO with BLOCKED, and an open gate has no verdict. A verdict has its four fields: GO
+    or NO-GO, a real date not after today (UTC), who decided (a team member id or "You") and, with a ``root``, a
+    source file git tracks, checked like a breakthrough's. Gates D and J are the operator's to decide
+    (docs/studies/PROTOCOL.md §4; ADR-012 rule 5), so their verdict is by "You"; and a verdict by "You" needs the
+    operator's own words on the gate, a note from "You" of the verdict's date, never a team member's note (CC-1).
+    What the note and the source say is for review: no text is matched."""
+    gates = backlog.get("gates", [])
+    tracked = None
+    if root is not None and any(gate.get("verdict") is not None for gate in gates):
+        tracked = tracked_files(root)
+        if tracked is None:
+            errors.append(f"gate verdicts: git could not list the tracked files under {root}, so no source can be "
+                          "checked (run --check inside the repo's git work tree)")
+            root = None
+    for gate in gates:
+        gid, status, verdict = gate.get("id", "?"), gate.get("status"), gate.get("verdict")
+        if verdict is None:
+            if status == "DONE":
+                errors.append(f"{gid}: a DONE gate needs a verdict with result GO, its date, by and source (a gate is "
+                              "DONE only when it is passed)")
+            continue
+        where = f"{gid} verdict"
+        if not isinstance(verdict, dict):
+            errors.append(f"{where}: must be an object with {', '.join(VERDICT_FIELDS)}")
+            continue
+        missing = check_fields(where, verdict, VERDICT_FIELDS, errors)
+        result, day, by = verdict.get("result"), verdict.get("date"), verdict.get("by")
+        if "result" not in missing and result not in VERDICT_RESULTS:
+            errors.append(f"{where}: result {result!r} is not GO or NO-GO")
+        if result == "NO-GO" and status == "DONE":
+            errors.append(f"{gid}: a DONE gate's verdict must be GO, not NO-GO (a NO-GO stays BLOCKED)")
+        elif result == "NO-GO" and status != "BLOCKED":
+            errors.append(f"{gid}: a NO-GO verdict keeps the gate BLOCKED, with a blocked_reason; status is {status!r}")
+        elif result == "GO" and status != "DONE":
+            errors.append(f"{gid}: a GO verdict passes the gate, so its status is DONE; status is {status!r}")
+        when = check_day(where, "date", day, errors, latest=today) if "date" not in missing else None
+        if "by" not in missing:
+            notes = gate.get("notes") if isinstance(gate.get("notes"), list) else []
+            if gid in OPERATOR_GATES and by != OPERATOR:
+                errors.append(f"{where}: {gid} is the operator's decision, so by must be {OPERATOR!r}, not {by!r} "
+                              "(docs/studies/PROTOCOL.md §4; ADR-012 rule 5)")
+            elif by != OPERATOR and by not in members:
+                errors.append(f"{where}: by {by!r} is not a team member id or {OPERATOR!r} (the operator)")
+            elif by == OPERATOR and when is not None and not any(
+                    isinstance(n, dict) and n.get("from") == OPERATOR and n.get("date") == day for n in notes):
+                errors.append(f"{where}: a verdict by {OPERATOR!r} needs the operator's own words on the gate: a note "
+                              f"from {OPERATOR!r} dated {day} (a team member's note is never enough)")
+        if "source" not in missing and root is not None:
+            check_source(where, verdict["source"].strip(), root, tracked, errors)
+
+
 def validate(backlog: dict[str, Any], *, root: Path | None = ROOT, today: dt.date | None = None) -> list[str]:
     """Return every problem found; an empty list means the backlog is valid.
 
-    ``root``: the repo in which each breakthrough's source must be a tracked file. ``--check`` passes it; the board
-    modes pass None, so a renamed or shortened document never stops a sync, a report or ``--verify``.
-    ``today`` (default: today in UTC) is the latest date a breakthrough, a note, a session note, a ``team.log`` line
-    or a ``review_since`` may carry (S00-P15; Juno's S00-P13 review, F8: a future date hid a review's wait)."""
+    ``root``: the repo in which each breakthrough's and gate verdict's source must be a tracked file. ``--check``
+    passes it; the board modes pass None, so a renamed or shortened document never stops a sync, a report or
+    ``--verify``.
+    ``today`` (default: today in UTC) is the latest date a breakthrough, a note, a session note, a ``team.log`` line,
+    a ``review_since`` or a gate verdict may carry (S00-P15; Juno's S00-P13 review, F8: a future date hid a review's
+    wait)."""
     errors: list[str] = []
     today = today or dt.datetime.now(dt.timezone.utc).date()
     if backlog.get("schema") != SCHEMA:
@@ -424,7 +502,7 @@ def validate(backlog: dict[str, Any], *, root: Path | None = ROOT, today: dt.dat
                 if note.get("from") != "Claude" or not isinstance(note["needs_reply"], bool):
                     errors.append(f"{owner}: needs_reply must be true or false, and only on Claude's notes")
             elif note.get("from") == "Claude" and ASKS.search(str(note["text"])) and not any(
-                    isinstance(n, dict) and n.get("from") == "You" for n in notes[i + 1:]):
+                    isinstance(n, dict) and n.get("from") == OPERATOR for n in notes[i + 1:]):
                 errors.append(f"{owner}: Claude's note of {note['date']} asks the operator something; set "
                               "needs_reply to true (the card waits in 'Your decisions') or false (no answer needed)")
 
@@ -441,9 +519,7 @@ def validate(backlog: dict[str, Any], *, root: Path | None = ROOT, today: dt.dat
             errors.append(f"{owner}: a package in REVIEW needs review_since, the UTC date (YYYY-MM-DD) it moved to "
                           "REVIEW")
             return
-        day = check_day(owner, "review_since", str(since), errors)
-        if day is not None and day > today:
-            errors.append(f"{owner}: review_since {since} is in the future (today is {today.isoformat()}, UTC)")
+        check_day(owner, "review_since", str(since), errors, latest=today)
 
     def check_depends(owner: str, entry: dict[str, Any]) -> None:
         for dep in entry.get("depends", []):
@@ -498,6 +574,7 @@ def validate(backlog: dict[str, Any], *, root: Path | None = ROOT, today: dt.dat
         for key in ("title", "criteria"):
             if not gate.get(key):
                 errors.append(f"{gid}: missing {key}")
+    check_gate_verdicts(backlog, members, errors, today, root)
     for decision in backlog.get("decisions", []):
         did = decision.get("id", "?")
         check_dates(did, decision, "due")
@@ -658,6 +735,12 @@ def facts(rows: list[tuple[str, str]]) -> str:
     return "\n".join(f"- **{label}:** {value}" for label, value in rows if value)
 
 
+def verdict_text(verdict: dict[str, Any], team: dict[str, dict[str, Any]]) -> str:
+    """A gate's verdict as its card and SPRINT_DASHBOARD.md show it (S00-P25), e.g. "GO on 2027-01-24 by You"."""
+    member = team.get(verdict["by"])
+    return f"{verdict['result']} on {verdict['date']} by {member['name'] if member else verdict['by']}"
+
+
 def load_claims(folder: Path = CLAIMS_DIR) -> list[dict[str, Any]]:
     """Who is working on what right now (``planning/claims/<package>.json``, written by scripts/team_queue.py)."""
     claims = []
@@ -776,8 +859,11 @@ def desired_board(backlog: dict[str, Any], claims: list[dict[str, Any]] | None =
     for g in backlog.get("gates", []):
         list_name, card_labels, opening = place(g["id"], g["title"], g, DONE if g["status"] == "DONE" else GATES,
                                                 [stage_label(backlog, g["stage"]), LABEL_GATE[0]])
+        verdict = g.get("verdict")
         body = opening + f"**Pass criteria:** {g['criteria']}\n\n" + facts([
             ("Due", g["due"]), ("Stage", backlog["stages"][str(g["stage"])]), ("Status", g["status"]),
+            ("Verdict", f"{verdict_text(verdict, team)} (source: `{verdict['source'].strip()}`)" if verdict else ""),
+            ("Blocked because", g.get("blocked_reason", "")),  # a NO-GO stays BLOCKED (CC-2)
         ]) + conversation(g, team)
         cards.append(Card(
             key=g["id"], name=g["title"], list_name=list_name,
@@ -1379,9 +1465,9 @@ def render_dashboard(backlog: dict[str, Any]) -> str:
         out += ["## Latest session notes", ""]
         out += [f"- **{n['date']}:** {n['text']}" for n in notes[:3]]
         out.append("")
+    members = team_members(backlog)
     found = newest_first(backlog.get("breakthroughs", []))
     if found:
-        members = team_members(backlog)
         shown = found[:BREAKTHROUGHS_ON_DASHBOARD]
         out += ["## Breakthroughs", "",
                 f"Special findings, newest first, each in plain words first, then its evidence label, finding and source ({len(shown)} of "
@@ -1422,7 +1508,9 @@ def render_dashboard(backlog: dict[str, Any]) -> str:
         out.append(f"| {sprint['id']} {sprint['name']} | {sprint['start']} → {sprint['end']} | "
                    f"{backlog['stages'][str(sprint['stage'])]} | {status} | {progress} |")
     out += ["", "## Gates", "", "| Gate | Due | Status |", "|---|---|---|"]
-    out += [f"| {g['title']} | {g['due']} | {g['status']} |" for g in backlog.get("gates", [])]
+    for g in backlog.get("gates", []):
+        status = f"{g['status']} ({verdict_text(g['verdict'], members)})" if g.get("verdict") else g["status"]
+        out.append(f"| {g['title']} | {g['due']} | {status} |")
     return "\n".join(out) + "\n"
 
 
