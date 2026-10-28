@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 84 of 111 planned packages
-- **Activity** (finished steps in team.log): Nova 78 · Atlas 40 · Sage 9 · Quinn 27 · Rowan 26 · Kai 76 · Vera 24 · Juno 84 · Piper 11 · Finch 1 · Orion 2 · Iris 8 · Ari 14 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 78 · Atlas 40 · Sage 9 · Quinn 27 · Rowan 26 · Kai 76 · Vera 24 · Juno 85 · Piper 11 · Finch 1 · Orion 2 · Iris 8 · Ari 14 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -37,7 +37,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 📐 Rowan | Architect | 2026-10-22 · S04-P09: R11-R14 (Juno round 5). R11: a sell order Velocity cannot match (FOREIGN_ORDER: a manual order, or Velocity's lost order) is subtracted from Invariant S (a) and every Velocity sell (nothing sent at 0; a larger working stop amended down, cancelled at 0); rule 2 (c) keeps a sell intent UNKNOWN while one is open; the guard's read lifts on no matchable sell (unmatched ones subtracted); escalation names it; re-read every risk.unprotected_alert_minutes and at reconciliation; Remy's pick (subtract or send nothing) an open item before S13; one §5.4 row, §5.3 FOREIGN_ORDER, ADR-018 rules 1, 3, 4, DATA_CONTRACTS §4-5. R12 settle period from the later of reconnect and the last Unknown send; R13 held must agree with today's executions before a guarded send and in rule 2 (c)'s position check (UNVERIFIED, S17); R14 TRIM clause aligned in (c) and two rows. tests/ 1150 passed, resources/ 291 |
 | 🔧 Kai | Senior developer | 2026-10-28 · S00-P17: Applied the limit in TEAM.md:136; S00-P17 DONE. |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
-| ✅ Juno | Reviewer | 2026-10-28 · S00-P17: R2-1 check: PASS WITH FIXES (TEAM.md:136 add 'before that package is DONE'; P3, no recheck). Lines 132/136 match BREAKTHROUGH_FIELDS, MAX_MEANING and breakthrough_text; 255 tests pass. |
+| ✅ Juno | Reviewer | 2026-10-28 · S00-P18: Claimed S00-P18 (local) to review the stored routine update against docs/team/ROUTINE_PROMPT.md. |
 | 📋 Piper | Board keeper | 2026-10-28 · S04-P11: Recorded the operator's 'good' on the puzzle picture (answers 'is it easy to read?'); nothing waits on the operator now. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |

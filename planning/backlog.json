@@ -10686,6 +10686,12 @@
         "by": "piper",
         "item": "S04-P11",
         "did": "Recorded the operator's 'good' on the puzzle picture (answers 'is it easy to read?'); nothing waits on the operator now."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "juno",
+        "item": "S00-P18",
+        "did": "Claimed S00-P18 (local) to review the stored routine update against docs/team/ROUTINE_PROMPT.md."
       }
     ],
     "last_weekly": "2026-W44"
