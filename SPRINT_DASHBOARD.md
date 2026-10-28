@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-28:** Trello is caught up with all past work, and I'll update it at the start of every session as you asked. The team was stopped for six days by the shared weekly usage limit; it is running again. Your Telegram idea and the team check-in are planned.
 - **2026-10-28:** Weekly review: the team paused for six days because the shared weekly usage limit ran out (it reset this morning). The board is caught up and your two comments are recorded. This week: reviews first, then the risk engine and the trading rules; your Telegram idea for fresh reports, and a team check-in.
 - **2026-10-22:** S04-P11 done: your puzzle picture is on the dashboard's Development progress tab. Each sprint is a piece that fills in as its work finishes, and each stage shows its gates (all 'not passed' today). Juno passed it after two rounds of fixes. Please take a look and say if it is easy to read.
-- **2026-10-22:** S04-P09 done: the order-safety design passed Juno's sixth and last check. Velocity's rules now never sell the same shares twice, even when IBKR's answer is unclear or a sell order Velocity did not place is working, and a stock is not left without a stop for days. Leftover small points wait in the S13 broker build.
 
 ## Breakthroughs
 

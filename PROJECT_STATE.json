@@ -8,16 +8,16 @@
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
   "last_completed_package": "VEL-S04-P11 (2026-10-22, cloud): puzzle picture of build progress on the dashboard's Development progress tab, with each stage's gates; Juno round 2 PASS WITH FIXES, closing check PASS; follow-up S00-P25 (a gate DONE only with a recorded GO)",
   "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
-  "tests_status": "PASS 2026-10-22 cloud (Python 3.12 venv): tests 1,150 (1 skipped, 1 xfailed, dashboard included), resources 291",
+  "tests_status": "PASS 2026-10-28 local: tests 1,164 (1 xfailed)",
   "known_blockers": [
-    "GitHub Actions refuses every job since 2026-10-14 (billing); no CI, BOARD_REPORT.md frozen since 2026-10-14, cloud notes reach Trello only via a local --apply",
-    "No cycle ran 2026-10-16 to 2026-10-20 (cause UNVERIFIED)"
+    "The cloud and this Mac share one usage budget; the weekly limit stopped all cycles 2026-10-22 to 10-28",
+    "GitHub Actions minutes: board-report and tests run only when minutes remain; local sessions sync Trello themselves"
   ],
   "decisions_due_soon": [
     "Security: delete the Trello comment on S05-P06 holding the API keys",
     "S06-P02: how a request for a fresh SI2601 report reaches Stock Bro"
   ],
-  "next_action": "Local: F2 first (copy docs/team/ROUTINE_PROMPT.md steps 3, 4, 5 and 6 into the stored routine; Juno's S00-P15 review, should-fix 4); then S11-P03 (Orchestrator rules) from docs/studies/VH_VERDICT_READING_2026-10-14.md, VH06_VERDICT_READING_2026-10-15.md and ADR-019's PROPOSED changes.",
+  "next_action": "Every session first: git pull --rebase, trello_sync.py --apply and --verify (operator: \"always update trello\"). Then: Juno's S00-P17 review (local, running) and S00-P18 review; the cloud resumes at 05:40 UTC with the W44 top 3 (reviews, then S12-P01/P02 risk and S11-P03 Orchestrator rules; S06-P02 Telegram delivery; S00-P26 check-in).",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by local sessions after each push and by GitHub's scheduled job every 2 hours at best, S00-P16; secrets set 2026-10-10)",
   "updated_at": "2026-10-22"
