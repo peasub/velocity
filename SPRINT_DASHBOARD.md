@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-28:** The new puzzle passed Juno's check. Have a look at http://localhost:8502 ('Development progress') and tell me on the S04-P12 card if it looks right.
 - **2026-10-28:** Dashboard: it stopped when my session closed. It is running again on the new port: http://localhost:8502. To open it yourself: Finder, Documents, velocity, scripts, double-click velocity_dashboard.command, and keep that Terminal window open.
 - **2026-10-28:** Cloud cycle: recorded your 'done' on D9. Kai built most of the risk core (S12-P02, 7 of 11 tasks): every trade idea is approved, shrunk or vetoed, the $300 test limits are in code, shorts and non-US stocks are refused. Still open: the D18 split and two config rules (Rowan). Juno reviews next.
-- **2026-10-28:** The puzzle fixes from Juno's check are in, and the dashboard on your Mac shows the new design (http://localhost:8501). GitHub's automatic checks are paused since Oct 27 (billing); nothing is blocked, this Mac runs them.
 
 ## Breakthroughs
 

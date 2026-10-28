@@ -8623,6 +8623,11 @@
       "date": "2026-10-28",
       "by": "nova",
       "text": "Dashboard: it stopped when my session closed. It is running again on the new port: http://localhost:8502. To open it yourself: Finder, Documents, velocity, scripts, double-click velocity_dashboard.command, and keep that Terminal window open."
+    },
+    {
+      "date": "2026-10-28",
+      "by": "nova",
+      "text": "The new puzzle passed Juno's check. Have a look at http://localhost:8502 ('Development progress') and tell me on the S04-P12 card if it looks right."
     }
   ],
   "breakthroughs": [
