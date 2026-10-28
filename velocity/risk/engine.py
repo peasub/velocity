@@ -367,7 +367,7 @@ class Risk:
             for o in orders:
                 if o.leg != "entry":
                     continue
-                value = self._entry_price(o, marks.get(security) or self._close(security, p.session))
+                value = self._entry_price(o, self._close(security, p.session))  # read once per close
                 if value is None:
                     return 0, [], [], [Reason("NO_MARK", "a working entry has no price to value it by")]
                 working_value[security] = working_value.get(security, ZERO) + Decimal(o.quantity) * value
@@ -391,27 +391,24 @@ class Risk:
 
         by_loss = _most_within(limits.planned_loss_per_trade_usd, entry.quantity, planned_loss)
         quantity = min(entry.quantity, by_position, by_total, by_count, by_loss)
-        checks: list[dict[str, object]] = [
-            {"check": "max_position_usd", "limit": position_cap, "equity": equity, "in_name": in_name,
-             "price": price, "allows": by_position},
-            {"check": "total_capital_usd", "limit": limits.total_capital_usd, "invested": invested, "price": price,
-             "allows": by_total},
-            {"check": "max_positions", "limit": limits.max_positions, "positions": len(names), "allows": by_count},
-            {"check": "planned_loss_per_trade_usd", "limit": limits.planned_loss_per_trade_usd, "price": price,
-             "stop": stop, "planned_loss": planned_loss(quantity) if quantity > 0 else ZERO, "allows": by_loss},
+        sized: list[tuple[str, str, int, dict[str, object]]] = [  # (reason code, the limit in words, allows, record)
+            ("POSITION_CAP", f"one position may hold at most {position_cap} USD (RK-2)", by_position,
+             {"check": "max_position_usd", "limit": position_cap, "equity": equity, "in_name": in_name,
+              "price": price, "allows": by_position}),
+            ("TOTAL_CAP", f"at most {limits.total_capital_usd} USD invested in all (RK-2)", by_total,
+             {"check": "total_capital_usd", "limit": limits.total_capital_usd, "invested": invested, "price": price,
+              "allows": by_total}),
+            ("MAX_POSITIONS", f"at most {limits.max_positions} positions (RK-2)", by_count,
+             {"check": "max_positions", "limit": limits.max_positions, "positions": len(names), "allows": by_count}),
+            ("PLANNED_LOSS", "the planned loss at the stop, after costs, may be at most "
+                             f"{limits.planned_loss_per_trade_usd} USD (RK-2)", by_loss,
+             {"check": "planned_loss_per_trade_usd", "limit": limits.planned_loss_per_trade_usd, "price": price,
+              "stop": stop, "planned_loss": planned_loss(quantity) if quantity > 0 else ZERO, "allows": by_loss}),
         ]
-        words = {"max_position_usd": ("POSITION_CAP", f"one position may hold at most {position_cap} USD (RK-2)"),
-                 "total_capital_usd": ("TOTAL_CAP", f"at most {limits.total_capital_usd} USD invested in all (RK-2)"),
-                 "max_positions": ("MAX_POSITIONS", f"at most {limits.max_positions} positions (RK-2)"),
-                 "planned_loss_per_trade_usd": ("PLANNED_LOSS", "the planned loss at the stop, after costs, may be at "
-                                                                f"most {limits.planned_loss_per_trade_usd} USD (RK-2)")}
-        binding = []  # the limits that set the size: each allows exactly the approved quantity, below the proposed
-        for check in checks:
-            allows = check["allows"]
-            assert isinstance(allows, int)
-            if allows == quantity < entry.quantity:
-                code, text = words[str(check["check"])]
-                binding.append(Reason(code, f"{text}: it allows {allows} of {entry.quantity} shares"))
+        checks = [record for *_, record in sized]
+        # the limits that set the size: each allows exactly the approved quantity, below the proposed
+        binding = [Reason(code, f"{text}: it allows {allows} of {entry.quantity} shares")
+                   for code, text, allows, _ in sized if allows == quantity < entry.quantity]
         if quantity <= 0:
             return 0, [], checks, binding
         return quantity, binding, checks, []

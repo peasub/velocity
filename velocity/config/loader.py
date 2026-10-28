@@ -308,9 +308,9 @@ def _check_risk(mode: Mode, s: dict[str, dict[str, Any]], source: str) -> None:
         raise ConfigError(f"{source}: risk.daily_halt_usd exceeds risk.total_halt_usd")
     if r["max_position_usd"] > r["total_capital_usd"]:
         raise ConfigError(f"{source}: risk.max_position_usd exceeds risk.total_capital_usd")
-    if not mode.live_contract and r["max_position_pct"] > NON_LIVE_MAX_POSITION_PCT:
-        raise ConfigError(f"{source}: risk.max_position_pct must be <= 0.10 outside the live test (requirements §7)")
     if not mode.live_contract:  # requirements §7's paper column, relative to the capital (Juno S12-P01 round 2, S-R2-1)
+        if r["max_position_pct"] > NON_LIVE_MAX_POSITION_PCT:
+            raise ConfigError(f"{source}: risk.max_position_pct must be <= 0.10 outside the live test (requirements §7)")
         capital = r["total_capital_usd"]
         for name, share in SECTION_7_SHARES.items():
             if r[name] > share * capital:
