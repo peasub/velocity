@@ -8498,6 +8498,11 @@
       "date": "2026-10-28",
       "by": "nova",
       "text": "Your comments are recorded. The puzzle is redesigned to fill the page width; Juno is checking it, then it is yours to look at. Fixed a board bug that posted 7 old replies twice (they stay; harmless). For the iMac: one Terminal paste, on the S00-P01 card."
+    },
+    {
+      "date": "2026-10-28",
+      "by": "nova",
+      "text": "Thanks for the iMac paste: sprint S00 is closed. One thing for you: the iMac does not restart by itself after a power cut (see the D9 card). The puzzle redesign is with Juno."
     }
   ],
   "breakthroughs": [

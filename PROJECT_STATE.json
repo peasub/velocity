@@ -5,9 +5,9 @@
   "current_package": "none (cloud cycle closed S06-P02)",
   "next_package": "Kai: S12-P02 risk core (now unblocked), S11-P07 fixes, S06-P10, S08-P11; Quinn: S08-P07; Rowan: S06-P07 (and S12-P02's data_dir call); Finch: S12-P08; Ellis S06-P08; Remy S11-P08",
   "current_mode": "DEVELOPMENT",
-  "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
+  "last_completed_sprint": "S00",
   "last_completed_package": "VEL-S12-P01 DONE (2026-10-28, cloud): config records accepted by the ledger; Juno round 3 PASS; leftovers routed",
-  "last_verified_commit": "aa9ec3b",
+  "last_verified_commit": "6917117",
   "tests_status": "tests + resources 1606 passed (2026-10-28, local, S00-P27 and S04-P12)",
   "known_blockers": [
     "The cloud and this Mac share one usage budget; the weekly limit stopped all cycles 2026-10-22 to 10-28",
@@ -17,7 +17,7 @@
     "Security: delete the Trello comment on S05-P06 holding the API keys",
     "S06-P02: how a request for a fresh SI2601 report reaches Stock Bro"
   ],
-  "next_action": "Every session first: git pull --rebase, trello_sync.py --apply and --verify (operator: \"always update trello\"). Local: Juno's S04-P12 review (puzzle redesign), then the operator looks at it on the dashboard; S00-P01 waits on the operator's iMac paste. Cloud: the W44 top 3: S12-P02 risk core, S11-P07, S08-P07; S08-P11 before any GO on Gate D.",
+  "next_action": "Every session first: git pull --rebase, trello_sync.py --apply and --verify (operator: \"always update trello\"). Local: Juno's S04-P12 review (puzzle redesign), then the operator looks at it; D9 waits on the operator (turn on restart after power failure). Cloud: the W44 top 3: S12-P02 risk core, S11-P07, S08-P07; S08-P11 before any GO on Gate D.",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by local sessions after each push and by GitHub's scheduled job every 2 hours at best, S00-P16; secrets set 2026-10-10)",
   "updated_at": "2026-10-28"
