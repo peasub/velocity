@@ -7,8 +7,8 @@
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
   "last_completed_package": "VEL-S12-P01 DONE (2026-10-28, cloud): config records accepted by the ledger; Juno round 3 PASS; leftovers routed",
-  "last_verified_commit": "c4654f4",
-  "tests_status": "tests 1317 passed, 1 skipped; resources 286 passed; dashboard alone 31 (2026-10-28, cloud, S12-P01 round 3)",
+  "last_verified_commit": "aa9ec3b",
+  "tests_status": "tests + resources 1606 passed (2026-10-28, local, S00-P27 and S04-P12)",
   "known_blockers": [
     "The cloud and this Mac share one usage budget; the weekly limit stopped all cycles 2026-10-22 to 10-28",
     "GitHub Actions minutes: board-report and tests run only when minutes remain; local sessions sync Trello themselves"
@@ -17,7 +17,7 @@
     "Security: delete the Trello comment on S05-P06 holding the API keys",
     "S06-P02: how a request for a fresh SI2601 report reaches Stock Bro"
   ],
-  "next_action": "Every session first: git pull --rebase, trello_sync.py --apply and --verify (operator: \"always update trello\"). S00 closes (S00-P01/P05 DEFERRED to S18). Cloud: the W44 top 3: S12-P01/P02 risk, S11-P07, S08-P07. Local: remove the stale ../velocity-p25r worktree and branch wip/S00-P25r (merged by content).",
+  "next_action": "Every session first: git pull --rebase, trello_sync.py --apply and --verify (operator: \"always update trello\"). Local: Juno's S04-P12 review (puzzle redesign), then the operator looks at it on the dashboard; S00-P01 waits on the operator's iMac paste. Cloud: the W44 top 3: S12-P02 risk core, S11-P07, S08-P07; S08-P11 before any GO on Gate D.",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by local sessions after each push and by GitHub's scheduled job every 2 hours at best, S00-P16; secrets set 2026-10-10)",
   "updated_at": "2026-10-28"
