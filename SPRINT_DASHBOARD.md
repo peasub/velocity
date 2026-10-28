@@ -21,8 +21,8 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 ## Project manager's report
 
-- **Done:** 6 of 21 sprints · 84 of 111 planned packages
-- **Activity** (finished steps in team.log): Nova 78 · Atlas 40 · Sage 9 · Quinn 27 · Rowan 26 · Kai 76 · Vera 24 · Juno 85 · Piper 11 · Finch 1 · Orion 2 · Iris 8 · Ari 14 · Ellis 4 · Remy 1
+- **Done:** 6 of 21 sprints · 85 of 111 planned packages
+- **Activity** (finished steps in team.log): Nova 79 · Atlas 40 · Sage 9 · Quinn 27 · Rowan 26 · Kai 76 · Vera 24 · Juno 86 · Piper 11 · Finch 1 · Orion 2 · Iris 8 · Ari 14 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -30,14 +30,14 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-28 · S00-P18: Stored routine trig_01C2P462T36xHb5abH2JHpmn updated (RemoteTrigger, 05:08 UTC) to docs/team/ROUTINE_PROMPT.md: steps 3, 4, 5, 5b, 6 copied; effort xhigh (operator 2026-10-13); USAGE line; python3.12 venv. Copy header updated; two roster tests now check the copy itself (no 'ahead of the stored routine' notes). To REVIEW. |
+| 🧭 Nova | Scrum master | 2026-10-28 · S00-P18: Fixes: USAGE points at the latest WEEKLY top 3 (routine updated 05:28 UTC); effort/2-agent test; stored prompt compared with the copy body section by section, identical (INFERRED by reading; SHA-256 f0e7bd8f…). S00-P18 DONE. |
 | 📅 Atlas | Project manager | 2026-10-28 · S00-P11: Board check: board matches the plan after the local --apply (155 cards); S06-P02 no longer waits on the operator (answer recorded); S04-P11 waits on the operator's look. |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-22 · S04-P09: R11-R14 (Juno round 5). R11: a sell order Velocity cannot match (FOREIGN_ORDER: a manual order, or Velocity's lost order) is subtracted from Invariant S (a) and every Velocity sell (nothing sent at 0; a larger working stop amended down, cancelled at 0); rule 2 (c) keeps a sell intent UNKNOWN while one is open; the guard's read lifts on no matchable sell (unmatched ones subtracted); escalation names it; re-read every risk.unprotected_alert_minutes and at reconciliation; Remy's pick (subtract or send nothing) an open item before S13; one §5.4 row, §5.3 FOREIGN_ORDER, ADR-018 rules 1, 3, 4, DATA_CONTRACTS §4-5. R12 settle period from the later of reconnect and the last Unknown send; R13 held must agree with today's executions before a guarded send and in rule 2 (c)'s position check (UNVERIFIED, S17); R14 TRIM clause aligned in (c) and two rows. tests/ 1150 passed, resources/ 291 |
 | 🔧 Kai | Senior developer | 2026-10-28 · S00-P17: Applied the limit in TEAM.md:136; S00-P17 DONE. |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
-| ✅ Juno | Reviewer | 2026-10-28 · S00-P18: Claimed S00-P18 (local) to review the stored routine update against docs/team/ROUTINE_PROMPT.md. |
+| ✅ Juno | Reviewer | 2026-10-28 · S00-P18: Review: PASS WITH FIXES (P1 stored-vs-copy UNVERIFIED without RemoteTrigger; P3 USAGE line goes stale; P3 no effort test). docs/reviews/S00-P18_REVIEW_2026-10-28.md. |
 | 📋 Piper | Board keeper | 2026-10-28 · S04-P11: Recorded the operator's 'good' on the puzzle picture (answers 'is it easy to read?'); nothing waits on the operator now. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |
@@ -47,7 +47,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 21/26 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 22/26 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -68,7 +68,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | S00-P15 Team queue follow-ups from Juno's S00-P13 review | DONE | Kai (senior developer) |
 | S00-P16 Keep GitHub's automatic checks inside the free minutes | DONE | Kai (senior developer) |
 | S00-P17 Breakthroughs in plain words (your comment) | DONE | Kai (senior developer) |
-| S00-P18 Update the stored cloud routine (F2, local) | REVIEW | Nova (scrum master) |
+| S00-P18 Update the stored cloud routine (F2, local) | DONE | Nova (scrum master) |
 | S00-P19 Juno's S00-P15 round-2 follow-ups (keys in board text, role-file pins) | DONE | Kai (senior developer) |
 | S00-P20 Juno's S00-P19 follow-ups (account numbers and other secrets in board text) | DONE | Kai (senior developer) |
 | S00-P21 Juno's S00-P20 follow-ups (hidden ids stay hidden; wording nits) | DONE | Kai (senior developer) |
@@ -87,7 +87,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 21/26 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 22/26 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |

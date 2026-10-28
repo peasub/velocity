@@ -1530,3 +1530,13 @@ def main(argv: list[str], pins_path: Path = PINS, config_pins_path: Path = CONFI
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
+
+
+def test_the_routine_prompt_keeps_the_operators_effort_and_the_two_agent_limit() -> None:
+    """Juno's S00-P18 review: nothing checked the copy's effort, so a prompt set back to "max" or without the two-agent
+    limit passed every test. The operator's latest word is "keep it at extra high" (2026-10-13)."""
+    body = (ROOT / "docs" / "team" / "ROUTINE_PROMPT.md").read_text(encoding="utf-8").split("\n---\n\n", 1)[1]
+    effort = line_starting(body, "EFFORT:")
+    assert '"keep it at extra high"' in effort and 'always pass effort: "xhigh"' in effort
+    assert 'via the Agent tool (effort: "xhigh"), at most 2 agents at once' in line_starting(body, "7. Run the work")
+    assert 'effort: "max"' not in body and "at most 2 agents at once" in effort
