@@ -1483,8 +1483,9 @@ def test_a_gate_is_done_only_with_a_recorded_go(backlog: dict[str, Any]) -> None
 
 def test_gates_d_and_j_need_the_operators_own_go(backlog: dict[str, Any]) -> None:
     """CC-1 and Juno's S00-P25 review, F1 and F2: neither a team member's verdict nor a team member's note passes Gate D
-    or Gate J, nor an older comment of the operator's; their words dated on the verdict's day do. Gate J's come after
-    the test-dollar run: S16 is DONE first (ADR-012 rule 5)."""
+    or Gate J, nor an operator's note dated on another day than the verdict; a "You" note dated on the verdict's day
+    does. Gate J's GO also needs S16, the test-dollar run, DONE (ADR-012 rule 5). What the words say, and when they
+    came, is Juno's review: the errors say only what the code checks (round 2, R2-4)."""
     you = {"date": "2026-10-20", "from": "You", "text": "go"}
     team_note = {"date": "2026-10-20", "from": "Claude", "by": "quinn", "text": "Go."}
     for gid, plan in (("GATE-D", backlog), ("GATE-J", sprint_done(backlog, "S16"))):
@@ -1495,15 +1496,29 @@ def test_gates_d_and_j_need_the_operators_own_go(backlog: dict[str, Any]) -> Non
         refused = f"{gid}: its GO is the operator's own decision: it needs "
         assert errors_for("quinn", [you]) == [refused + "a verdict by 'operator', never a team member"]
         for notes, case in (([], "no words"), ([team_note], "a team member's note"),
-                            ([dict(you, date="2026-10-12")], "an older comment")):
+                            ([dict(you, date="2026-10-12")], "a note dated on another day")):
             assert errors_for("operator", notes) == [
-                refused + "the operator's own words as a note on the gate dated 2026-10-20, the verdict's day (never "
-                "a team member's note, nor an older comment)"], case
+                refused + "a note from the operator ('from': 'You') on the gate dated 2026-10-20, the verdict's day "
+                "(Juno's review reads the words)"], case
         assert errors_for("operator", [you]) == []
     early = gate_with(backlog, "GATE-J", status="DONE", verdict=go(by="operator"), notes=[you])
     assert [e for e in ts.validate(early, today=TODAY) if e.startswith("GATE-J")] == [
-        "GATE-J: its GO is the operator's own decision: it needs sprint S16 DONE first, so the words come after its "
-        "results (ADR-012 rule 5)"]
+        "GATE-J: its GO is the operator's own decision: it needs sprint S16 DONE (ADR-012 rule 5; Juno's review checks "
+        "that the words came after its results)"]
+
+
+@pytest.mark.parametrize("notes", [None, 7, {"date": "2026-10-20", "from": "You", "text": "go"}])
+def test_gate_notes_that_are_not_a_list_are_reported_not_a_crash(backlog: dict[str, Any], notes: Any) -> None:
+    """Juno's S00-P25 review, round 2, R2-5: a gate with "notes": null crashed --check with a TypeError in
+    ``operator_go_problem``, before ``check_notes`` could report it. Notes that are not a list now read as none there:
+    --check names them, and the gate's GO is not the operator's (the queue and dashboard tests cover their readers)."""
+    plan = gate_with(sprint_done(backlog, "S16"), "GATE-J", status="DONE", verdict=go(by="operator"))
+    gate = next(g for g in plan["gates"] if g["id"] == "GATE-J")
+    gate["notes"] = notes  # set here: gate_with removes a field set to None
+    assert [e for e in ts.validate(plan, today=TODAY) if e.startswith("GATE-J")] == [
+        "GATE-J: its GO is the operator's own decision: it needs a note from the operator ('from': 'You') on the gate "
+        "dated 2026-10-20, the verdict's day (Juno's review reads the words)", "GATE-J: notes must be a list"]
+    assert not ts.gate_passed(gate, ts.done_sprints(plan["sprints"]))
 
 
 def test_a_verdict_source_fails_closed_without_git(tmp_path: Path) -> None:

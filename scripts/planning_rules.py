@@ -35,10 +35,18 @@ def breakthrough_text(entry: dict[str, Any]) -> str:
             f"Source: `{entry['source'].strip()}`)")
 
 
+def notes_of(entry: dict[str, Any]) -> list[Any]:
+    """An entry's notes; a ``notes`` that is not a list (null, say) reads as none, so ``open_question`` and
+    ``operator_go_problem`` do not crash on it, and --check's ``check_notes`` reports it (Juno's S00-P25 review, round
+    2, R2-5). The elements are returned as they are: each caller checks a note's own shape."""
+    notes = entry.get("notes")
+    return notes if isinstance(notes, list) else []
+
+
 def open_question(entry: dict[str, Any]) -> dict[str, Any] | None:
     """Claude's latest note that needs the operator's answer, or None once a later note of theirs answers it."""
     waiting = None
-    for note in entry.get("notes", []):
+    for note in notes_of(entry):
         if note.get("from") == "You":
             waiting = None
         elif note.get("from") == "Claude" and note.get("needs_reply") is True:
@@ -66,7 +74,7 @@ def sprint_status(sprint: dict[str, Any]) -> tuple[str, str]:
 
 
 OPERATOR_GATES = ("GATE-D", "GATE-J")  # the operator's own decisions (PROTOCOL.md §4; ADR-012 rule 5)
-AFTER_SPRINT = {"GATE-J": "S16"}  # ADR-012 rule 5: the operator's words come after the test-dollar run's results
+AFTER_SPRINT = {"GATE-J": "S16"}  # ADR-012 rule 5; the code checks only that S16 is DONE, Juno's review the timing
 VERDICT_FIELDS = ("result", "date", "by", "source")
 
 
@@ -76,19 +84,20 @@ def done_sprints(sprints: Iterable[dict[str, Any]]) -> frozenset[str]:
 
 
 def operator_go_problem(gate: dict[str, Any], done: Collection[str]) -> str:
-    """What a GO on Gate D or Gate J still lacks to be the operator's own, or "" (Juno's S00-P25 review, F1): a verdict
-    by "operator"; a {"from": "You"} note on the gate dated on the verdict's day, so an older or unrelated comment
-    never counts; and for Gate J, sprint S16 DONE first, so the words come after the test results."""
+    """What a GO on Gate D or Gate J still lacks, or "" (Juno's S00-P25 review, F1). The code checks only this: a
+    verdict by "operator"; a {"from": "You"} note on the gate dated on the verdict's day; for Gate J, sprint S16
+    DONE. It cannot tell what the words say, whether they are the operator's latest, or whether Gate J's came after
+    S16's results: Juno reads them in her review of any commit that records a GO on Gate D or J (round 2, R2-4)."""
     verdict = gate.get("verdict") if isinstance(gate.get("verdict"), dict) else {}
     if verdict.get("by") != "operator":
         return "a verdict by 'operator', never a team member"
     if not any(isinstance(n, dict) and n.get("from") == "You" and n.get("date") == verdict.get("date")
-               for n in gate.get("notes", [])):
-        return (f"the operator's own words as a note on the gate dated {verdict.get('date')}, the verdict's day "
-                "(never a team member's note, nor an older comment)")
+               for n in notes_of(gate)):
+        return (f"a note from the operator ('from': 'You') on the gate dated {verdict.get('date')}, the verdict's day "
+                "(Juno's review reads the words)")
     sprint = AFTER_SPRINT.get(gate.get("id", ""))
     if sprint and sprint not in done:
-        return f"sprint {sprint} DONE first, so the words come after its results (ADR-012 rule 5)"
+        return f"sprint {sprint} DONE (ADR-012 rule 5; Juno's review checks that the words came after its results)"
     return ""
 
 

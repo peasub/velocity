@@ -678,19 +678,32 @@ def test_minutes_that_only_look_blank_are_refused(tmp_path: Path, blank: str) ->
 
 def test_a_gate_done_without_its_go_unblocks_nothing(plan: dict[str, Any]) -> None:
     """Juno's S00-P25 review, F4: the queue read a gate's DONE alone, so an unchecked plan edit could unblock work
-    behind it. A gate is DONE for its dependents only with its GO, by the rule --check and the board use."""
+    behind it. A gate is DONE for its dependents only with its GO, by the rule --check and the board use. Round 2,
+    R2-3 and R2-5: a NO-GO or an incomplete GO passes no gate, Gate J waits on S16 itself, and notes that are not a
+    list neither crash the queue nor count as the operator's words."""
     gate = next(g for g in plan["gates"] if g["id"] == "GATE-F")
     gate["status"] = "DONE"
     assert tq.statuses(plan)["GATE-F"] == "DONE WITHOUT A GO"
-    gate["verdict"] = {"result": "GO", "date": "2026-10-20", "by": "juno", "source": "AGENTS.md"}
+    go = {"result": "GO", "date": "2026-10-20", "by": "juno", "source": "AGENTS.md"}
+    # Juno's round 2, R2-3: a NO-GO, or a GO missing a field or with one blank, passes no gate (mutants N13, N11).
+    for verdict in (dict(go, result="NO-GO"), {k: v for k, v in go.items() if k != "source"},
+                    {k: v for k, v in go.items() if k != "date"}, dict(go, source=" ")):
+        gate["verdict"] = verdict
+        assert not ts.gate_passed(gate, set()) and tq.statuses(plan)["GATE-F"] == "DONE WITHOUT A GO", verdict
+    gate["verdict"] = go
     assert tq.statuses(plan)["GATE-F"] == "DONE"
+    s16 = {"id": "S16", "name": "Test dollars", "stage": "5", "detail": "epic", "status": "NOT STARTED",
+           "packages": ["x"]}
+    plan["sprints"].append(s16)  # in the plan, not yet run, so GATE-J fails on S16 alone (R2-3, mutant N16)
     gate_j = next(g for g in plan["gates"] if g["id"] == "GATE-J")
-    gate_j.update(status="DONE", verdict={"result": "GO", "date": "2026-10-20", "by": "operator", "source": "AGENTS.md"},
+    gate_j.update(status="DONE", verdict=dict(go, by="operator"),
                   notes=[{"date": "2026-10-20", "from": "You", "text": "go"}])
     assert tq.statuses(plan)["GATE-J"] == "DONE WITHOUT A GO"  # S16, the test-dollar run, is not DONE
-    plan["sprints"].append({"id": "S16", "name": "Test dollars", "stage": "5", "detail": "epic", "status": "DONE",
-                            "packages": ["x"]})
+    s16["status"] = "DONE"
     assert tq.statuses(plan)["GATE-J"] == "DONE"
+    for notes in (None, 7):  # notes that are not a list: no crash, and no GO (R2-5)
+        gate_j["notes"] = notes
+        assert tq.statuses(plan)["GATE-J"] == "DONE WITHOUT A GO", notes
     plan["sprints"][0]["packages"][4]["depends"] = ["GATE-F"]  # S50-P05 now waits on the gate alone
     assert "S50-P05" in ids(tq.ready(plan, [], "cloud", AT))
     gate.pop("verdict")

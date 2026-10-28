@@ -382,6 +382,7 @@ def test_each_stage_says_whether_its_gates_are_passed() -> None:
         data["gates"][0]["status"] = status  # Gate A's
         assert [g.line for g in _picture(data).stages[0].gates] == [
             "Gate 0: passed", f"Gate A: {'passed' if status == 'DONE' else 'not passed'}"], status
+    data["gates"][0]["status"] = "DONE"  # the loop left it DEFERRED; DONE, so only the missing GO decides (R2-2)
     del data["gates"][0]["verdict"]  # DONE with no GO recorded is not passed, on the page as in --check
     assert [g.line for g in _picture(data).stages[0].gates] == ["Gate 0: passed", "Gate A: not passed"]
     assert "GATE-A" in [g["id"] for g in pg.summarize(data).next_gates]  # still among the open gates
@@ -422,6 +423,20 @@ def test_a_stages_gates_come_by_due_date_as_next_gates_lists_them() -> None:
     assert [g.name for g in _picture(data).stages[0].gates] == ["Gate G", "Gate E", "Gate I", "Gate H", "Gate N"]
     assert [g["id"] for g in pg.summarize(data, gates=5).next_gates] == [
         "GATE-G", "GATE-E", "GATE-I", "GATE-H", "GATE-N"]
+
+
+def test_notes_that_are_not_a_list_neither_crash_the_page_nor_pass_a_gate() -> None:
+    """Juno's S00-P25 review, round 2, R2-5: "notes": null crashed the page with a TypeError, on Gate D or J DONE with
+    the operator's GO (``operator_go_problem``) and on any entry (``open_question``, the "Waiting on you" list). Such
+    notes read as none now; --check reports them (``check_notes``)."""
+    data = staged_backlog()
+    data["gates"].append({"id": "GATE-D", "title": "Gate D: GO / NO-GO", "stage": "2", "due": "2027-01-24",
+                          "status": "DONE", "verdict": dict(GO, by="operator"), "notes": None})
+    data["sprints"][0]["packages"][0]["notes"] = None  # a package's too: "Waiting on you" reads every entry's notes
+    progress = pg.summarize(data, gates=5)
+    assert [g["id"] for g in progress.next_gates] == ["GATE-A", "GATE-B", "GATE-D"]  # Gate D is not passed
+    assert [w.id for w in progress.waiting] == ["S01-P02"]
+    assert [g.line for g in _picture(data).stages[1].gates] == ["Gate B: not passed", "Gate D: not passed"]
 
 
 def test_a_new_sprint_or_stage_still_gets_its_piece() -> None:
