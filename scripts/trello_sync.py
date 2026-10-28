@@ -121,7 +121,7 @@ BREAKTHROUGH_FIELDS = ("date", "by", "meaning", "finding", "label", "source")
 EVIDENCE_LABELS = ("PROVEN", "INFERRED", "PROPOSED", "UNVERIFIED")  # AGENTS.md: evidence labels on conclusions
 MAX_FINDING = 320  # characters: one or two short sentences
 MAX_MEANING = 160  # characters: one plain sentence, read first (operator, 2026-10-14; S00-P17)
-MAX_SOURCE = 200  # characters; with MAX_FINDING, the card's shown entries stay well under Trello's MAX_TEXT
+MAX_SOURCE = 200  # characters; with MAX_FINDING and MAX_MEANING, 20 shown entries stay under Trello's MAX_TEXT (about 7% spare)
 BREAKTHROUGHS_SHOWN = 20  # on the card; older ones stay in the backlog
 BREAKTHROUGHS_ON_DASHBOARD = 5
 # A source is a repo path, optionally with "#anchor" (a Markdown heading's anchor) or ":lines": line numbers from 1,
@@ -570,15 +570,17 @@ def breakthrough_bullet(entry: dict[str, Any], team: dict[str, dict[str, Any]]) 
 
 def breakthroughs_card(backlog: dict[str, Any], team: dict[str, dict[str, Any]]) -> Card | None:
     """S00-P14: the special findings on their own card in 'Notes from Claude', newest first. Each one is also posted
-    once as a comment from the member who made it, like the session notes."""
+    as a comment from the member who made it, like the session notes. Comments are never edited or deleted, so a changed
+    entry (its meaning, finding, label or source, or this layout) is posted again as a new comment; the old one stays
+    (Juno's S00-P17 review, F5)."""
     found = newest_first(backlog.get("breakthroughs", []))
     if not found:
         return None
     shown = found[:BREAKTHROUGHS_SHOWN]
     older = len(found) - len(shown)
-    body = ("Special findings and innovations, newest first. Each says what it means in plain words first; in brackets "
-            "come its evidence label (PROVEN, INFERRED, PROPOSED or UNVERIFIED), the finding and the file in the repo "
-            "that holds the evidence. The list is `breakthroughs` in `planning/backlog.json`.\n\n"
+    body = ("Special findings and innovations, newest first. Each starts with its evidence label (PROVEN, INFERRED, "
+            "PROPOSED or UNVERIFIED) and what it means in plain words; in brackets come the finding and the file in the "
+            "repo that holds the evidence. The list is `breakthroughs` in `planning/backlog.json`.\n\n"
             + "\n".join(breakthrough_bullet(b, team) for b in shown)
             + (f"\n\n… and {older} older in `planning/backlog.json`." if older else ""))
     return Card(
@@ -1384,7 +1386,7 @@ def render_dashboard(backlog: dict[str, Any]) -> str:
         members = team_members(backlog)
         shown = found[:BREAKTHROUGHS_ON_DASHBOARD]
         out += ["## Breakthroughs", "",
-                f"Special findings, newest first, each in plain words first, then its evidence label, finding and source ({len(shown)} of "
+                f"Special findings, newest first, each with its evidence label and plain meaning first, then the finding and source ({len(shown)} of "
                 f"{len(found)}; see the board's 'Breakthroughs' card and `planning/backlog.json`).", ""]
         out += [breakthrough_bullet(b, members) for b in shown]
         out.append("")

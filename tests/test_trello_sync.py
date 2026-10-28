@@ -424,6 +424,17 @@ def test_apply_without_credentials_refuses(monkeypatch: pytest.MonkeyPatch, caps
     assert "No Trello credentials" in capsys.readouterr().err
 
 
+def test_apply_with_credentials_refuses_a_stale_checkout_before_reading_the_board(
+        monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """Juno's S00-P17 review, F6: the guard's place in main() is pinned, not only stale_checkout() on its own."""
+    monkeypatch.setenv("TRELLO_KEY", "fake-key")
+    monkeypatch.setenv("TRELLO_TOKEN", "fake-token")
+    monkeypatch.setattr(ts, "stale_checkout", lambda: "this checkout is not on main")
+    monkeypatch.setattr(ts, "read_board", lambda *a, **k: pytest.fail("a stale checkout never reads the board"))
+    assert ts.main(["--apply"]) == 3
+    assert "Refused: this checkout is not on main" in capsys.readouterr().err
+
+
 # --------------------------------------------------------------------------- notes and comments
 
 
@@ -1168,16 +1179,16 @@ def test_breakthroughs_get_their_own_card_in_notes_from_claude(backlog: dict[str
     assert card.name == "Breakthroughs (2026-10-14)" and card.labels == [] and card.due == ""
     assert ts.ID_LINE.search(card.desc).group(1) == ts.BREAKTHROUGHS_KEY
     bullets = [line for line in card.desc.splitlines() if line.startswith("- **")]
-    assert bullets == [  # the plain meaning first (operator, 2026-10-14; S00-P17)
-        "- **2026-10-14** · Sage · What it means. (INFERRED: Newest finding. Source: `docs/TEAM.md:1`)",
-        "- **2026-10-12** · Kai · What it means. (PROVEN: Same day, added later. On two lines. "
+    assert bullets == [  # the label and the plain meaning first (operator, 2026-10-14; S00-P17; Juno's review, F3)
+        "- **2026-10-14** · Sage · INFERRED: What it means. (Newest finding. Source: `docs/TEAM.md:1`)",
+        "- **2026-10-12** · Kai · PROVEN: What it means. (Same day, added later. On two lines. "
         "Source: `AGENTS.md#non-negotiable-rules`)",
-        "- **2026-10-12** · Rowan · What it means. (PROVEN: Older finding. Source: `AGENTS.md#non-negotiable-rules`)",
+        "- **2026-10-12** · Rowan · PROVEN: What it means. (Older finding. Source: `AGENTS.md#non-negotiable-rules`)",
     ]
-    assert card.comments[0] == ("📐 Rowan · Architect (2026-10-12): Breakthrough: What it means. (PROVEN: Older "
+    assert card.comments[0] == ("📐 Rowan · Architect (2026-10-12): Breakthrough: PROVEN: What it means. (Older "
                                 "finding. Source: `AGENTS.md#non-negotiable-rules`)")
-    assert card.comments[-1].startswith("🔎 Sage · Researcher (2026-10-14): Breakthrough: What it means. (INFERRED: "
-                                        "Newest finding.")
+    assert card.comments[-1].startswith("🔎 Sage · Researcher (2026-10-14): Breakthrough: INFERRED: What it means. "
+                                        "(Newest finding.")
 
     fake = FakeTrello()
     plain = copy.deepcopy(backlog)
@@ -1231,7 +1242,7 @@ def test_dashboard_has_a_short_breakthroughs_section(backlog: dict[str, Any]) ->
     assert lines.index("## Latest session notes") < start < lines.index("## Project manager's report")
     assert "(5 of 7; see the board's 'Breakthroughs' card" in lines[start + 2]
     section = lines[start + 4:lines.index("", start + 4)]
-    assert section == [f"- **2026-10-0{i}** · Quinn · What it means. (PROVEN: Finding {i}. Source: "
+    assert section == [f"- **2026-10-0{i}** · Quinn · PROVEN: What it means. (Finding {i}. Source: "
                        "`AGENTS.md#non-negotiable-rules`)"
                        for i in (7, 6, 5, 4, 3)]
     changed["breakthroughs"] = []
