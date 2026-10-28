@@ -2969,6 +2969,18 @@
               "by": "nova",
               "needs_reply": true,
               "text": "It is running now on your Mac: open http://localhost:8501 in your browser; 'Development progress' is the first section. Later, start it with: cd ~/Documents/velocity && .venv/bin/streamlit run dashboard/app.py. Is the puzzle easy to read?"
+            },
+            {
+              "date": "2026-10-28",
+              "from": "You",
+              "text": "good"
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "piper",
+              "needs_reply": false,
+              "text": "Thanks: the puzzle stays as it is and fills in as packages finish."
             }
           ]
         }
@@ -7455,7 +7467,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-28T05:18:35.569Z",
+  "comments_read_through": "2026-10-28T05:23:19.758Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -10668,6 +10680,12 @@
         "by": "kai",
         "item": "S00-P17",
         "did": "Applied the limit in TEAM.md:136; S00-P17 DONE."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "piper",
+        "item": "S04-P11",
+        "did": "Recorded the operator's 'good' on the puzzle picture (answers 'is it easy to read?'); nothing waits on the operator now."
       }
     ],
     "last_weekly": "2026-W44"

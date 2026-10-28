@@ -19,18 +19,12 @@ Special findings, newest first, each with its evidence label and plain meaning f
 - **2026-10-14** · Quinn · INFERRED: IBKR seems to count volume in round lots whose size changed in 2025; we convert it, and the liquidity filter now errs on the safe side. (Since November 2025 a round lot depends on the stock's price (100, 40, 10 or 1 shares). Converted with the lot in force at each pull, IBKR's stored volume ran 1.04 to 2.69 times below Nasdaq's share count (each stock's median day, 48 stocks, 2026-09-14 to 10-12). That IBKR counts in these lots is inferred. Source: `docs/research/VOLUME_UNITS_2026-10-14.md:109`)
 - **2026-10-12** · Rowan · PROVEN: Our own small backtest engine matched a big professional one to the cent on a 4-stock test, and the comparison exposed a hidden double fee in its setup. (A 38-line home-built daily engine and NautilusTrader 1.231.0 gave identical results on a year of real bars for 4 stocks (159 fills, same commissions, same final cash). NautilusTrader's first run silently doubled the minimum commission on every trade: a thin opening tick split each order in two. Source: `docs/research/engine_spike/README.md:21-23,32`)
 
-## Waiting on you
-
-Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
-
-- S04-P11 · Puzzle picture of build progress (your Inbox idea) (asked 2026-10-28)
-
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 84 of 111 planned packages
-- **Activity** (finished steps in team.log): Nova 78 · Atlas 40 · Sage 9 · Quinn 27 · Rowan 26 · Kai 76 · Vera 24 · Juno 84 · Piper 10 · Finch 1 · Orion 2 · Iris 8 · Ari 14 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 78 · Atlas 40 · Sage 9 · Quinn 27 · Rowan 26 · Kai 76 · Vera 24 · Juno 84 · Piper 11 · Finch 1 · Orion 2 · Iris 8 · Ari 14 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
-- **Waiting on you (1):** S04-P11 (asked 2026-10-28)
+- **Waiting on you (0):** nothing
 
 ## Dream Team
 
@@ -44,7 +38,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔧 Kai | Senior developer | 2026-10-28 · S00-P17: Applied the limit in TEAM.md:136; S00-P17 DONE. |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
 | ✅ Juno | Reviewer | 2026-10-28 · S00-P17: R2-1 check: PASS WITH FIXES (TEAM.md:136 add 'before that package is DONE'; P3, no recheck). Lines 132/136 match BREAKTHROUGH_FIELDS, MAX_MEANING and breakthrough_text; 255 tests pass. |
-| 📋 Piper | Board keeper | 2026-10-28 · S04-P11: Recorded the operator's 'where can i see this?' verbatim; dashboard started locally (127.0.0.1:8501); answered with the link and the start command; asked again whether the puzzle is easy to read (needs_reply). |
+| 📋 Piper | Board keeper | 2026-10-28 · S04-P11: Recorded the operator's 'good' on the puzzle picture (answers 'is it easy to read?'); nothing waits on the operator now. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |
 | 📝 Iris | Secretary | 2026-10-28 · S00-P12: Daily minutes: decisions: critical path only this week (weekly budget); reviews before builds. Actions: Juno S00-P17 (today); Nova S00-P18; Kai S06-P02 Telegram delivery; Ari S00-P26 check-in; Quinn S08-P07. Weekly review W44 in docs/team/WEEKLY_2026-W44.md. |
