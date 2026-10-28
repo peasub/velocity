@@ -4,11 +4,11 @@
 else the veto reason. Risk runs it for every review, from a fresh read, and the startup agreement check (S13 wiring)
 runs the same function after reconciliation:
 - DEV and BACKTEST never have an account: any account is a mismatch.
-- PAPER needs a paper account (``DU…``). When the allow-list names paper accounts, it must be one of them; live ids
-  on the list are not paper's concern, so one machine-local file can serve every mode (Juno's S12-P01 review round 2,
-  S2; ``docs/CONFIG_SCHEMA.md``).
-- LIVE_READ_ONLY and LIVE need a live account (``U…``) that is on the allow-list, compared exactly on the full id;
-  an empty list matches nothing.
+- PAPER needs a paper account (``DU…``). When its allow-list (``paper_allow_list``, the only list the loader hands
+  PAPER) names accounts, it must be one of them (Rowan's rule 2, Juno's S12-P01 review round 2, S2;
+  ``docs/CONFIG_SCHEMA.md``).
+- LIVE_READ_ONLY and LIVE need a live account (``U…``) that is on their allow-list (``live_allow_list``), compared
+  exactly on the full id; an empty list matches nothing.
 - Any other prefix (``DF``, ``F``, …) or shape is unknown and refuses, as ``scripts/ibkr_check.account_kind`` does.
 
 Reason texts never hold the id (ADR-002 rule 7).

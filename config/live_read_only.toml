@@ -1,4 +1,4 @@
-# LIVE_READ_ONLY settings (ADR-002, docs/CONFIG_SCHEMA.md). Live account, read-only wiring: no order can be built. Its risk contract must equal live.toml's.
+# LIVE_READ_ONLY settings (ADR-002, docs/CONFIG_SCHEMA.md). Live account, read-only wiring: no order can be built. Its risk contract must equal live.toml's (owners as there: OPERATOR total and total halt, RISK knobs for the per-trade limits).
 # Unknown or missing keys refuse to start. Account numbers never go here (machine-local settings only).
 
 [environment]

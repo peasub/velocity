@@ -7,6 +7,17 @@ test buget is only $300"). The other numbers were set by Claude as delegated and
 record. Configuration may only tighten them. A LIVE or LIVE_READ_ONLY settings file with a larger value refuses to
 start (velocity.config), and the risk engine refuses such limits again on its own (velocity.risk.limits).
 
+**Who may tighten what (the D18 split, S12-P02).** Asked whether the team may adjust the numbers it set inside the
+$300, the operator answered on 2026-10-12: "it needs to be dynamic. right we are doin paper to test the fucntions
+there do learning". So:
+- ``D18_OPERATOR``: the $300 total (the operator's own number) and the $50 total halt (kept OPERATOR as the stricter
+  choice, ADR-002 rule 2). Only a reviewed commit citing the operator's recorded words changes them, in code or in
+  ``config/live.toml``.
+- ``D18_TEAM``: the per-trade limits (positions, dollars per position, planned loss per trade, the daily halt). They
+  are RISK knobs in ``config/knobs.toml`` (``live_<name>``: owner, evidence, rollback), tuned from paper evidence.
+  A knob may only tighten its ceiling here, and a LIVE or LIVE_READ_ONLY value may only tighten its knob
+  (velocity.config). The ceilings themselves do not move: going above any D18 number needs Gate J (ADR-012 rule 5).
+
 ``max_position_pct`` is not a separate choice: it is derived as $150 of $300 (0.50), so it cannot drift from D18.
 The $150 cap still binds on a larger account, and after losses the share is the tighter limit (the smaller wins).
 
@@ -34,6 +45,9 @@ D18 = MappingProxyType({
     "total_halt_usd": Decimal("50"),
     "max_positions": 2,
 })
+D18_OPERATOR = frozenset({"total_capital_usd", "total_halt_usd"})  # the operator's; the team never tunes them
+D18_TEAM = frozenset({"max_positions", "max_position_usd", "planned_loss_per_trade_usd", "daily_halt_usd"})  # RISK
+# max_position_pct is neither: it is derived from the two dollar ceilings above ($150 of $300).
 
 SECTION_7_SHARES = MappingProxyType({  # requirements §7, paper column: each as a share of total_capital_usd
     "max_position_usd": Decimal("0.10"),

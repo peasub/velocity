@@ -1,4 +1,5 @@
-# LIVE settings (ADR-002, docs/CONFIG_SCHEMA.md). Real money: the $300 test (D18). Every value here is OPERATOR-owned and at or under the D18 ceiling in code.
+# LIVE settings (ADR-002, docs/CONFIG_SCHEMA.md). Real money: the $300 test (D18). Every risk value is at or under the D18 ceiling in code.
+# total_capital_usd and total_halt_usd are OPERATOR-owned; the per-trade limits are the team's RISK knobs (config/knobs.toml, live_*) and equal them.
 # Unknown or missing keys refuse to start. Account numbers never go here (machine-local settings only).
 
 [environment]

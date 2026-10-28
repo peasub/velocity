@@ -46,7 +46,7 @@ def cfg(tmp_path: Path) -> Path:
 @pytest.fixture()
 def local(tmp_path: Path) -> Path:
     p = tmp_path / "settings.toml"
-    p.write_text(f'[account]\nallow_list = ["{FAKE_ACCOUNT}"]\n', encoding="utf-8")
+    p.write_text(f'[account]\nlive_allow_list = ["{FAKE_ACCOUNT}"]\n', encoding="utf-8")
     return p
 
 
@@ -99,7 +99,8 @@ def test_each_missing_safety_secret_blocks_entries_in_paper_and_live(cfg: Path, 
 def test_an_allow_list_without_the_receipt_key_refuses_in_every_connected_mode(cfg: Path, tmp_path: Path,
                                                                                 mode: str) -> None:
     p = tmp_path / "local.toml"
-    p.write_text(f'[account]\nallow_list = ["{"DU7654321" if mode == "PAPER" else FAKE_ACCOUNT}"]\n', encoding="utf-8")
+    line = 'paper_allow_list = ["DU7654321"]' if mode == "PAPER" else f'live_allow_list = ["{FAKE_ACCOUNT}"]'
+    p.write_text(f"[account]\n{line}\n", encoding="utf-8")
     with pytest.raises(ConfigError, match=f"{RECEIPT_KEY} is missing or shorter than 32"):
         _load(mode, cfg, p, secrets=_secrets(key=None))
 
@@ -113,8 +114,8 @@ def test_the_receipt_key_needs_32_characters(cfg: Path, local: Path) -> None:
 def test_the_allow_list_digest_does_not_depend_on_order(cfg: Path, tmp_path: Path) -> None:
     """The HMAC is over the sorted ids, so reordering the file is not reported as an allow-list change."""
     a, b = tmp_path / "a.toml", tmp_path / "b.toml"
-    a.write_text('[account]\nallow_list = ["U1234567", "U7654321"]\n', encoding="utf-8")
-    b.write_text('[account]\nallow_list = ["U7654321", "U1234567"]\n', encoding="utf-8")
+    a.write_text('[account]\nlive_allow_list = ["U1234567", "U7654321"]\n', encoding="utf-8")
+    b.write_text('[account]\nlive_allow_list = ["U7654321", "U1234567"]\n', encoding="utf-8")
     assert _load("LIVE", cfg, a).allow_list_hmac == _load("LIVE", cfg, b).allow_list_hmac
 
 
@@ -163,7 +164,8 @@ def test_dashboard_and_resources_do_not_reach_the_risk_contract() -> None:
 # --- CONFIG_SCHEMA: environment.data_dir "may differ by mode: no" ------------------------------------------------
 
 def test_the_committed_mode_files_share_one_data_dir() -> None:
-    """Pins the committed files only; the loader does not enforce this yet (review R2, should-fix)."""
+    """Pins the committed files; the loader enforces it at every start since S12-P02 (Rowan's rule 1,
+    tests/velocity/test_config_s12p02.py)."""
     dirs = {m.value: tomllib.loads((ROOT / "config" / m.file).read_text(encoding="utf-8"))["environment"]["data_dir"]
             for m in Mode}
     assert len(set(dirs.values())) == 1, dirs

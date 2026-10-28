@@ -24,7 +24,7 @@ from velocity.config import ConfigError, Mode, load, loader
 from velocity.config.loader import RECEIPT_KEY, SAFETY_SECRETS, changed_record
 from velocity.ledger.log import REQUIRED, AppendLog
 from velocity.reporting.redact import mask_account
-from velocity.risk.ceiling import D18
+from velocity.risk.ceiling import D18, D18_OPERATOR, D18_TEAM
 
 ROOT = Path(__file__).resolve().parents[2]
 FAKE_ACCOUNT = "U1234567"
@@ -49,7 +49,7 @@ def cfg(tmp_path: Path) -> Path:
 @pytest.fixture()
 def local(tmp_path: Path) -> Path:
     p = tmp_path / "settings.toml"
-    p.write_text(f'[account]\nallow_list = ["{FAKE_ACCOUNT}"]\n', encoding="utf-8")
+    p.write_text(f'[account]\nlive_allow_list = ["{FAKE_ACCOUNT}"]\n', encoding="utf-8")
     return p
 
 
@@ -212,6 +212,79 @@ def test_d18_plus_one_cent_refuses(cfg: Path, local: Path, mode: str, key: str, 
         load_mode(mode.upper(), cfg, local)
 
 
+# --- the D18 split (S12-P02; operator, 2026-10-12: "it needs to be dynamic"): per-trade limits are RISK knobs -------
+
+TEAM_ROWS = [  # knob, mode-file key, one step above the D18 ceiling, a tighter value
+    ("live_max_positions", "max_positions", "3", "1"),
+    ("live_max_position_usd", "max_position_usd", '"150.01"', '"100"'),
+    ("live_planned_loss_per_trade_usd", "planned_loss_per_trade_usd", '"5.01"', '"4"'),
+    ("live_daily_halt_usd", "daily_halt_usd", '"15.01"', '"10"'),
+]
+
+
+def test_team_rows_cover_every_team_limit() -> None:
+    assert {r[1] for r in TEAM_ROWS} == set(D18_TEAM) and {r[0] for r in TEAM_ROWS} == set(
+        loader.LIVE_RISK_KNOBS.values())
+
+
+@pytest.mark.parametrize("mode", ["LIVE", "LIVE_READ_ONLY"])
+@pytest.mark.parametrize("knob, key, above, tighter", TEAM_ROWS)
+def test_a_team_knob_above_its_d18_ceiling_refuses(cfg: Path, local: Path, mode: str, knob: str, key: str,
+                                                   above: str, tighter: str) -> None:
+    _knob(knob, above)(cfg, mode)
+    with pytest.raises(ConfigError, match=re.escape(f"knobs.toml: {knob} = {above.strip(chr(34))} is above the D18 "
+                                                    f"ceiling {D18[key]} (the team may only tighten it)")):
+        load_mode(mode, cfg, local)
+
+
+@pytest.mark.parametrize("mode", ["live", "live_read_only"])
+@pytest.mark.parametrize("knob, key, above, tighter", TEAM_ROWS)
+def test_a_live_value_above_its_team_knob_refuses(cfg: Path, local: Path, mode: str, knob: str, key: str,
+                                                  above: str, tighter: str) -> None:
+    _knob(knob, tighter)(cfg, mode)
+    with pytest.raises(ConfigError, match=re.escape(f"{mode}.toml: ") + r"\w+\." + re.escape(
+            f"{key} = {D18[key]} is above its RISK knob {knob} = {tighter.strip(chr(34))} in knobs.toml")):
+        load_mode(mode.upper(), cfg, local)
+
+
+@pytest.mark.parametrize("knob, key, above, tighter", TEAM_ROWS)
+def test_the_team_tightens_a_limit_with_its_knob_and_the_live_files(cfg: Path, local: Path, knob: str, key: str,
+                                                                    above: str, tighter: str) -> None:
+    """Dynamic inside the ceiling: a tighter knob with the same value in both LIVE files loads, and risk gets it."""
+    _knob(knob, tighter)(cfg, "live")
+    for mode in ("live", "live_read_only"):
+        set_key(cfg, mode, key, tighter)
+    for mode in ("LIVE", "LIVE_READ_ONLY"):
+        s = load_mode(mode, cfg, local)
+        got = s.get("portfolio", key) if key == "max_positions" else s.risk_contract_for_risk("velocity.risk").section[key]
+        assert got == (int(tighter) if key == "max_positions" else Decimal(tighter.strip('"'))), (mode, key)
+
+
+def test_a_live_value_under_its_knob_loads(cfg: Path, local: Path) -> None:
+    """Configuration may only tighten: a mode-file value below the team's knob is allowed (the knob stays 15)."""
+    for mode in ("live", "live_read_only"):
+        set_key(cfg, mode, "daily_halt_usd", '"12"')
+    assert load_mode("LIVE", cfg, local).risk_contract_for_risk("velocity.risk").section["daily_halt_usd"] == 12
+
+
+@pytest.mark.parametrize("change, words", [
+    (lambda c: edit(c, "knobs", "[knobs.live_daily_halt_usd]", "[knobs.live_daily_halt]"),
+     "knobs.toml: missing RISK knob live_daily_halt_usd"),
+    (lambda c: _knob("live_max_position_usd", "150.0")(c, "live"),
+     "knobs.toml: live_max_position_usd: risk.max_position_usd: write money and fractions as strings"),
+    (lambda c: _knob("live_planned_loss_per_trade_usd", '"0"')(c, "live"),
+     "knobs.toml: live_planned_loss_per_trade_usd: risk.planned_loss_per_trade_usd: must be > 0"),
+    (lambda c: _knob("live_max_positions", '"2"')(c, "live"),
+     "knobs.toml: live_max_positions: portfolio.max_positions: must be a whole number"),
+], ids=["missing", "float", "zero", "text count"])
+def test_a_bad_team_knob_refuses_live_but_not_paper(cfg: Path, local: Path, change, words: str) -> None:
+    change(cfg)
+    for mode in ("LIVE", "LIVE_READ_ONLY"):
+        with pytest.raises(ConfigError, match=re.escape(words)):
+            load_mode(mode, cfg, local)
+    assert load_mode("PAPER", cfg, local).mode is Mode.PAPER  # the live limits are not paper's
+
+
 def test_live_runs_slippage_from_the_registry_only(cfg: Path, local: Path) -> None:
     edit(cfg, "live", "[portfolio]", '[execution]\nslippage_bps = "0"\n\n[portfolio]')
     with pytest.raises(ConfigError, match=re.escape("execution.slippage_bps may not differ by mode")):
@@ -261,13 +334,13 @@ LOCAL_REFUSALS = [
     ("PAPER", '[sec]\nuser_agnt = "x"\n', re.escape("unknown key(s) sec.user_agnt")),
     ("PAPER", 'account = "x"\n', r"\[account\] must be a table"),
     ("PAPER", "[account\n", "not valid TOML"),
-    ("PAPER", '[account]\nallow_list = "U1234567"\n', "account.allow_list must be a list of full IBKR account ids"),
-    ("PAPER", '[account]\nallow_list = ["X1234567"]\n', "account.allow_list must be a list of full IBKR account ids"),
-    ("PAPER", '[account]\nallow_list = ["U1234567\\n"]\n', "account.allow_list must be a list of full IBKR account ids"),
-    ("PAPER", '[account]\nallow_list = [1234567]\n', "account.allow_list must be a list of full IBKR account ids"),
-    ("LIVE", "[account]\nallow_list = []\n", "LIVE needs a non-empty account.allow_list"),
-    ("LIVE", "", "LIVE needs a non-empty account.allow_list"),
-    ("LIVE", '[account]\nallow_list = ["DU1234567"]\n', r"a paper \(DU…\) account cannot be on the LIVE allow-list"),
+    ("PAPER", '[account]\nlive_allow_list = "U1234567"\n', "account.live_allow_list must be a list of full live"),
+    ("PAPER", '[account]\nlive_allow_list = ["X1234567"]\n', "account.live_allow_list holds a value that is not a full"),
+    ("PAPER", '[account]\nlive_allow_list = ["U1234567\\n"]\n', "account.live_allow_list holds a value that is not"),
+    ("PAPER", '[account]\npaper_allow_list = [1234567]\n', "account.paper_allow_list must be a list of full paper"),
+    ("LIVE", "[account]\nlive_allow_list = []\n", "LIVE needs a non-empty account.live_allow_list"),
+    ("LIVE", "", "LIVE needs a non-empty account.live_allow_list"),
+    ("LIVE", '[account]\nlive_allow_list = ["DU1234567"]\n', r"account.live_allow_list holds a paper account id"),
 ]
 
 
@@ -382,7 +455,7 @@ def test_changes_are_listed(cfg: Path, local: Path, tmp_path: Path) -> None:
     set_key(cfg, "live", "client_id", "32")
     third = load_mode("LIVE", cfg, local).loaded_record()
     assert what_changed(second, third) == (["broker.client_id"], False, False)
-    local.write_text('[account]\nallow_list = ["U1234567", "U7654321"]\n', encoding="utf-8")
+    local.write_text('[account]\nlive_allow_list = ["U1234567", "U7654321"]\n', encoding="utf-8")
     fourth = load_mode("LIVE", cfg, local).loaded_record()
     assert what_changed(third, fourth) == ([], False, True)
 
@@ -455,8 +528,9 @@ def test_no_account_or_token_in_errors_logs_output_or_receipts(cfg: Path, local:
     seen: list[str] = []
     good = load_mode("LIVE", cfg, local)
     seen += [json.dumps(good.loaded_record()), repr(good), str(good.sections)]
-    bad_locals = ['[account]\nallow_list = ["U1234567x"]\n', '[account]\nallow_list = ["DU1234567"]\n',
-                  '[account]\nallow_list = "U1234567"\n', '[account]\nallow_list = ["U1234567"]\nextra = "U1234567"\n']
+    bad_locals = ['[account]\nlive_allow_list = ["U1234567x"]\n', '[account]\nlive_allow_list = ["DU1234567"]\n',
+                  '[account]\nlive_allow_list = "U1234567"\n',
+                  '[account]\nlive_allow_list = ["U1234567"]\nextra = "U1234567"\n']
     for text in bad_locals:
         p = tmp_path / "bad.toml"
         p.write_text(text, encoding="utf-8")
@@ -491,11 +565,19 @@ D18_RECORD = {  # the number for each constant, read from the D18 answer in plan
 
 def test_operator_values_match_the_recorded_answers() -> None:
     """CI check of OPERATOR values (ADR-002 rule 2): every D18 constant equals the number on the D18 record, the $300
-    is in the operator's own words, the LIVE share is derived from them, and live.toml equals or tightens each."""
+    is in the operator's own words, the LIVE share is derived from them, and live.toml equals or tightens each.
+
+    The D18 split (S12-P02): the team's per-trade limits rest on the operator's own answer "it needs to be dynamic";
+    the OPERATOR values in live.toml (the $300 total and the $50 total halt) must equal the recorded answer exactly,
+    since only the operator's words change them, while the team's may tighten (their knobs, tests/velocity/
+    test_knobs.py)."""
     plan = json.loads((ROOT / "planning" / "backlog.json").read_text(encoding="utf-8"))
     d18 = next(d for d in plan["decisions"] if d["id"] == "D18")
     operator_words = " ".join(n["text"] for n in d18.get("notes", []) if n["from"] == "You")
     assert "$300" in operator_words and f"${D18['total_capital_usd']}" in operator_words
+    assert "it needs to be dynamic" in operator_words  # the operator's answer that lets the team tune D18_TEAM
+    assert D18_OPERATOR == {"total_capital_usd", "total_halt_usd"}
+    assert {name for _, name in loader.LIVE_RISK_KNOBS} == D18_TEAM
     answer = d18["answer"]
     for key, pattern in D18_RECORD.items():
         match = re.search(pattern, answer)
@@ -507,3 +589,5 @@ def test_operator_values_match_the_recorded_answers() -> None:
     for key, ceiling in D18.items():
         value = live["portfolio"][key] if key == "max_positions" else Decimal(live["risk"][key])
         assert value <= ceiling, key
+        if key in D18_OPERATOR:
+            assert value == ceiling, f"{key} is OPERATOR: only the operator's recorded words change it"
