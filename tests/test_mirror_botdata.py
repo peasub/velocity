@@ -68,3 +68,19 @@ def test_a_second_run_stops_while_the_archive_is_locked(tmp_path: Path, monkeypa
     assert list(arc.glob("*.json")) == [] and not (arc / MANIFEST).exists()
     assert mb.main(["--source", str(src), "--archive", str(arc)]) == 0
     assert len((arc / MANIFEST).read_text(encoding="utf-8").splitlines()) == 1
+
+
+def test_a_system_clock_behind_the_newest_record_stops_the_run(tmp_path: Path) -> None:
+    """S06-P02, Juno's round-2 review, must-fix 1: the job stamps with the wall clock only, and a wall clock behind the
+    archive's newest record (here one stamped while a clock ran ahead) stops it with exit 4, writing nothing."""
+    import json
+
+    from velocity.research.archive import MANIFEST
+    src, arc = tmp_path / "src", tmp_path / "arc"
+    src.mkdir(), arc.mkdir()
+    (src / "BOT_DATA_AIRO_S2601_v1.4.2_20261008T012535Z.json").write_text("{}", encoding="utf-8")
+    (arc / MANIFEST).write_text(json.dumps({"sha256": "0" * 64, "archived_at": "2099-01-01T00:00:00Z"}) + "\n",
+                                encoding="utf-8")
+    before = (arc / MANIFEST).read_bytes()
+    assert mb.main(["--source", str(src), "--archive", str(arc)]) == 4
+    assert list(arc.glob("*.json")) == [] and (arc / MANIFEST).read_bytes() == before

@@ -19,9 +19,9 @@ from typing import Any
 
 import pytest
 
-from test_botdata import AIRO_NAME, airo, arrive, codes, read, run
+from test_botdata import AIRO_NAME, airo, arrive, codes, mirror_at, read, run
 from velocity.research import botdata as bd
-from velocity.research.archive import MANIFEST, mirror
+from velocity.research.archive import MANIFEST
 from velocity.research.provider import FileResearchProvider
 
 UTC = dt.timezone.utc
@@ -80,10 +80,10 @@ def test_one_bad_file_does_not_stop_the_archive_or_its_manifest(tmp_path: Path) 
     src.mkdir()
     (src / AIRO_NAME).write_text(json.dumps(airo()), encoding="utf-8")
     hostile(src)
-    first = mirror(src, arc, lambda: NOW)
+    first = mirror_at(src, arc, lambda: NOW)
     assert len(first.copied) == 2 and list(first.invalid.values()) == [["MALFORMED"]]
     assert len((arc / MANIFEST).read_text().splitlines()) == 2
-    again = mirror(src, arc, lambda: NOW + dt.timedelta(hours=1))
+    again = mirror_at(src, arc, lambda: NOW + dt.timedelta(hours=1))
     assert again.copied == [] and again.renamed == [] and again.already == 2  # no __<hash> duplicates
     assert len(list(arc.glob("*.json"))) == 2
 

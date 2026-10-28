@@ -8,14 +8,16 @@ an archived file:
 - the newest run's age is reported, so a missing weekly run is noticed.
 The archive folder is what ``FileResearchProvider`` reads.
 
-**First-seen times have one writer: this mirror** (S06-P02; P03-10 and Juno's S06-P02 review, must-fix 1). The
-manifest's ``archived_at`` is the one record of when Velocity first had each file, by SHA-256; every research
-``known_at`` rests on it. So:
+**First-seen times have one writer: this mirror, on the wall clock only** (S06-P02; P03-10 and Juno's S06-P02 review,
+must-fix 1; round 2, must-fix 1). The manifest's ``archived_at`` is the one record of when Velocity first had each
+file, by SHA-256; every research ``known_at`` rests on it. So:
 - ``mirror`` writes under an exclusive lock (``manifest.jsonl.lock``): two mirror runs never interleave;
+- ``mirror`` takes no clock. It stamps with the wall clock (``utc_now``), so no caller can hand it a replay's clock,
+  or any clock other than the wall clock (tests stand one in by patching ``archive.utc_now``). A naive time, or a wall
+  clock behind the archive's newest valid record (a system clock set back), is refused before anything is copied
+  (``ClockBehind``);
 - each file is copied through a hidden ``.part`` file and renamed into place only after the copy matched its hash,
-  then stamped with an aware UTC time that is never behind the newest valid record. A naive time, or a clock that
-  stands before the archive's newest record (a replay's), is refused before anything is copied (``ClockBehind``),
-  so a replay clock never writes a first-seen time;
+  then stamped (aware UTC, never behind the newest valid record);
 - the new lines are appended in one fsynced write. The writer and the readers parse the manifest by one rule: a line
   without a valid sha256 and a time with a zone records nothing, so its file is recorded again;
 - a file found in the archive with no record (a run that stopped between the copy and the record, or a file put
@@ -34,7 +36,7 @@ import re
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from velocity.research import botdata as bd
 from velocity.research.jsonl import ClockBehind, append_lines, checked_now, fsync, locked, read_lines, utc_now
@@ -134,10 +136,10 @@ def _readable_sha256(path: Path, result: MirrorResult) -> str | None:
         return None
 
 
-def mirror(source: Path | None, archive: Path, clock: Callable[[], dt.datetime] = utc_now) -> MirrorResult:
+def mirror(source: Path | None, archive: Path) -> MirrorResult:
     """Copy every BOT DATA JSON in ``source`` not yet archived, and record when Velocity first had it; never touch
     what is already there. With no ``source`` it only records the archive's unrecorded files. The only writer of
-    first-seen times (see the module doc)."""
+    first-seen times, and it stamps with the wall clock only: there is no clock to pass (see the module doc)."""
     archive = Path(archive)
     archive.mkdir(parents=True, exist_ok=True)
     result = MirrorResult()
@@ -149,9 +151,9 @@ def mirror(source: Path | None, archive: Path, clock: Callable[[], dt.datetime] 
         floor = max((at for _, at, _ in records), default=None)
 
         def stamp() -> dt.datetime:
-            return checked_now(clock, floor, "the archive's newest record")
+            return checked_now(utc_now, floor, "the archive's newest record")  # the wall clock, and no other
 
-        start = stamp()  # a naive or replay clock is refused before anything is copied
+        start = stamp()  # a wall clock set back behind the newest record is refused before anything is copied
         lines: list[dict[str, Any]] = []
         for path in sorted(archive.glob("*.json")):  # a file in the archive with no record: recorded now
             if path.name == LEGACY_ARRIVALS or path.name in listed or not path.is_file():

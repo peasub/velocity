@@ -9,7 +9,10 @@ Two files use it: the mirror's ``manifest.jsonl`` (the one record of first-seen 
 - **Read:** a line that is not a JSON object (torn, broken, a list) is skipped and named in the problems, never
   raised: one bad line must not stop the research feed or the request list.
 - **The writer's clock** (``checked_now``): aware UTC (a naive time is refused, ADR-008) and never before the file's
-  newest line (``ClockBehind``), so a replay's clock or a wrong system clock never writes into either file.
+  newest line (``ClockBehind``), so a system clock set back behind the file never writes into it. This check cannot
+  tell a replay's clock that stands after the newest line (or any aware clock on an empty file) from the wall clock
+  (Juno's S06-P02 round-2 review, must-fix 1). So the mirror takes no clock and stamps with ``utc_now`` only, and the
+  request list is kept free of replays by its wiring (``NoRequests`` in DEV and BACKTEST, S11-P03), not by this check.
 """
 
 from __future__ import annotations
@@ -37,15 +40,16 @@ def iso_z(at: dt.datetime) -> str:
 
 
 class ClockBehind(ValueError):
-    """The writer's clock stands before the file's newest line: a replay's clock, or a wrong system clock."""
+    """The writer's clock stands before the file's newest line: a system clock set back, or (in the request list,
+    which takes a clock) a replay's clock behind the list."""
 
 
 def checked_now(clock: Callable[[], dt.datetime], newest: dt.datetime | None, record: str) -> dt.datetime:
     """The clock's now as aware UTC; ``ClockBehind`` when it stands before ``newest`` (``record`` names it)."""
     now = as_utc(clock(), "clock").astimezone(dt.timezone.utc)
     if newest is not None and now < newest:
-        raise ClockBehind(f"the clock reads {iso_z(now)}, before {record} ({iso_z(newest)}): a replay's clock never "
-                          "writes here; check the system clock")
+        raise ClockBehind(f"the clock reads {iso_z(now)}, before {record} ({iso_z(newest)}): nothing is written; "
+                          "check the system clock")
     return now
 
 

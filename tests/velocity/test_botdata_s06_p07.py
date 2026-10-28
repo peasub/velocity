@@ -20,10 +20,9 @@ from typing import Any
 
 import pytest
 
-from test_botdata import AIRO_NAME, airo, arrive, codes, read, run
+from test_botdata import AIRO_NAME, airo, arrive, codes, mirror_at, read, run
 from velocity.features.research import research_features_at
 from velocity.research import botdata as bd
-from velocity.research.archive import mirror
 from velocity.research.provider import FileResearchProvider
 
 UTC = dt.timezone.utc
@@ -100,7 +99,7 @@ def test_a_report_from_the_future_is_rejected_by_the_provider_and_the_archive(tm
     provider = FileResearchProvider(feed)
     assert provider.candidates(dt.datetime(2030, 1, 2, tzinfo=UTC)) == []
     assert [errors(r) for r in provider.rejected] == [{"BAD_TIME"}]
-    assert list(mirror(src, arc, lambda: seen).invalid.values()) == [["BAD_TIME"]]
+    assert list(mirror_at(src, arc, lambda: seen).invalid.values()) == [["BAD_TIME"]]
 
 
 # --------------------------------------------------------------------------- finding 7
