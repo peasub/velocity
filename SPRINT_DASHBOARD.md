@@ -19,18 +19,12 @@ Special findings, newest first, each with its evidence label and plain meaning f
 - **2026-10-14** · Quinn · INFERRED: IBKR seems to count volume in round lots whose size changed in 2025; we convert it, and the liquidity filter now errs on the safe side. (Since November 2025 a round lot depends on the stock's price (100, 40, 10 or 1 shares). Converted with the lot in force at each pull, IBKR's stored volume ran 1.04 to 2.69 times below Nasdaq's share count (each stock's median day, 48 stocks, 2026-09-14 to 10-12). That IBKR counts in these lots is inferred. Source: `docs/research/VOLUME_UNITS_2026-10-14.md:109`)
 - **2026-10-12** · Rowan · PROVEN: Our own small backtest engine matched a big professional one to the cent on a 4-stock test, and the comparison exposed a hidden double fee in its setup. (A 38-line home-built daily engine and NautilusTrader 1.231.0 gave identical results on a year of real bars for 4 stocks (159 fills, same commissions, same final cash). NautilusTrader's first run silently doubled the minimum commission on every trade: a thin opening tick split each order in two. Source: `docs/research/engine_spike/README.md:21-23,32`)
 
-## Waiting on you
-
-Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
-
-- D9 · iMac policy: never sleep, restart after power loss, OS-update window, optional UPS (asked 2026-10-28)
-
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 92 of 115 planned packages
 - **Activity** (finished steps in team.log): Nova 87 · Atlas 44 · Sage 10 · Quinn 27 · Rowan 27 · Kai 81 · Vera 24 · Juno 93 · Piper 13 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
 - **Blocked (0):** nothing
-- **Waiting on you (1):** D9 (asked 2026-10-28)
+- **Waiting on you (0):** nothing
 
 ## Dream Team
 

@@ -7580,6 +7580,11 @@
           "by": "nova",
           "needs_reply": true,
           "text": "Checked your iMac (your paste on S00-P01): it never sleeps, good. But it does not start again by itself after a power cut. To fix: System Settings, Energy (Energy Saver on older macOS), turn on 'Start up automatically after a power failure'. Reply 'done' when it is on."
+        },
+        {
+          "date": "2026-10-28",
+          "from": "You",
+          "text": "done"
         }
       ]
     },
@@ -7933,7 +7938,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-28T16:43:16.274Z",
+  "comments_read_through": "2026-10-28T16:57:16.550Z",
   "session_notes": [
     {
       "date": "2026-10-11",
