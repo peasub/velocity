@@ -6550,15 +6550,15 @@
             },
             {
               "t": "Juno's open should-fixes S1-S5, S8, S10 and environment.data_dir equal across mode files",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno round 2 R2-M1: config_loaded/config_changed use the ledger's field names (git_commit, previous_git_commit, config_hash, previous_config_hash, changed_keys, risk_hash_changed, allow_list_changed); remove the strict xfail on test_config_records_are_accepted_by_the_ledger",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno round 2 small should-fixes: S-R2-2 whitespace-only secret counts as missing, S-R2-3 non-text secret raises ConfigError, S-R2-5 DATA_CONTRACTS §3 text; route S1-S3, S5, S8, S10, S-R2-1, S-R2-4 and data_dir to S12-P02/S12-P05/S16/S18 (Atlas)",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -6593,6 +6593,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 2: Kai's six fixes all hold. One small fix left: the startup records must use the field names the ledger accepts (docs/reviews/S12-P01_REVIEW_2026-10-21.md). The other open items can move to later packages."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed Juno's last must-fix: the start-up and settings-change records now use the names the decision ledger accepts. Also: a blank or non-text secret is refused. For Juno's check."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Routed Juno's open round-2 items (for Atlas): S2, S-R2-1 and data_dir to S12-P02; S5 to S14; S1, S3, S10 to S16; S8 to S17; S-R2-4 to S18; S-R2-6 to S15. S1 was not done here: knobs.toml has no 'moves money' field yet."
             }
           ]
         },
@@ -6616,6 +6630,18 @@
             },
             {
               "t": "Decide whether review may tighten a price (a lower BUY limit, a higher SELL stop, a smaller trail); until then review changes quantities only (DECISIONS, deferred; S11-P11 J6)",
+              "done": false
+            },
+            {
+              "t": "Juno S12-P01 round 2 S2: the allow-list kind matches the mode (PAPER only DU accounts; LIVE_READ_ONLY and LIVE only U accounts and never empty), beside the agreement check (docs/reviews/S12-P01_REVIEW_2026-10-21.md)",
+              "done": false
+            },
+            {
+              "t": "Juno S12-P01 round 2 S-R2-1: PAPER risk numbers bounded by requirements §7 relative to total_capital_usd (total halt, daily halt, planned loss per trade, max positions), like D18 for LIVE; before S17 (docs/reviews/S12-P01_REVIEW_2026-10-21.md)",
+              "done": false
+            },
+            {
+              "t": "Juno S12-P01 round 2 data_dir: Rowan decides whether environment.data_dir may differ by mode (enforce one shared value in the loader, or mark it 'yes' in CONFIG_SCHEMA.md); LOCAL_SETTINGS follows data_dir (docs/reviews/S12-P01_REVIEW_2026-10-21.md)",
               "done": false
             }
           ],
@@ -6868,7 +6894,8 @@
         "Startup reconciliation before any order",
         "Orphan and unknown order detection",
         "Partial-fill and reject handling",
-        "Restart and disconnect drills"
+        "Restart and disconnect drills",
+        "Startup records complete (Juno S12-P01 round 2 S5): the startup wiring that first writes config_loaded/config_changed adds mode_file, engine_version, knob_values, created_at, alert_sent and old/new values per changed key (docs/reviews/S12-P01_REVIEW_2026-10-21.md)"
       ]
     },
     {
@@ -6888,7 +6915,8 @@
         "Daily summary",
         "Knob census report (S04-P10 review S5)",
         "Hash-pin Streamlit and altair (requirements/ui.txt) before the operator dashboard (ADR-015)",
-        "Research problem lists describe one call only (rejected, set_aside, unrecorded, problems are instance state; Juno S06-P02 round 1 nit 13)"
+        "Research problem lists describe one call only (rejected, set_aside, unrecorded, problems are instance state; Juno S06-P02 round 1 nit 13)",
+        "Dashboard test write guard ignores pytest's __pycache__ writes, or runs with PYTHONDONTWRITEBYTECODE=1 (Vera; Juno S12-P01 round 2 S-R2-6; tests/test_dashboard.py:76)"
       ]
     },
     {
@@ -6905,7 +6933,8 @@
         "Velocity runs end to end on paper every trading day for at least 20 trading days",
         "Daily reconciliation report: Velocity vs IBKR, zero unexplained mismatches",
         "Drills on paper: Gateway restart, weekly re-login, disconnect with stops resting, loss halts; research checks V13-03 to V13-06 and the Gateway-kill test V13-16 (ADR-017)",
-        "Gate I review with the operator"
+        "Gate I review with the operator",
+        "Before paper: the config account scan reuses redact's account pattern case-insensitively and scans every file read, knobs.toml and live.toml included (Juno S12-P01 round 2 S8; docs/reviews/S12-P01_REVIEW_2026-10-21.md)"
       ],
       "depends": [
         "S13",
@@ -6932,7 +6961,8 @@
         "Weekly review with the operator",
         "Real fills and costs vs the backtest (parity check)",
         "Test report for Gate H",
-        "Before the real test: how to buy stocks priced over $150 a share within the test rules"
+        "Before the real test: how to buy stocks priced over $150 a share within the test rules",
+        "Config guards before the first real order (Juno S12-P01 round 2 S1, S3, S10): LIVE refuses a PROPOSED money-moving knob (ADR-002 rule 6; Rowan first defines 'moves money' in knobs.toml); record a dirty tree and refuse LIVE when dirty or the commit is unknown; refuse group- or world-writable local settings in LIVE (docs/reviews/S12-P01_REVIEW_2026-10-21.md)"
       ],
       "depends": [
         "GATE-E",
@@ -6961,7 +6991,8 @@
         "Operator notifications (D19): weekly login, Gateway down, kill switch",
         "Runtime Python fixed (3.12 to 3.14) and added to CI (ADR-015)",
         "iMac host and runtime inventory, read-only (S00-P01 and S00-P05's iMac part)",
-        "Telegram bot set-up for D19 (Juno S06-P02 round 2, must-fix 2): create the bot with @BotFather; the operator sends it /start once; the chat id from that (not the phone number) goes into the Keychain as velocity-telegram-chat"
+        "Telegram bot set-up for D19 (Juno S06-P02 round 2, must-fix 2): create the bot with @BotFather; the operator sends it /start once; the chat id from that (not the phone number) goes into the Keychain as velocity-telegram-chat",
+        "Runbook: create velocity-receipt-key (random, e.g. openssl rand -hex 32) in the Keychain before the first PAPER start with an allow-list (Juno S12-P01 round 2 S-R2-4; docs/reviews/S12-P01_REVIEW_2026-10-21.md)"
       ]
     },
     {
