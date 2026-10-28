@@ -21,7 +21,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 ## Project manager's report
 
-- **Done:** 7 of 21 sprints · 87 of 110 planned packages
+- **Done:** 7 of 21 sprints · 87 of 111 planned packages
 - **Activity** (finished steps in team.log): Nova 83 · Atlas 43 · Sage 9 · Quinn 27 · Rowan 26 · Kai 78 · Vera 24 · Juno 89 · Piper 11 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
@@ -93,7 +93,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
 | S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | DONE | 12/12 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | DONE | 12/12 done |
-| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 2/9 done |
+| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 2/10 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 8/11 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
