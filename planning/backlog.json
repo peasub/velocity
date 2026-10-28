@@ -3138,23 +3138,45 @@
         {
           "id": "S04-P12",
           "title": "Puzzle picture: a better design that fits the page width (your comment)",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "where": "local",
           "goal": "Operator, on the puzzle card, 2026-10-28: \"work on the graphics more, better design that fit the width like the rest of the page\". The Development progress picture fills the page width like the other sections and reads more clearly.",
           "tasks": [
-            "Rowan: a cleaner look for the pieces, stages and gates (colours, labels, spacing) in the page's own style",
-            "The picture fills the page width, like the sections around it, at desktop and phone widths",
-            "Checked in the browser on this Mac; headless dashboard tests updated"
+            {
+              "t": "Rowan: a cleaner look for the pieces, stages and gates (colours, labels, spacing) in the page's own style",
+              "done": true
+            },
+            {
+              "t": "The picture fills the page width, like the sections around it, at desktop and phone widths",
+              "done": true
+            },
+            {
+              "t": "Checked in the browser on this Mac; headless dashboard tests updated",
+              "done": true
+            }
           ],
           "acceptance": [
-            "Headless dashboard test covers the full-width layout",
+            {
+              "t": "Headless dashboard test covers the full-width layout",
+              "done": true
+            },
             "Checked by Juno",
             "Operator looks at it and says it looks right"
           ],
           "depends": [
             "S04-P11"
+          ],
+          "review_since": "2026-10-28",
+          "notes": [
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built, for Juno to check: the puzzle now fills the page width like the rest of the page; the stages share it as columns, the pieces stretch, and each stage's gates sit at the end of its column so the pieces line up."
+            }
           ]
         }
       ]
@@ -11222,6 +11244,18 @@
         "by": "atlas",
         "item": "S04-P12",
         "did": "Planned S04-P12 from the operator's puzzle comment: a better design that fits the page width (Kai builds, Rowan designs; local)."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "rowan",
+        "item": "S04-P12",
+        "did": "Design: pieces drawn in HTML/CSS (no fixed-size SVG) so they stretch with their column; stages as a full-width grid (min 150 px, wrap when narrow); gates moved to the end of each stage's column as pills, so first pieces line up; knob as a tab disc in the piece's colours."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "kai",
+        "item": "S04-P12",
+        "did": "Built S04-P12 (dashboard/build_picture.py) and rewrote the picture tests for the HTML pieces (looks, blocked outline, knob colour, fill length, gates, full width, narrow fit); 8 mutations of the new drawing all killed. Checked by screenshots at 1440 px and 343 px."
       }
     ],
     "last_weekly": "2026-W44"

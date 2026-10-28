@@ -113,7 +113,7 @@ def test_progress_logic_never_writes(ui: object, no_side_effects: None) -> None:
     p = pg.summarize(real)
     assert p.packages_total > 0 and p.sprints
     markup = pic.picture_html(pic.build_picture(p.sprints, real["stages"], real["gates"]))
-    assert markup.count('<svg class="vp-piece') == len(p.sprints)
+    assert markup.count('<div class="vp-piece') == len(p.sprints)
 
 
 # --------------------------------------------------------------------- build_progress
@@ -250,6 +250,12 @@ def _gate_line(gate: dict, done: frozenset[str] = frozenset()) -> str:
     (``gate_passed``; ``done``: the DONE sprint ids). The two real-backlog checks share it, so they cannot drift from
     the page or from each other (Juno's round 2, R2-2)."""
     return f"{pic.gate_name(gate)}: {'passed' if pg.gate_passed(gate, done) else 'not passed'}"
+
+
+def _gate_span(gate: dict, done: frozenset[str] = frozenset()) -> str:
+    """A gate's pill as the page draws it: its line, in the done colours when passed (S04-P12)."""
+    passed = " vp-pass" if pg.gate_passed(gate, done) else ""
+    return f'<span class="vp-gate{passed}">{pic._esc(_gate_line(gate, done))}</span>'
 
 
 def test_picture_pieces_follow_the_board_status() -> None:
@@ -401,7 +407,8 @@ def test_each_stage_says_whether_its_gates_are_passed() -> None:
         ("2", "2 Research engine", 6, ["Gate B: not passed"]),
         ("3", "3 Edge test", 0, ["Gate D: not passed"]), ("", "Stage ?", 0, ["Gate X: not passed"])]
     markup = pic.picture_html(picture)
-    assert '<b>3 Edge test</b><span>no sprint yet</span><span>Gate D: not passed</span></div></div>' in markup
+    assert ('<b>3 Edge test</b><span>no sprint yet</span></div><div class="vp-gates"><span class="vp-gate">Gate D: not '
+            'passed</span></div></div>') in markup
     del data["gates"][-2:]  # and a stage with neither a sprint nor a gate is still left out
     assert [s.key for s in _picture(data).stages] == ["1", "2"]
     real = pg.load_backlog()
@@ -469,49 +476,61 @@ def test_picture_html_draws_each_piece_its_way() -> None:
     picture = _picture(staged_backlog())
     markup = pic.picture_html(picture)
     assert "\n" not in markup and markup.startswith("<style>")  # one line: markdown ends an HTML block at a line end
-    drawn = iter(re.findall(r'<svg class="vp-piece .*?</svg>', markup))
+    drawn = iter(re.findall(r'<div class="vp-piece .*?</div>', markup))
     for stage in picture.stages:
         for i, piece in enumerate(stage.pieces):
-            svg = next(drawn)
-            head = svg[:svg.index(">")]
+            div = next(drawn)
+            head = div[:div.index(">")]
             assert f'class="vp-piece vp-{piece.look}' in head and f'data-sprint="{piece.sprint}"' in head
             assert ("vp-blocked" in head) == piece.blocked
             assert f'style="z-index:{len(stage.pieces) - i}"' in head  # above the next piece: its knob overlaps it
-            assert f"<title>{html.escape(piece.title)}</title>" in svg  # the hover text
-            assert f">{html.escape(piece.label)}</text>" in svg and f">{html.escape(piece.caption)}</text>" in svg
-            # The sprint id in the corner, at the caption's height and in its colours, so no mouse is needed for it.
-            assert f'<text class="vp-note vp-id" x="{pic.PIECE_W - 12}" y="41">{piece.sprint}</text>' in svg
-            assert ('class="vp-ring"' in svg) == (i < len(stage.pieces) - 1)  # a knob into the next piece, if any
-            fills = re.findall(r'<rect class="vp-bar" width="([\d.]+)"', svg)
+            title = html.escape(piece.title)
+            assert f'aria-label="{title}"' in head and f'title="{title}"' in head  # the hover text
+            assert f'<span class="vp-name">{html.escape(piece.label)}</span>' in div
+            assert f'<span class="vp-note">{html.escape(piece.caption)}</span>' in div
+            # The sprint id in the corner, in the caption's colours, so no mouse is needed for it.
+            assert f'<span class="vp-note vp-id">{piece.sprint}</span>' in div
+            knob = re.findall(r'<span class="vp-knob( vp-over)?"></span>', div)
+            assert len(knob) == (i < len(stage.pieces) - 1)  # a knob into the next piece, if any
+            if knob:  # in the fill colour where the fill reaches the middle of the piece, under the knob
+                assert (knob[0] == " vp-over") == (piece.look == pic.FILLED or (piece.look == pic.PART
+                                                                                and piece.percent >= 50))
+            fills = re.findall(r'<span class="vp-bar" style="width:(\d+)%"></span>', div)
             if piece.look == pic.PART and piece.percent:  # part-filled: the fill ends at its percentage
-                assert [float(w) for w in fills] == [pytest.approx(pic.fill_edge(piece.percent), abs=0.01)]
-                clip = re.search(r'<clipPath id="([^"]+)">', svg)[1]
-                assert f'clip-path="url(#{clip})"' in svg
+                assert fills == [str(piece.percent)] and '<span class="vp-fillbox">' in div
             else:  # filled (the whole piece is the fill colour) or outlined: no partial fill
-                assert fills == []
+                assert fills == [] and "vp-fillbox" not in div
     assert next(drawn, None) is None
     # Every class the markup uses has a rule in the stylesheet (a misspelt one left part-filled pieces black).
     css = pic.stylesheet()
-    assert _declared(_css_rules(css), ".vp-id", "text-anchor") == "end"  # the id ends 12 px inside the right edge
+    assert _declared(_css_rules(css), ".vp-id", "text-align") == "right"  # the id ends inside the right edge
     used = {c for attr in re.findall(r'class="([^"]+)"', markup) for c in attr.split()}
     assert used - set(re.findall(r"\.([a-z][a-z0-9-]*)", css)) == set()
     for look in (pic.FILLED, pic.PART, pic.OUTLINED):
-        assert f".vp-{look} .vp-body{{fill:" in css and f".vp-{look} .vp-edge{{stroke:" in css, look
-    ids = re.findall(r'id="([^"]+)"', markup)
-    assert len(ids) == len(set(ids)) == 3  # one clip per part-filled piece, unique on the page
-    assert pic.fill_edge(0) == pytest.approx(0.75) and pic.fill_edge(100) == pytest.approx(pic.PIECE_W - 0.75)
-    assert pic.fill_edge(50) == pytest.approx(pic.PIECE_W / 2)
+        assert f".vp-{look}{{--vp-edge:" in css, look
+    assert 'id="' not in markup  # nothing on the page needs a unique id any more
+    # A knob takes the fill colour only where the fill reaches the middle of its piece, under the knob (S04-P12).
+    def knob_of(look: str, percent: int) -> list[str]:
+        top = pic.Piece("S98", "Top", look, percent, "w", "t", "IN PROGRESS")
+        below = pic.Piece("S99", "Below", pic.OUTLINED, 0, "not started", "t", "NOT STARTED")
+        page = pic.picture_html(pic.Picture((pic.Stage("1", "1 One", (top, below)),)))
+        return re.findall(r'<span class="vp-knob( vp-over)?"></span>', page)
+    assert knob_of(pic.PART, 12) == knob_of(pic.PART, 49) == knob_of(pic.OUTLINED, 0) == [""]
+    assert knob_of(pic.PART, 50) == knob_of(pic.PART, 96) == knob_of(pic.FILLED, 100) == [" vp-over"]
     # The legend: the looks add up to every piece (deferred ones apart); blocked work is marked on top of them, and
     # its key says that it counts sprints, beside the PM report's count of packages (Juno's review, S4).
     for name, n in (("Done", 2), ("In progress", 5), ("Not started", 3), ("Deferred", 1),
                     ("Sprints with blocked work", 3)):
         assert f"{name} <b>{n}</b>" in markup, name
-    assert '<span class="vp-key"><svg class="vp-swatch vp-part-filled vp-blocked" ' in markup  # its red outline
+    assert '<span class="vp-key"><span class="vp-swatch vp-blocked"></span>Sprints with blocked work' in markup
     assert "11 pieces, one per sprint, each marked with its sprint id." in markup
-    # Each stage's heading, then whether each of its gates is passed (Juno's review, S1).
-    assert ("<b>1 Foundation</b><span>1 of 5 done</span><span>Gate 0: passed</span><span>Gate A: not passed</span>"
-            "</div>") in markup
-    assert "<b>2 Research engine</b><span>1 of 6 done</span><span>Gate B: not passed</span></div>" in markup
+    # Each stage's heading, its pieces, then whether each of its gates is passed (Juno's review, S1): the gates close
+    # the column, so every stage's first piece sits at the same height (S04-P12).
+    assert '<div class="vp-stage"><div class="vp-head"><b>1 Foundation</b><span>1 of 5 done</span></div><div ' in markup
+    assert ('</div><div class="vp-gates"><span class="vp-gate vp-pass">Gate 0: passed</span><span class="vp-gate">'
+            'Gate A: not passed</span></div></div>') in markup
+    assert ('<b>2 Research engine</b><span>1 of 6 done</span></div>' in markup
+            and '<div class="vp-gates"><span class="vp-gate">Gate B: not passed</span></div></div>' in markup)
     plain = pic.picture_html(_picture(backlog() | {"stages": {}}))
     assert "blocked work <b>" not in plain and "Deferred <b>" not in plain
 
@@ -527,13 +546,13 @@ def test_picture_escapes_backlog_text_and_stays_on_one_line() -> None:
     data["gates"][0]["title"] = 'G<b>"$1"</b>\nX: y'  # a gate's title reaches its stage's heading
     markup = pic.picture_html(_picture(data))
     assert "\n" not in markup and "\r" not in markup
-    assert markup.count('<svg class="vp-piece') == len(data["sprints"])
+    assert markup.count('<div class="vp-piece') == len(data["sprints"])
     assert "<script>" not in markup and "<i>" not in markup and '<b>"' not in markup and "<4" not in markup
     assert "&lt;script&gt;alert(1)&lt;/script&gt; &quot;&#36;5&quot; &amp; more" in markup
     assert "1 &lt;i&gt;Found&lt;/i&gt; &amp; co" in markup and "<b>2 Research engine</b>" in markup
     assert "S02 · Two lines: DONE" in markup
-    assert 'data-sprint="S&quot;&lt;4"' in markup and ">S&quot;&lt;4</text>" in markup
-    assert "<span>G&lt;b&gt;&quot;&#36;1&quot;&lt;/b&gt; X: not passed</span>" in markup
+    assert 'data-sprint="S&quot;&lt;4"' in markup and ">S&quot;&lt;4</span>" in markup
+    assert '<span class="vp-gate">G&lt;b&gt;&quot;&#36;1&quot;&lt;/b&gt; X: not passed</span>' in markup
     assert "$" not in markup  # a "$" would start LaTeX math in Streamlit's markdown
 
 
@@ -582,27 +601,37 @@ def test_the_looks_that_carry_meaning_are_pinned(ui) -> None:
     rules = _css_rules(pic.stylesheet())
     tokens = next(d for s, d in rules if s == ".vp")  # the picture's colour tokens
     d = ui.DARK
-    # Done: the whole body in the fill colour.
-    assert _declared(rules, f".vp-{pic.FILLED} .vp-body", "fill") == "var(--vp-fill)"
+    looks = {look: next(decl for sel, decl in rules if sel == f".vp-{look}")
+             for look in (pic.FILLED, pic.PART, pic.OUTLINED)}
+    # Each piece, knob and legend swatch draws its edge and body in its look's two colours.
+    assert _declared(rules, ".vp-piece", "border") == "1.5px solid var(--vp-edge)"
+    assert _declared(rules, ".vp-piece", "background") == "var(--vp-body)"
+    assert _declared(rules, ".vp-knob", "border") == "1.5px solid var(--vp-edge)"
+    assert _declared(rules, ".vp-knob", "background") == "var(--vp-body)"
+    assert _declared(rules, ".vp-swatch", "border") == "1.5px solid var(--vp-edge)"
+    # Done: the whole body in the fill colour, and its knob too.
+    assert looks[pic.FILLED]["--vp-body"] == "var(--vp-fill)"
+    assert _declared(rules, ".vp-knob.vp-over", "background") == "var(--vp-fill)"
     # In progress: the base colour, with the done share drawn over it in the fill colour; the two differ.
-    assert _declared(rules, f".vp-{pic.PART} .vp-body", "fill") == "var(--vp-base)"
-    assert _declared(rules, ".vp-bar", "fill") == "var(--vp-fill)"
+    assert looks[pic.PART]["--vp-body"] == "var(--vp-base)"
+    assert _declared(rules, ".vp-bar", "background") == "var(--vp-fill)"
+    assert _declared(rules, ".vp-bar", "border-right") == "2px solid var(--vp-done)"  # the fill's leading edge
+    assert _declared(rules, f".vp-swatch.vp-{pic.PART}", "background") == \
+        "linear-gradient(90deg,var(--vp-fill) 50%,var(--vp-base) 50%)"
     assert tokens["--vp-fill"] == f"var(--green-soft,{d.green_soft})"
     assert tokens["--vp-base"] == f"var(--panel2,{d.panel2})" and d.green_soft != d.panel2
     # Not started: a dashed outline.
-    dashes = _declared(rules, f".vp-{pic.OUTLINED} .vp-edge", "stroke-dasharray")
-    assert dashes and all(float(x) > 0 for x in dashes.split())
+    assert looks[pic.OUTLINED]["border-style"] == "dashed"
     # Blocked work: a red outline, on a piece and on its legend swatch, whatever the look and the order of the rules.
     assert tokens["--vp-alert"] == f"var(--red,{d.red})"
-    edges = {s: decl["stroke"] for s, decl in rules if s.endswith(" .vp-edge") and "stroke" in decl}
-    blocked = (".vp-piece.vp-blocked .vp-edge", ".vp-swatch.vp-blocked .vp-edge")
-    looks = {s: colour for s, colour in edges.items() if s not in blocked}
-    assert set(looks) == {f".vp-{look} .vp-edge" for look in (pic.FILLED, pic.PART, pic.OUTLINED)}
+    edges = {sel: decl["--vp-edge"] for sel, decl in rules if "--vp-edge" in decl}
+    blocked = (".vp-piece.vp-blocked", ".vp-swatch.vp-blocked")
+    assert set(edges) == {f".vp-{look}" for look in looks} | set(blocked)
     for selector in blocked:
-        assert edges.get(selector) == "var(--vp-alert)", selector
-        assert all(_specificity(selector) > _specificity(s) for s in looks), selector  # rule order cannot matter
-    assert all(tokens[colour.removeprefix("var(").removesuffix(")")] != tokens["--vp-alert"]
-               for colour in looks.values())  # red is no look's own colour
+        assert edges[selector] == "var(--vp-alert)", selector
+        assert all(_specificity(selector) > _specificity(f".vp-{look}") for look in looks), selector
+    assert all(tokens[looks[look]["--vp-edge"].removeprefix("var(").removesuffix(")")] != tokens["--vp-alert"]
+               for look in looks)  # red is no look's own colour
 
 
 def test_picture_reads_in_light_and_dark_themes_and_in_a_narrow_window(ui) -> None:
@@ -618,7 +647,8 @@ def test_picture_reads_in_light_and_dark_themes_and_in_a_narrow_window(ui) -> No
         assert getattr(ui.DARK, name.replace("-", "_")) == fallback and f"--{name}:" in ui.build_css(ui.DARK), name
     body = pic.picture_html(_picture(staged_backlog())).split("</style>", 1)[1]
     assert not re.findall(r'\b(?:fill|stroke|color)="', body)  # colours come from the stylesheet only
-    assert set(re.findall(r'style="([^"]*)"', body)) <= {f"z-index:{n}" for n in range(1, 10)}
+    styles = set(re.findall(r'style="([^"]*)"', body))  # only a piece's layer and a fill's length
+    assert styles <= {f"z-index:{n}" for n in range(1, 10)} | {f"width:{n}%" for n in range(1, 100)}, styles
     # Contrast in the DARK palette: text at least 4.5:1 on everything it sits on (WCAG 1.4.3); outlines and the fill's
     # leading edge at least 3:1 (WCAG 1.4.11).
     d = ui.DARK
@@ -627,12 +657,18 @@ def test_picture_reads_in_light_and_dark_themes_and_in_a_narrow_window(ui) -> No
     for edge in (d.green, d.amber, d.ink3, d.red):
         assert _contrast(edge, d.panel) >= 3, edge
     assert _contrast(d.green, d.panel2) >= 3
-    # Narrow screens: the stages wrap, and the pieces keep a fixed size (the text never shrinks). Two stages side by
-    # side (2 pieces, the 14 px gap, 2 x 10 px padding, 2 px border) still fit the 346 px column of a 375 px wide
-    # window (the server binds to 127.0.0.1, so a narrow window, not a phone).
-    assert ".vp-board{display:flex;flex-wrap:wrap" in css
-    assert "@media (max-width:760px){.vp{padding:12px 10px 14px}.vp-board{column-gap:14px}}" in css
-    assert 2 * pic.PIECE_W + 14 + 2 * 10 + 2 <= 346
+    # The page's width, like the sections around it (operator, 2026-10-28; S04-P12): the frame fills it, and the
+    # stages share it as columns at least MIN_STAGE_W wide, which wrap onto new rows in a narrower window. The pieces
+    # stretch with their column; the text keeps its size (px, not a share of the width).
+    rules = _css_rules(css)
+    assert _declared(rules, ".vp", "width") == "100%" and _declared(rules, ".vp", "box-sizing") == "border-box"
+    assert _declared(rules, ".vp-board", "grid-template-columns") == \
+        f"repeat(auto-fit,minmax({pic.MIN_STAGE_W}px,1fr))"
+    assert _declared(rules, ".vp-name", "font-size") == "13px" and _declared(rules, ".vp-note", "font-size") == "12px"
+    # Two stages side by side (2 columns, the 12 px gap, 2 x 10 px padding, 2 px border) still fit the 346 px column
+    # of a 375 px wide window (the server binds to 127.0.0.1, so a narrow window, not a phone).
+    assert "@media (max-width:760px){.vp{padding:12px 10px 14px}.vp-board{column-gap:12px}}" in css
+    assert 2 * pic.MIN_STAGE_W + 12 + 2 * 10 + 2 <= 346
 
 
 # --------------------------------------------------------------------- Streamlit config
@@ -700,14 +736,14 @@ def test_app_runs_headless_read_only_and_honest(apptest, no_side_effects: None) 
     picture = pic.build_picture(p.sprints, real["stages"], real["gates"])
     markup = pic.picture_html(picture)
     assert markup in [m.value for m in at.markdown] and "Build picture" in page
-    drawn = re.findall(r'<svg class="vp-piece [^"]*" data-sprint="([^"]+)"', markup)
+    drawn = re.findall(r'<div class="vp-piece [^"]*" data-sprint="([^"]+)"', markup)
     assert drawn == [x.sprint for x in picture.pieces] and sorted(drawn) == sorted(r.id for r in p.sprints)
     # Juno's review, S1: what a filled piece does not mean is said beside the picture, and each gate of the plan is
-    # under its stage's heading, passed only when DONE.
+    # in its stage's column, passed only when DONE with its GO.
     assert ("A filled piece means its packages are finished, not that its results are good or its gate is "
             "passed.") in page
     for gate in real["gates"]:  # escaped as the page escapes backlog text (Juno's round 2, R2-2)
-        assert f"<span>{pic._esc(_gate_line(gate, pg.done_sprints(real['sprints'])))}</span>" in markup, gate["id"]
+        assert _gate_span(gate, pg.done_sprints(real["sprints"])) in markup, gate["id"]
     # One progress rule on the page: each sprint's bar is as long as its piece's percentage, and its count reads as
     # in the piece's hover text.
     for row in p.sprints:
