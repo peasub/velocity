@@ -95,6 +95,7 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
    - for LIVE, the account appearing on the allow-list held in machine-local settings.
 
    Any disagreement refuses to start. Going live is a deliberate change of several settings and checks, never one switch.
+   - The allow-list is split by kind (Rowan, 2026-10-28; PROPOSED until Juno reviews): `account.paper_allow_list` holds only `DU…` ids and may be empty, `account.live_allow_list` only `U…` ids and must not be empty in LIVE_READ_ONLY or LIVE. Each mode hands risk only its own list (`docs/CONFIG_SCHEMA.md`).
    - The agreement check is run by `velocity.risk` after startup reconciliation, using `BrokerReader.account()` (port and account kind); `velocity.config` checks only file against command line and `--live`. An account id with an unknown prefix (neither `DU` nor `U`) refuses, as `scripts/ibkr_check.account_kind` does.
 5. **One source per mode, and a receipt** (review F4):
    - Settings come from the mode's TOML plus `~/velocity-data/settings.toml` (with knob defaults from `config/knobs.toml`, rule 6), and nothing else: no environment variables, dashboard files, chat commands, or command-line options other than the mode and `--live`.

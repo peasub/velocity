@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 92 of 115 planned packages
-- **Activity** (finished steps in team.log): Nova 88 · Atlas 44 · Sage 10 · Quinn 27 · Rowan 27 · Kai 82 · Vera 24 · Juno 93 · Piper 13 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 88 · Atlas 44 · Sage 10 · Quinn 27 · Rowan 28 · Kai 82 · Vera 24 · Juno 93 · Piper 13 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -34,7 +34,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 📅 Atlas | Project manager | 2026-10-28 · S04-P12: Planned S04-P12 from the operator's puzzle comment: a better design that fits the page width (Kai builds, Rowan designs; local). |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
-| 📐 Rowan | Architect | 2026-10-28 · S04-P12: Design: pieces drawn in HTML/CSS (no fixed-size SVG) so they stretch with their column; stages as a full-width grid (min 150 px, wrap when narrow); gates moved to the end of each stage's column as pills, so first pieces line up; knob as a tab disc in the piece's colours. |
+| 📐 Rowan | Architect | 2026-10-28 · S12-P02: Decided Juno's round-2 data_dir and S2 (paper half): data_dir one shared value, equal in all five mode files (loader check); LOCAL_SETTINGS stays fixed, never follows data_dir; account.allow_list split into paper_allow_list (DU only, may be empty) and live_allow_list (U only, non-empty in LIVE_READ_ONLY/LIVE), each mode hands risk only its own list. CONFIG_SCHEMA.md + one line in ADR-002 rule 4; PROPOSED until Juno reviews. Kai implements. |
 | 🔧 Kai | Senior developer | 2026-10-28 · S12-P02: velocity.risk.engine.Risk: review -> APPROVED/SHRUNK/VETOED, recorded in the ledger first; vetoes (account/mode, contract/US/USD, short sale, SI2601 run, exposure); sizing to D18/§7 limits incl. planned loss after costs (KAT 10->5 sh); process-unique approval ids; AST scan for risk_review writes; loader §7 paper bounds and LIVE_READ_ONLY allow-list; quantities-only review PROPOSED. 1454 + 291 tests. |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
 | ✅ Juno | Reviewer | 2026-10-28 · S04-P12: Reviewed S04-P12: PASS WITH FIXES. Width met at 8 widths (PROVEN, real app). P1 backslash in an f-string {} (3.11 rejects); P2 4 layout mutants survive; P3 legend 'not started' solid, text colours unpinned, 8501 serves the old module, wording. |

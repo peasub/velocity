@@ -1,6 +1,6 @@
 # Configuration schema (ADR-002; S04-P10)
 
-**Status:** PROPOSED. The loader and its tests are built in S12 (`velocity.config`). Revised 2026-10-12 after Juno's S04-P10 review (`docs/reviews/S04-P10_REVIEW_2026-10-12.md`: M1, M4, S1, S3, N1).
+**Status:** PROPOSED. The loader and its tests are built in S12 (`velocity.config`). Revised 2026-10-12 after Juno's S04-P10 review (`docs/reviews/S04-P10_REVIEW_2026-10-12.md`: M1, M4, S1, S3, N1). Revised 2026-10-28 by Rowan (shared `data_dir`, fixed machine-local path, allow-list split by kind; PROPOSED until Juno reviews).
 
 **Rules:**
 - every key below is required unless it says "default";
@@ -10,6 +10,7 @@
 - money must be finite: `Infinity` and `NaN` refuse to start, naming the key;
 - paths are absolute or start with `~`;
 - a mode file may not set a key whose "may differ by mode" is no and that has a `config/knobs.toml` default (`universe.*`, `research.stale_days`, `execution.*`): it refuses to start (ADR-002 rule 6).
+- a key whose "may differ by mode" is no and that has no knob default (today only `environment.data_dir`) must be equal in all five committed mode files: at every start the loader reads that key from each `config/<mode>.toml` and refuses to start, naming both files and the key, when any differs or is missing. Paths are compared after `~` expansion, not as text (Rowan, 2026-10-28; PROPOSED until Juno reviews).
 - **Applies in:** the `broker`, `account` and `notify` sections apply only in PAPER, LIVE_READ_ONLY and LIVE. They are **forbidden** in `config/dev.toml` and `config/backtest.toml`: a mode file for DEV or BACKTEST that contains one refuses to start (those modes construct no broker object, ARCHITECTURE §2.1). The DEV and BACKTEST loader does not read `[account]` from the machine-local file.
 - **Read-only is wiring, not a setting.** There is no `broker.read_only` key (ADR-016: "a flag is one setting away from sending"). LIVE_READ_ONLY is read-only because its wiring constructs no `BrokerWriter`; a `read_only` key in any file is an unknown key and refuses to start.
 - **Broker ids are wiring identities, not tunable knobs** (PROPOSED): `broker.host`, `port` and `client_id` are OPERATOR settings checked by this schema, and are not counted in `config/knobs.toml` or its budget. `client_id = 17` is reserved for the read-only checks (`scripts/ibkr_check.py` `CLIENT_ID`).
@@ -19,7 +20,7 @@
 | Section | Key | Type, unit | Range | Owner | Default | Applies in | May differ by mode |
 |---|---|---|---|---|---|---|---|
 | environment | mode | DEV, BACKTEST, PAPER, LIVE_READ_ONLY, LIVE | must equal the file and the command line | OPERATOR | none | all | yes, it is the mode |
-| environment | data_dir | path | outside the repo | OPERATOR | none | all | no |
+| environment | data_dir | path | outside the repo; the shared market-data and research stores (`DATA_CONTRACTS.md` §1) | OPERATOR | none | all | no: one value, equal in all five mode files (loader check) |
 | broker | host | text | — | OPERATOR | none | PAPER, LIVE_READ_ONLY, LIVE | yes |
 | broker | port | integer | 4002 in PAPER; 4001 in LIVE_READ_ONLY and LIVE | OPERATOR | none | PAPER, LIVE_READ_ONLY, LIVE | yes |
 | broker | client_id | integer | 1–999, never 17 (read-only checks) | OPERATOR | none | PAPER, LIVE_READ_ONLY, LIVE | yes |
@@ -44,7 +45,11 @@
 
 **LIVE_READ_ONLY uses LIVE's risk contract** (S1): in LIVE_READ_ONLY the `risk` and `portfolio` sections obey the D18 ceiling and must hash equal to `config/live.toml`'s (identical `risk_hash`); otherwise it refuses to start. Its recorded risk reviews then check the contract S16 will run, not a paper one.
 
+**`data_dir` is one shared value** (Rowan, 2026-10-28; PROPOSED until Juno reviews; Juno's S12-P01 review round 2, data_dir). It names the shared market-data and research stores (bars, the broad universe, SI2601 and research files; `DATA_CONTRACTS.md` §1). Backtest, paper and live are one engine and must read the same data (replay↔live parity), so a per-mode data folder would let paper be checked on data that live never sees. Paper and live **state** is kept apart elsewhere: in `persistence.ledger_path` and `journal_path`, which may differ by mode (each committed file has its own folder), and by the agreement checks of ADR-002 rule 4 (port, account kind, allow-list). Going live stays several separate changes and checks, never one switch, and it moves no data folder.
+
 ## Machine-local settings (`~/velocity-data/settings.toml`, never in git)
+
+**Its path is fixed in code** (`velocity.config.loader.LOCAL_SETTINGS`; the research readers `velocity.data.sources.sec` and `scripts/mirror_botdata.py` use the same path, and a test keeps them equal). It does **not** follow `environment.data_dir`: a committed mode file must never be able to change where the account allow-list is read from, because the allow-list changes only on the runtime host (ADR-002 rule 2). One file serves every mode (Rowan, 2026-10-28; PROPOSED until Juno reviews).
 
 The same closed-schema rule applies: an unknown section or key, for example a typo `[botdat]`, refuses to start the process that reads the file; it never falls back silently (S3).
 
@@ -52,10 +57,16 @@ The same closed-schema rule applies: an unknown section or key, for example a ty
 |---|---|---|---|---|---|---|
 | sec | user_agent | text | must contain a contact email | OPERATOR | `velocity.data.sources.sec` (research) | that source is skipped |
 | botdata | source | path | an existing folder | OPERATOR | `scripts/mirror_botdata.py` (research) | the single Drive folder found, else none |
-| account | allow_list | list of **full** IBKR account ids | each matches `^(DU\|U)\d+$`; non-empty in LIVE and LIVE_READ_ONLY; no `DU…` id in LIVE or LIVE_READ_ONLY (S12-P02) | OPERATOR | `velocity.config`, handed only to `velocity.risk`; PAPER, LIVE_READ_ONLY and LIVE only | LIVE and LIVE_READ_ONLY refuse to start |
+| account | paper_allow_list | list of **full** paper account ids | each matches `^DU\d+$`; may be empty or absent | OPERATOR | `velocity.config`; handed to `velocity.risk` only in PAPER | PAPER loads, and risk accepts any `DU…` account |
+| account | live_allow_list | list of **full** live account ids | each matches `^U\d+$`; non-empty in LIVE_READ_ONLY and LIVE | OPERATOR | `velocity.config`; handed to `velocity.risk` only in LIVE_READ_ONLY and LIVE | LIVE_READ_ONLY and LIVE refuse to start |
 
-**The account allow-list** (M1, ADR-002 rules 1, 2, 7):
-- risk checks the connected account against it for every review (`velocity.risk.account`, S12-P02): PAPER needs a `DU…` account, and one of the listed `DU…` ids when the list names any; LIVE_READ_ONLY and LIVE need a `U…` account on the list. One file serves every mode today, so the loader does not refuse `U…` ids in PAPER; whether the file follows `data_dir` per mode is Rowan's open item (Juno's S12-P01 review round 2, S2 and data_dir);
+**The account allow-list** (M1, ADR-002 rules 1, 2, 4, 7):
+- **Split by account kind** (Rowan, 2026-10-28; PROPOSED until Juno reviews; Juno's S12-P01 review round 2, S2). The single key `account.allow_list` is gone: it is an unknown key and refuses to start.
+  - Whenever PAPER, LIVE_READ_ONLY or LIVE reads the file, **both** keys are checked, whatever the mode: a `U…` id in `paper_allow_list`, a `DU…` id in `live_allow_list`, or any other shape refuses to start. The message names the file and key, never the id.
+  - PAPER hands risk only `paper_allow_list`; LIVE_READ_ONLY and LIVE hand risk only `live_allow_list`. The masked form, the HMAC and the receipt-key rule cover only the list handed to risk.
+  - An empty PAPER list is allowed: paper moves no money, and the paper Gateway (port 4002) plus risk's `DU…` check at connect are the guard. A non-empty one pins the exact paper account.
+  - Why two keys rather than one list: one list cannot both pin a paper account and pass LIVE_READ_ONLY's "no `DU…` id" rule, so the operator would edit it at every switch between paper and live. Each edit would fire the allow-list Telegram alert, and an alert that fires on routine switches gets ignored.
+- risk checks the connected account against the list it was handed, for every review (`velocity.risk.account`, S12-P02): PAPER needs a `DU…` account, and one of the listed ids when the list names any; LIVE_READ_ONLY and LIVE need a `U…` account on the list;
 - full account ids, held only here; **compared exactly** with `BrokerReader.account()` (never by a masked form, which keeps only the last digits and would let a second account under the same login pass);
 - shown masked everywhere else (logs, ledger, Telegram, dashboard);
 - never in git, so it is exempt from the CI check of OPERATOR values. Instead each start records its masked form (`redact.mask_account`) and an HMAC-SHA256 of the sorted list, keyed by the machine-local secret `velocity-receipt-key` (32+ characters; a non-empty allow-list without it refuses to start), in `config_loaded` (`docs/DATA_CONTRACTS.md` §3), and a change since the previous start writes `config_changed` and sends a Telegram alert.

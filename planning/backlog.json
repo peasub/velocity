@@ -6877,6 +6877,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Built the risk engine's core: every proposed trade is now approved, cut down or refused by risk alone, and written to the decision ledger before anything can act on it. It refuses short sales, non-US or non-dollar stocks, a wrong account for the mode, and new buys with no current SI2601 report (sales are never blocked by that). It sizes each buy so the $300 test can never put more than $150 in one stock, hold more than 2, or plan to lose more than $5 after fees. Paper settings now refuse typos beyond requirements §7. Still open here: the D18 split (team-tunable per-trade limits), the paper half of Juno's S2 and the data_dir item (both wait on Rowan). Branch wip/S12-P02, for Juno's review."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Decided Juno's two open items for Kai (PROPOSED until Juno reviews): environment.data_dir stays one shared value that the loader checks is equal in all five mode files, and the machine-local settings file keeps its fixed path, so a committed file can never move where the account list is read from. The account allow-list is split into paper_allow_list (DU ids only, may be empty) and live_allow_list (U ids only, required in LIVE_READ_ONLY and LIVE), and each mode hands risk only its own list; details in docs/CONFIG_SCHEMA.md and ADR-002 rule 4."
             }
           ]
         },
@@ -11443,6 +11450,12 @@
         "by": "nova",
         "item": "S12-P02",
         "did": "Cloud cycle: recorded the operator's 'done' on D9; took over the stale cloud claim on S12-P02; Kai's 7 of 11 tasks merged to main (tests/ 1454 pass, resources/ 291 pass); claim released. Next: Juno reviews S12-P02; Rowan the data_dir item."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "rowan",
+        "item": "S12-P02",
+        "did": "Decided Juno's round-2 data_dir and S2 (paper half): data_dir one shared value, equal in all five mode files (loader check); LOCAL_SETTINGS stays fixed, never follows data_dir; account.allow_list split into paper_allow_list (DU only, may be empty) and live_allow_list (U only, non-empty in LIVE_READ_ONLY/LIVE), each mode hands risk only its own list. CONFIG_SCHEMA.md + one line in ADR-002 rule 4; PROPOSED until Juno reviews. Kai implements."
       }
     ],
     "last_weekly": "2026-W44"
