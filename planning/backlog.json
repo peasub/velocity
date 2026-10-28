@@ -7919,6 +7919,11 @@
       "date": "2026-10-22",
       "by": "nova",
       "text": "S04-P11 done: your puzzle picture is on the dashboard's Development progress tab. Each sprint is a piece that fills in as its work finishes, and each stage shows its gates (all 'not passed' today). Juno passed it after two rounds of fixes. Please take a look and say if it is easy to read."
+    },
+    {
+      "date": "2026-10-28",
+      "by": "orion",
+      "text": "Weekly review: the team paused for six days because the shared weekly usage limit ran out (it reset this morning). The board is caught up and your two comments are recorded. This week: reviews first, then the risk engine and the trading rules; your Telegram idea for fresh reports, and a team check-in."
     }
   ],
   "breakthroughs": [
@@ -8190,7 +8195,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-10-22",
+    "last_daily": "2026-10-28",
     "log": [
       {
         "date": "2026-10-12",
@@ -10510,8 +10515,32 @@
         "by": "piper",
         "item": "S06-P02",
         "did": "Recorded the operator's two comments (S06-P02, phone number masked; Pouria Notes) verbatim; S06-P02 task added; S00-P26 planned for Ari; comments_read_through moved."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Stand-up: no cycle 10-22 to 10-28 (cloud runs hit the shared weekly usage limit, PROVEN from the run log); today: Trello catch-up done, operator comments recorded, S00-P17 review, S00-P18. Blockers: S00-P25 stale cloud claim released; Kai over WIP (5): fixes before builds; S00-P01/P05 need the iMac."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Activation: 13 idle after the gap; jobs per the W44 top 3: Juno S00-P17 (local, now), Nova S00-P18 (local), Kai S06-P02/S11-P07, Quinn S08-P07, Ari S00-P26, Rowan S06-P07, Ellis S06-P08, Remy S11-P08, Finch S12-P08 (review first); Sage, Vera, Iris: no suitable work until reviews return (no busywork)."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "atlas",
+        "item": "S00-P11",
+        "did": "Board check: board matches the plan after the local --apply (155 cards); S06-P02 no longer waits on the operator (answer recorded); S04-P11 waits on the operator's look."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "iris",
+        "item": "S00-P12",
+        "did": "Daily minutes: decisions: critical path only this week (weekly budget); reviews before builds. Actions: Juno S00-P17 (today); Nova S00-P18; Kai S06-P02 Telegram delivery; Ari S00-P26 check-in; Quinn S08-P07. Weekly review W44 in docs/team/WEEKLY_2026-W44.md."
       }
     ],
-    "last_weekly": "2026-W43"
+    "last_weekly": "2026-W44"
   }
 }
