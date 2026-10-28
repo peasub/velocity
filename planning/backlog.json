@@ -10632,6 +10632,12 @@
         "by": "piper",
         "item": "S04-P11",
         "did": "Recorded the operator's 'where can i see this?' verbatim; dashboard started locally (127.0.0.1:8501); answered with the link and the start command; asked again whether the puzzle is easy to read (needs_reply)."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "juno",
+        "item": "S00-P17",
+        "did": "Claimed S00-P17 (local) for the R2-1 check of TEAM.md's two breakthrough lines (no round 3)."
       }
     ],
     "last_weekly": "2026-W44"
