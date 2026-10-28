@@ -123,6 +123,12 @@ Built from typed fields and **not** passed through `redact` (ADR-002 rule 7), so
 ### `config_changed` · `velocity.config_changed.v1` (PROPOSED; S12)
 Written at start when anything differs from the previous `config_loaded`. previous_config_hash · config_hash · previous_git_commit · git_commit · changed_keys (list of `section.key`, with old and new values for non-sensitive keys) · risk_hash_changed (bool) · allow_list_changed (bool; when true, the old and new masked forms and HMACs only) · alert_sent (bool; an allow-list change always sends a Telegram alert) · created_at.
 
+In code (S12-P01, `velocity/config/loader.py`; Juno's round-2 R2-M1):
+- `Settings.loaded_record()` writes mode · config_hash · risk_hash · git_commit · entries_allowed · missing_secrets · allow_list_masked · allow_list_hmac · values (the non-risk sections).
+- `changed_record(previous, current)` writes mode · previous_config_hash · config_hash · previous_git_commit · git_commit · changed_keys · risk_hash_changed · allow_list_changed. `changed_keys` holds names only, and never a `risk.*` key or the allow-list: those show only as the two booleans. A commit-only change gives `changed_keys: []` with two different commits.
+- Both carry the ledger's required fields (`velocity/ledger/log.py` `REQUIRED`); `tests/velocity/test_config.py` appends them to a real `AppendLog`.
+- Still to come with the startup wiring (round-2 S5): mode_file, engine_version, knob_values, created_at, alert_sent, and the old and new values in `changed_keys`.
+
 ### `outcome` · `velocity.outcome.v1`
 decision_id · horizon · return of the decision and of the controls ("buy at next open", "hold to horizon"), net of costs · measured_at. Written for NO TRADE too (DE-3).
 

@@ -99,7 +99,7 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
 5. **One source per mode, and a receipt** (review F4):
    - Settings come from the mode's TOML plus `~/velocity-data/settings.toml` (with knob defaults from `config/knobs.toml`, rule 6), and nothing else: no environment variables, dashboard files, chat commands, or command-line options other than the mode and `--live`.
    - `config_hash` = the SHA-256 of the effective settings as canonical JSON (sorted keys, Decimals as strings), plus the git commit. The allow-list enters it only as its keyed HMAC (rule 2), never as the ids or their plain hash.
-   - Each start writes a `config_loaded` ledger record. A change since the previous start writes a `config_changed` record listing the keys.
+   - Each start writes a `config_loaded` ledger record. A change since the previous start writes a `config_changed` record listing the non-risk keys that changed, with true/false flags for the risk section and the allow-list (field names in `docs/DATA_CONTRACTS.md` §3, which the ledger requires).
    - `risk_review` carries the risk section's own hash.
 6. **The knob registry and its budget** (review F5): `config/knobs.toml`.
    - Each knob records: name, section, owner, unit, value, status, evidence, code location, review date, and from S12 the previous value with its commit.

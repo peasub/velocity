@@ -189,7 +189,7 @@ class Settings:
     sections: Mapping[str, Mapping[str, Any]]  # every section except ``risk``
     config_hash: str
     risk_hash: str
-    commit: str
+    git_commit: str
     entries_allowed: bool
     missing_secrets: tuple[str, ...]
     allow_list_hmac: str | None
@@ -210,12 +210,13 @@ class Settings:
         return self._risk
 
     def loaded_record(self) -> dict[str, Any]:
-        """The ``config_loaded`` record (docs/DATA_CONTRACTS.md §3): hashes, commit, mode, non-risk values.
+        """The ``config_loaded`` record (docs/DATA_CONTRACTS.md §3; ADR-002 rule 5): mode, hashes, git commit and the
+        non-risk values, under the field names the ledger requires (``velocity.ledger.log.REQUIRED``; review R2-M1).
 
         The risk values are not here (``risk_hash`` is); accounts are masked by ``redact.mask_account`` and the list
         is fingerprinted with a keyed HMAC, so the record cannot be brute-forced back to an id (ADR-002 rule 7)."""
         return {"kind": "config_loaded", "mode": self.mode.value, "config_hash": self.config_hash,
-                "risk_hash": self.risk_hash, "commit": self.commit, "entries_allowed": self.entries_allowed,
+                "risk_hash": self.risk_hash, "git_commit": self.git_commit, "entries_allowed": self.entries_allowed,
                 "missing_secrets": list(self.missing_secrets),
                 "allow_list_masked": [mask_account(a) for a in self._risk.allow_list],
                 "allow_list_hmac": self.allow_list_hmac,
@@ -223,19 +224,24 @@ class Settings:
 
 
 def changed_record(previous: Mapping[str, Any] | None, current: Mapping[str, Any]) -> dict[str, Any] | None:
-    """A ``config_changed`` record listing the keys that differ from the previous start, or None."""
+    """The ``config_changed`` record against the previous start's ``config_loaded`` (DATA_CONTRACTS §3), or None.
+
+    Field names are the ledger's (``velocity.ledger.log.REQUIRED``; review R2-M1). ``changed_keys`` lists only the
+    non-risk ``section.key`` names that differ; the risk section and the allow-list show only as the booleans
+    ``risk_hash_changed`` and ``allow_list_changed`` (ADR-002 rules 3 and 7). A change of commit alone reads as
+    ``changed_keys == []`` with two different commits (review S4)."""
     if not previous or previous.get("config_hash") == current.get("config_hash"):
         return None
     before, after = previous.get("values", {}), current.get("values", {})
     keys = sorted({f"{s}.{k}" for s in set(before) | set(after)
                    for k in set(before.get(s, {})) | set(after.get(s, {}))
                    if before.get(s, {}).get(k) != after.get(s, {}).get(k)})
-    if previous.get("risk_hash") != current.get("risk_hash"):
-        keys.append("risk_hash")
-    if previous.get("allow_list_hmac") != current.get("allow_list_hmac"):
-        keys.append("account.allow_list")
-    return {"kind": "config_changed", "mode": current["mode"], "keys": keys,
-            "from": previous.get("config_hash"), "to": current.get("config_hash")}
+    return {"kind": "config_changed", "mode": current["mode"],
+            "previous_config_hash": previous.get("config_hash"), "config_hash": current["config_hash"],
+            "previous_git_commit": previous.get("git_commit"), "git_commit": current["git_commit"],
+            "changed_keys": keys,
+            "risk_hash_changed": previous.get("risk_hash") != current.get("risk_hash"),
+            "allow_list_changed": previous.get("allow_list_hmac") != current.get("allow_list_hmac")}
 
 
 def _parse(path: Path) -> tuple[str, dict[str, Any]]:
