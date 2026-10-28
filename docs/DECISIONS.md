@@ -79,7 +79,7 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
 3. **The D18 ceiling is code, not configuration:** a constant in `velocity.risk` ($300 total, 2 positions, $150 each, $5 planned loss, halts at $15 a day and $50 in total).
    - Configuration may only tighten it. A LIVE file with a larger value refuses to start.
    - In LIVE, every limit is also checked in absolute dollars, and the smaller limit wins.
-   - The risk section is loaded, validated and hashed only by `velocity.risk`; `velocity.config` never hands it to any other module. The Orchestrator never gets a copy.
+   - The risk section is loaded, validated and hashed by `velocity.config` and handed only to `velocity.risk`, which never parses it again; no other module gets it. The Orchestrator never gets a copy.
      - In code (S12-P01): the risk section and the allow-list sit in a `RiskContract`, outside `Settings.sections` and the `config_loaded` receipt, returned only by `Settings.risk_contract_for_risk("velocity.risk")` (exact caller match). An AST test in `tests/velocity/test_config.py` fails any module outside `velocity/risk/` and `velocity/config/` that reaches for it.
    - In LIVE_READ_ONLY the risk and portfolio sections must hash equal to `live.toml`'s, under the same ceiling (`docs/CONFIG_SCHEMA.md`).
    - Settings are read once and frozen: no hot reload. A halt may only tighten.
@@ -100,7 +100,7 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
    - Settings come from the mode's TOML plus `~/velocity-data/settings.toml` (with knob defaults from `config/knobs.toml`, rule 6), and nothing else: no environment variables, dashboard files, chat commands, or command-line options other than the mode and `--live`.
    - `config_hash` = the SHA-256 of the effective settings as canonical JSON (sorted keys, Decimals as strings), plus the git commit. The allow-list enters it only as its keyed HMAC (rule 2), never as the ids or their plain hash.
    - Each start writes a `config_loaded` ledger record. A change since the previous start writes a `config_changed` record listing the non-risk keys that changed, with true/false flags for the risk section and the allow-list (field names in `docs/DATA_CONTRACTS.md` §3, which the ledger requires).
-   - `risk_review` carries the risk section's own hash.
+   - `risk_review` carries `risk_hash`: the SHA-256 of the risk and portfolio sections together, the same value as in `config_loaded`.
 6. **The knob registry and its budget** (review F5): `config/knobs.toml`.
    - Each knob records: name, section, owner, unit, value, status, evidence, code location, review date, and from S12 the previous value with its commit.
    - The budget is at most 25 tunable knobs before S19.

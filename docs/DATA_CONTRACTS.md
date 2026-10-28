@@ -127,7 +127,7 @@ In code (S12-P01, `velocity/config/loader.py`; Juno's round-2 R2-M1):
 - `Settings.loaded_record()` writes mode · config_hash · risk_hash · git_commit · entries_allowed · missing_secrets · allow_list_masked · allow_list_hmac · values (the non-risk sections).
 - `changed_record(previous, current)` writes mode · previous_config_hash · config_hash · previous_git_commit · git_commit · changed_keys · risk_hash_changed · allow_list_changed. `changed_keys` holds names only, and never a `risk.*` key or the allow-list: those show only as the two booleans. A commit-only change gives `changed_keys: []` with two different commits.
 - Both carry the ledger's required fields (`velocity/ledger/log.py` `REQUIRED`); `tests/velocity/test_config.py` appends them to a real `AppendLog`.
-- Still to come with the startup wiring (round-2 S5): mode_file, engine_version, knob_values, created_at, alert_sent, and the old and new values in `changed_keys`.
+- Still to come with the startup wiring (S14; round-2 S5): mode_file, engine_version, knob_values, created_at, alert_sent, the old and new values in `changed_keys`, and the old and new masked allow-list forms and HMACs when `allow_list_changed` is true. Today the record carries only the flag.
 
 ### `outcome` · `velocity.outcome.v1`
 decision_id · horizon · return of the decision and of the controls ("buy at next open", "hold to horizon"), net of costs · measured_at. Written for NO TRADE too (DE-3).
