@@ -1,0 +1,57 @@
+"""The ``risk_review`` record: made only here (S12-P02; ADR-016 rule 3, DATA_CONTRACTS §3 ``velocity.risk_review.v1``).
+
+Only ``velocity.risk`` writes a review: the risk engine appends ``review_record(...)`` to its ledger before it returns
+the verdict, and the engine loop's in-memory journal takes ``review_line(...)`` from here instead of building one
+itself. An AST test (``tests/velocity/seam_scan.py``, ``scan_approvals``) fails any module outside ``velocity/risk``
+that builds or writes a ``risk_review`` record.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Mapping
+
+from velocity.orchestrator.types import Proposal
+from velocity.risk.approval import Approval, Vetoed
+
+SCHEMA = "velocity.risk_review.v1"
+KIND = "risk_review"
+
+
+def _reasons(verdict: Approval | Vetoed) -> list[dict[str, str]]:
+    return [{"code": r.code, "text": r.text} for r in verdict.reasons]
+
+
+def review_line(proposal: Proposal, verdict: Approval | Vetoed, engine: str) -> dict[str, object]:
+    """The engine loop's journal line for one review (the S11-P01 shape, unchanged)."""
+    line: dict[str, object] = {"kind": KIND, "decision_id": proposal.decision_id, "risk_engine": engine,
+                               "reasons": _reasons(verdict)}
+    if isinstance(verdict, Approval):
+        line.update(verdict=verdict.verdict, approval_id=verdict.approval_id, risk_hash=verdict.risk_hash,
+                    mode=verdict.mode, approved=[{"leg": g.leg, "quantity": g.quantity} for g in verdict.legs])
+    else:
+        line.update(verdict="VETOED")
+    return line
+
+
+def review_record(proposal: Proposal, verdict: Approval | Vetoed, *, engine: str, stage: str, mode: str,
+                  risk_hash: str, checks: list[Mapping[str, object]], exposure_session: dt.date | None,
+                  created_at: dt.datetime) -> dict[str, object]:
+    """The ledger record (DATA_CONTRACTS §3): every proposed leg with its approved quantity (0 when vetoed) and its
+    prices, the limits checked with their values, the exposure's session, the mode and ``risk_hash``. ``halt_state``
+    stays None until the loss halts exist (S12-P05)."""
+    approved = list(verdict.legs) if isinstance(verdict, Approval) else []
+    legs = []
+    for index, leg in enumerate(proposal.legs):
+        legs.append({"leg": leg.leg, "side": leg.side.value, "kind": leg.kind.value, "tif": leg.tif.value,
+                     "proposed": leg.quantity, "approved": approved[index].quantity if approved else 0,
+                     "limit": leg.limit, "stop": leg.stop, "trail": leg.trail})
+    return {
+        "schema": SCHEMA, "decision_id": proposal.decision_id, "security_id": proposal.security_id,
+        "con_id": proposal.con_id, "action": proposal.action.value, "stage": stage,
+        "verdict": verdict.verdict if isinstance(verdict, Approval) else "VETOED",
+        "approval_id": verdict.approval_id if isinstance(verdict, Approval) else None,
+        "valid_for_session": proposal.session, "mode": mode, "risk_hash": risk_hash, "risk_engine": engine,
+        "reasons": _reasons(verdict), "legs": legs, "checks": [dict(c) for c in checks],
+        "exposure_session": exposure_session, "halt_state": None, "created_at": created_at,
+    }

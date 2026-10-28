@@ -1,0 +1,152 @@
+"""S12-P02 acceptance: no path from the Orchestrator to execution without a recorded risk approval (the engine loop
+with the real risk engine), and an AST scan that nothing outside velocity.risk builds an Approval or writes a
+risk_review record (ADR-016; ARCHITECTURE §2.2)."""
+
+from __future__ import annotations
+
+import datetime as dt
+from decimal import Decimal as D
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from seam_scan import ROOT, scan_approvals
+from test_risk_engine import BIG, CAL, CLOSES, LOADED, SESSIONS, SID, US, WHY, Runs, candidate, store
+from velocity.engine.clock import Event, Phase, SimClock, timeline
+from velocity.engine.fills import Kind, Side
+from velocity.engine.portfolio import Portfolio
+from velocity.engine.runner import SeamError, SimExecutor, SimExposure, run
+from velocity.engine.view import MarketView, ResearchView
+from velocity.ledger import AppendLog
+from velocity.orchestrator import Action, DecisionContext, Leg, Proposal
+from velocity.risk.approval import Approval, verify
+from velocity.risk.engine import Risk
+
+DAYS = SESSIONS[:6]
+
+
+class BuyOnceThenHold:
+    """Proposes one bracket (1,000 shares at the open, stop at 90) while flat and idle; otherwise NO_TRADE."""
+
+    def decide(self, ctx: DecisionContext) -> list[Proposal]:
+        if ctx.holdings.get(SID) or ctx.working.get(SID):
+            return [Proposal(f"{ctx.session}:hold", ctx.session, SID, Action.NO_TRADE, WHY)]
+        return [Proposal(f"{ctx.session}:{SID}", ctx.session, SID, Action.BUY, WHY, legs=(
+            Leg("entry", Side.BUY, Kind.MARKET_ON_OPEN, 1000), Leg("protective", Side.SELL, Kind.STOP, 1000,
+                                                                  stop=D("90"))))]
+
+
+class Watched(SimExecutor):
+    """A SimExecutor that checks, at every submit, that each approval it gets is risk's and already in the ledger."""
+
+    ledger: Any = None
+    received: list[Approval] = []
+
+    def submit(self, approvals: list[Approval], session: dt.date) -> None:
+        recorded = {r["approval_id"] for r in self.ledger.records("risk_review") if r["approval_id"]}
+        for a in approvals:
+            assert verify(a) is a and a.approval_id in recorded
+        self.received = [*self.received, *approvals]
+        super().submit(approvals, session)
+
+
+def wired(tmp_path: Path, research: bool = True, mode: str = "BACKTEST") -> tuple[SimClock, MarketView, Watched,
+                                                                                 Risk, AppendLog]:
+    bars = store()
+    clock = SimClock(CAL)
+    view = MarketView(bars, clock, vintage=LOADED)
+    ledger = AppendLog.open(tmp_path / "ledger.jsonl")
+    executor = Watched(Portfolio(cash=D("100000")), store=bars, mode="BACKTEST")
+    executor.ledger = ledger
+    risk = Risk(mode=mode, limits=BIG, risk_hash="b" * 64, exposure=SimExposure(executor, clock), market=view,
+                research=ResearchView(Runs(candidate(SID)), clock) if research else None, contracts=US, ledger=ledger)
+    return clock, view, executor, risk, ledger
+
+
+def test_the_engine_loop_executes_only_what_risk_approved_and_recorded(tmp_path: Path) -> None:
+    clock, view, executor, risk, ledger = wired(tmp_path)
+    journal = run(timeline(CAL, DAYS[0], DAYS[-1]), clock, view, BuyOnceThenHold(), executor, risk)
+    reviews = [j for j in journal if j["kind"] == "risk_review"]
+    assert len(reviews) == 1 and reviews[0]["risk_engine"] == "Risk" and reviews[0]["verdict"] == "SHRUNK"
+    recorded = list(ledger.records("risk_review"))
+    assert [r["approval_id"] for r in recorded] == [reviews[0]["approval_id"]]
+    approved = recorded[0]["legs"][0]["approved"]
+    assert 0 < approved < 1000  # the $500 planned loss at a $10 stop distance, after costs, allows fewer than 50
+    assert sum(f.quantity for f in executor.fills if f.side is Side.BUY) == approved == executor.received[0].legs[0].quantity
+    assert executor.portfolio.held(SID) == approved
+
+
+def test_without_an_si2601_run_nothing_reaches_execution(tmp_path: Path) -> None:
+    clock, view, executor, risk, ledger = wired(tmp_path, research=False)
+    journal = run(timeline(CAL, DAYS[0], DAYS[-1]), clock, view, BuyOnceThenHold(), executor, risk)
+    assert executor.fills == [] and executor.working == [] and executor.received == []
+    reviews = list(ledger.records("risk_review"))
+    assert len(reviews) == len(DAYS) and all(r["verdict"] == "VETOED" for r in reviews)
+    assert [j["verdict"] for j in journal if j["kind"] == "risk_review"] == ["VETOED"] * len(DAYS)
+
+
+def test_an_approval_from_another_mode_never_reaches_the_executor(tmp_path: Path) -> None:
+    clock, view, executor, risk, _ = wired(tmp_path, mode="DEV")
+    with pytest.raises(SeamError, match="is for DEV, the executor is BACKTEST"):
+        run(timeline(CAL, DAYS[0], DAYS[-1]), clock, view, BuyOnceThenHold(), executor, risk)
+    assert executor.working == [] and executor.fills == []
+
+
+def test_the_sim_exposure_is_the_executors_own_at_the_clocks_close(tmp_path: Path) -> None:
+    clock, view, executor, risk, _ = wired(tmp_path)
+    clock.advance(Event(CAL.close_utc(DAYS[1]), Phase.CLOSE, DAYS[1]))
+    executor.portfolio.cash = D("1234.50")
+    seen = SimExposure(executor, clock).exposure()
+    assert (seen.session, seen.cash, dict(seen.holdings), dict(seen.working)) == (DAYS[1], D("1234.50"), {}, {})
+    stale = BuyOnceThenHold().decide(DecisionContext(DAYS[0], LOADED, view, None, {}, D("0")))[0]
+    assert risk.review(stale).reasons[0].code == "EXPOSURE_STALE"  # a decision for another session is not reviewed
+
+
+# --------------------------------------------------------------------------- the AST scan: risk_review writes
+
+
+PLANTED_WRITES = {
+    "log.append('risk_review', {'decision_id': 'd'})": "writes a risk_review record",
+    "line = {'kind': 'risk_review', 'verdict': 'APPROVED'}": "writes a risk_review record",
+    "line = dict(kind='risk_review')": "writes a risk_review record",
+    "KIND = 'risk_review'\nlog.append(KIND, {})": "writes a risk_review record",
+    "from velocity.risk.approval import new_approval_id": "imports new_approval_id",
+    "from velocity.risk import approval\nn = approval.new_approval_id('RISK', 'd')": "reaches .new_approval_id",
+    "from velocity.risk.approval import Approval\na = Approval('a', 'd')": "calls Approval",
+}
+READS = ("rows = list(log.records('risk_review'))\n"
+         "rows = list(log.records(kind='risk_review'))\n"
+         "ok = [r for r in rows if r['kind'] == 'risk_review']\n"
+         "REQUIRED = {'risk_review': ('decision_id',)}\n"
+         "need = REQUIRED['risk_review']\n"
+         "doc = 'a risk_review record is written by velocity.risk'\n")
+
+
+@pytest.mark.parametrize("line, words", list(PLANTED_WRITES.items()))
+def test_the_scan_catches_a_review_written_outside_risk(tmp_path: Path, line: str, words: str) -> None:
+    for folder in ("velocity/engine", "velocity/orchestrator", "scripts", "dashboard"):
+        target = tmp_path / folder
+        target.mkdir(parents=True, exist_ok=True)
+        (target / "probe.py").write_text(line + "\n", encoding="utf-8")
+        assert any(words in f for f in scan_approvals(tmp_path)), folder
+        (target / "probe.py").unlink()
+
+
+def test_reading_reviews_is_not_writing_them_and_risk_may_write(tmp_path: Path) -> None:
+    for folder in ("velocity/ledger", "velocity/reporting", "dashboard"):
+        target = tmp_path / folder
+        target.mkdir(parents=True, exist_ok=True)
+        (target / "reader.py").write_text(READS, encoding="utf-8")
+    real = tmp_path / "velocity" / "risk"
+    real.mkdir(parents=True)
+    (real / "record.py").write_text("KIND = 'risk_review'\nlog.append(KIND, {})\n", encoding="utf-8")
+    assert scan_approvals(tmp_path) == []
+
+
+def test_nothing_outside_risk_builds_an_approval_or_writes_a_review() -> None:
+    """The acceptance AST test on the repo itself: velocity/, scripts/ and dashboard/ outside velocity/risk."""
+    assert scan_approvals(ROOT) == []
+    runner = (ROOT / "velocity" / "engine" / "runner.py").read_text(encoding="utf-8")
+    assert '"risk_review"' not in runner and "review_line(" in runner  # the journal line comes from velocity.risk
+    assert set(CLOSES) >= {SID}

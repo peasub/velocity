@@ -10,6 +10,12 @@ An ``Approval`` exists only if ``issue()`` made it (Juno's S11-P01 review, findi
 
 Python cannot make a value truly unforgeable (INFERRED). The ledger check before every intent is the real guard
 (S11-P07); this is the first one, and an AST test keeps other modules from calling ``issue``.
+
+**Approval ids are unique in the process** (S12-P02; Juno's S11-P01 review round 2, N6; S11-P11 review, J6):
+``new_approval_id`` numbers every id from one process-wide counter, so two runs in one process, or two issuers,
+never reuse an id, even for the same decision. The digest registry therefore needs no run scope. It still lives
+as long as the process (about 200 bytes an approval: a 10-year, 8-position backtest stays a few megabytes;
+INFERRED). The risk engine also skips any id its ledger already holds, so a restart never reuses one either.
 """
 
 from __future__ import annotations
@@ -17,6 +23,7 @@ from __future__ import annotations
 import contextvars
 import datetime as dt
 import hashlib
+import itertools
 from dataclasses import dataclass, fields
 from decimal import Decimal
 from typing import Any, Protocol
@@ -26,6 +33,7 @@ from velocity.orchestrator.types import Leg, Proposal, Reason
 
 _ISSUING: contextvars.ContextVar[bool] = contextvars.ContextVar("velocity_risk_issuing", default=False)
 _ISSUED: dict[str, str] = {}  # approval_id -> digest of the approval issue() made under that id
+_SERIAL = itertools.count(1)  # one counter for every issuer in the process (N6)
 VERDICTS = ("APPROVED", "SHRUNK")
 MODES = ("DEV", "BACKTEST", "PAPER", "LIVE_READ_ONLY", "LIVE")
 SIM_MODES = ("DEV", "BACKTEST")
@@ -96,6 +104,16 @@ class Vetoed:
 
 class RiskEngine(Protocol):
     def review(self, proposal: Proposal) -> Approval | Vetoed: ...
+
+
+def new_approval_id(prefix: str, decision_id: str) -> str:
+    """A fresh approval id, ``<prefix>-<decision_id>-<n>``, with ``n`` from the process-wide counter: never the same
+    twice in one process (S12-P02; N6). For velocity.risk modules only."""
+    if not (isinstance(prefix, str) and prefix.isalpha() and prefix.isupper()):
+        raise ValueError("an approval id prefix is upper-case letters, e.g. RISK or STUB")
+    if not isinstance(decision_id, str) or not decision_id.strip():
+        raise ValueError("an approval id names its decision")
+    return f"{prefix}-{decision_id}-{next(_SERIAL)}"
 
 
 def issue(**values: object) -> Approval:

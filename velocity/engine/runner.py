@@ -6,9 +6,11 @@ The loop is the only coordinator (ARCHITECTURE §2.2):
   the journal records the decision and the review -> ``executor.submit(approvals)``.
 
 The Orchestrator sees only the clock-bound views in its ``DecisionContext``. Execution accepts only risk-issued
-approvals. Until the risk engine exists (S12-P02) callers pass ``ApproveAllRisk`` explicitly, and the journal names
-it. The backtest uses ``SimExecutor`` (fills.py, costs.py, portfolio.py); paper and live plug in an IBKR executor
-with the same methods (S13, S17).
+approvals. The risk engine is ``velocity.risk.engine.Risk`` (S12-P02), wired with its own exposure (``SimExposure``
+in a backtest), and it records each review in its ledger before it returns it; ``ApproveAllRisk`` stays as the
+explicit DEV and BACKTEST stand-in, named in the journal. The journal's ``risk_review`` lines come from
+``velocity.risk.record``: nothing outside ``velocity.risk`` builds one. The backtest uses ``SimExecutor`` (fills.py,
+costs.py, portfolio.py); paper and live plug in an IBKR executor with the same methods (S13, S17).
 
 The seam fails closed (Juno's S11-P01 review, findings 2, 3, 5 and 7):
 - the views must read on the run's own clock;
@@ -35,6 +37,8 @@ from velocity.engine.portfolio import Portfolio
 from velocity.engine.view import EventsView, MarketView, ResearchView
 from velocity.orchestrator.types import DecisionContext, Orchestrator, Proposal, WorkingOrder
 from velocity.risk.approval import Approval, RiskEngine, Vetoed, verify
+from velocity.risk.record import review_line
+from velocity.risk.sources import Exposure
 
 SIM_MODES = ("DEV", "BACKTEST")
 
@@ -302,6 +306,21 @@ class SimExecutor:
         return self.portfolio.cash
 
 
+@dataclass(frozen=True)
+class SimExposure:
+    """Risk's own view of a simulated account (ARCHITECTURE §4.3; S12-P02): the executor's holdings, working orders
+    and cash, stamped with the clock's newest closed session. Wired into ``Risk`` at start; no caller passes it."""
+
+    executor: Executor
+    clock: SimClock
+
+    def exposure(self) -> Exposure:
+        session = self.clock.last_closed_session()
+        if session is None:
+            raise LookupError("no session has closed yet: there is no exposure to review against")
+        return Exposure(session, dict(self.executor.holdings()), self.executor.working_orders(), self.executor.cash())
+
+
 def _decision_line(p: Proposal) -> dict[str, object]:
     return {"kind": "decision", "session": p.session.isoformat(), "decision_id": p.decision_id,
             "security_id": p.security_id, "action": p.action.value,
@@ -341,18 +360,6 @@ def _check_verdict(p: Proposal, verdict: object) -> None:
                         "together; ADR-017 rule 4)")
 
 
-def _review_line(p: Proposal, verdict: Approval | Vetoed, risk: RiskEngine) -> dict[str, object]:
-    line: dict[str, object] = {"kind": "risk_review", "decision_id": p.decision_id,
-                               "risk_engine": getattr(risk, "name", type(risk).__name__),
-                               "reasons": [{"code": r.code, "text": r.text} for r in verdict.reasons]}
-    if isinstance(verdict, Approval):
-        line.update(verdict=verdict.verdict, approval_id=verdict.approval_id, risk_hash=verdict.risk_hash,
-                    mode=verdict.mode, approved=[{"leg": g.leg, "quantity": g.quantity} for g in verdict.legs])
-    else:
-        line.update(verdict="VETOED")
-    return line
-
-
 def run(events: Iterable[Event], clock: SimClock, view: MarketView, orchestrator: Orchestrator,
         executor: Executor, risk: RiskEngine, research: ResearchView | None = None,
         earnings: EventsView | None = None) -> list[dict[str, object]]:
@@ -390,7 +397,7 @@ def run(events: Iterable[Event], clock: SimClock, view: MarketView, orchestrator
                 continue
             verdict = risk.review(proposal)
             _check_verdict(proposal, verdict)
-            journal.append(_review_line(proposal, verdict, risk))
+            journal.append(review_line(proposal, verdict, getattr(risk, "name", type(risk).__name__)))
             if type(verdict) is Approval:
                 approvals.append(verdict)
         executor.submit(approvals, event.session)

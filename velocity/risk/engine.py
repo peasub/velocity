@@ -1,0 +1,399 @@
+"""The risk engine: approve, shrink or veto every proposal, and record it first (S12-P02; RK-1, RK-2, RK-5, SC-1, SC-2,
+SC-6, OR-7, ADR-013, ADR-016).
+
+``Risk.review(proposal)`` answers ``Approval`` (APPROVED or SHRUNK) or ``Vetoed``. It reads only its own sources,
+wired in at start (ARCHITECTURE §4.3): the exposure, the market view, the research view, the contracts and, in PAPER,
+LIVE_READ_ONLY and LIVE, the connected account. Nothing the Orchestrator says about the portfolio is trusted. Every
+verdict is appended to the ledger as a ``risk_review`` record **before** it is returned; if the ledger refuses, the
+review raises and nothing is returned (ADR-016 rule 3).
+
+**Vetoes, for every proposal** (each recorded with its reason; a source that cannot be read is a veto):
+- the connected account does not match the mode, or cannot be read (RK-5, ADR-002 rule 4; ``risk.account``);
+- the security id is not a US listing, or its contract is unknown, not a stock, not in USD, not on a US venue, or
+  not the one proposed (SC-1, SC-2, SC-6, D1);
+- risk's exposure cannot be read or is not for the proposal's session (ARCHITECTURE §4.3);
+- the decision was already reviewed (one review per decision);
+- a sale of more shares than are held, counting working exits and exits approved earlier at this close (SC-1).
+
+**For a BUY only** (an exit is never blocked by these):
+- no active SI2601 run for the security at decision time, or only provisional ones (ADR-013 rule 4, RI-4). The
+  research view lists only valid, fresh runs that Velocity knew by the decision time;
+- new entries blocked by the settings (a missing safety secret, ADR-002 rule 7);
+- no protective stop, a stop not below the entry's price, or an entry kind with no price bound (planned loss
+  cannot be known);
+- the limits, each as the most shares it allows (shrinks the entry and its stop together; 0 is a veto):
+  one position (``max_position_usd``, and ``max_position_pct`` of equity: the smaller wins), the total invested
+  (``total_capital_usd``), the number of positions (``max_positions``), and the planned loss at the stop after
+  IBKR's costs (``planned_loss_per_trade_usd``; ``velocity.engine.costs``). A working entry counts as if filled, and
+  so do approvals issued earlier at this close. In LIVE and LIVE_READ_ONLY the limits sit under the D18 ceiling,
+  and in PAPER inside requirements §7, checked again here (``risk.limits``).
+
+**Prices pass through unchanged.** Review changes quantities only; whether it may tighten a price is a PROPOSED
+decision in docs/DECISIONS.md (deferred decisions; S12-P02), and the engine loop's ``_check_verdict`` refuses any
+price change meanwhile.
+
+**Reference prices.** A LIMIT entry is valued at its limit; a market-on-open entry at the newest close (a gap at the
+open can exceed a cap by the gap: the send-time ``confirm`` re-checks it, S13); a buy stop at the higher of its stop
+and the newest close. A trailing protective stop starts at the newest close minus the trail, as the simulator starts
+it. Not here yet: loss halts (S12-P05), settled cash and the industry cap (S12-P04), gap-loss reporting (S12-P03),
+stale data and working-order duplicates (S12-P06).
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import re
+from dataclasses import dataclass, replace
+from decimal import ROUND_FLOOR, Decimal
+from typing import Any, Callable
+
+from velocity.data.universe import US_VENUES, ticker_of
+from velocity.engine.costs import Schedule, cost
+from velocity.engine.fills import Kind, Side
+from velocity.engine.view import MarketView, ResearchView
+from velocity.orchestrator.types import Action, Leg, Proposal, Reason, WorkingOrder
+from velocity.risk.account import SIM_MODES, account_mismatch
+from velocity.risk.approval import Approval, Vetoed, issue, new_approval_id
+from velocity.risk.limits import MODES, Limits, check_limits
+from velocity.risk.record import KIND, review_record
+from velocity.risk.sources import AccountSource, Contract, ContractSource, Exposure, ExposureSource, ReviewLedger
+
+ZERO = Decimal("0")
+STAGE = "REVIEW"
+RISK_HASH = re.compile(r"[0-9a-f]{64}")
+
+
+@dataclass(frozen=True)
+class _Pending:
+    """An approval issued at this close, not yet in the exposure: the loop submits approvals after every review."""
+
+    security_id: str
+    entry_value: Decimal
+    exit_quantity: int
+
+
+def _floor(value: Decimal) -> int:
+    return max(0, int(value.to_integral_value(rounding=ROUND_FLOOR)))
+
+
+def _most_within(budget: Decimal, high: int, spend: Callable[[int], Decimal]) -> int:
+    """The largest q in [0, high] with spend(q) <= budget; spend never falls as q grows (binary search)."""
+    low = 0
+    while low < high:
+        mid = (low + high + 1) // 2
+        if spend(mid) <= budget:
+            low = mid
+        else:
+            high = mid - 1
+    return low
+
+
+class Risk:
+    """The independent risk engine (RK-1). Build it once per run with ``Risk.from_settings`` (or directly in tests)."""
+
+    name = "Risk"
+    stub = False
+
+    def __init__(self, *, mode: str, limits: Limits, risk_hash: str, exposure: ExposureSource, market: MarketView,
+                 contracts: ContractSource, ledger: ReviewLedger, research: ResearchView | None = None,
+                 account: AccountSource | None = None, allow_list: tuple[str, ...] = (),
+                 entries_allowed: bool = True, fees: Schedule = Schedule()) -> None:
+        if mode not in MODES:
+            raise ValueError(f"unknown mode {mode!r}: risk fails closed (SC-8)")
+        check_limits(mode, limits)  # D18 in a live mode, requirements §7 in PAPER: configuration may only tighten
+        if not isinstance(risk_hash, str) or not RISK_HASH.fullmatch(risk_hash):
+            raise ValueError("risk_hash is the SHA-256 of the risk and portfolio sections (ADR-002 rule 5)")
+        if (mode in SIM_MODES) != (account is None):
+            raise ValueError("PAPER, LIVE_READ_ONLY and LIVE read the connected account for every review; DEV and "
+                             "BACKTEST never have one (RK-5)")
+        if not isinstance(allow_list, tuple) or not all(isinstance(a, str) for a in allow_list):
+            raise ValueError("the allow-list is a tuple of account ids")
+        if type(entries_allowed) is not bool or type(fees) is not Schedule:
+            raise ValueError("entries_allowed is True or False, and fees a Schedule")
+        if type(market) is not MarketView or (research is not None and type(research) is not ResearchView):
+            raise ValueError("risk reads the market and research through the clock-bound views (ARCHITECTURE §4.4)")
+        self._mode = mode
+        self._limits = limits
+        self._risk_hash = risk_hash
+        self._exposure_source = exposure
+        self._market = market
+        self._research_view = research
+        self._contracts = contracts
+        self._ledger = ledger
+        self._account = account
+        self._allow_list = allow_list
+        self._entries_allowed = entries_allowed
+        self._fees = fees
+        earlier = list(ledger.records(KIND))
+        self._used_ids = {r.get("approval_id") for r in earlier if r.get("approval_id")}
+        self._reviewed = {r.get("decision_id") for r in earlier if r.get("stage") == STAGE}
+        self._pending_session: dt.date | None = None
+        self._pending: list[_Pending] = []
+        self._runs_at: tuple[dt.datetime, list[Any]] | None = None
+
+    @classmethod
+    def from_settings(cls, settings: Any, **sources: Any) -> "Risk":
+        """Risk for the loaded settings: the risk section and allow-list from ``velocity.config``'s risk contract
+        (ADR-002 rule 3, read once and frozen), ``portfolio.max_positions``, the mode, ``risk_hash`` and whether new
+        entries are allowed. ``sources`` are the keyword sources of ``Risk(...)``."""
+        contract = settings.risk_contract_for_risk("velocity.risk")
+        mode = getattr(settings.mode, "value", settings.mode)
+        limits = Limits.from_contract(contract.section, settings.get("portfolio", "max_positions"))
+        return cls(mode=mode, limits=limits, risk_hash=settings.risk_hash, allow_list=tuple(contract.allow_list),
+                   entries_allowed=bool(settings.entries_allowed), **sources)
+
+    @property
+    def mode(self) -> str:
+        return self._mode
+
+    @property
+    def limits(self) -> Limits:
+        return self._limits
+
+    # ------------------------------------------------------------------ the review
+
+    def review(self, proposal: Proposal) -> Approval | Vetoed:
+        """Approve, shrink or veto ``proposal``; the verdict is in the ledger before it is returned."""
+        if type(proposal) is not Proposal:
+            raise TypeError("risk reviews Proposal values only")
+        if not proposal.legs:
+            raise ValueError(f"{proposal.decision_id}: only a proposal with order legs is reviewed")
+        created_at = self._market.now()
+        if self._pending_session != proposal.session:  # a new close: earlier approvals are in the exposure now
+            self._pending_session, self._pending = proposal.session, []
+        exposure, vetoes = self._exposure_for(proposal)
+        vetoes += self._account_vetoes()
+        vetoes += self._contract_vetoes(proposal)
+        if proposal.decision_id in self._reviewed:
+            vetoes.append(Reason("ALREADY_REVIEWED", "this decision was already reviewed: one review per decision"))
+        checks: list[dict[str, object]] = []
+        quantity: int | None = None
+        shrink: list[Reason] = []
+        if proposal.action is Action.BUY:
+            vetoes += self._entry_vetoes(proposal)
+            if not vetoes and exposure is not None:
+                quantity, shrink, checks, why = self._size(proposal, exposure)
+                vetoes += why
+        elif exposure is not None:
+            vetoes += self._sale_vetoes(proposal, exposure)
+        verdict = self._verdict(proposal, vetoes, quantity, shrink)
+        self._ledger.append(KIND, review_record(
+            proposal, verdict, engine=self.name, stage=STAGE, mode=self._mode, risk_hash=self._risk_hash,
+            checks=checks, exposure_session=exposure.session if exposure is not None else None, created_at=created_at))
+        self._reviewed.add(proposal.decision_id)
+        if isinstance(verdict, Approval):
+            self._pending.append(self._pending_of(verdict))
+        return verdict
+
+    def _verdict(self, p: Proposal, vetoes: list[Reason], quantity: int | None,
+                 shrink: list[Reason]) -> Approval | Vetoed:
+        if vetoes:
+            return Vetoed(p.decision_id, tuple(vetoes))
+        legs = p.legs
+        if quantity is not None and quantity < next(g.quantity for g in legs if g.leg == "entry"):
+            legs = tuple(replace(g, quantity=quantity) if g.leg in ("entry", "protective") else g for g in legs)
+        shrunk = legs != p.legs
+        reasons = tuple(shrink) if shrunk else (Reason("WITHIN_LIMITS", "every risk check passed (S12-P02)"),)
+        approval_id = new_approval_id("RISK", p.decision_id)
+        while approval_id in self._used_ids:  # an id the ledger already holds, from an earlier process
+            approval_id = new_approval_id("RISK", p.decision_id)
+        self._used_ids.add(approval_id)
+        return issue(approval_id=approval_id, decision_id=p.decision_id, security_id=p.security_id, legs=legs,
+                     verdict="SHRUNK" if shrunk else "APPROVED", mode=self._mode, reasons=reasons,
+                     risk_hash=self._risk_hash, valid_for_session=p.session)
+
+    def _pending_of(self, approval: Approval) -> _Pending:
+        entry = next((g for g in approval.legs if g.leg == "entry"), None)
+        value = ZERO
+        if entry is not None:
+            price = self._entry_price(entry, self._close(approval.security_id))
+            value = Decimal(entry.quantity) * price if price is not None else ZERO
+        exits = sum(g.quantity for g in approval.legs if g.leg == "exit")
+        return _Pending(approval.security_id, value, exits)
+
+    # ------------------------------------------------------------------ vetoes for every proposal
+
+    def _exposure_for(self, p: Proposal) -> tuple[Exposure | None, list[Reason]]:
+        try:
+            exposure = self._exposure_source.exposure()
+        except Exception as exc:  # a source that cannot be read is a veto, never a guess (ARCHITECTURE §4.3)
+            return None, [Reason("EXPOSURE_UNREADABLE", f"risk's exposure could not be read ({type(exc).__name__})")]
+        if type(exposure) is not Exposure:
+            return None, [Reason("EXPOSURE_UNREADABLE", "risk's exposure source returned no Exposure")]
+        if exposure.session != p.session:
+            return None, [Reason("EXPOSURE_STALE", f"the exposure is for {exposure.session.isoformat()}, the decision "
+                                                   f"for {p.session.isoformat()} (ARCHITECTURE §4.3)")]
+        return exposure, []
+
+    def _account_vetoes(self) -> list[Reason]:
+        if self._account is None:
+            found = account_mismatch(self._mode, None, self._allow_list)
+        else:
+            try:
+                account_id = self._account.account_id()
+            except Exception as exc:
+                return [Reason("ACCOUNT_UNREADABLE", f"the connected account could not be read ({type(exc).__name__}; "
+                                                     "RK-5)")]
+            found = account_mismatch(self._mode, account_id, self._allow_list)
+        return [found] if found is not None else []
+
+    def _contract_vetoes(self, p: Proposal) -> list[Reason]:
+        try:
+            ticker_of(p.security_id)
+        except ValueError:
+            return [Reason("NOT_US_LISTING", "the security id is not VENUE:TICKER on a US venue (SC-2, D1)")]
+        try:
+            contract = self._contracts.contract(p.security_id)
+        except Exception as exc:
+            return [Reason("CONTRACT_UNREADABLE", f"the contract could not be read ({type(exc).__name__})")]
+        if type(contract) is not Contract:
+            return [Reason("CONTRACT_UNKNOWN", "no contract details for this security: nothing is sent unchecked "
+                                               "(ARCHITECTURE §3.1 check 3)")]
+        out = []
+        if contract.security_id != p.security_id or (p.con_id is not None and contract.con_id != p.con_id):
+            out.append(Reason("CONTRACT_MISMATCH", "the contract found is not the one proposed"))
+        if contract.sec_type != "STK":
+            out.append(Reason("NOT_A_STOCK", f"a {contract.sec_type} contract: Velocity trades stocks only (SC-1)"))
+        if contract.currency != "USD":
+            out.append(Reason("NOT_USD", f"a {contract.currency} contract: Velocity never converts currency (SC-6)"))
+        if contract.primary_exchange not in US_VENUES:
+            out.append(Reason("NOT_US_VENUE", f"primary exchange {contract.primary_exchange}: US venues only "
+                                              "(SC-2, D1)"))
+        return out
+
+    def _sale_vetoes(self, p: Proposal, exposure: Exposure) -> list[Reason]:
+        """Long or flat (SC-1): never sell more than is held, counting exits already working or approved."""
+        selling = sum(g.quantity for g in p.legs if g.leg == "exit")
+        working = sum(o.quantity for o in exposure.orders(p.security_id, "exit"))
+        approved = sum(d.exit_quantity for d in self._pending if d.security_id == p.security_id)
+        held = exposure.held(p.security_id)
+        if selling + working + approved > held:
+            return [Reason("SHORT_SALE", f"selling {selling} with {held} held and {working + approved} already being "
+                                         "sold would sell short (SC-1)")]
+        return []
+
+    # ------------------------------------------------------------------ entries
+
+    def _entry_vetoes(self, p: Proposal) -> list[Reason]:
+        out = []
+        if not self._entries_allowed:
+            out.append(Reason("ENTRIES_BLOCKED", "new entries are blocked: a safety secret is missing (ADR-002 rule 7)"))
+        runs, problem = self._runs_for(p.security_id)
+        if problem is not None:
+            out.append(problem)
+        elif not runs:
+            out.append(Reason("NO_ACTIVE_SI2601_RUN", "no valid, fresh SI2601 run for this security at decision time "
+                                                      "(ADR-013 rule 4)"))
+        elif all(c.provisional for c in runs):
+            out.append(Reason("RESEARCH_PROVISIONAL", "only provisional SI2601 runs for this security (RI-4)"))
+        return out
+
+    def _runs_for(self, security_id: str) -> tuple[list[Any], Reason | None]:
+        if self._research_view is None:
+            return [], Reason("NO_ACTIVE_SI2601_RUN", "this run has no research view: no entry (ADR-013 rule 4)")
+        try:
+            now = self._research_view.now()
+            if self._runs_at is None or self._runs_at[0] != now:
+                self._runs_at = (now, list(self._research_view.candidates()))
+        except Exception as exc:
+            return [], Reason("RESEARCH_UNREADABLE", f"the research view could not be read ({type(exc).__name__})")
+        return [c for c in self._runs_at[1] if c.security_id == security_id], None
+
+    def _close(self, security_id: str) -> Decimal | None:
+        bars = self._market.history(security_id, 1)
+        return bars[-1].close if bars else None
+
+    @staticmethod
+    def _entry_price(entry: Leg | WorkingOrder, close: Decimal | None) -> Decimal | None:
+        """The most an entry is expected to pay a share; None when nothing bounds it."""
+        if entry.kind is Kind.LIMIT:
+            return entry.limit
+        if entry.kind is Kind.STOP and entry.stop is not None:
+            return max(entry.stop, close) if close is not None else entry.stop
+        if entry.kind is Kind.MARKET_ON_OPEN:
+            return close
+        return None  # a trailing buy has no price bound
+
+    def _size(self, p: Proposal, exposure: Exposure) -> tuple[int, list[Reason], list[dict[str, object]], list[Reason]]:
+        """The most shares every limit allows: (quantity, shrink reasons, checks, vetoes)."""
+        limits, sid = self._limits, p.security_id
+        entry = next(g for g in p.legs if g.leg == "entry")
+        guard = next((g for g in p.legs if g.leg == "protective"), None)
+        close = self._close(sid)
+        price = self._entry_price(entry, close)
+        if price is None or price <= 0:
+            return 0, [], [], [Reason("ENTRY_UNPRICED", f"a {entry.kind.value} entry with no price to size it by "
+                                                        "(no close, or a trailing buy)")]
+        if guard is None:
+            return 0, [], [], [Reason("NO_PROTECTIVE_STOP", "an entry without a protective stop has no planned loss "
+                                                            "(RK-4; requirements §7)")]
+        if guard.kind is Kind.STOP:
+            stop = guard.stop
+        elif close is not None:
+            stop = max(close - guard.trail, ZERO)  # the simulator starts a trail at the newest close (PARITY.md)
+        else:
+            return 0, [], [], [Reason("ENTRY_UNPRICED", "no close to start the trailing stop from")]
+        assert stop is not None
+        if stop >= price:
+            return 0, [], [], [Reason("STOP_NOT_BELOW_ENTRY", f"the protective stop starts at {stop}, not below the "
+                                                              f"entry's {price}: it would sell at once")]
+        marks: dict[str, Decimal] = {}
+        for held in exposure.holdings:
+            mark = self._close(held)
+            if mark is None:
+                return 0, [], [], [Reason("NO_MARK", "a holding has no close to value it by: the limits cannot be "
+                                                     "checked")]
+            marks[held] = mark
+        working_value: dict[str, Decimal] = {}
+        for security, orders in exposure.working.items():
+            for o in orders:
+                if o.leg != "entry":
+                    continue
+                value = self._entry_price(o, marks.get(security) or self._close(security))
+                if value is None:
+                    return 0, [], [], [Reason("NO_MARK", "a working entry has no price to value it by")]
+                working_value[security] = working_value.get(security, ZERO) + Decimal(o.quantity) * value
+        for d in self._pending:
+            working_value[d.security_id] = working_value.get(d.security_id, ZERO) + d.entry_value
+        held_value = {s: Decimal(q) * marks[s] for s, q in exposure.holdings.items()}
+        equity = exposure.cash + sum(held_value.values(), ZERO)
+        in_name = held_value.get(sid, ZERO) + working_value.get(sid, ZERO)
+        invested = sum(held_value.values(), ZERO) + sum(working_value.values(), ZERO)
+        names = set(held_value) | {s for s, v in working_value.items() if v > 0}
+
+        position_cap = min(limits.max_position_usd, limits.max_position_pct * equity)
+        by_position = _floor((position_cap - in_name) / price)
+        by_total = _floor((limits.total_capital_usd - invested) / price)
+        by_count = entry.quantity if sid in names or len(names) < limits.max_positions else 0
+
+        def planned_loss(q: int) -> Decimal:
+            buy = cost(Side.BUY, q, price, p.session, self._fees)
+            sell = cost(Side.SELL, q, stop, p.session, self._fees)
+            return Decimal(q) * (price - stop) + buy.total + sell.total
+
+        by_loss = _most_within(limits.planned_loss_per_trade_usd, entry.quantity, planned_loss)
+        quantity = min(entry.quantity, by_position, by_total, by_count, by_loss)
+        checks: list[dict[str, object]] = [
+            {"check": "max_position_usd", "limit": position_cap, "equity": equity, "in_name": in_name,
+             "price": price, "allows": by_position},
+            {"check": "total_capital_usd", "limit": limits.total_capital_usd, "invested": invested, "price": price,
+             "allows": by_total},
+            {"check": "max_positions", "limit": limits.max_positions, "positions": len(names), "allows": by_count},
+            {"check": "planned_loss_per_trade_usd", "limit": limits.planned_loss_per_trade_usd, "price": price,
+             "stop": stop, "planned_loss": planned_loss(quantity) if quantity > 0 else ZERO, "allows": by_loss},
+        ]
+        words = {"max_position_usd": ("POSITION_CAP", f"one position may hold at most {position_cap} USD (RK-2)"),
+                 "total_capital_usd": ("TOTAL_CAP", f"at most {limits.total_capital_usd} USD invested in all (RK-2)"),
+                 "max_positions": ("MAX_POSITIONS", f"at most {limits.max_positions} positions (RK-2)"),
+                 "planned_loss_per_trade_usd": ("PLANNED_LOSS", "the planned loss at the stop, after costs, may be at "
+                                                                f"most {limits.planned_loss_per_trade_usd} USD (RK-2)")}
+        binding = []  # the limits that set the size: each allows exactly the approved quantity, below the proposed
+        for check in checks:
+            allows = check["allows"]
+            assert isinstance(allows, int)
+            if allows == quantity < entry.quantity:
+                code, text = words[str(check["check"])]
+                binding.append(Reason(code, f"{text}: it allows {allows} of {entry.quantity} shares"))
+        if quantity <= 0:
+            return 0, [], checks, binding
+        return quantity, binding, checks, []

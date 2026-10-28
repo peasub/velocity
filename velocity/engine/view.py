@@ -47,6 +47,10 @@ class MarketView:
         """Whether this view reads on ``clock``: the run refuses a view on any other clock (finding 7)."""
         return self._clock is clock
 
+    def now(self) -> dt.datetime:
+        """The engine clock's now, the decision time: risk stamps its reviews with it (S12-P02), as ResearchView does."""
+        return self._clock.now()
+
     def _as_of(self) -> dt.datetime:
         return self._vintage or self._clock.now()
 

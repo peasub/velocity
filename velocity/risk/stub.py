@@ -8,14 +8,11 @@ refuses an approval of another mode (Juno's S11-P01 review, finding 2).
 
 from __future__ import annotations
 
-import itertools
-
 from velocity.orchestrator.types import Proposal, Reason
-from velocity.risk.approval import Approval, Vetoed, issue
+from velocity.risk.approval import Approval, Vetoed, issue, new_approval_id
 
 STUB_REASON = Reason("STUB", "approve-all stub until the risk engine exists (S12-P02); nothing was checked")
 STUB_MODES = ("DEV", "BACKTEST")
-_SERIAL = itertools.count(1)  # approval ids stay unique across runs in one process
 
 
 class ApproveAllRisk:
@@ -32,6 +29,6 @@ class ApproveAllRisk:
         return self._mode
 
     def review(self, proposal: Proposal) -> Approval | Vetoed:
-        return issue(approval_id=f"STUB-{proposal.decision_id}-{next(_SERIAL)}", decision_id=proposal.decision_id,
+        return issue(approval_id=new_approval_id("STUB", proposal.decision_id), decision_id=proposal.decision_id,
                      security_id=proposal.security_id, legs=proposal.legs, verdict="APPROVED", mode=self._mode,
                      reasons=(STUB_REASON,), risk_hash="stub", valid_for_session=proposal.session)

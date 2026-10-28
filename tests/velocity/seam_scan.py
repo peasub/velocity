@@ -25,12 +25,16 @@ ALLOWED_STDLIB = {"__future__", "dataclasses", "decimal", "enum", "typing", "typ
 ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines itself, or an allowed submodule
     "velocity.orchestrator": None, "velocity.orchestrator.types": None,
     "velocity.risk": None, "velocity.risk.approval": None, "velocity.risk.stub": None, "velocity.risk.ceiling": None,
+    "velocity.risk.account": None, "velocity.risk.engine": None, "velocity.risk.limits": None,
+    "velocity.risk.record": None, "velocity.risk.sources": None,
     "velocity.features": None, "velocity.features.trend": None, "velocity.features.volatility": None,
     "velocity.features.strength": None, "velocity.features.registry": None, "velocity.features.research": None,
     "velocity.engine.fills": {"Kind", "Side", "TimeInForce"},
+    # risk prices planned losses after IBKR's fees (S12-P02): a fixed schedule and a pure function, no data, no time
+    "velocity.engine.costs": {"Schedule", "cost"},
     "velocity.engine.view": {"MarketView", "ResearchView", "EventsView", "NoEarnings", "LookAheadError"},
     "velocity.data.bars": {"Bar", "as_utc"},
-    "velocity.data.universe": {"_same_name", "ticker_of"},
+    "velocity.data.universe": {"_same_name", "ticker_of", "US_VENUES"},  # US_VENUES: risk's venue veto (S12-P02)
     "velocity.data.earnings": {"NextRelease", "Blackout"},
     "velocity.research.botdata": {"normalize_isin"},
     "velocity.research.provider": {"Candidate", "ResearchProvider"},
@@ -222,10 +226,33 @@ def scan_decision_code(root: Path) -> list[str]:
     return bad
 
 
+REVIEW_KIND = "risk_review"
+
+
+def _review_writes(tree: ast.AST) -> list[tuple[int, str]]:
+    """Where a module builds or writes a ``risk_review`` record (S12-P02, ADR-016 rule 3). The kind may be compared,
+    used as a dict key or index (the ledger's own rules), or passed to ``records()`` to read; any other use of the
+    exact string (a call argument, a keyword, a dict value, an assignment) counts as a write."""
+    reading: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Compare):
+            reading.update(id(n) for n in (node.left, *node.comparators))
+        elif isinstance(node, ast.Dict):
+            reading.update(id(k) for k in node.keys if k is not None)
+        elif isinstance(node, ast.Subscript):
+            reading.add(id(node.slice))
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "records":
+            reading.update(id(a) for a in node.args)
+            reading.update(id(k.value) for k in node.keywords)
+    return [(node.lineno, f"writes a {REVIEW_KIND} record") for node in ast.walk(tree)
+            if isinstance(node, ast.Constant) and node.value == REVIEW_KIND and id(node) not in reading]
+
+
 def scan_approvals(root: Path) -> list[str]:
     """Outside the velocity/risk folder (velocity/, scripts/, dashboard/), nothing imports or reaches issue or the
-    issuing internals, by name, alias, relative import, attribute, string, getattr or vars, and nothing subclasses
-    Approval (ADR-016; round 2 N5; S11-P11 review J2)."""
+    issuing internals, by name, alias, relative import, attribute, string, getattr or vars, nothing builds or
+    subclasses Approval, and nothing builds or writes a risk_review record (ADR-016; round 2 N5; S11-P11 review J2;
+    S12-P02)."""
     offenders = []
     files = [p for folder in ("velocity", "scripts", "dashboard") for p in sorted((root / folder).rglob("*.py"))
              if (root / folder).exists()]
@@ -239,7 +266,7 @@ def scan_approvals(root: Path) -> list[str]:
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and absolute(node, module).startswith("velocity.risk"):
                 for a in node.names:
-                    if a.name in ("issue", "*") or a.name.startswith("_"):
+                    if a.name in ("issue", "new_approval_id", "*") or a.name.startswith("_"):
                         offenders.append(f"{where}:{node.lineno} imports {a.name}")
                     if a.name in ("issue", "Approval") and a.asname:
                         aliases.add(a.asname)
@@ -249,14 +276,17 @@ def scan_approvals(root: Path) -> list[str]:
                 name = fn.id if isinstance(fn, ast.Name) else fn.attr if isinstance(fn, ast.Attribute) else ""
                 if name in aliases:
                     offenders.append(f"{where}:{node.lineno} calls {name}")
-            elif isinstance(node, ast.Attribute) and node.attr in ("issue", "_ISSUING", "_ISSUED"):
+            elif isinstance(node, ast.Attribute) and node.attr in ("issue", "_ISSUING", "_ISSUED", "new_approval_id",
+                                                                     "_SERIAL"):
                 offenders.append(f"{where}:{node.lineno} reaches .{node.attr}")
-            elif isinstance(node, ast.Constant) and node.value in ("issue", "_ISSUING", "_ISSUED"):
+            elif isinstance(node, ast.Constant) and node.value in ("issue", "_ISSUING", "_ISSUED", "new_approval_id",
+                                                                   "_SERIAL"):
                 offenders.append(f"{where}:{node.lineno} names {node.value!r}")
             elif isinstance(node, ast.ClassDef) and any(
                     (b.id if isinstance(b, ast.Name) else b.attr if isinstance(b, ast.Attribute) else "") == "Approval"
                     for b in node.bases):
                 offenders.append(f"{where}:{node.lineno} subclasses Approval")
-            elif isinstance(node, ast.Name) and node.id in ("_ISSUING", "_ISSUED"):
+            elif isinstance(node, ast.Name) and node.id in ("_ISSUING", "_ISSUED", "_SERIAL"):
                 offenders.append(f"{where}:{node.lineno} touches {node.id}")
+        offenders += [f"{where}:{line} {why}" for line, why in _review_writes(tree)]
     return offenders
