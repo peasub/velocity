@@ -29,7 +29,8 @@ from types import MappingProxyType
 from typing import Any, Callable, Mapping
 
 from velocity.reporting.redact import mask_account
-from velocity.risk.ceiling import D18, SECTION_7_MAX_POSITION_PCT, SECTION_7_MAX_POSITIONS, SECTION_7_SHARES
+from velocity.risk.ceiling import (D18, D18_TEAM, SECTION_7_MAX_POSITION_PCT, SECTION_7_MAX_POSITIONS,
+                                   SECTION_7_SHARES)
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = ROOT / "config"
@@ -97,6 +98,8 @@ KNOB_DEFAULTS = {("universe", "min_price"): "liquidity_min_price",
                  ("universe", "min_dollar_volume_20d"): "liquidity_min_dollar_volume_20d",
                  ("research", "stale_days"): "research_stale_days",
                  ("execution", "slippage_bps"): "slippage_bps", ("execution", "participation"): "fill_participation"}
+LIVE_RISK_KNOBS = {("portfolio" if name == "max_positions" else "risk", name): f"live_{name}"
+                   for name in sorted(D18_TEAM)}  # the team's per-trade limits inside D18 (S12-P02; RISK owner)
 SHARED_ACROSS_MODES = (("environment", "data_dir"),)  # "may differ by mode: no", no registry default (Rowan's rule 1)
 PAPER_LIST, LIVE_LIST = "paper_allow_list", "live_allow_list"  # Rowan's rule 2 (Juno S12-P01 round 2, S2)
 LOCAL_SCHEMA = {"sec": {"user_agent"}, "botdata": {"source"}, "account": {PAPER_LIST, LIVE_LIST}}
@@ -310,7 +313,7 @@ def _sections(mode: Mode, data: dict[str, Any], knobs: Mapping[str, Any], source
     return out
 
 
-def _check_risk(mode: Mode, s: dict[str, dict[str, Any]], source: str) -> None:
+def _check_risk(mode: Mode, s: dict[str, dict[str, Any]], knobs: Mapping[str, Any], source: str) -> None:
     r, p = s["risk"], s["portfolio"]
     if r["planned_loss_per_trade_usd"] > r["max_position_usd"]:
         raise ConfigError(f"{source}: risk.planned_loss_per_trade_usd exceeds risk.max_position_usd")
@@ -335,6 +338,29 @@ def _check_risk(mode: Mode, s: dict[str, dict[str, Any]], source: str) -> None:
             if value > ceiling:
                 raise ConfigError(f"{source}: {name} = {value} is above the D18 ceiling {ceiling} "
                                   "(configuration may only tighten it)")
+        _check_team_limits(s, knobs, source)
+
+
+def _check_team_limits(s: dict[str, dict[str, Any]], knobs: Mapping[str, Any], source: str) -> None:
+    """The D18 split (S12-P02; the operator, 2026-10-12: "it needs to be dynamic"): the per-trade limits are the
+    team's RISK knobs in knobs.toml (``LIVE_RISK_KNOBS``). In LIVE and LIVE_READ_ONLY a knob that is missing, malformed
+    or above its D18 ceiling refuses to start (the team may only tighten the code ceiling), and so does a mode-file
+    value above its knob (configuration may only tighten the team's limit). The $300 total stays OPERATOR, in code."""
+    for (section, name), knob_name in LIVE_RISK_KNOBS.items():
+        knob = knobs.get(knob_name)
+        if not isinstance(knob, dict) or "value" not in knob:
+            raise ConfigError(f"knobs.toml: missing RISK knob {knob_name} (the team's {section}.{name} in "
+                              "LIVE and LIVE_READ_ONLY)")
+        try:
+            limit = _value(section, name, SCHEMA[section][1][name], knob["value"])
+        except ConfigError as exc:
+            raise ConfigError(f"knobs.toml: {knob_name}: {exc}") from None
+        if limit > D18[name]:
+            raise ConfigError(f"knobs.toml: {knob_name} = {limit} is above the D18 ceiling {D18[name]} "
+                              "(the team may only tighten it)")
+        if s[section][name] > limit:
+            raise ConfigError(f"{source}: {section}.{name} = {s[section][name]} is above its RISK knob "
+                              f"{knob_name} = {limit} in knobs.toml (configuration may only tighten it)")
 
 
 def _shared(mode: Mode, sections: Mapping[str, Mapping[str, Any]], config_dir: Path) -> None:
@@ -440,7 +466,7 @@ def load(mode: Mode | str, *, live_flag: bool = False, config_dir: Path = CONFIG
         raise ConfigError(f"{path.name}: broker.port must be {PORTS[mode]} in {mode.value}")
     if mode in (Mode.PAPER, Mode.LIVE) and not sections["notify"]["telegram"]:
         raise ConfigError(f"{path.name}: notify.telegram must be true in {mode.value} (halts message the operator, D19)")
-    _check_risk(mode, sections, path.name)
+    _check_risk(mode, sections, knobs, path.name)
     risk_hash = _sha({"risk": sections["risk"], "portfolio": sections["portfolio"]})
     if mode is Mode.LIVE_READ_ONLY:
         _, live_data = _parse(config_dir / Mode.LIVE.file)

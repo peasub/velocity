@@ -1,6 +1,7 @@
 # Velocity knob registry (ADR-002). Every setting that changes what Velocity does is listed here.
-# owner: OPERATOR (only the operator's recorded words change it), RISK (paper limits inside requirements §7),
-#        RESEARCH (strategy and data). status: PROPOSED (may run in DEV, BACKTEST, PAPER) or ACCEPTED (needed in LIVE).
+# owner: OPERATOR (only the operator's recorded words change it), RISK (paper limits inside requirements §7, and the
+#        $300 test's per-trade limits inside the D18 ceiling), RESEARCH (strategy and data).
+#        status: PROPOSED (may run in DEV, BACKTEST, PAPER) or ACCEPTED (needed in LIVE).
 # A test (tests/velocity/test_knobs.py) checks each value against the code constant, so the two cannot drift.
 # Budget: at most 25 tunable knobs before S19 (live-readiness review). The test hard-codes the budget, so raising it
 # is a reviewed code change. Evidence names a source; a knob without one says "UNVERIFIED: <reason>".
@@ -166,3 +167,54 @@ status = "PROPOSED"
 evidence = "requirements DE-2; to be tested in S08"
 code = "velocity.data.universe:MIN_DOLLAR_VOLUME_20D"
 review = "2027-01-24"
+
+# The $300 live test's per-trade limits (D18 split, S12-P02). The $300 total, and the $50 total halt as the stricter
+# choice, stay OPERATOR: code constants in velocity.risk.ceiling (D18_OPERATOR). Asked whether the team may adjust the
+# other numbers inside the $300, the operator answered on 2026-10-12: "it needs to be dynamic". So these four are RISK
+# knobs, tuned from paper evidence. Each may only tighten its D18 code ceiling (`ceiling`), which does not move here
+# (above it needs Gate J, ADR-012 rule 5). The loader refuses a knob above its ceiling, and a LIVE or LIVE_READ_ONLY
+# value above its knob; config/live.toml and live_read_only.toml carry the knob's value (tests/velocity/test_knobs.py).
+
+[knobs.live_max_positions]
+section = "portfolio"
+owner = "RISK"
+unit = "open positions"
+value = 2
+status = "PROPOSED"
+evidence = "D18 answer, set by Claude as delegated (2026-10-11): at most 2 positions; fewer, larger orders keep the $1 commission small. Paper results (S17) tune it"
+ceiling = "velocity.risk.ceiling:D18.max_positions"
+rollback = "the previous value and its commit (ADR-002); the first value equals the D18 ceiling"
+review = "2027-04-05"
+
+[knobs.live_max_position_usd]
+section = "risk"
+owner = "RISK"
+unit = "USD per position"
+value = "150"
+status = "PROPOSED"
+evidence = "D18 answer, set by Claude as delegated (2026-10-11): at most $150 each. Paper results (S17) tune it"
+ceiling = "velocity.risk.ceiling:D18.max_position_usd"
+rollback = "the previous value and its commit (ADR-002); the first value equals the D18 ceiling"
+review = "2027-04-05"
+
+[knobs.live_planned_loss_per_trade_usd]
+section = "risk"
+owner = "RISK"
+unit = "USD per trade, after costs"
+value = "5"
+status = "PROPOSED"
+evidence = "D18 answer, set by Claude as delegated (2026-10-11): at most $5 to start, within the operator's $5-10 per trade (D17). Paper results (S17) tune it"
+ceiling = "velocity.risk.ceiling:D18.planned_loss_per_trade_usd"
+rollback = "the previous value and its commit (ADR-002); the first value equals the D18 ceiling"
+review = "2027-04-05"
+
+[knobs.live_daily_halt_usd]
+section = "risk"
+owner = "RISK"
+unit = "USD lost in one day"
+value = "15"
+status = "PROPOSED"
+evidence = "D18 answer, set by Claude as delegated (2026-10-11): no new trades after $15 lost in a day. Paper results (S17) tune it"
+ceiling = "velocity.risk.ceiling:D18.daily_halt_usd"
+rollback = "the previous value and its commit (ADR-002); the first value equals the D18 ceiling"
+review = "2027-04-05"

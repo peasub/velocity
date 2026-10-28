@@ -8,6 +8,8 @@ returns frozen ``Settings`` or raises ``ConfigError`` naming the problem:
 - broker, account or notify sections in DEV or BACKTEST;
 - a LIVE or LIVE_READ_ONLY risk value above the D18 ceiling (``velocity.risk.ceiling``), or a DEV, BACKTEST or
   PAPER one outside requirements §7 relative to ``total_capital_usd`` (S12-P02);
+- in LIVE and LIVE_READ_ONLY, a per-trade limit above the team's RISK knob in ``config/knobs.toml``, or such a knob
+  missing, malformed or above its D18 ceiling (the D18 split, S12-P02);
 - an ``environment.data_dir`` that differs between the five mode files, or is missing in one (Rowan's rule 1);
 - in PAPER, LIVE_READ_ONLY and LIVE, a ``paper_allow_list`` with any id but ``DU…`` or a ``live_allow_list`` with any
   id but ``U…``, whatever the mode; an empty LIVE_READ_ONLY or LIVE ``live_allow_list``; the old single

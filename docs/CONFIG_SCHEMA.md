@@ -28,18 +28,25 @@
 | universe | min_price, min_dollar_volume_20d | USD | > 0 | RESEARCH | `config/knobs.toml` | all | no |
 | research | stale_days | days | 1–60 | RESEARCH | `config/knobs.toml` | all | no |
 | strategy | (rules locked in S10) | — | — | RESEARCH | none until a study passes | all | no |
-| portfolio | max_positions | integer | 1–20; ≤ 8 in DEV, BACKTEST and PAPER (requirements §7); ≤ 2 in LIVE and LIVE_READ_ONLY (D18) | RISK / OPERATOR in LIVE | none | all | yes |
-| risk | max_position_pct | fraction | > 0 and ≤ 0.10; in LIVE and LIVE_READ_ONLY ≤ 0.50, derived in the D18 constant as $150 of $300 (`velocity.risk.ceiling`); the $150 ceiling still binds (S12-P01, accepted in Juno's review) | RISK / OPERATOR in LIVE | none | all | yes |
-| risk | max_position_usd | USD | > 0; ≤ `total_capital_usd`; DEV, BACKTEST, PAPER ≤ 10% of `total_capital_usd` (requirements §7); LIVE ≤ $150 (D18) | RISK / OPERATOR in LIVE | none | all | yes |
-| risk | planned_loss_per_trade_usd | USD | > 0; ≤ `max_position_usd`; DEV, BACKTEST, PAPER ≤ 0.5% of `total_capital_usd` (§7); LIVE ≤ $5 | OPERATOR | none | all | yes |
-| risk | daily_halt_usd, total_halt_usd | USD | > 0; `daily_halt_usd` ≤ `total_halt_usd`; DEV, BACKTEST, PAPER ≤ 2% and ≤ 10% of `total_capital_usd` (§7); LIVE ≤ $15 and ≤ $50 | OPERATOR | none | all | yes |
-| risk | total_capital_usd | USD | > 0; LIVE ≤ $300 (D18) | OPERATOR | none | all | yes |
+| portfolio | max_positions | integer | 1–20; ≤ 8 in DEV, BACKTEST and PAPER (requirements §7); in LIVE and LIVE_READ_ONLY ≤ the knob `live_max_positions` ≤ 2 (D18) | RISK (in LIVE: the knob, D18 split) | none | all | yes |
+| risk | max_position_pct | fraction | > 0 and ≤ 0.10; in LIVE and LIVE_READ_ONLY ≤ 0.50, derived in the D18 constant as $150 of $300 (`velocity.risk.ceiling`); the $150 ceiling still binds (S12-P01, accepted in Juno's review) | RISK (in LIVE: derived from the two dollar ceilings, not a knob) | none | all | yes |
+| risk | max_position_usd | USD | > 0; ≤ `total_capital_usd`; DEV, BACKTEST, PAPER ≤ 10% of `total_capital_usd` (requirements §7); LIVE ≤ the knob `live_max_position_usd` ≤ $150 (D18) | RISK (in LIVE: the knob, D18 split) | none | all | yes |
+| risk | planned_loss_per_trade_usd | USD | > 0; ≤ `max_position_usd`; DEV, BACKTEST, PAPER ≤ 0.5% of `total_capital_usd` (§7); LIVE ≤ the knob `live_planned_loss_per_trade_usd` ≤ $5 | RISK (in LIVE: the knob, D18 split) | none | all | yes |
+| risk | daily_halt_usd | USD | > 0; ≤ `total_halt_usd`; DEV, BACKTEST, PAPER ≤ 2% of `total_capital_usd` (§7); LIVE ≤ the knob `live_daily_halt_usd` ≤ $15 | RISK (in LIVE: the knob, D18 split) | none | all | yes |
+| risk | total_halt_usd | USD | > 0; DEV, BACKTEST, PAPER ≤ 10% of `total_capital_usd` (§7); LIVE ≤ $50 | RISK inside §7 / OPERATOR in LIVE | none | all | yes |
+| risk | total_capital_usd | USD | > 0; LIVE ≤ $300 (D18) | OPERATOR (the $300 in LIVE is the operator's own number) | none | all | yes |
 | execution | slippage_bps, participation | bps, fraction | 0–100; > 0 and ≤ 1 | RESEARCH | `config/knobs.toml` | all | no |
 | logging | level | DEBUG, INFO, WARNING | — | RESEARCH | default INFO | all | yes |
 | persistence | ledger_path, journal_path | path | outside the repo, on the runtime host; one ledger file holds every record kind, `journal_path` is reserved and unused (S11-P07) | OPERATOR | none | all | yes |
 | notify | telegram | boolean | a **check, not a knob**: must be true in PAPER and LIVE (D19); either value in LIVE_READ_ONLY | OPERATOR | none | PAPER, LIVE_READ_ONLY, LIVE | yes |
 
 **The D18 ceiling** (`velocity.risk`, code): a LIVE value above any of the D18 numbers refuses to start, whatever the file says. Configuration may only tighten it.
+
+**The D18 split** (S12-P02; PROPOSED until Juno reviews). Asked whether the team may adjust the numbers Claude set inside the $300, the operator answered on 2026-10-12: "it needs to be dynamic. right we are doin paper to test the fucntions there do learning".
+- **OPERATOR** (`velocity.risk.ceiling.D18_OPERATOR`): the $300 total, the operator's own number, and the $50 total halt, kept OPERATOR as the stricter choice. `live.toml` must equal the recorded answer for both (CI: `test_operator_values_match_the_recorded_answers`); only a reviewed commit citing the operator's words changes them.
+- **RISK, the team's** (`D18_TEAM`): the per-trade limits `max_positions`, `max_position_usd`, `planned_loss_per_trade_usd` and `daily_halt_usd`. Each is a RISK knob `live_<key>` in `config/knobs.toml` (owner, evidence, rollback, review date; PROPOSED), tuned from paper evidence. In LIVE and LIVE_READ_ONLY the loader refuses a knob that is missing, malformed or above its D18 ceiling, and a mode-file value above its knob. The committed `live.toml` and `live_read_only.toml` carry exactly the knob's value (`tests/velocity/test_knobs.py`), so a live number never changes without its record.
+- `max_position_pct` is neither: it is derived from the two dollar ceilings ($150 of $300).
+- The code ceilings do not move with the knobs: the team may only tighten them, and any number above the D18 ceiling needs Gate J (ADR-012 rule 5). The risk engine checks the code ceiling again on its own (`velocity.risk.limits`).
 
 **Requirements §7 outside the live test** (`velocity.risk.ceiling`, code; S12-P02, Juno's S12-P01 review round 2, S-R2-1): in DEV, BACKTEST and PAPER, each risk number is bounded relative to `total_capital_usd` by §7's paper column (one position 10%, planned loss 0.5%, daily halt 2%, total halt 10%, at most 8 positions), so a one-zero typo refuses to start instead of switching a halt off. The committed files sit exactly on these bounds. §7 is a PROPOSED draft; the team may set paper numbers inside it (requirements §8). The risk engine checks D18 again in LIVE and LIVE_READ_ONLY and §7 again in PAPER (`velocity.risk.limits`); in DEV and BACKTEST it takes any consistent limits, so a backtest wired in code (`Risk(limits=...)`) can model the $300 test; a mode file cannot, because the loader keeps it inside §7.
 
