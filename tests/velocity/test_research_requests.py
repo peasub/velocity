@@ -1,4 +1,5 @@
-"""Fresh-report requests (S06-P02; RI-7): the hardened list (Juno's review, should-fix 6)."""
+"""Fresh-report requests (S06-P02; RI-7, D19): the hardened list (Juno's review, should-fix 6), and delivery to the
+operator through a notifier (fakes only, no network)."""
 
 from __future__ import annotations
 
@@ -8,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from velocity.research.requests import NoRequests, RequestList, read_requests
+from velocity.reporting.notify import NotifyError
+from velocity.research import requests as rq
+from velocity.research.requests import NoRequests, RequestList, deliver, read_requests
 
 UTC = dt.timezone.utc
 T0 = dt.datetime(2026, 10, 12, 14, 0, tzinfo=UTC)
@@ -21,6 +24,21 @@ class Clock:
 
     def __call__(self) -> dt.datetime:
         return self.at
+
+
+class FakeNotifier:
+    channel = "fake"
+
+    def __init__(self, fail_on: set[int] | None = None) -> None:
+        self.sent: list[str] = []
+        self.fail_on = fail_on or set()
+        self.calls = 0
+
+    def send(self, text: str) -> None:
+        self.calls += 1
+        if self.calls in self.fail_on:
+            raise NotifyError("the fake channel is down")
+        self.sent.append(text)
 
 
 def lines(path: Path) -> list[dict]:
@@ -86,10 +104,14 @@ def test_lines_written_before_the_fix_are_still_read(tmp_path: Path) -> None:
         "PACB", "x").repeated
 
 
-def test_entries_after_the_readers_moment_are_ignored(asks: RequestList) -> None:
+def test_entries_after_the_readers_moment_are_ignored(asks: RequestList, clock: Clock) -> None:
     asks.request_report("PACB", "x")
+    clock.at += dt.timedelta(hours=1)
+    deliver(asks, FakeNotifier())
     assert read_requests(asks.path, as_of=T0 - dt.timedelta(seconds=1))[0] == []  # no look-ahead
-    assert len(read_requests(asks.path, as_of=T0)[0]) == 1
+    [before_delivery] = read_requests(asks.path, as_of=T0)[0]
+    [after_delivery] = read_requests(asks.path, as_of=clock.at)[0]
+    assert before_delivery.delivered_at is None and after_delivery.delivered_at == clock.at
 
 
 def test_naive_and_replay_clocks_are_refused(tmp_path: Path, asks: RequestList) -> None:
@@ -106,3 +128,55 @@ def test_naive_and_replay_clocks_are_refused(tmp_path: Path, asks: RequestList) 
 def test_dev_and_backtest_record_nothing(tmp_path: Path) -> None:
     assert NoRequests().request_report("PACB", "x") is None
     assert list(tmp_path.iterdir()) == []
+
+
+# --------------------------------------------------------------------------- delivery (D19)
+
+
+def test_pending_requests_are_sent_once_and_marked_after_the_send(asks: RequestList, clock: Clock) -> None:
+    asks.request_report("PACB", "report is 7 days old")
+    asks.request_report("AIRO", "no report yet")
+    clock.at += dt.timedelta(minutes=5)
+    fake = FakeNotifier()
+    result = deliver(asks, fake)
+    assert result.sent == ("20261012T140000Z_AIRO", "20261012T140000Z_PACB") and result.pending == ()
+    assert len(fake.sent) == 1 and "comes from Velocity, not from you" in fake.sent[0]
+    assert "- PACB: report is 7 days old (asked 2026-10-12 14:00 UTC)" in fake.sent[0]
+    marks = [x for x in lines(asks.path) if x["kind"] == "delivered"]
+    assert {m["request_id"] for m in marks} == set(result.sent) and {m["channel"] for m in marks} == {"fake"}
+    assert asks.pending() == [] and deliver(asks, fake).sent == () and len(fake.sent) == 1
+
+
+def test_a_failed_send_loses_no_request(asks: RequestList, clock: Clock) -> None:
+    asks.request_report("PACB", "x")
+    down = FakeNotifier(fail_on={1})
+    result = deliver(asks, down)
+    assert result.sent == () and result.pending == ("20261012T140000Z_PACB",) and "down" in (result.error or "")
+    assert all(x["kind"] == "request" for x in lines(asks.path))  # nothing marked
+    clock.at += dt.timedelta(hours=1)
+    assert deliver(asks, FakeNotifier()).sent == ("20261012T140000Z_PACB",)
+
+
+def test_requests_go_out_in_batches_and_a_failed_batch_stays_pending(tmp_path: Path, clock: Clock) -> None:
+    symbols = [f"S{n:02d}" for n in range(25)]
+    asks = RequestList(tmp_path / "requests.jsonl", universe=symbols, clock=clock)
+    for symbol in symbols:
+        asks.request_report(symbol, "x")
+    flaky = FakeNotifier(fail_on={2})
+    result = deliver(asks, flaky)
+    assert len(result.sent) == rq.MESSAGE_BATCH and len(result.pending) == 25 - rq.MESSAGE_BATCH
+    assert [q.symbol for q in asks.pending()] == symbols[rq.MESSAGE_BATCH:]
+    again = FakeNotifier()
+    assert len(deliver(asks, again).sent) == 15 and len(again.sent) == 2
+
+
+def test_a_notifier_bug_is_raised_and_marks_nothing(asks: RequestList) -> None:
+    asks.request_report("PACB", "x")
+
+    class Broken(FakeNotifier):
+        def send(self, text: str) -> None:
+            raise TypeError("a bug, not a delivery failure")
+
+    with pytest.raises(TypeError):
+        deliver(asks, Broken())
+    assert len(asks.pending()) == 1

@@ -55,8 +55,9 @@ In code today research is not in DuckDB. `velocity/research/provider.py` reads t
   - The mirror job is the only writer: under `manifest.jsonl.lock`, on an aware clock never behind the newest record (a naive or replay clock is refused), each file stamped after its copy matched its hash.
   - A reader takes the earliest valid `archived_at` per sha256 (`archive.first_seen`). A file with no valid record is not a candidate; it is listed in the provider's `unrecorded`.
   - The provider-written `arrivals.json` of S06-P02's first build is retired: never read or written, kept as evidence if one exists.
-- **Report requests** (RI-7; `velocity/research/requests.py`), outside the archive, written only in PAPER and LIVE (DEV and BACKTEST get `NoRequests`, which records nothing). One line per request:
-  - kind (`request`) · request_id (`<requested_at, compact>_<SYMBOL>`) · symbol (stripped, upper case, in the US universe) · reason · requested_at (UTC). A symbol asked for in the last 24 hours is not written again. Lines written before S06-P02's fix (no `kind`, a `status`) are still read as requests.
+- **Report requests** (RI-7, D19; `velocity/research/requests.py`), outside the archive, written only in PAPER and LIVE (DEV and BACKTEST get `NoRequests`, which records nothing). Two kinds of line:
+  - `request`: request_id (`<requested_at, compact>_<SYMBOL>`) · symbol (stripped, upper case, in the US universe) · reason · requested_at (UTC). A symbol asked for in the last 24 hours is not written again. Lines written before S06-P02's fix (no `kind`, a `status`) are still read as requests.
+  - `delivered`: request_id · channel (`telegram`) · delivered_at (UTC), written only after the message was accepted, so a failed send leaves the request pending.
   - A reader ignores lines dated after its `as_of`.
 
 The tables below are the planned shape.

@@ -1,15 +1,20 @@
-"""Requests for a fresh SI2601 report (S06-P02; RI-7).
+"""Requests for a fresh SI2601 report, and their delivery to the operator (S06-P02; RI-7, D19).
 
 Velocity may ask for a fresh report itself when a trade decision needs one (operator Inbox, 2026-10-12: "if you
-need run si2601 report for your trading decision whitout me asking").
-- **The list** is one append-only JSON Lines file kept outside the research archive. Only PAPER and LIVE write it.
-  The wiring (S11-P03) gives DEV and BACKTEST ``NoRequests``, which records nothing, so a replay never writes into
-  the live list (Juno's S06-P02 review, should-fix 6).
+need run si2601 report for your trading decision whitout me asking"). The request reaches the operator by Telegram
+(operator, 2026-10-16: "you can send message on telegram").
+- **The list** is one append-only JSON Lines file kept outside the research archive, with two kinds of line: a
+  request, and a delivery mark. Only PAPER and LIVE write it. The wiring (S11-P03) gives DEV and BACKTEST
+  ``NoRequests``, which records nothing, so a replay never writes into the live list (Juno's S06-P02 review,
+  should-fix 6).
 - **A request:** the symbol is stripped and upper-cased and must be in the US universe given. A symbol already
   asked for in the last ``REQUEST_REPEAT_HOURS`` is not written again. The clock must be aware and never behind the
   list's newest line, so a replay's clock is refused (ADR-008).
 - **Reading** never raises on a bad line: it is skipped and named. A line dated after the reader's ``as_of`` is
   ignored (no look-ahead).
+- **Delivery:** ``deliver`` sends the undelivered requests through a ``Notifier`` and writes their delivery mark
+  only after the send succeeded. A failed send loses nothing: the requests stay pending for the next run. A crash
+  between the send and the mark sends them again (at least once, never zero times).
 """
 
 from __future__ import annotations
@@ -22,12 +27,15 @@ from pathlib import Path
 from typing import Callable, Collection, Iterable, Protocol
 
 from velocity.data.bars import as_utc
+from velocity.reporting.notify import Notifier, NotifyError
 from velocity.research import botdata as bd
 from velocity.research.jsonl import append_lines, locked, read_lines
 
 log = logging.getLogger(__name__)
 
 REQUEST_REPEAT_HOURS = 24  # PROPOSED knob (ADR-002): a symbol asked for within this window is not asked again
+MESSAGE_BATCH = 10  # requests per message, so a message stays far below Telegram's 4,096 characters
+REASON_CHARS = 200
 
 
 def utc_now() -> dt.datetime:
@@ -55,6 +63,7 @@ class ReportRequest:
     symbol: str
     reason: str
     requested_at: dt.datetime
+    delivered_at: dt.datetime | None = None  # when the operator was told, as known at the reader's as_of
     repeated: bool = False  # True when an earlier request for the symbol was returned and nothing new was written
 
 
@@ -72,8 +81,8 @@ class NoRequests:
 
 
 def read_requests(path: Path, as_of: dt.datetime | None = None) -> tuple[list[ReportRequest], list[str]]:
-    """The requests known at ``as_of`` (all when None), oldest first, and a problem for each line that cannot be
-    used. Never raises on a bad line."""
+    """The requests known at ``as_of`` (all when None), oldest first, each with its delivery time if that was known
+    by then too; and a problem for each line that cannot be used. Never raises on a bad line."""
     as_of = as_utc(as_of, "as_of") if as_of is not None else None
     name = Path(path).name
     try:
@@ -81,8 +90,16 @@ def read_requests(path: Path, as_of: dt.datetime | None = None) -> tuple[list[Re
     except OSError as exc:
         return [], [f"{name}: cannot be read ({type(exc).__name__})"]
     found: dict[str, ReportRequest] = {}
+    delivered: dict[str, dt.datetime] = {}
     for number, line in lines:
         kind = line.get("kind", "request")  # lines written before S06-P02's fix have no kind
+        if kind == "delivered":
+            at, rid = bd.parse_time(line.get("delivered_at")), line.get("request_id")
+            if at is None or not isinstance(rid, str):
+                problems.append(f"{name} line {number}: a delivery mark without request_id and delivered_at; skipped")
+            elif as_of is None or at <= as_of:
+                delivered.setdefault(rid, at)
+            continue
         asked = bd.parse_time(line.get("requested_at"))
         try:
             symbol = normalize_symbol(line.get("symbol"))
@@ -96,7 +113,8 @@ def read_requests(path: Path, as_of: dt.datetime | None = None) -> tuple[list[Re
             continue  # asked after the reader's moment: unknown then
         rid = line.get("request_id") if isinstance(line.get("request_id"), str) else f"{_compact(asked)}_{symbol}"
         found.setdefault(rid, ReportRequest(rid, symbol, str(line.get("reason") or ""), asked))
-    return sorted(found.values(), key=lambda q: (q.requested_at, q.request_id)), problems
+    out = [dataclasses.replace(q, delivered_at=delivered.get(q.request_id)) for q in found.values()]
+    return sorted(out, key=lambda q: (q.requested_at, q.request_id)), problems
 
 
 class RequestList:
@@ -110,7 +128,7 @@ class RequestList:
 
     def _now(self, lines: Iterable[ReportRequest]) -> dt.datetime:
         now = as_utc(self.clock(), "clock").astimezone(dt.timezone.utc)
-        newest = max((q.requested_at for q in lines), default=None)
+        newest = max((t for q in lines for t in (q.requested_at, q.delivered_at) if t is not None), default=None)
         if newest is not None and now < newest:
             raise ValueError(f"the clock reads {_iso(now)}, before the list's newest line ({_iso(newest)}): "
                              "a replay never writes into the request list")
@@ -134,3 +152,50 @@ class RequestList:
             append_lines(self.path, [{"kind": "request", "request_id": request.request_id, "symbol": symbol,
                                       "reason": reason, "requested_at": _iso(now)}])
         return request
+
+    def pending(self) -> list[ReportRequest]:
+        """Requests not yet delivered, oldest first."""
+        return [q for q in read_requests(self.path, as_of=as_utc(self.clock(), "clock"))[0] if q.delivered_at is None]
+
+    def mark_delivered(self, request_ids: Iterable[str], channel: str) -> None:
+        """Record that the operator was told; call it only after the send succeeded."""
+        ids = list(request_ids)
+        if not ids:
+            return
+        with locked(self.path):
+            now = self._now(read_requests(self.path)[0])
+            append_lines(self.path, [{"kind": "delivered", "request_id": rid, "channel": channel,
+                                      "delivered_at": _iso(now)} for rid in ids])
+
+
+@dataclass(frozen=True)
+class Delivery:
+    sent: tuple[str, ...]  # request ids now marked delivered
+    pending: tuple[str, ...]  # request ids still waiting (the send failed)
+    error: str | None  # the notifier's error, already redacted by it
+
+
+def message(requests: Iterable[ReportRequest]) -> str:
+    """The operator's message: who is asking (Velocity, not the operator), which stocks, and why."""
+    lines = ["Velocity asks for a fresh SI2601 report (this request comes from Velocity, not from you):"]
+    for q in requests:
+        reason = " ".join(q.reason.split())[:REASON_CHARS] or "no reason given"
+        lines.append(f"- {q.symbol}: {reason} (asked {q.requested_at:%Y-%m-%d %H:%M} UTC)")
+    return "\n".join(lines)
+
+
+def deliver(requests: RequestList, notifier: Notifier) -> Delivery:
+    """Send every pending request, ``MESSAGE_BATCH`` per message; mark a batch delivered only after its send."""
+    waiting = requests.pending()
+    sent: list[str] = []
+    for start in range(0, len(waiting), MESSAGE_BATCH):
+        batch = waiting[start:start + MESSAGE_BATCH]
+        try:
+            notifier.send(message(batch))
+        except NotifyError as exc:
+            log.warning("report requests not delivered (kept for the next run): %s", exc)
+            return Delivery(tuple(sent), tuple(q.request_id for q in waiting[start:]), str(exc))
+        requests.mark_delivered((q.request_id for q in batch), notifier.channel)
+        sent.extend(q.request_id for q in batch)
+    return Delivery(tuple(sent), (), None)
+
