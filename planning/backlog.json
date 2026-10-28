@@ -6816,24 +6816,39 @@
         {
           "id": "S12-P02",
           "title": "Risk core: review, approvals and the D18 ceiling",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "The independent risk engine's spine (RK-1, ADR-016): approve, shrink or veto every proposal; only risk can issue an approval.",
           "tasks": [
-            "review(proposal, own exposure) -> Approved | Shrunk | Vetoed, each recorded as risk_review before it is returned",
-            "Approval type built only inside velocity.risk (module-private token) with an AST test that no other module builds one or writes risk_review",
-            "D18 ceiling as code constants ($300 total, 2 positions, $150 each, $5 planned loss, $15/day and $50 total halts); configuration may only tighten",
-            "Vetoes: any short sale, any non-USD or non-US-venue contract (SC-1, SC-2, SC-6), any proposal in a mode that does not match the account",
+            {
+              "t": "review(proposal, own exposure) -> Approved | Shrunk | Vetoed, each recorded as risk_review before it is returned",
+              "done": true
+            },
+            {
+              "t": "Approval type built only inside velocity.risk (module-private token) with an AST test that no other module builds one or writes risk_review",
+              "done": true
+            },
+            {
+              "t": "D18 ceiling as code constants ($300 total, 2 positions, $150 each, $5 planned loss, $15/day and $50 total halts); configuration may only tighten",
+              "done": true
+            },
+            {
+              "t": "Vetoes: any short sale, any non-USD or non-US-venue contract (SC-1, SC-2, SC-6), any proposal in a mode that does not match the account",
+              "done": true
+            },
             "D18 split per the operator ('it needs to be dynamic', 2026-10-12): the $300 total is the operator's (OPERATOR, code ceiling); the per-trade limits are team-adjustable inside it with paper evidence (RISK owner, recorded in config/knobs.toml)",
-            "Veto an entry in a security with no active SI2601 run at decision time; exits are never blocked by it (ADR-013)",
+            {
+              "t": "Veto an entry in a security with no active SI2601 run at decision time; exits are never blocked by it (ADR-013)",
+              "done": true
+            },
             {
               "t": "Approval ids unique per process, or the digest registry scoped to a run (Juno S11-P01 round 2 N6; S11-P11 J6)",
-              "done": false
+              "done": true
             },
             {
               "t": "Decide whether review may tighten a price (a lower BUY limit, a higher SELL stop, a smaller trail); until then review changes quantities only (DECISIONS, deferred; S11-P11 J6)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S12-P01 round 2 S2: the allow-list kind matches the mode (PAPER only DU accounts; LIVE_READ_ONLY and LIVE only U accounts and never empty), beside the agreement check (docs/reviews/S12-P01_REVIEW_2026-10-21.md)",
@@ -6841,7 +6856,7 @@
             },
             {
               "t": "Juno S12-P01 round 2 S-R2-1: PAPER risk numbers bounded by requirements §7 relative to total_capital_usd (total halt, daily halt, planned loss per trade, max positions), like D18 for LIVE; before S17 (docs/reviews/S12-P01_REVIEW_2026-10-21.md)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S12-P01 round 2 data_dir: Rowan decides whether environment.data_dir may differ by mode (enforce one shared value in the loader, or mark it 'yes' in CONFIG_SCHEMA.md); LOCAL_SETTINGS follows data_dir (docs/reviews/S12-P01_REVIEW_2026-10-21.md)",
@@ -6854,6 +6869,15 @@
           ],
           "depends": [
             "S12-P01"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built the risk engine's core: every proposed trade is now approved, cut down or refused by risk alone, and written to the decision ledger before anything can act on it. It refuses short sales, non-US or non-dollar stocks, a wrong account for the mode, and new buys with no current SI2601 report (sales are never blocked by that). It sizes each buy so the $300 test can never put more than $150 in one stock, hold more than 2, or plan to lose more than $5 after fees. Paper settings now refuse typos beyond requirements §7. Still open here: the D18 split (team-tunable per-trade limits), the paper half of Juno's S2 and the data_dir item (both wait on Rowan). Branch wip/S12-P02, for Juno's review."
+            }
           ]
         },
         {
@@ -11400,6 +11424,12 @@
         "by": "kai",
         "item": "S04-P12",
         "did": "Fixed P1 (compiles on 3.9), P3-1 (dashed rule more specific than solid borders), P2-1/P3-2 pins (layout, knob, legend swatch, text colours), role and caption in the accessible name, wording. Juno's 11 survivors re-run: all killed."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "kai",
+        "item": "S12-P02",
+        "did": "velocity.risk.engine.Risk: review -> APPROVED/SHRUNK/VETOED, recorded in the ledger first; vetoes (account/mode, contract/US/USD, short sale, SI2601 run, exposure); sizing to D18/§7 limits incl. planned loss after costs (KAT 10->5 sh); process-unique approval ids; AST scan for risk_review writes; loader §7 paper bounds and LIVE_READ_ONLY allow-list; quantities-only review PROPOSED. 1454 + 291 tests."
       }
     ],
     "last_weekly": "2026-W44"
