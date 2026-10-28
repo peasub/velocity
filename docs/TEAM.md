@@ -164,7 +164,7 @@ It runs in CI (on CI's schedule), and a lighter form runs inside every board mod
 4. The backlog, dashboard, handoff and state are updated, with signed notes, `team.log` lines and one short session note.
 5. Anything the operator must decide is on a card with `needs_reply`.
 
-**Gates:** a gate's status is DONE only when it is passed, because the board, the dashboard and `team_queue.py` read DONE as passed (S16, the test-dollar run, waits on Gate D); a NO-GO stays BLOCKED, with its `blocked_reason` and the verdict in a signed note (Juno's S04-P11 review, round 2, R2-1).
+**Gates:** a gate's status is DONE only when it is passed, because the board, the dashboard and `team_queue.py` read DONE as passed (S16, the test-dollar run, waits on Gate D); a NO-GO stays BLOCKED, with its `blocked_reason` and the verdict in a signed note (Juno's S04-P11 review, round 2, R2-1). Each gate's verdict is recorded as `verdict` (`{"result": "GO" or "NO-GO", "date", "by", "source"}`), and `--check` refuses a DONE gate without a GO and a NO-GO that is not BLOCKED (S00-P25). **Who decides:** Gates D and J are the operator's (PROTOCOL.md §4; ADR-012 rule 5): their GO needs `by` "operator" and the operator's own words in a note on the gate, never a team member's note. The other gates are the team's: Atlas records the verdict after Juno's review.
 
 ## Retirement
 

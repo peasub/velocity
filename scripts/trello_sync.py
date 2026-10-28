@@ -303,6 +303,55 @@ def check_source(where: str, source: str, root: Path, tracked: frozenset[str] | 
             errors.append(f"{where}: source line {end} is past the end of {rel.as_posix()} ({lines} lines)")
 
 
+OPERATOR_GATES = ("GATE-D", "GATE-J")  # the operator's own decisions (PROTOCOL.md §4; ADR-012 rule 5)
+VERDICT_FIELDS = ("result", "date", "by", "source")
+
+
+def check_gate_verdicts(backlog: dict[str, Any], members: set[str], errors: list[str], today: dt.date,
+                        root: Path | None) -> None:
+    """S00-P25 (Juno's S04-P11 review, round 2): a gate is DONE only with a recorded GO. ``verdict`` is
+    ``{"result": "GO" or "NO-GO", "date", "by", "source"}``: ``by`` is a team member id, or "operator" for the
+    operator's own words; ``source`` is a file git tracks. DONE needs GO; NO-GO needs BLOCKED. Gates D and J are
+    the operator's: their GO needs ``by`` "operator" and the operator's own words in a note on the gate."""
+    gates = [g for g in backlog.get("gates", []) if isinstance(g, dict)]
+    tracked = tracked_files(root) if root is not None and any("verdict" in g for g in gates) else None
+    for gate in gates:
+        gid, verdict, status = gate.get("id", "?"), gate.get("verdict"), gate.get("status")
+        if verdict is None:
+            if status == "DONE":
+                errors.append(f"{gid}: DONE needs a recorded GO verdict ({', '.join(VERDICT_FIELDS)})")
+            continue
+        if not isinstance(verdict, dict):
+            errors.append(f"{gid}: verdict must be an object with {', '.join(VERDICT_FIELDS)}")
+            continue
+        missing = [k for k in VERDICT_FIELDS if not (isinstance(verdict.get(k), str) and verdict[k].strip())]
+        extra = sorted(set(verdict) - set(VERDICT_FIELDS))
+        if missing:
+            errors.append(f"{gid}: verdict missing {', '.join(missing)}")
+        if extra:
+            errors.append(f"{gid}: verdict has unknown field(s) {', '.join(extra)}; allowed: {', '.join(VERDICT_FIELDS)}")
+        result = verdict.get("result")
+        if result not in ("GO", "NO-GO"):
+            errors.append(f"{gid}: verdict result must be GO or NO-GO, got {result!r}")
+        if status == "DONE" and result != "GO":
+            errors.append(f"{gid}: DONE needs a GO verdict, not {result!r}")
+        if result == "NO-GO" and status != "BLOCKED":
+            errors.append(f"{gid}: a NO-GO verdict keeps the gate BLOCKED (with its blocked_reason), not {status!r}")
+        if "date" not in missing:
+            when = check_day(gid, "verdict date", verdict["date"], errors)
+            if when is not None and when > today:
+                errors.append(f"{gid}: verdict date {verdict['date']} is in the future (today is {today.isoformat()}, UTC)")
+        if "by" not in missing and verdict["by"] != "operator" and verdict["by"] not in members:
+            errors.append(f"{gid}: verdict by {verdict['by']!r} is neither a team member id nor 'operator'")
+        if gid in OPERATOR_GATES and result == "GO":
+            said = any(n.get("from") == "You" for n in gate.get("notes", []) if isinstance(n, dict))
+            if verdict.get("by") != "operator" or not said:
+                errors.append(f"{gid}: its GO is the operator's own decision: verdict by 'operator', with the operator's "
+                              "words recorded as a note on the gate, never a team member's note")
+        if "source" not in missing and root is not None:
+            check_source(f"{gid} verdict", verdict["source"].strip(), root, tracked, errors)
+
+
 def check_breakthroughs(backlog: dict[str, Any], members: set[str], errors: list[str], today: dt.date,
                         root: Path | None) -> None:
     """S00-P14: special findings, each dated (a real day, not after today in UTC), signed by a team member, short and
@@ -373,6 +422,7 @@ def validate(backlog: dict[str, Any], *, root: Path | None = ROOT, today: dt.dat
         errors.append("an entry has no id")
     members = check_team(backlog, known, errors, today)
     check_breakthroughs(backlog, members, errors, today, root)
+    check_gate_verdicts(backlog, members, errors, today, root)
     roster = [m for m in backlog["team"]["members"] if isinstance(m, dict) and m.get("id") in members] \
         if members else []
     stages = backlog.get("stages", {})
@@ -778,8 +828,14 @@ def desired_board(backlog: dict[str, Any], claims: list[dict[str, Any]] | None =
     for g in backlog.get("gates", []):
         list_name, card_labels, opening = place(g["id"], g["title"], g, DONE if g["status"] == "DONE" else GATES,
                                                 [stage_label(backlog, g["stage"]), LABEL_GATE[0]])
+        verdict = g.get("verdict") if isinstance(g.get("verdict"), dict) else {}
         body = opening + f"**Pass criteria:** {g['criteria']}\n\n" + facts([
             ("Due", g["due"]), ("Stage", backlog["stages"][str(g["stage"])]), ("Status", g["status"]),
+            ("Blocked because", g.get("blocked_reason", "") if g["status"] == "BLOCKED" else ""),
+            ("Verdict", (f"{verdict.get('result', '')} on {verdict.get('date', '')} by {verdict.get('by', '')} "
+                         f"(source: `{verdict.get('source', '')}`)") if verdict else ""),
+            ("Who decides", "the operator (a GO needs the operator's own recorded words)" if g["id"] in OPERATOR_GATES
+             else "the team: Atlas records the verdict after Juno's review"),
         ]) + conversation(g, team)
         cards.append(Card(
             key=g["id"], name=g["title"], list_name=list_name,

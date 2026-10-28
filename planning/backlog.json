@@ -1552,22 +1552,22 @@
         {
           "id": "S00-P25",
           "title": "A gate can only be DONE with a recorded GO (Juno's S04-P11 follow-up)",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Atlas (project manager)",
           "estimate": "0.3 session",
           "goal": "Juno's S04-P11 closing check (docs/reviews/S04-P11_REVIEW_ROUND2_2026-10-22.md): --check refuses a DONE gate without a recorded GO verdict.",
           "tasks": [
             {
               "t": "A verdict field on each gate (GO or NO-GO, date, who decided, source file); Gates D and J need the operator's own recorded words",
-              "done": false
+              "done": true
             },
             {
               "t": "--check refuses a DONE gate with no verdict, with NO-GO, or Gate D/J DONE on a team note only; tests for each",
-              "done": false
+              "done": true
             },
             {
               "t": "CC-1: TEAM.md gate line says who decides; CC-2: gate cards show 'Blocked because'",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -1587,8 +1587,16 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Planned from Juno's S04-P11 closing check; Kai proposed it."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Built, for Juno to check: a gate can now only be marked done with a recorded 'go'. Gates D (the edge test) and J (real money beyond $300) need your own recorded words, never a team note. Each gate card also shows why it is blocked and who decides."
             }
-          ]
+          ],
+          "review_since": "2026-10-28"
         },
         {
           "id": "S00-P26",
@@ -10717,6 +10725,12 @@
         "by": "nova",
         "item": "S00-P18",
         "did": "Fixes: USAGE points at the latest WEEKLY top 3 (routine updated 05:28 UTC); effort/2-agent test; stored prompt compared with the copy body section by section, identical (INFERRED by reading; SHA-256 f0e7bd8f…). S00-P18 DONE."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "atlas",
+        "item": "S00-P25",
+        "did": "Gate `verdict` field and check_gate_verdicts (DONE needs GO; NO-GO needs BLOCKED; GATE-D/J GO needs by 'operator' plus an operator note; source tracked); gate card shows Blocked because, Verdict, Who decides; TEAM.md gate line names the decider; 4 tests. To REVIEW."
       }
     ],
     "last_weekly": "2026-W44"

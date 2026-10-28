@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 85 of 111 planned packages
-- **Activity** (finished steps in team.log): Nova 79 · Atlas 40 · Sage 9 · Quinn 27 · Rowan 26 · Kai 76 · Vera 24 · Juno 86 · Piper 11 · Finch 1 · Orion 2 · Iris 8 · Ari 14 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 79 · Atlas 41 · Sage 9 · Quinn 27 · Rowan 26 · Kai 76 · Vera 24 · Juno 86 · Piper 11 · Finch 1 · Orion 2 · Iris 8 · Ari 14 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -31,7 +31,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | Member | Role | Latest activity |
 |---|---|---|
 | 🧭 Nova | Scrum master | 2026-10-28 · S00-P18: Fixes: USAGE points at the latest WEEKLY top 3 (routine updated 05:28 UTC); effort/2-agent test; stored prompt compared with the copy body section by section, identical (INFERRED by reading; SHA-256 f0e7bd8f…). S00-P18 DONE. |
-| 📅 Atlas | Project manager | 2026-10-28 · S00-P11: Board check: board matches the plan after the local --apply (155 cards); S06-P02 no longer waits on the operator (answer recorded); S04-P11 waits on the operator's look. |
+| 📅 Atlas | Project manager | 2026-10-28 · S00-P25: Gate `verdict` field and check_gate_verdicts (DONE needs GO; NO-GO needs BLOCKED; GATE-D/J GO needs by 'operator' plus an operator note; source tracked); gate card shows Blocked because, Verdict, Who decides; TEAM.md gate line names the decider; 4 tests. To REVIEW. |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-22 · S04-P09: R11-R14 (Juno round 5). R11: a sell order Velocity cannot match (FOREIGN_ORDER: a manual order, or Velocity's lost order) is subtracted from Invariant S (a) and every Velocity sell (nothing sent at 0; a larger working stop amended down, cancelled at 0); rule 2 (c) keeps a sell intent UNKNOWN while one is open; the guard's read lifts on no matchable sell (unmatched ones subtracted); escalation names it; re-read every risk.unprotected_alert_minutes and at reconciliation; Remy's pick (subtract or send nothing) an open item before S13; one §5.4 row, §5.3 FOREIGN_ORDER, ADR-018 rules 1, 3, 4, DATA_CONTRACTS §4-5. R12 settle period from the later of reconnect and the last Unknown send; R13 held must agree with today's executions before a guarded send and in rule 2 (c)'s position check (UNVERIFIED, S17); R14 TRIM clause aligned in (c) and two rows. tests/ 1150 passed, resources/ 291 |
@@ -75,7 +75,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | S00-P22 Juno's S00-P21 follow-ups (who checks Juno's own changes) | DONE | Kai (senior developer) |
 | S00-P23 Juno's S00-P22 follow-ups (one answer on who re-pins; test the --pin command) | DONE | Kai (senior developer) |
 | S00-P24 Juno's S00-P23 follow-ups (one answer for TEAM.md:44; the roster test's own advice) | DONE | Kai (senior developer) |
-| S00-P25 A gate can only be DONE with a recorded GO (Juno's S04-P11 follow-up) | NOT STARTED | Atlas (project manager) |
+| S00-P25 A gate can only be DONE with a recorded GO (Juno's S04-P11 follow-up) | REVIEW | Atlas (project manager) |
 | S00-P26 Team check-in (your Pouria Notes idea) | NOT STARTED | Ari (agent resources) |
 
 ## Open decisions (soonest first)
