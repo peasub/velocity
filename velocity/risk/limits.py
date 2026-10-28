@@ -8,8 +8,9 @@ on its own, any set it must never run with:
 - in every mode, values that contradict each other (a planned loss above the position cap, a daily halt above the
   total halt).
 
-DEV and BACKTEST never touch an account, so risk takes any consistent limits there: a backtest may model the D18
-test itself. Their committed files still sit inside §7, which the loader checks (``velocity.config``).
+DEV and BACKTEST never touch an account, so risk takes any consistent limits there: a backtest wired in code (with
+``Risk(limits=...)``) may model the D18 test itself. A mode file cannot: the loader keeps the DEV and BACKTEST files
+inside §7 (``velocity.config``).
 
 So a settings path that skipped the loader still cannot loosen a limit (fail closed). Money is Decimal throughout.
 """
@@ -20,10 +21,10 @@ from dataclasses import dataclass, fields
 from decimal import Decimal
 from typing import Mapping
 
+from velocity.risk.approval import MODES
 from velocity.risk.ceiling import D18, SECTION_7_MAX_POSITION_PCT, SECTION_7_MAX_POSITIONS, SECTION_7_SHARES
 
 LIVE_MODES = ("LIVE_READ_ONLY", "LIVE")
-MODES = ("DEV", "BACKTEST", "PAPER", "LIVE_READ_ONLY", "LIVE")
 MONEY = ("total_capital_usd", "max_position_usd", "planned_loss_per_trade_usd", "daily_halt_usd", "total_halt_usd")
 
 

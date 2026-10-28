@@ -114,12 +114,12 @@ US = KnownContracts.of(Contract(sid, "STK", "USD", sid.split(":")[0], n) for n, 
 
 def risk(tmp_path: Path, *, mode: str = "BACKTEST", limits: Limits = BIG, exposure: Any = None,
          research: Any = "all", contracts: Any = US, account: Any = None, allow_list: tuple[str, ...] = (),
-         ledger: Any = None, clock: SimClock | None = None, **kw: Any) -> Risk:
+         ledger: Any = None, clock: SimClock | None = None, bars: Any = None, **kw: Any) -> Risk:
     clock = clock or clock_at()
     if research == "all":
         research = ResearchView(Runs(*(candidate(s) for s in CLOSES)), clock)
     return Risk(mode=mode, limits=limits, risk_hash=HASH, exposure=exposure or Fixed(flat()),
-                market=MarketView(store(), clock, vintage=LOADED), research=research, contracts=contracts,
+                market=MarketView(bars or store(), clock, vintage=LOADED), research=research, contracts=contracts,
                 ledger=ledger or AppendLog.open(tmp_path / f"ledger-{next(_n)}.jsonl"), account=account,
                 allow_list=allow_list, **kw)
 
@@ -551,3 +551,55 @@ def test_new_approval_ids_need_a_prefix_and_a_decision(prefix: str, decision: An
 def test_the_view_tells_risk_the_decision_time() -> None:
     clock = clock_at()
     assert MarketView(store(), clock).now() == CAL.close_utc(DAY)
+
+
+# --------------------------------------------------------------------------- self-review fixes (S12-P02)
+
+
+def test_a_holding_is_valued_at_its_newest_close_within_the_simulators_31_days(tmp_path: Path) -> None:
+    """The mark window equals SimExecutor._last_close's (31 days): a stock halted for two weeks keeps its mark; one
+    with no bar for 35 days blocks new entries, because the limits cannot be checked."""
+    bars = store()
+    bars.add([make_bar("NYSE:OLD", "OLD", DAY - dt.timedelta(days=21), "40", "40", "40", "40", 10**6, "test", LOADED),
+              make_bar("NYSE:GONE", "GONE", DAY - dt.timedelta(days=35), "40", "40", "40", "40", 10**6, "test", LOADED)])
+    held_old = risk(tmp_path, bars=bars, exposure=Fixed(flat(holdings={"NYSE:OLD": 10})))
+    assert type(held_old.review(buy(AAA, limit="20", stop="19"))) is Approval
+    held_gone = risk(tmp_path, bars=bars, exposure=Fixed(flat(holdings={"NYSE:GONE": 10})))
+    assert codes(held_gone.review(buy(AAA, limit="20", stop="19"))) == {"NO_MARK"}
+
+
+def test_a_market_that_cannot_be_read_is_a_veto_not_a_crash(tmp_path: Path) -> None:
+    class Down:
+        def bars(self, *args: Any, **kwargs: Any) -> list[Any]:
+            raise OSError("the bar store is unreadable")
+
+    r = risk(tmp_path, bars=Down(), exposure=Fixed(flat(holdings={SID: 10})))
+    assert codes(r.review(buy(AAA, limit=None, stop="19"))) == {"ENTRY_UNPRICED"}  # a MOO needs the close
+    assert codes(r.review(buy(AAA, limit="20", stop="19"))) == {"NO_MARK"}  # the LHX holding needs its close
+    assert type(r.review(sell(SID, qty=10))) is Approval  # an exit reads no price
+    assert [rec["verdict"] for rec in r._ledger.records("risk_review")] == ["VETOED", "VETOED", "APPROVED"]
+
+
+def test_risk_prices_planned_losses_at_the_settings_slippage(tmp_path: Path) -> None:
+    import shutil
+
+    from velocity.config import load
+    from velocity.config.loader import RECEIPT_KEY
+    cfg = tmp_path / "config"
+    shutil.copytree(Path(__file__).resolve().parents[2] / "config", cfg)
+    knobs = (cfg / "knobs.toml").read_text(encoding="utf-8")
+    block = knobs.index("[knobs.slippage_bps]")
+    (cfg / "knobs.toml").write_text(knobs[:block] + knobs[block:].replace('value = "10"', 'value = "50"', 1),
+                                    encoding="utf-8")
+    secrets = (lambda name: "fake-receipt-key-for-tests-only-0123456789" if name == RECEIPT_KEY else "fake-token")
+    settings = load("BACKTEST", config_dir=cfg, local_path=tmp_path / "absent.toml", secrets=secrets)
+    clock = clock_at()
+    r = Risk.from_settings(settings, exposure=Fixed(flat()), market=MarketView(store(), clock, vintage=LOADED),
+                           contracts=US, ledger=AppendLog.open(tmp_path / "bt.jsonl"))
+    assert r._fees == Schedule(slippage_bps=D("50"))
+
+
+def test_risk_and_the_loader_read_account_ids_with_one_pattern() -> None:
+    from velocity.config import loader
+    from velocity.risk import account
+    assert account.ACCOUNT_ID.pattern == loader.ACCOUNT_ID.pattern

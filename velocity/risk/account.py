@@ -19,10 +19,10 @@ from __future__ import annotations
 import re
 
 from velocity.orchestrator.types import Reason
+from velocity.risk.approval import SIM_MODES
+from velocity.risk.limits import LIVE_MODES
 
-ACCOUNT_ID = re.compile(r"(DU|U)\d+")  # the loader's pattern, used with fullmatch
-SIM_MODES = ("DEV", "BACKTEST")
-LIVE_MODES = ("LIVE_READ_ONLY", "LIVE")
+ACCOUNT_ID = re.compile(r"(DU|U)\d+")  # the loader's pattern (a test keeps them equal), used with fullmatch
 
 
 def account_kind(account_id: object) -> str | None:

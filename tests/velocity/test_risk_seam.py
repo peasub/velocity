@@ -114,13 +114,22 @@ PLANTED_WRITES = {
     "from velocity.risk.approval import new_approval_id": "imports new_approval_id",
     "from velocity.risk import approval\nn = approval.new_approval_id('RISK', 'd')": "reaches .new_approval_id",
     "from velocity.risk.approval import Approval\na = Approval('a', 'd')": "calls Approval",
+    # the record builder itself, without the string ever appearing (S12-P02 self-review)
+    "from velocity.risk.record import KIND, review_record\nlog.append(KIND, review_record(p, v))": "imports review_record",
+    "from velocity.risk.record import KIND as K\nlog.append(K, {})": "imports KIND",
+    "from velocity.risk import record\nlog.append(record.KIND, record.review_record(p, v))": "reaches .review_record",
+    "from velocity.risk import record as r\nlog.append(r.KIND, {})": "reaches .KIND",
+    "import velocity.risk.record as r\nlog.append(r.KIND, {})": "reaches .KIND",
 }
 READS = ("rows = list(log.records('risk_review'))\n"
          "rows = list(log.records(kind='risk_review'))\n"
          "ok = [r for r in rows if r['kind'] == 'risk_review']\n"
          "REQUIRED = {'risk_review': ('decision_id',)}\n"
          "need = REQUIRED['risk_review']\n"
-         "doc = 'a risk_review record is written by velocity.risk'\n")
+         "doc = 'a risk_review record is written by velocity.risk'\n"
+         "from velocity.risk.record import review_line\n"
+         "line = review_line(p, v, 'Risk')\n"
+         "KIND = 'decision'\n")
 
 
 @pytest.mark.parametrize("line, words", list(PLANTED_WRITES.items()))
@@ -131,6 +140,15 @@ def test_the_scan_catches_a_review_written_outside_risk(tmp_path: Path, line: st
         (target / "probe.py").write_text(line + "\n", encoding="utf-8")
         assert any(words in f for f in scan_approvals(tmp_path)), folder
         (target / "probe.py").unlink()
+
+
+def test_a_relative_import_of_the_record_builder_is_caught(tmp_path: Path) -> None:
+    for folder in ("velocity/engine", "velocity/orchestrator"):
+        target = tmp_path / folder
+        target.mkdir(parents=True)
+        (target / "probe.py").write_text("from ..risk.record import review_record\n", encoding="utf-8")
+    found = scan_approvals(tmp_path)
+    assert len(found) == 2 and all("imports review_record" in f for f in found)
 
 
 def test_reading_reviews_is_not_writing_them_and_risk_may_write(tmp_path: Path) -> None:

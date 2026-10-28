@@ -227,6 +227,8 @@ def scan_decision_code(root: Path) -> list[str]:
 
 
 REVIEW_KIND = "risk_review"
+RECORD_MODULE = "velocity.risk.record"
+RECORD_WRITERS = ("review_record", "KIND")  # review_line, the engine loop's in-memory journal line, stays open
 
 
 def _review_writes(tree: ast.AST) -> list[tuple[int, str]]:
@@ -263,13 +265,20 @@ def scan_approvals(root: Path) -> list[str]:
         module = module_of(path, root)
         tree = ast.parse(path.read_text(encoding="utf-8"))
         aliases = {"issue", "Approval"}
+        records: set[str] = set()  # names bound to the velocity.risk.record module
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and absolute(node, module).startswith("velocity.risk"):
+                source = absolute(node, module)
                 for a in node.names:
-                    if a.name in ("issue", "new_approval_id", "*") or a.name.startswith("_"):
+                    if a.name in ("issue", "new_approval_id", "*") or a.name.startswith("_") or (
+                            source == RECORD_MODULE and a.name in RECORD_WRITERS):
                         offenders.append(f"{where}:{node.lineno} imports {a.name}")
                     if a.name in ("issue", "Approval") and a.asname:
                         aliases.add(a.asname)
+                    if f"{source}.{a.name}" == RECORD_MODULE:
+                        records.add(a.asname or a.name)
+            elif isinstance(node, ast.Import):
+                records.update(a.asname for a in node.names if a.name == RECORD_MODULE and a.asname)
         for node in ast.walk(tree):
             if isinstance(node, ast.Call):
                 fn = node.func
@@ -288,5 +297,8 @@ def scan_approvals(root: Path) -> list[str]:
                 offenders.append(f"{where}:{node.lineno} subclasses Approval")
             elif isinstance(node, ast.Name) and node.id in ("_ISSUING", "_ISSUED", "_SERIAL"):
                 offenders.append(f"{where}:{node.lineno} touches {node.id}")
+            if isinstance(node, ast.Attribute) and (node.attr == "review_record" or (
+                    node.attr in RECORD_WRITERS and isinstance(node.value, ast.Name) and node.value.id in records)):
+                offenders.append(f"{where}:{node.lineno} reaches .{node.attr}")
         offenders += [f"{where}:{line} {why}" for line, why in _review_writes(tree)]
     return offenders
