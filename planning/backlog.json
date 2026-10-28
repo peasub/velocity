@@ -8048,6 +8048,11 @@
       "date": "2026-10-28",
       "by": "nova",
       "text": "Your breakthroughs now read in plain words, each starting with how sure we are; Juno checked them. The dashboard with the puzzle picture is open on your Mac at http://localhost:8501."
+    },
+    {
+      "date": "2026-10-28",
+      "by": "nova",
+      "text": "The overdue setup sprint is nearly closed: the team check-in is done and the gate rule is built (Juno is checking it). Two last checks need a Claude session on the iMac; please answer 'imac' or 'later' on that card."
     }
   ],
   "breakthroughs": [

@@ -17,7 +17,7 @@
     "Security: delete the Trello comment on S05-P06 holding the API keys",
     "S06-P02: how a request for a fresh SI2601 report reaches Stock Bro"
   ],
-  "next_action": "Every session first: git pull --rebase, trello_sync.py --apply and --verify (operator: \"always update trello\"). Then: Juno's S00-P17 review (local, running) and S00-P18 review; the cloud resumes at 05:40 UTC with the W44 top 3 (reviews, then S12-P01/P02 risk and S11-P03 Orchestrator rules; S06-P02 Telegram delivery; S00-P26 check-in).",
+  "next_action": "Every session first: git pull --rebase, trello_sync.py --apply and --verify (operator: \"always update trello\"). Then: Juno's S00-P25 review (local, running); the operator's 'imac' or 'later' on S00-P01 decides how sprint S00 closes; the cloud works the W44 top 3 (reviews, then S12-P01/P02 risk and S11-P03 Orchestrator rules; S06-P02 Telegram delivery).",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by local sessions after each push and by GitHub's scheduled job every 2 hours at best, S00-P16; secrets set 2026-10-10)",
   "updated_at": "2026-10-22"
