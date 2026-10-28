@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-28:** Kai finished S06-P02: when Velocity wants a fresh SI2601 report it can now ask you by Telegram, and each report says whether Velocity asked for it or you ran it yourself. Nothing is sent yet: the Telegram bot and its two Keychain items are still to be set up (S13/S18), and the trigger is S11-P03. Juno reviews it next.
 - **2026-10-28:** Juno checked the gate rule: pass with fixes. Fixed: a gate now counts as passed only with a recorded go, and Gates D and J only with your own words that day (J also after the $300 test). Main's tests pass again. The iMac checks moved to S18, since remote login there stays off-limits. We stay on the current plan.
 - **2026-10-28:** The overdue setup sprint is nearly closed: the team check-in is done and the gate rule is built (Juno is checking it). Two last checks need a Claude session on the iMac; please answer 'imac' or 'later' on that card.
-- **2026-10-28:** Your breakthroughs now read in plain words, each starting with how sure we are; Juno checked them. The dashboard with the puzzle picture is open on your Mac at http://localhost:8501.
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 86 of 109 planned packages
-- **Activity** (finished steps in team.log): Nova 81 · Atlas 43 · Sage 9 · Quinn 27 · Rowan 26 · Kai 76 · Vera 24 · Juno 88 · Piper 11 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 82 · Atlas 43 · Sage 9 · Quinn 27 · Rowan 26 · Kai 77 · Vera 24 · Juno 88 · Piper 11 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -30,12 +30,12 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-28 · S00-P25: F7: main green again (the two sync tests drop S00-P01's live note). Atlas's S00-P25 line said 4 tests; it added 3 (F6). |
+| 🧭 Nova | Scrum master | 2026-10-28 · S06-P02: Cloud cycle: no new operator comments (board report older than comments_read_through); daily and weekly already done. Took over the stale cloud claim on S06-P02 (S00-P25 left to the local Juno round 2), ran Kai, merged wip/S06-P02 to main, released the claim. Next: Juno reviews S06-P02. |
 | 📅 Atlas | Project manager | 2026-10-28 · S00-P01: The operator: no Claude session on the iMac. S00-P01 and S00-P05 DEFERRED; their iMac inventory added to S18 (remote login to the iMac stays forbidden). |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-22 · S04-P09: R11-R14 (Juno round 5). R11: a sell order Velocity cannot match (FOREIGN_ORDER: a manual order, or Velocity's lost order) is subtracted from Invariant S (a) and every Velocity sell (nothing sent at 0; a larger working stop amended down, cancelled at 0); rule 2 (c) keeps a sell intent UNKNOWN while one is open; the guard's read lifts on no matchable sell (unmatched ones subtracted); escalation names it; re-read every risk.unprotected_alert_minutes and at reconciliation; Remy's pick (subtract or send nothing) an open item before S13; one §5.4 row, §5.3 FOREIGN_ORDER, ADR-018 rules 1, 3, 4, DATA_CONTRACTS §4-5. R12 settle period from the later of reconnect and the last Unknown send; R13 held must agree with today's executions before a guarded send and in rule 2 (c)'s position check (UNVERIFIED, S17); R14 TRIM clause aligned in (c) and two rows. tests/ 1150 passed, resources/ 291 |
-| 🔧 Kai | Senior developer | 2026-10-28 · S00-P17: Applied the limit in TEAM.md:136; S00-P17 DONE. |
+| 🔧 Kai | Senior developer | 2026-10-28 · S06-P02: Finished S06-P02's 4 open tasks on wip/S06-P02 (5 commits): the mirror is the only writer of first-seen times (manifest.jsonl, flock, wall clock, ClockBehind) and the provider only reads (P03-10, must-fix 1); should-fix 3-10; Telegram delivery of report requests (notify.py, Keychain reader, mark after send); Candidate.started_by from the request list. Self code-review: 9 of 10 findings fixed. tests/velocity 928 passed. To REVIEW for Juno. |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
 | ✅ Juno | Reviewer | 2026-10-28 · S00-P25: Reviewed S00-P25 (gate verdicts): PASS WITH FIXES (docs/reviews/S00-P25_REVIEW_2026-10-28.md). F1 operator GO not tied to the operator's words; F2 two guards untested; F3 source check fails open without git; F4 queue reads DONE alone; F5 GO without DONE; F6 the claims said 4 tests, there were 3; F7 main red (two sync tests). |
 | 📋 Piper | Board keeper | 2026-10-28 · S04-P11: Recorded the operator's 'good' on the puzzle picture (answers 'is it easy to read?'); nothing waits on the operator now. |

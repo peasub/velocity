@@ -3719,7 +3719,7 @@
         {
           "id": "S06-P02",
           "title": "File-based ResearchProvider",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Velocity reads SI2601 runs without caring where they came from.",
@@ -3737,24 +3737,24 @@
               "done": true
             },
             {
-              "t": "Write a request for a fresh Stock Bro report into a request list (built). The decision-path trigger is S11-P03; how a request reaches Stock Bro waits on the operator (operator Inbox, 2026-10-12: \"if you need run si2601 report for your trading decision whitout me asking\")",
+              "t": "Write a request for a fresh Stock Bro report into a request list (built). The decision-path trigger is S11-P03; delivery to the operator by Telegram was added in the 2026-10-28 task below (operator Inbox, 2026-10-12: \"if you need run si2601 report for your trading decision whitout me asking\")",
               "done": true
             },
             {
               "t": "From S04-P03 review P03-10 (routed by Atlas, S04-P08): one writer for arrivals.json",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's S06-P02 review must-fix 1 (P1): the S06-P03 mirror job is the only writer of first-seen times (arrivals.json), on the wall clock and under a lock; the provider only reads; a replay clock never writes",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's S06-P02 review should-fix items (P2: one unreadable entry must not stop the feed; warn when a newer run is rejected and an older one is served; refuse naive clocks. P3: request list hardening, rejected future-dated reports listed, price_basis reads price_timestamp_utc first, tests for the 9 surviving mutants, doc lines)",
-              "done": false
+              "done": true
             },
             {
               "t": "Fresh-report requests reach the operator by Telegram (D19 bot; the number is never stored in the repo), and each report records who started it: 'requested by Velocity' or 'run by the operator' (operator, S06-P02, 2026-10-16)",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -3805,8 +3805,16 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Thanks. Plan: Velocity asks you for a fresh report by Telegram (the bot from D19; your number stays off the repo). Every report will be marked 'requested by Velocity' or 'run by you'. Building our own framework from the SI2601 JSON is a bigger idea; it is noted for the CI2601 card, not started."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built, for Juno's review. Only the archive copy job now records when each report first arrived (locked, on the real clock); the reader only reads, so programs can read at the same time and a replay can never change the record. Juno's other fixes are in: one bad file no longer stops the feed, and a rejected newer report is flagged. Velocity's report requests go to you by Telegram once the bot keys are in the Mac's Keychain. Each report is marked 'requested by Velocity' or 'run by you'. 928 tests pass."
             }
-          ]
+          ],
+          "review_since": "2026-10-28"
         },
         {
           "id": "S06-P03",
@@ -8095,6 +8103,11 @@
       "date": "2026-10-28",
       "by": "nova",
       "text": "Juno checked the gate rule: pass with fixes. Fixed: a gate now counts as passed only with a recorded go, and Gates D and J only with your own words that day (J also after the $300 test). Main's tests pass again. The iMac checks moved to S18, since remote login there stays off-limits. We stay on the current plan."
+    },
+    {
+      "date": "2026-10-28",
+      "by": "nova",
+      "text": "Kai finished S06-P02: when Velocity wants a fresh SI2601 report it can now ask you by Telegram, and each report says whether Velocity asked for it or you ran it yourself. Nothing is sent yet: the Telegram bot and its two Keychain items are still to be set up (S13/S18), and the trigger is S11-P03. Juno reviews it next."
     }
   ],
   "breakthroughs": [
@@ -10842,6 +10855,18 @@
         "by": "atlas",
         "item": "S00-P01",
         "did": "The operator: no Claude session on the iMac. S00-P01 and S00-P05 DEFERRED; their iMac inventory added to S18 (remote login to the iMac stays forbidden)."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "kai",
+        "item": "S06-P02",
+        "did": "Finished S06-P02's 4 open tasks on wip/S06-P02 (5 commits): the mirror is the only writer of first-seen times (manifest.jsonl, flock, wall clock, ClockBehind) and the provider only reads (P03-10, must-fix 1); should-fix 3-10; Telegram delivery of report requests (notify.py, Keychain reader, mark after send); Candidate.started_by from the request list. Self code-review: 9 of 10 findings fixed. tests/velocity 928 passed. To REVIEW for Juno."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "nova",
+        "item": "S06-P02",
+        "did": "Cloud cycle: no new operator comments (board report older than comments_read_through); daily and weekly already done. Took over the stale cloud claim on S06-P02 (S00-P25 left to the local Juno round 2), ran Kai, merged wip/S06-P02 to main, released the claim. Next: Juno reviews S06-P02."
       }
     ],
     "last_weekly": "2026-W44"

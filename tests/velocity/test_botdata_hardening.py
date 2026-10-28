@@ -19,7 +19,7 @@ from typing import Any
 
 import pytest
 
-from test_botdata import AIRO_NAME, airo, codes, read, run
+from test_botdata import AIRO_NAME, airo, arrive, codes, read, run
 from velocity.research import botdata as bd
 from velocity.research.archive import MANIFEST, mirror
 from velocity.research.provider import FileResearchProvider
@@ -80,10 +80,10 @@ def test_one_bad_file_does_not_stop_the_archive_or_its_manifest(tmp_path: Path) 
     src.mkdir()
     (src / AIRO_NAME).write_text(json.dumps(airo()), encoding="utf-8")
     hostile(src)
-    first = mirror(src, arc, NOW)
+    first = mirror(src, arc, lambda: NOW)
     assert len(first.copied) == 2 and list(first.invalid.values()) == [["MALFORMED"]]
     assert len((arc / MANIFEST).read_text().splitlines()) == 2
-    again = mirror(src, arc, NOW + dt.timedelta(hours=1))
+    again = mirror(src, arc, lambda: NOW + dt.timedelta(hours=1))
     assert again.copied == [] and again.renamed == [] and again.already == 2  # no __<hash> duplicates
     assert len(list(arc.glob("*.json"))) == 2
 
@@ -91,7 +91,8 @@ def test_one_bad_file_does_not_stop_the_archive_or_its_manifest(tmp_path: Path) 
 def test_one_bad_file_does_not_stop_the_research_feed(tmp_path: Path) -> None:
     (tmp_path / AIRO_NAME).write_text(json.dumps(airo()), encoding="utf-8")
     hostile(tmp_path)
-    provider = FileResearchProvider(tmp_path, clock=lambda: NOW)
+    arrive(tmp_path, NOW)
+    provider = FileResearchProvider(tmp_path)
     found = provider.candidates(NOW)
     assert [c.run_id for c in found] == ["20261008T012535Z_AIRO_S2601"]
     assert [r.run_id for r in provider.rejected] == ["20261009T000000Z_PACB_S2601"]

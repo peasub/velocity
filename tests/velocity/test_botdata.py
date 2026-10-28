@@ -13,6 +13,7 @@ import pytest
 
 from velocity.data.universe import Listing, resolve
 from velocity.research import botdata as bd
+from velocity.research.archive import mirror
 
 FIXTURES = Path(__file__).parent / "fixtures" / "botdata"
 TEMPLATE = FIXTURES / "BOT_DATA_TEMPLATE_v1.json"  # the operator's file from Drive, byte for byte (5,100 bytes)
@@ -49,6 +50,12 @@ def airo() -> dict[str, Any]:
     data["forecasts"] = {"short_term_14d": {"bull": {"probability_pct": 20}, "base": {"probability_pct": 55},
                                             "bear": {"probability_pct": 25}}}
     return data
+
+
+def arrive(folder: Path, at: dt.datetime) -> None:
+    """Record when Velocity first had each unrecorded file in ``folder``, through the mirror: the only writer of
+    first-seen times (S06-P02). The provider only reads them."""
+    mirror(None, folder, lambda: at)
 
 
 def read(data: Any, name: str = AIRO_NAME) -> bd.Report:

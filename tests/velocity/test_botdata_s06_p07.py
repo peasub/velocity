@@ -20,7 +20,7 @@ from typing import Any
 
 import pytest
 
-from test_botdata import AIRO_NAME, airo, codes, read, run
+from test_botdata import AIRO_NAME, airo, arrive, codes, read, run
 from velocity.features.research import research_features_at
 from velocity.research import botdata as bd
 from velocity.research.archive import mirror
@@ -96,10 +96,11 @@ def test_a_report_from_the_future_is_rejected_by_the_provider_and_the_archive(tm
         folder.mkdir()
         write_future(folder)
     seen = dt.datetime(2026, 10, 12, tzinfo=UTC)
-    provider = FileResearchProvider(feed, clock=lambda: seen)
+    arrive(feed, seen)
+    provider = FileResearchProvider(feed)
     assert provider.candidates(dt.datetime(2030, 1, 2, tzinfo=UTC)) == []
     assert [errors(r) for r in provider.rejected] == [{"BAD_TIME"}]
-    assert list(mirror(src, arc, seen).invalid.values()) == [["BAD_TIME"]]
+    assert list(mirror(src, arc, lambda: seen).invalid.values()) == [["BAD_TIME"]]
 
 
 # --------------------------------------------------------------------------- finding 7
@@ -136,7 +137,8 @@ def test_reruns_of_one_company_still_replace_each_other_when_the_name_is_spelled
 def test_a_shared_ticker_reads_as_ambiguous_unless_the_company_is_named(tmp_path: Path) -> None:
     for day, name in ((1, "Telix Pharmaceuticals Limited"), (2, "Talanx AG")):
         (tmp_path / f"BOT_DATA_TLX_S2601_v1.4.2_2026100{day}T000000Z.json").write_text(json.dumps(tlx(day, name)))
-    provider = FileResearchProvider(tmp_path, clock=lambda: dt.datetime(2026, 10, 2, tzinfo=UTC))
+    arrive(tmp_path, dt.datetime(2026, 10, 2, tzinfo=UTC))
+    provider = FileResearchProvider(tmp_path)
     now = dt.datetime(2026, 10, 3, tzinfo=UTC)
     assert research_features_at(provider, "TLX", now)["research_state"] == "AMBIGUOUS"  # was Talanx's run, unflagged
     telix = research_features_at(provider, "TLX", now, isin=TELIX_ISIN, company_name="Telix Pharmaceuticals Ltd")
@@ -346,6 +348,7 @@ def test_run_id_conflicts_show_in_the_providers_rejected_list(tmp_path: Path) ->
     (tmp_path / AIRO_NAME).write_text(json.dumps(data), encoding="utf-8")
     data["scores"]["gem_score_0_100"] = 70  # a corrected file that kept the run_id
     (tmp_path / "BOT_DATA_AIRO_S2601_v1.4.2_20261008T012536Z.json").write_text(json.dumps(data), encoding="utf-8")
-    provider = FileResearchProvider(tmp_path, clock=lambda: dt.datetime(2026, 10, 9, tzinfo=UTC))
+    arrive(tmp_path, dt.datetime(2026, 10, 9, tzinfo=UTC))
+    provider = FileResearchProvider(tmp_path)
     assert provider.candidates(dt.datetime(2026, 10, 9, tzinfo=UTC)) == []
     assert sorted(errors(r).pop() for r in provider.rejected) == ["RUN_ID_CONFLICT", "RUN_ID_CONFLICT"]

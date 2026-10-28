@@ -53,3 +53,18 @@ def test_a_settings_file_without_the_key_falls_back_to_the_glob(home: Path) -> N
     mb.SETTINGS.parent.mkdir(parents=True)
     mb.SETTINGS.write_text('[sec]\ncontact = "x"\n', encoding="utf-8")
     assert mb.default_source() == folder
+
+
+def test_a_second_run_stops_while_the_archive_is_locked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """S06-P02: the mirror is the only writer of first-seen times; a run that cannot get the lock writes nothing."""
+    from velocity.research import jsonl
+    from velocity.research.archive import MANIFEST
+    src, arc = tmp_path / "src", tmp_path / "arc"
+    src.mkdir(), arc.mkdir()
+    (src / "BOT_DATA_AIRO_S2601_v1.4.2_20261008T012535Z.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(jsonl, "LOCK_WAIT_SECONDS", 0.1)
+    with jsonl.locked(arc / MANIFEST):
+        assert mb.main(["--source", str(src), "--archive", str(arc)]) == 3
+    assert list(arc.glob("*.json")) == [] and not (arc / MANIFEST).exists()
+    assert mb.main(["--source", str(src), "--archive", str(arc)]) == 0
+    assert len((arc / MANIFEST).read_text(encoding="utf-8").splitlines()) == 1

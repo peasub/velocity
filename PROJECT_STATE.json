@@ -1,14 +1,14 @@
 {
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
-  "current_sprint": "S04 - Architecture (P01-P08, P10 and S13-P01 DONE; S04-P09 DONE (Juno round 6 PASS, 2026-10-22); S04-P11 DONE (Juno closing check PASS, 2026-10-22; operator to look)); S05 DONE; S06-P02 and P04 in progress (Juno's fixes), P07 and P08 in progress (Juno's fixes), P09 planned (local); S08 verdicts recorded (S08-P06 VH-05 in progress); S11-P07 and S11-P08 in progress (Juno's fixes); S12-P01 in progress (Juno round 2 PASS WITH FIXES, R2-M1 for Kai); S12-P08 in progress (Juno PASS WITH FIXES, M1-M2 for Finch); S11-P03 next",
-  "current_package": "None claimed. Review queue: S00-P17 (local)",
+  "current_sprint": "S04 - Architecture (P01-P08, P10 and S13-P01 DONE; S04-P09 DONE (Juno round 6 PASS, 2026-10-22); S04-P11 DONE (Juno closing check PASS, 2026-10-22; operator to look)); S05 DONE; S06-P02 in REVIEW, P04 in progress (Juno's fixes), P07 and P08 in progress (Juno's fixes), P09 planned (local); S08 verdicts recorded (S08-P06 VH-05 in progress); S11-P07 and S11-P08 in progress (Juno's fixes); S12-P01 in progress (Juno round 2 PASS WITH FIXES, R2-M1 for Kai); S12-P08 in progress (Juno PASS WITH FIXES, M1-M2 for Finch); S11-P03 next",
+  "current_package": "None claimed. Review queue: S06-P02 (Juno, cloud ok), S00-P25 round 2 (local)",
   "next_package": "Kai: S11-P07 fixes, then S12-P01 R2-M1, then S12-P02; Quinn: S08-P07; Rowan: S06-P07; Finch: S12-P08 M1-M2; Ellis S06-P08; Remy S11-P08; local: refresh the board report, S00-P18, S00-P17 review",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
-  "last_completed_package": "VEL-S04-P11 (2026-10-22, cloud): puzzle picture of build progress on the dashboard's Development progress tab, with each stage's gates; Juno round 2 PASS WITH FIXES, closing check PASS; follow-up S00-P25 (a gate DONE only with a recorded GO)",
+  "last_completed_package": "VEL-S06-P02 to REVIEW (2026-10-28, cloud): one writer for first-seen times, Juno's should-fix items, Telegram delivery of report requests, started_by on each report",
   "last_verified_commit": "bc28c08",
-  "tests_status": "tests 1171 passed, 1 xfailed; tests + resources 1457 passed (2026-10-28, local)",
+  "tests_status": "tests/velocity 928 passed, 1 skipped, 1 xfailed; resources 286 passed (2026-10-28, cloud, wip/S06-P02)",
   "known_blockers": [
     "The cloud and this Mac share one usage budget; the weekly limit stopped all cycles 2026-10-22 to 10-28",
     "GitHub Actions minutes: board-report and tests run only when minutes remain; local sessions sync Trello themselves"
