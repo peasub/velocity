@@ -50,7 +50,16 @@ In code today (`velocity/data/corporate.py`, `CorporateAction`): `security_id`, 
 security_id · symbol · name · exchange (US venues only) · currency (`USD`) · listed_on · delisted_on (null if listed) · sector · known_at. Not built yet: today the universe CSV (`scripts/resolve_universe.py`: symbol, status, security_id, con_id, type, ibkr_name, reason) stands in for it. Survivorship: free history lacks delisted stocks, so every backtest states that bias (AGENTS.md).
 
 ## 2. Research (raw files kept as received)
-In code today research is not in DuckDB: `velocity/research/provider.py` reads the raw files from one folder and keeps two files beside them: `arrivals.json` (file sha256 → first-seen UTC time, never changed) and `requests.jsonl` (append-only report requests, RI-7). The tables below are the planned shape.
+In code today research is not in DuckDB. `velocity/research/provider.py` reads the raw files from the archive folder, and writes nothing (S06-P02; Juno's review, must-fix 1). Two append-only JSON Lines files go with it (`velocity/research/jsonl.py`: one locked writer, one fsynced write per append, an unreadable line skipped and named, never raised):
+- **First-seen times:** the mirror's `manifest.jsonl` in the archive (`velocity/research/archive.py`), one line per file: sha256 · file · source_name · size · source_mtime · `archived_at` (UTC, the first-seen time) · run_id · ticker · ok · issues (· `adopted` for a file found in the archive without a record).
+  - The mirror job is the only writer: under `manifest.jsonl.lock`, on an aware clock never behind the newest record (a naive or replay clock is refused), each file stamped after its copy matched its hash.
+  - A reader takes the earliest valid `archived_at` per sha256 (`archive.first_seen`). A file with no valid record is not a candidate; it is listed in the provider's `unrecorded`.
+  - The provider-written `arrivals.json` of S06-P02's first build is retired: never read or written, kept as evidence if one exists.
+- **Report requests** (RI-7; `velocity/research/requests.py`), outside the archive, written only in PAPER and LIVE (DEV and BACKTEST get `NoRequests`, which records nothing). One line per request:
+  - kind (`request`) · request_id (`<requested_at, compact>_<SYMBOL>`) · symbol (stripped, upper case, in the US universe) · reason · requested_at (UTC). A symbol asked for in the last 24 hours is not written again. Lines written before S06-P02's fix (no `kind`, a `status`) are still read as requests.
+  - A reader ignores lines dated after its `as_of`.
+
+The tables below are the planned shape.
 
 ### Input: BOT DATA (`stockbro.botdata.v1`, the operator's contract; ADR-010)
 - **Read by:** `velocity/research/botdata.py`, as the files come (D13).
@@ -67,16 +76,16 @@ In code today research is not in DuckDB: `velocity/research/provider.py` reads t
 | run_id | text | the report's `run.run_id` (the file's hash is `raw_sha256`) |
 | framework | text | SI2601, S2601, S2602 … |
 | engine_version, engine_key | text | the report's `run.engine_version`, and its first part ("S2601 v1.4.2"); scores compare only within one `engine_key` (RI-6) |
-| price_basis | text | `CLOSE`, `INTRADAY`, or null when the report does not say (RI-6) |
+| price_basis, price_timestamp | text, timestamp (UTC) | `CLOSE`, `INTRADAY`, or null (RI-6). Read from `market_snapshot.price_timestamp_utc` against the NYSE session (inside it: `INTRADAY`; within a minute after the close: `CLOSE`) and from the `price_basis` wording by whole words (a negated word such as "not live" does not count). One that says nothing defers to the other; both kinds of word, or a time and words that disagree, give null. The timestamp is kept as given |
 | run_status | text | the report's `run.analysis_status` as given; anything but `FULL_REPORT`, `FULL_VALIDATION` or `FINAL` is provisional evidence (RI-4; `botdata.FINAL_STATUSES`) |
 | operator_selected | bool | one-off reports are not a random sample (RI-5) |
 | generated_at, source_cutoff | timestamp (UTC) | the report's `run.generated_at_utc` and `run.source_cutoff_utc`; a cutoff after generation is rejected |
-| known_at | timestamp (UTC) | when Velocity first saw the file in BOT DATA (`arrivals.json`), or, when replaying the past, the file's Drive creation time (`published`, S06-P04) |
+| known_at | timestamp (UTC) | when Velocity first had the file: the mirror's first `archived_at` for its sha256 (`manifest.jsonl`), or, when replaying the past, the file's Drive creation time (`published`, S06-P04) |
 | raw_path, raw_sha256 | text | the original file, unchanged |
 
 ### `research_candidate` · `velocity.candidate.v1`
 run_id · security_id · symbol · rank · score_10 (decimal, out of 10, RI-2) · score_raw and score_scale (originals kept) · levels (entry, stop, targets as decimals, each with its original text, RI-1) · industry · notes_raw.
-In code today (`velocity/research/provider.py`, `Candidate`): run_id · framework · engine_key · ticker · isin (upper-cased and checksum-valid, else null; `botdata.normalize_isin`) · company_key (that ISIN, else `TICKER:<ticker>:<company name words>`, or `TICKER:<ticker>` without a usable name) · company_name · exchange · generated_at · known_at · status · provisional · operator_selected · price_basis · verdict · scores (`Score`: name, out_of_10, raw, scale) · levels (`Level`: name, text, low, high, certain) · warnings · file_name · sha256. There is no `security_id`, rank, industry or notes_raw yet: the ticker is resolved to a security later (`velocity.data.universe.resolve`). The levels are hints, never orders (RI-3). Field names follow `stockbro.botdata.v1` (adopted in S06-P01, ADR-010); the draft `09a_…` schema is retired.
+In code today (`velocity/research/provider.py`, `Candidate`): run_id · framework · engine_key · ticker · isin (upper-cased and checksum-valid, else null; `botdata.normalize_isin`) · company_key (that ISIN, else `TICKER:<ticker>:<company name words>`, or `TICKER:<ticker>` without a usable name) · security_id (the US listing from the universe file when the company names agree, else null, never guessed; S05-P11) · company_name · exchange · generated_at · source_cutoff · known_at · status · provisional · operator_selected · price_basis · price_timestamp · verdict · scores (`Score`: name, out_of_10, raw, scale) · levels (`Level`: name, text, low, high, certain) · warnings (issue codes, plus `NEWER_RUN_REJECTED` when a newer run of the same company known by then was rejected) · newer_rejected (those files) · file_name · sha256. There is no rank, industry or notes_raw yet. Beside the candidates the provider lists `rejected` (every known file that cannot be used, whatever time it claims, and `READ_ERROR` for an entry that cannot be read), `set_aside`, `unrecorded` and `problems` (unusable lines in the manifest). The levels are hints, never orders (RI-3). Field names follow `stockbro.botdata.v1` (adopted in S06-P01, ADR-010); the draft `09a_…` schema is retired.
 
 ## 3. Decision ledger (append-only JSON Lines)
 

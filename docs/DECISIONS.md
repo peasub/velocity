@@ -34,7 +34,10 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
       - `corporate.adjustment_factors` and `history.known_by` (S05-P12): with these, every point-in-time read is covered.
     - Loads are full pulls of `--years` per security (`scripts/load_history.py`, with `--skip-loaded`); there is no incremental mode yet.
   - **SEC facts and events:** `velocity/data/fundamentals.py`, `~/velocity-data/fundamentals.duckdb`.
-  - **Research:** BOT DATA files are copied byte for byte into `~/velocity-data/botdata/archive/`, with an append-only `manifest.jsonl` of hashes and `arrivals.json`, Velocity's first-seen times (`velocity/research/archive.py`).
+  - **Research:** BOT DATA files are copied byte for byte into `~/velocity-data/botdata/archive/`, with an append-only `manifest.jsonl` of hashes (`velocity/research/archive.py`).
+    - Its `archived_at` is the one record of Velocity's first-seen time per SHA-256 (S06-P02, P03-10). The mirror job is its only writer: under an exclusive lock, on an aware clock never behind the newest record, appended in one fsynced write. The provider only reads it, and a file with no record is invisible until the mirror records it.
+    - The old provider-written `arrivals.json` is never read or written; one left in an archive is kept as evidence only.
+    - Fresh-report requests are an append-only list outside the archive, written only in PAPER and LIVE (`velocity/research/requests.py`).
   - **Decision ledger** (S11-P02; the head anchor is S11-P07, in review): one append-only, hash-chained JSON Lines file for every record kind (`velocity/ledger/log.py`; `journal_path` is reserved and unused).
     - Each line is written with `O_APPEND` and fsynced before anyone acts on it (before any broker call).
     - `open` checks the whole chain and the head anchor: a torn line, a broken chain or a cut-off file refuses, and new entries stop (fail closed; ARCHITECTURE §3.2). Nothing is truncated silently; repair is an operator step (`docs/runbooks/LEDGER_REPAIR.md`).
@@ -46,7 +49,7 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
 - **Not built yet (PROPOSED):**
   - **Parquet:** a weekly `EXPORT DATABASE … (FORMAT PARQUET)` of each closed DuckDB file, for backup and for reading without DuckDB. Until it exists, the rollback is "re-pull from the source".
   - **Protective stops after a broken chain** (S13, with the order path): their intents go to a new chain segment whose first line records the break and the last good hash, so protection is never blocked and the break stays visible (ARCHITECTURE §3.2).
-  - **Backup (S18 builds it and tests a restore):** the bar and fundamentals databases (copied only while closed, never mid-write), the research archive with `manifest.jsonl` and `arrivals.json`, `requests.jsonl`, the ledger, the journal and the snapshots. The target is a second disk, weekly.
+  - **Backup (S18 builds it and tests a restore):** the bar and fundamentals databases (copied only while closed, never mid-write), the research archive with `manifest.jsonl` (the first-seen times), the report request list, the ledger, the journal and the snapshots. The target is a second disk, weekly.
 - **Retention and refresh:**
   - built: everything is kept; superseded rows are kept with their `known_at`;
   - PROPOSED (not built): daily incremental pulls, plus a monthly full re-pull to catch IBKR revisions. Each re-pull is a new vintage, about 25M rows for the broad universe, which grows the database. Today every load is a full `--years` pull (`scripts/load_history.py`).

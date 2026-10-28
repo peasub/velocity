@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from test_botdata import airo
+from test_botdata import airo, arrive
 from velocity.data.bars import make_bar
 from velocity.data.calendar import MarketCalendar
 from velocity.data.corporate import CorporateAction, adjusted_closes, pull_side
@@ -42,7 +42,8 @@ def test_a_pull_in_the_ambiguous_window_fails_closed() -> None:
 def _provider(tmp_path: Path, runs: list[dict]) -> FileResearchProvider:
     for n, data in enumerate(runs):
         (tmp_path / f"BOT_DATA_TLX_S2601_v1.4.2_2026100{n + 1}T000000Z.json").write_text(json.dumps(data))
-    return FileResearchProvider(tmp_path, clock=lambda: dt.datetime(2026, 10, 2, tzinfo=UTC))
+    arrive(tmp_path, dt.datetime(2026, 10, 2, tzinfo=UTC))
+    return FileResearchProvider(tmp_path)
 
 
 def _run(day: int, isin: str | None, name: str) -> dict:
@@ -73,8 +74,7 @@ def test_security_ids_come_from_the_universe_only_when_the_company_names_agree(t
     rows = [{"symbol": "TLX", "status": "US", "security_id": "NASDAQ:TLX", "ibkr_name": "TELIX PHARMACEUTICALS LTD"}]
     mapping = securities_from_universe(rows, reports)
     assert mapping == {"AU000000TLX2": "NASDAQ:TLX"}  # Talanx is never mapped onto Telix's US listing
-    p = FileResearchProvider(_provider(tmp_path, [telix, talanx]).folder,
-                             clock=lambda: dt.datetime(2026, 10, 2, tzinfo=UTC), securities=mapping)
+    p = FileResearchProvider(_provider(tmp_path, [telix, talanx]).folder, securities=mapping)
     found = {c.isin: c.security_id for c in p.candidates(dt.datetime(2026, 10, 3, tzinfo=UTC))}
     assert found == {"AU000000TLX2": "NASDAQ:TLX", "DE000TLX1005": None}
 
@@ -139,11 +139,10 @@ def test_isinless_telix_and_talanx_do_not_share_a_security_id(tmp_path: Path) ->
     rows = [{"symbol": "TLX", "status": "US", "security_id": "NASDAQ:TLX", "ibkr_name": "TELIX PHARMACEUTICALS LTD"}]
     mapping = securities_from_universe(rows, reports)
     assert mapping == {"20261001T000000Z_TLX_S2601": "NASDAQ:TLX"}
-    clock = lambda: dt.datetime(2026, 10, 2, tzinfo=UTC)  # noqa: E731
     (tmp_path / "both").mkdir(), (tmp_path / "telix").mkdir()
-    both = FileResearchProvider(_provider(tmp_path / "both", [telix, talanx]).folder, clock=clock, securities=mapping)
+    both = FileResearchProvider(_provider(tmp_path / "both", [telix, talanx]).folder, securities=mapping)
     assert [(c.company_name, c.security_id) for c in both.candidates(LATER)] == [
         ("Talanx AG", None), ("Telix Pharmaceuticals Limited", "NASDAQ:TLX")]  # newest first
-    only = FileResearchProvider(_provider(tmp_path / "telix", [telix]).folder, clock=clock, securities=mapping)
+    only = FileResearchProvider(_provider(tmp_path / "telix", [telix]).folder, securities=mapping)
     assert [(c.company_name, c.security_id) for c in only.candidates(LATER)] == [
         ("Telix Pharmaceuticals Limited", "NASDAQ:TLX")]

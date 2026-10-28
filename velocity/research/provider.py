@@ -1,57 +1,82 @@
 """File-based ResearchProvider (S06-P02; ARCHITECTURE §4, RI-1 to RI-7).
 
-Reads BOT DATA files from one folder (the mirror S06-P03 keeps) and hands the Orchestrator the active,
-fresh runs that Velocity knew about at a given time:
-- **known_at:** the time Velocity first saw a file, recorded once per file hash in ``arrivals.json`` beside
-  the reports and never changed, so ``candidates(as_of)`` never shows a run before Velocity had it;
+Reads BOT DATA files from one folder (the archive the S06-P03 mirror keeps) and hands the Orchestrator the active,
+fresh runs that Velocity knew about at a given time. It only reads: ``candidates`` writes nothing, so any number of
+processes may read at once, a read-only folder works, and no reader's clock can change a record (Juno's S06-P02
+review, must-fix 1):
+- **known_at:** the time Velocity first had a file: the mirror's record for its SHA-256 (``archive.first_seen``; the
+  mirror is the only writer), or, when replaying the past, the file's Drive upload time (``published``, S06-P04).
+  A file with neither is not a candidate: it is listed in ``unrecorded`` until the mirror records it;
 - **reruns, copies and stale runs:** handled by ``botdata.active_runs`` and ``botdata.is_stale``;
-- **rejected files:** listed with their reasons, never used;
-- **fresh reports:** ``request_report`` records a request for a new run (RI-7; operator, 2026-10-12: "if you
-  need run si2601 report for your trading decision whitout me asking"). How a request reaches Stock Bro is
-  decided with the operator; for now requests are an append-only list.
+- **rejected files:** every file known by ``as_of`` that cannot be used is listed with its reasons, whatever time it
+  claims, and so is a file that cannot be read (READ_ERROR): one bad entry never stops the feed. When a company's
+  newer run is rejected and an older one is served, the served run carries NEWER_RUN_REJECTED and the file names;
+- **fresh reports** are requested through ``velocity.research.requests`` (RI-7), not through the provider.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import hashlib
-import json
 import logging
 import re
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
-from typing import Callable, Iterable, Mapping, Protocol
+from typing import Iterable, Mapping, Protocol
 
 from velocity.data.bars import as_utc
 from velocity.research import botdata as bd
+from velocity.research.archive import LEGACY_ARRIVALS, first_seen, original_name
 
 log = logging.getLogger(__name__)
 
-ARRIVALS = "arrivals.json"
-REQUESTS = "requests.jsonl"
-REQUEST_REPEAT_HOURS = 24  # an open request for the same symbol is not repeated within this window
 _NOT_REPORTS = re.compile(r"^BOT_DATA_(TEMPLATE|SCHEMA)_", re.IGNORECASE)
+NEWER_RUN_REJECTED = "NEWER_RUN_REJECTED"
+READ_ERROR = "READ_ERROR"
+CLOSE_STAMP = dt.timedelta(minutes=1)  # a price stamped within this long after the session close is the close
+_INTRADAY = r"intraday|live|real[\s-]?time|pre[\s-]?market|after[\s-]?hours|extended[\s-]hours|delayed"
+_INTRADAY_WORDS = re.compile(rf"\b(?:{_INTRADAY})\b", re.IGNORECASE)
+_NOT_INTRADAY = re.compile(rf"\b(?:not|non)[\s-]+(?:{_INTRADAY})\b", re.IGNORECASE)  # "close (not live)"
+_CLOSE_WORDS = re.compile(r"\b(?:clos(?:e|ed|ing)|eod|end[\s-]of[\s-]day)\b", re.IGNORECASE)
 
 
-def utc_now() -> dt.datetime:
-    return dt.datetime.now(dt.timezone.utc)
-
-
-def stamp(at: dt.datetime) -> str:
-    return at.astimezone(dt.timezone.utc).isoformat().replace("+00:00", "Z")
-
-
-def price_basis(text: object) -> str | None:
-    """CLOSE or INTRADAY from the report's free-text price basis (RI-6); None when it does not say."""
+def _basis_from_text(text: object) -> str | None:
+    """Whole words only ("delivered" holds no "live", "disclosed" no "close"); a negated intraday word ("not live")
+    does not count; None when the text says neither, or both."""
     if not isinstance(text, str):
         return None
-    lowered = text.lower()
-    if "intraday" in lowered or "live" in lowered or "real-time" in lowered:
+    intraday = bool(_INTRADAY_WORDS.search(_NOT_INTRADAY.sub(" ", text)))
+    close = bool(_CLOSE_WORDS.search(text))
+    return None if intraday == close else "INTRADAY" if intraday else "CLOSE"
+
+
+def _basis_from_time(at: dt.datetime | None) -> str | None:
+    """INTRADAY for a time inside a NYSE session, CLOSE for one within ``CLOSE_STAMP`` after its close; None for
+    any other time (before the open, after hours, a holiday, outside the calendar's range)."""
+    if at is None:
+        return None
+    from velocity.data.calendar import MarketCalendar  # loaded only when a report gives the price's time
+    cal, day = MarketCalendar("XNYS"), at.date()  # a NYSE session lies within one UTC date
+    try:
+        if not cal.is_session(day):
+            return None
+        opens, closes = cal.open_utc(day), cal.close_utc(day)
+    except ValueError:  # outside the calendar's range
+        return None
+    if opens <= at < closes:
         return "INTRADAY"
-    if "clos" in lowered:
-        return "CLOSE"
-    return None
+    return "CLOSE" if closes <= at < closes + CLOSE_STAMP else None
+
+
+def price_basis(text: object, timestamp: object = None) -> str | None:
+    """CLOSE or INTRADAY (RI-6), from ``market_snapshot.price_timestamp_utc`` read against the NYSE session, and
+    from the free-text ``price_basis``. One that says nothing defers to the other; when they disagree it is None
+    (the time may be when the price was fetched, not the price's own time)."""
+    by_time, by_text = _basis_from_time(bd.parse_time(timestamp)), _basis_from_text(text)
+    if by_time and by_text and by_time != by_text:
+        return None
+    return by_time or by_text
 
 
 @dataclass(frozen=True)
@@ -68,15 +93,18 @@ class Candidate:
     company_name: str | None
     exchange: str | None
     generated_at: dt.datetime
+    source_cutoff: dt.datetime | None  # run.source_cutoff_utc (RI-6)
     known_at: dt.datetime
     status: str
     provisional: bool  # RI-4: provisional evidence never triggers a trade on its own
     operator_selected: bool  # RI-5: one-off reports are not a random sample
     price_basis: str | None
+    price_timestamp: dt.datetime | None  # market_snapshot.price_timestamp_utc (RI-6)
     verdict: str | None
     scores: tuple[bd.Score, ...]
     levels: tuple[bd.Level, ...]
     warnings: tuple[str, ...]
+    newer_rejected: tuple[str, ...]  # files of a newer run of the same company that were rejected
     file_name: str
     sha256: str
 
@@ -86,103 +114,109 @@ class Candidate:
         return next((s.out_of_10 for s in self.scores if s.name == "scores.gem_score"), None)
 
 
-@dataclass(frozen=True)
-class ReportRequest:
-    symbol: str
-    reason: str
-    requested_at: dt.datetime
-    repeated: bool  # True when an open request for the symbol already existed, so nothing new was written
-
-
 class ResearchProvider(Protocol):
     def candidates(self, as_of: dt.datetime) -> list[Candidate]: ...
 
-    def request_report(self, symbol: str, reason: str) -> ReportRequest: ...
-
 
 class FileResearchProvider:
-    def __init__(self, folder: Path, *, clock: Callable[[], dt.datetime] = utc_now,
-                 stale_days: int = bd.STALE_DAYS, operator_selected: bool = True,
+    def __init__(self, folder: Path, *, stale_days: int = bd.STALE_DAYS, operator_selected: bool = True,
                  published: Mapping[str, dt.datetime] | None = None,
                  securities: Mapping[str, str] | None = None) -> None:
         """``published`` (file name -> Drive creation time, S06-P04) replays the past: a file counts from the
-        moment it reached Drive instead of the moment this provider first saw it."""
+        moment it reached Drive instead of the moment the mirror recorded it."""
         self.folder = Path(folder)
         self.published = dict(published or {})
         self.securities = dict(securities or {})  # ISIN or run_id -> security_id (securities_from_universe)
-        self.clock = clock
         self.stale_days = stale_days
         self.operator_selected = operator_selected
         self.rejected: list[bd.Report] = []
         self.set_aside: list[bd.Report] = []
+        self.unrecorded: list[str] = []  # report files with no first-seen record and no Drive time: invisible
+        self.problems: list[str] = []  # unusable lines in the manifest
+        self._unreadable: list[bd.Report] = []
 
     # ------------------------------------------------------------------ reading
 
-    def _arrivals(self) -> dict[str, str]:
-        path = self.folder / ARRIVALS
-        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-
     def scan(self) -> list[bd.Report]:
-        """Read every report file, recording the first-seen time of any file not seen before."""
-        arrivals = self._arrivals()
+        """Read every report file with the time Velocity first had it. Writes nothing."""
+        if not self.folder.is_dir():
+            raise FileNotFoundError(f"research folder not found: {self.folder}")
+        seen, self.problems = first_seen(self.folder)
         reports: list[bd.Report] = []
+        self.unrecorded, self._unreadable = [], []
         for path in sorted(self.folder.glob("*.json")):
-            if path.name == ARRIVALS or _NOT_REPORTS.match(path.name):
+            if path.name == LEGACY_ARRIVALS or _NOT_REPORTS.match(path.name):
                 continue
-            raw = path.read_bytes()
-            first_seen = arrivals.setdefault(hashlib.sha256(raw).hexdigest(), stamp(self.clock()))
+            try:
+                raw = path.read_bytes()
+            except OSError as exc:  # a folder named *.json, a dangling link, a file removed since the listing
+                self._unreadable.append(bd.Report(path.name, "", None, {}, [
+                    bd.Issue(READ_ERROR, "file", f"cannot be read: {type(exc).__name__}", True)]))
+                continue
+            known_at = self.published.get(path.name) or seen.get(hashlib.sha256(raw).hexdigest())
+            if known_at is None:
+                self.unrecorded.append(path.name)
+                continue
             # read with the time Velocity first had the file, so a report generated later is refused as a clock error
-            reports.append(bd.read(raw, path.name, self.published.get(path.name) or bd.parse_time(first_seen)))
-        tmp = self.folder / f".{ARRIVALS}.tmp"
-        tmp.write_text(json.dumps(arrivals, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        tmp.replace(self.folder / ARRIVALS)
+            reports.append(bd.read(raw, path.name, known_at))
         return reports
 
     def candidates(self, as_of: dt.datetime) -> list[Candidate]:
         """Active, valid, fresh runs that Velocity knew at ``as_of``, newest first."""
         as_of = as_utc(as_of, "as_of")
-        reports = self.scan()
-        known = [r for r in reports if r.known_at is not None and r.known_at <= as_of
-                 and (r.generated_at is None or r.generated_at <= as_of)]
-        active, aside = bd.active_runs(known)
-        self.rejected = [r for r in aside if not r.ok]  # with RUN_ID_CONFLICT files (Juno's S06-P01 review, finding 11)
+        known = [r for r in self.scan() if r.known_at is not None and r.known_at <= as_of]
+        timely = [r for r in known if r.ok and r.generated_at is not None and r.generated_at <= as_of]
+        active, aside = bd.active_runs(timely)
+        # every known file that cannot be used, whatever time it claims (should-fix 7), and RUN_ID_CONFLICT files
+        self.rejected = [*self._unreadable, *(r for r in known if not r.ok), *(r for r in aside if not r.ok)]
         self.set_aside = [r for r in aside if r.ok]
+        newer_bad = [r for r in self.rejected if r.known_at is not None]  # known by as_of: never a look-ahead
         fresh = [r for r in active.values() if not bd.is_stale(r, as_of, self.stale_days)]
-        return sorted((self._candidate(r) for r in fresh), key=lambda c: (c.generated_at, c.run_id), reverse=True)
+        return sorted((self._candidate(r, newer_bad) for r in fresh),
+                      key=lambda c: (c.generated_at, c.run_id), reverse=True)
 
-    def _candidate(self, report: bd.Report) -> Candidate:
-        inst = report.data.get("instrument") or {}
+    def _candidate(self, report: bd.Report, rejected: list[bd.Report]) -> Candidate:
+        inst = bd.section(report.data, "instrument")
+        snapshot = bd.section(report.data, "market_snapshot")
         assert report.generated_at is not None and report.known_at is not None  # a valid report has both
+        newer = _newer_rejected(report, rejected)
         return Candidate(
             run_id=report.run_id, framework=report.framework, engine_key=report.engine_key, ticker=report.ticker,
             isin=bd.normalize_isin(inst.get("isin")), company_key=report.company_key,
             security_id=self.securities.get(_security_key(report)), company_name=inst.get("company_name"),
-            exchange=inst.get("exchange"),
-            generated_at=report.generated_at, known_at=report.known_at, status=report.status,
-            provisional=report.provisional, operator_selected=self.operator_selected,
-            price_basis=price_basis((report.data.get("market_snapshot") or {}).get("price_basis")),
-            verdict=(report.data.get("scores") or {}).get("verdict"),
+            exchange=inst.get("exchange"), generated_at=report.generated_at, source_cutoff=report.source_cutoff,
+            known_at=report.known_at, status=report.status, provisional=report.provisional,
+            operator_selected=self.operator_selected,
+            price_basis=price_basis(snapshot.get("price_basis"), snapshot.get("price_timestamp_utc")),
+            price_timestamp=bd.parse_time(snapshot.get("price_timestamp_utc")),
+            verdict=bd.section(report.data, "scores").get("verdict"),
             scores=tuple(report.scores()), levels=tuple(report.levels()),
-            warnings=tuple(sorted({i.code for i in report.issues})), file_name=report.file_name, sha256=report.sha256,
+            warnings=tuple(sorted({i.code for i in report.issues} | ({NEWER_RUN_REJECTED} if newer else set()))),
+            newer_rejected=newer, file_name=report.file_name, sha256=report.sha256,
         )
 
-    # ------------------------------------------------------------------ fresh reports (RI-7)
 
-    def request_report(self, symbol: str, reason: str) -> ReportRequest:
-        """Record a request for a fresh report; an open request from the last 24 hours is not repeated."""
-        now = self.clock()
-        path = self.folder / REQUESTS
-        lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
-        for line in reversed(lines):
-            entry = json.loads(line)
-            asked = bd.parse_time(entry.get("requested_at"))
-            if entry.get("symbol") == symbol and entry.get("status") == "OPEN" and asked \
-                    and now - asked < dt.timedelta(hours=REQUEST_REPEAT_HOURS):
-                return ReportRequest(symbol, entry.get("reason", ""), asked, repeated=True)
-        entry = {"symbol": symbol, "reason": reason, "requested_at": stamp(now), "status": "OPEN"}
-        with path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(entry, sort_keys=True) + "\n")
-        return ReportRequest(symbol, reason, now, repeated=False)
+def _claimed(report: bd.Report) -> tuple[str, str | None, dt.datetime | None]:
+    """The ticker, ISIN and time a report claims: from its content, else from its file name (unreadable content)."""
+    name = bd.parse_name(original_name(report.file_name))
+    ticker = report.ticker or (name.ticker if name else "")
+    isin = bd.normalize_isin(bd.section(report.data, "instrument").get("isin"))
+    return ticker, isin, report.generated_at or (name.stamp if name else None)
+
+
+def _newer_rejected(run: bd.Report, rejected: Iterable[bd.Report]) -> tuple[str, ...]:
+    """Rejected files that name the run's company (by ISIN when both have one, else by ticker) with a later time,
+    or, when they give no time, that arrived later (Juno's S06-P02 review, should-fix 4)."""
+    assert run.generated_at is not None and run.known_at is not None
+    run_isin = bd.normalize_isin(bd.section(run.data, "instrument").get("isin"))
+    found = []
+    for other in rejected:
+        ticker, isin, at = _claimed(other)
+        same = isin == run_isin if isin and run_isin else ticker == run.ticker
+        later = at > run.generated_at if at else other.known_at is not None and other.known_at > run.known_at
+        if same and later:
+            found.append(other.file_name)
+    return tuple(sorted(set(found)))
 
 
 def _security_key(report: bd.Report) -> str:

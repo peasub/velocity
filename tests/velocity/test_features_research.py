@@ -21,7 +21,7 @@ def provider(tmp_path: Path, change=None) -> FileResearchProvider:
     if change:
         change(data)
     (tmp_path / NAME).write_text(json.dumps(data), encoding="utf-8")
-    return FileResearchProvider(tmp_path, clock=lambda: dt.datetime(2026, 10, 12, tzinfo=UTC), published={NAME: UPLOADED})
+    return FileResearchProvider(tmp_path, published={NAME: UPLOADED})
 
 
 def test_fields_appear_only_after_the_run_was_known(tmp_path: Path) -> None:
@@ -57,7 +57,7 @@ def tlx_provider(tmp_path: Path) -> FileResearchProvider:
         file_name = f"BOT_DATA_TLX_S2601_v1.4.2_{stamp}.json"
         (tmp_path / file_name).write_text(json.dumps(data), encoding="utf-8")
         published[file_name] = UPLOADED + dt.timedelta(hours=hour)
-    return FileResearchProvider(tmp_path, clock=lambda: dt.datetime(2026, 10, 12, tzinfo=UTC), published=published)
+    return FileResearchProvider(tmp_path, published=published)
 
 
 def test_a_shared_ticker_is_never_matched_silently_across_companies(tmp_path: Path) -> None:

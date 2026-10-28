@@ -130,7 +130,8 @@ Python `Protocol`s, type-checked in CI (S11 adds the check; P03-11). Value types
 - `Clock`: `now()`, `is_trading_day(day)`, `last_closed_session()` (`velocity/engine/clock.py`).
 - `MarketData`: `bars(security_id, start, end, as_of)` (`velocity/data/store.py`); `corporate_actions(security_id, as_of)` is not built (`velocity/data/corporate.py` applies actions on read). Restricted to `data`, `engine` and `studies` (§4.4).
 - `MarketView`: `bars_between(security_id, start, end)`, `history(security_id, sessions)`; no `as_of` from the caller, and no reachable store or clock (`velocity/engine/view.py`; Juno's S11-P01 review, F6).
-- `ResearchProvider`: `candidates(as_of) -> list[Candidate]`, `request_report(symbol, reason) -> ReportRequest` (`velocity/research/provider.py`). `candidates` also records first-seen arrivals (P03-10).
+- `ResearchProvider`: `candidates(as_of) -> list[Candidate]` (`velocity/research/provider.py`). It only reads: first-seen times have one writer, the mirror job (`velocity/research/archive.py`, P03-10, closed in S06-P02).
+- `ReportRequester`: `request_report(symbol, reason) -> ReportRequest | None` (`velocity/research/requests.py`, S06-P02; RI-7). For the engine, never decision code: PAPER and LIVE get a `RequestList`, DEV and BACKTEST get `NoRequests`, which records nothing (the wiring is S11-P03).
 - `Orchestrator.decide(ctx: DecisionContext) -> list[Proposal]` (`velocity/orchestrator/types.py`, S11-P01). `Strategy.on_close` and `OrderRequest` are retired; order requests are `Proposal.legs` (`Leg`).
   - `Leg` is long or flat (SC-1): an entry is a BUY, and an exit or protective leg is a SELL; a protective leg is a stop or a trailing stop. A leg carries only its kind's price, a finite `Decimal` above zero. An entry is DAY unless set otherwise; stops and exits are GTC.
   - `Proposal`: a BUY carries entry legs (and protective stops) but no exit leg until S11-P04 adds OCA brackets; TRIM and EXIT carry exit legs only.
@@ -460,7 +461,7 @@ Juno's review of this revision (`docs/reviews/S04-P08_REVIEW_2026-10-12.md`, PAS
 
 Juno's S04-P10 review (`docs/reviews/S04-P10_REVIEW_2026-10-12.md`, PASS WITH FIXES): M2 (§2 `velocity.config` and `velocity.risk` rows, §2.1, §3.1 check 2), M1, M4 and S7 (§2.1) and the account-prefix nit (§4.1 `AccountSnapshot`) applied here; the rest in ADR-002 (its "Review closure"), `docs/CONFIG_SCHEMA.md` and `docs/DATA_CONTRACTS.md` §3.
 
-Outside this package: P01-9 (model registry: one line in §2 `studies`; detail in S10); P01-10 and the order-level halt detail (S04-P09); P01-12 (the backlog no longer says "shadow, paper and live"); P03-6 (built in S05-P10/P11); P03-10 (one writer for `arrivals.json`): open, for Atlas to route.
+Outside this package: P01-9 (model registry: one line in §2 `studies`; detail in S10); P01-10 and the order-level halt detail (S04-P09); P01-12 (the backlog no longer says "shadow, paper and live"); P03-6 (built in S05-P10/P11); P03-10 (one writer for `arrivals.json`): routed to S06-P02 and built there; the mirror job is the only writer of first-seen times, and `arrivals.json` is retired.
 
 ## 8. Review closure (S04-P09: Juno's S04-P04 review)
 

@@ -74,7 +74,7 @@ unit = "hours"
 value = 24
 status = "PROPOSED"
 evidence = "UNVERIFIED: operational choice (one request per symbol per day), no study"
-code = "velocity.research.provider:REQUEST_REPEAT_HOURS"
+code = "velocity.research.requests:REQUEST_REPEAT_HOURS"
 review = "2027-01-24"
 
 [knobs.botdata_no_run_warning_days]

@@ -5,6 +5,8 @@
         [--report docs/research/botdata/VALIDATION_<date>.md]
 
 Read-only on the source. The archive lives outside the repo. The report lists each file's checks, never its content.
+This job is the only writer of first-seen times (the manifest's ``archived_at``; S06-P02): it stamps on the wall clock,
+under the archive's lock. A second run while one is working waits up to 30 seconds, then stops without writing.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ sys.path.insert(0, str(ROOT))
 
 from velocity.research import botdata as bd  # noqa: E402
 from velocity.research.archive import mirror  # noqa: E402
+from velocity.research.jsonl import LockBusy  # noqa: E402
 
 SETTINGS = Path.home() / "velocity-data" / "settings.toml"
 BOT_DATA = "My Drive/Stock Bro Research Reports/BOT DATA"
@@ -49,9 +52,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.source is None or not args.source.is_dir():
         print(f"FAIL  BOT DATA folder not found: {args.source} (is Google Drive for desktop running?)")
         return 1
+    try:
+        r = mirror(args.source, args.archive)  # the wall clock (the default): first-seen times never use another
+    except LockBusy as exc:
+        print(f"FAIL  {exc}: another mirror run is working; nothing written")
+        return 3
     now = dt.datetime.now(dt.timezone.utc)
-    r = mirror(args.source, args.archive, now)
-    print(f"copied {len(r.copied)}, already archived {r.already}, renamed {len(r.renamed)}, invalid {len(r.invalid)}")
+    print(f"copied {len(r.copied)}, already archived {r.already}, renamed {len(r.renamed)}, invalid {len(r.invalid)}, "
+          f"recorded without a copy {len(r.adopted)}")
     print(f"newest run: {r.newest_run.isoformat() if r.newest_run else 'none'}")
     for w in r.warnings:
         print(f"WARN  {w}")

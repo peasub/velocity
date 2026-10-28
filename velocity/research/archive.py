@@ -7,22 +7,45 @@ an archived file:
 - the manifest (``manifest.jsonl``) gets one line per arrival, so the archive's history is its own evidence;
 - the newest run's age is reported, so a missing weekly run is noticed.
 The archive folder is what ``FileResearchProvider`` reads.
+
+**First-seen times have one writer: this mirror** (S06-P02; P03-10 and Juno's S06-P02 review, must-fix 1). The
+manifest's ``archived_at`` is the one record of when Velocity first had each file, by SHA-256; every research
+``known_at`` rests on it. So:
+- ``mirror`` writes under an exclusive lock (``manifest.jsonl.lock``): two mirror runs never interleave;
+- each file is stamped after its copy matched its hash, with an aware UTC time that is never behind the newest
+  record. A naive time, or a clock that stands before the archive's newest record (a replay's), is refused before
+  anything is copied, so a replay clock never writes a first-seen time;
+- the new lines are appended in one fsynced write;
+- a file found in the archive with no record (a run that stopped between the copy and the record, or a file put
+  there by hand) is recorded at the next run's time: later than the truth, never earlier;
+- readers only read (``first_seen``): they never take the lock and never write. The old provider-written
+  ``arrivals.json`` is never read or written again; one left in an archive is kept as evidence only, because a time
+  in it may come from a clock other than the wall clock.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import hashlib
-import json
+import os
 import re
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any, Callable
 
+from velocity.data.bars import as_utc
 from velocity.research import botdata as bd
+from velocity.research.jsonl import append_lines, locked, read_lines
 
 MANIFEST = "manifest.jsonl"
+LEGACY_ARRIVALS = "arrivals.json"  # written by the provider before S06-P02's fix; kept as evidence, never used
 NO_RUN_WARNING_DAYS = 7
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+
+
+def utc_now() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
 
 
 @dataclass
@@ -30,12 +53,13 @@ class MirrorResult:
     copied: list[str] = field(default_factory=list)
     already: int = 0
     renamed: list[str] = field(default_factory=list)  # same name, different content
+    adopted: list[str] = field(default_factory=list)  # in the archive without a record: recorded now
     invalid: dict[str, list[str]] = field(default_factory=dict)  # file -> error codes
     newest_run: dt.datetime | None = None
     warnings: list[str] = field(default_factory=list)
 
 
-def _original(name: str) -> str:
+def original_name(name: str) -> str:
     """The source name of an archived file: "<name>__<sha8>.json" -> "<name>.json"."""
     return re.sub(r"__[0-9a-f]{8}(?=\.json$)", "", name)
 
@@ -44,51 +68,122 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _known(archive: Path) -> dict[str, dict]:
-    path = archive / MANIFEST
-    if not path.exists():
-        return {}
-    return {e["sha256"]: e for e in (json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line)}
+def first_seen(archive: Path) -> tuple[dict[str, dt.datetime], list[str]]:
+    """SHA-256 -> the time Velocity first had that file (the earliest valid ``archived_at``), and a problem for each
+    record that cannot be used. Read-only: it never takes the lock and never writes. A file with no valid record is
+    not in the map, so it is invisible to the provider until the mirror records it."""
+    try:
+        records, problems = read_lines(Path(archive) / MANIFEST)
+    except OSError as exc:
+        return {}, [f"{MANIFEST}: cannot be read ({type(exc).__name__}); no file has a first-seen time"]
+    seen: dict[str, dt.datetime] = {}
+    for number, entry in records:
+        digest, at = entry.get("sha256"), bd.parse_time(entry.get("archived_at"))
+        if not isinstance(digest, str) or not _SHA256.fullmatch(digest) or at is None:
+            problems.append(f"{MANIFEST} line {number}: no valid sha256 and archived_at (a time with a zone); skipped")
+            continue
+        if digest not in seen or at < seen[digest]:
+            seen[digest] = at
+    return seen, problems
 
 
-def mirror(source: Path, archive: Path, now: dt.datetime) -> MirrorResult:
-    """Copy every BOT DATA JSON in ``source`` not yet archived; never touch what is already there."""
+def _known(archive: Path, result: MirrorResult) -> tuple[dict[str, dict[str, Any]], dt.datetime | None]:
+    """The manifest's entries by SHA-256, and its newest ``archived_at``. Unreadable lines become warnings."""
+    records, problems = read_lines(archive / MANIFEST)
+    result.warnings.extend(problems)
+    known: dict[str, dict[str, Any]] = {}
+    newest: dt.datetime | None = None
+    for _, entry in records:
+        if isinstance(entry.get("sha256"), str):
+            known.setdefault(entry["sha256"], entry)
+        at = bd.parse_time(entry.get("archived_at"))
+        if at is not None and (newest is None or at > newest):
+            newest = at
+    return known, newest
+
+
+def _entry(path: Path, digest: str, at: dt.datetime, source: Path | None, result: MirrorResult) -> dict[str, Any]:
+    """One manifest line for a file Velocity has from ``at`` on."""
+    report = bd.read(path.read_bytes(), path.name, at)
+    errors = sorted({i.code for i in report.issues if i.error})
+    if errors and bd.parse_name(original_name(path.name)) is not None:
+        result.invalid[path.name] = errors
+    stat = (source or path).stat()
+    return {"sha256": digest, "file": path.name, "source_name": source.name if source else None, "size": stat.st_size,
+            "source_mtime": dt.datetime.fromtimestamp(stat.st_mtime, dt.timezone.utc).isoformat() if source else None,
+            "archived_at": at.isoformat(), "run_id": report.run_id or None, "ticker": report.ticker or None,
+            "ok": report.ok, "issues": sorted({i.code for i in report.issues}), **({} if source else {"adopted": True})}
+
+
+def _readable_sha256(path: Path, result: MirrorResult) -> str | None:
+    """The file's SHA-256, or None with a warning when it cannot be read: one bad file never stops the archive."""
+    try:
+        return sha256(path)
+    except OSError as exc:
+        result.warnings.append(f"{path.name}: cannot be read ({type(exc).__name__}); tried again on the next run")
+        return None
+
+
+def _fsync(path: Path) -> None:
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def mirror(source: Path | None, archive: Path, clock: Callable[[], dt.datetime] = utc_now) -> MirrorResult:
+    """Copy every BOT DATA JSON in ``source`` not yet archived, and record when Velocity first had it; never touch
+    what is already there. With no ``source`` it only records the archive's unrecorded files. The only writer of
+    first-seen times (see the module doc)."""
+    archive = Path(archive)
     archive.mkdir(parents=True, exist_ok=True)
-    known = _known(archive)
     result = MirrorResult()
-    lines = []
-    for src in sorted(Path(source).glob("*.json")):
-        digest = sha256(src)
-        if digest in known:
-            result.already += 1
-            continue
-        target = archive / src.name
-        if target.exists():
-            target = archive / f"{src.stem}__{digest[:8]}.json"
-            result.renamed.append(target.name)
-        shutil.copyfile(src, target)
-        if sha256(target) != digest:  # a copy that does not match is removed and reported, never kept
-            target.unlink()
-            result.warnings.append(f"{src.name}: the copy did not match its hash; not archived")
-            continue
-        report = bd.read(target.read_bytes(), target.name, now)
-        errors = sorted({i.code for i in report.issues if i.error})
-        if errors and bd.parse_name(src.name) is not None:
-            result.invalid[target.name] = errors
-        entry = {"sha256": digest, "file": target.name, "source_name": src.name, "size": src.stat().st_size,
-                 "source_mtime": dt.datetime.fromtimestamp(src.stat().st_mtime, dt.timezone.utc).isoformat(),
-                 "archived_at": now.astimezone(dt.timezone.utc).isoformat(), "run_id": report.run_id or None,
-                 "ticker": report.ticker or None, "ok": report.ok,
-                 "issues": sorted({i.code for i in report.issues})}
-        known[digest] = entry
-        lines.append(json.dumps(entry, sort_keys=True))
-        result.copied.append(target.name)
-    if lines:
-        with (archive / MANIFEST).open("a", encoding="utf-8") as fh:
-            fh.write("\n".join(lines) + "\n")
-    runs = [bd.read_file(p).generated_at for p in archive.glob("*.json") if bd.parse_name(_original(p.name))]
+    with locked(archive / MANIFEST):
+        known, floor = _known(archive, result)
+
+        def stamp() -> dt.datetime:
+            at = as_utc(clock(), "clock").astimezone(dt.timezone.utc)
+            if floor is not None and at < floor:
+                raise ValueError(f"the clock reads {at.isoformat()}, before the archive's newest record "
+                                 f"({floor.isoformat()}): first-seen times are written on the wall clock only")
+            return at
+
+        start = stamp()  # a naive or replay clock is refused before anything is copied
+        lines: list[dict[str, Any]] = []
+        for path in sorted(archive.glob("*.json")):  # a file in the archive with no record: recorded now
+            if path.name == LEGACY_ARRIVALS or not path.is_file():
+                continue
+            digest = _readable_sha256(path, result)
+            if digest is not None and digest not in known:
+                known[digest] = _entry(path, digest, stamp(), None, result)
+                lines.append(known[digest])
+                result.adopted.append(path.name)
+        for src in sorted(Path(source).glob("*.json")) if source is not None else []:
+            digest = _readable_sha256(src, result)
+            if digest is None:
+                continue
+            if digest in known:
+                result.already += 1
+                continue
+            target = archive / src.name
+            if target.exists():
+                target = archive / f"{src.stem}__{digest[:8]}.json"
+                result.renamed.append(target.name)
+            shutil.copyfile(src, target)
+            _fsync(target)
+            if sha256(target) != digest:  # a copy that does not match is removed and reported, never kept
+                target.unlink()
+                result.warnings.append(f"{src.name}: the copy did not match its hash; not archived")
+                continue
+            known[digest] = _entry(target, digest, stamp(), src, result)  # stamped after the hash check
+            lines.append(known[digest])
+            result.copied.append(target.name)
+        append_lines(archive / MANIFEST, lines)
+    runs = [bd.read_file(p).generated_at for p in archive.glob("*.json")
+            if p.is_file() and bd.parse_name(original_name(p.name))]
     runs = [r for r in runs if r is not None]
     result.newest_run = max(runs) if runs else None
-    if result.newest_run and now - result.newest_run > dt.timedelta(days=NO_RUN_WARNING_DAYS):
-        result.warnings.append(f"no new BOT DATA run for {(now - result.newest_run).days} days")
+    if result.newest_run and start - result.newest_run > dt.timedelta(days=NO_RUN_WARNING_DAYS):
+        result.warnings.append(f"no new BOT DATA run for {(start - result.newest_run).days} days")
     return result

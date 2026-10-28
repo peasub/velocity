@@ -59,8 +59,7 @@ def test_the_provider_replays_the_past_from_drive_upload_times(tmp_path: Path) -
     name = "BOT_DATA_AIRO_S2601_v1.4.2_20261008T012535Z.json"
     (tmp_path / name).write_text(json.dumps(data), encoding="utf-8")
     uploaded = dt.datetime(2026, 10, 8, 1, 28, 29, tzinfo=UTC)
-    provider = FileResearchProvider(tmp_path, clock=lambda: dt.datetime(2026, 10, 12, tzinfo=UTC),
-                                    published={name: uploaded})
+    provider = FileResearchProvider(tmp_path, published={name: uploaded})
     assert provider.candidates(dt.datetime(2026, 10, 8, 1, 28, tzinfo=UTC)) == []  # not uploaded yet
     found = provider.candidates(dt.datetime(2026, 10, 8, 2, 0, tzinfo=UTC))
     assert [c.known_at for c in found] == [uploaded]
