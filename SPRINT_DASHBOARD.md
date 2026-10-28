@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 83 of 111 planned packages
-- **Activity** (finished steps in team.log): Nova 77 · Atlas 40 · Sage 9 · Quinn 27 · Rowan 26 · Kai 73 · Vera 24 · Juno 80 · Piper 9 · Finch 1 · Orion 2 · Iris 8 · Ari 14 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 78 · Atlas 40 · Sage 9 · Quinn 27 · Rowan 26 · Kai 73 · Vera 24 · Juno 80 · Piper 9 · Finch 1 · Orion 2 · Iris 8 · Ari 14 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (1):** S04-P11 (asked 2026-10-22)
 
@@ -36,7 +36,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-28 · S00-P11: Stand-up: no cycle 10-22 to 10-28 (cloud runs hit the shared weekly usage limit, PROVEN from the run log); today: Trello catch-up done, operator comments recorded, S00-P17 review, S00-P18. Blockers: S00-P25 stale cloud claim released; Kai over WIP (5): fixes before builds; S00-P01/P05 need the iMac. |
+| 🧭 Nova | Scrum master | 2026-10-28 · S00-P18: Stored routine trig_01C2P462T36xHb5abH2JHpmn updated (RemoteTrigger, 05:08 UTC) to docs/team/ROUTINE_PROMPT.md: steps 3, 4, 5, 5b, 6 copied; effort xhigh (operator 2026-10-13); USAGE line; python3.12 venv. Copy header updated; two roster tests now check the copy itself (no 'ahead of the stored routine' notes). To REVIEW. |
 | 📅 Atlas | Project manager | 2026-10-28 · S00-P11: Board check: board matches the plan after the local --apply (155 cards); S06-P02 no longer waits on the operator (answer recorded); S04-P11 waits on the operator's look. |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
@@ -74,7 +74,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S00-P15 Team queue follow-ups from Juno's S00-P13 review | DONE | Kai (senior developer) |
 | S00-P16 Keep GitHub's automatic checks inside the free minutes | DONE | Kai (senior developer) |
 | S00-P17 Breakthroughs in plain words (your comment) | REVIEW | Kai (senior developer) |
-| S00-P18 Update the stored cloud routine (F2, local) | NOT STARTED | Nova (scrum master) |
+| S00-P18 Update the stored cloud routine (F2, local) | REVIEW | Nova (scrum master) |
 | S00-P19 Juno's S00-P15 round-2 follow-ups (keys in board text, role-file pins) | DONE | Kai (senior developer) |
 | S00-P20 Juno's S00-P19 follow-ups (account numbers and other secrets in board text) | DONE | Kai (senior developer) |
 | S00-P21 Juno's S00-P20 follow-ups (hidden ids stay hidden; wording nits) | DONE | Kai (senior developer) |

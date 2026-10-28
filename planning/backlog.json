@@ -991,7 +991,7 @@
         {
           "id": "S00-P18",
           "title": "Update the stored cloud routine (F2, local)",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Nova (scrum master)",
           "estimate": "0.1 session",
           "where": "local",
@@ -999,7 +999,7 @@
           "tasks": [
             {
               "t": "Copy steps 3 (board report every 2 hours at best), 4 (a cut comment is not recorded as the whole answer; Juno's S00-P20 review F2), 5 (Juno re-pins with tests/test_team_roster.py --pin), 5b (Juno's own new tools are vetted by another member who did not propose them; Juno's S00-P22 review r3) and 6 (claim with --agent; reviews with --agent juno) into the stored routine",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -1029,8 +1029,16 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Step 5b added to the task and the goal (Juno's S00-P22 review, r3): a new tool for Juno is checked by another member who did not propose it. ROUTINE_PROMPT.md already marks 5b as ahead of the stored routine."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Done: the cloud team's instructions now match the reviewed copy in the repo, use 'extra high' effort as you asked, build with Python 3.12, and tell the team to spend the shared usage on the main work first. Juno checks it next."
             }
-          ]
+          ],
+          "review_since": "2026-10-28"
         },
         {
           "id": "S00-P19",
@@ -10539,6 +10547,12 @@
         "by": "iris",
         "item": "S00-P12",
         "did": "Daily minutes: decisions: critical path only this week (weekly budget); reviews before builds. Actions: Juno S00-P17 (today); Nova S00-P18; Kai S06-P02 Telegram delivery; Ari S00-P26 check-in; Quinn S08-P07. Weekly review W44 in docs/team/WEEKLY_2026-W44.md."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "nova",
+        "item": "S00-P18",
+        "did": "Stored routine trig_01C2P462T36xHb5abH2JHpmn updated (RemoteTrigger, 05:08 UTC) to docs/team/ROUTINE_PROMPT.md: steps 3, 4, 5, 5b, 6 copied; effort xhigh (operator 2026-10-13); USAGE line; python3.12 venv. Copy header updated; two roster tests now check the copy itself (no 'ahead of the stored routine' notes). To REVIEW."
       }
     ],
     "last_weekly": "2026-W44"
