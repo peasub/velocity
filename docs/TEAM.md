@@ -164,7 +164,14 @@ It runs in CI (on CI's schedule), and a lighter form runs inside every board mod
 4. The backlog, dashboard, handoff and state are updated, with signed notes, `team.log` lines and one short session note.
 5. Anything the operator must decide is on a card with `needs_reply`.
 
-**Gates:** a gate's status is DONE only when it is passed, because the board, the dashboard and `team_queue.py` read DONE as passed (S16, the test-dollar run, waits on Gate D); a NO-GO stays BLOCKED, with its `blocked_reason` and the verdict in a signed note (Juno's S04-P11 review, round 2, R2-1). Each gate's verdict is recorded as `verdict` (`{"result": "GO" or "NO-GO", "date", "by", "source"}`). `--check` refuses a DONE gate without a GO, a GO on a gate that is not DONE, and a NO-GO that is not BLOCKED (S00-P25). The board, the dashboard and the queue share one rule, `gate_passed` in `scripts/planning_rules.py`, so a gate DONE without its GO passes nowhere. **Who decides:** Gates D and J are the operator's (PROTOCOL.md §4; ADR-012 rule 5). Their GO needs `by` "operator" and the operator's own words as a note on the gate dated on the verdict's day; a team member's note or an older comment never counts. Gate J's GO also needs S16, the test-dollar run, DONE first, so the words come after its results. The other gates are the team's: Atlas records the verdict after Juno's review.
+**Gates:** a gate's status is DONE only when it is passed, because the board, the dashboard and `team_queue.py` read DONE as passed (S16, the test-dollar run, waits on Gate D); a NO-GO stays BLOCKED, with its `blocked_reason` and the verdict in a signed note (Juno's S04-P11 review, round 2, R2-1). Each gate's verdict is recorded as `verdict` (`{"result": "GO" or "NO-GO", "date", "by", "source"}`). `--check` refuses a DONE gate without a GO, a GO on a gate that is not DONE, and a NO-GO that is not BLOCKED (S00-P25). The board, the dashboard and the queue share one rule, `gate_passed` in `scripts/planning_rules.py`, so a gate DONE without its GO passes nowhere.
+
+**Who decides:**
+- Gates D and J are the operator's (PROTOCOL.md §4; ADR-012 rule 5).
+- For their GO, the code checks three more things, and no more: `by` is "operator"; the gate has a note from the operator (`"from": "You"`) dated on the verdict's day; for Gate J, sprint S16 (the test-dollar run) is DONE.
+- The code cannot tell what the words say, whether they are the operator's latest, or whether Gate J's came after S16's results. The session that records the GO also picks the verdict's date.
+- So Juno reviews every commit that records a GO on Gate D or J, and reads the operator's words herself (Juno's S00-P25 review, round 2, R2-4).
+- The other gates are the team's: Atlas records the verdict after Juno's review.
 
 ## Retirement
 

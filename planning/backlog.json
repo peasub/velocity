@@ -1580,7 +1580,7 @@
         {
           "id": "S00-P25",
           "title": "A gate can only be DONE with a recorded GO (Juno's S04-P11 follow-up)",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Atlas (project manager)",
           "estimate": "0.3 session",
           "goal": "Juno's S04-P11 closing check (docs/reviews/S04-P11_REVIEW_ROUND2_2026-10-22.md): --check refuses a DONE gate without a recorded GO verdict.",
@@ -1601,11 +1601,11 @@
           "acceptance": [
             {
               "t": "Each rule has a test that fails without it",
-              "done": false
+              "done": true
             },
             {
               "t": "Checked by Juno",
-              "done": false
+              "done": true
             }
           ],
           "notes": [
@@ -1627,9 +1627,15 @@
               "date": "2026-10-28",
               "from": "You",
               "text": "its a go for juno."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Checked (rounds 2 and 3, docs/reviews/S00-P25_REVIEW_ROUND3_2026-10-28.md): PASS. A gate now counts as passed only with a recorded 'go'; for Gates D and J the go must sit next to a note of your words from that day, and I read those words myself in every commit that records one. One gap stays open until before the edge-test gate: the session picks the verdict's date (S08-P11)."
             }
-          ],
-          "review_since": "2026-10-28"
+          ]
         },
         {
           "id": "S00-P26",
@@ -3812,6 +3818,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Built, for Juno's review. Only the archive copy job now records when each report first arrived (locked, on the real clock); the reader only reads, so programs can read at the same time and a replay can never change the record. Juno's other fixes are in: one bad file no longer stops the feed, and a rejected newer report is flagged. Velocity's report requests go to you by Telegram once the bot keys are in the Mac's Keychain. Each report is marked 'requested by Velocity' or 'run by you'. 928 tests pass."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Correction to Kai's note: built, not yet switched on. Velocity can write a report request and send it by Telegram, but nothing asks yet (S11-P03) and the sending job is not scheduled (S06-P10). You will need to start a chat with the bot once; your phone number is not used."
             }
           ],
           "review_since": "2026-10-28"
@@ -4170,6 +4183,10 @@
             {
               "t": "O1 for Quinn: re-run S08-P01 section 4 with history.first_decision as a new dated report (keep the old one); count stocks, not files",
               "done": false
+            },
+            {
+              "t": "Juno S06-P02 round 2, carried O2 (P3): 'published' has no content check",
+              "done": false
             }
           ],
           "acceptance": [
@@ -4184,6 +4201,59 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Planned from Juno's S06-P04 review (must-fix 3, O1, O2). Local, because the archive lives on the Mac."
+            }
+          ]
+        },
+        {
+          "id": "S06-P10",
+          "title": "Switch on report requests, and S06-P02's follow-ups (Juno's round 2)",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "depends": [
+            "S06-P02",
+            "S11-P03"
+          ],
+          "goal": "Fresh-report requests actually reach the operator: a PAPER/LIVE job sends them by Telegram after each decision run, once, with readable errors; plus the round-2 follow-ups (docs/reviews/S06-P02_REVIEW_ROUND2_2026-10-28.md).",
+          "tasks": [
+            {
+              "t": "Must-fix 2's job: after each PAPER/LIVE decision run, deliver(RequestList, TelegramNotifier.from_keychain()); log 'no notifier' when the Keychain items are missing; nothing in DEV/BACKTEST",
+              "done": false
+            },
+            {
+              "t": "Should-fix 5: one delivery at a time (hold the lock from pending() through send and mark, or a single-instance job); pending() returns and logs the list's problems; a Telegram 4xx shows its redacted description",
+              "done": false
+            },
+            {
+              "t": "Should-fix 3: runbook entry for the mirror's exit 4 and an operator-only clock_reset repair; tolerate a small NTP step back",
+              "done": false
+            },
+            {
+              "t": "Should-fix 4: started_by in the seam scan's forbidden attributes; shown as '(inferred)' wherever reports show it",
+              "done": false
+            },
+            {
+              "t": "Should-fix 6: tests for the 17 surviving mutants (R20 request lock first, then J07, P03, A17 and the rest); nits 7-11 (incl. ADR-001 header/Evidence, a test tying the notifier's Keychain names to SAFETY_SECRETS, the token URL kept out of NotifyError's context)",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "Each fix has a test that fails without it",
+              "done": false
+            },
+            {
+              "t": "Checked by Juno",
+              "done": false
+            }
+          ],
+          "notes": [
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Planned from Juno's S06-P02 round 2 (must-fix 2 records and should-fix 3-6, nits 7-11). Sending waits for S11-P03's trigger and the bot set-up (S18)."
             }
           ]
         }
@@ -5238,6 +5308,50 @@
               "text": "S08-P10 is done: trading volumes are now read correctly enough for the liquidity rule, and the studies can run. First up: the survivorship measurement (S05-P08), then the edge studies."
             }
           ]
+        },
+        {
+          "id": "S08-P11",
+          "title": "Gate verdicts answer the team's question and come last (Juno's S00-P25 R2-1, R3-1 to R3-4)",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "0.3 session",
+          "depends": [
+            "S00-P25"
+          ],
+          "goal": "Before any GO is recorded on Gate D (due 2027-01-24): the operator's words behind a Gate D/J verdict are the gate's latest, answer the team's question, and for Gate J come after S16's results (docs/reviews/S00-P25_REVIEW_ROUND2_2026-10-28.md R2-1; ROUND3 R3-1 to R3-4).",
+          "tasks": [
+            {
+              "t": "R2-1: the matching 'You' note is the gate's latest; it follows a Claude note with needs_reply true; for GATE-J verdict.date is on or after S16's end (or a recorded S16 finish date); one test per rule",
+              "done": false
+            },
+            {
+              "t": "R3-1: open_question holds an entry whose notes are not a list and skips elements that are not objects; R3-3: a notes list holding a non-object no longer crashes; an empty or blank 'You' note never counts (gate_passed and --check)",
+              "done": false
+            },
+            {
+              "t": "R3-2: tests for result 'go' (lower case) and for the dashboard and picture with Gate J DONE and S16 NOT STARTED; R3-4 wording: 'a note marked as the operator's'",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "Each rule has a test that fails without it",
+              "done": false
+            },
+            {
+              "t": "Checked by Juno",
+              "done": false
+            }
+          ],
+          "notes": [
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Planned from Juno's S00-P25 rounds 2 and 3. Must be DONE before any GO is recorded on Gate D."
+            }
+          ]
         }
       ]
     },
@@ -5617,11 +5731,19 @@
               "done": false
             },
             {
-              "t": "From Juno's S06-P02 review: when a decision needs a fresher SI2601 report, the engine records a report request (ResearchProvider request list); it does nothing in DEV and BACKTEST",
+              "t": "From Juno's S06-P02 review: when a decision needs a fresher SI2601 report, the engine calls the ReportRequester (RequestList in PAPER and LIVE, NoRequests in DEV and BACKTEST; wording fixed per round 2, must-fix 2)",
               "done": false
             },
             {
               "t": "From Juno's S06-P04 review: no replay result that uses SI2601 research counts until S06-P09 is done",
+              "done": false
+            },
+            {
+              "t": "Juno S06-P02 round 2, must-fix 2 (docs/reviews/S06-P02_REVIEW_ROUND2_2026-10-28.md): a candidate carrying NEWER_RUN_REJECTED is WATCH or NO TRADE, never BUY; request_report errors (ValueError, ClockBehind, FileNotFoundError, LockBusy) are caught, logged and never stop a decision run",
+              "done": false
+            },
+            {
+              "t": "Juno S06-P02 round 2, carried O1 (P2): age_days counts from known_at while staleness counts from generated_at; settle it before any rule reads age_days. Nit 11: MarketCalendar built per candidate (115-175 ms at 500 files)",
               "done": false
             }
           ],
@@ -5962,6 +6084,10 @@
             },
             {
               "t": "Juno's should-fix 6-10: a seq-0 anchor at creation; F_FULLFSYNC on macOS; keep tests/velocity/test_ledger_review_s11p07.py (catches 13 surviving mutants); wider naive-time and non-UTC detection; lock that survives a deleted .lock or a symlinked path. Notes 11-14 as small fixes",
+              "done": false
+            },
+            {
+              "t": "Juno S06-P02 round 2, carried O3: the decision record keeps only the research run_id; record what the ledger needs to replay the research input",
               "done": false
             }
           ],
@@ -6747,7 +6873,8 @@
         "Orders and fills",
         "Daily summary",
         "Knob census report (S04-P10 review S5)",
-        "Hash-pin Streamlit and altair (requirements/ui.txt) before the operator dashboard (ADR-015)"
+        "Hash-pin Streamlit and altair (requirements/ui.txt) before the operator dashboard (ADR-015)",
+        "Research problem lists describe one call only (rejected, set_aside, unrecorded, problems are instance state; Juno S06-P02 round 1 nit 13)"
       ]
     },
     {
@@ -6819,7 +6946,8 @@
         "Disk and health monitoring",
         "Operator notifications (D19): weekly login, Gateway down, kill switch",
         "Runtime Python fixed (3.12 to 3.14) and added to CI (ADR-015)",
-        "iMac host and runtime inventory, read-only (S00-P01 and S00-P05's iMac part)"
+        "iMac host and runtime inventory, read-only (S00-P01 and S00-P05's iMac part)",
+        "Telegram bot set-up for D19 (Juno S06-P02 round 2, must-fix 2): create the bot with @BotFather; the operator sends it /start once; the chat id from that (not the phone number) goes into the Keychain as velocity-telegram-chat"
       ]
     },
     {
@@ -8108,6 +8236,11 @@
       "date": "2026-10-28",
       "by": "nova",
       "text": "Kai finished S06-P02: when Velocity wants a fresh SI2601 report it can now ask you by Telegram, and each report says whether Velocity asked for it or you ran it yourself. Nothing is sent yet: the Telegram bot and its two Keychain items are still to be set up (S13/S18), and the trigger is S11-P03. Juno reviews it next."
+    },
+    {
+      "date": "2026-10-28",
+      "by": "nova",
+      "text": "The gate rule is finished (S00-P25): a stage gate only counts as passed when a 'go' is written down, and for the edge test and real money beyond $300 it must be your own words, which Juno reads herself. One small gap is planned before the edge-test gate (S08-P11). Juno also re-checked S06-P02: it works; one small fix is being made now."
     }
   ],
   "breakthroughs": [
@@ -10867,6 +11000,24 @@
         "by": "nova",
         "item": "S06-P02",
         "did": "Cloud cycle: no new operator comments (board report older than comments_read_through); daily and weekly already done. Took over the stale cloud claim on S06-P02 (S00-P25 left to the local Juno round 2), ran Kai, merged wip/S06-P02 to main, released the claim. Next: Juno reviews S06-P02."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "kai",
+        "item": "S00-P25",
+        "did": "Juno's round-2 fixes R2-2 to R2-5 (e130daf): the dashboard test checks a DONE gate; gate_passed tests for NO-GO, missing source/date; queue fixture has S16 NOT STARTED; TEAM.md and error texts say only what the code checks; notes_of: non-list notes no longer crash. tests 1289 passed, 1 skipped, 1 xfailed; resources 286."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "juno",
+        "item": "S00-P25",
+        "did": "Round 3 of S00-P25 (e130daf): PASS. R2-2 to R2-5 hold; N6, N7, N11, N13 and N16 killed; old and new code render the same on 5 plans. P3 follow-ups R3-1 to R3-4 go with R2-1 into a new package, due before any GO on Gate D. tests 1289 passed, 1 skipped, 1 xfailed; resources 286; dashboard 31; --check OK"
+      },
+      {
+        "date": "2026-10-28",
+        "by": "nova",
+        "item": "S00-P25",
+        "did": "Cloud cycle: took over the stale local claim; carried Juno's unmerged round 1-2 reviews from wip/S00-P25r; Kai fixed R2-2 to R2-5; Juno round 3 PASS; S00-P25 DONE; S08-P11 planned (R2-1, R3-1 to R3-4, before any GO on Gate D)."
       }
     ],
     "last_weekly": "2026-W44"
