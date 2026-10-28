@@ -8576,6 +8576,11 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: recorded your 'done' on D9. Kai built most of the risk core (S12-P02, 7 of 11 tasks): every trade idea is approved, shrunk or vetoed, the $300 test limits are in code, shorts and non-US stocks are refused. Still open: the D18 split and two config rules (Rowan). Juno reviews next."
+    },
+    {
+      "date": "2026-10-28",
+      "by": "nova",
+      "text": "Cloud cycle: the risk core (S12-P02) is fully built and waits for Juno's review. Paper and live account lists are now kept apart, all modes share one data folder, and your $300 test total stays yours while the per-trade limits can only be tightened by the team."
     }
   ],
   "breakthroughs": [
@@ -11473,6 +11478,12 @@
         "by": "kai",
         "item": "S12-P02",
         "did": "Built Rowan's rule 1 (data_dir equal in all five mode files, checked at every start; LOCAL_SETTINGS fixed) and rule 2 (paper_allow_list DU only, live_allow_list U only, each mode hands risk its own list; old allow_list refuses), and the D18 split (D18_OPERATOR $300 total and $50 total halt; D18_TEAM per-trade limits as RISK knobs live_* in knobs.toml that may only tighten the code ceiling). tests/ 1546 pass, resources/ 291 pass. Package to REVIEW for Juno."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "nova",
+        "item": "S12-P02",
+        "did": "Took S12-P02 (W44 priority 1); Rowan's two design calls, then Kai's build; verified tests/ 1546 pass, resources/ 291 pass; merged wip/S12-P02 to main; claim released. Next: Juno reviews S12-P02 (look at total-halt ownership, the tighten-only reading of ADR-012 rule 5, knob ACCEPTED status not enforced)."
       }
     ],
     "last_weekly": "2026-W44"

@@ -2,13 +2,13 @@
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S04 - Architecture (P01-P08, P10 and S13-P01 DONE; S04-P09 DONE (Juno round 6 PASS, 2026-10-22); S04-P11 DONE (Juno closing check PASS, 2026-10-22; operator to look)); S05 DONE; S06-P02 in REVIEW, P04 in progress (Juno's fixes), P07 and P08 in progress (Juno's fixes), P09 planned (local); S08 verdicts recorded (S08-P06 VH-05 in progress); S11-P07 and S11-P08 in progress (Juno's fixes); S12-P01 in progress (Juno round 2 PASS WITH FIXES, R2-M1 for Kai); S12-P08 in progress (Juno PASS WITH FIXES, M1-M2 for Finch); S11-P03 next",
-  "current_package": "none (cloud cycle: S12-P02 7 of 11 tasks merged, IN PROGRESS, claim released)",
-  "next_package": "Juno: review S12-P02; Rowan: S12-P02 data_dir call; Kai: S12-P02 D18 split, S11-P07 fixes, S06-P04, S08-P11; Quinn: S08-P07",
+  "current_package": "none (cloud cycle: S12-P02 all 11 tasks built, in REVIEW, claim released)",
+  "next_package": "Juno: review S12-P02; Kai: S11-P07 fixes, S06-P04, S08-P11; Quinn: S08-P07",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S00",
   "last_completed_package": "VEL-S12-P01 DONE (2026-10-28, cloud): config records accepted by the ledger; Juno round 3 PASS; leftovers routed",
   "last_verified_commit": "see git log main (VEL-S12-P02 merge)",
-  "tests_status": "tests/ 1454 passed 1 skipped, resources/ 291 passed (2026-10-28, cloud, after S12-P02 merge)",
+  "tests_status": "tests/ 1546 passed 1 skipped, resources/ 291 passed (2026-10-28, cloud, after S12-P02 merge)",
   "known_blockers": [
     "The cloud and this Mac share one usage budget; the weekly limit stopped all cycles 2026-10-22 to 10-28",
     "GitHub Actions minutes: board-report and tests run only when minutes remain; local sessions sync Trello themselves",
@@ -18,7 +18,7 @@
     "Security: delete the Trello comment on S05-P06 holding the API keys",
     "S06-P02: how a request for a fresh SI2601 report reaches Stock Bro"
   ],
-  "next_action": "Every session first: git pull --rebase, trello_sync.py --apply and --verify (operator: \"always update trello\"). GitHub Actions starts no job (billing, since 2026-10-27): run the suites locally and refresh planning/BOARD_REPORT.md with --report --report-file. Local: Juno's S04-P12 round 2, then the operator looks at the puzzle; D9 waits on the operator. Cloud: S12-P02 risk core, S11-P07, S08-P07; S08-P11 before any GO on Gate D.",
+  "next_action": "Every session first: git pull --rebase, trello_sync.py --apply and --verify (operator: \"always update trello\"). GitHub Actions starts no job (billing, since 2026-10-27): run the suites locally and refresh planning/BOARD_REPORT.md with --report --report-file. Local: Juno's S04-P12 round 2, then the operator looks at the puzzle; D9 waits on the operator. Cloud: Juno reviews S12-P02, S11-P07, S08-P07; S08-P11 before any GO on Gate D.",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by local sessions after each push and by GitHub's scheduled job every 2 hours at best, S00-P16; secrets set 2026-10-10)",
   "updated_at": "2026-10-28"
