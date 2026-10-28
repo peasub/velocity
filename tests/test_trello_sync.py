@@ -55,8 +55,9 @@ class FakeTrello:
 
     @staticmethod
     def _mentions(text: str) -> str:
-        """Like Trello: @mentions are stored lower-case."""
-        return re.sub(r"@[A-Za-z0-9_]+", lambda m: m.group(0).lower(), text)
+        """Like Trello: an @mention at the start or after a space is stored lower-case; after a quote it is kept (seen
+        on the live board, Juno's S00-P27 review, F4)."""
+        return re.sub(r"(?<!\S)@[A-Za-z0-9_]+", lambda m: m.group(0).lower(), text)
 
     def _nudge(self, card: dict[str, Any]) -> dict[str, Any]:
         """Like Trello: a position another card in the list already holds gets moved."""
@@ -125,8 +126,7 @@ class FakeTrello:
                                                "checkItems": [], "pos": 1.0})
         if method == "POST" and parts[0] == "checklists" and parts[2] == "checkItems":
             cl = self.checklists[parts[1]]
-            entry = {"id": f"it{next(self._ids):06d}",  # Trello lowercases each @mention in an item
-                     "name": re.sub(r"@\w+", lambda m: m.group(0).lower(), body["name"]),
+            entry = {"id": f"it{next(self._ids):06d}", "name": self._mentions(body["name"]),
                      "state": "complete" if body.get("checked") else "incomplete",
                      "pos": self._pos(body.get("pos"), cl["checkItems"])}
             cl["checkItems"].append(entry)
@@ -166,11 +166,11 @@ class FakeTrello:
             return [copy.deepcopy(x) for x in self.cards.values()]
         if tail == ["checklists"]:
             return [copy.deepcopy(c) for c in self.checklists.values() if not self.cards[c["idCard"]]["closed"]]
-        if tail == ["actions"]:  # as Trello: newest first, at most ``limit`` (default 50), older than ``before``
-            newest = self.actions[::-1]
+        if tail == ["actions"]:  # as Trello: newest first, older than ``before``, at most ``limit`` (default 50) and
+            newest = self.actions[::-1]  # never more than a page, ts.COMMENT_PAGE, whatever the limit asked
             if params.get("before"):
                 newest = newest[[a["id"] for a in newest].index(params["before"]) + 1:]
-            return copy.deepcopy(newest[:int(params.get("limit", 50))])
+            return copy.deepcopy(newest[:min(int(params.get("limit", 50)), ts.COMMENT_PAGE)])
         raise AssertionError(f"unexpected GET {'/'.join(parts)}")
 
     # TrelloClient-compatible helpers used by Board.from_api
@@ -296,16 +296,27 @@ def test_every_page_of_comments_is_read_so_no_reply_is_posted_twice(backlog: dic
     assert len(ts.Board.from_api(fake, ts.BOARD_ID).comments) == len(fake.actions)
     fake.writes.clear()
     assert run_sync(fake, backlog) == [] and fake.writes == []
+    # A board that ignores "before" would return the newest page forever: the sync stops instead (Juno, F3).
+    class Stuck:
+        def get(self, path: str, **params: Any) -> Any:
+            return [{"id": f"a{i}", "type": "commentCard"} for i in range(7)]
+    with pytest.raises(RuntimeError, match="already read"):
+        ts.board_comments(Stuck(), "board")
 
 
 def test_a_mention_in_an_item_is_compared_as_trello_stores_it(backlog: dict[str, Any]) -> None:
-    """Trello stores "@BotFather" in a checklist item as "@botfather"; the sync must not remove and re-add it."""
+    """Trello stores "@BotFather" in a checklist item as "@botfather"; the sync must not remove and re-add it, nor an
+    item stored earlier with its capitals (Juno's S00-P27 review, F4)."""
     backlog = copy.deepcopy(backlog)
     package(backlog, "S01-P01")["tasks"].append("Create the bot with @BotFather")
     fake = FakeTrello()
     run_sync(fake, backlog)
-    assert ("Create the bot with @botfather", "incomplete") in fake.items(fake.card("S01-P01"), ts.CHECKLIST_TASKS)
+    items = fake.items(fake.card("S01-P01"), ts.CHECKLIST_TASKS)
+    assert ("Create the bot with @botfather", "incomplete") in items
     fake.writes.clear()
+    assert run_sync(fake, backlog) == []
+    stored = next(i for c in fake.checklists.values() for i in c["checkItems"] if "@botfather" in i["name"])
+    stored["name"] = "Create the bot with @BotFather"  # as an older sync or a quote left it
     assert run_sync(fake, backlog) == []
 
 

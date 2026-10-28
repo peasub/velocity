@@ -927,17 +927,22 @@ def urlopen(req: urllib.request.Request, timeout: float = 30) -> Any:
 
 
 COMMENT_PAGE = 1000  # the most actions Trello returns for one request
-MENTION = re.compile(r"@\w+")
 
 
 def board_comments(client: Any, board_id: str) -> list[dict[str, Any]]:
     """Every comment on the board, newest first. Trello returns at most ``COMMENT_PAGE`` actions a request, so the
-    older pages are read with ``before``. Reading only the first page, past 1000 comments the oldest Claude replies
-    fell out of view and were posted again (2026-10-28: 7 duplicates on decision cards D11 to D18)."""
+    older pages are read with ``before`` until a page comes back short (Trello's last page). Reading only the first
+    page, past 1000 comments the oldest Claude replies fell out of view and were posted again (S00-P27, 2026-10-28:
+    7 duplicates on decision cards D11 to D18). A full page that repeats a comment already read stops the sync
+    instead of looping forever (Juno's S00-P27 review, F3)."""
     found: list[dict[str, Any]] = []
+    seen: set[str] = set()
     while True:
         page = client.get(f"/boards/{board_id}/actions", filter="commentCard", limit=COMMENT_PAGE,
                           **({"before": found[-1]["id"]} if found else {}))
+        if any(action.get("id") in seen for action in page):
+            raise RuntimeError("Trello returned a page of comments already read; the comments cannot be listed")
+        seen.update(action.get("id") for action in page)
         found.extend(page)
         if len(page) < COMMENT_PAGE:
             return found
@@ -1192,17 +1197,13 @@ def placements(order: list[str], current: dict[str, float]) -> dict[str, float]:
     return moves
 
 
-def as_stored(text: str) -> str:
-    """A checklist item's text as Trello stores it: Trello lowercases each @mention ("@BotFather" -> "@botfather"),
-    so the plan's text is compared in that form, or the item is removed and added again on every sync (2026-10-28)."""
-    return MENTION.sub(lambda m: m.group(0).lower(), text)
-
-
 def sync_checklists(card: Card, card_id: str, existing: list[dict[str, Any]], w: Writer) -> None:
     by_name: dict[str, dict[str, Any]] = {}
     for checklist in existing:
         by_name.setdefault(checklist["name"], checklist)
     for name, entries in card.checklists.items():
+        # Items too, both sides in the form Trello stores: "@BotFather" in S18's item came back "@botfather", so the
+        # item was removed and added on every sync (S00-P27).
         entries = [(as_stored(text), checked) for text, checked in entries]
         current = by_name.get(name)
         if current is None:
@@ -1214,11 +1215,11 @@ def sync_checklists(card: Card, card_id: str, existing: list[dict[str, Any]], w:
             continue
         items: dict[str, dict[str, Any]] = {}
         for entry in current.get("checkItems", []):
-            if entry["name"] in items:
+            if as_stored(entry["name"]) in items:
                 w.write(f"{card.key}: remove repeated item '{entry['name']}'", "DELETE",
                         f"/checklists/{current['id']}/checkItems/{entry['id']}")
             else:
-                items[entry["name"]] = entry
+                items[as_stored(entry["name"])] = entry
         wanted = {text for text, _ in entries}
         for text, entry in items.items():
             if text not in wanted:

@@ -1730,8 +1730,7 @@
         {
           "id": "S00-P27",
           "title": "Board sync reads every page of comments; @mentions in items",
-          "status": "REVIEW",
-          "review_since": "2026-10-28",
+          "status": "DONE",
           "owner": "Nova (scrum master)",
           "estimate": "0.2 session",
           "where": "local",
@@ -1748,14 +1747,37 @@
             {
               "t": "Tests that fail without each fix; the fake board pages like Trello",
               "done": true
+            },
+            {
+              "t": "Juno's review fixes: one as_stored (S00-P08's), items compared on both sides; the fake pages and caps like Trello; a repeated page stops the sync",
+              "done": true
             }
           ],
           "acceptance": [
             {
               "t": "--verify clean after one --apply",
-              "done": false
+              "done": true
             },
-            "Checked by Juno"
+            {
+              "t": "Checked by Juno",
+              "done": true
+            }
+          ],
+          "notes": [
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Checked (docs/reviews/S00-P27_REVIEW_2026-10-28.md): PASS WITH FIXES. Paging works on the live board (1030 comments, matching my own count). Fixes: a duplicate helper, a paging test that passed without paging, a loop guard."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Fixed. The board now reads all its comments, so no old reply is posted twice again. The 7 repeated replies on old decision cards stay as they are; nothing is deleted."
+            }
           ]
         }
       ]
@@ -11256,6 +11278,18 @@
         "by": "kai",
         "item": "S04-P12",
         "did": "Built S04-P12 (dashboard/build_picture.py) and rewrote the picture tests for the HTML pieces (looks, blocked outline, knob colour, fill length, gates, full width, narrow fit); 8 mutations of the new drawing all killed. Checked by screenshots at 1440 px and 343 px."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "juno",
+        "item": "S00-P27",
+        "did": "Reviewed S00-P27: PASS WITH FIXES. F1 duplicate MENTION/as_stored shadowed S00-P08's; F2 paging test passed with one request; F3 a board ignoring 'before' loops forever; F4 Trello keeps '@X' after a quote; F5 keep the 7 duplicates."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "nova",
+        "item": "S00-P27",
+        "did": "Fixed F1-F4: S00-P08's as_stored used for items, both sides; the fake caps pages at COMMENT_PAGE and keeps '@X' after a quote; a repeated page raises. F3: kept the short-page stop (Trello's last page; older hand-made fakes return short pages) plus the repeat guard. DONE."
       }
     ],
     "last_weekly": "2026-W44"

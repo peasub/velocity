@@ -27,8 +27,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 ## Project manager's report
 
-- **Done:** 5 of 21 sprints · 89 of 113 planned packages
-- **Activity** (finished steps in team.log): Nova 86 · Atlas 44 · Sage 9 · Quinn 27 · Rowan 27 · Kai 80 · Vera 24 · Juno 91 · Piper 12 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
+- **Done:** 6 of 21 sprints · 90 of 113 planned packages
+- **Activity** (finished steps in team.log): Nova 87 · Atlas 44 · Sage 9 · Quinn 27 · Rowan 27 · Kai 80 · Vera 24 · Juno 92 · Piper 12 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
 - **Blocked (0):** nothing
 - **Waiting on you (1):** S00-P01 (asked 2026-10-28)
 
@@ -36,14 +36,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-28 · S00-P27: Found and fixed: the sync read only the newest 1000 board comments (1024 now), so 7 old replies were posted twice; and '@BotFather' flipped an S18 item every sync. 2 tests, each fails without its fix. |
+| 🧭 Nova | Scrum master | 2026-10-28 · S00-P27: Fixed F1-F4: S00-P08's as_stored used for items, both sides; the fake caps pages at COMMENT_PAGE and keeps '@X' after a quote; a repeated page raises. F3: kept the short-page stop (Trello's last page; older hand-made fakes return short pages) plus the repeat guard. DONE. |
 | 📅 Atlas | Project manager | 2026-10-28 · S04-P12: Planned S04-P12 from the operator's puzzle comment: a better design that fits the page width (Kai builds, Rowan designs; local). |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-28 · S04-P12: Design: pieces drawn in HTML/CSS (no fixed-size SVG) so they stretch with their column; stages as a full-width grid (min 150 px, wrap when narrow); gates moved to the end of each stage's column as pills, so first pieces line up; knob as a tab disc in the piece's colours. |
 | 🔧 Kai | Senior developer | 2026-10-28 · S04-P12: Built S04-P12 (dashboard/build_picture.py) and rewrote the picture tests for the HTML pieces (looks, blocked outline, knob colour, fill length, gates, full width, narrow fit); 8 mutations of the new drawing all killed. Checked by screenshots at 1440 px and 343 px. |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
-| ✅ Juno | Reviewer | 2026-10-28 · S12-P01: Round 3 (023d561): PASS WITH FIXES, own probe 281/281 vs real AppendLog, 21/22 mutants, 46/46 refuse-to-start branches, D18 6/6; R3-M1 doc drift. Follow-up (30cb7b8): PASS |
+| ✅ Juno | Reviewer | 2026-10-28 · S00-P27: Reviewed S00-P27: PASS WITH FIXES. F1 duplicate MENTION/as_stored shadowed S00-P08's; F2 paging test passed with one request; F3 a board ignoring 'before' loops forever; F4 Trello keeps '@X' after a quote; F5 keep the 7 duplicates. |
 | 📋 Piper | Board keeper | 2026-10-28 · S00-P01: Recorded 4 operator comments (S04-P11 puzzle: better design, page width; S00-P25 'go'; S00-P05 'why blocked'; S00-P01 browser on the iMac); comments_read_through 05:46:08Z. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |
@@ -53,7 +53,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 24/27 done
+2026-10-12 → 2026-10-18 · DONE · 25/27 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -83,7 +83,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S00-P24 Juno's S00-P23 follow-ups (one answer for TEAM.md:44; the roster test's own advice) | DONE | Kai (senior developer) |
 | S00-P25 A gate can only be DONE with a recorded GO (Juno's S04-P11 follow-up) | DONE | Atlas (project manager) |
 | S00-P26 Team check-in (your Pouria Notes idea) | DONE | Ari (agent resources) |
-| S00-P27 Board sync reads every page of comments; @mentions in items | REVIEW | Nova (scrum master) |
+| S00-P27 Board sync reads every page of comments; @mentions in items | DONE | Nova (scrum master) |
 
 ## Open decisions (soonest first)
 
@@ -94,7 +94,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 24/27 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | DONE | 25/27 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
