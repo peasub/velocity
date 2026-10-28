@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+GO = {"result": "GO", "date": "2026-10-01", "by": "juno", "source": "AGENTS.md"}  # a gate's recorded GO (S00-P25)
 
 
 def _load(name: str, path: Path):
@@ -56,7 +57,7 @@ def backlog() -> dict:
         ],
         "gates": [{"id": "GATE-B", "title": "B", "due": "2026-11-15", "status": "NOT STARTED"},
                   {"id": "GATE-A", "title": "A", "due": "2026-11-01", "status": "NOT STARTED"},
-                  {"id": "GATE-0", "title": "0", "due": "2026-10-01", "status": "DONE"}],
+                  {"id": "GATE-0", "title": "0", "due": "2026-10-01", "status": "DONE", "verdict": GO}],
         "decisions": [],
         "session_notes": [{"date": "2026-10-01", "text": "first"}, {"date": "2026-10-02", "text": "second"},
                           {"date": "2026-10-02", "text": "third"}],
@@ -229,12 +230,13 @@ def staged_backlog() -> dict:
             {"id": "S11-P01", "title": "l", "status": "REVIEW"},
             {"id": "S11-P02", "title": "m", "status": "NOT STARTED"}]},
     ]
-    data["gates"] = [  # Gate 0 is due first but listed last; only a DONE gate is passed
+    data["gates"] = [  # Gate 0 is due first but listed last; only a gate DONE with its GO is passed
         {"id": "GATE-A", "title": "Gate A: discovery complete", "stage": "1", "due": "2026-11-01",
          "status": "IN PROGRESS"},
         {"id": "GATE-B", "title": "Gate B: backtest trustworthy", "stage": "2", "due": "2026-11-15",
          "status": "REVIEW"},
-        {"id": "GATE-0", "title": "Gate 0: set up", "stage": "1", "due": "2026-10-01", "status": "DONE"},
+        {"id": "GATE-0", "title": "Gate 0: set up", "stage": "1", "due": "2026-10-01", "status": "DONE",
+         "verdict": GO},
     ]
     return data
 
@@ -243,10 +245,11 @@ def _picture(data: dict):
     return pic.build_picture(pg.summarize(data).sprints, data["stages"], data.get("gates", []))
 
 
-def _gate_line(gate: dict) -> str:
-    """A gate's line as the page builds it: its name by ``gate_name``, passed only when DONE. The two real-backlog
-    checks share it, so they cannot drift from the page or from each other (Juno's round 2, R2-2)."""
-    return f"{pic.gate_name(gate)}: {'passed' if gate['status'] == 'DONE' else 'not passed'}"
+def _gate_line(gate: dict, done: frozenset[str] = frozenset()) -> str:
+    """A gate's line as the page builds it: its name by ``gate_name``, passed only when DONE with its GO
+    (``gate_passed``; ``done``: the DONE sprint ids). The two real-backlog checks share it, so they cannot drift from
+    the page or from each other (Juno's round 2, R2-2)."""
+    return f"{pic.gate_name(gate)}: {'passed' if pg.gate_passed(gate, done) else 'not passed'}"
 
 
 def test_picture_pieces_follow_the_board_status() -> None:
@@ -366,17 +369,22 @@ def test_every_sprint_in_the_plan_has_the_piece_name_written_for_it() -> None:
 def test_each_stage_says_whether_its_gates_are_passed() -> None:
     """Juno's S04-P11 review, S1: the Edge test piece read "80% · in progress", mostly green, while every gate was
     open, the go/no-go Gate D included. A filled piece means finished packages, not good results or a passed gate, so
-    under each stage's heading the plan's gates for that stage say whether they are passed. Only a DONE gate is."""
+    under each stage's heading the plan's gates for that stage say whether they are passed. Only a gate DONE with
+    its GO is (S00-P25; Juno's S00-P25 review, F4)."""
     title = "Gate D: GO / NO-GO, does the logic beat simple controls?"
     assert pic.gate_name({"id": "GATE-D", "title": title}) == "Gate D"  # as the title opens on the board
     assert pic.gate_name({"id": "GATE-K", "title": " Launch\n review "}) == "Launch review"  # no colon: the title
     assert pic.gate_name({"id": "GATE-K", "title": "A gate title with no colon and too long"}) == "A gate title with…"
     assert pic.gate_name({"id": "GATE-K", "title": ""}) == "GATE-K" and pic.gate_name({}) == "Gate"
     data = staged_backlog()
+    data["gates"][0]["verdict"] = GO  # Gate A's GO, so its status alone decides below
     for status in pg.STATUSES:
         data["gates"][0]["status"] = status  # Gate A's
         assert [g.line for g in _picture(data).stages[0].gates] == [
             "Gate 0: passed", f"Gate A: {'passed' if status == 'DONE' else 'not passed'}"], status
+    del data["gates"][0]["verdict"]  # DONE with no GO recorded is not passed, on the page as in --check
+    assert [g.line for g in _picture(data).stages[0].gates] == ["Gate 0: passed", "Gate A: not passed"]
+    assert "GATE-A" in [g["id"] for g in pg.summarize(data).next_gates]  # still among the open gates
     # The word "passed" is honest because a gate is DONE only when it is passed, the rule docs/TEAM.md states beside
     # the Definition of Done; a NO-GO stays BLOCKED (Juno's round 2, R2-1).
     team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
@@ -399,7 +407,7 @@ def test_each_stage_says_whether_its_gates_are_passed() -> None:
     picture = _picture(real)
     expected: dict[str, list[str]] = {stage.key: [] for stage in picture.stages}
     for gate in pg.by_due(real["gates"]):  # each once, under its own stage, in the page's order
-        expected.setdefault(str(gate["stage"]), []).append(_gate_line(gate))
+        expected.setdefault(str(gate["stage"]), []).append(_gate_line(gate, pg.done_sprints(real["sprints"])))
     assert {stage.key: [g.line for g in stage.gates] for stage in picture.stages} == expected
 
 
@@ -684,7 +692,7 @@ def test_app_runs_headless_read_only_and_honest(apptest, no_side_effects: None) 
     assert ("A filled piece means its packages are finished, not that its results are good or its gate is "
             "passed.") in page
     for gate in real["gates"]:  # escaped as the page escapes backlog text (Juno's round 2, R2-2)
-        assert f"<span>{pic._esc(_gate_line(gate))}</span>" in markup, gate["id"]
+        assert f"<span>{pic._esc(_gate_line(gate, pg.done_sprints(real['sprints'])))}</span>" in markup, gate["id"]
     # One progress rule on the page: each sprint's bar is as long as its piece's percentage, and its count reads as
     # in the piece's hover text.
     for row in p.sprints:

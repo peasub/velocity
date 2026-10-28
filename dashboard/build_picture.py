@@ -27,7 +27,7 @@ import math
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
-from build_progress import SprintRow, by_due, one_line
+from build_progress import SprintRow, by_due, gate_passed, one_line
 
 FILLED, PART, OUTLINED = "filled", "part-filled", "outlined"
 
@@ -165,8 +165,8 @@ def build_picture(rows: Sequence[SprintRow], stage_names: Mapping[str, str],
     """Every sprint row as exactly one piece. Stages in build order, by stage number ("1" to "6"), then any stage the
     plan does not name; inside a stage, the sprints in plan order. ``gates`` are the plan's (``backlog["gates"]``):
     each goes under its own stage, by due date as "Next gates" lists them (Juno's S04-P11 review, round 2, R2-4), and
-    only a DONE gate is passed. A stage with neither a sprint nor a gate is left out; one with a gate but no sprint yet
-    still shows, so no gate is ever dropped."""
+    only a gate DONE with its GO is passed (``gate_passed``, the rule --check and the board use). A stage with
+    neither a sprint nor a gate is left out; one with a gate but no sprint yet still shows, so no gate is dropped."""
     groups: dict[str, list[Piece]] = {key: [] for key in sorted(stage_names, key=lambda k: (len(k), k))}
     for row in rows:
         groups.setdefault(row.stage, []).append(Piece(
@@ -174,9 +174,10 @@ def build_picture(rows: Sequence[SprintRow], stage_names: Mapping[str, str],
             word=_word(row), title=f"{row.id} · {row.name}: {row.status}, {row.counts}", status=row.status,
             blocked=row.blocked > 0 or row.status == "BLOCKED"))
     checkpoints: dict[str, list[Gate]] = {}
+    done = {row.id for row in rows if row.status == "DONE"}
     for gate in by_due(gates):
         key = str(gate.get("stage", ""))
-        checkpoints.setdefault(key, []).append(Gate(gate_name(gate), passed=gate.get("status") == "DONE"))
+        checkpoints.setdefault(key, []).append(Gate(gate_name(gate), passed=gate_passed(gate, done)))
         groups.setdefault(key, [])
     return Picture(tuple(Stage(key, stage_names.get(key) or f"Stage {key or '?'}", tuple(pieces),
                                tuple(checkpoints.get(key, ())))

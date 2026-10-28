@@ -1450,6 +1450,13 @@ def go(by: str = "juno", result: str = "GO") -> dict[str, str]:
     return {"result": result, "date": "2026-10-20", "by": by, "source": "AGENTS.md"}
 
 
+def sprint_done(backlog: dict[str, Any], sid: str) -> dict[str, Any]:
+    """A copy of the plan with epic sprint ``sid`` DONE."""
+    changed = copy.deepcopy(backlog)
+    next(s for s in changed["sprints"] if s["id"] == sid)["status"] = "DONE"
+    return changed
+
+
 def test_a_gate_is_done_only_with_a_recorded_go(backlog: dict[str, Any]) -> None:
     """Juno's S04-P11 review, round 2: --check refuses a DONE gate without a GO, and a NO-GO that is not BLOCKED."""
     errors = ts.validate(gate_with(backlog, "GATE-F", status="DONE"), today=TODAY)
@@ -1458,6 +1465,9 @@ def test_a_gate_is_done_only_with_a_recorded_go(backlog: dict[str, Any]) -> None
     assert "GATE-F: DONE needs a GO verdict, not 'NO-GO'" in errors
     errors = ts.validate(gate_with(backlog, "GATE-F", verdict=go(result="NO-GO")), today=TODAY)
     assert any(e.startswith("GATE-F: a NO-GO verdict keeps the gate BLOCKED") for e in errors)
+    # And a GO goes with DONE, so no other status reads "Verdict: GO" (Juno's S00-P25 review, F5).
+    errors = ts.validate(gate_with(backlog, "GATE-F", status="BLOCKED", blocked_reason="r", verdict=go()), today=TODAY)
+    assert "GATE-F: a GO verdict marks the gate DONE, not 'BLOCKED'" in errors
     blocked = gate_with(backlog, "GATE-F", status="BLOCKED", blocked_reason="Risk tests failed", verdict=go(result="NO-GO"))
     assert not [e for e in ts.validate(blocked, today=TODAY) if e.startswith("GATE-F")]
     assert not [e for e in ts.validate(gate_with(backlog, "GATE-F", status="DONE", verdict=go()), today=TODAY)
@@ -1472,15 +1482,40 @@ def test_a_gate_is_done_only_with_a_recorded_go(backlog: dict[str, Any]) -> None
 
 
 def test_gates_d_and_j_need_the_operators_own_go(backlog: dict[str, Any]) -> None:
-    """CC-1: a team member's note never passes Gate D or Gate J; the operator's recorded words do."""
-    for gid in ("GATE-D", "GATE-J"):
-        errors = ts.validate(gate_with(backlog, gid, status="DONE", verdict=go(by="quinn")), today=TODAY)
-        assert any(e.startswith(f"{gid}: its GO is the operator's own decision") for e in errors), errors
-        errors = ts.validate(gate_with(backlog, gid, status="DONE", verdict=go(by="operator"), notes=[]), today=TODAY)
-        assert any(e.startswith(f"{gid}: its GO is the operator's own decision") for e in errors), "no words recorded"
-        said = gate_with(backlog, gid, status="DONE", verdict=go(by="operator"),
-                         notes=[{"date": "2026-10-20", "from": "You", "text": "go"}])
-        assert not [e for e in ts.validate(said, today=TODAY) if e.startswith(gid)]
+    """CC-1 and Juno's S00-P25 review, F1 and F2: neither a team member's verdict nor a team member's note passes Gate D
+    or Gate J, nor an older comment of the operator's; their words dated on the verdict's day do. Gate J's come after
+    the test-dollar run: S16 is DONE first (ADR-012 rule 5)."""
+    you = {"date": "2026-10-20", "from": "You", "text": "go"}
+    team_note = {"date": "2026-10-20", "from": "Claude", "by": "quinn", "text": "Go."}
+    for gid, plan in (("GATE-D", backlog), ("GATE-J", sprint_done(backlog, "S16"))):
+        def errors_for(by: str, notes: list[dict[str, Any]]) -> list[str]:
+            changed = gate_with(plan, gid, status="DONE", verdict=go(by=by), notes=notes)
+            return [e for e in ts.validate(changed, today=TODAY) if e.startswith(gid)]
+
+        refused = f"{gid}: its GO is the operator's own decision: it needs "
+        assert errors_for("quinn", [you]) == [refused + "a verdict by 'operator', never a team member"]
+        for notes, case in (([], "no words"), ([team_note], "a team member's note"),
+                            ([dict(you, date="2026-10-12")], "an older comment")):
+            assert errors_for("operator", notes) == [
+                refused + "the operator's own words as a note on the gate dated 2026-10-20, the verdict's day (never "
+                "a team member's note, nor an older comment)"], case
+        assert errors_for("operator", [you]) == []
+    early = gate_with(backlog, "GATE-J", status="DONE", verdict=go(by="operator"), notes=[you])
+    assert [e for e in ts.validate(early, today=TODAY) if e.startswith("GATE-J")] == [
+        "GATE-J: its GO is the operator's own decision: it needs sprint S16 DONE first, so the words come after its "
+        "results (ADR-012 rule 5)"]
+
+
+def test_a_verdict_source_fails_closed_without_git(tmp_path: Path) -> None:
+    """Juno's S00-P25 review, F3: outside a git work tree no verdict source can be checked, so --check fails, as it
+    does for breakthroughs; an untracked file never passes."""
+    if not shutil.which("git"):
+        pytest.skip("git not available")
+    (tmp_path / "untracked.md").write_text("x\n", encoding="utf-8")
+    plan = {"gates": [{"id": "GATE-F", "status": "DONE", "verdict": dict(go(), source="untracked.md")}]}
+    errors: list[str] = []
+    ts.check_gate_verdicts(plan, {"juno"}, errors, TODAY, tmp_path)
+    assert len(errors) == 1 and errors[0].startswith("gates: git could not list the tracked files"), errors
 
 
 def test_a_gate_card_says_why_it_is_blocked_its_verdict_and_who_decides(backlog: dict[str, Any]) -> None:
@@ -1493,3 +1528,11 @@ def test_a_gate_card_says_why_it_is_blocked_its_verdict_and_who_decides(backlog:
     gate_d = next(c for c in ts.desired_board(backlog, []).cards if c.key == "GATE-D")
     assert "- **Who decides:** the operator (a GO needs the operator's own recorded words)" in gate_d.desc
     assert "Blocked because" not in gate_d.desc and "**Verdict:**" not in gate_d.desc
+    # An old blocked_reason does not show once the gate is passed (Juno's S00-P25 review, M11), and a gate DONE with no
+    # GO stays among the gates, unpassed, on every reader (F4): the board here, the queue and dashboard in their tests.
+    passed = gate_with(backlog, "GATE-F", status="DONE", blocked_reason="Risk tests failed", verdict=go())
+    card = next(c for c in ts.desired_board(passed, []).cards if c.key == "GATE-F")
+    assert "Blocked because" not in card.desc and card.list_name == ts.DONE and card.due_complete
+    unchecked = next(c for c in ts.desired_board(gate_with(backlog, "GATE-F", status="DONE"), []).cards
+                     if c.key == "GATE-F")
+    assert unchecked.list_name == ts.GATES and not unchecked.due_complete

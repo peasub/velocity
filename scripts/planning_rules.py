@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Collection, Iterable
 
 NOT_MEMBERS = ("Operator", "AI dev")  # owners outside the team roster
 OWNER_PART = re.compile(r"^\s*(?P<name>[^()]+?)\s*(?:\([^()]*\))?\s*$")  # "Name" or "Name (role)"
@@ -63,6 +63,42 @@ def sprint_status(sprint: dict[str, Any]) -> tuple[str, str]:
     if "BLOCKED" in statuses:
         return f"NOT STARTED ({statuses.count('BLOCKED')} blocked)", progress
     return "NOT STARTED", progress
+
+
+OPERATOR_GATES = ("GATE-D", "GATE-J")  # the operator's own decisions (PROTOCOL.md §4; ADR-012 rule 5)
+AFTER_SPRINT = {"GATE-J": "S16"}  # ADR-012 rule 5: the operator's words come after the test-dollar run's results
+VERDICT_FIELDS = ("result", "date", "by", "source")
+
+
+def done_sprints(sprints: Iterable[dict[str, Any]]) -> frozenset[str]:
+    """Ids of the sprints that are DONE by ``sprint_status``."""
+    return frozenset(s["id"] for s in sprints if sprint_status(s)[0] == "DONE")
+
+
+def operator_go_problem(gate: dict[str, Any], done: Collection[str]) -> str:
+    """What a GO on Gate D or Gate J still lacks to be the operator's own, or "" (Juno's S00-P25 review, F1): a verdict
+    by "operator"; a {"from": "You"} note on the gate dated on the verdict's day, so an older or unrelated comment
+    never counts; and for Gate J, sprint S16 DONE first, so the words come after the test results."""
+    verdict = gate.get("verdict") if isinstance(gate.get("verdict"), dict) else {}
+    if verdict.get("by") != "operator":
+        return "a verdict by 'operator', never a team member"
+    if not any(isinstance(n, dict) and n.get("from") == "You" and n.get("date") == verdict.get("date")
+               for n in gate.get("notes", [])):
+        return (f"the operator's own words as a note on the gate dated {verdict.get('date')}, the verdict's day "
+                "(never a team member's note, nor an older comment)")
+    sprint = AFTER_SPRINT.get(gate.get("id", ""))
+    if sprint and sprint not in done:
+        return f"sprint {sprint} DONE first, so the words come after its results (ADR-012 rule 5)"
+    return ""
+
+
+def gate_passed(gate: dict[str, Any], done: Collection[str]) -> bool:
+    """A gate is passed only when DONE with a complete GO verdict, on Gates D and J the operator's own. ``done``:
+    the DONE sprint ids. Every reader of a gate's status uses this one rule (Juno's S00-P25 review, F4)."""
+    verdict = gate.get("verdict")
+    return (gate.get("status") == "DONE" and isinstance(verdict, dict) and verdict.get("result") == "GO"
+            and all(isinstance(verdict.get(k), str) and verdict[k].strip() for k in VERDICT_FIELDS)
+            and (gate.get("id") not in OPERATOR_GATES or not operator_go_problem(gate, done)))
 
 
 def member_ids(owner: str, members: list[dict[str, Any]]) -> list[str]:

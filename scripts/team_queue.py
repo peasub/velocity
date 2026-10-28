@@ -101,14 +101,17 @@ def load_wip_times() -> None:
 
 
 def statuses(backlog: dict[str, Any]) -> dict[str, str]:
-    """Status of every id a package can depend on: packages, sprints, gates and decisions."""
+    """Status of every id a package can depend on: packages, sprints, gates and decisions. A gate is DONE only when
+    ``gate_passed``, the rule the board and --check use."""
     out: dict[str, str] = {}
     for sprint in backlog["sprints"]:
         status, _ = ts.sprint_status(sprint)
         out[sprint["id"]] = status if sprint["detail"] == "package" else sprint["status"]
         if sprint["detail"] == "package":
             out.update({p["id"]: p["status"] for p in sprint["packages"]})
-    out.update({g["id"]: g["status"] for g in backlog.get("gates", [])})
+    done = ts.done_sprints(backlog["sprints"])  # a gate DONE without its GO is not passed (Juno's S00-P25 review, F4)
+    out.update({g["id"]: "DONE WITHOUT A GO" if g["status"] == "DONE" and not ts.gate_passed(g, done) else g["status"]
+                for g in backlog.get("gates", [])})
     out.update({d["id"]: d["status"] for d in backlog.get("decisions", [])})
     return out
 

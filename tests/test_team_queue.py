@@ -674,3 +674,24 @@ def test_minutes_that_only_look_blank_are_refused(tmp_path: Path, blank: str) ->
     assert tq.has_minutes(minutes)
     minutes.write_bytes(b"\x93# Weekly review\x94")  # cp1252, not UTF-8: read, never a crash
     assert tq.has_minutes(minutes)
+
+
+def test_a_gate_done_without_its_go_unblocks_nothing(plan: dict[str, Any]) -> None:
+    """Juno's S00-P25 review, F4: the queue read a gate's DONE alone, so an unchecked plan edit could unblock work
+    behind it. A gate is DONE for its dependents only with its GO, by the rule --check and the board use."""
+    gate = next(g for g in plan["gates"] if g["id"] == "GATE-F")
+    gate["status"] = "DONE"
+    assert tq.statuses(plan)["GATE-F"] == "DONE WITHOUT A GO"
+    gate["verdict"] = {"result": "GO", "date": "2026-10-20", "by": "juno", "source": "AGENTS.md"}
+    assert tq.statuses(plan)["GATE-F"] == "DONE"
+    gate_j = next(g for g in plan["gates"] if g["id"] == "GATE-J")
+    gate_j.update(status="DONE", verdict={"result": "GO", "date": "2026-10-20", "by": "operator", "source": "AGENTS.md"},
+                  notes=[{"date": "2026-10-20", "from": "You", "text": "go"}])
+    assert tq.statuses(plan)["GATE-J"] == "DONE WITHOUT A GO"  # S16, the test-dollar run, is not DONE
+    plan["sprints"].append({"id": "S16", "name": "Test dollars", "stage": "5", "detail": "epic", "status": "DONE",
+                            "packages": ["x"]})
+    assert tq.statuses(plan)["GATE-J"] == "DONE"
+    plan["sprints"][0]["packages"][4]["depends"] = ["GATE-F"]  # S50-P05 now waits on the gate alone
+    assert "S50-P05" in ids(tq.ready(plan, [], "cloud", AT))
+    gate.pop("verdict")
+    assert "S50-P05" not in ids(tq.ready(plan, [], "cloud", AT))

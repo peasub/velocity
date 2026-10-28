@@ -71,8 +71,8 @@ from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from planning_rules import (  # noqa: E402  (shared with the operator dashboard)
-    breakthrough_text, member_ids, newest_first, one_line, open_question, pm_report, pm_report_lines, sprint_status,
-    unknown_owner_parts)
+    OPERATOR_GATES, VERDICT_FIELDS, breakthrough_text, done_sprints, gate_passed, member_ids, newest_first, one_line,
+    open_question, operator_go_problem, pm_report, pm_report_lines, sprint_status, unknown_owner_parts)
 
 ROOT = Path(__file__).resolve().parent.parent
 BACKLOG_PATH = ROOT / "planning" / "backlog.json"
@@ -303,18 +303,17 @@ def check_source(where: str, source: str, root: Path, tracked: frozenset[str] | 
             errors.append(f"{where}: source line {end} is past the end of {rel.as_posix()} ({lines} lines)")
 
 
-OPERATOR_GATES = ("GATE-D", "GATE-J")  # the operator's own decisions (PROTOCOL.md §4; ADR-012 rule 5)
-VERDICT_FIELDS = ("result", "date", "by", "source")
-
-
 def check_gate_verdicts(backlog: dict[str, Any], members: set[str], errors: list[str], today: dt.date,
                         root: Path | None) -> None:
     """S00-P25 (Juno's S04-P11 review, round 2): a gate is DONE only with a recorded GO. ``verdict`` is
     ``{"result": "GO" or "NO-GO", "date", "by", "source"}``: ``by`` is a team member id, or "operator" for the
-    operator's own words; ``source`` is a file git tracks. DONE needs GO; NO-GO needs BLOCKED. Gates D and J are
-    the operator's: their GO needs ``by`` "operator" and the operator's own words in a note on the gate."""
+    operator's own words; ``source`` is a file git tracks. GO and DONE go together; NO-GO needs BLOCKED. Gates D and J
+    are the operator's: their GO needs what ``operator_go_problem`` names (Juno's S00-P25 review, F1)."""
     gates = [g for g in backlog.get("gates", []) if isinstance(g, dict)]
     tracked = tracked_files(root) if root is not None and any("verdict" in g for g in gates) else None
+    if root is not None and tracked is None and any("verdict" in g for g in gates):
+        errors.append(f"gates: git could not list the tracked files under {root}, so no verdict source can be "
+                      "checked (run --check inside the repo's git work tree)")  # fails closed, as breakthroughs do
     for gate in gates:
         gid, verdict, status = gate.get("id", "?"), gate.get("verdict"), gate.get("status")
         if verdict is None:
@@ -335,6 +334,8 @@ def check_gate_verdicts(backlog: dict[str, Any], members: set[str], errors: list
             errors.append(f"{gid}: verdict result must be GO or NO-GO, got {result!r}")
         if status == "DONE" and result != "GO":
             errors.append(f"{gid}: DONE needs a GO verdict, not {result!r}")
+        if result == "GO" and status != "DONE":
+            errors.append(f"{gid}: a GO verdict marks the gate DONE, not {status!r}")
         if result == "NO-GO" and status != "BLOCKED":
             errors.append(f"{gid}: a NO-GO verdict keeps the gate BLOCKED (with its blocked_reason), not {status!r}")
         if "date" not in missing:
@@ -344,11 +345,10 @@ def check_gate_verdicts(backlog: dict[str, Any], members: set[str], errors: list
         if "by" not in missing and verdict["by"] != "operator" and verdict["by"] not in members:
             errors.append(f"{gid}: verdict by {verdict['by']!r} is neither a team member id nor 'operator'")
         if gid in OPERATOR_GATES and result == "GO":
-            said = any(n.get("from") == "You" for n in gate.get("notes", []) if isinstance(n, dict))
-            if verdict.get("by") != "operator" or not said:
-                errors.append(f"{gid}: its GO is the operator's own decision: verdict by 'operator', with the operator's "
-                              "words recorded as a note on the gate, never a team member's note")
-        if "source" not in missing and root is not None:
+            problem = operator_go_problem(gate, done_sprints(backlog.get("sprints", [])))
+            if problem:
+                errors.append(f"{gid}: its GO is the operator's own decision: it needs {problem}")
+        if "source" not in missing and tracked is not None:
             check_source(f"{gid} verdict", verdict["source"].strip(), root, tracked, errors)
 
 
@@ -825,8 +825,10 @@ def desired_board(backlog: dict[str, Any], claims: list[dict[str, Any]] | None =
             comments=claude_comments(d.get("notes", []), team),
         ))
 
+    done = done_sprints(backlog["sprints"])
     for g in backlog.get("gates", []):
-        list_name, card_labels, opening = place(g["id"], g["title"], g, DONE if g["status"] == "DONE" else GATES,
+        passed = gate_passed(g, done)
+        list_name, card_labels, opening = place(g["id"], g["title"], g, DONE if passed else GATES,
                                                 [stage_label(backlog, g["stage"]), LABEL_GATE[0]])
         verdict = g.get("verdict") if isinstance(g.get("verdict"), dict) else {}
         body = opening + f"**Pass criteria:** {g['criteria']}\n\n" + facts([
@@ -840,7 +842,7 @@ def desired_board(backlog: dict[str, Any], claims: list[dict[str, Any]] | None =
         cards.append(Card(
             key=g["id"], name=g["title"], list_name=list_name,
             desc=with_footer(body, g["id"]), labels=card_labels,
-            due=due_iso(g["due"]), due_complete=g["status"] == "DONE",
+            due=due_iso(g["due"]), due_complete=passed,
             comments=claude_comments(g.get("notes", []), team),
         ))
 
