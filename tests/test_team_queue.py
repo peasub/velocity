@@ -46,6 +46,8 @@ def plan() -> dict[str, Any]:
          "status": "NOT STARTED", "goal": "g", "packages": ["one", "two"]},
     ]
     data["current_sprints"] = ["S50"]
+    for entry in data.get("decisions", []) + data.get("gates", []):  # no live question waits on the operator here
+        entry["notes"] = [n for n in entry.get("notes", []) if n.get("needs_reply") is not True]
     return data
 
 

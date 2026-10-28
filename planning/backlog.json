@@ -27,19 +27,41 @@
         {
           "id": "S00-P01",
           "title": "Velocity host machine inventory (read-only)",
-          "status": "DEFERRED",
+          "status": "DONE",
           "owner": "Sage (researcher) + Operator",
           "estimate": "1 session",
           "goal": "Know the machine Velocity will run on (the iMac). The old bot is a separate project (D15); change nothing that belongs to it.",
           "tasks": [
-            "Read-only: macOS version, CPU, RAM, disk, sleep and update settings",
-            "Confirm the iMac policy you set up (D9)",
-            "Note ports and services Velocity must not collide with",
-            "Write the host section of PROJECT_MAP.md"
+            {
+              "t": "Read-only: sleep and power settings (the operator's paste, 2026-10-28)",
+              "done": true
+            },
+            {
+              "t": "Confirm the iMac policy you set up (D9): never sleeps; restart after power loss not set",
+              "done": true
+            },
+            {
+              "t": "Note ports and services Velocity must not collide with",
+              "done": true
+            },
+            {
+              "t": "Write the host section of PROJECT_MAP.md",
+              "done": true
+            },
+            {
+              "t": "macOS version, CPU, RAM, disk and update settings: the top of the paste did not come through; an S18 item",
+              "done": false
+            }
           ],
           "acceptance": [
-            "PROJECT_MAP.md has a host section",
-            "Zero changes made on the iMac"
+            {
+              "t": "PROJECT_MAP.md has a host section",
+              "done": true
+            },
+            {
+              "t": "Zero changes made on the iMac",
+              "done": true
+            }
           ],
           "where": "local",
           "notes": [
@@ -73,6 +95,18 @@
               "by": "nova",
               "needs_reply": true,
               "text": "The browser version runs in the cloud, not on the iMac, so it can't see the iMac. Simplest instead: on the iMac open Terminal, paste this line and press Enter (it only reads, it changes nothing): `{ sw_vers; sysctl -n machdep.cpu.brand_string hw.memsize; df -h /; pmset -g | head -20; launchctl list | grep -v com.apple; echo \"cron jobs: $(crontab -l 2>/dev/null | grep -vc '^#')\"; lsof -nP -iTCP -sTCP:LISTEN | awk '{print $1, $9}' | sort -u; } 2>&1 | pbcopy` Then paste (Cmd+V) the result here as a comment, and we finish this check and S00-P05."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "You",
+              "text": "autorestart          0\n standbydelayhigh     86400\n sleep                0 (sleep prevented by sharingd, bluetoothd)\n hibernatemode        3\n disksleep            10\n ttyskeepawake        1\n displaysleep         10\n highstandbythreshold 50\n standbydelaylow      86400\nPID     Status  Label\n1118    0       com.macpaw.CleanMyMac4.HealthMonitor\n1124    0       com.macpaw.CleanMyMac4.Menu\n18726   0       application.com.google.Chrome.89540.77579662\n- 0       com.openssh.ssh-agent\n- 0       com.microsoft.VSCode.ShipIt\n42503   0       application.com.microsoft.Excel.969815.969820\n- 0       com.google.GoogleUpdater.wake\n- 0       com.macpaw.CleanMyMac4.Updater\ncron jobs: 0\nCOMMAND NAME\nControlCe *:5000\nControlCe *:7000\nPython *:8501\nrapportd *:49154"
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "sage",
+              "needs_reply": false,
+              "text": "Thank you, done (PROJECT_MAP.md, 'Host machine'). Found: the iMac never sleeps; it does not restart by itself after a power cut (see D9's card); port 8501 there is taken, probably by the old bot's dashboard, so Velocity will use another. The top of your paste (macOS version, CPU, memory, disk) did not come through; only if you like, paste the result of this here too: `{ sw_vers; sysctl -n machdep.cpu.brand_string hw.memsize; df -h /; } 2>&1 | pbcopy`"
             }
           ]
         },
@@ -161,14 +195,14 @@
         {
           "id": "S00-P05",
           "title": "Runtime and service discovery",
-          "status": "DEFERRED",
+          "status": "DONE",
           "owner": "Sage (researcher)",
           "estimate": "0.5 session",
           "goal": "Know which services, ports and schedules exist so Velocity never collides with V1.",
           "tasks": [
             {
               "t": "List launchd agents, cron, evidence sync, dashboard processes (read-only): laptop done; iMac with S00-P01",
-              "done": false
+              "done": true
             },
             {
               "t": "Note what Velocity must not disturb or reuse",
@@ -180,7 +214,10 @@
             }
           ],
           "acceptance": [
-            "Runtime section in PROJECT_MAP.md"
+            {
+              "t": "Runtime section in PROJECT_MAP.md",
+              "done": true
+            }
           ],
           "where": "local",
           "notes": [
@@ -202,6 +239,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "It needs a look inside the iMac, which we can't do from here. The laptop part is done; the iMac part waits for your paste on S00-P01 (or for S18)."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "sage",
+              "needs_reply": false,
+              "text": "Done with your paste on S00-P01: the iMac has no cron jobs, and your account runs no job of the old bot; PROJECT_MAP.md 'Runtime and services' has the iMac part."
             }
           ]
         },
@@ -7135,7 +7179,8 @@
         "Disk and health monitoring",
         "Operator notifications (D19): weekly login, Gateway down, kill switch",
         "Runtime Python fixed (3.12 to 3.14) and added to CI (ADR-015)",
-        "iMac host and runtime inventory, read-only (S00-P01 and S00-P05's iMac part)",
+        "iMac: macOS version, CPU, memory, disk and update settings, read-only (the top of S00-P01's paste did not come through)",
+        "Velocity's dashboard on the iMac: not port 8501 (taken, INFERRED the old bot's dashboard), bound to 127.0.0.1 only (PROJECT_MAP.md, Host machine)",
         "Telegram bot set-up for D19 (Juno S06-P02 round 2, must-fix 2): create the bot with @BotFather; the operator sends it /start once; the chat id from that (not the phone number) goes into the Keychain as velocity-telegram-chat",
         "Runbook: create velocity-receipt-key (random, e.g. openssl rand -hex 32) in the Keychain before the first PAPER start with an allow-list (Juno S12-P01 round 2 S-R2-4; docs/reviews/S12-P01_REVIEW_2026-10-21.md)"
       ]
@@ -7514,6 +7559,13 @@
           "date": "2026-10-11",
           "from": "You",
           "text": "done. you will be notified in case"
+        },
+        {
+          "date": "2026-10-28",
+          "from": "Claude",
+          "by": "nova",
+          "needs_reply": true,
+          "text": "Checked your iMac (your paste on S00-P01): it never sleeps, good. But it does not start again by itself after a power cut. To fix: System Settings, Energy (Energy Saver on older macOS), turn on 'Start up automatically after a power failure'. Reply 'done' when it is on."
         }
       ]
     },
@@ -7867,7 +7919,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-28T05:46:08.698Z",
+  "comments_read_through": "2026-10-28T16:43:16.274Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -11295,6 +11347,18 @@
         "by": "nova",
         "item": "S00-P27",
         "did": "Fixed F1-F4: S00-P08's as_stored used for items, both sides; the fake caps pages at COMMENT_PAGE and keeps '@X' after a quote; a repeated page raises. F3: kept the short-page stop (Trello's last page; older hand-made fakes return short pages) plus the repeat guard. DONE."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "piper",
+        "item": "S00-P01",
+        "did": "Recorded the operator's iMac paste on S00-P01 word for word (no secrets in it); comments_read_through 16:43:16Z."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "sage",
+        "item": "S00-P01",
+        "did": "Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE."
       }
     ],
     "last_weekly": "2026-W44"

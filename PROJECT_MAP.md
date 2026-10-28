@@ -2,8 +2,30 @@
 
 Where Velocity's inputs, tools and history live. Each section is filled by its S00 package. Read-only discovery: nothing listed here was changed, except where a line says so.
 
-## Host machine (S00-P01)
-To do: inventory the iMac read-only.
+## Host machine (S00-P01, 2026-10-28, read-only)
+
+**Source:** the operator ran one read-only Terminal line on the iMac and pasted its output on the S00-P01 card (Trello, 2026-10-28 16:43 UTC). Nothing was changed on the iMac. The top of the output did not come through, so the macOS version, CPU, memory, disk and update settings stay UNVERIFIED (an S18 item).
+
+- **Power (`pmset -g`, PROVEN):**
+  - `sleep 0` ("sleep prevented by sharingd, bluetoothd"): the iMac never sleeps;
+  - `displaysleep 10`, `disksleep 10`, `hibernatemode 3`, standby delays 86400 s;
+  - **`autorestart 0`: after a power cut the iMac stays off** until someone starts it.
+- **The iMac policy (D9: "never sleep, restart after power loss, OS-update window, optional UPS"):**
+  - never sleep: met;
+  - restart after power loss: **not set** (the operator's fix, asked on D9's card);
+  - OS-update window and UPS: not visible in this output (UNVERIFIED).
+- **Background jobs** (`launchctl list`, the operator's account, Apple's own left out): CleanMyMac 4 (HealthMonitor, Menu, Updater), a Google Chrome app, `ssh-agent`, VS Code's updater (`com.microsoft.VSCode.ShipIt`, so VS Code was installed at some point; INFERRED), Excel, Google Updater. No job of the old bot shows in this account: it runs under another account or as a system job (INFERRED; those are not visible without admin rights).
+- **cron:** none.
+- **Listening ports** (`lsof`, the operator's account only):
+  - 5000 and 7000: macOS AirPlay (ControlCenter);
+  - **8501: a Python program listening on every network interface** (INFERRED: the old bot's dashboard, Streamlit's default port);
+  - 49154: `rapportd` (Apple devices);
+  - the paper IB Gateway's 4002 did not show (not running then, or under another account).
+- **For Velocity (S18):**
+  - its dashboard must not use 8501 on the iMac: another port, bound to 127.0.0.1 only;
+  - keep off 5000 and 7000;
+  - its launchd jobs use the `com.velocity2.*` prefix (see Runtime and services);
+  - check that CleanMyMac's cleanups leave Velocity's data and logs alone (INFERRED risk).
 
 ## V1 repository (S00-P02, 2026-10-12, read-only)
 
@@ -52,7 +74,7 @@ All of these are owned by the operator's Google account and read through the cla
   - read-only IBKR checks from here use the iMac's paper Gateway (`10.0.0.238:4002`);
   - Velocity's own runtime lives on the iMac, not the laptop.
 
-**iMac:** still to do with S00-P01, from a session on the iMac (launchd jobs, the V1 runtime, the IB Gateway ports).
+**iMac** (S00-P01's paste, 2026-10-28; details under Host machine): no cron jobs; in the operator's account no job of the old bot, and a Python program on port 8501 open to the network (INFERRED: the old bot's dashboard). The old bot's own jobs and the IB Gateway did not show from that account.
 
 ## Data, logs and models (S00-P06, 2026-10-12)
 

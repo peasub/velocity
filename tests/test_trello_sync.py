@@ -255,7 +255,7 @@ def test_first_sync_builds_the_board_and_second_sync_changes_nothing(backlog: di
     backlog = copy.deepcopy(backlog)
     # Fix the states this test checks, so it does not depend on how far the live plan has moved.
     backlog["current_sprints"] = ["S00"]
-    package(backlog, "S00-P01").update(status="NOT STARTED")
+    package(backlog, "S00-P01").update(status="NOT STARTED", tasks=["Task one", "Task two"])
     package(backlog, "S00-P01").pop("notes", None)  # a needs_reply note would move it to "Your decisions"
     package(backlog, "S00-P04").update(status="BLOCKED", blocked_reason="waiting for access")
     package(backlog, "S01-P01").update(status="NOT STARTED")
@@ -321,7 +321,8 @@ def test_a_mention_in_an_item_is_compared_as_trello_stores_it(backlog: dict[str,
 
 
 def test_status_and_task_changes_move_the_card_and_tick_items(backlog: dict[str, Any]) -> None:
-    backlog = copy.deepcopy(backlog)
+    backlog = copy.deepcopy(backlog)  # S00-P01 as this test was written for, whatever the live plan says now
+    package(backlog, "S00-P01").update(status="BLOCKED", blocked_reason="Needs the iMac.", tasks=["Task one", "Task two"])
     package(backlog, "S00-P01").pop("notes", None)  # a needs_reply note would move it to "Your decisions"
     fake = FakeTrello()
     run_sync(fake, backlog)
