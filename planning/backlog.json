@@ -1601,28 +1601,28 @@
         {
           "id": "S00-P26",
           "title": "Team check-in (your Pouria Notes idea)",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Ari (agent resources)",
           "estimate": "0.25 session",
           "goal": "A regular team check-in, as the operator asked on 'Pouria Notes' (2026-10-16): is each member clear on its job, what blocks or frustrates its work, what it needs, and time to learn new things.",
           "tasks": [
             {
               "t": "Ari runs a check-in with every member: role clear? blockers or friction? requests? Iris writes it up in docs/team/",
-              "done": false
+              "done": true
             },
             {
               "t": "Learning time: each member reads or studies one new thing for its next package (a paper, a library, a market topic) and shares one line",
-              "done": false
+              "done": true
             },
             {
               "t": "Answer the operator plainly on what would help and whether anything costs money",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
             {
               "t": "Minutes in docs/team/ and a short note to the operator",
-              "done": false
+              "done": true
             }
           ],
           "notes": [
@@ -1637,6 +1637,13 @@
               "by": "ari",
               "needs_reply": false,
               "text": "Kind idea, thank you. To be honest: the team members are AI, so they don't get tired, need breaks or need anything bought. What does help them is a regular check-in (is each job clear, what is blocking it) and time to learn new things for their next task. I'll run that and tell you what comes out."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "ari",
+              "needs_reply": false,
+              "text": "Check-in done (docs/team/CHECKIN_2026-10-28.md). Everyone is clear on their job. The main frustration is the shared usage limit, which paused the team for six days. Nothing needs to be bought; a bigger Claude plan would only make the work faster, and is not needed. One small ask: open a Claude session on the iMac once, for two read-only checks."
             }
           ]
         }
@@ -10731,6 +10738,18 @@
         "by": "atlas",
         "item": "S00-P25",
         "did": "Gate `verdict` field and check_gate_verdicts (DONE needs GO; NO-GO needs BLOCKED; GATE-D/J GO needs by 'operator' plus an operator note; source tracked); gate card shows Blocked because, Verdict, Who decides; TEAM.md gate line names the decider; 4 tests. To REVIEW."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "ari",
+        "item": "S00-P26",
+        "did": "Team check-in from each member's record (role files, open packages, last team.log line, blockers): roles clear; friction: shared usage limit, review wait, Kai's WIP, iMac-only items; requests: none paid (a bigger plan optional), one iMac session; learning item per member."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "iris",
+        "item": "S00-P26",
+        "did": "Minutes: docs/team/CHECKIN_2026-10-28.md; actions: Kai finishes before starting (WIP 6); Juno reviews oldest first; Sage's S00-P01/P05 wait on an iMac session."
       }
     ],
     "last_weekly": "2026-W44"

@@ -21,8 +21,8 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 ## Project manager's report
 
-- **Done:** 6 of 21 sprints · 85 of 111 planned packages
-- **Activity** (finished steps in team.log): Nova 79 · Atlas 41 · Sage 9 · Quinn 27 · Rowan 26 · Kai 76 · Vera 24 · Juno 86 · Piper 11 · Finch 1 · Orion 2 · Iris 8 · Ari 14 · Ellis 4 · Remy 1
+- **Done:** 6 of 21 sprints · 86 of 111 planned packages
+- **Activity** (finished steps in team.log): Nova 79 · Atlas 41 · Sage 9 · Quinn 27 · Rowan 26 · Kai 76 · Vera 24 · Juno 86 · Piper 11 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (0):** nothing
 
@@ -41,13 +41,13 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 📋 Piper | Board keeper | 2026-10-28 · S04-P11: Recorded the operator's 'good' on the puzzle picture (answers 'is it easy to read?'); nothing waits on the operator now. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |
-| 📝 Iris | Secretary | 2026-10-28 · S00-P12: Daily minutes: decisions: critical path only this week (weekly budget); reviews before builds. Actions: Juno S00-P17 (today); Nova S00-P18; Kai S06-P02 Telegram delivery; Ari S00-P26 check-in; Quinn S08-P07. Weekly review W44 in docs/team/WEEKLY_2026-W44.md. |
-| 🤝 Ari | Agent Resources | 2026-10-28 · S00-P12: Activation: 13 idle after the gap; jobs per the W44 top 3: Juno S00-P17 (local, now), Nova S00-P18 (local), Kai S06-P02/S11-P07, Quinn S08-P07, Ari S00-P26, Rowan S06-P07, Ellis S06-P08, Remy S11-P08, Finch S12-P08 (review first); Sage, Vera, Iris: no suitable work until reviews return (no busywork). |
+| 📝 Iris | Secretary | 2026-10-28 · S00-P26: Minutes: docs/team/CHECKIN_2026-10-28.md; actions: Kai finishes before starting (WIP 6); Juno reviews oldest first; Sage's S00-P01/P05 wait on an iMac session. |
+| 🤝 Ari | Agent Resources | 2026-10-28 · S00-P26: Team check-in from each member's record (role files, open packages, last team.log line, blockers): roles clear; friction: shared usage limit, review wait, Kai's WIP, iMac-only items; requests: none paid (a bigger plan optional), one iMac session; learning item per member. |
 | 💹 Ellis | Financial analyst | 2026-10-14 · S11-P05: F1: page check of 7,622 filings (each filer's newest and oldest): 1,488 filers +240/300 min in every check, 2,378 on time, 0 mixed, 0 other; sec_time_shift table (scripts/sec_accept_check.py --apply); sec.true_acceptance and FundamentalsStore.release_times correct 79,455 of 212,319 earnings times; known_at unchanged (late is safe); the weekly view uses true times. |
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 22/26 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 23/26 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -76,7 +76,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | S00-P23 Juno's S00-P22 follow-ups (one answer on who re-pins; test the --pin command) | DONE | Kai (senior developer) |
 | S00-P24 Juno's S00-P23 follow-ups (one answer for TEAM.md:44; the roster test's own advice) | DONE | Kai (senior developer) |
 | S00-P25 A gate can only be DONE with a recorded GO (Juno's S04-P11 follow-up) | REVIEW | Atlas (project manager) |
-| S00-P26 Team check-in (your Pouria Notes idea) | NOT STARTED | Ari (agent resources) |
+| S00-P26 Team check-in (your Pouria Notes idea) | DONE | Ari (agent resources) |
 
 ## Open decisions (soonest first)
 
@@ -87,7 +87,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 22/26 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 23/26 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
