@@ -966,6 +966,10 @@
             {
               "t": "Write the meaning of every breakthrough so far; add the VH-01..04 and VH-06 verdict findings",
               "done": true
+            },
+            {
+              "t": "Juno's round 2, R2-1: docs/TEAM.md names the `meaning` field and its layout, and says a review-asked fix may change a posted entry (posted again as a new comment); checked by a member other than the author (no round 3)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -999,6 +1003,20 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Fixed with Juno's wording: each breakthrough now starts with how sure we are (PROVEN, INFERRED…), then its plain meaning. The earnings one now says today's rule catches about half; the longer window catches most. Juno rechecks only the new wording."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Recheck: PASS WITH FIXES. All earlier points are fixed and the wording is true to the evidence. One small docs gap: the team's rule book did not mention the new plain-meaning field yet."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "The rule book (docs/TEAM.md) now names the field and when a posted finding may change. Another team member checks those two lines, then this is done."
             }
           ]
         },
@@ -10584,6 +10602,18 @@
         "by": "kai",
         "item": "S00-P17",
         "did": "Fixes: label before meaning (planning_rules.breakthrough_text); Juno's rewordings for all 6 meanings; entry 6 finding and UTC date; docstrings (re-posts on change) and the size comment; a test that --apply with credentials refuses a stale checkout before reading the board. Back to Juno for the wording recheck."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "juno",
+        "item": "S00-P17",
+        "did": "Round 2: PASS WITH FIXES (F1-F7 closed; Mutation 1 caught; R2-1 P3: TEAM.md:132/136 lack the meaning field and the review-fix exception). Review on wip/S00-P17s (83e5f73)."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "kai",
+        "item": "S00-P17",
+        "did": "R2-1: TEAM.md lines on breakthroughs name `meaning` and the label-first layout, and allow a review-asked fix (posted again as a new comment). Waits for a check by a member other than the author."
       }
     ],
     "last_weekly": "2026-W44"
