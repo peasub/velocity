@@ -12,10 +12,12 @@ The archive folder is what ``FileResearchProvider`` reads.
 manifest's ``archived_at`` is the one record of when Velocity first had each file, by SHA-256; every research
 ``known_at`` rests on it. So:
 - ``mirror`` writes under an exclusive lock (``manifest.jsonl.lock``): two mirror runs never interleave;
-- each file is stamped after its copy matched its hash, with an aware UTC time that is never behind the newest
-  record. A naive time, or a clock that stands before the archive's newest record (a replay's), is refused before
-  anything is copied, so a replay clock never writes a first-seen time;
-- the new lines are appended in one fsynced write;
+- each file is copied through a hidden ``.part`` file and renamed into place only after the copy matched its hash,
+  then stamped with an aware UTC time that is never behind the newest valid record. A naive time, or a clock that
+  stands before the archive's newest record (a replay's), is refused before anything is copied (``ClockBehind``),
+  so a replay clock never writes a first-seen time;
+- the new lines are appended in one fsynced write. The writer and the readers parse the manifest by one rule: a line
+  without a valid sha256 and a time with a zone records nothing, so its file is recorded again;
 - a file found in the archive with no record (a run that stopped between the copy and the record, or a file put
   there by hand) is recorded at the next run's time: later than the truth, never earlier;
 - readers only read (``first_seen``): they never take the lock and never write. The old provider-written
@@ -68,38 +70,37 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def first_seen(archive: Path) -> tuple[dict[str, dt.datetime], list[str]]:
-    """SHA-256 -> the time Velocity first had that file (the earliest valid ``archived_at``), and a problem for each
-    record that cannot be used. Read-only: it never takes the lock and never writes. A file with no valid record is
-    not in the map, so it is invisible to the provider until the mirror records it."""
-    try:
-        records, problems = read_lines(Path(archive) / MANIFEST)
-    except OSError as exc:
-        return {}, [f"{MANIFEST}: cannot be read ({type(exc).__name__}); no file has a first-seen time"]
-    seen: dict[str, dt.datetime] = {}
+class ClockBehind(ValueError):
+    """The clock stands before the archive's newest record: a replay's clock, or a wrong system clock."""
+
+
+def _records(archive: Path) -> tuple[list[tuple[str, dt.datetime, str]], list[str]]:
+    """(sha256, archived_at, file) for every valid manifest line, and a problem for every other line. The one parse
+    rule for the manifest, so the writer and the readers agree on what is recorded."""
+    records, problems = read_lines(Path(archive) / MANIFEST)
+    valid: list[tuple[str, dt.datetime, str]] = []
     for number, entry in records:
         digest, at = entry.get("sha256"), bd.parse_time(entry.get("archived_at"))
         if not isinstance(digest, str) or not _SHA256.fullmatch(digest) or at is None:
             problems.append(f"{MANIFEST} line {number}: no valid sha256 and archived_at (a time with a zone); skipped")
             continue
+        valid.append((digest, at, str(entry.get("file") or "")))
+    return valid, problems
+
+
+def first_seen(archive: Path) -> tuple[dict[str, dt.datetime], list[str]]:
+    """SHA-256 -> the time Velocity first had that file (the earliest valid ``archived_at``), and a problem for each
+    record that cannot be used. Read-only: it never takes the lock and never writes. A file with no valid record is
+    not in the map, so it is invisible to the provider until the mirror records it."""
+    try:
+        records, problems = _records(archive)
+    except OSError as exc:
+        return {}, [f"{MANIFEST}: cannot be read ({type(exc).__name__}); no file has a first-seen time"]
+    seen: dict[str, dt.datetime] = {}
+    for digest, at, _ in records:
         if digest not in seen or at < seen[digest]:
             seen[digest] = at
     return seen, problems
-
-
-def _known(archive: Path, result: MirrorResult) -> tuple[dict[str, dict[str, Any]], dt.datetime | None]:
-    """The manifest's entries by SHA-256, and its newest ``archived_at``. Unreadable lines become warnings."""
-    records, problems = read_lines(archive / MANIFEST)
-    result.warnings.extend(problems)
-    known: dict[str, dict[str, Any]] = {}
-    newest: dt.datetime | None = None
-    for _, entry in records:
-        if isinstance(entry.get("sha256"), str):
-            known.setdefault(entry["sha256"], entry)
-        at = bd.parse_time(entry.get("archived_at"))
-        if at is not None and (newest is None or at > newest):
-            newest = at
-    return known, newest
 
 
 def _entry(path: Path, digest: str, at: dt.datetime, source: Path | None, result: MirrorResult) -> dict[str, Any]:
@@ -113,6 +114,21 @@ def _entry(path: Path, digest: str, at: dt.datetime, source: Path | None, result
             "source_mtime": dt.datetime.fromtimestamp(stat.st_mtime, dt.timezone.utc).isoformat() if source else None,
             "archived_at": at.isoformat(), "run_id": report.run_id or None, "ticker": report.ticker or None,
             "ok": report.ok, "issues": sorted({i.code for i in report.issues}), **({} if source else {"adopted": True})}
+
+
+def _copy(src: Path, target: Path, digest: str) -> bool:
+    """Copy through a hidden ``.part`` file, check it against ``digest`` and rename it into place only then, so a run
+    that stops mid-copy never leaves a partial report under a report's name. False (and nothing kept) when the copy
+    does not match. Called under the lock, onto a free name."""
+    part = target.with_name(f".{target.name}.part")
+    shutil.copyfile(src, part)
+    _fsync(part)
+    if sha256(part) != digest:
+        part.unlink()
+        return False
+    os.replace(part, target)
+    _fsync_dir(target.parent)
+    return True
 
 
 def _readable_sha256(path: Path, result: MirrorResult) -> str | None:
@@ -132,6 +148,14 @@ def _fsync(path: Path) -> None:
         os.close(fd)
 
 
+def _fsync_dir(path: Path) -> None:
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def mirror(source: Path | None, archive: Path, clock: Callable[[], dt.datetime] = utc_now) -> MirrorResult:
     """Copy every BOT DATA JSON in ``source`` not yet archived, and record when Velocity first had it; never touch
     what is already there. With no ``source`` it only records the archive's unrecorded files. The only writer of
@@ -140,20 +164,25 @@ def mirror(source: Path | None, archive: Path, clock: Callable[[], dt.datetime] 
     archive.mkdir(parents=True, exist_ok=True)
     result = MirrorResult()
     with locked(archive / MANIFEST):
-        known, floor = _known(archive, result)
+        records, problems = _records(archive)
+        result.warnings.extend(problems)
+        known: dict[str, dict[str, Any]] = {digest: {"file": name} for digest, _, name in records}
+        listed = {name for _, _, name in records}
+        floor = max((at for _, at, _ in records), default=None)
 
         def stamp() -> dt.datetime:
             at = as_utc(clock(), "clock").astimezone(dt.timezone.utc)
             if floor is not None and at < floor:
-                raise ValueError(f"the clock reads {at.isoformat()}, before the archive's newest record "
-                                 f"({floor.isoformat()}): first-seen times are written on the wall clock only")
+                raise ClockBehind(f"the clock reads {at.isoformat()}, before the archive's newest record "
+                                  f"({floor.isoformat()}): first-seen times are written on the wall clock only; "
+                                  "check the system clock")
             return at
 
         start = stamp()  # a naive or replay clock is refused before anything is copied
         lines: list[dict[str, Any]] = []
         for path in sorted(archive.glob("*.json")):  # a file in the archive with no record: recorded now
-            if path.name == LEGACY_ARRIVALS or not path.is_file():
-                continue
+            if path.name == LEGACY_ARRIVALS or path.name in listed or not path.is_file():
+                continue  # a listed name is not hashed again; if its bytes changed, the provider lists it unrecorded
             digest = _readable_sha256(path, result)
             if digest is not None and digest not in known:
                 known[digest] = _entry(path, digest, stamp(), None, result)
@@ -170,10 +199,7 @@ def mirror(source: Path | None, archive: Path, clock: Callable[[], dt.datetime] 
             if target.exists():
                 target = archive / f"{src.stem}__{digest[:8]}.json"
                 result.renamed.append(target.name)
-            shutil.copyfile(src, target)
-            _fsync(target)
-            if sha256(target) != digest:  # a copy that does not match is removed and reported, never kept
-                target.unlink()
+            if not _copy(src, target, digest):  # a copy that does not match is removed and reported, never kept
                 result.warnings.append(f"{src.name}: the copy did not match its hash; not archived")
                 continue
             known[digest] = _entry(target, digest, stamp(), src, result)  # stamped after the hash check

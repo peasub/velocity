@@ -36,7 +36,7 @@ log = logging.getLogger(__name__)
 _NOT_REPORTS = re.compile(r"^BOT_DATA_(TEMPLATE|SCHEMA)_", re.IGNORECASE)
 NEWER_RUN_REJECTED = "NEWER_RUN_REJECTED"
 READ_ERROR = "READ_ERROR"
-CLOSE_STAMP = dt.timedelta(minutes=1)  # a price stamped within this long after the session close is the close
+CLOSE_STAMP_SECONDS = 60  # PROPOSED knob (ADR-002): a price stamped this soon after the session close is the close
 _INTRADAY = r"intraday|live|real[\s-]?time|pre[\s-]?market|after[\s-]?hours|extended[\s-]hours|delayed"
 _INTRADAY_WORDS = re.compile(rf"\b(?:{_INTRADAY})\b", re.IGNORECASE)
 _NOT_INTRADAY = re.compile(rf"\b(?:not|non)[\s-]+(?:{_INTRADAY})\b", re.IGNORECASE)  # "close (not live)"
@@ -54,7 +54,7 @@ def _basis_from_text(text: object) -> str | None:
 
 
 def _basis_from_time(at: dt.datetime | None) -> str | None:
-    """INTRADAY for a time inside a NYSE session, CLOSE for one within ``CLOSE_STAMP`` after its close; None for
+    """INTRADAY for a time inside a NYSE session, CLOSE for one within ``CLOSE_STAMP_SECONDS`` after its close; None for
     any other time (before the open, after hours, a holiday, outside the calendar's range)."""
     if at is None:
         return None
@@ -68,7 +68,7 @@ def _basis_from_time(at: dt.datetime | None) -> str | None:
         return None
     if opens <= at < closes:
         return "INTRADAY"
-    return "CLOSE" if closes <= at < closes + CLOSE_STAMP else None
+    return "CLOSE" if closes <= at < closes + dt.timedelta(seconds=CLOSE_STAMP_SECONDS) else None
 
 
 def price_basis(text: object, timestamp: object = None) -> str | None:
@@ -100,7 +100,8 @@ class Candidate:
     status: str
     provisional: bool  # RI-4: provisional evidence never triggers a trade on its own
     operator_selected: bool  # RI-5: one-off reports are not a random sample
-    started_by: str  # REQUESTED_BY_VELOCITY or RUN_BY_OPERATOR (velocity.research.requests.started_by; INFERRED)
+    started_by: str  # REQUESTED_BY_VELOCITY or RUN_BY_OPERATOR (requests.started_by; INFERRED): a provenance
+    #                  label for reports and research evaluation (RI-5); decision code does not use it
     price_basis: str | None
     price_timestamp: dt.datetime | None  # market_snapshot.price_timestamp_utc (RI-6)
     verdict: str | None
@@ -139,6 +140,7 @@ class FileResearchProvider:
         self.unrecorded: list[str] = []  # report files with no first-seen record and no Drive time: invisible
         self.problems: list[str] = []  # unusable lines in the manifest or the request list
         self._unreadable: list[bd.Report] = []
+        self._noted: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())
 
     # ------------------------------------------------------------------ reading
 
@@ -170,6 +172,7 @@ class FileResearchProvider:
         """Active, valid, fresh runs that Velocity knew at ``as_of``, newest first."""
         as_of = as_utc(as_of, "as_of")
         known = [r for r in self.scan() if r.known_at is not None and r.known_at <= as_of]
+        self._note()
         timely = [r for r in known if r.ok and r.generated_at is not None and r.generated_at <= as_of]
         active, aside = bd.active_runs(timely)
         # every known file that cannot be used, whatever time it claims (should-fix 7), and RUN_ID_CONFLICT files
@@ -183,6 +186,15 @@ class FileResearchProvider:
         fresh = [r for r in active.values() if not bd.is_stale(r, as_of, self.stale_days)]
         return sorted((self._candidate(r, asked, newer_bad) for r in fresh),
                       key=lambda c: (c.generated_at, c.run_id), reverse=True)
+
+    def _note(self) -> None:
+        """Log once (until it changes) what keeps research out of view: a mirror that is not running shows here."""
+        noted = (tuple(self.unrecorded), tuple(self.problems))
+        if noted != self._noted and (self.unrecorded or self.problems):
+            log.warning("research: %d report file(s) have no first-seen record yet and stay invisible until the mirror "
+                        "records them (%s); %d unusable record line(s) (%s)", len(self.unrecorded),
+                        ", ".join(self.unrecorded[:5]), len(self.problems), "; ".join(self.problems[:3]))
+        self._noted = noted
 
     def _candidate(self, report: bd.Report, asked: list[rq.ReportRequest], rejected: list[bd.Report]) -> Candidate:
         inst = bd.section(report.data, "instrument")
@@ -206,22 +218,27 @@ class FileResearchProvider:
         )
 
 
-def _claimed(report: bd.Report) -> tuple[str, str | None, dt.datetime | None]:
-    """The ticker, ISIN and time a report claims: from its content, else from its file name (unreadable content)."""
+def _claimed(report: bd.Report) -> tuple[str, str, str | None, dt.datetime | None]:
+    """The ticker, framework, ISIN and time a report claims: from its content, else from its file name (unreadable
+    content)."""
     name = bd.parse_name(original_name(report.file_name))
     ticker = report.ticker or (name.ticker if name else "")
+    framework = report.framework or (name.framework if name else "")
     isin = bd.normalize_isin(bd.section(report.data, "instrument").get("isin"))
-    return ticker, isin, report.generated_at or (name.stamp if name else None)
+    return ticker, framework, isin, report.generated_at or (name.stamp if name else None)
 
 
 def _newer_rejected(run: bd.Report, rejected: Iterable[bd.Report]) -> tuple[str, ...]:
-    """Rejected files that name the run's company (by ISIN when both have one, else by ticker) with a later time,
-    or, when they give no time, that arrived later (Juno's S06-P02 review, should-fix 4)."""
+    """Rejected files that name the run's company (by ISIN when both have one, else by ticker) and framework (when
+    they say one) with a later time, or, when they give no time, that arrived later (Juno's S06-P02 review,
+    should-fix 4). Runs replace each other only within one company and framework (``botdata.active_runs``)."""
     assert run.generated_at is not None and run.known_at is not None
     run_isin = bd.normalize_isin(bd.section(run.data, "instrument").get("isin"))
     found = []
     for other in rejected:
-        ticker, isin, at = _claimed(other)
+        ticker, framework, isin, at = _claimed(other)
+        if framework and framework != run.framework:
+            continue
         same = isin == run_isin if isin and run_isin else ticker == run.ticker
         later = at > run.generated_at if at else other.known_at is not None and other.known_at > run.known_at
         if same and later:

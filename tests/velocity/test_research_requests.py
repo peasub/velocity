@@ -173,6 +173,30 @@ def test_requests_go_out_in_batches_and_a_failed_batch_stays_pending(tmp_path: P
     assert len(deliver(asks, again).sent) == 15 and len(again.sent) == 2
 
 
+def test_nothing_is_sent_while_the_list_cannot_take_the_mark(asks: RequestList, clock: Clock) -> None:
+    asks.request_report("PACB", "x")
+    clock.at += dt.timedelta(hours=2)
+    asks.request_report("AIRO", "y")
+    clock.at -= dt.timedelta(hours=1)  # PACB is pending, but the clock stands before the list's newest line (AIRO)
+    fake = FakeNotifier()
+    result = deliver(asks, fake)
+    assert fake.calls == 0 and result.sent == () and result.pending == ("20261012T140000Z_PACB",)
+    assert "before the list's newest line" in (result.error or "")
+
+
+def test_a_mark_that_cannot_be_written_is_reported_and_sent_again_later(asks: RequestList, clock: Clock,
+                                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    from velocity.research import jsonl
+    asks.request_report("PACB", "x")
+    monkeypatch.setattr(jsonl, "LOCK_WAIT_SECONDS", 0.1)
+    fake = FakeNotifier()
+    with jsonl.locked(asks.path):  # another writer holds the list's lock
+        result = deliver(asks, fake)
+    assert fake.calls == 1 and result.sent == () and result.pending == ("20261012T140000Z_PACB",)
+    assert "sent, but not marked delivered" in (result.error or "")
+    assert deliver(asks, fake).sent == ("20261012T140000Z_PACB",) and fake.calls == 2  # at least once, never zero
+
+
 def test_a_notifier_bug_is_raised_and_marks_nothing(asks: RequestList) -> None:
     asks.request_report("PACB", "x")
 
@@ -188,12 +212,6 @@ def test_a_notifier_bug_is_raised_and_marks_nothing(asks: RequestList) -> None:
 # --------------------------------------------------------------------------- who started a report
 
 
-def _delivered(asks: RequestList, clock: Clock, symbol: str) -> None:
-    asks.request_report(symbol, "x")
-    clock.at += dt.timedelta(minutes=1)
-    deliver(asks, FakeNotifier())
-
-
 @pytest.mark.parametrize("ticker, after, expected", [
     ("PACB", dt.timedelta(days=1), rq.REQUESTED_BY_VELOCITY),
     ("PACB", dt.timedelta(days=rq.REQUEST_ANSWER_DAYS), rq.REQUESTED_BY_VELOCITY),
@@ -202,16 +220,20 @@ def _delivered(asks: RequestList, clock: Clock, symbol: str) -> None:
     ("PACB", -dt.timedelta(hours=1), rq.RUN_BY_OPERATOR),  # generated before Velocity asked
     ("AIRO", dt.timedelta(days=1), rq.RUN_BY_OPERATOR),    # Velocity asked about another stock
 ])
-def test_started_by_needs_a_delivered_request_shortly_before(asks: RequestList, clock: Clock, ticker: str,
-                                                             after: dt.timedelta, expected: str) -> None:
-    _delivered(asks, clock, "PACB")
-    asked = read_requests(asks.path)[0]
-    assert started_by(ticker, T0 + dt.timedelta(minutes=1) + after, asked) == expected
-
-
-def test_an_undelivered_request_does_not_count(asks: RequestList) -> None:
+def test_started_by_needs_a_velocity_request_shortly_before(asks: RequestList, ticker: str,
+                                                            after: dt.timedelta, expected: str) -> None:
     asks.request_report("PACB", "x")
-    assert started_by("PACB", T0 + dt.timedelta(days=1), read_requests(asks.path)[0]) == rq.RUN_BY_OPERATOR
+    assert started_by(ticker, T0 + after, read_requests(asks.path)[0]) == expected
+
+
+def test_whether_the_message_got_through_never_changes_a_candidate(asks: RequestList, clock: Clock) -> None:
+    """Telemetry has no side effects on decision state (AGENTS.md): started_by reads the request, not its delivery."""
+    asks.request_report("PACB", "x")
+    undelivered = started_by("PACB", T0 + dt.timedelta(days=1), read_requests(asks.path)[0])
+    clock.at += dt.timedelta(minutes=1)
+    deliver(asks, FakeNotifier())
+    delivered = started_by("PACB", T0 + dt.timedelta(days=1), read_requests(asks.path)[0])
+    assert undelivered == delivered == rq.REQUESTED_BY_VELOCITY
 
 
 def _pacb_run(folder: Path, generated: dt.datetime) -> None:
@@ -225,8 +247,7 @@ def _pacb_run(folder: Path, generated: dt.datetime) -> None:
 def test_each_candidate_says_who_started_its_report(tmp_path: Path, clock: Clock) -> None:
     archive, asked = tmp_path / "archive", tmp_path / "state" / "requests.jsonl"
     archive.mkdir(), asked.parent.mkdir()
-    asks = RequestList(asked, universe=UNIVERSE, clock=clock)
-    _delivered(asks, clock, "PACB")
+    RequestList(asked, universe=UNIVERSE, clock=clock).request_report("PACB", "report is 7 days old")
     generated = T0 + dt.timedelta(hours=3)
     _pacb_run(archive, generated)
     arrive(archive, generated + dt.timedelta(minutes=10))

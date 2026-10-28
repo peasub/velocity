@@ -6,6 +6,7 @@ The credentials below are made up for the test; real ones live only in the opera
 from __future__ import annotations
 
 import datetime as dt
+import http.client
 import subprocess
 import urllib.error
 import urllib.parse
@@ -56,6 +57,7 @@ def test_a_message_is_posted_redacted_to_the_bots_send_method() -> None:
     urllib.error.HTTPError(f"https://api.telegram.org/bot{FAKE_TOKEN}/sendMessage", 403, "Forbidden",
                            None, None),  # type: ignore[arg-type]
     TimeoutError("timed out"),
+    http.client.IncompleteRead(b"{\"ok\": tr"),  # the reply was cut off: not an OSError
 ])
 def test_a_failed_send_raises_without_the_token(error: Exception) -> None:
     notifier = TelegramNotifier(FAKE_TOKEN, FAKE_CHAT, transport=Transport(error=error))

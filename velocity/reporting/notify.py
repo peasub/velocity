@@ -13,6 +13,7 @@ changes decision state (ARCHITECTURE §1).
 
 from __future__ import annotations
 
+import http.client
 import json
 import urllib.parse
 import urllib.request
@@ -78,7 +79,8 @@ class TelegramNotifier:
                                        "text": redact(text)[:TELEGRAM_MAX_CHARS]}).encode("utf-8")
         try:
             reply = json.loads(self._transport(f"{TELEGRAM_API}/bot{self._token}/sendMessage", body, self._timeout))
-        except (OSError, ValueError) as exc:  # URLError, HTTPError and timeouts are OSErrors; a bad reply, ValueError
+        except (OSError, ValueError, http.client.HTTPException) as exc:
+            # OSError: URLError, HTTPError, timeouts; HTTPException: a cut-off reply; ValueError: a reply not JSON
             raise NotifyError(f"Telegram did not take the message ({type(exc).__name__})") from None
         if not isinstance(reply, dict) or reply.get("ok") is not True:
             said = reply.get("description") if isinstance(reply, dict) else None

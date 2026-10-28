@@ -254,6 +254,82 @@ def test_a_record_with_a_bad_time_leaves_the_file_unrecorded_and_listed(tmp_path
     assert provider.problems == [f"{MANIFEST} line 1: no valid sha256 and archived_at (a time with a zone); skipped"]
 
 
+def test_a_file_whose_only_record_is_unusable_is_recorded_again(tmp_path: Path) -> None:
+    """The writer and the readers parse the manifest by one rule (review of this fix, finding 1)."""
+    name = put(tmp_path, report())
+    digest = archive.sha256(tmp_path / name)
+    (tmp_path / MANIFEST).write_text(json.dumps({"sha256": digest, "archived_at": "2026-10-09T20:00:00",
+                                                 "file": name}) + "\n", encoding="utf-8")  # no zone
+    assert FileResearchProvider(tmp_path).candidates(SEEN) == []
+    assert mirror(None, tmp_path, lambda: SEEN).adopted == [name]
+    assert [c.known_at for c in FileResearchProvider(tmp_path).candidates(SEEN)] == [SEEN]
+
+
+def test_an_unusable_future_line_does_not_stop_the_mirror(tmp_path: Path) -> None:
+    put(tmp_path, report())
+    (tmp_path / MANIFEST).write_text(json.dumps({"sha256": "x", "archived_at": "2099-01-01T00:00:00Z"}) + "\n",
+                                     encoding="utf-8")
+    result = mirror(None, tmp_path, lambda: SEEN)
+    assert len(result.adopted) == 1 and any("line 1" in w for w in result.warnings)
+
+
+def test_a_clock_behind_the_newest_record_stops_the_script_cleanly(tmp_path: Path) -> None:
+    from velocity.research.archive import ClockBehind
+    src, arc = tmp_path / "src", tmp_path / "arc"
+    src.mkdir()
+    put(src, report())
+    mirror(src, arc, lambda: dt.datetime(2099, 1, 1, tzinfo=UTC))  # a record written while the clock ran ahead
+    with pytest.raises(ClockBehind, match="check the system clock"):
+        mirror(src, arc, lambda: SEEN)
+
+
+def test_a_copy_stopped_midway_never_leaves_a_partial_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    src, arc = tmp_path / "src", tmp_path / "arc"
+    src.mkdir()
+    name = put(src, report())
+
+    def stop(*args: object) -> None:
+        raise KeyboardInterrupt  # the process stops between the copy and the rename
+
+    monkeypatch.setattr(archive.os, "replace", stop)
+    with pytest.raises(KeyboardInterrupt):
+        mirror(src, arc, lambda: SEEN)
+    assert list(arc.glob("*.json")) == []  # only a hidden .part file, which no reader lists
+    monkeypatch.undo()
+    result = mirror(src, arc, lambda: SEEN)
+    assert result.copied == [name] and result.adopted == [] and result.renamed == []
+
+
+def test_a_copy_that_does_not_match_its_hash_is_never_kept(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    src, arc = tmp_path / "src", tmp_path / "arc"
+    src.mkdir()
+    name = put(src, report())
+    monkeypatch.setattr(archive.shutil, "copyfile", lambda a, b: Path(b).write_bytes(b"{garbled"))
+    result = mirror(src, arc, lambda: SEEN)
+    assert result.copied == [] and result.warnings == [f"{name}: the copy did not match its hash; not archived"]
+    assert sorted(p.name for p in arc.iterdir()) == ["manifest.jsonl.lock"]  # no copy, no .part, no record
+
+
+def test_a_listed_file_is_not_hashed_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    put(tmp_path, report())
+    arrive(tmp_path, SEEN)
+    hashed: list[str] = []
+    real = archive.sha256
+    monkeypatch.setattr(archive, "sha256", lambda p: hashed.append(p.name) or real(p))
+    mirror(None, tmp_path, lambda: SEEN)
+    assert hashed == []
+
+
+def test_a_stalled_mirror_is_logged_once(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    late = put(tmp_path, report())
+    provider = FileResearchProvider(tmp_path)
+    with caplog.at_level("WARNING", logger="velocity.research.provider"):
+        for _ in range(3):
+            provider.candidates(SEEN)
+    notes = [r.getMessage() for r in caplog.records if "no first-seen record" in r.getMessage()]
+    assert len(notes) == 1 and late in notes[0]
+
+
 def test_a_missing_folder_says_so(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="research folder not found"):
         FileResearchProvider(tmp_path / "unmounted").candidates(SEEN)
@@ -359,6 +435,19 @@ def test_an_unreadable_entry_is_never_flagged_as_a_newer_run(tmp_path: Path) -> 
     provider = FileResearchProvider(tmp_path)
     assert provider.candidates(dt.datetime(2026, 10, 9, tzinfo=UTC))[0].newer_rejected == ()
     assert [{i.code for i in r.issues} for r in provider.rejected] == [{"READ_ERROR"}]
+
+
+def test_a_rejected_run_of_another_framework_is_not_flagged(tmp_path: Path) -> None:
+    """Runs replace each other only within one company and framework (review of this fix, finding 6)."""
+    put(tmp_path, report("PACB", "2026-10-01T00:00:00Z", isin="US69404D1081"))
+    newer = report("PACB", "2026-10-08T00:00:00Z", isin="US69404D1081",
+                   change=lambda d: d["scores"].update(gem_score_0_100="40"))
+    newer["run"].update(framework="S2602", run_id="20261008T000000Z_PACB_S2602")
+    put(tmp_path, newer, "BOT_DATA_PACB_S2602_v1.4.2_20261008T000000Z.json")
+    arrive(tmp_path, dt.datetime(2026, 10, 8, 1, tzinfo=UTC))
+    provider = FileResearchProvider(tmp_path)
+    assert provider.candidates(dt.datetime(2026, 10, 9, tzinfo=UTC))[0].newer_rejected == ()
+    assert len(provider.rejected) == 1
 
 
 def test_older_and_other_companies_rejected_runs_are_not_flagged(tmp_path: Path) -> None:

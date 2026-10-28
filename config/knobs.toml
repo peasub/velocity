@@ -83,8 +83,18 @@ owner = "RESEARCH"
 unit = "days"
 value = 7
 status = "PROPOSED"
-evidence = "UNVERIFIED: labelling choice (a report run within a week of Velocity's delivered request counts as requested by Velocity), no study; changes no trade"
+evidence = "UNVERIFIED: labelling choice (a report run within a week of Velocity's request counts as requested by Velocity), no study; changes no trade"
 code = "velocity.research.requests:REQUEST_ANSWER_DAYS"
+review = "2027-01-24"
+
+[knobs.price_close_stamp_seconds]
+section = "research"
+owner = "RESEARCH"
+unit = "seconds"
+value = 60
+status = "PROPOSED"
+evidence = "UNVERIFIED: labelling choice (a price stamped at the close, 16:00:00 New York, is the close), no study; changes no trade (price_basis is not used by any decision)"
+code = "velocity.research.provider:CLOSE_STAMP_SECONDS"
 review = "2027-01-24"
 
 [knobs.botdata_no_run_warning_days]

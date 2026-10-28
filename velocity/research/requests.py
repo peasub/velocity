@@ -14,11 +14,13 @@ cluade run report or user ran").
 - **Reading** never raises on a bad line: it is skipped and named. A line dated after the reader's ``as_of`` is
   ignored (no look-ahead).
 - **Delivery:** ``deliver`` sends the undelivered requests through a ``Notifier`` and writes their delivery mark
-  only after the send succeeded. A failed send loses nothing: the requests stay pending for the next run. A crash
+  only after the send succeeded. A failed send loses nothing: the requests stay pending for the next run. Nothing is
+  sent while the list could not take the mark (a clock behind its newest line). A crash, or a lock held too long,
   between the send and the mark sends them again (at least once, never zero times).
 - **Who started a report** (``started_by``, INFERRED: the report itself does not say): "REQUESTED_BY_VELOCITY" when
-  a request for its ticker reached the operator (delivered) at most ``REQUEST_ANSWER_DAYS`` before the run was
-  generated; otherwise "RUN_BY_OPERATOR".
+  Velocity requested a report for its ticker at most ``REQUEST_ANSWER_DAYS`` before the run was generated; otherwise
+  "RUN_BY_OPERATOR". It reads the request, never its delivery: whether a message got through is telemetry, and
+  telemetry never changes what a candidate says (AGENTS.md).
 """
 
 from __future__ import annotations
@@ -33,12 +35,12 @@ from typing import Callable, Collection, Iterable, Protocol
 from velocity.data.bars import as_utc
 from velocity.reporting.notify import Notifier, NotifyError
 from velocity.research import botdata as bd
-from velocity.research.jsonl import append_lines, locked, read_lines
+from velocity.research.jsonl import LockBusy, append_lines, locked, read_lines
 
 log = logging.getLogger(__name__)
 
 REQUEST_REPEAT_HOURS = 24  # PROPOSED knob (ADR-002): a symbol asked for within this window is not asked again
-REQUEST_ANSWER_DAYS = 7  # PROPOSED knob (ADR-002): a run this soon after a delivered request counts as requested
+REQUEST_ANSWER_DAYS = 7  # PROPOSED knob (ADR-002): a run this soon after Velocity's request counts as requested
 MESSAGE_BATCH = 10  # requests per message, so a message stays far below Telegram's 4,096 characters
 REASON_CHARS = 200
 REQUESTED_BY_VELOCITY = "REQUESTED_BY_VELOCITY"
@@ -160,6 +162,10 @@ class RequestList:
                                       "reason": reason, "requested_at": _iso(now)}])
         return request
 
+    def check_clock(self) -> dt.datetime:
+        """The clock's aware now; ValueError when it stands before the list's newest line (nothing may be written)."""
+        return self._now(read_requests(self.path)[0])
+
     def pending(self) -> list[ReportRequest]:
         """Requests not yet delivered, oldest first."""
         return [q for q in read_requests(self.path, as_of=as_utc(self.clock(), "clock"))[0] if q.delivered_at is None]
@@ -197,24 +203,35 @@ def deliver(requests: RequestList, notifier: Notifier) -> Delivery:
     """Send every pending request, ``MESSAGE_BATCH`` per message; mark a batch delivered only after its send."""
     waiting = requests.pending()
     sent: list[str] = []
+
+    def kept(start: int, why: str) -> Delivery:
+        log.warning("report requests not delivered (kept for the next run): %s", why)
+        return Delivery(tuple(sent), tuple(q.request_id for q in waiting[start:]), why)
+
+    if waiting:
+        try:
+            requests.check_clock()  # a list that cannot take the mark gets no send: no message repeated every run
+        except ValueError as exc:
+            return kept(0, str(exc))
     for start in range(0, len(waiting), MESSAGE_BATCH):
         batch = waiting[start:start + MESSAGE_BATCH]
         try:
             notifier.send(message(batch))
         except NotifyError as exc:
-            log.warning("report requests not delivered (kept for the next run): %s", exc)
-            return Delivery(tuple(sent), tuple(q.request_id for q in waiting[start:]), str(exc))
-        requests.mark_delivered((q.request_id for q in batch), notifier.channel)
+            return kept(start, str(exc))
+        try:
+            requests.mark_delivered((q.request_id for q in batch), notifier.channel)
+        except (LockBusy, ValueError) as exc:  # sent, not marked: it goes out once more next time (at least once)
+            return kept(start, f"sent, but not marked delivered: {exc}")
         sent.extend(q.request_id for q in batch)
     return Delivery(tuple(sent), (), None)
 
 
 def started_by(ticker: str, generated_at: dt.datetime, requests: Iterable[ReportRequest]) -> str:
-    """REQUESTED_BY_VELOCITY when a request for the ticker was delivered to the operator before the run was
-    generated, and at most ``REQUEST_ANSWER_DAYS`` before; otherwise RUN_BY_OPERATOR (INFERRED)."""
+    """REQUESTED_BY_VELOCITY when Velocity requested a report for the ticker before the run was generated, and at
+    most ``REQUEST_ANSWER_DAYS`` before; otherwise RUN_BY_OPERATOR (INFERRED). The delivery is not read (telemetry)."""
     window = dt.timedelta(days=REQUEST_ANSWER_DAYS)
     for q in requests:
-        if q.symbol == ticker and q.delivered_at is not None \
-                and q.delivered_at <= generated_at <= q.delivered_at + window:
+        if q.symbol == ticker and q.requested_at <= generated_at <= q.requested_at + window:
             return REQUESTED_BY_VELOCITY
     return RUN_BY_OPERATOR
