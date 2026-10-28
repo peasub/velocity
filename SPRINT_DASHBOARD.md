@@ -19,31 +19,25 @@ Special findings, newest first, each with its evidence label and plain meaning f
 - **2026-10-14** · Quinn · INFERRED: IBKR seems to count volume in round lots whose size changed in 2025; we convert it, and the liquidity filter now errs on the safe side. (Since November 2025 a round lot depends on the stock's price (100, 40, 10 or 1 shares). Converted with the lot in force at each pull, IBKR's stored volume ran 1.04 to 2.69 times below Nasdaq's share count (each stock's median day, 48 stocks, 2026-09-14 to 10-12). That IBKR counts in these lots is inferred. Source: `docs/research/VOLUME_UNITS_2026-10-14.md:109`)
 - **2026-10-12** · Rowan · PROVEN: Our own small backtest engine matched a big professional one to the cent on a 4-stock test, and the comparison exposed a hidden double fee in its setup. (A 38-line home-built daily engine and NautilusTrader 1.231.0 gave identical results on a year of real bars for 4 stocks (159 fills, same commissions, same final cash). NautilusTrader's first run silently doubled the minimum commission on every trade: a thin opening tick split each order in two. Source: `docs/research/engine_spike/README.md:21-23,32`)
 
-## Waiting on you
-
-Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
-
-- S00-P01 · Velocity host machine inventory (read-only) (asked 2026-10-28)
-
 ## Project manager's report
 
-- **Done:** 6 of 21 sprints · 86 of 111 planned packages
-- **Activity** (finished steps in team.log): Nova 80 · Atlas 41 · Sage 9 · Quinn 27 · Rowan 26 · Kai 76 · Vera 24 · Juno 87 · Piper 11 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
-- **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
-- **Waiting on you (1):** S00-P01 (asked 2026-10-28)
+- **Done:** 6 of 21 sprints · 86 of 109 planned packages
+- **Activity** (finished steps in team.log): Nova 81 · Atlas 43 · Sage 9 · Quinn 27 · Rowan 26 · Kai 76 · Vera 24 · Juno 88 · Piper 11 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
+- **Blocked (0):** nothing
+- **Waiting on you (0):** nothing
 
 ## Dream Team
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-28 · S00-P01: Operator asked to finish the overdue job (sprint S00, end 2026-10-18): S00-P25 built (to REVIEW), S00-P26 DONE; S00-P01/P05 need an iMac session: asked the operator 'imac' or 'later' (move to S18). |
-| 📅 Atlas | Project manager | 2026-10-28 · S00-P25: Gate `verdict` field and check_gate_verdicts (DONE needs GO; NO-GO needs BLOCKED; GATE-D/J GO needs by 'operator' plus an operator note; source tracked); gate card shows Blocked because, Verdict, Who decides; TEAM.md gate line names the decider; 4 tests. To REVIEW. |
+| 🧭 Nova | Scrum master | 2026-10-28 · S00-P25: F7: main green again (the two sync tests drop S00-P01's live note). Atlas's S00-P25 line said 4 tests; it added 3 (F6). |
+| 📅 Atlas | Project manager | 2026-10-28 · S00-P01: The operator: no Claude session on the iMac. S00-P01 and S00-P05 DEFERRED; their iMac inventory added to S18 (remote login to the iMac stays forbidden). |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-22 · S04-P09: R11-R14 (Juno round 5). R11: a sell order Velocity cannot match (FOREIGN_ORDER: a manual order, or Velocity's lost order) is subtracted from Invariant S (a) and every Velocity sell (nothing sent at 0; a larger working stop amended down, cancelled at 0); rule 2 (c) keeps a sell intent UNKNOWN while one is open; the guard's read lifts on no matchable sell (unmatched ones subtracted); escalation names it; re-read every risk.unprotected_alert_minutes and at reconciliation; Remy's pick (subtract or send nothing) an open item before S13; one §5.4 row, §5.3 FOREIGN_ORDER, ADR-018 rules 1, 3, 4, DATA_CONTRACTS §4-5. R12 settle period from the later of reconnect and the last Unknown send; R13 held must agree with today's executions before a guarded send and in rule 2 (c)'s position check (UNVERIFIED, S17); R14 TRIM clause aligned in (c) and two rows. tests/ 1150 passed, resources/ 291 |
 | 🔧 Kai | Senior developer | 2026-10-28 · S00-P17: Applied the limit in TEAM.md:136; S00-P17 DONE. |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
-| ✅ Juno | Reviewer | 2026-10-28 · S00-P25: Claimed S00-P25 (local) to review the gate-verdict check. |
+| ✅ Juno | Reviewer | 2026-10-28 · S00-P25: Reviewed S00-P25 (gate verdicts): PASS WITH FIXES (docs/reviews/S00-P25_REVIEW_2026-10-28.md). F1 operator GO not tied to the operator's words; F2 two guards untested; F3 source check fails open without git; F4 queue reads DONE alone; F5 GO without DONE; F6 the claims said 4 tests, there were 3; F7 main red (two sync tests). |
 | 📋 Piper | Board keeper | 2026-10-28 · S04-P11: Recorded the operator's 'good' on the puzzle picture (answers 'is it easy to read?'); nothing waits on the operator now. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |
@@ -57,11 +51,11 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Package | Status | Owner |
 |---|---|---|
-| S00-P01 Velocity host machine inventory (read-only) | BLOCKED | Sage (researcher) + Operator |
+| S00-P01 Velocity host machine inventory (read-only) | DEFERRED | Sage (researcher) + Operator |
 | S00-P02 V1 repository discovery | DONE | AI dev |
 | S00-P03 Obsidian vault discovery | DONE | AI dev |
 | S00-P04 SI2601 / Google Drive access discovery | DONE | AI dev |
-| S00-P05 Runtime and service discovery | BLOCKED | Sage (researcher) |
+| S00-P05 Runtime and service discovery | DEFERRED | Sage (researcher) |
 | S00-P06 Data, log and model artifact discovery | DONE | AI dev |
 | S00-P07 Initialize the Velocity repo | DONE | AI dev |
 | S00-P08 Initialize Scrum files and the Trello board | DONE | AI dev + Operator |
