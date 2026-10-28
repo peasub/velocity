@@ -926,6 +926,23 @@ def urlopen(req: urllib.request.Request, timeout: float = 30) -> Any:
     return urllib.request.urlopen(req, timeout=timeout, context=ssl_context())
 
 
+COMMENT_PAGE = 1000  # the most actions Trello returns for one request
+MENTION = re.compile(r"@\w+")
+
+
+def board_comments(client: Any, board_id: str) -> list[dict[str, Any]]:
+    """Every comment on the board, newest first. Trello returns at most ``COMMENT_PAGE`` actions a request, so the
+    older pages are read with ``before``. Reading only the first page, past 1000 comments the oldest Claude replies
+    fell out of view and were posted again (2026-10-28: 7 duplicates on decision cards D11 to D18)."""
+    found: list[dict[str, Any]] = []
+    while True:
+        page = client.get(f"/boards/{board_id}/actions", filter="commentCard", limit=COMMENT_PAGE,
+                          **({"before": found[-1]["id"]} if found else {}))
+        found.extend(page)
+        if len(page) < COMMENT_PAGE:
+            return found
+
+
 class TrelloClient:
     """Minimal Trello REST client: JSON in and out, throttled, credentials in a header."""
 
@@ -1034,9 +1051,7 @@ class Board:
     def from_api(cls, client: TrelloClient, board_id: str, *, with_comments: bool = True) -> "Board":
         info = client.get(f"/boards/{board_id}", fields="name,url")
         full_id = info["id"]
-        actions = None
-        if with_comments:
-            actions = client.get(f"/boards/{full_id}/actions", filter="commentCard", limit=1000)
+        actions = board_comments(client, full_id) if with_comments else None
         return cls.build(
             full_id,
             client.get(f"/boards/{full_id}/lists", filter="open", fields="name,pos,closed"),
@@ -1177,11 +1192,18 @@ def placements(order: list[str], current: dict[str, float]) -> dict[str, float]:
     return moves
 
 
+def as_stored(text: str) -> str:
+    """A checklist item's text as Trello stores it: Trello lowercases each @mention ("@BotFather" -> "@botfather"),
+    so the plan's text is compared in that form, or the item is removed and added again on every sync (2026-10-28)."""
+    return MENTION.sub(lambda m: m.group(0).lower(), text)
+
+
 def sync_checklists(card: Card, card_id: str, existing: list[dict[str, Any]], w: Writer) -> None:
     by_name: dict[str, dict[str, Any]] = {}
     for checklist in existing:
         by_name.setdefault(checklist["name"], checklist)
     for name, entries in card.checklists.items():
+        entries = [(as_stored(text), checked) for text, checked in entries]
         current = by_name.get(name)
         if current is None:
             checklist_id = w.write(f"{card.key}: add checklist '{name}'", "POST", "/checklists",

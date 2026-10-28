@@ -97,7 +97,7 @@ class FakeTrello:
         if method != "GET":
             self.writes.append((method, path))
         if method == "GET":
-            return self._get(parts)
+            return self._get(parts, params or {})
         if method == "POST" and parts == ["lists"]:
             return self._add(self.lists, {"name": body["name"], "closed": False,
                                           "pos": self._pos(body.get("pos"), list(self.lists.values()))})
@@ -125,7 +125,8 @@ class FakeTrello:
                                                "checkItems": [], "pos": 1.0})
         if method == "POST" and parts[0] == "checklists" and parts[2] == "checkItems":
             cl = self.checklists[parts[1]]
-            entry = {"id": f"it{next(self._ids):06d}", "name": body["name"],
+            entry = {"id": f"it{next(self._ids):06d}",  # Trello lowercases each @mention in an item
+                     "name": re.sub(r"@\w+", lambda m: m.group(0).lower(), body["name"]),
                      "state": "complete" if body.get("checked") else "incomplete",
                      "pos": self._pos(body.get("pos"), cl["checkItems"])}
             cl["checkItems"].append(entry)
@@ -151,7 +152,7 @@ class FakeTrello:
             return {}
         raise AssertionError(f"unexpected {method} {path}")
 
-    def _get(self, parts: list[str]) -> Any:
+    def _get(self, parts: list[str], params: dict[str, Any]) -> Any:
         if parts[0] == "cards" and parts[2:] == ["checklists"]:
             return [copy.deepcopy(c) for c in self.checklists.values() if c["idCard"] == parts[1]]
         if parts[0] == "boards" and len(parts) == 2:
@@ -165,8 +166,11 @@ class FakeTrello:
             return [copy.deepcopy(x) for x in self.cards.values()]
         if tail == ["checklists"]:
             return [copy.deepcopy(c) for c in self.checklists.values() if not self.cards[c["idCard"]]["closed"]]
-        if tail == ["actions"]:
-            return copy.deepcopy(self.actions)
+        if tail == ["actions"]:  # as Trello: newest first, at most ``limit`` (default 50), older than ``before``
+            newest = self.actions[::-1]
+            if params.get("before"):
+                newest = newest[[a["id"] for a in newest].index(params["before"]) + 1:]
+            return copy.deepcopy(newest[:int(params.get("limit", 50))])
         raise AssertionError(f"unexpected GET {'/'.join(parts)}")
 
     # TrelloClient-compatible helpers used by Board.from_api
@@ -279,6 +283,30 @@ def test_first_sync_builds_the_board_and_second_sync_changes_nothing(backlog: di
     fake.writes.clear()
     assert run_sync(fake, backlog) == []
     assert fake.writes == []
+
+
+def test_every_page_of_comments_is_read_so_no_reply_is_posted_twice(backlog: dict[str, Any],
+                                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    """2026-10-28: the board passed 1000 comments, Trello's most per request, so the oldest Claude replies fell out of
+    view and the sync posted 7 of them again. Every page is read now (here pages of 7)."""
+    monkeypatch.setattr(ts, "COMMENT_PAGE", 7)
+    fake = FakeTrello()
+    run_sync(fake, backlog)
+    assert len(fake.actions) > 7 * 3
+    assert len(ts.Board.from_api(fake, ts.BOARD_ID).comments) == len(fake.actions)
+    fake.writes.clear()
+    assert run_sync(fake, backlog) == [] and fake.writes == []
+
+
+def test_a_mention_in_an_item_is_compared_as_trello_stores_it(backlog: dict[str, Any]) -> None:
+    """Trello stores "@BotFather" in a checklist item as "@botfather"; the sync must not remove and re-add it."""
+    backlog = copy.deepcopy(backlog)
+    package(backlog, "S01-P01")["tasks"].append("Create the bot with @BotFather")
+    fake = FakeTrello()
+    run_sync(fake, backlog)
+    assert ("Create the bot with @botfather", "incomplete") in fake.items(fake.card("S01-P01"), ts.CHECKLIST_TASKS)
+    fake.writes.clear()
+    assert run_sync(fake, backlog) == []
 
 
 def test_status_and_task_changes_move_the_card_and_tick_items(backlog: dict[str, Any]) -> None:

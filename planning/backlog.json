@@ -61,6 +61,18 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Understood. From here would mean logging in to the iMac remotely, which the project rules forbid (the old bot runs live there). So this check and S00-P05 move to S18, when Velocity is set up on the iMac, and S00 can close. Say 'remote ok' if you want read-only checks from here instead."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "You",
+              "text": "we dont have vs code on imac if you can run from the browser on the imac thats we can do it"
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": true,
+              "text": "The browser version runs in the cloud, not on the iMac, so it can't see the iMac. Simplest instead: on the iMac open Terminal, paste this line and press Enter (it only reads, it changes nothing): `{ sw_vers; sysctl -n machdep.cpu.brand_string hw.memsize; df -h /; pmset -g | head -20; launchctl list | grep -v com.apple; echo \"cron jobs: $(crontab -l 2>/dev/null | grep -vc '^#')\"; lsof -nP -iTCP -sTCP:LISTEN | awk '{print $1, $9}' | sort -u; } 2>&1 | pbcopy` Then paste (Cmd+V) the result here as a comment, and we finish this check and S00-P05."
             }
           ]
         },
@@ -178,6 +190,18 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Laptop part done. The iMac part moves to S18 with S00-P01 (the operator: no Claude session on the iMac)."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "You",
+              "text": "why this is blocked?"
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "It needs a look inside the iMac, which we can't do from here. The laptop part is done; the iMac part waits for your paste on S00-P01 (or for S18)."
             }
           ]
         },
@@ -1634,6 +1658,11 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Checked (rounds 2 and 3, docs/reviews/S00-P25_REVIEW_ROUND3_2026-10-28.md): PASS. A gate now counts as passed only with a recorded 'go'; for Gates D and J the go must sit next to a note of your words from that day, and I read those words myself in every commit that records one. One gap stays open until before the edge-test gate: the session picks the verdict's date (S08-P11)."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "You",
+              "text": "go"
             }
           ]
         },
@@ -1696,6 +1725,37 @@
               "needs_reply": false,
               "text": "No need to be sorry. We stay on the current plan: the team spends its budget on the critical path first, at most two agents at once."
             }
+          ]
+        },
+        {
+          "id": "S00-P27",
+          "title": "Board sync reads every page of comments; @mentions in items",
+          "status": "REVIEW",
+          "review_since": "2026-10-28",
+          "owner": "Nova (scrum master)",
+          "estimate": "0.2 session",
+          "where": "local",
+          "goal": "Found in a local sync on 2026-10-28: the board passed 1000 comments, Trello's most per request, so the oldest Claude replies fell out of view and --apply posted 7 of them again (D11 to D18). And Trello stores '@BotFather' in an item as '@botfather', so S18's item was removed and added on every sync.",
+          "tasks": [
+            {
+              "t": "Board.from_api reads every page of comments (board_comments, with before)",
+              "done": true
+            },
+            {
+              "t": "Checklist items are compared as Trello stores them (@mentions lowercased)",
+              "done": true
+            },
+            {
+              "t": "Tests that fail without each fix; the fake board pages like Trello",
+              "done": true
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "--verify clean after one --apply",
+              "done": false
+            },
+            "Checked by Juno"
           ]
         }
       ]
@@ -3060,7 +3120,41 @@
               "by": "piper",
               "needs_reply": false,
               "text": "Thanks: the puzzle stays as it is and fills in as packages finish."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "You",
+              "text": "work on the graphics more, better design that fit the width like the rest of the page"
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "On it: S04-P12, a cleaner puzzle that fills the page width like the rest of the page. I'll tell you when it is ready to look at."
             }
+          ]
+        },
+        {
+          "id": "S04-P12",
+          "title": "Puzzle picture: a better design that fits the page width (your comment)",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "where": "local",
+          "goal": "Operator, on the puzzle card, 2026-10-28: \"work on the graphics more, better design that fit the width like the rest of the page\". The Development progress picture fills the page width like the other sections and reads more clearly.",
+          "tasks": [
+            "Rowan: a cleaner look for the pieces, stages and gates (colours, labels, spacing) in the page's own style",
+            "The picture fills the page width, like the sections around it, at desktop and phone widths",
+            "Checked in the browser on this Mac; headless dashboard tests updated"
+          ],
+          "acceptance": [
+            "Headless dashboard test covers the full-width layout",
+            "Checked by Juno",
+            "Operator looks at it and says it looks right"
+          ],
+          "depends": [
+            "S04-P11"
           ]
         }
       ]
@@ -7729,7 +7823,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-28T05:23:19.758Z",
+  "comments_read_through": "2026-10-28T05:46:08.698Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -11110,6 +11204,24 @@
         "by": "nova",
         "item": "S12-P01",
         "did": "Cloud cycle: Kai fixed R2-M1 and small should-fixes; routed round-2 leftovers (S12-P02, S14, S16, S17, S18, S15); Juno round 3 PASS; merged; S12-P01 DONE. Next on the risk path: S12-P02."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "piper",
+        "item": "S00-P01",
+        "did": "Recorded 4 operator comments (S04-P11 puzzle: better design, page width; S00-P25 'go'; S00-P05 'why blocked'; S00-P01 browser on the iMac); comments_read_through 05:46:08Z."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "nova",
+        "item": "S00-P27",
+        "did": "Found and fixed: the sync read only the newest 1000 board comments (1024 now), so 7 old replies were posted twice; and '@BotFather' flipped an S18 item every sync. 2 tests, each fails without its fix."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "atlas",
+        "item": "S04-P12",
+        "did": "Planned S04-P12 from the operator's puzzle comment: a better design that fits the page width (Kai builds, Rowan designs; local)."
       }
     ],
     "last_weekly": "2026-W44"
