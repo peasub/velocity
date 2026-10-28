@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-28:** Your breakthroughs now read in plain words, each starting with how sure we are; Juno checked them. The dashboard with the puzzle picture is open on your Mac at http://localhost:8501.
 - **2026-10-28:** Trello is caught up with all past work, and I'll update it at the start of every session as you asked. The team was stopped for six days by the shared weekly usage limit; it is running again. Your Telegram idea and the team check-in are planned.
 - **2026-10-28:** Weekly review: the team paused for six days because the shared weekly usage limit ran out (it reset this morning). The board is caught up and your two comments are recorded. This week: reviews first, then the risk engine and the trading rules; your Telegram idea for fresh reports, and a team check-in.
-- **2026-10-22:** S04-P11 done: your puzzle picture is on the dashboard's Development progress tab. Each sprint is a piece that fills in as its work finishes, and each stage shows its gates (all 'not passed' today). Juno passed it after two rounds of fixes. Please take a look and say if it is easy to read.
 
 ## Breakthroughs
 
@@ -27,8 +27,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 ## Project manager's report
 
-- **Done:** 6 of 21 sprints · 83 of 111 planned packages
-- **Activity** (finished steps in team.log): Nova 78 · Atlas 40 · Sage 9 · Quinn 27 · Rowan 26 · Kai 75 · Vera 24 · Juno 83 · Piper 10 · Finch 1 · Orion 2 · Iris 8 · Ari 14 · Ellis 4 · Remy 1
+- **Done:** 6 of 21 sprints · 84 of 111 planned packages
+- **Activity** (finished steps in team.log): Nova 78 · Atlas 40 · Sage 9 · Quinn 27 · Rowan 26 · Kai 76 · Vera 24 · Juno 84 · Piper 10 · Finch 1 · Orion 2 · Iris 8 · Ari 14 · Ellis 4 · Remy 1
 - **Blocked (2):** S00-P01 (Sage (researcher) + Operator): Needs a Claude session opened on the iMac (read-only); it cannot be done from the laptop or the cloud; S00-P05 (Sage (researcher)): Laptop part done; the iMac part needs a Claude session opened on the iMac
 - **Waiting on you (1):** S04-P11 (asked 2026-10-28)
 
@@ -41,9 +41,9 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-22 · S04-P09: R11-R14 (Juno round 5). R11: a sell order Velocity cannot match (FOREIGN_ORDER: a manual order, or Velocity's lost order) is subtracted from Invariant S (a) and every Velocity sell (nothing sent at 0; a larger working stop amended down, cancelled at 0); rule 2 (c) keeps a sell intent UNKNOWN while one is open; the guard's read lifts on no matchable sell (unmatched ones subtracted); escalation names it; re-read every risk.unprotected_alert_minutes and at reconciliation; Remy's pick (subtract or send nothing) an open item before S13; one §5.4 row, §5.3 FOREIGN_ORDER, ADR-018 rules 1, 3, 4, DATA_CONTRACTS §4-5. R12 settle period from the later of reconnect and the last Unknown send; R13 held must agree with today's executions before a guarded send and in rule 2 (c)'s position check (UNVERIFIED, S17); R14 TRIM clause aligned in (c) and two rows. tests/ 1150 passed, resources/ 291 |
-| 🔧 Kai | Senior developer | 2026-10-28 · S00-P17: R2-1: TEAM.md lines on breakthroughs name `meaning` and the label-first layout, and allow a review-asked fix (posted again as a new comment). Waits for a check by a member other than the author. |
+| 🔧 Kai | Senior developer | 2026-10-28 · S00-P17: Applied the limit in TEAM.md:136; S00-P17 DONE. |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
-| ✅ Juno | Reviewer | 2026-10-28 · S00-P17: Claimed S00-P17 (local) for the R2-1 check of TEAM.md's two breakthrough lines (no round 3). |
+| ✅ Juno | Reviewer | 2026-10-28 · S00-P17: R2-1 check: PASS WITH FIXES (TEAM.md:136 add 'before that package is DONE'; P3, no recheck). Lines 132/136 match BREAKTHROUGH_FIELDS, MAX_MEANING and breakthrough_text; 255 tests pass. |
 | 📋 Piper | Board keeper | 2026-10-28 · S04-P11: Recorded the operator's 'where can i see this?' verbatim; dashboard started locally (127.0.0.1:8501); answered with the link and the start command; asked again whether the puzzle is easy to read (needs_reply). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |
@@ -53,7 +53,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 20/26 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 21/26 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -73,7 +73,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S00-P14 Breakthrough notes (your Inbox idea) | DONE | Atlas (project manager) |
 | S00-P15 Team queue follow-ups from Juno's S00-P13 review | DONE | Kai (senior developer) |
 | S00-P16 Keep GitHub's automatic checks inside the free minutes | DONE | Kai (senior developer) |
-| S00-P17 Breakthroughs in plain words (your comment) | REVIEW | Kai (senior developer) |
+| S00-P17 Breakthroughs in plain words (your comment) | DONE | Kai (senior developer) |
 | S00-P18 Update the stored cloud routine (F2, local) | REVIEW | Nova (scrum master) |
 | S00-P19 Juno's S00-P15 round-2 follow-ups (keys in board text, role-file pins) | DONE | Kai (senior developer) |
 | S00-P20 Juno's S00-P19 follow-ups (account numbers and other secrets in board text) | DONE | Kai (senior developer) |
@@ -93,7 +93,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 20/26 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 21/26 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
