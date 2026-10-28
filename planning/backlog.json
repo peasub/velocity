@@ -6816,7 +6816,7 @@
         {
           "id": "S12-P02",
           "title": "Risk core: review, approvals and the D18 ceiling",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "The independent risk engine's spine (RK-1, ADR-016): approve, shrink or veto every proposal; only risk can issue an approval.",
@@ -6837,7 +6837,10 @@
               "t": "Vetoes: any short sale, any non-USD or non-US-venue contract (SC-1, SC-2, SC-6), any proposal in a mode that does not match the account",
               "done": true
             },
-            "D18 split per the operator ('it needs to be dynamic', 2026-10-12): the $300 total is the operator's (OPERATOR, code ceiling); the per-trade limits are team-adjustable inside it with paper evidence (RISK owner, recorded in config/knobs.toml)",
+            {
+              "t": "D18 split per the operator ('it needs to be dynamic', 2026-10-12): the $300 total is the operator's (OPERATOR, code ceiling); the per-trade limits are team-adjustable inside it with paper evidence (RISK owner, recorded in config/knobs.toml)",
+              "done": true
+            },
             {
               "t": "Veto an entry in a security with no active SI2601 run at decision time; exits are never blocked by it (ADR-013)",
               "done": true
@@ -6852,7 +6855,7 @@
             },
             {
               "t": "Juno S12-P01 round 2 S2: the allow-list kind matches the mode (PAPER only DU accounts; LIVE_READ_ONLY and LIVE only U accounts and never empty), beside the agreement check (docs/reviews/S12-P01_REVIEW_2026-10-21.md)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S12-P01 round 2 S-R2-1: PAPER risk numbers bounded by requirements §7 relative to total_capital_usd (total halt, daily halt, planned loss per trade, max positions), like D18 for LIVE; before S17 (docs/reviews/S12-P01_REVIEW_2026-10-21.md)",
@@ -6860,7 +6863,7 @@
             },
             {
               "t": "Juno S12-P01 round 2 data_dir: Rowan decides whether environment.data_dir may differ by mode (enforce one shared value in the loader, or mark it 'yes' in CONFIG_SCHEMA.md); LOCAL_SETTINGS follows data_dir (docs/reviews/S12-P01_REVIEW_2026-10-21.md)",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -6870,6 +6873,7 @@
           "depends": [
             "S12-P01"
           ],
+          "review_since": "2026-10-28",
           "notes": [
             {
               "date": "2026-10-28",
@@ -6884,6 +6888,13 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Decided Juno's two open items for Kai (PROPOSED until Juno reviews): environment.data_dir stays one shared value that the loader checks is equal in all five mode files, and the machine-local settings file keeps its fixed path, so a committed file can never move where the account list is read from. The account allow-list is split into paper_allow_list (DU ids only, may be empty) and live_allow_list (U ids only, required in LIVE_READ_ONLY and LIVE), and each mode hands risk only its own list; details in docs/CONFIG_SCHEMA.md and ADR-002 rule 4."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Finished the last three items: all five settings files must now name the same data folder, and the account list is split into a paper list and a live list that each mode checks. The team can now tighten the $300 test's per-trade limits (positions, dollars per position, planned loss, daily halt) through recorded knobs, never above the code ceiling, while the $300 total and the $50 total halt change only with your words; ready for Juno's review on branch wip/S12-P02."
             }
           ]
         },
@@ -11456,6 +11467,12 @@
         "by": "rowan",
         "item": "S12-P02",
         "did": "Decided Juno's round-2 data_dir and S2 (paper half): data_dir one shared value, equal in all five mode files (loader check); LOCAL_SETTINGS stays fixed, never follows data_dir; account.allow_list split into paper_allow_list (DU only, may be empty) and live_allow_list (U only, non-empty in LIVE_READ_ONLY/LIVE), each mode hands risk only its own list. CONFIG_SCHEMA.md + one line in ADR-002 rule 4; PROPOSED until Juno reviews. Kai implements."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "kai",
+        "item": "S12-P02",
+        "did": "Built Rowan's rule 1 (data_dir equal in all five mode files, checked at every start; LOCAL_SETTINGS fixed) and rule 2 (paper_allow_list DU only, live_allow_list U only, each mode hands risk its own list; old allow_list refuses), and the D18 split (D18_OPERATOR $300 total and $50 total halt; D18_TEAM per-trade limits as RISK knobs live_* in knobs.toml that may only tighten the code ceiling). tests/ 1546 pass, resources/ 291 pass. Package to REVIEW for Juno."
       }
     ],
     "last_weekly": "2026-W44"
