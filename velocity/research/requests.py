@@ -35,7 +35,7 @@ from typing import Callable, Collection, Iterable, Protocol
 from velocity.data.bars import as_utc
 from velocity.reporting.notify import Notifier, NotifyError
 from velocity.research import botdata as bd
-from velocity.research.jsonl import LockBusy, append_lines, locked, read_lines
+from velocity.research.jsonl import LockBusy, append_lines, checked_now, iso_z, locked, read_lines, utc_now
 
 log = logging.getLogger(__name__)
 
@@ -47,10 +47,6 @@ REQUESTED_BY_VELOCITY = "REQUESTED_BY_VELOCITY"
 RUN_BY_OPERATOR = "RUN_BY_OPERATOR"
 
 
-def utc_now() -> dt.datetime:
-    return dt.datetime.now(dt.timezone.utc)
-
-
 def normalize_symbol(symbol: object) -> str:
     """" pacb " -> "PACB"; anything but text is refused."""
     if not isinstance(symbol, str) or not symbol.strip():
@@ -60,10 +56,6 @@ def normalize_symbol(symbol: object) -> str:
 
 def _compact(at: dt.datetime) -> str:
     return at.astimezone(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-
-
-def _iso(at: dt.datetime) -> str:
-    return at.astimezone(dt.timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 @dataclass(frozen=True)
@@ -136,12 +128,8 @@ class RequestList:
         self.clock = clock
 
     def _now(self, lines: Iterable[ReportRequest]) -> dt.datetime:
-        now = as_utc(self.clock(), "clock").astimezone(dt.timezone.utc)
         newest = max((t for q in lines for t in (q.requested_at, q.delivered_at) if t is not None), default=None)
-        if newest is not None and now < newest:
-            raise ValueError(f"the clock reads {_iso(now)}, before the list's newest line ({_iso(newest)}): "
-                             "a replay never writes into the request list")
-        return now
+        return checked_now(self.clock, newest, "the list's newest line")
 
     def request_report(self, symbol: str, reason: str) -> ReportRequest:
         """Record a request for a fresh report, unless the symbol was asked for in the last
@@ -159,7 +147,7 @@ class RequestList:
                     return dataclasses.replace(earlier, repeated=True)
             request = ReportRequest(f"{_compact(now)}_{symbol}", symbol, reason, now)
             append_lines(self.path, [{"kind": "request", "request_id": request.request_id, "symbol": symbol,
-                                      "reason": reason, "requested_at": _iso(now)}])
+                                      "reason": reason, "requested_at": iso_z(now)}])
         return request
 
     def check_clock(self) -> dt.datetime:
@@ -178,7 +166,7 @@ class RequestList:
         with locked(self.path):
             now = self._now(read_requests(self.path)[0])
             append_lines(self.path, [{"kind": "delivered", "request_id": rid, "channel": channel,
-                                      "delivered_at": _iso(now)} for rid in ids])
+                                      "delivered_at": iso_z(now)} for rid in ids])
 
 
 @dataclass(frozen=True)

@@ -36,18 +36,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from velocity.data.bars import as_utc
 from velocity.research import botdata as bd
-from velocity.research.jsonl import append_lines, locked, read_lines
+from velocity.research.jsonl import ClockBehind, append_lines, checked_now, fsync, locked, read_lines, utc_now
+
+__all__ = ["ClockBehind", "LEGACY_ARRIVALS", "MANIFEST", "MirrorResult", "first_seen", "mirror", "original_name",
+           "sha256", "utc_now"]
 
 MANIFEST = "manifest.jsonl"
 LEGACY_ARRIVALS = "arrivals.json"  # written by the provider before S06-P02's fix; kept as evidence, never used
 NO_RUN_WARNING_DAYS = 7
 _SHA256 = re.compile(r"[0-9a-f]{64}")
-
-
-def utc_now() -> dt.datetime:
-    return dt.datetime.now(dt.timezone.utc)
 
 
 @dataclass
@@ -68,10 +66,6 @@ def original_name(name: str) -> str:
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-class ClockBehind(ValueError):
-    """The clock stands before the archive's newest record: a replay's clock, or a wrong system clock."""
 
 
 def _records(archive: Path) -> tuple[list[tuple[str, dt.datetime, str]], list[str]]:
@@ -122,12 +116,12 @@ def _copy(src: Path, target: Path, digest: str) -> bool:
     does not match. Called under the lock, onto a free name."""
     part = target.with_name(f".{target.name}.part")
     shutil.copyfile(src, part)
-    _fsync(part)
+    fsync(part)
     if sha256(part) != digest:
         part.unlink()
         return False
     os.replace(part, target)
-    _fsync_dir(target.parent)
+    fsync(target.parent)
     return True
 
 
@@ -140,22 +134,6 @@ def _readable_sha256(path: Path, result: MirrorResult) -> str | None:
         return None
 
 
-def _fsync(path: Path) -> None:
-    fd = os.open(path, os.O_RDONLY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-
-
-def _fsync_dir(path: Path) -> None:
-    fd = os.open(path, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-
-
 def mirror(source: Path | None, archive: Path, clock: Callable[[], dt.datetime] = utc_now) -> MirrorResult:
     """Copy every BOT DATA JSON in ``source`` not yet archived, and record when Velocity first had it; never touch
     what is already there. With no ``source`` it only records the archive's unrecorded files. The only writer of
@@ -166,17 +144,12 @@ def mirror(source: Path | None, archive: Path, clock: Callable[[], dt.datetime] 
     with locked(archive / MANIFEST):
         records, problems = _records(archive)
         result.warnings.extend(problems)
-        known: dict[str, dict[str, Any]] = {digest: {"file": name} for digest, _, name in records}
+        known = {digest for digest, _, _ in records}
         listed = {name for _, _, name in records}
         floor = max((at for _, at, _ in records), default=None)
 
         def stamp() -> dt.datetime:
-            at = as_utc(clock(), "clock").astimezone(dt.timezone.utc)
-            if floor is not None and at < floor:
-                raise ClockBehind(f"the clock reads {at.isoformat()}, before the archive's newest record "
-                                  f"({floor.isoformat()}): first-seen times are written on the wall clock only; "
-                                  "check the system clock")
-            return at
+            return checked_now(clock, floor, "the archive's newest record")
 
         start = stamp()  # a naive or replay clock is refused before anything is copied
         lines: list[dict[str, Any]] = []
@@ -185,8 +158,8 @@ def mirror(source: Path | None, archive: Path, clock: Callable[[], dt.datetime] 
                 continue  # a listed name is not hashed again; if its bytes changed, the provider lists it unrecorded
             digest = _readable_sha256(path, result)
             if digest is not None and digest not in known:
-                known[digest] = _entry(path, digest, stamp(), None, result)
-                lines.append(known[digest])
+                known.add(digest)
+                lines.append(_entry(path, digest, stamp(), None, result))
                 result.adopted.append(path.name)
         for src in sorted(Path(source).glob("*.json")) if source is not None else []:
             digest = _readable_sha256(src, result)
@@ -202,8 +175,8 @@ def mirror(source: Path | None, archive: Path, clock: Callable[[], dt.datetime] 
             if not _copy(src, target, digest):  # a copy that does not match is removed and reported, never kept
                 result.warnings.append(f"{src.name}: the copy did not match its hash; not archived")
                 continue
-            known[digest] = _entry(target, digest, stamp(), src, result)  # stamped after the hash check
-            lines.append(known[digest])
+            known.add(digest)
+            lines.append(_entry(target, digest, stamp(), src, result))  # stamped after the hash check
             result.copied.append(target.name)
         append_lines(archive / MANIFEST, lines)
     runs = [bd.read_file(p).generated_at for p in archive.glob("*.json")

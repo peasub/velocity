@@ -8,19 +8,45 @@ Two files use it: the mirror's ``manifest.jsonl`` (the one record of first-seen 
   and the new record is kept whole.
 - **Read:** a line that is not a JSON object (torn, broken, a list) is skipped and named in the problems, never
   raised: one bad line must not stop the research feed or the request list.
+- **The writer's clock** (``checked_now``): aware UTC (a naive time is refused, ADR-008) and never before the file's
+  newest line (``ClockBehind``), so a replay's clock or a wrong system clock never writes into either file.
 """
 
 from __future__ import annotations
 
 import contextlib
+import datetime as dt
 import fcntl
 import json
 import os
 import time
 from pathlib import Path
-from typing import Any, Iterator, Mapping, Sequence
+from typing import Any, Callable, Iterator, Mapping, Sequence
+
+from velocity.data.bars import as_utc
 
 LOCK_WAIT_SECONDS = 30.0
+
+
+def utc_now() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def iso_z(at: dt.datetime) -> str:
+    return at.astimezone(dt.timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+class ClockBehind(ValueError):
+    """The writer's clock stands before the file's newest line: a replay's clock, or a wrong system clock."""
+
+
+def checked_now(clock: Callable[[], dt.datetime], newest: dt.datetime | None, record: str) -> dt.datetime:
+    """The clock's now as aware UTC; ``ClockBehind`` when it stands before ``newest`` (``record`` names it)."""
+    now = as_utc(clock(), "clock").astimezone(dt.timezone.utc)
+    if newest is not None and now < newest:
+        raise ClockBehind(f"the clock reads {iso_z(now)}, before {record} ({iso_z(newest)}): a replay's clock never "
+                          "writes here; check the system clock")
+    return now
 
 
 class LockBusy(RuntimeError):
@@ -79,8 +105,9 @@ def _ends_torn(path: Path) -> bool:
         return handle.read(1) != b"\n"
 
 
-def _fsync_dir(path: Path) -> None:
-    fd = os.open(path, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+def fsync(path: Path) -> None:
+    """Make a file's data, or a folder's entries, durable (POSIX fsync(2) does not sync the folder naming a file)."""
+    fd = os.open(path, os.O_RDONLY | (getattr(os, "O_DIRECTORY", 0) if path.is_dir() else 0))
     try:
         os.fsync(fd)
     finally:
@@ -104,4 +131,4 @@ def append_lines(path: Path, records: Sequence[Mapping[str, Any]]) -> None:
     finally:
         os.close(fd)
     if created:
-        _fsync_dir(path.parent)
+        fsync(path.parent)

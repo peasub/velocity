@@ -310,6 +310,14 @@ def test_a_copy_that_does_not_match_its_hash_is_never_kept(tmp_path: Path, monke
     assert sorted(p.name for p in arc.iterdir()) == ["manifest.jsonl.lock"]  # no copy, no .part, no record
 
 
+def test_the_same_bytes_under_another_name_are_not_recorded_twice(tmp_path: Path) -> None:
+    name = put(tmp_path, report())
+    arrive(tmp_path, SEEN)
+    (tmp_path / "copy_of_airo.json").write_bytes((tmp_path / name).read_bytes())
+    assert mirror(None, tmp_path, lambda: SEEN + dt.timedelta(hours=1)).adopted == []
+    assert len((tmp_path / MANIFEST).read_text(encoding="utf-8").splitlines()) == 1
+
+
 def test_a_listed_file_is_not_hashed_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     put(tmp_path, report())
     arrive(tmp_path, SEEN)
