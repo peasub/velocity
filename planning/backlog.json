@@ -2944,6 +2944,18 @@
               "by": "nova",
               "needs_reply": true,
               "text": "The puzzle picture is on the Development progress tab (Juno passed it). Please open the dashboard and say if it is easy to read."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "You",
+              "text": "where can i see this?"
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": true,
+              "text": "It is running now on your Mac: open http://localhost:8501 in your browser; 'Development progress' is the first section. Later, start it with: cd ~/Documents/velocity && .venv/bin/streamlit run dashboard/app.py. Is the puzzle easy to read?"
             }
           ]
         }
@@ -7430,7 +7442,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-16T02:09:55.367Z",
+  "comments_read_through": "2026-10-28T05:18:35.569Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -10614,6 +10626,12 @@
         "by": "kai",
         "item": "S00-P17",
         "did": "R2-1: TEAM.md lines on breakthroughs name `meaning` and the label-first layout, and allow a review-asked fix (posted again as a new comment). Waits for a check by a member other than the author."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "piper",
+        "item": "S04-P11",
+        "did": "Recorded the operator's 'where can i see this?' verbatim; dashboard started locally (127.0.0.1:8501); answered with the link and the start command; asked again whether the puzzle is easy to read (needs_reply)."
       }
     ],
     "last_weekly": "2026-W44"
