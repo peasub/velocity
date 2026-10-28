@@ -49,7 +49,7 @@ def cfg(tmp_path: Path) -> Path:
 @pytest.fixture()
 def local(tmp_path: Path) -> Path:
     p = tmp_path / "settings.toml"
-    p.write_text(f'[account]\nallow_list = ["{FAKE_ACCOUNT}"]\n', encoding="utf-8")
+    p.write_text(f'[account]\nlive_allow_list = ["{FAKE_ACCOUNT}"]\n', encoding="utf-8")
     return p
 
 
@@ -261,13 +261,13 @@ LOCAL_REFUSALS = [
     ("PAPER", '[sec]\nuser_agnt = "x"\n', re.escape("unknown key(s) sec.user_agnt")),
     ("PAPER", 'account = "x"\n', r"\[account\] must be a table"),
     ("PAPER", "[account\n", "not valid TOML"),
-    ("PAPER", '[account]\nallow_list = "U1234567"\n', "account.allow_list must be a list of full IBKR account ids"),
-    ("PAPER", '[account]\nallow_list = ["X1234567"]\n', "account.allow_list must be a list of full IBKR account ids"),
-    ("PAPER", '[account]\nallow_list = ["U1234567\\n"]\n', "account.allow_list must be a list of full IBKR account ids"),
-    ("PAPER", '[account]\nallow_list = [1234567]\n', "account.allow_list must be a list of full IBKR account ids"),
-    ("LIVE", "[account]\nallow_list = []\n", "LIVE needs a non-empty account.allow_list"),
-    ("LIVE", "", "LIVE needs a non-empty account.allow_list"),
-    ("LIVE", '[account]\nallow_list = ["DU1234567"]\n', r"a paper \(DU…\) account cannot be on the LIVE allow-list"),
+    ("PAPER", '[account]\nlive_allow_list = "U1234567"\n', "account.live_allow_list must be a list of full live"),
+    ("PAPER", '[account]\nlive_allow_list = ["X1234567"]\n', "account.live_allow_list holds a value that is not a full"),
+    ("PAPER", '[account]\nlive_allow_list = ["U1234567\\n"]\n', "account.live_allow_list holds a value that is not"),
+    ("PAPER", '[account]\npaper_allow_list = [1234567]\n', "account.paper_allow_list must be a list of full paper"),
+    ("LIVE", "[account]\nlive_allow_list = []\n", "LIVE needs a non-empty account.live_allow_list"),
+    ("LIVE", "", "LIVE needs a non-empty account.live_allow_list"),
+    ("LIVE", '[account]\nlive_allow_list = ["DU1234567"]\n', r"account.live_allow_list holds a paper account id"),
 ]
 
 
@@ -382,7 +382,7 @@ def test_changes_are_listed(cfg: Path, local: Path, tmp_path: Path) -> None:
     set_key(cfg, "live", "client_id", "32")
     third = load_mode("LIVE", cfg, local).loaded_record()
     assert what_changed(second, third) == (["broker.client_id"], False, False)
-    local.write_text('[account]\nallow_list = ["U1234567", "U7654321"]\n', encoding="utf-8")
+    local.write_text('[account]\nlive_allow_list = ["U1234567", "U7654321"]\n', encoding="utf-8")
     fourth = load_mode("LIVE", cfg, local).loaded_record()
     assert what_changed(third, fourth) == ([], False, True)
 
@@ -455,8 +455,9 @@ def test_no_account_or_token_in_errors_logs_output_or_receipts(cfg: Path, local:
     seen: list[str] = []
     good = load_mode("LIVE", cfg, local)
     seen += [json.dumps(good.loaded_record()), repr(good), str(good.sections)]
-    bad_locals = ['[account]\nallow_list = ["U1234567x"]\n', '[account]\nallow_list = ["DU1234567"]\n',
-                  '[account]\nallow_list = "U1234567"\n', '[account]\nallow_list = ["U1234567"]\nextra = "U1234567"\n']
+    bad_locals = ['[account]\nlive_allow_list = ["U1234567x"]\n', '[account]\nlive_allow_list = ["DU1234567"]\n',
+                  '[account]\nlive_allow_list = "U1234567"\n',
+                  '[account]\nlive_allow_list = ["U1234567"]\nextra = "U1234567"\n']
     for text in bad_locals:
         p = tmp_path / "bad.toml"
         p.write_text(text, encoding="utf-8")

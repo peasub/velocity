@@ -502,7 +502,7 @@ def test_risk_takes_its_limits_from_the_settings_risk_contract(tmp_path: Path) -
     cfg = tmp_path / "config"
     shutil.copytree(Path(__file__).resolve().parents[2] / "config", cfg)
     local = tmp_path / "settings.toml"
-    local.write_text(f'[account]\nallow_list = ["{LIVE_ACCOUNT}"]\n', encoding="utf-8")
+    local.write_text(f'[account]\nlive_allow_list = ["{LIVE_ACCOUNT}"]\n', encoding="utf-8")
     secrets = (lambda name: "fake-receipt-key-for-tests-only-0123456789" if name == RECEIPT_KEY else "fake-token")
     settings = load("LIVE", live_flag=True, config_dir=cfg, local_path=local, secrets=secrets)
     clock = clock_at()

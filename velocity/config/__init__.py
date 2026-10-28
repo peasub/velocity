@@ -1,13 +1,17 @@
 """Settings that fail closed (S12-P01; ADR-002, docs/CONFIG_SCHEMA.md).
 
-``load(mode, live_flag=...)`` reads ``config/<mode>.toml`` and the machine-local ``~/velocity-data/settings.toml``
-and nothing else. It returns frozen ``Settings`` or raises ``ConfigError`` naming the problem:
+``load(mode, live_flag=...)`` reads ``config/<mode>.toml``, ``config/knobs.toml``, the other four mode files (for the
+shared ``data_dir``) and the machine-local ``~/velocity-data/settings.toml`` (a fixed path), and nothing else. It
+returns frozen ``Settings`` or raises ``ConfigError`` naming the problem:
 - unknown, missing, mistyped or out-of-range keys;
 - a file whose mode disagrees with the command line, or LIVE without ``--live`` (or ``--live`` without LIVE);
 - broker, account or notify sections in DEV or BACKTEST;
 - a LIVE or LIVE_READ_ONLY risk value above the D18 ceiling (``velocity.risk.ceiling``), or a DEV, BACKTEST or
   PAPER one outside requirements §7 relative to ``total_capital_usd`` (S12-P02);
-- a LIVE or LIVE_READ_ONLY account allow-list that is empty or names a paper (``DU``) account;
+- an ``environment.data_dir`` that differs between the five mode files, or is missing in one (Rowan's rule 1);
+- in PAPER, LIVE_READ_ONLY and LIVE, a ``paper_allow_list`` with any id but ``DU…`` or a ``live_allow_list`` with any
+  id but ``U…``, whatever the mode; an empty LIVE_READ_ONLY or LIVE ``live_allow_list``; the old single
+  ``account.allow_list`` (an unknown key). Each mode hands risk only its own list (Rowan's rule 2);
 - a LIVE_READ_ONLY risk contract that differs from LIVE's;
 - an account-number-shaped value in a committed file;
 - a path inside the repo, or a relative path;

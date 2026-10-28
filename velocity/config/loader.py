@@ -4,6 +4,13 @@ Every failure is a ``ConfigError`` naming the file and key (ADR-002 rule 1). The
 allow-list live in a ``RiskContract`` that only ``velocity.risk`` may take (ADR-002 rule 3); they are never in
 ``Settings.sections`` or the ``config_loaded`` receipt. The receipt masks accounts with ``redact.mask_account`` and
 fingerprints the allow-list with an HMAC keyed by a machine-local secret (rule 7), never a plain hash.
+
+Rowan's rules (2026-10-28; PROPOSED until Juno reviews; Juno's S12-P01 review round 2, data_dir and S2):
+- rule 1: ``environment.data_dir`` is one value in all five committed mode files, checked at every start
+  (``SHARED_ACROSS_MODES``); ``LOCAL_SETTINGS`` is a fixed path and never follows it;
+- rule 2: the machine-local allow-list is split by kind (``paper_allow_list``: ``DU`` ids only, may be empty;
+  ``live_allow_list``: ``U`` ids only, required in LIVE_READ_ONLY and LIVE). Both are checked in every connected
+  mode, and each mode hands risk only its own list.
 """
 
 from __future__ import annotations
@@ -26,7 +33,7 @@ from velocity.risk.ceiling import D18, SECTION_7_MAX_POSITION_PCT, SECTION_7_MAX
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = ROOT / "config"
-LOCAL_SETTINGS = Path.home() / "velocity-data" / "settings.toml"
+LOCAL_SETTINGS = Path.home() / "velocity-data" / "settings.toml"  # fixed: never follows data_dir (Rowan's rule 1)
 ACCOUNT_SHAPED = re.compile(r"\b(?:DU|U|DF|F)\d{5,}\b")
 ACCOUNT_ID = re.compile(r"(DU|U)\d+")  # used with fullmatch: no trailing newline or space
 
@@ -90,7 +97,9 @@ KNOB_DEFAULTS = {("universe", "min_price"): "liquidity_min_price",
                  ("universe", "min_dollar_volume_20d"): "liquidity_min_dollar_volume_20d",
                  ("research", "stale_days"): "research_stale_days",
                  ("execution", "slippage_bps"): "slippage_bps", ("execution", "participation"): "fill_participation"}
-LOCAL_SCHEMA = {"sec": {"user_agent"}, "botdata": {"source"}, "account": {"allow_list"}}
+SHARED_ACROSS_MODES = (("environment", "data_dir"),)  # "may differ by mode: no", no registry default (Rowan's rule 1)
+PAPER_LIST, LIVE_LIST = "paper_allow_list", "live_allow_list"  # Rowan's rule 2 (Juno S12-P01 round 2, S2)
+LOCAL_SCHEMA = {"sec": {"user_agent"}, "botdata": {"source"}, "account": {PAPER_LIST, LIVE_LIST}}
 PORTS = {Mode.PAPER: 4002, Mode.LIVE_READ_ONLY: 4001, Mode.LIVE: 4001}
 SAFETY_SECRETS = ("velocity-telegram-token", "velocity-telegram-chat", "velocity-flex-token")
 RECEIPT_KEY = "velocity-receipt-key"  # machine-local secret keying the allow-list HMAC (ADR-002 rule 7)
@@ -177,7 +186,8 @@ def _allow_list_hmac(accounts: tuple[str, ...], key: str) -> str:
 
 @dataclass(frozen=True)
 class RiskContract:
-    """The risk section and the full account allow-list: handed only to ``velocity.risk`` (ADR-002 rule 3)."""
+    """The risk section and the mode's own account allow-list (full ids): handed only to ``velocity.risk`` (ADR-002
+    rule 3). PAPER's is ``paper_allow_list``; LIVE_READ_ONLY's and LIVE's is ``live_allow_list`` (Rowan's rule 2)."""
 
     section: Mapping[str, Any] = field(repr=False)
     allow_list: tuple[str, ...] = field(repr=False)
@@ -327,7 +337,54 @@ def _check_risk(mode: Mode, s: dict[str, dict[str, Any]], source: str) -> None:
                                   "(configuration may only tighten it)")
 
 
+def _shared(mode: Mode, sections: Mapping[str, Mapping[str, Any]], config_dir: Path) -> None:
+    """Rowan's rule 1 (2026-10-28; Juno's S12-P01 review round 2, data_dir): each key in ``SHARED_ACROSS_MODES`` is
+    one value in all five committed mode files, so paper is never checked on data live does not read. At every start
+    the other four files' values are checked as the loading file's was (``_value``; paths after ``~`` expansion, not
+    as text) and compared with it. A difference or a missing value refuses to start, naming both files and the key."""
+    for other in Mode:
+        if other is mode:
+            continue
+        data = _parse(config_dir / other.file)[1]
+        for section, name in SHARED_ACROSS_MODES:
+            where, body = f"{section}.{name}", data.get(section)
+            raw = body.get(name) if isinstance(body, dict) else None
+            if raw is None:
+                raise ConfigError(f"{other.file} has no {where}; it must equal {mode.file}'s (one value in all five "
+                                  "mode files)")
+            try:
+                value = _value(section, name, SCHEMA[section][1][name], raw)
+            except ConfigError as exc:
+                raise ConfigError(f"{other.file}: {exc} (it must equal {mode.file}'s)") from None
+            if value != sections[section][name]:
+                raise ConfigError(f"{mode.file} and {other.file} differ on {where}; it is one value in all five mode "
+                                  "files (docs/CONFIG_SCHEMA.md)")
+
+
+def _kind(account: object) -> str | None:
+    """PAPER for a full ``DU…`` id, LIVE for a full ``U…`` id, None for anything else (as ``velocity.risk.account``)."""
+    if not isinstance(account, str) or not ACCOUNT_ID.fullmatch(account):
+        return None
+    return "PAPER" if account.startswith("DU") else "LIVE"
+
+
+def _allow_list(path: Path, body: Mapping[str, Any], name: str, kind: str) -> tuple[str, ...]:
+    """One allow-list of full ids, all of ``kind``. Messages name the file and key, never an id (ADR-002 rule 7)."""
+    accounts = body.get(name, [])
+    where, shape = f"{path}: account.{name}", "DU…" if kind == "PAPER" else "U…"
+    if not isinstance(accounts, list) or not all(isinstance(a, str) for a in accounts):
+        raise ConfigError(f"{where} must be a list of full {kind.lower()} account ids ({shape})")
+    for account in accounts:
+        found = _kind(account)
+        if found is None:
+            raise ConfigError(f"{where} holds a value that is not a full IBKR account id; it takes only {shape} ids")
+        if found != kind:
+            raise ConfigError(f"{where} holds a {found.lower()} account id; it takes only {kind.lower()} ({shape}) ids")
+    return tuple(accounts)
+
+
 def _local(mode: Mode, path: Path) -> tuple[str, ...]:
+    """The machine-local file at its fixed path; returns the allow-list of ``mode`` only (Rowan's rule 2)."""
     data: dict[str, Any] = _parse(path)[1] if path.exists() else {}
     for section, body in data.items():
         if section not in LOCAL_SCHEMA:
@@ -336,18 +393,19 @@ def _local(mode: Mode, path: Path) -> tuple[str, ...]:
             raise ConfigError(f"{path}: [{section}] must be a table")
         extra = sorted(set(body) - LOCAL_SCHEMA[section])
         if extra:
-            raise ConfigError(f"{path}: unknown key(s) {', '.join(f'{section}.{k}' for k in extra)}")
+            hint = (f" (account.allow_list is split into account.{PAPER_LIST} and account.{LIVE_LIST}; rename it)"
+                    if section == "account" and "allow_list" in extra else "")
+            raise ConfigError(f"{path}: unknown key(s) {', '.join(f'{section}.{k}' for k in extra)}{hint}")
     if not mode.connects:
-        return ()  # DEV and BACKTEST never read the account allow-list
-    accounts = data.get("account", {}).get("allow_list", [])
-    if not isinstance(accounts, list) or not all(isinstance(a, str) and ACCOUNT_ID.fullmatch(a) for a in accounts):
-        raise ConfigError(f"{path}: account.allow_list must be a list of full IBKR account ids (DU… or U…)")
-    if mode.live_contract:  # LIVE_READ_ONLY too: it checks the contract S16 runs (Juno S12-P01 round 2, S2)
-        if not accounts:
-            raise ConfigError(f"{path}: {mode.value} needs a non-empty account.allow_list")
-        if any(a.startswith("DU") for a in accounts):
-            raise ConfigError(f"{path}: a paper (DU…) account cannot be on the {mode.value} allow-list")
-    return tuple(accounts)
+        return ()  # DEV and BACKTEST never read the account allow-lists
+    body = data.get("account", {})
+    paper = _allow_list(path, body, PAPER_LIST, "PAPER")  # both lists are checked whatever the mode
+    live = _allow_list(path, body, LIVE_LIST, "LIVE")
+    if not mode.live_contract:
+        return paper  # may be empty: the paper Gateway and risk's DU check at connect guard PAPER
+    if not live:  # LIVE_READ_ONLY too: it checks the contract S16 runs (Juno S12-P01 round 2, S2)
+        raise ConfigError(f"{path}: {mode.value} needs a non-empty account.{LIVE_LIST}")
+    return live
 
 
 def _secret(lookup: Callable[[str], Any], name: str) -> str | None:
@@ -389,6 +447,7 @@ def load(mode: Mode | str, *, live_flag: bool = False, config_dir: Path = CONFIG
         live = _sections(Mode.LIVE, live_data, knobs, Mode.LIVE.file)
         if _sha({"risk": live["risk"], "portfolio": live["portfolio"]}) != risk_hash:
             raise ConfigError("live_read_only.toml: the risk and portfolio sections must equal live.toml's")
+    _shared(mode, sections, config_dir)
     allow = _local(mode, local_path)
     lookup = secrets or (lambda name: None)
     missing: tuple[str, ...] = ()
