@@ -7,13 +7,14 @@ import datetime as dt
 import json
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
+from unittest import mock
 
 import pytest
 
 from velocity.data.universe import Listing, resolve
+from velocity.research import archive
 from velocity.research import botdata as bd
-from velocity.research.archive import mirror
 
 FIXTURES = Path(__file__).parent / "fixtures" / "botdata"
 TEMPLATE = FIXTURES / "BOT_DATA_TEMPLATE_v1.json"  # the operator's file from Drive, byte for byte (5,100 bytes)
@@ -52,10 +53,18 @@ def airo() -> dict[str, Any]:
     return data
 
 
+def mirror_at(source: Path | None, folder: Path, clock: Callable[[], dt.datetime]) -> archive.MirrorResult:
+    """Run the mirror with ``clock`` standing in for the wall clock. Tests only: ``mirror`` takes no clock, so
+    Velocity's own code can stamp a first-seen time with the wall clock alone (Juno's S06-P02 round-2 review,
+    must-fix 1)."""
+    with mock.patch.object(archive, "utc_now", clock):
+        return archive.mirror(source, folder)
+
+
 def arrive(folder: Path, at: dt.datetime) -> None:
     """Record when Velocity first had each unrecorded file in ``folder``, through the mirror: the only writer of
     first-seen times (S06-P02). The provider only reads them."""
-    mirror(None, folder, lambda: at)
+    mirror_at(None, folder, lambda: at)
 
 
 def read(data: Any, name: str = AIRO_NAME) -> bd.Report:

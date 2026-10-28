@@ -9,8 +9,10 @@ cluade run report or user ran").
   ``NoRequests``, which records nothing, so a replay never writes into the live list (Juno's S06-P02 review,
   should-fix 6).
 - **A request:** the symbol is stripped and upper-cased and must be in the US universe given. A symbol already
-  asked for in the last ``REQUEST_REPEAT_HOURS`` is not written again. The clock must be aware and never behind the
-  list's newest line, so a replay's clock is refused (ADR-008).
+  asked for in the last ``REQUEST_REPEAT_HOURS`` is not written again. The clock must be aware (ADR-008) and never
+  behind the list's newest line (``ClockBehind``). That refuses a clock set back, but not every replay's clock: one
+  after the newest line, or any aware clock on an empty list, passes. The ``NoRequests`` wiring above is what keeps
+  replays out (Juno's S06-P02 round-2 review, must-fix 1).
 - **Reading** never raises on a bad line: it is skipped and named. A line dated after the reader's ``as_of`` is
   ignored (no look-ahead).
 - **Delivery:** ``deliver`` sends the undelivered requests through a ``Notifier`` and writes their delivery mark

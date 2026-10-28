@@ -1,7 +1,8 @@
 """S06-P02: Juno's review (docs/reviews/S06-P02_REVIEW_2026-10-15.md), must-fix 1 and should-fix 3 to 9.
 
-1. One writer for first-seen times (P03-10): the mirror records them under a lock, on an aware clock that is never
-   behind the newest record; the provider only reads, and a file with no record is invisible and listed.
+1. One writer for first-seen times (P03-10): the mirror records them under a lock, on the wall clock only (it takes no
+   clock: round 2, must-fix 1), never behind the newest record; the provider only reads, and a file with no record
+   is invisible and listed.
 3. One unreadable folder entry does not stop the feed (READ_ERROR).
 4. A rejected newer run of the same company puts NEWER_RUN_REJECTED on the older run that is served.
 5. Naive clocks are refused (the writer's).
@@ -13,6 +14,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import inspect
 import json
 import os
 import subprocess
@@ -24,7 +26,7 @@ from typing import Any, Callable
 
 import pytest
 
-from test_botdata import TEMPLATE, airo, arrive
+from test_botdata import TEMPLATE, airo, arrive, mirror_at
 from velocity.research import archive, jsonl
 from velocity.research.archive import LEGACY_ARRIVALS, MANIFEST, first_seen, mirror
 from velocity.research.provider import FileResearchProvider, price_basis
@@ -160,24 +162,24 @@ def test_a_second_writer_waits_for_the_lock_then_stops(tmp_path: Path, monkeypat
     monkeypatch.setattr(jsonl, "LOCK_WAIT_SECONDS", 0.2)
     with jsonl.locked(tmp_path / MANIFEST):
         with pytest.raises(jsonl.LockBusy):
-            mirror(None, tmp_path, lambda: SEEN)
+            mirror_at(None, tmp_path, lambda: SEEN)
     assert not (tmp_path / MANIFEST).exists()
-    mirror(None, tmp_path, lambda: SEEN)  # free again
+    mirror_at(None, tmp_path, lambda: SEEN)  # free again
     assert len(first_seen(tmp_path)[0]) == 1
 
 
-def test_the_writer_refuses_a_naive_clock_and_a_replay_clock(tmp_path: Path) -> None:
+def test_the_writer_refuses_a_naive_time_and_a_clock_set_back(tmp_path: Path) -> None:
     src, arc = tmp_path / "src", tmp_path / "arc"
     src.mkdir()
     put(src, report())
     with pytest.raises(ValueError, match="clock"):
-        mirror(src, arc, lambda: dt.datetime(2026, 10, 9, 21, 0))  # naive (ADR-008)
+        mirror_at(src, arc, lambda: dt.datetime(2026, 10, 9, 21, 0))  # naive (ADR-008)
     assert list(arc.glob("*.json")) == [] and not (arc / MANIFEST).exists()  # refused before anything was copied
-    mirror(src, arc, lambda: SEEN)
+    mirror_at(src, arc, lambda: SEEN)
     put(src, report("PACB", "2026-10-09T11:00:00Z"))
     manifest = (arc / MANIFEST).read_bytes()
     with pytest.raises(ValueError, match="before the archive's newest record"):
-        mirror(src, arc, lambda: dt.datetime(2026, 9, 1, 20, 0, tzinfo=UTC))  # a replay's clock
+        mirror_at(src, arc, lambda: dt.datetime(2026, 9, 1, 20, 0, tzinfo=UTC))  # a system clock set back
     assert (arc / MANIFEST).read_bytes() == manifest and len(list(arc.glob("*.json"))) == 1
 
 
@@ -187,7 +189,7 @@ def test_files_are_stamped_after_their_copy_with_the_clock_of_that_moment(tmp_pa
     for n in range(3):
         put(src, report(f"T{n}", f"2026-10-0{n + 1}T00:00:00Z"))
     ticks = iter(SEEN + dt.timedelta(seconds=s) for s in range(100))
-    mirror(src, arc, lambda: next(ticks))
+    mirror_at(src, arc, lambda: next(ticks))
     stamps = sorted(first_seen(arc)[0].values())
     assert stamps == [SEEN + dt.timedelta(seconds=s) for s in (1, 2, 3)]  # tick 0 checks the clock before any copy
 
@@ -196,10 +198,10 @@ def test_a_file_in_the_archive_without_a_record_is_recorded_at_the_next_run(tmp_
     src, arc = tmp_path / "src", tmp_path / "arc"
     src.mkdir()
     put(src, report())
-    mirror(src, arc, lambda: SEEN)
+    mirror_at(src, arc, lambda: SEEN)
     stray = put(arc, report("PACB", "2026-10-09T11:00:00Z"))  # put there by hand, or copied by a run that stopped
     later = SEEN + dt.timedelta(hours=2)
-    result = mirror(src, arc, lambda: later)
+    result = mirror_at(src, arc, lambda: later)
     assert result.adopted == [stray] and result.copied == [] and result.already == 1
     assert sorted(first_seen(arc)[0].values()) == [SEEN, later]  # later than the truth, never earlier
 
@@ -227,7 +229,7 @@ def test_the_old_arrivals_file_is_kept_as_evidence_and_never_used(tmp_path: Path
     (tmp_path / LEGACY_ARRIVALS).write_bytes(legacy)
     provider = FileResearchProvider(tmp_path)
     assert provider.candidates(SEEN) == [] and provider.unrecorded == [name]  # its time is not trusted
-    result = mirror(None, tmp_path, lambda: SEEN)
+    result = mirror_at(None, tmp_path, lambda: SEEN)
     assert result.adopted == [name] and (tmp_path / LEGACY_ARRIVALS).read_bytes() == legacy
     assert [c.known_at for c in provider.candidates(SEEN)] == [SEEN]
     assert provider.rejected == [] and provider.unrecorded == []  # M10: arrivals.json is never read as a report
@@ -261,7 +263,7 @@ def test_a_file_whose_only_record_is_unusable_is_recorded_again(tmp_path: Path) 
     (tmp_path / MANIFEST).write_text(json.dumps({"sha256": digest, "archived_at": "2026-10-09T20:00:00",
                                                  "file": name}) + "\n", encoding="utf-8")  # no zone
     assert FileResearchProvider(tmp_path).candidates(SEEN) == []
-    assert mirror(None, tmp_path, lambda: SEEN).adopted == [name]
+    assert mirror_at(None, tmp_path, lambda: SEEN).adopted == [name]
     assert [c.known_at for c in FileResearchProvider(tmp_path).candidates(SEEN)] == [SEEN]
 
 
@@ -269,7 +271,7 @@ def test_an_unusable_future_line_does_not_stop_the_mirror(tmp_path: Path) -> Non
     put(tmp_path, report())
     (tmp_path / MANIFEST).write_text(json.dumps({"sha256": "x", "archived_at": "2099-01-01T00:00:00Z"}) + "\n",
                                      encoding="utf-8")
-    result = mirror(None, tmp_path, lambda: SEEN)
+    result = mirror_at(None, tmp_path, lambda: SEEN)
     assert len(result.adopted) == 1 and any("line 1" in w for w in result.warnings)
 
 
@@ -278,9 +280,62 @@ def test_a_clock_behind_the_newest_record_stops_the_script_cleanly(tmp_path: Pat
     src, arc = tmp_path / "src", tmp_path / "arc"
     src.mkdir()
     put(src, report())
-    mirror(src, arc, lambda: dt.datetime(2099, 1, 1, tzinfo=UTC))  # a record written while the clock ran ahead
+    mirror_at(src, arc, lambda: dt.datetime(2099, 1, 1, tzinfo=UTC))  # a record written while the clock ran ahead
     with pytest.raises(ClockBehind, match="check the system clock"):
-        mirror(src, arc, lambda: SEEN)
+        mirror_at(src, arc, lambda: SEEN)
+
+
+def _archive_last_recorded_on_10_08(tmp_path: Path) -> tuple[Path, Path]:
+    """An archive whose newest record is 2026-10-08 (written by hand, without the mirror), and an empty source."""
+    src, arc = tmp_path / "src", tmp_path / "arc"
+    src.mkdir(), arc.mkdir()
+    name = put(arc, report())
+    record = {"sha256": archive.sha256(arc / name), "file": name, "archived_at": "2026-10-08T02:00:00Z"}
+    (arc / MANIFEST).write_text(json.dumps(record) + "\n", encoding="utf-8")
+    return src, arc
+
+
+def test_the_mirror_takes_no_clock_so_a_replay_never_records_a_first_seen_time(tmp_path: Path) -> None:
+    """Round 2, must-fix 1 (docs/reviews/S06-P02_REVIEW_ROUND2_2026-10-28.md, Juno's probe_clock c). The archive's
+    newest record is 2026-10-08 and PACB reaches the source later. A replay's clock of 2026-10-20 (after that record,
+    so not "behind") was accepted and recorded PACB as first seen on 10-20, and candidates(10-21) served it. The mirror
+    now takes no clock: no replay clock can be handed to it, and PACB is stamped with the wall clock."""
+    src, arc = _archive_last_recorded_on_10_08(tmp_path)
+    pacb = put(src, report("PACB", "2026-10-09T11:00:00Z"))
+    before = snapshot(arc)
+
+    def replay() -> dt.datetime:
+        return dt.datetime(2026, 10, 20, 12, 0, tzinfo=UTC)
+
+    assert list(inspect.signature(mirror).parameters) == ["source", "archive"]  # no clock, no way back in
+    with pytest.raises(TypeError):
+        mirror(src, arc, replay)  # type: ignore[call-arg]
+    with pytest.raises(TypeError):
+        mirror(src, arc, clock=replay)  # type: ignore[call-arg]
+    assert snapshot(arc) == before  # nothing copied, nothing recorded
+    start = dt.datetime.now(UTC)
+    mirror(src, arc)
+    end = dt.datetime.now(UTC)
+    assert start <= first_seen(arc)[0][archive.sha256(arc / pacb)] <= end  # the wall clock's time, not the replay's
+    served = FileResearchProvider(arc).candidates(dt.datetime(2026, 10, 21, tzinfo=UTC))
+    assert "PACB" not in [c.ticker for c in served]
+
+
+def test_an_empty_archive_takes_no_clock_either(tmp_path: Path) -> None:
+    """Round 2, must-fix 1: with no record there was no floor, so any aware clock was accepted, past or future."""
+    src, arc = tmp_path / "src", tmp_path / "arc"
+    src.mkdir()
+    name = put(src, report())
+    for at in (dt.datetime(2026, 3, 2, tzinfo=UTC), dt.datetime(2026, 10, 20, 12, 0, tzinfo=UTC)):
+        with pytest.raises(TypeError):
+            mirror(src, arc, lambda at=at: at)  # type: ignore[call-arg]
+        with pytest.raises(TypeError):
+            mirror(src, arc, clock=lambda at=at: at)  # type: ignore[call-arg]
+    assert not arc.exists()  # nothing was created, copied or recorded
+    start = dt.datetime.now(UTC)
+    mirror(src, arc)
+    end = dt.datetime.now(UTC)
+    assert start <= first_seen(arc)[0][archive.sha256(arc / name)] <= end
 
 
 def test_a_copy_stopped_midway_never_leaves_a_partial_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -293,10 +348,10 @@ def test_a_copy_stopped_midway_never_leaves_a_partial_report(tmp_path: Path, mon
 
     monkeypatch.setattr(archive.os, "replace", stop)
     with pytest.raises(KeyboardInterrupt):
-        mirror(src, arc, lambda: SEEN)
+        mirror_at(src, arc, lambda: SEEN)
     assert list(arc.glob("*.json")) == []  # only a hidden .part file, which no reader lists
     monkeypatch.undo()
-    result = mirror(src, arc, lambda: SEEN)
+    result = mirror_at(src, arc, lambda: SEEN)
     assert result.copied == [name] and result.adopted == [] and result.renamed == []
 
 
@@ -305,7 +360,7 @@ def test_a_copy_that_does_not_match_its_hash_is_never_kept(tmp_path: Path, monke
     src.mkdir()
     name = put(src, report())
     monkeypatch.setattr(archive.shutil, "copyfile", lambda a, b: Path(b).write_bytes(b"{garbled"))
-    result = mirror(src, arc, lambda: SEEN)
+    result = mirror_at(src, arc, lambda: SEEN)
     assert result.copied == [] and result.warnings == [f"{name}: the copy did not match its hash; not archived"]
     assert sorted(p.name for p in arc.iterdir()) == ["manifest.jsonl.lock"]  # no copy, no .part, no record
 
@@ -314,7 +369,7 @@ def test_the_same_bytes_under_another_name_are_not_recorded_twice(tmp_path: Path
     name = put(tmp_path, report())
     arrive(tmp_path, SEEN)
     (tmp_path / "copy_of_airo.json").write_bytes((tmp_path / name).read_bytes())
-    assert mirror(None, tmp_path, lambda: SEEN + dt.timedelta(hours=1)).adopted == []
+    assert mirror_at(None, tmp_path, lambda: SEEN + dt.timedelta(hours=1)).adopted == []
     assert len((tmp_path / MANIFEST).read_text(encoding="utf-8").splitlines()) == 1
 
 
@@ -324,7 +379,7 @@ def test_a_listed_file_is_not_hashed_again(tmp_path: Path, monkeypatch: pytest.M
     hashed: list[str] = []
     real = archive.sha256
     monkeypatch.setattr(archive, "sha256", lambda p: hashed.append(p.name) or real(p))
-    mirror(None, tmp_path, lambda: SEEN)
+    mirror_at(None, tmp_path, lambda: SEEN)
     assert hashed == []
 
 

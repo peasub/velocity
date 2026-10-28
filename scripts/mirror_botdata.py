@@ -5,9 +5,10 @@
         [--report docs/research/botdata/VALIDATION_<date>.md]
 
 Read-only on the source. The archive lives outside the repo. The report lists each file's checks, never its content.
-This job is the only writer of first-seen times (the manifest's ``archived_at``; S06-P02): it stamps on the wall clock,
-under the archive's lock. A second run while one is working waits up to 30 seconds, then stops without writing; a
-system clock behind the archive's newest record stops it too (exit 4), since a first-seen time is never written early.
+This job is the only writer of first-seen times (the manifest's ``archived_at``; S06-P02): it stamps with the wall
+clock only (the mirror takes no other), under the archive's lock. A second run while one is working waits up to 30
+seconds, then stops without writing; a system clock behind the archive's newest record stops it too (exit 4), so no
+stamp is written behind that record.
 """
 
 from __future__ import annotations
@@ -54,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FAIL  BOT DATA folder not found: {args.source} (is Google Drive for desktop running?)")
         return 1
     try:
-        r = mirror(args.source, args.archive)  # the wall clock (the default): first-seen times never use another
+        r = mirror(args.source, args.archive)  # stamps with the wall clock: the mirror takes no other
     except LockBusy as exc:
         print(f"FAIL  {exc}: another mirror run is working; nothing written")
         return 3

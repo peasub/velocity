@@ -116,7 +116,7 @@ def test_entries_after_the_readers_moment_are_ignored(asks: RequestList, clock: 
     assert before_delivery.delivered_at is None and after_delivery.delivered_at == clock.at
 
 
-def test_naive_and_replay_clocks_are_refused(tmp_path: Path, asks: RequestList) -> None:
+def test_naive_clocks_and_clocks_behind_the_newest_line_are_refused(tmp_path: Path, asks: RequestList) -> None:
     naive = RequestList(tmp_path / "other.jsonl", universe=UNIVERSE, clock=lambda: dt.datetime(2026, 10, 12, 14))
     with pytest.raises(ValueError):
         naive.request_report("PACB", "x")
