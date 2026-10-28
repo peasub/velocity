@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 from velocity.config import ConfigError, Mode, load, loader
-from velocity.config.loader import RECEIPT_KEY, changed_record
+from velocity.config.loader import RECEIPT_KEY, SAFETY_SECRETS, changed_record
 from velocity.ledger.log import REQUIRED, AppendLog
 from velocity.reporting.redact import mask_account
 from velocity.risk.ceiling import D18
@@ -407,6 +407,43 @@ def test_the_records_use_the_contract_field_names(cfg: Path, local: Path, tmp_pa
                       "previous_git_commit": "a" * 40, "git_commit": "b" * 40, "changed_keys": [],
                       "risk_hash_changed": False, "allow_list_changed": False}
     assert first["config_hash"] != second["config_hash"]
+
+
+# --- Juno round 2: S-R2-2 a blank secret is missing; S-R2-3 a non-text secret refuses; S-R2-5 who makes risk_hash ---
+
+def secrets_but(name: str, value: object):
+    return lambda n: value if n == name else ALL_SECRETS(n)
+
+
+@pytest.mark.parametrize("blank", ["", "   ", "\t\n"])
+@pytest.mark.parametrize("name", SAFETY_SECRETS)
+def test_a_blank_safety_secret_counts_as_missing(cfg: Path, local: Path, name: str, blank: str) -> None:
+    """ADR-002 rule 7: a missing safety secret is never replaced by an empty string; blanks are empty too."""
+    s = load_mode("PAPER", cfg, local, secrets=secrets_but(name, blank))
+    assert not s.entries_allowed and s.missing_secrets == (name,)
+
+
+def test_a_blank_receipt_key_refuses_to_start(cfg: Path, local: Path) -> None:
+    with pytest.raises(ConfigError, match=f"{RECEIPT_KEY} is missing or shorter than 32"):
+        load_mode("LIVE", cfg, local, secrets=secrets_but(RECEIPT_KEY, " " * 40))
+
+
+@pytest.mark.parametrize("value", [FAKE_KEY.encode(), 98765432109876543210987654321098, ["x" * 40]],
+                         ids=["bytes", "int", "list"])
+@pytest.mark.parametrize("name", [RECEIPT_KEY, *SAFETY_SECRETS])
+def test_a_secret_that_is_not_text_refuses_to_start(cfg: Path, local: Path, name: str, value: object) -> None:
+    with pytest.raises(ConfigError, match=re.escape(f"{name}: a secret must be text")) as err:
+        load_mode("LIVE", cfg, local, secrets=secrets_but(name, value))
+    assert str(value) not in str(err.value) and FAKE_KEY not in str(err.value)  # the key is named, never the value
+
+
+def test_the_risk_hash_is_made_by_config_as_the_contract_says(cfg: Path, local: Path) -> None:
+    contracts = (ROOT / "docs" / "DATA_CONTRACTS.md").read_text(encoding="utf-8")
+    loaded = contracts[contracts.index("### `config_loaded`"):contracts.index("### `config_changed`")]
+    assert "`velocity.config` loads, checks and hashes them" in loaded and "written by `velocity.risk`" not in loaded
+    s = load_mode("LIVE", cfg, local)
+    section = s.risk_contract_for_risk("velocity.risk").section
+    assert s.risk_hash == loader._sha({"risk": dict(section), "portfolio": dict(s.sections["portfolio"])})
 
 
 # --- M2: captured logs and messages hold no account or token ------------------------------------------------------

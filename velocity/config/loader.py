@@ -341,6 +341,15 @@ def _local(mode: Mode, path: Path) -> tuple[str, ...]:
     return tuple(accounts)
 
 
+def _secret(lookup: Callable[[str], Any], name: str) -> str | None:
+    """A secret's text, or None when it is missing or blank: a blank never stands in for a secret (ADR-002 rule 7;
+    Juno round 2, S-R2-2). Anything but text refuses to start, naming the key and never the value (S-R2-3)."""
+    value = lookup(name)
+    if value is not None and not isinstance(value, str):
+        raise ConfigError(f"{name}: a secret must be text, got a {type(value).__name__} (refusing to start)")
+    return value if value and value.strip() else None
+
+
 def load(mode: Mode | str, *, live_flag: bool = False, config_dir: Path = CONFIG_DIR,
          local_path: Path = LOCAL_SETTINGS, secrets: Callable[[str], str | None] | None = None) -> Settings:
     """Load and check the settings for ``mode``; raise ConfigError on any problem (never start half-configured)."""
@@ -375,8 +384,8 @@ def load(mode: Mode | str, *, live_flag: bool = False, config_dir: Path = CONFIG
     lookup = secrets or (lambda name: None)
     missing: tuple[str, ...] = ()
     if mode in (Mode.PAPER, Mode.LIVE):
-        missing = tuple(name for name in SAFETY_SECRETS if not lookup(name))
-    key = lookup(RECEIPT_KEY) if allow else None
+        missing = tuple(name for name in SAFETY_SECRETS if _secret(lookup, name) is None)
+    key = _secret(lookup, RECEIPT_KEY) if allow else None
     if allow and (not key or len(key) < RECEIPT_KEY_MIN):
         raise ConfigError(f"{RECEIPT_KEY} is missing or shorter than {RECEIPT_KEY_MIN} characters; the account "
                           "allow-list receipt needs it (refusing to start)")
