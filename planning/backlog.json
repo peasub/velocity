@@ -6499,7 +6499,7 @@
         {
           "id": "S12-P01",
           "title": "Config loader (velocity.config) per ADR-002",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Settings that fail closed: a closed schema, owner classes, five mode files that must agree, a config_loaded receipt.",
@@ -6607,6 +6607,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Routed Juno's open round-2 items (for Atlas): S2, S-R2-1 and data_dir to S12-P02; S5 to S14; S1, S3, S10 to S16; S8 to S17; S-R2-4 to S18; S-R2-6 to S15. S1 was not done here: knobs.toml has no 'moves money' field yet."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 3: PASS after one doc fix (docs/reviews/S12-P01_REVIEW_ROUND3_2026-10-28.md). The settings records are now accepted by the decision ledger, no secret reaches them, and the docs say plainly which module reads the risk settings."
             }
           ]
         },
@@ -6895,7 +6902,7 @@
         "Orphan and unknown order detection",
         "Partial-fill and reject handling",
         "Restart and disconnect drills",
-        "Startup records complete (Juno S12-P01 round 2 S5): the startup wiring that first writes config_loaded/config_changed adds mode_file, engine_version, knob_values, created_at, alert_sent and old/new values per changed key (docs/reviews/S12-P01_REVIEW_2026-10-21.md)"
+        "Startup records complete (Juno S12-P01 round 2 S5): the startup wiring that first writes config_loaded/config_changed adds mode_file, engine_version, knob_values, created_at, alert_sent old/new values per changed key, and the old and new masked allow-list forms on an allow-list change (DATA_CONTRACTS.md §3) (docs/reviews/S12-P01_REVIEW_2026-10-21.md)"
       ]
     },
     {
@@ -8291,6 +8298,11 @@
       "date": "2026-10-28",
       "by": "nova",
       "text": "S06-P02 is finished: Juno checked Kai's last fix and passed it. Velocity now dates each report only by when it really arrived, so tests and replays can never peek at reports early. Sending report requests to you by Telegram is built but not switched on yet (S06-P10)."
+    },
+    {
+      "date": "2026-10-28",
+      "by": "nova",
+      "text": "S12-P01 (the settings loader) is finished: Juno passed it. Every start and every settings change can now be written to the decision log, and a blank or broken secret stops the bot instead of slipping through. Next on the risk path: S12-P02 (risk core)."
     }
   ],
   "breakthroughs": [
@@ -11080,6 +11092,24 @@
         "by": "nova",
         "item": "S06-P02",
         "did": "Cloud cycle: Juno reviewed Kai's must-fix-1 fix (wip/S06-P02-fix) with her round-2 report; merged to main; reworded the two ticked tasks; follow-ups added to S06-P10; S06-P02 DONE."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "kai",
+        "item": "S12-P01",
+        "did": "R2-M1 (6875c96): config_loaded/config_changed use the ledger's names, strict xfail removed; S-R2-2/3/5 (766d251): one _secret helper, blank = missing, non-text = ConfigError, DATA_CONTRACTS §3; R3-M1 (1145a2a): ADR-002 rule 3, ARCHITECTURE :28/:44. S1 not done (needs a 'moves money' field first). tests 1317 passed, 1 skipped"
+      },
+      {
+        "date": "2026-10-28",
+        "by": "juno",
+        "item": "S12-P01",
+        "did": "Round 3 (023d561): PASS WITH FIXES, own probe 281/281 vs real AppendLog, 21/22 mutants, 46/46 refuse-to-start branches, D18 6/6; R3-M1 doc drift. Follow-up (30cb7b8): PASS"
+      },
+      {
+        "date": "2026-10-28",
+        "by": "nova",
+        "item": "S12-P01",
+        "did": "Cloud cycle: Kai fixed R2-M1 and small should-fixes; routed round-2 leftovers (S12-P02, S14, S16, S17, S18, S15); Juno round 3 PASS; merged; S12-P01 DONE. Next on the risk path: S12-P02."
       }
     ],
     "last_weekly": "2026-W44"
