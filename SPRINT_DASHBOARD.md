@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-28:** The puzzle fixes from Juno's check are in, and the dashboard on your Mac shows the new design (http://localhost:8501). GitHub's automatic checks are paused since Oct 27 (billing); nothing is blocked, this Mac runs them.
 - **2026-10-28:** Thanks for the iMac paste: sprint S00 is closed. One thing for you: the iMac does not restart by itself after a power cut (see the D9 card). The puzzle redesign is with Juno.
 - **2026-10-28:** Your comments are recorded. The puzzle is redesigned to fill the page width; Juno is checking it, then it is yours to look at. Fixed a board bug that posted 7 old replies twice (they stay; harmless). For the iMac: one Terminal paste, on the S00-P01 card.
-- **2026-10-28:** S12-P01 (the settings loader) is finished: Juno passed it. Every start and every settings change can now be written to the decision log, and a blank or broken secret stops the bot instead of slipping through. Next on the risk path: S12-P02 (risk core).
 
 ## Breakthroughs
 

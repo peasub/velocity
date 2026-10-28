@@ -8517,6 +8517,11 @@
       "date": "2026-10-28",
       "by": "nova",
       "text": "Thanks for the iMac paste: sprint S00 is closed. One thing for you: the iMac does not restart by itself after a power cut (see the D9 card). The puzzle redesign is with Juno."
+    },
+    {
+      "date": "2026-10-28",
+      "by": "nova",
+      "text": "The puzzle fixes from Juno's check are in, and the dashboard on your Mac shows the new design (http://localhost:8501). GitHub's automatic checks are paused since Oct 27 (billing); nothing is blocked, this Mac runs them."
     }
   ],
   "breakthroughs": [
