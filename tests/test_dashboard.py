@@ -824,6 +824,30 @@ def test_launcher_is_local_silent_and_read_only() -> None:
     bash = shutil.which("bash")
     if bash:
         assert subprocess.run([bash, "-n", str(LAUNCHER)], check=False).returncode == 0
+    # A second double-click while it runs opens the page instead of failing on the busy port (Juno's S04-P12 review,
+    # round 2, R2-1): checked after the folder and .venv checks, before Streamlit starts, on the port it serves.
+    check = code.index('curl -s -o /dev/null --max-time 2 "$URL"')
+    assert code.index("[ -x .venv/bin/streamlit ]") < check < code.index("exec .venv/bin/streamlit")
+    assert 'URL="http://localhost:8502"' in code and 'open "$URL"' in code
+
+
+def test_dashboard_code_compiles_on_the_oldest_python_it_supports() -> None:
+    """Juno's S04-P12 review: a backslash inside an f-string's braces compiles only from Python 3.12, and the daily
+    3.11 CI job is the only other check (paused since 2026-10-27, billing). macOS's own Python 3.9 stands in for it
+    here, where it exists; the dashboard's code must compile on it."""
+    import subprocess
+
+    old = Path("/usr/bin/python3")
+    if not old.exists():
+        pytest.skip("no system Python 3 below 3.12 here")
+    version = subprocess.run([str(old), "-c", "import sys; print(sys.version_info[:2] < (3, 12))"],
+                             capture_output=True, text=True, check=False).stdout.strip()
+    if version != "True":
+        pytest.skip("the system Python 3 is 3.12 or later")
+    files = sorted(str(f) for f in (ROOT / "dashboard").glob("*.py"))
+    out = subprocess.run([str(old), "-c", "import ast, sys\nfor f in sys.argv[1:]: ast.parse(open(f).read(), f)", *files],
+                         capture_output=True, text=True, check=False)
+    assert out.returncode == 0, out.stderr
 
 
 @pytest.mark.parametrize("make_repo", [False, True])

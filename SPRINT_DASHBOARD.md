@@ -19,12 +19,18 @@ Special findings, newest first, each with its evidence label and plain meaning f
 - **2026-10-14** · Quinn · INFERRED: IBKR seems to count volume in round lots whose size changed in 2025; we convert it, and the liquidity filter now errs on the safe side. (Since November 2025 a round lot depends on the stock's price (100, 40, 10 or 1 shares). Converted with the lot in force at each pull, IBKR's stored volume ran 1.04 to 2.69 times below Nasdaq's share count (each stock's median day, 48 stocks, 2026-09-14 to 10-12). That IBKR counts in these lots is inferred. Source: `docs/research/VOLUME_UNITS_2026-10-14.md:109`)
 - **2026-10-12** · Rowan · PROVEN: Our own small backtest engine matched a big professional one to the cent on a 4-stock test, and the comparison exposed a hidden double fee in its setup. (A 38-line home-built daily engine and NautilusTrader 1.231.0 gave identical results on a year of real bars for 4 stocks (159 fills, same commissions, same final cash). NautilusTrader's first run silently doubled the minimum commission on every trade: a thin opening tick split each order in two. Source: `docs/research/engine_spike/README.md:21-23,32`)
 
+## Waiting on you
+
+Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
+
+- S04-P12 · Puzzle picture: a better design that fits the page width (your comment) (asked 2026-10-28)
+
 ## Project manager's report
 
-- **Done:** 6 of 21 sprints · 92 of 115 planned packages
-- **Activity** (finished steps in team.log): Nova 88 · Atlas 44 · Sage 10 · Quinn 27 · Rowan 27 · Kai 83 · Vera 24 · Juno 93 · Piper 14 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
+- **Done:** 7 of 21 sprints · 93 of 115 planned packages
+- **Activity** (finished steps in team.log): Nova 88 · Atlas 44 · Sage 10 · Quinn 27 · Rowan 27 · Kai 84 · Vera 24 · Juno 94 · Piper 14 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
 - **Blocked (0):** nothing
-- **Waiting on you (0):** nothing
+- **Waiting on you (1):** S04-P12 (asked 2026-10-28)
 
 ## Dream Team
 
@@ -35,9 +41,9 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-28 · S04-P12: Design: pieces drawn in HTML/CSS (no fixed-size SVG) so they stretch with their column; stages as a full-width grid (min 150 px, wrap when narrow); gates moved to the end of each stage's column as pills, so first pieces line up; knob as a tab disc in the piece's colours. |
-| 🔧 Kai | Senior developer | 2026-10-28 · S04-P12: Dashboard on port 8502 (config.toml and the launcher; tests pin it), as the operator asked; it was down only because the session that started it ended. Running again on 127.0.0.1:8502. |
+| 🔧 Kai | Senior developer | 2026-10-28 · S04-P12: Round-2 P3s: the launcher opens the page when the dashboard already answers on 8502; a test parses dashboard/*.py with /usr/bin/python3 (3.9) while CI is paused (fails on the old f-string). S04-P12 DONE; the operator's look asked. |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
-| ✅ Juno | Reviewer | 2026-10-28 · S04-P12: Reviewed S04-P12: PASS WITH FIXES. Width met at 8 widths (PROVEN, real app). P1 backslash in an f-string {} (3.11 rejects); P2 4 layout mutants survive; P3 legend 'not started' solid, text colours unpinned, 8501 serves the old module, wording. |
+| ✅ Juno | Reviewer | 2026-10-28 · S04-P12: Round 2: PASS. Compiles on 3.9; dashes hold whatever the order; 11 survivors killed (53 of 61 mutants); 8502 page full width at 1440 and 375 px; port pinned. P3: second launcher click; no local old-Python compile check. |
 | 📋 Piper | Board keeper | 2026-10-28 · S00-P01: Recorded 3 operator comments word for word (S00-P01 second iMac paste; the dashboard and port on the session-notes card, recorded on S04-P12; 'any update?' on Pouria Notes, recorded on S00-P26); comments_read_through 17:26:56Z. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |
@@ -92,7 +98,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
-| S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 12/13 done |
+| S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | DONE | 13/13 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | DONE | 12/12 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 3/10 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |

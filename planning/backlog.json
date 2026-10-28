@@ -3228,7 +3228,7 @@
         {
           "id": "S04-P12",
           "title": "Puzzle picture: a better design that fits the page width (your comment)",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "where": "local",
@@ -3249,6 +3249,10 @@
             {
               "t": "The dashboard serves on port 8502 (operator, 2026-10-28: \"set a new port\"; the iMac's old bot holds 8501): .streamlit/config.toml and the launcher; tests pin it",
               "done": true
+            },
+            {
+              "t": "Juno round 2: a second launcher click opens the running page; a test compiles the dashboard on the system's older Python while CI is paused",
+              "done": true
             }
           ],
           "acceptance": [
@@ -3256,13 +3260,15 @@
               "t": "Headless dashboard test covers the full-width layout",
               "done": true
             },
-            "Checked by Juno",
+            {
+              "t": "Checked by Juno",
+              "done": true
+            },
             "Operator looks at it and says it looks right"
           ],
           "depends": [
             "S04-P11"
           ],
-          "review_since": "2026-10-28",
           "notes": [
             {
               "date": "2026-10-28",
@@ -3296,6 +3302,20 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Done: the dashboard now uses port 8502. It is running now: http://localhost:8502. Next time: in Finder open Documents, velocity, scripts and double-click velocity_dashboard.command (keep its Terminal window open)."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2: PASS. The fixes hold, and the page on port 8502 shows the new design at full width, on a wide screen and a narrow one."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": true,
+              "text": "Ready for your look: http://localhost:8502, 'Development progress'. Does the puzzle look right now?"
             }
           ]
         }
@@ -11500,6 +11520,18 @@
         "by": "kai",
         "item": "S04-P12",
         "did": "Dashboard on port 8502 (config.toml and the launcher; tests pin it), as the operator asked; it was down only because the session that started it ended. Running again on 127.0.0.1:8502."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "juno",
+        "item": "S04-P12",
+        "did": "Round 2: PASS. Compiles on 3.9; dashes hold whatever the order; 11 survivors killed (53 of 61 mutants); 8502 page full width at 1440 and 375 px; port pinned. P3: second launcher click; no local old-Python compile check."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "kai",
+        "item": "S04-P12",
+        "did": "Round-2 P3s: the launcher opens the page when the dashboard already answers on 8502; a test parses dashboard/*.py with /usr/bin/python3 (3.9) while CI is paused (fails on the old f-string). S04-P12 DONE; the operator's look asked."
       }
     ],
     "last_weekly": "2026-W44"

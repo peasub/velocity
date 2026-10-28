@@ -21,6 +21,15 @@ cd "$REPO" || fail "the Velocity folder cannot be opened ($REPO)." "check the fo
 [ -x .venv/bin/streamlit ] || fail "the Python environment (.venv) or Streamlit is missing." \
     "in Terminal run: cd \"$REPO\" && python3 -m venv .venv && .venv/bin/pip install -e \"resources[dev]\""
 
+# Already running (a second double-click, or a window left open): open the page instead of failing on a busy port
+# (Juno's S04-P12 review, round 2, R2-1).
+URL="http://localhost:8502"
+if curl -s -o /dev/null --max-time 2 "$URL"; then
+    echo "The Velocity dashboard is already running: opening $URL"
+    open "$URL"
+    exit 0
+fi
+
 exec .venv/bin/streamlit run dashboard/app.py \
     --server.headless false \
     --server.showEmailPrompt false \
