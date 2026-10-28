@@ -1523,6 +1523,48 @@
               "text": "Planned from Juno's S04-P11 closing check; Kai proposed it."
             }
           ]
+        },
+        {
+          "id": "S00-P26",
+          "title": "Team check-in (your Pouria Notes idea)",
+          "status": "NOT STARTED",
+          "owner": "Ari (agent resources)",
+          "estimate": "0.25 session",
+          "goal": "A regular team check-in, as the operator asked on 'Pouria Notes' (2026-10-16): is each member clear on its job, what blocks or frustrates its work, what it needs, and time to learn new things.",
+          "tasks": [
+            {
+              "t": "Ari runs a check-in with every member: role clear? blockers or friction? requests? Iris writes it up in docs/team/",
+              "done": false
+            },
+            {
+              "t": "Learning time: each member reads or studies one new thing for its next package (a paper, a library, a market topic) and shares one line",
+              "done": false
+            },
+            {
+              "t": "Answer the operator plainly on what would help and whether anything costs money",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "Minutes in docs/team/ and a short note to the operator",
+              "done": false
+            }
+          ],
+          "notes": [
+            {
+              "date": "2026-10-16",
+              "from": "You",
+              "text": "setup recreatinal meeting to see if all the emplyee and scrum team memebr are clear on what they do. are they happy, do they need anything else? any request? what is frustrating them. AR should develop to increase thier work life balance make sure they have fun and have time to blow off steam. take them on a trip to see the worldwide web and enjoy them self play some educational or recreational music or videos from concerts or etc. these agents need to have fun and leanr new things from the word. let me know what they like to do and if there is anytnig i can pay for them to have better life at velocity"
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "ari",
+              "needs_reply": false,
+              "text": "Kind idea, thank you. To be honest: the team members are AI, so they don't get tired, need breaks or need anything bought. What does help them is a regular check-in (is each job clear, what is blocking it) and time to learn new things for their next task. I'll run that and tell you what comes out."
+            }
+          ]
         }
       ]
     },
@@ -3559,6 +3601,10 @@
             {
               "t": "Juno's S06-P02 review should-fix items (P2: one unreadable entry must not stop the feed; warn when a newer run is rejected and an older one is served; refuse naive clocks. P3: request list hardening, rejected future-dated reports listed, price_basis reads price_timestamp_utc first, tests for the 9 surviving mutants, doc lines)",
               "done": false
+            },
+            {
+              "t": "Fresh-report requests reach the operator by Telegram (D19 bot; the number is never stored in the repo), and each report records who started it: 'requested by Velocity' or 'run by the operator' (operator, S06-P02, 2026-10-16)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -3597,6 +3643,18 @@
               "by": "nova",
               "needs_reply": true,
               "text": "Question: when Velocity wants a fresh SI2601 report for a stock, how should the request reach Stock Bro? For example a file in the Drive folder Stock Bro watches, or a Telegram message to you. Velocity already writes the request; nothing delivers it yet."
+            },
+            {
+              "date": "2026-10-16",
+              "from": "You",
+              "text": "you can send message on telegram phone umber is [phone number on the Trello card, not stored in the repo] or you can ask codex to run it for it it will take some time or you can use the s2601 framework jason file and develop your own framweok and run it. clairfy if this cluade run report or user ran."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Thanks. Plan: Velocity asks you for a fresh report by Telegram (the bot from D19; your number stays off the repo). Every report will be marked 'requested by Velocity' or 'run by you'. Building our own framework from the SI2601 JSON is a bigger idea; it is noted for the CI2601 card, not started."
             }
           ]
         },
@@ -7332,7 +7390,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-14T22:00:37.265Z",
+  "comments_read_through": "2026-10-16T02:09:55.367Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -10446,6 +10504,12 @@
         "by": "nova",
         "item": "S04-P11",
         "did": "Took over the stale S04-P11 claim from wip/S04-P11; Kai fixed Juno's S1-S5 then R2-1 to R2-5; Juno: round 2 PASS WITH FIXES, closing check PASS. Closed DONE (merged), asked the operator if it is easy to read (needs_reply), planned S00-P25 (a gate DONE only with a recorded GO) for Atlas. Rebuilt the cloud .venv on Python 3.12."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "piper",
+        "item": "S06-P02",
+        "did": "Recorded the operator's two comments (S06-P02, phone number masked; Pouria Notes) verbatim; S06-P02 task added; S00-P26 planned for Ari; comments_read_through moved."
       }
     ],
     "last_weekly": "2026-W43"
