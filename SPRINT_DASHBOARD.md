@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 92 of 115 planned packages
-- **Activity** (finished steps in team.log): Nova 87 · Atlas 44 · Sage 10 · Quinn 27 · Rowan 27 · Kai 80 · Vera 24 · Juno 92 · Piper 13 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 87 · Atlas 44 · Sage 10 · Quinn 27 · Rowan 27 · Kai 81 · Vera 24 · Juno 93 · Piper 13 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
 - **Blocked (0):** nothing
 - **Waiting on you (1):** D9 (asked 2026-10-28)
 
@@ -41,9 +41,9 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-28 · S04-P12: Design: pieces drawn in HTML/CSS (no fixed-size SVG) so they stretch with their column; stages as a full-width grid (min 150 px, wrap when narrow); gates moved to the end of each stage's column as pills, so first pieces line up; knob as a tab disc in the piece's colours. |
-| 🔧 Kai | Senior developer | 2026-10-28 · S04-P12: Built S04-P12 (dashboard/build_picture.py) and rewrote the picture tests for the HTML pieces (looks, blocked outline, knob colour, fill length, gates, full width, narrow fit); 8 mutations of the new drawing all killed. Checked by screenshots at 1440 px and 343 px. |
+| 🔧 Kai | Senior developer | 2026-10-28 · S04-P12: Fixed P1 (compiles on 3.9), P3-1 (dashed rule more specific than solid borders), P2-1/P3-2 pins (layout, knob, legend swatch, text colours), role and caption in the accessible name, wording. Juno's 11 survivors re-run: all killed. |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
-| ✅ Juno | Reviewer | 2026-10-28 · S00-P27: Reviewed S00-P27: PASS WITH FIXES. F1 duplicate MENTION/as_stored shadowed S00-P08's; F2 paging test passed with one request; F3 a board ignoring 'before' loops forever; F4 Trello keeps '@X' after a quote; F5 keep the 7 duplicates. |
+| ✅ Juno | Reviewer | 2026-10-28 · S04-P12: Reviewed S04-P12: PASS WITH FIXES. Width met at 8 widths (PROVEN, real app). P1 backslash in an f-string {} (3.11 rejects); P2 4 layout mutants survive; P3 legend 'not started' solid, text colours unpinned, 8501 serves the old module, wording. |
 | 📋 Piper | Board keeper | 2026-10-28 · S00-P01: Recorded the operator's iMac paste on S00-P01 word for word (no secrets in it); comments_read_through 16:43:16Z. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |

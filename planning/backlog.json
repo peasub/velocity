@@ -3242,6 +3242,20 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Built, for Juno to check: the puzzle now fills the page width like the rest of the page; the stages share it as columns, the pieces stretch, and each stage's gates sit at the end of its column so the pieces line up."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Checked (docs/reviews/S04-P12_REVIEW_2026-10-28.md): PASS WITH FIXES. In the real app at 8 widths, 1440 down to 320 px, the picture is exactly as wide as the sections around it. Fixes: one line that Python 3.11 rejects, and test pins for the layout and colours."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed all of Juno's points: it compiles on older Python again, 'not started' shows dashed in the legend too, and the tests now pin the layout and text colours. Juno is taking a last look."
             }
           ]
         }
@@ -11364,6 +11378,18 @@
         "by": "sage",
         "item": "S00-P01",
         "did": "Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "juno",
+        "item": "S04-P12",
+        "did": "Reviewed S04-P12: PASS WITH FIXES. Width met at 8 widths (PROVEN, real app). P1 backslash in an f-string {} (3.11 rejects); P2 4 layout mutants survive; P3 legend 'not started' solid, text colours unpinned, 8501 serves the old module, wording."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "kai",
+        "item": "S04-P12",
+        "did": "Fixed P1 (compiles on 3.9), P3-1 (dashed rule more specific than solid borders), P2-1/P3-2 pins (layout, knob, legend swatch, text colours), role and caption in the accessible name, wording. Juno's 11 survivors re-run: all killed."
       }
     ],
     "last_weekly": "2026-W44"

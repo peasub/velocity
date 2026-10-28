@@ -109,7 +109,7 @@ def load_backlog(path: Path = BACKLOG_PATH) -> dict[str, Any]:
 
 
 def by_due(gates: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
-    """Gates by due date, the earliest first, as "Next gates" and the build picture's stage headings list them: gates
+    """Gates by due date, the earliest first, as "Next gates" and the build picture's stage columns list them: gates
     due the same day keep their plan order (the sort is stable), and a gate with no date comes last (S04-P11)."""
     return sorted(gates, key=lambda g: str(g.get("due") or "9999"))
 

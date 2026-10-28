@@ -11,7 +11,7 @@ sprint rows of ``build_progress.summarize`` (the board's rules) into pieces, and
 and CSS in the dashboard's palette (velocity_resources.ui). Nothing here reads a file, opens a connection or imports
 Streamlit; app.py renders the markup. A piece's percentage is ``SprintRow.percent``, the same number as its sprint's
 bar, so the page has one progress rule. A filled piece means its packages are finished, not that its results are good
-or its gate is passed, so under each stage's heading the plan's gates for that stage say whether they are passed
+or its gate is passed, so each stage's column ends with the plan's gates for that stage, saying whether they are passed
 (Juno's S04-P11 review, S1).
 
 Readable in light and dark themes and at any width: the picture brings its own surface and text colours (the
@@ -193,8 +193,9 @@ def _piece_html(piece: Piece, knob: bool, layer: int) -> str:
     share drawn from the left; ``knob``: a tab in the middle of the bottom edge reaching into the piece below, which
     ``layer`` keeps it above."""
     look = f"vp-piece vp-{piece.look}" + (" vp-blocked" if piece.blocked else "")
-    out = [f'<div class="{look}" data-sprint="{_esc(piece.sprint)}" role="img" aria-label="{_esc(piece.title)}" '
-           f'title="{_esc(piece.title)}" style="z-index:{layer}">']
+    name = _esc(f"{piece.title} ({piece.caption})")  # what a screen reader says, and the hover text: the caption too
+    out = [f'<div class="{look}" data-sprint="{_esc(piece.sprint)}" role="img" aria-label="{name}" title="{name}" '
+           f'style="z-index:{layer}">']
     if piece.look == PART and piece.percent > 0:  # the done share, from the left, inside the piece's rounded edge
         out.append(f'<span class="vp-fillbox"><span class="vp-bar" style="width:{piece.percent}%"></span></span>')
     out.append(f'<span class="vp-name">{_esc(piece.label)}</span><span class="vp-note">{_esc(piece.caption)}</span>'
@@ -247,9 +248,11 @@ def stylesheet() -> str:
         ".vp-piece+.vp-piece{margin-top:8px}.vp-piece:hover{filter:brightness(1.2)}"
         f".vp-{FILLED}{{--vp-edge:var(--vp-done);--vp-body:var(--vp-fill)}}"
         f".vp-{PART}{{--vp-edge:var(--vp-part);--vp-body:var(--vp-base)}}"
-        f".vp-{OUTLINED}{{--vp-edge:var(--vp-todo);--vp-body:var(--vp-surface);border-style:dashed}}"
-        # Blocked work: more specific than every look, so the red outline never depends on rule order.
+        f".vp-{OUTLINED}{{--vp-edge:var(--vp-todo);--vp-body:var(--vp-surface)}}"
+        # Blocked work: more specific than every look, so the red outline never depends on rule order; and not
+        # started: dashed, more specific than the solid border of a piece or swatch (Juno's S04-P12 review, P3-1).
         ".vp-piece.vp-blocked,.vp-swatch.vp-blocked{--vp-edge:var(--vp-alert)}"
+        f".vp-piece.vp-{OUTLINED},.vp-swatch.vp-{OUTLINED}{{border-style:dashed}}"
         ".vp-fillbox{position:absolute;inset:0;overflow:hidden;border-radius:6.5px}"
         ".vp-bar{position:absolute;top:0;bottom:0;left:0;box-sizing:border-box;background:var(--vp-fill);"
         "border-right:2px solid var(--vp-done)}"
@@ -296,7 +299,8 @@ def picture_html(picture: Picture) -> str:
         gates = "".join(f'<span class="vp-gate{" vp-pass" if gate.passed else ""}">{_esc(gate.line)}</span>'
                         for gate in stage.gates)
         count = f"{stage.done} of {n} done" if n else "no sprint yet"  # a stage that has only its gates so far
+        closing = f'<div class="vp-gates">{gates}</div>' if gates else ""  # no backslash in an f-string's {} (3.11)
         stages.append(f'<div class="vp-stage"><div class="vp-head"><b>{_esc(stage.name)}</b><span>{count}</span>'
-                      f'</div>{column}{f"<div class=\"vp-gates\">{gates}</div>" if gates else ""}</div>')
+                      f"</div>{column}{closing}</div>")
     return (f'<style>{stylesheet()}</style><div class="vp" role="group" aria-label="Build picture">'
             f'<div class="vp-legend">{legend}</div><div class="vp-board">{"".join(stages)}</div></div>')

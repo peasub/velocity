@@ -281,7 +281,7 @@ def test_picture_pieces_follow_the_board_status() -> None:
     assert titles["S03"] == "S03 · Three: NOT STARTED, not yet planned"
     assert (picture.count(pic.FILLED), picture.count(pic.PART), picture.count(pic.OUTLINED)) == (2, 5, 4)
     assert [s.done for s in picture.stages] == [1, 1]
-    # Each stage's gates, by due date, under its heading (Juno's review, S1, and round 2, R2-4).
+    # Each stage's gates, by due date, in its column (Juno's review, S1, and round 2, R2-4).
     assert [[g.line for g in s.gates] for s in picture.stages] == [
         ["Gate 0: passed", "Gate A: not passed"], ["Gate B: not passed"]]
 
@@ -375,8 +375,8 @@ def test_every_sprint_in_the_plan_has_the_piece_name_written_for_it() -> None:
 def test_each_stage_says_whether_its_gates_are_passed() -> None:
     """Juno's S04-P11 review, S1: the Edge test piece read "80% · in progress", mostly green, while every gate was
     open, the go/no-go Gate D included. A filled piece means finished packages, not good results or a passed gate, so
-    under each stage's heading the plan's gates for that stage say whether they are passed. Only a gate DONE with
-    its GO is (S00-P25; Juno's S00-P25 review, F4)."""
+    each stage's column ends with the plan's gates for that stage, saying whether they are passed. Only a gate DONE
+    with its GO is (S00-P25; Juno's S00-P25 review, F4)."""
     title = "Gate D: GO / NO-GO, does the logic beat simple controls?"
     assert pic.gate_name({"id": "GATE-D", "title": title}) == "Gate D"  # as the title opens on the board
     assert pic.gate_name({"id": "GATE-K", "title": " Launch\n review "}) == "Launch review"  # no colon: the title
@@ -484,8 +484,8 @@ def test_picture_html_draws_each_piece_its_way() -> None:
             assert f'class="vp-piece vp-{piece.look}' in head and f'data-sprint="{piece.sprint}"' in head
             assert ("vp-blocked" in head) == piece.blocked
             assert f'style="z-index:{len(stage.pieces) - i}"' in head  # above the next piece: its knob overlaps it
-            title = html.escape(piece.title)
-            assert f'aria-label="{title}"' in head and f'title="{title}"' in head  # the hover text
+            title = html.escape(f"{piece.title} ({piece.caption})")  # the hover text and the name a screen reader says
+            assert f'role="img" aria-label="{title}"' in head and f'title="{title}"' in head
             assert f'<span class="vp-name">{html.escape(piece.label)}</span>' in div
             assert f'<span class="vp-note">{html.escape(piece.caption)}</span>' in div
             # The sprint id in the corner, in the caption's colours, so no mouse is needed for it.
@@ -523,6 +523,9 @@ def test_picture_html_draws_each_piece_its_way() -> None:
                     ("Sprints with blocked work", 3)):
         assert f"{name} <b>{n}</b>" in markup, name
     assert '<span class="vp-key"><span class="vp-swatch vp-blocked"></span>Sprints with blocked work' in markup
+    for look, name in ((pic.FILLED, "Done"), (pic.PART, "In progress"), (pic.OUTLINED, "Not started"),
+                       (pic.OUTLINED, "Deferred")):  # each key shows its own look (Juno's S04-P12 review, L15)
+        assert f'<span class="vp-key"><span class="vp-swatch vp-{look}"></span>{name} <b>' in markup, name
     assert "11 pieces, one per sprint, each marked with its sprint id." in markup
     # Each stage's heading, its pieces, then whether each of its gates is passed (Juno's review, S1): the gates close
     # the column, so every stage's first piece sits at the same height (S04-P12).
@@ -620,8 +623,21 @@ def test_the_looks_that_carry_meaning_are_pinned(ui) -> None:
         "linear-gradient(90deg,var(--vp-fill) 50%,var(--vp-base) 50%)"
     assert tokens["--vp-fill"] == f"var(--green-soft,{d.green_soft})"
     assert tokens["--vp-base"] == f"var(--panel2,{d.panel2})" and d.green_soft != d.panel2
-    # Not started: a dashed outline.
-    assert looks[pic.OUTLINED]["border-style"] == "dashed"
+    # Not started: a dashed outline, on a piece and its legend swatch, whatever the order of the rules (Juno's
+    # S04-P12 review, P3-1: the swatch's own solid border won).
+    for selector in (f".vp-piece.vp-{pic.OUTLINED}", f".vp-swatch.vp-{pic.OUTLINED}"):
+        assert _declared(rules, selector, "border-style") == "dashed", selector
+        assert _specificity(selector) > max(_specificity(".vp-piece"), _specificity(".vp-swatch")), selector
+    assert all("border-style" not in decl for decl in looks.values())
+    # The layout that keeps the data in view (P2-1): the piece is the box its fill, text and knob are placed in; the
+    # fill box covers it and clips the bar to its rounded edge; the text sits above the fill; the knob hangs from the
+    # bottom edge, partly hidden in its piece, and reaches into the piece below.
+    assert _declared(rules, ".vp-piece", "position") == "relative"
+    assert [_declared(rules, ".vp-fillbox", k) for k in ("position", "inset", "overflow")] == ["absolute", "0", "hidden"]
+    assert _declared(rules, ".vp-name", "position") == _declared(rules, ".vp-note", "position") == "relative"
+    assert _declared(rules, ".vp-knob", "position") == "absolute" and _declared(rules, ".vp-knob", "top") == "100%"
+    lift = float(_declared(rules, ".vp-knob", "margin").split()[0].removesuffix("px"))
+    assert -float(_declared(rules, ".vp-knob", "height").removesuffix("px")) < lift < 0
     # Blocked work: a red outline, on a piece and on its legend swatch, whatever the look and the order of the rules.
     assert tokens["--vp-alert"] == f"var(--red,{d.red})"
     edges = {sel: decl["--vp-edge"] for sel, decl in rules if "--vp-edge" in decl}
@@ -656,6 +672,17 @@ def test_picture_reads_in_light_and_dark_themes_and_in_a_narrow_window(ui) -> No
         assert _contrast(text, ground) >= 4.5, (text, ground)
     for edge in (d.green, d.amber, d.ink3, d.red):
         assert _contrast(edge, d.panel) >= 3, edge
+    # Each text rule's own colour on the ground it sits on (Juno's S04-P12 review, P3-2): the pairs above are the ones
+    # in use. Text with no colour of its own takes the frame's ink.
+    rules = _css_rules(css)
+    ink = {"var(--vp-ink)": d.ink, "var(--vp-ink2)": d.ink2}
+    for selector, ground in ((".vp", d.panel), (".vp-legend", d.panel), (".vp-key b", d.panel), (".vp-head b", d.panel),
+                             (".vp-head span", d.panel), (".vp-gate", d.panel), (".vp-gate.vp-pass", d.green_soft),
+                             (f".vp-{pic.OUTLINED} .vp-name", d.panel), (f".vp-{pic.OUTLINED} .vp-note", d.panel)):
+        colour = _declared(rules, selector, "color")
+        assert colour in ink and _contrast(ink[colour], ground) >= 4.5, (selector, colour)
+    assert _declared(rules, ".vp-gate.vp-pass", "background") == "var(--vp-fill)"
+    assert all(_declared(rules, sel, "color") is None for sel in (".vp-piece", ".vp-name", ".vp-note"))
     assert _contrast(d.green, d.panel2) >= 3
     # The page's width, like the sections around it (operator, 2026-10-28; S04-P12): the frame fills it, and the
     # stages share it as columns at least MIN_STAGE_W wide, which wrap onto new rows in a narrower window. The pieces
