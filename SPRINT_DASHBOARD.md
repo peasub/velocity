@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-28:** Cloud cycle: recorded your 'done' on D9. Kai built most of the risk core (S12-P02, 7 of 11 tasks): every trade idea is approved, shrunk or vetoed, the $300 test limits are in code, shorts and non-US stocks are refused. Still open: the D18 split and two config rules (Rowan). Juno reviews next.
 - **2026-10-28:** The puzzle fixes from Juno's check are in, and the dashboard on your Mac shows the new design (http://localhost:8501). GitHub's automatic checks are paused since Oct 27 (billing); nothing is blocked, this Mac runs them.
 - **2026-10-28:** Thanks for the iMac paste: sprint S00 is closed. One thing for you: the iMac does not restart by itself after a power cut (see the D9 card). The puzzle redesign is with Juno.
-- **2026-10-28:** Your comments are recorded. The puzzle is redesigned to fill the page width; Juno is checking it, then it is yours to look at. Fixed a board bug that posted 7 old replies twice (they stay; harmless). For the iMac: one Terminal paste, on the S00-P01 card.
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 92 of 115 planned packages
-- **Activity** (finished steps in team.log): Nova 87 · Atlas 44 · Sage 10 · Quinn 27 · Rowan 27 · Kai 82 · Vera 24 · Juno 93 · Piper 13 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 88 · Atlas 44 · Sage 10 · Quinn 27 · Rowan 27 · Kai 82 · Vera 24 · Juno 93 · Piper 13 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -30,7 +30,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-28 · S00-P27: Fixed F1-F4: S00-P08's as_stored used for items, both sides; the fake caps pages at COMMENT_PAGE and keeps '@X' after a quote; a repeated page raises. F3: kept the short-page stop (Trello's last page; older hand-made fakes return short pages) plus the repeat guard. DONE. |
+| 🧭 Nova | Scrum master | 2026-10-28 · S12-P02: Cloud cycle: recorded the operator's 'done' on D9; took over the stale cloud claim on S12-P02; Kai's 7 of 11 tasks merged to main (tests/ 1454 pass, resources/ 291 pass); claim released. Next: Juno reviews S12-P02; Rowan the data_dir item. |
 | 📅 Atlas | Project manager | 2026-10-28 · S04-P12: Planned S04-P12 from the operator's puzzle comment: a better design that fits the page width (Kai builds, Rowan designs; local). |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |

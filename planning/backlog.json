@@ -8551,6 +8551,13 @@
       "date": "2026-10-28",
       "by": "nova",
       "text": "The puzzle fixes from Juno's check are in, and the dashboard on your Mac shows the new design (http://localhost:8501). GitHub's automatic checks are paused since Oct 27 (billing); nothing is blocked, this Mac runs them."
+    },
+    {
+      "date": "2026-10-28",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: recorded your 'done' on D9. Kai built most of the risk core (S12-P02, 7 of 11 tasks): every trade idea is approved, shrunk or vetoed, the $300 test limits are in code, shorts and non-US stocks are refused. Still open: the D18 split and two config rules (Rowan). Juno reviews next."
     }
   ],
   "breakthroughs": [
@@ -11430,6 +11437,12 @@
         "by": "kai",
         "item": "S12-P02",
         "did": "velocity.risk.engine.Risk: review -> APPROVED/SHRUNK/VETOED, recorded in the ledger first; vetoes (account/mode, contract/US/USD, short sale, SI2601 run, exposure); sizing to D18/§7 limits incl. planned loss after costs (KAT 10->5 sh); process-unique approval ids; AST scan for risk_review writes; loader §7 paper bounds and LIVE_READ_ONLY allow-list; quantities-only review PROPOSED. 1454 + 291 tests."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "nova",
+        "item": "S12-P02",
+        "did": "Cloud cycle: recorded the operator's 'done' on D9; took over the stale cloud claim on S12-P02; Kai's 7 of 11 tasks merged to main (tests/ 1454 pass, resources/ 291 pass); claim released. Next: Juno reviews S12-P02; Rowan the data_dir item."
       }
     ],
     "last_weekly": "2026-W44"
