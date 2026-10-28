@@ -3725,7 +3725,7 @@
         {
           "id": "S06-P02",
           "title": "File-based ResearchProvider",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Velocity reads SI2601 runs without caring where they came from.",
@@ -3743,7 +3743,7 @@
               "done": true
             },
             {
-              "t": "Write a request for a fresh Stock Bro report into a request list (built). The decision-path trigger is S11-P03; delivery to the operator by Telegram was added in the 2026-10-28 task below (operator Inbox, 2026-10-12: \"if you need run si2601 report for your trading decision whitout me asking\")",
+              "t": "Write a request for a fresh Stock Bro report into a request list (built). The decision-path trigger is S11-P03; the Telegram sender is built, and the job that sends requests is S06-P10 (operator Inbox, 2026-10-12: \"if you need run si2601 report for your trading decision whitout me asking\")",
               "done": true
             },
             {
@@ -3759,7 +3759,7 @@
               "done": true
             },
             {
-              "t": "Fresh-report requests reach the operator by Telegram (D19 bot; the number is never stored in the repo), and each report records who started it: 'requested by Velocity' or 'run by the operator' (operator, S06-P02, 2026-10-16)",
+              "t": "Fresh-report requests can be sent to the operator by Telegram (sender built; switched on by S06-P10 after S11-P03 and the bot set-up in S18; the number is never stored in the repo), and each report records who started it: 'requested by Velocity' or 'run by the operator' (operator, S06-P02, 2026-10-16)",
               "done": true
             }
           ],
@@ -3825,9 +3825,15 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Correction to Kai's note: built, not yet switched on. Velocity can write a report request and send it by Telegram, but nothing asks yet (S11-P03) and the sending job is not scheduled (S06-P10). You will need to start a chat with the bot once; your phone number is not used."
+            },
+            {
+              "date": "2026-10-28",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 3: PASS (docs/reviews/S06-P02_REVIEW_ROUND3_2026-10-28.md). First-seen times now use only the real clock, so a replay can never date a report early. Small follow-ups go to S06-P10."
             }
-          ],
-          "review_since": "2026-10-28"
+          ]
         },
         {
           "id": "S06-P03",
@@ -4234,6 +4240,14 @@
             },
             {
               "t": "Should-fix 6: tests for the 17 surviving mutants (R20 request lock first, then J07, P03, A17 and the rest); nits 7-11 (incl. ADR-001 header/Evidence, a test tying the notifier's Keychain names to SAFETY_SECRETS, the token URL kept out of NotifyError's context)",
+              "done": false
+            },
+            {
+              "t": "Juno's S06-P02 round 3: a test that kills mutant M08 (max to min on the newest-record floor, velocity/research/archive.py:151), so a clock set back cannot write early stamps",
+              "done": false
+            },
+            {
+              "t": "Juno's S06-P02 round 3: a request that waits for the bot and is answered weeks later is labelled RUN_BY_OPERATOR (velocity/research/requests.py:161); decide with Atlas how late delivery is labelled, and test it",
               "done": false
             }
           ],
@@ -8241,6 +8255,11 @@
       "date": "2026-10-28",
       "by": "nova",
       "text": "The gate rule is finished (S00-P25): a stage gate only counts as passed when a 'go' is written down, and for the edge test and real money beyond $300 it must be your own words, which Juno reads herself. One small gap is planned before the edge-test gate (S08-P11). Juno also re-checked S06-P02: it works; one small fix is being made now."
+    },
+    {
+      "date": "2026-10-28",
+      "by": "nova",
+      "text": "S06-P02 is finished: Juno checked Kai's last fix and passed it. Velocity now dates each report only by when it really arrived, so tests and replays can never peek at reports early. Sending report requests to you by Telegram is built but not switched on yet (S06-P10)."
     }
   ],
   "breakthroughs": [
@@ -11018,6 +11037,18 @@
         "by": "nova",
         "item": "S00-P25",
         "did": "Cloud cycle: took over the stale local claim; carried Juno's unmerged round 1-2 reviews from wip/S00-P25r; Kai fixed R2-2 to R2-5; Juno round 3 PASS; S00-P25 DONE; S08-P11 planned (R2-1, R3-1 to R3-4, before any GO on Gate D)."
+      },
+      {
+        "date": "2026-10-28",
+        "by": "juno",
+        "item": "S06-P02",
+        "did": "Round 3 (c4654f4): PASS. Must-fix 1 holds (mirror takes no clock; own probe 26/26, fails on old code; replay case no longer leaks); must-fix 2 records hold (S06-P10, S18). 13 of 15 mutants killed; M08 test and late-delivery label go to S06-P10; two ticked task wordings for Nova. tests 1292 passed, 1 skipped, 1 xfailed; dashboard 31; resources 286; --check OK"
+      },
+      {
+        "date": "2026-10-28",
+        "by": "nova",
+        "item": "S06-P02",
+        "did": "Cloud cycle: Juno reviewed Kai's must-fix-1 fix (wip/S06-P02-fix) with her round-2 report; merged to main; reworded the two ticked tasks; follow-ups added to S06-P10; S06-P02 DONE."
       }
     ],
     "last_weekly": "2026-W44"

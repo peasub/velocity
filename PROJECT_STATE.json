@@ -2,13 +2,13 @@
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S04 - Architecture (P01-P08, P10 and S13-P01 DONE; S04-P09 DONE (Juno round 6 PASS, 2026-10-22); S04-P11 DONE (Juno closing check PASS, 2026-10-22; operator to look)); S05 DONE; S06-P02 in REVIEW, P04 in progress (Juno's fixes), P07 and P08 in progress (Juno's fixes), P09 planned (local); S08 verdicts recorded (S08-P06 VH-05 in progress); S11-P07 and S11-P08 in progress (Juno's fixes); S12-P01 in progress (Juno round 2 PASS WITH FIXES, R2-M1 for Kai); S12-P08 in progress (Juno PASS WITH FIXES, M1-M2 for Finch); S11-P03 next",
-  "current_package": "S06-P02 (cloud): Kai fixing Juno's round-2 must-fix 1 on wip/S06-P02-fix; must-fix 2 is plan records",
+  "current_package": "none (cloud cycle closed S06-P02)",
   "next_package": "Kai: S11-P07 fixes, then S12-P01 R2-M1, then S12-P02; Quinn: S08-P07; Rowan: S06-P07; Finch: S12-P08 M1-M2; Ellis S06-P08; Remy S11-P08; local: refresh the board report, S00-P18, S00-P17 review",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
-  "last_completed_package": "VEL-S00-P25 DONE (2026-10-28, cloud): a gate passes only with a recorded GO; Juno round 3 PASS; follow-up S08-P11 before any GO on Gate D",
-  "last_verified_commit": "bc28c08",
-  "tests_status": "tests 1289 passed, 1 skipped, 1 xfailed; resources 286 passed; dashboard alone 31 (2026-10-28, cloud, S00-P25)",
+  "last_completed_package": "VEL-S06-P02 DONE (2026-10-28, cloud): first-seen times on the wall clock only; Juno round 3 PASS; follow-ups in S06-P10",
+  "last_verified_commit": "c4654f4",
+  "tests_status": "tests 1292 passed, 1 skipped, 1 xfailed; resources 286 passed; dashboard alone 31 (2026-10-28, cloud, S06-P02 round 3)",
   "known_blockers": [
     "The cloud and this Mac share one usage budget; the weekly limit stopped all cycles 2026-10-22 to 10-28",
     "GitHub Actions minutes: board-report and tests run only when minutes remain; local sessions sync Trello themselves"
@@ -17,7 +17,7 @@
     "Security: delete the Trello comment on S05-P06 holding the API keys",
     "S06-P02: how a request for a fresh SI2601 report reaches Stock Bro"
   ],
-  "next_action": "Every session first: git pull --rebase, trello_sync.py --apply and --verify (operator: \"always update trello\"). S00 closes (S00-P01/P05 DEFERRED to S18). Cloud: close S06-P02 (Juno checks must-fix 1), then the W44 top 3: S12-P01/P02 risk, S11-P07, S08-P07. Local: remove the stale ../velocity-p25r worktree and branch wip/S00-P25r (merged by content).",
+  "next_action": "Every session first: git pull --rebase, trello_sync.py --apply and --verify (operator: \"always update trello\"). S00 closes (S00-P01/P05 DEFERRED to S18). Cloud: the W44 top 3: S12-P01/P02 risk, S11-P07, S08-P07. Local: remove the stale ../velocity-p25r worktree and branch wip/S00-P25r (merged by content).",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by local sessions after each push and by GitHub's scheduled job every 2 hours at best, S00-P16; secrets set 2026-10-10)",
   "updated_at": "2026-10-28"

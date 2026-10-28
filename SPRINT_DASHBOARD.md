@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-28:** S06-P02 is finished: Juno checked Kai's last fix and passed it. Velocity now dates each report only by when it really arrived, so tests and replays can never peek at reports early. Sending report requests to you by Telegram is built but not switched on yet (S06-P10).
 - **2026-10-28:** The gate rule is finished (S00-P25): a stage gate only counts as passed when a 'go' is written down, and for the edge test and real money beyond $300 it must be your own words, which Juno reads herself. One small gap is planned before the edge-test gate (S08-P11). Juno also re-checked S06-P02: it works; one small fix is being made now.
 - **2026-10-28:** Kai finished S06-P02: when Velocity wants a fresh SI2601 report it can now ask you by Telegram, and each report says whether Velocity asked for it or you ran it yourself. Nothing is sent yet: the Telegram bot and its two Keychain items are still to be set up (S13/S18), and the trigger is S11-P03. Juno reviews it next.
-- **2026-10-28:** Juno checked the gate rule: pass with fixes. Fixed: a gate now counts as passed only with a recorded go, and Gates D and J only with your own words that day (J also after the $300 test). Main's tests pass again. The iMac checks moved to S18, since remote login there stays off-limits. We stay on the current plan.
 
 ## Breakthroughs
 
@@ -21,8 +21,8 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 ## Project manager's report
 
-- **Done:** 7 of 21 sprints · 87 of 111 planned packages
-- **Activity** (finished steps in team.log): Nova 83 · Atlas 43 · Sage 9 · Quinn 27 · Rowan 26 · Kai 78 · Vera 24 · Juno 89 · Piper 11 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
+- **Done:** 7 of 21 sprints · 88 of 111 planned packages
+- **Activity** (finished steps in team.log): Nova 84 · Atlas 43 · Sage 9 · Quinn 27 · Rowan 26 · Kai 78 · Vera 24 · Juno 90 · Piper 11 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -30,14 +30,14 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-28 · S00-P25: Cloud cycle: took over the stale local claim; carried Juno's unmerged round 1-2 reviews from wip/S00-P25r; Kai fixed R2-2 to R2-5; Juno round 3 PASS; S00-P25 DONE; S08-P11 planned (R2-1, R3-1 to R3-4, before any GO on Gate D). |
+| 🧭 Nova | Scrum master | 2026-10-28 · S06-P02: Cloud cycle: Juno reviewed Kai's must-fix-1 fix (wip/S06-P02-fix) with her round-2 report; merged to main; reworded the two ticked tasks; follow-ups added to S06-P10; S06-P02 DONE. |
 | 📅 Atlas | Project manager | 2026-10-28 · S00-P01: The operator: no Claude session on the iMac. S00-P01 and S00-P05 DEFERRED; their iMac inventory added to S18 (remote login to the iMac stays forbidden). |
 | 🔎 Sage | Researcher | 2026-10-14 · S08-P10: IBKR docs (Historical Volume Scaling, via search summary): historical volume in round lots while 'Send market data in lots for US stocks for dual-mode API clients' is on; shares when off. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-22 · S04-P09: R11-R14 (Juno round 5). R11: a sell order Velocity cannot match (FOREIGN_ORDER: a manual order, or Velocity's lost order) is subtracted from Invariant S (a) and every Velocity sell (nothing sent at 0; a larger working stop amended down, cancelled at 0); rule 2 (c) keeps a sell intent UNKNOWN while one is open; the guard's read lifts on no matchable sell (unmatched ones subtracted); escalation names it; re-read every risk.unprotected_alert_minutes and at reconciliation; Remy's pick (subtract or send nothing) an open item before S13; one §5.4 row, §5.3 FOREIGN_ORDER, ADR-018 rules 1, 3, 4, DATA_CONTRACTS §4-5. R12 settle period from the later of reconnect and the last Unknown send; R13 held must agree with today's executions before a guarded send and in rule 2 (c)'s position check (UNVERIFIED, S17); R14 TRIM clause aligned in (c) and two rows. tests/ 1150 passed, resources/ 291 |
 | 🔧 Kai | Senior developer | 2026-10-28 · S00-P25: Juno's round-2 fixes R2-2 to R2-5 (e130daf): the dashboard test checks a DONE gate; gate_passed tests for NO-GO, missing source/date; queue fixture has S16 NOT STARTED; TEAM.md and error texts say only what the code checks; notes_of: non-list notes no longer crash. tests 1289 passed, 1 skipped, 1 xfailed; resources 286. |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
-| ✅ Juno | Reviewer | 2026-10-28 · S00-P25: Round 3 of S00-P25 (e130daf): PASS. R2-2 to R2-5 hold; N6, N7, N11, N13 and N16 killed; old and new code render the same on 5 plans. P3 follow-ups R3-1 to R3-4 go with R2-1 into a new package, due before any GO on Gate D. tests 1289 passed, 1 skipped, 1 xfailed; resources 286; dashboard 31; --check OK |
+| ✅ Juno | Reviewer | 2026-10-28 · S06-P02: Round 3 (c4654f4): PASS. Must-fix 1 holds (mirror takes no clock; own probe 26/26, fails on old code; replay case no longer leaks); must-fix 2 records hold (S06-P10, S18). 13 of 15 mutants killed; M08 test and late-delivery label go to S06-P10; two ticked task wordings for Nova. tests 1292 passed, 1 skipped, 1 xfailed; dashboard 31; resources 286; --check OK |
 | 📋 Piper | Board keeper | 2026-10-28 · S04-P11: Recorded the operator's 'good' on the puzzle picture (answers 'is it easy to read?'); nothing waits on the operator now. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |
@@ -93,7 +93,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
 | S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | DONE | 12/12 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | DONE | 12/12 done |
-| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 2/10 done |
+| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 3/10 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 8/11 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
