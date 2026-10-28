@@ -9,6 +9,9 @@ gatherUsageStats = false
 [server]
 # Serve on this machine only; nobody else on the network can open the page.
 address = "127.0.0.1"
+# Port 8502, not Streamlit's default 8501: on the iMac the old bot's dashboard holds 8501 (PROJECT_MAP.md, Host
+# machine), and the operator asked for a new port (2026-10-28, "set a new port"). Open http://localhost:8502.
+port = 8502
 # No first-run email prompt and no ~/.streamlit/credentials.toml; open the URL it prints.
 headless = true
 runOnSave = false

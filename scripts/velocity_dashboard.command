@@ -25,4 +25,5 @@ exec .venv/bin/streamlit run dashboard/app.py \
     --server.headless false \
     --server.showEmailPrompt false \
     --server.address 127.0.0.1 \
+    --server.port 8502 \
     --browser.gatherUsageStats false

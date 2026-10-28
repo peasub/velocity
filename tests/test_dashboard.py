@@ -707,6 +707,7 @@ def test_streamlit_config_is_local_and_silent() -> None:
     assert config["browser"]["gatherUsageStats"] is False
     assert config["server"]["address"] == "127.0.0.1"
     assert config["server"]["headless"] is True
+    assert config["server"]["port"] == 8502  # not 8501, the iMac's old dashboard (operator, 2026-10-28: "set a new port")
 
 
 # --------------------------------------------------------------------- headless app
@@ -812,7 +813,7 @@ def test_launcher_is_local_silent_and_read_only() -> None:
 
     text = LAUNCHER.read_text(encoding="utf-8")
     assert LAUNCHER.stat().st_mode & stat.S_IXUSR
-    for flag in ("--server.showEmailPrompt false", "--server.address 127.0.0.1",
+    for flag in ("--server.showEmailPrompt false", "--server.address 127.0.0.1", "--server.port 8502",
                  "--browser.gatherUsageStats false"):
         assert flag in text, flag
     assert "0.0.0.0" not in text

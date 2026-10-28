@@ -4,7 +4,9 @@ Where Velocity's inputs, tools and history live. Each section is filled by its S
 
 ## Host machine (S00-P01, 2026-10-28, read-only)
 
-**Source:** the operator ran one read-only Terminal line on the iMac and pasted its output on the S00-P01 card (Trello, 2026-10-28 16:43 UTC). Nothing was changed on the iMac. The top of the output did not come through, so the macOS version, CPU, memory, disk and update settings stay UNVERIFIED (an S18 item).
+**Source:** the operator ran read-only Terminal lines on the iMac and pasted their output on the S00-P01 card (Trello, 2026-10-28 16:43 and 17:10 UTC). Nothing was changed on the iMac. The update settings were not in either paste: UNVERIFIED, an S18 item.
+
+- **Machine (PROVEN):** macOS 15.8.1 (build 24H32); Intel Core i7-8700 at 3.20 GHz (6 cores); 16 GB memory (17,179,869,184 bytes); a 957 GiB disk with 488 GiB free. Ample for Velocity's daily runs; note that it is an Intel Mac, so any package Velocity installs there must have Intel (x86_64) builds (INFERRED, to check in S18).
 
 - **Power (`pmset -g`, PROVEN):**
   - `sleep 0` ("sleep prevented by sharingd, bluetoothd"): the iMac never sleeps;
@@ -22,7 +24,7 @@ Where Velocity's inputs, tools and history live. Each section is filled by its S
   - 49154: `rapportd` (Apple devices);
   - the paper IB Gateway's 4002 did not show (not running then, or under another account).
 - **For Velocity (S18):**
-  - its dashboard must not use 8501 on the iMac: another port, bound to 127.0.0.1 only;
+  - its dashboard must not use 8501 on the iMac: it serves on 8502, bound to 127.0.0.1 only (`.streamlit/config.toml` and the launcher, 2026-10-28);
   - keep off 5000 and 7000;
   - its launchd jobs use the `com.velocity2.*` prefix (see Runtime and services);
   - check that CleanMyMac's cleanups leave Velocity's data and logs alone (INFERRED risk).
