@@ -27,11 +27,11 @@
 | universe | min_price, min_dollar_volume_20d | USD | > 0 | RESEARCH | `config/knobs.toml` | all | no |
 | research | stale_days | days | 1–60 | RESEARCH | `config/knobs.toml` | all | no |
 | strategy | (rules locked in S10) | — | — | RESEARCH | none until a study passes | all | no |
-| portfolio | max_positions | integer | 1–20; ≤ 2 in LIVE and LIVE_READ_ONLY (D18) | RISK / OPERATOR in LIVE | none | all | yes |
+| portfolio | max_positions | integer | 1–20; ≤ 8 in DEV, BACKTEST and PAPER (requirements §7); ≤ 2 in LIVE and LIVE_READ_ONLY (D18) | RISK / OPERATOR in LIVE | none | all | yes |
 | risk | max_position_pct | fraction | > 0 and ≤ 0.10; in LIVE and LIVE_READ_ONLY ≤ 0.50, derived in the D18 constant as $150 of $300 (`velocity.risk.ceiling`); the $150 ceiling still binds (S12-P01, accepted in Juno's review) | RISK / OPERATOR in LIVE | none | all | yes |
-| risk | max_position_usd | USD | > 0; ≤ `total_capital_usd`; LIVE ≤ $150 (D18) | RISK / OPERATOR in LIVE | none | all | yes |
-| risk | planned_loss_per_trade_usd | USD | > 0; ≤ `max_position_usd`; LIVE ≤ $5 | OPERATOR | none | all | yes |
-| risk | daily_halt_usd, total_halt_usd | USD | > 0; `daily_halt_usd` ≤ `total_halt_usd`; LIVE ≤ $15 and ≤ $50 | OPERATOR | none | all | yes |
+| risk | max_position_usd | USD | > 0; ≤ `total_capital_usd`; DEV, BACKTEST, PAPER ≤ 10% of `total_capital_usd` (requirements §7); LIVE ≤ $150 (D18) | RISK / OPERATOR in LIVE | none | all | yes |
+| risk | planned_loss_per_trade_usd | USD | > 0; ≤ `max_position_usd`; DEV, BACKTEST, PAPER ≤ 0.5% of `total_capital_usd` (§7); LIVE ≤ $5 | OPERATOR | none | all | yes |
+| risk | daily_halt_usd, total_halt_usd | USD | > 0; `daily_halt_usd` ≤ `total_halt_usd`; DEV, BACKTEST, PAPER ≤ 2% and ≤ 10% of `total_capital_usd` (§7); LIVE ≤ $15 and ≤ $50 | OPERATOR | none | all | yes |
 | risk | total_capital_usd | USD | > 0; LIVE ≤ $300 (D18) | OPERATOR | none | all | yes |
 | execution | slippage_bps, participation | bps, fraction | 0–100; > 0 and ≤ 1 | RESEARCH | `config/knobs.toml` | all | no |
 | logging | level | DEBUG, INFO, WARNING | — | RESEARCH | default INFO | all | yes |
@@ -39,6 +39,8 @@
 | notify | telegram | boolean | a **check, not a knob**: must be true in PAPER and LIVE (D19); either value in LIVE_READ_ONLY | OPERATOR | none | PAPER, LIVE_READ_ONLY, LIVE | yes |
 
 **The D18 ceiling** (`velocity.risk`, code): a LIVE value above any of the D18 numbers refuses to start, whatever the file says. Configuration may only tighten it.
+
+**Requirements §7 outside the live test** (`velocity.risk.ceiling`, code; S12-P02, Juno's S12-P01 review round 2, S-R2-1): in DEV, BACKTEST and PAPER, each risk number is bounded relative to `total_capital_usd` by §7's paper column (one position 10%, planned loss 0.5%, daily halt 2%, total halt 10%, at most 8 positions), so a one-zero typo refuses to start instead of switching a halt off. The committed files sit exactly on these bounds. §7 is a PROPOSED draft; the team may set paper numbers inside it (requirements §8). The risk engine checks D18 again in LIVE and LIVE_READ_ONLY and §7 again in PAPER (`velocity.risk.limits`); in DEV and BACKTEST it takes any consistent limits, so a backtest can model the $300 test.
 
 **LIVE_READ_ONLY uses LIVE's risk contract** (S1): in LIVE_READ_ONLY the `risk` and `portfolio` sections obey the D18 ceiling and must hash equal to `config/live.toml`'s (identical `risk_hash`); otherwise it refuses to start. Its recorded risk reviews then check the contract S16 will run, not a paper one.
 
@@ -50,9 +52,10 @@ The same closed-schema rule applies: an unknown section or key, for example a ty
 |---|---|---|---|---|---|---|
 | sec | user_agent | text | must contain a contact email | OPERATOR | `velocity.data.sources.sec` (research) | that source is skipped |
 | botdata | source | path | an existing folder | OPERATOR | `scripts/mirror_botdata.py` (research) | the single Drive folder found, else none |
-| account | allow_list | list of **full** IBKR account ids | each matches `^(DU\|U)\d+$`; non-empty in LIVE; no `DU…` id in LIVE | OPERATOR | `velocity.config`, handed only to `velocity.risk`; PAPER, LIVE_READ_ONLY and LIVE only | LIVE refuses to start |
+| account | allow_list | list of **full** IBKR account ids | each matches `^(DU\|U)\d+$`; non-empty in LIVE and LIVE_READ_ONLY; no `DU…` id in LIVE or LIVE_READ_ONLY (S12-P02) | OPERATOR | `velocity.config`, handed only to `velocity.risk`; PAPER, LIVE_READ_ONLY and LIVE only | LIVE and LIVE_READ_ONLY refuse to start |
 
 **The account allow-list** (M1, ADR-002 rules 1, 2, 7):
+- risk checks the connected account against it for every review (`velocity.risk.account`, S12-P02): PAPER needs a `DU…` account, and one of the listed `DU…` ids when the list names any; LIVE_READ_ONLY and LIVE need a `U…` account on the list. One file serves every mode today, so the loader does not refuse `U…` ids in PAPER; whether the file follows `data_dir` per mode is Rowan's open item (Juno's S12-P01 review round 2, S2 and data_dir);
 - full account ids, held only here; **compared exactly** with `BrokerReader.account()` (never by a masked form, which keeps only the last digits and would let a second account under the same login pass);
 - shown masked everywhere else (logs, ledger, Telegram, dashboard);
 - never in git, so it is exempt from the CI check of OPERATOR values. Instead each start records its masked form (`redact.mask_account`) and an HMAC-SHA256 of the sorted list, keyed by the machine-local secret `velocity-receipt-key` (32+ characters; a non-empty allow-list without it refuses to start), in `config_loaded` (`docs/DATA_CONTRACTS.md` §3), and a change since the previous start writes `config_changed` and sends a Telegram alert.

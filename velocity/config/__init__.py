@@ -5,7 +5,9 @@ and nothing else. It returns frozen ``Settings`` or raises ``ConfigError`` namin
 - unknown, missing, mistyped or out-of-range keys;
 - a file whose mode disagrees with the command line, or LIVE without ``--live`` (or ``--live`` without LIVE);
 - broker, account or notify sections in DEV or BACKTEST;
-- a LIVE or LIVE_READ_ONLY risk value above the D18 ceiling (``velocity.risk.ceiling``);
+- a LIVE or LIVE_READ_ONLY risk value above the D18 ceiling (``velocity.risk.ceiling``), or a DEV, BACKTEST or
+  PAPER one outside requirements §7 relative to ``total_capital_usd`` (S12-P02);
+- a LIVE or LIVE_READ_ONLY account allow-list that is empty or names a paper (``DU``) account;
 - a LIVE_READ_ONLY risk contract that differs from LIVE's;
 - an account-number-shaped value in a committed file;
 - a path inside the repo, or a relative path;

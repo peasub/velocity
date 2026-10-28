@@ -22,7 +22,7 @@ from types import MappingProxyType
 from typing import Any, Callable, Mapping
 
 from velocity.reporting.redact import mask_account
-from velocity.risk.ceiling import D18
+from velocity.risk.ceiling import D18, SECTION_7_MAX_POSITION_PCT, SECTION_7_MAX_POSITIONS, SECTION_7_SHARES
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = ROOT / "config"
@@ -95,7 +95,7 @@ PORTS = {Mode.PAPER: 4002, Mode.LIVE_READ_ONLY: 4001, Mode.LIVE: 4001}
 SAFETY_SECRETS = ("velocity-telegram-token", "velocity-telegram-chat", "velocity-flex-token")
 RECEIPT_KEY = "velocity-receipt-key"  # machine-local secret keying the allow-list HMAC (ADR-002 rule 7)
 RECEIPT_KEY_MIN = 32
-NON_LIVE_MAX_POSITION_PCT = Decimal("0.10")  # requirements §7: DEV, BACKTEST and PAPER
+NON_LIVE_MAX_POSITION_PCT = SECTION_7_MAX_POSITION_PCT  # requirements §7: DEV, BACKTEST and PAPER
 RISK_CALLERS = frozenset({"velocity.risk"})  # exact match, never a prefix (ADR-002 rule 3)
 
 
@@ -310,6 +310,15 @@ def _check_risk(mode: Mode, s: dict[str, dict[str, Any]], source: str) -> None:
         raise ConfigError(f"{source}: risk.max_position_usd exceeds risk.total_capital_usd")
     if not mode.live_contract and r["max_position_pct"] > NON_LIVE_MAX_POSITION_PCT:
         raise ConfigError(f"{source}: risk.max_position_pct must be <= 0.10 outside the live test (requirements §7)")
+    if not mode.live_contract:  # requirements §7's paper column, relative to the capital (Juno S12-P01 round 2, S-R2-1)
+        capital = r["total_capital_usd"]
+        for name, share in SECTION_7_SHARES.items():
+            if r[name] > share * capital:
+                raise ConfigError(f"{source}: risk.{name} = {r[name]} is above requirements §7's {share} of "
+                                  f"total_capital_usd ({share * capital}) outside the live test")
+        if p["max_positions"] > SECTION_7_MAX_POSITIONS:
+            raise ConfigError(f"{source}: portfolio.max_positions = {p['max_positions']} is above requirements §7's "
+                              f"{SECTION_7_MAX_POSITIONS} outside the live test")
     if mode.live_contract:
         for name, ceiling in D18.items():
             value = p[name] if name == "max_positions" else r[name]
@@ -333,11 +342,11 @@ def _local(mode: Mode, path: Path) -> tuple[str, ...]:
     accounts = data.get("account", {}).get("allow_list", [])
     if not isinstance(accounts, list) or not all(isinstance(a, str) and ACCOUNT_ID.fullmatch(a) for a in accounts):
         raise ConfigError(f"{path}: account.allow_list must be a list of full IBKR account ids (DU… or U…)")
-    if mode is Mode.LIVE:
+    if mode.live_contract:  # LIVE_READ_ONLY too: it checks the contract S16 runs (Juno S12-P01 round 2, S2)
         if not accounts:
-            raise ConfigError(f"{path}: LIVE needs a non-empty account.allow_list")
+            raise ConfigError(f"{path}: {mode.value} needs a non-empty account.allow_list")
         if any(a.startswith("DU") for a in accounts):
-            raise ConfigError(f"{path}: a paper (DU…) account cannot be on the LIVE allow-list")
+            raise ConfigError(f"{path}: a paper (DU…) account cannot be on the {mode.value} allow-list")
     return tuple(accounts)
 
 
