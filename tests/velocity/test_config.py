@@ -20,8 +20,9 @@ from pathlib import Path
 
 import pytest
 
-from velocity.config import ConfigError, Mode, load
-from velocity.config.loader import RECEIPT_KEY, changed_record
+from velocity.config import ConfigError, Mode, load, loader
+from velocity.config.loader import RECEIPT_KEY, SAFETY_SECRETS, changed_record
+from velocity.ledger.log import REQUIRED, AppendLog
 from velocity.reporting.redact import mask_account
 from velocity.risk.ceiling import D18
 
@@ -367,18 +368,82 @@ def test_the_receipt_masks_with_redact_and_keys_the_allow_list_digest(cfg: Path,
     assert "allow_list_sha256" not in rec
 
 
+def what_changed(previous: dict, current: dict) -> tuple[list[str], bool, bool]:
+    change = changed_record(previous, current)
+    return change["changed_keys"], change["risk_hash_changed"], change["allow_list_changed"]
+
+
 def test_changes_are_listed(cfg: Path, local: Path, tmp_path: Path) -> None:
     first = load_mode("LIVE", cfg, local).loaded_record()
     assert changed_record(first, first) is None
     set_key(cfg, "live", "daily_halt_usd", '"12"')
     second = load_mode("LIVE", cfg, local).loaded_record()
-    assert changed_record(first, second)["keys"] == ["risk_hash"]  # risk values are never listed outside risk
+    assert what_changed(first, second) == ([], True, False)  # risk values are never listed outside risk: a flag only
     set_key(cfg, "live", "client_id", "32")
     third = load_mode("LIVE", cfg, local).loaded_record()
-    assert changed_record(second, third)["keys"] == ["broker.client_id"]
+    assert what_changed(second, third) == (["broker.client_id"], False, False)
     local.write_text('[account]\nallow_list = ["U1234567", "U7654321"]\n', encoding="utf-8")
     fourth = load_mode("LIVE", cfg, local).loaded_record()
-    assert changed_record(third, fourth)["keys"] == ["account.allow_list"]
+    assert what_changed(third, fourth) == ([], False, True)
+
+
+def test_the_records_use_the_contract_field_names(cfg: Path, local: Path, tmp_path: Path,
+                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    """Juno R2-M1 and round-1 S4: the field names are DATA_CONTRACTS §3's and the ledger's. A commit-only change reads
+    as no changed keys with two different commits, and the previous record is read back from the real ledger."""
+    monkeypatch.setattr(loader, "_git_commit", lambda: "a" * 40)
+    first = load_mode("LIVE", cfg, local).loaded_record()
+    assert first["git_commit"] == "a" * 40 and "commit" not in first
+    assert set(REQUIRED["config_loaded"]) <= set(first)
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        log.append("config_loaded", first)
+        previous = list(log.records("config_loaded"))[-1]
+        monkeypatch.setattr(loader, "_git_commit", lambda: "b" * 40)
+        second = load_mode("LIVE", cfg, local).loaded_record()
+        change = changed_record(previous, second)
+        log.append("config_changed", change)
+    assert change == {"kind": "config_changed", "mode": "LIVE",
+                      "previous_config_hash": first["config_hash"], "config_hash": second["config_hash"],
+                      "previous_git_commit": "a" * 40, "git_commit": "b" * 40, "changed_keys": [],
+                      "risk_hash_changed": False, "allow_list_changed": False}
+    assert first["config_hash"] != second["config_hash"]
+
+
+# --- Juno round 2: S-R2-2 a blank secret is missing; S-R2-3 a non-text secret refuses; S-R2-5 who makes risk_hash ---
+
+def secrets_but(name: str, value: object):
+    return lambda n: value if n == name else ALL_SECRETS(n)
+
+
+@pytest.mark.parametrize("blank", ["", "   ", "\t\n"])
+@pytest.mark.parametrize("name", SAFETY_SECRETS)
+def test_a_blank_safety_secret_counts_as_missing(cfg: Path, local: Path, name: str, blank: str) -> None:
+    """ADR-002 rule 7: a missing safety secret is never replaced by an empty string; blanks are empty too."""
+    s = load_mode("PAPER", cfg, local, secrets=secrets_but(name, blank))
+    assert not s.entries_allowed and s.missing_secrets == (name,)
+
+
+def test_a_blank_receipt_key_refuses_to_start(cfg: Path, local: Path) -> None:
+    with pytest.raises(ConfigError, match=f"{RECEIPT_KEY} is missing or shorter than 32"):
+        load_mode("LIVE", cfg, local, secrets=secrets_but(RECEIPT_KEY, " " * 40))
+
+
+@pytest.mark.parametrize("value", [FAKE_KEY.encode(), 98765432109876543210987654321098, ["x" * 40]],
+                         ids=["bytes", "int", "list"])
+@pytest.mark.parametrize("name", [RECEIPT_KEY, *SAFETY_SECRETS])
+def test_a_secret_that_is_not_text_refuses_to_start(cfg: Path, local: Path, name: str, value: object) -> None:
+    with pytest.raises(ConfigError, match=re.escape(f"{name}: a secret must be text")) as err:
+        load_mode("LIVE", cfg, local, secrets=secrets_but(name, value))
+    assert str(value) not in str(err.value) and FAKE_KEY not in str(err.value)  # the key is named, never the value
+
+
+def test_the_risk_hash_is_made_by_config_as_the_contract_says(cfg: Path, local: Path) -> None:
+    contracts = (ROOT / "docs" / "DATA_CONTRACTS.md").read_text(encoding="utf-8")
+    loaded = contracts[contracts.index("### `config_loaded`"):contracts.index("### `config_changed`")]
+    assert "`velocity.config` loads, checks and hashes them" in loaded and "written by `velocity.risk`" not in loaded
+    s = load_mode("LIVE", cfg, local)
+    section = s.risk_contract_for_risk("velocity.risk").section
+    assert s.risk_hash == loader._sha({"risk": dict(section), "portfolio": dict(s.sections["portfolio"])})
 
 
 # --- M2: captured logs and messages hold no account or token ------------------------------------------------------

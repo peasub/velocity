@@ -10,7 +10,8 @@ and nothing else. It returns frozen ``Settings`` or raises ``ConfigError`` namin
 - an account-number-shaped value in a committed file;
 - a path inside the repo, or a relative path;
 - a non-finite number (Infinity, NaN), or a mode file setting a knob that may not differ by mode (ADR-002 rule 6);
-- an account allow-list without the machine-local receipt key ``velocity-receipt-key``.
+- an account allow-list without the machine-local receipt key ``velocity-receipt-key``, or a secret that is not
+  text. A blank safety secret counts as missing and blocks new entries.
 
 The Gateway port, the account kind at connect and the allow-list match are checked again by risk after connecting
 (ARCHITECTURE §2.1). The ``risk`` section and the allow-list are not in ``Settings.sections`` or the receipt; they

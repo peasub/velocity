@@ -4,9 +4,8 @@ Each test pins a gap found by mutation on a scratch copy: with the named check w
 test_config.py still passed. They pass on the current loader. The names and numbers are written out from ADR-002
 and docs/CONFIG_SCHEMA.md rather than imported from the loader, so shrinking a loader constant cannot shrink the test.
 
-One test is a strict xfail: the ``config_loaded`` and ``config_changed`` records are refused by the ledger today
-(review R2-M1). When the fix lands it will XPASS, and strict mode turns that into a failure, so the marker must be
-removed in the same commit. All account ids and keys are obvious fakes.
+The last test pins R2-M1: the ``config_loaded`` and ``config_changed`` records must be accepted by the real ledger.
+It was a strict xfail until the fix landed (Kai, 2026-10-28). All account ids and keys are obvious fakes.
 """
 
 from __future__ import annotations
@@ -20,7 +19,7 @@ import pytest
 
 from velocity.config import ConfigError, Mode, load
 from velocity.config.loader import RECEIPT_KEY, SAFETY_SECRETS, changed_record
-from velocity.ledger.log import AppendLog, LedgerRefused
+from velocity.ledger.log import AppendLog
 
 ROOT = Path(__file__).resolve().parents[2]
 FAKE_ACCOUNT = "U1234567"
@@ -172,9 +171,6 @@ def test_the_committed_mode_files_share_one_data_dir() -> None:
 
 # --- R2-M1: the receipts must fit the ledger they are written to (DATA_CONTRACTS §3, ledger REQUIRED) -------------
 
-@pytest.mark.xfail(strict=True, raises=LedgerRefused,
-                   reason="R2-M1: loaded_record() and changed_record() use commit/from/to/keys; the ledger requires "
-                          "git_commit, previous_config_hash, config_hash and changed_keys (velocity/ledger/log.py)")
 def test_config_records_are_accepted_by_the_ledger(cfg: Path, local: Path, tmp_path: Path) -> None:
     first = _load("LIVE", cfg, local).loaded_record()
     _set(cfg, "live", "client_id", "32")
