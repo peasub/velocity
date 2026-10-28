@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 93 of 115 planned packages
-- **Activity** (finished steps in team.log): Nova 89 · Atlas 44 · Sage 10 · Quinn 27 · Rowan 28 · Kai 85 · Vera 24 · Juno 94 · Piper 14 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 89 · Atlas 44 · Sage 10 · Quinn 27 · Rowan 28 · Kai 85 · Vera 24 · Juno 95 · Piper 14 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
 - **Blocked (0):** nothing
 - **Waiting on you (1):** S04-P12 (asked 2026-10-28)
 
@@ -43,7 +43,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📐 Rowan | Architect | 2026-10-28 · S12-P02: Decided Juno's round-2 data_dir and S2 (paper half): data_dir one shared value, equal in all five mode files (loader check); LOCAL_SETTINGS stays fixed, never follows data_dir; account.allow_list split into paper_allow_list (DU only, may be empty) and live_allow_list (U only, non-empty in LIVE_READ_ONLY/LIVE), each mode hands risk only its own list. CONFIG_SCHEMA.md + one line in ADR-002 rule 4; PROPOSED until Juno reviews. Kai implements. |
 | 🔧 Kai | Senior developer | 2026-10-28 · S12-P02: Built Rowan's rule 1 (data_dir equal in all five mode files, checked at every start; LOCAL_SETTINGS fixed) and rule 2 (paper_allow_list DU only, live_allow_list U only, each mode hands risk its own list; old allow_list refuses), and the D18 split (D18_OPERATOR $300 total and $50 total halt; D18_TEAM per-trade limits as RISK knobs live_* in knobs.toml that may only tighten the code ceiling). tests/ 1546 pass, resources/ 291 pass. Package to REVIEW for Juno. |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
-| ✅ Juno | Reviewer | 2026-10-28 · S04-P12: Round 2: PASS. Compiles on 3.9; dashes hold whatever the order; 11 survivors killed (53 of 61 mutants); 8502 page full width at 1440 and 375 px; port pinned. P3: second launcher click; no local old-Python compile check. |
+| ✅ Juno | Reviewer | 2026-10-28 · S12-P02: Reviewed S12-P02: PASS WITH FIXES (docs/reviews/S12-P02_REVIEW_2026-10-28.md). M1 market-on-open/buy-stop entries sized from last close in LIVE; S1-S6, N1-N6. Independent D18 sizing recompute 0 mismatches over 1,400 reviews; mutation sweep 39 of 44 caught. tests/ 1546 pass, resources/ 291 pass. |
 | 📋 Piper | Board keeper | 2026-10-28 · S00-P01: Recorded 3 operator comments word for word (S00-P01 second iMac paste; the dashboard and port on the session-notes card, recorded on S04-P12; 'any update?' on Pouria Notes, recorded on S00-P26); comments_read_through 17:26:56Z. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |
