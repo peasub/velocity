@@ -11,6 +11,7 @@ review, must-fix 1):
 - **rejected files:** every file known by ``as_of`` that cannot be used is listed with its reasons, whatever time it
   claims, and so is a file that cannot be read (READ_ERROR): one bad entry never stops the feed. When a company's
   newer run is rejected and an older one is served, the served run carries NEWER_RUN_REJECTED and the file names;
+- **who started a run:** ``started_by``, from the request list when one is given (``velocity.research.requests``);
 - **fresh reports** are requested through ``velocity.research.requests`` (RI-7), not through the provider.
 """
 
@@ -27,6 +28,7 @@ from typing import Iterable, Mapping, Protocol
 
 from velocity.data.bars import as_utc
 from velocity.research import botdata as bd
+from velocity.research import requests as rq
 from velocity.research.archive import LEGACY_ARRIVALS, first_seen, original_name
 
 log = logging.getLogger(__name__)
@@ -98,6 +100,7 @@ class Candidate:
     status: str
     provisional: bool  # RI-4: provisional evidence never triggers a trade on its own
     operator_selected: bool  # RI-5: one-off reports are not a random sample
+    started_by: str  # REQUESTED_BY_VELOCITY or RUN_BY_OPERATOR (velocity.research.requests.started_by; INFERRED)
     price_basis: str | None
     price_timestamp: dt.datetime | None  # market_snapshot.price_timestamp_utc (RI-6)
     verdict: str | None
@@ -121,18 +124,20 @@ class ResearchProvider(Protocol):
 class FileResearchProvider:
     def __init__(self, folder: Path, *, stale_days: int = bd.STALE_DAYS, operator_selected: bool = True,
                  published: Mapping[str, dt.datetime] | None = None,
-                 securities: Mapping[str, str] | None = None) -> None:
+                 securities: Mapping[str, str] | None = None, requests: Path | None = None) -> None:
         """``published`` (file name -> Drive creation time, S06-P04) replays the past: a file counts from the
-        moment it reached Drive instead of the moment the mirror recorded it."""
+        moment it reached Drive instead of the moment the mirror recorded it. ``requests`` is the request list
+        (read only), for ``started_by``."""
         self.folder = Path(folder)
         self.published = dict(published or {})
         self.securities = dict(securities or {})  # ISIN or run_id -> security_id (securities_from_universe)
+        self.requests = Path(requests) if requests is not None else None
         self.stale_days = stale_days
         self.operator_selected = operator_selected
         self.rejected: list[bd.Report] = []
         self.set_aside: list[bd.Report] = []
         self.unrecorded: list[str] = []  # report files with no first-seen record and no Drive time: invisible
-        self.problems: list[str] = []  # unusable lines in the manifest
+        self.problems: list[str] = []  # unusable lines in the manifest or the request list
         self._unreadable: list[bd.Report] = []
 
     # ------------------------------------------------------------------ reading
@@ -170,12 +175,16 @@ class FileResearchProvider:
         # every known file that cannot be used, whatever time it claims (should-fix 7), and RUN_ID_CONFLICT files
         self.rejected = [*self._unreadable, *(r for r in known if not r.ok), *(r for r in aside if not r.ok)]
         self.set_aside = [r for r in aside if r.ok]
+        asked: list[rq.ReportRequest] = []
+        if self.requests is not None:
+            asked, problems = rq.read_requests(self.requests, as_of)
+            self.problems.extend(problems)
         newer_bad = [r for r in self.rejected if r.known_at is not None]  # known by as_of: never a look-ahead
         fresh = [r for r in active.values() if not bd.is_stale(r, as_of, self.stale_days)]
-        return sorted((self._candidate(r, newer_bad) for r in fresh),
+        return sorted((self._candidate(r, asked, newer_bad) for r in fresh),
                       key=lambda c: (c.generated_at, c.run_id), reverse=True)
 
-    def _candidate(self, report: bd.Report, rejected: list[bd.Report]) -> Candidate:
+    def _candidate(self, report: bd.Report, asked: list[rq.ReportRequest], rejected: list[bd.Report]) -> Candidate:
         inst = bd.section(report.data, "instrument")
         snapshot = bd.section(report.data, "market_snapshot")
         assert report.generated_at is not None and report.known_at is not None  # a valid report has both
@@ -187,6 +196,7 @@ class FileResearchProvider:
             exchange=inst.get("exchange"), generated_at=report.generated_at, source_cutoff=report.source_cutoff,
             known_at=report.known_at, status=report.status, provisional=report.provisional,
             operator_selected=self.operator_selected,
+            started_by=rq.started_by(report.ticker, report.generated_at, asked),
             price_basis=price_basis(snapshot.get("price_basis"), snapshot.get("price_timestamp_utc")),
             price_timestamp=bd.parse_time(snapshot.get("price_timestamp_utc")),
             verdict=bd.section(report.data, "scores").get("verdict"),

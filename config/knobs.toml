@@ -77,6 +77,16 @@ evidence = "UNVERIFIED: operational choice (one request per symbol per day), no 
 code = "velocity.research.requests:REQUEST_REPEAT_HOURS"
 review = "2027-01-24"
 
+[knobs.report_request_answer_days]
+section = "research"
+owner = "RESEARCH"
+unit = "days"
+value = 7
+status = "PROPOSED"
+evidence = "UNVERIFIED: labelling choice (a report run within a week of Velocity's delivered request counts as requested by Velocity), no study; changes no trade"
+code = "velocity.research.requests:REQUEST_ANSWER_DAYS"
+review = "2027-01-24"
+
 [knobs.botdata_no_run_warning_days]
 section = "research"
 owner = "RESEARCH"

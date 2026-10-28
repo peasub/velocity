@@ -1,5 +1,5 @@
-"""Fresh-report requests (S06-P02; RI-7, D19): the hardened list (Juno's review, should-fix 6), and delivery to the
-operator through a notifier (fakes only, no network)."""
+"""Fresh-report requests (S06-P02; RI-7, D19): the hardened list (Juno's review, should-fix 6), delivery to the
+operator through a notifier (fakes only, no network), and who started each report (operator, 2026-10-16)."""
 
 from __future__ import annotations
 
@@ -9,9 +9,11 @@ from pathlib import Path
 
 import pytest
 
+from test_botdata import airo, arrive
 from velocity.reporting.notify import NotifyError
 from velocity.research import requests as rq
-from velocity.research.requests import NoRequests, RequestList, deliver, read_requests
+from velocity.research.provider import FileResearchProvider
+from velocity.research.requests import NoRequests, RequestList, deliver, read_requests, started_by
 
 UTC = dt.timezone.utc
 T0 = dt.datetime(2026, 10, 12, 14, 0, tzinfo=UTC)
@@ -142,6 +144,7 @@ def test_pending_requests_are_sent_once_and_marked_after_the_send(asks: RequestL
     assert result.sent == ("20261012T140000Z_AIRO", "20261012T140000Z_PACB") and result.pending == ()
     assert len(fake.sent) == 1 and "comes from Velocity, not from you" in fake.sent[0]
     assert "- PACB: report is 7 days old (asked 2026-10-12 14:00 UTC)" in fake.sent[0]
+    assert '"requested by Velocity"' in fake.sent[0] and '"run by you"' in fake.sent[0]
     marks = [x for x in lines(asks.path) if x["kind"] == "delivered"]
     assert {m["request_id"] for m in marks} == set(result.sent) and {m["channel"] for m in marks} == {"fake"}
     assert asks.pending() == [] and deliver(asks, fake).sent == () and len(fake.sent) == 1
@@ -180,3 +183,66 @@ def test_a_notifier_bug_is_raised_and_marks_nothing(asks: RequestList) -> None:
     with pytest.raises(TypeError):
         deliver(asks, Broken())
     assert len(asks.pending()) == 1
+
+
+# --------------------------------------------------------------------------- who started a report
+
+
+def _delivered(asks: RequestList, clock: Clock, symbol: str) -> None:
+    asks.request_report(symbol, "x")
+    clock.at += dt.timedelta(minutes=1)
+    deliver(asks, FakeNotifier())
+
+
+@pytest.mark.parametrize("ticker, after, expected", [
+    ("PACB", dt.timedelta(days=1), rq.REQUESTED_BY_VELOCITY),
+    ("PACB", dt.timedelta(days=rq.REQUEST_ANSWER_DAYS), rq.REQUESTED_BY_VELOCITY),
+    ("PACB", dt.timedelta(days=rq.REQUEST_ANSWER_DAYS, seconds=1), rq.RUN_BY_OPERATOR),  # too long after
+    ("PACB", dt.timedelta(seconds=0), rq.REQUESTED_BY_VELOCITY),
+    ("PACB", -dt.timedelta(hours=1), rq.RUN_BY_OPERATOR),  # generated before Velocity asked
+    ("AIRO", dt.timedelta(days=1), rq.RUN_BY_OPERATOR),    # Velocity asked about another stock
+])
+def test_started_by_needs_a_delivered_request_shortly_before(asks: RequestList, clock: Clock, ticker: str,
+                                                             after: dt.timedelta, expected: str) -> None:
+    _delivered(asks, clock, "PACB")
+    asked = read_requests(asks.path)[0]
+    assert started_by(ticker, T0 + dt.timedelta(minutes=1) + after, asked) == expected
+
+
+def test_an_undelivered_request_does_not_count(asks: RequestList) -> None:
+    asks.request_report("PACB", "x")
+    assert started_by("PACB", T0 + dt.timedelta(days=1), read_requests(asks.path)[0]) == rq.RUN_BY_OPERATOR
+
+
+def _pacb_run(folder: Path, generated: dt.datetime) -> None:
+    data = airo()
+    stamp = generated.strftime("%Y%m%dT%H%M%SZ")
+    data["run"].update(run_id=f"{stamp}_PACB_S2601", generated_at_utc=generated.isoformat(), source_cutoff_utc=None)
+    data["instrument"].update(ticker="PACB", isin=None, company_name="Pacific Biosciences")
+    (folder / f"BOT_DATA_PACB_S2601_v1.4.2_{stamp}.json").write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_each_candidate_says_who_started_its_report(tmp_path: Path, clock: Clock) -> None:
+    archive, asked = tmp_path / "archive", tmp_path / "state" / "requests.jsonl"
+    archive.mkdir(), asked.parent.mkdir()
+    asks = RequestList(asked, universe=UNIVERSE, clock=clock)
+    _delivered(asks, clock, "PACB")
+    generated = T0 + dt.timedelta(hours=3)
+    _pacb_run(archive, generated)
+    arrive(archive, generated + dt.timedelta(minutes=10))
+    now = generated + dt.timedelta(hours=1)
+    [velocity] = FileResearchProvider(archive, requests=asked).candidates(now)
+    assert velocity.started_by == rq.REQUESTED_BY_VELOCITY
+    [unknown] = FileResearchProvider(archive).candidates(now)  # no request list (DEV, BACKTEST): the operator's
+    assert unknown.started_by == rq.RUN_BY_OPERATOR
+
+
+def test_a_bad_request_line_never_stops_the_research_feed(tmp_path: Path) -> None:
+    archive, asked = tmp_path / "archive", tmp_path / "requests.jsonl"
+    archive.mkdir()
+    asked.write_bytes(b"{torn")
+    _pacb_run(archive, T0)
+    arrive(archive, T0 + dt.timedelta(minutes=10))
+    provider = FileResearchProvider(archive, requests=asked)
+    assert [c.started_by for c in provider.candidates(T0 + dt.timedelta(hours=1))] == [rq.RUN_BY_OPERATOR]
+    assert len(provider.problems) == 1 and "requests.jsonl line 1" in provider.problems[0]

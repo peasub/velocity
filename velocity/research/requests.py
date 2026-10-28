@@ -1,8 +1,9 @@
-"""Requests for a fresh SI2601 report, and their delivery to the operator (S06-P02; RI-7, D19).
+"""Requests for a fresh SI2601 report, their delivery to the operator, and who started a report (S06-P02; RI-7, D19).
 
 Velocity may ask for a fresh report itself when a trade decision needs one (operator Inbox, 2026-10-12: "if you
-need run si2601 report for your trading decision whitout me asking"). The request reaches the operator by Telegram
-(operator, 2026-10-16: "you can send message on telegram").
+need run si2601 report for your trading decision whitout me asking"). The request reaches the operator by Telegram,
+and each report shows who started it (operator, 2026-10-16: "you can send message on telegram ... clairfy if this
+cluade run report or user ran").
 - **The list** is one append-only JSON Lines file kept outside the research archive, with two kinds of line: a
   request, and a delivery mark. Only PAPER and LIVE write it. The wiring (S11-P03) gives DEV and BACKTEST
   ``NoRequests``, which records nothing, so a replay never writes into the live list (Juno's S06-P02 review,
@@ -15,6 +16,9 @@ need run si2601 report for your trading decision whitout me asking"). The reques
 - **Delivery:** ``deliver`` sends the undelivered requests through a ``Notifier`` and writes their delivery mark
   only after the send succeeded. A failed send loses nothing: the requests stay pending for the next run. A crash
   between the send and the mark sends them again (at least once, never zero times).
+- **Who started a report** (``started_by``, INFERRED: the report itself does not say): "REQUESTED_BY_VELOCITY" when
+  a request for its ticker reached the operator (delivered) at most ``REQUEST_ANSWER_DAYS`` before the run was
+  generated; otherwise "RUN_BY_OPERATOR".
 """
 
 from __future__ import annotations
@@ -34,8 +38,11 @@ from velocity.research.jsonl import append_lines, locked, read_lines
 log = logging.getLogger(__name__)
 
 REQUEST_REPEAT_HOURS = 24  # PROPOSED knob (ADR-002): a symbol asked for within this window is not asked again
+REQUEST_ANSWER_DAYS = 7  # PROPOSED knob (ADR-002): a run this soon after a delivered request counts as requested
 MESSAGE_BATCH = 10  # requests per message, so a message stays far below Telegram's 4,096 characters
 REASON_CHARS = 200
+REQUESTED_BY_VELOCITY = "REQUESTED_BY_VELOCITY"
+RUN_BY_OPERATOR = "RUN_BY_OPERATOR"
 
 
 def utc_now() -> dt.datetime:
@@ -181,6 +188,8 @@ def message(requests: Iterable[ReportRequest]) -> str:
     for q in requests:
         reason = " ".join(q.reason.split())[:REASON_CHARS] or "no reason given"
         lines.append(f"- {q.symbol}: {reason} (asked {q.requested_at:%Y-%m-%d %H:%M} UTC)")
+    lines.append(f'Reports you run for these within {REQUEST_ANSWER_DAYS} days are marked "requested by Velocity"; '
+                 'your other reports are marked "run by you".')
     return "\n".join(lines)
 
 
@@ -199,3 +208,13 @@ def deliver(requests: RequestList, notifier: Notifier) -> Delivery:
         sent.extend(q.request_id for q in batch)
     return Delivery(tuple(sent), (), None)
 
+
+def started_by(ticker: str, generated_at: dt.datetime, requests: Iterable[ReportRequest]) -> str:
+    """REQUESTED_BY_VELOCITY when a request for the ticker was delivered to the operator before the run was
+    generated, and at most ``REQUEST_ANSWER_DAYS`` before; otherwise RUN_BY_OPERATOR (INFERRED)."""
+    window = dt.timedelta(days=REQUEST_ANSWER_DAYS)
+    for q in requests:
+        if q.symbol == ticker and q.delivered_at is not None \
+                and q.delivered_at <= generated_at <= q.delivered_at + window:
+            return REQUESTED_BY_VELOCITY
+    return RUN_BY_OPERATOR
