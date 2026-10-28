@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-28:** Juno checked the gate rule: pass with fixes. Fixed: a gate now counts as passed only with a recorded go, and Gates D and J only with your own words that day (J also after the $300 test). Main's tests pass again. The iMac checks moved to S18, since remote login there stays off-limits. We stay on the current plan.
 - **2026-10-28:** The overdue setup sprint is nearly closed: the team check-in is done and the gate rule is built (Juno is checking it). Two last checks need a Claude session on the iMac; please answer 'imac' or 'later' on that card.
 - **2026-10-28:** Your breakthroughs now read in plain words, each starting with how sure we are; Juno checked them. The dashboard with the puzzle picture is open on your Mac at http://localhost:8501.
-- **2026-10-28:** Trello is caught up with all past work, and I'll update it at the start of every session as you asked. The team was stopped for six days by the shared weekly usage limit; it is running again. Your Telegram idea and the team check-in are planned.
 
 ## Breakthroughs
 

@@ -8090,6 +8090,11 @@
       "date": "2026-10-28",
       "by": "nova",
       "text": "The overdue setup sprint is nearly closed: the team check-in is done and the gate rule is built (Juno is checking it). Two last checks need a Claude session on the iMac; please answer 'imac' or 'later' on that card."
+    },
+    {
+      "date": "2026-10-28",
+      "by": "nova",
+      "text": "Juno checked the gate rule: pass with fixes. Fixed: a gate now counts as passed only with a recorded go, and Gates D and J only with your own words that day (J also after the $300 test). Main's tests pass again. The iMac checks moved to S18, since remote login there stays off-limits. We stay on the current plan."
     }
   ],
   "breakthroughs": [

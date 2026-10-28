@@ -7,8 +7,8 @@
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S03 - Requirements (operator, 2026-10-12: \"ok\")",
   "last_completed_package": "VEL-S04-P11 (2026-10-22, cloud): puzzle picture of build progress on the dashboard's Development progress tab, with each stage's gates; Juno round 2 PASS WITH FIXES, closing check PASS; follow-up S00-P25 (a gate DONE only with a recorded GO)",
-  "last_verified_commit": "ef72b5a (CI green, board verified with --verify); this file is committed together with the work it describes",
-  "tests_status": "PASS 2026-10-28 local: tests 1,164 (1 xfailed)",
+  "last_verified_commit": "bc28c08",
+  "tests_status": "tests 1171 passed, 1 xfailed; tests + resources 1457 passed (2026-10-28, local)",
   "known_blockers": [
     "The cloud and this Mac share one usage budget; the weekly limit stopped all cycles 2026-10-22 to 10-28",
     "GitHub Actions minutes: board-report and tests run only when minutes remain; local sessions sync Trello themselves"
@@ -17,7 +17,7 @@
     "Security: delete the Trello comment on S05-P06 holding the API keys",
     "S06-P02: how a request for a fresh SI2601 report reaches Stock Bro"
   ],
-  "next_action": "Every session first: git pull --rebase, trello_sync.py --apply and --verify (operator: \"always update trello\"). Then: Juno's S00-P25 review (local, running); the operator's 'imac' or 'later' on S00-P01 decides how sprint S00 closes; the cloud works the W44 top 3 (reviews, then S12-P01/P02 risk and S11-P03 Orchestrator rules; S06-P02 Telegram delivery).",
+  "next_action": "Every session first: git pull --rebase, trello_sync.py --apply and --verify (operator: \"always update trello\"). Then: Juno's S00-P25 round 2 (local, running): on PASS mark S00-P25 DONE, copy both review files to main, release the claim, remove ../velocity-p25r and wip/S00-P25r; sprint S00 then closes (S00-P01/P05 DEFERRED to S18). The cloud works the W44 top 3 (reviews, then S12-P01/P02 risk and S11-P03 Orchestrator rules; S06-P02 Telegram delivery, claimed by Kai).",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by local sessions after each push and by GitHub's scheduled job every 2 hours at best, S00-P16; secrets set 2026-10-10)",
   "updated_at": "2026-10-22"
