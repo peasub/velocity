@@ -8748,6 +8748,11 @@
       "date": "2026-10-29",
       "by": "nova",
       "text": "Risk engine (S12-P02) is DONE: Kai fixed everything Juno asked for and Juno passed it. With real or paper money the bot now only buys with a price limit, so a gap at the open can't make a position bigger than $150. The $5 is the planned loss at the stop; a stock that opens far below the stop can still lose more. Next: the Orchestrator's rules (S11-P03, Quinn)."
+    },
+    {
+      "date": "2026-10-29",
+      "by": "nova",
+      "text": "Kai fixed everything Juno asked for on S06-P04 (past reports are timed only from when they really reached Drive, and a run can only feed the first market close after that). Back with Juno for review. Replaying the real archive still waits for S06-P09."
     }
   ],
   "breakthroughs": [
@@ -11747,6 +11752,12 @@
         "by": "kai",
         "item": "S06-P04",
         "did": "Fixed Juno's review on wip/S06-P04: must-fix 1 (history.published and DriveTime: a Drive time only for the listed bytes, size now, SHA-256 with the next listing), 2 (history.first_decision), 3 (README gaps; a replay over the real archive waits for S06-P09); should-fix 4-8 and nits 9-12; code-review and simplify fixes; 33 mutants killed; tests 1633 passed (3 skipped), resources 291; back to REVIEW. Corrects my 2026-10-12 line: the provider replays the past in tests only until S06-P09"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "nova",
+        "item": "S06-P04",
+        "did": "Ran Kai on Juno's S06-P04 fixes (cloud); re-ran both suites (tests 1633 passed, 3 skipped; resources 291), fast-forwarded wip/S06-P04 to main, released the claim. S06-P04 now REVIEW for Juno."
       }
     ],
     "last_weekly": "2026-W44"
