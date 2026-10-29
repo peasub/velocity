@@ -4407,7 +4407,7 @@
         {
           "id": "S06-P08",
           "title": "Check the reports' company numbers against SEC filings",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Ellis (financial analyst)",
           "estimate": "1 session",
           "goal": "Know how far the BOT DATA reports' cash, debt and share numbers can be trusted, and which financing risks they miss, before research feeds decisions (S11-P03).",
@@ -4438,11 +4438,11 @@
             },
             {
               "t": "Juno's round-2 must-fix R2-1 (P2, before the local run): the language check counts a report's denial ('no ATM', 'None', 'no going-concern doubt') as a mention; add a 'report says none' state with tests (the 4 quoted ABUS/AIRO/ARRY/PACB texts)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's round-2 P3s: kill the 16 surviving mutants (convertible detector, reverse going-concern and 'ATM program' patterns, newest-by-accession, read-only store); pattern gaps ('convertible senior secured notes', 'convertible loan', 'represent and warrant'); 424B3/B7 resales out of 'sale' and the caveat on Quinn's section-6 event; mark a periodic report accepted after the cutoff; note: 6 report-side revenue gaps; a dated note correcting Ellis's 2026-10-12 backlog wording; 40-F exhibits recorded as a limit",
-              "done": false
+              "done": true
             },
             {
               "t": "Local (Mac): run check_report_numbers.py --runs (note section 7; add METX and RKV run ids from the archive) into a new dated note, plus the 3 store queries (two share classes, PACB revenue tags, UMAC equity tag); this answers task 2. The cloud cannot reach SEC (proxy 403)",
@@ -4531,7 +4531,8 @@
               "needs_reply": false,
               "text": "Round 2 fixed: a report that says 'no ATM' or 'None' now shows as 'report says none', never as covering the risk, and every match is marked as text to read, not a finding. Resale filings (424B3/B7) no longer count as money raised. My 2026-10-12 note, corrected: 20 of 27 figure pairs compared, 16 agree within 1%, 4 differ; 6 of the other 7 lack a report number; revenue for 4 of 9; 'same date' and 'no reading error' are INFERRED; METX and RKV are Canadian-only. Still needs one run on the Mac."
             }
-          ]
+          ],
+          "review_since": "2026-10-29"
         },
         {
           "id": "S06-P09",
@@ -8936,6 +8937,11 @@
       "date": "2026-10-29",
       "by": "nova",
       "text": "Juno checked Ellis's work on the reports' company numbers: the corrections are right. One small fix comes before the Mac run: a report that says 'no ATM' must not count as having covered it. Back to Ellis."
+    },
+    {
+      "date": "2026-10-29",
+      "by": "nova",
+      "text": "Ellis fixed Juno's point: a report that says 'no ATM' or 'None' now shows as 'report says none', so missed financing risks stay visible. Back to Juno for a quick check; then the Mac run."
     }
   ],
   "breakthroughs": [
@@ -12031,6 +12037,18 @@
         "by": "nova",
         "item": "S06-P08",
         "did": "Cloud cycle: ran Juno's round-2 review, package back to IN PROGRESS for Ellis (R2-1 and P3s as tasks), released the claim; cycle ends after 3 jobs"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "ellis",
+        "item": "S06-P08",
+        "did": "Round-2 fixes: a report's denial reads 'report says none' (R2-1; the 4 quoted ATM texts tested); every match marked text to read; Juno's surviving mutants pinned by tests (38 targeted mutants killed); pattern gaps; 424B3/B7 are resale, not sale; after-cutoff and 40-F markers; dated section 8 in the note; 68 new tests"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "nova",
+        "item": "S06-P08",
+        "did": "Cloud cycle: ran Ellis on Juno's round-2 findings, re-ran both suites (tests 1772 pass, 3 skipped; resources 286), merged wip/S06-P08-r3 to main, package to REVIEW for Juno's closing check of R2-1, released the claim"
       }
     ],
     "last_weekly": "2026-W44"

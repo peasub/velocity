@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-29:** Ellis fixed Juno's point: a report that says 'no ATM' or 'None' now shows as 'report says none', so missed financing risks stay visible. Back to Juno for a quick check; then the Mac run.
 - **2026-10-29:** Juno checked Ellis's work on the reports' company numbers: the corrections are right. One small fix comes before the Mac run: a report that says 'no ATM' must not count as having covered it. Back to Ellis.
 - **2026-10-29:** S06-P08 goes back to Juno: Ellis corrected the note on the reports' company numbers (it now says exactly what was compared) and added a check for going-concern, convertible-note and warrant warnings in filings. That check needs one run on your Mac; the cloud can't reach SEC.
-- **2026-10-29:** S06-P07 is done: Juno checked Rowan's fixes, and a rerun that renames the company now replaces the old report. Two rarer cases can still show a replaced BUY as fresh (the rerun drops the ISIN, or a report names a later run); Rowan fixes them in S06-P11 before research feeds trading decisions.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 96 of 116 planned packages
-- **Activity** (finished steps in team.log): Nova 99 · Atlas 46 · Sage 10 · Quinn 27 · Rowan 32 · Kai 88 · Vera 24 · Juno 99 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 6 · Remy 1
+- **Activity** (finished steps in team.log): Nova 100 · Atlas 46 · Sage 10 · Quinn 27 · Rowan 32 · Kai 88 · Vera 24 · Juno 99 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 7 · Remy 1
 - **Blocked (0):** nothing
 - **Waiting on you (1):** S04-P12 (asked 2026-10-29)
 
@@ -36,7 +36,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-29 · S06-P08: Cloud cycle: ran Juno's round-2 review, package back to IN PROGRESS for Ellis (R2-1 and P3s as tasks), released the claim; cycle ends after 3 jobs |
+| 🧭 Nova | Scrum master | 2026-10-29 · S06-P08: Cloud cycle: ran Ellis on Juno's round-2 findings, re-ran both suites (tests 1772 pass, 3 skipped; resources 286), merged wip/S06-P08-r3 to main, package to REVIEW for Juno's closing check of R2-1, released the claim |
 | 📅 Atlas | Project manager | 2026-10-29 · S06-P11: Planned S06-P11 (Rowan) from Juno's S06-P07 round-2 findings 1-8 and O1-O3; S11-P03 now depends on it |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
@@ -49,7 +49,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |
 | 📝 Iris | Secretary | 2026-10-29 · S00-P11: Minutes 2026-10-29: decided Kai finishes S12-P02 before any other Kai work; skills lessons skipped today to save the shared budget (no new evidence beyond Juno's review, which the fix round uses); actions: Kai fix M1+S1-S6 (today), Vera test them (today), Juno re-review (next cycle), Quinn S11-P03 (next slot), Piper keeps S04-P12 waiting on the operator. |
 | 🤝 Ari | Agent Resources | 2026-10-29 · S00-P12: Activation check: Quinn -> S11-P03/S08-P07 (W44 priority 1, next cloud slot after S12-P02); Vera -> test Kai's S12-P02 fixes (M1 gap-at-open cases) this cycle; Finch -> S12-P08 fixes from its review; Ellis -> S06-P08 SEC check fixes; Remy -> S11-P08 fixes, and read Juno's S12-P02 M1 (market-on-open gap) as the trader's check; Orion -> training: read the S12-P02 review before the W45 review. |
-| 💹 Ellis | Financial analyst | 2026-10-29 · S06-P08: Dated corrections to REPORT_NUMBERS_CHECK_2026-10-12.md (must-fix 1): 20 of 27 pairs compared, revenue for 4 of 9, labels and gap reasons fixed; local re-run listed (SEC blocked from the cloud) |
+| 💹 Ellis | Financial analyst | 2026-10-29 · S06-P08: Round-2 fixes: a report's denial reads 'report says none' (R2-1; the 4 quoted ATM texts tested); every match marked text to read; Juno's surviving mutants pinned by tests (38 targeted mutants killed); pattern gaps; 424B3/B7 are resale, not sale; after-cutoff and 40-F markers; dated section 8 in the note; 68 new tests |
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 
 ## Current sprint: S00 Environment discovery & project setup
