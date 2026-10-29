@@ -4168,8 +4168,7 @@
         {
           "id": "S06-P04",
           "title": "Point-in-time reconstruction of past runs",
-          "status": "REVIEW",
-          "review_since": "2026-10-29",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Use only research that existed at the time (no re-scoring the past).",
@@ -4230,6 +4229,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Juno's fixes are done, for her review (branch wip/S06-P04). A report's Drive upload time now counts only for the exact file Drive listed (same size; the checksum once Drive is listed again), and a run only feeds the first market close after it reached Drive, so a study can no longer buy before a report existed. The history table lists every file or says why it left one out, and keeps exact times. Still open, in S06-P09: matching each archived file to Drive by checksum, and re-running the S08-P01 check. 1633 tests pass."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Re-checked Kai's fixes: pass, and the history table is done. My own code rebuilds all 16 runs, and none can be used before it reached Drive. Each safety rule I broke on purpose now fails a test. Six small leftovers (R1-R6) and two notes for the archive replay go to S06-P09. Report: docs/reviews/S06-P04_REVIEW_ROUND2_2026-10-29.md."
             }
           ]
         },
@@ -4472,6 +4478,22 @@
             },
             {
               "t": "Juno S06-P02 round 2, carried O2 (P3): 'published' has no content check",
+              "done": false
+            },
+            {
+              "t": "Juno S06-P04 round 2 R1 (should-fix): the docstring command in scripts/botdata_history.py:4-5 overwrites RUN_HISTORY_2026-10-12.csv, the kept first build; point it at a new dated file",
+              "done": false
+            },
+            {
+              "t": "Juno S06-P04 round 2 R2 (should-fix): test the script's skip-a-bad-listing-entry path (a mutant removing it passes)",
+              "done": false
+            },
+            {
+              "t": "Juno S06-P04 round 2 R3-R6 (nits): botdata.clock_error refuses a naive time; name-vs-content framework mutant; a repeated name exits with a message, not a traceback; HistoryRow.size as a number; ADR-001's naive-time list names first_decision, published/DriveTime and clock_error",
+              "done": false
+            },
+            {
+              "t": "Juno S06-P04 round 2 (O1 detail): scripts/run_baselines.py:124 still uses last_closed_session; the re-run uses first_decision with the content's generated time, keeps only runs the provider serves; card names the modifiedTime check and 'listed = matched + unmatched'",
               "done": false
             }
           ],
@@ -8753,6 +8775,11 @@
       "date": "2026-10-29",
       "by": "nova",
       "text": "Kai fixed everything Juno asked for on S06-P04 (past reports are timed only from when they really reached Drive, and a run can only feed the first market close after that). Back with Juno for review. Replaying the real archive still waits for S06-P09."
+    },
+    {
+      "date": "2026-10-29",
+      "by": "nova",
+      "text": "S06-P04 is done: Juno checked Kai's fixes and passed them. Past BOT DATA reports now count only from when they really reached Drive, so a study cannot use a report before it existed. Six small leftovers go to S06-P09."
     }
   ],
   "breakthroughs": [
@@ -11758,6 +11785,18 @@
         "by": "nova",
         "item": "S06-P04",
         "did": "Ran Kai on Juno's S06-P04 fixes (cloud); re-ran both suites (tests 1633 passed, 3 skipped; resources 291), fast-forwarded wip/S06-P04 to main, released the claim. S06-P04 now REVIEW for Juno."
+      },
+      {
+        "date": "2026-10-29",
+        "by": "juno",
+        "item": "S06-P04",
+        "did": "Round-2 review: PASS (docs/reviews/S06-P04_REVIEW_ROUND2_2026-10-29.md); MF1-3 and 4-12 fixed (PROVEN); independent recompute of 16 runs, 0 differences; replay 16 of 16 at first_decision; 60 mutants, 55 killed; R1-R6 (P3) to S06-P09; tests 1633 passed (3 skipped), resources 291"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "nova",
+        "item": "S06-P04",
+        "did": "Cloud cycle: claimed the S06-P04 review for Juno, ran her round 2 (PASS), closed the package DONE, routed R1-R6 and the O1 detail to S06-P09 (Kai), released the claim."
       }
     ],
     "last_weekly": "2026-W44"
