@@ -6,8 +6,8 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 ## Latest session notes
 
 - **2026-10-28:** Cloud cycle: the risk core (S12-P02) is fully built and waits for Juno's review. Paper and live account lists are now kept apart, all modes share one data folder, and your $300 test total stays yours while the per-trade limits can only be tightened by the team.
-- **2026-10-28:** Cloud cycle: recorded your 'done' on D9. Kai built most of the risk core (S12-P02, 7 of 11 tasks): every trade idea is approved, shrunk or vetoed, the $300 test limits are in code, shorts and non-US stocks are refused. Still open: the D18 split and two config rules (Rowan). Juno reviews next.
-- **2026-10-28:** The puzzle fixes from Juno's check are in, and the dashboard on your Mac shows the new design (http://localhost:8501). GitHub's automatic checks are paused since Oct 27 (billing); nothing is blocked, this Mac runs them.
+- **2026-10-28:** The new puzzle passed Juno's check. Have a look at http://localhost:8502 ('Development progress') and tell me on the S04-P12 card if it looks right.
+- **2026-10-28:** Dashboard: it stopped when my session closed. It is running again on the new port: http://localhost:8502. To open it yourself: Finder, Documents, velocity, scripts, double-click velocity_dashboard.command, and keep that Terminal window open.
 
 ## Breakthroughs
 
@@ -19,30 +19,36 @@ Special findings, newest first, each with its evidence label and plain meaning f
 - **2026-10-14** · Quinn · INFERRED: IBKR seems to count volume in round lots whose size changed in 2025; we convert it, and the liquidity filter now errs on the safe side. (Since November 2025 a round lot depends on the stock's price (100, 40, 10 or 1 shares). Converted with the lot in force at each pull, IBKR's stored volume ran 1.04 to 2.69 times below Nasdaq's share count (each stock's median day, 48 stocks, 2026-09-14 to 10-12). That IBKR counts in these lots is inferred. Source: `docs/research/VOLUME_UNITS_2026-10-14.md:109`)
 - **2026-10-12** · Rowan · PROVEN: Our own small backtest engine matched a big professional one to the cent on a 4-stock test, and the comparison exposed a hidden double fee in its setup. (A 38-line home-built daily engine and NautilusTrader 1.231.0 gave identical results on a year of real bars for 4 stocks (159 fills, same commissions, same final cash). NautilusTrader's first run silently doubled the minimum commission on every trade: a thin opening tick split each order in two. Source: `docs/research/engine_spike/README.md:21-23,32`)
 
+## Waiting on you
+
+Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
+
+- S04-P12 · Puzzle picture: a better design that fits the page width (your comment) (asked 2026-10-28)
+
 ## Project manager's report
 
-- **Done:** 6 of 21 sprints · 92 of 115 planned packages
-- **Activity** (finished steps in team.log): Nova 89 · Atlas 44 · Sage 10 · Quinn 27 · Rowan 28 · Kai 83 · Vera 24 · Juno 93 · Piper 13 · Finch 1 · Orion 2 · Iris 9 · Ari 15 · Ellis 4 · Remy 1
+- **Done:** 7 of 21 sprints · 93 of 115 planned packages
+- **Activity** (finished steps in team.log): Nova 91 · Atlas 45 · Sage 10 · Quinn 27 · Rowan 28 · Kai 85 · Vera 24 · Juno 95 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 4 · Remy 1
 - **Blocked (0):** nothing
-- **Waiting on you (0):** nothing
+- **Waiting on you (1):** S04-P12 (asked 2026-10-28)
 
 ## Dream Team
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-28 · S12-P02: Took S12-P02 (W44 priority 1); Rowan's two design calls, then Kai's build; verified tests/ 1546 pass, resources/ 291 pass; merged wip/S12-P02 to main; claim released. Next: Juno reviews S12-P02 (look at total-halt ownership, the tighten-only reading of ADR-012 rule 5, knob ACCEPTED status not enforced). |
-| 📅 Atlas | Project manager | 2026-10-28 · S04-P12: Planned S04-P12 from the operator's puzzle comment: a better design that fits the page width (Kai builds, Rowan designs; local). |
+| 🧭 Nova | Scrum master | 2026-10-29 · S00-P11: Blocker meeting: S12-P02 stale claim -> owner Kai, next step this cycle fixes Juno's must-fix M1 and should-fixes; Kai over WIP (S06-P04, S11-P07, S12-P02) -> owner Atlas, finish S12-P02 first, S11-P07 next, S06-P04 untouched until then; S04-P12 operator look -> owner Piper, stays on 'Your decisions'. |
+| 📅 Atlas | Project manager | 2026-10-29 · S00-P13: Board check clean (0 differences). Queue: 14 ready cloud packages, more than 3 with owners; no PLAN NEEDED. Order: S12-P02 fixes (Kai) -> S11-P03 (Quinn) -> S11-P07 (Kai). Juno's S6 (rewrite S12-P03/04/06 to what is left) rides S12-P02's close. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-28 · S12-P02: Decided Juno's round-2 data_dir and S2 (paper half): data_dir one shared value, equal in all five mode files (loader check); LOCAL_SETTINGS stays fixed, never follows data_dir; account.allow_list split into paper_allow_list (DU only, may be empty) and live_allow_list (U only, non-empty in LIVE_READ_ONLY/LIVE), each mode hands risk only its own list. CONFIG_SCHEMA.md + one line in ADR-002 rule 4; PROPOSED until Juno reviews. Kai implements. |
 | 🔧 Kai | Senior developer | 2026-10-28 · S12-P02: Built Rowan's rule 1 (data_dir equal in all five mode files, checked at every start; LOCAL_SETTINGS fixed) and rule 2 (paper_allow_list DU only, live_allow_list U only, each mode hands risk its own list; old allow_list refuses), and the D18 split (D18_OPERATOR $300 total and $50 total halt; D18_TEAM per-trade limits as RISK knobs live_* in knobs.toml that may only tighten the code ceiling). tests/ 1546 pass, resources/ 291 pass. Package to REVIEW for Juno. |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
-| ✅ Juno | Reviewer | 2026-10-28 · S04-P12: Reviewed S04-P12: PASS WITH FIXES. Width met at 8 widths (PROVEN, real app). P1 backslash in an f-string {} (3.11 rejects); P2 4 layout mutants survive; P3 legend 'not started' solid, text colours unpinned, 8501 serves the old module, wording. |
-| 📋 Piper | Board keeper | 2026-10-28 · S00-P01: Recorded the operator's iMac paste on S00-P01 word for word (no secrets in it); comments_read_through 16:43:16Z. |
+| ✅ Juno | Reviewer | 2026-10-28 · S12-P02: Reviewed S12-P02: PASS WITH FIXES (docs/reviews/S12-P02_REVIEW_2026-10-28.md). M1 market-on-open/buy-stop entries sized from last close in LIVE; S1-S6, N1-N6. Independent D18 sizing recompute 0 mismatches over 1,400 reviews; mutation sweep 39 of 44 caught. tests/ 1546 pass, resources/ 291 pass. |
+| 📋 Piper | Board keeper | 2026-10-28 · S00-P01: Recorded 3 operator comments word for word (S00-P01 second iMac paste; the dashboard and port on the session-notes card, recorded on S04-P12; 'any update?' on Pouria Notes, recorded on S00-P26); comments_read_through 17:26:56Z. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |
-| 📝 Iris | Secretary | 2026-10-28 · S00-P26: Minutes: docs/team/CHECKIN_2026-10-28.md; actions: Kai finishes before starting (WIP 6); Juno reviews oldest first; Sage's S00-P01/P05 wait on an iMac session. |
-| 🤝 Ari | Agent Resources | 2026-10-28 · S00-P26: Team check-in from each member's record (role files, open packages, last team.log line, blockers): roles clear; friction: shared usage limit, review wait, Kai's WIP, iMac-only items; requests: none paid (a bigger plan optional), one iMac session; learning item per member. |
+| 📝 Iris | Secretary | 2026-10-29 · S00-P11: Minutes 2026-10-29: decided Kai finishes S12-P02 before any other Kai work; skills lessons skipped today to save the shared budget (no new evidence beyond Juno's review, which the fix round uses); actions: Kai fix M1+S1-S6 (today), Vera test them (today), Juno re-review (next cycle), Quinn S11-P03 (next slot), Piper keeps S04-P12 waiting on the operator. |
+| 🤝 Ari | Agent Resources | 2026-10-29 · S00-P12: Activation check: Quinn -> S11-P03/S08-P07 (W44 priority 1, next cloud slot after S12-P02); Vera -> test Kai's S12-P02 fixes (M1 gap-at-open cases) this cycle; Finch -> S12-P08 fixes from its review; Ellis -> S06-P08 SEC check fixes; Remy -> S11-P08 fixes, and read Juno's S12-P02 M1 (market-on-open gap) as the trader's check; Orion -> training: read the S12-P02 review before the W45 review. |
 | 💹 Ellis | Financial analyst | 2026-10-14 · S11-P05: F1: page check of 7,622 filings (each filer's newest and oldest): 1,488 filers +240/300 min in every check, 2,378 on time, 0 mixed, 0 other; sec_time_shift table (scripts/sec_accept_check.py --apply); sec.true_acceptance and FundamentalsStore.release_times correct 79,455 of 212,319 earnings times; known_at unchanged (late is safe); the weekly view uses true times. |
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 
@@ -92,7 +98,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
-| S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | IN PROGRESS | 12/13 done |
+| S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | DONE | 13/13 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | DONE | 12/12 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 3/10 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
