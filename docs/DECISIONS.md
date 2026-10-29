@@ -285,7 +285,8 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
 - **Evidence** (PROVEN):
   - the operator's template from Drive, kept byte for byte as a test fixture;
   - a test report filled with the real AIRO run's values (2026-10-08).
-  - all 16 real files, mirrored to disk in S06-P03, pass the contract (`docs/research/botdata/VALIDATION_2026-10-12.md`, 16 of 16; 11 active runs), unchanged after the S06-P07 checks.
+  - all 16 real files, mirrored to disk in S06-P03, pass the contract (`docs/research/botdata/VALIDATION_2026-10-12.md`, 16 of 16; 11 active runs). Juno recounted the committed documents in the S06-P07 review: no versioned name disagrees with its engine key.
+  - **Not yet in that evidence: the arrival check.** That report read each file without its arrival time. Since S06-P07 round 2 (Juno's S06-P07 review, should-fix 2), `scripts/mirror_botdata.py --report` reads each file with its first-seen time, as the research provider does, and lists any file the provider cannot see. INFERRED: the 16 are unchanged, because they were first archived after every run's generation time. UNVERIFIED until the report is re-run on the operator's Mac, where the archive is.
 - **Alternatives:** Velocity's own draft schema (retired: the operator's files already exist, and D13 asks Velocity to read them as they come); asking for the files to change first (not needed; typed fields such as a numeric stop would be used first if they appear, D13 note).
 - **Consequences:** the research provider and `ResearchView` read only this contract; SI2601's levels stay hints that the Orchestrator re-checks (S11-P03).
 - **Rollback:** a single module; the raw files are kept unchanged.

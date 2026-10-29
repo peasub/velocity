@@ -5,7 +5,8 @@ files carry no embedded hash by design), and the copy is checked against that ha
 an archived file:
 - a different file under a name already archived is kept beside it as ``<name>__<sha8>.json`` and reported;
 - the manifest (``manifest.jsonl``) gets one line per arrival, so the archive's history is its own evidence;
-- the newest run's age is reported, so a missing weekly run is noticed.
+- the newest run's age is reported, so a missing weekly run is noticed. Only reports that pass when read with their
+  first-seen time count, so a refused file (one dated in the future) never silences that alarm.
 The archive folder is what ``FileResearchProvider`` reads.
 
 **First-seen times have one writer: this mirror, on the wall clock only** (S06-P02; P03-10 and Juno's S06-P02 review,
@@ -181,10 +182,29 @@ def mirror(source: Path | None, archive: Path) -> MirrorResult:
             lines.append(_entry(target, digest, stamp(), src, result))  # stamped after the hash check
             result.copied.append(target.name)
         append_lines(archive / MANIFEST, lines)
-    runs = [bd.read_file(p).generated_at for p in archive.glob("*.json")
-            if p.is_file() and bd.parse_name(original_name(p.name))]
-    runs = [r for r in runs if r is not None]
-    result.newest_run = max(runs) if runs else None
+    result.newest_run = _newest_run(archive)
     if result.newest_run and start - result.newest_run > dt.timedelta(days=NO_RUN_WARNING_DAYS):
         result.warnings.append(f"no new BOT DATA run for {(start - result.newest_run).days} days")
     return result
+
+
+def _newest_run(archive: Path) -> dt.datetime | None:
+    """The newest ``generated_at`` among the archived reports that pass the contract when read with the time Velocity
+    first had them, so a refused file never silences the "no new run" alarm: a report dated 2030 is BAD_TIME, and one
+    with no first-seen record is not counted (Juno's S06-P07 review, should-fix 3). A counted report was therefore
+    generated no later than its first-seen time plus the clock slack, and no first-seen record is ahead of the
+    mirror's clock (``ClockBehind``)."""
+    seen, _ = first_seen(archive)
+    newest: dt.datetime | None = None
+    for path in archive.glob("*.json"):
+        if not path.is_file() or bd.parse_name(original_name(path.name)) is None:
+            continue
+        try:
+            raw = path.read_bytes()
+        except OSError:  # one bad file never stops the archive; it cannot be served either
+            continue
+        known_at = seen.get(hashlib.sha256(raw).hexdigest())
+        report = bd.read(raw, path.name, known_at) if known_at is not None else None
+        if report is not None and report.ok and report.generated_at is not None:
+            newest = report.generated_at if newest is None else max(newest, report.generated_at)
+    return newest

@@ -148,7 +148,7 @@ class FileResearchProvider:
         self.unrecorded: list[str] = []  # report files with no first-seen record and no Drive time: invisible
         self.problems: list[str] = []  # unusable lines in the manifest or the request list, and files whose bytes
         #                                are not the ones Drive listed (their Drive time is not used)
-        self._unreadable: list[bd.Report] = []
+        self.unreadable: list[bd.Report] = []  # report files that cannot be read (READ_ERROR), from the last scan
         self._noted: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())
 
     # ------------------------------------------------------------------ reading
@@ -159,14 +159,14 @@ class FileResearchProvider:
             raise FileNotFoundError(f"research folder not found: {self.folder}")
         seen, self.problems = first_seen(self.folder)
         reports: list[bd.Report] = []
-        self.unrecorded, self._unreadable = [], []
+        self.unrecorded, self.unreadable = [], []
         for path in sorted(self.folder.glob("*.json")):
             if path.name == LEGACY_ARRIVALS or _NOT_REPORTS.match(path.name):
                 continue
             try:
                 raw = path.read_bytes()
             except OSError as exc:  # a folder named *.json, a dangling link, a file removed since the listing
-                self._unreadable.append(bd.Report(path.name, "", None, {}, [
+                self.unreadable.append(bd.Report(path.name, "", None, {}, [
                     bd.Issue(READ_ERROR, "file", f"cannot be read: {type(exc).__name__}", True)]))
                 continue
             digest, drive = hashlib.sha256(raw).hexdigest(), self.published.get(path.name)
@@ -189,7 +189,7 @@ class FileResearchProvider:
         timely = [r for r in known if r.ok and r.generated_at is not None and r.generated_at <= as_of]
         active, aside = bd.active_runs(timely)
         # every known file that cannot be used, whatever time it claims (should-fix 7), and RUN_ID_CONFLICT files
-        self.rejected = [*self._unreadable, *(r for r in known if not r.ok), *(r for r in aside if not r.ok)]
+        self.rejected = [*self.unreadable, *(r for r in known if not r.ok), *(r for r in aside if not r.ok)]
         self.set_aside = [r for r in aside if r.ok]
         asked: list[rq.ReportRequest] = []
         if self.requests is not None:

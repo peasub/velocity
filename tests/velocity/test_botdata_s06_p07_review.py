@@ -3,17 +3,22 @@
 1. Must-fix 1: an ISIN-less rerun that writes the company name another way. A ``supersedes_run_id`` link on the same
    ticker and framework makes the two names one company (SUPERSEDES_NAME); without the link, a lookup by name fails
    closed (AMBIGUOUS) and both runs carry TICKER_SHARED (ADR-010).
+2. Should-fix 2: the validation report (``scripts/mirror_botdata.py --report``) reads each file with its arrival time.
+3. Should-fix 3: a refused file never silences the archive's "no new run" alarm.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import importlib.util
 import json
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
-from test_botdata import airo, arrive, codes, read
+from test_botdata import airo, arrive, codes, mirror_at, read
 from velocity.features.research import research_features_at
+from velocity.research import archive
 from velocity.research import botdata as bd
 from velocity.research.provider import FileResearchProvider
 
@@ -201,3 +206,103 @@ def test_a_newer_run_of_another_framework_does_not_make_the_lookup_ambiguous(tmp
     found = research_features_at(p, "PACB", NOW, isin=PACB_ISIN, company_name=IBKR_PACB)
     assert (found["research_state"], found["run_id"]) == ("FRESH", run_id(2))
     assert not any("TICKER_SHARED" in c.warnings for c in p.candidates(NOW))  # one name per framework
+
+
+# --------------------------------------------------------------------------- should-fix 2: the validation report
+
+ROOT = Path(__file__).resolve().parents[2]
+_spec = importlib.util.spec_from_file_location("mirror_botdata_s06_p07", ROOT / "scripts" / "mirror_botdata.py")
+mirror_script = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(mirror_script)
+MIRRORED = dt.datetime(2026, 10, 12, tzinfo=UTC)
+
+
+def future(ticker: str = "METX") -> dict[str, Any]:
+    data = airo()
+    data["run"].update(run_id=f"20300101T000000Z_{ticker}_S2601", generated_at_utc="2030-01-01T00:00:00Z",
+                       source_cutoff_utc=None)
+    data["instrument"].update(ticker=ticker, isin=None, company_name="Meten Holding")
+    return data
+
+
+def juno_archive(source: Path) -> None:
+    """Juno's probe archive: a conflicting pair, a superseded rerun and a METX file dated 2030."""
+    source.mkdir()
+    data = airo()
+    (source / "BOT_DATA_AIRO_S2601_v1.4.2_20261008T012535Z.json").write_text(json.dumps(data), encoding="utf-8")
+    data["scores"]["gem_score_0_100"] = 70  # a corrected file that kept the run_id
+    (source / "BOT_DATA_AIRO_S2601_v1.4.2_20261008T012536Z.json").write_text(json.dumps(data), encoding="utf-8")
+    for data in (pacb(2, LONG), pacb(5, LONG, "AVOID"), future()):
+        (source / file_name(data)).write_text(json.dumps(data), encoding="utf-8")
+    (source / "BOT_DATA_TEMPLATE_v1.json").write_text(json.dumps(airo()), encoding="utf-8")  # never a report
+
+
+def rows(report: Path) -> dict[str, list[str]]:
+    table = [[cell.strip() for cell in line.strip().strip("|").split("|")]
+             for line in report.read_text(encoding="utf-8").splitlines()
+             if line.startswith("| ") and not line.startswith(("| File", "|---"))]
+    return {cells[0]: cells[1:] for cells in table}
+
+
+def test_the_validation_report_reads_each_file_with_its_arrival_time(tmp_path: Path) -> None:
+    """Juno's probe: the 2030 file was listed with no errors and as active, and counted as passing. Mutants M55 (the
+    input objects reported) and M56 (conflicting files counted as passing) survived every test."""
+    src, arc, out = tmp_path / "src", tmp_path / "arc", tmp_path / "VALIDATION.md"
+    juno_archive(src)
+    with mock.patch.object(archive, "utc_now", lambda: MIRRORED):
+        assert mirror_script.main(["--source", str(src), "--archive", str(arc), "--report", str(out)]) == 0
+    table = rows(out)
+    assert set(table) == {"BOT_DATA_AIRO_S2601_v1.4.2_20261008T012535Z.json",
+                          "BOT_DATA_AIRO_S2601_v1.4.2_20261008T012536Z.json", file_name(pacb(2, LONG)),
+                          file_name(pacb(5, LONG)), file_name(future())}  # the template is not a report
+    errors_col, warnings_col, active_col = 3, 4, 5
+    assert table[file_name(future())][errors_col] == "BAD_TIME" and table[file_name(future())][active_col] == "no"
+    assert table[file_name(pacb(2, LONG))][warnings_col] == "SUPERSEDED"
+    assert table[file_name(pacb(5, LONG))][active_col] == "yes"
+    for name in ("BOT_DATA_AIRO_S2601_v1.4.2_20261008T012535Z.json", "BOT_DATA_AIRO_S2601_v1.4.2_20261008T012536Z.json"):
+        assert table[name][errors_col] == "RUN_ID_CONFLICT" and table[name][active_col] == "no"
+    text = out.read_text(encoding="utf-8")
+    assert "**Result:** 2 of 5 runs pass the contract; 1 active runs" in text
+    assert "Not seen by the provider" not in text
+
+
+def test_a_file_the_provider_cannot_see_is_listed_and_fails(tmp_path: Path) -> None:
+    src, arc, out = tmp_path / "src", tmp_path / "arc", tmp_path / "VALIDATION.md"
+    src.mkdir()
+    name = file_name(pacb(2, LONG))
+    (src / name).write_text(json.dumps(pacb(2, LONG)), encoding="utf-8")
+    with mock.patch.object(archive, "utc_now", lambda: MIRRORED):
+        assert mirror_script.main(["--source", str(src), "--archive", str(arc)]) == 0
+    (arc / name).write_text(json.dumps(pacb(2, LONG, "AVOID")), encoding="utf-8")  # other bytes under a listed name
+    (arc / "arrivals.json").write_text("{}", encoding="utf-8")  # the retired record: never a report
+    with mock.patch.object(archive, "utc_now", lambda: MIRRORED + dt.timedelta(hours=1)):
+        assert mirror_script.main(["--source", str(src), "--archive", str(arc), "--report", str(out)]) == 0
+    assert rows(out) == {name: ["", "", "", "UNRECORDED", "none", "no", ""]}
+    text = out.read_text(encoding="utf-8")
+    assert "**Result:** 0 of 1 runs pass the contract; 0 active runs" in text and "**Not seen by the provider:** 1" in text
+
+
+# --------------------------------------------------------------------------- should-fix 3: the "no new run" alarm
+
+
+def test_a_refused_future_dated_file_never_silences_the_no_new_run_alarm(tmp_path: Path) -> None:
+    """Juno's probe: with a refused 2030 file archived, newest_run was 2030 and the alarm stayed silent until then."""
+    src, arc = tmp_path / "src", tmp_path / "arc"
+    src.mkdir()
+    for data in (airo(), future()):
+        (src / file_name(data)).write_text(json.dumps(data), encoding="utf-8")
+    first = mirror_at(src, arc, lambda: MIRRORED)
+    assert list(first.invalid.values()) == [["BAD_TIME"]]
+    assert first.newest_run == dt.datetime(2026, 10, 8, 1, 25, 35, 208360, tzinfo=UTC)  # the AIRO run, not 2030
+    later = mirror_at(src, arc, lambda: MIRRORED + dt.timedelta(days=30))
+    assert later.newest_run == first.newest_run and "no new BOT DATA run for 33 days" in later.warnings
+
+
+def test_a_file_without_a_first_seen_record_does_not_count_as_a_new_run(tmp_path: Path) -> None:
+    src, arc = tmp_path / "src", tmp_path / "arc"
+    src.mkdir()
+    name = file_name(pacb(2, LONG))
+    (src / name).write_text(json.dumps(pacb(2, LONG)), encoding="utf-8")
+    assert mirror_at(src, arc, lambda: MIRRORED).newest_run == dt.datetime(2026, 10, 2, tzinfo=UTC)
+    (arc / name).write_text(json.dumps(pacb(2, LONG, "AVOID")), encoding="utf-8")  # changed bytes: no record
+    assert mirror_at(None, arc, lambda: MIRRORED + dt.timedelta(days=10)).newest_run is None
