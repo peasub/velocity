@@ -252,6 +252,10 @@ def test_a_stock_can_be_bought_with_a_stop_again_after_a_stop_out() -> None:
 class ShrinkBoth:
     name = "ShrinkBoth"
 
+    @staticmethod
+    def bound_to(clock: object) -> bool:  # reads no view (run() asks every risk engine; S12-P02 review S1)
+        return True
+
     def __init__(self, to: int, stop_only: bool = False) -> None:
         self.to, self.stop_only = to, stop_only
 
@@ -426,6 +430,10 @@ def test_shrinking_the_entry_but_not_its_stop_is_refused() -> None:
 
     class EntryOnly:
         name = "EntryOnly"
+
+        @staticmethod
+        def bound_to(clock: object) -> bool:  # reads no view
+            return True
 
         def review(self, proposal: Proposal):  # type: ignore[no-untyped-def]
             from dataclasses import replace as rep

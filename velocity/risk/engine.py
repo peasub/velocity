@@ -34,8 +34,10 @@ SC-2 covers sales): an exit risk cannot check waits, while the position's restin
   one position (``max_position_usd``, and ``max_position_pct`` of equity: the smaller wins), the total invested
   (``total_capital_usd``), the number of positions (``max_positions``), and the planned loss at the stop after
   IBKR's costs (``planned_loss_per_trade_usd``; ``velocity.engine.costs``). A working entry counts as if filled, and
-  so do approvals issued earlier at this close. In LIVE and LIVE_READ_ONLY the limits sit under the D18 ceiling,
-  and in PAPER inside requirements §7, checked again here (``risk.limits``).
+  so do approvals issued earlier at this close. In PAPER, LIVE_READ_ONLY and LIVE a working entry that is not a
+  LIMIT (placed before M1, or by hand) has no bound to value it by, so new entries wait (``NO_MARK``). In LIVE and
+  LIVE_READ_ONLY the limits sit under the D18 ceiling, and in PAPER inside requirements §7, checked again here
+  (``risk.limits``).
 
 **Prices pass through unchanged.** Review changes quantities only; whether it may tighten a price is a PROPOSED
 decision in docs/DECISIONS.md (deferred decisions; S12-P02), and the engine loop's ``_check_verdict`` refuses any
@@ -107,6 +109,10 @@ class Risk:
 
     name = "Risk"
     stub = False
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        raise TypeError("Risk cannot be subclassed: an override of a private check would approve through review() "
+                        "(Juno's S12-P02 review, N1)")
 
     def __init__(self, *, mode: str, limits: Limits, risk_hash: str, exposure: ExposureSource, market: MarketView,
                  contracts: ContractSource, ledger: ReviewLedger, research: ResearchView | None = None,
@@ -397,9 +403,11 @@ class Risk:
             for o in orders:
                 if o.leg != "entry":
                     continue
-                value = self._entry_price(o, self._close(security, p.session))  # read once per close
+                bounded = o.kind is Kind.LIMIT or self._mode in SIM_MODES  # M1: no estimate stands in for a bound
+                value = self._entry_price(o, self._close(security, p.session)) if bounded else None  # once per close
                 if value is None:
-                    return 0, [], [], [Reason("NO_MARK", "a working entry has no price to value it by")]
+                    return 0, [], [], [Reason("NO_MARK", f"a working {o.kind.value} entry has no price to value it "
+                                                         "by: the limits cannot be checked")]
                 working_value[security] = working_value.get(security, ZERO) + Decimal(o.quantity) * value
         for d in self._pending:
             working_value[d.security_id] = working_value.get(d.security_id, ZERO) + d.entry_value

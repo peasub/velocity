@@ -100,6 +100,7 @@ KNOB_DEFAULTS = {("universe", "min_price"): "liquidity_min_price",
                  ("execution", "slippage_bps"): "slippage_bps", ("execution", "participation"): "fill_participation"}
 LIVE_RISK_KNOBS = {("portfolio" if name == "max_positions" else "risk", name): f"live_{name}"
                    for name in sorted(D18_TEAM)}  # the team's limits inside D18 (S12-P02; RISK owner)
+TEAM_PAIRS = (("planned_loss_per_trade_usd", "max_position_usd"), ("daily_halt_usd", "total_halt_usd"))
 SHARED_ACROSS_MODES = (("environment", "data_dir"),)  # "may differ by mode: no", no registry default (Rowan's rule 1)
 PAPER_LIST, LIVE_LIST = "paper_allow_list", "live_allow_list"  # Rowan's rule 2 (Juno S12-P01 round 2, S2)
 LOCAL_SCHEMA = {"sec": {"user_agent"}, "botdata": {"source"}, "account": {PAPER_LIST, LIVE_LIST}}
@@ -347,6 +348,7 @@ def _check_team_limits(s: dict[str, dict[str, Any]], knobs: Mapping[str, Any], s
     (``LIVE_RISK_KNOBS``). In LIVE and LIVE_READ_ONLY a knob that is missing, malformed or above its D18 ceiling
     refuses to start (the team may only tighten the code ceiling), and so does a mode-file value above its knob
     (configuration may only tighten the team's limit). The $300 total, the operator's own number, stays OPERATOR."""
+    team: dict[str, Any] = {}
     for (section, name), knob_name in LIVE_RISK_KNOBS.items():
         knob = knobs.get(knob_name)
         if not isinstance(knob, dict) or "value" not in knob:
@@ -362,6 +364,10 @@ def _check_team_limits(s: dict[str, dict[str, Any]], knobs: Mapping[str, Any], s
         if s[section][name] > limit:
             raise ConfigError(f"{source}: {section}.{name} = {s[section][name]} is above its RISK knob "
                               f"{knob_name} = {limit} in knobs.toml (configuration may only tighten it)")
+        team[name] = limit
+    for smaller, larger in TEAM_PAIRS:  # the knobs agree with each other, as a mode file's values must
+        if team[smaller] > team[larger]:
+            raise ConfigError(f"knobs.toml: live_{smaller} = {team[smaller]} exceeds live_{larger} = {team[larger]}")
 
 
 def _shared(mode: Mode, sections: Mapping[str, Mapping[str, Any]], config_dir: Path) -> None:

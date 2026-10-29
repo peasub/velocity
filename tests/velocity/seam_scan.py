@@ -255,23 +255,26 @@ def _private(name: str) -> bool:
 
 
 @functools.lru_cache(maxsize=None)
-def risk_privates() -> frozenset[str]:
-    """The private methods and instance attributes of the classes in the repo's velocity/risk (``Risk._size``,
-    ``Risk._new_id``, ``Risk._ledger``, …). Reached from outside velocity/risk on anything but ``self`` or ``cls``,
+def risk_privates(root: Path = ROOT) -> frozenset[str]:
+    """The private names of velocity/risk, in the repo and in ``root``: module-level definitions, and each class's
+    methods, class attributes and ``self.`` attributes (``Risk._size``, ``Risk._new_id``, ``Risk._ledger``, …).
+    Reached from outside velocity/risk on anything but ``self`` or ``cls``, or named in a string (``getattr``),
     each is a side door past ``review()`` (Juno's S12-P02 review, N1: a private call issued an approval that passed
-    ``verify()`` with no ledger record)."""
+    ``verify()`` with no ledger record). A same-named private of another object is flagged too: rename it."""
     names: set[str] = set()
-    for path in sorted((ROOT / "velocity" / "risk").rglob("*.py")):
-        for cls in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if not isinstance(cls, ast.ClassDef):
-                continue
-            for node in ast.walk(cls):
-                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and _private(node.name):
-                    names.add(node.name)
-                elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) \
-                        and node.value.id == "self" and _private(node.attr):
-                    names.add(node.attr)
-    return frozenset(names)
+    paths = {p for base in {ROOT, root} for p in (base / "velocity" / "risk").rglob("*.py")}
+    for path in sorted(paths):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                names.add(node.name)
+            elif isinstance(node, ast.Assign):
+                names.update(t.id for t in node.targets if isinstance(t, ast.Name))
+            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                names.add(node.target.id)
+            elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "self":
+                names.add(node.attr)
+    return frozenset(n for n in names if _private(n))  # local variables are never private-named here
 
 
 def scan_approvals(root: Path) -> list[str]:
@@ -279,7 +282,7 @@ def scan_approvals(root: Path) -> list[str]:
     issuing internals, by name, alias, relative import, attribute, string, getattr or vars, nothing builds or
     subclasses Approval, nothing reaches a risk class's private member on another object (N1), and nothing builds or
     writes a risk_review record (ADR-016; round 2 N5; S11-P11 review J2; S12-P02)."""
-    privates = risk_privates()
+    privates = risk_privates(root)
     offenders = []
     files = [p for folder in ("velocity", "scripts", "dashboard") for p in sorted((root / folder).rglob("*.py"))
              if (root / folder).exists()]
@@ -317,9 +320,9 @@ def scan_approvals(root: Path) -> list[str]:
                                                                    "_SERIAL"):
                 offenders.append(f"{where}:{node.lineno} names {node.value!r}")
             elif isinstance(node, ast.ClassDef) and any(
-                    (b.id if isinstance(b, ast.Name) else b.attr if isinstance(b, ast.Attribute) else "") == "Approval"
-                    for b in node.bases):
-                offenders.append(f"{where}:{node.lineno} subclasses Approval")
+                    (b.id if isinstance(b, ast.Name) else b.attr if isinstance(b, ast.Attribute) else "") in (
+                        "Approval", "Risk") for b in node.bases):
+                offenders.append(f"{where}:{node.lineno} subclasses Approval or Risk")
             elif isinstance(node, ast.Name) and node.id in ("_ISSUING", "_ISSUED", "_SERIAL"):
                 offenders.append(f"{where}:{node.lineno} touches {node.id}")
             if isinstance(node, ast.Attribute) and (node.attr == "review_record" or (
@@ -328,5 +331,7 @@ def scan_approvals(root: Path) -> list[str]:
             if isinstance(node, ast.Attribute) and node.attr in privates and not (
                     isinstance(node.value, ast.Name) and node.value.id in ("self", "cls")):
                 offenders.append(f"{where}:{node.lineno} reaches risk's private .{node.attr}")
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in privates:
+                offenders.append(f"{where}:{node.lineno} names risk's private {node.value!r}")
         offenders += [f"{where}:{line} {why}" for line, why in _review_writes(tree)]
     return offenders

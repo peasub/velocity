@@ -262,6 +262,19 @@ def test_the_team_tightens_a_limit_with_its_knob_and_the_live_files(cfg: Path, l
         assert got == (int(tighter) if key == "max_positions" else Decimal(tighter.strip('"'))), (mode, key)
 
 
+@pytest.mark.parametrize("mode", ["LIVE", "LIVE_READ_ONLY"])
+def test_team_knobs_that_contradict_each_other_refuse(cfg: Path, local: Path, mode: str) -> None:
+    """With the total halt a team knob (Juno's S12-P02 review, S3), the knobs must agree with each other as a mode
+    file's values must: a $10 total halt under the $15 daily halt refuses, naming both knobs."""
+    _knob("live_total_halt_usd", '"10"')(cfg, "live")
+    for name in ("live", "live_read_only"):
+        set_key(cfg, name, "total_halt_usd", '"10"')
+        set_key(cfg, name, "daily_halt_usd", '"10"')
+    with pytest.raises(ConfigError, match=re.escape("knobs.toml: live_daily_halt_usd = 15 exceeds live_total_halt_usd "
+                                                    "= 10")):
+        load_mode(mode, cfg, local)
+
+
 def test_a_live_value_under_its_knob_loads(cfg: Path, local: Path) -> None:
     """Configuration may only tighten: a mode-file value below the team's knob is allowed (the knob stays 15)."""
     for mode in ("live", "live_read_only"):

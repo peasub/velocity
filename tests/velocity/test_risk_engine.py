@@ -729,3 +729,24 @@ def test_a_buy_stop_below_the_close_is_valued_at_the_close(tmp_path: Path) -> No
     assert codes(verdict) == {"PLANNED_LOSS"}
     loss = checked(r)["planned_loss_per_trade_usd"]
     assert (D(loss["price"]), D(loss["planned_loss"]), loss["allows"]) == (D("10"), D("5.00"), 7)
+
+
+@pytest.mark.parametrize("mode", CONNECTED)
+def test_a_working_entry_with_no_price_bound_blocks_new_entries_in_paper_and_live(tmp_path: Path, mode: str) -> None:
+    """M1 for orders already working (placed before the veto, or by hand): in a connected mode a working
+    market-on-open entry has no bound to value it by, so the limits cannot be checked and new entries wait. Exits
+    still pass. BACKTEST values it at the close, as before."""
+    moo = Leg("entry", Side.BUY, Kind.MARKET_ON_OPEN, 5)
+    working = {BBB: (WorkingOrder("S1", "d0", BBB, "entry", Side.BUY, Kind.MARKET_ON_OPEN, 5, None, None, None,
+                                  moo.tif),)}
+    paper = mode == "PAPER"
+    r = risk(tmp_path, mode=mode, limits=PAPER_LIMITS if paper else LIVE_LIMITS,
+             account=Account(PAPER_ACCOUNT if paper else LIVE_ACCOUNT), allow_list=() if paper else (LIVE_ACCOUNT,),
+             exposure=Fixed(flat("300000" if paper else "300", holdings={CCC: 1}, working=working)))
+    verdict = r.review(buy(AAA, qty=1, limit="20", stop="19.90"))
+    assert type(verdict) is Vetoed and codes(verdict) == {"NO_MARK"} and "working MOO entry" in verdict.reasons[0].text
+    assert type(r.review(sell(CCC, qty=1))) is Approval
+    backtest = risk(tmp_path, limits=LIVE_LIMITS, exposure=Fixed(flat("300", working=working)))
+    assert type(backtest.review(buy(AAA, qty=1, limit="20", stop="19.90"))) is Approval
+    assert D(checked(backtest)["total_capital_usd"]["invested"]) == D("250")  # 5 BBB at the $50 close
+
