@@ -75,6 +75,22 @@ class FundamentalsStore:
             [cik, concept, unit, unit, as_utc(as_of, "as_of")]).fetchall()
         return [(r[0], r[1], Decimal(r[2]), r[3], r[4], _EPOCH + dt.timedelta(microseconds=r[5])) for r in rows]
 
+    def fact_values(self, cik: int, concept: str, as_of: dt.datetime, unit: str | None,
+                    period_start: dt.date | None, period_end: dt.date) -> list[Decimal]:
+        """Every distinct value that the newest filing known at ``as_of`` gives one period, smallest first.
+
+        ``fact_history`` returns one row per period. When one filing gives a period two values (two share classes on
+        one cover date: EDGAR's company facts drop the class), it keeps one of them, picked by load order. This read
+        shows that there were several (Juno's S06-P08 review, should-fix 7)."""
+        rows = self._db.execute(
+            """SELECT DISTINCT value FROM (
+                   SELECT value, rank() OVER (ORDER BY known_at DESC, accession DESC) AS newest FROM sec_fact
+                   WHERE cik = ? AND concept = ? AND (? IS NULL OR unit = ?) AND known_at <= ?
+                   AND period_end = ? AND period_start IS NOT DISTINCT FROM ?)
+               WHERE newest = 1 ORDER BY value""",
+            [cik, concept, unit, unit, as_utc(as_of, "as_of"), period_end, period_start]).fetchall()
+        return [Decimal(r[0]) for r in rows]
+
     def events(self, cik: int, kind: str, as_of: dt.datetime) -> list[dt.datetime]:
         rows = self._db.execute("""SELECT epoch_us(known_at) FROM sec_event WHERE cik = ? AND kind = ? AND known_at <= ?
                                    ORDER BY known_at""", [cik, kind, as_utc(as_of, "as_of")]).fetchall()

@@ -3,6 +3,7 @@
 - **Results as filed:** every XBRL fact (us-gaap and dei) with the filing it came from.
 - **Earnings-release times:** 8-K filings with item 2.02.
 - **Delisting notices:** Form 25 and 25-NSE.
+- **Filing documents:** a filing's main document as filed, for text that is not tagged (S06-P08).
 
 **Point in time:** a fact is known from its filing's EDGAR acceptance time. When the filing is not in the
 company's filing index, Velocity uses the start of the day after the filing date (New York), which is
@@ -120,6 +121,7 @@ class Filing:
     filed: dt.date
     accepted: dt.datetime | None  # UTC
     items: tuple[str, ...]
+    primary_document: str | None = None  # the main document's file name in the filing's folder (S06-P08)
 
 
 def _accepted(value: str) -> dt.datetime | None:
@@ -134,7 +136,8 @@ def _rows(block: dict[str, list]) -> list[Filing]:
     for n, acc in enumerate(block.get("accessionNumber", [])):
         items = tuple(x for x in (block.get("items", [""] * (n + 1))[n] or "").split(",") if x)
         out.append(Filing(acc, block["form"][n], dt.date.fromisoformat(block["filingDate"][n]),
-                          _accepted(block.get("acceptanceDateTime", [""] * (n + 1))[n]), items))
+                          _accepted(block.get("acceptanceDateTime", [""] * (n + 1))[n]), items,
+                          block.get("primaryDocument", [""] * (n + 1))[n] or None))
     return out
 
 
@@ -151,6 +154,22 @@ def filings(client: SecClient, cik: int) -> list[Filing]:
 
 INDEX_URL = "https://www.sec.gov/Archives/edgar/data/{cik}/{folder}/{accession}-index.htm"
 _ACCEPTED = re.compile(r"Accepted</div>\s*<div class=\"info\">(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)<")
+DOCUMENT_URL = "https://www.sec.gov/Archives/edgar/data/{cik}/{folder}/{document}"
+
+
+def document_url(cik: int, filing: Filing) -> str | None:
+    """Where a filing's main document is in the EDGAR archive, or None when the index names none."""
+    if not filing.primary_document:
+        return None
+    return DOCUMENT_URL.format(cik=cik, folder=filing.accession.replace("-", ""), document=filing.primary_document)
+
+
+def document(client: SecClient, cik: int, filing: Filing) -> str | None:
+    """A filing's main document as filed (its HTML), or None. EDGAR corrects a filing with a new one (an amendment)
+    rather than changing it, so the text read today is taken as the text public from the filing's ``known_at``
+    (INFERRED from EDGAR practice; the reader still keeps only filings public before the moment it checks)."""
+    url = document_url(cik, filing)
+    return None if url is None else client.get_text(url)
 
 
 def page_accepted(html: str) -> dt.datetime | None:

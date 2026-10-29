@@ -25,10 +25,14 @@ LATE = dt.datetime(2026, 11, 12, 21, 0, tzinfo=UTC)  # after the report: must ne
 
 
 def store() -> FundamentalsStore:
+    """Synthetic facts shaped like AIRO's filings (Juno's S06-P08 review, note 16): AIRO tags its $5.49M overdraft under
+    no concept the check reads, so the ShortTermBorrowings line here is made up for the debt sum."""
     s = FundamentalsStore()
     s.add_facts([
+        fact("EntityCommonStockSharesOutstanding", None, D(2026, 5, 11), "30000000", "q1", Q2_FILED, "shares", "dei"),
         fact("EntityCommonStockSharesOutstanding", None, D(2026, 8, 10), "31555917", "q2", Q2_FILED, "shares", "dei"),
         fact("EntityCommonStockSharesOutstanding", None, D(2026, 11, 10), "40000000", "q3", LATE, "shares", "dei"),
+        fact("CashAndCashEquivalentsAtCarryingValue", None, D(2026, 3, 31), "30000000", "q1", Q2_FILED),  # older: unused
         fact("CashAndCashEquivalentsAtCarryingValue", None, D(2026, 6, 30), "25850000", "q2", Q2_FILED),
         fact("ShortTermInvestments", None, D(2026, 6, 30), "1000000", "q2", Q2_FILED),
         fact("ShortTermInvestments", None, D(2026, 3, 31), "9000000", "q1", Q2_FILED),  # another date: not added

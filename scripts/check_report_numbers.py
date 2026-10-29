@@ -2,10 +2,12 @@
 """Check the active BOT DATA reports' company numbers against SEC filings (S06-P08; Ellis).
 
     .venv/bin/python scripts/check_report_numbers.py --out docs/research/REPORT_NUMBERS_CHECK_<date>.md
+    .venv/bin/python scripts/check_report_numbers.py --runs <run_id> ... --out ...   # the runs a note listed
 
-Reads the BOT DATA archive (~/velocity-data/botdata/archive) and the SEC store (~/velocity-data/fundamentals.duckdb);
-fetches each company's filing list from SEC EDGAR (free; the contact comes from machine-local settings). Writes only the
-markdown table it is given with --out: the analysis around it is written by hand.
+Reads the BOT DATA archive (~/velocity-data/botdata/archive) and the SEC store (~/velocity-data/fundamentals.duckdb,
+read-only); fetches each company's filing list and its newest 10-K, 10-Q, 20-F or 40-F public before the report from
+SEC EDGAR (free; the contact comes from machine-local settings). Writes only the markdown tables it is given with --out:
+the analysis around them is written by hand, in a new dated note (a re-run never overwrites an earlier note).
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ import argparse
 import sys
 from decimal import Decimal
 from pathlib import Path
+from typing import Any, Callable, Iterable, Mapping
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -24,6 +27,7 @@ from velocity.research import botdata as bd  # noqa: E402
 from velocity.research import report_check as rc  # noqa: E402
 
 DATA = Path.home() / "velocity-data"
+TERMS = ("going_concern", "convertibles", "warrants", "atm")
 
 
 def money(value: Decimal | None) -> str:
@@ -35,53 +39,122 @@ def money(value: Decimal | None) -> str:
 
 
 def cell(f: rc.Figure, shares: bool = False) -> str:
+    """"report vs filing at <date> (difference)", with the reason when the report has no number, and the caveat when
+    the two are not compared."""
     show = (lambda v: "n/a" if v is None else f"{v:,.0f}") if shares else money
+    report = show(f.report) if f.report is not None or not f.report_note else f"n/a ({f.report_note})"
+    when = "" if f.period_end is None else f" {'to' if f.name == 'revenue_ttm' else 'at'} {f.period_end}"
+    if f.caveat:
+        return f"{report} vs {show(f.filing)}{when}: {f.caveat}, not compared"
     diff = "" if f.diff_pct is None else f" ({f.diff_pct:+}%{' FLAG' if f.flagged else ''})"
-    return f"{show(f.report)} vs {show(f.filing)}{diff}"
+    return f"{report} vs {show(f.filing)}{when}{diff}"
+
+
+def financing_cell(found: Iterable[Any]) -> str:
+    """Financing filings by kind: count and the latest of each (the list is oldest first)."""
+    parts = []
+    for kind in rc.ALL_KINDS:
+        group = [f for f in found if rc.financing_kind(f) == kind]
+        if group:
+            label = "6-K to read" if kind == "6-K" else kind
+            parts.append(f"{label} {len(group)} (latest {group[-1].form} {group[-1].filed})")
+    return "; ".join(parts) or "none"
+
+
+def language_cell(lang: rc.Language) -> str:
+    return lang.status + (f" ({lang.filing_hits})" if lang.filing_hits else "")
+
+
+def build(reports: list[bd.Report], store: rc.Facts, by_ticker: Mapping[str, sec.Company],
+          filings_of: Callable[[int], list[sec.Filing]], document_of: Callable[[int, sec.Filing], str | None],
+          runs: Iterable[str] | None = None) -> str:
+    """The two tables and the sources, for the active runs, or for ``runs`` (by run_id) when given."""
+    if runs is None:
+        chosen = sorted(bd.active_runs(reports)[0].values(), key=lambda r: r.ticker)
+        missing: list[str] = []
+    else:
+        wanted, by_id = list(dict.fromkeys(runs)), {}
+        for report in reports:
+            if report.ok:
+                by_id.setdefault(report.run_id, report)
+        chosen = sorted((by_id[r] for r in wanted if r in by_id), key=lambda r: r.ticker)
+        missing = [r for r in wanted if r not in by_id]
+    lines = ["| Stock | Report (UTC) | Shares: report vs filing | Cash + investments | Revenue, last 12 months | "
+             "Debt (INFERRED) | Financing filings in the year before |", "|---|---|---|---|---|---|---|"]
+    words = ["| Stock | Newest 10-K/10-Q/20-F/40-F public before the report | Going concern | Convertibles | "
+             "Warrants | ATM |", "|---|---|---|---|---|---|"]
+    details = []
+    for run_id in missing:
+        lines.append(f"| ? | | run `{run_id}` is not a usable report in the archive: not compared | | | | |")
+    for report in chosen:
+        when = report.generated_at.strftime("%Y-%m-%d %H:%M")
+        company = by_ticker.get(report.ticker)
+        name = bd.section(report.data, "instrument").get("company_name")
+        if company is None:
+            lines.append(f"| {report.ticker} | {when} | no SEC filer under this ticker | | | | |")
+            continue
+        if not isinstance(name, str) or not name.strip():
+            # fail closed: the ticker alone could be another company (TLX is Talanx and Telix; ADR-009)
+            lines.append(f"| {report.ticker} | {when} | no company name in the report: not compared | | | | |")
+            continue
+        if not _same(name, company.name):
+            lines.append(f"| {report.ticker} | {when} | SEC ticker is {company.name}, not {name}: not compared "
+                         "| | | | |")
+            continue
+        figs = {f.name: f for f in rc.check(report.data, store, company.cik, report.generated_at)}
+        filing_list = filings_of(company.cik)
+        found = rc.financing(filing_list, report.generated_at, kinds=rc.ALL_KINDS)
+        debt = figs.get("debt")
+        lines.append(f"| {report.ticker} | {when} | {cell(figs['shares'], shares=True)} | {cell(figs['cash'])} | "
+                     f"{cell(figs['revenue_ttm'])} | {cell(debt) if debt else 'n/a'} | {financing_cell(found)} |")
+        periodic = rc.latest_periodic(filing_list, report.generated_at)
+        document = document_of(company.cik, periodic) if periodic is not None else None
+        if periodic is None or document is None:
+            what = "none public before the report" if periodic is None else \
+                f"{periodic.form} {periodic.filed} `{periodic.accession}`: document not read"
+            words.append(f"| {report.ticker} | {what} | not checked | not checked | not checked | not checked |")
+            langs: list[rc.Language] = []
+        else:
+            langs = rc.dilution_language(rc.filing_text(document), report.data)
+            words.append(f"| {report.ticker} | {periodic.form} {periodic.filed} `{periodic.accession}` | "
+                         + " | ".join(language_cell(x) for x in langs) + " |")
+        cutoff = report.source_cutoff.strftime("%Y-%m-%d %H:%M") if report.source_cutoff else "not given"
+        atm = bd.section(report.data, "capital_structure").get("atm_shelf")
+        details.append(
+            f"- **{report.ticker}** (CIK {company.cik}, run `{report.run_id}`, evidence cutoff {cutoff} UTC): "
+            + "; ".join(f"{f.name} {f.period_end or 'n/a'} from {f.source} ({f.label})"
+                        + (f", report {f.report_note}" if f.report_note else "")
+                        + (f", {f.caveat}" if f.caveat else "") for f in figs.values())
+            + ". Financing filings: " + (", ".join(f"{rc.financing_kind(f)} {f.form} {f.filed} `{f.accession}`"
+                                                   for f in found) or "none")
+            + (f". Report's ATM/shelf text: \"{str(atm)[:160]}\"" if atm else ". Report's ATM/shelf text: none")
+            + "".join(f"\n  - {x.term}: filing \"{x.filing_snippet or 'no match'}\"; report "
+                      + (f"({x.where}) \"{x.report_text[:200]}\"" if x.report_text else "says nothing")
+                      for x in langs))
+    return ("\n".join(lines) + "\n\n**Dilution language in the newest annual or quarterly report** (filing only = the "
+            "filing has it and the report does not mention it; a match is text to read, not a conclusion):\n\n"
+            + "\n".join(words) + "\n\n**Sources, per stock:**\n\n" + "\n".join(details) + "\n")
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--archive", type=Path, default=DATA / "botdata" / "archive")
     ap.add_argument("--db", type=Path, default=DATA / "fundamentals.duckdb")
+    ap.add_argument("--runs", nargs="+", help="check these run_ids (any usable report) instead of the active runs")
     ap.add_argument("--out", type=Path)
     args = ap.parse_args(argv)
+    if args.out and args.out.exists():
+        print(f"{args.out} exists: a re-run is a new dated note, never an overwrite", file=sys.stderr)
+        return 1
     reports = [bd.read_file(p) for p in sorted(args.archive.glob("*.json"))
                if not p.name.startswith(("BOT_DATA_TEMPLATE", "BOT_DATA_SCHEMA"))]
-    active, _ = bd.active_runs(reports)
     client = sec.SecClient(sec.user_agent())
-    by_ticker = sec.companies(client)
-    store = FundamentalsStore(str(args.db))
-    lines = ["| Stock | Report (UTC) | Shares: report vs filing | Cash + investments | Revenue, last 12 months | "
-             "Debt (INFERRED) | Financing filings in the year before |", "|---|---|---|---|---|---|---|"]
-    details = []
+    store = FundamentalsStore(str(args.db), read_only=True)
     try:
-        for report in sorted(active.values(), key=lambda r: r.ticker):
-            when = report.generated_at.strftime("%Y-%m-%d %H:%M")
-            company = by_ticker.get(report.ticker)
-            name = bd.section(report.data, "instrument").get("company_name") or ""
-            if company is None:
-                lines.append(f"| {report.ticker} | {when} | no SEC filer under this ticker | | | | |")
-                continue
-            if name and not _same(name, company.name):
-                lines.append(f"| {report.ticker} | {when} | SEC ticker is {company.name}, not {name}: not compared | | | | |")
-                continue
-            figs = {f.name: f for f in rc.check(report.data, store, company.cik, report.generated_at)}
-            money_raised = rc.financing(sec.filings(client, company.cik), report.generated_at)
-            raised = ", ".join(f"{f.form} {f.filed}" for f in money_raised[-4:]) or "none"
-            if len(money_raised) > 4:
-                raised = f"{len(money_raised)} filings; latest: {raised}"
-            debt = figs.get("debt")
-            lines.append(f"| {report.ticker} | {when} | {cell(figs['shares'], shares=True)} | "
-                         f"{cell(figs['cash']) if 'cash' in figs else 'n/a'} | {cell(figs['revenue_ttm'])} | "
-                         f"{cell(debt) if debt else 'n/a'} | {raised} |")
-            atm = bd.section(report.data, "capital_structure").get("atm_shelf")
-            details.append(f"- **{report.ticker}** (CIK {company.cik}, run `{report.run_id}`): "
-                           + "; ".join(f"{f.name} {f.period_end or 'n/a'} from {f.source}" for f in figs.values())
-                           + (f". Report's ATM/shelf text: \"{str(atm)[:160]}\"" if atm else ". Report's ATM/shelf text: none"))
+        text = build(reports, store, sec.companies(client), lambda cik: sec.filings(client, cik),
+                     lambda cik, filing: sec.document(client, cik, filing), args.runs)
     finally:
         store.close()
-    text = "\n".join(lines) + "\n\n**Sources, per stock:**\n\n" + "\n".join(details) + "\n"
     if args.out:
         args.out.write_text(text, encoding="utf-8")
         print(f"wrote {args.out}")
