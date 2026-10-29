@@ -196,14 +196,16 @@ def history(files: Iterable[Mapping[str, Any]], reports: Mapping[str, bd.Report]
             ("CLOCK_ERROR", bd.clock_error(generated, known)),
             ("SLOW_PUBLISH", known - generated > dt.timedelta(minutes=SLOW_PUBLISH_MINUTES)),
             ("DRIVE_MISMATCH", drive is not None and known != drive)) if on)
-        ticker = report.ticker if report and report.ticker else parsed.ticker if parsed else "?"
-        framework = report.framework if report and report.framework else parsed.framework if parsed else "?"
         rows.append(HistoryRow(
-            name, ticker, framework, parsed.version if parsed else None, generated, known,
-            "drive_created" if known == drive else "velocity_seen", int((known - generated).total_seconds() // 60),
-            None, flags, entry.get("drive_id"), entry.get("size"), report.sha256 if report else None,
-            report.ok if report else None,
-            tuple(sorted({i.code for i in report.issues if i.error})) if report else ()))
+            file_name=name,
+            ticker=report.ticker if report and report.ticker else parsed.ticker if parsed else "?",
+            framework=report.framework if report and report.framework else parsed.framework if parsed else "?",
+            version=parsed.version if parsed else None, generated_at=generated, known_at=known,
+            known_from="drive_created" if known == drive else "velocity_seen",
+            lag_minutes=int((known - generated).total_seconds() // 60), rerun_of=None, flags=flags,
+            drive_id=entry.get("drive_id"), size=entry.get("size"),
+            sha256=report.sha256 if report else None, ok=report.ok if report else None,
+            errors=tuple(sorted({i.code for i in report.issues if i.error})) if report else ()))
     rows.sort(key=lambda r: (r.known_at, r.file_name))
     rerun_of: dict[str, str] = {}
     latest: dict[tuple[str, str, dt.date], str] = {}
