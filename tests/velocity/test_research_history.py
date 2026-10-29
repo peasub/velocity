@@ -1,6 +1,7 @@
 """Point-in-time history of BOT DATA runs (S06-P04), and Juno's review fixes (docs/reviews/S06-P04_REVIEW_2026-10-15.md).
 
 Must-fix 1: a Drive time belongs to the bytes Drive listed (``history.published``, ``DriveTime``).
+Must-fix 2: a run feeds the first close at or after its known_at (``history.first_decision``), as the engine does.
 """
 
 from __future__ import annotations
@@ -14,6 +15,9 @@ import pytest
 
 from test_botdata import airo, arrive, listed
 from velocity.research import botdata as bd
+from velocity.data.calendar import MarketCalendar
+from velocity.engine.clock import Event, Phase, SimClock
+from velocity.engine.view import ResearchView
 from velocity.research import history as hist
 from velocity.research.provider import FileResearchProvider
 
@@ -163,3 +167,71 @@ def test_a_replay_rejects_a_report_generated_after_its_drive_time(tmp_path: Path
     assert provider.candidates(dt.datetime(2026, 10, 13, tzinfo=UTC)) == []
     assert [(r.known_at, {i.code for i in r.issues if i.error}) for r in provider.rejected] == [
         (ATLX_UPLOADED, {"BAD_TIME"})]
+
+
+# ---------------------------------------------------------------- must-fix 2: the first close a run can feed
+
+CAL = MarketCalendar("XNYS")
+D = dt.date
+
+
+def at(text: str) -> dt.datetime:
+    return dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+@pytest.mark.parametrize("uploaded, leaked_signal, first", [
+    ("2026-09-30T16:43:10.728Z", D(2026, 9, 29), D(2026, 9, 30)),  # ATLX, 12:43 New York time
+    ("2026-09-30T17:46:20.886Z", D(2026, 9, 29), D(2026, 9, 30)),  # ATLX rerun, 13:46
+    ("2026-09-30T19:35:16.508Z", D(2026, 9, 29), D(2026, 9, 30)),  # TLX, 15:35
+    ("2026-10-02T18:40:17.291Z", D(2026, 10, 1), D(2026, 10, 2)),  # RKV, 14:40
+])
+def test_a_run_uploaded_during_the_session_feeds_that_days_close(uploaded: str, leaked_signal: dt.date,
+                                                                  first: dt.date) -> None:
+    """Juno's probe: S08-P01 section 4 took the last close before the upload and bought at that morning's open,
+    hours before the run existed. The first close at or after the upload is that day's."""
+    known = at(uploaded)
+    assert CAL.last_closed_session(known) == leaked_signal and CAL.open_utc(CAL.next_session(leaked_signal)) < known
+    assert hist.first_decision(known, CAL) == first and CAL.open_utc(CAL.next_session(first)) > known
+
+
+@pytest.mark.parametrize("uploaded, first", [
+    ("2026-10-05T20:15:33.945Z", D(2026, 10, 6)),  # DFLI, 16:15 New York time: just after the close
+    ("2026-10-04T23:40:12.691Z", D(2026, 10, 5)),  # RKV, Sunday evening
+    ("2026-10-05T00:22:22.059Z", D(2026, 10, 5)),  # PACB, Sunday evening in New York, Monday in UTC
+    ("2026-09-30T20:00:00Z", D(2026, 9, 30)),  # exactly at the close: the engine asks at that instant
+    ("2026-09-30T20:00:00.000001Z", D(2026, 10, 1)),  # 1 µs after it
+    ("2026-11-26T15:00:00Z", D(2026, 11, 27)),  # Thanksgiving: no session
+    ("2026-11-27T17:59:59Z", D(2026, 11, 27)),  # the early close is 13:00 New York time (18:00Z)
+    ("2026-11-27T18:30:00Z", D(2026, 11, 30)),  # after the early close, before a normal one
+])
+def test_the_first_decision_is_the_first_close_at_or_after_the_upload(uploaded: str, first: dt.date) -> None:
+    assert hist.first_decision(at(uploaded), CAL) == first
+
+
+def test_the_first_decision_refuses_a_naive_time() -> None:
+    with pytest.raises(ValueError, match="timezone-aware"):
+        hist.first_decision(dt.datetime(2026, 9, 30, 16, 43), CAL)
+
+
+def test_every_committed_run_feeds_the_first_close_after_it_and_no_earlier_one() -> None:
+    for row in hist.history(hist.load_manifest(MANIFEST)):
+        first = hist.first_decision(row.known_at, CAL)
+        assert CAL.close_utc(CAL.previous_session(first)) < row.known_at <= CAL.close_utc(first), row.file_name
+
+
+def test_the_engine_sees_a_run_first_at_its_first_decision(tmp_path: Path) -> None:
+    """One rule for studies and the engine: through ResearchView on the engine clock, DFLI (generated 18:55Z, in
+    Drive 20:15Z, after the 10-05 close) is invisible at that close and served at the first decision's close."""
+    data = airo()
+    data["run"].update(run_id="20261005T185500Z_DFLI_S2601", generated_at_utc="2026-10-05T18:55:00Z",
+                       source_cutoff_utc=None)
+    data["instrument"].update(ticker="DFLI", isin=None, company_name="Dragonfly Energy Holdings Corp")
+    name = FILES[2]["name"]
+    (tmp_path / name).write_text(json.dumps(data), encoding="utf-8")
+    uploaded = at(FILES[2]["created_time"])
+    clock = SimClock(CAL)
+    research = ResearchView(FileResearchProvider(tmp_path, published=listed(tmp_path, {name: uploaded})), clock)
+    first = hist.first_decision(uploaded, CAL)
+    for session, seen in ((D(2026, 10, 5), []), (first, ["DFLI"])):
+        clock.advance(Event(CAL.close_utc(session), Phase.CLOSE, session))
+        assert [c.ticker for c in research.candidates()] == seen

@@ -4,6 +4,7 @@
 - `DRIVE_MANIFEST_2026-10-12.json`: every run file in the BOT DATA Drive folder, with its Drive creation time. It was listed read-only through the Drive connector.
 - `RUN_HISTORY_2026-10-12.csv`: one row per run.
   - `known_at` is the Drive creation time: the earliest moment Velocity could have had the report. Backtests use only runs with `known_at` at or before the decision (`velocity/research/history.py`).
+  - **A run feeds the first close at or after its `known_at`, never the close before it** (`history.first_decision(known_at, calendar)`); the trade is at the next session's open. That is the engine's own timing: it decides at each close. A run that reached Drive during a session feeds that day's close; one that came after the close, overnight or at a weekend feeds the next session's close. S08-P01 §4 took the last close before each upload instead, so it bought before 4 of the 16 runs existed (Juno's S06-P04 review, must-fix 2; its re-run is S06-P09's task O1).
   - Rebuild it with `python scripts/botdata_history.py docs/research/botdata/DRIVE_MANIFEST_2026-10-12.json --out docs/research/botdata/RUN_HISTORY_2026-10-12.csv`.
 
 **What it shows** (PROVEN from the manifest):

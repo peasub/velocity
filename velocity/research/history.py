@@ -6,6 +6,8 @@ A past run counts from the moment it was published, never from the time its anal
 - a Drive time belongs to the bytes Drive listed, not to a file name: ``published`` builds the provider's map from
   the listing, and the provider applies a time only to a file of the listed size (and SHA-256, once a listing gives
   it; Juno's S06-P04 review, must-fix 1);
+- a run feeds the first close at or after its ``known_at`` (``first_decision``), never the close before it: the
+  engine decides at the close and trades at the next open (Juno's S06-P04 review, must-fix 2);
 - a run's scores stay as published: the past is never re-scored;
 - gaps are listed: weeks without a run, same-day reruns, slow publication and clock errors.
 """
@@ -19,10 +21,13 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import TYPE_CHECKING, Any, Iterable, Mapping
 
 from velocity.data.bars import as_utc
 from velocity.research import botdata as bd
+
+if TYPE_CHECKING:
+    from velocity.data.calendar import MarketCalendar
 
 SLOW_PUBLISH_MINUTES = 60
 _SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -152,6 +157,19 @@ def known_by(rows: list[HistoryRow], as_of: dt.datetime) -> list[HistoryRow]:
     """The runs a decision at ``as_of`` may use: published at or before that moment."""
     as_of = as_utc(as_of, "as_of")
     return [r for r in rows if r.known_at <= as_of]
+
+
+def first_decision(known_at: dt.datetime, calendar: MarketCalendar) -> dt.date:
+    """The first session whose close a run known at ``known_at`` can feed: the first close at or after ``known_at``,
+    never the close before it (Juno's S06-P04 review, must-fix 2). This is the engine's own timing: it decides at
+    each close, asking the research view at that instant, and trades at the next session's open
+    (``calendar.next_session``). So a run that reached Drive during a session feeds that day's close; one that
+    arrived after the close feeds the next session's. A naive time is refused (ADR-008)."""
+    known_at = as_utc(known_at, "known_at")
+    day = known_at.date() - dt.timedelta(days=1)  # a session's close falls on its own date or later in UTC
+    while not (calendar.is_session(day) and calendar.close_utc(day) >= known_at):
+        day += dt.timedelta(days=1)
+    return day
 
 
 def to_csv(rows: list[HistoryRow]) -> str:
