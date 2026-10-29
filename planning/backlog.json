@@ -4308,7 +4308,7 @@
         {
           "id": "S06-P07",
           "title": "Research contract follow-ups from Juno's S06-P01 review",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "Close findings 5 and 7-11 of docs/reviews/S06-P01_REVIEW_2026-10-12.md before research levels feed the Orchestrator (S11-P03).",
@@ -4387,9 +4387,22 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Back to REVIEW for Juno: ADR-010 round-2 rules, the research.v3 bump and 4 new warning codes. The 16-of-16 report re-run needs a local session on the Mac."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2: PASS WITH FIXES (docs/reviews/S06-P07_REVIEW_ROUND2_2026-10-29.md). The rename fix works and is proven. Two older, rarer cases can still serve a replaced BUY as fresh; they go to S06-P11 and must close before S11-P03."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "DONE. Findings 1-8 and O1-O3 moved to S06-P11 (Rowan), which S11-P03 now waits for."
             }
-          ],
-          "review_since": "2026-10-29"
+          ]
         },
         {
           "id": "S06-P08",
@@ -4585,6 +4598,59 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Planned from Juno's S06-P02 round 2 (must-fix 2 records and should-fix 3-6, nits 7-11). Sending waits for S11-P03's trigger and the bot set-up (S18)."
+            }
+          ]
+        },
+        {
+          "id": "S06-P11",
+          "title": "Close the last ways a replaced BUY report can look fresh (Juno's S06-P07 round 2)",
+          "status": "NOT STARTED",
+          "owner": "Rowan (architect)",
+          "estimate": "1 session",
+          "depends": [
+            "S06-P07"
+          ],
+          "goal": "Before research feeds entry decisions (S11-P03), no BUY run that a rerun replaced can be served as FRESH (docs/reviews/S06-P07_REVIEW_ROUND2_2026-10-29.md).",
+          "tasks": [
+            {
+              "t": "Finding 1 (P2): a rerun that drops or mistypes the ISIN (BAD_ISIN) still replaces the run with an ISIN: count the link on the same ticker and framework unless the two runs carry different valid ISINs; apply the AMBIGUOUS rule in the ISIN path; re-decide ADR-010's 'ISIN and no ISIN stays SUPERSEDES_OTHER' clause",
+              "done": false
+            },
+            {
+              "t": "Finding 2 (P3): a supersedes_run_id counts only when the naming run is the later one (a link to a later run must not withdraw it)",
+              "done": false
+            },
+            {
+              "t": "Findings 3-4 (P3): TICKER_SHARED only from fresh other-name runs (set after the stale filter); a RUN_ID_CONFLICT pair does not silence the no-new-run alarm",
+              "done": false
+            },
+            {
+              "t": "Finding 5 (P3): tests killing mutants R04, R11, R16, R22, R31b",
+              "done": false
+            },
+            {
+              "t": "Nits 6-8: a score key with a leading space warns (SCORE_KEY) and is not read; ß and ı in a ticker warn (TICKER_TEXT); ADR-010's '11 active runs' marked UNVERIFIED until the Mac re-run; then mark ADR-010 round-2 rules ACCEPTED after Juno's re-check",
+              "done": false
+            },
+            {
+              "t": "Observations O1-O3: the risk engine's research gate agrees with the features' AMBIGUOUS (engine.py:326-346); archived __<sha8> copies get the name-against-content checks; check_report_numbers.py and earnings_calendar.py read files with their arrival time",
+              "done": false
+            },
+            {
+              "t": "Local (Mac): re-run mirror_botdata.py --report on the real archive and record the count under the arrival check",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Juno's round-2 findings 1-8 closed with tests and O1-O3 fixed or routed, checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "New package from Juno's S06-P07 round-2 review. S11-P03 waits for it."
             }
           ]
         }
@@ -6088,7 +6154,8 @@
             "S08-P04",
             "S11-P10",
             "S11-P11",
-            "S11-P05"
+            "S11-P05",
+            "S06-P11"
           ],
           "notes": [
             {
@@ -8800,6 +8867,11 @@
       "date": "2026-10-29",
       "by": "nova",
       "text": "S06-P07 is back for Juno's check: Rowan fixed her 7 points on the research reports. A rerun with a differently written company name can no longer make an old BUY look fresh; when two companies share a ticker without ISINs, the bot now says 'ambiguous' instead of guessing."
+    },
+    {
+      "date": "2026-10-29",
+      "by": "nova",
+      "text": "S06-P07 is done: Juno checked Rowan's fixes, and a rerun that renames the company now replaces the old report. Two rarer cases can still show a replaced BUY as fresh (the rerun drops the ISIN, or a report names a later run); Rowan fixes them in S06-P11 before research feeds trading decisions."
     }
   ],
   "breakthroughs": [
@@ -11847,6 +11919,24 @@
         "by": "nova",
         "item": "S06-P07",
         "did": "Cloud cycle: took over Rowan's stale S06-P07 claim, ran Rowan's fix round (tests 1677 passed, 3 skipped; resources 286), merged wip/S06-P07 to main, package to REVIEW for Juno, released the claim."
+      },
+      {
+        "date": "2026-10-29",
+        "by": "juno",
+        "item": "S06-P07",
+        "did": "Round-2 review of S06-P07: PASS WITH FIXES; must-fix 1 closed and proven, ADR-010 round-2 rules acceptable; 2 older withdrawn-BUY cases (P2 ISIN dropped or mistyped, P3 forward link) must close before S11-P03; 45 mutants, 5 survive"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "atlas",
+        "item": "S06-P11",
+        "did": "Planned S06-P11 (Rowan) from Juno's S06-P07 round-2 findings 1-8 and O1-O3; S11-P03 now depends on it"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "nova",
+        "item": "S06-P07",
+        "did": "Cloud cycle: ran Juno's round-2 review, closed S06-P07 DONE, routed findings to S06-P11, released the claim"
       }
     ],
     "last_weekly": "2026-W44"

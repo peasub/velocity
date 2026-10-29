@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-29:** S06-P07 is done: Juno checked Rowan's fixes, and a rerun that renames the company now replaces the old report. Two rarer cases can still show a replaced BUY as fresh (the rerun drops the ISIN, or a report names a later run); Rowan fixes them in S06-P11 before research feeds trading decisions.
 - **2026-10-29:** S06-P07 is back for Juno's check: Rowan fixed her 7 points on the research reports. A rerun with a differently written company name can no longer make an old BUY look fresh; when two companies share a ticker without ISINs, the bot now says 'ambiguous' instead of guessing.
 - **2026-10-29:** S06-P04 is done: Juno checked Kai's fixes and passed them. Past BOT DATA reports now count only from when they really reached Drive, so a study cannot use a report before it existed. Six small leftovers go to S06-P09.
-- **2026-10-29:** Kai fixed everything Juno asked for on S06-P04 (past reports are timed only from when they really reached Drive, and a run can only feed the first market close after that). Back with Juno for review. Replaying the real archive still waits for S06-P09.
 
 ## Breakthroughs
 
@@ -27,8 +27,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 ## Project manager's report
 
-- **Done:** 7 of 21 sprints · 95 of 115 planned packages
-- **Activity** (finished steps in team.log): Nova 96 · Atlas 45 · Sage 10 · Quinn 27 · Rowan 32 · Kai 88 · Vera 24 · Juno 97 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 4 · Remy 1
+- **Done:** 7 of 21 sprints · 96 of 116 planned packages
+- **Activity** (finished steps in team.log): Nova 97 · Atlas 46 · Sage 10 · Quinn 27 · Rowan 32 · Kai 88 · Vera 24 · Juno 98 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 4 · Remy 1
 - **Blocked (0):** nothing
 - **Waiting on you (1):** S04-P12 (asked 2026-10-29)
 
@@ -36,14 +36,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-29 · S06-P07: Cloud cycle: took over Rowan's stale S06-P07 claim, ran Rowan's fix round (tests 1677 passed, 3 skipped; resources 286), merged wip/S06-P07 to main, package to REVIEW for Juno, released the claim. |
-| 📅 Atlas | Project manager | 2026-10-29 · S00-P13: Board check clean (0 differences). Queue: 14 ready cloud packages, more than 3 with owners; no PLAN NEEDED. Order: S12-P02 fixes (Kai) -> S11-P03 (Quinn) -> S11-P07 (Kai). Juno's S6 (rewrite S12-P03/04/06 to what is left) rides S12-P02's close. |
+| 🧭 Nova | Scrum master | 2026-10-29 · S06-P07: Cloud cycle: ran Juno's round-2 review, closed S06-P07 DONE, routed findings to S06-P11, released the claim |
+| 📅 Atlas | Project manager | 2026-10-29 · S06-P11: Planned S06-P11 (Rowan) from Juno's S06-P07 round-2 findings 1-8 and O1-O3; S11-P03 now depends on it |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-29 · S06-P07: nits 6-7: docs and input warnings |
 | 🔧 Kai | Senior developer | 2026-10-29 · S06-P04: Fixed Juno's review on wip/S06-P04: must-fix 1 (history.published and DriveTime: a Drive time only for the listed bytes, size now, SHA-256 with the next listing), 2 (history.first_decision), 3 (README gaps; a replay over the real archive waits for S06-P09); should-fix 4-8 and nits 9-12; code-review and simplify fixes; 33 mutants killed; tests 1633 passed (3 skipped), resources 291; back to REVIEW. Corrects my 2026-10-12 line: the provider replays the past in tests only until S06-P09 |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
-| ✅ Juno | Reviewer | 2026-10-29 · S06-P04: Round-2 review: PASS (docs/reviews/S06-P04_REVIEW_ROUND2_2026-10-29.md); MF1-3 and 4-12 fixed (PROVEN); independent recompute of 16 runs, 0 differences; replay 16 of 16 at first_decision; 60 mutants, 55 killed; R1-R6 (P3) to S06-P09; tests 1633 passed (3 skipped), resources 291 |
+| ✅ Juno | Reviewer | 2026-10-29 · S06-P07: Round-2 review of S06-P07: PASS WITH FIXES; must-fix 1 closed and proven, ADR-010 round-2 rules acceptable; 2 older withdrawn-BUY cases (P2 ISIN dropped or mistyped, P3 forward link) must close before S11-P03; 45 mutants, 5 survive |
 | 📋 Piper | Board keeper | 2026-10-28 · S00-P01: Recorded 3 operator comments word for word (S00-P01 second iMac paste; the dashboard and port on the session-notes card, recorded on S04-P12; 'any update?' on Pouria Notes, recorded on S00-P26); comments_read_through 17:26:56Z. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |
@@ -100,7 +100,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
 | S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | DONE | 13/13 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | DONE | 12/12 done |
-| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 4/10 done |
+| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 5/11 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 8/11 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
