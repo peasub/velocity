@@ -7,8 +7,8 @@
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S00",
   "last_completed_package": "S04-P12",
-  "last_verified_commit": "see git log main (VEL-S12-P02 merge)",
-  "tests_status": "tests/ 1585 passed 2 skipped, resources/ 291 passed (2026-10-29, cloud, wip/S12-P02 after Juno's fixes)",
+  "last_verified_commit": "214e550",
+  "tests_status": "tests + resources 1874 passed (2026-10-29, local)",
   "known_blockers": [
     "The cloud and this Mac share one usage budget; the weekly limit stopped all cycles 2026-10-22 to 10-28",
     "GitHub Actions minutes: board-report and tests run only when minutes remain; local sessions sync Trello themselves",

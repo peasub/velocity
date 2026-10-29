@@ -3253,6 +3253,10 @@
             {
               "t": "Juno round 2: a second launcher click opens the running page; a test compiles the dashboard on the system's older Python while CI is paused",
               "done": true
+            },
+            {
+              "t": "The launcher opens the page only when Velocity's own dashboard holds the port; another program on it is named and nothing starts (operator, 2026-10-29: another tool put the old bot's dashboard on 8502)",
+              "done": true
             }
           ],
           "acceptance": [
@@ -3316,6 +3320,18 @@
               "by": "kai",
               "needs_reply": true,
               "text": "Ready for your look: http://localhost:8502, 'Development progress'. Does the puzzle look right now?"
+            },
+            {
+              "date": "2026-10-29",
+              "from": "You",
+              "text": "codex accidently uploaded the old bot dash update to http://localhost:8502 can you pelase revert it to your last changes and fix it"
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed. Velocity's code was not changed (checked); Velocity's dashboard runs on 8502 again, in a Terminal window that stays open. The launcher now refuses to show another program's page as Velocity's, and your Desktop shortcut uses it."
             }
           ]
         }
@@ -8705,6 +8721,11 @@
       "date": "2026-10-29",
       "by": "nova",
       "text": "Risk engine (S12-P02): Kai fixed everything Juno asked for. The main fix: with real or paper money, the bot now only buys with a price limit, so a gap at the open can't break the $150 / $5 limits. All tests pass. Juno checks it again next."
+    },
+    {
+      "date": "2026-10-29",
+      "by": "nova",
+      "text": "The dashboard on http://localhost:8502 is Velocity's again; your Velocity code was never changed. If another program takes that port, the shortcut now tells you instead of showing it."
     }
   ],
   "breakthroughs": [
@@ -11680,6 +11701,12 @@
         "by": "nova",
         "item": "S12-P02",
         "did": "Resumed the stale S12-P02 claim for Kai's fix round; verified tests/ 1585 pass (2 skipped), resources/ 291 pass; squashed wip/S12-P02 onto main; claim released. Next: Juno re-reviews; Rowan S4 and Atlas S6 remain."
+      },
+      {
+        "date": "2026-10-29",
+        "by": "kai",
+        "item": "S04-P12",
+        "did": "Operator: another tool put the old bot's dashboard on 8502. Checked: Velocity's repo unchanged (local and origin; only the cloud's S12-P02 commits); nothing held 8502. Launcher now checks the port's holder (command and folder) before opening; test with three holders; Desktop shortcut made the one-line exec; dashboard started from the repo."
       }
     ],
     "last_weekly": "2026-W44"

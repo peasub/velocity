@@ -813,7 +813,7 @@ def test_launcher_is_local_silent_and_read_only() -> None:
 
     text = LAUNCHER.read_text(encoding="utf-8")
     assert LAUNCHER.stat().st_mode & stat.S_IXUSR
-    for flag in ("--server.showEmailPrompt false", "--server.address 127.0.0.1", "--server.port 8502",
+    for flag in ("--server.showEmailPrompt false", "--server.address 127.0.0.1", '--server.port "$PORT"',
                  "--browser.gatherUsageStats false"):
         assert flag in text, flag
     assert "0.0.0.0" not in text
@@ -824,11 +824,58 @@ def test_launcher_is_local_silent_and_read_only() -> None:
     bash = shutil.which("bash")
     if bash:
         assert subprocess.run([bash, "-n", str(LAUNCHER)], check=False).returncode == 0
-    # A second double-click while it runs opens the page instead of failing on the busy port (Juno's S04-P12 review,
-    # round 2, R2-1): checked after the folder and .venv checks, before Streamlit starts, on the port it serves.
-    check = code.index('curl -s -o /dev/null --max-time 2 "$URL"')
+    assert 'PORT="${VELOCITY_DASHBOARD_PORT:-8502}"' in code  # 8502: the iMac's old bot holds 8501
+    # Who holds the port is checked after the folder and .venv checks, before Streamlit starts (round 2, R2-1).
+    check = code.index('lsof -nP -t -iTCP:"$PORT" -sTCP:LISTEN')
     assert code.index("[ -x .venv/bin/streamlit ]") < check < code.index("exec .venv/bin/streamlit")
-    assert 'URL="http://localhost:8502"' in code and 'open "$URL"' in code
+
+
+def _launch(repo: Path, port: int, home: Path) -> "subprocess.CompletedProcess[str]":
+    import shutil
+    import subprocess
+
+    env = {"PATH": os.environ.get("PATH", "") + ":/usr/sbin:/usr/bin:/bin", "HOME": str(home),
+           "VELOCITY_REPO": str(repo), "VELOCITY_DASHBOARD_PORT": str(port), "VELOCITY_OPEN": "echo"}
+    return subprocess.run([shutil.which("bash") or "bash", str(LAUNCHER)], env=env, input="\n", capture_output=True,
+                          text=True, timeout=30, check=False)
+
+
+def test_launcher_never_shows_another_programs_page_as_velocitys(tmp_path: Path) -> None:
+    """2026-10-28, the operator: "codex accidently uploaded the old bot dash update to http://localhost:8502". A launcher
+    that opened whatever answered on the port would show that page as Velocity's. It opens the page only when Velocity's
+    own dashboard holds the port; another program gets named, and nothing starts; a free port starts Streamlit."""
+    import shutil
+    import socket
+    import subprocess
+    import sys
+
+    if not (shutil.which("bash") and Path("/usr/sbin/lsof").exists()):
+        pytest.skip("bash or lsof not available")
+    repo = tmp_path / "velocity"
+    (repo / ".venv" / "bin").mkdir(parents=True)
+    stub = repo / ".venv" / "bin" / "streamlit"
+    stub.write_text('#!/bin/sh\necho "STREAMLIT $*"\n', encoding="utf-8")
+    stub.chmod(0o755)
+    with socket.socket() as probe:  # a free port, so the operator's own dashboard on 8502 is never touched
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    free = _launch(repo, port, tmp_path)
+    assert free.returncode == 0 and "STREAMLIT run dashboard/app.py" in free.stdout and f"--server.port {port}" in free.stdout
+
+    hold = "import socket, time; s = socket.socket(); s.bind(('127.0.0.1', %d)); s.listen(); print('up', flush=True); time.sleep(30)"
+    for cwd, args, opens in ((tmp_path, [], False), (repo, ["dashboard/app.py"], True), (tmp_path, ["dashboard/app.py"], False)):
+        other = subprocess.Popen([sys.executable, "-c", hold % port, *args], cwd=cwd, stdout=subprocess.PIPE, text=True)
+        try:
+            assert other.stdout.readline().strip() == "up"
+            out = _launch(repo, port, tmp_path)
+        finally:
+            other.kill()
+            other.wait()
+        if opens:  # Velocity's own dashboard, from this repo: open the page
+            assert out.returncode == 0 and f"already running: opening http://localhost:{port}" in out.stdout
+        else:  # another program, or another folder's dashboard/app.py (the old bot's): say so, start nothing
+            assert out.returncode == 1 and "is in use by another program, not Velocity's dashboard" in out.stdout
+            assert "STREAMLIT" not in out.stdout and "opening" not in out.stdout
 
 
 def test_dashboard_code_compiles_on_the_oldest_python_it_supports() -> None:

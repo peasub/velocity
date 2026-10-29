@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-29:** The dashboard on http://localhost:8502 is Velocity's again; your Velocity code was never changed. If another program takes that port, the shortcut now tells you instead of showing it.
 - **2026-10-29:** Risk engine (S12-P02): Kai fixed everything Juno asked for. The main fix: with real or paper money, the bot now only buys with a price limit, so a gap at the open can't break the $150 / $5 limits. All tests pass. Juno checks it again next.
 - **2026-10-28:** Cloud cycle: the risk core (S12-P02) is fully built and waits for Juno's review. Paper and live account lists are now kept apart, all modes share one data folder, and your $300 test total stays yours while the per-trade limits can only be tightened by the team.
-- **2026-10-28:** The new puzzle passed Juno's check. Have a look at http://localhost:8502 ('Development progress') and tell me on the S04-P12 card if it looks right.
 
 ## Breakthroughs
 
@@ -19,18 +19,12 @@ Special findings, newest first, each with its evidence label and plain meaning f
 - **2026-10-14** · Quinn · INFERRED: IBKR seems to count volume in round lots whose size changed in 2025; we convert it, and the liquidity filter now errs on the safe side. (Since November 2025 a round lot depends on the stock's price (100, 40, 10 or 1 shares). Converted with the lot in force at each pull, IBKR's stored volume ran 1.04 to 2.69 times below Nasdaq's share count (each stock's median day, 48 stocks, 2026-09-14 to 10-12). That IBKR counts in these lots is inferred. Source: `docs/research/VOLUME_UNITS_2026-10-14.md:109`)
 - **2026-10-12** · Rowan · PROVEN: Our own small backtest engine matched a big professional one to the cent on a 4-stock test, and the comparison exposed a hidden double fee in its setup. (A 38-line home-built daily engine and NautilusTrader 1.231.0 gave identical results on a year of real bars for 4 stocks (159 fills, same commissions, same final cash). NautilusTrader's first run silently doubled the minimum commission on every trade: a thin opening tick split each order in two. Source: `docs/research/engine_spike/README.md:21-23,32`)
 
-## Waiting on you
-
-Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
-
-- S04-P12 · Puzzle picture: a better design that fits the page width (your comment) (asked 2026-10-28)
-
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 93 of 115 planned packages
-- **Activity** (finished steps in team.log): Nova 92 · Atlas 45 · Sage 10 · Quinn 27 · Rowan 28 · Kai 86 · Vera 24 · Juno 95 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 92 · Atlas 45 · Sage 10 · Quinn 27 · Rowan 28 · Kai 87 · Vera 24 · Juno 95 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 4 · Remy 1
 - **Blocked (0):** nothing
-- **Waiting on you (1):** S04-P12 (asked 2026-10-28)
+- **Waiting on you (0):** nothing
 
 ## Dream Team
 
@@ -41,7 +35,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-28 · S12-P02: Decided Juno's round-2 data_dir and S2 (paper half): data_dir one shared value, equal in all five mode files (loader check); LOCAL_SETTINGS stays fixed, never follows data_dir; account.allow_list split into paper_allow_list (DU only, may be empty) and live_allow_list (U only, non-empty in LIVE_READ_ONLY/LIVE), each mode hands risk only its own list. CONFIG_SCHEMA.md + one line in ADR-002 rule 4; PROPOSED until Juno reviews. Kai implements. |
-| 🔧 Kai | Senior developer | 2026-10-29 · S12-P02: Juno's fixes: M1 ENTRY_UNBOUNDED veto in PAPER/LIVE_READ_ONLY/LIVE (4bdc073), S1 Risk.bound_to + run() refusal (2d616c2), S2 five mutant-killing tests (2338b9a), S3 total halt -> RISK knob live_total_halt_usd + S5 knobs header/S16 task (b1c6f91), N1 issue() only in review() + private-name scan (9994604), N5/N6 (5fd16bf), self-review hardening (9229fe8), simplify (0daf467). Not done: S4 (Rowan), S6 (Atlas), N2-N4 (S12-P05/S13, S13, S12-P03/P05). tests 1585 passed 2 skipped, resources 291 |
+| 🔧 Kai | Senior developer | 2026-10-29 · S04-P12: Operator: another tool put the old bot's dashboard on 8502. Checked: Velocity's repo unchanged (local and origin; only the cloud's S12-P02 commits); nothing held 8502. Launcher now checks the port's holder (command and folder) before opening; test with three holders; Desktop shortcut made the one-line exec; dashboard started from the repo. |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
 | ✅ Juno | Reviewer | 2026-10-28 · S12-P02: Reviewed S12-P02: PASS WITH FIXES (docs/reviews/S12-P02_REVIEW_2026-10-28.md). M1 market-on-open/buy-stop entries sized from last close in LIVE; S1-S6, N1-N6. Independent D18 sizing recompute 0 mismatches over 1,400 reviews; mutation sweep 39 of 44 caught. tests/ 1546 pass, resources/ 291 pass. |
 | 📋 Piper | Board keeper | 2026-10-28 · S00-P01: Recorded 3 operator comments word for word (S00-P01 second iMac paste; the dashboard and port on the session-notes card, recorded on S04-P12; 'any update?' on Pouria Notes, recorded on S00-P26); comments_read_through 17:26:56Z. |
