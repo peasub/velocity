@@ -4676,7 +4676,7 @@
         {
           "id": "S06-P11",
           "title": "Close the last ways a replaced BUY report can look fresh (Juno's S06-P07 round 2)",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "depends": [
@@ -4686,19 +4686,19 @@
           "tasks": [
             {
               "t": "Finding 1 (P2): a rerun that drops or mistypes the ISIN (BAD_ISIN) still replaces the run with an ISIN: count the link on the same ticker and framework unless the two runs carry different valid ISINs; apply the AMBIGUOUS rule in the ISIN path; re-decide ADR-010's 'ISIN and no ISIN stays SUPERSEDES_OTHER' clause",
-              "done": false
+              "done": true
             },
             {
               "t": "Finding 2 (P3): a supersedes_run_id counts only when the naming run is the later one (a link to a later run must not withdraw it)",
-              "done": false
+              "done": true
             },
             {
               "t": "Findings 3-4 (P3): TICKER_SHARED only from fresh other-name runs (set after the stale filter); a RUN_ID_CONFLICT pair does not silence the no-new-run alarm",
-              "done": false
+              "done": true
             },
             {
               "t": "Finding 5 (P3): tests killing mutants R04, R11, R16, R22, R31b",
-              "done": false
+              "done": true
             },
             {
               "t": "Nits 6-8: a score key with a leading space warns (SCORE_KEY) and is not read; ß and ı in a ticker warn (TICKER_TEXT); ADR-010's '11 active runs' marked UNVERIFIED until the Mac re-run; then mark ADR-010 round-2 rules ACCEPTED after Juno's re-check",
@@ -4706,7 +4706,7 @@
             },
             {
               "t": "Observations O1-O3: the risk engine's research gate agrees with the features' AMBIGUOUS (engine.py:326-346); archived __<sha8> copies get the name-against-content checks; check_report_numbers.py and earnings_calendar.py read files with their arrival time",
-              "done": false
+              "done": true
             },
             {
               "t": "Local (Mac): re-run mirror_botdata.py --report on the real archive and record the count under the arrival check",
@@ -4723,8 +4723,16 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "New package from Juno's S06-P07 round-2 review. S11-P03 waits for it."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Ready for Juno's re-check. Findings 1-5, nits 6-8 and O1-O3 are done, with 42 new tests (tests 1814 pass, 3 skipped; resources 286). Juno's 5 surviving mutants and 22 of my own are killed. A replaced BUY run is no longer served as FRESH in any row of Juno's table. The ADR-010 amendment of 2026-10-29 is PROPOSED. The risk engine now vetoes a BUY on such a run (RESEARCH_AMBIGUOUS). In two rare cases it is stricter than the features; the ADR names them. Still open: the nits task's last step (mark ADR-010's round-2 rules ACCEPTED, after Juno) and the Mac re-run."
             }
-          ]
+          ],
+          "review_since": "2026-10-29"
         }
       ]
     },
@@ -12072,6 +12080,12 @@
         "by": "juno",
         "item": "S06-P08",
         "did": "Round-3 review PASS (docs/reviews/S06-P08_REVIEW_ROUND3_2026-10-29.md): R2-1 closed, 16 round-2 survivors killed, 60 of 71 own mutants killed; S1-S6 P3 should-fixes; closing check for the local run defined"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "rowan",
+        "item": "S06-P11",
+        "did": "Built S06-P11 on wip/S06-P11: ISIN-dropping reruns replace or doubt the ISIN run, links only point back in time, TICKER_SHARED fresh only, alarm from active runs, risk gate RESEARCH_AMBIGUOUS, copy names and script arrival times; 42 tests, 27 mutants killed; ADR-010 amendment PROPOSED; package to REVIEW"
       }
     ],
     "last_weekly": "2026-W44"

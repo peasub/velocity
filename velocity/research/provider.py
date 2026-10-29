@@ -148,17 +148,16 @@ def possible_replacements(served: Candidate, runs: Iterable[Candidate],
     The research features read "AMBIGUOUS" when the run they would serve has one (``features.research``), and the risk
     engine vetoes a BUY while any run of the security has one (``RESEARCH_AMBIGUOUS``). Pure: it reads only its
     arguments, so both read the one rule (S06-P11)."""
-    def could_be_served(run: Candidate) -> bool:
+    def may_be_its_rerun(run: Candidate) -> bool:
         if served.isin is None or company_name is None or not _named(run.company_name):
             return True
-        other = run.company_name or ""
-        return _same_name(other, company_name) or (_named(served.company_name) and (
-            _same_name(other, served.company_name or "") or _same_name(served.company_name or "", other)))
+        other, own = run.company_name or "", served.company_name or ""
+        return _same_name(other, company_name) or (_named(own) and (_same_name(other, own) or _same_name(own, other)))
 
     return tuple(run for run in runs
                  if (run.ticker, run.framework) == (served.ticker, served.framework)
                  and run.company_key != served.company_key and run.generated_at >= served.generated_at
-                 and (run.isin is None or served.isin is None) and could_be_served(run))
+                 and (run.isin is None or served.isin is None) and may_be_its_rerun(run))
 
 
 class FileResearchProvider:

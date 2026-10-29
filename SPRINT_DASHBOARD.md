@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 96 of 116 planned packages
-- **Activity** (finished steps in team.log): Nova 100 · Atlas 46 · Sage 10 · Quinn 27 · Rowan 32 · Kai 88 · Vera 24 · Juno 100 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 7 · Remy 1
+- **Activity** (finished steps in team.log): Nova 100 · Atlas 46 · Sage 10 · Quinn 27 · Rowan 33 · Kai 88 · Vera 24 · Juno 100 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 7 · Remy 1
 - **Blocked (0):** nothing
 - **Waiting on you (1):** S04-P12 (asked 2026-10-29)
 
@@ -40,7 +40,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📅 Atlas | Project manager | 2026-10-29 · S06-P11: Planned S06-P11 (Rowan) from Juno's S06-P07 round-2 findings 1-8 and O1-O3; S11-P03 now depends on it |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
-| 📐 Rowan | Architect | 2026-10-29 · S06-P07: nits 6-7: docs and input warnings |
+| 📐 Rowan | Architect | 2026-10-29 · S06-P11: Built S06-P11 on wip/S06-P11: ISIN-dropping reruns replace or doubt the ISIN run, links only point back in time, TICKER_SHARED fresh only, alarm from active runs, risk gate RESEARCH_AMBIGUOUS, copy names and script arrival times; 42 tests, 27 mutants killed; ADR-010 amendment PROPOSED; package to REVIEW |
 | 🔧 Kai | Senior developer | 2026-10-29 · S06-P04: Fixed Juno's review on wip/S06-P04: must-fix 1 (history.published and DriveTime: a Drive time only for the listed bytes, size now, SHA-256 with the next listing), 2 (history.first_decision), 3 (README gaps; a replay over the real archive waits for S06-P09); should-fix 4-8 and nits 9-12; code-review and simplify fixes; 33 mutants killed; tests 1633 passed (3 skipped), resources 291; back to REVIEW. Corrects my 2026-10-12 line: the provider replays the past in tests only until S06-P09 |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
 | ✅ Juno | Reviewer | 2026-10-29 · S06-P08: Round-3 review PASS (docs/reviews/S06-P08_REVIEW_ROUND3_2026-10-29.md): R2-1 closed, 16 round-2 survivors killed, 60 of 71 own mutants killed; S1-S6 P3 should-fixes; closing check for the local run defined |
