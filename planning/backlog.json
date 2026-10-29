@@ -7308,7 +7308,7 @@
         "Real fills and costs vs the backtest (parity check)",
         "Test report for Gate H",
         "Before the real test: how to buy stocks priced over $150 a share within the test rules",
-        "Config guards before the first real order (Juno S12-P01 round 2 S1, S3, S10): LIVE refuses a PROPOSED money-moving knob (ADR-002 rule 6; Rowan first defines 'moves money' in knobs.toml); record a dirty tree and refuse LIVE when dirty or the commit is unknown; refuse group- or world-writable local settings in LIVE (docs/reviews/S12-P01_REVIEW_2026-10-21.md)"
+        "Config guards before the first real order (Juno S12-P01 round 2 S1, S3, S10): LIVE refuses a PROPOSED money-moving knob (ADR-002 rule 6; every knob with a `ceiling` field moves money by definition, today the five live_* knobs (Juno S12-P02 review S5); Rowan defines 'moves money' for the other knobs in knobs.toml); record a dirty tree and refuse LIVE when dirty or the commit is unknown; refuse group- or world-writable local settings in LIVE (docs/reviews/S12-P01_REVIEW_2026-10-21.md)"
       ],
       "depends": [
         "GATE-E",

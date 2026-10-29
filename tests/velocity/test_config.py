@@ -17,6 +17,7 @@ import shutil
 import tomllib
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -219,6 +220,7 @@ TEAM_ROWS = [  # knob, mode-file key, one step above the D18 ceiling, a tighter 
     ("live_max_position_usd", "max_position_usd", '"150.01"', '"100"'),
     ("live_planned_loss_per_trade_usd", "planned_loss_per_trade_usd", '"5.01"', '"4"'),
     ("live_daily_halt_usd", "daily_halt_usd", '"15.01"', '"10"'),
+    ("live_total_halt_usd", "total_halt_usd", '"50.01"', '"40"'),  # team-set, not the operator's (Juno S12-P02, S3)
 ]
 
 
@@ -567,16 +569,16 @@ def test_operator_values_match_the_recorded_answers() -> None:
     """CI check of OPERATOR values (ADR-002 rule 2): every D18 constant equals the number on the D18 record, the $300
     is in the operator's own words, the LIVE share is derived from them, and live.toml equals or tightens each.
 
-    The D18 split (S12-P02): the team's per-trade limits rest on the operator's own answer "it needs to be dynamic";
-    the OPERATOR values in live.toml (the $300 total and the $50 total halt) must equal the recorded answer exactly,
-    since only the operator's words change them, while the team's may tighten (their knobs, tests/velocity/
-    test_knobs.py)."""
+    The D18 split (S12-P02): the team's limits rest on the operator's own answer "it needs to be dynamic". The only
+    OPERATOR value, the $300 total, must equal the recorded answer exactly in live.toml, since only the operator's
+    words change it. The team's limits may tighten (their knobs, tests/velocity/test_knobs.py), the $50 total halt
+    included: Claude set it as delegated, so a value at or under $50 passes (Juno's S12-P02 review, S3)."""
     plan = json.loads((ROOT / "planning" / "backlog.json").read_text(encoding="utf-8"))
     d18 = next(d for d in plan["decisions"] if d["id"] == "D18")
     operator_words = " ".join(n["text"] for n in d18.get("notes", []) if n["from"] == "You")
     assert "$300" in operator_words and f"${D18['total_capital_usd']}" in operator_words
     assert "it needs to be dynamic" in operator_words  # the operator's answer that lets the team tune D18_TEAM
-    assert D18_OPERATOR == {"total_capital_usd", "total_halt_usd"}
+    assert D18_OPERATOR == {"total_capital_usd"}  # the one number in the operator's own words
     assert {name for _, name in loader.LIVE_RISK_KNOBS} == D18_TEAM
     answer = d18["answer"]
     for key, pattern in D18_RECORD.items():
@@ -585,9 +587,27 @@ def test_operator_values_match_the_recorded_answers() -> None:
         assert Decimal(match[1]) == Decimal(D18[key]), key
     assert set(D18) == set(D18_RECORD) | {"max_position_pct"}
     assert D18["max_position_pct"] == D18["max_position_usd"] / D18["total_capital_usd"] == Decimal("0.5")
-    live = tomllib.loads((ROOT / "config" / "live.toml").read_text(encoding="utf-8"))
+    check_live_file(tomllib.loads((ROOT / "config" / "live.toml").read_text(encoding="utf-8")))
+
+
+def check_live_file(live: dict[str, Any]) -> None:
+    """live.toml against D18: every value at or under its ceiling, and each OPERATOR value exactly on it."""
     for key, ceiling in D18.items():
         value = live["portfolio"][key] if key == "max_positions" else Decimal(live["risk"][key])
         assert value <= ceiling, key
         if key in D18_OPERATOR:
             assert value == ceiling, f"{key} is OPERATOR: only the operator's recorded words change it"
+
+
+def test_the_team_may_lower_the_total_halt_but_not_the_operators_total() -> None:
+    """Juno's S12-P02 review, S3: the CI check pinned live.toml's $50 total halt exactly, so the team could not even
+    lower it to $40. Now a lower total halt passes (tighten-only), and only the $300 total must stay on its number."""
+    live = tomllib.loads((ROOT / "config" / "live.toml").read_text(encoding="utf-8"))
+    live["risk"]["total_halt_usd"] = "40"
+    check_live_file(live)
+    live["risk"]["total_halt_usd"] = "50.01"
+    with pytest.raises(AssertionError, match="total_halt_usd"):
+        check_live_file(live)
+    live["risk"]["total_halt_usd"], live["risk"]["total_capital_usd"] = "50", "299"
+    with pytest.raises(AssertionError, match="total_capital_usd is OPERATOR"):
+        check_live_file(live)

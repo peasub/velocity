@@ -80,13 +80,15 @@ def test_the_study_panel_and_the_engine_share_one_liquidity_floor_and_fee_holida
 
 
 def test_the_team_s_live_limits_only_tighten_the_d18_ceiling_and_match_the_live_files() -> None:
-    """The D18 split (S12-P02; the operator, 2026-10-12: "it needs to be dynamic"): one RISK knob per per-trade limit,
-    each at or under its code ceiling, and the committed LIVE and LIVE_READ_ONLY files carry exactly its value, so a
-    live number never changes without its record (owner, evidence, rollback). The $300 total is never a knob."""
+    """The D18 split (S12-P02; the operator, 2026-10-12: "it needs to be dynamic"): one RISK knob per limit Claude set
+    as delegated, the total halt included (Juno's S12-P02 review, S3), each at or under its code ceiling, and the
+    committed LIVE and LIVE_READ_ONLY files carry exactly its value, so a live number never changes without its
+    record (owner, evidence, rollback). The $300 total, the operator's own number, is never a knob."""
     from velocity.config.loader import LIVE_RISK_KNOBS
     from velocity.risk.ceiling import D18, D18_OPERATOR, D18_TEAM
     assert D18_TEAM.isdisjoint(D18_OPERATOR) and D18_TEAM | D18_OPERATOR | {"max_position_pct"} == set(D18)
-    assert {name for _, name in LIVE_RISK_KNOBS} == D18_TEAM and "total_capital_usd" in D18_OPERATOR
+    assert {name for _, name in LIVE_RISK_KNOBS} == D18_TEAM and D18_OPERATOR == {"total_capital_usd"}
+    assert "total_halt_usd" in D18_TEAM  # team-set under D18, not the operator's number (Juno's S12-P02 review, S3)
     ceilings = {name: knob for name, knob in REGISTRY["knobs"].items() if "ceiling" in knob}
     assert set(ceilings) == set(LIVE_RISK_KNOBS.values())
     files = {m: tomllib.loads((ROOT / "config" / f"{m}.toml").read_text(encoding="utf-8")) for m in ("live", "live_read_only")}

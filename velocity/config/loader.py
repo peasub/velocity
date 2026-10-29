@@ -99,7 +99,7 @@ KNOB_DEFAULTS = {("universe", "min_price"): "liquidity_min_price",
                  ("research", "stale_days"): "research_stale_days",
                  ("execution", "slippage_bps"): "slippage_bps", ("execution", "participation"): "fill_participation"}
 LIVE_RISK_KNOBS = {("portfolio" if name == "max_positions" else "risk", name): f"live_{name}"
-                   for name in sorted(D18_TEAM)}  # the team's per-trade limits inside D18 (S12-P02; RISK owner)
+                   for name in sorted(D18_TEAM)}  # the team's limits inside D18 (S12-P02; RISK owner)
 SHARED_ACROSS_MODES = (("environment", "data_dir"),)  # "may differ by mode: no", no registry default (Rowan's rule 1)
 PAPER_LIST, LIVE_LIST = "paper_allow_list", "live_allow_list"  # Rowan's rule 2 (Juno S12-P01 round 2, S2)
 LOCAL_SCHEMA = {"sec": {"user_agent"}, "botdata": {"source"}, "account": {PAPER_LIST, LIVE_LIST}}
@@ -342,10 +342,11 @@ def _check_risk(mode: Mode, s: dict[str, dict[str, Any]], knobs: Mapping[str, An
 
 
 def _check_team_limits(s: dict[str, dict[str, Any]], knobs: Mapping[str, Any], source: str) -> None:
-    """The D18 split (S12-P02; the operator, 2026-10-12: "it needs to be dynamic"): the per-trade limits are the
-    team's RISK knobs in knobs.toml (``LIVE_RISK_KNOBS``). In LIVE and LIVE_READ_ONLY a knob that is missing, malformed
-    or above its D18 ceiling refuses to start (the team may only tighten the code ceiling), and so does a mode-file
-    value above its knob (configuration may only tighten the team's limit). The $300 total stays OPERATOR, in code."""
+    """The D18 split (S12-P02; the operator, 2026-10-12: "it needs to be dynamic"): every limit Claude set as
+    delegated, the total halt included (Juno's S12-P02 review, S3), is a team RISK knob in knobs.toml
+    (``LIVE_RISK_KNOBS``). In LIVE and LIVE_READ_ONLY a knob that is missing, malformed or above its D18 ceiling
+    refuses to start (the team may only tighten the code ceiling), and so does a mode-file value above its knob
+    (configuration may only tighten the team's limit). The $300 total, the operator's own number, stays OPERATOR."""
     for (section, name), knob_name in LIVE_RISK_KNOBS.items():
         knob = knobs.get(knob_name)
         if not isinstance(knob, dict) or "value" not in knob:
