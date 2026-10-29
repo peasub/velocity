@@ -5,9 +5,11 @@
     .venv/bin/python scripts/check_report_numbers.py --runs <run_id> ... --out ...   # the runs a note listed
 
 Reads the BOT DATA archive (~/velocity-data/botdata/archive) and the SEC store (~/velocity-data/fundamentals.duckdb,
-read-only); fetches each company's filing list and its newest 10-K, 10-Q, 20-F or 40-F public before the report from
-SEC EDGAR (free; the contact comes from machine-local settings). Writes only the markdown tables it is given with --out:
-the analysis around them is written by hand, in a new dated note (a re-run never overwrites an earlier note).
+read-only); fetches each company's filing list and the main document of its newest 10-K, 10-Q or 20-F public before the
+report from SEC EDGAR (free; the contact comes from machine-local settings). A 40-F keeps its content in exhibits, which
+are not read, so it is listed as not checked. Writes only the markdown tables it is given with --out: the analysis
+around them is written by hand, in a new dated note (a re-run never overwrites an earlier note), and every language
+match is text to read, not a finding, until a person has read it and classified the row.
 """
 
 from __future__ import annotations
@@ -62,7 +64,27 @@ def financing_cell(found: Iterable[Any]) -> str:
 
 
 def language_cell(lang: rc.Language) -> str:
-    return lang.status + (f" ({lang.filing_hits})" if lang.filing_hits else "")
+    """The status and the filing's matches, which are text to read, not findings (Juno's round-2 review, R2-1)."""
+    n = lang.filing_hits
+    return lang.status + (f", {n} match{'es' * (n != 1)} to read" if n else "")
+
+
+LEGEND = """**Dilution language in the newest annual or quarterly report.** Every cell is text to read, not a finding, \
+until a person has read the filing's and the report's words (quoted under Sources) and classified the row by hand: \
+covered, denied, boilerplate or a real miss, with an evidence label.
+
+- *both*: the filing's main document matches and the report mentions the term;
+- *filing only*: the filing matches and the report says nothing about it;
+- *(report says none)*: the report's words for it read as a denial ("No current ATM…", "None"): it starts with one, \
+or has no, not, none, nil, never or without within four words of the term. The rule leans towards this mark: read \
+the report's words;
+- *report only*: the report mentions it and the filing's main document has no match;
+- *neither*: not found in the filing's main document (exhibits are not read; a 40-F's are its content, so a 40-F is \
+not checked), and the report says nothing.
+
+A filing match can be boilerplate or a denial too ("concluded that substantial doubt does not exist", "did not have \
+any warrants outstanding"). A periodic report accepted after the report's evidence cutoff is marked: the report's \
+author could not have read it."""
 
 
 def build(reports: list[bd.Report], store: rc.Facts, by_ticker: Mapping[str, sec.Company],
@@ -108,16 +130,25 @@ def build(reports: list[bd.Report], store: rc.Facts, by_ticker: Mapping[str, sec
         lines.append(f"| {report.ticker} | {when} | {cell(figs['shares'], shares=True)} | {cell(figs['cash'])} | "
                      f"{cell(figs['revenue_ttm'])} | {cell(debt) if debt else 'n/a'} | {financing_cell(found)} |")
         periodic = rc.latest_periodic(filing_list, report.generated_at)
-        document = document_of(company.cik, periodic) if periodic is not None else None
-        if periodic is None or document is None:
-            what = "none public before the report" if periodic is None else \
-                f"{periodic.form} {periodic.filed} `{periodic.accession}`: document not read"
+        exhibits = periodic is not None and periodic.form in rc.EXHIBIT_FORMS
+        document = document_of(company.cik, periodic) if periodic is not None and not exhibits else None
+        if periodic is None:
+            what = "none public before the report"
+        else:
+            what = f"{periodic.form} {periodic.filed} `{periodic.accession}`"
+            if report.source_cutoff is not None and \
+                    sec.known_at(periodic.filed, periodic.accepted) > report.source_cutoff:
+                what += " (after the report's evidence cutoff)"  # Juno's round-2 review, finding 6
+            if exhibits:
+                what += ": exhibits not read"  # finding 2
+            elif document is None:
+                what += ": document not read"
+        if document is None:
             words.append(f"| {report.ticker} | {what} | not checked | not checked | not checked | not checked |")
             langs: list[rc.Language] = []
         else:
             langs = rc.dilution_language(rc.filing_text(document), report.data)
-            words.append(f"| {report.ticker} | {periodic.form} {periodic.filed} `{periodic.accession}` | "
-                         + " | ".join(language_cell(x) for x in langs) + " |")
+            words.append(f"| {report.ticker} | {what} | " + " | ".join(language_cell(x) for x in langs) + " |")
         cutoff = report.source_cutoff.strftime("%Y-%m-%d %H:%M") if report.source_cutoff else "not given"
         atm = bd.section(report.data, "capital_structure").get("atm_shelf")
         details.append(
@@ -128,12 +159,12 @@ def build(reports: list[bd.Report], store: rc.Facts, by_ticker: Mapping[str, sec
             + ". Financing filings: " + (", ".join(f"{rc.financing_kind(f)} {f.form} {f.filed} `{f.accession}`"
                                                    for f in found) or "none")
             + (f". Report's ATM/shelf text: \"{str(atm)[:160]}\"" if atm else ". Report's ATM/shelf text: none")
-            + "".join(f"\n  - {x.term}: filing \"{x.filing_snippet or 'no match'}\"; report "
-                      + (f"({x.where}) \"{x.report_text[:200]}\"" if x.report_text else "says nothing")
+            + "".join(f"\n  - {x.term}, {x.status}: filing \"{x.filing_snippet or 'no match'}\"; report "
+                      + (f"({x.where}{', reads as none' * x.report_says_none}) \"{x.report_text[:200]}\""
+                         if x.report_text else "says nothing")
                       for x in langs))
-    return ("\n".join(lines) + "\n\n**Dilution language in the newest annual or quarterly report** (filing only = the "
-            "filing has it and the report does not mention it; a match is text to read, not a conclusion):\n\n"
-            + "\n".join(words) + "\n\n**Sources, per stock:**\n\n" + "\n".join(details) + "\n")
+    return ("\n".join(lines) + "\n\n" + LEGEND + "\n\n" + "\n".join(words) + "\n\n**Sources, per stock:**\n\n"
+            + "\n".join(details) + "\n")
 
 
 def main(argv: list[str] | None = None) -> int:

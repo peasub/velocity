@@ -180,8 +180,10 @@ def filing(form: str, day: dt.date = D(2026, 6, 1), items: tuple[str, ...] = (),
 
 
 def test_each_financing_form_has_its_kind() -> None:
-    for form in ("424B1", "424B2", "424B3", "424B4", "424B5", "424B7", "424B8", "D"):
+    for form in ("424B1", "424B2", "424B4", "424B5", "424B8", "D"):
         assert rc.financing_kind(filing(form)) == "sale", form
+    for form in ("424B3", "424B7"):  # Juno's round-2 review, finding 5: often a resale, raising nothing
+        assert rc.financing_kind(filing(form)) == "resale or supplement", form
     for form in ("S-1", "S-1/A", "S-1MEF", "S-3", "S-3/A", "S-3ASR", "S-3MEF", "F-1", "F-1/A", "F-1MEF", "F-3", "F-3/A",
                  "F-3ASR", "F-3MEF", "F-10", "F-10/A"):
         assert rc.financing_kind(filing(form)) == "registration", form  # capacity: raises nothing by itself
@@ -338,8 +340,8 @@ def test_the_script_shows_dates_reasons_kinds_and_language() -> None:
             "n/a (null) vs $1.35M at 2026-06-30 | sale 1 (latest 424B5 2026-01-30); registration 1 (latest S-3 "
             "2025-12-01); debt 1 (latest 8-K 2026-05-05) |") in text
     # the AIRO fixture says nothing of going concern or warrants; its ATM field does
-    assert ("| AIRO | 10-Q 2026-08-13 `10-Q-2026-08-13-` | filing only (1) | neither | filing only (1) | both (1) |"
-            in text)
+    assert ("| AIRO | 10-Q 2026-08-13 `10-Q-2026-08-13-` | filing only, 1 match to read | neither | "
+            "filing only, 1 match to read | both, 1 match to read |" in text)
     assert asked == [(AIRO_CIK, "airo-20260630.htm")]  # the November 10-Q was not public at the report: never read
     assert "evidence cutoff 2026-10-07 23:59 UTC" in text
     assert "| CODX | 2026-10-07 04:25 | no company name in the report: not compared | | | | |" in text

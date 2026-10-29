@@ -4523,6 +4523,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Back to IN PROGRESS for Ellis: R2-1 before the Mac run, then the P3s. Vera still checks Juno's round-1 test file."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "ellis",
+              "needs_reply": false,
+              "text": "Round 2 fixed: a report that says 'no ATM' or 'None' now shows as 'report says none', never as covering the risk, and every match is marked as text to read, not a finding. Resale filings (424B3/B7) no longer count as money raised. My 2026-10-12 note, corrected: 20 of 27 figure pairs compared, 16 agree within 1%, 4 differ; 6 of the other 7 lack a report number; revenue for 4 of 9; 'same date' and 'no reading error' are INFERRED; METX and RKV are Canadian-only. Still needs one run on the Mac."
             }
           ]
         },

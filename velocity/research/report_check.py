@@ -20,7 +20,9 @@ JSON number (Juno's S06-P08 review, should-fix 3, 6 and 7).
 
 ``financing`` lists financing filings in the year before a report by kind (``financing_kind``). ``dilution_language``
 reads the newest 10-K, 10-Q, 20-F or 40-F public before the report for going-concern, convertible, warrant and ATM
-language, and sets it beside what the report says (must-fix 2).
+language, and sets it beside what the report says (must-fix 2), including when the report's words deny it ("No current
+ATM…": "report says none", Juno's round-2 review, R2-1). A match on either side is text to read, not a finding until a
+person has read it.
 """
 
 from __future__ import annotations
@@ -51,21 +53,31 @@ DEBT_OTHER = ("ShortTermBorrowings", "LineOfCredit", "ConvertibleNotesPayable", 
 
 # Financing filings by kind, read from the form in a company's EDGAR index (Juno's S06-P08 review, should-fix 5). A form
 # never says how much was raised: these count filings, not money, and a person reads the filing.
-# - registration: registers securities for a later sale (a shelf, an IPO, a follow-on). Capacity; no cash by itself.
-# - sale: a prospectus for a sale under a registration (424B1 to 424B8; an ATM sale or a shelf takedown is usually a
-#   424B5, and a 424B3 or 424B7 is often a resale by holders, which adds to the float but raises nothing for the
-#   company), a Form D notice of an exempt sale, or an 8-K with item 3.02 (an unregistered sale of equity).
+# - registration: registers securities for a later sale (a shelf, an IPO, a follow-on; S-11 for a REIT, N-2 for a
+#   business development company or closed-end fund). Capacity; no cash by itself.
+# - sale: a prospectus for a sale under a registration (424B1, 424B2, 424B4, 424B5, 424B8; an ATM sale or a shelf
+#   takedown is usually a 424B5, and a 424B2 can be a debt takedown), a Form D notice of an exempt sale, or an 8-K with
+#   item 3.02 (an unregistered sale of equity).
+# - resale or supplement: a 424B3 or 424B7. Often a resale by holders, which adds to the float but raises nothing for
+#   the company, or the supplement a resale registration refiles after each 10-Q; so not a "sale" (Juno's round-2
+#   review, finding 5).
 # - debt: an 8-K with item 2.03 (a new direct financial obligation: a loan, notes, convertible notes).
 # - 6-K: a foreign issuer's current report. Its form does not say whether it reports a sale, so it is listed to read.
 # Not counted: S-8 (employee plans), S-4 and F-4 (shares for a merger), POS AM (it can also deregister unsold
-# securities), S-3D and F-3D (dividend reinvestment), D/A (it updates an earlier notice) and 425 (merger news).
-REGISTRATION_FORMS = frozenset({"S-1", "S-1/A", "S-1MEF", "S-3", "S-3/A", "S-3ASR", "S-3MEF", "F-1", "F-1/A", "F-1MEF",
-                                "F-3", "F-3/A", "F-3ASR", "F-3MEF", "F-10", "F-10/A"})
-SALE_FORMS = frozenset({"424B1", "424B2", "424B3", "424B4", "424B5", "424B7", "424B8", "D"})
+# securities), S-3D and F-3D (dividend reinvestment), D/A (it updates an earlier notice), 425 (merger news), and an 8-K
+# with item 1.01 alone: a material agreement can be an equity distribution (ATM) agreement, but just as well a lease, a
+# supply contract or a merger, so the form cannot say. The ATM agreement shows in the sale filings that use it and in
+# the filing text's ATM language (``dilution_language``).
+REGISTRATION_FORMS = frozenset({"S-1", "S-1/A", "S-1MEF", "S-3", "S-3/A", "S-3ASR", "S-3MEF", "S-11", "S-11/A",
+                                "S-11MEF", "N-2", "N-2/A", "N-2ASR", "N-2MEF", "F-1", "F-1/A", "F-1MEF", "F-3", "F-3/A",
+                                "F-3ASR", "F-3MEF", "F-10", "F-10/A"})
+SALE_FORMS = frozenset({"424B1", "424B2", "424B4", "424B5", "424B8", "D"})
+RESALE_FORMS = frozenset({"424B3", "424B7"})
 SALE_ITEMS = ("3.02",)
 DEBT_ITEMS = ("2.03",)
-FINANCING_FORMS = REGISTRATION_FORMS | SALE_FORMS
-FINANCING_KINDS = ("sale", "registration", "debt")  # what ``financing`` lists unless asked for "6-K" too
+FINANCING_FORMS = REGISTRATION_FORMS | SALE_FORMS | RESALE_FORMS
+# what ``financing`` lists unless asked for "6-K" too
+FINANCING_KINDS = ("sale", "resale or supplement", "registration", "debt")
 ALL_KINDS = FINANCING_KINDS + ("6-K",)
 
 # Differences worth a second look in the note (judgment for a research note, not a trading setting).
@@ -289,11 +301,14 @@ def _revenue(data: dict[str, Any], store: Facts, cik: int, as_of: dt.datetime, c
 
 
 def financing_kind(filing: Any) -> str | None:
-    """"sale", "registration", "debt" or "6-K" for a financing filing (see ``REGISTRATION_FORMS``), else None. An 8-K's
-    items match whole: "3.020" is not item 3.02."""
+    """"sale", "resale or supplement", "registration", "debt" or "6-K" for a financing filing (see
+    ``REGISTRATION_FORMS``), else None. An 8-K's items match whole: "3.020" is not item 3.02. An 8-K with items 3.02 and
+    2.03 is a sale."""
     form = filing.form
     if form in SALE_FORMS:
         return "sale"
+    if form in RESALE_FORMS:
+        return "resale or supplement"
     if form in REGISTRATION_FORMS:
         return "registration"
     if form.startswith("8-K"):
@@ -319,15 +334,20 @@ def financing(filings: Iterable[Any], as_of: dt.datetime, days: int = 365,
 
 # Original annual and quarterly reports. An amendment (10-K/A) often holds only part of the report, such as Part III.
 PERIODIC_FORMS = frozenset({"10-K", "10-KT", "10-Q", "10-QT", "20-F", "40-F"})
-# The words to find. A match is language for a person to read, never a conclusion: a filing can say that substantial
-# doubt was alleviated, or that no warrants are left.
+# Reports whose main document is a wrapper: a 40-F's annual information form, MD&A and statements are exhibits, which
+# are not read, so its language is "not checked" rather than "neither" (Juno's S06-P08 round-2 review, finding 2).
+EXHIBIT_FORMS = frozenset({"40-F"})
+_INSTRUMENT = r"(?:notes?|debentures?|bonds?|debt|loans?|preferred)\b"
+# The words to find. A match is text for a person to read, not a finding until it has been read: a filing can say
+# that substantial doubt was alleviated or does not exist, or that no warrants are left.
 LANGUAGE = {
     # ASC 205-40's phrase: "substantial doubt about the Company's ability to continue as a going concern"
     "going_concern": re.compile(r"substantial\s+doubt.{0,300}?going[-\s]concern|going[-\s]concern.{0,300}?substantial"
                                 r"\s+doubt", re.I | re.S),
-    "convertibles": re.compile(r"\bconvertible\s+(?:senior\s+|subordinated\s+|promissory\s+)?"
-                               r"(?:notes?|debentures?|bonds?|debt|preferred)\b", re.I),
-    "warrants": re.compile(r"(?<!represents and )\b(?:pre-funded\s+)?warrants?\b", re.I),
+    # up to three words between: "convertible senior secured notes", "exchangeable senior notes", "convertible loan"
+    "convertibles": re.compile(r"\b(?:convertible|exchangeable)\s+(?:[\w-]+\s+){0,3}?" + _INSTRUMENT, re.I),
+    # not the verb in "represent(s) and warrant(s)"
+    "warrants": re.compile(r"(?<!represents and )(?<!represent and )\b(?:pre-funded\s+)?warrants?\b", re.I),
     "atm": re.compile(r"\bat[-\s]the[-\s]market\b(?!\s+(?:price|value|rate))|\bATM\s+(?:program|offering|facility|"
                       r"agreement|sales?)\b|equity\s+distribution\s+agreement|open\s+market\s+sale\s+agreement|"
                       r"(?:at\s+market\s+issuance|controlled\s+equity\s+offering)\s+sales\s+agreement", re.I),
@@ -336,27 +356,54 @@ LANGUAGE = {
 REPORT_FIELDS = {"going_concern": None, "convertibles": "convertibles", "warrants": "warrants_options_rsus",
                  "atm": "atm_shelf"}
 REPORT_LANGUAGE = {**LANGUAGE, "going_concern": re.compile(r"going[-\s]concern|substantial\s+doubt", re.I)}
+# The term inside the report's own field, for the denial check only. Looser than the filing's patterns, because the
+# field is already about the term ("No active ATM was used…").
+REPORT_TERMS = {
+    "going_concern": REPORT_LANGUAGE["going_concern"],
+    "convertibles": re.compile(r"\b(?:convertibles?|exchangeables?)\b", re.I),
+    "warrants": re.compile(r"\bwarrants?\b", re.I),
+    "atm": re.compile(r"\bATMs?\b|\bat[-\s]the[-\s]market\b|equity\s+distribution|sales\s+agreement", re.I),
+}
+# When the report's words deny a term (Juno's S06-P08 round-2 review, R2-1): its field starts with a denial ("No current
+# ATM…", "None", "Not relied upon…", "n/a"), or a denial word stands within NEAR_WORDS words of the term in the same
+# clause ("…no unverified ATM capacity…", "No going-concern doubt is disclosed", "Warrants: none"). The rule leans
+# towards "says none" on purpose. Such a row reads "filing only (report says none)" and is read by a person, while a
+# denial read as a mention ("both") would hide the very case the check exists to find.
+NEAR_WORDS = 4
+_STARTS_DENIAL = re.compile(r"[\s\[{\"']*(?:(?:no|none|not|nil|nothing|false)\b|n/a\b)", re.I)
+_DENIAL_WORD = re.compile(r"\b(?:no|not|none|nil|never|without)\b|\bn/a\b", re.I)
+_CLAUSE_END = re.compile(r"[.;!?|](?=\s|$)")  # "$7.90M" and "S-3/ATM" do not end a clause; the report's " | " does
 
 
 @dataclass(frozen=True)
 class Language:
     term: str  # going_concern, convertibles, warrants, atm
-    filing_hits: int  # matches in the filing's text
+    filing_hits: int  # matches in the filing's main document
     filing_snippet: str  # the first match with some words around it, or ""
     report_text: str  # what the report says about it, or "" when it says nothing
     where: str  # the report field it came from, "report text", or ""
+    report_says_none: bool = False  # the report's words deny it ("No current ATM…", "None"): see NEAR_WORDS
 
     @property
     def status(self) -> str:
-        """"both", "filing only" (the report does not mention what the filing says: worth a look), "report only" or
-        "neither"."""
+        """Text to read, not a finding until read:
+        - "both": the filing's main document matches and the report mentions the term;
+        - "filing only": the filing matches and the report says nothing;
+        - "filing only (report says none)": the filing matches and the report's words deny it, the case this check
+          exists to find (or the report's "no" is about something else: read both);
+        - "report only", "neither", or "neither (report says none)".
+        A filing match can itself be boilerplate or a denial ("concluded that substantial doubt does not exist")."""
+        filing = self.filing_hits > 0
+        if self.report_says_none:
+            return ("filing only" if filing else "neither") + " (report says none)"
         return {(True, True): "both", (True, False): "filing only", (False, True): "report only",
-                (False, False): "neither"}[(self.filing_hits > 0, bool(self.report_text))]
+                (False, False): "neither"}[(filing, bool(self.report_text))]
 
 
 def latest_periodic(filings: Iterable[Any], as_of: dt.datetime) -> Any | None:
     """The newest original 10-K, 10-Q, 20-F or 40-F public at ``as_of`` (its acceptance time, else the next New York
-    day)."""
+    day). Newest by that time, never by accession number: an accession's prefix is the filing agent's, so a later
+    filing can have a smaller one (ARRY's 10-K 0001820721-26-000008, its later 10-Q 0001628280-26-053517)."""
     as_of = as_utc(as_of, "as_of")
     public = [f for f in filings if f.form in PERIODIC_FORMS and known_at(f.filed, f.accepted) <= as_of]
     return max(public, key=lambda f: (known_at(f.filed, f.accepted), f.accession)) if public else None
@@ -395,17 +442,44 @@ def _said(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
+def _denied(text: str, start: int, end: int) -> bool:
+    """Whether a denial word stands within ``NEAR_WORDS`` words of ``text[start:end]``, in the same clause."""
+    before = _CLAUSE_END.split(text[:start])[-1].split()[-NEAR_WORDS:]
+    after = _CLAUSE_END.split(text[end:])[0].split()[:NEAR_WORDS]
+    return any(_DENIAL_WORD.search(word) for word in before + after)
+
+
+def _field_says_none(value: Any, said: str, term: str) -> bool:
+    """Whether a report field denies its term: ``false`` or a zero, text with no letter or digit ("—"), text that
+    starts with a denial, or a denial near the term."""
+    if value is False or bd.number(value) == 0 or not re.search(r"[^\W_]", said):
+        return True
+    return bool(_STARTS_DENIAL.match(said)) or any(_denied(said, m.start(), m.end())
+                                                    for m in REPORT_TERMS[term].finditer(said))
+
+
+def _report_says(term: str, capital: dict[str, Any], report_text: str) -> tuple[str, str, bool]:
+    """What the report says of ``term``: (its words, where, whether they deny it). Its ``capital_structure`` field
+    first; else its text, where one denied mention is enough for "says none", and the words shown are that denial."""
+    field = REPORT_FIELDS[term]
+    if field and (said := _said(capital.get(field))):
+        return said, f"capital_structure.{field}", _field_says_none(capital.get(field), said, term)
+    mentions = list(REPORT_LANGUAGE[term].finditer(report_text))
+    if not mentions:
+        return "", "", False
+    denied = [m for m in mentions if _denied(report_text, m.start(), m.end())]
+    return _snippet(report_text, (denied or mentions)[0]), "report text", bool(denied)
+
+
 def dilution_language(text: str, data: dict[str, Any]) -> list[Language]:
     """Going-concern, convertible, warrant and ATM language in a filing's plain text (``filing_text``), beside what the
-    report says: its ``capital_structure`` field, else the first mention anywhere in the report's text."""
+    report says: its ``capital_structure`` field, else its mentions anywhere in the report's text; and whether the
+    report's words deny it (R2-1)."""
     capital = bd.section(data, "capital_structure")
     report_text = " | ".join(_strings(data))
     out = []
     for term, pattern in LANGUAGE.items():
         hits = list(pattern.finditer(text))
-        field = REPORT_FIELDS[term]
-        said, where = (_said(capital.get(field)), f"capital_structure.{field}") if field else ("", "")
-        if not said and (m := REPORT_LANGUAGE[term].search(report_text)):
-            said, where = _snippet(report_text, m), "report text"
-        out.append(Language(term, len(hits), _snippet(text, hits[0]) if hits else "", said, where if said else ""))
+        said, where, says_none = _report_says(term, capital, report_text)
+        out.append(Language(term, len(hits), _snippet(text, hits[0]) if hits else "", said, where, says_none))
     return out
