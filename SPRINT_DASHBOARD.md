@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 96 of 116 planned packages
-- **Activity** (finished steps in team.log): Nova 100 · Atlas 46 · Sage 10 · Quinn 27 · Rowan 32 · Kai 88 · Vera 24 · Juno 99 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 7 · Remy 1
+- **Activity** (finished steps in team.log): Nova 100 · Atlas 46 · Sage 10 · Quinn 27 · Rowan 32 · Kai 88 · Vera 24 · Juno 100 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 7 · Remy 1
 - **Blocked (0):** nothing
 - **Waiting on you (1):** S04-P12 (asked 2026-10-29)
 
@@ -43,7 +43,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📐 Rowan | Architect | 2026-10-29 · S06-P07: nits 6-7: docs and input warnings |
 | 🔧 Kai | Senior developer | 2026-10-29 · S06-P04: Fixed Juno's review on wip/S06-P04: must-fix 1 (history.published and DriveTime: a Drive time only for the listed bytes, size now, SHA-256 with the next listing), 2 (history.first_decision), 3 (README gaps; a replay over the real archive waits for S06-P09); should-fix 4-8 and nits 9-12; code-review and simplify fixes; 33 mutants killed; tests 1633 passed (3 skipped), resources 291; back to REVIEW. Corrects my 2026-10-12 line: the provider replays the past in tests only until S06-P09 |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
-| ✅ Juno | Reviewer | 2026-10-29 · S06-P08: Round-2 review: PASS WITH FIXES (docs/reviews/S06-P08_REVIEW_ROUND2_2026-10-29.md). Must-fix 1-2 closed (recount 20/16/4/7 matches; original note lines unchanged); point in time holds; new P2 R2-1: the language check counts a report's denial as a mention, fix before the local run; 6 P3s; 46 of 67 mutants killed; tests 1704 passed, 3 skipped; resources 286. |
+| ✅ Juno | Reviewer | 2026-10-29 · S06-P08: Round-3 review PASS (docs/reviews/S06-P08_REVIEW_ROUND3_2026-10-29.md): R2-1 closed, 16 round-2 survivors killed, 60 of 71 own mutants killed; S1-S6 P3 should-fixes; closing check for the local run defined |
 | 📋 Piper | Board keeper | 2026-10-28 · S00-P01: Recorded 3 operator comments word for word (S00-P01 second iMac paste; the dashboard and port on the session-notes card, recorded on S04-P12; 'any update?' on Pouria Notes, recorded on S00-P26); comments_read_through 17:26:56Z. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |

@@ -4407,7 +4407,7 @@
         {
           "id": "S06-P08",
           "title": "Check the reports' company numbers against SEC filings",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Ellis (financial analyst)",
           "estimate": "1 session",
           "goal": "Know how far the BOT DATA reports' cash, debt and share numbers can be trusted, and which financing risks they miss, before research feeds decisions (S11-P03).",
@@ -4443,6 +4443,10 @@
             {
               "t": "Juno's round-2 P3s: kill the 16 surviving mutants (convertible detector, reverse going-concern and 'ATM program' patterns, newest-by-accession, read-only store); pattern gaps ('convertible senior secured notes', 'convertible loan', 'represent and warrant'); 424B3/B7 resales out of 'sale' and the caveat on Quinn's section-6 event; mark a periodic report accepted after the cutoff; note: 6 report-side revenue gaps; a dated note correcting Ellis's 2026-10-12 backlog wording; 40-F exhibits recorded as a limit",
               "done": true
+            },
+            {
+              "t": "Juno's round-3 should-fixes (docs/reviews/S06-P08_REVIEW_ROUND3_2026-10-29.md), before the Mac run: S1 Sources quote the whole report field (or the denied words plus the field length); S2 mark a 'both' whose field never names the term; S4 one test per surviving mutant; S6 docstring and unused-term hygiene. S3 and S5 optional",
+              "done": false
             },
             {
               "t": "Local (Mac): run check_report_numbers.py --runs (note section 7; add METX and RKV run ids from the archive) into a new dated note, plus the 3 store queries (two share classes, PACB revenue tags, UMAC equity tag); this answers task 2. The cloud cannot reach SEC (proxy 403)",
@@ -4530,9 +4534,22 @@
               "by": "ellis",
               "needs_reply": false,
               "text": "Round 2 fixed: a report that says 'no ATM' or 'None' now shows as 'report says none', never as covering the risk, and every match is marked as text to read, not a finding. Resale filings (424B3/B7) no longer count as money raised. My 2026-10-12 note, corrected: 20 of 27 figure pairs compared, 16 agree within 1%, 4 differ; 6 of the other 7 lack a report number; revenue for 4 of 9; 'same date' and 'no reading error' are INFERRED; METX and RKV are Canadian-only. Still needs one run on the Mac."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 3 PASS: R2-1 closed; 60 of 71 mutants killed. The status column is a triage hint, so every language row is classified by hand. DONE once the Mac run's dated note passes my closing check; S1 best before the run."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Ellis does S1, S2, S4 and S6 in the cloud now; then the package waits only on the Mac run."
             }
-          ],
-          "review_since": "2026-10-29"
+          ]
         },
         {
           "id": "S06-P09",
@@ -12049,6 +12066,12 @@
         "by": "nova",
         "item": "S06-P08",
         "did": "Cloud cycle: ran Ellis on Juno's round-2 findings, re-ran both suites (tests 1772 pass, 3 skipped; resources 286), merged wip/S06-P08-r3 to main, package to REVIEW for Juno's closing check of R2-1, released the claim"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "juno",
+        "item": "S06-P08",
+        "did": "Round-3 review PASS (docs/reviews/S06-P08_REVIEW_ROUND3_2026-10-29.md): R2-1 closed, 16 round-2 survivors killed, 60 of 71 own mutants killed; S1-S6 P3 should-fixes; closing check for the local run defined"
       }
     ],
     "last_weekly": "2026-W44"
