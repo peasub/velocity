@@ -27,8 +27,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 ## Project manager's report
 
-- **Done:** 7 of 21 sprints · 93 of 115 planned packages
-- **Activity** (finished steps in team.log): Nova 92 · Atlas 45 · Sage 10 · Quinn 27 · Rowan 28 · Kai 87 · Vera 24 · Juno 95 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 4 · Remy 1
+- **Done:** 7 of 21 sprints · 94 of 115 planned packages
+- **Activity** (finished steps in team.log): Nova 92 · Atlas 45 · Sage 10 · Quinn 27 · Rowan 28 · Kai 87 · Vera 24 · Juno 96 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 4 · Remy 1
 - **Blocked (0):** nothing
 - **Waiting on you (1):** S04-P12 (asked 2026-10-29)
 
@@ -43,7 +43,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📐 Rowan | Architect | 2026-10-28 · S12-P02: Decided Juno's round-2 data_dir and S2 (paper half): data_dir one shared value, equal in all five mode files (loader check); LOCAL_SETTINGS stays fixed, never follows data_dir; account.allow_list split into paper_allow_list (DU only, may be empty) and live_allow_list (U only, non-empty in LIVE_READ_ONLY/LIVE), each mode hands risk only its own list. CONFIG_SCHEMA.md + one line in ADR-002 rule 4; PROPOSED until Juno reviews. Kai implements. |
 | 🔧 Kai | Senior developer | 2026-10-29 · S04-P12: Operator: another tool put the old bot's dashboard on 8502. Checked: Velocity's repo unchanged (local and origin; only the cloud's S12-P02 commits); nothing held 8502. Launcher now checks the port's holder (command and folder) before opening; test with three holders; Desktop shortcut made the one-line exec; dashboard started from the repo. |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
-| ✅ Juno | Reviewer | 2026-10-28 · S12-P02: Reviewed S12-P02: PASS WITH FIXES (docs/reviews/S12-P02_REVIEW_2026-10-28.md). M1 market-on-open/buy-stop entries sized from last close in LIVE; S1-S6, N1-N6. Independent D18 sizing recompute 0 mismatches over 1,400 reviews; mutation sweep 39 of 44 caught. tests/ 1546 pass, resources/ 291 pass. |
+| ✅ Juno | Reviewer | 2026-10-29 · S12-P02: Round-2 review: PASS. M1, S1, S2, S3, S5, N1, N5 and N6 verified against code, tests and my own probes (1,400 LIVE limit-entry reviews, 0 mismatches with my cost model; 27 of 27 valid mutants killed); tests/ 1585 passed (2 skipped at 0798fd7; 3 after pulling S04-P12's launcher test), resources/ 291. S12-P02 DONE. S4 moved to S12-P03 (Rowan, before S16); S6's trims to S12-P03, S12-P04 and S12-P06 (Atlas); N2 to S12-P05, N3 to S13, N4 to S12-P03. New P3 nits: N-R2-1 (S12-P06), N-R2-2 (Kai's $5 wording, corrected in my note), N-R2-3 (accepted), N-R2-4 (with S4). Report docs/reviews/S12-P02_REVIEW_2026-10-29.md |
 | 📋 Piper | Board keeper | 2026-10-28 · S00-P01: Recorded 3 operator comments word for word (S00-P01 second iMac paste; the dashboard and port on the session-notes card, recorded on S04-P12; 'any update?' on Pouria Notes, recorded on S00-P26); comments_read_through 17:26:56Z. |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |
@@ -106,7 +106,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 5/11 done |
-| S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 1/8 done |
+| S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 2/8 done |
 | S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | NOT STARTED | epic |
 | S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | NOT STARTED | epic |
 | S15 Operator dashboard | 2027-03-15 → 2027-03-28 | 5 Prove it runs safely | NOT STARTED | epic |

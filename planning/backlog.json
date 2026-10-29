@@ -6892,8 +6892,7 @@
         {
           "id": "S12-P02",
           "title": "Risk core: review, approvals and the D18 ceiling",
-          "status": "REVIEW",
-          "review_since": "2026-10-29",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "The independent risk engine's spine (RK-1, ADR-016): approve, shrink or veto every proposal; only risk can issue an approval.",
@@ -6963,11 +6962,11 @@
               "done": true
             },
             {
-              "t": "Juno S4 (Rowan): ADR-012 rules 4-5 say whether and how a per-trade number may rise inside the $300 (D17 '$5-10 per trade'); PROPOSED until reviewed (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
+              "t": "Juno S4 (Rowan): ADR-012 rules 4-5 say whether and how a per-trade number may rise inside the $300 (D17 '$5-10 per trade'); PROPOSED until reviewed (docs/reviews/S12-P02_REVIEW_2026-10-28.md) (moved to S12-P03, before S16; Juno round 2, 2026-10-29)",
               "done": false
             },
             {
-              "t": "Juno S6 (Atlas): rewrite S12-P03 tasks 1-2, S12-P04 task 1 and S12-P06 task 2 to what is left; N2 (alert on a vetoed exit) and N3 (exit and resting stop never both sell) routed to their packages (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
+              "t": "Juno S6 (Atlas): rewrite S12-P03 tasks 1-2, S12-P04 task 1 and S12-P06 task 2 to what is left; N2 (alert on a vetoed exit) and N3 (exit and resting stop never both sell) routed to their packages (docs/reviews/S12-P02_REVIEW_2026-10-28.md) (moved: the trims are the first task of S12-P03, S12-P04 and S12-P06; N2 added to S12-P05 and N3 to S13; Juno round 2, 2026-10-29)",
               "done": false
             }
           ],
@@ -7020,6 +7019,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Fixed Juno's review, for her re-check on branch wip/S12-P02. In paper and live, risk now accepts only limit-price buys, so a gap at the open can no longer push a $300-test trade past $150 or $5; backtests keep 'buy at the next open'. A correction to my 2026-10-28 note: 'can never' was true only for limit buys until this fix. Also fixed: risk must read on the run's clock; five sizing rules now have tests that fail if a rule is removed; the $50 total halt is now labelled what it is, a number Claude set under D18 (a team limit that may only go lower), not yours; and an approval can only be made inside a recorded review. Left for others: Rowan words how a per-trade limit could ever rise inside the $300 (S4), Atlas trims S12-P03, S12-P04 and S12-P06 to what is left (S6), and three small items belong to later packages (alerts on a refused sale, one seller against the resting stop, paper limits from equity)."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Re-checked Kai's fixes: pass, and the risk core is done. In paper and live, risk now accepts only limit-price buys. My own check of 1,400 live reviews found no buy that could put more than $150 in one stock or plan to lose more than $5, and each safety rule I removed on purpose now fails a test. One correction to Kai's note: the $5 is the loss planned at the stop; a later price gap through the stop can still lose more, as your D18 rules say. Moving the $50 total halt to a team limit needs no new words from you: you answered 'it needs to be dynamic' to a question that named it, and it can only go lower. Left for others: Rowan writes how a per-trade limit could rise inside the $300 (now in S12-P03), and Atlas trims S12-P03, S12-P04 and S12-P06. Report: docs/reviews/S12-P02_REVIEW_2026-10-29.md."
             }
           ]
         },
@@ -7031,10 +7037,13 @@
           "estimate": "1 session",
           "goal": "Size each position so the loss at the stop, after costs, stays within the per-trade risk (requirements §7; D18 in LIVE).",
           "tasks": [
+            "Juno S12-P02 review S6 (Atlas), first: tasks 1-2 are built in S12-P02 (shares from the planned loss with the minimum commission; PAPER 10% of equity and LIVE $150 and $5, the smaller wins: velocity/risk/engine.py Risk._size, test_the_d18_planned_loss_known_answer). Rewrite them to what is left: gap-loss reporting (task 3), the cost-share check (S11-P08 must-fix 2, item 2b) and more known-answer tests (docs/reviews/S12-P02_REVIEW_2026-10-29.md)",
             "Shares = floor(risk budget / (entry - stop + costs per share)); minimum commission included (velocity/engine/costs.py)",
             "Caps: 10% of equity in PAPER; $150 and $5 planned loss in LIVE (D18); the smaller wins",
             "A gap through the stop is not capped: the expected gap loss is reported next to the planned loss",
-            "Known-answer tests worked by hand"
+            "Known-answer tests worked by hand",
+            "Juno S12-P02 review S4 (Rowan), before S16: ADR-012 rules 4-5 and CONFIG_SCHEMA say whether and how a per-trade number may rise inside the $300 (within D17's '$5-10 per trade', with paper evidence, citing D18's 2026-10-12 answer), or that the team never raises one and asks the operator first; tell the operator in one line. With it, relabel the decisions Juno accepted (N-R2-4: CONFIG_SCHEMA.md:13, :45, :56, :72; DECISIONS.md:99, :524; loader.py:8). PROPOSED until reviewed (docs/reviews/S12-P02_REVIEW_2026-10-28.md; docs/reviews/S12-P02_REVIEW_2026-10-29.md)",
+            "Juno S12-P02 review N4: PAPER's planned loss per trade is also checked against 0.5% of the account's equity, not only of the configured total_capital_usd, so a typo in the capital cannot scale it (docs/reviews/S12-P02_REVIEW_2026-10-28.md)"
           ],
           "acceptance": [
             "Sizing tests pass",
@@ -7061,6 +7070,7 @@
           "estimate": "1 session",
           "goal": "Open positions, industry share, total invested and settled cash checked from risk's own view of exposure (ARCHITECTURE §4.3).",
           "tasks": [
+            "Juno S12-P02 review S6 (Atlas), first: task 1's position counts are built in S12-P02 (8 in PAPER, 2 in LIVE: velocity/risk/engine.py Risk._size and the loader's requirements §7 and D18 bounds). Rewrite it to what is left: the 30% SI2601 industry cap in PAPER (docs/reviews/S12-P02_REVIEW_2026-10-29.md)",
             "At most 8 positions in PAPER and 2 in LIVE; one SI2601 industry at most 30% (PAPER)",
             "Total invested within cash: a cash account never borrows",
             "Settled-cash rule: sale proceeds usable only after T+1 settlement, with a known-answer test (S04-P06 review F4c)",
@@ -7096,7 +7106,8 @@
             {
               "t": "The daily halt's day is the exchange session (America/New_York), not a local calendar day; no in-day 'recovery' at reduced size (D18 halts for the day)",
               "done": false
-            }
+            },
+            "Juno S12-P02 review N2: an exit that risk vetoes on a held position (contract unknown or unreadable, exposure unreadable) sends a Telegram alert (D19), so a held stock whose contract stops resolving is never stuck silently (docs/reviews/S12-P02_REVIEW_2026-10-28.md)"
           ],
           "acceptance": [
             "Every row of the trigger-to-policy table has a test"
@@ -7122,9 +7133,11 @@
           "estimate": "1 session",
           "goal": "No entry on stale bars or stale research; no duplicate order (EX-2, ADR-016).",
           "tasks": [
+            "Juno S12-P02 review S6 (Atlas), first: task 2's risk side is built in S12-P02 (no entry on a stale or only-provisional SI2601 run: velocity/risk/engine.py Risk._entry_vetoes; FileResearchProvider drops stale runs). Rewrite it to what is left (docs/reviews/S12-P02_REVIEW_2026-10-29.md)",
             "Stale bars: no entry when the newest closed session is missing or older than the calendar says it should be",
             "Stale research: no entry on a run older than the staleness knob or marked provisional (RI-4)",
-            "Approvals used once per (approval_id, leg); intent ids never reused; a working order for the same security and side blocks a new one"
+            "Approvals used once per (approval_id, leg); intent ids never reused; a working order for the same security and side blocks a new one",
+            "Juno S12-P02 round 2, N-R2-1 (Kai): run() exempts any risk engine labelled stub = True from the bound_to check, so a mislabelled wrapper over an off-clock Risk leaks the future in BACKTEST. Give ApproveAllRisk a bound_to that returns True and require bound_to from every risk engine (or exempt only type(risk) is ApproveAllRisk), with a test (docs/reviews/S12-P02_REVIEW_2026-10-29.md)"
           ],
           "acceptance": [
             "Guard tests pass"
@@ -7248,7 +7261,8 @@
         "Tick rounding at send (Juno S11-P01 round 2 N7; S11-P11 J6): each price rounded to the contract's minimum tick in the safe direction (BUY limit down, SELL limit up, stops up); a price that cannot be rounded is refused; the one exception: rule P's clamp is rounded down to the tick (a stop rounded up that then fails rule P is rounded down instead; Juno S04-P09 round 3, R4)",
         "Stop execution practice (Juno S04-P09 rounds 2-3, N3 and R6 b): Remy and Quinn choose the unknown-cause ratio trade-off (ARCHITECTURE §5.2 rule P) and the 'sold as the stop firing' practice (the marketable limit's price, and what happens if it does not fill in a falling market) before S13 builds them",
         "Account-id mask check (Juno S00-P20 review F3, local): mask_keys(<real paper account id>) == '[key hidden]', printing only True or False; widen the shape in scripts/trello_sync.py if it fails",
-        "Order-safety leftovers (Juno S04-P09 rounds 4-6, docs/reviews/S04-P09_REVIEW_2026-10-12.md): round 4 R10 and the R3/R4/R6(c) wording nits; round 5 Park 1-8; round 6 Park 9-12 (fresh all-clients open-order read before every sell, 'agrees with today's executions' defined, adopt a found lone stop, Remy's UNEXPLAINED_QTY formula); Remy confirms R11's 'subtract' or switches to 'send nothing' before S13 builds"
+        "Order-safety leftovers (Juno S04-P09 rounds 4-6, docs/reviews/S04-P09_REVIEW_2026-10-12.md): round 4 R10 and the R3/R4/R6(c) wording nits; round 5 Park 1-8; round 6 Park 9-12 (fresh all-clients open-order read before every sell, 'agrees with today's executions' defined, adopt a found lone stop, Remy's UNEXPLAINED_QTY formula); Remy confirms R11's 'subtract' or switches to 'send nothing' before S13 builds",
+        "One seller against the resting stop (Juno S12-P02 review N3): the live exposure source reports every working sell that is not the position's own protective stop as an exit leg, hand-placed sells included (ADR-018); confirm refuses to send an exit while a full-size stop still rests; one test each (docs/reviews/S12-P02_REVIEW_2026-10-28.md)"
       ]
     },
     {
@@ -11707,6 +11721,12 @@
         "by": "kai",
         "item": "S04-P12",
         "did": "Operator: another tool put the old bot's dashboard on 8502. Checked: Velocity's repo unchanged (local and origin; only the cloud's S12-P02 commits); nothing held 8502. Launcher now checks the port's holder (command and folder) before opening; test with three holders; Desktop shortcut made the one-line exec; dashboard started from the repo."
+      },
+      {
+        "date": "2026-10-29",
+        "by": "juno",
+        "item": "S12-P02",
+        "did": "Round-2 review: PASS. M1, S1, S2, S3, S5, N1, N5 and N6 verified against code, tests and my own probes (1,400 LIVE limit-entry reviews, 0 mismatches with my cost model; 27 of 27 valid mutants killed); tests/ 1585 passed (2 skipped at 0798fd7; 3 after pulling S04-P12's launcher test), resources/ 291. S12-P02 DONE. S4 moved to S12-P03 (Rowan, before S16); S6's trims to S12-P03, S12-P04 and S12-P06 (Atlas); N2 to S12-P05, N3 to S13, N4 to S12-P03. New P3 nits: N-R2-1 (S12-P06), N-R2-2 (Kai's $5 wording, corrected in my note), N-R2-3 (accepted), N-R2-4 (with S4). Report docs/reviews/S12-P02_REVIEW_2026-10-29.md"
       }
     ],
     "last_weekly": "2026-W44"
