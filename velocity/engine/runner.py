@@ -367,9 +367,11 @@ def run(events: Iterable[Event], clock: SimClock, view: MarketView, orchestrator
     Returns the journal: one ``decision`` line per proposal (NO_TRADE included) and one ``risk_review`` line per
     proposal with legs, in the order they happened."""
     executor_view = getattr(executor, "view", None)  # an executor that reads through a view must share the clock
+    risk_bound = getattr(risk, "bound_to", None)  # so must a risk engine with views (Risk; S12-P02 review S1)
     if not view.bound_to(clock) or (research is not None and not research.bound_to(clock)) \
             or (earnings is not None and not earnings.bound_to(clock)) \
-            or (executor_view is not None and not executor_view.bound_to(clock)):
+            or (executor_view is not None and not executor_view.bound_to(clock)) \
+            or (risk_bound is not None and not risk_bound(clock)):
         raise SeamError("the views must read on the run's own clock, or the backtest would see the future")
     if getattr(risk, "stub", False) and getattr(executor, "mode", None) not in SIM_MODES:
         raise SeamError("the approve-all stub may drive only a DEV or BACKTEST executor")

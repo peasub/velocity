@@ -93,6 +93,29 @@ def test_an_approval_from_another_mode_never_reaches_the_executor(tmp_path: Path
     assert executor.working == [] and executor.fills == []
 
 
+def test_run_refuses_a_risk_engine_whose_views_read_on_another_clock(tmp_path: Path) -> None:
+    """Juno's S12-P02 review S1 (her probe_clock.py): a Risk whose views sit on a clock already at the month's end,
+    driven from the month's start, stamped its first review 2026-09-30 for a 2026-09-01 decision, and its SI2601 gate
+    saw runs published up to then. Now run() refuses it before any review, whichever of risk's views is off."""
+    clock, view, executor, risk, ledger = wired(tmp_path)
+    assert risk.bound_to(clock) and not risk.bound_to(SimClock(CAL))
+    late = SimClock(CAL)
+    late.advance(Event(CAL.close_utc(SESSIONS[-1]), Phase.CLOSE, SESSIONS[-1]))
+    ahead = MarketView(store(), late, vintage=LOADED)
+    off = {"market": dict(market=ahead, research=ResearchView(Runs(candidate(SID)), clock)),
+           "research": dict(market=view, research=ResearchView(Runs(candidate(SID)), late))}
+    for which, views in off.items():
+        other = Risk(mode="BACKTEST", limits=BIG, risk_hash="b" * 64, exposure=SimExposure(executor, clock),
+                     contracts=US, ledger=ledger, **views)
+        assert not other.bound_to(clock), which
+        with pytest.raises(SeamError, match="own clock"):
+            run(timeline(CAL, DAYS[0], DAYS[-1]), clock, view, BuyOnceThenHold(), executor, other)
+    assert list(ledger.records("risk_review")) == [] and executor.received == [] and executor.fills == []
+    no_research = Risk(mode="BACKTEST", limits=BIG, risk_hash="b" * 64, exposure=SimExposure(executor, clock),
+                       market=view, contracts=US, ledger=ledger)
+    assert no_research.bound_to(clock)  # no research view: only the market view must be on the clock
+
+
 def test_the_sim_exposure_is_the_executors_own_at_the_clocks_close(tmp_path: Path) -> None:
     clock, view, executor, risk, _ = wired(tmp_path)
     clock.advance(Event(CAL.close_utc(DAYS[1]), Phase.CLOSE, DAYS[1]))

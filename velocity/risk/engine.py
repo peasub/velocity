@@ -167,6 +167,13 @@ class Risk:
     def limits(self) -> Limits:
         return self._limits
 
+    def bound_to(self, clock: Any) -> bool:
+        """Whether risk's own views read on ``clock``: its market view, and its research view when it has one (Juno's
+        S12-P02 review S1). The engine loop refuses a risk engine on another clock: its SI2601 gate and closes would
+        see past the decision, a leak (master prompt §19)."""
+        research = self._research_view
+        return self._market.bound_to(clock) and (research is None or research.bound_to(clock))
+
     # ------------------------------------------------------------------ the review
 
     def review(self, proposal: Proposal) -> Approval | Vetoed:
