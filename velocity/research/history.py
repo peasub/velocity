@@ -83,17 +83,29 @@ def _unique(files: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     return entries
 
 
-def published(files: Iterable[Mapping[str, Any]]) -> dict[str, DriveTime]:
+def _size(value: Any) -> Any:
+    """Drive's API gives a size as a string of digits (int64 in JSON), and a listing saved as received keeps it."""
+    return int(value) if isinstance(value, str) and value.isascii() and value.isdigit() else value
+
+
+def published(files: Iterable[Mapping[str, Any]], skipped: list[Excluded] | None = None) -> dict[str, DriveTime]:
     """File name -> its ``DriveTime``, for ``FileResearchProvider(published=...)``: the one way to build that map,
-    never by hand. Refuses (ValueError) a name listed twice, a Drive time that is missing or has no zone, and an
-    entry with neither the file's size nor its SHA-256."""
+    never by hand. A name listed twice is always refused (ValueError). So is an entry whose Drive time is missing or
+    has no zone, or that gives neither the file's size nor its SHA-256; with ``skipped`` such an entry is appended
+    there with its reason instead (UNUSABLE_LISTING), so a report over a whole listing goes on, and its file counts
+    from the mirror's record."""
     out: dict[str, DriveTime] = {}
     for entry in _unique(files):
         name = str(entry["name"])
-        created = bd.parse_time(entry.get("created_time"))
-        if created is None:
-            raise ValueError(f"{name}: created_time {entry.get('created_time')!r} is not a time with a zone")
-        out[name] = DriveTime(created, entry.get("size"), entry.get("sha256"))
+        try:
+            created = bd.parse_time(entry.get("created_time"))
+            if created is None:
+                raise ValueError(f"created_time {entry.get('created_time')!r} is not a time with a zone")
+            out[name] = DriveTime(created, _size(entry.get("size")), entry.get("sha256"))
+        except ValueError as exc:
+            if skipped is None:
+                raise ValueError(f"{name}: {exc}") from None
+            skipped.append(Excluded(name, "UNUSABLE_LISTING", str(exc)))
     return out
 
 
@@ -121,7 +133,7 @@ class Excluded:
     """A manifest entry that gives no row, and why (Juno's S06-P04 review, should-fix 5)."""
 
     file_name: str
-    reason: str  # NOT_A_RUN, NO_DRIVE_TIME or BAD_DRIVE_TIME
+    reason: str  # NOT_A_RUN, NO_DRIVE_TIME, BAD_DRIVE_TIME, NOT_DATED (history); UNUSABLE_LISTING (published)
     detail: str
 
 
@@ -135,20 +147,22 @@ def ny_date(at: dt.datetime) -> dt.date:
 
 
 def history(files: Iterable[Mapping[str, Any]], reports: Mapping[str, bd.Report] | None = None,
-            excluded: list[Excluded] | None = None) -> list[HistoryRow]:
+            excluded: list[Excluded] | None = None, undated: Iterable[str] = ()) -> list[HistoryRow]:
     """One row per run file, in upload order (by ``known_at``). ``files`` are manifest entries (name, created_time,
     drive_id, size); a name listed twice is refused (ValueError), as in ``published``.
 
     ``reports`` (by file name) are the files as ``FileResearchProvider.scan`` read them, each with the provider's
     ``known_at``: its Drive time when the bytes are the listed ones, else the mirror's first-seen record. A row then
     takes the content's clock, ticker and framework, its SHA-256 and the contract result (``ok``, ``errors``).
+    ``undated`` names listed files the provider found in its folder but gave no time (not the listed bytes and no
+    first-seen record) or could not read: they are excluded as NOT_DATED, never given the Drive time.
 
     Flags: CLOCK_ERROR when the run was generated more than ``botdata.CLOCK_TOLERANCE_MINUTES`` after it was known
     (``botdata.clock_error``, the provider's rule); SLOW_PUBLISH when it reached Drive more than
     ``SLOW_PUBLISH_MINUTES`` after it was generated; DRIVE_MISMATCH when the file read is not the bytes Drive listed,
     so it counts from the mirror's record. An entry that gives no row is logged and, when ``excluded`` is given,
     appended to it with its reason."""
-    reports = reports or {}
+    reports, undated = reports or {}, set(undated)
     rows: list[HistoryRow] = []
 
     def skip(name: str, reason: str, detail: str) -> None:
@@ -166,6 +180,10 @@ def history(files: Iterable[Mapping[str, Any]], reports: Mapping[str, bd.Report]
         generated = report.generated_at if report and report.generated_at else parsed.stamp if parsed else None
         if generated is None:
             skip(name, "NOT_A_RUN", "neither its name nor its content gives the run's time")
+            continue
+        if name in undated:
+            skip(name, "NOT_DATED", "in the folder, but the provider gave it no time (not the listed bytes and no "
+                                    "first-seen record) or could not read it")
             continue
         listed = entry.get("created_time")
         drive = bd.parse_time(listed)
@@ -223,13 +241,20 @@ def known_by(rows: list[HistoryRow], as_of: dt.datetime) -> list[HistoryRow]:
     return [r for r in rows if r.known_at <= as_of]
 
 
-def first_decision(known_at: dt.datetime, calendar: MarketCalendar) -> dt.date:
+def first_decision(known_at: dt.datetime, calendar: MarketCalendar,
+                   generated_at: dt.datetime | None = None) -> dt.date:
     """The first session whose close a run known at ``known_at`` can feed: the first close at or after ``known_at``,
     never the close before it (Juno's S06-P04 review, must-fix 2). This is the engine's own timing: it decides at
     each close, asking the research view at that instant, and trades at the next session's open
     (``calendar.next_session``). So a run that reached Drive during a session feeds that day's close; one that
-    arrived after the close feeds the next session's. A naive time is refused (ADR-008)."""
+    arrived after the close feeds the next session's.
+
+    ``generated_at``, when known, bounds it too: the provider serves a run only once its generated time has also
+    passed, and a report may be generated up to ``CLOCK_TOLERANCE_MINUTES`` after it was known without being a clock
+    error. A naive time is refused (ADR-008); a time outside the calendar's range raises ValueError."""
     known_at = as_utc(known_at, "known_at")
+    if generated_at is not None:
+        known_at = max(known_at, as_utc(generated_at, "generated_at"))
     day = known_at.date() - dt.timedelta(days=1)  # a session's close falls on its own date or later in UTC
     while not (calendar.is_session(day) and calendar.close_utc(day) >= known_at):
         day += dt.timedelta(days=1)

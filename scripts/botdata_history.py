@@ -34,19 +34,21 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     files = hist.load_manifest(args.manifest)
-    reports, provider = {}, None
+    names = [str(entry["name"]) for entry in files]
+    reports, undated, provider = {}, [], None
     if args.reports is not None:
         if not args.reports.is_dir():  # never a table that silently read nothing
             print(f"--reports: no folder at {args.reports}", file=sys.stderr)
             return 2
-        try:
-            provider = FileResearchProvider(args.reports, published=hist.published(files))
-        except ValueError as exc:
-            print(f"the manifest cannot give Drive times: {exc}", file=sys.stderr)
-            return 2
+        unusable: list[hist.Excluded] = []  # one bad entry never stops the table; its file counts from the mirror
+        provider = FileResearchProvider(args.reports, published=hist.published(files, unusable))
+        for item in unusable:
+            print(f"  no Drive time for {item.file_name}: {item.detail}")
         reports = {r.file_name: r for r in provider.scan()}
+        undated = [name for name in names if name not in reports  # in the folder, but given no time or unreadable
+                   and ((args.reports / name).exists() or (args.reports / name).is_symlink())]
     excluded: list[hist.Excluded] = []
-    rows = hist.history(files, reports, excluded)
+    rows = hist.history(files, reports, excluded, undated)
     args.out.write_text(hist.to_csv(rows), encoding="utf-8")
     print(f"wrote {args.out}: listed {len(files)} = {len(rows)} runs + {len(excluded)} excluded")
     for item in excluded:
@@ -56,8 +58,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  content read for {len(rows) - len(unread)} of {len(rows)} runs; not read: {', '.join(unread) or 'none'}")
         rejected = [f"{r.file_name} ({' '.join(r.errors)})" for r in rows if r.ok is False]
         print(f"  rejected by the contract: {', '.join(rejected) or 'none'}")
-        listed = {str(entry["name"]) for entry in files}
-        print(f"  in the archive, not in the listing: {', '.join(sorted(set(reports) - listed)) or 'none'}")
+        print(f"  in the archive, not in the listing: {', '.join(sorted(set(reports) - set(names))) or 'none'}")
         for problem in [*(f"{name}: no first-seen record yet" for name in provider.unrecorded), *provider.problems]:
             print(f"  problem: {problem}")
     if not rows:

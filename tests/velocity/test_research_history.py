@@ -64,7 +64,8 @@ def test_weeks_without_a_run_are_listed() -> None:
 def test_the_committed_manifest_rebuilds_the_committed_table() -> None:
     rows = hist.history(hist.load_manifest(MANIFEST))
     assert len(rows) == 16 and len({r.ticker for r in rows}) == 11
-    assert hist.to_csv(rows) == (MANIFEST.parent / "RUN_HISTORY_2026-10-12.csv").read_text(encoding="utf-8")
+    rebuilt = MANIFEST.parent / "RUN_HISTORY_2026-10-12_REBUILT_2026-10-29.csv"  # the first build's table stays
+    assert hist.to_csv(rows) == rebuilt.read_text(encoding="utf-8")
 
 
 def test_the_provider_replays_the_past_from_drive_upload_times(tmp_path: Path) -> None:
@@ -106,7 +107,8 @@ def test_the_committed_manifest_builds_16_drive_times_with_sizes() -> None:
     ([{"name": ATLX, "created_time": "2026-09-30T16:43:10.728", "size": 1}], "not a time with a zone"),
     ([{"name": ATLX, "size": 1}], "not a time with a zone"),
     ([{"name": ATLX, "created_time": "2026-09-30T16:43:10.728Z"}], "size or SHA-256"),
-    ([{"name": ATLX, "created_time": "2026-09-30T16:43:10.728Z", "size": "26778"}], "whole number"),
+    ([{"name": ATLX, "created_time": "2026-09-30T16:43:10.728Z", "size": "26 kB"}], "whole number"),
+    ([{"name": ATLX, "created_time": "2026-09-30T16:43:10.728Z", "size": -1}], "whole number"),
     ([{"name": ATLX, "created_time": "2026-09-30T16:43:10.728Z", "sha256": "ABC"}], "64 lower-case hex"),
 ])
 def test_a_repeated_name_or_a_time_without_a_zone_is_refused_when_the_map_is_built(files: list, words: str) -> None:
@@ -390,3 +392,63 @@ def test_the_script_reads_the_archive_as_a_replay_does(tmp_path: Path, capsys) -
     assert load_script().main([str(manifest), "--out", str(out), "--reports", str(archive)]) == 0
     assert "content read for 1 of 1 runs" in capsys.readouterr().out
     assert out.read_text(encoding="utf-8").splitlines()[1].endswith(f",{hashlib.sha256(atlx()).hexdigest()},ok,")
+
+
+# ---------------------------------------------------------------- self-review (code-review on the branch diff)
+
+def test_drive_sizes_may_be_strings_and_a_whole_listing_report_skips_bad_entries() -> None:
+    """Drive's API gives sizes as strings of digits. A report over a whole listing records an unusable entry and
+    goes on; a replay map, built without ``skipped``, refuses it. A repeated name is refused either way."""
+    good = {"name": ATLX, "created_time": "2026-09-30T16:43:10.728Z", "size": "26778"}
+    bad = [{"name": "UMAC.json", "created_time": "2026-09-29T01:09:39", "size": 1}, {"name": "TLX.json",
+           "created_time": "2026-09-26T08:21:37.391Z"}]
+    assert hist.published([good]) == {ATLX: hist.DriveTime(ATLX_UPLOADED, 26778)}
+    skipped: list[hist.Excluded] = []
+    assert list(hist.published([good, *bad], skipped)) == [ATLX]
+    assert [(e.file_name, e.reason) for e in skipped] == [("UMAC.json", "UNUSABLE_LISTING"),
+                                                          ("TLX.json", "UNUSABLE_LISTING")]
+    with pytest.raises(ValueError, match="UMAC.json: created_time"):
+        hist.published([good, *bad])
+    with pytest.raises(ValueError, match="listed twice"):
+        hist.published([good, good], [])
+
+
+def test_a_listed_file_the_provider_gives_no_time_is_never_given_the_drive_time(tmp_path: Path, capsys) -> None:
+    """Not the listed bytes and no first-seen record: the provider does not serve it, so the table has no row for it
+    at the Drive time (NOT_DATED). A template in the folder stays NOT_A_RUN."""
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    (archive / ATLX).write_bytes(atlx())
+    (archive / FILES[3]["name"]).write_bytes(b"{}")
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"files": [entry(ATLX, "2026-09-30T16:43:10.728Z", size=99999),
+                                              {**FILES[3], "size": 2}]}), encoding="utf-8")
+    out = tmp_path / "history.csv"
+    assert load_script().main([str(manifest), "--out", str(out), "--reports", str(archive)]) == 0
+    printed = capsys.readouterr().out
+    assert "listed 2 = 0 runs + 2 excluded" in printed and f"excluded {ATLX}: NOT_DATED" in printed
+    assert f"excluded {FILES[3]['name']}: NOT_A_RUN" in printed and "but Drive listed 99999" in printed
+    assert out.read_text(encoding="utf-8").count("\n") == 1
+
+
+def test_the_first_decision_waits_for_the_generated_time_as_the_provider_does(tmp_path: Path) -> None:
+    """A report generated up to 5 minutes after it was known is no clock error, but the provider serves it only
+    once its generated time has passed: known 19:58Z, generated 20:02Z feeds the next close, not that day's."""
+    data = json.loads(atlx())
+    data["run"].update(run_id="20260930T200200Z_ATLX_S2601", generated_at_utc="2026-09-30T20:02:00Z")
+    name = "ATLX_S2601_BOTDATA_2026-09-30T200200Z.json"
+    (tmp_path / name).write_text(json.dumps(data), encoding="utf-8")
+    known, generated = at("2026-09-30T19:58:00Z"), at("2026-09-30T20:02:00Z")
+    provider = FileResearchProvider(tmp_path, published=listed(tmp_path, {name: known}))
+    assert hist.first_decision(known, CAL) == D(2026, 9, 30)
+    first = hist.first_decision(known, CAL, generated)
+    assert first == D(2026, 10, 1)
+    assert provider.candidates(CAL.close_utc(D(2026, 9, 30))) == []
+    assert [c.ticker for c in provider.candidates(CAL.close_utc(first))] == ["ATLX"]
+    with pytest.raises(ValueError, match="timezone-aware"):
+        hist.first_decision(known, CAL, generated.replace(tzinfo=None))
+
+
+def test_the_first_decision_refuses_a_time_beyond_the_calendar() -> None:
+    with pytest.raises(ValueError, match="last session"):
+        hist.first_decision(dt.datetime.combine(CAL.last_session, dt.time(23, 0), UTC), CAL)
