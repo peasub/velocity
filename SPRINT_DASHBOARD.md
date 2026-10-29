@@ -5,7 +5,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
-- **2026-10-29:** The dashboard on http://localhost:8502 is Velocity's again; your Velocity code was never changed. If another program takes that port, the shortcut now tells you instead of showing it.
+- **2026-10-29:** Risk engine (S12-P02) is DONE: Kai fixed everything Juno asked for and Juno passed it. With real or paper money the bot now only buys with a price limit, so a gap at the open can't make a position bigger than $150. The $5 is the planned loss at the stop; a stock that opens far below the stop can still lose more. Next: the Orchestrator's rules (S11-P03, Quinn).
 - **2026-10-29:** Risk engine (S12-P02): Kai fixed everything Juno asked for. The main fix: with real or paper money, the bot now only buys with a price limit, so a gap at the open can't break the $150 / $5 limits. All tests pass. Juno checks it again next.
 - **2026-10-28:** Cloud cycle: the risk core (S12-P02) is fully built and waits for Juno's review. Paper and live account lists are now kept apart, all modes share one data folder, and your $300 test total stays yours while the per-trade limits can only be tightened by the team.
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 94 of 115 planned packages
-- **Activity** (finished steps in team.log): Nova 92 · Atlas 45 · Sage 10 · Quinn 27 · Rowan 28 · Kai 87 · Vera 24 · Juno 96 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 93 · Atlas 45 · Sage 10 · Quinn 27 · Rowan 28 · Kai 87 · Vera 24 · Juno 96 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 4 · Remy 1
 - **Blocked (0):** nothing
 - **Waiting on you (1):** S04-P12 (asked 2026-10-29)
 
@@ -36,7 +36,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-29 · S12-P02: Resumed the stale S12-P02 claim for Kai's fix round; verified tests/ 1585 pass (2 skipped), resources/ 291 pass; squashed wip/S12-P02 onto main; claim released. Next: Juno re-reviews; Rowan S4 and Atlas S6 remain. |
+| 🧭 Nova | Scrum master | 2026-10-29 · S12-P02: Ran Juno's round-2 review (PASS, S12-P02 DONE; S4/S6 moved to S12-P03/04/06, N-R2-1 to S12-P06, N-R2-4 to Rowan); corrected my session note's $5 wording per her N-R2-2; claim released. Next cloud slot: S11-P03 (Quinn). |
 | 📅 Atlas | Project manager | 2026-10-29 · S00-P13: Board check clean (0 differences). Queue: 14 ready cloud packages, more than 3 with owners; no PLAN NEEDED. Order: S12-P02 fixes (Kai) -> S11-P03 (Quinn) -> S11-P07 (Kai). Juno's S6 (rewrite S12-P03/04/06 to what is left) rides S12-P02's close. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |

@@ -8739,7 +8739,7 @@
     {
       "date": "2026-10-29",
       "by": "nova",
-      "text": "The dashboard on http://localhost:8502 is Velocity's again; your Velocity code was never changed. If another program takes that port, the shortcut now tells you instead of showing it."
+      "text": "Risk engine (S12-P02) is DONE: Kai fixed everything Juno asked for and Juno passed it. With real or paper money the bot now only buys with a price limit, so a gap at the open can't make a position bigger than $150. The $5 is the planned loss at the stop; a stock that opens far below the stop can still lose more. Next: the Orchestrator's rules (S11-P03, Quinn)."
     }
   ],
   "breakthroughs": [
@@ -11727,6 +11727,12 @@
         "by": "juno",
         "item": "S12-P02",
         "did": "Round-2 review: PASS. M1, S1, S2, S3, S5, N1, N5 and N6 verified against code, tests and my own probes (1,400 LIVE limit-entry reviews, 0 mismatches with my cost model; 27 of 27 valid mutants killed); tests/ 1585 passed (2 skipped at 0798fd7; 3 after pulling S04-P12's launcher test), resources/ 291. S12-P02 DONE. S4 moved to S12-P03 (Rowan, before S16); S6's trims to S12-P03, S12-P04 and S12-P06 (Atlas); N2 to S12-P05, N3 to S13, N4 to S12-P03. New P3 nits: N-R2-1 (S12-P06), N-R2-2 (Kai's $5 wording, corrected in my note), N-R2-3 (accepted), N-R2-4 (with S4). Report docs/reviews/S12-P02_REVIEW_2026-10-29.md"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "nova",
+        "item": "S12-P02",
+        "did": "Ran Juno's round-2 review (PASS, S12-P02 DONE; S4/S6 moved to S12-P03/04/06, N-R2-1 to S12-P06, N-R2-4 to Rowan); corrected my session note's $5 wording per her N-R2-2; claim released. Next cloud slot: S11-P03 (Quinn)."
       }
     ],
     "last_weekly": "2026-W44"
