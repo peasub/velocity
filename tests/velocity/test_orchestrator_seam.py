@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from seam_scan import REQUIRED, ROOT, scan_approvals, scan_decision_code
-from test_botdata import airo
+from test_botdata import airo, listed
 from velocity.data.bars import make_bar
 from velocity.data.calendar import MarketCalendar
 from velocity.data.store import BarStore
@@ -114,7 +114,7 @@ def test_research_features_through_the_view_follow_the_engine_clock(tmp_path: Pa
     name = "BOT_DATA_AIRO_S2601_v1.4.2_20261008T012535Z.json"
     (tmp_path / name).write_text(json.dumps(airo()), encoding="utf-8")
     uploaded = dt.datetime(2026, 10, 8, 1, 28, 29, tzinfo=UTC)
-    provider = FileResearchProvider(tmp_path, published={name: uploaded})
+    provider = FileResearchProvider(tmp_path, published=listed(tmp_path, {name: uploaded}))
     clock = SimClock(CAL)
     research = ResearchView(provider, clock)
     clock.advance(Event(CAL.close_utc(dt.date(2026, 10, 7)), Phase.CLOSE, dt.date(2026, 10, 7)))

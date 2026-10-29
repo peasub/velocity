@@ -5,8 +5,11 @@ fresh runs that Velocity knew about at a given time. It only reads: ``candidates
 processes may read at once, a read-only folder works, and no reader's clock can change a record (Juno's S06-P02
 review, must-fix 1):
 - **known_at:** the time Velocity first had a file: the mirror's record for its SHA-256 (``archive.first_seen``; the
-  mirror is the only writer), or, when replaying the past, the file's Drive upload time (``published``, S06-P04).
-  A file with neither is not a candidate: it is listed in ``unrecorded`` until the mirror records it;
+  mirror is the only writer), or, when replaying the past, the file's Drive upload time (``published``, built by
+  ``history.published``; S06-P04). A Drive time applies only to the bytes Drive listed (size, and SHA-256 when the
+  listing gives it): a file changed under the same name counts from the mirror's record and is named in
+  ``problems`` (Juno's S06-P04 review, must-fix 1). A file with neither time is not a candidate: it is listed in
+  ``unrecorded`` until the mirror records it;
 - **reruns, copies and stale runs:** handled by ``botdata.active_runs`` and ``botdata.is_stale``;
 - **rejected files:** every file known by ``as_of`` that cannot be used is listed with its reasons, whatever time it
   claims, and so is a file that cannot be read (READ_ERROR): one bad entry never stops the feed. When a company's
@@ -30,6 +33,7 @@ from velocity.data.bars import as_utc
 from velocity.research import botdata as bd
 from velocity.research import requests as rq
 from velocity.research.archive import LEGACY_ARRIVALS, first_seen, original_name
+from velocity.research.history import DriveTime
 
 log = logging.getLogger(__name__)
 
@@ -124,13 +128,17 @@ class ResearchProvider(Protocol):
 
 class FileResearchProvider:
     def __init__(self, folder: Path, *, stale_days: int = bd.STALE_DAYS, operator_selected: bool = True,
-                 published: Mapping[str, dt.datetime] | None = None,
+                 published: Mapping[str, DriveTime] | None = None,
                  securities: Mapping[str, str] | None = None, requests: Path | None = None) -> None:
-        """``published`` (file name -> Drive creation time, S06-P04) replays the past: a file counts from the
-        moment it reached Drive instead of the moment the mirror recorded it. ``requests`` is the request list
+        """``published`` (file name -> ``DriveTime``, from ``history.published``; S06-P04) replays the past: a file
+        of the listed bytes counts from the moment it reached Drive instead of the moment the mirror recorded it. A
+        bare time is refused: it would tie the time to the name, not to the bytes. ``requests`` is the request list
         (read only), for ``started_by``."""
         self.folder = Path(folder)
         self.published = dict(published or {})
+        bare = sorted(name for name, drive in self.published.items() if not isinstance(drive, DriveTime))
+        if bare:
+            raise TypeError(f"published maps file names to DriveTime; build it with history.published ({bare[:3]})")
         self.securities = dict(securities or {})  # ISIN or run_id -> security_id (securities_from_universe)
         self.requests = Path(requests) if requests is not None else None
         self.stale_days = stale_days
@@ -138,7 +146,8 @@ class FileResearchProvider:
         self.rejected: list[bd.Report] = []
         self.set_aside: list[bd.Report] = []
         self.unrecorded: list[str] = []  # report files with no first-seen record and no Drive time: invisible
-        self.problems: list[str] = []  # unusable lines in the manifest or the request list
+        self.problems: list[str] = []  # unusable lines in the manifest or the request list, and files whose bytes
+        #                                are not the ones Drive listed (their Drive time is not used)
         self._unreadable: list[bd.Report] = []
         self._noted: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())
 
@@ -160,7 +169,11 @@ class FileResearchProvider:
                 self._unreadable.append(bd.Report(path.name, "", None, {}, [
                     bd.Issue(READ_ERROR, "file", f"cannot be read: {type(exc).__name__}", True)]))
                 continue
-            known_at = self.published.get(path.name) or seen.get(hashlib.sha256(raw).hexdigest())
+            digest, drive = hashlib.sha256(raw).hexdigest(), self.published.get(path.name)
+            if drive is not None and (differs := drive.mismatch(len(raw), digest)):  # not the bytes Drive listed
+                self.problems.append(f"{path.name}: {differs}; its Drive time is not used")
+                drive = None
+            known_at = drive.created if drive is not None else seen.get(digest)
             if known_at is None:
                 self.unrecorded.append(path.name)
                 continue
@@ -192,7 +205,7 @@ class FileResearchProvider:
         noted = (tuple(self.unrecorded), tuple(self.problems))
         if noted != self._noted and (self.unrecorded or self.problems):
             log.warning("research: %d report file(s) have no first-seen record yet and stay invisible until the mirror "
-                        "records them (%s); %d unusable record line(s) (%s)", len(self.unrecorded),
+                        "records them (%s); %d record problem(s) (%s)", len(self.unrecorded),
                         ", ".join(self.unrecorded[:5]), len(self.problems), "; ".join(self.problems[:3]))
         self._noted = noted
 

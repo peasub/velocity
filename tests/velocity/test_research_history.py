@@ -1,12 +1,18 @@
-"""Point-in-time history of BOT DATA runs (S06-P04)."""
+"""Point-in-time history of BOT DATA runs (S06-P04), and Juno's review fixes (docs/reviews/S06-P04_REVIEW_2026-10-15.md).
+
+Must-fix 1: a Drive time belongs to the bytes Drive listed (``history.published``, ``DriveTime``).
+"""
 
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 from pathlib import Path
 
-from test_botdata import airo
+import pytest
+
+from test_botdata import airo, arrive, listed
 from velocity.research import botdata as bd
 from velocity.research import history as hist
 from velocity.research.provider import FileResearchProvider
@@ -59,8 +65,101 @@ def test_the_provider_replays_the_past_from_drive_upload_times(tmp_path: Path) -
     name = "BOT_DATA_AIRO_S2601_v1.4.2_20261008T012535Z.json"
     (tmp_path / name).write_text(json.dumps(data), encoding="utf-8")
     uploaded = dt.datetime(2026, 10, 8, 1, 28, 29, tzinfo=UTC)
-    provider = FileResearchProvider(tmp_path, published={name: uploaded})
+    provider = FileResearchProvider(tmp_path, published=listed(tmp_path, {name: uploaded}))
     assert provider.candidates(dt.datetime(2026, 10, 8, 1, 28, tzinfo=UTC)) == []  # not uploaded yet
     found = provider.candidates(dt.datetime(2026, 10, 8, 2, 0, tzinfo=UTC))
     assert [c.known_at for c in found] == [uploaded]
     assert bd.read((tmp_path / name).read_bytes(), name).ok
+
+
+# ---------------------------------------------------------------- must-fix 1: a Drive time belongs to the listed bytes
+
+ATLX = "ATLX_S2601_BOTDATA_2026-09-30T164114Z.json"
+ATLX_UPLOADED = dt.datetime(2026, 9, 30, 16, 43, 10, 728000, tzinfo=UTC)
+
+
+def atlx(verdict: str = "WATCH") -> bytes:
+    """A report under the first real ATLX run's name (generated 16:41:14Z), with the given verdict."""
+    data = airo()
+    data["run"].update(run_id="20260930T164114Z_ATLX_S2601", generated_at_utc="2026-09-30T16:41:14Z",
+                       source_cutoff_utc=None)
+    data["instrument"].update(ticker="ATLX", isin=None, company_name="Atlas Lithium Corp")
+    data["scores"]["verdict"] = verdict
+    return json.dumps(data).encode("utf-8")
+
+
+def test_the_committed_manifest_builds_16_drive_times_with_sizes() -> None:
+    drive = hist.published(hist.load_manifest(MANIFEST))
+    assert len(drive) == 16 and all(d.size and d.created.tzinfo == UTC and d.sha256 is None for d in drive.values())
+    assert drive[ATLX] == hist.DriveTime(ATLX_UPLOADED, 26778)
+
+
+@pytest.mark.parametrize("files, words", [
+    ([{"name": ATLX, "created_time": "2026-09-30T16:43:10.728Z", "size": 1}] * 2, "listed twice"),
+    ([{"name": ATLX, "created_time": "2026-09-30T16:43:10.728", "size": 1}], "not a time with a zone"),
+    ([{"name": ATLX, "size": 1}], "not a time with a zone"),
+    ([{"name": ATLX, "created_time": "2026-09-30T16:43:10.728Z"}], "size or SHA-256"),
+    ([{"name": ATLX, "created_time": "2026-09-30T16:43:10.728Z", "size": "26778"}], "whole number"),
+    ([{"name": ATLX, "created_time": "2026-09-30T16:43:10.728Z", "sha256": "ABC"}], "64 lower-case hex"),
+])
+def test_a_repeated_name_or_a_time_without_a_zone_is_refused_when_the_map_is_built(files: list, words: str) -> None:
+    with pytest.raises(ValueError, match=words):
+        hist.published(files)
+
+
+def test_the_provider_takes_drive_times_only_never_a_bare_time(tmp_path: Path) -> None:
+    with pytest.raises(TypeError, match="history.published"):
+        FileResearchProvider(tmp_path, published={ATLX: ATLX_UPLOADED})  # type: ignore[dict-item]
+    with pytest.raises(ValueError, match="timezone-aware"):
+        hist.DriveTime(ATLX_UPLOADED.replace(tzinfo=None), 1)
+
+
+def test_a_same_name_file_with_other_bytes_gets_no_drive_time(tmp_path: Path) -> None:
+    """Juno's probe D: AVOID then BUY under one name both got the first upload's time."""
+    listed_bytes, corrected = atlx("AVOID"), atlx("BUY_ZONE_WATCH")
+    assert len(listed_bytes) != len(corrected)
+    drive = hist.published([{"name": ATLX, "created_time": "2026-09-30T16:43:10.728Z", "size": len(listed_bytes)}])
+    (tmp_path / ATLX).write_bytes(corrected)
+    provider = FileResearchProvider(tmp_path, published=drive)
+    assert provider.candidates(dt.datetime(2026, 10, 1, tzinfo=UTC)) == []  # no Drive time and no mirror record
+    assert provider.unrecorded == [ATLX] and f"Drive listed {len(listed_bytes)};" in provider.problems[0]
+    mirrored = dt.datetime(2026, 10, 12, 9, 0, tzinfo=UTC)
+    arrive(tmp_path, mirrored)  # falls back to the mirror's record: later, so never early
+    assert provider.candidates(mirrored - dt.timedelta(microseconds=1)) == []
+    assert [c.known_at for c in provider.candidates(mirrored)] == [mirrored]
+    (tmp_path / ATLX).write_bytes(listed_bytes)  # the listed bytes count from their Drive time again
+    assert [c.verdict for c in provider.candidates(ATLX_UPLOADED)] == ["AVOID"] and provider.problems == []
+
+
+def test_a_listed_sha256_catches_other_bytes_of_the_same_size(tmp_path: Path) -> None:
+    first, other = atlx("AVOID"), atlx("WATCH")
+    assert len(first) == len(other) and first != other  # a size check alone cannot tell these apart
+    (tmp_path / ATLX).write_bytes(other)
+    by_size = hist.published([{"name": ATLX, "created_time": "2026-09-30T16:43:10.728Z", "size": len(first)}])
+    assert len(FileResearchProvider(tmp_path, published=by_size).candidates(ATLX_UPLOADED)) == 1  # the known gap
+    by_hash = hist.published([{"name": ATLX, "created_time": "2026-09-30T16:43:10.728Z", "size": len(first),
+                               "sha256": hashlib.sha256(first).hexdigest()}])
+    provider = FileResearchProvider(tmp_path, published=by_hash)
+    assert provider.candidates(ATLX_UPLOADED) == [] and provider.unrecorded == [ATLX]
+    assert "SHA-256" in provider.problems[0]
+
+
+def test_published_names_match_exactly(tmp_path: Path) -> None:
+    """Mutant P03: a Drive time listed under another spelling of the name is not this file's."""
+    (tmp_path / ATLX).write_bytes(atlx())
+    drive = hist.published([{"name": ATLX.lower(), "created_time": "2026-09-30T16:43:10.728Z",
+                             "size": (tmp_path / ATLX).stat().st_size}])
+    provider = FileResearchProvider(tmp_path, published=drive)
+    assert provider.candidates(ATLX_UPLOADED) == [] and provider.unrecorded == [ATLX]
+
+
+def test_a_replay_rejects_a_report_generated_after_its_drive_time(tmp_path: Path) -> None:
+    """Mutant P02: the clock check uses the Drive time, not the later first-seen record (S06-P07)."""
+    data = json.loads(atlx())
+    data["run"]["generated_at_utc"] = "2026-09-30T16:49:11Z"  # 6 minutes after its Drive time
+    (tmp_path / ATLX).write_text(json.dumps(data), encoding="utf-8")
+    arrive(tmp_path, dt.datetime(2026, 10, 12, 9, 0, tzinfo=UTC))  # the mirror saw it later: no clock error by that
+    provider = FileResearchProvider(tmp_path, published=listed(tmp_path, {ATLX: ATLX_UPLOADED}))
+    assert provider.candidates(dt.datetime(2026, 10, 13, tzinfo=UTC)) == []
+    assert [(r.known_at, {i.code for i in r.issues if i.error}) for r in provider.rejected] == [
+        (ATLX_UPLOADED, {"BAD_TIME"})]

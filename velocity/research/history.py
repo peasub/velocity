@@ -3,6 +3,9 @@
 A past run counts from the moment it was published, never from the time its analysis says it was made:
 - ``known_at`` is the file's creation time in Drive, the earliest proof that the report existed. Without a
   Drive record it is Velocity's own first-seen time;
+- a Drive time belongs to the bytes Drive listed, not to a file name: ``published`` builds the provider's map from
+  the listing, and the provider applies a time only to a file of the listed size (and SHA-256, once a listing gives
+  it; Juno's S06-P04 review, must-fix 1);
 - a run's scores stay as published: the past is never re-scored;
 - gaps are listed: weeks without a run, same-day reruns, slow publication and clock errors.
 """
@@ -13,13 +16,69 @@ import csv
 import datetime as dt
 import io
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
+from velocity.data.bars import as_utc
 from velocity.research import botdata as bd
 
 SLOW_PUBLISH_MINUTES = 60
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+
+
+@dataclass(frozen=True)
+class DriveTime:
+    """When one file reached Drive, and the bytes Drive listed it with (Juno's S06-P04 review, must-fix 1). The time
+    applies only to a file of that size (and SHA-256, when the listing gives one): a file changed or replaced under the
+    same name gets no Drive time and counts from the mirror's first-seen record, which is later."""
+
+    created: dt.datetime
+    size: int | None = None
+    sha256: str | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "created", as_utc(self.created, "created"))  # a naive time is refused (ADR-008)
+        if self.size is None and self.sha256 is None:
+            raise ValueError("a Drive time needs the listed file's size or SHA-256: it applies only to those bytes")
+        if self.size is not None and (isinstance(self.size, bool) or not isinstance(self.size, int) or self.size < 0):
+            raise ValueError(f"size must be a whole number of bytes, got {self.size!r}")
+        if self.sha256 is not None and not (isinstance(self.sha256, str) and _SHA256.fullmatch(self.sha256)):
+            raise ValueError(f"sha256 must be 64 lower-case hex digits, got {self.sha256!r}")
+
+    def mismatch(self, size: int, sha256: str) -> str | None:
+        """None when a file of ``size`` bytes with this ``sha256`` is the one Drive listed, else what differs."""
+        if self.size is not None and size != self.size:
+            return f"{size} bytes, but Drive listed {self.size}"
+        if self.sha256 is not None and sha256 != self.sha256:
+            return f"SHA-256 {sha256[:8]}…, but Drive listed {self.sha256[:8]}…"
+        return None
+
+
+def _unique(files: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """The manifest entries, refusing a name listed twice: Drive allows it, and a time could then belong to either."""
+    entries, names = list(files), set()
+    for entry in entries:
+        name = str(entry["name"])
+        if name in names:
+            raise ValueError(f"{name} is listed twice: its Drive time could belong to either file")
+        names.add(name)
+    return entries
+
+
+def published(files: Iterable[Mapping[str, Any]]) -> dict[str, DriveTime]:
+    """File name -> its ``DriveTime``, for ``FileResearchProvider(published=...)``: the one way to build that map,
+    never by hand. Refuses (ValueError) a name listed twice, a Drive time that is missing or has no zone, and an
+    entry with neither the file's size nor its SHA-256."""
+    out: dict[str, DriveTime] = {}
+    for entry in _unique(files):
+        name = str(entry["name"])
+        created = bd.parse_time(entry.get("created_time"))
+        if created is None:
+            raise ValueError(f"{name}: created_time {entry.get('created_time')!r} is not a time with a zone")
+        out[name] = DriveTime(created, entry.get("size"), entry.get("sha256"))
+    return out
 
 
 @dataclass(frozen=True)
@@ -91,7 +150,6 @@ def weeks_without_runs(rows: list[HistoryRow], start: dt.date, end: dt.date) -> 
 
 def known_by(rows: list[HistoryRow], as_of: dt.datetime) -> list[HistoryRow]:
     """The runs a decision at ``as_of`` may use: published at or before that moment."""
-    from velocity.data.bars import as_utc
     as_of = as_utc(as_of, "as_of")
     return [r for r in rows if r.known_at <= as_of]
 

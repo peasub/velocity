@@ -7,7 +7,7 @@ import datetime as dt
 import json
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 from unittest import mock
 
 import pytest
@@ -15,6 +15,7 @@ import pytest
 from velocity.data.universe import Listing, resolve
 from velocity.research import archive
 from velocity.research import botdata as bd
+from velocity.research import history
 
 FIXTURES = Path(__file__).parent / "fixtures" / "botdata"
 TEMPLATE = FIXTURES / "BOT_DATA_TEMPLATE_v1.json"  # the operator's file from Drive, byte for byte (5,100 bytes)
@@ -65,6 +66,13 @@ def arrive(folder: Path, at: dt.datetime) -> None:
     """Record when Velocity first had each unrecorded file in ``folder``, through the mirror: the only writer of
     first-seen times (S06-P02). The provider only reads them."""
     mirror_at(None, folder, lambda: at)
+
+
+def listed(folder: Path, uploaded: Mapping[str, dt.datetime]) -> dict[str, history.DriveTime]:
+    """The provider's ``published`` map for files already in ``folder``, built the one way (``history.published``)
+    from a Drive listing that gives each file's upload time and its size on disk (Juno's S06-P04 review, must-fix 1)."""
+    return history.published([{"name": name, "created_time": at.isoformat(), "size": (folder / name).stat().st_size}
+                              for name, at in uploaded.items()])
 
 
 def read(data: Any, name: str = AIRO_NAME) -> bd.Report:

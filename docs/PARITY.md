@@ -35,7 +35,7 @@
 | Holdings and cash | the simulated portfolio | **IBKR** (EX-1: IBKR is the truth for holdings) | **IBKR** |
 | Earnings dates (ADR-019) | estimated from SEC 8-K releases only: no calendar before 2026-10-12 was saved | the saved calendar, counted from each fetch, else the estimate | same as paper |
 | Prices | adjusted history, any decimal: no tick rounding | rounded to the contract's minimum tick at send (S13, PROPOSED; round 2, N7) | same as paper |
-| Research known from (S06-P02) | the run's Drive upload time (`published`, S06-P04), else the mirror's first-seen record | the mirror's first-seen record (`manifest.jsonl`, the mirror is its only writer) | same as paper |
+| Research known from (S06-P02) | the run's Drive upload time (`published` from `history.published`, S06-P04) when the file's bytes match the Drive listing, else the mirror's first-seen record | the mirror's first-seen record (`manifest.jsonl`, the mirror is its only writer) | same as paper |
 | Fresh-report requests (RI-7) | none written (`NoRequests`) | written to the request list, delivered by Telegram (D19) | same as paper |
 
 Research timing (INFERRED): a replay counts a run from its Drive upload, paper and live from the mirror's record. The gap between the two (the Drive sync plus the mirror's schedule) makes replays slightly early. Replay results state it.

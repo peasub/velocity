@@ -7,7 +7,7 @@ import json
 from decimal import Decimal as D
 from pathlib import Path
 
-from test_botdata import airo
+from test_botdata import airo, listed
 from velocity.features.research import research_features_at
 from velocity.research.provider import FileResearchProvider
 
@@ -21,7 +21,7 @@ def provider(tmp_path: Path, change=None) -> FileResearchProvider:
     if change:
         change(data)
     (tmp_path / NAME).write_text(json.dumps(data), encoding="utf-8")
-    return FileResearchProvider(tmp_path, published={NAME: UPLOADED})
+    return FileResearchProvider(tmp_path, published=listed(tmp_path, {NAME: UPLOADED}))
 
 
 def test_fields_appear_only_after_the_run_was_known(tmp_path: Path) -> None:
@@ -57,7 +57,7 @@ def tlx_provider(tmp_path: Path) -> FileResearchProvider:
         file_name = f"BOT_DATA_TLX_S2601_v1.4.2_{stamp}.json"
         (tmp_path / file_name).write_text(json.dumps(data), encoding="utf-8")
         published[file_name] = UPLOADED + dt.timedelta(hours=hour)
-    return FileResearchProvider(tmp_path, published=published)
+    return FileResearchProvider(tmp_path, published=listed(tmp_path, published))
 
 
 def test_a_shared_ticker_is_never_matched_silently_across_companies(tmp_path: Path) -> None:

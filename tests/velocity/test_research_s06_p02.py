@@ -26,7 +26,7 @@ from typing import Any, Callable
 
 import pytest
 
-from test_botdata import TEMPLATE, airo, arrive, mirror_at
+from test_botdata import TEMPLATE, airo, arrive, listed, mirror_at
 from velocity.research import archive, jsonl
 from velocity.research.archive import LEGACY_ARRIVALS, MANIFEST, first_seen, mirror
 from velocity.research.provider import FileResearchProvider, price_basis
@@ -114,7 +114,7 @@ def test_an_unrecorded_file_is_invisible_and_listed(tmp_path: Path) -> None:
 def test_a_published_time_needs_no_record(tmp_path: Path) -> None:
     name = put(tmp_path, report())
     uploaded = dt.datetime(2026, 10, 8, 1, 28, 29, tzinfo=UTC)
-    provider = FileResearchProvider(tmp_path, published={name: uploaded})
+    provider = FileResearchProvider(tmp_path, published=listed(tmp_path, {name: uploaded}))
     assert [c.known_at for c in provider.candidates(SEEN)] == [uploaded] and provider.unrecorded == []
 
 
