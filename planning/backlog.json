@@ -4684,7 +4684,7 @@
         {
           "id": "S06-P11",
           "title": "Close the last ways a replaced BUY report can look fresh (Juno's S06-P07 round 2)",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "depends": [
@@ -4717,6 +4717,22 @@
               "done": true
             },
             {
+              "t": "Juno's review must-fix 1 (P2; docs/reviews/S06-P11_REVIEW_2026-10-29.md): a risk-gate test with runs newest first (or on a real FileResearchProvider) that kills mutant G05 (gate checks only the newest run)",
+              "done": false
+            },
+            {
+              "t": "Juno's must-fix 2 (P3, before ACCEPTED): correct three amendment claims ('two valid ISINs never join', case X9; 'never serves the other company's levels', case T2; 'gate at least as strict as the features', 882 grid cases) in DECISIONS.md, DATA_CONTRACTS.md, botdata.py and engine.py",
+              "done": false
+            },
+            {
+              "t": "Juno's should-fix 1 (P2, before S11-P03 reads candidates): a rerun with a wrong but check-digit-valid ISIN leaves the replaced BUY FRESH; proposed gate veto when two fresh runs carry different valid ISINs (cost: an honest ISIN change blocks entries up to 14 days; Rowan weighs with Remy)",
+              "done": false
+            },
+            {
+              "t": "Juno's should-fix 2-3 and nits (P3): group-level ISIN check in _companies (X9, X8b); test the ISIN join (mutant C01); mutant R10; zero-width-space score key; check_report_numbers.py crash without an archive. Should-fix 4 (IBKR name passed with the ISIN) goes to S11-P03",
+              "done": false
+            },
+            {
               "t": "Local (Mac): re-run mirror_botdata.py --report on the real archive and record the count under the arrival check",
               "done": false
             }
@@ -4745,9 +4761,22 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Merged to main; to REVIEW for Juno (ADR-010 amendment stays PROPOSED until her re-check)."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "PASS WITH FIXES: findings 1-8 and O1-O3 closed; 44 of 47 mutants killed. Must-fix: a gate test with runs newest first, and three amendment sentences corrected. ADR-010 round-2 rules and amendment points 2, 4, 5, 6 can be ACCEPTED now."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Back to IN PROGRESS for Rowan: two small must-fixes, then the wrong-but-valid ISIN case (should-fix 1) before S11-P03."
             }
-          ],
-          "review_since": "2026-10-29"
+          ]
         }
       ]
     },
@@ -6236,6 +6265,10 @@
             },
             {
               "t": "Juno S06-P02 round 2, carried O1 (P2): age_days counts from known_at while staleness counts from generated_at; settle it before any rule reads age_days. Nit 11: MarketCalendar built per candidate (115-175 ms at 500 files)",
+              "done": false
+            },
+            {
+              "t": "Juno S06-P11 should-fix 4: pass the IBKR listing name with the ISIN to research lookups, pinned by a test",
               "done": false
             }
           ],
@@ -8987,6 +9020,11 @@
       "date": "2026-10-29",
       "by": "nova",
       "text": "A rerun report that drops or mistypes the company's ID can no longer leave the old BUY looking fresh; risk now blocks a new buy when it is unclear which report is current. Next: Juno checks it. The SEC numbers check now quotes report text in full; it waits only on one run on your Mac."
+    },
+    {
+      "date": "2026-10-29",
+      "by": "nova",
+      "text": "Juno checked the replaced-report fix: it works, with two small fixes left for Rowan and one more gap to close (a report with a wrong but valid-looking company ID) before entry decisions are built."
     }
   ],
   "breakthroughs": [
@@ -12118,6 +12156,18 @@
         "by": "nova",
         "item": "S06-P11",
         "did": "Cloud cycle: ran Rowan (S06-P11) and Ellis (S06-P08 round-3 fixes) in parallel worktrees; merged both to main; tests 1851 pass, 3 skipped; resources 286; released both claims. S06-P11 to REVIEW for Juno; S06-P08 waits only on the Mac SEC run. Cloud cannot delete wip branches (wip/S06-P08-r4, wip/S06-P11 left for a local delete)."
+      },
+      {
+        "date": "2026-10-29",
+        "by": "juno",
+        "item": "S06-P11",
+        "did": "Reviewed S06-P11: PASS WITH FIXES (docs/reviews/S06-P11_REVIEW_2026-10-29.md); 2 must-fixes (gate test newest-first, G05; three amendment claims), 4 should-fixes; 44 of 47 mutants killed; 14,400-case PACB grid"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "nova",
+        "item": "S06-P11",
+        "did": "Recorded Juno's verdict, package back to IN PROGRESS for Rowan with the must-fixes and should-fixes as tasks; should-fix 4 routed to S11-P03; claim released. Cycle closed after 3 packages."
       }
     ],
     "last_weekly": "2026-W44"
