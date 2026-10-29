@@ -15,6 +15,7 @@ match is text to read, not a finding, until a person has read it and classified 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from decimal import Decimal
 from pathlib import Path
@@ -63,28 +64,62 @@ def financing_cell(found: Iterable[Any]) -> str:
     return "; ".join(parts) or "none"
 
 
+def as_denials(k: int) -> str:
+    """What k mentions do: "reads as a denial" for one, else "read as denials"."""
+    return "reads as a denial" if k == 1 else "read as denials"
+
+
 def language_cell(lang: rc.Language) -> str:
-    """The status and the filing's matches, which are text to read, not findings (Juno's round-2 review, R2-1)."""
-    n = lang.filing_hits
-    return lang.status + (f", {n} match{'es' * (n != 1)} to read" if n else "")
+    """The status and the filing's matches, which are text to read, not findings (Juno's round-2 review, R2-1), with
+    how many of them read as denials when any do (round 3, S5)."""
+    n, k = lang.filing_hits, lang.filing_denials
+    return (lang.status + (f", {n} match{'es' * (n != 1)} to read" if n else "")
+            + (f" ({k} of {n} {as_denials(k)})" if k else ""))
+
+
+def quote(text: str) -> str:
+    """Text in quotes on one line: a line break or a run of spaces shows as one space, so a list item stays whole."""
+    return '"' + " ".join(text.split()) + '"'
+
+
+def report_words(lang: rc.Language) -> str:
+    """The report's words a row rests on, never cut (Juno's round-3 review, S1): its field whole, with the field's
+    length; or, from its text, the mention shown (the first denied one, else the first) and how many there are."""
+    if not lang.report_text:
+        return "says nothing"
+    said = f"({lang.where}{', reads as none' * lang.report_says_none}) {quote(lang.report_text)}"
+    if lang.where != "report text":
+        return said + f" (the whole field, {len(lang.report_text)} characters)"
+    n, k = lang.report_mentions, lang.report_denials
+    return said + (f" (the report's text names it {n} time{'s' * (n != 1)}, {k} {as_denials(k)}; shown: the first "
+                   f"{'denied ' * bool(k)}one)")
 
 
 LEGEND = """**Dilution language in the newest annual or quarterly report.** Every cell is text to read, not a finding, \
 until a person has read the filing's and the report's words (quoted under Sources) and classified the row by hand: \
-covered, denied, boilerplate or a real miss, with an evidence label.
+covered, denied, boilerplate or a real miss, with an evidence label and the words the classification rests on.
 
-- *both*: the filing's main document matches and the report mentions the term;
+- *both*: the filing's main document matches and the report says something about the term;
+- *(field does not name it)*: added to *both* or *report only* when the report's words are its field for the term \
+(`atm_shelf`, `convertibles`, `warrants_options_rsus`) and never name the term. Such a field covers several subjects \
+("Options 4.1M and RSUs 1.2M outstanding." for warrants), but it can also describe the term another way (a sales \
+program "through Maxim"): read it;
 - *filing only*: the filing matches and the report says nothing about it;
 - *(report says none)*: the report's words for it read as a denial ("No current ATM…", "None"): it starts with one, \
 or has no, not, none, nil, never or without within four words of the term. The rule leans towards this mark: read \
 the report's words;
-- *report only*: the report mentions it and the filing's main document has no match;
+- *report only*: the report says something about it and the filing's main document has no match;
 - *neither*: not found in the filing's main document (exhibits are not read; a 40-F's are its content, so a 40-F is \
-not checked), and the report says nothing.
+not checked), and the report says nothing;
+- *(k of n read as denials)*: that many of the filing's n matches have one of those denial words within four words \
+("has no warrants outstanding", "substantial doubt … does not exist"), shown when k is above 0. A hint that the \
+filing may agree with a report that says none, never a status.
 
 A filing match can be boilerplate or a denial too ("concluded that substantial doubt does not exist", "did not have \
-any warrants outstanding"). A periodic report accepted after the report's evidence cutoff is marked: the report's \
-author could not have read it."""
+any warrants outstanding"). The status is a triage hint, wrong both ways at times: a denial can read as *both*, an \
+affirmation as *(report says none)*. Sources quote each report field whole, with its length, and from the report's \
+text the mention shown and how many there are. A periodic report accepted after the report's evidence cutoff is \
+marked: the report's author could not have read it."""
 
 
 def build(reports: list[bd.Report], store: rc.Facts, by_ticker: Mapping[str, sec.Company],
@@ -151,6 +186,7 @@ def build(reports: list[bd.Report], store: rc.Facts, by_ticker: Mapping[str, sec
             words.append(f"| {report.ticker} | {what} | " + " | ".join(language_cell(x) for x in langs) + " |")
         cutoff = report.source_cutoff.strftime("%Y-%m-%d %H:%M") if report.source_cutoff else "not given"
         atm = bd.section(report.data, "capital_structure").get("atm_shelf")
+        atm_text = atm if isinstance(atm, str) else json.dumps(atm, ensure_ascii=False)
         details.append(
             f"- **{report.ticker}** (CIK {company.cik}, run `{report.run_id}`, evidence cutoff {cutoff} UTC): "
             + "; ".join(f"{f.name} {f.period_end or 'n/a'} from {f.source} ({f.label})"
@@ -158,11 +194,9 @@ def build(reports: list[bd.Report], store: rc.Facts, by_ticker: Mapping[str, sec
                         + (f", {f.caveat}" if f.caveat else "") for f in figs.values())
             + ". Financing filings: " + (", ".join(f"{rc.financing_kind(f)} {f.form} {f.filed} `{f.accession}`"
                                                    for f in found) or "none")
-            + (f". Report's ATM/shelf text: \"{str(atm)[:160]}\"" if atm else ". Report's ATM/shelf text: none")
+            + (f". Report's ATM/shelf text: {quote(atm_text)}" if atm else ". Report's ATM/shelf text: none")
             + "".join(f"\n  - {x.term}, {x.status}: filing \"{x.filing_snippet or 'no match'}\"; report "
-                      + (f"({x.where}{', reads as none' * x.report_says_none}) \"{x.report_text[:200]}\""
-                         if x.report_text else "says nothing")
-                      for x in langs))
+                      + report_words(x) for x in langs))
     return ("\n".join(lines) + "\n\n" + LEGEND + "\n\n" + "\n".join(words) + "\n\n**Sources, per stock:**\n\n"
             + "\n".join(details) + "\n")
 

@@ -18,11 +18,12 @@ classes), or when its twelve months end before the newest period the filings rea
 switch). When the report has no number, ``report_note`` says why: missing, null, or text where the contract wants a
 JSON number (Juno's S06-P08 review, should-fix 3, 6 and 7).
 
-``financing`` lists financing filings in the year before a report by kind (``financing_kind``). ``dilution_language``
-reads the newest 10-K, 10-Q, 20-F or 40-F public before the report for going-concern, convertible, warrant and ATM
-language, and sets it beside what the report says (must-fix 2), including when the report's words deny it ("No current
-ATM…": "report says none", Juno's round-2 review, R2-1). A match on either side is text to read, not a finding until a
-person has read it.
+``financing`` lists financing filings in the year before a report by kind (``financing_kind``). ``latest_periodic``
+picks the newest original 10-K, 10-Q, 20-F or 40-F public before the report. ``dilution_language`` reads a main
+document's text for going-concern, convertible, warrant and ATM language, and sets it beside what the report says
+(must-fix 2), including when the report's words deny it ("No current ATM…": "report says none", Juno's round-2 review,
+R2-1). A 40-F's main document is only a wrapper, so the script does not read one: its row is "not checked" (finding 2).
+A match on either side is text to read, not a finding until a person has read it.
 """
 
 from __future__ import annotations
@@ -356,10 +357,11 @@ LANGUAGE = {
 REPORT_FIELDS = {"going_concern": None, "convertibles": "convertibles", "warrants": "warrants_options_rsus",
                  "atm": "atm_shelf"}
 REPORT_LANGUAGE = {**LANGUAGE, "going_concern": re.compile(r"going[-\s]concern|substantial\s+doubt", re.I)}
-# The term inside the report's own field, for the denial check only. Looser than the filing's patterns, because the
-# field is already about the term ("No active ATM was used…").
+# The term inside the report's own field: for the denial check, and to mark a field that never names its term (Juno's
+# round-3 review, S2). Looser than the filing's patterns, because the field is already about the term ("No active ATM
+# was used…"). Going concern has no field (``REPORT_FIELDS``), so it is not here: the report's text is read for it
+# with ``REPORT_LANGUAGE`` (S6).
 REPORT_TERMS = {
-    "going_concern": REPORT_LANGUAGE["going_concern"],
     "convertibles": re.compile(r"\b(?:convertibles?|exchangeables?)\b", re.I),
     "warrants": re.compile(r"\bwarrants?\b", re.I),
     "atm": re.compile(r"\bATMs?\b|\bat[-\s]the[-\s]market\b|equity\s+distribution|sales\s+agreement", re.I),
@@ -370,6 +372,9 @@ REPORT_TERMS = {
 # towards "says none" on purpose. Such a row reads "filing only (report says none)" and is read by a person, while a
 # denial read as a mention ("both") would hide the very case the check exists to find.
 NEAR_WORDS = 4
+# How far on each side of a term ``_denied`` looks, in characters: four words fit in far fewer, and a filing's text is
+# long (the filing side is counted too: Juno's round-3 review, S5).
+REACH = 400
 _STARTS_DENIAL = re.compile(r"[\s\[{\"']*(?:(?:no|none|not|nil|nothing|false)\b|n/a\b)", re.I)
 _DENIAL_WORD = re.compile(r"\b(?:no|not|none|nil|never|without)\b|\bn/a\b", re.I)
 _CLAUSE_END = re.compile(r"[.;!?|](?=\s|$)")  # "$7.90M" and "S-3/ATM" do not end a clause; the report's " | " does
@@ -380,24 +385,33 @@ class Language:
     term: str  # going_concern, convertibles, warrants, atm
     filing_hits: int  # matches in the filing's main document
     filing_snippet: str  # the first match with some words around it, or ""
-    report_text: str  # what the report says about it, or "" when it says nothing
+    report_text: str  # what the report says of it: its field whole, a snippet of its text, or "" for nothing
     where: str  # the report field it came from, "report text", or ""
     report_says_none: bool = False  # the report's words deny it ("No current ATM…", "None"): see NEAR_WORDS
+    report_mentions: int = 0  # how often those words name the term (``REPORT_TERMS`` in a field, else in its text)
+    report_denials: int = 0  # how many of those mentions read as denials (``_denied``)
+    filing_denials: int = 0  # how many of the filing's matches have a denial word near them: a hint, never a status
 
     @property
     def status(self) -> str:
         """Text to read, not a finding until read:
-        - "both": the filing's main document matches and the report mentions the term;
+        - "both": the filing's main document matches and the report says something about the term;
         - "filing only": the filing matches and the report says nothing;
         - "filing only (report says none)": the filing matches and the report's words deny it, the case this check
           exists to find (or the report's "no" is about something else: read both);
         - "report only", "neither", or "neither (report says none)".
+        "both" and "report only" add "(field does not name it)" when the report's words are its field for the term
+        and never name the term: a field covers several subjects ("Options 4.1M and RSUs 1.2M outstanding." for
+        warrants), but it can also describe a program another way (CODX's common sales "through Maxim"). Marked to
+        read, never downgraded (Juno's round-3 review, S2).
         A filing match can itself be boilerplate or a denial ("concluded that substantial doubt does not exist")."""
         filing = self.filing_hits > 0
         if self.report_says_none:
             return ("filing only" if filing else "neither") + " (report says none)"
-        return {(True, True): "both", (True, False): "filing only", (False, True): "report only",
-                (False, False): "neither"}[(filing, bool(self.report_text))]
+        status = {(True, True): "both", (True, False): "filing only", (False, True): "report only",
+                  (False, False): "neither"}[(filing, bool(self.report_text))]
+        unnamed = self.where.startswith("capital_structure.") and self.report_mentions == 0
+        return status + " (field does not name it)" * unnamed
 
 
 def latest_periodic(filings: Iterable[Any], as_of: dt.datetime) -> Any | None:
@@ -443,43 +457,49 @@ def _said(value: Any) -> str:
 
 
 def _denied(text: str, start: int, end: int) -> bool:
-    """Whether a denial word stands within ``NEAR_WORDS`` words of ``text[start:end]``, in the same clause."""
-    before = _CLAUSE_END.split(text[:start])[-1].split()[-NEAR_WORDS:]
-    after = _CLAUSE_END.split(text[end:])[0].split()[:NEAR_WORDS]
+    """Whether a denial word stands within ``NEAR_WORDS`` words of ``text[start:end]``, in the same clause (looking at
+    most ``REACH`` characters each way)."""
+    before = _CLAUSE_END.split(text[max(0, start - REACH):start])[-1].split()[-NEAR_WORDS:]
+    after = _CLAUSE_END.split(text[end:end + REACH])[0].split()[:NEAR_WORDS]
     return any(_DENIAL_WORD.search(word) for word in before + after)
 
 
-def _field_says_none(value: Any, said: str, term: str) -> bool:
+def _field_says_none(value: Any, said: str, denials: int) -> bool:
     """Whether a report field denies its term: ``false`` or a zero, text with no letter or digit ("—"), text that
-    starts with a denial, or a denial near the term."""
+    starts with a denial, or a denial near the term (``denials`` of its mentions read as one)."""
     if value is False or bd.number(value) == 0 or not re.search(r"[^\W_]", said):
         return True
-    return bool(_STARTS_DENIAL.match(said)) or any(_denied(said, m.start(), m.end())
-                                                    for m in REPORT_TERMS[term].finditer(said))
+    return bool(_STARTS_DENIAL.match(said)) or denials > 0
 
 
-def _report_says(term: str, capital: dict[str, Any], report_text: str) -> tuple[str, str, bool]:
-    """What the report says of ``term``: (its words, where, whether they deny it). Its ``capital_structure`` field
-    first; else its text, where one denied mention is enough for "says none", and the words shown are that denial."""
+def _report_says(term: str, capital: dict[str, Any], report_text: str) -> tuple[str, str, bool, int, int]:
+    """What the report says of ``term``: (its words, where, whether they deny it, how often they name it, how many of
+    those mentions read as denials). Its ``capital_structure`` field first, whole; else its text, where one denied
+    mention is enough for "says none", and the words shown are that denial."""
     field = REPORT_FIELDS[term]
     if field and (said := _said(capital.get(field))):
-        return said, f"capital_structure.{field}", _field_says_none(capital.get(field), said, term)
+        named = list(REPORT_TERMS[term].finditer(said))
+        denials = sum(_denied(said, m.start(), m.end()) for m in named)
+        return (said, f"capital_structure.{field}", _field_says_none(capital.get(field), said, denials), len(named),
+                denials)
     mentions = list(REPORT_LANGUAGE[term].finditer(report_text))
     if not mentions:
-        return "", "", False
+        return "", "", False, 0, 0
     denied = [m for m in mentions if _denied(report_text, m.start(), m.end())]
-    return _snippet(report_text, (denied or mentions)[0]), "report text", bool(denied)
+    return _snippet(report_text, (denied or mentions)[0]), "report text", bool(denied), len(mentions), len(denied)
 
 
 def dilution_language(text: str, data: dict[str, Any]) -> list[Language]:
     """Going-concern, convertible, warrant and ATM language in a filing's plain text (``filing_text``), beside what the
-    report says: its ``capital_structure`` field, else its mentions anywhere in the report's text; and whether the
-    report's words deny it (R2-1)."""
+    report says: its ``capital_structure`` field, else its mentions anywhere in the report's text; whether the
+    report's words deny it (R2-1); and how many of the filing's matches have a denial word near them, by the same rule
+    ("has no warrants outstanding": Juno's round-3 review, S5). That count is a hint to read, and changes no status."""
     capital = bd.section(data, "capital_structure")
     report_text = " | ".join(_strings(data))
     out = []
     for term, pattern in LANGUAGE.items():
         hits = list(pattern.finditer(text))
-        said, where, says_none = _report_says(term, capital, report_text)
-        out.append(Language(term, len(hits), _snippet(text, hits[0]) if hits else "", said, where, says_none))
+        said, where, says_none, mentions, denials = _report_says(term, capital, report_text)
+        out.append(Language(term, len(hits), _snippet(text, hits[0]) if hits else "", said, where, says_none,
+                            mentions, denials, sum(_denied(text, m.start(), m.end()) for m in hits)))
     return out

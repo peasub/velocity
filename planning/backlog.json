@@ -4446,7 +4446,7 @@
             },
             {
               "t": "Juno's round-3 should-fixes (docs/reviews/S06-P08_REVIEW_ROUND3_2026-10-29.md), before the Mac run: S1 Sources quote the whole report field (or the denied words plus the field length); S2 mark a 'both' whose field never names the term; S4 one test per surviving mutant; S6 docstring and unused-term hygiene. S3 and S5 optional",
-              "done": false
+              "done": true
             },
             {
               "t": "Local (Mac): run check_report_numbers.py --runs (note section 7; add METX and RKV run ids from the archive) into a new dated note, plus the 3 store queries (two share classes, PACB revenue tags, UMAC equity tag); this answers task 2. The cloud cannot reach SEC (proxy 403)",
@@ -4457,6 +4457,7 @@
             "Every active run checked, or the gap explained (no SEC data, foreign filer)",
             "Checked by Juno"
           ],
+          "where": "local",
           "notes": [
             {
               "date": "2026-10-12",
@@ -4548,6 +4549,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Ellis does S1, S2, S4 and S6 in the cloud now; then the package waits only on the Mac run."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "ellis",
+              "needs_reply": false,
+              "text": "Round 3 fixed before the Mac run: the check now quotes each report field whole, with its length, so the words behind every row are shown. A field that never names the risk is marked '(field does not name it)', and the filing's own 'no warrants' style lines are counted as a hint. 37 new tests; all 9 of Juno's surviving mutants, rebuilt from her review, now fail one. My earlier 'never reads as covering' held only for the wordings tested. Only the Mac run is left."
             }
           ]
         },
@@ -12072,6 +12080,12 @@
         "by": "juno",
         "item": "S06-P08",
         "did": "Round-3 review PASS (docs/reviews/S06-P08_REVIEW_ROUND3_2026-10-29.md): R2-1 closed, 16 round-2 survivors killed, 60 of 71 own mutants killed; S1-S6 P3 should-fixes; closing check for the local run defined"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "ellis",
+        "item": "S06-P08",
+        "did": "Round-3 should-fixes: Sources quote each report field whole with its length (S1, Juno's 284-character probe); '(field does not name it)' mark (S2); one test per surviving mutant J06, J12, J14, J15, J16-J18, J29, J44 (rebuilt from her descriptions), each applied and seen to fail (36 of 36 targeted mutants killed); filing-side denials counted as a hint (S5); 40-F docstring and the unused going-concern term (S6); dated section 9 in the note; 37 new tests. Package set to local: only the Mac run is left"
       }
     ],
     "last_weekly": "2026-W44"
