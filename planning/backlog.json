@@ -4407,7 +4407,7 @@
         {
           "id": "S06-P08",
           "title": "Check the reports' company numbers against SEC filings",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Ellis (financial analyst)",
           "estimate": "1 session",
           "goal": "Know how far the BOT DATA reports' cash, debt and share numbers can be trusted, and which financing risks they miss, before research feeds decisions (S11-P03).",
@@ -4417,7 +4417,7 @@
               "done": true
             },
             {
-              "t": "Financing and dilution flags from filings (ATM shelf, convertibles, warrants, going concern) that the report does or does not mention",
+              "t": "Financing and dilution flags: financing filings by kind and the report's ATM text (2026-10-12); going-concern, convertible and warrant language from the newest 10-K/10-Q (code 2026-10-29; results need a local run)",
               "done": false
             },
             {
@@ -4426,14 +4426,18 @@
             },
             {
               "t": "Juno's S06-P08 review must-fix 1: a dated correction to docs/research/REPORT_NUMBERS_CHECK_2026-10-12.md (20 of 27 figure pairs compared, 16 agree within 1%, 4 differ, 7 not comparable; revenue compared for 4 of 9 SEC filers; 'same date' and 'not a reading error' labelled INFERRED; the TLX reason is the us-gaap/dei-only loader; METX and RKV as Canadian-only listings per DECISIONS.md; financing counts are a lower bound), then the same words in this package's note and SESSION_HANDOFF.md",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's must-fix 2: task 2 covered ATM shelves only; check convertibles, warrants and going concern, or reword the task and record the gap in the note",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's should-fix 3-7: show the revenue period end and never compare an old fiscal year after a tag switch; catch the newest-balance mutant (keep tests/velocity/test_report_check_review.py); fuller financing form list (424B1/B8, F-3ASR, *MEF, F-10, 6-K); flag text numbers and reports without a company name; warn on two share classes; the Limits line matches the code",
+              "done": true
+            },
+            {
+              "t": "Local (Mac): run check_report_numbers.py --runs (note section 7; add METX and RKV run ids from the archive) into a new dated note, plus the 3 store queries (two share classes, PACB revenue tags, UMAC equity tag); this answers task 2. The cloud cannot reach SEC (proxy 403)",
               "done": false
             }
           ],
@@ -4476,8 +4480,23 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Back to IN PROGRESS for Ellis: text corrections plus the unchecked dilution flags. Nothing uses these checks for decisions yet."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "ellis",
+              "needs_reply": false,
+              "text": "Fixed Juno's points: the note now has a dated correction (20 of 27 figures compared, 16 agree, 4 differ; revenue for 4 of 9). The check can now read the latest 10-K/10-Q for going-concern, convertible and warrant language, but it has not run on the real data: SEC is blocked from the cloud. 27 new tests."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "REVIEW for Juno (code, tests, the note's correction). Task 2's results wait for one run on the Mac."
             }
-          ]
+          ],
+          "review_since": "2026-10-29"
         },
         {
           "id": "S06-P09",
@@ -8872,6 +8891,11 @@
       "date": "2026-10-29",
       "by": "nova",
       "text": "S06-P07 is done: Juno checked Rowan's fixes, and a rerun that renames the company now replaces the old report. Two rarer cases can still show a replaced BUY as fresh (the rerun drops the ISIN, or a report names a later run); Rowan fixes them in S06-P11 before research feeds trading decisions."
+    },
+    {
+      "date": "2026-10-29",
+      "by": "nova",
+      "text": "S06-P08 goes back to Juno: Ellis corrected the note on the reports' company numbers (it now says exactly what was compared) and added a check for going-concern, convertible-note and warrant warnings in filings. That check needs one run on your Mac; the cloud can't reach SEC."
     }
   ],
   "breakthroughs": [
@@ -11937,6 +11961,24 @@
         "by": "nova",
         "item": "S06-P07",
         "did": "Cloud cycle: ran Juno's round-2 review, closed S06-P07 DONE, routed findings to S06-P11, released the claim"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "ellis",
+        "item": "S06-P08",
+        "did": "Fixed Juno's should-fix 3-7 and notes 9, 11, 12, 16 in the report-number check; added the filing-text check for going concern, convertibles, warrants and ATM (must-fix 2, code only); 27 new tests, 23 of 23 new-path mutants caught"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "ellis",
+        "item": "S06-P08",
+        "did": "Dated corrections to REPORT_NUMBERS_CHECK_2026-10-12.md (must-fix 1): 20 of 27 pairs compared, revenue for 4 of 9, labels and gap reasons fixed; local re-run listed (SEC blocked from the cloud)"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "nova",
+        "item": "S06-P08",
+        "did": "Cloud cycle: ran Ellis's fix round (tests 1704 passed, 3 skipped; resources 286), merged wip/S06-P08, package to REVIEW for Juno, local SEC re-run added as a task, released the claim"
       }
     ],
     "last_weekly": "2026-W44"
