@@ -416,6 +416,8 @@ class Risk:
 
         def planned_loss(q: int) -> Decimal:
             buy = cost(Side.BUY, q, price, p.session, self._fees)
+            # the stop-out priced on the decision day: a later sale outside the FINRA fee holiday also pays the TAF,
+            # $0.000166 a share, under a cent at D18 sizes (Juno's S12-P02 review, N6: no change needed)
             sell = cost(Side.SELL, q, stop, p.session, self._fees)
             return Decimal(q) * (price - stop) + buy.total + sell.total
 

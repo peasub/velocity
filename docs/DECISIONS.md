@@ -93,7 +93,7 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
    - the `--live` confirmation flag (LIVE only);
    - the Gateway port (4002 paper, 4001 live);
    - the account kind seen at connect (RK-5, `DU` = paper);
-   - for LIVE, the account appearing on the allow-list held in machine-local settings.
+   - for LIVE_READ_ONLY and LIVE, the account appearing on `live_allow_list`, and for PAPER on `paper_allow_list` when it names any; both lists are held in machine-local settings.
 
    Any disagreement refuses to start. Going live is a deliberate change of several settings and checks, never one switch.
    - The allow-list is split by kind (Rowan, 2026-10-28; PROPOSED until Juno reviews): `account.paper_allow_list` holds only `DU…` ids and may be empty, `account.live_allow_list` only `U…` ids and must not be empty in LIVE_READ_ONLY or LIVE. Each mode hands risk only its own list (`docs/CONFIG_SCHEMA.md`).
