@@ -77,6 +77,6 @@ def test_a_ticker_only_match_is_flagged_and_a_bad_isin_is_refused(tmp_path: Path
 
     p = provider(tmp_path)
     found = research_features_at(p, "AIRO", UPLOADED + dt.timedelta(hours=1))
-    assert found["research_state"] == "FRESH" and found["match"] == "TICKER" and found["version"] == "research.v2"
+    assert found["research_state"] == "FRESH" and found["match"] == "TICKER" and found["version"] == "research.v3"
     with pytest.raises(ValueError, match="not a valid ISIN"):
         research_features_at(p, "AIRO", UPLOADED + dt.timedelta(hours=1), isin="N/A")

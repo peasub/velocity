@@ -71,7 +71,8 @@ class Issue:
     code: str  # errors: MALFORMED, WRONG_SCHEMA, MISSING, PLACEHOLDER, NOT_REFERENCE_ONLY, BAD_TIME, SCORE_RANGE,
     #            SCORE_TEXT, RUN_ID_CONFLICT; warnings: BAD_PROBABILITIES, ENGINE_VERSION, PROVISIONAL, NAME_MISMATCH,
     #            UNKNOWN_NAME, RUN_ID_FORMAT, RUN_ID_MISMATCH, UNKNOWN_SCALE, SCORE_DUPLICATE, BAD_LEVEL, BAD_ISIN,
-    #            DUPLICATE, SUPERSEDED, SUPERSEDES_OTHER, SUPERSEDES_UNKNOWN, SUPERSEDES_CYCLE, TIE
+    #            DUPLICATE, SUPERSEDED, SUPERSEDES_OTHER, SUPERSEDES_UNKNOWN, SUPERSEDES_CYCLE, SUPERSEDES_NAME, TIE,
+    #            TICKER_SHARED
     where: str
     detail: str
     error: bool  # an error rejects the report; a warning keeps it with the warning recorded
@@ -139,7 +140,8 @@ class Report:
         """Which company the run is about: its valid, normalized ISIN, else "TICKER:<ticker>:<company name words>"
         (a weaker key: "TLX" is both Talanx and Telix, ADR-009, so the name keeps two companies' ISIN-less runs
         apart; Juno's S06-P01 review, finding 7). Without a usable name it is "TICKER:<ticker>". Reruns supersede
-        each other only within one company and framework."""
+        each other only within one company and framework, or, without ISINs, when one names the other in
+        ``supersedes_run_id`` (``active_runs``)."""
         inst = section(self.data, "instrument")
         isin = normalize_isin(inst.get("isin"))
         if isin:
@@ -574,10 +576,23 @@ def is_stale(report: Report, as_of: dt.datetime, max_age_days: int = STALE_DAYS)
     return report.generated_at is None or as_of - report.generated_at > dt.timedelta(days=max_age_days)
 
 
+def _isinless(report: Report) -> bool:
+    return report.company_key.startswith("TICKER:")
+
+
+def _company_name(report: Report) -> object:
+    return section(report.data, "instrument").get("company_name")
+
+
 def _supersede_links(usable: dict[str, Report]) -> dict[str, str]:
     """run_id -> the run_id it supersedes, for the links that count: the named run is known and is the same company
     and framework. A link to another company or framework, to an unknown run, to itself or around a cycle is
-    ignored with a warning, so that run falls back to "latest wins" (Juno's S06-P01 review, finding 3)."""
+    ignored with a warning, so that run falls back to "latest wins" (Juno's S06-P01 review, finding 3).
+
+    Two runs without an ISIN on the same ticker and framework are the same company when one names the other, whatever
+    their name words ("PacBio Inc." superseding "Pacific Biosciences of California, Inc."): the producer's own link
+    outranks a name comparison. The superseding run gets SUPERSEDES_NAME, naming both names (Juno's S06-P07 review,
+    must-fix 1). A link to another ticker, or between a run with an ISIN and one without, stays SUPERSEDES_OTHER."""
     links: dict[str, str] = {}
     for report in usable.values():
         if not report.supersedes:
@@ -588,11 +603,18 @@ def _supersede_links(usable: dict[str, Report]) -> dict[str, str]:
         elif target is None:
             report.issues.append(Issue("SUPERSEDES_UNKNOWN", "run.supersedes_run_id",
                                        f"{report.supersedes!r} is not a usable run Velocity has", False))
-        elif (target.company_key, target.framework) != (report.company_key, report.framework):
+        elif (target.company_key, target.framework) == (report.company_key, report.framework):
+            links[report.run_id] = report.supersedes
+        elif _isinless(target) and _isinless(report) and (target.ticker, target.framework) == (report.ticker,
+                                                                                               report.framework):
+            report.issues.append(Issue("SUPERSEDES_NAME", "run.supersedes_run_id",
+                                       f"no ISIN on either run; {report.supersedes} names the company "
+                                       f"{_company_name(target)!r}, this run {_company_name(report)!r}: one company, "
+                                       f"because this run supersedes it", False))
+            links[report.run_id] = report.supersedes
+        else:
             report.issues.append(Issue("SUPERSEDES_OTHER", "run.supersedes_run_id",
                                        f"{report.supersedes} is another company or framework; ignored", False))
-        else:
-            links[report.run_id] = report.supersedes
     in_cycle: set[str] = set()
     for start in links:
         path, node = [start], links[start]
@@ -608,14 +630,52 @@ def _supersede_links(usable: dict[str, Report]) -> dict[str, str]:
     return links
 
 
+def _companies(usable: dict[str, Report], links: dict[str, str]) -> dict[str, tuple[str, str]]:
+    """run_id -> the (company, framework) its run competes in: its own key, except that the ISIN-less keys a valid
+    link joins are one company (``_supersede_links``), so an older run under either name is replaced too."""
+    parent: dict[tuple[str, str], tuple[str, str]] = {}
+
+    def root(node: tuple[str, str]) -> tuple[str, str]:
+        while parent.get(node, node) != node:
+            node = parent[node]
+        return node
+
+    for new, old in sorted(links.items()):
+        a = root((usable[new].company_key, usable[new].framework))
+        b = root((usable[old].company_key, usable[old].framework))
+        if a != b:
+            parent[max(a, b)] = min(a, b)  # the same grouping whatever the input order
+    return {run_id: root((r.company_key, r.framework)) for run_id, r in usable.items()}
+
+
+def _warn_shared_tickers(active: Iterable[Report]) -> None:
+    """TICKER_SHARED on every active run without an ISIN whose ticker and framework another such active run shares
+    under other name words: two companies on one ticker (Telix and Talanx on "TLX"), or one company whose rerun writes
+    its name another way and does not name the older run. Velocity cannot tell which, so a lookup by name fails closed
+    (``features.research``; ADR-010), and the cure is an ISIN in the reports (Juno's S06-P07 review, must-fix 1)."""
+    groups: dict[tuple[str, str], list[Report]] = {}
+    for report in active:
+        if _isinless(report):
+            groups.setdefault((report.ticker, report.framework), []).append(report)
+    for (ticker, _), group in groups.items():
+        names = sorted({repr(_company_name(r)) for r in group})
+        if len({r.company_key for r in group}) > 1:
+            for report in group:
+                report.issues.append(Issue("TICKER_SHARED", "instrument.company_name",
+                                           f"active runs on {ticker} without an ISIN name {', '.join(names)}: two "
+                                           f"companies, or one written two ways; give the ISIN", False))
+
+
 def active_runs(reports: Iterable[Report]) -> tuple[dict[tuple[str, str], Report], list[Report]]:
     """The run Velocity uses for each (company, framework), and the rest with the reason they were set aside.
 
     Rejected reports are set aside. An identical copy of a run already seen is a DUPLICATE; two different files with
     one run_id are a RUN_ID_CONFLICT (an error) and every file of that run is set aside until the operator resolves
-    it (finding 4). A run named in a valid ``supersedes_run_id`` link (same company and framework) is SUPERSEDED.
+    it (finding 4). A run named in a valid ``supersedes_run_id`` link (same company and framework, or, without ISINs,
+    the same ticker and framework: SUPERSEDES_NAME) is SUPERSEDED, and the names such a link joins are one company.
     Otherwise the latest ``generated_at_utc`` wins; two runs generated at the same moment are a TIE (both warned),
-    and the larger run_id wins, whatever the input order.
+    and the larger run_id wins, whatever the input order. Active runs without an ISIN that share a ticker and framework
+    under other names all get TICKER_SHARED. The result is keyed by each active run's own company key.
 
     The reports given are not changed: the result holds copies with these findings added, so calling it twice gives
     the same answer (Juno's S06-P01 review, finding 11)."""
@@ -642,7 +702,8 @@ def active_runs(reports: Iterable[Report]) -> tuple[dict[tuple[str, str], Report
         for report in group[1:]:
             report.issues.append(Issue("DUPLICATE", "run.run_id", f"an identical copy of {first.file_name}", False))
             aside.append(report)
-    replaced = set(_supersede_links(usable).values())
+    links = _supersede_links(usable)
+    replaced, company = set(links.values()), _companies(usable, links)
     active: dict[tuple[str, str], Report] = {}
     for report in sorted(usable.values(), key=lambda r: (r.generated_at or dt.datetime.min.replace(tzinfo=dt.timezone.utc),
                                                          r.run_id)):
@@ -650,7 +711,7 @@ def active_runs(reports: Iterable[Report]) -> tuple[dict[tuple[str, str], Report
             report.issues.append(Issue("SUPERSEDED", "run.run_id", "a later run names it in supersedes_run_id", False))
             aside.append(report)
             continue
-        key = (report.company_key, report.framework)
+        key = company[report.run_id]
         if key in active:
             earlier = active[key]
             if earlier.generated_at == report.generated_at:
@@ -660,4 +721,5 @@ def active_runs(reports: Iterable[Report]) -> tuple[dict[tuple[str, str], Report
             earlier.issues.append(Issue("SUPERSEDED", "run.generated_at_utc", f"a later run exists: {report.run_id}", False))
             aside.append(earlier)
         active[key] = report
-    return active, aside
+    _warn_shared_tickers(active.values())
+    return {(r.company_key, r.framework): r for r in active.values()}, aside  # keyed by the winner's own company

@@ -126,22 +126,29 @@ def test_isinless_runs_of_two_companies_on_one_ticker_stay_apart() -> None:
     assert sorted(r.run_id for r in active.values()) == [telix.run_id, talanx.run_id] and aside == []
 
 
-def test_reruns_of_one_company_still_replace_each_other_when_the_name_is_spelled_differently() -> None:
+def test_reruns_of_one_company_replace_each_other_when_only_legal_words_case_or_punctuation_differ() -> None:
+    """Only legal words, case and punctuation differ here. Name words that really differ ("PacBio Inc.") are one
+    company only through a supersedes_run_id link: test_botdata_s06_p07_review.py (Juno's S06-P07 review, must-fix 1)."""
     first, rerun = tlx_report(1, "Telix Pharmaceuticals Limited"), tlx_report(2, "TELIX PHARMACEUTICALS LTD.")
     assert first.company_key == rerun.company_key
     active, aside = bd.active_runs([first, rerun])
     assert [r.run_id for r in active.values()] == [rerun.run_id] and [r.run_id for r in aside] == [first.run_id]
 
 
-def test_a_shared_ticker_reads_as_ambiguous_unless_the_company_is_named(tmp_path: Path) -> None:
+def test_a_shared_ticker_without_isins_serves_only_the_newest_named_company(tmp_path: Path) -> None:
+    """ADR-010 (S06-P07 review, must-fix 1): without ISINs, Talanx's newer run may as well be Telix's rerun written
+    another way, so Telix's older run is not served by name (AMBIGUOUS); Talanx's newest run is. Both stay active."""
     for day, name in ((1, "Telix Pharmaceuticals Limited"), (2, "Talanx AG")):
         (tmp_path / f"BOT_DATA_TLX_S2601_v1.4.2_2026100{day}T000000Z.json").write_text(json.dumps(tlx(day, name)))
     arrive(tmp_path, dt.datetime(2026, 10, 2, tzinfo=UTC))
     provider = FileResearchProvider(tmp_path)
     now = dt.datetime(2026, 10, 3, tzinfo=UTC)
     assert research_features_at(provider, "TLX", now)["research_state"] == "AMBIGUOUS"  # was Talanx's run, unflagged
+    assert [("TICKER_SHARED" in c.warnings) for c in provider.candidates(now)] == [True, True]
     telix = research_features_at(provider, "TLX", now, isin=TELIX_ISIN, company_name="Telix Pharmaceuticals Ltd")
-    assert telix["research_state"] == "FRESH" and telix["run_id"] == "20261001T000000Z_TLX_S2601"
+    assert telix["research_state"] == "AMBIGUOUS" and telix["run_id"] is None and telix["entry_low"] is None
+    talanx = research_features_at(provider, "TLX", now, isin="DE000TLX1005", company_name="TALANX AG")
+    assert talanx["research_state"] == "FRESH" and talanx["run_id"] == "20261002T000000Z_TLX_S2601"
 
 
 def test_a_run_without_a_usable_name_keeps_the_ticker_key() -> None:
