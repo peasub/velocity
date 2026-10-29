@@ -603,3 +603,62 @@ def test_risk_and_the_loader_read_account_ids_with_one_pattern() -> None:
     from velocity.config import loader
     from velocity.risk import account
     assert account.ACCOUNT_ID.pattern == loader.ACCOUNT_ID.pattern
+
+
+# --------------------------------------------------------------------------- Juno's S12-P02 review: M1
+
+
+CONNECTED = ("PAPER", "LIVE_READ_ONLY", "LIVE")
+
+
+def connected(tmp_path: Path, mode: str, holdings: dict[str, int] | None = None) -> Risk:
+    """Risk in a connected mode, on its committed-style limits: PAPER inside §7 on $300,000, the live modes at D18."""
+    paper = mode == "PAPER"
+    return risk(tmp_path, mode=mode, limits=PAPER_LIMITS if paper else LIVE_LIMITS,
+                account=Account(PAPER_ACCOUNT if paper else LIVE_ACCOUNT), allow_list=() if paper else (LIVE_ACCOUNT,),
+                exposure=Fixed(flat("300000" if paper else "300", holdings=holdings)))
+
+
+def buy_stop(sid: str = CCC, qty: int = 1000, *, trigger: str = "10.20", stop: str = "9.90") -> Proposal:
+    return Proposal(f"d{next(_n)}", DAY, sid, Action.BUY, WHY, legs=(
+        Leg("entry", Side.BUY, Kind.STOP, qty, stop=D(trigger)), Leg("protective", Side.SELL, Kind.STOP, qty,
+                                                                       stop=D(stop))))
+
+
+def checked(r: Risk) -> dict[str, dict[str, Any]]:
+    return {c["check"]: c for c in last_review(r)["checks"]}
+
+
+@pytest.mark.parametrize("mode", CONNECTED)
+@pytest.mark.parametrize("kind", ["MOO", "STP"])
+def test_an_entry_with_no_price_bound_is_vetoed_in_paper_and_live(tmp_path: Path, mode: str, kind: str) -> None:
+    """Juno's S12-P02 review M1 (S11-P08 must-fix 1). LIVE, $300 flat, close $10.00, stop $9.83: a market-on-open BUY
+    for 1,000 was SHRUNK to 15 shares ($150, planned loss $4.86), and an open 8% higher made it $162 with $16.87 lost
+    at the stop. A buy stop fills at the open on a gap above its trigger, with no bound either. In PAPER,
+    LIVE_READ_ONLY and LIVE every entry is now a LIMIT; a LIMIT entry and a market-on-open exit still pass."""
+    r = connected(tmp_path, mode, holdings={CCC: 1})
+    verdict = r.review(buy(CCC, qty=1000, limit=None, stop="9.83") if kind == "MOO" else buy_stop())
+    assert type(verdict) is Vetoed and codes(verdict) == {"ENTRY_UNBOUNDED"}
+    assert f"a {kind} entry has no price bound: in {mode} every entry is a LIMIT" in verdict.reasons[0].text
+    assert last_review(r)["verdict"] == "VETOED" and last_review(r)["checks"] == []  # nothing was sized
+    assert type(r.review(buy(CCC, qty=1, limit="10", stop="9.83"))) is Approval
+    exit_ = r.review(sell(CCC, qty=1))  # an exit is not an entry: market-on-open stays allowed
+    assert type(exit_) is Approval and exit_.legs[0].kind is Kind.MARKET_ON_OPEN
+
+
+@pytest.mark.parametrize("mode", ["DEV", "BACKTEST"])
+def test_dev_and_backtest_still_size_market_on_open_and_buy_stop_entries(tmp_path: Path, mode: str) -> None:
+    """"Buy at the next open" is the required study control, so DEV and BACKTEST keep both kinds. Juno's M1 case at
+    D18 (her own cost model): a market-on-open entry is valued at the $10.00 close, 15 shares, $4.86 planned loss. A
+    buy stop above the close is valued at its trigger: $10.20 with the stop at $9.50 allows 5 shares ($4.58)."""
+    moo = risk(tmp_path, mode=mode, limits=LIVE_LIMITS, exposure=Fixed(flat("300")))
+    verdict = moo.review(buy(CCC, qty=1000, limit=None, stop="9.83"))
+    assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [15, 15]
+    loss = checked(moo)["planned_loss_per_trade_usd"]
+    assert (D(loss["price"]), D(loss["planned_loss"]), loss["allows"]) == (D("10"), D("4.86"), 15)
+    stop = risk(tmp_path, mode=mode, limits=LIVE_LIMITS, exposure=Fixed(flat("300")))
+    verdict = stop.review(buy_stop(trigger="10.20", stop="9.50"))
+    assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [5, 5] and codes(verdict) == {
+        "PLANNED_LOSS"}
+    loss = checked(stop)["planned_loss_per_trade_usd"]
+    assert (D(loss["price"]), D(loss["planned_loss"])) == (D("10.20"), D("4.58"))

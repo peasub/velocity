@@ -23,8 +23,13 @@ SC-2 covers sales): an exit risk cannot check waits, while the position's restin
 - no active SI2601 run for the security at decision time, or only provisional ones (ADR-013 rule 4, RI-4). The
   research view lists only valid, fresh runs that Velocity knew by the decision time;
 - new entries blocked by the settings (a missing safety secret, ADR-002 rule 7);
-- no protective stop, a stop not below the entry's price, or an entry kind with no price bound (planned loss
-  cannot be known);
+- in PAPER, LIVE_READ_ONLY and LIVE, an entry that is not a LIMIT (``ENTRY_UNBOUNDED``; Juno's S12-P02 review M1,
+  S11-P08 must-fix 1). A market-on-open order reaches IBKR before the open, when the opening price does not exist,
+  and a buy stop fills at the open on a gap above its trigger: neither has a price bound, so a gap would break the
+  position cap and the planned loss. Paper runs the contract live will run. DEV and BACKTEST keep them: "buy at the
+  next open" is the required study control;
+- no protective stop, a stop not below the entry's price, or no price to size the entry by (a trailing buy, or no
+  close within 31 days): the planned loss cannot be known;
 - the limits, each as the most shares it allows (shrinks the entry and its stop together; 0 is a veto):
   one position (``max_position_usd``, and ``max_position_pct`` of equity: the smaller wins), the total invested
   (``total_capital_usd``), the number of positions (``max_positions``), and the planned loss at the stop after
@@ -38,12 +43,14 @@ price change meanwhile.
 
 **Reference prices.** The newest close is the newest bar at or before the decision session within 31 days, the
 window the simulator starts a trailing stop from (``SimExecutor._last_close``); a market read that fails counts as
-no close, which vetoes the entry. A LIMIT entry is valued at its limit; a market-on-open entry at the newest close (a
-gap at the open can exceed a cap by the gap: the send-time ``confirm`` re-checks it, S13); a buy stop at the higher
-of its stop and the newest close. A trailing protective stop starts at the newest close minus the trail. Planned
-losses use ``fees``: ``Risk.from_settings`` takes ``execution.slippage_bps`` from the settings, so wire the
-simulator's ``Schedule`` from the same value. Not here yet: loss halts (S12-P05), settled cash and the industry cap (S12-P04), gap-loss reporting (S12-P03),
-stale data and working-order duplicates (S12-P06).
+no close, which vetoes the entry. A LIMIT entry is valued at its limit, the most it can pay. Only in DEV and
+BACKTEST, where the other kinds are allowed: a market-on-open entry at the newest close, and a buy stop at the higher
+of its stop and the newest close; there a gap at the open can exceed a cap by the gap, in simulation only. (A
+send-time ``confirm`` could not bound them: the opening price does not exist when the order is sent, and the
+bracket's stop keeps the price it was sent with.) A trailing protective stop starts at the newest close minus the
+trail. Planned losses use ``fees``: ``Risk.from_settings`` takes ``execution.slippage_bps`` from the settings, so
+wire the simulator's ``Schedule`` from the same value. Not here yet: loss halts (S12-P05), settled cash and the
+industry cap (S12-P04), gap-loss reporting (S12-P03), stale data and working-order duplicates (S12-P06).
 """
 
 from __future__ import annotations
@@ -287,6 +294,11 @@ class Risk:
 
     def _entry_vetoes(self, p: Proposal) -> list[Reason]:
         out = []
+        entry = next(g for g in p.legs if g.leg == "entry")  # a BUY has exactly one (Proposal)
+        if self._mode not in SIM_MODES and entry.kind is not Kind.LIMIT:
+            out.append(Reason("ENTRY_UNBOUNDED", f"a {entry.kind.value} entry has no price bound: in {self._mode} "
+                                                 "every entry is a LIMIT, so a gap at the open cannot break the "
+                                                 "position cap or the planned loss (S11-P08, S12-P02 M1)"))
         if not self._entries_allowed:
             out.append(Reason("ENTRIES_BLOCKED", "new entries are blocked: a safety secret is missing (ADR-002 rule 7)"))
         runs, problem = self._runs_for(p.security_id)
@@ -323,7 +335,8 @@ class Risk:
 
     @staticmethod
     def _entry_price(entry: Leg | WorkingOrder, close: Decimal | None) -> Decimal | None:
-        """The most an entry is expected to pay a share; None when nothing bounds it."""
+        """The most an entry is expected to pay a share; None when nothing bounds it. Only a LIMIT is a bound; the
+        market-on-open and buy-stop values are estimates, used for a new entry only in DEV and BACKTEST (M1)."""
         if entry.kind is Kind.LIMIT:
             return entry.limit
         if entry.kind is Kind.STOP and entry.stop is not None:
