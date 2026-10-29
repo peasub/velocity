@@ -22,6 +22,7 @@ import datetime as dt
 import hashlib
 import json
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
@@ -45,6 +46,7 @@ _NEW_NAME = re.compile(r"^BOT_DATA_(?P<ticker>[A-Z0-9.]+)_(?P<framework>[A-Z]+\d
 # 20261008T012535Z_AIRO_S2601, or with the engine version as in the real runs: 20261005T031416Z_PACB_S2601_v1.4.
 _RUN_ID = re.compile(r"^(?P<stamp>\d{8}T\d{6}Z)_(?P<ticker>[A-Z0-9.]+)_(?P<framework>[A-Z]+\d{4})"
                      r"(?:_v(?P<version>\d+(?:\.\d+)*))?$")
+_TICKER = re.compile(r"[A-Z0-9.]+")  # what both file-name patterns and every universe symbol use
 _ENGINE = re.compile(r"^(?P<framework>[A-Z]+\d{4})\b.*?\bv(?P<version>\d+(?:\.\d+)*)")
 _SCALE = re.compile(r"_0_(\d+)$")  # a score key's scale: gem_score_0_100, desk_edge_0_10
 _NUM = r"(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?![\d,]*\d)"  # "1,234.50" or "1234.50"
@@ -72,7 +74,7 @@ class Issue:
     #            SCORE_TEXT, RUN_ID_CONFLICT; warnings: BAD_PROBABILITIES, ENGINE_VERSION, PROVISIONAL, NAME_MISMATCH,
     #            UNKNOWN_NAME, RUN_ID_FORMAT, RUN_ID_MISMATCH, UNKNOWN_SCALE, SCORE_DUPLICATE, BAD_LEVEL, BAD_ISIN,
     #            DUPLICATE, SUPERSEDED, SUPERSEDES_OTHER, SUPERSEDES_UNKNOWN, SUPERSEDES_CYCLE, SUPERSEDES_NAME, TIE,
-    #            TICKER_SHARED
+    #            TICKER_SHARED, SCORE_KEY, TICKER_TEXT
     where: str
     detail: str
     error: bool  # an error rejects the report; a warning keeps it with the warning recorded
@@ -268,7 +270,8 @@ def _scores(data: dict[str, Any]) -> tuple[list[Score], list[Issue]]:
     """Every score out of 10 (D14), and what was wrong on the way (Juno's S06-P01 review, finding 8):
     - errors: a score written as text (SCORE_TEXT); one that is not a number from 0 to its scale (SCORE_RANGE);
     - warnings: a key ending ``_0_<n>`` for a scale other than 10 or 100, which is not read (UNKNOWN_SCALE); a factor
-      named twice, both kept (SCORE_DUPLICATE).
+      named twice, in any letter case, both kept (SCORE_DUPLICATE); a score key with spaces around it, not read, and a
+      factor whose name is not text, read as ``factor.?`` (SCORE_KEY; Juno's S06-P07 review, nit 7).
     An empty (null) score is skipped; a factor must have one."""
     out: list[Score] = []
     issues: list[Issue] = []
@@ -286,6 +289,9 @@ def _scores(data: dict[str, Any]) -> tuple[list[Score], list[Issue]]:
         for key, value in section(data, part).items():
             scale = _SCALE.search(key)
             if scale is None:
+                if _SCALE.search(key.strip()):  # "gem_score_0_100 ": a score key, but not as written
+                    issues.append(Issue("SCORE_KEY", f"{part}.{key.strip()}",
+                                        f"the key {key!r} has spaces around it; not read", False))
                 continue
             if int(scale[1]) not in (10, 100):
                 issues.append(Issue("UNKNOWN_SCALE", f"{part}.{key}",
@@ -298,10 +304,14 @@ def _scores(data: dict[str, Any]) -> tuple[list[Score], list[Issue]]:
         if not isinstance(factor, dict):
             issues.append(Issue("SCORE_RANGE", where, "a factor must be an object with score_0_10", True))
             continue
-        name = f"factor.{factor.get('name', '?')}"
-        if name in named:
+        given = factor.get("name")
+        if not isinstance(given, str) or not given.strip():
+            issues.append(Issue("SCORE_KEY", f"{where}.name", f"{given!r} is not a name; read as factor.?", False))
+            given = "?"
+        name, folded = f"factor.{given}", given.strip().casefold()  # "A" and "a " are one factor named twice
+        if folded in named:
             issues.append(Issue("SCORE_DUPLICATE", where, f"{name} is named twice; both are kept", False))
-        named.add(name)
+        named.add(folded)
         take(where, name, factor.get("score_0_10"), 10)
     return out, issues
 
@@ -365,8 +375,8 @@ def _levels(data: dict[str, Any]) -> tuple[list[Level], list[Issue]]:
 
 def report_levels(data: dict[str, Any]) -> list[Level]:
     """The plan's levels: entries and stop parsed from text (or given as a JSON number), targets and
-    support/resistance as given (prices above zero only). When the report's ``instrument.currency`` is given and is not USD, every level is uncertain
-    (finding 2)."""
+    support/resistance as given (prices above zero only). When the report's ``instrument.currency`` is given and is
+    not USD, every level is uncertain (finding 2)."""
     return _levels(data)[0]
 
 
@@ -411,11 +421,17 @@ def _text(value: Any) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+def _ticker(value: Any) -> str:
+    """A ticker in Unicode NFKC form, stripped and upper case: " airo " and full-width "ＡＩＲＯ" are AIRO (finding 10;
+    Juno's S06-P07 review, nit 7). "" for anything but text."""
+    return unicodedata.normalize("NFKC", value).strip().upper() if isinstance(value, str) else ""
+
+
 def _identity(data: Any) -> tuple[str, str, str]:
-    """run_id (stripped), framework and ticker (stripped, upper case), as ``check`` and ``read`` both see them
-    (finding 10: " airo " is AIRO, so it matches the file name and the universe)."""
+    """run_id (stripped), framework (stripped, upper case) and ticker (``_ticker``), as ``check`` and ``read`` both see
+    them (finding 10: " airo " is AIRO, so it matches the file name and the universe)."""
     run, inst = section(data, "run"), section(data, "instrument")
-    return _text(run.get("run_id")), _text(run.get("framework")).upper(), _text(inst.get("ticker")).upper()
+    return _text(run.get("run_id")), _text(run.get("framework")).upper(), _ticker(inst.get("ticker"))
 
 
 def _run_key(engine_version: Any, framework: str) -> str | None:
@@ -514,6 +530,13 @@ def check(data: Any, file_name: str = "", known_at: dt.datetime | None = None) -
 
     if inst.get("isin") not in (None, "") and normalize_isin(inst.get("isin")) is None:
         warn("BAD_ISIN", "instrument.isin", f"{inst.get('isin')!r} is not a valid ISIN; the run is matched by ticker")
+    given_ticker = inst.get("ticker")
+    if ticker and isinstance(given_ticker, str):  # nit 7 of Juno's S06-P07 review
+        if unicodedata.normalize("NFKC", given_ticker) != given_ticker:
+            warn("TICKER_TEXT", "instrument.ticker", f"{given_ticker!r} is read as {ticker!r} (Unicode NFKC)")
+        if not _TICKER.fullmatch(ticker):
+            warn("TICKER_TEXT", "instrument.ticker",
+                 f"{ticker!r} holds characters other than A-Z, 0-9 and '.'; no listing will match it")
 
     def disagreements(said_ticker: str, said_framework: str, version: str | None, at: dt.datetime | None) -> list[str]:
         """What a file name or run_id says that the content does not (findings 5 and 10)."""

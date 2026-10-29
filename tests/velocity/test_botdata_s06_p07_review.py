@@ -7,6 +7,8 @@
 3. Should-fix 3: a refused file never silences the archive's "no new run" alarm.
 4. Should-fix 4: an entry or stop given as a number is used; one of another type is dropped with BAD_LEVEL.
 5. Should-fix 5: one test for each of the six surviving mutants M09, M30, M43, M46, M48 and M53.
+7. Nit 7: factor names compared without letter case, a factor name or score key that cannot be read as given
+   (SCORE_KEY), and a ticker in NFKC form or with other characters (TICKER_TEXT).
 """
 
 from __future__ import annotations
@@ -402,3 +404,64 @@ def test_m48_a_padded_supersedes_run_id_is_trimmed() -> None:
 def test_m53_a_name_key_keeps_each_word_once() -> None:
     assert name_key("Johnson & Johnson") == "JOHNSON" == name_key("Johnson")
     assert name_key("Bank of the Bank Holdings") == "BANK"
+
+
+# --------------------------------------------------------------------------- nit 7: small input points
+
+
+def test_a_factor_named_twice_in_another_letter_case_is_flagged() -> None:
+    data = airo()
+    data["scores"]["factor_scores"].append({"name": "business / tech ", "weight": 5, "score_0_10": 2.0})
+    report = read(data)
+    assert report.ok and [i.where for i in report.issues if i.code == "SCORE_DUPLICATE"] == ["scores.factor_scores[2]"]
+    assert "factor.business / tech " in {s.name for s in report.scores()}  # kept, named as given
+
+
+@pytest.mark.parametrize("name", [["x"], 3, None, "  "])
+def test_a_factor_whose_name_is_not_text_is_read_as_unnamed_with_a_warning(name: Any) -> None:
+    data = airo()
+    data["scores"]["factor_scores"][0]["name"] = name
+    report = read(data)
+    assert report.ok and [i.where for i in report.issues if i.code == "SCORE_KEY"] == ["scores.factor_scores[0].name"]
+    assert "factor.?" in {s.name for s in report.scores()} and "factor.['x']" not in {s.name for s in report.scores()}
+
+
+def test_a_factor_without_a_name_is_flagged_too() -> None:
+    data = airo()
+    del data["scores"]["factor_scores"][0]["name"]
+    assert "SCORE_KEY" in codes(read(data))
+
+
+def test_a_score_key_with_spaces_around_it_is_flagged_not_skipped_silently() -> None:
+    data = airo()
+    data["scores"]["gem_score_0_100 "] = data["scores"].pop("gem_score_0_100")
+    report = read(data)
+    assert report.ok and [i.where for i in report.issues if i.code == "SCORE_KEY"] == ["scores.gem_score_0_100"]
+    assert "scores.gem_score" not in {s.name for s in report.scores()}  # not read: no guess at what was meant
+    data["scores"]["verdict "] = "BUY"  # not a score key: no warning
+    assert [i.code for i in read(data).issues].count("SCORE_KEY") == 1
+
+
+def test_a_full_width_ticker_is_read_in_nfkc_form_with_a_warning() -> None:
+    data = airo()
+    data["instrument"]["ticker"] = "ＡＩＲＯ"
+    report = read(data)
+    assert report.ok and report.ticker == "AIRO" and report.identity["symbol"] == "AIRO"
+    assert [i.code for i in report.issues] == ["TICKER_TEXT"]  # it matches the file name and run_id now
+    assert "'ＡＩＲＯ' is read as 'AIRO'" in report.issues[0].detail
+
+
+def test_a_ticker_with_an_invisible_character_is_kept_and_flagged() -> None:
+    """NFKC keeps a zero-width space. The ticker then matches no listing and no ticker lookup (fails closed)."""
+    data = airo()
+    data["instrument"]["ticker"] = "AI​RO"
+    report = read(data)
+    assert report.ok and report.ticker == "AI​RO"
+    flagged = [i.detail for i in report.issues if i.code == "TICKER_TEXT"]
+    assert len(flagged) == 1 and "no listing will match it" in flagged[0]
+
+
+def test_a_plain_ticker_gets_no_ticker_warning() -> None:
+    data = airo()
+    data["instrument"]["ticker"] = " airo "
+    assert "TICKER_TEXT" not in codes(read(data))

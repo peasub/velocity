@@ -36,7 +36,7 @@ owner = "RESEARCH"
 unit = "minutes"
 value = 5
 status = "PROPOSED"
-evidence = "UNVERIFIED: no study; the 16 real runs show 0 to 80 minutes from generation to Drive and names stamped to the second (RUN_HISTORY_2026-10-12.csv)"
+evidence = "UNVERIFIED: the slack absorbs clock differences between Stock Bro and Velocity, and file names stamped to the second; no study has measured that difference. The 0 to 80 minutes in RUN_HISTORY_2026-10-12.csv are the upload delay from the name's stamp to Drive, which the slack is not for"
 code = "velocity.research.botdata:CLOCK_TOLERANCE_MINUTES"
 review = "2027-01-24"
 

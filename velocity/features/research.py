@@ -73,10 +73,10 @@ def research_features_at(provider: ResearchProvider, ticker: str, now: dt.dateti
     when no run on that ticker carries a different valid ISIN (the ticker is then shared), and, when
     ``company_name`` is given, only a run whose company name agrees; otherwise "NONE" (fails closed; Juno's
     S05-P11 review, finding 2). When an ISIN-less run on that ticker and framework, as new as the one that would be
-    served or newer, names the company otherwise, the answer is "AMBIGUOUS": it may be another company (Talanx on Telix's "TLX"), or the same company's rerun written
-    another way ("PacBio Inc.") that replaced the older run without naming it in ``supersedes_run_id``. Velocity
-    cannot tell which, so it serves neither (ADR-010; Juno's S06-P07 review, must-fix 1). ISINs in the reports cure
-    it."""
+    served or newer, names the company otherwise, the answer is "AMBIGUOUS": it may be another company (Talanx on
+    Telix's "TLX"), or the same company's rerun written another way ("PacBio Inc.") that replaced the older run
+    without naming it in ``supersedes_run_id``. Velocity cannot tell which, so it serves neither (ADR-010; Juno's
+    S06-P07 review, must-fix 1). ISINs in the reports cure it."""
     now = as_utc(now, "now")
     runs = provider.candidates(now)
     if isin is not None:

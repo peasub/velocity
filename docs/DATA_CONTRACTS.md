@@ -68,8 +68,8 @@ The tables below are the planned shape.
   - `run.run_id`, `run.framework` and `instrument.ticker`, plus `isin` for security resolution (ISIN only; `cusip` is passed through as given, never validated or used, ADR-010);
   - clocks `run.generated_at_utc` and `run.source_cutoff_utc`;
   - `run.engine_version`, whose first part ("S2601 v1.4.2") is the comparison key (RI-6).
-- **Scores:** every `*_0_100`, `*_0_10` and factor score becomes a `Score` (out of 10, raw value and scale, D14).
-- **Levels:** entries and the stop are parsed from the `tactical_plan` text and keep their wording; targets and support/resistance are taken as given.
+- **Scores:** every `*_0_100`, `*_0_10` and factor score that is a JSON number from 0 to its scale becomes a `Score` (out of 10, raw value and scale, D14). A score written as text (`SCORE_TEXT`) or out of range (`SCORE_RANGE`) rejects the report; a key on another scale (`UNKNOWN_SCALE`) or with spaces around it (`SCORE_KEY`) is not read, with a warning; a factor named twice, in any letter case, is kept twice with `SCORE_DUPLICATE`, and one with no text name is read as `factor.?` with `SCORE_KEY` (ADR-010).
+- **Levels:** entries and the stop are parsed from the `tactical_plan` text and keep their wording, or used as given when they are a JSON number above zero; targets and support/resistance must be JSON numbers above zero. Any other price is dropped with `BAD_LEVEL`; an empty (null) one is skipped. A text naming another currency gives no price, and a report whose `instrument.currency` is not USD gives only uncertain levels (ADR-010).
 
 ### `research_run` · `velocity.research_run.v1`
 | Field | Type | Notes |
