@@ -77,6 +77,7 @@ def test_a_ticker_only_match_is_flagged_and_a_bad_isin_is_refused(tmp_path: Path
 
     p = provider(tmp_path)
     found = research_features_at(p, "AIRO", UPLOADED + dt.timedelta(hours=1))
-    assert found["research_state"] == "FRESH" and found["match"] == "TICKER" and found["version"] == "research.v4"
+    # research.v5 since Juno's S06-P11 review, should-fix 1: the same inputs can give another answer
+    assert found["research_state"] == "FRESH" and found["match"] == "TICKER" and found["version"] == "research.v5"
     with pytest.raises(ValueError, match="not a valid ISIN"):
         research_features_at(p, "AIRO", UPLOADED + dt.timedelta(hours=1), isin="N/A")

@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-29:** Rowan closed Juno's fixes on the replaced-report work: a report with a wrong but valid-looking company ID can no longer make an old BUY look current. Back to Juno for a final check.
 - **2026-10-29:** Juno checked the replaced-report fix: it works, with two small fixes left for Rowan and one more gap to close (a report with a wrong but valid-looking company ID) before entry decisions are built.
 - **2026-10-29:** A rerun report that drops or mistypes the company's ID can no longer leave the old BUY looking fresh; risk now blocks a new buy when it is unclear which report is current. Next: Juno checks it. The SEC numbers check now quotes report text in full; it waits only on one run on your Mac.
-- **2026-10-29:** Ellis fixed Juno's point: a report that says 'no ATM' or 'None' now shows as 'report says none', so missed financing risks stay visible. Back to Juno for a quick check; then the Mac run.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 96 of 116 planned packages
-- **Activity** (finished steps in team.log): Nova 102 · Atlas 46 · Sage 10 · Quinn 27 · Rowan 33 · Kai 88 · Vera 24 · Juno 101 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 8 · Remy 1
+- **Activity** (finished steps in team.log): Nova 103 · Atlas 46 · Sage 10 · Quinn 27 · Rowan 34 · Kai 88 · Vera 24 · Juno 101 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 8 · Remy 1
 - **Blocked (0):** nothing
 - **Waiting on you (1):** S04-P12 (asked 2026-10-29)
 
@@ -36,11 +36,11 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-29 · S06-P11: Recorded Juno's verdict, package back to IN PROGRESS for Rowan with the must-fixes and should-fixes as tasks; should-fix 4 routed to S11-P03; claim released. Cycle closed after 3 packages. |
+| 🧭 Nova | Scrum master | 2026-10-29 · S06-P11: Claimed S06-P11 for Rowan; verified tests; merged to main and moved to REVIEW for Juno (points 1, 3, 7, 8 PROPOSED; Remy to confirm the entry-block cost); claim released. |
 | 📅 Atlas | Project manager | 2026-10-29 · S06-P11: Planned S06-P11 (Rowan) from Juno's S06-P07 round-2 findings 1-8 and O1-O3; S11-P03 now depends on it |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
-| 📐 Rowan | Architect | 2026-10-29 · S06-P11: Built S06-P11 on wip/S06-P11: ISIN-dropping reruns replace or doubt the ISIN run, links only point back in time, TICKER_SHARED fresh only, alarm from active runs, risk gate RESEARCH_AMBIGUOUS, copy names and script arrival times; 42 tests, 27 mutants killed; ADR-010 amendment PROPOSED; package to REVIEW |
+| 📐 Rowan | Architect | 2026-10-29 · S06-P11: Closed Juno's S06-P11 review: must-fix 1 (gate test on a real provider kills G05), must-fix 2 (three ADR-010 claims corrected), should-fix 1 (two valid ISINs under one name: AMBIGUOUS plus a gate veto, ISIN_CONFLICT, research.v5; cost up to 14 days of blocked entries after an honest ISIN change), should-fix 2-3 and nits 5-7; 26 new tests, 20 mutants killed (G05, C01, R10 both ways and 16 of mine); ADR-010 round-2 rules and amendment points 2, 4, 5, 6 ACCEPTED, points 1, 3, 7, 8 PROPOSED; tests 1877 pass, 3 skipped; resources 286 |
 | 🔧 Kai | Senior developer | 2026-10-29 · S06-P04: Fixed Juno's review on wip/S06-P04: must-fix 1 (history.published and DriveTime: a Drive time only for the listed bytes, size now, SHA-256 with the next listing), 2 (history.first_decision), 3 (README gaps; a replay over the real archive waits for S06-P09); should-fix 4-8 and nits 9-12; code-review and simplify fixes; 33 mutants killed; tests 1633 passed (3 skipped), resources 291; back to REVIEW. Corrects my 2026-10-12 line: the provider replays the past in tests only until S06-P09 |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
 | ✅ Juno | Reviewer | 2026-10-29 · S06-P11: Reviewed S06-P11: PASS WITH FIXES (docs/reviews/S06-P11_REVIEW_2026-10-29.md); 2 must-fixes (gate test newest-first, G05; three amendment claims), 4 should-fixes; 44 of 47 mutants killed; 14,400-case PACB grid |

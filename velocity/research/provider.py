@@ -12,7 +12,8 @@ review, must-fix 1):
   ``unrecorded`` until the mirror records it;
 - **reruns, copies and stale runs:** handled by ``botdata.active_runs`` and ``botdata.is_stale``. A run that another
   fresh run may have replaced without Velocity being able to tell is found by ``possible_replacements``, the one rule
-  the research features and the risk engine both read (ADR-010, S06-P11);
+  the research features and the risk engine both read (ADR-010, S06-P11; a wrong or changed ISIN since Juno's S06-P11
+  review, should-fix 1);
 - **rejected files:** every file known by ``as_of`` that cannot be used is listed with its reasons, whatever time it
   claims, and so is a file that cannot be read (READ_ERROR): one bad entry never stops the feed. When a company's
   newer run is rejected and an older one is served, the served run carries NEWER_RUN_REJECTED and the file names;
@@ -136,28 +137,39 @@ def _named(name: str | None) -> bool:
 def possible_replacements(served: Candidate, runs: Iterable[Candidate],
                           company_name: str | None = None) -> tuple[Candidate, ...]:
     """The runs among ``runs`` that may have replaced ``served`` without Velocity being able to tell (ADR-010): runs of
-    another company key on its ticker and framework, generated at the same moment or later, where at least one of the
-    two carries no valid ISIN (two valid ISINs that differ are two companies, told apart). A rerun that writes the
-    company's name another way, or drops or mistypes its ISIN, and does not name the older run in ``supersedes_run_id``
-    looks like this (Juno's S06-P07 review, must-fix 1; round 2, finding 1). Ambiguity fails closed:
+    another company key on its ticker and framework, generated at the same moment or later, that may be the same
+    company. A rerun that writes the company's name another way, or drops or mistypes its ISIN, or carries a wrong ISIN
+    that still passes the check digit, or a new ISIN after a CUSIP change, and does not name the older run in
+    ``supersedes_run_id`` (or cannot: two valid ISINs never join) looks like this (Juno's S06-P07 review, must-fix 1;
+    round 2, finding 1; S06-P11 review, should-fix 1). Ambiguity fails closed:
     - ``served`` has no valid ISIN: every such run counts. Its company is known only by its name, and another name may
       be the same company's rerun;
-    - ``served`` has an ISIN: an ISIN-less run counts unless it names a company that agrees neither with
-      ``company_name`` nor with ``served``'s own name (Talanx's run on Telix's "TLX" leaves Telix's ISIN run served). A
-      run that names no company counts, and so does every such run when no ``company_name`` is given.
+    - ``served`` has an ISIN, and the run none: it counts unless it names a company that agrees neither with
+      ``company_name`` nor with ``served``'s own name (Talanx's run on Telix's "TLX" leaves Telix's ISIN run served).
+      Every such run counts when no ``company_name`` is given;
+    - both carry valid ISINs that differ: the run counts only when it names a company that agrees with
+      ``company_name`` or with ``served``'s own name (Talanx with its own ISIN leaves Telix's ISIN run served);
+    - a run that names no company counts, and so does every run when neither name is known.
+    Names agree as ``velocity.data.universe._same_name`` says; ``served``'s name is compared both ways.
     The research features read "AMBIGUOUS" when the run they would serve has one (``features.research``), and the risk
     engine vetoes a BUY while any run of the security has one (``RESEARCH_AMBIGUOUS``). Pure: it reads only its
     arguments, so both read the one rule (S06-P11)."""
+    own = served.company_name if _named(served.company_name) else None
+
     def may_be_its_rerun(run: Candidate) -> bool:
-        if served.isin is None or company_name is None or not _named(run.company_name):
+        if served.isin is None or not _named(run.company_name):
             return True
-        other, own = run.company_name or "", served.company_name or ""
-        return _same_name(other, company_name) or (_named(own) and (_same_name(other, own) or _same_name(own, other)))
+        other = run.company_name or ""
+        agrees = (company_name is not None and _same_name(other, company_name)) or (
+            own is not None and (_same_name(other, own) or _same_name(own, other)))
+        if run.isin is None:  # it may be the rerun that dropped or mistyped the ISIN, unless it names another company
+            return company_name is None or agrees
+        return agrees or (company_name is None and own is None)  # another valid ISIN: a run of the same name only
 
     return tuple(run for run in runs
                  if (run.ticker, run.framework) == (served.ticker, served.framework)
                  and run.company_key != served.company_key and run.generated_at >= served.generated_at
-                 and (run.isin is None or served.isin is None) and may_be_its_rerun(run))
+                 and may_be_its_rerun(run))
 
 
 class FileResearchProvider:

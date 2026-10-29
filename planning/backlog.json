@@ -4684,7 +4684,7 @@
         {
           "id": "S06-P11",
           "title": "Close the last ways a replaced BUY report can look fresh (Juno's S06-P07 round 2)",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "depends": [
@@ -4710,7 +4710,7 @@
             },
             {
               "t": "Nits 6-8: a score key with a leading space warns (SCORE_KEY) and is not read; ß and ı in a ticker warn (TICKER_TEXT); ADR-010's '11 active runs' marked UNVERIFIED until the Mac re-run; then mark ADR-010 round-2 rules ACCEPTED after Juno's re-check",
-              "done": false
+              "done": true
             },
             {
               "t": "Observations O1-O3: the risk engine's research gate agrees with the features' AMBIGUOUS (engine.py:326-346); archived __<sha8> copies get the name-against-content checks; check_report_numbers.py and earnings_calendar.py read files with their arrival time",
@@ -4718,19 +4718,19 @@
             },
             {
               "t": "Juno's review must-fix 1 (P2; docs/reviews/S06-P11_REVIEW_2026-10-29.md): a risk-gate test with runs newest first (or on a real FileResearchProvider) that kills mutant G05 (gate checks only the newest run)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's must-fix 2 (P3, before ACCEPTED): correct three amendment claims ('two valid ISINs never join', case X9; 'never serves the other company's levels', case T2; 'gate at least as strict as the features', 882 grid cases) in DECISIONS.md, DATA_CONTRACTS.md, botdata.py and engine.py",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's should-fix 1 (P2, before S11-P03 reads candidates): a rerun with a wrong but check-digit-valid ISIN leaves the replaced BUY FRESH; proposed gate veto when two fresh runs carry different valid ISINs (cost: an honest ISIN change blocks entries up to 14 days; Rowan weighs with Remy)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's should-fix 2-3 and nits (P3): group-level ISIN check in _companies (X9, X8b); test the ISIN join (mutant C01); mutant R10; zero-width-space score key; check_report_numbers.py crash without an archive. Should-fix 4 (IBKR name passed with the ISIN) goes to S11-P03",
-              "done": false
+              "done": true
             },
             {
               "t": "Local (Mac): re-run mirror_botdata.py --report on the real archive and record the count under the arrival check",
@@ -4775,8 +4775,23 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Back to IN PROGRESS for Rowan: two small must-fixes, then the wrong-but-valid ISIN case (should-fix 1) before S11-P03."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Juno's fixes are in, with 26 new tests (tests 1877 pass, 3 skipped; resources 286). Must-fix 1: a risk-gate test on the real research provider kills mutant G05. Must-fix 2: the three ADR-010 sentences now say only what is true. Should-fix 1: a rerun whose wrong ISIN still passes the check digit now makes the old BUY read AMBIGUOUS, and the risk engine vetoes a BUY while one stock's fresh runs carry two different valid ISINs (new warning ISIN_CONFLICT; research.v5). The cost: after an honest ISIN change, such as a reverse split, new entries in that stock wait up to 14 days; exits never wait. Should-fix 2-3 and nits: links can no longer join two ISINs into one company (X9 and X8b closed; one rarer case is recorded as a residual), and mutants C01 and R10 plus 16 of my own are killed. ADR-010's round-2 rules and amendment points 2, 4, 5 and 6 are ACCEPTED on Juno's review; points 1, 3, 7 and 8 stay PROPOSED until her re-check. Still open: the Mac re-run."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Merged to main; to REVIEW for Juno's re-check of ADR-010 amendment points 1, 3, 7 and 8. Remy to confirm the 14-day entry-block cost. The Mac re-run stays open."
             }
-          ]
+          ],
+          "review_since": "2026-10-29"
         }
       ]
     },
@@ -9025,6 +9040,11 @@
       "date": "2026-10-29",
       "by": "nova",
       "text": "Juno checked the replaced-report fix: it works, with two small fixes left for Rowan and one more gap to close (a report with a wrong but valid-looking company ID) before entry decisions are built."
+    },
+    {
+      "date": "2026-10-29",
+      "by": "nova",
+      "text": "Rowan closed Juno's fixes on the replaced-report work: a report with a wrong but valid-looking company ID can no longer make an old BUY look current. Back to Juno for a final check."
     }
   ],
   "breakthroughs": [
@@ -12168,6 +12188,18 @@
         "by": "nova",
         "item": "S06-P11",
         "did": "Recorded Juno's verdict, package back to IN PROGRESS for Rowan with the must-fixes and should-fixes as tasks; should-fix 4 routed to S11-P03; claim released. Cycle closed after 3 packages."
+      },
+      {
+        "date": "2026-10-29",
+        "by": "rowan",
+        "item": "S06-P11",
+        "did": "Closed Juno's S06-P11 review: must-fix 1 (gate test on a real provider kills G05), must-fix 2 (three ADR-010 claims corrected), should-fix 1 (two valid ISINs under one name: AMBIGUOUS plus a gate veto, ISIN_CONFLICT, research.v5; cost up to 14 days of blocked entries after an honest ISIN change), should-fix 2-3 and nits 5-7; 26 new tests, 20 mutants killed (G05, C01, R10 both ways and 16 of mine); ADR-010 round-2 rules and amendment points 2, 4, 5, 6 ACCEPTED, points 1, 3, 7, 8 PROPOSED; tests 1877 pass, 3 skipped; resources 286"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "nova",
+        "item": "S06-P11",
+        "did": "Claimed S06-P11 for Rowan; verified tests; merged to main and moved to REVIEW for Juno (points 1, 3, 7, 8 PROPOSED; Remy to confirm the entry-block cost); claim released."
       }
     ],
     "last_weekly": "2026-W44"

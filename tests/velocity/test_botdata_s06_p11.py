@@ -397,8 +397,11 @@ def test_the_risk_gate_vetoes_a_buy_on_a_run_that_another_run_may_have_replaced(
 
 def test_the_risk_gate_passes_when_nothing_newer_can_be_the_securitys_rerun(tmp_path: Path) -> None:
     telix = run(2, key="TICKER:AAA:TELIX", name=TELIX, sid=AAA)
+    # two valid ISINs: each run names its own company. Until Juno's S06-P11 review both kept the helper's name "Test";
+    # since should-fix 1, two valid ISINs under one name are one company with a wrong or changed ISIN, and the gate
+    # vetoes (test_botdata_s06_p11_review.py)
     for runs in ((telix, run(1, key="TICKER:AAA:TALANX", name=TALANX)),  # the other company's run is older
-                 (run(1, key="", isin=TELIX_ISIN, sid=AAA), run(2, key="", isin=TALANX_ISIN)),  # two valid ISINs
+                 (run(1, key="", isin=TELIX_ISIN, name=TELIX, sid=AAA), run(2, key="", isin=TALANX_ISIN, name=TALANX)),
                  (telix, run(3, key="TICKER:AAA:TALANX", name=TALANX, framework="S2602")),  # another framework
                  (run(1, key="", isin=PACB_ISIN, sid=AAA), run(2, key="", isin=PACB_ISIN, sid=AAA))):  # one ISIN
         assert type(gate(tmp_path, *runs).review(buy(AAA, limit="20", stop="19"))) is Approval

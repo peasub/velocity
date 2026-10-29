@@ -1,14 +1,14 @@
 {
   "project": "Velocity",
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
-  "current_sprint": "S04 - Architecture (P01-P08, P10 and S13-P01 DONE; S04-P09 DONE (Juno round 6 PASS, 2026-10-22); S04-P11 DONE (Juno closing check PASS, 2026-10-22; operator to look)); S05 DONE; S06-P02 in REVIEW, P04 in REVIEW (Kai's fixes, 2026-10-29), P07 DONE (Juno round 2, 2026-10-29), P11 planned (Rowan), P08 in progress (Juno round 2 R2-1, 2026-10-29; then SEC re-run local), P09 planned (local); S08 verdicts recorded (S08-P06 VH-05 in progress); S11-P07 and S11-P08 in progress (Juno round 2 R2-1, 2026-10-29; then SEC re-run local); S12-P01 in progress (Juno round 2 PASS WITH FIXES, R2-M1 for Kai); S12-P08 in progress (Juno PASS WITH FIXES, M1-M2 for Finch); S11-P03 next",
-  "current_package": "S06-P11 IN PROGRESS (Juno PASS WITH FIXES, 2026-10-29; Rowan's must-fixes next); S06-P08 waits only on the local SEC run",
-  "next_package": "Rowan: S06-P11 must-fix 1-2 and should-fix 1 (with Remy), then Juno's re-check; local: S06-P08 SEC run (Mac); Quinn: S11-P03 after S06-P11; Kai: S11-P07 fixes, S12-P06, S06-P09",
+  "current_sprint": "S04 - Architecture (P01-P08, P10 and S13-P01 DONE; S04-P09 DONE (Juno round 6 PASS, 2026-10-22); S04-P11 DONE (Juno closing check PASS, 2026-10-22; operator to look)); S05 DONE; S06-P02 in REVIEW, P04 in REVIEW (Kai's fixes, 2026-10-29), P07 DONE (Juno round 2, 2026-10-29), P11 in REVIEW (Rowan fixes, 2026-10-29), P08 in progress (Juno round 2 R2-1, 2026-10-29; then SEC re-run local), P09 planned (local); S08 verdicts recorded (S08-P06 VH-05 in progress); S11-P07 and S11-P08 in progress (Juno round 2 R2-1, 2026-10-29; then SEC re-run local); S12-P01 in progress (Juno round 2 PASS WITH FIXES, R2-M1 for Kai); S12-P08 in progress (Juno PASS WITH FIXES, M1-M2 for Finch); S11-P03 next",
+  "current_package": "S06-P11 REVIEW (Rowan's fixes for Juno's review, 2026-10-29; Juno re-checks ADR-010 points 1, 3, 7, 8); S06-P08 waits only on the local SEC run",
+  "next_package": "Juno: S06-P11 re-check; Remy: confirm the ISIN_CONFLICT entry-block cost; local: S06-P08 SEC run and S06-P11 mirror re-run (Mac); Quinn: S11-P03 after S06-P11; Kai: S11-P07 fixes, S12-P06, S06-P09",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S00",
   "last_completed_package": "S06-P07",
   "last_verified_commit": "214e550",
-  "tests_status": "2026-10-29 cloud: tests/ 1851 passed, 3 skipped; resources/ 286 passed",
+  "tests_status": "2026-10-29 cloud: tests/ 1877 passed, 3 skipped; resources/ 286 passed",
   "known_blockers": [
     "The cloud and this Mac share one usage budget; the weekly limit stopped all cycles 2026-10-22 to 10-28",
     "GitHub Actions minutes: board-report and tests run only when minutes remain; local sessions sync Trello themselves",

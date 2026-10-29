@@ -225,6 +225,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.out and args.out.exists():
         print(f"{args.out} exists: a re-run is a new dated note, never an overwrite", file=sys.stderr)
         return 1
+    if not args.archive.is_dir():  # one line, not a traceback from scan() (Juno's S06-P11 review, nit 7)
+        print(f"no BOT DATA archive at {args.archive}: nothing to check", file=sys.stderr)
+        return 2
     reports = archived_reports(args.archive)
     client = sec.SecClient(sec.user_agent())
     store = FundamentalsStore(str(args.db), read_only=True)

@@ -23,8 +23,10 @@ SC-2 covers sales): an exit risk cannot check waits, while the position's restin
 - no active SI2601 run for the security at decision time, or only provisional ones (ADR-013 rule 4, RI-4). The
   research view lists only valid, fresh runs that Velocity knew by the decision time;
 - a fresh run of the security that another fresh run may have replaced without Velocity being able to tell
-  (``RESEARCH_AMBIGUOUS``: another company key on its ticker and framework, as new or newer, one of the two without a
-  valid ISIN; ``research.provider.possible_replacements``, the rule the research features read; ADR-010, S06-P11);
+  (``RESEARCH_AMBIGUOUS``: another company key on its ticker and framework, as new or newer, that may be the same
+  company; ``research.provider.possible_replacements``, the rule the research features read, compared without the
+  listing's name), and fresh runs of the security on one framework that carry different valid ISINs (one is wrong, or
+  the company changed it; ADR-010, S06-P11, Juno's S06-P11 review, should-fix 1);
 - new entries blocked by the settings (a missing safety secret, ADR-002 rule 7);
 - in PAPER, LIVE_READ_ONLY and LIVE, an entry that is not a LIMIT (``ENTRY_UNBOUNDED``; Juno's S12-P02 review M1,
   S11-P08 must-fix 1). A market-on-open order reaches IBKR before the open, when the opening price does not exist,
@@ -355,19 +357,38 @@ class Risk:
 
     @staticmethod
     def _doubts(runs: list[Any], every_run: list[Any]) -> list[Reason]:
-        """RESEARCH_AMBIGUOUS while any fresh run of the security may have been replaced by a run Velocity cannot tell
-        apart (``possible_replacements``, ADR-010; Juno's S06-P07 round-2 review, O1): the research features read
-        "AMBIGUOUS" there, and the independent gate stops a BUY built on such a run too. The gate knows the security
-        only by its id, not the listing's name, so it compares with no name: at least as strict as the features."""
+        """RESEARCH_AMBIGUOUS, one reason, while (ADR-010):
+        - any fresh run carrying the security's id may have been replaced by a run Velocity cannot tell apart
+          (``possible_replacements``; Juno's S06-P07 round-2 review, O1). Every such run is checked, not only the
+          newest: the gate does not know which run a proposal was built on (Juno's S06-P11 review, must-fix 1). The
+          gate knows the security only by its id, not the listing's name, so it compares with no ``company_name``;
+        - or the security's fresh runs on one framework carry different valid ISINs. The universe matched both to one
+          listing, so one ISIN is wrong (one that still passes the check digit), or the company changed it (Juno's
+          S06-P11 review, should-fix 1).
+        So the gate vetoes wherever the run the features would serve carries the security's id and the features read
+        "AMBIGUOUS" for that reason (INFERRED from the two rules, when the features get the listing's IBKR name). It can
+        pass where they read "AMBIGUOUS" only when that run does not carry the security's id (Juno's S06-P11 review,
+        must-fix 2c: 882 grid cases, each with the security's only fresh run its newest)."""
         try:
             doubted = sorted({c.run_id for c in runs if possible_replacements(c, every_run)})
+            isins: dict[str, set[str]] = {}
+            for c in runs:
+                if c.isin is not None:
+                    isins.setdefault(c.framework, set()).add(c.isin)
+            split = sorted(f"{framework}: {', '.join(sorted(found))}" for framework, found in isins.items()
+                           if len(found) > 1)
         except Exception as exc:  # a run the rule cannot read is no evidence: fail closed
             return [Reason("RESEARCH_UNREADABLE", f"the research runs could not be compared ({type(exc).__name__})")]
-        if not doubted:
+        why = []
+        if doubted:
+            why.append(f"another fresh SI2601 run on this ticker, of another company key, is as new as "
+                       f"{', '.join(doubted)} or newer: it may be a rerun that replaced it")
+        if split:
+            why.append(f"the security's fresh SI2601 runs carry different valid ISINs ({'; '.join(split)}): one is "
+                       "wrong, or the company changed it")
+        if not why:
             return []
-        return [Reason("RESEARCH_AMBIGUOUS", f"another fresh SI2601 run on this ticker, of another company key with no "
-                                             f"valid ISIN on one side, is as new as {', '.join(doubted)} or newer: it "
-                                             "may be a rerun that replaced it, and Velocity cannot tell (ADR-010)")]
+        return [Reason("RESEARCH_AMBIGUOUS", "; and ".join(why) + ", and Velocity cannot tell which (ADR-010)")]
 
     def _close(self, security_id: str, session: dt.date) -> Decimal | None:
         """The newest close at or before ``session`` within 31 days (the simulator's trail window), read once per

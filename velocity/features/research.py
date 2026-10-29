@@ -1,4 +1,4 @@
-"""SI2601-family research as features (S09-P05; RI-1 to RI-6). Version ``research.v4``.
+"""SI2601-family research as features (S09-P05; RI-1 to RI-6). Version ``research.v5``.
 
 A report's fields exist only from the moment Velocity knew the report (ResearchProvider: first seen, or its
 Drive upload time when replaying the past). Missing or stale research is an explicit state, never a zero
@@ -11,11 +11,13 @@ score:
   two companies' fresh runs ("TLX": Talanx and Telix) is never resolved silently: it reads as "AMBIGUOUS",
   with no values (Juno's S05-P09 review, N6). So does a lookup whose run another fresh run may have replaced
   without Velocity being able to tell (``provider.possible_replacements``; Juno's S06-P07 review, must-fix 1, and
-  round 2, finding 1).
+  round 2, finding 1; Juno's S06-P11 review, should-fix 1).
 
 Versions: v1 (S09-P05); v2 (S05-P10) adds ``match`` and the "AMBIGUOUS" state; v3 (S06-P07) reads "AMBIGUOUS" for a
 lookup by name that a newer, otherwise-named ISIN-less run makes unsafe; v4 (S06-P11) reads "AMBIGUOUS" for a lookup by
-ISIN too, when a run without a valid ISIN on that ticker and framework, as new or newer, may be the company's rerun.
+ISIN too, when a run without a valid ISIN on that ticker and framework, as new or newer, may be the company's rerun;
+v5 (S06-P11, Juno's review, should-fix 1) also when such a run carries another valid ISIN under a name that agrees (a
+wrong ISIN that passes the check digit, or a new ISIN after a CUSIP change).
 Not in ``registry.REGISTRY``: that registry holds bar features computed from a MarketView, and research comes from a
 ResearchProvider.
 """
@@ -35,7 +37,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from velocity.engine.view import ResearchView
 
-VERSION = "research.v4"
+VERSION = "research.v5"
 _EMPTY = {"run_id": None, "gem_10": None, "verdict": None, "engine_key": None, "age_days": None, "entry_low": None,
           "entry_high": None, "entry_certain": None, "stop": None, "stop_certain": None}
 
@@ -79,12 +81,14 @@ def research_features_at(provider: ResearchProvider, ticker: str, now: dt.dateti
 
     With an ``isin``, by company or by the fallback, the run that would be served reads "AMBIGUOUS" when another fresh
     run may have replaced it without Velocity being able to tell (``provider.possible_replacements``; ADR-010): a run
-    of another company key on its ticker and framework, as new or newer, one of the two without a valid ISIN. It may
-    be another company (Talanx on Telix's "TLX"), or the same company's rerun that wrote its name another way ("PacBio
-    Inc."), or dropped or mistyped its ISIN, and did not name the older run in ``supersedes_run_id``. Velocity cannot
-    tell which, so it serves neither (Juno's S06-P07 review, must-fix 1; round 2, finding 1). For a run with an ISIN,
-    an ISIN-less run under a name that agrees neither with ``company_name`` nor with the served run's leaves it
-    served; without a ``company_name`` every such run makes it "AMBIGUOUS". ISINs in the reports cure it."""
+    of another company key on its ticker and framework, as new or newer, that may be the same company. It may be
+    another company (Talanx on Telix's "TLX"), or the same company's rerun that wrote its name another way ("PacBio
+    Inc."), or dropped or mistyped its ISIN, or carries a wrong ISIN that still passes the check digit, or a new one
+    after a CUSIP change, and did not name the older run in ``supersedes_run_id``. Velocity cannot tell which, so it
+    serves neither (Juno's S06-P07 review, must-fix 1; round 2, finding 1; S06-P11 review, should-fix 1). For a run
+    with an ISIN, an ISIN-less run under a name that agrees neither with ``company_name`` nor with the served run's
+    leaves it served, and a run with another valid ISIN counts only under a name that agrees with one of them; without
+    a ``company_name`` every ISIN-less run makes it "AMBIGUOUS". Right ISINs in the reports cure it."""
     now = as_utc(now, "now")
     runs = provider.candidates(now)
     if isin is not None:
