@@ -24,7 +24,7 @@
 ## 2. Run
 
 - Purged walk-forward for anything fitted (ADR-004); otherwise a single out-of-sample pass.
-- Look-ahead is impossible by construction: the engine clock (`velocity/engine/clock.py`) and research known-at times (`velocity/research/history.py`).
+- Look-ahead is prevented by construction: the engine clock (`velocity/engine/clock.py`) and research known-at times. Research enters a study only through the engine's research view at a close event (`ResearchView`, with Drive times from `history.published`), or at the close `history.first_decision` gives: the first close at or after the run's `known_at`, never the close before it. Reworded 2026-10-29: S08-P01 §4 took the last close before each upload, which bought before 4 of 16 runs existed (Juno's S06-P04 review, must-fix 2 and O1).
 
 ## 3. Report
 

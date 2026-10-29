@@ -159,7 +159,7 @@ intent_id · exec_id (IBKR execution id, as received) · exec_id_base (the id wi
 - `operator_confirmation` · `velocity.operator_confirmation.v1` (ledger record): confirmation_id · reconciliation_id it answers · words (the operator's own, verbatim) · scope (con_ids and classes it covers; never "everything") · resolution (for `UNEXPLAINED_QTY` only: `CORPORATE_ACTION` with the action named, so Velocity adopts `held`; or `NOT_VELOCITY`, so the extra shares stay outside Velocity; null otherwise) · channel (Trello card, Telegram reply, local command) · received_at · recorded_by. It clears only the account-wide entry stop for its scope, never the security block; entries reopen only when the next reconciliation after it is CLEAN.
 
 ## 6. Not in git
-Bars, research files, the ledger, the journal and snapshots live outside the repo, default `~/velocity-data/` (`bars.duckdb`, `broad.duckdb`, `botdata/raw`; `scripts/load_history.py` refuses a store inside the repo). On the iMac the runtime folder is outside `~/Documents` (S18). Backups follow ADR-001. Only these contracts and test fixtures are committed.
+Bars, research files, the ledger, the journal and snapshots live outside the repo, default `~/velocity-data/` (`bars.duckdb`, `broad.duckdb`, `botdata/archive`; `scripts/load_history.py` refuses a store inside the repo). On the iMac the runtime folder is outside `~/Documents` (S18). Backups follow ADR-001. Only these contracts and test fixtures are committed.
 
 ### Input: earnings dates (S11-P05; ADR-019)
 - **Past releases:** SEC 8-K item 2.02 acceptance times (`sec_event`, kind `EARNINGS`, in `~/velocity-data/fundamentals.duckdb`). Each is known from its acceptance time.

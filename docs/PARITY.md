@@ -38,7 +38,11 @@
 | Research known from (S06-P02) | the run's Drive upload time (`published` from `history.published`, S06-P04) when the file's bytes match the Drive listing, else the mirror's first-seen record | the mirror's first-seen record (`manifest.jsonl`, the mirror is its only writer) | same as paper |
 | Fresh-report requests (RI-7) | none written (`NoRequests`) | written to the request list, delivered by Telegram (D19) | same as paper |
 
-Research timing (INFERRED): a replay counts a run from its Drive upload, paper and live from the mirror's record. The gap between the two (the Drive sync plus the mirror's schedule) makes replays slightly early. Replay results state it.
+Research timing (INFERRED; Juno's S06-P04 review, should-fix 8): a replay counts a run from its Drive upload and decides at the close instant, so a run feeds the first close at or after its upload (`history.first_decision`). Paper and live count it from the mirror's record and decide after the close, once the research intake has run (`ARCHITECTURE.md` §3). So a replay is not early as a rule; the two differ both ways:
+- **Later in a replay:** a run that reaches Drive between the close and the live intake is used that day live, but the next day in a replay. DFLI on 2026-10-05 (16:15 New York time) would be one. The intake's time is not fixed yet.
+- **Earlier in a replay:** a run uploaded before the close that reaches the mirror only after the live intake is used a day earlier in a replay. TLX on 2026-09-30, 25 minutes before the close, is the one real run where this can matter.
+
+Replay results state it.
 
 ## Parity tests
 
