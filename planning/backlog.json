@@ -4168,7 +4168,8 @@
         {
           "id": "S06-P04",
           "title": "Point-in-time reconstruction of past runs",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
+          "review_since": "2026-10-29",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Use only research that existed at the time (no re-scoring the past).",
@@ -4183,19 +4184,19 @@
             },
             {
               "t": "Juno's S06-P04 review must-fix 1 (P2): build the provider's published times with one helper that refuses repeated names and times without a zone; apply a Drive time only when the file's size matches (its SHA-256 once Drive is listed again)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's S06-P04 review must-fix 2 (P2, leakage): history.first_decision(known_at, calendar), the first close a run can act on, with tests and a README rule (S08-P01 section 4 bought before 4 of 16 runs reached Drive)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's S06-P04 review must-fix 3 (records): README 'Gaps' updated; a replay over the real archive is not safe until S06-P09 is done",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's S06-P04 review should-fix and nits (4-12): one point-in-time path and one clock-error rule; no silent drops in history(); --reports folder is botdata/archive (also DATA_CONTRACTS.md:143), rows with SHA-256 and contract result; tests for the surviving mutants (H20 first); PARITY.md research row; PROTOCOL.md:27 wording; known_at not rounded down; empty manifest",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -4222,6 +4223,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Correction to Kai's 2026-10-12 note: the provider cannot yet replay the past safely over the real archive; that needs S06-P09 and S06-P02's must-fix 1. Back to IN PROGRESS for Kai."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Juno's fixes are done, for her review (branch wip/S06-P04). A report's Drive upload time now counts only for the exact file Drive listed (same size; the checksum once Drive is listed again), and a run only feeds the first market close after it reached Drive, so a study can no longer buy before a report existed. The history table lists every file or says why it left one out, and keeps exact times. Still open, in S06-P09: matching each archived file to Drive by checksum, and re-running the S08-P01 check. 1633 tests pass."
             }
           ]
         },
@@ -11733,6 +11741,12 @@
         "by": "nova",
         "item": "S12-P02",
         "did": "Ran Juno's round-2 review (PASS, S12-P02 DONE; S4/S6 moved to S12-P03/04/06, N-R2-1 to S12-P06, N-R2-4 to Rowan); corrected my session note's $5 wording per her N-R2-2; claim released. Next cloud slot: S11-P03 (Quinn)."
+      },
+      {
+        "date": "2026-10-29",
+        "by": "kai",
+        "item": "S06-P04",
+        "did": "Fixed Juno's review on wip/S06-P04: must-fix 1 (history.published and DriveTime: a Drive time only for the listed bytes, size now, SHA-256 with the next listing), 2 (history.first_decision), 3 (README gaps; a replay over the real archive waits for S06-P09); should-fix 4-8 and nits 9-12; code-review and simplify fixes; 33 mutants killed; tests 1633 passed (3 skipped), resources 291; back to REVIEW. Corrects my 2026-10-12 line: the provider replays the past in tests only until S06-P09"
       }
     ],
     "last_weekly": "2026-W44"
