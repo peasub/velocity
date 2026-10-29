@@ -1,7 +1,7 @@
 {
   "schema": "velocity.backlog.v1",
   "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
-  "updated": "2026-10-22",
+  "updated": "2026-10-29",
   "kickoff": "2026-10-12",
   "current_sprints": [
     "S00"
@@ -4308,7 +4308,7 @@
         {
           "id": "S06-P07",
           "title": "Research contract follow-ups from Juno's S06-P01 review",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "Close findings 5 and 7-11 of docs/reviews/S06-P01_REVIEW_2026-10-12.md before research levels feed the Orchestrator (S11-P03).",
@@ -4335,11 +4335,11 @@
             },
             {
               "t": "Juno's S06-P07 review must-fix 1 (P2, regression): ISIN-less reruns that spell the company name differently no longer count as another company: honour supersedes_run_id on the same ticker and framework (with a warning); decide the unlinked case in ADR-010 (Juno recommends AMBIGUOUS, fail closed); tests; rename the 'spelled differently' test",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's S06-P07 review should-fix and nits (2-7): mirror_botdata.py --report applies the arrival check and gets tests; refused files do not silence the archive's stale-feed alarm; a non-text entry or stop warns; tests for mutants M09, M30, M43, M46, M48, M53; DATA_CONTRACTS.md lines 61-62 and 79 and the 5-minute slack wording; small input warnings",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -4373,8 +4373,23 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Back to IN PROGRESS for Rowan (must-fix 1, small). Nothing trades on research yet: S11-P03 has not started."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Fixed all 7 points from Juno's review. A rerun that writes the company name differently now replaces the old run when it names it; two unlinked companies on one ticker read AMBIGUOUS instead of serving a stale run (ADR-010, PROPOSED). The report check and the no-new-run alarm now use arrival times. 44 new tests."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Back to REVIEW for Juno: ADR-010 round-2 rules, the research.v3 bump and 4 new warning codes. The 16-of-16 report re-run needs a local session on the Mac."
             }
-          ]
+          ],
+          "review_since": "2026-10-29"
         },
         {
           "id": "S06-P08",
@@ -8780,6 +8795,11 @@
       "date": "2026-10-29",
       "by": "nova",
       "text": "S06-P04 is done: Juno checked Kai's fixes and passed them. Past BOT DATA reports now count only from when they really reached Drive, so a study cannot use a report before it existed. Six small leftovers go to S06-P09."
+    },
+    {
+      "date": "2026-10-29",
+      "by": "nova",
+      "text": "S06-P07 is back for Juno's check: Rowan fixed her 7 points on the research reports. A rerun with a differently written company name can no longer make an old BUY look fresh; when two companies share a ticker without ISINs, the bot now says 'ambiguous' instead of guessing."
     }
   ],
   "breakthroughs": [
@@ -11797,6 +11817,36 @@
         "by": "nova",
         "item": "S06-P04",
         "did": "Cloud cycle: claimed the S06-P04 review for Juno, ran her round 2 (PASS), closed the package DONE, routed R1-R6 and the O1 detail to S06-P09 (Kai), released the claim."
+      },
+      {
+        "date": "2026-10-29",
+        "by": "rowan",
+        "item": "S06-P07",
+        "did": "must-fix 1: ISIN-less name link, TICKER_SHARED, AMBIGUOUS fallback; ADR-010 PROPOSED"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "rowan",
+        "item": "S06-P07",
+        "did": "should-fix 2-3: validation report and no-run alarm use arrival times"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "rowan",
+        "item": "S06-P07",
+        "did": "should-fix 4-5: typed entry/stop, six mutant tests"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "rowan",
+        "item": "S06-P07",
+        "did": "nits 6-7: docs and input warnings"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "nova",
+        "item": "S06-P07",
+        "did": "Cloud cycle: took over Rowan's stale S06-P07 claim, ran Rowan's fix round (tests 1677 passed, 3 skipped; resources 286), merged wip/S06-P07 to main, package to REVIEW for Juno, released the claim."
       }
     ],
     "last_weekly": "2026-W44"
