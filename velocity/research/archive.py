@@ -5,8 +5,9 @@ files carry no embedded hash by design), and the copy is checked against that ha
 an archived file:
 - a different file under a name already archived is kept beside it as ``<name>__<sha8>.json`` and reported;
 - the manifest (``manifest.jsonl``) gets one line per arrival, so the archive's history is its own evidence;
-- the newest run's age is reported, so a missing weekly run is noticed. Only reports that pass when read with their
-  first-seen time count, so a refused file (one dated in the future) never silences that alarm.
+- the newest run's age is reported, so a missing weekly run is noticed. Only active runs of reports that pass when read
+  with their first-seen time count, so a file the provider would not serve (one dated in the future, or either file of
+  a RUN_ID_CONFLICT pair) never silences that alarm.
 The archive folder is what ``FileResearchProvider`` reads.
 
 **First-seen times have one writer: this mirror, on the wall clock only** (S06-P02; P03-10 and Juno's S06-P02 review,
@@ -62,9 +63,7 @@ class MirrorResult:
     warnings: list[str] = field(default_factory=list)
 
 
-def original_name(name: str) -> str:
-    """The source name of an archived file: "<name>__<sha8>.json" -> "<name>.json"."""
-    return re.sub(r"__[0-9a-f]{8}(?=\.json$)", "", name)
+original_name = bd.original_name  # "<name>__<sha8>.json" -> "<name>.json"; botdata checks a copy under that name
 
 
 def sha256(path: Path) -> str:
@@ -189,13 +188,14 @@ def mirror(source: Path | None, archive: Path) -> MirrorResult:
 
 
 def _newest_run(archive: Path) -> dt.datetime | None:
-    """The newest ``generated_at`` among the archived reports that pass the contract when read with the time Velocity
-    first had them, so a refused file never silences the "no new run" alarm: a report dated 2030 is BAD_TIME, and one
-    with no first-seen record is not counted (Juno's S06-P07 review, should-fix 3). A counted report was therefore
-    generated no later than its first-seen time plus the clock slack, and no first-seen record is ahead of the
-    mirror's clock (``ClockBehind``)."""
+    """The newest ``generated_at`` among the active runs (``botdata.active_runs``) of the archived reports that pass
+    the contract when read with the time Velocity first had them, so a file the provider would not serve never silences
+    the "no new run" alarm: a report dated 2030 is BAD_TIME, one with no first-seen record is not counted (Juno's
+    S06-P07 review, should-fix 3), and neither file of a RUN_ID_CONFLICT pair counts (round 2, finding 4). A counted
+    report was therefore generated no later than its first-seen time plus the clock slack, and no first-seen record is
+    ahead of the mirror's clock (``ClockBehind``)."""
     seen, _ = first_seen(archive)
-    newest: dt.datetime | None = None
+    passing: list[bd.Report] = []
     for path in archive.glob("*.json"):
         if not path.is_file() or bd.parse_name(original_name(path.name)) is None:
             continue
@@ -205,6 +205,7 @@ def _newest_run(archive: Path) -> dt.datetime | None:
             continue
         known_at = seen.get(hashlib.sha256(raw).hexdigest())
         report = bd.read(raw, path.name, known_at) if known_at is not None else None
-        if report is not None and report.ok and report.generated_at is not None:
-            newest = report.generated_at if newest is None else max(newest, report.generated_at)
-    return newest
+        if report is not None and report.ok:
+            passing.append(report)
+    active, _ = bd.active_runs(passing)
+    return max((r.generated_at for r in active.values() if r.generated_at is not None), default=None)

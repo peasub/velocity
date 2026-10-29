@@ -46,6 +46,7 @@ _NEW_NAME = re.compile(r"^BOT_DATA_(?P<ticker>[A-Z0-9.]+)_(?P<framework>[A-Z]+\d
 # 20261008T012535Z_AIRO_S2601, or with the engine version as in the real runs: 20261005T031416Z_PACB_S2601_v1.4.
 _RUN_ID = re.compile(r"^(?P<stamp>\d{8}T\d{6}Z)_(?P<ticker>[A-Z0-9.]+)_(?P<framework>[A-Z]+\d{4})"
                      r"(?:_v(?P<version>\d+(?:\.\d+)*))?$")
+_COPY = re.compile(r"__[0-9a-f]{8}(?=\.json$)")  # the archive's "<name>__<sha8>.json" for a second file under a name
 _TICKER = re.compile(r"[A-Z0-9.]+")  # what both file-name patterns and every universe symbol use
 _ENGINE = re.compile(r"^(?P<framework>[A-Z]+\d{4})\b.*?\bv(?P<version>\d+(?:\.\d+)*)")
 _SCALE = re.compile(r"_0_(\d+)$")  # a score key's scale: gem_score_0_100, desk_edge_0_10
@@ -73,8 +74,8 @@ class Issue:
     code: str  # errors: MALFORMED, WRONG_SCHEMA, MISSING, PLACEHOLDER, NOT_REFERENCE_ONLY, BAD_TIME, SCORE_RANGE,
     #            SCORE_TEXT, RUN_ID_CONFLICT; warnings: BAD_PROBABILITIES, ENGINE_VERSION, PROVISIONAL, NAME_MISMATCH,
     #            UNKNOWN_NAME, RUN_ID_FORMAT, RUN_ID_MISMATCH, UNKNOWN_SCALE, SCORE_DUPLICATE, BAD_LEVEL, BAD_ISIN,
-    #            DUPLICATE, SUPERSEDED, SUPERSEDES_OTHER, SUPERSEDES_UNKNOWN, SUPERSEDES_CYCLE, SUPERSEDES_NAME, TIE,
-    #            TICKER_SHARED, SCORE_KEY, TICKER_TEXT
+    #            DUPLICATE, SUPERSEDED, SUPERSEDES_OTHER, SUPERSEDES_UNKNOWN, SUPERSEDES_CYCLE, SUPERSEDES_NAME,
+    #            SUPERSEDES_ISIN, SUPERSEDES_LATER, TIE, TICKER_SHARED, SCORE_KEY, TICKER_TEXT
     where: str
     detail: str
     error: bool  # an error rejects the report; a warning keeps it with the warning recorded
@@ -143,8 +144,8 @@ class Report:
         """Which company the run is about: its valid, normalized ISIN, else "TICKER:<ticker>:<company name words>"
         (a weaker key: "TLX" is both Talanx and Telix, ADR-009, so the name keeps two companies' ISIN-less runs
         apart; Juno's S06-P01 review, finding 7). Without a usable name it is "TICKER:<ticker>". Reruns supersede
-        each other only within one company and framework, or, without ISINs, when one names the other in
-        ``supersedes_run_id`` (``active_runs``)."""
+        each other only within one company and framework, or, on one ticker and framework where at most one of the two
+        runs carries a valid ISIN, when the later one names the other in ``supersedes_run_id`` (``active_runs``)."""
         inst = section(self.data, "instrument")
         isin = normalize_isin(inst.get("isin"))
         if isin:
@@ -188,6 +189,13 @@ def _stamp(text: str, layout: str) -> dt.datetime | None:
         return dt.datetime.strptime(text, layout).replace(tzinfo=dt.timezone.utc)
     except ValueError:
         return None
+
+
+def original_name(name: str) -> str:
+    """The source name of an archived file: "<name>__<sha8>.json" -> "<name>.json". The archive keeps a second file
+    that arrived under a name already archived as such a copy (``archive.mirror``); its name is checked against its
+    content under the source name, like any other file (Juno's S06-P07 round-2 review, O2)."""
+    return _COPY.sub("", name)
 
 
 def parse_name(name: str) -> FileName | None:
@@ -270,8 +278,9 @@ def _scores(data: dict[str, Any]) -> tuple[list[Score], list[Issue]]:
     """Every score out of 10 (D14), and what was wrong on the way (Juno's S06-P01 review, finding 8):
     - errors: a score written as text (SCORE_TEXT); one that is not a number from 0 to its scale (SCORE_RANGE);
     - warnings: a key ending ``_0_<n>`` for a scale other than 10 or 100, which is not read (UNKNOWN_SCALE); a factor
-      named twice, in any letter case, both kept (SCORE_DUPLICATE); a score key with spaces around it, not read, and a
-      factor whose name is not text, read as ``factor.?`` (SCORE_KEY; Juno's S06-P07 review, nit 7).
+      named twice, in any letter case, both kept (SCORE_DUPLICATE); a score key with spaces before or after it, not
+      read, and a factor whose name is not text, read as ``factor.?`` (SCORE_KEY; Juno's S06-P07 review, nit 7, and
+      round 2, nit 6).
     An empty (null) score is skipped; a factor must have one."""
     out: list[Score] = []
     issues: list[Issue] = []
@@ -287,11 +296,13 @@ def _scores(data: dict[str, Any]) -> tuple[list[Score], list[Issue]]:
 
     for part in ("scores", "framework_specific"):
         for key, value in section(data, part).items():
-            scale = _SCALE.search(key)
-            if scale is None:
-                if _SCALE.search(key.strip()):  # "gem_score_0_100 ": a score key, but not as written
+            if key != key.strip():  # " gem_score_0_100" or "gem_score_0_100 ": a score key, but not as written
+                if _SCALE.search(key.strip()):  # checked first: a leading space is no part of a score's name (nit 6)
                     issues.append(Issue("SCORE_KEY", f"{part}.{key.strip()}",
                                         f"the key {key!r} has spaces around it; not read", False))
+                continue
+            scale = _SCALE.search(key)
+            if scale is None:
                 continue
             if int(scale[1]) not in (10, 100):
                 issues.append(Issue("UNKNOWN_SCALE", f"{part}.{key}",
@@ -454,7 +465,8 @@ def clock_error(generated: dt.datetime, known_at: dt.datetime) -> bool:
 
 def check(data: Any, file_name: str = "", known_at: dt.datetime | None = None) -> list[Issue]:
     """Validate one parsed report against the contract. Errors reject it; warnings are kept with it. ``known_at`` is
-    when Velocity first had the file: a report generated after that is a clock error (finding 5)."""
+    when Velocity first had the file: a report generated after that is a clock error (finding 5). An archived copy's
+    name ("<name>__<sha8>.json") is checked as its source name (``original_name``)."""
     if not isinstance(data, dict):
         return [Issue("MALFORMED", "", "the file is not a JSON object", True)]
     issues: list[Issue] = []
@@ -531,12 +543,13 @@ def check(data: Any, file_name: str = "", known_at: dt.datetime | None = None) -
     if inst.get("isin") not in (None, "") and normalize_isin(inst.get("isin")) is None:
         warn("BAD_ISIN", "instrument.isin", f"{inst.get('isin')!r} is not a valid ISIN; the run is matched by ticker")
     given_ticker = inst.get("ticker")
-    if ticker and isinstance(given_ticker, str):  # nit 7 of Juno's S06-P07 review
-        if unicodedata.normalize("NFKC", given_ticker) != given_ticker:
-            warn("TICKER_TEXT", "instrument.ticker", f"{given_ticker!r} is read as {ticker!r} (Unicode NFKC)")
+    if ticker and isinstance(given_ticker, str):  # nit 7 of Juno's S06-P07 review, and round 2, nit 7
         if not _TICKER.fullmatch(ticker):
             warn("TICKER_TEXT", "instrument.ticker",
                  f"{ticker!r} holds characters other than A-Z, 0-9 and '.'; no listing will match it")
+        elif not given_ticker.isascii():  # NFKC made it plain ("ＡＩＲＯ"), or upper case did ("ß" -> "SS", "ı" -> "I")
+            warn("TICKER_TEXT", "instrument.ticker",
+                 f"{given_ticker!r} is read as {ticker!r} (Unicode NFKC, then upper case)")
 
     def disagreements(said_ticker: str, said_framework: str, version: str | None, at: dt.datetime | None) -> list[str]:
         """What a file name or run_id says that the content does not (findings 5 and 10)."""
@@ -551,7 +564,7 @@ def check(data: Any, file_name: str = "", known_at: dt.datetime | None = None) -
             out.append(f"time {_iso(at)} (content: {_iso(generated)})")
         return out
 
-    parsed = parse_name(file_name) if file_name else None
+    parsed = parse_name(original_name(file_name)) if file_name else None  # an archived copy: its source name (O2)
     if file_name and parsed is None:
         warn("UNKNOWN_NAME", "file", f"{file_name!r} matches neither naming pattern; identified by content")
     elif parsed and (found := disagreements(parsed.ticker, parsed.framework, parsed.version, parsed.stamp)):
@@ -618,59 +631,93 @@ def _company_name(report: Report) -> object:
     return section(report.data, "instrument").get("company_name")
 
 
-def _supersede_links(usable: dict[str, Report]) -> dict[str, str]:
-    """run_id -> the run_id it supersedes, for the links that count: the named run is known and is the same company
-    and framework. A link to another company or framework, to an unknown run, to itself or around a cycle is
-    ignored with a warning, so that run falls back to "latest wins" (Juno's S06-P01 review, finding 3).
+def _isin_text(report: Report) -> str:
+    """The run's ISIN for a warning: the valid one, else what was given ("no ISIN" when nothing was)."""
+    given = section(report.data, "instrument").get("isin")
+    valid = normalize_isin(given)
+    if valid:
+        return valid
+    return f"no valid ISIN ({given!r})" if given not in (None, "") else "no ISIN"
 
-    Two runs without an ISIN on the same ticker and framework are the same company when one names the other, whatever
-    their name words ("PacBio Inc." superseding "Pacific Biosciences of California, Inc."): the producer's own link
-    outranks a name comparison. The superseding run gets SUPERSEDES_NAME, naming both names (Juno's S06-P07 review,
-    must-fix 1). A link to another ticker, or between a run with an ISIN and one without, stays SUPERSEDES_OTHER."""
+
+def _when(report: Report) -> str:
+    return _iso(report.generated_at) if report.generated_at else "an unknown time"
+
+
+def _link_kind(report: Report, target: Report) -> str:
+    """How a link from ``report`` to ``target`` reads: "SAME" (one company and framework), "SUPERSEDES_NAME" or
+    "SUPERSEDES_ISIN" (one ticker and framework, two company keys, at most one valid ISIN), else "SUPERSEDES_OTHER"."""
+    if target.framework != report.framework:
+        return "SUPERSEDES_OTHER"
+    if target.company_key == report.company_key:
+        return "SAME"
+    if target.ticker != report.ticker or not (_isinless(target) or _isinless(report)):
+        return "SUPERSEDES_OTHER"  # another ticker, or two valid ISINs that differ: two companies
+    return "SUPERSEDES_NAME" if _isinless(target) and _isinless(report) else "SUPERSEDES_ISIN"
+
+
+def _supersede_links(usable: dict[str, Report]) -> dict[str, str]:
+    """run_id -> the run_id it supersedes, for the links that count. A link counts only when:
+    - the named run is a usable run Velocity has (else SUPERSEDES_UNKNOWN), and not the run itself (SUPERSEDES_CYCLE);
+    - both runs are of one framework, and either one company, or one ticker where at most one of the two carries a
+      valid ISIN (below). Any other link is SUPERSEDES_OTHER: a template copied for another ticker (Juno's S06-P01
+      review, finding 3), or a run of another company's ISIN;
+    - the named run was generated before the run that names it. An honest run names only a run that already exists,
+      so a link to a run of the same moment or later is a producer error: it is ignored with SUPERSEDES_LATER, and the
+      latest run wins (Juno's S06-P07 round-2 review, finding 2). Every link that counts therefore points back in
+      time, so the links never form a cycle.
+    An ignored link leaves both runs to "latest wins" (``active_runs``).
+
+    On one ticker and framework, the producer's own link outranks a comparison of names or ISINs, and joins the two
+    runs' company keys into one company (``_companies``):
+    - neither run has a valid ISIN, and their names differ ("PacBio Inc." superseding "Pacific Biosciences of
+      California, Inc."): SUPERSEDES_NAME, naming both names (Juno's S06-P07 review, must-fix 1);
+    - one run has a valid ISIN and the other none, or a mistyped one (BAD_ISIN): SUPERSEDES_ISIN, naming both ISINs
+      and both names (round 2, finding 1). Two valid ISINs that differ are two companies, and never join.
+    A mistaken link sets a run aside; it never makes one company's run answer for another's: a lookup by the other
+    company's name finds no run (``features.research``), and the risk engine finds no run of that security."""
     links: dict[str, str] = {}
-    by_name: set[str] = set()  # links that join two names: warned once they survive the cycle check
     for report in usable.values():
         if not report.supersedes:
             continue
         target = usable.get(report.supersedes)
         if report.supersedes == report.run_id:
             report.issues.append(Issue("SUPERSEDES_CYCLE", "run.supersedes_run_id", "a run supersedes itself", False))
-        elif target is None:
+            continue
+        if target is None:
             report.issues.append(Issue("SUPERSEDES_UNKNOWN", "run.supersedes_run_id",
                                        f"{report.supersedes!r} is not a usable run Velocity has", False))
-        elif (target.company_key, target.framework) == (report.company_key, report.framework):
-            links[report.run_id] = report.supersedes
-        elif _isinless(target) and _isinless(report) and (target.ticker, target.framework) == (report.ticker,
-                                                                                               report.framework):
-            links[report.run_id] = report.supersedes
-            by_name.add(report.run_id)
-        else:
-            report.issues.append(Issue("SUPERSEDES_OTHER", "run.supersedes_run_id",
+            continue
+        kind = _link_kind(report, target)
+        if kind == "SUPERSEDES_OTHER":
+            report.issues.append(Issue(kind, "run.supersedes_run_id",
                                        f"{report.supersedes} is another company or framework; ignored", False))
-    in_cycle: set[str] = set()
-    for start in links:
-        path, node = [start], links[start]
-        while node in links and node not in path:
-            path.append(node)
-            node = links[node]
-        if node in path:
-            in_cycle.update(path[path.index(node):])
-    for run_id in sorted(in_cycle):
-        usable[run_id].issues.append(Issue("SUPERSEDES_CYCLE", "run.supersedes_run_id",
-                                           f"supersedes_run_id links form a cycle: {sorted(in_cycle)}", False))
-        del links[run_id]
-    for run_id in sorted(by_name & set(links)):
-        report, target = usable[run_id], usable[links[run_id]]
-        report.issues.append(Issue("SUPERSEDES_NAME", "run.supersedes_run_id",
-                                   f"no ISIN on either run; {target.run_id} names the company {_company_name(target)!r}, "
-                                   f"this run {_company_name(report)!r}: one company, because this run supersedes it",
-                                   False))
+            continue
+        if not (target.generated_at and report.generated_at and target.generated_at < report.generated_at):
+            report.issues.append(Issue("SUPERSEDES_LATER", "run.supersedes_run_id",
+                                       f"{target.run_id} was generated at {_when(target)}, not before this run "
+                                       f"({_when(report)}): a run supersedes only an older one; ignored, the latest "
+                                       "run wins", False))
+            continue
+        links[report.run_id] = target.run_id
+        if kind == "SUPERSEDES_NAME":
+            report.issues.append(Issue(kind, "run.supersedes_run_id",
+                                       f"no ISIN on either run; {target.run_id} names the company "
+                                       f"{_company_name(target)!r}, this run {_company_name(report)!r}: one company, "
+                                       "because this run supersedes it", False))
+        elif kind == "SUPERSEDES_ISIN":
+            report.issues.append(Issue(kind, "run.supersedes_run_id",
+                                       f"{target.run_id} carries {_isin_text(target)} and names "
+                                       f"{_company_name(target)!r}; this run carries {_isin_text(report)} and names "
+                                       f"{_company_name(report)!r}: one company, because this run supersedes it on "
+                                       f"{report.ticker}", False))
     return links
 
 
 def _companies(usable: dict[str, Report], links: dict[str, str]) -> dict[str, tuple[str, str]]:
-    """run_id -> the (company, framework) its run competes in: its own key, except that the ISIN-less keys a valid
-    link joins are one company (``_supersede_links``), so an older run under either name is replaced too."""
+    """run_id -> the (company, framework) its run competes in: its own key, except that the keys a valid link joins
+    (two names, or an ISIN and a run without one) are one company (``_supersede_links``), so an older run under either
+    key is replaced too."""
     parent: dict[tuple[str, str], tuple[str, str]] = {}
 
     def root(node: tuple[str, str]) -> tuple[str, str]:
@@ -686,34 +733,43 @@ def _companies(usable: dict[str, Report], links: dict[str, str]) -> dict[str, tu
     return {run_id: root((r.company_key, r.framework)) for run_id, r in usable.items()}
 
 
-def _warn_shared_tickers(active: Iterable[Report]) -> None:
-    """TICKER_SHARED on every active run without an ISIN whose ticker and framework another such active run shares
-    under other name words: two companies on one ticker (Telix and Talanx on "TLX"), or one company whose rerun writes
-    its name another way and does not name the older run. Velocity cannot tell which, so a lookup by name fails closed
-    (``features.research``; ADR-010), and the cure is an ISIN in the reports (Juno's S06-P07 review, must-fix 1)."""
+def _warn_shared_tickers(runs: Iterable[Report]) -> None:
+    """TICKER_SHARED on every run given whose ticker and framework another run given shares under another company key,
+    when at least one of the two carries no valid ISIN. They may be two companies on one ticker (Telix and Talanx on
+    "TLX"), or one company whose rerun writes its name another way, or drops or mistypes its ISIN (BAD_ISIN), and does
+    not name the older run. Velocity cannot tell which, so a lookup fails closed when the other run is as new or newer
+    (``provider.possible_replacements``; ADR-010), and the cure is an ISIN in every report (Juno's S06-P07 review,
+    must-fix 1; round 2, finding 1). Two runs with valid ISINs that differ are two companies, told apart: no warning."""
     groups: dict[tuple[str, str], list[Report]] = {}
-    for report in active:
-        if _isinless(report):
-            groups.setdefault((report.ticker, report.framework), []).append(report)
+    for report in runs:
+        groups.setdefault((report.ticker, report.framework), []).append(report)
     for (ticker, _), group in groups.items():
-        names = sorted({repr(_company_name(r)) for r in group})
-        if len({r.company_key for r in group}) > 1:
-            for report in group:
+        for report in group:
+            others = [o for o in group if o.company_key != report.company_key and (_isinless(o) or _isinless(report))]
+            if others:
+                names = sorted({repr(_company_name(r)) for r in (report, *others)})
+                isins = sorted({_isin_text(r) for r in (report, *others)})
                 report.issues.append(Issue("TICKER_SHARED", "instrument.company_name",
-                                           f"active runs on {ticker} without an ISIN name {', '.join(names)}: two "
-                                           f"companies, or one written two ways; give the ISIN", False))
+                                           f"active runs on {ticker} name {', '.join(names)} and carry "
+                                           f"{', '.join(isins)}: two companies, or one written two ways; give the "
+                                           "ISIN in every report", False))
 
 
-def active_runs(reports: Iterable[Report]) -> tuple[dict[tuple[str, str], Report], list[Report]]:
+def active_runs(reports: Iterable[Report], *, fresh_at: dt.datetime | None = None,
+                stale_days: int = STALE_DAYS) -> tuple[dict[tuple[str, str], Report], list[Report]]:
     """The run Velocity uses for each (company, framework), and the rest with the reason they were set aside.
 
     Rejected reports are set aside. An identical copy of a run already seen is a DUPLICATE; two different files with
     one run_id are a RUN_ID_CONFLICT (an error) and every file of that run is set aside until the operator resolves
-    it (finding 4). A run named in a valid ``supersedes_run_id`` link (same company and framework, or, without ISINs,
-    the same ticker and framework: SUPERSEDES_NAME) is SUPERSEDED, and the names such a link joins are one company.
+    it (finding 4). A run named in a valid ``supersedes_run_id`` link (an older run of the same company and framework,
+    or of the same ticker and framework where at most one of the two carries a valid ISIN: SUPERSEDES_NAME,
+    SUPERSEDES_ISIN) is SUPERSEDED, and the company keys such a link joins are one company (``_supersede_links``).
     Otherwise the latest ``generated_at_utc`` wins; two runs generated at the same moment are a TIE (both warned),
-    and the larger run_id wins, whatever the input order. Active runs without an ISIN that share a ticker and framework
-    under other names all get TICKER_SHARED. The result is keyed by each active run's own company key.
+    and the larger run_id wins, whatever the input order. Active runs that share a ticker and framework under another
+    company key, one of them without a valid ISIN, get TICKER_SHARED: among the runs fresh at ``fresh_at`` (the
+    provider's time, so a stale run never marks a fresh one; Juno's S06-P07 round-2 review, finding 3), or among all
+    active runs when no time is given (the archive's view: the validation report). The result is keyed by each active
+    run's own company key, and holds stale runs too: the provider leaves those out.
 
     The reports given are not changed: the result holds copies with these findings added, so calling it twice gives
     the same answer (Juno's S06-P01 review, finding 11)."""
@@ -759,5 +815,5 @@ def active_runs(reports: Iterable[Report]) -> tuple[dict[tuple[str, str], Report
             earlier.issues.append(Issue("SUPERSEDED", "run.generated_at_utc", f"a later run exists: {report.run_id}", False))
             aside.append(earlier)
         active[key] = report
-    _warn_shared_tickers(active.values())
+    _warn_shared_tickers(r for r in active.values() if fresh_at is None or not is_stale(r, fresh_at, stale_days))
     return {(r.company_key, r.framework): r for r in active.values()}, aside  # keyed by the winner's own company

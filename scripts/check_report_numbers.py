@@ -27,6 +27,7 @@ from velocity.data.fundamentals import FundamentalsStore  # noqa: E402
 from velocity.data.sources import sec  # noqa: E402
 from velocity.research import botdata as bd  # noqa: E402
 from velocity.research import report_check as rc  # noqa: E402
+from velocity.research.provider import FileResearchProvider  # noqa: E402
 
 DATA = Path.home() / "velocity-data"
 TERMS = ("going_concern", "convertibles", "warrants", "atm")
@@ -167,6 +168,19 @@ def build(reports: list[bd.Report], store: rc.Facts, by_ticker: Mapping[str, sec
             + "\n".join(details) + "\n")
 
 
+def archived_reports(archive: Path) -> list[bd.Report]:
+    """Every archived report, read the way the research provider reads it: with the time Velocity first had it, so a
+    report generated after it arrived is refused (BAD_TIME) and one with no first-seen record is not read (Juno's
+    S06-P07 round-2 review, O3). The files left out are named on stderr."""
+    provider = FileResearchProvider(archive)
+    reports = provider.scan()
+    for name in provider.unrecorded:
+        print(f"WARN  {name}: no first-seen record yet; not read", file=sys.stderr)
+    for report in provider.unreadable:
+        print(f"WARN  {report.file_name}: cannot be read; not read", file=sys.stderr)
+    return reports
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--archive", type=Path, default=DATA / "botdata" / "archive")
@@ -177,8 +191,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.out and args.out.exists():
         print(f"{args.out} exists: a re-run is a new dated note, never an overwrite", file=sys.stderr)
         return 1
-    reports = [bd.read_file(p) for p in sorted(args.archive.glob("*.json"))
-               if not p.name.startswith(("BOT_DATA_TEMPLATE", "BOT_DATA_SCHEMA"))]
+    reports = archived_reports(args.archive)
     client = sec.SecClient(sec.user_agent())
     store = FundamentalsStore(str(args.db), read_only=True)
     try:

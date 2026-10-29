@@ -153,8 +153,10 @@ def test_self_supersede_and_cycles_are_flagged_and_latest_wins() -> None:
     a.supersedes, b.supersedes = b.run_id, a.run_id
     active, aside = bd.active_runs([a, b])
     winner = active[("TICKER:PACB", "S2601")]
-    assert winner.run_id == b.run_id and [r.run_id for r in aside] == [a.run_id]  # the cycle is ignored: latest wins
-    assert "SUPERSEDES_CYCLE" in codes(aside[0]) and "SUPERSEDES_CYCLE" in codes(winner)
+    assert winner.run_id == b.run_id and [r.run_id for r in aside] == [a.run_id]  # latest wins
+    # Since S06-P11 (Juno's S06-P07 round-2 review, finding 2) a link counts only towards an older run, so two runs
+    # naming each other are no cycle: the earlier run's link is ignored (SUPERSEDES_LATER), the later run's counts.
+    assert "SUPERSEDES_LATER" in codes(aside[0]) and not {"SUPERSEDES_CYCLE", "SUPERSEDES_LATER"} & codes(winner)
 
 
 def test_naming_an_unknown_run_is_a_warning() -> None:

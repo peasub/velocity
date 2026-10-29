@@ -137,21 +137,24 @@ def test_the_same_rerun_with_the_name_written_the_same_way_is_served(tmp_path: P
     assert "SUPERSEDES_NAME" not in p.candidates(NOW)[0].warnings
 
 
-def test_a_link_to_another_ticker_or_across_an_isin_stays_supersedes_other() -> None:
-    """S06-P01 finding 3 keeps its case: a template copied for another ticker. An ISIN on one side is a company key,
-    so a name never joins it to a run without one."""
+def test_a_link_to_another_ticker_or_another_valid_isin_stays_supersedes_other() -> None:
+    """S06-P01 finding 3 keeps its case: a template copied for another ticker. A run of another valid ISIN is another
+    company. Until S06-P11 a link between a run with an ISIN and one without was SUPERSEDES_OTHER too; Juno's S06-P07
+    round-2 review, finding 1, reversed that clause of ADR-010: such a link now counts (SUPERSEDES_ISIN, below)."""
     other_ticker = airo()
     other_ticker["run"].update(run_id="20261005T000000Z_AIRO_S2601", generated_at_utc="2026-10-05T00:00:00Z",
                                source_cutoff_utc=None, supersedes_run_id=run_id(2))
     other_ticker["instrument"].update(isin=None)
-    for new in (read(other_ticker, file_name(other_ticker)),
-                report(pacb(5, SHORT, supersedes=run_id(2), isin=PACB_ISIN))):
-        active, aside = bd.active_runs([report(pacb(2, LONG)), new])
+    airo_isin = "US0094221068"  # a valid ISIN of another company
+    for old, new in ((report(pacb(2, LONG)), read(other_ticker, file_name(other_ticker))),
+                     (report(pacb(2, LONG, isin=PACB_ISIN)), report(pacb(5, SHORT, supersedes=run_id(2), isin=airo_isin)))):
+        active, aside = bd.active_runs([old, new])
         assert sorted(r.run_id for r in active.values()) == sorted([run_id(2), new.run_id]) and aside == []
         assert "SUPERSEDES_OTHER" in codes(active[(new.company_key, "S2601")])
     with_isin = report(pacb(2, LONG, isin=PACB_ISIN))
     active, aside = bd.active_runs([with_isin, report(pacb(5, SHORT, supersedes=run_id(2)))])
-    assert len(active) == 2 and aside == []
+    assert [r.run_id for r in active.values()] == [run_id(5)] and [r.run_id for r in aside] == [run_id(2)]
+    assert "SUPERSEDES_ISIN" in codes(next(iter(active.values())))
 
 
 def test_a_run_without_a_name_and_its_named_rerun_are_one_company_when_linked() -> None:
@@ -162,12 +165,17 @@ def test_a_run_without_a_name_and_its_named_rerun_are_one_company_when_linked() 
                                                                                                     "S2601")])
 
 
-def test_a_name_link_in_a_cycle_is_ignored_and_not_called_one_company() -> None:
+def test_two_runs_naming_each_other_join_only_through_the_later_runs_link() -> None:
+    """Until S06-P11 these two links formed a cycle, both were ignored and the runs stayed two companies. A link now
+    counts only towards an older run (Juno's S06-P07 round-2 review, finding 2), so they are no cycle: the 10-02 run's
+    link to the later 10-05 run is ignored with SUPERSEDES_LATER, and the 10-05 run's link joins the two names."""
     a, b = report(pacb(2, LONG, supersedes=run_id(5))), report(pacb(5, SHORT, supersedes=run_id(2)))
-    active, aside = bd.active_runs([a, b])
-    assert len(active) == 2 and aside == []  # the cycle is ignored: two names, two companies, no link
-    for run in active.values():
-        assert "SUPERSEDES_CYCLE" in codes(run) and "SUPERSEDES_NAME" not in codes(run) and "TICKER_SHARED" in codes(run)
+    for order in ([a, b], [b, a]):
+        active, aside = bd.active_runs(order)
+        assert [r.run_id for r in active.values()] == [b.run_id] and [r.run_id for r in aside] == [a.run_id]
+        assert {"SUPERSEDES_LATER", "SUPERSEDED"} <= codes(aside[0]) and "SUPERSEDES_NAME" in codes(active[(b.company_key,
+                                                                                                       "S2601")])
+        assert not {"SUPERSEDES_CYCLE", "TICKER_SHARED"} & (codes(aside[0]) | codes(active[(b.company_key, "S2601")]))
 
 
 # --------------------------------------------------------------------------- must-fix 1: without the link

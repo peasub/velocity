@@ -179,18 +179,24 @@ def run(ticker: str, stamp: str, supersedes: str | None = None) -> bd.Report:
 
 
 def test_the_active_run_is_the_superseding_or_latest_one() -> None:
+    """S06-P11 (Juno's S06-P07 round-2 review, finding 2) changed the ATLX case: until then the earlier run's link
+    withdrew the later run. A run supersedes only an older one, so that link is now ignored and the latest run wins."""
     first = run("PACB", "20261005T001336Z")
-    rerun = run("PACB", "20261005T031416Z")
-    atlx_new = run("ATLX", "20260930T164114Z")
-    atlx_old = run("ATLX", "20260930T174340Z")  # later in time, but the earlier run says it replaces this one
-    atlx_new.supersedes = atlx_old.run_id
+    rerun = run("PACB", "20261005T031416Z", supersedes="20261005T001336Z_PACB_S2601")  # names the older run: counts
+    atlx_first = run("ATLX", "20260930T164114Z")
+    atlx_later = run("ATLX", "20260930T174340Z")
+    atlx_first.supersedes = atlx_later.run_id  # the earlier run says it replaces the later one: a producer error
     copy_of_first = copy.copy(first)
     copy_of_first.issues = []
     broken = bd.read(b"[]", "BOT_DATA_UMAC_S2601_v1.4.2_20260929T010105Z.json")
-    active, aside = bd.active_runs([first, rerun, atlx_new, atlx_old, copy_of_first, broken])
+    active, aside = bd.active_runs([first, rerun, atlx_first, atlx_later, copy_of_first, broken])
     assert active[("TICKER:PACB", "S2601")].run_id == rerun.run_id
-    assert active[("TICKER:ATLX", "S2601")].run_id == atlx_new.run_id
-    assert {r.run_id for r in aside if "SUPERSEDED" in codes(r)} == {first.run_id, atlx_old.run_id}
+    assert active[("TICKER:ATLX", "S2601")].run_id == atlx_later.run_id
+    assert {r.run_id for r in aside if "SUPERSEDED" in codes(r)} == {first.run_id, atlx_first.run_id}
+    superseded = next(r for r in aside if r.run_id == first.run_id and "SUPERSEDED" in codes(r))
+    assert [i.detail for i in superseded.issues if i.code == "SUPERSEDED"] == ["a later run names it in supersedes_run_id"]
+    ignored = next(r for r in aside if r.run_id == atlx_first.run_id)
+    assert "SUPERSEDES_LATER" in codes(ignored) and "SUPERSEDES_LATER" not in codes(active[("TICKER:ATLX", "S2601")])
     assert [r.file_name for r in aside if "DUPLICATE" in codes(r)] == [copy_of_first.file_name]
     assert broken.file_name in {r.file_name for r in aside}
 

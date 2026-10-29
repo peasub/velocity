@@ -1,4 +1,4 @@
-"""SI2601-family research as features (S09-P05; RI-1 to RI-6). Version ``research.v3``.
+"""SI2601-family research as features (S09-P05; RI-1 to RI-6). Version ``research.v4``.
 
 A report's fields exist only from the moment Velocity knew the report (ResearchProvider: first seen, or its
 Drive upload time when replaying the past). Missing or stale research is an explicit state, never a zero
@@ -9,12 +9,15 @@ score:
 - levels keep their certainty flag; an uncertain level is never used as a number by default;
 - ``match`` says how the run was found: "COMPANY" (by ISIN) or "TICKER" (the weaker key). A ticker shared by
   two companies' fresh runs ("TLX": Talanx and Telix) is never resolved silently: it reads as "AMBIGUOUS",
-  with no values (Juno's S05-P09 review, N6). So does a lookup by name when a newer ISIN-less run on the ticker
-  names the company otherwise (Juno's S06-P07 review, must-fix 1).
+  with no values (Juno's S05-P09 review, N6). So does a lookup whose run another fresh run may have replaced
+  without Velocity being able to tell (``provider.possible_replacements``; Juno's S06-P07 review, must-fix 1, and
+  round 2, finding 1).
 
 Versions: v1 (S09-P05); v2 (S05-P10) adds ``match`` and the "AMBIGUOUS" state; v3 (S06-P07) reads "AMBIGUOUS" for a
-lookup by name that a newer, otherwise-named ISIN-less run makes unsafe. Not in ``registry.REGISTRY``:
-that registry holds bar features computed from a MarketView, and research comes from a ResearchProvider.
+lookup by name that a newer, otherwise-named ISIN-less run makes unsafe; v4 (S06-P11) reads "AMBIGUOUS" for a lookup by
+ISIN too, when a run without a valid ISIN on that ticker and framework, as new or newer, may be the company's rerun.
+Not in ``registry.REGISTRY``: that registry holds bar features computed from a MarketView, and research comes from a
+ResearchProvider.
 """
 
 from __future__ import annotations
@@ -25,14 +28,14 @@ from decimal import Decimal
 from velocity.data.bars import as_utc
 from velocity.data.universe import _same_name
 from velocity.research.botdata import normalize_isin
-from velocity.research.provider import Candidate, ResearchProvider
+from velocity.research.provider import Candidate, ResearchProvider, possible_replacements
 
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from velocity.engine.view import ResearchView
 
-VERSION = "research.v3"
+VERSION = "research.v4"
 _EMPTY = {"run_id": None, "gem_10": None, "verdict": None, "engine_key": None, "age_days": None, "entry_low": None,
           "entry_high": None, "entry_certain": None, "stop": None, "stop_certain": None}
 
@@ -64,19 +67,24 @@ class _ViewProvider:
 def research_features_at(provider: ResearchProvider, ticker: str, now: dt.datetime,
                          isin: str | None = None, company_name: str | None = None) -> dict[str, object]:
     """The newest usable run for the company that Velocity knew at ``now``, as features. Pass the security's ``isin``
-    whenever it is known: the match is then by company. Without it the match is by ticker, flagged as such, and a
-    ticker that two companies' runs share reads as "AMBIGUOUS" (no values) rather than the newest run winning.
-    "AMBIGUOUS" can also mean one company whose runs carry inconsistent ISINs (one with, one without): it fails
-    safe, with no research rather than possibly the wrong company's (Juno's S05-P10 review, F3).
+    and ``company_name`` whenever they are known: the match is then by company. Without an ISIN the match is by
+    ticker, flagged as such, and a ticker that two companies' runs share reads as "AMBIGUOUS" (no values) rather than
+    the newest run winning. "AMBIGUOUS" can also mean one company whose runs carry inconsistent ISINs (one with, one
+    without): it fails safe, with no research rather than possibly the wrong company's (Juno's S05-P10 review, F3).
 
     With an ``isin`` and no run carrying it, the ticker's ISIN-less runs are a fallback (``match="TICKER"``) only
     when no run on that ticker carries a different valid ISIN (the ticker is then shared), and, when
     ``company_name`` is given, only a run whose company name agrees; otherwise "NONE" (fails closed; Juno's
-    S05-P11 review, finding 2). When an ISIN-less run on that ticker and framework, as new as the one that would be
-    served or newer, names the company otherwise, the answer is "AMBIGUOUS": it may be another company (Talanx on
-    Telix's "TLX"), or the same company's rerun written another way ("PacBio Inc.") that replaced the older run
-    without naming it in ``supersedes_run_id``. Velocity cannot tell which, so it serves neither (ADR-010; Juno's
-    S06-P07 review, must-fix 1). ISINs in the reports cure it."""
+    S05-P11 review, finding 2).
+
+    With an ``isin``, by company or by the fallback, the run that would be served reads "AMBIGUOUS" when another fresh
+    run may have replaced it without Velocity being able to tell (``provider.possible_replacements``; ADR-010): a run
+    of another company key on its ticker and framework, as new or newer, one of the two without a valid ISIN. It may
+    be another company (Talanx on Telix's "TLX"), or the same company's rerun that wrote its name another way ("PacBio
+    Inc."), or dropped or mistyped its ISIN, and did not name the older run in ``supersedes_run_id``. Velocity cannot
+    tell which, so it serves neither (Juno's S06-P07 review, must-fix 1; round 2, finding 1). For a run with an ISIN,
+    an ISIN-less run under a name that agrees neither with ``company_name`` nor with the served run's leaves it
+    served; without a ``company_name`` every such run makes it "AMBIGUOUS". ISINs in the reports cure it."""
     now = as_utc(now, "now")
     runs = provider.candidates(now)
     if isin is not None:
@@ -86,16 +94,14 @@ def research_features_at(provider: ResearchProvider, ticker: str, now: dt.dateti
         found, match = [c for c in runs if c.company_key == key], "COMPANY"
         if not found:  # the company's runs may carry no ISIN: use the ticker's ISIN-less runs, flagged as TICKER
             on_ticker = [c for c in runs if c.ticker == ticker]
-            isinless = [c for c in on_ticker if c.company_key.startswith("TICKER:")]
             if any(c.isin is not None and c.isin != key for c in on_ticker):
                 found = []  # another company's ISIN on this ticker: the ticker is shared, so no guess
             else:
-                found = [c for c in isinless if company_name is None or _same_name(c.company_name or "", company_name)]
+                found = [c for c in on_ticker if c.company_key.startswith("TICKER:")
+                         and (company_name is None or _same_name(c.company_name or "", company_name))]
             match = "TICKER"
-            named = {c.run_id for c in found}
-            if found and any(c.run_id not in named and c.framework == found[0].framework  # as new or newer, other name
-                             and c.generated_at >= found[0].generated_at for c in isinless):
-                return {"version": VERSION, "research_state": "AMBIGUOUS", "match": None, **_EMPTY}
+        if found and possible_replacements(found[0], runs, company_name):  # found[0]: the run that would be served
+            return {"version": VERSION, "research_state": "AMBIGUOUS", "match": None, **_EMPTY}
     else:
         found, match = [c for c in runs if c.ticker == ticker], "TICKER"
     if not found:

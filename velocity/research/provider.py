@@ -10,7 +10,9 @@ review, must-fix 1):
   listing gives it): a file changed under the same name counts from the mirror's record and is named in
   ``problems`` (Juno's S06-P04 review, must-fix 1). A file with neither time is not a candidate: it is listed in
   ``unrecorded`` until the mirror records it;
-- **reruns, copies and stale runs:** handled by ``botdata.active_runs`` and ``botdata.is_stale``;
+- **reruns, copies and stale runs:** handled by ``botdata.active_runs`` and ``botdata.is_stale``. A run that another
+  fresh run may have replaced without Velocity being able to tell is found by ``possible_replacements``, the one rule
+  the research features and the risk engine both read (ADR-010, S06-P11);
 - **rejected files:** every file known by ``as_of`` that cannot be used is listed with its reasons, whatever time it
   claims, and so is a file that cannot be read (READ_ERROR): one bad entry never stops the feed. When a company's
   newer run is rejected and an older one is served, the served run carries NEWER_RUN_REJECTED and the file names;
@@ -30,6 +32,7 @@ from pathlib import Path
 from typing import Iterable, Mapping, Protocol
 
 from velocity.data.bars import as_utc
+from velocity.data.universe import _same_name, name_key
 from velocity.research import botdata as bd
 from velocity.research import requests as rq
 from velocity.research.archive import LEGACY_ARRIVALS, first_seen, original_name
@@ -126,6 +129,38 @@ class ResearchProvider(Protocol):
     def candidates(self, as_of: dt.datetime) -> list[Candidate]: ...
 
 
+def _named(name: str | None) -> bool:
+    return bool(name_key(name)) if isinstance(name, str) else False
+
+
+def possible_replacements(served: Candidate, runs: Iterable[Candidate],
+                          company_name: str | None = None) -> tuple[Candidate, ...]:
+    """The runs among ``runs`` that may have replaced ``served`` without Velocity being able to tell (ADR-010): runs of
+    another company key on its ticker and framework, generated at the same moment or later, where at least one of the
+    two carries no valid ISIN (two valid ISINs that differ are two companies, told apart). A rerun that writes the
+    company's name another way, or drops or mistypes its ISIN, and does not name the older run in ``supersedes_run_id``
+    looks like this (Juno's S06-P07 review, must-fix 1; round 2, finding 1). Ambiguity fails closed:
+    - ``served`` has no valid ISIN: every such run counts. Its company is known only by its name, and another name may
+      be the same company's rerun;
+    - ``served`` has an ISIN: an ISIN-less run counts unless it names a company that agrees neither with
+      ``company_name`` nor with ``served``'s own name (Talanx's run on Telix's "TLX" leaves Telix's ISIN run served). A
+      run that names no company counts, and so does every such run when no ``company_name`` is given.
+    The research features read "AMBIGUOUS" when the run they would serve has one (``features.research``), and the risk
+    engine vetoes a BUY while any run of the security has one (``RESEARCH_AMBIGUOUS``). Pure: it reads only its
+    arguments, so both read the one rule (S06-P11)."""
+    def could_be_served(run: Candidate) -> bool:
+        if served.isin is None or company_name is None or not _named(run.company_name):
+            return True
+        other = run.company_name or ""
+        return _same_name(other, company_name) or (_named(served.company_name) and (
+            _same_name(other, served.company_name or "") or _same_name(served.company_name or "", other)))
+
+    return tuple(run for run in runs
+                 if (run.ticker, run.framework) == (served.ticker, served.framework)
+                 and run.company_key != served.company_key and run.generated_at >= served.generated_at
+                 and (run.isin is None or served.isin is None) and could_be_served(run))
+
+
 class FileResearchProvider:
     def __init__(self, folder: Path, *, stale_days: int = bd.STALE_DAYS, operator_selected: bool = True,
                  published: Mapping[str, DriveTime] | None = None,
@@ -187,7 +222,7 @@ class FileResearchProvider:
         known = [r for r in self.scan() if r.known_at is not None and r.known_at <= as_of]
         self._note()
         timely = [r for r in known if r.ok and r.generated_at is not None and r.generated_at <= as_of]
-        active, aside = bd.active_runs(timely)
+        active, aside = bd.active_runs(timely, fresh_at=as_of, stale_days=self.stale_days)  # TICKER_SHARED: fresh only
         # every known file that cannot be used, whatever time it claims (should-fix 7), and RUN_ID_CONFLICT files
         self.rejected = [*self.unreadable, *(r for r in known if not r.ok), *(r for r in aside if not r.ok)]
         self.set_aside = [r for r in aside if r.ok]
@@ -271,7 +306,6 @@ def securities_from_universe(rows: Iterable[Mapping[str, str]], reports: Iterabl
     """ISIN (or, for a run without one, its run_id) -> security_id: a report's ticker is looked up in the universe
     file and kept only when the company names agree (ADR-009). "TLX" maps Telix's runs to NASDAQ:TLX and leaves
     Talanx's unmapped, with or without ISINs on the runs."""
-    from velocity.data.universe import _same_name
     by_symbol = {r["symbol"]: r for r in rows if r.get("status") == "US"}
     out: dict[str, str] = {}
     for report in reports:

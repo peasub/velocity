@@ -22,6 +22,9 @@ SC-2 covers sales): an exit risk cannot check waits, while the position's restin
 **For a BUY only** (an exit is never blocked by these):
 - no active SI2601 run for the security at decision time, or only provisional ones (ADR-013 rule 4, RI-4). The
   research view lists only valid, fresh runs that Velocity knew by the decision time;
+- a fresh run of the security that another fresh run may have replaced without Velocity being able to tell
+  (``RESEARCH_AMBIGUOUS``: another company key on its ticker and framework, as new or newer, one of the two without a
+  valid ISIN; ``research.provider.possible_replacements``, the rule the research features read; ADR-010, S06-P11);
 - new entries blocked by the settings (a missing safety secret, ADR-002 rule 7);
 - in PAPER, LIVE_READ_ONLY and LIVE, an entry that is not a LIMIT (``ENTRY_UNBOUNDED``; Juno's S12-P02 review M1,
   S11-P08 must-fix 1). A market-on-open order reaches IBKR before the open, when the opening price does not exist,
@@ -68,6 +71,7 @@ from velocity.engine.costs import Schedule, cost
 from velocity.engine.fills import Kind, Side
 from velocity.engine.view import MarketView, ResearchView
 from velocity.orchestrator.types import Action, Leg, Proposal, Reason, WorkingOrder
+from velocity.research.provider import possible_replacements
 from velocity.risk.account import account_mismatch
 from velocity.risk.approval import MODES, SIM_MODES, Approval, Vetoed, issue, new_approval_id
 from velocity.risk.limits import Limits, check_limits
@@ -324,26 +328,46 @@ class Risk:
                                                  "position cap or the planned loss (S11-P08, S12-P02 M1)"))
         if not self._entries_allowed:
             out.append(Reason("ENTRIES_BLOCKED", "new entries are blocked: a safety secret is missing (ADR-002 rule 7)"))
-        runs, problem = self._runs_for(p.security_id)
+        runs, every_run, problem = self._runs_for(p.security_id)
         if problem is not None:
             out.append(problem)
         elif not runs:
             out.append(Reason("NO_ACTIVE_SI2601_RUN", "no valid, fresh SI2601 run for this security at decision time "
                                                       "(ADR-013 rule 4)"))
-        elif all(c.provisional for c in runs):
-            out.append(Reason("RESEARCH_PROVISIONAL", "only provisional SI2601 runs for this security (RI-4)"))
+        else:
+            if all(c.provisional for c in runs):
+                out.append(Reason("RESEARCH_PROVISIONAL", "only provisional SI2601 runs for this security (RI-4)"))
+            out.extend(self._doubts(runs, every_run))
         return out
 
-    def _runs_for(self, security_id: str) -> tuple[list[Any], Reason | None]:
+    def _runs_for(self, security_id: str) -> tuple[list[Any], list[Any], Reason | None]:
+        """The fresh runs carrying the security's id, every fresh run, and a reason when they cannot be read."""
         if self._research_view is None:
-            return [], Reason("NO_ACTIVE_SI2601_RUN", "this run has no research view: no entry (ADR-013 rule 4)")
+            return [], [], Reason("NO_ACTIVE_SI2601_RUN", "this run has no research view: no entry (ADR-013 rule 4)")
         try:
             now = self._research_view.now()
             if self._runs_at is None or self._runs_at[0] != now:
                 self._runs_at = (now, list(self._research_view.candidates()))
         except Exception as exc:
-            return [], Reason("RESEARCH_UNREADABLE", f"the research view could not be read ({type(exc).__name__})")
-        return [c for c in self._runs_at[1] if c.security_id == security_id], None
+            return [], [], Reason("RESEARCH_UNREADABLE", f"the research view could not be read ({type(exc).__name__})")
+        every_run = self._runs_at[1]
+        return [c for c in every_run if c.security_id == security_id], every_run, None
+
+    @staticmethod
+    def _doubts(runs: list[Any], every_run: list[Any]) -> list[Reason]:
+        """RESEARCH_AMBIGUOUS while any fresh run of the security may have been replaced by a run Velocity cannot tell
+        apart (``possible_replacements``, ADR-010; Juno's S06-P07 round-2 review, O1): the research features read
+        "AMBIGUOUS" there, and the independent gate stops a BUY built on such a run too. The gate knows the security
+        only by its id, not the listing's name, so it compares with no name: at least as strict as the features."""
+        try:
+            doubted = sorted({c.run_id for c in runs if possible_replacements(c, every_run)})
+        except Exception as exc:  # a run the rule cannot read is no evidence: fail closed
+            return [Reason("RESEARCH_UNREADABLE", f"the research runs could not be compared ({type(exc).__name__})")]
+        if not doubted:
+            return []
+        return [Reason("RESEARCH_AMBIGUOUS", f"another fresh SI2601 run on this ticker, of another company key with no "
+                                             f"valid ISIN on one side, is as new as {', '.join(doubted)} or newer: it "
+                                             "may be a rerun that replaced it, and Velocity cannot tell (ADR-010)")]
 
     def _close(self, security_id: str, session: dt.date) -> Decimal | None:
         """The newest close at or before ``session`` within 31 days (the simulator's trail window), read once per

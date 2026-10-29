@@ -22,7 +22,7 @@
 **What it shows** (PROVEN from the manifest):
 - **Runs:** 16 runs for 11 tickers, uploaded from 2026-09-26 to 2026-10-08 UTC (10-07 in New York). All are S2601. There are no SI2601-weekly, SF2601 or S2602 JSON files yet.
 - **Upload delay:** usually 0–11 minutes after the run's own timestamp. One exception is DFLI on 2026-10-05, uploaded 80 minutes later (flagged SLOW_PUBLISH).
-- **Same-day reruns** (New York dates, in generation order): ATLX (2026-09-30) and PACB (2026-10-04 in New York, 10-05 UTC). The later run is active unless `supersedes_run_id` says otherwise (ADR-010).
+- **Same-day reruns** (New York dates, in generation order): ATLX (2026-09-30) and PACB (2026-10-04 in New York, 10-05 UTC). The later run is active unless `supersedes_run_id` says otherwise (ADR-010). Since 2026-10-29 a link counts only towards an older run, so it can no longer make the earlier run active (ADR-010 amendment, S06-P11).
 - **Clock errors:** none. No file reached Drive before its own timestamp.
 - **Weeks without a run:** 2026-W42, the week of the listing. The listing ends on 2026-10-12, so it shows nothing about later weeks; the script counts up to today.
 

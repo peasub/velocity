@@ -37,7 +37,9 @@ ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines i
     "velocity.data.universe": {"_same_name", "ticker_of", "US_VENUES"},  # US_VENUES: risk's venue veto (S12-P02)
     "velocity.data.earnings": {"NextRelease", "Blackout"},
     "velocity.research.botdata": {"normalize_isin"},
-    "velocity.research.provider": {"Candidate", "ResearchProvider"},
+    # possible_replacements: the one pure rule for a run another run may have replaced, read by the research features
+    # and the risk engine's research gate (S06-P11; it reads only its arguments, no file and no clock)
+    "velocity.research.provider": {"Candidate", "ResearchProvider", "possible_replacements"},
     "velocity_resources.indicators": None, "velocity_resources.indicators.decimal_indicators": None,
 }
 # A file read is the plainest way around the views, so only these files may read one, each for a stated reason.

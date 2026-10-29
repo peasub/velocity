@@ -71,15 +71,17 @@ def saved_rows(folder: Path) -> list[er.Scheduled]:
     return rows
 
 
-def tickers() -> list[str]:
+def tickers(archive: Path = DATA / "botdata" / "archive") -> list[str]:
+    """The SI2601 US names and the tickers of the archive's active runs. The archive is read the way the research
+    provider reads it: each file with the time Velocity first had it, so a report generated after it arrived is refused
+    and one with no first-seen record is not read (Juno's S06-P07 round-2 review, O3)."""
     names = {r["symbol"] for r in csv.DictReader((ROOT / "docs" / "research" / "UNIVERSE_CHECK_2026-10-12.csv").open())
              if r["status"] == "US"}
     try:
         from velocity.research import botdata as bd
-        reports = [bd.read_file(p) for p in (DATA / "botdata" / "archive").glob("*.json")
-                   if not p.name.startswith(("BOT_DATA_TEMPLATE", "BOT_DATA_SCHEMA"))]
-        names |= {r.ticker for r in bd.active_runs(reports)[0].values()}
-    except OSError:
+        from velocity.research.provider import FileResearchProvider
+        names |= {r.ticker for r in bd.active_runs(FileResearchProvider(archive).scan())[0].values()}
+    except OSError:  # no archive on this machine: the SI2601 names still show
         pass
     return sorted(names)
 
