@@ -8963,7 +8963,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-10-28",
+    "last_daily": "2026-10-29",
     "log": [
       {
         "date": "2026-10-12",
@@ -11625,6 +11625,36 @@
         "by": "juno",
         "item": "S12-P02",
         "did": "Reviewed S12-P02: PASS WITH FIXES (docs/reviews/S12-P02_REVIEW_2026-10-28.md). M1 market-on-open/buy-stop entries sized from last close in LIVE; S1-S6, N1-N6. Independent D18 sizing recompute 0 mismatches over 1,400 reviews; mutation sweep 39 of 44 caught. tests/ 1546 pass, resources/ 291 pass."
+      },
+      {
+        "date": "2026-10-29",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Stand-up: yesterday S12-P02 risk core built and reviewed by Juno (PASS WITH FIXES, M1 + S1-S6); today Kai resumes the stale S12-P02 claim to fix Juno's list (W44 priority 1); blockers: none hard; S04-P12 waits on the operator's look."
+      },
+      {
+        "date": "2026-10-29",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Blocker meeting: S12-P02 stale claim -> owner Kai, next step this cycle fixes Juno's must-fix M1 and should-fixes; Kai over WIP (S06-P04, S11-P07, S12-P02) -> owner Atlas, finish S12-P02 first, S11-P07 next, S06-P04 untouched until then; S04-P12 operator look -> owner Piper, stays on 'Your decisions'."
+      },
+      {
+        "date": "2026-10-29",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Activation check: Quinn -> S11-P03/S08-P07 (W44 priority 1, next cloud slot after S12-P02); Vera -> test Kai's S12-P02 fixes (M1 gap-at-open cases) this cycle; Finch -> S12-P08 fixes from its review; Ellis -> S06-P08 SEC check fixes; Remy -> S11-P08 fixes, and read Juno's S12-P02 M1 (market-on-open gap) as the trader's check; Orion -> training: read the S12-P02 review before the W45 review."
+      },
+      {
+        "date": "2026-10-29",
+        "by": "atlas",
+        "item": "S00-P13",
+        "did": "Board check clean (0 differences). Queue: 14 ready cloud packages, more than 3 with owners; no PLAN NEEDED. Order: S12-P02 fixes (Kai) -> S11-P03 (Quinn) -> S11-P07 (Kai). Juno's S6 (rewrite S12-P03/04/06 to what is left) rides S12-P02's close."
+      },
+      {
+        "date": "2026-10-29",
+        "by": "iris",
+        "item": "S00-P11",
+        "did": "Minutes 2026-10-29: decided Kai finishes S12-P02 before any other Kai work; skills lessons skipped today to save the shared budget (no new evidence beyond Juno's review, which the fix round uses); actions: Kai fix M1+S1-S6 (today), Vera test them (today), Juno re-review (next cycle), Quinn S11-P03 (next slot), Piper keeps S04-P12 waiting on the operator."
       }
     ],
     "last_weekly": "2026-W44"
