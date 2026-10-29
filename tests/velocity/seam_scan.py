@@ -250,11 +250,36 @@ def _review_writes(tree: ast.AST) -> list[tuple[int, str]]:
             if isinstance(node, ast.Constant) and node.value == REVIEW_KIND and id(node) not in reading]
 
 
+def _private(name: str) -> bool:
+    return name.startswith("_") and not (name.startswith("__") and name.endswith("__"))
+
+
+@functools.lru_cache(maxsize=None)
+def risk_privates() -> frozenset[str]:
+    """The private methods and instance attributes of the classes in the repo's velocity/risk (``Risk._size``,
+    ``Risk._new_id``, ``Risk._ledger``, …). Reached from outside velocity/risk on anything but ``self`` or ``cls``,
+    each is a side door past ``review()`` (Juno's S12-P02 review, N1: a private call issued an approval that passed
+    ``verify()`` with no ledger record)."""
+    names: set[str] = set()
+    for path in sorted((ROOT / "velocity" / "risk").rglob("*.py")):
+        for cls in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(cls, ast.ClassDef):
+                continue
+            for node in ast.walk(cls):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and _private(node.name):
+                    names.add(node.name)
+                elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) \
+                        and node.value.id == "self" and _private(node.attr):
+                    names.add(node.attr)
+    return frozenset(names)
+
+
 def scan_approvals(root: Path) -> list[str]:
     """Outside the velocity/risk folder (velocity/, scripts/, dashboard/), nothing imports or reaches issue or the
     issuing internals, by name, alias, relative import, attribute, string, getattr or vars, nothing builds or
-    subclasses Approval, and nothing builds or writes a risk_review record (ADR-016; round 2 N5; S11-P11 review J2;
-    S12-P02)."""
+    subclasses Approval, nothing reaches a risk class's private member on another object (N1), and nothing builds or
+    writes a risk_review record (ADR-016; round 2 N5; S11-P11 review J2; S12-P02)."""
+    privates = risk_privates()
     offenders = []
     files = [p for folder in ("velocity", "scripts", "dashboard") for p in sorted((root / folder).rglob("*.py"))
              if (root / folder).exists()]
@@ -300,5 +325,8 @@ def scan_approvals(root: Path) -> list[str]:
             if isinstance(node, ast.Attribute) and (node.attr == "review_record" or (
                     node.attr in RECORD_WRITERS and isinstance(node.value, ast.Name) and node.value.id in records)):
                 offenders.append(f"{where}:{node.lineno} reaches .{node.attr}")
+            if isinstance(node, ast.Attribute) and node.attr in privates and not (
+                    isinstance(node.value, ast.Name) and node.value.id in ("self", "cls")):
+                offenders.append(f"{where}:{node.lineno} reaches risk's private .{node.attr}")
         offenders += [f"{where}:{line} {why}" for line, why in _review_writes(tree)]
     return offenders

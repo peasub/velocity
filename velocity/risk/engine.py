@@ -200,7 +200,14 @@ class Risk:
                 vetoes += why
         elif exposure is not None:
             vetoes += self._sale_vetoes(proposal, exposure)
-        verdict = self._verdict(proposal, vetoes, quantity, shrink)
+        verdict: Approval | Vetoed
+        if vetoes:
+            verdict = Vetoed(proposal.decision_id, tuple(vetoes))
+        else:  # the engine's only issue() call: no other method returns an approval (Juno's S12-P02 review, N1)
+            legs, label, reasons = self._terms(proposal, quantity, shrink)
+            verdict = issue(approval_id=self._new_id(proposal.decision_id), decision_id=proposal.decision_id,
+                            security_id=proposal.security_id, legs=legs, verdict=label, mode=self._mode,
+                            reasons=reasons, risk_hash=self._risk_hash, valid_for_session=proposal.session)
         pending = self._pending_of(verdict) if isinstance(verdict, Approval) else None  # nothing can fail after the append
         self._ledger.append(KIND, review_record(
             proposal, verdict, engine=self.name, stage=STAGE, mode=self._mode, risk_hash=self._risk_hash,
@@ -210,22 +217,25 @@ class Risk:
             self._pending.append(pending)
         return verdict
 
-    def _verdict(self, p: Proposal, vetoes: list[Reason], quantity: int | None,
-                 shrink: list[Reason]) -> Approval | Vetoed:
-        if vetoes:
-            return Vetoed(p.decision_id, tuple(vetoes))
+    @staticmethod
+    def _terms(p: Proposal, quantity: int | None, shrink: list[Reason]) -> tuple[tuple[Leg, ...], str,
+                                                                               tuple[Reason, ...]]:
+        """The approved legs, APPROVED or SHRUNK, and the reasons; plain values, never an approval. The entry and its
+        protective stop shrink together."""
         legs = p.legs
         if quantity is not None and quantity < next(g.quantity for g in legs if g.leg == "entry"):
             legs = tuple(replace(g, quantity=quantity) if g.leg in ("entry", "protective") else g for g in legs)
-        shrunk = legs != p.legs
-        reasons = tuple(shrink) if shrunk else (Reason("WITHIN_LIMITS", "every risk check passed (S12-P02)"),)
-        approval_id = new_approval_id("RISK", p.decision_id)
-        while approval_id in self._used_ids:  # an id the ledger already holds, from an earlier process
-            approval_id = new_approval_id("RISK", p.decision_id)
+        if legs != p.legs:
+            return legs, "SHRUNK", tuple(shrink)
+        return legs, "APPROVED", (Reason("WITHIN_LIMITS", "every risk check passed (S12-P02)"),)
+
+    def _new_id(self, decision_id: str) -> str:
+        """A fresh approval id that the ledger does not already hold (one from an earlier process is skipped)."""
+        approval_id = new_approval_id("RISK", decision_id)
+        while approval_id in self._used_ids:
+            approval_id = new_approval_id("RISK", decision_id)
         self._used_ids.add(approval_id)
-        return issue(approval_id=approval_id, decision_id=p.decision_id, security_id=p.security_id, legs=legs,
-                     verdict="SHRUNK" if shrunk else "APPROVED", mode=self._mode, reasons=reasons,
-                     risk_hash=self._risk_hash, valid_for_session=p.session)
+        return approval_id
 
     def _pending_of(self, approval: Approval) -> _Pending:
         entry = next((g for g in approval.legs if g.leg == "entry"), None)

@@ -191,3 +191,51 @@ def test_nothing_outside_risk_builds_an_approval_or_writes_a_review() -> None:
     runner = (ROOT / "velocity" / "engine" / "runner.py").read_text(encoding="utf-8")
     assert '"risk_review"' not in runner and "review_line(" in runner  # the journal line comes from velocity.risk
     assert set(CLOSES) >= {SID}
+
+
+# --------------------------------------------------------------------------- Juno's S12-P02 review: N1
+
+
+PRIVATE_CALLS = {  # Juno's probe_private.py called r._verdict(p, [], None, []): APPROVED, verify() passed, 0 rows
+    "terms = r._terms(p, None, [])": "._terms",
+    "q = Risk._size(r, p, exposure)": "._size",
+    "approval_id = risk._new_id('d')": "._new_id",
+    "risk._ledger.append(kind, record)": "._ledger",
+    "seen = engine.risk._pending": "._pending",
+}
+
+
+@pytest.mark.parametrize("line, attr", list(PRIVATE_CALLS.items()))
+def test_the_scan_catches_a_private_risk_member_reached_from_outside(tmp_path: Path, line: str, attr: str) -> None:
+    for folder in ("velocity/execution", "velocity/engine", "scripts", "dashboard"):
+        target = tmp_path / folder
+        target.mkdir(parents=True, exist_ok=True)
+        (target / "probe.py").write_text(line + "\n", encoding="utf-8")
+        assert any(f"reaches risk's private {attr}" in f for f in scan_approvals(tmp_path)), folder
+        (target / "probe.py").unlink()
+
+
+def test_a_class_s_own_private_attributes_are_not_risk_s(tmp_path: Path) -> None:
+    """vh06's FastSessions keeps its own ``self._close``; that is not a reach into risk."""
+    target = tmp_path / "velocity" / "studies"
+    target.mkdir(parents=True)
+    (target / "own.py").write_text("class Own:\n    def __init__(self):\n        self._close = {}\n        self._mode = 'x'\n"
+                                   "    @classmethod\n    def make(cls):\n        return cls._size\n", encoding="utf-8")
+    assert scan_approvals(tmp_path) == []
+
+
+def test_only_review_issues_an_approval_inside_velocity_risk() -> None:
+    """N1, the runtime half: in velocity/risk every issue() call sits in a ``review`` method, so no private method
+    returns an approval that skipped the ledger. ``Risk._terms`` gives plain values and ``_verdict`` is gone."""
+    import ast
+    calls = []
+    for path in sorted((ROOT / "velocity" / "risk").glob("*.py")):
+        if path.name == "approval.py":  # issue() itself
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for fn in ast.walk(tree):
+            if isinstance(fn, ast.FunctionDef):
+                calls += [(path.name, fn.name) for node in ast.walk(fn) if isinstance(node, ast.Call)
+                          and isinstance(node.func, ast.Name) and node.func.id == "issue"]
+    assert sorted(calls) == [("engine.py", "review"), ("stub.py", "review")]
+    assert not hasattr(Risk, "_verdict")
