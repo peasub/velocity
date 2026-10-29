@@ -158,6 +158,10 @@ def exit_five(session: dt.date) -> Proposal:
 class Answer:
     name = "Answer"
 
+    @staticmethod
+    def bound_to(clock: object) -> bool:  # reads no view (run() asks every risk engine; S12-P02 review S1)
+        return True
+
     def __init__(self, make) -> None:  # type: ignore[no-untyped-def]
         self.make = make
 

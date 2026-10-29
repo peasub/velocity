@@ -138,6 +138,20 @@ def test_a_missing_data_dir_in_another_mode_file_refuses_naming_both_files(cfg: 
         load_mode("PAPER", cfg, local(tmp_path))
 
 
+@pytest.mark.parametrize("damage, words", [("missing", "missing settings file"), ("broken", "dev.toml: not valid TOML")])
+def test_a_missing_or_broken_dev_file_stops_live_from_starting(cfg: Path, tmp_path: Path, damage: str,
+                                                               words: str) -> None:
+    """Juno's S12-P02 review N5: every start reads all five mode files (Rowan's rule 1), so a broken or missing
+    dev.toml stops LIVE. That fails closed, and docs/CONFIG_SCHEMA.md says so."""
+    dev = cfg / "dev.toml"
+    if damage == "missing":
+        dev.unlink()
+    else:
+        dev.write_text("[environment\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match=re.escape(words)):
+        load_mode("LIVE", cfg, local(tmp_path, live=("U1234567",)))
+
+
 def test_a_bad_data_dir_in_another_mode_file_refuses_naming_both_files(cfg: Path, tmp_path: Path) -> None:
     set_key(cfg, "backtest", "data_dir", '"relative/data"')
     with pytest.raises(ConfigError, match=r"backtest\.toml: environment\.data_dir: must be an absolute path .*"

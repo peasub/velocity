@@ -4,6 +4,7 @@ risk_review record (ADR-016; ARCHITECTURE §2.2)."""
 
 from __future__ import annotations
 
+import ast
 import datetime as dt
 from decimal import Decimal as D
 from pathlib import Path
@@ -93,6 +94,46 @@ def test_an_approval_from_another_mode_never_reaches_the_executor(tmp_path: Path
     assert executor.working == [] and executor.fills == []
 
 
+def test_run_refuses_a_risk_engine_whose_views_read_on_another_clock(tmp_path: Path) -> None:
+    """Juno's S12-P02 review S1 (her probe_clock.py): a Risk whose views sit on a clock already at the month's end,
+    driven from the month's start, stamped its first review 2026-09-30 for a 2026-09-01 decision, and its SI2601 gate
+    saw runs published up to then. Now run() refuses it before any review, whichever of risk's views is off."""
+    clock, view, executor, risk, ledger = wired(tmp_path)
+    assert risk.bound_to(clock) and not risk.bound_to(SimClock(CAL))
+    late = SimClock(CAL)
+    late.advance(Event(CAL.close_utc(SESSIONS[-1]), Phase.CLOSE, SESSIONS[-1]))
+    ahead = MarketView(store(), late, vintage=LOADED)
+    off = {"market": dict(market=ahead, research=ResearchView(Runs(candidate(SID)), clock)),
+           "research": dict(market=view, research=ResearchView(Runs(candidate(SID)), late))}
+    for which, views in off.items():
+        other = Risk(mode="BACKTEST", limits=BIG, risk_hash="b" * 64, exposure=SimExposure(executor, clock),
+                     contracts=US, ledger=ledger, **views)
+        assert not other.bound_to(clock), which
+        with pytest.raises(SeamError, match="own clock"):
+            run(timeline(CAL, DAYS[0], DAYS[-1]), clock, view, BuyOnceThenHold(), executor, other)
+    assert list(ledger.records("risk_review")) == [] and executor.received == [] and executor.fills == []
+    no_research = Risk(mode="BACKTEST", limits=BIG, risk_hash="b" * 64, exposure=SimExposure(executor, clock),
+                       market=view, contracts=US, ledger=ledger)
+    assert no_research.bound_to(clock)  # no research view: only the market view must be on the clock
+
+
+def test_run_refuses_a_risk_engine_that_cannot_say_which_clock_it_reads(tmp_path: Path) -> None:
+    """S1, failing closed: a wrapper that forwards review() but not bound_to would hide risk's views from the clock
+    check, so run() refuses any risk engine without bound_to; only the approve-all stub, which reads nothing, is
+    exempt."""
+    clock, view, executor, risk, ledger = wired(tmp_path)
+
+    class Wrapper:
+        name = "Wrapper"
+
+        def review(self, proposal: Proposal):  # type: ignore[no-untyped-def]
+            return risk.review(proposal)
+
+    with pytest.raises(SeamError, match=r"must say whether its views read on the run's clock \(bound_to\)"):
+        run(timeline(CAL, DAYS[0], DAYS[-1]), clock, view, BuyOnceThenHold(), executor, Wrapper())
+    assert list(ledger.records("risk_review")) == []
+
+
 def test_the_sim_exposure_is_the_executors_own_at_the_clocks_close(tmp_path: Path) -> None:
     clock, view, executor, risk, _ = wired(tmp_path)
     clock.advance(Event(CAL.close_utc(DAYS[1]), Phase.CLOSE, DAYS[1]))
@@ -168,3 +209,78 @@ def test_nothing_outside_risk_builds_an_approval_or_writes_a_review() -> None:
     runner = (ROOT / "velocity" / "engine" / "runner.py").read_text(encoding="utf-8")
     assert '"risk_review"' not in runner and "review_line(" in runner  # the journal line comes from velocity.risk
     assert set(CLOSES) >= {SID}
+
+
+# --------------------------------------------------------------------------- Juno's S12-P02 review: N1
+
+
+PRIVATE_CALLS = {  # Juno's probe_private.py called r._verdict(p, [], None, []): APPROVED, verify() passed, 0 rows
+    "terms = r._terms(p, None, [])": "._terms",
+    "q = Risk._size(r, p, exposure)": "._size",
+    "approval_id = risk._new_id('d')": "._new_id",
+    "risk._ledger.append(kind, record)": "._ledger",
+    "seen = engine.risk._pending": "._pending",
+    "size = getattr(r, '_size')": "'_size'",  # a string names it too
+    "from velocity.risk import engine\nq = engine._floor(x)": "._floor",  # a module-level helper
+}
+
+
+@pytest.mark.parametrize("line, attr", list(PRIVATE_CALLS.items()))
+def test_the_scan_catches_a_private_risk_member_reached_from_outside(tmp_path: Path, line: str, attr: str) -> None:
+    for folder in ("velocity/execution", "velocity/engine", "scripts", "dashboard"):
+        target = tmp_path / folder
+        target.mkdir(parents=True, exist_ok=True)
+        (target / "probe.py").write_text(line + "\n", encoding="utf-8")
+        assert any(f"risk's private {attr}" in f for f in scan_approvals(tmp_path)), folder
+        (target / "probe.py").unlink()
+
+
+def test_the_scan_catches_a_subclass_of_risk_outside_risk(tmp_path: Path) -> None:
+    target = tmp_path / "velocity" / "execution"
+    target.mkdir(parents=True)
+    (target / "loose.py").write_text("from velocity.risk.engine import Risk\nclass Loose(Risk):\n    pass\n",
+                                     encoding="utf-8")
+    assert any("subclasses Approval or Risk" in f for f in scan_approvals(tmp_path))
+
+
+def test_a_class_s_own_private_attributes_are_not_risk_s(tmp_path: Path) -> None:
+    """vh06's FastSessions keeps its own ``self._close``; that is not a reach into risk."""
+    target = tmp_path / "velocity" / "studies"
+    target.mkdir(parents=True)
+    (target / "own.py").write_text("class Own:\n    def __init__(self):\n        self._close = {}\n        self._mode = 'x'\n"
+                                   "    @classmethod\n    def make(cls):\n        return cls._size\n", encoding="utf-8")
+    assert scan_approvals(tmp_path) == []
+
+
+def _issue_calls(tree: ast.AST) -> list[str]:
+    """The enclosing function of every issue() call in a module: by name, alias (``issue as mk``) or attribute
+    (``approval.issue``); ``<module>`` for a call outside any function."""
+    aliases = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names
+               if a.name == "issue"}
+    found: list[str] = []
+
+    def visit(node: ast.AST, where: str) -> None:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            where = node.name
+        if isinstance(node, ast.Call) and ((isinstance(node.func, ast.Name) and node.func.id in aliases)
+                                           or (isinstance(node.func, ast.Attribute) and node.func.attr == "issue")):
+            found.append(where)
+        for child in ast.iter_child_nodes(node):
+            visit(child, where)
+
+    visit(tree, "<module>")
+    return found
+
+
+def test_only_review_issues_an_approval_inside_velocity_risk() -> None:
+    """N1, the runtime half: in velocity/risk, subfolders included, every issue() call sits in a ``review`` method, so
+    no private method returns an approval that skipped the ledger. ``Risk._terms`` gives plain values, ``_verdict``
+    is gone, and Risk cannot be subclassed to override a check."""
+    calls = sorted((path.relative_to(ROOT).as_posix(), where) for path in (ROOT / "velocity" / "risk").rglob("*.py")
+                   if path.name != "approval.py" for where in _issue_calls(ast.parse(path.read_text(encoding="utf-8"))))
+    assert calls == [("velocity/risk/engine.py", "review"), ("velocity/risk/stub.py", "review")]
+    assert _issue_calls(ast.parse("from velocity.risk.approval import issue as mk\nclass R:\n    def _x(self):\n"
+                                  "        return mk(), approval.issue()\n")) == ["_x", "_x"]  # the finder sees both
+    assert not hasattr(Risk, "_verdict")
+    with pytest.raises(TypeError, match="Risk cannot be subclassed"):
+        type("Loose", (Risk,), {"_size": lambda self, p, e: (10**6, [], [], [])})

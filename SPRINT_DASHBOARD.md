@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-29:** Risk engine (S12-P02): Kai fixed everything Juno asked for. The main fix: with real or paper money, the bot now only buys with a price limit, so a gap at the open can't break the $150 / $5 limits. All tests pass. Juno checks it again next.
 - **2026-10-28:** Cloud cycle: the risk core (S12-P02) is fully built and waits for Juno's review. Paper and live account lists are now kept apart, all modes share one data folder, and your $300 test total stays yours while the per-trade limits can only be tightened by the team.
 - **2026-10-28:** The new puzzle passed Juno's check. Have a look at http://localhost:8502 ('Development progress') and tell me on the S04-P12 card if it looks right.
-- **2026-10-28:** Dashboard: it stopped when my session closed. It is running again on the new port: http://localhost:8502. To open it yourself: Finder, Documents, velocity, scripts, double-click velocity_dashboard.command, and keep that Terminal window open.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 93 of 115 planned packages
-- **Activity** (finished steps in team.log): Nova 91 · Atlas 45 · Sage 10 · Quinn 27 · Rowan 28 · Kai 85 · Vera 24 · Juno 95 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 4 · Remy 1
+- **Activity** (finished steps in team.log): Nova 92 · Atlas 45 · Sage 10 · Quinn 27 · Rowan 28 · Kai 86 · Vera 24 · Juno 95 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 4 · Remy 1
 - **Blocked (0):** nothing
 - **Waiting on you (1):** S04-P12 (asked 2026-10-28)
 
@@ -36,12 +36,12 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-29 · S00-P11: Blocker meeting: S12-P02 stale claim -> owner Kai, next step this cycle fixes Juno's must-fix M1 and should-fixes; Kai over WIP (S06-P04, S11-P07, S12-P02) -> owner Atlas, finish S12-P02 first, S11-P07 next, S06-P04 untouched until then; S04-P12 operator look -> owner Piper, stays on 'Your decisions'. |
+| 🧭 Nova | Scrum master | 2026-10-29 · S12-P02: Resumed the stale S12-P02 claim for Kai's fix round; verified tests/ 1585 pass (2 skipped), resources/ 291 pass; squashed wip/S12-P02 onto main; claim released. Next: Juno re-reviews; Rowan S4 and Atlas S6 remain. |
 | 📅 Atlas | Project manager | 2026-10-29 · S00-P13: Board check clean (0 differences). Queue: 14 ready cloud packages, more than 3 with owners; no PLAN NEEDED. Order: S12-P02 fixes (Kai) -> S11-P03 (Quinn) -> S11-P07 (Kai). Juno's S6 (rewrite S12-P03/04/06 to what is left) rides S12-P02's close. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-10-28 · S12-P02: Decided Juno's round-2 data_dir and S2 (paper half): data_dir one shared value, equal in all five mode files (loader check); LOCAL_SETTINGS stays fixed, never follows data_dir; account.allow_list split into paper_allow_list (DU only, may be empty) and live_allow_list (U only, non-empty in LIVE_READ_ONLY/LIVE), each mode hands risk only its own list. CONFIG_SCHEMA.md + one line in ADR-002 rule 4; PROPOSED until Juno reviews. Kai implements. |
-| 🔧 Kai | Senior developer | 2026-10-28 · S12-P02: Built Rowan's rule 1 (data_dir equal in all five mode files, checked at every start; LOCAL_SETTINGS fixed) and rule 2 (paper_allow_list DU only, live_allow_list U only, each mode hands risk its own list; old allow_list refuses), and the D18 split (D18_OPERATOR $300 total and $50 total halt; D18_TEAM per-trade limits as RISK knobs live_* in knobs.toml that may only tighten the code ceiling). tests/ 1546 pass, resources/ 291 pass. Package to REVIEW for Juno. |
+| 🔧 Kai | Senior developer | 2026-10-29 · S12-P02: Juno's fixes: M1 ENTRY_UNBOUNDED veto in PAPER/LIVE_READ_ONLY/LIVE (4bdc073), S1 Risk.bound_to + run() refusal (2d616c2), S2 five mutant-killing tests (2338b9a), S3 total halt -> RISK knob live_total_halt_usd + S5 knobs header/S16 task (b1c6f91), N1 issue() only in review() + private-name scan (9994604), N5/N6 (5fd16bf), self-review hardening (9229fe8), simplify (0daf467). Not done: S4 (Rowan), S6 (Atlas), N2-N4 (S12-P05/S13, S13, S12-P03/P05). tests 1585 passed 2 skipped, resources 291 |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
 | ✅ Juno | Reviewer | 2026-10-28 · S12-P02: Reviewed S12-P02: PASS WITH FIXES (docs/reviews/S12-P02_REVIEW_2026-10-28.md). M1 market-on-open/buy-stop entries sized from last close in LIVE; S1-S6, N1-N6. Independent D18 sizing recompute 0 mismatches over 1,400 reviews; mutation sweep 39 of 44 caught. tests/ 1546 pass, resources/ 291 pass. |
 | 📋 Piper | Board keeper | 2026-10-28 · S00-P01: Recorded 3 operator comments word for word (S00-P01 second iMac paste; the dashboard and port on the session-notes card, recorded on S04-P12; 'any update?' on Pouria Notes, recorded on S00-P26); comments_read_through 17:26:56Z. |

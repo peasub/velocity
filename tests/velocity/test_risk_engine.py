@@ -386,6 +386,9 @@ def test_blocked_entries_still_let_exits_through(tmp_path: Path) -> None:
     (lambda: buy(stop=None), "NO_PROTECTIVE_STOP"),
     (lambda: buy(limit=None, stop="101"), "STOP_NOT_BELOW_ENTRY"),  # MOO at the 100 close, stop at 101
     (lambda: buy(limit="90", stop=None, trail="5"), "STOP_NOT_BELOW_ENTRY"),  # the trail starts at 95, above 90
+    # equal is not below (Juno's S12-P02 review S2, survivor 5: a stop at the entry's price sells at once)
+    (lambda: buy(limit="95", stop=None, trail="5"), "STOP_NOT_BELOW_ENTRY"),  # the trail starts at 95, the limit
+    (lambda: buy(limit=None, stop="100"), "STOP_NOT_BELOW_ENTRY"),  # MOO valued at the 100 close, stop at 100
     (lambda: Proposal("d-trail-buy", DAY, SID, Action.BUY, WHY, legs=(
         Leg("entry", Side.BUY, Kind.TRAILING_STOP, 5, trail=D("2")),
         Leg("protective", Side.SELL, Kind.STOP, 5, stop=D("90")))), "ENTRY_UNPRICED"),
@@ -603,3 +606,140 @@ def test_risk_and_the_loader_read_account_ids_with_one_pattern() -> None:
     from velocity.config import loader
     from velocity.risk import account
     assert account.ACCOUNT_ID.pattern == loader.ACCOUNT_ID.pattern
+
+
+# --------------------------------------------------------------------------- Juno's S12-P02 review: M1
+
+
+CONNECTED = ("PAPER", "LIVE_READ_ONLY", "LIVE")
+
+
+def connected(tmp_path: Path, mode: str, cash: str | None = None, holdings: dict[str, int] | None = None,
+              working: dict[str, tuple[WorkingOrder, ...]] | None = None) -> Risk:
+    """Risk in a connected mode, on its committed-style limits: PAPER inside §7 on $300,000, the live modes at D18."""
+    paper = mode == "PAPER"
+    return risk(tmp_path, mode=mode, limits=PAPER_LIMITS if paper else LIVE_LIMITS,
+                account=Account(PAPER_ACCOUNT if paper else LIVE_ACCOUNT), allow_list=() if paper else (LIVE_ACCOUNT,),
+                exposure=Fixed(flat(cash or ("300000" if paper else "300"), holdings=holdings, working=working)))
+
+
+def buy_stop(sid: str = CCC, qty: int = 1000, *, trigger: str = "10.20", stop: str = "9.90") -> Proposal:
+    return Proposal(f"d{next(_n)}", DAY, sid, Action.BUY, WHY, legs=(
+        Leg("entry", Side.BUY, Kind.STOP, qty, stop=D(trigger)), Leg("protective", Side.SELL, Kind.STOP, qty,
+                                                                       stop=D(stop))))
+
+
+def checked(r: Risk) -> dict[str, dict[str, Any]]:
+    return {c["check"]: c for c in last_review(r)["checks"]}
+
+
+@pytest.mark.parametrize("mode", CONNECTED)
+@pytest.mark.parametrize("kind", ["MOO", "STP"])
+def test_an_entry_with_no_price_bound_is_vetoed_in_paper_and_live(tmp_path: Path, mode: str, kind: str) -> None:
+    """Juno's S12-P02 review M1 (S11-P08 must-fix 1). LIVE, $300 flat, close $10.00, stop $9.83: a market-on-open BUY
+    for 1,000 was SHRUNK to 15 shares ($150, planned loss $4.86), and an open 8% higher made it $162 with $16.87 lost
+    at the stop. A buy stop fills at the open on a gap above its trigger, with no bound either. In PAPER,
+    LIVE_READ_ONLY and LIVE every entry is now a LIMIT; a LIMIT entry and a market-on-open exit still pass."""
+    r = connected(tmp_path, mode, holdings={CCC: 1})
+    verdict = r.review(buy(CCC, qty=1000, limit=None, stop="9.83") if kind == "MOO" else buy_stop())
+    assert type(verdict) is Vetoed and codes(verdict) == {"ENTRY_UNBOUNDED"}
+    assert f"a {kind} entry has no price bound: in {mode} every entry is a LIMIT" in verdict.reasons[0].text
+    assert last_review(r)["verdict"] == "VETOED" and last_review(r)["checks"] == []  # nothing was sized
+    assert type(r.review(buy(CCC, qty=1, limit="10", stop="9.83"))) is Approval
+    exit_ = r.review(sell(CCC, qty=1))  # an exit is not an entry: market-on-open stays allowed
+    assert type(exit_) is Approval and exit_.legs[0].kind is Kind.MARKET_ON_OPEN
+
+
+@pytest.mark.parametrize("mode", ["DEV", "BACKTEST"])
+def test_dev_and_backtest_still_size_market_on_open_and_buy_stop_entries(tmp_path: Path, mode: str) -> None:
+    """"Buy at the next open" is the required study control, so DEV and BACKTEST keep both kinds. Juno's M1 case at
+    D18 (her own cost model): a market-on-open entry is valued at the $10.00 close, 15 shares, $4.86 planned loss. A
+    buy stop above the close is valued at its trigger: $10.20 with the stop at $9.50 allows 5 shares ($4.58)."""
+    moo = risk(tmp_path, mode=mode, limits=LIVE_LIMITS, exposure=Fixed(flat("300")))
+    verdict = moo.review(buy(CCC, qty=1000, limit=None, stop="9.83"))
+    assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [15, 15]
+    loss = checked(moo)["planned_loss_per_trade_usd"]
+    assert (D(loss["price"]), D(loss["planned_loss"]), loss["allows"]) == (D("10"), D("4.86"), 15)
+    stop = risk(tmp_path, mode=mode, limits=LIVE_LIMITS, exposure=Fixed(flat("300")))
+    verdict = stop.review(buy_stop(trigger="10.20", stop="9.50"))
+    assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [5, 5] and codes(verdict) == {
+        "PLANNED_LOSS"}
+    loss = checked(stop)["planned_loss_per_trade_usd"]
+    assert (D(loss["price"]), D(loss["planned_loss"])) == (D("10.20"), D("4.58"))
+
+
+# --------------------------------------------------------------------------- Juno's S12-P02 review: S2 (mutants)
+
+
+def entry_order(sid: str, qty: int, limit: str) -> WorkingOrder:
+    leg = Leg("entry", Side.BUY, Kind.LIMIT, qty, limit=D(limit))
+    return WorkingOrder(f"S-{sid}", "d0", sid, "entry", Side.BUY, Kind.LIMIT, qty, D(limit), None, None, leg.tif)
+
+
+def test_after_losses_the_equity_share_is_the_tighter_position_cap(tmp_path: Path) -> None:
+    """S2, survivor 1 (ceiling.py: "after losses the share is the tighter limit"). LIVE at D18 with $200 of equity
+    left: one position may hold 50% of $200 = $100, under the $150 ceiling. A $20 stock with a 10-cent stop: the
+    $150 ceiling would allow 7 shares and the planned loss 10; the equity share allows 5."""
+    r = connected(tmp_path, "LIVE", cash="200")
+    verdict = r.review(buy(AAA, qty=10, limit="20", stop="19.90"))
+    assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [5, 5]
+    assert codes(verdict) == {"POSITION_CAP"}
+    cap = checked(r)["max_position_usd"]
+    assert (D(cap["limit"]), D(cap["equity"]), cap["allows"]) == (D("100"), D("200"), 5)
+
+
+def test_a_working_entry_fills_its_names_position_cap(tmp_path: Path) -> None:
+    """S2, survivor 3. LIVE at D18: a working entry for 10 AAA at $15 ($150) leaves nothing of the $150 cap for a
+    second AAA entry, though the total ($150 of $300 left) and the count (AAA is already counted) would allow it.
+    Another name still gets the second slot."""
+    r = connected(tmp_path, "LIVE", working={AAA: (entry_order(AAA, 10, "15"),)})
+    verdict = r.review(buy(AAA, qty=1, limit="20", stop="19.90"))
+    assert type(verdict) is Vetoed and codes(verdict) == {"POSITION_CAP"}
+    cap = checked(r)["max_position_usd"]
+    assert (D(cap["in_name"]), cap["allows"]) == (D("150"), 0)
+    assert type(r.review(buy(BBB, qty=1, limit="50", stop="49.50"))) is Approval
+
+
+def test_the_total_cap_counts_a_working_entry_and_this_closes_approvals(tmp_path: Path) -> None:
+    """S2, survivor 2. $300 in all, $150 a position and 8 positions (BACKTEST), so neither the count nor the position
+    cap implies the total. A working BBB entry ($100) and an AAA approval at this close ($140) leave $60: 6 shares of
+    a $10 stock. The position cap (15) and the planned loss (10) alone would allow all 10."""
+    limits = Limits(D("300"), D("150"), D("0.50"), D("5"), D("15"), D("50"), 8)
+    r = risk(tmp_path, limits=limits, exposure=Fixed(flat("300", working={BBB: (entry_order(BBB, 2, "50"),)})))
+    first = r.review(buy(AAA, qty=7, limit="20", stop="19.90"))
+    assert type(first) is Approval and first.verdict == "APPROVED"
+    verdict = r.review(buy(CCC, qty=10, limit="10", stop="9.90"))
+    assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [6, 6]
+    assert codes(verdict) == {"TOTAL_CAP"}
+    total = checked(r)["total_capital_usd"]
+    assert (D(total["invested"]), total["allows"]) == (D("240"), 6)
+
+
+def test_a_buy_stop_below_the_close_is_valued_at_the_close(tmp_path: Path) -> None:
+    """S2, survivor 4 (BACKTEST, where buy stops stay after M1). A trigger at $9.80 under the $10.00 close fills at
+    once, near the close, so it is valued at the close: with the stop at $9.50, 7 shares plan to lose exactly $5.00.
+    Valued at its trigger, 9 would pass."""
+    r = risk(tmp_path, limits=LIVE_LIMITS, exposure=Fixed(flat("300")))
+    verdict = r.review(buy_stop(trigger="9.80", stop="9.50"))
+    assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [7, 7]
+    assert codes(verdict) == {"PLANNED_LOSS"}
+    loss = checked(r)["planned_loss_per_trade_usd"]
+    assert (D(loss["price"]), D(loss["planned_loss"]), loss["allows"]) == (D("10"), D("5.00"), 7)
+
+
+@pytest.mark.parametrize("mode", CONNECTED)
+def test_a_working_entry_with_no_price_bound_blocks_new_entries_in_paper_and_live(tmp_path: Path, mode: str) -> None:
+    """M1 for orders already working (placed before the veto, or by hand): in a connected mode a working
+    market-on-open entry has no bound to value it by, so the limits cannot be checked and new entries wait. Exits
+    still pass. BACKTEST values it at the close, as before."""
+    moo = Leg("entry", Side.BUY, Kind.MARKET_ON_OPEN, 5)
+    working = {BBB: (WorkingOrder("S1", "d0", BBB, "entry", Side.BUY, Kind.MARKET_ON_OPEN, 5, None, None, None,
+                                  moo.tif),)}
+    r = connected(tmp_path, mode, holdings={CCC: 1}, working=working)
+    verdict = r.review(buy(AAA, qty=1, limit="20", stop="19.90"))
+    assert type(verdict) is Vetoed and codes(verdict) == {"NO_MARK"} and "working MOO entry" in verdict.reasons[0].text
+    assert type(r.review(sell(CCC, qty=1))) is Approval
+    backtest = risk(tmp_path, limits=LIVE_LIMITS, exposure=Fixed(flat("300", working=working)))
+    assert type(backtest.review(buy(AAA, qty=1, limit="20", stop="19.90"))) is Approval
+    assert D(checked(backtest)["total_capital_usd"]["invested"]) == D("250")  # 5 BBB at the $50 close
+

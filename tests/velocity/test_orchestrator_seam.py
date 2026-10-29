@@ -49,6 +49,10 @@ class AlwaysBuy:
 class VetoAll:
     name = "VetoAll"
 
+    @staticmethod
+    def bound_to(clock: object) -> bool:  # reads no view (run() asks every risk engine; S12-P02 review S1)
+        return True
+
     def review(self, proposal: Proposal) -> Approval | Vetoed:
         return Vetoed(proposal.decision_id, (Reason("LIMIT", "vetoed in a test"),))
 

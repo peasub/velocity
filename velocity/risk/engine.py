@@ -23,14 +23,21 @@ SC-2 covers sales): an exit risk cannot check waits, while the position's restin
 - no active SI2601 run for the security at decision time, or only provisional ones (ADR-013 rule 4, RI-4). The
   research view lists only valid, fresh runs that Velocity knew by the decision time;
 - new entries blocked by the settings (a missing safety secret, ADR-002 rule 7);
-- no protective stop, a stop not below the entry's price, or an entry kind with no price bound (planned loss
-  cannot be known);
+- in PAPER, LIVE_READ_ONLY and LIVE, an entry that is not a LIMIT (``ENTRY_UNBOUNDED``; Juno's S12-P02 review M1,
+  S11-P08 must-fix 1). A market-on-open order reaches IBKR before the open, when the opening price does not exist,
+  and a buy stop fills at the open on a gap above its trigger: neither has a price bound, so a gap would break the
+  position cap and the planned loss. Paper runs the contract live will run. DEV and BACKTEST keep them: "buy at the
+  next open" is the required study control;
+- no protective stop, a stop not below the entry's price, or no price to size the entry by (a trailing buy, or no
+  close within 31 days): the planned loss cannot be known;
 - the limits, each as the most shares it allows (shrinks the entry and its stop together; 0 is a veto):
   one position (``max_position_usd``, and ``max_position_pct`` of equity: the smaller wins), the total invested
   (``total_capital_usd``), the number of positions (``max_positions``), and the planned loss at the stop after
   IBKR's costs (``planned_loss_per_trade_usd``; ``velocity.engine.costs``). A working entry counts as if filled, and
-  so do approvals issued earlier at this close. In LIVE and LIVE_READ_ONLY the limits sit under the D18 ceiling,
-  and in PAPER inside requirements §7, checked again here (``risk.limits``).
+  so do approvals issued earlier at this close. In PAPER, LIVE_READ_ONLY and LIVE a working entry that is not a
+  LIMIT (placed before M1, or by hand) has no bound to value it by, so new entries wait (``NO_MARK``). In LIVE and
+  LIVE_READ_ONLY the limits sit under the D18 ceiling, and in PAPER inside requirements §7, checked again here
+  (``risk.limits``).
 
 **Prices pass through unchanged.** Review changes quantities only; whether it may tighten a price is a PROPOSED
 decision in docs/DECISIONS.md (deferred decisions; S12-P02), and the engine loop's ``_check_verdict`` refuses any
@@ -38,12 +45,14 @@ price change meanwhile.
 
 **Reference prices.** The newest close is the newest bar at or before the decision session within 31 days, the
 window the simulator starts a trailing stop from (``SimExecutor._last_close``); a market read that fails counts as
-no close, which vetoes the entry. A LIMIT entry is valued at its limit; a market-on-open entry at the newest close (a
-gap at the open can exceed a cap by the gap: the send-time ``confirm`` re-checks it, S13); a buy stop at the higher
-of its stop and the newest close. A trailing protective stop starts at the newest close minus the trail. Planned
-losses use ``fees``: ``Risk.from_settings`` takes ``execution.slippage_bps`` from the settings, so wire the
-simulator's ``Schedule`` from the same value. Not here yet: loss halts (S12-P05), settled cash and the industry cap (S12-P04), gap-loss reporting (S12-P03),
-stale data and working-order duplicates (S12-P06).
+no close, which vetoes the entry. A LIMIT entry is valued at its limit, the most it can pay. Only in DEV and
+BACKTEST, where the other kinds are allowed: a market-on-open entry at the newest close, and a buy stop at the higher
+of its stop and the newest close; there a gap at the open can exceed a cap by the gap, in simulation only. (A
+send-time ``confirm`` could not bound them: the opening price does not exist when the order is sent, and the
+bracket's stop keeps the price it was sent with.) A trailing protective stop starts at the newest close minus the
+trail. Planned losses use ``fees``: ``Risk.from_settings`` takes ``execution.slippage_bps`` from the settings, so
+wire the simulator's ``Schedule`` from the same value. Not here yet: loss halts (S12-P05), settled cash and the
+industry cap (S12-P04), gap-loss reporting (S12-P03), stale data and working-order duplicates (S12-P06).
 """
 
 from __future__ import annotations
@@ -100,6 +109,10 @@ class Risk:
 
     name = "Risk"
     stub = False
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        raise TypeError("Risk cannot be subclassed: an override of a private check would approve through review() "
+                        "(Juno's S12-P02 review, N1)")
 
     def __init__(self, *, mode: str, limits: Limits, risk_hash: str, exposure: ExposureSource, market: MarketView,
                  contracts: ContractSource, ledger: ReviewLedger, research: ResearchView | None = None,
@@ -160,6 +173,13 @@ class Risk:
     def limits(self) -> Limits:
         return self._limits
 
+    def bound_to(self, clock: Any) -> bool:
+        """Whether risk's own views read on ``clock``: its market view, and its research view when it has one (Juno's
+        S12-P02 review S1). The engine loop refuses a risk engine on another clock: its SI2601 gate and closes would
+        see past the decision, a leak (master prompt §19)."""
+        research = self._research_view
+        return self._market.bound_to(clock) and (research is None or research.bound_to(clock))
+
     # ------------------------------------------------------------------ the review
 
     def review(self, proposal: Proposal) -> Approval | Vetoed:
@@ -186,7 +206,14 @@ class Risk:
                 vetoes += why
         elif exposure is not None:
             vetoes += self._sale_vetoes(proposal, exposure)
-        verdict = self._verdict(proposal, vetoes, quantity, shrink)
+        verdict: Approval | Vetoed
+        if vetoes:
+            verdict = Vetoed(proposal.decision_id, tuple(vetoes))
+        else:  # the engine's only issue() call: no other method returns an approval (Juno's S12-P02 review, N1)
+            legs, label, reasons = self._terms(proposal, quantity, shrink)
+            verdict = issue(approval_id=self._new_id(proposal.decision_id), decision_id=proposal.decision_id,
+                            security_id=proposal.security_id, legs=legs, verdict=label, mode=self._mode,
+                            reasons=reasons, risk_hash=self._risk_hash, valid_for_session=proposal.session)
         pending = self._pending_of(verdict) if isinstance(verdict, Approval) else None  # nothing can fail after the append
         self._ledger.append(KIND, review_record(
             proposal, verdict, engine=self.name, stage=STAGE, mode=self._mode, risk_hash=self._risk_hash,
@@ -196,22 +223,25 @@ class Risk:
             self._pending.append(pending)
         return verdict
 
-    def _verdict(self, p: Proposal, vetoes: list[Reason], quantity: int | None,
-                 shrink: list[Reason]) -> Approval | Vetoed:
-        if vetoes:
-            return Vetoed(p.decision_id, tuple(vetoes))
+    @staticmethod
+    def _terms(p: Proposal, quantity: int | None, shrink: list[Reason]) -> tuple[tuple[Leg, ...], str,
+                                                                               tuple[Reason, ...]]:
+        """The approved legs, APPROVED or SHRUNK, and the reasons; plain values, never an approval. The entry and its
+        protective stop shrink together."""
         legs = p.legs
         if quantity is not None and quantity < next(g.quantity for g in legs if g.leg == "entry"):
             legs = tuple(replace(g, quantity=quantity) if g.leg in ("entry", "protective") else g for g in legs)
-        shrunk = legs != p.legs
-        reasons = tuple(shrink) if shrunk else (Reason("WITHIN_LIMITS", "every risk check passed (S12-P02)"),)
-        approval_id = new_approval_id("RISK", p.decision_id)
-        while approval_id in self._used_ids:  # an id the ledger already holds, from an earlier process
-            approval_id = new_approval_id("RISK", p.decision_id)
+        if legs != p.legs:
+            return legs, "SHRUNK", tuple(shrink)
+        return legs, "APPROVED", (Reason("WITHIN_LIMITS", "every risk check passed (S12-P02)"),)
+
+    def _new_id(self, decision_id: str) -> str:
+        """A fresh approval id that the ledger does not already hold (one from an earlier process is skipped)."""
+        approval_id = new_approval_id("RISK", decision_id)
+        while approval_id in self._used_ids:
+            approval_id = new_approval_id("RISK", decision_id)
         self._used_ids.add(approval_id)
-        return issue(approval_id=approval_id, decision_id=p.decision_id, security_id=p.security_id, legs=legs,
-                     verdict="SHRUNK" if shrunk else "APPROVED", mode=self._mode, reasons=reasons,
-                     risk_hash=self._risk_hash, valid_for_session=p.session)
+        return approval_id
 
     def _pending_of(self, approval: Approval) -> _Pending:
         entry = next((g for g in approval.legs if g.leg == "entry"), None)
@@ -287,6 +317,11 @@ class Risk:
 
     def _entry_vetoes(self, p: Proposal) -> list[Reason]:
         out = []
+        entry = next(g for g in p.legs if g.leg == "entry")  # a BUY has exactly one (Proposal)
+        if not self._bounded(entry.kind):
+            out.append(Reason("ENTRY_UNBOUNDED", f"a {entry.kind.value} entry has no price bound: in {self._mode} "
+                                                 "every entry is a LIMIT, so a gap at the open cannot break the "
+                                                 "position cap or the planned loss (S11-P08, S12-P02 M1)"))
         if not self._entries_allowed:
             out.append(Reason("ENTRIES_BLOCKED", "new entries are blocked: a safety secret is missing (ADR-002 rule 7)"))
         runs, problem = self._runs_for(p.security_id)
@@ -321,9 +356,15 @@ class Risk:
             self._closes[security_id] = bars[-1].close if bars else None
         return self._closes[security_id]
 
+    def _bounded(self, kind: Kind) -> bool:
+        """Whether an entry of ``kind`` may be priced here (M1): only a LIMIT in PAPER, LIVE_READ_ONLY and LIVE, where
+        no estimate stands in for a bound; every kind in DEV and BACKTEST."""
+        return kind is Kind.LIMIT or self._mode in SIM_MODES
+
     @staticmethod
     def _entry_price(entry: Leg | WorkingOrder, close: Decimal | None) -> Decimal | None:
-        """The most an entry is expected to pay a share; None when nothing bounds it."""
+        """The most an entry is expected to pay a share; None when nothing bounds it. Only a LIMIT is a bound; the
+        market-on-open and buy-stop values are estimates, used for a new entry only in DEV and BACKTEST (M1)."""
         if entry.kind is Kind.LIMIT:
             return entry.limit
         if entry.kind is Kind.STOP and entry.stop is not None:
@@ -367,9 +408,10 @@ class Risk:
             for o in orders:
                 if o.leg != "entry":
                     continue
-                value = self._entry_price(o, self._close(security, p.session))  # read once per close
+                value = self._entry_price(o, self._close(security, p.session)) if self._bounded(o.kind) else None
                 if value is None:
-                    return 0, [], [], [Reason("NO_MARK", "a working entry has no price to value it by")]
+                    return 0, [], [], [Reason("NO_MARK", f"a working {o.kind.value} entry has no price to value it "
+                                                         "by: the limits cannot be checked")]
                 working_value[security] = working_value.get(security, ZERO) + Decimal(o.quantity) * value
         for d in self._pending:
             working_value[d.security_id] = working_value.get(d.security_id, ZERO) + d.entry_value
@@ -386,6 +428,8 @@ class Risk:
 
         def planned_loss(q: int) -> Decimal:
             buy = cost(Side.BUY, q, price, p.session, self._fees)
+            # the stop-out priced on the decision day: a later sale outside the FINRA fee holiday also pays the TAF,
+            # $0.000166 a share, under a cent at D18 sizes (Juno's S12-P02 review, N6: no change needed)
             sell = cost(Side.SELL, q, stop, p.session, self._fees)
             return Decimal(q) * (price - stop) + buy.total + sell.total
 
