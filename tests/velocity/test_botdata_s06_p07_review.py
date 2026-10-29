@@ -5,6 +5,8 @@
    closed (AMBIGUOUS) and both runs carry TICKER_SHARED (ADR-010).
 2. Should-fix 2: the validation report (``scripts/mirror_botdata.py --report``) reads each file with its arrival time.
 3. Should-fix 3: a refused file never silences the archive's "no new run" alarm.
+4. Should-fix 4: an entry or stop given as a number is used; one of another type is dropped with BAD_LEVEL.
+5. Should-fix 5: one test for each of the six surviving mutants M09, M30, M43, M46, M48 and M53.
 """
 
 from __future__ import annotations
@@ -12,11 +14,15 @@ from __future__ import annotations
 import datetime as dt
 import importlib.util
 import json
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from test_botdata import airo, arrive, codes, mirror_at, read
+import pytest
+
+from test_botdata import AIRO_NAME, airo, arrive, codes, mirror_at, read
+from velocity.data.universe import name_key
 from velocity.features.research import research_features_at
 from velocity.research import archive
 from velocity.research import botdata as bd
@@ -306,3 +312,93 @@ def test_a_file_without_a_first_seen_record_does_not_count_as_a_new_run(tmp_path
     assert mirror_at(src, arc, lambda: MIRRORED).newest_run == dt.datetime(2026, 10, 2, tzinfo=UTC)
     (arc / name).write_text(json.dumps(pacb(2, LONG, "AVOID")), encoding="utf-8")  # changed bytes: no record
     assert mirror_at(None, arc, lambda: MIRRORED + dt.timedelta(days=10)).newest_run is None
+
+
+# --------------------------------------------------------------------------- should-fix 4: a typed entry or stop
+
+
+@pytest.mark.parametrize("key, value", [("preferred_entry", 5.72), ("invalidation_stop", 5.7),
+                                        ("invalidation_stop", 6)])
+def test_an_entry_or_stop_given_as_a_number_above_zero_is_a_certain_level(key: str, value: float) -> None:
+    data = airo()
+    data["tactical_plan"][key] = value
+    report = read(data)
+    level = {lvl.name: lvl for lvl in report.levels()}[key]
+    assert report.ok and "BAD_LEVEL" not in codes(report)
+    assert (level.low, level.high, level.certain, level.text) == (Decimal(str(value)), Decimal(str(value)), True,
+                                                                   str(value))
+
+
+@pytest.mark.parametrize("value", [0, -5.7, -0.0, True, ["$5.70"], {"price": 5.7}, float("nan")])
+def test_an_entry_or_stop_of_another_type_is_dropped_with_a_warning(value: Any) -> None:
+    """Juno's probe: each of these gave no level and no issue, and the report was ok."""
+    data = airo()
+    data["tactical_plan"]["invalidation_stop"] = value
+    report = read(data)
+    assert report.ok and [i.where for i in report.issues if i.code == "BAD_LEVEL"] == ["tactical_plan.invalidation_stop"]
+    assert "invalidation_stop" not in {lvl.name for lvl in report.levels()}
+    assert "preferred_entry" in {lvl.name for lvl in report.levels()}  # the rest of the plan stays
+
+
+def test_a_numeric_stop_in_a_report_in_another_currency_is_uncertain() -> None:
+    data = airo()
+    data["tactical_plan"]["invalidation_stop"] = 5.7
+    data["instrument"]["currency"] = "CAD"
+    assert not {lvl.name: lvl for lvl in read(data).levels()}["invalidation_stop"].certain
+
+
+def test_a_blank_or_empty_entry_is_still_skipped_quietly() -> None:
+    data = airo()
+    data["tactical_plan"].update(preferred_entry="  ", invalidation_stop=None)
+    report = read(data)
+    assert "BAD_LEVEL" not in codes(report)
+    assert not {"preferred_entry", "invalidation_stop"} & {lvl.name for lvl in report.levels()}
+
+
+# --------------------------------------------------------------------------- should-fix 5: six surviving mutants
+
+GENERATED = dt.datetime(2026, 10, 8, 1, 25, 35, 208360, tzinfo=UTC)  # the AIRO report's own clock
+
+
+def test_m09_the_arrival_slack_is_exactly_five_minutes() -> None:
+    raw = json.dumps(airo()).encode()
+    assert bd.read(raw, AIRO_NAME, GENERATED - dt.timedelta(minutes=5)).ok  # 5:00 after arrival: accepted
+    late = bd.read(raw, AIRO_NAME, GENERATED - dt.timedelta(minutes=5, microseconds=1))
+    assert [i.code for i in late.issues if i.error] == ["BAD_TIME"]  # 5:00.000001: refused
+
+
+def test_m30_a_target_that_is_not_an_object_is_a_bad_level() -> None:
+    data = airo()
+    data["tactical_plan"]["targets"] += [7.55, "$8.00"]
+    report = read(data)
+    assert report.ok and [i.where for i in report.issues if i.code == "BAD_LEVEL"] == [
+        "tactical_plan.targets[1]", "tactical_plan.targets[2]"]
+    assert [lvl.name for lvl in report.levels() if lvl.name.startswith("target.")] == ["target.50D repair"]
+
+
+def test_m43_an_impossible_stamp_in_a_contract_pattern_name_is_an_unknown_name_not_a_crash() -> None:
+    name = "TLX_S2601_BOTDATA_2026-13-99T000000Z.json"
+    assert bd.parse_name(name) is None
+    report = read(airo(), name)
+    assert report.ok and "UNKNOWN_NAME" in codes(report)
+
+
+def test_m46_a_naive_arrival_time_is_refused_even_without_a_generated_time() -> None:
+    data = airo()
+    del data["run"]["generated_at_utc"]
+    with pytest.raises(ValueError):
+        bd.read(json.dumps(data).encode(), AIRO_NAME, dt.datetime(2026, 10, 12))
+
+
+def test_m48_a_padded_supersedes_run_id_is_trimmed() -> None:
+    old, new = report(pacb(2, LONG)), report(pacb(5, LONG, supersedes=f"  {run_id(2)}\t"))
+    assert new.supersedes == run_id(2)
+    active, aside = bd.active_runs([old, new])
+    assert [r.run_id for r in aside] == [old.run_id] and "SUPERSEDES_UNKNOWN" not in codes(active[(new.company_key,
+                                                                                                    "S2601")])
+    assert [i.detail for i in aside[0].issues] == ["a later run names it in supersedes_run_id"]
+
+
+def test_m53_a_name_key_keeps_each_word_once() -> None:
+    assert name_key("Johnson & Johnson") == "JOHNSON" == name_key("Johnson")
+    assert name_key("Bank of the Bank Holdings") == "BANK"

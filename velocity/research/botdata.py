@@ -90,8 +90,9 @@ class Score:
 
 @dataclass(frozen=True)
 class Level:
-    """A price level parsed from the plan's text, in US dollars. ``certain`` is False when the text holds several
-    prices or the report's currency is not USD; ``low`` and ``high`` are None when no US-dollar price is named."""
+    """A price level parsed from the plan's text (or given as a number), in US dollars. ``certain`` is False when the
+    text holds several prices or the report's currency is not USD; ``low`` and ``high`` are None when no US-dollar
+    price is named."""
 
     name: str
     text: str
@@ -312,7 +313,9 @@ def report_scores(data: dict[str, Any]) -> list[Score]:
 
 def _levels(data: dict[str, Any]) -> tuple[list[Level], list[Issue]]:
     """The plan's levels, and a BAD_LEVEL warning for each price dropped because it is not a number above zero
-    (finding 9: "$7.55" written as text, 0, -3). An empty (null) price is skipped."""
+    (finding 9: "$7.55" written as text, 0, -3). An entry or stop is text to parse, or a JSON number above zero used as
+    given; any other type (0, true, a list, an object) is dropped with BAD_LEVEL too (Juno's S06-P07 review,
+    should-fix 4). An empty (null) price is skipped."""
     issues: list[Issue] = []
 
     def bad(where: str, value: Any) -> None:
@@ -321,7 +324,15 @@ def _levels(data: dict[str, Any]) -> tuple[list[Level], list[Issue]]:
     plan = section(data, "tactical_plan")
     levels: list[Level] = []
     for key in ("preferred_entry", "secondary_entry", "breakout_entry", "invalidation_stop"):
-        lvl = parse_level(key, plan.get(key))
+        value = plan.get(key)
+        if value is not None and not isinstance(value, str):  # a typed level (Juno's S06-P07 review, should-fix 4)
+            price = number(value)
+            if price is None or price <= 0:
+                bad(f"tactical_plan.{key}", value)
+            else:  # a JSON number above zero is a price as given (ADR-010: typed fields are used first)
+                levels.append(Level(key, str(price), price, price, True))
+            continue
+        lvl = parse_level(key, value)
         if lvl is not None and lvl.low is not None and lvl.low <= 0:  # "$0": no price, never a level at zero
             bad(f"tactical_plan.{key}", lvl.text)
             lvl = dataclasses.replace(lvl, low=None, high=None, certain=False)
@@ -353,8 +364,8 @@ def _levels(data: dict[str, Any]) -> tuple[list[Level], list[Issue]]:
 
 
 def report_levels(data: dict[str, Any]) -> list[Level]:
-    """The plan's levels: entries and stop parsed from text, targets and support/resistance as given (prices above
-    zero only). When the report's ``instrument.currency`` is given and is not USD, every level is uncertain
+    """The plan's levels: entries and stop parsed from text (or given as a JSON number), targets and
+    support/resistance as given (prices above zero only). When the report's ``instrument.currency`` is given and is not USD, every level is uncertain
     (finding 2)."""
     return _levels(data)[0]
 
