@@ -3330,8 +3330,8 @@
               "date": "2026-10-29",
               "from": "Claude",
               "by": "kai",
-              "needs_reply": false,
-              "text": "Fixed. Velocity's code was not changed (checked); Velocity's dashboard runs on 8502 again, in a Terminal window that stays open. The launcher now refuses to show another program's page as Velocity's, and your Desktop shortcut uses it."
+              "needs_reply": true,
+              "text": "Fixed. Velocity's code was not changed (checked); Velocity's dashboard runs on 8502 again, in a Terminal window that stays open. The launcher now refuses to show another program's page as Velocity's, and your Desktop shortcut uses it. When you have a minute: does the puzzle on http://localhost:8502 look right?"
             }
           ]
         }
