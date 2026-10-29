@@ -416,6 +416,13 @@ def _iso(at: dt.datetime) -> str:
     return at.astimezone(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
+def clock_error(generated: dt.datetime, known_at: dt.datetime) -> bool:
+    """True when a report was generated more than ``CLOCK_TOLERANCE_MINUTES`` after Velocity first had it. The one
+    clock-error rule: BAD_TIME here, CLOCK_ERROR in the run history (Juno's S06-P04 review, should-fix 4). A naive
+    ``known_at`` is refused (ADR-008)."""
+    return generated - as_utc(known_at, "known_at") > dt.timedelta(minutes=CLOCK_TOLERANCE_MINUTES)
+
+
 def check(data: Any, file_name: str = "", known_at: dt.datetime | None = None) -> list[Issue]:
     """Validate one parsed report against the contract. Errors reject it; warnings are kept with it. ``known_at`` is
     when Velocity first had the file: a report generated after that is a clock error (finding 5)."""
@@ -463,7 +470,7 @@ def check(data: Any, file_name: str = "", known_at: dt.datetime | None = None) -
     generated = parse_time(run.get("generated_at_utc"))
     if run.get("generated_at_utc") and generated is None:
         err("BAD_TIME", "run.generated_at_utc", f"not an ISO time with a zone: {run.get('generated_at_utc')!r}")
-    if generated and known_at is not None and generated - as_utc(known_at, "known_at") > tolerance:
+    if generated and known_at is not None and clock_error(generated, known_at):
         err("BAD_TIME", "run.generated_at_utc",
             f"generated {_iso(generated)}, after Velocity first had the file ({_iso(known_at)}): a clock error")
     cutoff = parse_time(run.get("source_cutoff_utc"))

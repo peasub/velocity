@@ -1,15 +1,21 @@
 """Point-in-time history of SI2601-family runs (S06-P04; RI-4 to RI-6).
 
-A past run counts from the moment it was published, never from the time its analysis says it was made:
-- ``known_at`` is the file's creation time in Drive, the earliest proof that the report existed. Without a
-  Drive record it is Velocity's own first-seen time;
+A past run counts from the moment it reached Drive, never from the time its analysis says it was made:
+- ``known_at`` is the file's creation time in Drive, the earliest proof that the report existed (Velocity's own copy
+  comes later, through the mirror). A file that is not the bytes Drive listed counts from the mirror's first-seen
+  record instead (``velocity_seen``);
 - a Drive time belongs to the bytes Drive listed, not to a file name: ``published`` builds the provider's map from
   the listing, and the provider applies a time only to a file of the listed size (and SHA-256, once a listing gives
   it; Juno's S06-P04 review, must-fix 1);
 - a run feeds the first close at or after its ``known_at`` (``first_decision``), never the close before it: the
-  engine decides at the close and trades at the next open (Juno's S06-P04 review, must-fix 2);
+  engine decides at the close and trades at the next open (must-fix 2);
+- **one point-in-time path:** replays and decisions read research only through ``FileResearchProvider``
+  (``ResearchView`` in the engine), given ``published``. The table describes the runs; it is not a second way into
+  the past (should-fix 4). With ``reports`` from the provider's own scan, each row carries the contract result the
+  provider gives, and its clock-error flag is the provider's rule (``botdata.clock_error``);
 - a run's scores stay as published: the past is never re-scored;
-- gaps are listed: weeks without a run, same-day reruns, slow publication and clock errors.
+- gaps are listed: weeks without a run, same-day reruns, slow publication and clock errors, by New York dates. Every
+  manifest entry is a row or an exclusion with its reason: nothing is dropped silently (should-fix 5).
 """
 
 from __future__ import annotations
@@ -18,10 +24,12 @@ import csv
 import datetime as dt
 import io
 import json
+import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable, Mapping
+from zoneinfo import ZoneInfo
 
 from velocity.data.bars import as_utc
 from velocity.research import botdata as bd
@@ -29,7 +37,10 @@ from velocity.research import botdata as bd
 if TYPE_CHECKING:
     from velocity.data.calendar import MarketCalendar
 
+log = logging.getLogger(__name__)
+
 SLOW_PUBLISH_MINUTES = 60
+NEW_YORK = ZoneInfo("America/New_York")  # trading-day ideas (reruns, weeks) use the exchange's dates, not UTC's
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
@@ -94,67 +105,120 @@ class HistoryRow:
     version: str | None
     generated_at: dt.datetime
     known_at: dt.datetime
-    known_from: str  # "drive_created" or "velocity_seen"
-    lag_minutes: int
-    rerun_of: str | None  # the earlier file for the same ticker and framework on the same UTC day
-    flags: tuple[str, ...]  # CLOCK_ERROR (known before generated), SLOW_PUBLISH
+    known_from: str  # "drive_created", or "velocity_seen": the mirror's record (not the listed bytes, or no Drive time)
+    lag_minutes: int  # whole minutes from generated_at to known_at, rounded down; for reading only (flags use the time)
+    rerun_of: str | None  # the run generated just before it for the same ticker and framework on the same New York date
+    flags: tuple[str, ...]  # CLOCK_ERROR, SLOW_PUBLISH, DRIVE_MISMATCH (see ``history``)
     drive_id: str | None
     size: int | None
+    sha256: str | None = None  # this and the next two only when the file was read (``reports``)
+    ok: bool | None = None  # the contract result, as the provider reads the file
+    errors: tuple[str, ...] = ()  # the error codes that reject it
+
+
+@dataclass(frozen=True)
+class Excluded:
+    """A manifest entry that gives no row, and why (Juno's S06-P04 review, should-fix 5)."""
+
+    file_name: str
+    reason: str  # NOT_A_RUN, NO_DRIVE_TIME or BAD_DRIVE_TIME
+    detail: str
 
 
 def load_manifest(path: Path) -> list[dict[str, Any]]:
     return json.loads(Path(path).read_text(encoding="utf-8"))["files"]
 
 
-def history(files: Iterable[Mapping[str, Any]], reports: Mapping[str, bd.Report] | None = None) -> list[HistoryRow]:
-    """One row per run file, oldest first. ``files`` are manifest entries (name, created_time, drive_id, size);
-    ``reports`` (by file name) give the content's own clock when the file itself has been read."""
+def ny_date(at: dt.datetime) -> dt.date:
+    """The New York date of a UTC time."""
+    return at.astimezone(NEW_YORK).date()
+
+
+def history(files: Iterable[Mapping[str, Any]], reports: Mapping[str, bd.Report] | None = None,
+            excluded: list[Excluded] | None = None) -> list[HistoryRow]:
+    """One row per run file, in upload order (by ``known_at``). ``files`` are manifest entries (name, created_time,
+    drive_id, size); a name listed twice is refused (ValueError), as in ``published``.
+
+    ``reports`` (by file name) are the files as ``FileResearchProvider.scan`` read them, each with the provider's
+    ``known_at``: its Drive time when the bytes are the listed ones, else the mirror's first-seen record. A row then
+    takes the content's clock, ticker and framework, its SHA-256 and the contract result (``ok``, ``errors``).
+
+    Flags: CLOCK_ERROR when the run was generated more than ``botdata.CLOCK_TOLERANCE_MINUTES`` after it was known
+    (``botdata.clock_error``, the provider's rule); SLOW_PUBLISH when it reached Drive more than
+    ``SLOW_PUBLISH_MINUTES`` after it was generated; DRIVE_MISMATCH when the file read is not the bytes Drive listed,
+    so it counts from the mirror's record. An entry that gives no row is logged and, when ``excluded`` is given,
+    appended to it with its reason."""
     reports = reports or {}
     rows: list[HistoryRow] = []
-    for entry in files:
+
+    def skip(name: str, reason: str, detail: str) -> None:
+        log.log(logging.INFO if reason == "NOT_A_RUN" else logging.WARNING, "run history: %s left out, %s: %s",
+                name, reason, detail)
+        if excluded is not None:
+            excluded.append(Excluded(name, reason, detail))
+
+    for entry in _unique(files):
         name = str(entry["name"])
         parsed = bd.parse_name(name)
         report = reports.get(name)
-        generated = (report.generated_at if report and report.generated_at else parsed.stamp if parsed else None)
+        if report is not None and report.known_at is None:
+            raise ValueError(f"{name}: read the files with FileResearchProvider.scan, which gives each its known_at")
+        generated = report.generated_at if report and report.generated_at else parsed.stamp if parsed else None
         if generated is None:
-            continue  # neither the name nor the content gives a time: not a run file
-        created = bd.parse_time(entry.get("created_time"))
-        if created is not None:
-            known, source = created, "drive_created"
-        elif report is not None and report.known_at is not None:
-            known, source = report.known_at, "velocity_seen"
-        else:
+            skip(name, "NOT_A_RUN", "neither its name nor its content gives the run's time")
             continue
-        lag = int((known - generated).total_seconds() // 60)
-        flags = tuple(flag for flag, on in (("CLOCK_ERROR", known < generated),
-                                            ("SLOW_PUBLISH", lag > SLOW_PUBLISH_MINUTES)) if on)
+        listed = entry.get("created_time")
+        drive = bd.parse_time(listed)
+        known = report.known_at if report is not None else drive
+        if known is None:
+            skip(name, "NO_DRIVE_TIME" if listed in (None, "") else "BAD_DRIVE_TIME",
+                 f"created_time {listed!r} is not a time with a zone, and the file was not read")
+            continue
+        flags = tuple(flag for flag, on in (
+            ("CLOCK_ERROR", bd.clock_error(generated, known)),
+            ("SLOW_PUBLISH", known - generated > dt.timedelta(minutes=SLOW_PUBLISH_MINUTES)),
+            ("DRIVE_MISMATCH", drive is not None and known != drive)) if on)
         ticker = report.ticker if report and report.ticker else parsed.ticker if parsed else "?"
         framework = report.framework if report and report.framework else parsed.framework if parsed else "?"
-        rows.append(HistoryRow(name, ticker, framework, parsed.version if parsed else None, generated, known, source,
-                               lag, None, flags, entry.get("drive_id"), entry.get("size")))
+        rows.append(HistoryRow(
+            name, ticker, framework, parsed.version if parsed else None, generated, known,
+            "drive_created" if known == drive else "velocity_seen", int((known - generated).total_seconds() // 60),
+            None, flags, entry.get("drive_id"), entry.get("size"), report.sha256 if report else None,
+            report.ok if report else None,
+            tuple(sorted({i.code for i in report.issues if i.error})) if report else ()))
     rows.sort(key=lambda r: (r.known_at, r.file_name))
-    marked: list[HistoryRow] = []
-    for i, row in enumerate(rows):
-        earlier = next((r for r in reversed(rows[:i]) if (r.ticker, r.framework) == (row.ticker, row.framework)
-                        and r.generated_at.date() == row.generated_at.date()), None)
-        marked.append(row if earlier is None else HistoryRow(**{**row.__dict__, "rerun_of": earlier.file_name}))
-    return marked
+    rerun_of: dict[str, str] = {}
+    latest: dict[tuple[str, str, dt.date], str] = {}
+    for row in sorted(rows, key=lambda r: (r.generated_at, r.file_name)):  # reruns follow generation order
+        key = (row.ticker, row.framework, ny_date(row.generated_at))
+        if key in latest:
+            rerun_of[row.file_name] = latest[key]
+        latest[key] = row.file_name
+    return [replace(row, rerun_of=rerun_of.get(row.file_name)) for row in rows]
+
+
+def _week(day: dt.date) -> str:
+    year, week, _ = day.isocalendar()
+    return f"{year}-W{week:02d}"
 
 
 def weeks_without_runs(rows: list[HistoryRow], start: dt.date, end: dt.date) -> list[str]:
-    """ISO weeks (YYYY-Www) between start and end in which no run was published."""
-    seen = {f"{r.known_at.isocalendar().year}-W{r.known_at.isocalendar().week:02d}" for r in rows}
+    """ISO weeks (YYYY-Www) from the week of ``start`` to the week of ``end`` in which no run reached Drive, by New
+    York dates: two Sunday-evening uploads fall in one week."""
+    seen = {_week(ny_date(r.known_at)) for r in rows}
     out, day = [], start - dt.timedelta(days=start.weekday())
     while day <= end:
-        week = f"{day.isocalendar().year}-W{day.isocalendar().week:02d}"
-        if week not in seen:
-            out.append(week)
+        if _week(day) not in seen:
+            out.append(_week(day))
         day += dt.timedelta(days=7)
     return out
 
 
 def known_by(rows: list[HistoryRow], as_of: dt.datetime) -> list[HistoryRow]:
-    """The runs a decision at ``as_of`` may use: published at or before that moment."""
+    """The files published at or before ``as_of``: not the runs a decision may use. They include superseded reruns,
+    files the contract rejects and clock errors. Decisions and replays read research only through
+    ``FileResearchProvider`` (``ResearchView`` in the engine); a study maps a run to the close it can feed with
+    ``first_decision`` (Juno's S06-P04 review, should-fix 4)."""
     as_of = as_utc(as_of, "as_of")
     return [r for r in rows if r.known_at <= as_of]
 
@@ -173,16 +237,22 @@ def first_decision(known_at: dt.datetime, calendar: MarketCalendar) -> dt.date:
 
 
 def to_csv(rows: list[HistoryRow]) -> str:
+    """The table, times to the precision given (never rounded toward early; nit 9). ``contract`` is ok or rejected
+    when the file was read, else empty."""
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\n")
     writer.writerow(["file_name", "ticker", "framework", "version", "generated_at_utc", "known_at_utc", "known_from",
-                     "lag_minutes", "rerun_of", "flags", "drive_id", "size"])
+                     "lag_minutes", "rerun_of", "flags", "drive_id", "size", "sha256", "contract", "errors"])
     for r in rows:
-        writer.writerow([r.file_name, r.ticker, r.framework, r.version or "", bd_stamp(r.generated_at),
-                         bd_stamp(r.known_at), r.known_from, r.lag_minutes, r.rerun_of or "", " ".join(r.flags),
-                         r.drive_id or "", r.size if r.size is not None else ""])
+        writer.writerow([r.file_name, r.ticker, r.framework, r.version or "", _stamp(r.generated_at),
+                         _stamp(r.known_at), r.known_from, r.lag_minutes, r.rerun_of or "", " ".join(r.flags),
+                         r.drive_id or "", r.size if r.size is not None else "", r.sha256 or "",
+                         "" if r.ok is None else "ok" if r.ok else "rejected", " ".join(r.errors)])
     return out.getvalue()
 
 
-def bd_stamp(at: dt.datetime) -> str:
-    return at.astimezone(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+def _stamp(at: dt.datetime) -> str:
+    """UTC with "Z", to the second, millisecond or microsecond the time has: exact, so never early."""
+    at = at.astimezone(dt.timezone.utc)
+    spec = "seconds" if not at.microsecond else "milliseconds" if at.microsecond % 1000 == 0 else "microseconds"
+    return at.isoformat(timespec=spec).replace("+00:00", "Z")

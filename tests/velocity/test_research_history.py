@@ -2,22 +2,25 @@
 
 Must-fix 1: a Drive time belongs to the bytes Drive listed (``history.published``, ``DriveTime``).
 Must-fix 2: a run feeds the first close at or after its known_at (``history.first_decision``), as the engine does.
+Should-fix 4-7 and nits 9-12: one clock-error rule; no silent drops; the archive path with SHA-256 and contract
+result; one test per surviving mutant (H02-H23); New York dates; exact times; an empty manifest.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 
 import pytest
 
 from test_botdata import airo, arrive, listed
-from velocity.research import botdata as bd
 from velocity.data.calendar import MarketCalendar
 from velocity.engine.clock import Event, Phase, SimClock
 from velocity.engine.view import ResearchView
+from velocity.research import botdata as bd
 from velocity.research import history as hist
 from velocity.research.provider import FileResearchProvider
 
@@ -235,3 +238,155 @@ def test_the_engine_sees_a_run_first_at_its_first_decision(tmp_path: Path) -> No
     for session, seen in ((D(2026, 10, 5), []), (first, ["DFLI"])):
         clock.advance(Event(CAL.close_utc(session), Phase.CLOSE, session))
         assert [c.ticker for c in research.candidates()] == seen
+
+
+# ---------------------------------------------------------------- should-fix 4-7 and nits 9-12
+
+def entry(name: str, uploaded: str, **more: object) -> dict[str, object]:
+    return {"name": name, "created_time": uploaded, **more}
+
+
+def run_name(ticker: str, generated: str, framework: str = "S2601") -> str:
+    return f"{ticker}_{framework}_BOTDATA_{generated.replace(':', '')}.json"  # "2026-09-30T16:41:14Z" -> ...T164114Z
+
+
+def test_known_by_counts_from_the_upload_not_from_generation() -> None:
+    """Mutants H20 and H08: DFLI was generated at 18:55Z and reached Drive at 20:15:33.945Z; at 19:00 it did not
+    exist for Velocity, and from the exact upload instant it did."""
+    rows = hist.history(FILES)
+    dfli = FILES[2]["name"]
+    assert dfli not in [r.file_name for r in hist.known_by(rows, at("2026-10-05T19:00:00Z"))]
+    assert dfli not in [r.file_name for r in hist.known_by(rows, at("2026-10-05T20:15:33.944999Z"))]
+    assert dfli in [r.file_name for r in hist.known_by(rows, at("2026-10-05T20:15:33.945Z"))]
+
+
+def test_the_table_is_in_upload_order_and_reruns_follow_generation_order() -> None:
+    """H07 and probe 2: a run generated first but uploaded last is listed last, and is not a rerun of the newer one."""
+    older, newer = run_name("ATLX", "2026-09-30T14:00:00Z"), run_name("ATLX", "2026-09-30T15:00:00Z")
+    rows = hist.history([entry(older, "2026-09-30T16:00:00Z"), entry(newer, "2026-09-30T15:05:00Z")])
+    assert [(r.file_name, r.rerun_of) for r in rows] == [(newer, older), (older, None)]
+
+
+def test_reruns_are_by_ticker_framework_and_new_york_date() -> None:
+    """H06, H16 and nit 10: another framework is not a rerun; a third run follows the second; 23:30Z and 00:30Z the
+    next UTC day are one New York evening."""
+    names = [run_name("PACB", "2026-10-04T23:30:00Z"), run_name("PACB", "2026-10-05T00:30:00Z"),
+             run_name("PACB", "2026-10-05T01:30:00Z"), run_name("PACB", "2026-10-05T00:45:00Z", "SF2601")]
+    rows = hist.history([entry(n, f"2026-10-05T0{i + 2}:00:00Z") for i, n in enumerate(names)])
+    assert {r.file_name: r.rerun_of for r in rows} == {names[0]: None, names[1]: names[0], names[2]: names[1],
+                                                       names[3]: None}
+
+
+@pytest.mark.parametrize("uploaded, flags", [
+    ("2026-09-30T16:36:14Z", ()),  # generated exactly 5 minutes after the upload: inside the tolerance
+    ("2026-09-30T16:39:14Z", ()),  # 2 minutes early, which the provider also serves (H03)
+    ("2026-09-30T16:36:13.999Z", ("CLOCK_ERROR",)),  # beyond the tolerance: the provider's BAD_TIME
+    ("2026-09-30T17:41:14Z", ()),  # exactly 60 minutes late
+    ("2026-09-30T17:42:08Z", ("SLOW_PUBLISH",)),  # 60.9 minutes: no longer lost to whole minutes (nit 9)
+    ("2026-09-30T17:41:14.001Z", ("SLOW_PUBLISH",)),
+])
+def test_flags_use_the_exact_time_and_the_providers_clock_rule(uploaded: str, flags: tuple[str, ...]) -> None:
+    """H02, H03 and H04: CLOCK_ERROR is botdata.clock_error, the rule that makes the provider reject a report."""
+    row, = hist.history([entry(ATLX, uploaded)])
+    assert row.flags == flags
+    assert ("CLOCK_ERROR" in flags) == bd.clock_error(row.generated_at, row.known_at)
+
+
+def test_weeks_are_counted_from_the_upload_by_new_york_dates_from_a_monday() -> None:
+    """H14, H15, H21 and nit 10. A run generated on a Sunday evening and uploaded on Monday counts in Monday's week;
+    a Sunday-evening upload at 00:22Z on Monday in UTC counts in Sunday's week; a start on a Wednesday still counts
+    its own week, and an end on a Monday counts that week."""
+    late = hist.history([entry(run_name("ABUS", "2026-10-12T02:00:00Z"), "2026-10-12T13:00:00Z")])
+    assert hist.weeks_without_runs(late, D(2026, 10, 5), D(2026, 10, 18)) == ["2026-W41"]
+    sunday = hist.history([entry(run_name("PACB", "2026-10-05T00:13:36Z"), "2026-10-05T00:22:22.059Z")])
+    assert hist.weeks_without_runs(sunday, D(2026, 9, 28), D(2026, 10, 11)) == ["2026-W41"]
+    assert hist.weeks_without_runs(sunday, D(2026, 9, 30), D(2026, 10, 19)) == ["2026-W41", "2026-W42", "2026-W43"]
+
+
+def test_every_entry_is_a_row_or_an_exclusion_with_its_reason() -> None:
+    """Should-fix 5: of Juno's 6 entries, 3 used to vanish without a word."""
+    files = [*FILES[:3], entry(run_name("TLX", "2026-09-26T08:21:28Z"), "2026-09-26T08:21:37"),
+             {"name": run_name("UMAC", "2026-09-29T01:01:05Z")}, FILES[3]]
+    excluded: list[hist.Excluded] = []
+    rows = hist.history(files, excluded=excluded)
+    assert len(files) == len(rows) + len(excluded) == 6
+    assert [(e.file_name[:4], e.reason) for e in excluded] == [
+        ("TLX_", "BAD_DRIVE_TIME"), ("UMAC", "NO_DRIVE_TIME"), ("BOT_", "NOT_A_RUN")]
+    with pytest.raises(ValueError, match="listed twice"):
+        hist.history([FILES[0], FILES[0]])
+
+
+def test_content_gives_the_clock_ticker_hash_and_contract_result(tmp_path: Path) -> None:
+    """H10, H11, H12 and H23, and should-fix 6: with the files read through the provider's scan, a row takes the
+    content's clock and ticker, keeps its SHA-256, and says when the contract rejects it."""
+    data = json.loads(atlx())
+    data["run"]["generated_at_utc"] = "2026-09-30T16:40:00.5Z"  # inside the tolerance of the name's 16:41:14
+    data["instrument"]["ticker"] = "ATLXF"
+    (tmp_path / ATLX).write_text(json.dumps(data), encoding="utf-8")
+    rejected = run_name("UMAC", "2026-09-29T01:01:05Z")
+    bad = json.loads(atlx())
+    bad["run"].update(run_id="20260929T010105Z_UMAC_S2601", generated_at_utc="2026-09-29T01:01:05Z",
+                      reference_only=False)
+    bad["instrument"]["ticker"] = "UMAC"
+    (tmp_path / rejected).write_text(json.dumps(bad), encoding="utf-8")
+    files = [entry(ATLX, "2026-09-30T16:43:10.728Z", size=(tmp_path / ATLX).stat().st_size),
+             entry(rejected, "2026-09-29T01:09:39.736Z", size=(tmp_path / rejected).stat().st_size)]
+    reports = {r.file_name: r for r in FileResearchProvider(tmp_path, published=hist.published(files)).scan()}
+    good, worse = sorted(hist.history(files, reports), key=lambda r: r.file_name)
+    assert (good.ticker, good.generated_at, good.known_from, good.ok, good.errors) == (
+        "ATLXF", at("2026-09-30T16:40:00.5Z"), "drive_created", True, ())
+    assert good.sha256 == hashlib.sha256((tmp_path / ATLX).read_bytes()).hexdigest()
+    assert (worse.ok, worse.errors) == (False, ("NOT_REFERENCE_ONLY",))
+    table = hist.to_csv([good, worse])
+    assert f",{good.sha256},ok,\n" in table and ",rejected,NOT_REFERENCE_ONLY\n" in table
+    with pytest.raises(ValueError, match="FileResearchProvider.scan"):
+        hist.history(files, {ATLX: bd.read((tmp_path / ATLX).read_bytes(), ATLX)})  # read without a known_at
+
+
+def test_a_file_that_is_not_the_listed_bytes_counts_from_the_mirrors_record(tmp_path: Path) -> None:
+    """H13 and should-fix 6: velocity_seen comes from the mirror's first-seen record, flagged DRIVE_MISMATCH."""
+    (tmp_path / ATLX).write_bytes(atlx())
+    mirrored = dt.datetime(2026, 10, 12, 9, 23, 0, 123456, tzinfo=UTC)
+    arrive(tmp_path, mirrored)
+    files = [entry(ATLX, "2026-09-30T16:43:10.728Z", size=1)]
+    reports = {r.file_name: r for r in FileResearchProvider(tmp_path, published=hist.published(files)).scan()}
+    row, = hist.history(files, reports)
+    assert (row.known_at, row.known_from, row.flags) == (mirrored, "velocity_seen", ("SLOW_PUBLISH", "DRIVE_MISMATCH"))
+    assert ",2026-10-12T09:23:00.123456Z,velocity_seen," in hist.to_csv([row])
+
+
+def test_known_at_keeps_its_milliseconds() -> None:
+    """Nit 9: the table used to cut 0.886 s off ATLX's upload, so a map built from it served the run early."""
+    row, = hist.history([FILES[0]])
+    assert ",2026-09-30T16:43:10.728Z," in hist.to_csv([row])
+
+
+def load_script():
+    spec = importlib.util.spec_from_file_location("botdata_history", ROOT / "scripts" / "botdata_history.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_script_handles_an_empty_manifest_and_refuses_a_missing_folder(tmp_path: Path, capsys) -> None:
+    """Nit 12 and should-fix 6: no IndexError on a manifest without runs; no table from a folder that is not there."""
+    script = load_script()
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"files": [FILES[3]]}), encoding="utf-8")
+    out = tmp_path / "history.csv"
+    assert script.main([str(manifest), "--out", str(out)]) == 0
+    assert out.read_text(encoding="utf-8").count("\n") == 1 and "listed 1 = 0 runs + 1 excluded" in capsys.readouterr().out
+    assert script.main([str(manifest), "--out", str(out), "--reports", str(tmp_path / "missing")]) == 2
+
+
+def test_the_script_reads_the_archive_as_a_replay_does(tmp_path: Path, capsys) -> None:
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    (archive / ATLX).write_bytes(atlx())
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"files": [entry(ATLX, "2026-09-30T16:43:10.728Z",
+                                                    size=(archive / ATLX).stat().st_size)]}), encoding="utf-8")
+    out = tmp_path / "history.csv"
+    assert load_script().main([str(manifest), "--out", str(out), "--reports", str(archive)]) == 0
+    assert "content read for 1 of 1 runs" in capsys.readouterr().out
+    assert out.read_text(encoding="utf-8").splitlines()[1].endswith(f",{hashlib.sha256(atlx()).hexdigest()},ok,")
