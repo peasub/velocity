@@ -628,6 +628,7 @@ def _supersede_links(usable: dict[str, Report]) -> dict[str, str]:
     outranks a name comparison. The superseding run gets SUPERSEDES_NAME, naming both names (Juno's S06-P07 review,
     must-fix 1). A link to another ticker, or between a run with an ISIN and one without, stays SUPERSEDES_OTHER."""
     links: dict[str, str] = {}
+    by_name: set[str] = set()  # links that join two names: warned once they survive the cycle check
     for report in usable.values():
         if not report.supersedes:
             continue
@@ -641,11 +642,8 @@ def _supersede_links(usable: dict[str, Report]) -> dict[str, str]:
             links[report.run_id] = report.supersedes
         elif _isinless(target) and _isinless(report) and (target.ticker, target.framework) == (report.ticker,
                                                                                                report.framework):
-            report.issues.append(Issue("SUPERSEDES_NAME", "run.supersedes_run_id",
-                                       f"no ISIN on either run; {report.supersedes} names the company "
-                                       f"{_company_name(target)!r}, this run {_company_name(report)!r}: one company, "
-                                       f"because this run supersedes it", False))
             links[report.run_id] = report.supersedes
+            by_name.add(report.run_id)
         else:
             report.issues.append(Issue("SUPERSEDES_OTHER", "run.supersedes_run_id",
                                        f"{report.supersedes} is another company or framework; ignored", False))
@@ -661,6 +659,12 @@ def _supersede_links(usable: dict[str, Report]) -> dict[str, str]:
         usable[run_id].issues.append(Issue("SUPERSEDES_CYCLE", "run.supersedes_run_id",
                                            f"supersedes_run_id links form a cycle: {sorted(in_cycle)}", False))
         del links[run_id]
+    for run_id in sorted(by_name & set(links)):
+        report, target = usable[run_id], usable[links[run_id]]
+        report.issues.append(Issue("SUPERSEDES_NAME", "run.supersedes_run_id",
+                                   f"no ISIN on either run; {target.run_id} names the company {_company_name(target)!r}, "
+                                   f"this run {_company_name(report)!r}: one company, because this run supersedes it",
+                                   False))
     return links
 
 

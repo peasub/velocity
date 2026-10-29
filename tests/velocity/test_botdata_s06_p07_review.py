@@ -162,6 +162,14 @@ def test_a_run_without_a_name_and_its_named_rerun_are_one_company_when_linked() 
                                                                                                     "S2601")])
 
 
+def test_a_name_link_in_a_cycle_is_ignored_and_not_called_one_company() -> None:
+    a, b = report(pacb(2, LONG, supersedes=run_id(5))), report(pacb(5, SHORT, supersedes=run_id(2)))
+    active, aside = bd.active_runs([a, b])
+    assert len(active) == 2 and aside == []  # the cycle is ignored: two names, two companies, no link
+    for run in active.values():
+        assert "SUPERSEDES_CYCLE" in codes(run) and "SUPERSEDES_NAME" not in codes(run) and "TICKER_SHARED" in codes(run)
+
+
 # --------------------------------------------------------------------------- must-fix 1: without the link
 
 
