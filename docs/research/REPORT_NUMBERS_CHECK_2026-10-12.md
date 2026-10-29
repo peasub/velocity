@@ -3,6 +3,7 @@
 - **By:** 💹 Ellis (financial analyst), S06-P08.
 - **Inputs:** the 11 active BOT DATA runs (`~/velocity-data/botdata/archive`), SEC facts in `~/velocity-data/fundamentals.duckdb` (S05-P07), and each company's filing list from SEC EDGAR, fetched 2026-10-12.
 - **Reproduce:** `.venv/bin/python scripts/check_report_numbers.py` (code: `velocity/research/report_check.py`, tests: `tests/velocity/test_report_check.py`).
+- **Corrected 2026-10-29** after Juno's review (`docs/reviews/S06-P08_REVIEW_2026-10-15.md`): the headline, three gap reasons, the financing counts and two Limits lines claimed more than the table shows. See "Corrections (2026-10-29)" at the end. The text from here to there is left as written on 2026-10-12.
 
 ## In plain English
 - **Where a report and a filing describe the same date, they agree within 1%,** most of them to the share or the dollar. That covers shares, cash and 12-month revenue for the 9 companies that file with the SEC. The small gaps are rounding, and AIRO's cash (−0.6%: the filing's figure includes restricted cash).
@@ -96,3 +97,81 @@
 2. **Report freshness:** a report whose share count or cash differs from the last filing *without* naming a newer event is lower-quality evidence.
    - Too few runs today (0 of 11 such cases) to test.
    - Worth re-running as BOT DATA grows.
+
+## Corrections (2026-10-29)
+- **By:** 💹 Ellis, after Juno's review of 2026-10-15 (must-fix 1 and 2). Dated corrections, not a rewrite: the text above is unchanged.
+- **Inputs:** this note's own table and Sources list, and the code. Nothing was re-run. The reports and the SEC store are on the operator's Mac, and SEC EDGAR is blocked from the cloud session that wrote this (the proxy refused `data.sec.gov` and `www.sec.gov`, 2026-10-29).
+
+### 1. How much was compared (corrects "In plain English", first bullet)
+- **The pairs (PROVEN, a recount of the table above):**
+  - 9 SEC filers × 3 compared fields (shares, cash, 12-month revenue) = 27 report-and-filing pairs. Debt is not in the count: it is INFERRED and never flagged.
+  - **20 pairs were compared:** 16 agree within 1%, and 4 differ.
+  - The 4 that differ are the three FLAGs (ABUS shares −22.5%, ARRY cash −53.7%, CODX shares +12.1%) and UMAC's cash (+14.2%, under the 15% flag).
+  - **7 pairs could not be compared:**
+    - ABUS cash and revenue, ATLX revenue and UMAC revenue: the report side shows n/a. The field was empty or not a JSON number; the 2026-10-12 script did not say which (see 5).
+    - PACB revenue: no twelve months could be built from the store.
+    - TLX cash and revenue: nothing usable in the store (see 3).
+- **By field:** shares for 9 of 9 companies, cash for 7 of 9, revenue for **4 of 9** (AIRO, ARRY, CODX and DFLI). "That covers shares, cash and 12-month revenue for the 9 companies" claimed more than this.
+- **"Where a report and a filing describe the same date" is INFERRED.** The code knows no date for a report's figure, only for the filing's. For example, TLX's +0.3% compares a cover-page count dated Dec. 31, 2025 with a report generated on Sept. 30, 2026. Corrected line: the 16 compared pairs agree within 1%. That they describe the same date is INFERRED.
+
+### 2. The four differences (corrects "None is a reading error")
+- That the report used newer facts or a broader definition is **INFERRED**. It rests on the reports' own explanations, quoted under "The four flags": ABUS's tender-offer result, ARRY's acquisition payment, CODX's proxy count and UMAC's equity holdings.
+- The filings those explanations cite (the tender result, the September proxy, the acquisition closing) were not read.
+- The arithmetic in "The four flags" stays PROVEN as arithmetic on the printed figures.
+- **One input is unsourced (UNVERIFIED):** UMAC's $39,273,449 of equity securities has no tag or accession here (Juno's note 14).
+
+### 3. Why three companies were not checked (corrects "In plain English", third bullet, and Limits, first line)
+- **TLX:** "almost no tagged numbers" was the wrong reason.
+  - Velocity's SEC loader keeps only the `us-gaap` and `dei` taxonomies (`velocity/data/sources/sec.py`, `facts`), so nothing Telix tags under IFRS (`ifrs-full`) reaches the store. The store holds 3 TLX facts in 1 concept (`SEC_COVERAGE_2026-10-12.md`). PROVEN from the code and that note.
+  - That Telix tags its statements under `ifrs-full` is INFERRED: it is an IFRS filer, and this was not looked up.
+- **METX and RKV:**
+  - They are Canadian-only listings, never tradable by Velocity. PROVEN: `docs/DECISIONS.md`, ADR-009 evidence ("GREY, METX and RKV are Canadian-only"), from the read-only universe check of 2026-10-12; D1.
+  - "Not SEC filers" is **INFERRED**. The only evidence is that the SEC ticker list fetched on 2026-10-12 has no such ticker. A Canadian issuer that files with the SEC is listed under its US ticker, such as an OTC symbol, if it has one. Whether either files under another ticker is UNVERIFIED.
+
+### 4. Financing (corrects "In plain English", fourth bullet)
+- **"9 money-raising filings" (CODX; DFLI 8, ATLX and UMAC 2) counted the wrong things in two ways (PROVEN from the 2026-10-12 code):**
+  - it counted registrations and their amendments (S-1, S-3 and /A), which register money but raise none;
+  - it missed financing forms: the 424B1 and 424B8 prospectuses; the F-3ASR, S-1MEF, S-3MEF, F-1MEF, F-3MEF and F-10 registrations; and foreign issuers' 6-Ks.
+
+  So the counts are a **lower bound of financing filings**, not a count of money raised. TLX's "none" is weak evidence: a foreign issuer reports a sale on a 6-K, which was never counted.
+- **"Every report on a company with an active ATM program mentions it" is INFERRED.** "Active" was read from 424B5 filings, and a 424B5 can be a one-off shelf takedown rather than an ATM. The four companies with a 424B5 in the year (ATLX, CODX, DFLI, UMAC) all have ATM text in the report (Sources above).
+- **Since 2026-10-29 the check counts filings by kind:**
+  - sale: 424B1 to 424B8, Form D, 8-K item 3.02;
+  - registration;
+  - debt: 8-K item 2.03;
+  - 6-K to read.
+
+  The full form list, and what it leaves out, is in `velocity/research/report_check.py`. Not re-run (UNVERIFIED until a local run).
+
+### 5. Limits, corrected
+- **Two share classes (corrects the second Limits line):**
+  - "The store keeps one value per period" was not what the code does. The store keeps every row. `fact_history` returns one row per period, and when one filing gives a date two values, the one returned depended on load order (Juno's should-fix 7, PROVEN by her probe).
+  - Since 2026-10-29 such a figure shows "several values on one date" and is not compared (`FundamentalsStore.fact_values`).
+  - "None of the 11 runs is affected" is **UNVERIFIED**. The query to run on the Mac is below.
+- **"n/a" (corrects the fourth Limits line):** "n/a" showed for an empty field and also for a number written as text, because the contract's numbers are JSON numbers. Since 2026-10-29 the table says which: missing, null, or text.
+- **A report without a company name** was compared with whichever company holds its ticker today. Since 2026-10-29 it is not compared (fail closed). Whether any run in this note lacked a name is UNVERIFIED: the table does not show the report's name. The re-run settles it.
+- **A revenue tag switch** could compare an older fiscal year and flag it (Juno's should-fix 3). Since 2026-10-29 the two revenue tags are merged when they agree on a period they share (INFERRED). Twelve months that end before the newest period the filings reach show "older period" and are never compared. No effect on this note: every revenue figure in the Sources ends on 2026-06-30 (PROVEN from the Sources list).
+- **Going concern, convertibles and warrants (task 2; Juno's must-fix 2; corrects the third Limits line):**
+  - On 2026-10-12 none of these was checked. Only the report's ATM/shelf text was printed beside the financing filings, and convertible notes appeared only as INFERRED debt lines.
+  - Since 2026-10-29 the check reads the newest original 10-K, 10-Q, 20-F or 40-F public before each report. It finds going-concern, convertible, warrant and ATM language in it, and sets each beside the report's `capital_structure` field, or any mention in the report's text. "Filing only" means the filing has the language and the report does not mention it.
+  - A match is text for a person to read, never a conclusion: a filing can say that substantial doubt was alleviated.
+  - **Not run on the real inputs: UNVERIFIED.**
+- **Not checked at all:** the remaining capacity of an ATM program, the terms of convertibles and warrants (conversion and exercise prices, amounts), and cash runway.
+- **Debt can count one set of notes twice** (`LongTermDebt` plus `ConvertibleNotesPayable` for the same notes). It is also read only at the cash date. It is INFERRED and never flagged, so no flag above depends on it (Juno's note 8).
+
+### 6. For Quinn (corrects hypothesis 1; PROPOSED)
+- The financing-overhang event must be fixed from the form list before any data is seen. Proposed: a "sale" filing (424B1 to 424B8, Form D, or 8-K item 3.02) in the 90 days before entry.
+- Registrations are a separate event (capacity, not cash). 6-Ks stay out unless read.
+- Quinn pre-registers it (`.claude/skills/velocity-study`). Nothing here is used in a decision.
+
+### 7. What a local session must re-run (on the Mac, with the SEC contact in local settings)
+1. **The check, as a new dated note** (the script refuses to overwrite this one). Run it on the runs listed here:
+
+   `.venv/bin/python scripts/check_report_numbers.py --runs 20261007T052257Z_ABUS_S2601 20261008T012535Z_AIRO_S2601 20261007T035059Z_ARRY_S2601 20260930T174340Z_ATLX_S2601_v1.2 20261007T042508Z_CODX_S2601 20261005T185500Z_DFLI_S2601 20261005T031416Z_PACB_S2601_v1.4 20260930T193508Z_TLX_S2601_v1.2 20260929T010105Z_UMAC_S2601 --out docs/research/REPORT_NUMBERS_CHECK_<date>.md`
+
+   - Add METX's and RKV's run IDs from the archive: this note does not list them.
+   - Then a run without `--runs`, for the runs active that day.
+   - The new note gives task 2's answer, the dilution-language table, and the n/a reasons.
+2. **Two share classes:** `SELECT cik, period_end, accession, count(DISTINCT value) AS n FROM sec_fact WHERE concept = 'EntityCommonStockSharesOutstanding' AND cik IN (1447028, 1927958, 1820721, 1540684, 1692415, 1847986, 1299130, 2007191, 1956955) GROUP BY ALL HAVING n > 1`. No row at the accessions in the Sources above backs "none of the runs is affected".
+3. **PACB revenue (Juno's note 13):** `SELECT concept, period_start, period_end, value, accession FROM sec_fact WHERE cik = 1299130 AND concept LIKE 'Revenue%' AND period_end >= DATE '2025-01-01' ORDER BY ALL`. This shows whether a third tag holds the year, such as `RevenueFromContractWithCustomerIncludingAssessedTax`.
+4. **UMAC's equity securities (Juno's note 14):** `SELECT concept, value, accession FROM sec_fact WHERE cik = 1956955 AND period_start IS NULL AND period_end = DATE '2026-06-30' AND value = 39273449`. This gives the tag and accession for the PROVEN arithmetic.
