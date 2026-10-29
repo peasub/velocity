@@ -6416,7 +6416,7 @@
               "done": true
             },
             {
-              "t": "Juno M1 (P1): every entry is a limit order (PAPER and LIVE) capped at decision close plus a set ATR multiple; size from that limit; risk vetoes a LIVE entry with no price bound; measure the cost of skipped gap-ups (Remy playbook, Quinn S11-P03/S12-P03, Kai S12-P02)",
+              "t": "Juno M1 (P1): every entry is a limit order (PAPER and LIVE) capped at decision close plus a set ATR multiple; size from that limit; risk vetoes a LIVE entry with no price bound; measure the cost of skipped gap-ups (Remy playbook, Quinn S11-P03/S12-P03, Kai S12-P02) [risk's half done in S12-P02, 2026-10-29: ENTRY_UNBOUNDED veto in PAPER, LIVE_READ_ONLY and LIVE]",
               "done": false
             },
             {
@@ -6876,7 +6876,8 @@
         {
           "id": "S12-P02",
           "title": "Risk core: review, approvals and the D18 ceiling",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
+          "review_since": "2026-10-29",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "The independent risk engine's spine (RK-1, ADR-016): approve, shrink or veto every proposal; only risk can issue an approval.",
@@ -6927,23 +6928,23 @@
             },
             {
               "t": "Juno M1: veto any entry that is not a limit order in PAPER, LIVE_READ_ONLY and LIVE (a market-on-open or buy-stop entry is sized from the last close, so a gap breaks $150 and $5); keep market-on-open in DEV and BACKTEST; tests; correct the docstring, ARCHITECTURE.md and Kai's 'can never' note (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S1: runner.run() refuses a risk engine whose views do not read on the run's clock (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S2: tests that catch the five surviving mutants (equity-share position cap, total and position caps counting working entries, buy-stop valuation, stop equal to entry) (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S3: the $50 total halt was set by Claude under D18, not by the operator: label it honestly and let CI accept a lower value (or make it a RISK knob) (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S5 and N1: knobs.toml header matches what the loader enforces (ACCEPTED enforcement stays S16); a private Risk._verdict call cannot yield an unrecorded approval, or the AST scan catches it (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S4 (Rowan): ADR-012 rules 4-5 say whether and how a per-trade number may rise inside the $300 (D17 '$5-10 per trade'); PROPOSED until reviewed (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
@@ -6996,6 +6997,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Correction to Kai's note above: the $300 test could exceed $150 or $5 on a gap at the open until Juno's M1 is fixed; and the $50 total halt was set by Claude under D18, not by you. No money is at risk: nothing outside tests uses the risk engine, and live trading waits for S16."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed Juno's review, for her re-check on branch wip/S12-P02. In paper and live, risk now accepts only limit-price buys, so a gap at the open can no longer push a $300-test trade past $150 or $5; backtests keep 'buy at the next open'. A correction to my 2026-10-28 note: 'can never' was true only for limit buys until this fix. Also fixed: risk must read on the run's clock; five sizing rules now have tests that fail if a rule is removed; the $50 total halt is now labelled what it is, a number Claude set under D18 (a team limit that may only go lower), not yours; and an approval can only be made inside a recorded review. Left for others: Rowan words how a per-trade limit could ever rise inside the $300 (S4), Atlas trims S12-P03, S12-P04 and S12-P06 to what is left (S6), and three small items belong to later packages (alerts on a refused sale, one seller against the resting stop, paper limits from equity)."
             }
           ]
         },
@@ -11655,6 +11663,12 @@
         "by": "iris",
         "item": "S00-P11",
         "did": "Minutes 2026-10-29: decided Kai finishes S12-P02 before any other Kai work; skills lessons skipped today to save the shared budget (no new evidence beyond Juno's review, which the fix round uses); actions: Kai fix M1+S1-S6 (today), Vera test them (today), Juno re-review (next cycle), Quinn S11-P03 (next slot), Piper keeps S04-P12 waiting on the operator."
+      },
+      {
+        "date": "2026-10-29",
+        "by": "kai",
+        "item": "S12-P02",
+        "did": "Juno's fixes: M1 ENTRY_UNBOUNDED veto in PAPER/LIVE_READ_ONLY/LIVE (4bdc073), S1 Risk.bound_to + run() refusal (2d616c2), S2 five mutant-killing tests (2338b9a), S3 total halt -> RISK knob live_total_halt_usd + S5 knobs header/S16 task (b1c6f91), N1 issue() only in review() + private-name scan (9994604), N5/N6 (5fd16bf), self-review hardening (9229fe8), simplify (0daf467). Not done: S4 (Rowan), S6 (Atlas), N2-N4 (S12-P05/S13, S13, S12-P03/P05). tests 1585 passed 2 skipped, resources 291"
       }
     ],
     "last_weekly": "2026-W44"
