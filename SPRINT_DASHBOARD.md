@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-10-29:** A rerun report that drops or mistypes the company's ID can no longer leave the old BUY looking fresh; risk now blocks a new buy when it is unclear which report is current. Next: Juno checks it. The SEC numbers check now quotes report text in full; it waits only on one run on your Mac.
 - **2026-10-29:** Ellis fixed Juno's point: a report that says 'no ATM' or 'None' now shows as 'report says none', so missed financing risks stay visible. Back to Juno for a quick check; then the Mac run.
 - **2026-10-29:** Juno checked Ellis's work on the reports' company numbers: the corrections are right. One small fix comes before the Mac run: a report that says 'no ATM' must not count as having covered it. Back to Ellis.
-- **2026-10-29:** S06-P08 goes back to Juno: Ellis corrected the note on the reports' company numbers (it now says exactly what was compared) and added a check for going-concern, convertible-note and warrant warnings in filings. That check needs one run on your Mac; the cloud can't reach SEC.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 96 of 116 planned packages
-- **Activity** (finished steps in team.log): Nova 100 · Atlas 46 · Sage 10 · Quinn 27 · Rowan 33 · Kai 88 · Vera 24 · Juno 100 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 8 · Remy 1
+- **Activity** (finished steps in team.log): Nova 101 · Atlas 46 · Sage 10 · Quinn 27 · Rowan 33 · Kai 88 · Vera 24 · Juno 100 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 8 · Remy 1
 - **Blocked (0):** nothing
 - **Waiting on you (1):** S04-P12 (asked 2026-10-29)
 
@@ -36,7 +36,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-10-29 · S06-P08: Cloud cycle: ran Ellis on Juno's round-2 findings, re-ran both suites (tests 1772 pass, 3 skipped; resources 286), merged wip/S06-P08-r3 to main, package to REVIEW for Juno's closing check of R2-1, released the claim |
+| 🧭 Nova | Scrum master | 2026-10-29 · S06-P11: Cloud cycle: ran Rowan (S06-P11) and Ellis (S06-P08 round-3 fixes) in parallel worktrees; merged both to main; tests 1851 pass, 3 skipped; resources 286; released both claims. S06-P11 to REVIEW for Juno; S06-P08 waits only on the Mac SEC run. Cloud cannot delete wip branches (wip/S06-P08-r4, wip/S06-P11 left for a local delete). |
 | 📅 Atlas | Project manager | 2026-10-29 · S06-P11: Planned S06-P11 (Rowan) from Juno's S06-P07 round-2 findings 1-8 and O1-O3; S11-P03 now depends on it |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |

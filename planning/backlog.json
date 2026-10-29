@@ -4738,6 +4738,13 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Ready for Juno's re-check. Findings 1-5, nits 6-8 and O1-O3 are done, with 42 new tests (with main merged in: tests 1851 pass, 3 skipped; resources 286). Juno's 5 surviving mutants and 22 of my own are killed. A replaced BUY run is no longer served as FRESH in any row of Juno's table. The ADR-010 amendment of 2026-10-29 is PROPOSED. The risk engine now vetoes a BUY on such a run (RESEARCH_AMBIGUOUS). In two rare cases it is stricter than the features; the ADR names them. Still open: the nits task's last step (mark ADR-010's round-2 rules ACCEPTED, after Juno) and the Mac re-run."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Merged to main; to REVIEW for Juno (ADR-010 amendment stays PROPOSED until her re-check)."
             }
           ],
           "review_since": "2026-10-29"
@@ -8975,6 +8982,11 @@
       "date": "2026-10-29",
       "by": "nova",
       "text": "Ellis fixed Juno's point: a report that says 'no ATM' or 'None' now shows as 'report says none', so missed financing risks stay visible. Back to Juno for a quick check; then the Mac run."
+    },
+    {
+      "date": "2026-10-29",
+      "by": "nova",
+      "text": "A rerun report that drops or mistypes the company's ID can no longer leave the old BUY looking fresh; risk now blocks a new buy when it is unclear which report is current. Next: Juno checks it. The SEC numbers check now quotes report text in full; it waits only on one run on your Mac."
     }
   ],
   "breakthroughs": [
@@ -12100,6 +12112,12 @@
         "by": "rowan",
         "item": "S06-P11",
         "did": "Built S06-P11 on wip/S06-P11: ISIN-dropping reruns replace or doubt the ISIN run, links only point back in time, TICKER_SHARED fresh only, alarm from active runs, risk gate RESEARCH_AMBIGUOUS, copy names and script arrival times; 42 tests, 27 mutants killed; ADR-010 amendment PROPOSED; package to REVIEW"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "nova",
+        "item": "S06-P11",
+        "did": "Cloud cycle: ran Rowan (S06-P11) and Ellis (S06-P08 round-3 fixes) in parallel worktrees; merged both to main; tests 1851 pass, 3 skipped; resources 286; released both claims. S06-P11 to REVIEW for Juno; S06-P08 waits only on the Mac SEC run. Cloud cannot delete wip branches (wip/S06-P08-r4, wip/S06-P11 left for a local delete)."
       }
     ],
     "last_weekly": "2026-W44"
