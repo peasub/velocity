@@ -100,7 +100,9 @@ KNOB_DEFAULTS = {("universe", "min_price"): "liquidity_min_price",
                  ("execution", "slippage_bps"): "slippage_bps", ("execution", "participation"): "fill_participation"}
 LIVE_RISK_KNOBS = {("portfolio" if name == "max_positions" else "risk", name): f"live_{name}"
                    for name in sorted(D18_TEAM)}  # the team's limits inside D18 (S12-P02; RISK owner)
-TEAM_PAIRS = (("planned_loss_per_trade_usd", "max_position_usd"), ("daily_halt_usd", "total_halt_usd"))
+RISK_PAIRS = (("planned_loss_per_trade_usd", "max_position_usd"), ("daily_halt_usd", "total_halt_usd"),
+              ("max_position_usd", "total_capital_usd"))  # (smaller, larger): a mode file's values must agree
+TEAM_PAIRS = tuple(pair for pair in RISK_PAIRS if set(pair) <= D18_TEAM)  # so must the team's knobs
 SHARED_ACROSS_MODES = (("environment", "data_dir"),)  # "may differ by mode: no", no registry default (Rowan's rule 1)
 PAPER_LIST, LIVE_LIST = "paper_allow_list", "live_allow_list"  # Rowan's rule 2 (Juno S12-P01 round 2, S2)
 LOCAL_SCHEMA = {"sec": {"user_agent"}, "botdata": {"source"}, "account": {PAPER_LIST, LIVE_LIST}}
@@ -316,12 +318,9 @@ def _sections(mode: Mode, data: dict[str, Any], knobs: Mapping[str, Any], source
 
 def _check_risk(mode: Mode, s: dict[str, dict[str, Any]], knobs: Mapping[str, Any], source: str) -> None:
     r, p = s["risk"], s["portfolio"]
-    if r["planned_loss_per_trade_usd"] > r["max_position_usd"]:
-        raise ConfigError(f"{source}: risk.planned_loss_per_trade_usd exceeds risk.max_position_usd")
-    if r["daily_halt_usd"] > r["total_halt_usd"]:
-        raise ConfigError(f"{source}: risk.daily_halt_usd exceeds risk.total_halt_usd")
-    if r["max_position_usd"] > r["total_capital_usd"]:
-        raise ConfigError(f"{source}: risk.max_position_usd exceeds risk.total_capital_usd")
+    for smaller, larger in RISK_PAIRS:
+        if r[smaller] > r[larger]:
+            raise ConfigError(f"{source}: risk.{smaller} exceeds risk.{larger}")
     if not mode.live_contract:  # requirements §7's paper column, relative to the capital (Juno S12-P01 round 2, S-R2-1)
         if r["max_position_pct"] > NON_LIVE_MAX_POSITION_PCT:
             raise ConfigError(f"{source}: risk.max_position_pct must be <= 0.10 outside the live test (requirements §7)")
@@ -365,7 +364,7 @@ def _check_team_limits(s: dict[str, dict[str, Any]], knobs: Mapping[str, Any], s
             raise ConfigError(f"{source}: {section}.{name} = {s[section][name]} is above its RISK knob "
                               f"{knob_name} = {limit} in knobs.toml (configuration may only tighten it)")
         team[name] = limit
-    for smaller, larger in TEAM_PAIRS:  # the knobs agree with each other, as a mode file's values must
+    for smaller, larger in TEAM_PAIRS:
         if team[smaller] > team[larger]:
             raise ConfigError(f"knobs.toml: live_{smaller} = {team[smaller]} exceeds live_{larger} = {team[larger]}")
 

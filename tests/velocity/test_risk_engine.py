@@ -614,12 +614,13 @@ def test_risk_and_the_loader_read_account_ids_with_one_pattern() -> None:
 CONNECTED = ("PAPER", "LIVE_READ_ONLY", "LIVE")
 
 
-def connected(tmp_path: Path, mode: str, holdings: dict[str, int] | None = None) -> Risk:
+def connected(tmp_path: Path, mode: str, cash: str | None = None, holdings: dict[str, int] | None = None,
+              working: dict[str, tuple[WorkingOrder, ...]] | None = None) -> Risk:
     """Risk in a connected mode, on its committed-style limits: PAPER inside §7 on $300,000, the live modes at D18."""
     paper = mode == "PAPER"
     return risk(tmp_path, mode=mode, limits=PAPER_LIMITS if paper else LIVE_LIMITS,
                 account=Account(PAPER_ACCOUNT if paper else LIVE_ACCOUNT), allow_list=() if paper else (LIVE_ACCOUNT,),
-                exposure=Fixed(flat("300000" if paper else "300", holdings=holdings)))
+                exposure=Fixed(flat(cash or ("300000" if paper else "300"), holdings=holdings, working=working)))
 
 
 def buy_stop(sid: str = CCC, qty: int = 1000, *, trigger: str = "10.20", stop: str = "9.90") -> Proposal:
@@ -670,11 +671,6 @@ def test_dev_and_backtest_still_size_market_on_open_and_buy_stop_entries(tmp_pat
 # --------------------------------------------------------------------------- Juno's S12-P02 review: S2 (mutants)
 
 
-def live(tmp_path: Path, exposure: Exposure) -> Risk:
-    return risk(tmp_path, mode="LIVE", limits=LIVE_LIMITS, account=Account(LIVE_ACCOUNT), allow_list=(LIVE_ACCOUNT,),
-                exposure=Fixed(exposure))
-
-
 def entry_order(sid: str, qty: int, limit: str) -> WorkingOrder:
     leg = Leg("entry", Side.BUY, Kind.LIMIT, qty, limit=D(limit))
     return WorkingOrder(f"S-{sid}", "d0", sid, "entry", Side.BUY, Kind.LIMIT, qty, D(limit), None, None, leg.tif)
@@ -684,7 +680,7 @@ def test_after_losses_the_equity_share_is_the_tighter_position_cap(tmp_path: Pat
     """S2, survivor 1 (ceiling.py: "after losses the share is the tighter limit"). LIVE at D18 with $200 of equity
     left: one position may hold 50% of $200 = $100, under the $150 ceiling. A $20 stock with a 10-cent stop: the
     $150 ceiling would allow 7 shares and the planned loss 10; the equity share allows 5."""
-    r = live(tmp_path, flat("200"))
+    r = connected(tmp_path, "LIVE", cash="200")
     verdict = r.review(buy(AAA, qty=10, limit="20", stop="19.90"))
     assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [5, 5]
     assert codes(verdict) == {"POSITION_CAP"}
@@ -696,7 +692,7 @@ def test_a_working_entry_fills_its_names_position_cap(tmp_path: Path) -> None:
     """S2, survivor 3. LIVE at D18: a working entry for 10 AAA at $15 ($150) leaves nothing of the $150 cap for a
     second AAA entry, though the total ($150 of $300 left) and the count (AAA is already counted) would allow it.
     Another name still gets the second slot."""
-    r = live(tmp_path, flat("300", working={AAA: (entry_order(AAA, 10, "15"),)}))
+    r = connected(tmp_path, "LIVE", working={AAA: (entry_order(AAA, 10, "15"),)})
     verdict = r.review(buy(AAA, qty=1, limit="20", stop="19.90"))
     assert type(verdict) is Vetoed and codes(verdict) == {"POSITION_CAP"}
     cap = checked(r)["max_position_usd"]
@@ -739,10 +735,7 @@ def test_a_working_entry_with_no_price_bound_blocks_new_entries_in_paper_and_liv
     moo = Leg("entry", Side.BUY, Kind.MARKET_ON_OPEN, 5)
     working = {BBB: (WorkingOrder("S1", "d0", BBB, "entry", Side.BUY, Kind.MARKET_ON_OPEN, 5, None, None, None,
                                   moo.tif),)}
-    paper = mode == "PAPER"
-    r = risk(tmp_path, mode=mode, limits=PAPER_LIMITS if paper else LIVE_LIMITS,
-             account=Account(PAPER_ACCOUNT if paper else LIVE_ACCOUNT), allow_list=() if paper else (LIVE_ACCOUNT,),
-             exposure=Fixed(flat("300000" if paper else "300", holdings={CCC: 1}, working=working)))
+    r = connected(tmp_path, mode, holdings={CCC: 1}, working=working)
     verdict = r.review(buy(AAA, qty=1, limit="20", stop="19.90"))
     assert type(verdict) is Vetoed and codes(verdict) == {"NO_MARK"} and "working MOO entry" in verdict.reasons[0].text
     assert type(r.review(sell(CCC, qty=1))) is Approval

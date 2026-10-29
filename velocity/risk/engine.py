@@ -318,7 +318,7 @@ class Risk:
     def _entry_vetoes(self, p: Proposal) -> list[Reason]:
         out = []
         entry = next(g for g in p.legs if g.leg == "entry")  # a BUY has exactly one (Proposal)
-        if self._mode not in SIM_MODES and entry.kind is not Kind.LIMIT:
+        if not self._bounded(entry.kind):
             out.append(Reason("ENTRY_UNBOUNDED", f"a {entry.kind.value} entry has no price bound: in {self._mode} "
                                                  "every entry is a LIMIT, so a gap at the open cannot break the "
                                                  "position cap or the planned loss (S11-P08, S12-P02 M1)"))
@@ -355,6 +355,11 @@ class Risk:
                 bars = []
             self._closes[security_id] = bars[-1].close if bars else None
         return self._closes[security_id]
+
+    def _bounded(self, kind: Kind) -> bool:
+        """Whether an entry of ``kind`` may be priced here (M1): only a LIMIT in PAPER, LIVE_READ_ONLY and LIVE, where
+        no estimate stands in for a bound; every kind in DEV and BACKTEST."""
+        return kind is Kind.LIMIT or self._mode in SIM_MODES
 
     @staticmethod
     def _entry_price(entry: Leg | WorkingOrder, close: Decimal | None) -> Decimal | None:
@@ -403,8 +408,7 @@ class Risk:
             for o in orders:
                 if o.leg != "entry":
                     continue
-                bounded = o.kind is Kind.LIMIT or self._mode in SIM_MODES  # M1: no estimate stands in for a bound
-                value = self._entry_price(o, self._close(security, p.session)) if bounded else None  # once per close
+                value = self._entry_price(o, self._close(security, p.session)) if self._bounded(o.kind) else None
                 if value is None:
                     return 0, [], [], [Reason("NO_MARK", f"a working {o.kind.value} entry has no price to value it "
                                                          "by: the limits cannot be checked")]

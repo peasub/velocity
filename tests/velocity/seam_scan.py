@@ -274,7 +274,7 @@ def risk_privates(root: Path = ROOT) -> frozenset[str]:
                 names.add(node.target.id)
             elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "self":
                 names.add(node.attr)
-    return frozenset(n for n in names if _private(n))  # local variables are never private-named here
+    return frozenset(n for n in names if _private(n))  # a private-named local is included too: harmless
 
 
 def scan_approvals(root: Path) -> list[str]:
