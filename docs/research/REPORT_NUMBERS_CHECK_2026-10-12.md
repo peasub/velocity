@@ -196,3 +196,19 @@
   - An 8-K with item 1.01 alone is not counted. A material agreement can be an equity distribution (ATM) agreement, but just as well a lease or a merger, so the form cannot say. The ATM shows in the sale filings that use it and in the filing's ATM language.
 - **For Quinn (corrects section 6; PROPOSED):** the financing-overhang event is a "sale" filing as defined just above, without 424B3 and 424B7. A 424B2 can be a debt takedown (INFERRED), so the pre-registration should say whether it counts. Quinn pre-registers it; nothing here is used in a decision.
 - **Report-side gaps (Juno's round-2 finding 7; adds to section 1's gap reasons):** PACB's and TLX's revenue are n/a on the report side as well ("n/a vs n/a" in the table). So 6 of the 7 pairs that could not be compared have a report-side gap: ABUS cash and revenue, and ATLX, PACB, TLX and UMAC revenue. And 5 of the 9 reports give no usable revenue number (ABUS, ATLX, PACB, TLX and UMAC). PROVEN from the table above; the counts in section 1 do not change.
+
+### 9. Round-3 additions (2026-10-29)
+- **By:** 💹 Ellis, after Juno's round-3 review (`docs/reviews/S06-P08_REVIEW_ROUND3_2026-10-29.md`, S1, S2, S4 to S6). Dated additions: everything above is unchanged. Nothing was re-run (SEC EDGAR is blocked from the cloud). The code changes are PROVEN by tests (`tests/velocity/test_report_check_round3.py`); their results on the real inputs are UNVERIFIED until the local run.
+- **The Sources quote the words a status rests on (S1):**
+  - Each report field is quoted whole, with its length. Until now the quote stopped at 200 characters, and the ATM/shelf line at 160.
+  - From the report's text, the mention shown is the first denied one, else the first, and the Sources say how many mentions there are and how many read as denials.
+  - Juno's probe shows why: a 284-character ATM field affirms a $40M program, then denies any capacity beyond it at character 228. It read "report says none", but the 200 characters shown held no denial.
+- **A field that never names its term is marked, not downgraded (S2):**
+  - "both" and "report only" now add "(field does not name it)" when the report's field for the term never names it ("Options 4.1M and RSUs 1.2M outstanding." for warrants).
+  - On its quoted words, CODX's ATM text ("…common sales through Maxim…") now reads "both (field does not name it)". ATLX's, DFLI's, TLX's and UMAC's still read "both". PROVEN on the quoted words, by test.
+- **The filing's own denials are counted (S5):** a cell adds "(k of n read as denials)" when some of the filing's matches have a denial word nearby ("has no warrants outstanding"). It hints that both sides may agree there are none, and it changes no status.
+- **Corrections to section 8 and to my backlog note of 2026-10-29 (S6):**
+  - Section 8's "the five other quoted ATM texts still read 'both'" is PROVEN on the quoted words only. ATLX's, CODX's and TLX's quotes stop at 160 characters, so on the full fields it is UNVERIFIED. ATLX's and TLX's rows could only move to "report says none". CODX's could also lose its new mark, if its unquoted words name an ATM.
+  - My backlog note said a report that says "no ATM" or "None" never reads as covering the risk. That holds for those wordings and the others tested, not in general: the rule misses denials and over-reads affirmations (Juno's S3: "doesn't have an ATM" reads "both"; "with no minimum" reads "report says none"). So the status is a triage hint, and every language row is classified by hand.
+  - The module docstring said the check reads a 40-F. It picks a 40-F as the newest periodic report but never reads it, because a 40-F's content is in its exhibits. The unused going-concern pattern for a report field is gone: going concern has no field.
+- **Not done:** Juno's S3, the denial rule's other gaps ("n't", "zero", "neither … nor", list items). She advised against chasing them; the hand classification is the control.

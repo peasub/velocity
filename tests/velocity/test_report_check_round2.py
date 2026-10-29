@@ -69,9 +69,11 @@ def test_the_four_quoted_atm_denials_read_as_report_says_none(ticker: str) -> No
 
 @pytest.mark.parametrize("ticker", sorted(MENTIONS))
 def test_the_five_quoted_atm_texts_that_affirm_one_still_read_as_both(ticker: str) -> None:
-    # TLX's "does not", ATLX's and UMAC's "not" stand in another clause than "ATM"
+    # TLX's "does not", ATLX's and UMAC's "not" stand in another clause than "ATM". CODX's text describes its sales
+    # through Maxim without naming an ATM: since Juno's round-3 review (S2) that "both" is marked, never downgraded
     atm = language(FILING, {"capital_structure": {"atm_shelf": MENTIONS[ticker]}})["atm"]
-    assert (atm.status, atm.report_says_none) == ("both", False)
+    expected = "both (field does not name it)" if ticker == "CODX" else "both"
+    assert (atm.status, atm.report_says_none) == (expected, False)
 
 
 def test_none_for_convertibles_reads_as_report_says_none() -> None:

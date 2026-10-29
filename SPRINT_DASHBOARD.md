@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 96 of 116 planned packages
-- **Activity** (finished steps in team.log): Nova 100 · Atlas 46 · Sage 10 · Quinn 27 · Rowan 33 · Kai 88 · Vera 24 · Juno 100 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 7 · Remy 1
+- **Activity** (finished steps in team.log): Nova 100 · Atlas 46 · Sage 10 · Quinn 27 · Rowan 33 · Kai 88 · Vera 24 · Juno 100 · Piper 14 · Finch 1 · Orion 2 · Iris 10 · Ari 16 · Ellis 8 · Remy 1
 - **Blocked (0):** nothing
 - **Waiting on you (1):** S04-P12 (asked 2026-10-29)
 
@@ -49,7 +49,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |
 | 📝 Iris | Secretary | 2026-10-29 · S00-P11: Minutes 2026-10-29: decided Kai finishes S12-P02 before any other Kai work; skills lessons skipped today to save the shared budget (no new evidence beyond Juno's review, which the fix round uses); actions: Kai fix M1+S1-S6 (today), Vera test them (today), Juno re-review (next cycle), Quinn S11-P03 (next slot), Piper keeps S04-P12 waiting on the operator. |
 | 🤝 Ari | Agent Resources | 2026-10-29 · S00-P12: Activation check: Quinn -> S11-P03/S08-P07 (W44 priority 1, next cloud slot after S12-P02); Vera -> test Kai's S12-P02 fixes (M1 gap-at-open cases) this cycle; Finch -> S12-P08 fixes from its review; Ellis -> S06-P08 SEC check fixes; Remy -> S11-P08 fixes, and read Juno's S12-P02 M1 (market-on-open gap) as the trader's check; Orion -> training: read the S12-P02 review before the W45 review. |
-| 💹 Ellis | Financial analyst | 2026-10-29 · S06-P08: Round-2 fixes: a report's denial reads 'report says none' (R2-1; the 4 quoted ATM texts tested); every match marked text to read; Juno's surviving mutants pinned by tests (38 targeted mutants killed); pattern gaps; 424B3/B7 are resale, not sale; after-cutoff and 40-F markers; dated section 8 in the note; 68 new tests |
+| 💹 Ellis | Financial analyst | 2026-10-29 · S06-P08: Round-3 should-fixes: Sources quote each report field whole with its length (S1, Juno's 284-character probe); '(field does not name it)' mark (S2); one test per surviving mutant J06, J12, J14, J15, J16-J18, J29, J44 (rebuilt from her descriptions), each applied and seen to fail (36 of 36 targeted mutants killed); filing-side denials counted as a hint (S5); 40-F docstring and the unused going-concern term (S6); dated section 9 in the note; 37 new tests. Package set to local: only the Mac run is left |
 | 🎯 Remy | Senior trader | 2026-10-12 · S11-P08: First job: trader's review of fills.py, costs.py and Leg/Proposal: 6 findings with owners (earnings gaps vs D18, $1 minimum commission = 46% of planned loss, half-tick/stop slippage, native TRAIL mismatch, MOO capacity, halts/corporate actions) and a PROPOSED playbook; measured earnings-session gaps on 21 names. |
 
 ## Current sprint: S00 Environment discovery & project setup
