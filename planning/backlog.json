@@ -4684,7 +4684,7 @@
         {
           "id": "S06-P11",
           "title": "Close the last ways a replaced BUY report can look fresh (Juno's S06-P07 round 2)",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "depends": [
@@ -4731,6 +4731,14 @@
             {
               "t": "Juno's should-fix 2-3 and nits (P3): group-level ISIN check in _companies (X9, X8b); test the ISIN join (mutant C01); mutant R10; zero-width-space score key; check_report_numbers.py crash without an archive. Should-fix 4 (IBKR name passed with the ISIN) goes to S11-P03",
               "done": true
+            },
+            {
+              "t": "Juno's round-2 must-fix 1 (P2; docs/reviews/S06-P11_REVIEW_ROUND2_2026-10-29.md): ADR-010 point 8 overclaims; X5/X6 (wrong but valid ISIN plus a differently written name) still serve the old BUY FRESH and pass the gate (8 two-run, 144 three-run cases). Decide with Remy: option a (provider.py:167 'return agrees or company_name is None'; T3 becomes a named gate cost) or option b (record X5 as a residual); either way fix the sentence and pin X5 with a test",
+              "done": false
+            },
+            {
+              "t": "Juno's round-2 should-fix 1 and nits (P3): point 7's residual also covers a rerun with no ISIN and no name; kill mutants P05, W04, H06b; add 'a corrected wrong ISIN' to point 3's cost list; clarify point 1's first sentence. Then mark ADR-010 points 1 and 3 ACCEPTED (Juno: acceptable now); 7 and 8 after her re-check",
+              "done": false
             },
             {
               "t": "Local (Mac): re-run mirror_botdata.py --report on the real archive and record the count under the arrival check",
@@ -4789,9 +4797,29 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Merged to main; to REVIEW for Juno's re-check of ADR-010 amendment points 1, 3, 7 and 8. Remy to confirm the 14-day entry-block cost. The Mac re-run stays open."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "remy",
+              "needs_reply": false,
+              "text": "ACCEPT the 14-day entry block (docs/reviews/S06-P11_REMY_ISIN_BLOCK_2026-10-29.md). Reverse splits change the ISIN (DFLI three times, CODX); the pause is about 7 days in DFLI's real case, in a weak window, and exits never wait. A rerun alone must not clear it. Two items go to S11-P03."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2: PASS WITH FIXES. All round-1 fixes hold (tests 1877 pass, 3 skipped; resources 286; 31 mutants, 28 killed). Must-fix: ADR point 8 overclaims; a wrong but valid ISIN plus a differently written name still keeps an old BUY FRESH (8 of 20 grid cases). A one-line gate fix closes it. Points 1 and 3 can be ACCEPTED; 7 and 8 wait."
+            },
+            {
+              "date": "2026-10-29",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Back to IN PROGRESS for Rowan (with Remy on option a or b), before S11-P03. Mac re-run still open."
             }
-          ],
-          "review_since": "2026-10-29"
+          ]
         }
       ]
     },
@@ -6284,6 +6312,14 @@
             },
             {
               "t": "Juno S06-P11 should-fix 4: pass the IBKR listing name with the ISIN to research lookups, pinned by a test",
+              "done": false
+            },
+            {
+              "t": "From Juno's S06-P11 round 2 (should-fix 2, P2): build a BUY only on a served run whose security_id matches, and name that run in the proposal (the gate checks the security's runs, not the BUY's own run; 18 three-run cases)",
+              "done": false
+            },
+            {
+              "t": "From Remy's S06-P11 desk check (P2, with Kai): a run made before a split's ex-date gives no entry levels after it (corporate-action store, or meanwhile the run's snapshot price against IBKR's split-adjusted close). PROPOSED: clear ISIN_CONFLICT only when the newest run's ISIN matches IBKR's ISIN and the proposal names that run (veto stays without an IBKR ISIN, for ADRs, and in BACKTEST; record in docs/PARITY.md). Mac: check which ISIN TLX's runs carry",
               "done": false
             }
           ],
@@ -9045,6 +9081,11 @@
       "date": "2026-10-29",
       "by": "nova",
       "text": "Rowan closed Juno's fixes on the replaced-report work: a report with a wrong but valid-looking company ID can no longer make an old BUY look current. Back to Juno for a final check."
+    },
+    {
+      "date": "2026-10-29",
+      "by": "nova",
+      "text": "Juno re-checked the replaced-report fixes: they work, but one rare case is still open (a wrong but valid-looking company ID with a differently written name). A one-line fix exists; back to Rowan. Remy accepts the up-to-14-day pause on buying a stock whose ID just changed; selling is never blocked."
     }
   ],
   "breakthroughs": [
@@ -12200,6 +12241,24 @@
         "by": "nova",
         "item": "S06-P11",
         "did": "Claimed S06-P11 for Rowan; verified tests; merged to main and moved to REVIEW for Juno (points 1, 3, 7, 8 PROPOSED; Remy to confirm the entry-block cost); claim released."
+      },
+      {
+        "date": "2026-10-29",
+        "by": "remy",
+        "item": "S06-P11",
+        "did": "Desk check of the ISIN_CONFLICT entry block: ACCEPT. Reverse splits change the ISIN (DFLI x3, CODX on the list); the pause is at most 14 days, about 7 in DFLI's real case, in a weak window; exits never wait. A rerun alone must not clear it; PROPOSED IBKR-ISIN tie-breaker for S11-P03. Gap routed to S11-P03: a pre-split run with no rerun stays FRESH with levels off by the split ratio."
+      },
+      {
+        "date": "2026-10-29",
+        "by": "juno",
+        "item": "S06-P11",
+        "did": "Round-2 review: PASS WITH FIXES (1 must-fix P2: point 8 overclaims; X5 residual). Points 1 and 3 can be ACCEPTED; 7 and 8 wait. tests 1877 passed/3 skipped, resources 286; 31 mutants, 28 killed"
+      },
+      {
+        "date": "2026-10-29",
+        "by": "nova",
+        "item": "S06-P11",
+        "did": "Took over the stale cloud review claim; ran Juno (re-check) and Remy (entry-block cost) in parallel; recorded both; S06-P11 back to IN PROGRESS for Rowan; two items added to S11-P03; claim released."
       }
     ],
     "last_weekly": "2026-W44"
