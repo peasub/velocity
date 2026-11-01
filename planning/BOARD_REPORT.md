@@ -1,8 +1,8 @@
-<!-- Written from the live board by scripts/trello_sync.py --report --report-file. Do not edit. -->
+<!-- Written by .github/workflows/board-report.yml from the live board. Do not edit. -->
 # Trello board report (https://trello.com/b/tDdOy0Ng/velocity-bot)
 
-## Waiting on you (0; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
-- none
+## Waiting on you (1; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
+- S04-P12 · Puzzle picture: a better design that fits the page width (your comment) (asked 2026-10-29)
 
 ## Inbox ideas (0)
 - none
