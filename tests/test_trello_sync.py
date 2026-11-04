@@ -1832,3 +1832,12 @@ def test_real_day_accepts_only_a_real_iso_day() -> None:
     for bad in ("2026-10-20\n", " 2026-10-20", "2026-10-2", "2026-13-01", "2026-02-30", "2025-02-29",
                 "\u0662\u0660\u0662\u0666-\u0661\u0660-\u0662\u0660", "20261020", "", None, 20261020, ["2026-10-20"]):
         assert real_day(bad) == "", bad
+
+
+def test_a_note_from_anyone_but_claude_or_you_refuses_the_go(backlog: dict[str, Any]) -> None:
+    """S08-P11 review round 2, R2-N1: a retraction written with sender "you", "You " or "Operator" is skipped by the
+    exact-match rule, so the GO would still pass. Every note must come from exactly "Claude" or "You"."""
+    for sender in ("you", "You ", "Operator"):
+        wait = {"date": "2026-10-21", "from": sender, "text": "no, wait"}
+        assert not go_passes(backlog, "GATE-D", [ASK, YOU, wait]), sender
+        assert go_errors(backlog, "GATE-D", [ASK, YOU, wait]), sender  # --check refuses the note itself

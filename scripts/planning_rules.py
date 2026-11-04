@@ -144,6 +144,8 @@ def operator_go_problem(gate: dict[str, Any], done: Collection[str]) -> str:
         return "a verdict by 'operator', never a team member"
     day = real_day(verdict.get("date"))
     notes = [n for n in notes_of(gate) if isinstance(n, dict)]
+    if any(n.get("from") not in ("Claude", "You") for n in notes):  # "you" or "Operator" would hide a retraction
+        return "every note on the gate to come from exactly 'Claude' or 'You' (--check names the note)"
     spoken = [(real_day(n.get("date")), i) for i, n in enumerate(notes) if n.get("from") == "You"]
     if any(not when or not has_words(notes[i]) for when, i in spoken):
         return ("every note marked as the operator's ('from': 'You') on the gate to have words in it and a real day, "

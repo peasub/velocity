@@ -462,7 +462,7 @@ def validate(backlog: dict[str, Any], *, root: Path | None = ROOT, today: dt.dat
             errors.append(f"{owner}: notes must be a list")
             return
         for i, note in enumerate(notes):
-            if not isinstance(note, dict) or not has_words(note) or not note.get("from"):
+            if not isinstance(note, dict) or not has_words(note) or note.get("from") not in ("Claude", "You"):
                 errors.append(f"{owner}: each note needs from and text")  # text with something in it: not " " (R3-3)
             elif not real_day(note.get("date")):
                 errors.append(f"{owner}: note date must be a real day, YYYY-MM-DD")
