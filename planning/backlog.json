@@ -1847,6 +1847,57 @@
               "text": "Fixed. The board now reads all its comments, so no old reply is posted twice again. The 7 repeated replies on old decision cards stay as they are; nothing is deleted."
             }
           ]
+        },
+        {
+          "id": "S00-P28",
+          "title": "The right model per job, so the weekly budget lasts (your idea)",
+          "status": "REVIEW",
+          "owner": "Atlas (project manager)",
+          "estimate": "0.3 session",
+          "goal": "Operator, Trello Inbox, 2026-11-03: \"get one of the team members like juno to select the right model to use the weekly token more efficiently. is this possible. we need to sustain the token to last longer\". The weekly budget lasted about 1.5 of 7 days (the cloud stopped from 2026-10-29 18:00 UTC to 11-04 05:00 UTC on the weekly limit).",
+          "tasks": [
+            {
+              "t": "Atlas decides the model per member and job, and budget pacing rules (docs/team/MODEL_POLICY.md)",
+              "done": true
+            },
+            {
+              "t": "The cloud routine and docs/team/ROUTINE_PROMPT.md follow it",
+              "done": true
+            },
+            {
+              "t": "The effort question goes to the operator (their standing words: \"keep it at extra high\")",
+              "done": true
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "The routine runs on the chosen model with the pacing rules",
+              "done": true
+            },
+            "Work still lands late in the week (checked at the next weekly review)"
+          ],
+          "notes": [
+            {
+              "date": "2026-11-04",
+              "from": "You",
+              "text": "check the work and get the project going tryong to ssusutain tokens. maybe ask the project manager Juno to decide which model to use to be more effiecnt with the token usage"
+            },
+            {
+              "date": "2026-11-04",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Decided (docs/team/MODEL_POLICY.md): the cloud's scrum master runs on the cheaper Sonnet model; Opus only for money-path code, its checks and study verdicts; Haiku for minutes and board updates; never the most expensive model. Cycles every 3 hours instead of hourly, at most 2 packages each."
+            },
+            {
+              "date": "2026-11-04",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": true,
+              "text": "One question for you: may routine jobs (minutes, board, docs) run at medium effort, with money-path work and study verdicts staying at extra high? Reply 'split' to say yes, or 'keep' to leave everything at extra high."
+            }
+          ],
+          "review_since": "2026-11-04"
         }
       ]
     },
@@ -9086,6 +9137,11 @@
       "date": "2026-10-29",
       "by": "nova",
       "text": "Juno re-checked the replaced-report fixes: they work, but one rare case is still open (a wrong but valid-looking company ID with a differently written name). A one-line fix exists; back to Rowan. Remy accepts the up-to-14-day pause on buying a stock whose ID just changed; selling is never blocked."
+    },
+    {
+      "date": "2026-11-04",
+      "by": "nova",
+      "text": "The team ran out of its weekly budget in a day and a half, then stopped for five days. Atlas changed the plan: cheaper models for routine work, the strongest only for money-path code and its checks, and cycles every 3 hours. One question for you on the S00-P28 card: 'split' or 'keep'."
     }
   ],
   "breakthroughs": [
@@ -9230,6 +9286,12 @@
       "date": "2026-10-14",
       "by": "piper",
       "text": "Got it: package S04-P11. A puzzle-style picture on the Development progress tab; each piece of Velocity fills in as it is finished."
+    },
+    {
+      "card": "NW5uHPJ2",
+      "date": "2026-11-04",
+      "by": "atlas",
+      "text": "Yes, it is possible. I'm deciding which model each job uses (package S00-P28): the cheaper ones for routine work, the strongest only for money-path code and its checks."
     }
   ],
   "team": {
@@ -12259,6 +12321,24 @@
         "by": "nova",
         "item": "S06-P11",
         "did": "Took over the stale cloud review claim; ran Juno (re-check) and Remy (entry-block cost) in parallel; recorded both; S06-P11 back to IN PROGRESS for Rowan; two items added to S11-P03; claim released."
+      },
+      {
+        "date": "2026-11-04",
+        "by": "piper",
+        "item": "S00-P28",
+        "did": "Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day)."
+      },
+      {
+        "date": "2026-11-04",
+        "by": "atlas",
+        "item": "S00-P28",
+        "did": "Model policy (docs/team/MODEL_POLICY.md): Nova on Sonnet; Opus for money-path code, its tests, design and reviews, and study verdicts; Haiku for Iris, Piper and the activation check; Sonnet otherwise; no Fable. Cycles every 3 hours, at most 2 packages (1 on Opus), 2 review rounds. Effort asked of the operator ('split' or 'keep')."
+      },
+      {
+        "date": "2026-11-04",
+        "by": "nova",
+        "item": "S00-P28",
+        "did": "Applied: the stored routine runs on claude-sonnet-5-5, cron 40 */3 * * * (renamed 'every 3 hours'); MODEL and pacing lines in the routine prompt and its copy; AGENTS.md and TEAM.md cadence lines. Also fixed a time-bomb test (a fixed 'future' date, 2026-10-30, that had passed; now tomorrow). To REVIEW for Juno."
       }
     ],
     "last_weekly": "2026-W44"

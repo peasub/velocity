@@ -55,7 +55,7 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
 
 ## How the work never stops
 
-- **Every hour**, the cloud routine starts a cycle led by Nova. If the previous cloud cycle is still working (a fresh claim), the new one stops at once. A claim goes stale 50 minutes after its last sign of life (`CLAIM_HOURS` in `scripts/team_queue.py`), so a cycle that died stops blocking the next hourly cycle.
+- **Every 3 hours** (pacing and models: `docs/team/MODEL_POLICY.md`), the cloud routine starts a cycle led by Nova. If the previous cloud cycle is still working (a fresh claim), the new one stops at once. A claim goes stale 50 minutes after its last sign of life (`CLAIM_HOURS` in `scripts/team_queue.py`), so a cycle that died stops blocking the next cycle.
 - **Local sessions** run the same cycle and take local work first (`"where": "local"`: the laptop, the iMac, IBKR paper). The rule, matching the code:
   - `team_queue.py next --where local` offers local work only, never a cloud package;
   - when it finds nothing (exit 1), the local cycle runs `next --where cloud` explicitly and claims that package with `--by local`, instead of stopping. The operator asked on 2026-10-12: "why did you stop. continue working on the project".
@@ -69,7 +69,7 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
   - A package that stays in REVIEW from one review round to the next (its fixes made while it waits there, as S12-P01's were) keeps its first `review_since`. Its wait counts from that first move, not from the latest round.
 - **Usage limits:** a cycle can stop mid-package when the account's 5-hour usage limit is reached.
   - Work in progress is pushed to `wip/<id>` after each step, so the next cycle continues it instead of starting over.
-  - Each such push also keeps the claim alive. A claim expires 50 minutes after its last sign of life (the claim or a `wip/<id>` push), so the next hourly cycle can resume a cycle that died.
+  - Each such push also keeps the claim alive. A claim expires 50 minutes after its last sign of life (the claim or a `wip/<id>` push), so the next cycle can resume a cycle that died.
   - **Usage is shared** between this Mac's session and the cloud. That is why `next --where local` never offers cloud work: a local cycle takes a cloud package only through the explicit `next --where cloud` step above, when no local work (`"where": "local"`: IBKR, Drive, data jobs) is ready. Heavy local work on 2026-10-12 used up the cloud's budget twice.
 - **Atlas keeps it full:** at least 3 packages ready, each with an owner. When fewer are ready, the queue says PLAN NEEDED and Atlas splits the next sprint into packages.
 
@@ -207,5 +207,5 @@ The operator asked for this on 2026-10-12: "donalod each indivisual team memebr 
 - **The Alpha Vantage official MCP:** reconsidered once its key is saved.
 - **Python study packages** (alphalens-reloaded, quantstats): added with a hash pin and an ADR only when a study needs them.
 
-Project skills in `.claude/skills/` come with the repo, so the hourly cloud cycles have them too.
+Project skills in `.claude/skills/` come with the repo, so the cloud cycles have them too.
 

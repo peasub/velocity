@@ -7,8 +7,8 @@
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S00",
   "last_completed_package": "S06-P07",
-  "last_verified_commit": "214e550",
-  "tests_status": "2026-10-29 cloud: tests/ 1877 passed, 3 skipped; resources/ 286 passed",
+  "last_verified_commit": "01309db",
+  "tests_status": "tests + resources 2166 passed (2026-11-04, local)",
   "known_blockers": [
     "The cloud and this Mac share one usage budget; the weekly limit stopped all cycles 2026-10-22 to 10-28",
     "GitHub Actions minutes: board-report and tests run only when minutes remain; local sessions sync Trello themselves",
@@ -18,7 +18,7 @@
     "Security: delete the Trello comment on S05-P06 holding the API keys",
     "S06-P02: how a request for a fresh SI2601 report reaches Stock Bro"
   ],
-  "next_action": "Every session first: git pull --rebase, trello_sync.py --apply and --verify (operator: \"always update trello\"). GitHub Actions starts no job (billing, since 2026-10-27): run the suites locally and refresh planning/BOARD_REPORT.md. Waiting on the operator: their look at the puzzle (S04-P12, http://localhost:8502). Cloud: Juno reviews S12-P02 (all 11 tasks built), S11-P07, S08-P07; S08-P11 before any GO on Gate D.",
+  "next_action": "Every session first: git pull --rebase, trello_sync.py --apply and --verify (operator: \"always update trello\"). Follow docs/team/MODEL_POLICY.md (models per job, cycles every 3 hours, at most 2 packages, 2 review rounds). Waiting on the operator: 'split' or 'keep' (S00-P28) and their look at the puzzle (S04-P12). Cloud: daily loop and weekly review W45 due; S00-P28 review; S12-P02 risk core fixes (Kai, Opus); S08-P07; S06-P11 (stale claim). Check on 2026-11-09 (day 6) that work still lands.",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by local sessions after each push and by GitHub's scheduled job every 2 hours at best, S00-P16; secrets set 2026-10-10)",
   "updated_at": "2026-10-29"

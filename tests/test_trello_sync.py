@@ -1513,10 +1513,11 @@ def test_a_gate_is_done_only_with_a_recorded_go(backlog: dict[str, Any]) -> None
     assert not [e for e in ts.validate(gate_with(backlog, "GATE-F", status="DONE", verdict=go()), today=TODAY)
                 if e.startswith("GATE-F")]
     bad = gate_with(backlog, "GATE-F", status="DONE",
-                    verdict={"result": "YES", "date": "2026-10-30", "by": "ghost", "source": "docs/NOPE.md", "x": "1"})
+                    verdict={"result": "YES", "date": TOMORROW.isoformat(), "by": "ghost", "source": "docs/NOPE.md",
+                            "x": "1"})  # tomorrow, never a fixed day that one day stops being in the future
     errors = [e for e in ts.validate(bad, today=TODAY) if e.startswith("GATE-F")]
     assert any("verdict result must be GO or NO-GO" in e for e in errors)
-    assert any("verdict date 2026-10-30 is in the future" in e for e in errors)
+    assert any(f"verdict date {TOMORROW.isoformat()} is in the future" in e for e in errors)
     assert any("verdict by 'ghost' is neither a team member id nor 'operator'" in e for e in errors)
     assert any("unknown field(s) x" in e for e in errors) and any("GATE-F verdict: source 'docs/NOPE.md'" in e for e in errors)
 

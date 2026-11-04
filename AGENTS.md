@@ -137,7 +137,7 @@ Fifteen named agents in departments (S00-P12; the operator's "Pouria Notes" card
 - **Quality:** ✅ Juno (`velocity-reviewer`).
 
 How they work:
-- The cloud routine starts a cycle every hour. Every session, cloud or local, takes work through `scripts/team_queue.py` (`next`, then `claim --push`), so two cycles never build the same package.
+- The cloud routine starts a cycle every 3 hours, on Sonnet 5.5; each member runs on the model `docs/team/MODEL_POLICY.md` names for its job (the operator delegated the model choice, 2026-11-03: "maybe ask the project manager Juno to decide which model to use"; Atlas decided, S00-P28). Every session, cloud or local, takes work through `scripts/team_queue.py` (`next`, then `claim --push`), so two cycles never build the same package.
 - The first cycle of each day runs the daily loop:
   - stand-up;
   - a blocker meeting led by Nova (`team_queue.py blockers`);
