@@ -5959,7 +5959,7 @@
         {
           "id": "S08-P11",
           "title": "Gate verdicts answer the team's question and come last (Juno's S00-P25 R2-1, R3-1 to R3-4)",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "0.3 session",
           "depends": [
@@ -5968,22 +5968,22 @@
           "goal": "Before any GO is recorded on Gate D (due 2027-01-24): the operator's words behind a Gate D/J verdict are the gate's latest, answer the team's question, and for Gate J come after S16's results (docs/reviews/S00-P25_REVIEW_ROUND2_2026-10-28.md R2-1; ROUND3 R3-1 to R3-4).",
           "tasks": [
             {
-              "t": "R2-1: the matching 'You' note is the gate's latest; it follows a Claude note with needs_reply true; for GATE-J verdict.date is on or after S16's end (or a recorded S16 finish date); one test per rule",
-              "done": false
+              "t": "R2-1: the matching 'You' note is the gate's latest; it follows a Claude note with needs_reply true; for GATE-J verdict.date is on or after S16's recorded finish day (no fallback to the planned end); one test per rule",
+              "done": true
             },
             {
               "t": "R3-1: open_question holds an entry whose notes are not a list and skips elements that are not objects; R3-3: a notes list holding a non-object no longer crashes; an empty or blank 'You' note never counts (gate_passed and --check)",
-              "done": false
+              "done": true
             },
             {
               "t": "R3-2: tests for result 'go' (lower case) and for the dashboard and picture with Gate J DONE and S16 NOT STARTED; R3-4 wording: 'a note marked as the operator's'",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
             {
               "t": "Each rule has a test that fails without it",
-              "done": false
+              "done": true
             },
             {
               "t": "Checked by Juno",
@@ -5997,8 +5997,30 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Planned from Juno's S00-P25 rounds 2 and 3. Must be DONE before any GO is recorded on Gate D."
+            },
+            {
+              "date": "2026-11-04",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built on wip/S08-P11, merged to main: gate verdicts must be the operator's latest word, answer the team's question, and Gate J's must come after S16's recorded finish day. Tests 1912 pass, resources 286."
+            },
+            {
+              "date": "2026-11-04",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 1 and round 2 reviewed: PASS WITH FIXES; F1 to F7 fixed. See docs/reviews/S08-P11_REVIEW_2026-11-04.md."
+            },
+            {
+              "date": "2026-11-04",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Round 2 found one more gap (R2-N1: a note from 'you' or 'Operator' hid a retraction). Nova fixed it with a test. The two review rounds are used, so Juno re-checks only that commit next cycle before DONE. Board keeper: set 'finished' on S16 when it is marked DONE."
             }
-          ]
+          ],
+          "review_since": "2026-11-04"
         }
       ]
     },
@@ -9187,6 +9209,11 @@
       "date": "2026-11-04",
       "by": "nova",
       "text": "Cloud cycle: ran the daily loop and the W45 weekly review. Finished S06-P11: a withdrawn BUY report can no longer look fresh to the risk gate (small cost: an entry may wait up to 14 days after an ISIN mix-up; exits never blocked). Juno reviewed it and ADR-010 is accepted. Next: S11-P03 (Quinn) after Remy weighs that cost. Still waiting on you: 'split' or 'keep' (S00-P28) and your look at S04-P12."
+    },
+    {
+      "date": "2026-11-04",
+      "by": "nova",
+      "text": "Second cloud cycle: S08-P06 (VH-05 start) needs the Mac's price database, so it waits for a local session. Built S08-P11: a GO on Gate D or J now needs your latest word, an answer to our question, and for Gate J a finish day on S16. Waiting for Juno's last check. Nothing new needs you."
     }
   ],
   "breakthroughs": [
@@ -12450,6 +12477,24 @@
         "by": "nova",
         "item": "S06-P11",
         "did": "Closed S06-P11: Rowan (Opus) option a plus round-3 fixes, Juno (Opus) round 3 PASS WITH FIXES, fixes checked against her list. tests 1894 pass/3 skipped, resources 286."
+      },
+      {
+        "date": "2026-11-04",
+        "by": "kai",
+        "item": "S08-P11",
+        "did": "Built gate-verdict rules R2-1, R3-1..R3-4 and fixes F1-F7 with tests (cloud)."
+      },
+      {
+        "date": "2026-11-04",
+        "by": "juno",
+        "item": "S08-P11",
+        "did": "Two review rounds: PASS WITH FIXES (40 + 27 mutants, real plan renders unchanged); new R2-N1 left for a check of its fix."
+      },
+      {
+        "date": "2026-11-04",
+        "by": "nova",
+        "item": "S08-P11",
+        "did": "Released S08-P06 (needs the Mac's broad.duckdb); ran S08-P11; fixed R2-N1; package in REVIEW."
       }
     ],
     "last_weekly": "2026-W45"
