@@ -556,6 +556,12 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
     - held names sell at the open before the expected release, as a risk rule;
     - the cost is stated as not settled, and about half of the candidate buys are expected to be blocked.
 - **Consequences:** S11-P03 wires the blackout through `EventsView` and moves the window knob only with its registry entry (evidence, owner, rollback); the $300 test sees fewer candidates; the weekly earnings view (`scripts/earnings_calendar.py`) keeps the dates current.
+- **Change, 2026-11-04 (S11-P03, by Quinn; PROPOSED until Juno's review, on branch `wip/S11-P03`, not on `main` before it):**
+  - `EARNINGS_BLACKOUT_SESSIONS` moves from 10 to **21**, the longest planned hold + 1 (`velocity.studies.vh06.WINDOW`, pinned by `tests/velocity/test_earnings.py`). Registry entry in `config/knobs.toml` with its evidence (VH-06's arm B: a 93.2% cut in 10%+ earnings-gap trades; INFERRED for SI2601's names), owner (RESEARCH) and rollback (10). The decision line above ("10") is the value before this change.
+  - The entry rules (`velocity/orchestrator/entry.py`) read the three-way answer: CLEAR passes; BLOCKED is WATCH (`EARNINGS_BLACKOUT`); UNKNOWN is NO TRADE with "date unknown" (`EARNINGS_DATE_UNKNOWN`); no earnings data, or a source that raises, is NO TRADE (`EARNINGS_NO_DATA`). No smaller size for unknown dates: that needs its own evidence first (VH-06 reading, item 3).
+  - The wiring (`velocity/engine/wiring.py`: `sec_releases`, `events_view`) maps each security id to its SEC company and raises `LookupError` for one it cannot map, so missing data never reads as "no release" (Juno's S11-P11 review, round 2, K1); scheduled dates come from the saved calendars, each row from its fetch (`earnings.saved_calendars`).
+  - **Cost, stated as not settled:** from about +5 bp to -34 bp per trade (-15.4 bp as registered), and about half of the candidate buys blocked (VH-06 reading, items 5 and 6).
+  - **Not built yet:** selling held names at the open before the expected release (the PROPOSED default above). It is an exit leg, so it comes with S11-P04's exit plan.
 - **Status:** PROPOSED: a team rule inside D18 and OR-2 (no operator-reserved subject beyond D18's numbers). VH-06 has decided what it can (a risk rule, not an edge claim); the window and held-name changes wait for Juno's review in S11-P03.
 
 ## Deferred decisions

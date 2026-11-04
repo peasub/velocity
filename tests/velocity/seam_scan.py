@@ -34,12 +34,18 @@ ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines i
     "velocity.engine.costs": {"Schedule", "cost"},
     "velocity.engine.view": {"MarketView", "ResearchView", "EventsView", "NoEarnings", "LookAheadError"},
     "velocity.data.bars": {"Bar", "as_utc"},
-    "velocity.data.universe": {"_same_name", "ticker_of", "US_VENUES"},  # US_VENUES: risk's venue veto (S12-P02)
+    # US_VENUES: risk's venue veto (S12-P02). MIN_PRICE, MIN_DOLLAR_VOLUME_20D: the liquidity floor's two knobs, read
+    # by the entry rules so the floor has one definition (S11-P03; constants, no data, no time)
+    "velocity.data.universe": {"_same_name", "ticker_of", "US_VENUES", "MIN_PRICE", "MIN_DOLLAR_VOLUME_20D"},
+    # the SEC's price-tiered round lot (a fixed table and its start date), so the entry rules read stored volume in
+    # shares the way the study panel does (S11-P03; S08-P10). Not lot_factors, which reads a store
+    "velocity.data.volume": {"round_lot", "TIER_START", "STORED_LOT"},
     "velocity.data.earnings": {"NextRelease", "Blackout"},
     "velocity.research.botdata": {"normalize_isin"},
     # possible_replacements: the one pure rule for a run another run may have replaced, read by the research features
-    # and the risk engine's research gate (S06-P11; it reads only its arguments, no file and no clock)
-    "velocity.research.provider": {"Candidate", "ResearchProvider", "possible_replacements"},
+    # and the risk engine's research gate (S06-P11; it reads only its arguments, no file and no clock).
+    # NEWER_RUN_REJECTED: the warning code the entry rules hold a BUY back on (S11-P03; a string constant)
+    "velocity.research.provider": {"Candidate", "ResearchProvider", "possible_replacements", "NEWER_RUN_REJECTED"},
     "velocity_resources.indicators": None, "velocity_resources.indicators.decimal_indicators": None,
 }
 # A file read is the plainest way around the views, so only these files may read one, each for a stated reason.

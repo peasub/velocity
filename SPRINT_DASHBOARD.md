@@ -29,7 +29,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 98 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 113 · Atlas 48 · Sage 10 · Quinn 28 · Rowan 36 · Kai 90 · Vera 24 · Juno 106 · Piper 15 · Finch 1 · Orion 2 · Iris 11 · Ari 17 · Ellis 8 · Remy 2
+- **Activity** (finished steps in team.log): Nova 113 · Atlas 48 · Sage 10 · Quinn 29 · Rowan 36 · Kai 90 · Vera 24 · Juno 106 · Piper 15 · Finch 1 · Orion 2 · Iris 11 · Ari 17 · Ellis 8 · Remy 2
 - **Blocked (0):** nothing
 - **Waiting on you (2):** S00-P28 (asked 2026-11-04), S04-P12 (asked 2026-10-29)
 
@@ -40,7 +40,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🧭 Nova | Scrum master | 2026-11-04 · S08-P06: Fixed Juno R2-1/R2-2; VH-05 code merged; the measurement itself waits for the Mac's price data. |
 | 📅 Atlas | Project manager | 2026-11-04 · S00-P11: Board check (Nova ran team_queue.py status; Atlas not started): 14 packages ready for cloud, 2 for local, no PLAN NEEDED, board and backlog agree per the blocker report. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
-| 📊 Quinn | Quant | 2026-11-04 · S08-P06: Fixed F1-F9: HAR t-test with alpha spending, first_decision entry, H=60 descriptive; prereg hash now 9a8ae182; simulated false-PASS ~2.5%. |
+| 📊 Quinn | Quant | 2026-11-04 · S11-P03: Entry rules first slice on wip/S11-P03: EntryRules (gates, next-open entry, 3xATR trail, reason codes with evidence), earnings and request wiring, blackout 21; hand-built tests. |
 | 📐 Rowan | Architect | 2026-11-04 · S06-P11: Closed Juno's round-3 must-fixes: point 7's X9 sentence qualified (by ISIN alone AMBIGUOUS, gate veto: T3); mutant P14 pinned (new 4-case test fails on P14, passes on the code); her P3 items 3-6 in docs; ADR-010 points 7 and 8 ACCEPTED on her round-3 words; two S11-P03 tasks (Remy's T3 view, the tie-breaker's 'newest run'); tests 1894 passed/3 skipped, resources 286; not committed |
 | 🔧 Kai | Senior developer | 2026-11-04 · S08-P06: Built velocity/studies/vh05.py and 65 tests for VH-05 (offline; synthetic bars). |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |

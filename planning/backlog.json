@@ -6401,19 +6401,19 @@
           "tasks": [
             {
               "t": "Gate on research state (FRESH only; PROVISIONAL never trades alone, RI-4), liquidity and the US-only check",
-              "done": false
+              "done": true
             },
             {
               "t": "Entry type: buy at the next open unless VH-03 passed for a level; levels re-derived from data, with SI2601's level kept as agree/disagree",
-              "done": false
+              "done": true
             },
             {
               "t": "A reason code for every NO TRADE and WATCH; no LLM anywhere (OR-8)",
-              "done": false
+              "done": true
             },
             {
               "t": "Wire the earnings view (S11-P11 EventsView: saved calendars with their fetch times, FundamentalsStore.events by security) and apply ADR-019's blackout, recording 'date unknown' (Juno S11-P11 J6); the releases source raises for a security it cannot map, so missing data never reads as 'no release' (Juno S11-P11 round 2, K1)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S11-P11 round 3, L2-L3 (recorded): the scan's alias scoping misses global, comprehension and default-argument cases, and flags a module-level comprehension reusing an alias name; Juno rechecks L1 here",
@@ -6425,7 +6425,7 @@
             },
             {
               "t": "From Juno's S06-P02 review: when a decision needs a fresher SI2601 report, the engine calls the ReportRequester (RequestList in PAPER and LIVE, NoRequests in DEV and BACKTEST; wording fixed per round 2, must-fix 2)",
-              "done": false
+              "done": true
             },
             {
               "t": "From Juno's S06-P04 review: no replay result that uses SI2601 research counts until S06-P09 is done",
@@ -6433,7 +6433,7 @@
             },
             {
               "t": "Juno S06-P02 round 2, must-fix 2 (docs/reviews/S06-P02_REVIEW_ROUND2_2026-10-28.md): a candidate carrying NEWER_RUN_REJECTED is WATCH or NO TRADE, never BUY; request_report errors (ValueError, ClockBehind, FileNotFoundError, LockBusy) are caught, logged and never stop a decision run",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S06-P02 round 2, carried O1 (P2): age_days counts from known_at while staleness counts from generated_at; settle it before any rule reads age_days. Nit 11: MarketCalendar built per candidate (115-175 ms at 500 files)",
@@ -6445,7 +6445,7 @@
             },
             {
               "t": "From Juno's S06-P11 round 2 (should-fix 2, P2): build a BUY only on a served run whose security_id matches, and name that run in the proposal (the gate checks the security's runs, not the BUY's own run; 18 three-run cases)",
-              "done": false
+              "done": true
             },
             {
               "t": "From Remy's S06-P11 desk check (P2, with Kai): a run made before a split's ex-date gives no entry levels after it (corporate-action store, or meanwhile the run's snapshot price against IBKR's split-adjusted close). PROPOSED: clear ISIN_CONFLICT only when the newest run's ISIN matches IBKR's ISIN and the proposal names that run (veto stays without an IBKR ISIN, for ADRs, and in BACKTEST; record in docs/PARITY.md). Mac: check which ISIN TLX's runs carry",
@@ -6487,6 +6487,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Input from VH-06 (PROPOSED): the earnings blackout stays a safety rule; window 21 days, not 10; unknown dates blocked; sell held names before earnings; expect about half of candidate buys to be blocked."
+            },
+            {
+              "date": "2026-11-04",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "First slice built on branch wip/S11-P03 (not on main; PROPOSED until Juno's review): velocity/orchestrator/entry.py (EntryRules, entry.v1) turns each fresh SI2601 run's security into NO TRADE, WATCH, HOLD or BUY, every reason code with its evidence in entry.EVIDENCE; velocity/engine/wiring.py (report requester per mode, ask_for_reports, SEC releases and saved calendars for EventsView); run(..., requests=); EARNINGS_BLACKOUT_SESSIONS 10 -> 21 (knob entry with evidence, owner, rollback; ADR-019 dated change). Hand-built tests in tests/velocity/test_entry_s11_p03.py. Ticked: the gates, entry type, reason codes, earnings wiring, report requests, must-fix 2 and should-fix 2 (Juno to recheck on her three-run grid, which is not in the repo). Left undone: the held-name sell before a release (an exit leg, with S11-P04), so the VH-06 task stays open although its window, unknown-date and cost parts are in; L2-L3 of the seam scan; S06-P04's replay rule and S06-P09; O1 (no rule reads age_days, pinned by a test) and nit 11; should-fix 4 (the IBKR name; meanwhile the stricter ISIN-only lookup); Remy's split-ex-date, T3 and tie-breaker tasks. Juno's round-3 condition: Remy records his T3 view before S11-P03 reads candidates; this branch reads them, so it must not reach main before his note. Open: a bounded form of 'buy at the next open' for PAPER and LIVE (risk vetoes the market-on-open entry there, ENTRY_UNBOUNDED) needs its own pre-registered check; SI2601's verdict as the permission is PROPOSED with no study (it only removes trades)."
             }
           ]
         },
@@ -12566,6 +12573,12 @@
         "by": "nova",
         "item": "S08-P06",
         "did": "Fixed Juno R2-1/R2-2; VH-05 code merged; the measurement itself waits for the Mac's price data."
+      },
+      {
+        "date": "2026-11-04",
+        "by": "quinn",
+        "item": "S11-P03",
+        "did": "Entry rules first slice on wip/S11-P03: EntryRules (gates, next-open entry, 3xATR trail, reason codes with evidence), earnings and request wiring, blackout 21; hand-built tests."
       }
     ],
     "last_weekly": "2026-W45"

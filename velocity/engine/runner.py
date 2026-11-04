@@ -35,7 +35,9 @@ from velocity.engine.costs import Schedule, cost
 from velocity.engine.fills import Fill, Kind, Side, SimOrder, TimeInForce, match, trail_after_close
 from velocity.engine.portfolio import Portfolio
 from velocity.engine.view import EventsView, MarketView, ResearchView
+from velocity.engine.wiring import ask_for_reports
 from velocity.orchestrator.types import DecisionContext, Orchestrator, Proposal, WorkingOrder
+from velocity.research.requests import NoRequests, ReportRequester
 from velocity.risk.approval import Approval, RiskEngine, Vetoed, verify
 from velocity.risk.record import review_line
 from velocity.risk.sources import Exposure
@@ -327,7 +329,8 @@ def _decision_line(p: Proposal) -> dict[str, object]:
             "reasons": [{"code": r.code, "text": r.text} for r in p.reasons],
             "legs": [{"leg": g.leg, "side": g.side.value, "kind": g.kind.value, "quantity": g.quantity,
                       "limit": g.limit, "stop": g.stop, "trail": g.trail, "tif": g.tif.value} for g in p.legs],
-            "feature_versions": dict(p.feature_versions)}
+            "feature_versions": dict(p.feature_versions),
+            "research": dict(p.research) if p.research is not None else None}  # the run named (RI-3; S11-P03)
 
 
 def _same_order(proposed: object, approved: object) -> bool:
@@ -362,10 +365,18 @@ def _check_verdict(p: Proposal, verdict: object) -> None:
 
 def run(events: Iterable[Event], clock: SimClock, view: MarketView, orchestrator: Orchestrator,
         executor: Executor, risk: RiskEngine, research: ResearchView | None = None,
-        earnings: EventsView | None = None) -> list[dict[str, object]]:
+        earnings: EventsView | None = None, requests: ReportRequester | None = None) -> list[dict[str, object]]:
     """Drive one Orchestrator through the events, every proposal through risk, and only approvals to the executor.
     Returns the journal: one ``decision`` line per proposal (NO_TRADE included) and one ``risk_review`` line per
-    proposal with legs, in the order they happened."""
+    proposal with legs, in the order they happened.
+
+    ``requests`` (S11-P03; RI-7): after each close's reviews the engine asks it for a fresh SI2601 report wherever a
+    decision's reasons say one may help (``wiring.ask_for_reports``); a failed request is logged and the run goes on.
+    Only a PAPER or LIVE executor may get one that records anything: any other is refused unless it is ``NoRequests``,
+    so a replay never writes into the live request list (Juno's S06-P02 review, should-fix 6)."""
+    if requests is not None and type(requests) is not NoRequests and getattr(executor, "mode", None) not in ("PAPER",
+                                                                                                             "LIVE"):
+        raise SeamError("only a PAPER or LIVE run may write the report request list; give any other NoRequests")
     executor_view = getattr(executor, "view", None)  # an executor that reads through a view must share the clock
     risk_bound = getattr(risk, "bound_to", None)  # so must risk's own views (Risk.bound_to; S12-P02 review S1)
     stub = getattr(risk, "stub", False)
@@ -406,6 +417,8 @@ def run(events: Iterable[Event], clock: SimClock, view: MarketView, orchestrator
             journal.append(review_line(proposal, verdict, getattr(risk, "name", type(risk).__name__)))
             if type(verdict) is Approval:
                 approvals.append(verdict)
+        if requests is not None:  # telemetry: it reads the proposals and changes none of them
+            ask_for_reports(proposals, requests)
         executor.submit(approvals, event.session)
         executor.on_close(event.session)
     return journal
