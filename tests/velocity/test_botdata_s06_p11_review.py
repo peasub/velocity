@@ -413,6 +413,30 @@ def test_junos_eight_two_run_cases_never_serve_the_old_buy_beside_an_approved_en
     assert type(gate.review(exit_())) is Approval
 
 
+@pytest.mark.parametrize("back, forward", list(LINK_CASES.values()), ids=list(LINK_CASES))
+def test_p14_a_nameless_buy_run_is_doubted_by_a_rerun_whose_name_agrees_with_the_lookups(
+        tmp_path: Path, back: bool, forward: bool) -> None:
+    """Juno's round-3 must-fix 2 (mutant P14: ``company_name is None or (agrees and own is not None)`` survived every
+    test and reopened these 4 class-A scenarios). The 10-02 BUY carries PACB's ISIN and no name; the 10-05 rerun says
+    AVOID under the long name with a wrong valid ISIN. The rerun's name agrees with IBKR's, so it counts for the lookup
+    by ISIN and IBKR name even though the served run names no company: every lookup by ISIN reads AMBIGUOUS.
+    Here the features are the only guard: the nameless BUY run carries no id, so the gate never sees it and approves
+    on the rerun, the security's only run with the id (Juno's round-2 should-fix 2, closed only by S11-P03)."""
+    buy_run, rerun = pacb(2, None, isin=PACB_ISIN), pacb(5, LONG, "AVOID", 15, isin=WRONG_PACB_ISIN)
+    if back:
+        linked(rerun, run_id(2))
+    if forward:
+        linked(buy_run, run_id(5))
+    gate, provider = real_gate(tmp_path, [buy_run, rerun])
+    runs = provider.candidates(NOW)
+    assert [(c.run_id, c.security_id) for c in runs] == [(run_id(5), PACB_SID), (run_id(2), None)]
+    assert all("ISIN_CONFLICT" in c.warnings for c in runs)  # one name missing: Velocity cannot tell them apart
+    assert possible_replacements(runs[1], runs, IBKR_PACB) == (runs[0],)
+    assert lookups(provider) == [AMBIGUOUS, AMBIGUOUS, AMBIGUOUS]  # the old BUY is never served
+    assert type(gate.review(entry())) is Approval  # on the rerun, not the BUY run (should-fix 2, S11-P03)
+    assert type(gate.review(exit_())) is Approval
+
+
 @pytest.mark.parametrize("rerun_name", [SHORT, None], ids=["pacbio-rerun", "nameless-rerun"])
 def test_point_7_residuals_are_vetoed_at_the_gate(tmp_path: Path, rerun_name: str | None) -> None:
     """Point 7's residual and Juno's round-2 should-fix 1: the 10-02 ISIN BUY, an unlinked 10-03 rerun without an ISIN

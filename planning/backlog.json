@@ -4788,8 +4788,12 @@
               "done": true
             },
             {
-              "t": "Juno's round-2 should-fix 1 and nits (P3): point 7's residual also covers a rerun with no ISIN and no name; kill mutants P05, W04, H06b; add 'a corrected wrong ISIN' to point 3's cost list; clarify point 1's first sentence. Then mark ADR-010 points 1 and 3 ACCEPTED (Juno: acceptable now); 7 and 8 after her re-check",
+              "t": "Juno's round-2 should-fix 1 and nits (P3): point 7's residual also covers a rerun with no ISIN and no name; kill mutants W04, H06b (P05 is equivalent since option a: Juno's round-3 review, P3 item 6); add 'a corrected wrong ISIN' to point 3's cost list; clarify point 1's first sentence. Then mark ADR-010 points 1 and 3 ACCEPTED (Juno: acceptable now); 7 and 8 after her re-check",
               "done": false
+            },
+            {
+              "t": "Juno's round-3 must-fixes (docs/reviews/S06-P11_REVIEW_ROUND3_2026-11-04.md): 1 (P3) qualify point 7's X9 sentence (the lookup by ISIN alone reads AMBIGUOUS, T3); 2 (P2) pin mutant P14 with a test. Then record ADR-010 points 7 and 8 ACCEPTED",
+              "done": true
             },
             {
               "t": "Local (Mac): re-run mirror_botdata.py --report on the real archive and record the count under the arrival check",
@@ -4876,6 +4880,20 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Juno's round-2 must-fix 1 is fixed with her option a. When no company name is given (the risk gate, and a lookup by ISIN alone), a newer run with another valid ISIN now counts whatever its name. So X5 and X6 (a wrong but valid ISIN under 'PacBio Inc.') and both point-7 residuals (should-fix 1) are vetoed at the gate. Exits are never blocked. I rebuilt her two-run grid: class A goes from 8 to 0, as she measured. The cost (T3): Telix's BUY waits while a newer Talanx ISIN run on TLX is fresh, at most 14 days; Remy has not weighed it yet. research.v6. 13 new tests; 9 changed, each with its reason. ADR-010 points 1 and 3 ACCEPTED on her words (with her nits 4 and 5); the Benefit sentence and point 7's residual corrected as dated entries; points 7 and 8 PROPOSED until her re-check. Still open: nit 3 (mutants P05, W04, H06b) and the Mac re-run."
+            },
+            {
+              "date": "2026-11-04",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 3 (diff review of option a): PASS WITH FIXES. Option a is exactly what I proposed and never looser: two-run class A 8 to 0, gate-only vetoes 24 to 32; three runs (27 link cases) 222 to 27; no exit ever blocked. Must-fix 1: point 7's X9 sentence is out of date. Must-fix 2: mutant P14 survives every test. Points 7 and 8 may be ACCEPTED once both are in. Remy's view of T3 is a condition on S11-P03, not on the ADR. 19 of 21 mutants killed; tests 1890 passed, 3 skipped; resources 286."
+            },
+            {
+              "date": "2026-11-04",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Juno's two round-3 fixes are in. Point 7's X9 sentence now says Telix's run is served to the lookup by its ISIN and IBKR name, while the lookup by ISIN alone reads AMBIGUOUS and the gate vetoes (T3). A new test pins mutant P14: it fails on the mutant (4 cases) and passes on the code. Her P3 wording fixes are in too. So ADR-010 points 7 and 8 are ACCEPTED on her words. S11-P03 gets two tasks: Remy's view of T3, and what 'newest run' means in his tie-breaker. Tests 1894 pass, 3 skipped; resources 286. Open here: mutants W04 and H06b, and the Mac re-run."
             }
           ]
         }
@@ -6378,6 +6396,14 @@
             },
             {
               "t": "From Remy's S06-P11 desk check (P2, with Kai): a run made before a split's ex-date gives no entry levels after it (corporate-action store, or meanwhile the run's snapshot price against IBKR's split-adjusted close). PROPOSED: clear ISIN_CONFLICT only when the newest run's ISIN matches IBKR's ISIN and the proposal names that run (veto stays without an IBKR ISIN, for ADRs, and in BACKTEST; record in docs/PARITY.md). Mac: check which ISIN TLX's runs carry",
+              "done": false
+            },
+            {
+              "t": "From Juno's S06-P11 round 3 (condition on S11-P03): before S11-P03 reads candidates, Remy records his view of the T3 cost (another company's newer ISIN run on the ticker vetoes the company's BUY, at most 14 days; ADR-010 point 8). If he objects, his alternative is a new dated ADR change for Juno's review",
+              "done": false
+            },
+            {
+              "t": "From Juno's S06-P11 round 3 (observation, P2): Remy's PROPOSED tie-breaker 'the newest fresh run's ISIN equals IBKR's ISIN for the listing's conId' must mean the newest fresh run on the ticker and framework of any company key, named in the proposal, never the security's own newest run (that reading reopens X5)",
               "done": false
             }
           ],
@@ -12394,6 +12420,18 @@
         "by": "rowan",
         "item": "S06-P11",
         "did": "Closed Juno's round-2 must-fix 1 with option a (provider.possible_replacements: another valid ISIN counts whatever its name when no company_name is given; research.v6): X5, X6 and point 7's two residuals vetoed at the gate, exits approved; two-run grid rebuilt, class A 8 -> 0, gate-only vetoes 24 -> 32; T3 a named cost; 13 new tests, 9 changed; ADR-010 points 1 and 3 ACCEPTED, Benefit and point 7 residual corrected, points 7 and 8 PROPOSED; not committed (Nova commits)"
+      },
+      {
+        "date": "2026-11-04",
+        "by": "juno",
+        "item": "S06-P11",
+        "did": "Round-3 diff review: PASS WITH FIXES (must-fix 1: point 7 X9 sentence; must-fix 2: pin mutant P14). Option a verified, stricter only: 2-run class A 8->0, gate-only vetoes 24->32; 3-run 222->27; exits approved everywhere; 19 of 21 mutants killed; tests 1890 passed/3 skipped, resources 286. Points 7/8 ACCEPTED after the fixes; Remy's T3 weighing a condition on S11-P03"
+      },
+      {
+        "date": "2026-11-04",
+        "by": "rowan",
+        "item": "S06-P11",
+        "did": "Closed Juno's round-3 must-fixes: point 7's X9 sentence qualified (by ISIN alone AMBIGUOUS, gate veto: T3); mutant P14 pinned (new 4-case test fails on P14, passes on the code); her P3 items 3-6 in docs; ADR-010 points 7 and 8 ACCEPTED on her round-3 words; two S11-P03 tasks (Remy's T3 view, the tie-breaker's 'newest run'); tests 1894 passed/3 skipped, resources 286; not committed"
       }
     ],
     "last_weekly": "2026-W45"

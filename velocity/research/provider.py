@@ -154,6 +154,8 @@ def possible_replacements(served: Candidate, runs: Iterable[Candidate],
       lookup by ISIN alone and the risk gate fail closed (Juno's S06-P11 round-2 review, must-fix 1, option a; cost:
       Telix's BUY waits while Talanx's newer ISIN run on "TLX" is fresh);
     - a run that names no company counts, and so does every run when neither name is known.
+    So without a ``company_name`` every run of another company key on the ticker and framework, as new or newer,
+    counts: names play no part (Juno's S06-P11 round-3 review, P3 item 5).
     Names agree as ``velocity.data.universe._same_name`` says; ``served``'s name is compared both ways.
     The research features read "AMBIGUOUS" when the run they would serve has one (``features.research``), and the risk
     engine vetoes a BUY while any run of the security has one (``RESEARCH_AMBIGUOUS``). Pure: it reads only its
