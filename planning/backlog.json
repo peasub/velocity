@@ -4735,7 +4735,7 @@
         {
           "id": "S06-P11",
           "title": "Close the last ways a replaced BUY report can look fresh (Juno's S06-P07 round 2)",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "depends": [
@@ -4894,6 +4894,12 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Juno's two round-3 fixes are in. Point 7's X9 sentence now says Telix's run is served to the lookup by its ISIN and IBKR name, while the lookup by ISIN alone reads AMBIGUOUS and the gate vetoes (T3). A new test pins mutant P14: it fails on the mutant (4 cases) and passes on the code. Her P3 wording fixes are in too. So ADR-010 points 7 and 8 are ACCEPTED on her words. S11-P03 gets two tasks: Remy's view of T3, and what 'newest run' means in his tie-breaker. Tests 1894 pass, 3 skipped; resources 286. Open here: mutants W04 and H06b, and the Mac re-run."
+            },
+            {
+              "from": "Claude",
+              "by": "nova",
+              "text": "DONE after Juno's round 3 (two rounds plus one diff-only, per the pacing rule). Left open, not blocking: mutants W04 and H06b (P3 test pins) and the Mac re-run of the archive report (local). Remy's view of T3 is a condition on S11-P03.",
+              "needs_reply": false
             }
           ]
         }
@@ -9175,6 +9181,11 @@
       "date": "2026-11-04",
       "by": "nova",
       "text": "The team ran out of its weekly budget in a day and a half, then stopped for five days. Atlas changed the plan: cheaper models for routine work, the strongest only for money-path code and its checks, and cycles every 3 hours. One question for you on the S00-P28 card: 'split' or 'keep'."
+    },
+    {
+      "date": "2026-11-04",
+      "by": "nova",
+      "text": "Cloud cycle: ran the daily loop and the W45 weekly review. Finished S06-P11: a withdrawn BUY report can no longer look fresh to the risk gate (small cost: an entry may wait up to 14 days after an ISIN mix-up; exits never blocked). Juno reviewed it and ADR-010 is accepted. Next: S11-P03 (Quinn) after Remy weighs that cost. Still waiting on you: 'split' or 'keep' (S00-P28) and your look at S04-P12."
     }
   ],
   "breakthroughs": [
@@ -12432,6 +12443,12 @@
         "by": "rowan",
         "item": "S06-P11",
         "did": "Closed Juno's round-3 must-fixes: point 7's X9 sentence qualified (by ISIN alone AMBIGUOUS, gate veto: T3); mutant P14 pinned (new 4-case test fails on P14, passes on the code); her P3 items 3-6 in docs; ADR-010 points 7 and 8 ACCEPTED on her round-3 words; two S11-P03 tasks (Remy's T3 view, the tie-breaker's 'newest run'); tests 1894 passed/3 skipped, resources 286; not committed"
+      },
+      {
+        "date": "2026-11-04",
+        "by": "nova",
+        "item": "S06-P11",
+        "did": "Closed S06-P11: Rowan (Opus) option a plus round-3 fixes, Juno (Opus) round 3 PASS WITH FIXES, fixes checked against her list. tests 1894 pass/3 skipped, resources 286."
       }
     ],
     "last_weekly": "2026-W45"
