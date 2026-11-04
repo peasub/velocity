@@ -25,7 +25,8 @@ SC-2 covers sales): an exit risk cannot check waits, while the position's restin
 - a fresh run of the security that another fresh run may have replaced without Velocity being able to tell
   (``RESEARCH_AMBIGUOUS``: another company key on its ticker and framework, as new or newer, that may be the same
   company; ``research.provider.possible_replacements``, the rule the research features read, compared without the
-  listing's name), and fresh runs of the security on one framework that carry different valid ISINs (one is wrong, or
+  listing's name, so a newer run with another valid ISIN counts whatever its name: Juno's S06-P11 round-2 review,
+  must-fix 1), and fresh runs of the security on one framework that carry different valid ISINs (one is wrong, or
   the company changed it; ADR-010, S06-P11, Juno's S06-P11 review, should-fix 1);
 - new entries blocked by the settings (a missing safety secret, ADR-002 rule 7);
 - in PAPER, LIVE_READ_ONLY and LIVE, an entry that is not a LIMIT (``ENTRY_UNBOUNDED``; Juno's S12-P02 review M1,
@@ -361,10 +362,14 @@ class Risk:
         - any fresh run carrying the security's id may have been replaced by a run Velocity cannot tell apart
           (``possible_replacements``; Juno's S06-P07 round-2 review, O1). Every such run is checked, not only the
           newest: the gate does not know which run a proposal was built on (Juno's S06-P11 review, must-fix 1). The
-          gate knows the security only by its id, not the listing's name, so it compares with no ``company_name``;
+          gate knows the security only by its id, not the listing's name, so it compares with no ``company_name``.
+          Then a newer run with another valid ISIN on the ticker counts whatever its name: a wrong ISIN under a name
+          written another way (X5) looks like another company's run (T3), so both are vetoed (Juno's S06-P11 round-2
+          review, must-fix 1, option a). Without a name the rule counts every run it counts with any name, so for each
+          run it checks, the gate is at least as strict as a lookup that gives one (PROVEN by test on a grid of runs);
         - or the security's fresh runs on one framework carry different valid ISINs. The universe matched both to one
           listing, so one ISIN is wrong (one that still passes the check digit), or the company changed it (Juno's
-          S06-P11 review, should-fix 1).
+          S06-P11 review, should-fix 1). On one ticker the first rule now finds these too; this one names the cause.
         So the gate vetoes wherever the run the features would serve carries the security's id and the features read
         "AMBIGUOUS" for that reason (INFERRED from the two rules, when the features get the listing's IBKR name). It can
         pass where they read "AMBIGUOUS" only when that run does not carry the security's id (Juno's S06-P11 review,

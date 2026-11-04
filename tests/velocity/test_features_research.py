@@ -66,10 +66,14 @@ def test_a_shared_ticker_is_never_matched_silently_across_companies(tmp_path: Pa
     now = UPLOADED + dt.timedelta(hours=3)
     by_ticker = research_features_at(p, "TLX", now)
     assert by_ticker["research_state"] == "AMBIGUOUS" and by_ticker["run_id"] is None and by_ticker["gem_10"] is None
-    talanx = research_features_at(p, "TLX", now, isin=" de000tlx1005 ")
-    telix = research_features_at(p, "TLX", now, isin="AU000000TLX2")
+    talanx = research_features_at(p, "TLX", now, isin=" de000tlx1005 ", company_name="TALANX AG")
+    telix = research_features_at(p, "TLX", now, isin="AU000000TLX2", company_name="TELIX PHARMACEUTICALS LTD")
     assert (talanx["run_id"], talanx["match"]) == ("20261008T010000Z_TLX_S2601", "COMPANY")
     assert (telix["run_id"], telix["match"]) == ("20261008T020000Z_TLX_S2601", "COMPANY")
+    # by ISIN alone (research.v6; Juno's S06-P11 round-2 review, must-fix 1): Telix's newer ISIN run may be Talanx's
+    # rerun with a wrong ISIN under another name, so Talanx's older run fails closed; Telix's, the newest, is served
+    assert research_features_at(p, "TLX", now, isin=" de000tlx1005 ")["research_state"] == "AMBIGUOUS"
+    assert research_features_at(p, "TLX", now, isin="AU000000TLX2")["run_id"] == "20261008T020000Z_TLX_S2601"
 
 
 def test_a_ticker_only_match_is_flagged_and_a_bad_isin_is_refused(tmp_path: Path) -> None:
@@ -77,7 +81,8 @@ def test_a_ticker_only_match_is_flagged_and_a_bad_isin_is_refused(tmp_path: Path
 
     p = provider(tmp_path)
     found = research_features_at(p, "AIRO", UPLOADED + dt.timedelta(hours=1))
-    # research.v5 since Juno's S06-P11 review, should-fix 1: the same inputs can give another answer
-    assert found["research_state"] == "FRESH" and found["match"] == "TICKER" and found["version"] == "research.v5"
+    # research.v5 since Juno's S06-P11 review, should-fix 1, and research.v6 since her round-2 review, must-fix 1: the
+    # same inputs can give another answer (a lookup by ISIN with no name)
+    assert found["research_state"] == "FRESH" and found["match"] == "TICKER" and found["version"] == "research.v6"
     with pytest.raises(ValueError, match="not a valid ISIN"):
         research_features_at(p, "AIRO", UPLOADED + dt.timedelta(hours=1), isin="N/A")

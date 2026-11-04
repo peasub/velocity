@@ -9,6 +9,10 @@
    company's link cannot set aside the rerun that doubts an ISIN run of that name (X8b).
 4. Should-fix 3 (P3): the ISIN join in ``_companies`` (mutant C01). Nit 5: both name directions (mutant R10). Nit 6:
    a score key with a zero-width space. Nit 7: ``check_report_numbers.py`` without an archive.
+5. Round 2 (docs/reviews/S06-P11_REVIEW_ROUND2_2026-10-29.md), must-fix 1, option a: without a lookup name, a newer
+   run with another valid ISIN counts whatever its name, so the lookup by ISIN alone and the gate fail closed on X5 and
+   X6 (a wrong valid ISIN under "PacBio Inc."), on Juno's 8 two-run cases and on point 7's residuals (should-fix 1).
+   T3 (Talanx with its own ISIN and name on Telix's "TLX") becomes a named gate cost.
 """
 
 from __future__ import annotations
@@ -28,6 +32,7 @@ from test_botdata_s06_p11 import (AMBIGUOUS, BAD_PACB_ISIN, NONE, TALANX, TALANX
 from test_risk_engine import AAA, LOADED, SESSIONS, US, WHY, Fixed, Runs, buy, clock_at, flat, risk, store
 from test_risk_engine import codes as verdict_codes
 from velocity.data.bars import make_bar
+from velocity.data.universe import name_key
 from velocity.engine.fills import Kind, Side
 from velocity.engine.view import ResearchView
 from velocity.features.research import research_features_at
@@ -154,13 +159,25 @@ def test_x8c_a_wrong_but_valid_isin_cannot_set_aside_the_rerun_that_doubts_the_b
     assert run_id(2) in vetoed_for(gate.review(entry()))
 
 
-def test_t3_another_company_with_its_own_isin_and_name_leaves_the_isin_run_served(tmp_path: Path) -> None:
-    """Juno's T3 control: Telix's ISIN run and a newer Talanx run with its own ISIN and name on "TLX". Telix's run stays
-    served to a lookup by its ISIN, with or without the name, no run is warned, and the gate approves Telix's BUY."""
+def test_t3_another_company_with_its_own_isin_and_name_is_a_named_gate_cost(tmp_path: Path) -> None:
+    """Juno's T3 control: Telix's ISIN run and a newer Talanx run with its own ISIN and name on "TLX". Until her round-2
+    review the lookup by Telix's ISIN alone served Telix's run and the gate approved Telix's BUY. To Velocity, T3 looks
+    exactly like X5 (PACB's rerun with a wrong but valid ISIN under "PacBio Inc."), so since option a of her must-fix 1
+    the lookup by ISIN alone reads AMBIGUOUS and the gate vetoes Telix's BUY: a named cost (ADR-010 point 8), while
+    Talanx's newer run is fresh. The lookup by Telix's ISIN and IBKR name still serves Telix's run, no run is warned,
+    an exit is never blocked, and a newer Telix run ends the cost."""
     gate, provider = real_gate(tmp_path, [tlx(1, TELIX, TELIX_ISIN), tlx(3, TALANX, TALANX_ISIN)], TLX_LISTING)
     telix = run_id(1, "TLX")
-    assert lookups(provider, "TLX", isin=TELIX_ISIN, name=TELIX_IBKR) == [("FRESH", telix), ("FRESH", telix), AMBIGUOUS]
+    assert lookups(provider, "TLX", isin=TELIX_ISIN, name=TELIX_IBKR) == [("FRESH", telix), AMBIGUOUS, AMBIGUOUS]
     assert not any({"ISIN_CONFLICT", "TICKER_SHARED"} & set(c.warnings) for c in provider.candidates(NOW))
+    text = vetoed_for(gate.review(entry(TLX_SID)))
+    assert telix in text and "may be a rerun" in text and "different valid ISINs" not in text
+    sold = gate.review(exit_(TLX_SID))
+    assert type(sold) is Approval and sold.verdict == "APPROVED"
+    newer = run_id(5, "TLX")  # Telix's own newer run replaces its older one, and Talanx's run is older than it
+    gate, provider = real_gate(tmp_path, [tlx(1, TELIX, TELIX_ISIN), tlx(3, TALANX, TALANX_ISIN),
+                                          tlx(5, TELIX, TELIX_ISIN)], TLX_LISTING)
+    assert lookups(provider, "TLX", isin=TELIX_ISIN, name=TELIX_IBKR)[:2] == [("FRESH", newer)] * 2
     assert type(gate.review(entry(TLX_SID))) is Approval
 
 
@@ -180,18 +197,19 @@ def test_an_honest_isin_change_blocks_new_entries_only_until_the_older_run_is_st
         assert type(later.review(entry(day=OCT16))) is Approval
 
 
-def test_the_gate_vetoes_two_valid_isins_on_one_listing_even_when_the_names_differ(tmp_path: Path) -> None:
+def test_the_gate_vetoes_two_valid_isins_on_one_listing_for_both_reasons_when_the_names_differ(tmp_path: Path) -> None:
     """Both names agree with IBKR's "PACIFIC BIOSCIENCES OF CALIF", so both runs carry the listing's id, but not with
-    each other, so ``possible_replacements`` without a name does not count the rerun. The gate's own ISIN rule still
-    vetoes; the features, given IBKR's name, read AMBIGUOUS."""
+    each other. Until Juno's round-2 review ``possible_replacements`` without a name did not count the rerun, and only
+    the gate's own ISIN rule vetoed. Since option a of her must-fix 1 it counts every newer run of another valid ISIN
+    when no name is given, so the veto gives both reasons; the features, given IBKR's name, read AMBIGUOUS."""
     short = "Pacific Biosciences Calif"  # under IBKR's 28-character cut-off: no truncation rule
     gate, provider = real_gate(tmp_path, [pacb(2, short, isin=PACB_ISIN), pacb(5, LONG, "AVOID", 15,
                                                                               isin=WRONG_PACB_ISIN)])
     runs = provider.candidates(NOW)
-    assert [c.security_id for c in runs] == [PACB_SID, PACB_SID] and not possible_replacements(runs[1], runs)
-    assert lookups(provider)[0] == AMBIGUOUS
+    assert [c.security_id for c in runs] == [PACB_SID, PACB_SID] and possible_replacements(runs[1], runs) == (runs[0],)
+    assert lookups(provider) == [AMBIGUOUS, AMBIGUOUS, AMBIGUOUS]
     text = vetoed_for(gate.review(entry()))
-    assert "different valid ISINs" in text and "may be a rerun" not in text
+    assert "different valid ISINs" in text and "may be a rerun" in text and run_id(2) in text
 
 
 # --------------------------------------------------------------------------- should-fix 2: no company of two ISINs
@@ -223,7 +241,10 @@ def test_x9_a_chain_of_links_never_makes_one_company_of_two_valid_isins(tmp_path
     feed(tmp_path, runs)
     p = FileResearchProvider(tmp_path)
     telix = ("FRESH", run_id(2 if not mistake_first else 3, "TLX"))
-    assert lookups(p, "TLX", isin=TELIX_ISIN, name=TELIX_IBKR) == [telix, telix, AMBIGUOUS]
+    # by Telix's ISIN alone: Talanx's ISIN run, when it is the newer one, may be Telix's rerun with a wrong ISIN under
+    # another name (T3 since Juno's round-2 review, must-fix 1), so Telix's run fails closed there
+    alone = AMBIGUOUS if not mistake_first else telix
+    assert lookups(p, "TLX", isin=TELIX_ISIN, name=TELIX_IBKR) == [telix, alone, AMBIGUOUS]
 
 
 def test_a_chain_carries_the_isin_it_joined_so_a_later_link_of_another_isin_is_refused(tmp_path: Path) -> None:
@@ -238,7 +259,8 @@ def test_a_chain_carries_the_isin_it_joined_so_a_later_link_of_another_isin_is_r
         assert [r.run_id for r in aside] == [run_id(1)]
         assert "SUPERSEDES_OTHER" in codes(active[(OTHER_ISIN, "S2601")])
     feed(tmp_path, runs)
-    assert lookups(FileResearchProvider(tmp_path))[:2] == [("FRESH", run_id(2))] * 2
+    # by PACB's ISIN alone the other company's newer ISIN run counts (Juno's round-2 review, must-fix 1, option a)
+    assert lookups(FileResearchProvider(tmp_path))[:2] == [("FRESH", run_id(2)), AMBIGUOUS]
 
 
 def test_links_are_taken_in_time_order_whatever_the_run_ids_say() -> None:
@@ -316,10 +338,14 @@ def test_r10_the_served_runs_own_name_is_compared_both_ways(served_name: str, re
         assert possible_replacements(served, [rerun]) == (rerun,)
 
 
-def test_the_two_isin_rule_counts_only_a_run_whose_name_agrees_or_is_unknown() -> None:
+def test_the_two_isin_rule_counts_a_run_whose_name_agrees_or_is_unknown_and_every_run_without_a_lookup_name() -> None:
+    """Given a lookup name, a run with another valid ISIN counts only when its name agrees with that name or with the
+    served run's, or is missing. Without one it always counts (Juno's round-2 review, must-fix 1, option a): a wrong
+    ISIN under a name written another way (X5) looks exactly like another company's run (T3)."""
     served = run(1, key="", isin=TELIX_ISIN, name=TELIX)
     talanx = run(2, key="", isin=TALANX_ISIN, name=TALANX)
-    assert possible_replacements(served, [talanx]) == () and possible_replacements(served, [talanx], TELIX_IBKR) == ()
+    assert possible_replacements(served, [talanx]) == (talanx,)  # no lookup name: fails closed (it was (): T3)
+    assert possible_replacements(served, [talanx], TELIX_IBKR) == ()  # the lookup's name tells them apart
     same = run(2, key="", isin=TALANX_ISIN, name=TELIX)
     assert possible_replacements(served, [same]) == (same,) and possible_replacements(served, [same], TELIX_IBKR) == (same,)
     nameless = run(2, key="", isin=TALANX_ISIN, name=None)
@@ -333,7 +359,100 @@ def test_the_two_isin_rule_counts_only_a_run_whose_name_agrees_or_is_unknown() -
     assert possible_replacements(served, [older]) == ()  # an older run never doubts a newer one
 
 
-@pytest.mark.parametrize("key", ["\u200bgem_score_0_100", "gem_score_0_100\u200b", "gem_score_0_１００",
+# --------------------------------------------------------------------------- round 2, must-fix 1 (option a)
+
+
+@pytest.mark.parametrize("link", [False, True], ids=["X5-no-link", "X6-linked"])
+def test_x5_x6_a_wrong_valid_isin_under_another_name_is_vetoed_at_the_gate(tmp_path: Path, link: bool) -> None:
+    """Juno's round-2 X5 and X6: the 10-02 BUY at $12 carries PACB's ISIN and the long name; the 10-05 rerun says AVOID
+    at $15 under "PacBio Inc." with US6H404D1081, a wrong ISIN that passes the check digit. Before option a both lookups
+    by ISIN served the BUY as FRESH and the gate approved, with no warning on either run. The rerun looks to Velocity
+    exactly like another company with its own ISIN and name (T3), so the lookup by ISIN and IBKR name still serves the
+    BUY; the lookup by ISIN alone fails closed, and the gate, which compares with no name, vetoes the BUY."""
+    rerun = pacb(5, SHORT, "AVOID", 15, isin=WRONG_PACB_ISIN)
+    gate, provider = real_gate(tmp_path, [pacb(2, LONG, isin=PACB_ISIN), linked(rerun, run_id(2)) if link else rerun])
+    assert lookups(provider) == [("FRESH", run_id(2)), AMBIGUOUS, AMBIGUOUS]
+    runs = provider.candidates(NOW)
+    assert [(c.run_id, c.security_id) for c in runs] == [(run_id(5), None), (run_id(2), PACB_SID)]  # "PacBio Inc.": no id
+    assert not any({"ISIN_CONFLICT", "TICKER_SHARED"} & set(c.warnings) for c in runs)  # silent, like T3
+    assert ("SUPERSEDES_OTHER" in runs[0].warnings) is link  # two valid ISINs never join (point 7)
+    assert possible_replacements(runs[1], runs) == (runs[0],) and possible_replacements(runs[1], runs, IBKR_PACB) == ()
+    text = vetoed_for(gate.review(entry()))
+    assert run_id(2) in text and "may be a rerun" in text and "different valid ISINs" not in text
+    sold = gate.review(exit_())
+    assert type(sold) is Approval and sold.verdict == "APPROVED"  # an exit is never blocked by research
+
+
+LINK_CASES = {"no-link": (False, False), "rerun-names-buy": (True, False), "buy-names-rerun": (False, True),
+              "both-links": (True, True)}
+
+
+@pytest.mark.parametrize("buy_name, rerun_name", [(LONG, SHORT), (SHORT, LONG)], ids=["long-first", "pacbio-first"])
+@pytest.mark.parametrize("back, forward", list(LINK_CASES.values()), ids=list(LINK_CASES))
+def test_junos_eight_two_run_cases_never_serve_the_old_buy_beside_an_approved_entry(
+        tmp_path: Path, buy_name: str, rerun_name: str, back: bool, forward: bool) -> None:
+    """The 8 class-A scenarios of Juno's round-2 two-run grid: PACB's right ISIN, then a wrong valid one, under the long
+    name and "PacBio Inc." in either order, with every link case (a link between two valid ISINs never counts; a link to
+    a later run is SUPERSEDES_LATER). Each served the 10-02 BUY as FRESH to a lookup by ISIN while the gate approved.
+    - The long name first: the lookup by ISIN and IBKR name still serves the BUY (to Velocity, T3), and the gate vetoes.
+    - "PacBio Inc." first: that BUY run carries no id, and every lookup by ISIN reads AMBIGUOUS. The gate approves on the
+      security's only run with the id, the newest (Juno's should-fix 2: S11-P03 builds a BUY only on a served run whose
+      security_id is the proposal's)."""
+    buy_run, rerun = pacb(2, buy_name, isin=PACB_ISIN), pacb(5, rerun_name, "AVOID", 15, isin=WRONG_PACB_ISIN)
+    if back:
+        linked(rerun, run_id(2))
+    if forward:
+        linked(buy_run, run_id(5))
+    gate, provider = real_gate(tmp_path, [buy_run, rerun])
+    with_name, alone, _ = lookups(provider)
+    verdict = gate.review(entry())
+    if buy_name == LONG:
+        assert (with_name, alone) == (("FRESH", run_id(2)), AMBIGUOUS) and run_id(2) in vetoed_for(verdict)
+    else:
+        assert (with_name, alone) == (AMBIGUOUS, AMBIGUOUS) and type(verdict) is Approval
+    assert type(gate.review(exit_())) is Approval
+
+
+@pytest.mark.parametrize("rerun_name", [SHORT, None], ids=["pacbio-rerun", "nameless-rerun"])
+def test_point_7_residuals_are_vetoed_at_the_gate(tmp_path: Path, rerun_name: str | None) -> None:
+    """Point 7's residual and Juno's round-2 should-fix 1: the 10-02 ISIN BUY, an unlinked 10-03 rerun without an ISIN
+    under "PacBio Inc." or no name, then another company's ISIN run naming the 10-03 run. That rerun's name claims no
+    ISIN, so the link counts and sets it aside, and the lookup by ISIN and IBKR name serves the BUY as FRESH. Since
+    option a the other company's newer ISIN run counts for the lookup by ISIN alone and for the gate: the gate vetoes.
+    Without that link, the nameless rerun alone makes every lookup AMBIGUOUS."""
+    other = linked(pacb(5, "Other Holdings Inc.", "AVOID", 15, isin=OTHER_ISIN), run_id(3))
+    gate, provider = real_gate(tmp_path, [pacb(2, LONG, isin=PACB_ISIN), pacb(3, rerun_name, "AVOID", 15), other])
+    assert [c.run_id for c in provider.candidates(NOW)] == [run_id(5), run_id(2)]
+    assert [r.run_id for r in provider.set_aside] == [run_id(3)]  # the other company's link counted
+    assert lookups(provider) == [("FRESH", run_id(2)), AMBIGUOUS, AMBIGUOUS]
+    assert run_id(2) in vetoed_for(gate.review(entry()))
+    assert type(gate.review(exit_())) is Approval
+    if rerun_name is None:
+        unlinked, provider = real_gate(tmp_path, [pacb(2, LONG, isin=PACB_ISIN), pacb(3, None, "AVOID", 15)])
+        assert lookups(provider) == [AMBIGUOUS, AMBIGUOUS, AMBIGUOUS]
+        assert run_id(2) in vetoed_for(unlinked.review(entry()))
+
+
+def test_without_a_lookup_name_the_rule_counts_every_run_it_counts_with_one() -> None:
+    """Option a makes the gate, run by run, at least as strict as a lookup with any name: for every served run, the
+    replacements found without a ``company_name`` include those found with one. Before option a, PACB's ISIN run under
+    "PacBio Inc." broke it: a rerun with a wrong valid ISIN under the long name counted for the lookup with IBKR's name,
+    not for the gate (Juno's round-2 should-fix 2, the 4 two-run cases)."""
+    def every(day: int) -> list[Any]:
+        return [run(day, key=f"TICKER:PACB:{name_key(name) if name else ''}", isin=isin, name=name, ticker="PACB")
+                for isin in (PACB_ISIN, WRONG_PACB_ISIN, OTHER_ISIN, None)  # a bad check digit reads as None
+                for name in (LONG, SHORT, TRUNCATED, "Other Holdings Inc.", None)]
+    runs = every(1) + every(2)
+    checked = 0
+    for served in every(1):
+        without = set(possible_replacements(served, runs))
+        for name in (IBKR_PACB, LONG, SHORT, "Other Holdings Inc.", TELIX_IBKR):
+            assert set(possible_replacements(served, runs, name)) <= without, (served, name)
+            checked += 1
+    assert checked == 100
+
+
+@pytest.mark.parametrize("key",["\u200bgem_score_0_100", "gem_score_0_100\u200b", "gem_score_0_１００",
                                  "\ufeffgem_score_0_100", "gem\u200d_score_0_100"],
                          ids=["zero-width-lead", "zero-width-tail", "full-width-digits", "bom", "zero-width-joiner"])
 def test_a_score_key_with_a_character_outside_ascii_is_flagged_and_not_read(key: str) -> None:

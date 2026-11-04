@@ -363,7 +363,11 @@ def test_possible_replacements_follow_the_documented_rule() -> None:
     assert possible_replacements(served, [run(2, key="TICKER:BBB:OTHER", ticker="BBB")]) == ()  # ticker
     assert possible_replacements(served, [run(2, key="", isin=TELIX_ISIN)]) != ()  # served has no ISIN: any key
     with_isin = run(1, key="", isin=TELIX_ISIN, name=TELIX)
-    assert possible_replacements(with_isin, [run(2, key="", isin=TALANX_ISIN)]) == ()  # two valid ISINs
+    other_isin = run(2, key="", isin=TALANX_ISIN)  # another valid ISIN, under the helper's name "Test"
+    # two valid ISINs: with no name given every such run counts (Juno's S06-P11 round-2 review, must-fix 1, option a;
+    # it was ()), and with a name only one that agrees
+    assert possible_replacements(with_isin, [other_isin]) == (other_isin,)
+    assert possible_replacements(with_isin, [other_isin], TELIX_IBKR) == ()
     talanx = run(2, key="TICKER:AAA:TALANX", name=TALANX)
     assert possible_replacements(with_isin, [talanx]) == (talanx,)  # no name given: fails closed
     assert possible_replacements(with_isin, [talanx], TELIX_IBKR) == ()  # names another company
@@ -399,9 +403,10 @@ def test_the_risk_gate_passes_when_nothing_newer_can_be_the_securitys_rerun(tmp_
     telix = run(2, key="TICKER:AAA:TELIX", name=TELIX, sid=AAA)
     # two valid ISINs: each run names its own company. Until Juno's S06-P11 review both kept the helper's name "Test";
     # since should-fix 1, two valid ISINs under one name are one company with a wrong or changed ISIN, and the gate
-    # vetoes (test_botdata_s06_p11_review.py)
+    # vetoes (test_botdata_s06_p11_review.py). Since her round-2 review (must-fix 1, option a) a newer run of another
+    # valid ISIN vetoes whatever its name (T3), so here the other company's ISIN run is the older one
     for runs in ((telix, run(1, key="TICKER:AAA:TALANX", name=TALANX)),  # the other company's run is older
-                 (run(1, key="", isin=TELIX_ISIN, name=TELIX, sid=AAA), run(2, key="", isin=TALANX_ISIN, name=TALANX)),
+                 (run(2, key="", isin=TELIX_ISIN, name=TELIX, sid=AAA), run(1, key="", isin=TALANX_ISIN, name=TALANX)),
                  (telix, run(3, key="TICKER:AAA:TALANX", name=TALANX, framework="S2602")),  # another framework
                  (run(1, key="", isin=PACB_ISIN, sid=AAA), run(2, key="", isin=PACB_ISIN, sid=AAA))):  # one ISIN
         assert type(gate(tmp_path, *runs).review(buy(AAA, limit="20", stop="19"))) is Approval

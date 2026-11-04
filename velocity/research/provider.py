@@ -147,8 +147,12 @@ def possible_replacements(served: Candidate, runs: Iterable[Candidate],
     - ``served`` has an ISIN, and the run none: it counts unless it names a company that agrees neither with
       ``company_name`` nor with ``served``'s own name (Talanx's run on Telix's "TLX" leaves Telix's ISIN run served).
       Every such run counts when no ``company_name`` is given;
-    - both carry valid ISINs that differ: the run counts only when it names a company that agrees with
-      ``company_name`` or with ``served``'s own name (Talanx with its own ISIN leaves Telix's ISIN run served);
+    - both carry valid ISINs that differ: given a ``company_name``, the run counts only when it names a company that
+      agrees with it or with ``served``'s own name (Talanx with its own ISIN leaves Telix's ISIN run served to a lookup
+      by Telix's ISIN and name). Every such run counts when no ``company_name`` is given: a wrong ISIN that passes the
+      check digit under a name written another way ("PacBio Inc.") looks exactly like another company's run, so the
+      lookup by ISIN alone and the risk gate fail closed (Juno's S06-P11 round-2 review, must-fix 1, option a; cost:
+      Telix's BUY waits while Talanx's newer ISIN run on "TLX" is fresh);
     - a run that names no company counts, and so does every run when neither name is known.
     Names agree as ``velocity.data.universe._same_name`` says; ``served``'s name is compared both ways.
     The research features read "AMBIGUOUS" when the run they would serve has one (``features.research``), and the risk
@@ -164,7 +168,10 @@ def possible_replacements(served: Candidate, runs: Iterable[Candidate],
             own is not None and (_same_name(other, own) or _same_name(own, other)))
         if run.isin is None:  # it may be the rerun that dropped or mistyped the ISIN, unless it names another company
             return company_name is None or agrees
-        return agrees or (company_name is None and own is None)  # another valid ISIN: a run of the same name only
+        # another valid ISIN: with a lookup name, a run whose name agrees only; without one, every run (a wrong ISIN
+        # that passes the check digit under a name written another way looks like another company: Juno's S06-P11
+        # round-2 review, must-fix 1, option a)
+        return agrees or company_name is None
 
     return tuple(run for run in runs
                  if (run.ticker, run.framework) == (served.ticker, served.framework)

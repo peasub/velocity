@@ -1,4 +1,4 @@
-"""SI2601-family research as features (S09-P05; RI-1 to RI-6). Version ``research.v5``.
+"""SI2601-family research as features (S09-P05; RI-1 to RI-6). Version ``research.v6``.
 
 A report's fields exist only from the moment Velocity knew the report (ResearchProvider: first seen, or its
 Drive upload time when replaying the past). Missing or stale research is an explicit state, never a zero
@@ -17,7 +17,10 @@ Versions: v1 (S09-P05); v2 (S05-P10) adds ``match`` and the "AMBIGUOUS" state; v
 lookup by name that a newer, otherwise-named ISIN-less run makes unsafe; v4 (S06-P11) reads "AMBIGUOUS" for a lookup by
 ISIN too, when a run without a valid ISIN on that ticker and framework, as new or newer, may be the company's rerun;
 v5 (S06-P11, Juno's review, should-fix 1) also when such a run carries another valid ISIN under a name that agrees (a
-wrong ISIN that passes the check digit, or a new ISIN after a CUSIP change).
+wrong ISIN that passes the check digit, or a new ISIN after a CUSIP change); v6 (S06-P11, Juno's round-2 review,
+must-fix 1, option a) a lookup by ISIN with no ``company_name`` also when such a run carries another valid ISIN under
+any name (a wrong ISIN under a name written another way looks like another company). A lookup that gives the name
+answers as in v5.
 Not in ``registry.REGISTRY``: that registry holds bar features computed from a MarketView, and research comes from a
 ResearchProvider.
 """
@@ -37,7 +40,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from velocity.engine.view import ResearchView
 
-VERSION = "research.v5"
+VERSION = "research.v6"
 _EMPTY = {"run_id": None, "gem_10": None, "verdict": None, "engine_key": None, "age_days": None, "entry_low": None,
           "entry_high": None, "entry_certain": None, "stop": None, "stop_certain": None}
 
@@ -88,7 +91,12 @@ def research_features_at(provider: ResearchProvider, ticker: str, now: dt.dateti
     serves neither (Juno's S06-P07 review, must-fix 1; round 2, finding 1; S06-P11 review, should-fix 1). For a run
     with an ISIN, an ISIN-less run under a name that agrees neither with ``company_name`` nor with the served run's
     leaves it served, and a run with another valid ISIN counts only under a name that agrees with one of them; without
-    a ``company_name`` every ISIN-less run makes it "AMBIGUOUS". Right ISINs in the reports cure it."""
+    a ``company_name`` every such run, ISIN-less or with another valid ISIN, makes it "AMBIGUOUS" (Juno's S06-P11
+    round-2 review, must-fix 1). Right ISINs in the reports cure it.
+
+    A wrong ISIN that passes the check digit, under a name written another way ("PacBio Inc."), looks to Velocity
+    exactly like another company's run (Talanx on Telix's "TLX"), so a lookup that gives the IBKR name still serves the
+    older run: the risk gate, which compares with no name, vetoes the BUY (ADR-010 point 8)."""
     now = as_utc(now, "now")
     runs = provider.candidates(now)
     if isin is not None:
