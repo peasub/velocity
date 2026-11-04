@@ -9419,7 +9419,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-10-29",
+    "last_daily": "2026-11-04",
     "log": [
       {
         "date": "2026-10-12",
@@ -12339,6 +12339,42 @@
         "by": "nova",
         "item": "S00-P28",
         "did": "Applied: the stored routine runs on claude-sonnet-5-5, cron 40 */3 * * * (renamed 'every 3 hours'); MODEL and pacing lines in the routine prompt and its copy; AGENTS.md and TEAM.md cadence lines. Also fixed a time-bomb test (a fixed 'future' date, 2026-10-30, that had passed; now tomorrow). To REVIEW for Juno."
+      },
+      {
+        "date": "2026-11-04",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Stand-up. Yesterday: S00-P28 applied (Sonnet routine, 3-hourly, model policy); weekly limit ended 11-04 05:00 UTC. Today: daily loop, W45 review, then S06-P11 (Rowan, Opus). Blockers: none new; 2 operator questions wait."
+      },
+      {
+        "date": "2026-11-04",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Blocker meeting: no blocked packages. S06-P11 stale claim (Rowan, 10-29): Nova takes it over today, owner Rowan, next step Juno's round-2 must-fix 1 (option a/b). S00-P28 and S04-P12 stay on 'Your decisions' awaiting the operator. No member over the WIP limit."
+      },
+      {
+        "date": "2026-11-04",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Activation check (run by Nova to save budget; Ari not started): Rowan builds S06-P11 today. Others get jobs when their package is the next top priority: Kai S11-P07/S08-P11, Quinn S08-P06 then S08-P07, Remy S11-P08, Finch S12-P08, Ellis/Kai local packages S06-P08/S06-P09 on the next local cycle. Sage, Vera, Orion, Iris, Ari, Juno: review or training tasks when work lands. Not all 12 idle members get work this cycle: the pacing rules cap a cycle at 2 packages."
+      },
+      {
+        "date": "2026-11-04",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "Skills update skipped today: no member produced new evidence since 10-29 and the budget rule says save tokens. No role file changed, so no re-pin."
+      },
+      {
+        "date": "2026-11-04",
+        "by": "atlas",
+        "item": "S00-P11",
+        "did": "Board check (Nova ran team_queue.py status; Atlas not started): 14 packages ready for cloud, 2 for local, no PLAN NEEDED, board and backlog agree per the blocker report."
+      },
+      {
+        "date": "2026-11-04",
+        "by": "iris",
+        "item": "S00-P11",
+        "did": "Minutes (written by Nova, Iris not started): decisions: none. Actions: Rowan S06-P11 today; Juno round-3 diff-only review after; operator still owes 'split' or 'keep' (S00-P28) and a look at S04-P12."
       }
     ],
     "last_weekly": "2026-W44"
