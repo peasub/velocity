@@ -4899,7 +4899,8 @@
               "from": "Claude",
               "by": "nova",
               "text": "DONE after Juno's round 3 (two rounds plus one diff-only, per the pacing rule). Left open, not blocking: mutants W04 and H06b (P3 test pins) and the Mac re-run of the archive report (local). Remy's view of T3 is a condition on S11-P03.",
-              "needs_reply": false
+              "needs_reply": false,
+              "date": "2026-11-04"
             }
           ]
         }
