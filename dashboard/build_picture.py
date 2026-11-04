@@ -169,7 +169,7 @@ def build_picture(rows: Sequence[SprintRow], stage_names: Mapping[str, str],
             word=_word(row), title=f"{row.id} · {row.name}: {row.status}, {row.counts}", status=row.status,
             blocked=row.blocked > 0 or row.status == "BLOCKED"))
     checkpoints: dict[str, list[Gate]] = {}
-    done = {row.id for row in rows if row.status == "DONE"}
+    done = {row.id: row.finish for row in rows if row.status == "DONE"}  # with the day each ended, for Gate J
     for gate in by_due(gates):
         key = str(gate.get("stage", ""))
         checkpoints.setdefault(key, []).append(Gate(gate_name(gate), passed=gate_passed(gate, done)))

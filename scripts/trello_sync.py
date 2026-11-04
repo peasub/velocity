@@ -71,8 +71,9 @@ from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from planning_rules import (  # noqa: E402  (shared with the operator dashboard)
-    OPERATOR_GATES, VERDICT_FIELDS, breakthrough_text, done_sprints, gate_passed, member_ids, newest_first, one_line,
-    open_question, operator_go_problem, pm_report, pm_report_lines, sprint_status, unknown_owner_parts)
+    OPERATOR_GATES, VERDICT_FIELDS, breakthrough_text, done_sprints, gate_passed, has_words, member_ids, newest_first,
+    one_line, open_question, operator_go_problem, pm_report, pm_report_lines, real_day, sprint_status,
+    unknown_owner_parts)
 
 ROOT = Path(__file__).resolve().parent.parent
 BACKLOG_PATH = ROOT / "planning" / "backlog.json"
@@ -461,8 +462,8 @@ def validate(backlog: dict[str, Any], *, root: Path | None = ROOT, today: dt.dat
             errors.append(f"{owner}: notes must be a list")
             return
         for i, note in enumerate(notes):
-            if not isinstance(note, dict) or not note.get("text") or not note.get("from"):
-                errors.append(f"{owner}: each note needs from and text")
+            if not isinstance(note, dict) or not has_words(note) or not note.get("from"):
+                errors.append(f"{owner}: each note needs from and text")  # text with something in it: not " " (R3-3)
             elif not DATE.match(str(note.get("date", ""))):
                 errors.append(f"{owner}: note date must be YYYY-MM-DD")
             elif note["date"] > today.isoformat():
@@ -477,6 +478,23 @@ def validate(backlog: dict[str, Any], *, root: Path | None = ROOT, today: dt.dat
                     isinstance(n, dict) and n.get("from") == "You" for n in notes[i + 1:]):
                 errors.append(f"{owner}: Claude's note of {note['date']} asks the operator something; set "
                               "needs_reply to true (the card waits in 'Your decisions') or false (no answer needed)")
+
+    def check_finished(owner: str, sprint: dict[str, Any]) -> None:
+        """``finished``: the UTC day a DONE sprint really ended, when that is not its planned ``end``. Gate J's GO must
+        not be dated before it (Juno's S00-P25 review, round 2, R2-1c)."""
+        if "finished" not in sprint:
+            return
+        finished = sprint["finished"]
+        if not real_day(finished):
+            errors.append(f"{owner}: finished must be a real day, YYYY-MM-DD, got {finished!r}")
+        elif finished > today.isoformat():
+            errors.append(f"{owner}: finished {finished} is in the future (today is {today.isoformat()}, UTC)")
+        try:
+            done = sprint_status(sprint)[0] == "DONE"
+        except (KeyError, TypeError):  # a sprint the other checks report as malformed
+            done = False
+        if not done:
+            errors.append(f"{owner}: finished belongs to a DONE sprint only; remove it until the sprint is DONE")
 
     def check_review_since(owner: str, pkg: dict[str, Any]) -> None:
         """The UTC date of the package's latest move to REVIEW, kept only while it is in REVIEW, so the review wait
@@ -505,6 +523,7 @@ def validate(backlog: dict[str, Any], *, root: Path | None = ROOT, today: dt.dat
         check_dates(sid, sprint, "start", "end")
         if str(sprint.get("start", "")) > str(sprint.get("end", "")):
             errors.append(f"{sid}: start is after end")
+        check_finished(sid, sprint)
         if str(sprint.get("stage")) not in stages:
             errors.append(f"{sid}: unknown stage {sprint.get('stage')!r}")
         check_depends(sid, sprint)

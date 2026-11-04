@@ -19,8 +19,8 @@ STATUSES = ("NOT STARTED", "IN PROGRESS", "REVIEW", "BLOCKED", "DONE", "DEFERRED
 
 sys.path.insert(0, str(ROOT / "scripts"))
 from planning_rules import (  # noqa: E402,F401  (pm_report: app.py; one_line, gate_passed: build_picture.py)
-    breakthrough_text, done_sprints, entries, gate_passed, newest_first, one_line, open_question, pm_report,
-    sprint_status)
+    breakthrough_text, done_sprints, entries, finish_day, gate_passed, newest_first, one_line, open_question,
+    pm_report, sprint_status)
 
 
 @dataclass(frozen=True)
@@ -37,6 +37,7 @@ class SprintRow:
     deferred: int = 0  # the DEFERRED packages among total
     blocked: int = 0  # the BLOCKED packages among total
     stage: str = ""  # the sprint's build stage, a key of backlog["stages"] ("1" to "6")
+    finish: str = ""  # the day it ended (``finish_day``): what Gate J's GO is dated against
 
     @property
     def epic(self) -> bool:
@@ -126,7 +127,8 @@ def summarize(backlog: dict[str, Any], notes: int = 5, gates: int = 3, breakthro
         rows.append(SprintRow(sprint["id"], sprint.get("name", ""), sprint.get("start", ""), sprint.get("end", ""),
                               status, progress, sum(p["status"] == "DONE" for p in pkgs), len(pkgs),
                               sprint["id"] in current, deferred=sum(p["status"] == "DEFERRED" for p in pkgs),
-                              blocked=sum(p["status"] == "BLOCKED" for p in pkgs), stage=str(sprint.get("stage", ""))))
+                              blocked=sum(p["status"] == "BLOCKED" for p in pkgs), stage=str(sprint.get("stage", "")),
+                              finish=finish_day(sprint)))
     done = done_sprints(backlog.get("sprints", []))
     open_gates = by_due(g for g in backlog.get("gates", []) if not gate_passed(g, done))
     waiting = []

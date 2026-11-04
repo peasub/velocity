@@ -681,28 +681,43 @@ def test_minutes_that_only_look_blank_are_refused(tmp_path: Path, blank: str) ->
 def test_a_gate_done_without_its_go_unblocks_nothing(plan: dict[str, Any]) -> None:
     """Juno's S00-P25 review, F4: the queue read a gate's DONE alone, so an unchecked plan edit could unblock work
     behind it. A gate is DONE for its dependents only with its GO, by the rule --check and the board use. Round 2,
-    R2-3 and R2-5: a NO-GO or an incomplete GO passes no gate, Gate J waits on S16 itself, and notes that are not a
-    list neither crash the queue nor count as the operator's words."""
+    R2-1, R2-3 and R2-5: a NO-GO or an incomplete GO passes no gate, Gate J waits on S16 itself and on its last day, the
+    operator's words must be their latest and answer a question, and notes that are not a list neither crash the queue
+    nor count as the operator's words. Round 3, R3-2: a result of "go" in lower case is no GO."""
     gate = next(g for g in plan["gates"] if g["id"] == "GATE-F")
     gate["status"] = "DONE"
     assert tq.statuses(plan)["GATE-F"] == "DONE WITHOUT A GO"
     go = {"result": "GO", "date": "2026-10-20", "by": "juno", "source": "AGENTS.md"}
     # Juno's round 2, R2-3: a NO-GO, or a GO missing a field or with one blank, passes no gate (mutants N13, N11).
-    for verdict in (dict(go, result="NO-GO"), {k: v for k, v in go.items() if k != "source"},
-                    {k: v for k, v in go.items() if k != "date"}, dict(go, source=" ")):
+    # Round 3, R3-2: nor does a result that only looks like GO (mutant N13a accepted anything but "NO-GO").
+    for verdict in (dict(go, result="NO-GO"), dict(go, result="go"), dict(go, result="Go"), dict(go, result="YES"),
+                    {k: v for k, v in go.items() if k != "source"}, {k: v for k, v in go.items() if k != "date"},
+                    dict(go, source=" ")):
         gate["verdict"] = verdict
         assert not ts.gate_passed(gate, set()) and tq.statuses(plan)["GATE-F"] == "DONE WITHOUT A GO", verdict
     gate["verdict"] = go
     assert tq.statuses(plan)["GATE-F"] == "DONE"
     s16 = {"id": "S16", "name": "Test dollars", "stage": "5", "detail": "epic", "status": "NOT STARTED",
-           "packages": ["x"]}
+           "end": "2027-06-27", "packages": ["x"]}
     plan["sprints"].append(s16)  # in the plan, not yet run, so GATE-J fails on S16 alone (R2-3, mutant N16)
     gate_j = next(g for g in plan["gates"] if g["id"] == "GATE-J")
-    gate_j.update(status="DONE", verdict=dict(go, by="operator"),
-                  notes=[{"date": "2026-10-20", "from": "You", "text": "go"}])
+    ask = {"date": "2026-10-19", "from": "Claude", "by": "nova", "needs_reply": True, "text": "Do you say GO?"}
+    you = {"date": "2026-10-20", "from": "You", "text": "go"}
+    gate_j.update(status="DONE", verdict=dict(go, by="operator"), notes=[ask, you])
     assert tq.statuses(plan)["GATE-J"] == "DONE WITHOUT A GO"  # S16, the test-dollar run, is not DONE
     s16["status"] = "DONE"
+    assert tq.statuses(plan)["GATE-J"] == "DONE WITHOUT A GO"  # DONE, but its planned end (2027-06-27) is after the GO
+    s16["finished"] = "2026-10-21"
+    assert tq.statuses(plan)["GATE-J"] == "DONE WITHOUT A GO"  # it ended the day after the GO (R2-1c)
+    s16["finished"] = "2026-10-19"
     assert tq.statuses(plan)["GATE-J"] == "DONE"
+    # R2-1: the operator's latest word, answering the team's question, on the verdict's day.
+    later = {"date": "2026-10-21", "from": "You", "text": "no, wait"}
+    for notes, why in (([ask, you, later], "a later word from the operator"), ([you], "no question before the words"),
+                       ([dict(ask, needs_reply=False), you], "a note that asks for no reply"),
+                       ([ask, dict(you, text=" ")], "a blank note")):
+        gate_j["notes"] = notes
+        assert tq.statuses(plan)["GATE-J"] == "DONE WITHOUT A GO", why
     for notes in (None, 7):  # notes that are not a list: no crash, and no GO (R2-5)
         gate_j["notes"] = notes
         assert tq.statuses(plan)["GATE-J"] == "DONE WITHOUT A GO", notes
@@ -710,3 +725,19 @@ def test_a_gate_done_without_its_go_unblocks_nothing(plan: dict[str, Any]) -> No
     assert "S50-P05" in ids(tq.ready(plan, [], "cloud", AT))
     gate.pop("verdict")
     assert "S50-P05" not in ids(tq.ready(plan, [], "cloud", AT))
+
+
+def test_a_package_whose_notes_cannot_be_read_is_held_not_offered(plan: dict[str, Any]) -> None:
+    """Juno's S00-P25 round 3, R3-1 and R3-3: a question written as `"notes": {...}`, an object outside a list, read as
+    "no question", so the next cycle was offered the package. It is held until the plan is fixed (--check names the
+    notes). A notes list that holds something that is not an object no longer crashes the queue."""
+    package = next(p for p in plan["sprints"][0]["packages"] if p["id"] == "S50-P02")
+    assert "S50-P02" in ids(tq.ready(plan, [], "local", AT))
+    question = {"date": "2026-10-12", "from": "Claude", "needs_reply": True, "text": "OK?"}
+    for notes in (question, 7, None):
+        package["notes"] = notes
+        assert "S50-P02" not in ids(tq.ready(plan, [], "local", AT)), notes
+    package["notes"] = ["x", None, 3]  # nothing to read, nothing asked: offered, no crash
+    assert "S50-P02" in ids(tq.ready(plan, [], "local", AT))
+    package["notes"] = ["x", question, None]  # a question among them still holds the package
+    assert "S50-P02" not in ids(tq.ready(plan, [], "local", AT))

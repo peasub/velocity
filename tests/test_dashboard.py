@@ -434,16 +434,54 @@ def test_a_stages_gates_come_by_due_date_as_next_gates_lists_them() -> None:
 
 def test_notes_that_are_not_a_list_neither_crash_the_page_nor_pass_a_gate() -> None:
     """Juno's S00-P25 review, round 2, R2-5: "notes": null crashed the page with a TypeError, on Gate D or J DONE with
-    the operator's GO (``operator_go_problem``) and on any entry (``open_question``, the "Waiting on you" list). Such
-    notes read as none now; --check reports them (``check_notes``)."""
+    the operator's GO (``operator_go_problem``) and on any entry (``open_question``, the "Waiting on you" list). Round 3,
+    R3-1: such an entry is held, not read as "no question": it shows under "Waiting on you" until the plan is fixed
+    (--check names the notes)."""
     data = staged_backlog()
     data["gates"].append({"id": "GATE-D", "title": "Gate D: GO / NO-GO", "stage": "2", "due": "2027-01-24",
                           "status": "DONE", "verdict": dict(GO, by="operator"), "notes": None})
     data["sprints"][0]["packages"][0]["notes"] = None  # a package's too: "Waiting on you" reads every entry's notes
     progress = pg.summarize(data, gates=5)
     assert [g["id"] for g in progress.next_gates] == ["GATE-A", "GATE-B", "GATE-D"]  # Gate D is not passed
-    assert [w.id for w in progress.waiting] == ["S01-P02"]
+    assert [w.id for w in progress.waiting] == ["S01-P01", "S01-P02", "GATE-D"]  # the two with notes null are held
+    assert [w.asked for w in progress.waiting][0] == "?" and "not a list" in progress.waiting[0].text
     assert [g.line for g in _picture(data).stages[1].gates] == ["Gate B: not passed", "Gate D: not passed"]
+    data["sprints"][0]["packages"][0]["notes"] = ["x", None, 3]  # a list with no object in it: nothing to read
+    assert [w.id for w in pg.summarize(data, gates=5).waiting] == ["S01-P02", "GATE-D"]
+
+
+def gate_j_backlog(**s16: object) -> dict:
+    """staged_backlog() plus S16, the test-dollar run (an epic, planned to end 2027-06-27), and Gate J DONE with the
+    operator's GO dated 2026-10-20 and the words that go with it. ``s16`` changes S16."""
+    data = staged_backlog()
+    data["sprints"].append({"id": "S16", "name": "Small-dollar live test", "stage": "2", "detail": "epic",
+                            "status": "NOT STARTED", "end": "2027-06-27", "packages": ["x"], **s16})
+    data["gates"].append({
+        "id": "GATE-J", "title": "Gate J: beyond the test cap", "stage": "2", "due": "2027-06-27", "status": "DONE",
+        "verdict": dict(GO, by="operator", date="2026-10-20"), "notes": [
+            {"date": "2026-10-19", "from": "Claude", "by": "nova", "needs_reply": True, "text": "Do you say GO?"},
+            {"date": "2026-10-20", "from": "You", "text": "go"}]})
+    return data
+
+
+def test_gate_j_is_passed_on_the_page_only_after_s16_ended() -> None:
+    """Juno's S00-P25 round 3, R3-2 (mutants N17 and N18): the open-gates list and the picture counted every sprint as
+    DONE, and only --check and the queue were tested for Gate J's S16 condition. Gate J DONE with the operator's GO but
+    S16 NOT STARTED reads "not passed" on both and stays among the next gates. Round 2, R2-1c: with S16 DONE the GO
+    must also be dated on or after S16's last day, its `finished` or else its planned end."""
+    def view(**s16: object) -> tuple[bool, str]:
+        data = gate_j_backlog(**s16)
+        in_open_gates = "GATE-J" in [g["id"] for g in pg.summarize(data, gates=20).next_gates]
+        line = next(g.line for stage in _picture(data).stages for g in stage.gates if g.line.startswith("Gate J"))
+        return in_open_gates, line
+
+    assert view() == (True, "Gate J: not passed")  # S16 NOT STARTED
+    assert view(status="IN PROGRESS") == (True, "Gate J: not passed")
+    assert view(status="DONE") == (True, "Gate J: not passed")  # DONE, but it was planned to end after the GO
+    assert view(status="DONE", finished="2026-10-21") == (True, "Gate J: not passed")  # it ended after the GO
+    assert view(status="DONE", finished="2026-10-20") == (False, "Gate J: passed")
+    assert view(status="DONE", finished="2026-10-19") == (False, "Gate J: passed")
+    assert view(status="DONE", finished="soon") == (True, "Gate J: not passed")  # not a day: fails closed
 
 
 def test_a_new_sprint_or_stage_still_gets_its_piece() -> None:

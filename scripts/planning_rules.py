@@ -6,12 +6,14 @@ all show, so that the views cannot drift apart (S04-P07 review, finding 2).
 """
 from __future__ import annotations
 
+import datetime as dt
 import re
 from dataclasses import dataclass
-from typing import Any, Collection, Iterable
+from typing import Any, Collection, Iterable, Mapping
 
 NOT_MEMBERS = ("Operator", "AI dev")  # owners outside the team roster
 OWNER_PART = re.compile(r"^\s*(?P<name>[^()]+?)\s*(?:\([^()]*\))?\s*$")  # "Name" or "Name (role)"
+DAY = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 
 
 def one_line(text: str) -> str:
@@ -35,18 +37,50 @@ def breakthrough_text(entry: dict[str, Any]) -> str:
             f"Source: `{entry['source'].strip()}`)")
 
 
+def real_day(value: Any) -> str:
+    """``value`` when it is a string spelling a real day, ``YYYY-MM-DD`` and nothing else (no trailing line break,
+    no other form); otherwise "". Such days compare as text, so the gate rules compare nothing else."""
+    if isinstance(value, str) and DAY.fullmatch(value):
+        try:
+            dt.date.fromisoformat(value)
+        except ValueError:
+            return ""
+        return value
+    return ""
+
+
+def has_words(note: dict[str, Any]) -> bool:
+    """A note whose text is a string with something in it after stripping: a blank note says nothing (Juno's S00-P25
+    review, round 3, R3-3)."""
+    return isinstance(note.get("text"), str) and bool(note["text"].strip())
+
+
 def notes_of(entry: dict[str, Any]) -> list[Any]:
-    """An entry's notes; a ``notes`` that is not a list (null, say) reads as none, so ``open_question`` and
-    ``operator_go_problem`` do not crash on it, and --check's ``check_notes`` reports it (Juno's S00-P25 review, round
-    2, R2-5). The elements are returned as they are: each caller checks a note's own shape."""
+    """An entry's notes; a ``notes`` that is not a list (null, say) reads as none, so ``operator_go_problem`` does not
+    crash on it, and --check's ``check_notes`` reports it (Juno's S00-P25 review, round 2, R2-5). The elements are
+    returned as they are: each caller checks a note's own shape. ``open_question`` does not use this: it holds such an
+    entry (round 3, R3-1)."""
     notes = entry.get("notes")
     return notes if isinstance(notes, list) else []
 
 
+UNREADABLE_NOTES = {"from": "Claude", "needs_reply": True, "date": "?",
+                    "text": "This entry's notes are not a list, so its conversation cannot be read: fix the plan "
+                            "(`python scripts/trello_sync.py --check` names the entry)."}
+
+
 def open_question(entry: dict[str, Any]) -> dict[str, Any] | None:
-    """Claude's latest note that needs the operator's answer, or None once a later note of theirs answers it."""
+    """Claude's latest note that needs the operator's answer, or None once a later note of theirs answers it.
+
+    An entry whose ``notes`` is present but not a list cannot be read, so it is held: a stand-in question stops the
+    queue from offering it and shows it under "Waiting on you" until the plan is fixed. A note that is not an object
+    cannot carry ``needs_reply`` and is skipped (Juno's S00-P25 review, round 3, R3-1 and R3-3)."""
+    if "notes" in entry and not isinstance(entry["notes"], list):
+        return dict(UNREADABLE_NOTES)
     waiting = None
     for note in notes_of(entry):
+        if not isinstance(note, dict):
+            continue
         if note.get("from") == "You":
             waiting = None
         elif note.get("from") == "Claude" and note.get("needs_reply") is True:
@@ -74,36 +108,67 @@ def sprint_status(sprint: dict[str, Any]) -> tuple[str, str]:
 
 
 OPERATOR_GATES = ("GATE-D", "GATE-J")  # the operator's own decisions (PROTOCOL.md §4; ADR-012 rule 5)
-AFTER_SPRINT = {"GATE-J": "S16"}  # ADR-012 rule 5; the code checks only that S16 is DONE, Juno's review the timing
+AFTER_SPRINT = {"GATE-J": "S16"}  # ADR-012 rule 5: the GO is given after this sprint's results
 VERDICT_FIELDS = ("result", "date", "by", "source")
 
 
-def done_sprints(sprints: Iterable[dict[str, Any]]) -> frozenset[str]:
-    """Ids of the sprints that are DONE by ``sprint_status``."""
-    return frozenset(s["id"] for s in sprints if sprint_status(s)[0] == "DONE")
+def finish_day(sprint: dict[str, Any]) -> str:
+    """The day a sprint ended: its recorded ``finished`` day when it has one (a sprint that ended before or after its
+    plan), else its planned ``end``; "" when that is not a real day. The day Gate J's GO must not come before
+    (Juno's S00-P25 review, round 2, R2-1c)."""
+    return real_day(sprint["finished"]) if "finished" in sprint else real_day(sprint.get("end"))
+
+
+def done_sprints(sprints: Iterable[dict[str, Any]]) -> Mapping[str, str]:
+    """The sprints that are DONE by ``sprint_status``: each id with its ``finish_day``. A mapping is a collection of
+    its ids, so ``in`` and iteration read ids as they did when this was a set of them."""
+    return {s["id"]: finish_day(s) for s in sprints if sprint_status(s)[0] == "DONE"}
 
 
 def operator_go_problem(gate: dict[str, Any], done: Collection[str]) -> str:
-    """What a GO on Gate D or Gate J still lacks, or "" (Juno's S00-P25 review, F1). The code checks only this: a
-    verdict by "operator"; a {"from": "You"} note on the gate dated on the verdict's day; for Gate J, sprint S16
-    DONE. It cannot tell what the words say, whether they are the operator's latest, or whether Gate J's came after
-    S16's results: Juno reads them in her review of any commit that records a GO on Gate D or J (round 2, R2-4)."""
+    """What a GO on Gate D or Gate J still lacks, or "" (Juno's S00-P25 review, F1; round 2, R2-1 and R2-4; round 3,
+    R3-3 and R3-4). The code checks only this:
+    - a verdict by "operator", with a real day;
+    - the gate's latest note marked as the operator's (``"from": "You"``, with words in it) is dated on the verdict's
+      day: a later word from the operator, a retraction say, forces a re-read and a re-dated verdict;
+    - that note answers a question: a Claude note with ``needs_reply`` true stands open before it, in the gate's
+      notes, as ``open_question`` reads them;
+    - for Gate J, sprint S16 is DONE (``done``, from ``done_sprints``) and the verdict is dated on or after S16's last
+      day (``finish_day``); a ``done`` that does not carry that day fails closed.
+    It cannot tell what the words say or who wrote them: Juno reads them in her review of any commit that records a GO
+    on Gate D or J."""
     verdict = gate.get("verdict") if isinstance(gate.get("verdict"), dict) else {}
     if verdict.get("by") != "operator":
         return "a verdict by 'operator', never a team member"
-    if not any(isinstance(n, dict) and n.get("from") == "You" and n.get("date") == verdict.get("date")
-               for n in notes_of(gate)):
-        return (f"a note from the operator ('from': 'You') on the gate dated {verdict.get('date')}, the verdict's day "
-                "(Juno's review reads the words)")
+    day = real_day(verdict.get("date"))
+    notes = [n for n in notes_of(gate) if isinstance(n, dict) and (n.get("from") != "You" or has_words(n))]
+    spoken = [(real_day(n.get("date")), i) for i, n in enumerate(notes) if n.get("from") == "You"]
+    spoken = [(when, i) for when, i in spoken if when]
+    if not spoken:
+        return ("a note marked as the operator's ('from': 'You', with words in it) on the gate, dated the verdict's "
+                "day (Juno's review reads the words)")
+    latest, at = max(spoken)  # the latest day; of notes from the same day, the one added last
+    if not day or latest != day:
+        return (f"the operator's latest note on the gate to be dated {verdict.get('date')}, the verdict's day (it is "
+                f"dated {latest}; a later word forces a re-dated verdict)")
+    if open_question({"notes": notes[:at]}) is None:
+        return ("the operator's latest note to answer a Claude note on the gate that has needs_reply true, the team's "
+                "question (Juno's review reads the words)")
     sprint = AFTER_SPRINT.get(gate.get("id", ""))
     if sprint and sprint not in done:
-        return f"sprint {sprint} DONE (ADR-012 rule 5; Juno's review checks that the words came after its results)"
+        return f"sprint {sprint} DONE (ADR-012 rule 5)"
+    if sprint:
+        finished = real_day(done.get(sprint)) if isinstance(done, Mapping) else ""
+        if not finished or day < finished:
+            return (f"a verdict dated on or after sprint {sprint}'s last day, {finished or 'not recorded'} (ADR-012 "
+                    "rule 5: given after its results; a sprint that ended early records finished)")
     return ""
 
 
 def gate_passed(gate: dict[str, Any], done: Collection[str]) -> bool:
     """A gate is passed only when DONE with a complete GO verdict, on Gates D and J the operator's own. ``done``:
-    the DONE sprint ids. Every reader of a gate's status uses this one rule (Juno's S00-P25 review, F4)."""
+    the DONE sprints, as ``done_sprints`` returns them. Every reader of a gate's status uses this one rule (Juno's
+    S00-P25 review, F4)."""
     verdict = gate.get("verdict")
     return (gate.get("status") == "DONE" and isinstance(verdict, dict) and verdict.get("result") == "GO"
             and all(isinstance(verdict.get(k), str) and verdict[k].strip() for k in VERDICT_FIELDS)

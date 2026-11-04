@@ -149,9 +149,10 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
 It runs in CI (on CI's schedule), and a lighter form runs inside every board mode (`--report`, `--verify`, `--apply`, `--dashboard`): there it skips the breakthrough-source checks and the dashboard match, which only the full `--check` makes. No hook runs it before a commit: each session runs it itself before committing (S00-P15; Juno's S00-P14 review, item 4; wording fixed after Juno's S00-P15 review, must-fix 1 and round 2, R2-1).
 - **It checks:**
   - the plan's shape: ids unique and known, statuses, dates in YYYY-MM-DD form, dependencies, checklists, a `blocked_reason` for BLOCKED, the operator's answer on a DONE decision;
-  - notes: a `by` signature, when a note has one, names a team member (an unsigned note still passes), `needs_reply` set on any note that asks the operator something, and no note, session note or `team.log` line dated after today (UTC);
+  - notes: each has a sender and text with something in it (a blank text is refused), a `by` signature, when a note has one, names a team member (an unsigned note still passes), `needs_reply` set on any note that asks the operator something, and no note, session note or `team.log` line dated after today (UTC);
   - the team roster and `team.log`; every package owner part is a roster name, "Operator" or "AI dev", joined with " + ";
   - `review_since` on every package in REVIEW (a real date, not in the future), and on no other package;
+  - `finished` on a sprint, when it has one: a real day, not in the future, on a DONE sprint only (S08-P11);
   - breakthroughs: every field, a known label and member, a short finding, a date not in the future, and a source file git tracks, whose cited lines exist and whose anchor is one of the file's `#` headings (underlined headings and HTML anchors are not read: cite their lines);
   - `SPRINT_DASHBOARD.md` matches the plan.
 - **It does not check** whether a finding is true, whether a cited line or heading still holds the evidence after the file changed (only that it exists), whether a date is a real day ("2026-02-30" passes in notes, session notes, `team.log` lines, `updated`, `kickoff` and `last_daily`), whether `review_since` matches git history, or whether an owner really did the work. Reviews check those.
@@ -168,9 +169,13 @@ It runs in CI (on CI's schedule), and a lighter form runs inside every board mod
 
 **Who decides:**
 - Gates D and J are the operator's (PROTOCOL.md §4; ADR-012 rule 5).
-- For their GO, the code checks three more things, and no more: `by` is "operator"; the gate has a note from the operator (`"from": "You"`) dated on the verdict's day; for Gate J, sprint S16 (the test-dollar run) is DONE.
-- The code cannot tell what the words say, whether they are the operator's latest, or whether Gate J's came after S16's results. The session that records the GO also picks the verdict's date.
-- So Juno reviews every commit that records a GO on Gate D or J, and reads the operator's words herself (Juno's S00-P25 review, round 2, R2-4).
+- For their GO, the code checks these, and no more:
+  - `by` is "operator";
+  - the gate's latest note marked as the operator's (`"from": "You"`, with words in it; a blank note never counts) is dated on the verdict's day, so a later word from the operator forces a re-read and a re-dated verdict;
+  - that note answers a question: a Claude note on the gate with `needs_reply: true` stands open before it (the rule that holds the card in "Your decisions");
+  - for Gate J, sprint S16 (the test-dollar run) is DONE and the verdict is dated on or after S16's last day: its `finished` day when the sprint records one (set it with DONE; it is checked as a real day, not in the future, on a DONE sprint only), else its planned `end`.
+- The code cannot tell what the words say or who wrote them. The session that records the GO also picks the verdict's date and writes the "You" note.
+- So Juno reviews every commit that records a GO on Gate D or J, and reads the operator's words herself (Juno's S00-P25 review, rounds 2 and 3: R2-1, R2-4, R3-3, R3-4; S08-P11).
 - The other gates are the team's: Atlas records the verdict after Juno's review.
 
 ## Retirement

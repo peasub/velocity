@@ -1486,15 +1486,47 @@ def gate_with(backlog: dict[str, Any], gid: str, **change: Any) -> dict[str, Any
     return changed
 
 
-def go(by: str = "juno", result: str = "GO") -> dict[str, str]:
-    return {"result": result, "date": "2026-10-20", "by": by, "source": "AGENTS.md"}
+def go(by: str = "juno", result: str = "GO", date: str = "2026-10-20") -> dict[str, str]:
+    return {"result": result, "date": date, "by": by, "source": "AGENTS.md"}
 
 
-def sprint_done(backlog: dict[str, Any], sid: str) -> dict[str, Any]:
-    """A copy of the plan with epic sprint ``sid`` DONE."""
+def sprint_done(backlog: dict[str, Any], sid: str, finished: str | None = "2026-10-19") -> dict[str, Any]:
+    """A copy of the plan with epic sprint ``sid`` DONE on ``finished`` (None: no finished day recorded, so the sprint's
+    planned end counts)."""
     changed = copy.deepcopy(backlog)
-    next(s for s in changed["sprints"] if s["id"] == sid)["status"] = "DONE"
+    sprint = next(s for s in changed["sprints"] if s["id"] == sid)
+    sprint["status"] = "DONE"
+    if finished:
+        sprint["finished"] = finished
     return changed
+
+
+YOU = {"date": "2026-10-20", "from": "You", "text": "go"}  # the operator's words, as a session records them
+ASK = {"date": "2026-10-19", "from": "Claude", "by": "nova", "needs_reply": True, "text": "Do you say GO on this gate?"}
+REFUSED = "{}: its GO is the operator's own decision: it needs "
+NO_NOTE = ("a note marked as the operator's ('from': 'You', with words in it) on the gate, dated the verdict's day "
+           "(Juno's review reads the words)")
+NO_QUESTION = ("the operator's latest note to answer a Claude note on the gate that has needs_reply true, the team's "
+               "question (Juno's review reads the words)")
+
+
+def not_latest(verdict_day: str, latest: str) -> str:
+    return (f"the operator's latest note on the gate to be dated {verdict_day}, the verdict's day (it is dated "
+            f"{latest}; a later word forces a re-dated verdict)")
+
+
+def go_errors(plan: dict[str, Any], gid: str, notes: list[Any], by: str = "operator", date: str = "2026-10-20",
+              ) -> list[str]:
+    """What --check says about ``gid`` made DONE with a GO by ``by`` on ``date`` and these notes."""
+    changed = gate_with(plan, gid, status="DONE", verdict=go(by=by, date=date), notes=notes)
+    return [e for e in ts.validate(changed, today=TODAY) if e.startswith(gid)]
+
+
+def go_passes(plan: dict[str, Any], gid: str, notes: list[Any], date: str = "2026-10-20") -> bool:
+    """Whether the board, the queue and the dashboard (``gate_passed``) read ``gid`` as passed with the operator's GO."""
+    changed = gate_with(plan, gid, status="DONE", verdict=go(by="operator", date=date), notes=notes)
+    gate = next(g for g in changed["gates"] if g["id"] == gid)
+    return ts.gate_passed(gate, ts.done_sprints(changed["sprints"]))
 
 
 def test_a_gate_is_done_only_with_a_recorded_go(backlog: dict[str, Any]) -> None:
@@ -1525,27 +1557,102 @@ def test_a_gate_is_done_only_with_a_recorded_go(backlog: dict[str, Any]) -> None
 def test_gates_d_and_j_need_the_operators_own_go(backlog: dict[str, Any]) -> None:
     """CC-1 and Juno's S00-P25 review, F1 and F2: neither a team member's verdict nor a team member's note passes Gate D
     or Gate J, nor an operator's note dated on another day than the verdict; a "You" note dated on the verdict's day
-    does. Gate J's GO also needs S16, the test-dollar run, DONE (ADR-012 rule 5). What the words say, and when they
-    came, is Juno's review: the errors say only what the code checks (round 2, R2-4)."""
-    you = {"date": "2026-10-20", "from": "You", "text": "go"}
+    that answers a question does. Gate J's GO also needs S16, the test-dollar run, DONE (ADR-012 rule 5). What the
+    words say is Juno's review: the errors say only what the code checks (round 2, R2-4; round 3, R3-4)."""
     team_note = {"date": "2026-10-20", "from": "Claude", "by": "quinn", "text": "Go."}
     for gid, plan in (("GATE-D", backlog), ("GATE-J", sprint_done(backlog, "S16"))):
-        def errors_for(by: str, notes: list[dict[str, Any]]) -> list[str]:
-            changed = gate_with(plan, gid, status="DONE", verdict=go(by=by), notes=notes)
-            return [e for e in ts.validate(changed, today=TODAY) if e.startswith(gid)]
+        refused = REFUSED.format(gid)
+        assert go_errors(plan, gid, [ASK, YOU], by="quinn") == [refused + "a verdict by 'operator', never a team member"]
+        for notes, case in (([ASK], "no words"), ([ASK, team_note], "a team member's note")):
+            assert go_errors(plan, gid, notes) == [refused + NO_NOTE], case
+        assert go_errors(plan, gid, [ASK, dict(YOU, date="2026-10-12")]) == [
+            refused + not_latest("2026-10-20", "2026-10-12")], "a note dated on another day"
+        assert go_errors(plan, gid, [ASK, YOU]) == []
+    # The real plan's S16 is not DONE: Gate J's GO waits for it.
+    assert go_errors(backlog, "GATE-J", [ASK, YOU]) == [REFUSED.format("GATE-J") + "sprint S16 DONE (ADR-012 rule 5)"]
+    assert not go_passes(backlog, "GATE-J", [ASK, YOU])
 
-        refused = f"{gid}: its GO is the operator's own decision: it needs "
-        assert errors_for("quinn", [you]) == [refused + "a verdict by 'operator', never a team member"]
-        for notes, case in (([], "no words"), ([team_note], "a team member's note"),
-                            ([dict(you, date="2026-10-12")], "a note dated on another day")):
-            assert errors_for("operator", notes) == [
-                refused + "a note from the operator ('from': 'You') on the gate dated 2026-10-20, the verdict's day "
-                "(Juno's review reads the words)"], case
-        assert errors_for("operator", [you]) == []
-    early = gate_with(backlog, "GATE-J", status="DONE", verdict=go(by="operator"), notes=[you])
-    assert [e for e in ts.validate(early, today=TODAY) if e.startswith("GATE-J")] == [
-        "GATE-J: its GO is the operator's own decision: it needs sprint S16 DONE (ADR-012 rule 5; Juno's review checks "
-        "that the words came after its results)"]
+
+def test_the_operators_latest_word_must_be_the_one_on_the_verdicts_day(backlog: dict[str, Any]) -> None:
+    """Juno's S00-P25 round 2, R2-1 a and b: the writer picks the verdict's date, so a GO dated on an old comment, or on
+    words the operator took back, passed. The matching note must be the gate's latest "You" note, by day, and by the
+    order the notes were added within a day. Any later word forces a re-read and a re-dated verdict."""
+    refused = REFUSED.format("GATE-D")
+    wait = {"date": "2026-10-21", "from": "You", "text": "no, wait"}
+    # b. A later retraction: the GO dated 10-20 stays refused, and a re-dated GO needs a fresh question to answer.
+    assert go_errors(backlog, "GATE-D", [ASK, YOU, wait]) == [refused + not_latest("2026-10-20", "2026-10-21")]
+    again = {"date": "2026-10-21", "from": "Claude", "by": "nova", "needs_reply": True, "text": "Sure about GO?"}
+    assert go_errors(backlog, "GATE-D", [ASK, YOU, wait, again, dict(wait, text="yes, go")], date="2026-10-21") == []
+    assert go_errors(backlog, "GATE-D", [ASK, YOU, wait], date="2026-10-21") == [refused + NO_QUESTION]
+    # A list the notes were not added in order to: the latest day wins, not the last listed.
+    assert go_errors(backlog, "GATE-D", [ASK, wait, YOU]) == [refused + not_latest("2026-10-20", "2026-10-21")]
+    # Of two notes from the verdict's day the one added last is the latest (the same day's retraction).
+    assert go_errors(backlog, "GATE-D", [ASK, YOU, dict(YOU, text="no, wait")]) == [refused + NO_QUESTION]
+    # A later note that is not the operator's is no later word from them.
+    team_later = {"date": "2026-10-22", "from": "Claude", "by": "nova", "text": "Verdict recorded."}
+    assert go_errors(backlog, "GATE-D", [ASK, YOU, team_later]) == []
+
+
+def test_the_operators_word_must_answer_the_teams_question(backlog: dict[str, Any]) -> None:
+    """Juno's S00-P25 round 2, R2-1: the matching note must come after a Claude note on the gate with needs_reply true,
+    the rule that holds a card in "Your decisions", so it answers the team's question."""
+    refused = REFUSED.format("GATE-D")
+    quiet = dict(ASK, needs_reply=False)
+    assert go_errors(backlog, "GATE-D", [YOU]) == [refused + NO_QUESTION]  # words with no question before them
+    assert go_errors(backlog, "GATE-D", [quiet, YOU]) == [refused + NO_QUESTION]  # a note that asks for no reply
+    assert go_errors(backlog, "GATE-D", [YOU, dict(ASK, date="2026-10-20")]) == [refused + NO_QUESTION]  # it came after
+    # The question stands open until a note of theirs answers it: a first comment answers it, a later "go" does not.
+    first = {"date": "2026-10-19", "from": "You", "text": "what is this gate for?"}
+    note = {"date": "2026-10-19", "from": "Claude", "by": "nova", "needs_reply": False, "text": "It is the edge test."}
+    assert go_errors(backlog, "GATE-D", [ASK, first, note, YOU]) == [refused + NO_QUESTION]
+    assert go_errors(backlog, "GATE-D", [ASK, first, dict(note, needs_reply=True), YOU]) == []
+    assert go_errors(backlog, "GATE-D", [ASK, note, YOU]) == []  # a note between does not answer it
+
+
+def test_gate_j_is_not_given_before_s16_ended(backlog: dict[str, Any]) -> None:
+    """Juno's S00-P25 round 2, R2-1 c: S16 DONE now is not "the words came after its results". The verdict must be dated
+    on or after S16's last day: its recorded `finished`, else its planned `end` (ADR-012 rule 5)."""
+    refused = REFUSED.format("GATE-J")
+    notes = [ASK, YOU]
+    assert go_errors(sprint_done(backlog, "S16", "2026-10-20"), "GATE-J", notes) == []  # on the day
+    assert go_errors(sprint_done(backlog, "S16", "2026-10-19"), "GATE-J", notes) == []  # after it
+    assert go_errors(sprint_done(backlog, "S16", "2026-10-21"), "GATE-J", notes) == [
+        refused + "a verdict dated on or after sprint S16's last day, 2026-10-21 (ADR-012 rule 5: given after its "
+        "results; a sprint that ended early records finished)"]
+    # With no finished day the planned end counts: the real plan ends S16 on 2027-06-27, after any verdict now.
+    planned = next(s["end"] for s in backlog["sprints"] if s["id"] == "S16")
+    assert go_errors(sprint_done(backlog, "S16", None), "GATE-J", notes)[0].startswith(
+        refused + f"a verdict dated on or after sprint S16's last day, {planned} ")
+    # Fails closed: a finished day that is not a real day, in every reader.
+    for day in ("2026-10-1", "2026-10-19\n", "2026-02-30", 7, None, ""):
+        plan = sprint_done(backlog, "S16", None)
+        next(s for s in plan["sprints"] if s["id"] == "S16")["finished"] = day
+        assert not go_passes(plan, "GATE-J", notes), day
+    assert go_passes(sprint_done(backlog, "S16"), "GATE-J", notes)
+    # A set of DONE ids carries no day: a reader that passes one cannot pass Gate J (the day is part of its rule).
+    gate = next(g for g in gate_with(sprint_done(backlog, "S16"), "GATE-J", status="DONE", verdict=go(by="operator"),
+                                     notes=notes)["gates"] if g["id"] == "GATE-J")
+    assert ts.gate_passed(gate, {"S16"}) is False
+    # Gate D has no sprint to wait for.
+    assert go_errors(backlog, "GATE-D", notes) == []
+
+
+def test_finished_is_a_real_day_on_a_done_sprint(backlog: dict[str, Any]) -> None:
+    """S08-P11: `finished`, the day a sprint ended, is what Gate J's verdict date is held against, so --check holds it to
+    a real day that is not in the future, on a DONE sprint only."""
+    def errors_for(finished: Any, done: bool = True) -> list[str]:
+        plan = sprint_done(backlog, "S16", None)
+        sprint = next(s for s in plan["sprints"] if s["id"] == "S16")
+        sprint.update(finished=finished, status="DONE" if done else "NOT STARTED")
+        return [e for e in ts.validate(plan, today=TODAY) if e.startswith("S16")]
+
+    assert errors_for("2026-10-19") == []
+    assert errors_for(TOMORROW.isoformat()) == [
+        f"S16: finished {TOMORROW.isoformat()} is in the future (today is {TODAY.isoformat()}, UTC)"]
+    for bad in ("2026-02-30", "2026-10-19\n", "19 Oct", 7, None, ""):
+        assert errors_for(bad) == [f"S16: finished must be a real day, YYYY-MM-DD, got {bad!r}"], bad
+    assert errors_for("2026-10-19", done=False) == [
+        "S16: finished belongs to a DONE sprint only; remove it until the sprint is DONE"]
 
 
 @pytest.mark.parametrize("notes", [None, 7, {"date": "2026-10-20", "from": "You", "text": "go"}])
@@ -1557,9 +1664,58 @@ def test_gate_notes_that_are_not_a_list_are_reported_not_a_crash(backlog: dict[s
     gate = next(g for g in plan["gates"] if g["id"] == "GATE-J")
     gate["notes"] = notes  # set here: gate_with removes a field set to None
     assert [e for e in ts.validate(plan, today=TODAY) if e.startswith("GATE-J")] == [
-        "GATE-J: its GO is the operator's own decision: it needs a note from the operator ('from': 'You') on the gate "
-        "dated 2026-10-20, the verdict's day (Juno's review reads the words)", "GATE-J: notes must be a list"]
+        REFUSED.format("GATE-J") + NO_NOTE, "GATE-J: notes must be a list"]
     assert not ts.gate_passed(gate, ts.done_sprints(plan["sprints"]))
+
+
+@pytest.mark.parametrize("text", ["", " ", "\n\t ", None, 7, ["go"]])
+def test_a_note_with_no_words_never_counts(backlog: dict[str, Any], text: Any) -> None:
+    """Juno's S00-P25 round 3, R3-3: --check accepted a "You" note whose text was one space, and the gate passed in every
+    reader. A note needs text with something in it (``check_notes``), and a blank "You" note is neither the matching
+    note nor a later word from the operator (``operator_go_problem``)."""
+    blank = dict(YOU, text=text)
+    assert go_errors(backlog, "GATE-D", [ASK, blank]) == [REFUSED.format("GATE-D") + NO_NOTE, "GATE-D: each note needs from and text"]
+    # A blank note after real words is no later word: the gate rule skips it, and --check names the note.
+    later = dict(blank, date="2026-10-21")
+    assert go_errors(backlog, "GATE-D", [ASK, YOU, later]) == ["GATE-D: each note needs from and text"]
+    assert go_passes(backlog, "GATE-D", [ASK, YOU, later]) and not go_passes(backlog, "GATE-D", [ASK, blank])
+    # And a note with words still passes check_notes: no other note changed.
+    assert go_errors(backlog, "GATE-D", [ASK, YOU]) == []
+
+
+def test_a_question_in_notes_that_cannot_be_read_is_held(backlog: dict[str, Any]) -> None:
+    """Juno's S00-P25 round 3, R3-1 and R3-3: ``open_question`` read a ``notes`` that is not a list as "no question", so
+    the queue offered the entry to the next cycle and "Waiting on you" left it out; and it crashed on a notes list that
+    holds something that is not an object. Now it holds the entry, and skips what cannot carry ``needs_reply``."""
+    question = ts.open_question({"id": "S50-P01", "notes": 7})
+    assert question is not None and question["needs_reply"] is True and question["from"] == "Claude"
+    assert question["date"] == "?" and "not a list" in question["text"]
+    assert ts.open_question({"id": "S50-P01", "notes": None}) is not None
+    assert ts.open_question({"id": "S50-P01", "notes": {"from": "Claude", "needs_reply": True}}) is not None
+    assert ts.open_question({"id": "S50-P01"}) is None  # no notes at all: nothing waits
+    assert ts.open_question({"id": "S50-P01", "notes": []}) is None
+    # Elements that are not objects are skipped, and the readable ones still decide.
+    assert ts.open_question({"notes": ["x", None, 3, [ASK], ASK, "y"]}) == ASK
+    assert ts.open_question({"notes": [ASK, "x", YOU, None]}) is None
+    assert ts.open_question({"notes": ["x", None, 3]}) is None
+    # Each caller gets its own stand-in: changing one does not change the next.
+    ts.open_question({"notes": 7})["text"] = "changed"
+    assert ts.open_question({"notes": 7})["text"] != "changed"
+    # --check still reports the notes (the plan is refused, so nothing reaches the board).
+    plan = copy.deepcopy(backlog)
+    plan["sprints"][0]["notes"] = [ASK, "x"]
+    assert "each note needs from and text" in " ".join(ts.validate(plan, today=TODAY))
+    # The "Waiting on you" report holds such an entry too.
+    plan["sprints"][0]["notes"] = 7
+    assert plan["sprints"][0]["id"] in [i.id for i in ts.pm_report(plan).waiting]
+
+
+def test_a_gate_rule_is_worded_as_the_code_checks_it() -> None:
+    """Juno's S00-P25 round 3, R3-4: the code checks the "You" label, not who wrote the note, so the text says "a note
+    marked as the operator's" and says the code cannot tell who wrote the words (docs/TEAM.md; the error texts)."""
+    team = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
+    assert "note marked as the operator's" in team and "cannot tell what the words say or who wrote them" in team
+    assert "a note from the operator" not in team
 
 
 def test_a_verdict_source_fails_closed_without_git(tmp_path: Path) -> None:
