@@ -6,17 +6,24 @@ or a clock; the price store lives on the operator's Mac, so a caller loads the p
 
 The chain, one step per function:
 
-1. ``load_runs``: the picks, each with the instant its run became known (23:59 Vancouver on the run date).
-2. ``signal_session``: the last session whose close was known by then. The trade buys at the next session's open
-   and sells ``H`` sessions later (``panel.forward``).
+1. ``load_runs``: the picks, each with the instant its run became known, stated with its UTC offset in the CSV
+   (23:59 Vancouver on the run date unless a real arrival time is known).
+2. ``signal_session``: the first close at or after that instant (``history.first_decision``, PROTOCOL section 2):
+   the close the engine could first act on. The trade buys at the next session's open and sells ``H`` sessions
+   later (``panel.forward``), so it never buys before the run existed.
 3. ``matched_controls``: for each pick, 5 stocks drawn with a fixed seed from the eligible stocks of the pick's cell,
    from bars known at the signal close.
 4. ``run_differences``: per weekly run, d = mean net return of the picks minus that of their controls, at H = 20
-   (primary) and H = 5 and 60 (secondary), at 10 bps and at 2x (20 bps) slippage a side.
-5. ``summarize``: the interval, the anytime-valid monitor, the decision rule and the Holm adjustment.
+   (primary) and H = 5 and 60 (secondary); ``d_2x`` charges the picks 20 bps a side and the controls 10 bps.
+5. ``summarize``: the EWC intervals, the anytime-valid monitors, the decision rule (looks at 26 and 52 runs with the
+   level split between them; the study ends at 52) and the Holm adjustment.
 
-Caveats every result carries (VH_COMMON.md): current listings only (survivorship; picks and controls alike), price
-returns only (no dividends), prices split-adjusted as of the pull (ADR-001), and IBKR's volume behind the $5M floor.
+The design is VH05_PREREG.md with its dated Changes (2026-11-04, two entries). Caveats every result carries
+(VH_COMMON.md): current listings only (survivorship; picks and controls alike), price returns only (no dividends),
+prices split-adjusted as of the pull (ADR-001), and IBKR's volume behind the $5M floor.
+
+A verdict, once reached, is frozen: the runner (a later step) writes a dated report with the panel's vintage and the
+git commit and refuses to recompute a decided study (PROTOCOL section 3); this module only computes.
 """
 
 from __future__ import annotations
@@ -29,33 +36,35 @@ import statistics
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, NamedTuple, Sequence
-from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
-from velocity_resources.stats.study_stats import holm, sequential_ship_monitor
+from velocity_resources.stats.study_stats import betting_eprocess, holm, sequential_ship_monitor
 
 from velocity.data.bars import as_utc
 from velocity.data.calendar import MarketCalendar
+from velocity.research.history import first_decision
 from velocity.studies.panel import add_features, forward, split_series
-from velocity.studies.stats import WeekTest, week_bootstrap
+from velocity.studies.stats import HarTest, ewc_test
 
-VANCOUVER = ZoneInfo("America/Vancouver")
 H_PRIMARY = 20
 HORIZONS = (H_PRIMARY, 5, 60)  # the primary first, then the two secondaries that can be measured (PREREG)
 SLIPPAGE_BPS = 10.0  # a side; the registered cost
-SLIPPAGE_2X_BPS = 20.0  # the 2x check every pass must also hold at
+SLIPPAGE_2X_BPS = 20.0  # the 2x check: the picks pay this, their controls SLIPPAGE_BPS (Changes, 2026-11-04 #2)
 K_CONTROLS = 5
 DV_BINS, MOM_BINS, VOL_BINS = 10, 5, 3  # dollar-volume decile x 60-session return quintile x volatility tercile
 V23_START = dt.date(2026, 9, 6)  # SI2601 v2.3 and later: the primary analysis (PREREG, "Engine versions")
 FAMILY_PRIMARY, FAMILY_OLD = "v2.3+", "v2.1"
 MIN_RUNS = 26  # no verdict before this many matured v2.3+ runs, unless the monitor crosses
-LOOKS = (26, 52)  # the runs at which the interval rules are read ("continues to 52 runs")
-BLOCK = 4  # runs per resampled block (VH_COMMON Changes, 2026-10-14)
-N_BOOT, BOOT_SEED = 2000, 0
+LOOKS = (26, 52)  # the runs at which the interval rules are read; the study ends at the last
+LOOK_ALPHA = {26: 0.002, 52: 0.020}  # one-sided level of each look (O'Brien-Fleming shape; Changes 2026-11-04 #2)
+H60_OVERLAP = 12  # weekly runs a 60-session hold spans: too few independent holds for a p-value (review F4)
 MONITOR_LO, MONITOR_HI, MONITOR_ALPHA = -0.30, 0.30, 0.05  # d clipped to [-0.30, +0.30]; baseline 0 (PREREG)
 PASS, FAIL, INCONCLUSIVE, NO_VERDICT = "PASS", "FAIL", "INCONCLUSIVE", "NO VERDICT"
 INDUSTRY = "industry-matched (once industry data is loaded)"  # PREREG secondary 3: not measurable yet
+CAVEATS = ("current listings only (survivorship, picks and controls alike), price returns only (no dividends), "
+           "split-adjusted prices, and the $5M floor reads IBKR's volume, not the consolidated tape (on a 48-stock "
+           "sample of 2026-09-14 to 2026-10-12 the tape was 1.04 to 2.69 times it; other periods unverified)")
 
 _VERSION = re.compile(r"\bv(\d+)(?:\.(\d+))?")
 _REQUIRED_COLUMNS = ("security_id", "session", "adv20", "ret60", "vol20", "eligible")
@@ -81,18 +90,21 @@ def engine_family(engine: str, run: dt.date) -> str:
 
 
 def _known_at(text: str, run: dt.date) -> dt.datetime:
-    """The run's known time in UTC: the CSV's own timestamp, or 23:59 Vancouver on the run date when it is blank
-    (PREREG: version history is not readable, so the end of the run date is the conservative choice)."""
+    """The run's known time in UTC, from the CSV's own timestamp with its UTC offset (PREREG: 23:59 Vancouver on the
+    run date, the conservative choice, unless the real arrival time is known). A blank or naive time is refused:
+    filling it from the machine's tz database would make the known time depend on the machine (review F8)."""
     text = text.strip()
     if not text:
-        return dt.datetime.combine(run, dt.time(23, 59), tzinfo=VANCOUVER).astimezone(dt.timezone.utc)
+        raise ValueError(f"run {run}: known_at_local is blank; state it with its UTC offset (23:59 Vancouver is "
+                         f"{run.isoformat()}T23:59-07:00 in summer, -08:00 in winter)")
     return as_utc(dt.datetime.fromisoformat(text), "known_at_local")  # a naive time is refused (ADR-008)
 
 
 def load_runs(path: Path | str) -> pd.DataFrame:
     """The picks of ``VH05_RUNS.csv`` (columns run, engine, known_at_local, ticker), one row per pick: ``run`` (a
-    date), ``engine``, ``family`` (``v2.3+`` or ``v2.1``), ``known_at`` (UTC) and ``ticker``. Refuses a naive time, a
-    ticker twice in one run, and a run with two engines or two known times: each would silently move the sample."""
+    date), ``engine``, ``family`` (``v2.3+`` or ``v2.1``), ``known_at`` (UTC) and ``ticker``. Refuses a blank or naive
+    time, a ticker twice in one run, and a run with two engines or two known times: each would silently move the
+    sample."""
     raw = pd.read_csv(path, dtype=str, keep_default_na=False)
     missing = {"run", "engine", "known_at_local", "ticker"} - set(raw.columns)
     if missing:
@@ -118,17 +130,21 @@ def load_runs(path: Path | str) -> pd.DataFrame:
     return out
 
 
+def calendar_signal(known_at: dt.datetime, calendar: MarketCalendar | None = None) -> pd.Timestamp:
+    """The exchange session whose close a run known at ``known_at`` (an aware time) first feeds: the first close at
+    or after ``known_at`` (``history.first_decision``; PROTOCOL section 2), never the close before it. The engine
+    decides at closes, so this is the first decision that could use the run; the trade buys at the next open.
+
+    A run known at 23:59 PT on Sunday feeds Monday's close and buys on Tuesday; one known at 12:59 PT during a
+    session feeds that day's close (13:00 PT, or earlier on an early close) and buys the next morning."""
+    return pd.Timestamp(first_decision(as_utc(known_at, "known_at"), calendar or MarketCalendar()))
+
+
 def signal_session(known_at: dt.datetime, sessions: pd.DatetimeIndex,
                    calendar: MarketCalendar | None = None) -> pd.Timestamp | None:
-    """The signal session: the last exchange session whose close was known at ``known_at`` (an aware time), if
-    ``sessions`` has it. The trade buys at the next session's open, so nothing after ``known_at`` is used.
-
-    A close is known at the exchange's own closing time (13:00 PT, or earlier on an early close), so a run known at
-    23:59 PT on a session date signals on that date's close, though the UTC date is already the next one. A Sunday
-    run, or one on a holiday, signals on the session before. If the panel lacks that session (a stale panel, or a
-    hole in the data) the answer is ``None``, never an older close: that would shift the entry and every exit."""
-    cal = calendar or MarketCalendar()
-    signal = pd.Timestamp(cal.last_closed_session(as_utc(known_at, "known_at")))
+    """``calendar_signal`` if ``sessions`` has it, else ``None``: a stale panel, or a hole in the data, never moves
+    the signal to another close, which would shift the entry and every exit."""
+    signal = calendar_signal(known_at, calendar)
     return signal if signal in sessions else None
 
 
@@ -253,39 +269,60 @@ def _require(panel: pd.DataFrame) -> None:
         raise ValueError("panel sessions are exchange dates and must be timezone-naive")
 
 
-def _mean_diff(by_id: pd.DataFrame, selected: list[tuple[str, str, list[str]]],
-               col: str) -> tuple[float, float, float, int]:
-    """(d, picks' mean, controls' mean, picks counted) of ``col``: for each pick, its net minus the mean net of its
-    controls that have one; picks whose own net, or all of whose controls' nets, are missing are left out."""
-    net = by_id[col]
-    picks, ctrls = [], []
-    for _, pid, controls in selected:
-        own, theirs = net.get(pid, np.nan), net.reindex(controls).dropna()
-        if np.isfinite(own) and len(theirs):
+class _Diff(NamedTuple):
+    d: float
+    pick_mean: float
+    control_mean: float
+    n: int
+    no_result: tuple[str, ...]  # "ticker: why" for each pick left out
+
+
+def _mean_diff(by_id: pd.DataFrame, selected: list[tuple[str, str, list[str]]], col: str,
+               control_col: str | None = None) -> _Diff:
+    """d of ``col``: the mean over picks of (the pick's net minus the mean net of its controls that have one, read
+    from ``control_col``, by default ``col``). Each pick weighs the same however many of its controls have a result
+    (one of five is enough). A pick whose own net is missing, or none of whose controls has one, is left out and
+    listed."""
+    net, theirs_net = by_id[col], by_id[control_col or col]
+    diffs, picks, ctrls, missing = [], [], [], []
+    for ticker, pid, controls in selected:
+        own, theirs = net.get(pid, np.nan), theirs_net.reindex(controls).dropna()
+        if not np.isfinite(own):
+            missing.append(f"{ticker}: no return of its own")
+        elif not len(theirs):
+            missing.append(f"{ticker}: no control with a return")
+        else:
             picks.append(float(own))
             ctrls.append(float(theirs.mean()))
+            diffs.append(picks[-1] - ctrls[-1])
     if not picks:
-        return np.nan, np.nan, np.nan, 0
-    return (statistics.fmean(p - c for p, c in zip(picks, ctrls)), statistics.fmean(picks), statistics.fmean(ctrls),
-            len(picks))
+        return _Diff(np.nan, np.nan, np.nan, 0, tuple(missing))
+    return _Diff(statistics.fmean(diffs), statistics.fmean(picks), statistics.fmean(ctrls), len(picks), tuple(missing))
 
 
 def _one_run(panel: pd.DataFrame, sessions: pd.DatetimeIndex, cal: MarketCalendar, run: pd.Timestamp,
              group: pd.DataFrame, k: int) -> dict:
     tickers = group["ticker"].tolist()
     known_at = group["known_at"].iloc[0]
-    signal = signal_session(known_at.to_pydatetime(), sessions, cal)
+    signal = calendar_signal(known_at.to_pydatetime(), cal)
     row: dict = {"run": run, "engine": group["engine"].iloc[0], "family": group["family"].iloc[0], "known_at": known_at,
-                 "signal": signal if signal is not None else pd.NaT, "entry": pd.NaT, "n_picks": len(tickers),
-                 "n_used": 0, "n_ineligible": 0, "n_widened": 0, "unmatched": (), "controls": {},
-                 "pick_mean": np.nan, "control_mean": np.nan}
+                 "signal": signal, "entry": pd.NaT, f"exit{H_PRIMARY}": pd.NaT, "pending": False,
+                 "n_picks": len(tickers), "n_used": 0, "n_ineligible": 0, "n_widened": 0, "unmatched": (),
+                 "no_result": (), "controls": {}, "pick_mean": np.nan, "control_mean": np.nan}
     for h in HORIZONS:
         row.update({f"matured{h}": False, f"d{h}": np.nan, f"d{h}_2x": np.nan})
-    if signal is None:
-        row["unmatched"] = tuple(f"{t}: the panel has no bars on the signal session" for t in tickers)
+    if signal not in sessions:
+        # beyond the panel's last session: not yet (pending); inside it or before it: a hole, never measured
+        row["pending"] = bool(signal > sessions[-1])
+        why = "the panel does not reach the signal session yet" if row["pending"] else \
+            "the panel has no bars on the signal session"
+        row["unmatched"] = tuple(f"{t}: {why}" for t in tickers)
         return row
     pos = int(sessions.get_loc(signal))
     row["entry"] = sessions[pos + 1] if pos + 1 < len(sessions) else pd.NaT
+    if pd.notna(row["entry"]) and not cal.open_utc(row["entry"].date()) > known_at:
+        raise ValueError(f"run {run:%Y-%m-%d}: the entry open {row['entry']:%Y-%m-%d} is not after the run's known "
+                         f"time {known_at}: it would buy before the run existed")
     day = panel.loc[panel["session"] == signal]
     _one_day(day)
     cells = _cells(day)
@@ -302,14 +339,17 @@ def _one_run(panel: pd.DataFrame, sessions: pd.DatetimeIndex, cal: MarketCalenda
     by_id = day.set_index("security_id")
     row["n_ineligible"] = sum(not bool(by_id.at[pid, "eligible"]) for _, pid, _ in selected)
     for h in HORIZONS:
-        row[f"matured{h}"] = pos + 1 + h < len(sessions)  # the exit session exists in the calendar
+        row[f"matured{h}"] = pos + 1 + h < len(sessions)  # the exit session exists in the panel
         if not row[f"matured{h}"]:
             continue
-        for suffix in ("", "_2x"):
-            d, picks_mean, ctrl_mean, n = _mean_diff(by_id, selected, f"net{h}{suffix}")
-            row[f"d{h}{suffix}"] = d
-            if h == H_PRIMARY and not suffix:
-                row.update({"pick_mean": picks_mean, "control_mean": ctrl_mean, "n_used": n})
+        base = _mean_diff(by_id, selected, f"net{h}")
+        row[f"d{h}"] = base.d
+        # 2x: the picks at 20 bps a side against their controls at 10 bps (both arms at 20 bps would cancel in d)
+        row[f"d{h}_2x"] = _mean_diff(by_id, selected, f"net{h}_2x", f"net{h}").d
+        if h == H_PRIMARY:
+            row.update({"pick_mean": base.pick_mean, "control_mean": base.control_mean, "n_used": base.n,
+                        "no_result": base.no_result, f"exit{h}": sessions[pos + 1 + h]})
+    row["pending"] = not row[f"matured{H_PRIMARY}"]  # the exit session lies beyond the panel's last session
     return row
 
 
@@ -318,27 +358,36 @@ def run_differences(panel: pd.DataFrame, picks: pd.DataFrame, *, k: int = K_CONT
     """One row per weekly run. ``panel`` is ``add_features`` output with ``attach_returns``; ``picks`` is
     ``load_runs`` output. Columns:
 
-    - ``run``, ``engine``, ``family``, ``known_at``, ``signal`` (session), ``entry`` (the next session, the buy);
-    - ``matured<h>``: the exit session ``h`` sessions after the entry exists in the panel's calendar (False until
-      then, and the run's d is left empty: an unmatured run never counts);
-    - ``d<h>`` and ``d<h>_2x``, h in 20, 5, 60: mean over the run's picks of (the pick's net return minus the mean
-      net return of its controls), at 10 bps and at 20 bps slippage a side. Each pick is weighed once however many
-      of its controls have a result; a pick without a result of its own, or with none for any control, is left out;
+    - ``run``, ``engine``, ``family``, ``known_at``, ``signal`` (the calendar session ``calendar_signal`` gives, in
+      the panel or not), ``entry`` (the next panel session, the buy; its open is always after ``known_at``) and
+      ``exit20`` (the panel session of the H = 20 sale, once matured);
+    - ``matured<h>``: the exit session ``h`` sessions after the entry exists in the panel (False until then, and the
+      run's d is left empty: an unmatured run never counts);
+    - ``pending``: the signal or the H = 20 exit session lies beyond the panel's last session, so a later panel can
+      still measure it. A signal session missing inside the panel (a hole), or before it, is not pending: such a run
+      is unmeasured for good;
+    - ``d<h>``, h in 20, 5, 60: mean over the run's picks of (the pick's net return minus the mean net return of its
+      controls) at 10 bps a side. Each pick is weighed once however many of its controls have a result;
+    - ``d<h>_2x``: the same with the picks at 20 bps a side and their controls at 10 bps: the edge must also pay
+      one more round of slippage on the trades Velocity would place;
     - ``n_picks``, ``n_used`` (picks measured at H = 20), ``n_ineligible`` (picks that fail the $5 / $5M floor;
       the floor binds the controls, not the picks), ``n_widened`` (picks whose cell needed neighbouring quintiles),
-      ``unmatched`` (pick: reason), ``controls`` (pick -> its control ids, for audit), ``pick_mean`` and
-      ``control_mean`` (H = 20, 10 bps).
+      ``unmatched`` (pick: why it has no controls), ``no_result`` (pick: why it has controls but no d at H = 20),
+      ``controls`` (pick -> its control ids, for audit), ``pick_mean`` and ``control_mean`` (H = 20, 10 bps). Once
+      matured, ``n_picks == n_used + len(unmatched) + len(no_result)``.
 
     Controls are chosen from the signal session's bars alone and are the same for every horizon and slippage; only
     their later returns are read at the horizons. Each return is ``panel.forward``'s: a stock's own next row is its
-    entry and its row ``h`` later its exit, so a stock with missing bars exits later, and one with no bar to exit
-    on has no result there."""
+    entry and its row ``h`` later its exit, so a stock with a missing bar enters later as well as exits later, and
+    one with no bar to exit on has no result there."""
     _require(panel)
     if picks.empty:
         raise ValueError("no picks: a measurement of nothing would read as NO VERDICT")
     cal = calendar or MarketCalendar()
     sessions = pd.DatetimeIndex(np.sort(panel["session"].unique()))
-    rows = [_one_run(panel, sessions, cal, run, group, k) for run, group in picks.groupby("run", sort=True)]
+    if sessions.empty:
+        raise ValueError("the panel has no sessions")
+    rows =[_one_run(panel, sessions, cal, run, group, k) for run, group in picks.groupby("run", sort=True)]
     return pd.DataFrame(rows)
 
 
@@ -348,59 +397,82 @@ def run_differences(panel: pd.DataFrame, picks: pd.DataFrame, *, k: int = K_CONT
 class Secondary:
     """A secondary analysis: never a basis for PASS alone, Holm-adjusted over the three registered."""
     name: str
-    test: WeekTest
+    test: HarTest
     holm_p: float
     note: str = ""
 
 
 @dataclass(frozen=True)
 class Summary:
-    """What the matured runs say. ``primary`` and ``robust`` (2x slippage) read the runs behind the decision: the
-    first ``decided_at`` runs when it fell there, else those up to the last look, else all runs so far. The
-    secondaries read every run matured at their horizon, whatever the decision."""
+    """What the matured runs say, within the study's window (the first ``LOOKS[-1]`` matured v2.3+ runs).
+
+    ``primary`` and ``robust`` (the 2x series) read the runs behind the decision: the first ``decided_at`` runs when
+    it fell there, else those of the last look reached, else all runs so far. ``monitor`` (the harm side, every run)
+    and ``monitor_benefit`` / ``monitor_benefit_2x`` (the benefit side, non-overlapping holds only) show the state
+    that decided, or, while collecting, the state that can still decide. The secondaries read every run matured at
+    their horizon within the window, whatever the decision."""
     decision: str
     reason: str
     evidence: str
     n_runs: int  # all matured v2.3+ runs with a measurable d at H = 20 (``primary.weeks`` is the sample behind the verdict)
-    n_pending: int  # v2.3+ runs whose exit session has not come yet
-    n_unmeasured: int  # v2.3+ runs that matured with no pick and control result to measure: a shortfall, shown
+    n_pending: int  # v2.3+ runs whose signal or exit session lies beyond the panel's last session
+    n_unmeasured: int  # v2.3+ runs that can never be measured (a hole at the signal, or no pick with a result): shown
     n_required: int
     decided_at: int | None
-    primary: WeekTest
-    robust: WeekTest
+    primary: HarTest
+    robust: HarTest
     monitor: dict[str, object]
-    monitor_2x: dict[str, object]
+    monitor_benefit: dict[str, object]
+    monitor_benefit_2x: dict[str, object]
     secondaries: tuple[Secondary, ...]
-    v21: WeekTest  # reported separately, descriptive only (PREREG, "Engine versions")
+    v21: HarTest  # reported separately, descriptive only (PREREG, "Engine versions")
 
     def verdict_line(self) -> str:
         """The verdict line of a report, with its evidence label (PROTOCOL.md section 3; VH_COMMON.md)."""
         return f"**Primary verdict: {self.decision}** ({self.reason}) (evidence: {self.evidence})"
 
 
-def _test(values: Sequence[float]) -> WeekTest:
-    """The 95% interval and p resampling blocks of ``BLOCK`` consecutive runs. Runs are weekly, so a 20-session hold
-    spans about four of them and the runs' d overlap (VH_COMMON Changes, 2026-10-14); the prereg's whole-run
-    resampling (``cluster_bootstrap_ci``) is the ``block = 1`` case and gives a narrower interval."""
-    return week_bootstrap(list(values), n_boot=N_BOOT, seed=BOOT_SEED, block=BLOCK)
+def _test(values: Sequence[float]) -> HarTest:
+    """The mean with its EWC interval and p (``stats.ewc_test``, B = round(0.4 n^(2/3)): 4 at 26 runs, 6 at 52).
+    Weekly runs with 20-session holds overlap about four deep; the moving-block bootstrap of 26 runs this replaced
+    passed 10% of null paths at a nominal 2.5% (Juno's S08-P06 review, F2)."""
+    return ewc_test(list(values))
 
 
 def monitor_state(values: Sequence[float]) -> dict[str, object]:
-    """``sequential_ship_monitor`` on d in run order: baseline 0, alpha 0.05 split over the two sides, d clipped to
-    [-0.30, +0.30]. ``verdict`` is BENEFIT_EVIDENCED, HARM_EVIDENCED or COLLECTING (BENEFIT first if both sides
-    ever crossed). The resource's ``mean`` is rounded to one decimal (V1's basis points); it is replaced by the
-    exact mean."""
-    state = sequential_ship_monitor(list(values), 0.0, lo=MONITOR_LO, hi=MONITOR_HI, alpha=MONITOR_ALPHA)
-    state["mean"] = statistics.fmean(values) if len(values) else None
+    """``sequential_ship_monitor`` on ``values`` in run order: baseline 0, alpha 0.05 split over the two sides, d
+    clipped to [-0.30, +0.30]. ``benefit`` and ``harm`` say whether each side's e-process has ever reached its bound,
+    each on its own (the resource's ``verdict`` shows BENEFIT once that crossed, which would hide a later harm
+    crossing). The resource's ``mean`` is rounded to one decimal (V1's basis points); it is replaced by the exact
+    mean."""
+    xs = [float(v) for v in values]
+    state = sequential_ship_monitor(xs, 0.0, lo=MONITOR_LO, hi=MONITOR_HI, alpha=MONITOR_ALPHA)
+    side = MONITOR_ALPHA / 2.0
+    for key, alternative in (("benefit", "greater"), ("harm", "less")):
+        e = betting_eprocess(xs, 0.0, lo=MONITOR_LO, hi=MONITOR_HI, alternative=alternative, alpha=side)
+        state[key] = e["max_wealth"] >= state["threshold"]
+    state["mean"] = statistics.fmean(xs) if xs else None
     return state
 
 
-def _passes(monitor: dict[str, object], test: WeekTest | None) -> bool:
-    """PASS's condition on one series: the monitor crossed for benefit, or (at a look) mean > 0 with the lower
-    bound of the interval above 0."""
-    if monitor["verdict"] == "BENEFIT_EVIDENCED":
-        return True
-    return test is not None and test.lo is not None and test.mean > 0 and test.lo > 0
+def non_overlapping(entries: Sequence[pd.Timestamp], exits: Sequence[pd.Timestamp]) -> list[bool]:
+    """Which runs, in time order, the benefit monitor reads: the first, then each whose entry is on or after the exit
+    of the last one read, so no two holds it reads overlap (about every fourth weekly run; the fifth when a holiday
+    stretches a hold). The monitor's anytime-valid bound assumes independent values; on overlapping d its false
+    benefit crossings rose to 2-5% in simulation (Changes, 2026-11-04 #2)."""
+    keep, last_exit = [], None
+    for entry, exit_ in zip(entries, exits):
+        ok = last_exit is None or (pd.notna(entry) and entry >= last_exit)
+        keep.append(bool(ok))
+        if ok:
+            last_exit = exit_
+    return keep
+
+
+def _passes_look(test: HarTest, level: float) -> bool:
+    """A look's PASS condition on one series: the one-sided p of "mean d <= 0" below the look's level, that is the
+    lower bound of the one-sided (1 - level) interval above 0."""
+    return test.p_greater is not None and test.mean > 0 and test.p_greater < level
 
 
 class _Decision(NamedTuple):
@@ -410,35 +482,63 @@ class _Decision(NamedTuple):
     look: int | None  # the last look that was inconclusive
 
 
-def _decide(d: Sequence[float], d2: Sequence[float]) -> _Decision:
-    """Walk the matured runs in time order and stop at the first run where a registered rule fires, so a verdict
-    reached stands however many runs follow.
+def _first_crossing(values: Sequence[float], alternative: str) -> int | None:
+    """The first run (1-based) at which the monitor's ``alternative`` side ("greater": benefit, "less": harm) reaches
+    its bound, or None. The e-process's bets use only earlier values, so a prefix's peak wealth never falls as runs
+    are added: a bisection over prefix lengths finds the first crossing."""
+    threshold = 1.0 / (MONITOR_ALPHA / 2.0)  # as sequential_ship_monitor: alpha split over the two sides
 
-    - Always: the monitor crossing for harm is FAIL; crossing for benefit is PASS if it also holds at 2x slippage
-      (the 2x series crosses too).
-    - Only at the looks (26 and 52 runs; the first N runs, never a later sample): PASS needs mean d > 0 with the
-      lower bound > 0, at 10 bps and at 2x slippage; FAIL is mean d <= 0; anything else is INCONCLUSIVE and the study
-      goes on. After the last look only the monitor can still decide.
+    def crossed(t: int) -> bool:
+        e = betting_eprocess(list(values[:t]), 0.0, lo=MONITOR_LO, hi=MONITOR_HI, alternative=alternative,
+                             alpha=MONITOR_ALPHA / 2.0)
+        return e["max_wealth"] >= threshold
+
+    if not len(values) or not crossed(len(values)):
+        return None
+    lo, hi = 0, len(values)  # not crossed at lo (no data), crossed at hi
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        lo, hi = (lo, mid) if crossed(mid) else (mid, hi)
+    return hi
+
+
+def _decide(d: Sequence[float], d2: Sequence[float], keep: Sequence[bool]) -> _Decision:
+    """Walk the first ``LOOKS[-1]`` matured runs in time order and stop at the first run where a registered rule
+    fires, so a verdict reached stands however many runs follow. ``keep`` marks the non-overlapping runs.
+
+    - Every run: the harm monitor on all runs crossing is FAIL; the benefit monitor on the kept runs crossing is
+      PASS when the 2x series' benefit monitor (same runs) has crossed too. Harm is read first.
+    - At 26 and 52 runs (the first 26 or 52, never a later sample), after the monitors: PASS when the one-sided EWC
+      p of d and of d_2x are both below the look's level (0.002 at 26, 0.020 at 52); FAIL when mean d <= 0; else
+      INCONCLUSIVE. After 26 the study goes on; at 52 it ends, and INCONCLUSIVE is final.
     - Before 26 runs nothing else can give a verdict."""
+    window = min(len(d), LOOKS[-1])
+    d, d2, keep = list(d[:window]), list(d2[:window]), list(keep[:window])
+    harm_at = _first_crossing(d, "less")
+    kept = [i for i in range(window) if keep[i]]
+    up, up2 = _first_crossing([d[i] for i in kept], "greater"), _first_crossing([d2[i] for i in kept], "greater")
+    benefit_at = kept[max(up, up2) - 1] + 1 if up and up2 else None
     inconclusive: tuple[int, str] | None = None
-    for t in range(1, len(d) + 1):
-        m, m2 = monitor_state(d[:t]), monitor_state(d2[:t])
-        if m["verdict"] == "HARM_EVIDENCED":
+    for t in range(1, window + 1):
+        if harm_at == t:
             return _Decision(FAIL, f"the sequential monitor crossed for harm at run {t}", t, None)
-        look = t in LOOKS
-        test, robust = (_test(d[:t]), _test(d2[:t])) if look else (None, None)
-        if _passes(m, test) and _passes(m2, robust):
-            how = ("the sequential monitor crossed for benefit" if m["verdict"] == "BENEFIT_EVIDENCED" else
-                   "mean d > 0 and the lower bound of the 95% interval > 0")
-            return _Decision(PASS, f"{how}, and it holds at 2x slippage; {t} runs", t, None)
-        if test is None:
+        if benefit_at == t:
+            return _Decision(PASS, f"the sequential monitor crossed for benefit on {max(up, up2)} non-overlapping "
+                             f"runs, and at 2x slippage; {t} runs", t, None)
+        if t not in LOOKS:
             continue
+        level = LOOK_ALPHA[t]
+        test, robust = _test(d[:t]), _test(d2[:t])
+        if _passes_look(test, level) and _passes_look(robust, level):
+            return _Decision(PASS, f"one-sided p of mean d > 0 is {test.p_greater:.4f} (2x: {robust.p_greater:.4f}), "
+                             f"below the {level} level of the {t}-run look", t, None)
         if test.mean <= 0:
             return _Decision(FAIL, f"mean d <= 0 at {t} runs", t, None)
-        why = ("passes at 10 bps but not at 2x slippage" if _passes(m, test) else
-               "mean d > 0 but the lower bound of the 95% interval is not above 0")
+        why = (f"passes at 10 bps but not at 2x slippage (one-sided p {robust.p_greater:.4f})"
+               if _passes_look(test, level) else
+               f"mean d > 0 but its one-sided p {test.p_greater:.4f} is not below the look's {level}")
         tail = (f"the study continues to {LOOKS[-1]} runs" if t < LOOKS[-1] else
-                "the interval rules are spent and only the monitor can still decide")
+                f"the study ends at {LOOKS[-1]} runs; INCONCLUSIVE is final")
         inconclusive = (t, f"{why}, at {t} runs; {tail}")
     if inconclusive:
         return _Decision(INCONCLUSIVE, inconclusive[1], None, inconclusive[0])
@@ -450,11 +550,12 @@ def _evidence(decision: str, sample: pd.DataFrame) -> str:
     n = len(sample)
     if decision in (PASS, FAIL):
         return (f"PROVEN for SI2601 v2.3+ picks over {n} weekly runs ({sample['run'].min():%Y-%m-%d} to "
-                f"{sample['run'].max():%Y-%m-%d}) against matched survivor stocks; INFERRED beyond them, under the "
-                "caveats: current listings only, price returns only, split-adjusted prices")
+                f"{sample['run'].max():%Y-%m-%d}) against matched survivor stocks, under a rule whose simulated "
+                f"false-PASS rate is about 2.5% (VH05_PREREG Changes, 2026-11-04 #2); INFERRED beyond them; "
+                f"caveats: {CAVEATS}")
     if decision == INCONCLUSIVE:
-        return f"UNVERIFIED: {n} runs cannot separate SI2601's picks from matched stocks"
-    return f"UNVERIFIED: {n} of {MIN_RUNS} matured v2.3+ runs, a progress read and not a result"
+        return f"UNVERIFIED: {n} runs cannot separate SI2601's picks from matched stocks; caveats: {CAVEATS}"
+    return f"UNVERIFIED: {n} of {MIN_RUNS} matured v2.3+ runs, a progress read and not a result; caveats: {CAVEATS}"
 
 
 def _measured(runs: pd.DataFrame, family: str, h: int) -> pd.DataFrame:
@@ -463,35 +564,49 @@ def _measured(runs: pd.DataFrame, family: str, h: int) -> pd.DataFrame:
     return keep.sort_values("run")
 
 
+def _describe(values: Sequence[float]) -> HarTest:
+    """The mean and the count only: no interval and no p."""
+    xs = [float(v) for v in values]
+    return HarTest(len(xs), statistics.fmean(xs) if xs else float("nan"), None, None, None)
+
+
 def summarize(runs: pd.DataFrame) -> Summary:
-    """Read ``run_differences`` output against the decision rules of VH05_PREREG.md.
+    """Read ``run_differences`` output against the decision rules of VH05_PREREG.md and its Changes.
 
-    Primary: H = 20 on the matured v2.3+ runs (2026-09-06 onwards), mean d with a 95% interval from a bootstrap of
-    moving blocks of 4 runs (``BLOCK``; see ``_test``), plus the anytime-valid monitor on the same d.
-    - NO VERDICT before 26 matured runs, unless the monitor crosses (``_decide`` has the exact rules).
-    - PASS also needs the 2x-slippage series to pass the same way.
-    - Runs are never added after a verdict: it stands (the walk in ``_decide`` stops there).
+    Primary: H = 20 on the matured v2.3+ runs (2026-09-06 onwards), in run order, the first 52 only (the study ends
+    there). ``_decide`` has the exact rules: the harm monitor on every run, the benefit monitor on the non-overlapping
+    runs, and the EWC looks at 26 and 52 runs. Runs are never added after a verdict: it stands.
 
-    Secondary, descriptive and never a basis for PASS: H = 5 and H = 60 on all v2.3+ runs matured at them, with the
-    bootstrap p-values Holm-adjusted over the three registered (the industry-matched one cannot be measured yet and
-    enters Holm with p = 1, as its family slot). v2.1 runs are reported apart, with no verdict."""
+    Secondary, descriptive and never a basis for PASS: H = 5 with its EWC p, Holm-adjusted over the three registered;
+    H = 60 with its mean only, because a 60-session hold spans about 12 weekly runs, so 52 runs hold about 4
+    independent ones, too few for a p-value (it enters Holm as p = 1); the industry-matched one cannot be measured
+    yet and enters Holm with p = 1, as its family slot. v2.1 runs are reported apart, with no verdict."""
+    window = LOOKS[-1]
     primary = _measured(runs, FAMILY_PRIMARY, H_PRIMARY)
     primary = primary[primary[f"d{H_PRIMARY}_2x"].notna()]
     d, d2 = primary[f"d{H_PRIMARY}"].tolist(), primary[f"d{H_PRIMARY}_2x"].tolist()
-    decision, reason, decided_at, look = _decide(d, d2)
-    shown = decided_at or look or len(d)  # the runs behind the decision, else the last look, else all so far
+    keep = non_overlapping(primary["entry"].tolist(), primary[f"exit{H_PRIMARY}"].tolist())
+    decision, reason, decided_at, look = _decide(d, d2, keep)
+    shown = decided_at or look or min(len(d), window)  # the runs behind the decision, else the last look, else so far
+    live = decided_at or min(len(d), window)  # the monitors: the state that decided, or that can still decide
+    kept = [i for i in range(live) if keep[i]]
     sample = primary.iloc[:shown]
-    tests = {h: _test(_measured(runs, FAMILY_PRIMARY, h)[f"d{h}"].tolist()) for h in HORIZONS[1:]}
-    adjusted = holm([t.p_two_sided if t.p_two_sided is not None else 1.0 for t in tests.values()] + [1.0])
-    secondaries = tuple(Secondary(f"H={h}", t, p) for (h, t), p in zip(tests.items(), adjusted)) + (
-        Secondary(INDUSTRY, WeekTest(0, float("nan"), None, None, None), adjusted[-1], "not run: no industry data yet"),)
+    h5 = _test(_measured(runs, FAMILY_PRIMARY, 5)["d5"].tolist()[:window])
+    h60 = _describe(_measured(runs, FAMILY_PRIMARY, 60)["d60"].tolist()[:window])
+    adjusted = holm([h5.p_two_sided if h5.p_two_sided is not None else 1.0, 1.0, 1.0])
+    secondaries = (
+        Secondary("H=5", h5, adjusted[0]),
+        Secondary("H=60", h60, adjusted[1], f"mean only, no p: a 60-session hold spans about {H60_OVERLAP} weekly runs, "
+                  f"so {h60.weeks} runs hold about {h60.weeks // H60_OVERLAP} independent ones"),
+        Secondary(INDUSTRY, HarTest(0, float("nan"), None, None, None), adjusted[2], "not run: no industry data yet"))
     v21 = _test(_measured(runs, FAMILY_OLD, H_PRIMARY)[f"d{H_PRIMARY}"].tolist())
     ours = runs[runs["family"] == FAMILY_PRIMARY]
-    n_pending = int((~ours[f"matured{H_PRIMARY}"]).sum())
+    n_pending = int(ours["pending"].sum())
     return Summary(decision=decision, reason=reason, evidence=_evidence(decision, sample), n_runs=len(d),
-                   n_pending=n_pending, n_unmeasured=len(ours) - n_pending - len(d), n_required=MIN_RUNS, decided_at=decided_at,
-                   primary=_test(d[:shown]), robust=_test(d2[:shown]), monitor=monitor_state(d[:shown]),
-                   monitor_2x=monitor_state(d2[:shown]), secondaries=secondaries, v21=v21)
+                   n_pending=n_pending, n_unmeasured=len(ours) - n_pending - len(d), n_required=MIN_RUNS,
+                   decided_at=decided_at, primary=_test(d[:shown]), robust=_test(d2[:shown]),
+                   monitor=monitor_state(d[:live]), monitor_benefit=monitor_state([d[i] for i in kept]),
+                   monitor_benefit_2x=monitor_state([d2[i] for i in kept]), secondaries=secondaries, v21=v21)
 
 
 def measure(bars: pd.DataFrame, runs_csv: Path | str, *, k: int = K_CONTROLS,

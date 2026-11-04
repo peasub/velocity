@@ -60,3 +60,71 @@ The stocks in SI2601's weekly picks earn a higher net return over the following 
   - **d per run:** mean over picks of (pick net minus the mean net of its own controls). Seed: SHA-256 of "run|ticker".
   - **Signal session:** the last session closed by 23:59 Vancouver on the run date. If that session is not in the data, the run is unmeasured; it never falls back to an older close.
   - **Holm:** a family of 3, with the industry-matched analysis entered as p = 1 (not run) until industry data is loaded.
+- **2026-11-04 (second entry), before any VH-05 outcome was computed (design changes after Juno's S08-P06 round-1 review, `docs/reviews/S08-P06_REVIEW_2026-11-04.md`; by 📊 Quinn):** no d has been computed on real bars; the only inputs seen are the 7 runs' picks and known times. The hypothesis, the matched controls, the 10 bps cost, the unit, the 26-run minimum, the kill bar and the trial budget are unchanged.
+  - **Corrections to the entry above.**
+    - It was made over the registered body, SHA-256 `a4a8882b8f8589c37a4fab2faacffb2e44c9f5895c656f43fcedefa5dbacc40f`, and did not say so.
+    - It called itself clarifications "where the text was silent". The moving blocks of 4 runs changed the registered whole-run resampling: a change, not a clarification. Both are replaced below.
+    - "At 52, INCONCLUSIVE stays INCONCLUSIVE" contradicted its code, where the monitor could still decide after 52 runs. The study now ends at 52 (below).
+    - Its "Signal session" bullet is replaced by the entry timing below.
+  - **Entry timing (review F1, F3): PROTOCOL §2 governs.**
+    - A run feeds the first close at or after its known time (`history.first_decision`), never the close before it. The trade buys at the next open. This is the close at which the engine could first act on the run.
+    - The code refuses any run whose entry open is not after its known time.
+    - For a run known at 23:59 PT on Sunday: Monday's close, bought at Tuesday's open. That is one session later than the entry above, which also bought before the run existed whenever a stated known time fell inside a session.
+  - **Known time (F8):**
+    - every row of `VH05_RUNS.csv` states its known time with its UTC offset, and a blank one is refused, so the time never depends on a machine's tz database;
+    - 23:59 Vancouver on the run date stays the default; a real arrival time may be stated instead and then governs, as the body allows.
+  - **Interval and looks (F2): an EWC t test, with the level split between the two looks.**
+    - **The test:** the mean of d with the equal-weighted cosine long-run variance, read against t with B degrees of freedom, B = round(0.4 n^(2/3)): 4 at 26 runs, 6 at 52 (Lazarus, Lewis, Stock and Watson 2018; `velocity.studies.stats.ewc_test`). It is exact for independent normal d, and it allows for the overlap of 20-session holds.
+    - **Why:** in Juno's simulation the percentile block bootstrap of 26 runs passed 10.5 to 15.8% of null paths.
+    - **PASS at a look:** the one-sided p of "mean d ≤ 0" is below 0.002 at the 26-run look and below 0.020 at the 52-run look, on d and on d_2x. That is, the lower bound of the one-sided 99.8% (then 98%) interval is above 0. The two levels sum to 0.022, below 0.025 (O'Brien-Fleming shape: little is spent at 26, where about 6 independent holds exist).
+    - **FAIL at a look:** mean d ≤ 0, as before.
+    - **What is shown:** the 95% interval in reports is the EWC two-sided interval, descriptive only.
+  - **Monitor:**
+    - **Harm** is unchanged: every matured run, FAIL when it crosses (the kill bar).
+    - **Benefit** reads only runs whose holds do not overlap: the first run, then each run whose entry is on or after the exit of the last run read (about every fourth). Its anytime-valid bound assumes independent values. Read on every run, it gave a false PASS in 1.9% (4-run overlap) and 3.2% (5-run overlap) of null paths at sd 0.08; read on non-overlapping runs, in none (`scripts/vh05_null_sim.py`). As built, it can cross only for very large effects: 10 read runs at the +0.30 clip, so not before run 37.
+    - **Each side is read on its own:** the resource's verdict shows BENEFIT once that side has crossed, which would hide a later harm crossing (F9).
+  - **2x slippage (F2):**
+    - **The old check tested nothing:** with both arms at 20 bps, the slippage nearly cancels in d (|d_2x − d| ≈ 1e-4 in Juno's recompute).
+    - **The new check:** d_2x charges the picks 20 bps a side against their controls at 10 bps. So the edge must also pay one more round of slippage on the trades Velocity would place: about 0.2 percentage points per hold.
+    - **Effect:** this can only make PASS harder.
+  - **The study ends at 52 matured v2.3+ runs (F5).**
+    - The walk reads the first 52, and INCONCLUSIVE at 52 is final.
+    - Runs after 52 decide nothing, monitors included. Going on needs a new pre-registration.
+    - The secondaries read the same window.
+  - **Secondaries (F4):**
+    - **H = 5** keeps a two-sided p, from the same EWC test (replacing the shifted-null bootstrap p).
+    - **H = 60** is reported as a mean and a count only, with no p and no interval. Its holds span about 12 weekly runs, so 52 runs hold about 4 independent ones; the EWC p was below 0.05 in 13.4% of null paths there.
+    - **Holm:** a family of 3, with H = 60 and the industry-matched analysis each at p = 1.
+  - **Sample rules the entry above left out (F5), as built:**
+    - a pick is left out of d at a horizon when it has no return of its own, or when none of its controls has one, and it is listed (`no_result`);
+    - a control without a return is dropped from its pick's mean, so that mean can rest on 1 of 5;
+    - a pick is dropped and listed (`unmatched`) when its features are undefined (fewer than 61 bars), or when its ticker matches several ids;
+    - the secondaries read every matured run in the window, not the decision's sample;
+    - a stock with a missing bar enters later as well as exits later (`panel.forward`).
+  - **Counts (F6):**
+    - a run is pending only while its signal or its H = 20 exit session lies beyond the panel's last session;
+    - a hole at the signal session, or a signal before the panel starts, makes the run unmeasured.
+  - **Reports (F9):**
+    - every evidence line carries the survivorship, price-only, split-basis and volume caveats;
+    - a verdict, once reached, is frozen. The runner (not built yet) writes a dated report with the panel's vintage and the git commit, and refuses to recompute a decided study. A later vintage that changes past d is a new dated report, never a new verdict.
+  - **Simulated rates of the whole rule** (`scripts/vh05_null_sim.py`, which calls the shipped `vh05._decide`; 20,000 paths each, simulation sd 0.0011; sd of d INFERRED at 0.03 to 0.08):
+    - **False PASS under a true mean d of 0, 2x check not counted (gap 0):**
+      - independent d: 0.023, 0.022 and 0.021 at sd 0.03, 0.05 and 0.08;
+      - 4-run overlap (the design's): 0.027, 0.024 and 0.026;
+      - 5-run overlap: 0.027, 0.028 and 0.026;
+      - fat tails (t3): 0.024.
+    - **With the 2x check as built** (gap 0.002): 0.015 to 0.022 under the 4-run overlap.
+    - **No false PASS came through the monitor.**
+    - **Not covered:** strongly left-skewed d (a stress case) gave 0.049 (0.032 with the 2x check), so the level is not guaranteed for skewed d.
+  - **Power (disclosure; INFERRED from the same models: 4-run overlap, 2x check as built):**
+
+    | sd of d | true mean d per hold | P(PASS by 52) | P(killed) |
+    |---|---|---|---|
+    | 0.03 | +0.01 | 0.13 | 0.23 |
+    | 0.03 | +0.02 | 0.44 | 0.04 |
+    | 0.03 | +0.03 | 0.80 | 0.005 |
+    | 0.05 | +0.02 | 0.19 | 0.18 |
+    | 0.05 | +0.03 | 0.40 | 0.07 |
+
+    So at 52 runs VH-05 can find only a large selection edge. A real edge of 0.01 per hold passes in 7 to 13% of paths and is killed in 23 to 37%, mostly by the mean d ≤ 0 rule at 26 runs. Unless the edge is large, the likely results are FAIL or INCONCLUSIVE.
+  - Previous SHA-256 `cda6fa4ed14002b31fae2a93f6b24ea074d5e7f77f190f929cc47b9044c3c6e4`.
