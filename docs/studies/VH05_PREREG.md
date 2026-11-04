@@ -51,4 +51,12 @@ The stocks in SI2601's weekly picks earn a higher net return over the following 
 
 ## Changes
 
-None.
+- **2026-11-04, before any VH-05 outcome was computed (clarifications while building `velocity/studies/vh05.py`; by 📊 Quinn's package, built by 🔧 Kai):** the hypothesis, controls, pass/kill bars and trial budget are unchanged. The code does this where the text was silent:
+  - **Interval:** 95% moving blocks of 4 consecutive weekly runs (`week_bootstrap(block=4)`, as in VH_COMMON, 2026-10-14), not single-run resampling: a 20-session hold spans about four weekly runs.
+  - **Looks:** the interval rules (PASS; FAIL on mean d <= 0) are read only at 26 and 52 matured v2.3+ runs, on the first 26 or 52. Between looks only the monitor can decide. A verdict once reached stands. At 52, INCONCLUSIVE stays INCONCLUSIVE.
+  - **2x slippage:** PASS needs the 20 bps series to pass too (its own interval and its own monitor); FAIL needs no 2x condition. Passing at 10 bps but not at 2x is INCONCLUSIVE.
+  - **Cells:** decile, quintile and tercile cuts are quantiles of the eligible stocks on the signal day; an edge value goes to the upper bin. Picks need not be eligible (only controls must be).
+  - **Fallback:** neighbouring momentum quintiles join one at a time by distance, lower first, until the pool holds 5; then 5 are drawn from the whole pool. Decile and tercile are never widened. Fewer than 5 in the widest cell: all are used; none: the pick is dropped and listed.
+  - **d per run:** mean over picks of (pick net minus the mean net of its own controls). Seed: SHA-256 of "run|ticker".
+  - **Signal session:** the last session closed by 23:59 Vancouver on the run date. If that session is not in the data, the run is unmeasured; it never falls back to an older close.
+  - **Holm:** a family of 3, with the industry-matched analysis entered as p = 1 (not run) until industry data is loaded.
