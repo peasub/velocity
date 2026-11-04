@@ -706,7 +706,9 @@ def test_a_gate_done_without_its_go_unblocks_nothing(plan: dict[str, Any]) -> No
     gate_j.update(status="DONE", verdict=dict(go, by="operator"), notes=[ask, you])
     assert tq.statuses(plan)["GATE-J"] == "DONE WITHOUT A GO"  # S16, the test-dollar run, is not DONE
     s16["status"] = "DONE"
-    assert tq.statuses(plan)["GATE-J"] == "DONE WITHOUT A GO"  # DONE, but its planned end (2027-06-27) is after the GO
+    assert tq.statuses(plan)["GATE-J"] == "DONE WITHOUT A GO"  # DONE, but no finished day recorded
+    s16["end"] = "2026-10-01"  # a planned end before the GO is no stand-in for it: S16 may have run late (review F2)
+    assert tq.statuses(plan)["GATE-J"] == "DONE WITHOUT A GO"
     s16["finished"] = "2026-10-21"
     assert tq.statuses(plan)["GATE-J"] == "DONE WITHOUT A GO"  # it ended the day after the GO (R2-1c)
     s16["finished"] = "2026-10-19"
@@ -715,7 +717,10 @@ def test_a_gate_done_without_its_go_unblocks_nothing(plan: dict[str, Any]) -> No
     later = {"date": "2026-10-21", "from": "You", "text": "no, wait"}
     for notes, why in (([ask, you, later], "a later word from the operator"), ([you], "no question before the words"),
                        ([dict(ask, needs_reply=False), you], "a note that asks for no reply"),
-                       ([ask, dict(you, text=" ")], "a blank note")):
+                       ([ask, dict(you, text=" ")], "a blank note"),
+                       ([ask, you, dict(later, date="2026-10-32")], "a later word with no real day (F1)"),
+                       ([ask, you, dict(later, text=" ")], "a later blank word (F5)"),
+                       ([dict(ask, date="2026-10-21"), you], "a question dated after the answer (F4)")):
         gate_j["notes"] = notes
         assert tq.statuses(plan)["GATE-J"] == "DONE WITHOUT A GO", why
     for notes in (None, 7):  # notes that are not a list: no crash, and no GO (R2-5)

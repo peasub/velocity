@@ -71,8 +71,8 @@ from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from planning_rules import (  # noqa: E402  (shared with the operator dashboard)
-    OPERATOR_GATES, VERDICT_FIELDS, breakthrough_text, done_sprints, gate_passed, has_words, member_ids, newest_first,
-    one_line, open_question, operator_go_problem, pm_report, pm_report_lines, real_day, sprint_status,
+    AFTER_SPRINT, OPERATOR_GATES, VERDICT_FIELDS, breakthrough_text, done_sprints, gate_passed, has_words, member_ids,
+    newest_first, one_line, open_question, operator_go_problem, pm_report, pm_report_lines, real_day, sprint_status,
     unknown_owner_parts)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -132,7 +132,7 @@ SOURCE = re.compile(rf"^(?P<path>[^#:]+?)(?:#(?P<anchor>\S+)|:(?P<lines>{LINES}(
 HEADING = re.compile(r"^ {0,3}#{1,6}(?:[ \t]+(?P<text>.*?))?(?:[ \t]+#+)?[ \t]*$")  # an ATX heading
 FENCE = re.compile(r"^ {0,3}(?P<marks>`{3,}|~{3,})(?P<info>.*)$")  # a code fence; it closes with no info string
 ID_LINE = re.compile(r"^velocity-id:\s*([A-Za-z0-9-]+)\s*$", re.MULTILINE)
-DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+DATE = re.compile(r"^\d{4}-\d{2}-\d{2}\Z", re.ASCII)  # \Z: no trailing line break, as `$` would let by
 # Wording that asks the operator for something; such a note must say whether it needs a reply.
 ASKS = re.compile(r"\?|\b(?:reply|respond|tell me|let me know)\b|\bsay [\"“]?go\b|\byour (?:call|go|ok|okay)\b",
                   re.IGNORECASE)
@@ -464,8 +464,8 @@ def validate(backlog: dict[str, Any], *, root: Path | None = ROOT, today: dt.dat
         for i, note in enumerate(notes):
             if not isinstance(note, dict) or not has_words(note) or not note.get("from"):
                 errors.append(f"{owner}: each note needs from and text")  # text with something in it: not " " (R3-3)
-            elif not DATE.match(str(note.get("date", ""))):
-                errors.append(f"{owner}: note date must be YYYY-MM-DD")
+            elif not real_day(note.get("date")):
+                errors.append(f"{owner}: note date must be a real day, YYYY-MM-DD")
             elif note["date"] > today.isoformat():
                 errors.append(f"{owner}: note of {note['date']} is dated in the future (today is {today.isoformat()}, "
                               "UTC)")
@@ -480,19 +480,26 @@ def validate(backlog: dict[str, Any], *, root: Path | None = ROOT, today: dt.dat
                               "needs_reply to true (the card waits in 'Your decisions') or false (no answer needed)")
 
     def check_finished(owner: str, sprint: dict[str, Any]) -> None:
-        """``finished``: the UTC day a DONE sprint really ended, when that is not its planned ``end``. Gate J's GO must
-        not be dated before it (Juno's S00-P25 review, round 2, R2-1c)."""
+        """``finished``: the UTC day a DONE sprint really ended, not before it started. Gate J's GO is dated against
+        S16's, so S16 needs it once it is DONE: there is no fallback to the planned ``end`` (Juno's S00-P25 review,
+        round 2, R2-1c; S08-P11 review, F2 and F3)."""
+        try:
+            done = sprint_status(sprint)[0] == "DONE"
+        except (KeyError, TypeError):  # a sprint the other checks report as malformed
+            done = False
         if "finished" not in sprint:
+            if done and owner in AFTER_SPRINT.values():
+                gates = ", ".join(g for g, after in AFTER_SPRINT.items() if after == owner)
+                errors.append(f"{owner}: DONE needs finished, the UTC day it ended (YYYY-MM-DD): {gates}'s GO is dated "
+                              "against it (ADR-012 rule 5)")
             return
         finished = sprint["finished"]
         if not real_day(finished):
             errors.append(f"{owner}: finished must be a real day, YYYY-MM-DD, got {finished!r}")
         elif finished > today.isoformat():
             errors.append(f"{owner}: finished {finished} is in the future (today is {today.isoformat()}, UTC)")
-        try:
-            done = sprint_status(sprint)[0] == "DONE"
-        except (KeyError, TypeError):  # a sprint the other checks report as malformed
-            done = False
+        elif real_day(sprint.get("start")) and finished < sprint["start"]:
+            errors.append(f"{owner}: finished {finished} is before start {sprint['start']}")
         if not done:
             errors.append(f"{owner}: finished belongs to a DONE sprint only; remove it until the sprint is DONE")
 

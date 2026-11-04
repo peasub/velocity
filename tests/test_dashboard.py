@@ -468,7 +468,8 @@ def test_gate_j_is_passed_on_the_page_only_after_s16_ended() -> None:
     """Juno's S00-P25 round 3, R3-2 (mutants N17 and N18): the open-gates list and the picture counted every sprint as
     DONE, and only --check and the queue were tested for Gate J's S16 condition. Gate J DONE with the operator's GO but
     S16 NOT STARTED reads "not passed" on both and stays among the next gates. Round 2, R2-1c: with S16 DONE the GO
-    must also be dated on or after S16's last day, its `finished` or else its planned end."""
+    must also be dated on or after the day S16 ended, its recorded `finished`; the planned end does not stand in for it
+    (S08-P11 review, F2)."""
     def view(**s16: object) -> tuple[bool, str]:
         data = gate_j_backlog(**s16)
         in_open_gates = "GATE-J" in [g["id"] for g in pg.summarize(data, gates=20).next_gates]
@@ -485,7 +486,8 @@ def test_gate_j_is_passed_on_the_page_only_after_s16_ended() -> None:
     # Only a DONE sprint counts: planned to end before the GO but not run, S16 passes nothing (mutants N17, N18).
     for status in ("NOT STARTED", "IN PROGRESS", "REVIEW", "BLOCKED", "DEFERRED"):
         assert view(status=status, end="2026-10-01", blocked_reason="r") == (True, "Gate J: not passed"), status
-    assert view(status="DONE", end="2026-10-01") == (False, "Gate J: passed")  # the same sprint, run: its end counts
+    assert view(status="DONE", end="2026-10-01") == (True, "Gate J: not passed")  # DONE, no finished day: refused (F2)
+    assert view(status="DONE", end="2026-10-01", finished="2026-10-20") == (False, "Gate J: passed")
 
 
 def test_a_new_sprint_or_stage_still_gets_its_piece() -> None:
