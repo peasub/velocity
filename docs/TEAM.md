@@ -149,7 +149,7 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
 It runs in CI (on CI's schedule), and a lighter form runs inside every board mode (`--report`, `--verify`, `--apply`, `--dashboard`): there it skips the breakthrough-source checks and the dashboard match, which only the full `--check` makes. No hook runs it before a commit: each session runs it itself before committing (S00-P15; Juno's S00-P14 review, item 4; wording fixed after Juno's S00-P15 review, must-fix 1 and round 2, R2-1).
 - **It checks:**
   - the plan's shape: ids unique and known, statuses, dates in YYYY-MM-DD form, dependencies, checklists, a `blocked_reason` for BLOCKED, the operator's answer on a DONE decision;
-  - notes: each has a sender, text with something in it (a blank text is refused) and a real day (a trailing line break or "2026-10-32" is refused), a `by` signature, when a note has one, names a team member (an unsigned note still passes), `needs_reply` set on any note that asks the operator something, and no note, session note or `team.log` line dated after today (UTC);
+  - notes: each has a sender (exactly "Claude" or "You"), text with something in it (a blank text is refused) and a real day (a trailing line break or "2026-10-32" is refused), a `by` signature, when a note has one, names a team member (an unsigned note still passes), `needs_reply` set on any note that asks the operator something, and no note, session note or `team.log` line dated after today (UTC);
   - the team roster and `team.log`; every package owner part is a roster name, "Operator" or "AI dev", joined with " + ";
   - `review_since` on every package in REVIEW (a real date, not in the future), and on no other package;
   - `finished` on a sprint, when it has one: a real day, not in the future, not before the sprint's `start`, on a DONE sprint only; and on S16 once it is DONE (S08-P11);
@@ -171,6 +171,7 @@ It runs in CI (on CI's schedule), and a lighter form runs inside every board mod
 - Gates D and J are the operator's (PROTOCOL.md §4; ADR-012 rule 5).
 - For their GO, the code checks these, and no more:
   - `by` is "operator";
+  - every note on the gate comes from exactly "Claude" or "You" ("you" or "Operator" would hide a retraction);
   - every note marked as the operator's (`"from": "You"`) on the gate has words in it and a real day (YYYY-MM-DD), so none is skipped as unreadable: a retraction recorded with a bad date or no words refuses the GO instead of hiding;
   - the latest of them is dated on the verdict's day, so a later word from the operator forces a re-read and a re-dated verdict;
   - that note answers a question: a Claude note on the gate with `needs_reply: true` stands open before it in the notes (the rule that holds the card in "Your decisions") and is dated on or before it;

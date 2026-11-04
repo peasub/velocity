@@ -129,6 +129,7 @@ def operator_go_problem(gate: dict[str, Any], done: Collection[str]) -> str:
     """What a GO on Gate D or Gate J still lacks, or "" (Juno's S00-P25 review, F1; round 2, R2-1 and R2-4; round 3,
     R3-3 and R3-4). The code checks only this:
     - a verdict by "operator", with a real day;
+    - every note on the gate comes from exactly "Claude" or "You";
     - every note marked as the operator's (``"from": "You"``) on the gate has words in it and a real day, so none is
       skipped as unreadable (a skipped retraction would pass a GO that was taken back);
     - the latest of them is dated on the verdict's day: a later word from the operator forces a re-read and a

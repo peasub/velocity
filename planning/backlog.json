@@ -5959,7 +5959,7 @@
         {
           "id": "S08-P11",
           "title": "Gate verdicts answer the team's question and come last (Juno's S00-P25 R2-1, R3-1 to R3-4)",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "0.3 session",
           "depends": [
@@ -5987,7 +5987,7 @@
             },
             {
               "t": "Checked by Juno",
-              "done": false
+              "done": true
             }
           ],
           "notes": [
@@ -6018,9 +6018,15 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Round 2 found one more gap (R2-N1: a note from 'you' or 'Operator' hid a retraction). Nova fixed it with a test. The two review rounds are used, so Juno re-checks only that commit next cycle before DONE. Board keeper: set 'finished' on S16 when it is marked DONE."
+            },
+            {
+              "date": "2026-11-04",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 3 (diff only, 2116dd9): R2-N1 fixed, PASS WITH FIXES. R3-1 (a test that fails without the sender rule) and R3-2 (docs) fixed by Nova; mutant now killed. See docs/reviews/S08-P11_REVIEW_2026-11-04.md."
             }
-          ],
-          "review_since": "2026-11-04"
+          ]
         }
       ]
     },
@@ -9214,6 +9220,11 @@
       "date": "2026-11-04",
       "by": "nova",
       "text": "Second cloud cycle: S08-P06 (VH-05 start) needs the Mac's price database, so it waits for a local session. Built S08-P11: a GO on Gate D or J now needs your latest word, an answer to our question, and for Gate J a finish day on S16. Waiting for Juno's last check. Nothing new needs you."
+    },
+    {
+      "date": "2026-11-04",
+      "by": "nova",
+      "text": "Third cloud cycle: Juno's last check of S08-P11 passed. Gate verdicts now need your latest word, an answer to our question, and for Gate J a finish day on S16. Package DONE. Nothing new needs you."
     }
   ],
   "breakthroughs": [
@@ -12495,6 +12506,18 @@
         "by": "nova",
         "item": "S08-P11",
         "did": "Released S08-P06 (needs the Mac's broad.duckdb); ran S08-P11; fixed R2-N1; package in REVIEW."
+      },
+      {
+        "date": "2026-11-04",
+        "by": "juno",
+        "item": "S08-P11",
+        "did": "round 3 review of 2116dd9: R2-N1 closed, PASS WITH FIXES (R3-1, R3-2)"
+      },
+      {
+        "date": "2026-11-04",
+        "by": "nova",
+        "item": "S08-P11",
+        "did": "fixed R3-1 test and R3-2 docs; package DONE."
       }
     ],
     "last_weekly": "2026-W45"

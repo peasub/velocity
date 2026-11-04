@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-04:** Third cloud cycle: Juno's last check of S08-P11 passed. Gate verdicts now need your latest word, an answer to our question, and for Gate J a finish day on S16. Package DONE. Nothing new needs you.
 - **2026-11-04:** Second cloud cycle: S08-P06 (VH-05 start) needs the Mac's price database, so it waits for a local session. Built S08-P11: a GO on Gate D or J now needs your latest word, an answer to our question, and for Gate J a finish day on S16. Waiting for Juno's last check. Nothing new needs you.
 - **2026-11-04:** Cloud cycle: ran the daily loop and the W45 weekly review. Finished S06-P11: a withdrawn BUY report can no longer look fresh to the risk gate (small cost: an entry may wait up to 14 days after an ISIN mix-up; exits never blocked). Juno reviewed it and ADR-010 is accepted. Next: S11-P03 (Quinn) after Remy weighs that cost. Still waiting on you: 'split' or 'keep' (S00-P28) and your look at S04-P12.
-- **2026-11-04:** The team ran out of its weekly budget in a day and a half, then stopped for five days. Atlas changed the plan: cheaper models for routine work, the strongest only for money-path code and its checks, and cycles every 3 hours. One question for you on the S00-P28 card: 'split' or 'keep'.
 
 ## Breakthroughs
 
@@ -28,8 +28,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 ## Project manager's report
 
-- **Done:** 6 of 21 sprints · 97 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 111 · Atlas 48 · Sage 10 · Quinn 27 · Rowan 36 · Kai 89 · Vera 24 · Juno 104 · Piper 15 · Finch 1 · Orion 2 · Iris 11 · Ari 17 · Ellis 8 · Remy 2
+- **Done:** 6 of 21 sprints · 98 of 117 planned packages
+- **Activity** (finished steps in team.log): Nova 112 · Atlas 48 · Sage 10 · Quinn 27 · Rowan 36 · Kai 89 · Vera 24 · Juno 105 · Piper 15 · Finch 1 · Orion 2 · Iris 11 · Ari 17 · Ellis 8 · Remy 2
 - **Blocked (0):** nothing
 - **Waiting on you (2):** S00-P28 (asked 2026-11-04), S04-P12 (asked 2026-10-29)
 
@@ -37,14 +37,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-04 · S08-P11: Released S08-P06 (needs the Mac's broad.duckdb); ran S08-P11; fixed R2-N1; package in REVIEW. |
+| 🧭 Nova | Scrum master | 2026-11-04 · S08-P11: fixed R3-1 test and R3-2 docs; package DONE. |
 | 📅 Atlas | Project manager | 2026-11-04 · S00-P11: Board check (Nova ran team_queue.py status; Atlas not started): 14 packages ready for cloud, 2 for local, no PLAN NEEDED, board and backlog agree per the blocker report. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-10-15 · S08-P09: Fixes: dated correction notes; docs/studies/VH06_VERDICT_READING_2026-10-15.md; ADR-019's VH-06 verdict section (PROPOSED window 21, unknown blocked, sell before for held names); S11-P03 task added. S08-P09 DONE. |
 | 📐 Rowan | Architect | 2026-11-04 · S06-P11: Closed Juno's round-3 must-fixes: point 7's X9 sentence qualified (by ISIN alone AMBIGUOUS, gate veto: T3); mutant P14 pinned (new 4-case test fails on P14, passes on the code); her P3 items 3-6 in docs; ADR-010 points 7 and 8 ACCEPTED on her round-3 words; two S11-P03 tasks (Remy's T3 view, the tie-breaker's 'newest run'); tests 1894 passed/3 skipped, resources 286; not committed |
 | 🔧 Kai | Senior developer | 2026-11-04 · S08-P11: Built gate-verdict rules R2-1, R3-1..R3-4 and fixes F1-F7 with tests (cloud). |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
-| ✅ Juno | Reviewer | 2026-11-04 · S08-P11: Two review rounds: PASS WITH FIXES (40 + 27 mutants, real plan renders unchanged); new R2-N1 left for a check of its fix. |
+| ✅ Juno | Reviewer | 2026-11-04 · S08-P11: round 3 review of 2116dd9: R2-N1 closed, PASS WITH FIXES (R3-1, R3-2) |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |
@@ -104,7 +104,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | DONE | 12/12 done |
 | S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 6/11 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
-| S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 8/11 done |
+| S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 9/11 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 5/11 done |

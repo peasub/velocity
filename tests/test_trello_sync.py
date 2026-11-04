@@ -1840,4 +1840,10 @@ def test_a_note_from_anyone_but_claude_or_you_refuses_the_go(backlog: dict[str, 
     for sender in ("you", "You ", "Operator"):
         wait = {"date": "2026-10-21", "from": sender, "text": "no, wait"}
         assert not go_passes(backlog, "GATE-D", [ASK, YOU, wait]), sender
-        assert go_errors(backlog, "GATE-D", [ASK, YOU, wait]), sender  # --check refuses the note itself
+        assert NO_WORDS in go_errors(backlog, "GATE-D", [ASK, YOU, wait]), sender  # --check refuses the note itself
+    # R3-1: a wrong-sender retraction listed first but dated later; and the sender rule on a package note.
+    pkg = backlog["sprints"][0]["packages"][0]
+    pkg.setdefault("notes", []).append({"date": "2026-10-21", "from": "you", "text": "hi"})
+    assert any("each note needs from and text" in e for e in ts.validate(backlog, today=TODAY))
+    wait = {"date": "2026-10-22", "from": "you", "text": "no, wait"}
+    assert not go_passes(backlog, "GATE-D", [wait, ASK, YOU])
