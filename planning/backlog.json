@@ -5643,7 +5643,11 @@
               "done": true
             },
             {
-              "t": "Start the measurement from the weekly SI2601 archive",
+              "t": "Build the offline measurement (velocity/studies/vh05.py, 100 tests, Juno 2 rounds)",
+              "done": true
+            },
+            {
+              "t": "Run it on the Mac: load the prices, wire a runner script (dated report with vintage and commit; refuse to recompute a decided study; Juno R2-5), append new weekly runs with a stated UTC offset",
               "done": false
             }
           ],
@@ -5661,6 +5665,20 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "VH-05 pre-registered before any result (docs/studies/VH05_PREREG.md, SHA-256 a4a8882b8f8589c37a4fab2faacffb2e44c9f5895c656f43fcedefa5dbacc40f). Your weekly picks vs 5 matched non-picked stocks each, 20 sessions, net of costs. No verdict before 26 weekly runs (about 6 months) unless the always-valid monitor says so. Measuring starts once the broad universe (S08-P08) is loaded."
+            },
+            {
+              "date": "2026-11-04",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "VH-05 clarified before any outcome (docs/studies/VH05_PREREG.md, Changes, 2 dated entries; file SHA-256 now 9a8ae1829f83d3a89a9646782a34e7acb9ca4cb0c6b3eda2a8cba201d53748c4, previous cda6fa4e...). Changes: an HAR t-test with alpha spent over the 26- and 52-run looks (PASS needs one-sided p<0.002 / <0.020, also at 2x slippage), entry follows the protocol's first_decision rule, H=60 shown without a p-value, the study ends at 52 runs. Simulated false-PASS rate about 2.5% when SI2601 adds nothing. Correction to the entry's wording (Juno R2-4): the 10.5-15.8% figure was the whole old rule, not the 26-run bootstrap alone; 0.022 is the two looks' sum, while the benefit monitor has its own 0.025 budget, and under overlap the looks run at 0.026-0.028. Power warning: a real +0.01 edge per hold passes only 13% of the time and is killed in 23-37%; a year of runs finds only a large edge."
+            },
+            {
+              "date": "2026-11-04",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review of the VH-05 code: round 1 PASS WITH FIXES (F1-F9), round 2 PASS WITH FIXES (no P0-P2). Nova fixed R2-1/R2-2 (hash recorded, FAIL evidence line + test). Open P3: tests for three surviving mutants (N12, N16, N17). docs/reviews/S08-P06_REVIEW_2026-11-04.md"
             }
           ]
         },
@@ -9225,6 +9243,12 @@
       "date": "2026-11-04",
       "by": "nova",
       "text": "Third cloud cycle: Juno's last check of S08-P11 passed. Gate verdicts now need your latest word, an answer to our question, and for Gate J a finish day on S16. Package DONE. Nothing new needs you."
+    },
+    {
+      "date": "2026-11-04",
+      "by": "nova",
+      "text": "Fourth cloud cycle: the VH-05 code (does SI2601 pick better stocks?) is built and checked twice by Juno. It cannot run here: it needs the price data on your Mac. Heads-up on power: if SI2601's picks beat matched stocks by only 1% per hold, the test usually will not show it within a year; only a large edge shows. Nothing needs you now.",
+      "needs_reply": false
     }
   ],
   "breakthroughs": [
@@ -12518,6 +12542,30 @@
         "by": "nova",
         "item": "S08-P11",
         "did": "fixed R3-1 test and R3-2 docs; package DONE."
+      },
+      {
+        "date": "2026-11-04",
+        "by": "kai",
+        "item": "S08-P06",
+        "did": "Built velocity/studies/vh05.py and 65 tests for VH-05 (offline; synthetic bars)."
+      },
+      {
+        "date": "2026-11-04",
+        "by": "juno",
+        "item": "S08-P06",
+        "did": "Review rounds 1 and 2 of VH-05: PASS WITH FIXES both; F1 intraday known-time leak, F2 false-PASS 10-16%, F3 entry timing, F4 H=60 block. docs/reviews/S08-P06_REVIEW_2026-11-04.md"
+      },
+      {
+        "date": "2026-11-04",
+        "by": "quinn",
+        "item": "S08-P06",
+        "did": "Fixed F1-F9: HAR t-test with alpha spending, first_decision entry, H=60 descriptive; prereg hash now 9a8ae182; simulated false-PASS ~2.5%."
+      },
+      {
+        "date": "2026-11-04",
+        "by": "nova",
+        "item": "S08-P06",
+        "did": "Fixed Juno R2-1/R2-2; VH-05 code merged; the measurement itself waits for the Mac's price data."
       }
     ],
     "last_weekly": "2026-W45"

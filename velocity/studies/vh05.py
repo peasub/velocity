@@ -548,7 +548,12 @@ def _decide(d: Sequence[float], d2: Sequence[float], keep: Sequence[bool]) -> _D
 
 def _evidence(decision: str, sample: pd.DataFrame) -> str:
     n = len(sample)
-    if decision in (PASS, FAIL):
+    if decision == FAIL:
+        return (f"PROVEN for SI2601 v2.3+ picks over {n} weekly runs ({sample['run'].min():%Y-%m-%d} to "
+                f"{sample['run'].max():%Y-%m-%d}) against matched survivor stocks: no better than matched stocks by "
+                f"the kill bar; the rule can also kill a real small edge (23-37% at +0.01 per hold, VH05_PREREG "
+                f"Changes, 2026-11-04 #2); INFERRED beyond them; caveats: {CAVEATS}")
+    if decision == PASS:
         return (f"PROVEN for SI2601 v2.3+ picks over {n} weekly runs ({sample['run'].min():%Y-%m-%d} to "
                 f"{sample['run'].max():%Y-%m-%d}) against matched survivor stocks, under a rule whose simulated "
                 f"false-PASS rate is about 2.5% (VH05_PREREG Changes, 2026-11-04 #2); INFERRED beyond them; "

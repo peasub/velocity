@@ -633,6 +633,8 @@ def test_a_result_that_fails_at_2x_slippage_is_not_a_pass() -> None:
 def test_fail_when_the_mean_is_not_above_zero_at_26() -> None:
     s = vh05.summarize(runs_frame(steady(26, -0.002)))
     assert s.decision == "FAIL" and s.decided_at == 26 and "mean d <= 0 at 26 runs" in s.reason
+    # A FAIL's evidence line states the chance of killing a real edge, not the false-PASS rate (Juno R2-2).
+    assert s.evidence.startswith("PROVEN") and "23-37%" in s.evidence and "false-PASS" not in s.evidence
     zero = vh05.summarize(runs_frame([0.0] * 26))
     assert zero.decision == "FAIL"  # "mean d <= 0": zero is a fail
 
