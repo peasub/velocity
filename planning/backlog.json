@@ -12375,8 +12375,14 @@
         "by": "iris",
         "item": "S00-P11",
         "did": "Minutes (written by Nova, Iris not started): decisions: none. Actions: Rowan S06-P11 today; Juno round-3 diff-only review after; operator still owes 'split' or 'keep' (S00-P28) and a look at S04-P12."
+      },
+      {
+        "date": "2026-11-04",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Weekly review W45 (docs/team/WEEKLY_2026-W45.md), run by Nova for Orion and Iris to save budget; top 3: S06-P11 then S11-P03; risk S12-P03/P04; evidence S08-P06/P07. Orion has not read it; the next cycle with spare budget asks him to confirm or change."
       }
     ],
-    "last_weekly": "2026-W44"
+    "last_weekly": "2026-W45"
   }
 }
