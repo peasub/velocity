@@ -482,6 +482,10 @@ def test_gate_j_is_passed_on_the_page_only_after_s16_ended() -> None:
     assert view(status="DONE", finished="2026-10-20") == (False, "Gate J: passed")
     assert view(status="DONE", finished="2026-10-19") == (False, "Gate J: passed")
     assert view(status="DONE", finished="soon") == (True, "Gate J: not passed")  # not a day: fails closed
+    # Only a DONE sprint counts: planned to end before the GO but not run, S16 passes nothing (mutants N17, N18).
+    for status in ("NOT STARTED", "IN PROGRESS", "REVIEW", "BLOCKED", "DEFERRED"):
+        assert view(status=status, end="2026-10-01", blocked_reason="r") == (True, "Gate J: not passed"), status
+    assert view(status="DONE", end="2026-10-01") == (False, "Gate J: passed")  # the same sprint, run: its end counts
 
 
 def test_a_new_sprint_or_stage_still_gets_its_piece() -> None:
