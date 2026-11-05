@@ -6604,42 +6604,42 @@
     {
      "id": "S11-P04",
      "title": "Exit plan: protective stop, trailing stop and time limit",
-     "status": "NOT STARTED",
+     "status": "IN PROGRESS",
      "owner": "Quinn (quant)",
      "estimate": "1 session",
      "goal": "Every BUY carries its exit plan (OR-3): the default unless VH-02 says otherwise.",
      "tasks": [
       {
        "t": "Protective stop at entry (resting GTC at IBKR in S13); ATR trail and time limit per VH-02's verdict",
-       "done": false
+       "done": true
       },
       {
        "t": "TRIM and EXIT decisions from the plan, never from a new opinion mid-trade",
-       "done": false
+       "done": true
       },
       {
        "t": "Tests: the trail ratchets on closes only; the time limit exits at the open",
-       "done": false
+       "done": true
       },
       {
        "t": "Engine Executor gains cancel and modify with OCA semantics, so the backtest prices ADR-018's one-seller rule (stop and exit cannot both sell; leftover sells cancelled when flat; S04-P04 review F3)",
-       "done": false
+       "done": true
       },
       {
        "t": "From Juno's S11-P10 review round 2 (N2): size the stop by Invariant S (held less any working TRIM) once amend is modelled; until then refuse a TRIM that is not market-on-open (ADR-018 rule 3)",
-       "done": false
+       "done": true
       },
       {
        "t": "Juno S11-P03 round 1, P2-3a (Quinn): a time limit at the planned hold for entry.v1's positions; today a BUY holds until the 3 x ATR trail fires, so a backtest holds through any release 22 or more sessions after entry, while VH-06 priced the 21-session window on a 20-session hold (docs/reviews/S11-P03_REVIEW_2026-11-05.md)",
-       "done": false
+       "done": true
       },
       {
        "t": "Juno S11-P03 round 1, P2-3b (Quinn): held names sell at the open before the expected release (VH-06's arm C; ADR-019's PROPOSED default), read from ctx.events.next_release",
-       "done": false
+       "done": true
       },
       {
        "t": "Juno S11-P03 round 1, P2-3c (Quinn): a test that ties EARNINGS_BLACKOUT_SESSIONS to the longest planned hold + 1; until the time limit lands, every entry.v1 backtest report states that it holds through releases",
-       "done": false
+       "done": true
       }
      ],
      "acceptance": [
@@ -6649,6 +6649,15 @@
       "S11-P01",
       "S08-P03",
       "S11-P10"
+     ],
+     "notes": [
+      {
+       "from": "Claude",
+       "by": "quinn",
+       "date": "2026-11-05",
+       "needs_reply": false,
+       "text": "All 8 tasks built on branch wip/S11-P04, for Juno's review (not on main). exit.v1 (velocity/orchestrator/exits.py): every BUY of TradePlan(EntryRules()) carries its exit plan, the 3 x ATR trail resting from the first fill, a 20-session time limit sold at the open (the control's horizon; ADR-019's 21-session window is it + 1, pinned by a test) and the sale at the open before an expected release (VH-06 arm C, a risk rule). The engine records the plan when risk approves the BUY and hands it back with the position, so exits follow the entry plan and never read research or prices. SimExecutor: one OCA group per position (stop and full exit, one seller), a full exit cancels the working entry, a TRIM is market-on-open only and amends the stop down by its size until the auction ends (Juno's S11-P10 round 2, N2), cancel and modify (stop only up, never above held less a working TRIM). No edge is claimed: trail + 20 sessions is not the arm VH-02 tested, so the edge test prices it as used (S11-P06, Gate D). PROPOSED for Juno: held names with unknown dates or unreadable earnings data are held and flagged, not sold. Tests 2159 passed, 3 skipped (43 new); resources 286."
+      }
      ]
     },
     {
@@ -12826,6 +12835,12 @@
     "by": "nova",
     "item": "S11-P03",
     "did": "Cloud cycle: queue 'next' kept returning S00-P28 (already reviewed, released); skipped it. Closed Juno R2-2 and R2-4 in the plan (S11-P06 depends on S12-P04; P2-2 moved to S11-P06). Rest needs Mac or Opus builds."
+   },
+   {
+    "date": "2026-11-05",
+    "by": "quinn",
+    "item": "S11-P04",
+    "did": "Built exit.v1 (trail, 20-session time limit at the open, sale before a release) and TradePlan; SimExecutor OCA, TRIM sizing, cancel and modify; 43 new tests; on wip/S11-P04 for Juno's review"
    }
   ],
   "last_weekly": "2026-W45"
