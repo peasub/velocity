@@ -6664,6 +6664,13 @@
        "date": "2026-11-05",
        "needs_reply": false,
        "text": "Review round 1 (docs/reviews/S11-P04_REVIEW_2026-11-05.md): PASS WITH FIXES. Holds (PROVEN): trail ratchets on closes only, no lookahead, time limit sells at the open of e+20 as the control, one seller per position incl. partial fills, TRIM shrinks the stop until the auction ends, no IBKR order path, Decimal. Must fix before main: P1-1 modify lets a stop be amended below Invariant S (a), to 0 too, while shares are held (a test pins it; cancel refuses the same; a cancelled TRIM leaves the stop amended down); P2-2 the release-sale evidence text (behind the 21-session blackout arm C never fires, so its 85.8% describes other signals); P2-3 narrow except Exception around the earnings read. Route with tasks: P2-1 entry.v1+exit.v1 re-buy the same run the close after a stop-out (Quinn and Remy decide; S11-P06 prereg); P2-4 a restart loses every plan, the rebuild has no S13/S14 task. Accepted as PROPOSED: unknown date held; unreadable data held in DEV/BACKTEST on P2-3's conditions. 30 own mutants: 23 killed, 6 survive (J01, J02/J08 are real test gaps), 1 fix probe. Suites 2161 passed, 3 skipped; resources 286."
+      },
+      {
+       "from": "Claude",
+       "by": "quinn",
+       "date": "2026-11-05",
+       "needs_reply": false,
+       "text": "Juno's round 1 (PASS WITH FIXES) fixed on wip/S11-P04. P1-1: modify takes only Invariant S (a), exactly the shares held less a working TRIM (never fewer, never 0 while shares are held), and a TRIM cancelled before the open gives its stop back at once; the test that pinned the wrong contract now expects refusals. P2-2: the sale before a release is described as a risk rule for dates learned or moved after entry, not priced by VH-06's arm C (code evidence, ADR-019 change, ARCHITECTURE). P2-3: only LookupError and ValueError are held as unreadable data; a defect stops the run. P3-3: an entry beside a working full exit is refused; P3-4: reacts_within with no closed session raises. Tests for J01, J02/J08 and J03. Routed: P2-1 and the EARNINGS_AHEAD count to S11-P06, P2-3's alert to S12-P05, P2-4 (plans across a restart) to S14. Not fixed: P3-2 (two orders on one bar can take 20% of its volume; stated in PARITY.md), P3-6 (no compare-and-set in the simulator's modify; S13's amend has it, noted)."
       }
      ]
     },
@@ -6889,7 +6896,15 @@
        "t": "Parity: the simulator's fill cap (fills.PARTICIPATION, fills.py:92) reads the stored IBKR volume; read it through velocity.data.volume like the study panel (Juno S08-P10 round 2, G5)",
        "done": false
       },
-      "Juno S11-P03 round 1, P2-2 (Quinn): entry.v1's verdict gate (RESEARCH_NOT_BUY, RESEARCH_AVOID) has no study, and VH-05 tests the weekly GEM picks, not the BOT DATA runs entry.v1 trades. Record in S11-P06 or Gate D's prereg that the edge test runs on entry.v1's own stocks, or drop the verdict gate; word its EVIDENCE as an INFERRED reading of PRODUCT §6 ('waiting for ... permission' names no source); the verdict vocabulary stays UNVERIFIED until the Mac check (docs/reviews/S11-P03_REVIEW_2026-11-05.md)"
+      "Juno S11-P03 round 1, P2-2 (Quinn): entry.v1's verdict gate (RESEARCH_NOT_BUY, RESEARCH_AVOID) has no study, and VH-05 tests the weekly GEM picks, not the BOT DATA runs entry.v1 trades. Record in S11-P06 or Gate D's prereg that the edge test runs on entry.v1's own stocks, or drop the verdict gate; word its EVIDENCE as an INFERRED reading of PRODUCT §6 ('waiting for ... permission' names no source); the verdict vocabulary stays UNVERIFIED until the Mac check (docs/reviews/S11-P03_REVIEW_2026-11-05.md)",
+      {
+       "t": "Juno S11-P04 round 1, P2-1 (Quinn + Remy): the pre-registration decides re-entry after an exit. Today TradePlan(EntryRules()) re-buys the same still-fresh SI2601 run the close after a stop-out (Juno's probe p9), which no study priced (the control trades a signal once): either one BUY per run (TradePlan or entry.v1 remembers the run ids it bought, reason code with that evidence) or a registered re-entry, stated in exits.py and ARCHITECTURE §4",
+       "done": false
+      },
+      {
+       "t": "Juno S11-P04 round 1, P2-2: the report counts exit.v1's EARNINGS_AHEAD exits (the sale before a release); behind the 21-session blackout it should not fire on SEC estimates (INFERRED), and VH-06's arm C figures do not price it in this form",
+       "done": false
+      }
      ],
      "acceptance": [
       "Golden tests and the replay harness pass"
@@ -7678,7 +7693,8 @@
        "t": "The daily halt's day is the exchange session (America/New_York), not a local calendar day; no in-day 'recovery' at reduced size (D18 halts for the day)",
        "done": false
       },
-      "Juno S12-P02 review N2: an exit that risk vetoes on a held position (contract unknown or unreadable, exposure unreadable) sends a Telegram alert (D19), so a held stock whose contract stops resolving is never stuck silently (docs/reviews/S12-P02_REVIEW_2026-10-28.md)"
+      "Juno S12-P02 review N2: an exit that risk vetoes on a held position (contract unknown or unreadable, exposure unreadable) sends a Telegram alert (D19), so a held stock whose contract stops resolving is never stuck silently (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
+      "Juno S11-P04 round 1, P2-3: in PAPER and LIVE, an exit.v1 HOLD with EARNINGS_NO_DATA_HELD (earnings data unreadable) or NO_EXIT_PLAN (no plan recorded) alerts the operator (Telegram), beside the vetoed-exit alert of S12-P02 review N2, so neither is only a reason code"
      ],
      "acceptance": [
       "Every row of the trigger-to-policy table has a test"
@@ -7851,7 +7867,8 @@
     "Orphan and unknown order detection",
     "Partial-fill and reject handling",
     "Restart and disconnect drills",
-    "Startup records complete (Juno S12-P01 round 2 S5): the startup wiring that first writes config_loaded/config_changed adds mode_file, engine_version, knob_values, created_at, alert_sent old/new values per changed key, and the old and new masked allow-list forms on an allow-list change (DATA_CONTRACTS.md §3) (docs/reviews/S12-P01_REVIEW_2026-10-21.md)"
+    "Startup records complete (Juno S12-P01 round 2 S5): the startup wiring that first writes config_loaded/config_changed adds mode_file, engine_version, knob_values, created_at, alert_sent old/new values per changed key, and the old and new masked allow-list forms on an allow-list change (DATA_CONTRACTS.md §3) (docs/reviews/S12-P01_REVIEW_2026-10-21.md)",
+    "Exit plans across a restart (Juno S11-P04 review, P2-4; Quinn + Kai): at start, rebuild each held position's exit plan from the ledger's decision record of the BUY that opened it (DATA_CONTRACTS §3 `plan`; the decision id Executor.opened() names), e.g. run(..., plans=...) or a ledger read; test: a restart in the middle of a hold still sells at the time limit and before a release. Until then a restart leaves positions NO_EXIT_PLAN"
    ]
   },
   {
@@ -12854,6 +12871,12 @@
     "by": "juno",
     "item": "S11-P04",
     "did": "Review round 1: PASS WITH FIXES; P1-1 modify below Invariant S; P2-1 re-buy after stop-out; P2-2 release-sale evidence; P2-3 broad except; P2-4 plans lost on restart; 7 P3; 30 mutants, 23 killed"
+   },
+   {
+    "date": "2026-11-05",
+    "by": "quinn",
+    "item": "S11-P04",
+    "did": "Fixed Juno's round 1: P1-1 (modify only to Invariant S; cancelled TRIM restores the stop), P2-2 evidence text, P2-3 narrow catch, P3-3, P3-4; tests J01, J02/J08, J03; routed P2-1 and P2-2 count to S11-P06, P2-3 alert to S12-P05, P2-4 to S14"
    }
   ],
   "last_weekly": "2026-W45"

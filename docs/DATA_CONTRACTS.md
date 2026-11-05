@@ -110,7 +110,7 @@ Also required, per master prompt §46 (S05-P09):
 - `feature_snapshot_ref`, the hash of the feature values used;
 - `strategy_version`, `regime`, `portfolio_state_ref` and `risk_state_ref`;
 - `model_id`, `model_version`, `prediction` and `calibration`, all explicitly `none` until S10.
-- `plan` (S11-P04; OR-1): a BUY's exit plan, `{version, hold_sessions, exit_before_release}` (`velocity.orchestrator.types.ExitPlan`), null for every other action. The engine's journal line carries it today (`runner._decision_line`). Paper and live rebuild a held position's plan from this record of the BUY that opened it (the decision id the executor's `opened()` names), so the exit rules follow the plan made at entry across a restart (S13, S14).
+- `plan` (S11-P04; OR-1): a BUY's exit plan, `{version, hold_sessions, exit_before_release}` (`velocity.orchestrator.types.ExitPlan`), null for every other action. The engine's journal line carries it today (`runner._decision_line`). **To be built** (S14 task, from Juno's S11-P04 review, P2-4): paper and live rebuild a held position's plan from this record of the BUY that opened it (the decision id the executor's `opened()` names), so the exit rules follow the plan made at entry across a restart. Until then a restart leaves every held position without a plan (`NO_EXIT_PLAN`: held under its trail, past its time limit and through any release).
 
 Together these answer "why did Velocity buy this stock at this time?" after any feature changes.
 

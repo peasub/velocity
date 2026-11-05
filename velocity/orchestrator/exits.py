@@ -19,11 +19,17 @@ verdict or a price signal, so no exit is "a new opinion mid-trade". They read ``
 - **Time limit:** sold at the open after ``HOLD_SESSIONS`` (20) sessions held, the session of the first fill counted
   as one: bought at the open of session e, sold at the open of e + 20, as the study control ("buy at the next open,
   sell 20 sessions later": VH_COMMON, VH-02's control, VH-06's hold) does. ADR-019's window is this hold + 1 (21).
-- **Before an earnings release:** sold at the open before the expected reaction session (ADR-019's PROPOSED default;
-  VH-06's arm C, INCONCLUSIVE, a risk rule: it cut 10%+ earnings-gap trades by 85.8%, cost not settled). A decision at
-  the close sells at the next open, so it sells when the reaction comes within ``RELEASE_LEAD`` (2) sessions after
-  the close, or when the release is OVERDUE (it may come at any open). A stock with no known or estimated date is held,
-  as VH-06's arm C held it; one whose earnings data cannot be read is held too, and the decision says so.
+- **Before an earnings release:** sold at the open before the expected reaction session (ADR-019's PROPOSED default),
+  a risk rule for release dates that move or are learned after entry: a calendar row fetched later or moved earlier,
+  or a date turning OVERDUE. A decision at the close sells at the next open, so it sells when the reaction comes
+  within ``RELEASE_LEAD`` (2) sessions after the close, or when the release is OVERDUE (it may come at any open).
+  **VH-06 did not price it in this form** (Juno's S11-P04 review, P2-2): arm C decided once, at entry, and its 85.8%
+  cut and -23.0 bp are for signals with no blackout. Behind entry.v1's 21-session blackout no expected reaction falls
+  inside the hold at entry, so for those positions arm C equals the control; in a backtest, which sees SEC estimates
+  only (they move only when a release is filed), this leg should not fire at all (INFERRED from the code), and S11-P06's
+  report counts the ``EARNINGS_AHEAD`` exits. A stock with no known or estimated date is held, as VH-06's arm C held
+  it; one whose earnings data cannot be read (``LookupError``, or the ``ValueError`` of an id that is not a US
+  listing) is held too, and the decision says so; any other error stops the run (Juno's S11-P04 review, P2-3).
 - **No TRIM:** no study supports a partial exit, so exit.v1 never proposes one. A TRIM of another rule set is
   market-on-open only (ADR-018 rule 3; ``Proposal``).
 
@@ -34,10 +40,13 @@ the stop, so only one of them sells, and it cancels a working entry in the secur
 40 sessions; it did not beat holding 20, and the shorter, priced horizon is kept), so the combination as used is
 priced only by the edge test of the rules as traded (S11-P06, Gate D). PROPOSED until Juno's review.
 
-**Re-entry:** after a time-limit exit the entry rules decide the stock afresh. They cannot buy it again on the run they
-bought it on while ``research_stale_days`` (14 days) is shorter than the hold (20 sessions, about 28 days), and after
-a sale before a release the entry blackout holds them back until the release has passed (INFERRED from the two
-settings; a re-entry rule has no study and is not added here).
+**Re-entry:** after any exit the entry rules decide the stock afresh, and nothing remembers a closed trade. After a
+time-limit exit they cannot buy it again on the run they bought it on while ``research_stale_days`` (14 days) is
+shorter than the hold (20 sessions, about 28 days), and after a sale before a release the entry blackout holds them
+back until the release has passed (INFERRED from the two settings). **After a stop-out they can:** the close after the
+trail fires, a run that is still fresh gives a second BUY (PROVEN, Juno's S11-P04 review, P2-1, probe p9). The control
+and every VH arm trade a signal once, so that second trade is unpriced; S11-P06's pre-registration decides between one
+BUY per SI2601 run and a registered re-entry (backlog task).
 
 **What this leaves out:** the live amend of the stop and the OCA group at IBKR (S13; OCA behaviour on a partial fill
 is UNVERIFIED until the S17 paper runs).
@@ -76,19 +85,23 @@ EVIDENCE: Mapping[str, str] = {
     TIME_LIMIT: "the control's horizon: buy at the next open, sell 20 sessions later (OR-3, OR-4; VH_COMMON, VH-02's "
                 "control, VH-06's hold); VH-02's arm A (3 x ATR trail + 40 sessions) did not beat it (INCONCLUSIVE, "
                 "+0.04% per signal week), so the priced 20-session horizon is kept; ADR-019's window is it + 1",
-    EARNINGS_AHEAD: "risk rule: ADR-019's PROPOSED default for held names, VH-06's arm C INCONCLUSIVE (selling at the "
-                    "open before the expected reaction cut 10%+ earnings-gap trades by 85.8%; -23.0 bp, cost not "
-                    "settled; Juno's S11-P03 review, P2-3b)",
+    EARNINGS_AHEAD: "risk rule: ADR-019's PROPOSED default for held names (Juno's S11-P03 review, P2-3b), for release "
+                    "dates that move or are learned after entry; not priced by VH-06 in this form: arm C (INCONCLUSIVE; "
+                    "85.8% fewer 10%+ earnings-gap trades, -23.0 bp) decided once at entry, on signals with no blackout "
+                    "(Juno's S11-P04 review, P2-2); S11-P06 counts these exits",
     PLAN_HOLD: "constraint: PRODUCT §6 (HOLD follows the plan made at entry; no new opinion mid-trade)",
     EXIT_WORKING: "constraint: ARCHITECTURE §4 (no stacking: one working exit per security)",
     NO_EXIT_PLAN: "constraint: OR-1 (a BUY comes with its exit plan); a position without one is held under its "
-                  "protective stop and flagged, never sold on a new opinion (PRODUCT §6)",
+                  "protective stop and flagged, never sold on a new opinion (PRODUCT §6); in PAPER and LIVE it alerts "
+                  "the operator (S12-P05 task), and a restart rebuilds the plans from the ledger (S14 task)",
     NO_PROTECTIVE_STOP: "constraint: RK-4, ADR-018 Invariant S (every position has one protective stop); a record for "
                         "the operator and reconciliation, which act on it (ARCHITECTURE §5.2)",
     EARNINGS_DATE_UNKNOWN_HELD: "VH-06's arm C as registered: a signal with no known or estimated date was held to "
                                 "the horizon (ADR-019 blocks such entries; this is a held name)",
-    EARNINGS_NO_DATA_HELD: "PROPOSED: earnings data that cannot be read is no reason to sell (a sale no study priced, "
-                           "OR-3, OR-4); the protective stop and the time limit still apply, and the decision says so",
+    EARNINGS_NO_DATA_HELD: "PROPOSED, accepted for DEV and BACKTEST (Juno's S11-P04 review, P2-3): earnings data that "
+                           "cannot be read is no reason to sell (a sale no study priced, OR-3, OR-4); the protective "
+                           "stop and the time limit still apply, and the decision says so; in PAPER and LIVE it alerts "
+                           "the operator (S12-P05 task)",
     EXIT_PLAN: "OR-1, OR-3: every BUY of the trade plan carries exit.v1 (trail, time limit, sale before a release)",
 }
 
@@ -159,7 +172,9 @@ class ExitRules:
         """ADR-019 for a held name, through ``ctx.events`` (never a time of its own)."""
         try:
             answer: Blackout = ctx.events.reacts_within(sid, RELEASE_LEAD)  # type: ignore[union-attr]
-        except Exception as exc:  # a source that cannot map the security, or no earnings view: held, and said so
+        except (LookupError, ValueError) as exc:  # no earnings view, a security the source cannot map, an id that is
+            # not a US listing: held, and said so. Any other error is a defect and stops the run (Juno's S11-P04
+            # review, P2-3: a broad catch turned a bug into a silent hold)
             notes.append(Reason(EARNINGS_NO_DATA_HELD, f"the earnings data for {sid} could not be read "
                                                        f"({type(exc).__name__}): held under its stop and time limit"))
             return []

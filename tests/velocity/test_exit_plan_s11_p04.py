@@ -317,6 +317,26 @@ def test_the_exit_before_a_release_runs_in_the_loop_at_the_open_before_the_react
     assert [r["code"] for r in exit_line["reasons"]] == [EARNINGS_AHEAD]  # type: ignore[union-attr]
 
 
+class BrokenEvents:
+    """An earnings view with a defect (``TypeError``) or one that cannot read (``ValueError``)."""
+
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+
+    def reacts_within(self, security_id: str, sessions: int) -> Any:
+        raise self.error
+
+
+def test_only_unreadable_earnings_data_is_held_and_a_defect_stops_the_run() -> None:
+    """Juno's S11-P04 review, P2-3: LookupError and ValueError are "cannot read" (held, said so); a TypeError is a bug
+    and must not become a silent hold."""
+    for error in (LookupError("unmapped"), ValueError("not a US listing")):
+        p = one(held_ctx(DAYS[10], 3, ev=BrokenEvents(error)))
+        assert p.action is Action.HOLD and EARNINGS_NO_DATA_HELD in codes(p)
+    with pytest.raises(TypeError):
+        one(held_ctx(DAYS[10], 3, ev=BrokenEvents(TypeError("a bug"))))
+
+
 def test_reacts_within_counts_like_the_blackout_and_validates_its_window() -> None:
     clock = clock_at(DAYS[10])
     view = events(clock, DAYS[12], fetched=DAYS[10])
@@ -327,6 +347,16 @@ def test_reacts_within_counts_like_the_blackout_and_validates_its_window() -> No
     with pytest.raises(LookupError):
         NoEarnings().reacts_within(SID, 2)
     assert events(clock, None).reacts_within(SID, 2).state == "UNKNOWN"
+
+    class BeforeAnyClose:
+        def now(self) -> dt.datetime:
+            return dt.datetime.combine(DAYS[10], dt.time(13), UTC)
+
+        def last_closed_session(self) -> None:
+            return None
+
+    with pytest.raises(LookupError):  # no closed session to count from: no reading, never a sale (P3-4)
+        events(BeforeAnyClose(), DAYS[12], fetched=DAYS[9]).reacts_within(SID, 2)  # type: ignore[arg-type]
 
 
 # --------------------------------------------------------------------------- P2-3c: the window and the hold
@@ -537,6 +567,18 @@ def test_an_entry_and_a_full_exit_at_one_close_are_refused() -> None:
     assert ex._consumed and len(ex.working) == 1  # nothing of the refused batch was recorded
 
 
+def test_an_entry_beside_a_working_full_exit_is_refused() -> None:
+    """Juno's S11-P04 review, P3-3: a later BUY beside a GTC full exit would leave that exit in the OCA group while no
+    longer selling the whole position."""
+    ex = bought([FLAT] * 4, STOP95)
+    ex.submit([RISK.review(sell(DAYS[1], Action.EXIT, Leg("exit", Side.SELL, Kind.LIMIT, 10, limit=D("150"))))],
+              DAYS[1])
+    ex.on_open(DAYS[2])
+    with pytest.raises(SeamError, match="working full exit"):
+        ex.submit([RISK.review(buy(DAYS[2], Leg("entry", Side.BUY, Kind.MARKET_ON_OPEN, 5)))], DAYS[2])
+    assert sorted(o.leg for o in ex.working_orders()[SID]) == ["exit", "protective"]
+
+
 def test_a_trim_amends_the_stop_down_by_its_size_and_back_after_the_auction() -> None:
     """ADR-018 rule 3 (Juno's S11-P10 review round 2, N2): with 30 held and a stop of 30, a TRIM of 10 makes the stop
     20 before the open, so stop and TRIM never exceed the shares held; after the auction the stop is the shares held."""
@@ -601,25 +643,73 @@ def test_blind_market_on_open_trims_sell_one_trim_a_session_and_the_stop_follows
     assert after[:5] == [(0, []), (30, [30]), (20, [20]), (10, [10]), (0, [])]  # DAYS[0]'s open came before the BUY
 
 
-def test_modify_amends_a_stop_in_place_only_up_and_never_above_the_shares_held() -> None:
+def test_modify_amends_a_stop_in_place_only_up_and_only_to_invariant_s() -> None:
+    """Juno's S11-P04 review, P1-1: with 10 held the stop's size is exactly 10. A smaller stop (4) or none (0) would
+    leave shares unprotected, as a cancel would (ADR-018 rule 4), so both are refused; so is a larger one."""
     ex = bought([FLAT] * 3, STOP95)
     stop_id = protective(ex)[0].order_id
     ex.modify(stop_id, stop=D("96"))
     assert [(o.order_id, o.stop) for o in protective(ex)] == [(stop_id, D("96"))]  # the same order
+    ex.modify(stop_id, stop=D("96"))  # the same level is accepted and changes nothing (J03)
+    assert [(o.order_id, o.stop, o.quantity) for o in protective(ex)] == [(stop_id, D("96"), 10)]
     with pytest.raises(SeamError, match="WOULD_LOOSEN"):
         ex.modify(stop_id, stop=D("95.5"))
-    with pytest.raises(SeamError, match="Invariant S"):
-        ex.modify(stop_id, quantity=11)
-    ex.modify(stop_id, quantity=4)
-    assert [o.quantity for o in protective(ex)] == [4]
+    for wrong in (11, 4, 0):
+        with pytest.raises(SeamError, match="Invariant S"):
+            ex.modify(stop_id, quantity=wrong)
+    assert [o.quantity for o in protective(ex)] == [10]
+    ex.modify(stop_id, quantity=10)
     ex.submit([RISK.review(sell(DAYS[1], Action.EXIT, Leg("exit", Side.SELL, Kind.LIMIT, 10, limit=D("150"))))],
               DAYS[1])  # a full exit: its size is the shares held, whatever the stop's
     with pytest.raises(SeamError, match="not a protective stop"):
         ex.modify(next(o.order_id for o in ex.working_orders()[SID] if o.leg == "exit"), quantity=5)
     with pytest.raises(SeamError, match="no working order"):
         ex.modify("S999999", quantity=1)
-    ex.modify(stop_id, quantity=0)  # 0 cancels the stop
-    assert protective(ex) == []
+    assert [o.quantity for o in protective(ex)] == [10]
+
+
+def test_while_a_trim_works_the_stop_is_exactly_the_shares_held_less_the_trim() -> None:
+    """J02, J08: 30 held, a TRIM of 10 working: the stop may be 20 and nothing else."""
+    ex = bought([FLAT] * 3, Leg("protective", Side.SELL, Kind.STOP, 30, stop=D("95")), quantity=30)
+    ex.submit([RISK.review(sell(DAYS[1], Action.TRIM, moo(10)))], DAYS[1])
+    stop_id = protective(ex)[0].order_id
+    for wrong in (21, 30, 19, 0):
+        with pytest.raises(SeamError, match="Invariant S"):
+            ex.modify(stop_id, quantity=wrong)
+    ex.modify(stop_id, quantity=20)
+    assert [o.quantity for o in protective(ex)] == [20]
+
+
+def test_a_trim_cancelled_before_the_open_gives_the_stop_back_at_once() -> None:
+    """P1-1 (b): the stop was amended down for the TRIM; when the TRIM leaves the book early, the book shows the stop
+    for every share held again at once, not only after the next open."""
+    ex = bought([FLAT] * 3, Leg("protective", Side.SELL, Kind.STOP, 30, stop=D("95")), quantity=30)
+    ex.submit([RISK.review(sell(DAYS[1], Action.TRIM, moo(10)))], DAYS[1])
+    trim_id = next(o.order_id for o in ex.working_orders()[SID] if o.leg == "exit")
+    assert [o.quantity for o in protective(ex)] == [20]
+    assert ex.cancel(trim_id) is True
+    assert [(o.leg, o.quantity) for o in ex.working_orders()[SID]] == [("protective", 30)] and ex._trimmed == {}
+    ex.on_open(DAYS[2])
+    assert sells(ex) == [] and [o.quantity for o in protective(ex)] == [30]
+
+
+def test_a_stop_cancelled_by_a_later_partial_exit_fill_is_re_placed_and_works_from_the_next_session() -> None:
+    """J01 (Juno's probe p3): a GTC LIMIT full exit sells 6 at 105 after the auction; its fill cancels the stop, which
+    is re-placed for the 4 left at 95 in the same group, beside the exit's other 4. The next session the stop fills,
+    and its fill cancels the rest of the exit: one seller throughout."""
+    ex = bought([FLAT, FLAT, ("100", "106", "96", "100", 60), ("96", "97", "94", "95")], STOP95)
+    first = protective(ex)[0].order_id
+    ex.submit([RISK.review(sell(DAYS[1], Action.EXIT, Leg("exit", Side.SELL, Kind.LIMIT, 10, limit=D("105"))))],
+              DAYS[1])
+    ex.on_open(DAYS[2])
+    assert sells(ex) == [(6, D("105"))]
+    book = ex.working_orders()[SID]
+    assert sorted((o.leg, o.quantity) for o in book) == [("exit", 4), ("protective", 4)]
+    again = protective(ex)[0]
+    assert again.order_id != first and again.stop == D("95") and ex._group[again.order_id] == f"{SID}#1"
+    assert {ex._group[o.order_id] for o in book} == {f"{SID}#1"}
+    ex.on_open(DAYS[3])
+    assert sells(ex) == [(6, D("105")), (4, D("95"))] and ex.holdings().get(SID, 0) == 0 and ex.working == []
 
 
 def test_modify_raises_a_trailing_stops_level_by_its_high_water_mark() -> None:

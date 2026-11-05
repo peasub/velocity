@@ -157,8 +157,8 @@ class EventsView:
             raise ValueError("sessions is a whole number of sessions, 0 or more")
         release = self.next_release(security_id)
         session = self._clock.last_closed_session()
-        if session is None:  # no closed session yet: nothing to count from
-            return earnings.Blackout("BLOCKED", "NO_DATA", release)
+        if session is None:  # no closed session yet: nothing to count from, so no reading (Juno's S11-P04 review, P3-4)
+            raise LookupError("no session has closed yet: the sessions to a release cannot be counted")
         return earnings.blackout(release, session, self._calendar, sessions)
 
 

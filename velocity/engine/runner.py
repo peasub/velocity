@@ -173,6 +173,8 @@ class SimExecutor:
         checked = [verify(a) for a in approvals]
         entries = {o.security_id for o in self.working if self._role(o) == "entry"}
         exits = {o.security_id for o in self.working if self._role(o) == "exit"}
+        selling_all = {o.security_id for o in self.working  # a working full exit (in an OCA group, not a TRIM)
+                       if self._role(o) == "exit" and o.order_id in self._group}
         guarded = {o.security_id for o in self.working if self._role(o) == "protective"}
         guarded |= {o.security_id for o in self.working if self._role(o) == "entry" and self._children.get(o.order_id)}
         new_entries: set[str] = set()
@@ -191,6 +193,8 @@ class SimExecutor:
                 if leg.leg == "entry":
                     if sid in entries:
                         raise SeamError(f"{sid} already has a working entry: one at a time")
+                    if sid in selling_all:  # Juno's S11-P04 review, P3-3: the exit would no longer be full
+                        raise SeamError(f"{sid} has a working full exit: no entry beside it")
                     entries.add(sid)
                     new_entries.add(sid)
                 elif leg.leg == "exit":
@@ -287,9 +291,13 @@ class SimExecutor:
 
     def modify(self, order_id: str, *, quantity: int | None = None, stop: Decimal | None = None) -> None:
         """Amend a working protective stop in place, as ``BrokerWriter.amend`` does (same order, never cancelled
-        first): ``stop`` only up (a STP's price, or a trailing stop's level, which raises its high-water mark;
-        ``WOULD_LOOSEN`` otherwise); ``quantity`` at most the shares held less any working TRIM (Invariant S a), and
-        0 cancels the stop. Any other order is refused: an entry or exit is cancelled and decided anew."""
+        first): ``stop`` only up (a STP's price, or a trailing stop's level, which raises its high-water mark; the same
+        level is accepted and changes nothing; ``WOULD_LOOSEN`` otherwise); ``quantity`` exactly Invariant S (a), the
+        shares held less any working TRIM, and 0 (which cancels the stop) only when that is 0. A smaller stop would
+        leave shares unprotected: it waits for S13, which also knows the sell orders Velocity cannot match (ARCHITECTURE
+        §5.2; Juno's S11-P04 review, P1-1). Any other order is refused: an entry or exit is cancelled and decided anew.
+        There is no compare-and-set here: the simulator has one writer; S13's ``BrokerWriter.amend`` has it
+        (``from_stop``, ``from_quantity``, ``AMEND_STALE``)."""
         index = next((i for i, o in enumerate(self.working) if o.order_id == order_id), None)
         if index is None:
             raise SeamError(f"no working order {order_id} to amend")
@@ -311,9 +319,10 @@ class SimExecutor:
             sid = order.security_id
             cap = self._held(sid) - sum(o.quantity for o in self.working if o.order_id in self._trims
                                         and o.security_id == sid)
-            if quantity > cap:
-                raise SeamError(f"a stop of {quantity} on {sid} would exceed the {cap} shares held less any working "
-                                "TRIM (Invariant S, ADR-018 rule 3)")
+            if quantity != cap:
+                raise SeamError(f"a stop of {quantity} on {sid} must cover exactly the {cap} shares held less any "
+                                "working TRIM (Invariant S a, ADR-018 rule 3): never more, and never fewer while "
+                                "shares are held")
             if quantity == 0:
                 self._cancel(order)
                 return
@@ -321,8 +330,21 @@ class SimExecutor:
         self.working[index] = new
 
     def _cancel(self, order: SimOrder) -> None:
+        """Take ``order`` out of the book (outside ``on_open``). A TRIM that leaves early gives its stop back at once:
+        ``min`` of the stop's size before the TRIM and the shares held (§5.2 c "amended back at once"; Juno's S11-P04
+        review, P1-1 b)."""
+        trim = order.order_id in self._trims
         self.working = [o for o in self.working if o.order_id != order.order_id]
         self._ended(order)
+        if not trim:
+            return
+        held = self._held(order.security_id)
+        for i, stop in enumerate(self.working):
+            before = self._trimmed.get(stop.order_id)
+            if stop.security_id == order.security_id and before is not None:
+                del self._trimmed[stop.order_id]
+                if 0 < held and stop.quantity < min(before, held):
+                    self.working[i] = replace(stop, quantity=min(before, held))
 
     # ------------------------------------------------------------------ the bar
 
@@ -535,7 +557,7 @@ def _decision_line(p: Proposal) -> dict[str, object]:
 def _positions(executor: Executor, holdings: dict[str, int], plans: dict[str, ExitPlan], clock: SimClock,
                session: dt.date) -> dict[str, Held]:
     """Each held position with the BUY that opened it, its age in sessions and that BUY's exit plan (S11-P04). The
-    executor names the opening decision and the first fill's session; the plan is the one risk approved with it. A
+    executor names the opening decision and the first fill's session; the plan is the one the BUY carried when risk approved it. A
     position the executor cannot place gets no entry here, and the exit rules hold it under its stop and say so."""
     opened = executor.opened()
     out: dict[str, Held] = {}
