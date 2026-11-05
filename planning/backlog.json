@@ -6453,7 +6453,7 @@
             },
             {
               "t": "From Juno's S06-P11 round 3 (condition on S11-P03): before S11-P03 reads candidates, Remy records his view of the T3 cost (another company's newer ISIN run on the ticker vetoes the company's BUY, at most 14 days; ADR-010 point 8). If he objects, his alternative is a new dated ADR change for Juno's review",
-              "done": false
+              "done": true
             },
             {
               "t": "From Juno's S06-P11 round 3 (observation, P2): Remy's PROPOSED tie-breaker 'the newest fresh run's ISIN equals IBKR's ISIN for the listing's conId' must mean the newest fresh run on the ticker and framework of any company key, named in the proposal, never the security's own newest run (that reading reopens X5)",
@@ -6494,6 +6494,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "First slice built on branch wip/S11-P03 (not on main; PROPOSED until Juno's review): velocity/orchestrator/entry.py (EntryRules, entry.v1) turns each fresh SI2601 run's security into NO TRADE, WATCH, HOLD or BUY, every reason code with its evidence in entry.EVIDENCE; velocity/engine/wiring.py (report requester per mode, ask_for_reports, SEC releases and saved calendars for EventsView); run(..., requests=); EARNINGS_BLACKOUT_SESSIONS 10 -> 21 (knob entry with evidence, owner, rollback; ADR-019 dated change). Hand-built tests in tests/velocity/test_entry_s11_p03.py. Ticked: the gates, entry type, reason codes, earnings wiring, report requests, must-fix 2 and should-fix 2 (Juno to recheck on her three-run grid, which is not in the repo). Left undone: the held-name sell before a release (an exit leg, with S11-P04), so the VH-06 task stays open although its window, unknown-date and cost parts are in; L2-L3 of the seam scan; S06-P04's replay rule and S06-P09; O1 (no rule reads age_days, pinned by a test) and nit 11; should-fix 4 (the IBKR name; meanwhile the stricter ISIN-only lookup); Remy's split-ex-date, T3 and tie-breaker tasks. Juno's round-3 condition: Remy records his T3 view before S11-P03 reads candidates; this branch reads them, so it must not reach main before his note. Open: a bounded form of 'buy at the next open' for PAPER and LIVE (risk vetoes the market-on-open entry there, ENTRY_UNBOUNDED) needs its own pre-registered check; SI2601's verdict as the permission is PROPOSED with no study (it only removes trades)."
+            },
+            {
+              "date": "2026-11-05",
+              "from": "Claude",
+              "by": "remy",
+              "needs_reply": false,
+              "text": "Desk view of cost T3 (Juno's round-3 condition on this package): ACCEPT, no alternative rule. A veto when another company's newer run sits on the ticker removes one candidate for at most 14 days; exits are never blocked; approving a BUY on another company's report is the worse outcome (INFERRED). How often it happens is UNVERIFIED. Three asks that watch T3 and do not loosen it, for Atlas to route as tasks: (1) record the competing run in the veto (Kai), (2) flag a chain of other-company runs on one ticker as a source fix for Sage or Ellis, (3) one count on the Mac of US tickers whose runs carry more than one company key. Full note: docs/reviews/S11-P03_REMY_T3_2026-11-05.md. ADR-010's Cost T3 bullet points at it."
             }
           ]
         },
@@ -12579,6 +12586,12 @@
         "by": "quinn",
         "item": "S11-P03",
         "did": "Entry rules first slice on wip/S11-P03: EntryRules (gates, next-open entry, 3xATR trail, reason codes with evidence), earnings and request wiring, blackout 21; hand-built tests."
+      },
+      {
+        "date": "2026-11-05",
+        "by": "remy",
+        "item": "S11-P03",
+        "did": "Weighed cost T3 for Juno's round-3 condition: ACCEPT (frequency UNVERIFIED), three monitoring asks, no rule change; docs/reviews/S11-P03_REMY_T3_2026-11-05.md, dated line on the ADR-010 Cost T3 bullet."
       }
     ],
     "last_weekly": "2026-W45"

@@ -29,7 +29,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 98 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 113 · Atlas 48 · Sage 10 · Quinn 29 · Rowan 36 · Kai 90 · Vera 24 · Juno 106 · Piper 15 · Finch 1 · Orion 2 · Iris 11 · Ari 17 · Ellis 8 · Remy 2
+- **Activity** (finished steps in team.log): Nova 113 · Atlas 48 · Sage 10 · Quinn 29 · Rowan 36 · Kai 90 · Vera 24 · Juno 106 · Piper 15 · Finch 1 · Orion 2 · Iris 11 · Ari 17 · Ellis 8 · Remy 3
 - **Blocked (0):** nothing
 - **Waiting on you (2):** S00-P28 (asked 2026-11-04), S04-P12 (asked 2026-10-29)
 
@@ -51,7 +51,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📝 Iris | Secretary | 2026-11-04 · S00-P11: Minutes (written by Nova, Iris not started): decisions: none. Actions: Rowan S06-P11 today; Juno round-3 diff-only review after; operator still owes 'split' or 'keep' (S00-P28) and a look at S04-P12. |
 | 🤝 Ari | Agent Resources | 2026-11-04 · S00-P12: Activation check (run by Nova to save budget; Ari not started): Rowan builds S06-P11 today. Others get jobs when their package is the next top priority: Kai S11-P07/S08-P11, Quinn S08-P06 then S08-P07, Remy S11-P08, Finch S12-P08, Ellis/Kai local packages S06-P08/S06-P09 on the next local cycle. Sage, Vera, Orion, Iris, Ari, Juno: review or training tasks when work lands. Not all 12 idle members get work this cycle: the pacing rules cap a cycle at 2 packages. |
 | 💹 Ellis | Financial analyst | 2026-10-29 · S06-P08: Round-3 should-fixes: Sources quote each report field whole with its length (S1, Juno's 284-character probe); '(field does not name it)' mark (S2); one test per surviving mutant J06, J12, J14, J15, J16-J18, J29, J44 (rebuilt from her descriptions), each applied and seen to fail (36 of 36 targeted mutants killed); filing-side denials counted as a hint (S5); 40-F docstring and the unused going-concern term (S6); dated section 9 in the note; 37 new tests. Package set to local: only the Mac run is left |
-| 🎯 Remy | Senior trader | 2026-10-29 · S06-P11: Desk check of the ISIN_CONFLICT entry block: ACCEPT. Reverse splits change the ISIN (DFLI x3, CODX on the list); the pause is at most 14 days, about 7 in DFLI's real case, in a weak window; exits never wait. A rerun alone must not clear it; PROPOSED IBKR-ISIN tie-breaker for S11-P03. Gap routed to S11-P03: a pre-split run with no rerun stays FRESH with levels off by the split ratio. |
+| 🎯 Remy | Senior trader | 2026-11-05 · S11-P03: Weighed cost T3 for Juno's round-3 condition: ACCEPT (frequency UNVERIFIED), three monitoring asks, no rule change; docs/reviews/S11-P03_REMY_T3_2026-11-05.md, dated line on the ADR-010 Cost T3 bullet. |
 
 ## Current sprint: S00 Environment discovery & project setup
 2026-10-12 → 2026-10-18 · IN PROGRESS · 27/28 done
