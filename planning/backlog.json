@@ -6531,6 +6531,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Juno's round 1 fixes are on wip/S11-P03, ready for her round 2. P1-1: a BUY now asks only for the shares its share of the cash pays for at the close, slippage and fees included. Juno's cases now finish: $10,000 buys 99 shares at $100 ($9,910.90), and $300 buys 2 ($201.20), both through the real risk engine. A gap up at the open can still cost more than the cash; two tasks in S12-P04 cover it (risk sizes to cash, and the simulator leaves an unpaid entry unfilled). P2-1: report requests now run after the orders are submitted, and any error is logged, so a failing requester can no longer drop an approved order. Also fixed: the 91.8% figure beside the 93.2%, what a window of 0 really does, ARCHITECTURE's 252-bar wording, the request codes moved to the seam types, and tests that kill Juno's 5 surviving mutants. Routed: P2-2 to S12-P03 (Quinn), P2-3 to S11-P04 (Quinn, three tasks), the missing-calendar check to S12-P06 (Kai), Remy's three asks to this package (Kai, Kai, Sage). Tests: 2,076 passed, 3 skipped; resources 286 passed. No orders, no IBKR."
+            },
+            {
+              "date": "2026-11-05",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2 review of Kai's fixes (docs/reviews/S11-P03_REVIEW_ROUND2_2026-11-05.md): PASS. P1-1 is fixed: a BUY that cash limits now fills at the next open through the real risk engine. My own formula gives the same share counts: $10,000 buys 99 shares at $100 ($89.10 left), $300 buys 2 ($98.80 left) and $100,000 buys 998 ($95.21 left); 1,440 grid cases match with 0 mismatches. P2-1 is fixed: report requests run after the orders, and no error from them stops a run. P3-1, P3-2, P3-4, P3-5 and P3-7 are fixed. All 24 of my mutants fail the tests, the 9 named in the fix included. No new leakage, no risk bypass; tests 2,076 passed, 3 skipped; resources 286. ADR-019's move to a 21-session window is cleared by my review; the merge records it. Four small follow-ups that do not block the merge: (R2-1) nothing checks that the rules and the simulator use the same fee schedule; (R2-2) S11-P06 should wait for S12-P04's gap fix, because a 1% gap up still stops a cash-limited replay; (R2-3) round-1 items P3-6 and P3-8 were not routed; (R2-4) P2-2 belongs in S11-P06 or Gate D, not in the sizing package. No capital at risk: PAPER and LIVE still veto these BUYs."
             }
           ]
         },
@@ -12650,6 +12657,12 @@
         "by": "kai",
         "item": "S11-P03",
         "did": "Juno round 1 fixes: P1-1 cash-bound BUY bound with slippage and fees (EntryRules(fees), from_settings), P2-1 report requests after submit with a catch-all log, P3-1/2/4/5/7; 9 mutants killed; routed P2-2 (S12-P03), P2-3 (S11-P04), P3-3 (S12-P06), P1-1 rest (S12-P04), Remy's asks (S11-P03); tests 2076 passed, resources 286."
+      },
+      {
+        "date": "2026-11-05",
+        "by": "juno",
+        "item": "S11-P03",
+        "did": "Round 2 review of Kai's fixes: PASS. P1-1 (99/2/998 shares recomputed; 1,440-case grid, 0 mismatches; real risk engine e2e) and P2-1 fixed; P3-1/2/4/5/7 fixed; 24 mutants, 0 survive; 4 P3 follow-ups (fee-schedule parity, S11-P06 after S12-P04, P3-6/P3-8 unrouted, P2-2 placement); docs/reviews/S11-P03_REVIEW_ROUND2_2026-11-05.md."
       }
     ],
     "last_weekly": "2026-W45"
