@@ -75,7 +75,7 @@ from velocity.engine.costs import Schedule, cost
 from velocity.engine.fills import Kind, Side
 from velocity.engine.view import MarketView, ResearchView
 from velocity.orchestrator.types import Action, Leg, Proposal, Reason, WorkingOrder
-from velocity.research.provider import possible_replacements
+from velocity.research.provider import competing_runs, competing_text, possible_replacements
 from velocity.risk.account import account_mismatch
 from velocity.risk.approval import MODES, SIM_MODES, Approval, Vetoed, issue, new_approval_id
 from velocity.risk.limits import Limits, check_limits
@@ -341,7 +341,7 @@ class Risk:
         else:
             if all(c.provisional for c in runs):
                 out.append(Reason("RESEARCH_PROVISIONAL", "only provisional SI2601 runs for this security (RI-4)"))
-            out.extend(self._doubts(runs, every_run))
+            out.extend(self._doubts(runs, every_run, self._research_view))  # type: ignore[arg-type]  # set: runs read
         return out
 
     def _runs_for(self, security_id: str) -> tuple[list[Any], list[Any], Reason | None]:
@@ -358,7 +358,7 @@ class Risk:
         return [c for c in every_run if c.security_id == security_id], every_run, None
 
     @staticmethod
-    def _doubts(runs: list[Any], every_run: list[Any]) -> list[Reason]:
+    def _doubts(runs: list[Any], every_run: list[Any], view: ResearchView) -> list[Reason]:
         """RESEARCH_AMBIGUOUS, one reason, while (ADR-010):
         - any fresh run carrying the security's id may have been replaced by a run Velocity cannot tell apart
           (``possible_replacements``; Juno's S06-P07 round-2 review, O1). Every such run is checked, not only the
@@ -375,9 +375,15 @@ class Risk:
         So the gate vetoes wherever the run the features would serve carries the security's id and the features read
         "AMBIGUOUS" for that reason (INFERRED from the two rules, when the features get the listing's IBKR name). It can
         pass where they read "AMBIGUOUS" only when that run does not carry the security's id (Juno's S06-P11 review,
-        must-fix 2c: 882 grid cases, each with the security's only fresh run its newest)."""
+        must-fix 2c: 882 grid cases, each with the security's only fresh run its newest).
+        The veto's text names each run that may have replaced one (``provider.competing_runs``: company key and name,
+        ISIN, generated_at, days until stale at ``view``'s time and window), so the daily review can tell T3 from the
+        ISIN-change pause, X5 and a run that names no company (Remy's T3 note, ask 1). It changes no verdict and no
+        reason code: when the record cannot be made, the text says so."""
         try:
-            doubted = sorted({c.run_id for c in runs if possible_replacements(c, every_run)})
+            replaced = [(c.run_id, possible_replacements(c, every_run)) for c in runs]
+            doubted = sorted({run_id for run_id, found in replaced if found})
+            competing = [r for _, found in replaced for r in found]
             isins: dict[str, set[str]] = {}
             for c in runs:
                 if c.isin is not None:
@@ -395,7 +401,11 @@ class Risk:
                        "wrong, or the company changed it")
         if not why:
             return []
-        return [Reason("RESEARCH_AMBIGUOUS", "; and ".join(why) + ", and Velocity cannot tell which (ADR-010)")]
+        try:  # the text only: a record that cannot be made never changes the veto or its reasons
+            named = competing_text(competing_runs(competing, view.now(), view.stale_days)) if competing else ""
+        except Exception as exc:
+            named = f"; the competing runs could not be recorded ({type(exc).__name__})"
+        return [Reason("RESEARCH_AMBIGUOUS", "; and ".join(why) + ", and Velocity cannot tell which (ADR-010)" + named)]
 
     def _close(self, security_id: str, session: dt.date) -> Decimal | None:
         """The newest close at or before ``session`` within 31 days (the simulator's trail window), read once per

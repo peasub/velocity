@@ -27,8 +27,13 @@ requirement or an ADR). None claims an edge, and Gate D is not met (docs/studies
 The rule set is PROPOSED until Juno's review of S11-P03; SI2601's verdict as the permission is the one rule with no
 study or constraint behind it (it only removes trades), and its vocabulary is UNVERIFIED until the Mac re-run.
 
+**T3 monitoring** (Remy's T3 note of 2026-11-05, asks 1 and 2; neither changes a rule): a ``RESEARCH_AMBIGUOUS``
+decision records the runs that keep it there (``research["competing_runs"]``: company key and name, ISIN,
+``generated_at``, days until stale), and ``velocity.reporting.collisions`` reads the journal for a second
+other-company run that arrives while the first still blocks the name: a ticker collision, fixed at the source.
+
 **What this slice leaves out** (S11-P03 backlog): the IBKR listing name in research lookups (Juno's S06-P11 should-fix
-4; without it the lookup by ISIN alone is the stricter one, so it fails closed), Remy's T3 and split-ex-date tasks, the
+4; without it the lookup by ISIN alone is the stricter one, so it fails closed), Remy's split-ex-date task, the
 exits of held names before a release (S11-P04's exit plan), and the bounded form of "buy at the next open" that PAPER
 and LIVE need: risk vetoes a market-on-open entry there (``ENTRY_UNBOUNDED``), so this rule's BUYs reach orders only in
 DEV and BACKTEST until a bounded entry is pre-registered and checked against the control.
@@ -52,7 +57,8 @@ from velocity.features.research import research_features
 from velocity.features.volatility import VERSION as VOL_VERSION
 from velocity.features.volatility import atr
 from velocity.orchestrator.types import MAX_LEG_QUANTITY, Action, DecisionContext, Leg, Proposal, Reason
-from velocity.research.provider import NEWER_RUN_REJECTED, Candidate, possible_replacements
+from velocity.research.provider import (NEWER_RUN_REJECTED, Candidate, competing_runs, competing_text,
+                                        possible_replacements)
 
 VERSION = "entry.v1"
 
@@ -285,33 +291,45 @@ class EntryRules:
             checks.append(_no(RESEARCH_ISIN_CONFLICT, f"the fresh runs of {sid} carry {len(isins)} valid ISINs "
                                                       f"({', '.join(isins)}): one is wrong, or it changed (ADR-010)"))
         try:
-            doubted = sorted(c.run_id for c in own if possible_replacements(c, runs))
+            replaced = [(c.run_id, possible_replacements(c, runs)) for c in own]
+            doubted = sorted(run_id for run_id, found in replaced if found)
             features = research_features(ctx.research, ticker, isin=isins[0] if len(isins) == 1 else None)  # type: ignore[arg-type]
         except Exception as exc:
             checks.append(_no(RESEARCH_UNREADABLE, f"the research could not be read ({type(exc).__name__})"))
             return None, {}
+        state = features.get("research_state")
+        doubt: dict[str, object] = {}
+        named = ""
+        if doubted or state == "AMBIGUOUS":  # Remy's T3 note, ask 1: a record only, never a cause of the decision
+            try:
+                competing = _competing(ctx, sid, ticker, [r for _, found in replaced for r in found], runs)
+                doubt, named = ({"competing_runs": competing} if competing else {}), competing_text(competing)
+            except Exception as exc:
+                doubt = {"competing_runs_error": type(exc).__name__}
+                named = f"; the competing runs could not be recorded ({type(exc).__name__})"
         if doubted:
             checks.append(_no(RESEARCH_AMBIGUOUS, f"run(s) {', '.join(doubted)} of {sid} may have been replaced by "
-                                                  "another fresh run on the ticker Velocity cannot tell apart (ADR-010)"))
-        state = features.get("research_state")
+                                                  "another fresh run on the ticker Velocity cannot tell apart (ADR-010)"
+                                                  + named))
         if state == "AMBIGUOUS":
             if not doubted:
-                checks.append(_no(RESEARCH_AMBIGUOUS, f"the research lookup for {ticker} is ambiguous (ADR-010)"))
-            return None, {"research_state": state}
+                checks.append(_no(RESEARCH_AMBIGUOUS, f"the research lookup for {ticker} is ambiguous (ADR-010)"
+                                                      + named))
+            return None, {"research_state": state, **doubt}
         if state not in ("FRESH", "PROVISIONAL"):
             checks.append(_no(RESEARCH_NONE, f"no FRESH SI2601 run found for {ticker} (ADR-013 rule 4)"))
-            return None, {"research_state": state}
+            return None, {"research_state": state, **doubt}
         served = next((c for c in runs if c.run_id == features.get("run_id")), None)
         if served is None or served.security_id != sid:
             where = "none" if served is None else str(served.security_id)
             checks.append(_no(RESEARCH_RUN_MISMATCH, f"the served run {features.get('run_id')} carries {where}, not "
                                                      f"{sid}: no BUY on another security's run"))
-            return None, {"research_state": state, "run_id": features.get("run_id")}
+            return None, {"research_state": state, "run_id": features.get("run_id"), **doubt}
         record: dict[str, object] = {
             "research_state": state, "match": features.get("match"), "run_id": served.run_id,
             "framework": served.framework, "engine_key": served.engine_key, "security_id": served.security_id,
             "generated_at": served.generated_at.isoformat(), "known_at": served.known_at.isoformat(),
-            "file_name": served.file_name, "sha256": served.sha256, "verdict": served.verdict,
+            "file_name": served.file_name, "sha256": served.sha256, "verdict": served.verdict, **doubt,
         }
         if state == "PROVISIONAL":
             checks.append(_wait(RESEARCH_PROVISIONAL, f"run {served.run_id} is provisional ({served.status}): it never "
@@ -451,6 +469,18 @@ def _affordable(budget: Decimal, close: Decimal, day: dt.date, fees: Schedule) -
         else:
             high = mid - 1
     return low
+
+
+def _competing(ctx: DecisionContext, sid: str, ticker: str, replacing: Sequence[Candidate],
+               runs: Sequence[Candidate]) -> tuple[dict[str, object], ...]:
+    """The runs a ``RESEARCH_AMBIGUOUS`` decision names (Remy's T3 note, ask 1), as ``provider.competing_runs`` records
+    them at the decision time:
+    - ``replacing``: the runs that may have replaced a run of the security (``possible_replacements``, compared without
+      a name as the risk gate compares: every run of another company key on its ticker and framework, as new or newer);
+    - when there are none and the lookup still reads AMBIGUOUS, the fresh runs on its ticker that do not carry the
+      security's id: the runs the lookup cannot tell from the security's own."""
+    found = replacing or [r for r in runs if r.ticker == ticker and r.security_id != sid]
+    return competing_runs(found, ctx.now, ctx.research.stale_days)  # type: ignore[union-attr]  # set: decide() checks
 
 
 def _levels(served: Candidate, close: Decimal, stop: Decimal) -> dict[str, object]:

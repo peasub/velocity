@@ -623,7 +623,13 @@ def is_stale(report: Report, as_of: dt.datetime, max_age_days: int = STALE_DAYS)
     """True when the report is too old to support a new entry on ``as_of`` (stale research guard, S12). A naive
     ``as_of`` is refused (ADR-008; Juno's S05-P12 review, finding 4)."""
     as_of = as_utc(as_of, "as_of")
-    return report.generated_at is None or as_of - report.generated_at > dt.timedelta(days=max_age_days)
+    return report.generated_at is None or as_of > stale_after(report.generated_at, max_age_days)
+
+
+def stale_after(generated_at: dt.datetime, max_age_days: int = STALE_DAYS) -> dt.datetime:
+    """The last moment a run generated at ``generated_at`` is fresh (``is_stale`` is True after it): the one boundary
+    the provider and the records of competing runs both use (S11-P03, Remy's T3 note)."""
+    return generated_at + dt.timedelta(days=max_age_days)
 
 
 def _isinless(report: Report) -> bool:

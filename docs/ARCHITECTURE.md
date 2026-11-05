@@ -139,6 +139,7 @@ Python `Protocol`s, type-checked in CI (S11 adds the check; P03-11). Value types
   - `DecisionContext` has `working` (orders still working, by security) besides holdings and cash. The market condition and settled cash are not built yet; `cash` is total cash (F4, F5).
 - **The engine loop's risk step** (`velocity/engine/runner.py` `run(…, orchestrator, executor, risk, research)`): decide → `risk.review` for every proposal with legs → journal (`decision` and `risk_review` lines) → `Executor.submit(approvals)`. `risk` is a required argument: the risk engine `velocity.risk.engine.Risk` (below), or `velocity.risk.stub.ApproveAllRisk(mode)`: DEV or BACKTEST only, with no default, read-only, and every review marked `STUB`. The journal's `risk_review` line comes from `velocity.risk.record.review_line`; the loop builds none itself. The loop fails closed with `SeamError` (Juno's S11-P01 review, F2, F3, F7):
   - the views must read on the run's clock;
+  - an orchestrator that prices its BUYs with a cost schedule (`EntryRules.fees`) must use the one the simulator books (`SimExecutor.schedule`), checked before the first event; an executor without a schedule (paper and live) is not compared, and neither is risk's (Juno's S11-P03 round-2 review, R2-1);
   - each close's proposals are listed before any review, and only real `Proposal`s pass;
   - a repeated `decision_id` is refused;
   - a verdict must answer its own proposal: same ids and session, the same legs and prices, and quantities no larger. APPROVED means identical; SHRUNK means at least one leg smaller;

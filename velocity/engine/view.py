@@ -18,6 +18,7 @@ from velocity.data.universe import ticker_of
 from typing import TYPE_CHECKING, Callable
 
 from velocity.engine.clock import Clock
+from velocity.research.botdata import STALE_DAYS
 
 if TYPE_CHECKING:
     from velocity.data.earnings import Blackout, NextRelease, Scheduled, Sessions
@@ -90,6 +91,16 @@ class ResearchView:
 
     def candidates(self) -> list["Candidate"]:
         return self._provider.candidates(self._clock.now())
+
+    @property
+    def stale_days(self) -> int:
+        """How many days after its generation a run stops supporting a new entry: the provider's own window
+        (``FileResearchProvider.stale_days``, the knob ``research_stale_days``), or ``botdata.STALE_DAYS`` for a
+        provider that keeps none. A setting: it reads no clock and no file (Remy's T3 note, ask 1)."""
+        days = getattr(self._provider, "stale_days", STALE_DAYS)
+        if type(days) is not int or days < 1:
+            raise ValueError(f"the research provider's stale_days is not a whole number of days: {days!r}")
+        return days
 
 
 class EventsView:

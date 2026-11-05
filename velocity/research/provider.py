@@ -13,7 +13,8 @@ review, must-fix 1):
 - **reruns, copies and stale runs:** handled by ``botdata.active_runs`` and ``botdata.is_stale``. A run that another
   fresh run may have replaced without Velocity being able to tell is found by ``possible_replacements``, the one rule
   the research features and the risk engine both read (ADR-010, S06-P11; a wrong or changed ISIN since Juno's S06-P11
-  review, should-fix 1);
+  review, should-fix 1), and ``competing_runs`` describes such runs for the decision and the veto that name them
+  (Remy's T3 note, ask 1);
 - **rejected files:** every file known by ``as_of`` that cannot be used is listed with its reasons, whatever time it
   claims, and so is a file that cannot be read (READ_ERROR): one bad entry never stops the feed. When a company's
   newer run is rejected and an older one is served, the served run carries NEWER_RUN_REJECTED and the file names;
@@ -28,7 +29,7 @@ import hashlib
 import logging
 import re
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
 from pathlib import Path
 from typing import Iterable, Mapping, Protocol
 
@@ -179,6 +180,46 @@ def possible_replacements(served: Candidate, runs: Iterable[Candidate],
                  if (run.ticker, run.framework) == (served.ticker, served.framework)
                  and run.company_key != served.company_key and run.generated_at >= served.generated_at
                  and may_be_its_rerun(run))
+
+
+_DAY_MICROSECONDS = Decimal(86_400_000_000)
+
+
+def competing_runs(runs: Iterable[Candidate], now: dt.datetime,
+                   stale_days: int = bd.STALE_DAYS) -> tuple[dict[str, object], ...]:
+    """The runs that keep a security's BUY at ``RESEARCH_AMBIGUOUS``, as the decision and the risk veto record them
+    (Remy's T3 note of 2026-11-05, ask 1; ADR-010 point 8): each run once (by ``run_id``), oldest first, with its
+    company key and name, ISIN, ``generated_at``, and the days until it is stale (``botdata.is_stale``: fresh until
+    ``stale_days`` after its generation, ``stale_after``). The daily review then tells T3 (another company's own ISIN
+    and name) from the ISIN-change pause (the company's name under a new valid ISIN), X5 (a wrong ISIN under a name
+    written another way, which to Velocity looks exactly like T3) and a run that names no company.
+    ``days_until_stale`` is rounded down to 0.01 of a day. Pure: it reads only its arguments."""
+    now = as_utc(now, "now")
+    out = []
+    for run in sorted({r.run_id: r for r in runs}.values(), key=lambda r: (r.generated_at, r.run_id)):
+        stale_after = bd.stale_after(run.generated_at, stale_days)
+        left = (stale_after - now) // dt.timedelta(microseconds=1)
+        out.append({
+            "run_id": run.run_id, "framework": run.framework, "company_key": run.company_key,
+            "company_name": run.company_name, "isin": run.isin, "security_id": run.security_id,
+            "generated_at": run.generated_at.isoformat(), "known_at": run.known_at.isoformat(),
+            "stale_after": stale_after.isoformat(),
+            "days_until_stale": (Decimal(left) / _DAY_MICROSECONDS).quantize(Decimal("0.01"), rounding=ROUND_FLOOR),
+        })
+    return tuple(out)
+
+
+def run_label(record: Mapping[str, object]) -> str:
+    """A competing run's company in plain English: its company key, name and ISIN (``competing_runs``)."""
+    return (f"{record['company_key']} ({record.get('company_name') or 'no company name'}, ISIN "
+            f"{record.get('isin') or 'none'})")
+
+
+def competing_text(competing: Iterable[Mapping[str, object]]) -> str:
+    """The records of ``competing_runs`` in one plain-English clause for a reason's text; empty when none."""
+    named = [f"{run_label(c)}, generated {c['generated_at']}, stale in {c['days_until_stale']} days"
+             for c in competing]
+    return f"; competing run(s): {'; '.join(named)}" if named else ""
 
 
 class FileResearchProvider:

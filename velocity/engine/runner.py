@@ -15,6 +15,7 @@ costs.py, portfolio.py); paper and live plug in an IBKR executor with the same m
 
 The seam fails closed (Juno's S11-P01 review, findings 2, 3, 5 and 7):
 - the views must read on the run's own clock;
+- the rules' cost schedule must be the simulator's (Juno's S11-P03 round-2 review, R2-1);
 - each close's proposals are listed before any review;
 - a repeated decision_id is refused;
 - every verdict must answer its own proposal: same ids and session, the same legs, and no larger quantity;
@@ -377,7 +378,12 @@ def run(events: Iterable[Event], clock: SimClock, view: MarketView, orchestrator
     a fresh SI2601 report wherever a decision's reasons say one may help (``wiring.ask_for_reports``). A failed
     request, whatever it raises, is logged and the run goes on, so telemetry can never drop an approved order (Juno's
     S11-P03 review, P2-1). Only a PAPER or LIVE executor may get one that records anything: any other is refused unless
-    it is ``NoRequests``, so a replay never writes into the live request list (Juno's S06-P02 review, should-fix 6)."""
+    it is ``NoRequests``, so a replay never writes into the live request list (Juno's S06-P02 review, should-fix 6).
+
+    An orchestrator that prices its BUYs with a cost schedule (``fees``, as ``EntryRules``) must use the one the
+    executor books (``schedule``, as ``SimExecutor``), or the run stops before its first event (Juno's S11-P03 round-2
+    review, R2-1). An executor without a schedule (paper and live: IBKR books the real costs) is not compared. Risk's
+    own fees are not compared here."""
     if requests is not None and type(requests) is not NoRequests and getattr(executor, "mode", None) not in ("PAPER",
                                                                                                              "LIVE"):
         raise SeamError("only a PAPER or LIVE run may write the report request list; give any other NoRequests")
@@ -394,6 +400,11 @@ def run(events: Iterable[Event], clock: SimClock, view: MarketView, orchestrator
         raise SeamError("the views must read on the run's own clock, or the backtest would see the future")
     if stub and getattr(executor, "mode", None) not in SIM_MODES:
         raise SeamError("the approve-all stub may drive only a DEV or BACKTEST executor")
+    fees, booked = getattr(orchestrator, "fees", None), getattr(executor, "schedule", None)
+    if fees is not None and booked is not None and fees != booked:  # Juno's S11-P03 round-2 review, R2-1
+        raise SeamError(f"the rules price a BUY's bound with {fees}, the simulator books {booked}: a cash-bound BUY "
+                        "would cost more than the cash. Build both from one settings call (EntryRules.from_settings, "
+                        "Schedule at execution.slippage_bps)")
     journal: list[dict[str, object]] = []
     seen: set[str] = set()
     for event in events:

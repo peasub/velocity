@@ -45,8 +45,11 @@ ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines i
     "velocity.research.botdata": {"normalize_isin"},
     # possible_replacements: the one pure rule for a run another run may have replaced, read by the research features
     # and the risk engine's research gate (S06-P11; it reads only its arguments, no file and no clock).
-    # NEWER_RUN_REJECTED: the warning code the entry rules hold a BUY back on (S11-P03; a string constant)
-    "velocity.research.provider": {"Candidate", "ResearchProvider", "possible_replacements", "NEWER_RUN_REJECTED"},
+    # NEWER_RUN_REJECTED: the warning code the entry rules hold a BUY back on (S11-P03; a string constant).
+    # competing_runs, competing_text: a RESEARCH_AMBIGUOUS decision's and veto's record of the runs that keep it there
+    # (S11-P03, Remy's T3 note, ask 1; pure: they read only their arguments, the time passed in is the decision's)
+    "velocity.research.provider": {"Candidate", "ResearchProvider", "possible_replacements", "NEWER_RUN_REJECTED",
+                                   "competing_runs", "competing_text"},
     "velocity_resources.indicators": None, "velocity_resources.indicators.decimal_indicators": None,
 }
 # A file read is the plainest way around the views, so only these files may read one, each for a stated reason.
