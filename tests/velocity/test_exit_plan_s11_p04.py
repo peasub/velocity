@@ -223,6 +223,33 @@ def test_the_time_limit_sells_at_the_open_after_20_sessions_held() -> None:
     assert DAYS[21].isoformat() not in mine  # flat after the open: nothing left to decide
 
 
+def test_a_time_limit_exit_on_a_session_without_a_bar_sells_at_the_next_open() -> None:
+    """The market-on-open EXIT ends unfilled on a session with no bar (a halt, missing data); the next close decides
+    EXIT again and the position is sold at the next open that trades. The stop kept protecting meanwhile."""
+    rows: list[Any] = drifting(24)
+    rows[21] = None
+    ex, journal = run_plan(rows, 23, DAYS[0] + dt.timedelta(days=120))
+    assert [(f.side, f.session) for f in ex.fills] == [(Side.BUY, DAYS[1]), (Side.SELL, DAYS[22])]
+    assert ex.fills[-1].price == D(rows[22][0])
+    exits_decided = [j["session"] for j in journal if j["kind"] == "decision" and j["action"] == "EXIT"]
+    assert exits_decided == [DAYS[20].isoformat(), DAYS[21].isoformat()]
+
+
+def test_the_trade_plan_puts_exits_first_and_forwards_the_entry_rules_fees() -> None:
+    from test_entry_s11_p03 import context, run_of
+    ctx = dataclasses.replace(context(run_of(), run_of("NASDAQ:AAA")), holdings={SID: 10},
+                              positions={SID: Held(SID, 10, "d-buy", DAYS[0], 20, PLAN)})
+    out = TradePlan(EntryRules()).decide(ctx)
+    assert [(p.security_id, p.action) for p in out] == [(SID, Action.EXIT), ("NASDAQ:AAA", Action.BUY)]
+    fees = Schedule(slippage_bps=D("25"))
+    assert TradePlan(EntryRules(fees=fees)).fees == fees and TradePlan(BuyOnce(DAYS[0])).fees is None
+    store = bars([FLAT] * 2)
+    clock = SimClock(CAL)
+    with pytest.raises(SeamError, match="simulator books"):  # run()'s R2-1 check still sees the rules' schedule
+        run(timeline(CAL, DAYS[0], DAYS[1]), clock, MarketView(store, clock, vintage=LOADED),
+            TradePlan(EntryRules(fees=fees)), sim(store), RISK)
+
+
 @pytest.mark.parametrize(("sessions", "action"), [(1, Action.HOLD), (19, Action.HOLD), (20, Action.EXIT),
                                                   (31, Action.EXIT)])
 def test_the_time_limit_counts_the_sessions_held(sessions: int, action: Action) -> None:

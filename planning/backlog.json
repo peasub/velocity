@@ -6656,7 +6656,7 @@
        "by": "quinn",
        "date": "2026-11-05",
        "needs_reply": false,
-       "text": "All 8 tasks built on branch wip/S11-P04, for Juno's review (not on main). exit.v1 (velocity/orchestrator/exits.py): every BUY of TradePlan(EntryRules()) carries its exit plan, the 3 x ATR trail resting from the first fill, a 20-session time limit sold at the open (the control's horizon; ADR-019's 21-session window is it + 1, pinned by a test) and the sale at the open before an expected release (VH-06 arm C, a risk rule). The engine records the plan when risk approves the BUY and hands it back with the position, so exits follow the entry plan and never read research or prices. SimExecutor: one OCA group per position (stop and full exit, one seller), a full exit cancels the working entry, a TRIM is market-on-open only and amends the stop down by its size until the auction ends (Juno's S11-P10 round 2, N2), cancel and modify (stop only up, never above held less a working TRIM). No edge is claimed: trail + 20 sessions is not the arm VH-02 tested, so the edge test prices it as used (S11-P06, Gate D). PROPOSED for Juno: held names with unknown dates or unreadable earnings data are held and flagged, not sold. Tests 2159 passed, 3 skipped (43 new); resources 286."
+       "text": "All 8 tasks built on branch wip/S11-P04, for Juno's review (not on main). exit.v1 (velocity/orchestrator/exits.py): every BUY of TradePlan(EntryRules()) carries its exit plan, the 3 x ATR trail resting from the first fill, a 20-session time limit sold at the open (the control's horizon; ADR-019's 21-session window is it + 1, pinned by a test) and the sale at the open before an expected release (VH-06 arm C, a risk rule). The engine records the plan when risk approves the BUY and hands it back with the position, so exits follow the entry plan and never read research or prices. SimExecutor: one OCA group per position (stop and full exit, one seller), a full exit cancels the working entry, a TRIM is market-on-open only and amends the stop down by its size until the auction ends (Juno's S11-P10 round 2, N2), cancel and modify (stop only up, never above held less a working TRIM). No edge is claimed: trail + 20 sessions is not the arm VH-02 tested, so the edge test prices it as used (S11-P06, Gate D). PROPOSED for Juno: held names with unknown dates or unreadable earnings data are held and flagged, not sold. Tests 2161 passed, 3 skipped (45 new; 18 of 18 mutants of the key rules killed); resources 286."
       }
      ]
     },
@@ -12840,7 +12840,7 @@
     "date": "2026-11-05",
     "by": "quinn",
     "item": "S11-P04",
-    "did": "Built exit.v1 (trail, 20-session time limit at the open, sale before a release) and TradePlan; SimExecutor OCA, TRIM sizing, cancel and modify; 43 new tests; on wip/S11-P04 for Juno's review"
+    "did": "Built exit.v1 (trail, 20-session time limit at the open, sale before a release) and TradePlan; SimExecutor OCA, TRIM sizing, cancel and modify; 45 new tests; on wip/S11-P04 for Juno's review"
    }
   ],
   "last_weekly": "2026-W45"
