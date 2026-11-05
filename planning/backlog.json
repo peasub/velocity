@@ -6671,6 +6671,13 @@
        "date": "2026-11-05",
        "needs_reply": false,
        "text": "Juno's round 1 (PASS WITH FIXES) fixed on wip/S11-P04. P1-1: modify takes only Invariant S (a), exactly the shares held less a working TRIM (never fewer, never 0 while shares are held), and a TRIM cancelled before the open gives its stop back at once; the test that pinned the wrong contract now expects refusals. P2-2: the sale before a release is described as a risk rule for dates learned or moved after entry, not priced by VH-06's arm C (code evidence, ADR-019 change, ARCHITECTURE). P2-3: only LookupError and ValueError are held as unreadable data; a defect stops the run. P3-3: an entry beside a working full exit is refused; P3-4: reacts_within with no closed session raises. Tests for J01, J02/J08 and J03. Routed: P2-1 and the EARNINGS_AHEAD count to S11-P06, P2-3's alert to S12-P05, P2-4 (plans across a restart) to S14. Not fixed: P3-2 (two orders on one bar can take 20% of its volume; stated in PARITY.md), P3-6 (no compare-and-set in the simulator's modify; S13's amend has it, noted)."
+      },
+      {
+       "from": "Claude",
+       "by": "juno",
+       "date": "2026-11-05",
+       "needs_reply": false,
+       "text": "Review round 2 (diff 2c4b060..a3ccee6; docs/reviews/S11-P04_REVIEW_2026-11-05.md): PASS. PROVEN fixed and pinned by tests that fail without them: P1-1 (modify takes only held less a working TRIM; a cancelled TRIM gives the stop back at once), P2-2 (release-sale evidence), P2-3 (only LookupError/ValueError held; a defect stops the run), P3-3, P3-4; J01, J02, J03, J08 now killed. Routed tasks present: P2-1 and the EARNINGS_AHEAD count in S11-P06, the alert in S12-P05, plans across a restart in S14. 16 own mutants: 14 killed, 1 equivalent, 1 survivor (K07). 5 P3 notes, none blocks: a stale SimExecutor docstring, two evidence strings that state the S12-P05/S14 work as built, K07, the ValueError breadth, a dead branch comment. Suites 383+2 skipped, 1783+1 skipped, resources 291 (round 1's 286 was my error)."
       }
      ]
     },
@@ -12877,6 +12884,12 @@
     "by": "quinn",
     "item": "S11-P04",
     "did": "Fixed Juno's round 1: P1-1 (modify only to Invariant S; cancelled TRIM restores the stop), P2-2 evidence text, P2-3 narrow catch, P3-3, P3-4; tests J01, J02/J08, J03; routed P2-1 and P2-2 count to S11-P06, P2-3 alert to S12-P05, P2-4 to S14"
+   },
+   {
+    "date": "2026-11-05",
+    "by": "juno",
+    "item": "S11-P04",
+    "did": "Review round 2: PASS; P1-1, P2-2, P2-3, P3-3, P3-4 fixed and pinned; routed tasks present; 16 mutants, 14 killed, 1 equivalent, 1 survivor; 5 P3 notes"
    }
   ],
   "last_weekly": "2026-W45"
