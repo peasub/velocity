@@ -3,11 +3,12 @@ after a close's decisions, and the earnings view over SEC releases and the saved
 holds stores and files, and only the engine loop (``runner.run``) or a session's setup calls it.
 
 - **Report requests** (RI-7; Juno's S06-P02 review, should-fix 6, and round 2, must-fix 2): PAPER and LIVE get the
-  request list, every other mode ``NoRequests``, so a replay never writes into the live list. After a close, the
-  engine asks for a fresh report for each decision whose reasons say one may let a later decision buy
-  (``entry.REQUEST_CODES``). A request that fails (``ValueError``, ``ClockBehind``, ``FileNotFoundError``,
-  ``LockBusy``, or any other ``OSError``) is logged and never stops the run: a request is telemetry, and it changes no
-  decision.
+  request list, every other mode ``NoRequests``, so a replay never writes into the live list. After a close's approvals
+  are submitted, the engine asks for a fresh report for each decision whose reasons say one may let a later decision
+  buy (the seam's ``orchestrator.types.REQUEST_CODES``; no rule module is imported here: Juno's S11-P03 review, P3-7).
+  A request that fails (``ValueError``, ``ClockBehind``, ``FileNotFoundError``, ``LockBusy``, or any other
+  ``OSError``) is logged here and recorded in ``Asked.error``; ``runner.run`` logs any other error, so no request
+  stops the run: a request is telemetry, and it changes no decision.
 - **Earnings** (ADR-019; Juno's S11-P11 review, round 2, K1): past releases are SEC 8-K item 2.02 times
   (``FundamentalsStore.release_times``) of the company the security maps to; the source raises for a security it
   cannot map, so missing data never reads as "no release". Scheduled dates are the saved calendars, each row known from
@@ -27,8 +28,7 @@ from velocity.data.earnings import Scheduled, Sessions, saved_calendars
 from velocity.data.universe import ticker_of
 from velocity.engine.clock import Clock
 from velocity.engine.view import EventsView
-from velocity.orchestrator.entry import REQUEST_CODES
-from velocity.orchestrator.types import Proposal
+from velocity.orchestrator.types import REQUEST_CODES, Proposal
 from velocity.research.jsonl import LockBusy
 from velocity.research.requests import NoRequests, ReportRequester, RequestList
 

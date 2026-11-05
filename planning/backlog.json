@@ -6458,6 +6458,22 @@
             {
               "t": "From Juno's S06-P11 round 3 (observation, P2): Remy's PROPOSED tie-breaker 'the newest fresh run's ISIN equals IBKR's ISIN for the listing's conId' must mean the newest fresh run on the ticker and framework of any company key, named in the proposal, never the security's own newest run (that reading reopens X5)",
               "done": false
+            },
+            {
+              "t": "Juno S11-P03 round 1 fixes (Kai; docs/reviews/S11-P03_REVIEW_2026-11-05.md): P1-1 a BUY's upper bound pays for its slippage and fees at the close (EntryRules(fees=...), from_settings), so a cash-bound BUY fills with no gap ($10,000: 99 shares; $300: 2); P2-1 report requests after submit and on_close, any error logged and never stopping run(); P3-1 the 91.8% beside the 93.2%; P3-2 the window-0 rollback wording; P3-4 tests that kill M08, M09, M10, M12 and M18; P3-5 ARCHITECTURE's 252-bar wording; P3-7 REQUEST_CODES in orchestrator.types",
+              "done": true
+            },
+            {
+              "t": "From Remy's T3 note, ask 1 (Kai; docs/reviews/S11-P03_REMY_T3_2026-11-05.md): a NO TRADE or veto for RESEARCH_AMBIGUOUS records the competing run (company key and name, ISIN, generated_at, days until stale), so the daily review can tell T3 from the ISIN-change pause, X5 and the nameless-BUY case",
+              "done": false
+            },
+            {
+              "t": "From Remy's T3 note, ask 2 (Kai): when a second other-company run arrives while the first still blocks the same name, report it as a ticker collision to fix at the source (the list or the producer's mapping), never by loosening the gate (docs/reviews/S11-P03_REMY_T3_2026-11-05.md)",
+              "done": false
+            },
+            {
+              "t": "From Remy's T3 note, ask 3 (Sage, on the Mac, before paper): for the 23 US names of the list, count the tickers whose runs carry more than one company key; zero means T3 is theory, any hit names the stocks (docs/reviews/S11-P03_REMY_T3_2026-11-05.md)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -6508,6 +6524,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 1 review of the first slice (docs/reviews/S11-P03_REVIEW_2026-11-05.md): PASS WITH FIXES. Holds (PROVEN): no leakage, FRESH research only (PROVISIONAL is WATCH), US only, unknown or missing earnings dates block, a reason code with evidence on every NO TRADE and WATCH, no LLM, Decimal money, risk final, no order path outside the broker. Should-fix 2 is closed on my three-run grid (0 BUYs in 46,656 scenarios; with IBKR's ISIN and name, RESEARCH_RUN_MISMATCH is what keeps the replaced run out). Must fix before main: (P1-1) a BUY limited by cash crashes a backtest at the next open, even with the real risk engine, because the size leaves no room for costs; (P2-1) report requests run before executor.submit, so an unexpected error drops the close's approvals. Route: (P2-2) the edge test must cover the stocks entry.v1 trades (the verdict gate has no study); (P2-3) S11-P04 needs the time limit, the sell before a release and a test tying the 21-session window to the hold. Nine P3 items, including 5 surviving mutants. ADR-019's move to 21 is accepted once P3-1 and P3-2 fix two statements; the ADR stays PROPOSED. No capital at risk: PAPER and LIVE veto these BUYs (ENTRY_UNBOUNDED)."
+            },
+            {
+              "date": "2026-11-05",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Juno's round 1 fixes are on wip/S11-P03, ready for her round 2. P1-1: a BUY now asks only for the shares its share of the cash pays for at the close, slippage and fees included. Juno's cases now finish: $10,000 buys 99 shares at $100 ($9,910.90), and $300 buys 2 ($201.20), both through the real risk engine. A gap up at the open can still cost more than the cash; two tasks in S12-P04 cover it (risk sizes to cash, and the simulator leaves an unpaid entry unfilled). P2-1: report requests now run after the orders are submitted, and any error is logged, so a failing requester can no longer drop an approved order. Also fixed: the 91.8% figure beside the 93.2%, what a window of 0 really does, ARCHITECTURE's 252-bar wording, the request codes moved to the seam types, and tests that kill Juno's 5 surviving mutants. Routed: P2-2 to S12-P03 (Quinn), P2-3 to S11-P04 (Quinn, three tasks), the missing-calendar check to S12-P06 (Kai), Remy's three asks to this package (Kai, Kai, Sage). Tests: 2,076 passed, 3 skipped; resources 286 passed. No orders, no IBKR."
             }
           ]
         },
@@ -6537,6 +6560,18 @@
             },
             {
               "t": "From Juno's S11-P10 review round 2 (N2): size the stop by Invariant S (held less any working TRIM) once amend is modelled; until then refuse a TRIM that is not market-on-open (ADR-018 rule 3)",
+              "done": false
+            },
+            {
+              "t": "Juno S11-P03 round 1, P2-3a (Quinn): a time limit at the planned hold for entry.v1's positions; today a BUY holds until the 3 x ATR trail fires, so a backtest holds through any release 22 or more sessions after entry, while VH-06 priced the 21-session window on a 20-session hold (docs/reviews/S11-P03_REVIEW_2026-11-05.md)",
+              "done": false
+            },
+            {
+              "t": "Juno S11-P03 round 1, P2-3b (Quinn): held names sell at the open before the expected release (VH-06's arm C; ADR-019's PROPOSED default), read from ctx.events.next_release",
+              "done": false
+            },
+            {
+              "t": "Juno S11-P03 round 1, P2-3c (Quinn): a test that ties EARNINGS_BLACKOUT_SESSIONS to the longest planned hold + 1; until the time limit lands, every entry.v1 backtest report states that it holds through releases",
               "done": false
             }
           ],
@@ -7492,7 +7527,8 @@
             "A gap through the stop is not capped: the expected gap loss is reported next to the planned loss",
             "Known-answer tests worked by hand",
             "Juno S12-P02 review S4 (Rowan), before S16: ADR-012 rules 4-5 and CONFIG_SCHEMA say whether and how a per-trade number may rise inside the $300 (within D17's '$5-10 per trade', with paper evidence, citing D18's 2026-10-12 answer), or that the team never raises one and asks the operator first; tell the operator in one line. With it, relabel the decisions Juno accepted (N-R2-4: CONFIG_SCHEMA.md:13, :45, :56, :72; DECISIONS.md:99, :524; loader.py:8). PROPOSED until reviewed (docs/reviews/S12-P02_REVIEW_2026-10-28.md; docs/reviews/S12-P02_REVIEW_2026-10-29.md)",
-            "Juno S12-P02 review N4: PAPER's planned loss per trade is also checked against 0.5% of the account's equity, not only of the configured total_capital_usd, so a typo in the capital cannot scale it (docs/reviews/S12-P02_REVIEW_2026-10-28.md)"
+            "Juno S12-P02 review N4: PAPER's planned loss per trade is also checked against 0.5% of the account's equity, not only of the configured total_capital_usd, so a typo in the capital cannot scale it (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
+            "Juno S11-P03 round 1, P2-2 (Quinn): entry.v1's verdict gate (RESEARCH_NOT_BUY, RESEARCH_AVOID) has no study, and VH-05 tests the weekly GEM picks, not the BOT DATA runs entry.v1 trades. Record in S11-P06 or Gate D's prereg that the edge test runs on entry.v1's own stocks, or drop the verdict gate; word its EVIDENCE as an INFERRED reading of PRODUCT §6 ('waiting for ... permission' names no source); the verdict vocabulary stays UNVERIFIED until the Mac check (docs/reviews/S11-P03_REVIEW_2026-11-05.md)"
           ],
           "acceptance": [
             "Sizing tests pass",
@@ -7523,7 +7559,9 @@
             "At most 8 positions in PAPER and 2 in LIVE; one SI2601 industry at most 30% (PAPER)",
             "Total invested within cash: a cash account never borrows",
             "Settled-cash rule: sale proceeds usable only after T+1 settlement, with a known-answer test (S04-P06 review F4c)",
-            "Exposure rebuilt from executions and working orders, never from a caller's numbers"
+            "Exposure rebuilt from executions and working orders, never from a caller's numbers",
+            "Juno S11-P03 round 1, P1-1 rest (Kai): risk shrinks a BUY to the cash its exposure shows after the close's earlier approvals, costs included; today it sizes against the caps, the equity share and the planned loss only, and entry.v1's bound covers a fill at the close, not a gap up at the open (docs/reviews/S11-P03_REVIEW_2026-11-05.md)",
+            "Juno S11-P03 round 1, P1-1 rest (Kai): SimExecutor leaves an entry it cannot pay for at the open (a gap up past the cash) unfilled, as IBKR would reject it, instead of the portfolio's AccountingError stopping the replay; S11-P06's replays of entry.v1 need it"
           ],
           "acceptance": [
             "Limit tests pass, including the settled-cash known answer"
@@ -7586,7 +7624,8 @@
             "Stale bars: no entry when the newest closed session is missing or older than the calendar says it should be",
             "Stale research: no entry on a run older than the staleness knob or marked provisional (RI-4)",
             "Approvals used once per (approval_id, leg); intent ids never reused; a working order for the same security and side blocks a new one",
-            "Juno S12-P02 round 2, N-R2-1 (Kai): run() exempts any risk engine labelled stub = True from the bound_to check, so a mislabelled wrapper over an off-clock Risk leaks the future in BACKTEST. Give ApproveAllRisk a bound_to that returns True and require bound_to from every risk engine (or exempt only type(risk) is ApproveAllRisk), with a test (docs/reviews/S12-P02_REVIEW_2026-10-29.md)"
+            "Juno S12-P02 round 2, N-R2-1 (Kai): run() exempts any risk engine labelled stub = True from the bound_to check, so a mislabelled wrapper over an off-clock Risk leaks the future in BACKTEST. Give ApproveAllRisk a bound_to that returns True and require bound_to from every risk engine (or exempt only type(risk) is ApproveAllRisk), with a test (docs/reviews/S12-P02_REVIEW_2026-10-29.md)",
+            "Juno S11-P03 round 1, P3-3 (Kai): wiring.events_view raises when the calendar folder it is given does not exist, and earnings.saved_calendars logs each file it skips for a bad stamp; otherwise PAPER and LIVE run on SEC estimates alone (90th-percentile error 15 sessions) while ADR-019 says they get the calendar too (docs/reviews/S11-P03_REVIEW_2026-11-05.md)"
           ],
           "acceptance": [
             "Guard tests pass"
@@ -12605,6 +12644,12 @@
         "by": "juno",
         "item": "S11-P03",
         "did": "Round 1 review of the entry rules slice: PASS WITH FIXES (P1-1 cash-bound backtest crash, P2-1 request telemetry before submit, P2-2/P2-3 routed, 9 P3); three-run grid closes should-fix 2; 22 mutants, 5 survive; docs/reviews/S11-P03_REVIEW_2026-11-05.md."
+      },
+      {
+        "date": "2026-11-05",
+        "by": "kai",
+        "item": "S11-P03",
+        "did": "Juno round 1 fixes: P1-1 cash-bound BUY bound with slippage and fees (EntryRules(fees), from_settings), P2-1 report requests after submit with a catch-all log, P3-1/2/4/5/7; 9 mutants killed; routed P2-2 (S12-P03), P2-3 (S11-P04), P3-3 (S12-P06), P1-1 rest (S12-P04), Remy's asks (S11-P03); tests 2076 passed, resources 286."
       }
     ],
     "last_weekly": "2026-W45"

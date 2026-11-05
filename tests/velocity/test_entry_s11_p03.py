@@ -7,6 +7,7 @@ reason codes. Nothing connects to anything.
 
 from __future__ import annotations
 
+import ast
 import dataclasses
 import datetime as dt
 import functools
@@ -24,19 +25,20 @@ from velocity.data.store import BarStore
 from velocity.data.universe import ticker_of
 from velocity.engine import wiring
 from velocity.engine.clock import Event, Phase, SimClock, timeline
-from velocity.engine.fills import Kind, Side, TimeInForce
-from velocity.engine.portfolio import Portfolio
+from velocity.engine.costs import Schedule, cost
+from velocity.engine.fills import Fill, Kind, Side, TimeInForce
+from velocity.engine.portfolio import AccountingError, Portfolio
 from velocity.engine.runner import SeamError, SimExecutor, SimExposure, run
 from velocity.engine.view import EventsView, MarketView, NoEarnings, ResearchView
 from velocity.ledger import AppendLog
 from velocity.orchestrator import entry
-from velocity.orchestrator.entry import EVIDENCE, REQUEST_CODES, EntryRules
-from velocity.orchestrator.types import Action, DecisionContext, Proposal, Reason, WorkingOrder
+from velocity.orchestrator.entry import EVIDENCE, EntryRules
+from velocity.orchestrator.types import REQUEST_CODES, Action, DecisionContext, Proposal, Reason, WorkingOrder
 from velocity.research.botdata import Level
 from velocity.research.jsonl import ClockBehind, LockBusy
 from velocity.research.provider import NEWER_RUN_REJECTED, Candidate
 from velocity.research.requests import NoRequests, RequestList
-from velocity.risk.approval import Approval, Vetoed
+from velocity.risk.approval import Approval, Vetoed, issue, new_approval_id
 from velocity.risk.engine import Risk
 from velocity.risk.limits import Limits
 from velocity.risk.sources import Contract, Exposure, KnownContracts
@@ -150,7 +152,7 @@ def test_a_fresh_liquid_clear_candidate_with_a_buy_verdict_is_a_buy_at_the_next_
                                                                               TimeInForce.DAY)
     assert (stop.leg, stop.kind, stop.trail, stop.tif) == ("protective", Kind.TRAILING_STOP, Decimal("6.000000"),
                                                            TimeInForce.GTC)  # 3 x ATR(14) = 3 x 2.00 (VH-02)
-    assert entry_leg.quantity == stop.quantity == 1000  # $100,000 at the $100 close: an upper bound, risk sizes it
+    assert entry_leg.quantity == stop.quantity == 998  # $100,000 at the $100 close with costs: an upper bound
     assert codes(p) == {"RESEARCH_FRESH", "LIQUID", "EARNINGS_CLEAR", "ENTRY_NEXT_OPEN", "STOP_ATR_TRAIL",
                         "SIZE_UPPER_BOUND"}
     assert p.con_id == 1 and p.session == DAY and p.decision_id == f"2026-09-15/{SID}/entry.v1"
@@ -238,11 +240,17 @@ def test_no_run_for_the_securitys_ticker_is_no_trade() -> None:
     ("BUY", Action.BUY, None), ("strong_buy", Action.BUY, None), ("Strong-Buy", Action.BUY, None),
     ("WATCH", Action.WATCH, "RESEARCH_NOT_BUY"), (None, Action.WATCH, "RESEARCH_NOT_BUY"),
     ("speculative buy", Action.WATCH, "RESEARCH_NOT_BUY"),  # an unknown phrase fails closed
+    ("HOLD", Action.WATCH, "RESEARCH_NOT_BUY"), ("accumulate", Action.WATCH, "RESEARCH_NOT_BUY"),
     ("AVOID", Action.NO_TRADE, "RESEARCH_AVOID"), ("sell", Action.NO_TRADE, "RESEARCH_AVOID"),
 ])
 def test_si2601s_verdict_is_the_permission(verdict: str | None, action: Action, code: str | None) -> None:
     p = decide(run_of(verdict=verdict))[SID]
     assert p.action is action and (code is None or code in codes(p))
+
+
+def test_only_buy_and_strong_buy_are_a_permission() -> None:
+    """Juno's S11-P03 review, P3-4 (M12): HOLD and ACCUMULATE are not a buy; only these two words pass."""
+    assert entry._BUY_VERDICTS == {"BUY", "STRONG BUY"}
 
 
 # --------------------------------------------------------------------------- US only, holdings and orders
@@ -275,6 +283,36 @@ def test_missing_short_or_suspect_bars_are_no_trade() -> None:
     assert short.action is Action.NO_TRADE and "HISTORY_SHORT" in codes(short)
     suspect = decide(run_of(), bars=store(suspect=dt.date(2026, 9, 10)))[SID]
     assert suspect.action is Action.NO_TRADE and "MARKET_DATA" in codes(suspect)
+
+
+SESSIONS = CAL.sessions(START, DAY)  # SESSIONS[-1] is the close decided on
+
+
+@pytest.mark.parametrize(("back", "action"), [(16, Action.NO_TRADE), (20, Action.NO_TRADE), (21, Action.BUY)])
+def test_bars_must_be_ok_in_the_20_sessions_the_floor_and_the_atr_read(back: int, action: Action) -> None:
+    """Juno's S11-P03 review, P3-4 (M08) and P3-5: the OK check covers the liquidity floor's 20 sessions, not only the
+    ATR's 15. A SUSPECT bar 16 to 20 sessions back blocks; one 21 back does not (ARCHITECTURE §4 says so)."""
+    p = decide(run_of(), bars=store(suspect=SESSIONS[-back]))[SID]
+    assert p.action is action and (action is Action.BUY or "MARKET_DATA" in codes(p))
+
+
+@pytest.mark.parametrize(("sessions", "action"), [(251, Action.NO_TRADE), (252, Action.BUY)])
+def test_a_buy_needs_252_sessions_of_history(sessions: int, action: Action) -> None:
+    """Juno's S11-P03 review, P3-4 (M10): VH_COMMON's 252 sessions, to the session."""
+    p = decide(run_of(), bars=store(start=SESSIONS[-sessions]))[SID]
+    assert p.action is action and (action is Action.BUY or codes(p) == {"HISTORY_SHORT"})
+
+
+def test_the_round_lot_comes_from_the_highest_close_not_the_newest() -> None:
+    """Juno's S11-P03 review, P3-4 (M09): a stock that fell from $300 to $200 more than 20 sessions ago. Its lot is the
+    40 shares of the $300 tier (the smallest lot in the bars read), so 40,000 stored lots of 100 a day are 16,000
+    shares, $3.2M at $200: below the floor. The newest close's 100-share lot would read $8M and pass."""
+    cut = SESSIONS[-30]
+    s = BarStore()
+    s.add(make_bar(SID, "LHX", d, c, c * Decimal("1.01"), c * Decimal("0.99"), c, 40_000, "test", LOADED, con_id=1)
+          for d in CAL.sessions(START, END) for c in (Decimal(300 if d < cut else 200),))
+    p = decide(run_of(), bars=s)[SID]
+    assert p.action is Action.NO_TRADE and codes(p) == {"ILLIQUID"} and "3200000" in str(p.reasons)
 
 
 def test_the_liquidity_floor_reads_price_and_dollar_volume() -> None:
@@ -368,9 +406,76 @@ def test_cash_is_split_evenly_and_the_newest_research_comes_first() -> None:
     new = run_of(OTHER, generated=dt.datetime(2026, 9, 12, tzinfo=UTC))
     got = EntryRules().decide(context(old, new))
     assert [p.security_id for p in got] == [OTHER, SID]
-    assert [p.legs[0].quantity for p in got] == [1000, 500]  # $50,000 each at $50 and $100
+    assert [p.legs[0].quantity for p in got] == [998, 499]  # $50,000 each at $50 and $100, costs included
     poor = decide(run_of(), cash="50")[SID]
     assert poor.action is Action.NO_TRADE and codes(poor) == {"NO_CASH"}
+    assert decide(run_of(), cash="101.10")[SID].legs[0].quantity == 1  # $100.10 + the $1 minimum commission
+    assert decide(run_of(), cash="101.09")[SID].action is Action.NO_TRADE
+
+
+def book(cash: str, shares: int, close: str = "100", schedule: Schedule = Schedule()) -> Portfolio:
+    """The portfolio after a buy of ``shares`` filled at ``close`` with no gap, priced as the simulator prices it."""
+    portfolio = Portfolio(cash=Decimal(cash))
+    fill = Fill("o1", SID, DAY, Side.BUY, shares, Decimal(close), "open")
+    portfolio.apply(fill, cost(Side.BUY, shares, Decimal(close), DAY, schedule))
+    return portfolio
+
+
+@pytest.mark.parametrize(("cash", "shares", "left"), [
+    ("100000", 998, "95.21"),  # 998 x $100.10 + $4.99; 999 shares cost $100,004.90
+    ("10000", 99, "89.10"),  # 99 x $100.10 + $1.00; 100 shares cost $10,011.00 (Juno's P1-1 case)
+    ("300", 2, "98.80"),  # 2 x $100.10 + $1.00; 3 shares cost $301.30 (the $300 test's size, D18)
+])
+def test_a_buy_bound_by_cash_leaves_room_for_slippage_and_fees(cash: str, shares: int, left: str) -> None:
+    """Juno's S11-P03 review, P1-1: risk sizes against its caps, the equity share and the planned loss, never against
+    cash, so the BUY's upper bound must pay for itself at the close: 10 bps of slippage ($100.10 a share) and IBKR's
+    commission (at least $1, or $0.005 a share). Worked by hand; the portfolio takes the BUY and refuses one share
+    more."""
+    p = decide(run_of(), cash=cash)[SID]
+    assert p.action is Action.BUY and p.legs[0].quantity == p.legs[1].quantity == shares
+    assert book(cash, shares).cash == Decimal(left)
+    with pytest.raises(AccountingError):
+        book(cash, shares + 1)
+
+
+def test_the_bound_prices_the_executors_cost_schedule() -> None:
+    """$10,040 of cash: at the default 10 bps, 100 shares cost $10,011.00; at 50 bps ($100.50 a share) they cost
+    $10,051.00, so the bound is 99 ($9,950.50). The rules take the schedule the executor books (``fees``)."""
+    wide = Schedule(slippage_bps=Decimal("50"))
+    ctx = context(run_of(), cash="10040")
+    assert EntryRules().decide(ctx)[0].legs[0].quantity == 100
+    assert EntryRules(fees=wide).decide(ctx)[0].legs[0].quantity == 99
+    assert book("10040", 99, schedule=wide).cash == Decimal("89.50")
+    with pytest.raises(AccountingError):
+        book("10040", 100, schedule=wide)
+    with pytest.raises(ValueError):
+        EntryRules(fees=Decimal("10"))  # type: ignore[arg-type]
+
+
+def test_the_rules_take_the_configured_slippage_from_the_settings(tmp_path: Path) -> None:
+    """The configured ``execution.slippage_bps`` reaches the BUY bound, as it reaches risk (``Risk.from_settings``):
+    at 50 bps $10,040 buys 99 shares, not the default's 100. The repo's BACKTEST settings load to the knob's 10."""
+    import shutil
+
+    from velocity.config import load
+    from velocity.config.loader import RECEIPT_KEY
+
+    class Settings:
+        @staticmethod
+        def get(section: str, key: str) -> Decimal:
+            assert (section, key) == ("execution", "slippage_bps")
+            return Decimal("50")
+
+    wide = EntryRules.from_settings(Settings())
+    assert wide.fees == Schedule(slippage_bps=Decimal("50"))
+    assert wide.decide(context(run_of(), cash="10040"))[0].legs[0].quantity == 99
+    cfg = tmp_path / "config"
+    shutil.copytree(Path(__file__).resolve().parents[2] / "config", cfg)
+    local = tmp_path / "settings.toml"
+    local.write_text("", encoding="utf-8")
+    secrets = (lambda name: "fake-receipt-key-for-tests-only-0123456789" if name == RECEIPT_KEY else "fake-token")
+    backtest = load("BACKTEST", config_dir=cfg, local_path=local, secrets=secrets)
+    assert EntryRules.from_settings(backtest).fees.slippage_bps == Decimal("10") == Schedule().slippage_bps
 
 
 def test_the_same_context_gives_the_same_proposals() -> None:
@@ -406,6 +511,18 @@ def test_no_range_no_stop_no_buy() -> None:
     """Bars with no range give ATR 0, so no protective stop can be set, and risk would veto the BUY anyway."""
     p = decide(run_of(), bars=store({SID: ("100", 10**6)}, half_range="0"))[SID]
     assert p.action is Action.NO_TRADE and "NO_STOP" in codes(p)
+
+
+@pytest.mark.parametrize(("close", "half", "trail"), [("99", "16.5", "99.000000"), ("100", "20", "120.000000")])
+def test_a_trail_at_or_above_the_close_is_no_stop(close: str, half: str, trail: str) -> None:
+    """Juno's S11-P03 review, P3-4 (M18): 3 x ATR(14) at the close (a stop at $0) or above it protects nothing. A $33
+    daily range at a $99 close gives a trail of exactly the close; a $40 range at $100, one above it."""
+    c, h = Decimal(close), Decimal(half)
+    s = BarStore()
+    s.add(make_bar(SID, "LHX", d, c, c + h, c - h, c, 10**6, "test", LOADED, con_id=1)
+          for d in CAL.sessions(START, END))
+    p = decide(run_of(), bars=s)[SID]
+    assert p.action is Action.NO_TRADE and codes(p) == {"NO_STOP"} and f"= {trail})" in p.reasons[0].text
 
 
 # --------------------------------------------------------------------------- evidence (acceptance)
@@ -464,10 +581,14 @@ def market_for_run() -> BarStore:
     return store({SID: ("100", 10**6)}, end=dt.date(2026, 9, 30))
 
 
+LOOSE = Limits(Decimal("100000"), Decimal("20000"), Decimal("1"), Decimal("20000"), Decimal("20000"), Decimal("20000"),
+               8)  # limits looser than the cash, so cash binds and not risk (Juno's S11-P03 review, P1-1)
+
+
 def risk_engine(tmp_path: Path, clock: SimClock, research: ResearchView, bars: BarStore, mode: str = "BACKTEST",
-                exposure: Any = None, account: Any = None) -> Risk:
-    limits = Limits(Decimal("100000"), Decimal("10000"), Decimal("0.10"), Decimal("500"), Decimal("2000"),
-                    Decimal("10000"), 8)
+                exposure: Any = None, account: Any = None, limits: Limits | None = None) -> Risk:
+    limits = limits or Limits(Decimal("100000"), Decimal("10000"), Decimal("0.10"), Decimal("500"), Decimal("2000"),
+                              Decimal("10000"), 8)
 
     class Fixed:
         def __init__(self, value: Exposure) -> None:
@@ -521,6 +642,25 @@ def test_the_rules_run_in_the_engine_loop_through_risk_and_buy_at_the_next_open(
     assert ex.fills and ex.fills[0].session == days[1]  # bought at the next session's open
     assert 0 < ex.holdings()[SID] < 1000
     assert [d["action"] for d in decisions[1:]] == ["HOLD", "HOLD"]  # no adds
+
+
+@pytest.mark.parametrize(("cash", "shares", "left"), [("10000", 99, "89.10"), ("300", 2, "98.80")])
+def test_a_buy_bound_by_cash_runs_through_the_real_risk_engine_and_fills(tmp_path: Path, cash: str, shares: int,
+                                                                         left: str) -> None:
+    """Juno's S11-P03 review, P1-1, her own case: SimExecutor cash $10,000 (and the $300 test), risk limits looser
+    than the cash. Risk approves the BUY as proposed, the next open is the $100 close (no gap), and the run finishes:
+    the buy and its costs fit the cash."""
+    bars = market_for_run()
+    clock = SimClock(CAL)
+    days = CAL.sessions(DAY, dt.date(2026, 9, 17))
+    ex = SimExecutor(Portfolio(cash=Decimal(cash)), store=bars, mode="BACKTEST")
+    research = ResearchView(Runs(run_of()), clock)
+    risk = risk_engine(tmp_path, clock, research, bars, exposure=SimExposure(ex, clock), limits=LOOSE)
+    journal = run(timeline(CAL, days[0], days[-1]), clock, MarketView(bars, clock, vintage=LOADED), EntryRules(), ex,
+                  risk, research=research, earnings=events(clock), requests=NoRequests())
+    assert next(j for j in journal if j["kind"] == "risk_review")["verdict"] == "APPROVED"
+    assert [(f.session, f.quantity, f.price) for f in ex.fills] == [(days[1], shares, Decimal("100"))]
+    assert ex.holdings() == {SID: shares} and ex.cash() == Decimal(left)
 
 
 # --------------------------------------------------------------------------- report requests (RI-7)
@@ -592,17 +732,19 @@ class PaperDesk:
 
     mode = "PAPER"
 
-    def __init__(self) -> None:
+    def __init__(self, calls: list[str] | None = None) -> None:
         self.submitted: list[list[Approval]] = []
+        self.calls = calls if calls is not None else []
 
     def on_open(self, session: dt.date) -> list[Any]:
         return []
 
     def submit(self, approvals: list[Approval], session: dt.date) -> None:
         self.submitted.append(approvals)
+        self.calls.append("submit")
 
     def on_close(self, session: dt.date) -> None:
-        return None
+        self.calls.append("close")
 
     def holdings(self) -> dict[str, int]:
         return {}
@@ -638,3 +780,61 @@ def test_in_the_loop_a_failing_request_list_is_logged_and_the_run_finishes(caplo
     decisions = [j for j in journal if j["kind"] == "decision"]
     assert [d["action"] for d in decisions] == ["WATCH"] * len(days) and len(desk.submitted) == len(days)
     assert asker.asked == ["LHX"] * len(days) and caplog.text.count("failed, the decision run goes on") == 3
+
+
+class ApproveForPaperDesk:
+    """A test double of risk for the PaperDesk, which only records: it approves every proposal as it stands. Not the
+    risk engine, which vetoes entry.v1's market-on-open BUY in PAPER (ENTRY_UNBOUNDED)."""
+
+    name = "ApproveForPaperDesk"
+
+    @staticmethod
+    def bound_to(clock: object) -> bool:
+        return True
+
+    def review(self, proposal: Proposal) -> Approval:
+        return issue(approval_id=new_approval_id("TEST", proposal.decision_id), decision_id=proposal.decision_id,
+                     security_id=proposal.security_id, legs=proposal.legs, verdict="APPROVED", mode="PAPER",
+                     reasons=(Reason("TEST", "approved in a test"),), risk_hash="test",
+                     valid_for_session=proposal.session)
+
+
+def test_a_requester_that_fails_in_any_way_never_stops_the_run_or_drops_an_approval(
+        caplog: pytest.LogCaptureFixture) -> None:
+    """Juno's S11-P03 review, P2-1: a requester raising an error nobody named (RuntimeError) after risk has approved a
+    BUY. The engine asks for reports only after submit and on_close, and logs any failure: every close's approval
+    reaches the executor and the run finishes."""
+    calls: list[str] = []
+
+    class Broken:
+        def request_report(self, symbol: str, reason: str) -> Any:
+            calls.append(f"ask {symbol}")
+            raise RuntimeError("an error no one named")
+
+    bars = store(end=dt.date(2026, 9, 30))
+    clock = SimClock(CAL)
+    days = CAL.sessions(DAY, dt.date(2026, 9, 17))
+    desk = PaperDesk(calls)
+    research = ResearchView(Runs(run_of(), run_of(OTHER, provisional=True)), clock)
+    with caplog.at_level(logging.WARNING, logger="velocity.engine.runner"):
+        journal = run(timeline(CAL, days[0], days[-1]), clock, MarketView(bars, clock, vintage=LOADED), EntryRules(),
+                      desk, ApproveForPaperDesk(), research=research, earnings=events(clock), requests=Broken())
+    assert [d["action"] for d in journal if d["kind"] == "decision"] == ["BUY", "WATCH"] * len(days)
+    assert [[a.security_id for a in close] for close in desk.submitted] == [[SID]] * len(days)
+    assert calls == ["submit", "close", "ask AAA"] * len(days)  # asked after the approvals went
+    logged = [r for r in caplog.records if r.name == "velocity.engine.runner"]
+    assert len(logged) == len(days) and all(r.levelno == logging.ERROR and r.exc_info for r in logged)
+    assert all("RuntimeError: an error no one named" in r.getMessage() and "the run goes on" in r.getMessage()
+               for r in logged)
+
+
+def test_the_engine_reads_the_request_codes_from_the_seam_not_from_a_rule_set() -> None:
+    """Juno's S11-P03 review, P3-7: the codes that ask for a report live in ``orchestrator.types``, so no engine module
+    imports a rule module; entry.v1 gives all three, each with its evidence."""
+    for path in Path(wiring.__file__).parent.glob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        named = {f"{n.module}.{a.name}" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
+        named |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+        assert not {m for m in named if m.startswith("velocity.orchestrator.entry")}, path.name
+    assert REQUEST_CODES == {entry.RESEARCH_PROVISIONAL, NEWER_RUN_REJECTED, entry.RESEARCH_AMBIGUOUS}
+    assert REQUEST_CODES <= set(EVIDENCE)

@@ -143,6 +143,22 @@ def test_a_late_release_stays_overdue_and_blocks_until_it_comes_or_the_cap() -> 
     assert er.next_release("X", YEARLY, [], at(2026, 2, 4, 21), CAL, overdue_cap=0).source == "ESTIMATED"
 
 
+def test_a_window_of_0_removes_the_window_but_overdue_and_unknown_dates_still_block() -> None:
+    """Juno's S11-P03 review, P3-2: what the knob's rollback says (config/knobs.toml, ADR-019). At 0 a release one
+    session ahead is CLEAR, while a release due by the decided session (overdue, or reacting that day) and a stock
+    with no date still block."""
+    late = er.next_release("X", YEARLY, [], at(2026, 2, 4, 21), CAL)
+    assert er.blackout(late, D(2026, 2, 4), CAL, sessions=0).state == "BLOCKED"
+    assert er.blackout(None, D(2026, 2, 4), CAL, sessions=0).blocks_entry
+    soon = er.next_release("ARRY", [at(2025, 11, 5, 21)], rows(), at(2026, 11, 3), CAL)
+    assert soon is not None and soon.reaction == D(2026, 11, 4)
+    assert er.blackout(soon, D(2026, 11, 3), CAL, sessions=0).state == "CLEAR"
+    assert er.blackout(soon, D(2026, 11, 3), CAL, sessions=1).state == "BLOCKED"
+    today = er.next_release("ARRY", [at(2025, 11, 5, 21)], rows(), at(2026, 11, 4, 21), CAL)
+    assert today is not None and today.reaction == D(2026, 11, 4)
+    assert er.blackout(today, D(2026, 11, 4), CAL, sessions=0).state == "BLOCKED"
+
+
 def test_a_scheduled_date_that_passes_without_a_release_is_overdue() -> None:
     """F4: a postponed release (the calendar's 2026-11-04 passes, no 8-K) keeps the blackout on."""
     postponed = er.next_release("ARRY", [at(2026, 8, 6, 21)], rows(), at(2026, 11, 6, 21), CAL)

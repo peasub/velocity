@@ -29,7 +29,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 98 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 113 · Atlas 48 · Sage 10 · Quinn 29 · Rowan 36 · Kai 90 · Vera 24 · Juno 107 · Piper 15 · Finch 1 · Orion 2 · Iris 11 · Ari 17 · Ellis 8 · Remy 3
+- **Activity** (finished steps in team.log): Nova 113 · Atlas 48 · Sage 10 · Quinn 29 · Rowan 36 · Kai 91 · Vera 24 · Juno 107 · Piper 15 · Finch 1 · Orion 2 · Iris 11 · Ari 17 · Ellis 8 · Remy 3
 - **Blocked (0):** nothing
 - **Waiting on you (2):** S00-P28 (asked 2026-11-04), S04-P12 (asked 2026-10-29)
 
@@ -42,7 +42,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-04 · S11-P03: Entry rules first slice on wip/S11-P03: EntryRules (gates, next-open entry, 3xATR trail, reason codes with evidence), earnings and request wiring, blackout 21; hand-built tests. |
 | 📐 Rowan | Architect | 2026-11-04 · S06-P11: Closed Juno's round-3 must-fixes: point 7's X9 sentence qualified (by ISIN alone AMBIGUOUS, gate veto: T3); mutant P14 pinned (new 4-case test fails on P14, passes on the code); her P3 items 3-6 in docs; ADR-010 points 7 and 8 ACCEPTED on her round-3 words; two S11-P03 tasks (Remy's T3 view, the tie-breaker's 'newest run'); tests 1894 passed/3 skipped, resources 286; not committed |
-| 🔧 Kai | Senior developer | 2026-11-04 · S08-P06: Built velocity/studies/vh05.py and 65 tests for VH-05 (offline; synthetic bars). |
+| 🔧 Kai | Senior developer | 2026-11-05 · S11-P03: Juno round 1 fixes: P1-1 cash-bound BUY bound with slippage and fees (EntryRules(fees), from_settings), P2-1 report requests after submit with a catch-all log, P3-1/2/4/5/7; 9 mutants killed; routed P2-2 (S12-P03), P2-3 (S11-P04), P3-3 (S12-P06), P1-1 rest (S12-P04), Remy's asks (S11-P03); tests 2076 passed, resources 286. |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
 | ✅ Juno | Reviewer | 2026-11-05 · S11-P03: Round 1 review of the entry rules slice: PASS WITH FIXES (P1-1 cash-bound backtest crash, P2-1 request telemetry before submit, P2-2/P2-3 routed, 9 P3); three-run grid closes should-fix 2; 22 mutants, 5 survive; docs/reviews/S11-P03_REVIEW_2026-11-05.md. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |

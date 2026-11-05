@@ -16,8 +16,10 @@ a calendar older than ``CALENDAR_MAX_AGE_DAYS`` no longer beats the estimate alo
 (F3). Only CLEAR lets a new entry through by default. Evidence: in the small SI2601 names, earnings sessions opened 10%
 or more lower 25 times as often as other days (docs/reviews/S11-P08_TRADER_REVIEW_2026-10-12.md). The window is the
 longest planned hold + 1 (21 for VH-06's 20-session hold, ``vh06.WINDOW``): VH-06's arm B cut the trades hit by a 10%+
-earnings gap by 93.2%, where the interim 10 cut about half (INCONCLUSIVE on cost, which is not settled; S11-P03, PROPOSED
-until Juno's review; docs/studies/VH06_VERDICT_READING_2026-10-15.md).
+earnings gap by 93.2% as registered, which kept date-unknown stocks, and by 91.8% with them blocked, as here; the
+interim 10 cut about half (INCONCLUSIVE on cost, which is not settled; S11-P03, PROPOSED until Juno's review;
+docs/studies/VH06_VERDICT_READING_2026-10-15.md). A window of 0 removes the window ahead only: a release due by the
+decided session (overdue included) and unknown dates still block (Juno's S11-P03 review, P3-2).
 """
 
 from __future__ import annotations

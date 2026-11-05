@@ -3,7 +3,8 @@
 The loop is the only coordinator (ARCHITECTURE §2.2):
 - at each **OPEN** the executor works what risk approved at the previous close;
 - at each **CLOSE**: ``orchestrator.decide(ctx)`` -> ``risk.review(proposal)`` for every proposal with legs ->
-  the journal records the decision and the review -> ``executor.submit(approvals)``.
+  the journal records the decision and the review -> ``executor.submit(approvals)`` -> report requests (telemetry,
+  last, and never able to stop the run).
 
 The Orchestrator sees only the clock-bound views in its ``DecisionContext``. Execution accepts only risk-issued
 approvals. The risk engine is ``velocity.risk.engine.Risk`` (S12-P02), wired with its own exposure (``SimExposure``
@@ -24,6 +25,7 @@ The seam fails closed (Juno's S11-P01 review, findings 2, 3, 5 and 7):
 from __future__ import annotations
 
 import datetime as dt
+import logging
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Iterable, Protocol
@@ -43,6 +45,7 @@ from velocity.risk.record import review_line
 from velocity.risk.sources import Exposure
 
 SIM_MODES = ("DEV", "BACKTEST")
+log = logging.getLogger(__name__)
 
 
 class SeamError(ValueError):
@@ -370,10 +373,11 @@ def run(events: Iterable[Event], clock: SimClock, view: MarketView, orchestrator
     Returns the journal: one ``decision`` line per proposal (NO_TRADE included) and one ``risk_review`` line per
     proposal with legs, in the order they happened.
 
-    ``requests`` (S11-P03; RI-7): after each close's reviews the engine asks it for a fresh SI2601 report wherever a
-    decision's reasons say one may help (``wiring.ask_for_reports``); a failed request is logged and the run goes on.
-    Only a PAPER or LIVE executor may get one that records anything: any other is refused unless it is ``NoRequests``,
-    so a replay never writes into the live request list (Juno's S06-P02 review, should-fix 6)."""
+    ``requests`` (S11-P03; RI-7): after each close's approvals are submitted (and ``on_close``), the engine asks it for
+    a fresh SI2601 report wherever a decision's reasons say one may help (``wiring.ask_for_reports``). A failed
+    request, whatever it raises, is logged and the run goes on, so telemetry can never drop an approved order (Juno's
+    S11-P03 review, P2-1). Only a PAPER or LIVE executor may get one that records anything: any other is refused unless
+    it is ``NoRequests``, so a replay never writes into the live request list (Juno's S06-P02 review, should-fix 6)."""
     if requests is not None and type(requests) is not NoRequests and getattr(executor, "mode", None) not in ("PAPER",
                                                                                                              "LIVE"):
         raise SeamError("only a PAPER or LIVE run may write the report request list; give any other NoRequests")
@@ -417,8 +421,14 @@ def run(events: Iterable[Event], clock: SimClock, view: MarketView, orchestrator
             journal.append(review_line(proposal, verdict, getattr(risk, "name", type(risk).__name__)))
             if type(verdict) is Approval:
                 approvals.append(verdict)
-        if requests is not None:  # telemetry: it reads the proposals and changes none of them
-            ask_for_reports(proposals, requests)
         executor.submit(approvals, event.session)
         executor.on_close(event.session)
+        if requests is not None:  # telemetry, after the orders: it reads the proposals and changes none of them
+            try:
+                ask_for_reports(proposals, requests)
+            except Exception as exc:  # no request error may stop the run (Juno's S11-P03 review, P2-1)
+                # wiring logs the expected failures (REQUEST_ERRORS) itself; anything here is unexpected, so an
+                # ERROR with its traceback, never a quiet line
+                log.error("report requests after the %s close failed, the run goes on: %s: %s", event.session,
+                          type(exc).__name__, exc, exc_info=True)
     return journal

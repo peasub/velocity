@@ -17,9 +17,10 @@ applies. Any NO TRADE reason makes it NO TRADE; otherwise any WATCH reason makes
 
 **The BUY** (OR-1): buy at the next open, the study control (OR-4; VH-03 FAILED for a pullback limit), with a 3 x ATR(14)
 trailing stop as a risk control (VH-02 INCONCLUSIVE). SI2601's entry zone and stop are kept only as agree or disagree
-(RI-3): neither changes the order. The quantity is an upper bound for risk, which sizes it (S12-P02): the cash split
-evenly over this close's BUYs at the newest close. BUYs come first, the newest research run first (no ranking rule
-has passed a study; the order only decides which BUY risk reviews first).
+(RI-3): neither changes the order. The quantity is an upper bound for risk, which sizes it (S12-P02): the whole shares
+an even split of the cash over this close's BUYs pays for at the newest close, slippage and fees included (Juno's
+S11-P03 review, P1-1). BUYs come first, the newest research run first (no ranking rule has passed a study; the order
+only decides which BUY risk reviews first).
 
 **Evidence:** every reason code has its entry in ``EVIDENCE``: a study verdict, the control, or a constraint (a
 requirement or an ADR). None claims an edge, and Gate D is not met (docs/studies/VH_VERDICT_READING_2026-10-14.md).
@@ -38,12 +39,13 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass
 from decimal import ROUND_DOWN, ROUND_FLOOR, Decimal
-from typing import Mapping, Sequence
+from typing import Any, Mapping, Sequence
 
 from velocity.data.bars import Bar
 from velocity.data.earnings import Blackout
 from velocity.data.universe import MIN_DOLLAR_VOLUME_20D, MIN_PRICE, ticker_of
 from velocity.data.volume import STORED_LOT, TIER_START, round_lot
+from velocity.engine.costs import Schedule, cost
 from velocity.engine.fills import Kind, Side
 from velocity.features.research import VERSION as RESEARCH_VERSION
 from velocity.features.research import research_features
@@ -111,12 +113,14 @@ EVIDENCE: Mapping[str, str] = {
     ILLIQUID: "constraint: DE-2, ADR-009, the VH universe rule (price >= $5 and 20-day average dollar volume >= $5M; "
               "VH_COMMON); knobs liquidity_min_price and liquidity_min_dollar_volume_20d",
     EARNINGS_BLACKOUT: "risk rule: ADR-019, VH-06 INCONCLUSIVE (arm B, window 21, cut 10%+ earnings-gap trades by "
-                       "93.2%; cost not settled); knob earnings_blackout_sessions",
+                       "93.2% as registered, which kept date-unknown stocks; 91.8% with them blocked, as here; cost "
+                       "not settled); knob earnings_blackout_sessions",
     EARNINGS_DATE_UNKNOWN: "risk rule: ADR-019 (unknown dates stay blocked; VH-06 reading, item 3)",
     EARNINGS_NO_DATA: "risk rule: ADR-019 (no earnings data, no new entry; Juno's S11-P11 review, J8, and round 2, K1)",
     ALREADY_HELD: "constraint: PRODUCT §6 (HOLD, TRIM and EXIT follow the plan made at entry; no adds; S11-P04)",
     ORDER_WORKING: "constraint: ARCHITECTURE §4 (no stacking: one working entry and one working exit per security)",
-    NO_CASH: "constraint: a BUY is at least one whole share (Leg); risk may only shrink it (OR-7)",
+    NO_CASH: "constraint: a BUY is at least one whole share (Leg), paid for with its slippage and fees (a cash "
+             "account cannot borrow: velocity.engine.portfolio); risk may only shrink it (OR-7)",
     NO_STOP: "constraint: risk vetoes a BUY without a protective stop (ARCHITECTURE §4, Risk)",
     RESEARCH_FRESH: "constraint: ADR-013 rule 4, RI-4 (the FRESH run the BUY is built on)",
     LIQUID: "constraint: DE-2, ADR-009, the VH universe rule (passed; as ILLIQUID)",
@@ -125,12 +129,11 @@ EVIDENCE: Mapping[str, str] = {
                      "open: -0.44% per signal week), so no level rule is used",
     STOP_ATR_TRAIL: "risk control: VH-02 INCONCLUSIVE (3 x ATR trail minus holding 20 sessions: +0.04%); kept as a "
                     "risk control, not an edge (VH reading, item 3); the exit plan is S11-P04's",
-    SIZE_UPPER_BOUND: "constraint: risk sizes every entry (S12-P02); the proposal asks for at most an even share of cash",
+    SIZE_UPPER_BOUND: "constraint: risk sizes every entry (S12-P02); the proposal asks for at most what an even share "
+                      "of cash pays for at the close, slippage and fees included (Juno's S11-P03 review, P1-1)",
 }
-# Codes after which a fresh SI2601 report may let a later decision buy: the engine asks for one (RI-7, never decision
-# code; ``velocity.engine.wiring.ask_for_reports``).
-REQUEST_CODES = frozenset({RESEARCH_PROVISIONAL, NEWER_RUN_REJECTED, RESEARCH_AMBIGUOUS})
-
+# RESEARCH_PROVISIONAL, RESEARCH_AMBIGUOUS and NEWER_RUN_REJECTED are the seam's ``REQUEST_CODES``
+# (``velocity.orchestrator.types``): after them the engine asks for a fresh report (RI-7, never decision code).
 _BUY_VERDICTS = frozenset({"BUY", "STRONG BUY"})
 _AVOID_VERDICTS = frozenset({"AVOID", "SELL", "STRONG SELL"})
 
@@ -176,9 +179,28 @@ def decision_id(session: dt.date, security_id: str, key: str = "") -> str:
 
 
 class EntryRules:
-    """The Orchestrator's entry rules (S11-P03). ``decide`` is pure: the same context gives the same proposals."""
+    """The Orchestrator's entry rules (S11-P03). ``decide`` is pure: the same context gives the same proposals.
+
+    ``fees`` is the cost schedule the executor books (``SimExecutor.schedule``): the BUY's upper bound pays for its
+    slippage and fees from it (P1-1). A session builds the rules with ``from_settings``, which reads
+    ``execution.slippage_bps`` as ``Risk.from_settings`` does, and gives the executor the same ``fees``."""
 
     name = VERSION
+
+    def __init__(self, fees: Schedule = Schedule()) -> None:
+        if type(fees) is not Schedule:
+            raise ValueError("fees is the executor's cost Schedule (velocity.engine.costs)")
+        self._fees = fees
+
+    @classmethod
+    def from_settings(cls, settings: Any) -> "EntryRules":
+        """The rules for the loaded settings: the fee schedule at ``execution.slippage_bps`` (``velocity.config``)."""
+        return cls(fees=Schedule(slippage_bps=settings.get("execution", "slippage_bps")))
+
+    @property
+    def fees(self) -> Schedule:
+        """The cost schedule the BUY bound is priced with: the executor's must be the same."""
+        return self._fees
 
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
         if ctx.research is None:
@@ -383,31 +405,52 @@ class EntryRules:
 
     # ------------------------------------------------------------------ sizing and order
 
-    @staticmethod
-    def _sized(ctx: DecisionContext, plans: list[_Plan]) -> list[Proposal]:
-        """Newest research first; each BUY asks for at most an even share of the cash, which risk then sizes. Under the
-        approve-all stub (DEV and BACKTEST plumbing only) that bound is filled as proposed, and a gap up at the open
-        can cost more than the cash, which the portfolio refuses: run these rules with ``velocity.risk.engine.Risk``."""
+    def _sized(self, ctx: DecisionContext, plans: list[_Plan]) -> list[Proposal]:
+        """Newest research first. Each BUY asks for at most the whole shares an even share of the cash pays for at the
+        close, with the slippage and fees the executor books (``fees``; ``velocity.engine.costs``), so the close's BUYs
+        together never cost more than the cash when they fill at that price. This bound is what keeps a BUY within
+        cash: risk sizes against its caps, the equity share and the planned loss, never against cash (Juno's S11-P03
+        review, P1-1), and the approve-all stub fills it as proposed. A gap up at the open can still cost more than the
+        cash, and the simulator's portfolio then refuses the fill (``AccountingError``); that case is open in the
+        backlog (S12-P04: risk sizing to cash, the simulator leaving an unpaid entry unfilled)."""
         plans = sorted(plans, key=lambda p: (-p.generated_at.timestamp(), p.security_id))
         out = []
         budget = ctx.cash / Decimal(len(plans)) if plans else Decimal(0)
         for p in plans:
             research, versions = dict(p.research), dict(p.versions)
-            qty = int(min((budget / p.close).to_integral_value(rounding=ROUND_FLOOR), Decimal(MAX_LEG_QUANTITY))) \
-                if budget > 0 else 0
+            qty = _affordable(budget, p.close, ctx.session, self._fees)
             if qty < 1:
                 out.append(Proposal(decision_id(ctx.session, p.security_id), ctx.session, p.security_id,
                                     Action.NO_TRADE, (Reason(NO_CASH, f"{budget.quantize(Decimal('0.01'))} of cash for "
-                                                                      f"this BUY buys no share at {p.close}"),),
+                                                                      f"this BUY pays for no share at {p.close} with "
+                                                                      "slippage and fees"),),
                                     con_id=p.con_id, research=research, feature_versions=versions))
                 continue
             legs = (Leg("entry", Side.BUY, Kind.MARKET_ON_OPEN, qty),
                     Leg("protective", Side.SELL, Kind.TRAILING_STOP, qty, trail=p.trail))
-            why = p.reasons + (Reason(SIZE_UPPER_BOUND, f"{qty} shares: the most an even share of cash buys at the close; "
-                                                        "risk sizes the entry (S12-P02)"),)
+            why = p.reasons + (Reason(SIZE_UPPER_BOUND, f"{qty} shares: the most an even share of cash pays for at the "
+                                                        f"close {p.close}, slippage and fees included; risk sizes the "
+                                                        "entry (S12-P02)"),)
             out.append(Proposal(decision_id(ctx.session, p.security_id), ctx.session, p.security_id, Action.BUY, why,
                                 legs=legs, con_id=p.con_id, research=research, feature_versions=versions))
         return out
+
+
+def _affordable(budget: Decimal, close: Decimal, day: dt.date, fees: Schedule) -> int:
+    """The most whole shares, at most ``MAX_LEG_QUANTITY``, whose buy at ``close`` costs no more than ``budget`` as the
+    portfolio books it: shares x the price after slippage, plus commission and regulatory fees (``costs.cost``). The
+    cost never falls as shares grow, so a binary search finds it. It is priced on the decision day, while the buy fills
+    at the next open: a buy's fees do not depend on the day today (only a sale's TAF does, ``costs.regulatory``)."""
+    shares = (budget / close).to_integral_value(rounding=ROUND_FLOOR)  # before costs: never fewer than the answer
+    low, high = 0, int(min(max(shares, Decimal(0)), Decimal(MAX_LEG_QUANTITY)))
+    while low < high:
+        mid = (low + high + 1) // 2
+        c = cost(Side.BUY, mid, close, day, fees)
+        if Decimal(mid) * c.price + c.fees <= budget:
+            low = mid
+        else:
+            high = mid - 1
+    return low
 
 
 def _levels(served: Candidate, close: Decimal, stop: Decimal) -> dict[str, object]:
