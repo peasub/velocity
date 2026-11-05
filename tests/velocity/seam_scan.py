@@ -29,6 +29,7 @@ ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines i
     "velocity.risk.record": None, "velocity.risk.sources": None,
     "velocity.features": None, "velocity.features.trend": None, "velocity.features.volatility": None,
     "velocity.features.strength": None, "velocity.features.registry": None, "velocity.features.research": None,
+    "velocity.features.regime": None,
     "velocity.engine.fills": {"Kind", "Side", "TimeInForce"},
     # risk prices planned losses after IBKR's fees (S12-P02), and the entry rules keep room for them in a BUY's upper
     # bound (S11-P03; Juno's review, P1-1): a fixed schedule and a pure function, no data, no time

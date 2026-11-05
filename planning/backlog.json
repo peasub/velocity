@@ -6184,20 +6184,40 @@
     {
      "id": "S09-P04",
      "title": "Market regime features",
-     "status": "NOT STARTED",
+     "status": "REVIEW",
      "owner": "Quinn (quant)",
      "estimate": "1 session",
      "goal": "Market condition inputs for the Orchestrator and risk (OR-2, OR-5): index trend, breadth, volatility regime.",
      "tasks": [
-      "SPY trend state, % of the broad universe above its 200-day average, VIX level and change (CBOE, free)",
-      "Regime labels written as features, never as decisions"
+      {
+       "t": "SPY trend state, % of the broad universe above its 200-day average, VIX level and change (CBOE, free)",
+       "done": true
+      },
+      {
+       "t": "Regime labels written as features, never as decisions",
+       "done": true
+      },
+      {
+       "t": "Run the regime history 2007 to today on real SPY, VIX and breadth data (VIX id CBOE:VIX unconfirmed; breadth universe provider not wired)",
+       "done": false
+      }
      ],
      "acceptance": [
       "Tests pass; regime history 2007 to today reported"
      ],
      "depends": [
       "S08-P08"
-     ]
+     ],
+     "notes": [
+      {
+       "date": "2026-11-05",
+       "from": "Claude",
+       "by": "quinn",
+       "needs_reply": false,
+       "text": "Built velocity/features/regime.py (regime.v1): SPY trend, VIX level and 5-day change, share of a supplied universe above its 200-day average (min 30 names), and UP/DOWN/MIXED, CALM/NORMAL/STRESS, STRONG/WEAK/NEUTRAL labels. Labels are features only; no rule reads them. 12 tests, leakage test passes. PROPOSED; no edge claimed. Open: 2007-to-today history run needs data; Juno review."
+      }
+     ],
+     "review_since": "2026-11-05"
     },
     {
      "id": "S09-P05",
@@ -9459,6 +9479,12 @@
    "by": "nova",
    "needs_reply": false,
    "text": "Quinn built the exit plan: every buy now carries a stop that only moves up, a 20-session time limit and a sale before a known earnings release. The test engine now follows the one-seller rule. Juno passed it on round 2. No edge is claimed yet; that is the next study. Nothing needs you."
+  },
+  {
+   "date": "2026-11-05",
+   "by": "nova",
+   "needs_reply": false,
+   "text": "Quinn built the market-mood features (SPY trend, VIX, how many stocks sit above their 200-day average). They are labels only; no rule uses them yet. Juno reviews next; the history run needs data on the Mac. No edge claimed."
   }
  ],
  "breakthroughs": [

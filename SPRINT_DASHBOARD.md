@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-05:** Quinn built the market-mood features (SPY trend, VIX, how many stocks sit above their 200-day average). They are labels only; no rule uses them yet. Juno reviews next; the history run needs data on the Mac. No edge claimed.
 - **2026-11-05:** Quinn built the exit plan: every buy now carries a stop that only moves up, a 20-session time limit and a sale before a known earnings release. The test engine now follows the one-seller rule. Juno passed it on round 2. No edge is claimed yet; that is the next study. Nothing needs you.
 - **2026-11-05:** Plan housekeeping only: the replays (S11-P06) now wait for the portfolio-limits package (S12-P04), and the verdict-gate study moved from S12-P03 to S11-P06. The rest of the ready work needs the Mac or Opus builds, so this cycle stopped here. Nothing needs you.
-- **2026-11-05:** Kai added what Remy asked for the research-conflict case: a blocked name now records which other company's run blocks it, and a report spots when a second run piles on. The run also stops if the cost settings disagree. Juno found two faults; both fixed. A few small items remain on the card. Nothing needs you.
 
 ## Breakthroughs
 
