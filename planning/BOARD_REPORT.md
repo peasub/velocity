@@ -1,9 +1,8 @@
 <!-- Written by .github/workflows/board-report.yml from the live board. Do not edit. -->
 # Trello board report (https://trello.com/b/tDdOy0Ng/velocity-bot)
 
-## Waiting on you (2; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
-- S00-P28 · The right model per job, so the weekly budget lasts (your idea) (asked 2026-11-04)
-- S04-P12 · Puzzle picture: a better design that fits the page width (your comment) (asked 2026-10-29)
+## Waiting on you (0; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
+- none
 
 ## Inbox ideas (1)
 - get one of the team members like juno to select the right model to use the weekly token more efficiently. is this possible. we need to sustain the token to last longer (https://trello.com/c/NW5uHPJ2) [answered]
@@ -22,5 +21,5 @@
 ## Cards where the board and the backlog differ (0; you moved them, or plan changes are not pushed yet. The next sync applies the backlog)
 - none
 
-## New comments (0 after 2026-10-28T17:26:56.920Z)
+## New comments (0 after 2026-11-05T01:59:58.906Z)
 - none
