@@ -76,7 +76,7 @@ The same rules, word for word, in every Dream Team role file (`tests/test_team_r
 
 ## Skills and tools (S00-P10)
 
-built-in `schedule` and `loop` (the hourly routine and local cycles); `scripts/team_queue.py`.
+built-in `schedule` and `loop` (the routine (every 3 hours) and local cycles); `scripts/team_queue.py`.
 Only reviewed, free tools; nothing in the trading path; a new tool needs Juno's check and a note in `docs/TEAM.md`.
 
 ## Lessons (my skills; updated in the daily loop)

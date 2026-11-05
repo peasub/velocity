@@ -1,6 +1,6 @@
 # Model policy: which model each job uses, and how the team paces the weekly budget
 
-**Signed:** Atlas (project manager), 2026-11-03; effort added 2026-11-05. **Status:** model rules ACTIVE once Nova's routine uses them. Effort rules apply now (operator's "split", 2026-11-05); Orion checked the effort choice on 2026-11-05 (ACCEPT WITH CHANGES; his four changes are in); Juno still reviews S00-P28 (the policy changes how every member works).
+**Signed:** Atlas (project manager), 2026-11-03; effort added 2026-11-05. **Status:** model rules ACTIVE (the routine has used them since 2026-11-04 06:40 UTC). Effort rules apply now (operator's "split", 2026-11-05); Orion checked the effort choice on 2026-11-05 (ACCEPT WITH CHANGES; his four changes are in); Juno still reviews S00-P28 (the policy changes how every member works).
 **Why:** the weekly limit ran out after about 1.5 of 7 days (work stopped 10-29 17:59 UTC; every hourly run since ended with "rate_limit: rejected (seven_day)"). The week before it stopped 10-22 to 10-28. The operator cannot buy a bigger plan (2026-10-28: "we dont have money to buy a better plan").
 
 ## Who decides what
@@ -24,16 +24,16 @@ How to apply: Nova passes `model` and `effort` from this table on every Agent st
 
 | Member | Normal (model, effort) | Steps up to Opus `xhigh` when |
 |---|---|---|
-| Orion (CEO) | Sonnet, high | the review rules on a gate (D-J), the pre-test readiness report, or a change of priorities on the money path |
+| Orion (CEO) | Sonnet, high | the review rules on a gate (the team's rulings only; gates D and J stay the operator's), the pre-test readiness report, or a change of priorities on the money path |
 | Iris (secretary) | Haiku, low | minutes record an operator decision or quote: then Sonnet, medium (not Opus), so the words stay exact |
 | Ari (agent resources) | Haiku, low (activation check); Sonnet, medium (weekly training) | never |
 | Nova (scrum master) | Sonnet (the routine's main session; no effort setting, section 1) | never; she starts an Opus agent instead |
-| Atlas (project manager) | Sonnet, high | splitting a money-path epic into packages (S13 broker, S14 reconciliation, S11 Orchestrator rules), because the acceptance criteria drive the tests |
+| Atlas (project manager) | Sonnet, high | splitting a money-path epic into packages (S13 broker, S14 reconciliation, S11 Orchestrator rules), because the acceptance criteria drive the tests; and recording a team gate verdict |
 | Piper (board keeper) | Haiku, low (`--check` catches a bad edit) | the edit records an operator decision or quote, a gate status or a pre-registration hash: Sonnet, medium |
 | Rowan (designer) | Sonnet, high | designing or changing risk, broker, orders, reconciliation, Orchestrator rules, or an ADR on a gate or the $300 ceiling (D18) |
-| Kai (developer) | Sonnet, high | code in `velocity/risk`, `velocity/broker`, orders, reconciliation, the D18 ceiling or gate checks; and every fix round on such code (S12-P02 is Opus) |
-| Vera (tester) | Sonnet, high | tests for the same money-path code (the veto and ceiling tests are the safety net) |
-| Finch (extractor) | Sonnet, medium (the copied module's tests catch a bad copy) | the module is for risk, broker or order code (Haiku, low only for listing files, no code moves) |
+| Kai (developer) | Sonnet, high | any floor-1 work (code in `velocity/risk`, `velocity/broker`, orders, reconciliation, Orchestrator rules, the D18 ceiling or gate checks); and every fix round on such code (for example S12-P02 runs on Opus) |
+| Vera (tester) | Sonnet, high | tests for any floor-1 work (the veto and ceiling tests are the safety net) |
+| Finch (extractor) | Sonnet, medium (the copied module's tests catch a bad copy) | the module is for any floor-1 code (risk, broker, orders, reconciliation, Orchestrator rules) (Haiku, low only for listing files, no code moves) |
 | Sage (researcher) | Sonnet, medium | a note that a pre-registration or gate depends on |
 | Quinn (thinker) | Sonnet, high (drafts) | **always** for a pre-registration (it is hashed and cannot be silently edited), a study verdict, overfitting checks, go/no-go (S08-P07), deflated Sharpe / PBO |
 | Ellis (financial analyst) | Sonnet, high | his analysis feeds a study verdict or a gate |

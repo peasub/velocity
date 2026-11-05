@@ -1914,6 +1914,13 @@
               "by": "orion",
               "needs_reply": false,
               "text": "Checked: accepted with 4 changes, all in (pre-registrations under the floor; the board keeper steps up when it records your words; Juno checks money-path fixes; a budget cut never touches money-path work)."
+            },
+            {
+              "date": "2026-11-05",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review: PASS WITH FIXES (docs/reviews/S00-P28_REVIEW_2026-11-05.md). P1 fixed by Nova (Orchestrator rules and gate verdicts now in the step-up cells) plus wording fixes. Open for Atlas: P2 items (floor list wider than risk/broker, floor 2 for Ari re-pinning Juno, round-cap wording, test pins only sentences, log model per start, quote spelling vs the card) and P3-2: stays in REVIEW until work lands on 2026-11-09."
             }
           ],
           "review_since": "2026-11-04"
@@ -9369,6 +9376,12 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Your 'split' is in: Atlas set the model and effort per job, Orion checked it and tightened four spots, and the cloud uses it from its next cycle. The cloud has run every 3 hours since yesterday: S06-P11 and S08-P11 done, the VH-05 study code built, the entry rules' first slice merged. The puzzle card is in Done. Nothing needs you."
+    },
+    {
+      "date": "2026-11-05",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Juno reviewed the model-and-effort plan: it holds, with fixes. I fixed the main one (every money-path job steps up to the strongest setting). Atlas has the smaller list. It stays in review until we see the budget last to Monday. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -12758,6 +12771,18 @@
         "by": "nova",
         "item": "S00-P28",
         "did": "Local: recorded the operator's two comments (S04-P12, S00-P28); copied the effort decision into ROUTINE_PROMPT.md, the stored routine, AGENTS.md and TEAM.md; a test pins the policy's floors; the routine has no effort setting (checked), so the policy says so."
+      },
+      {
+        "date": "2026-11-05",
+        "by": "juno",
+        "item": "S00-P28",
+        "did": "Reviewed the model/effort policy: PASS WITH FIXES, 1 P1 (floor 1 missing from some step-up cells), 7 P2, 6 P3; recomputed prices, dates and the 183 roster tests."
+      },
+      {
+        "date": "2026-11-05",
+        "by": "nova",
+        "item": "S00-P28",
+        "did": "Applied Juno's P1 and wording fixes to MODEL_POLICY.md and the scrum-master file (re-pinned); P2 items handed to Atlas."
       }
     ],
     "last_weekly": "2026-W45"
