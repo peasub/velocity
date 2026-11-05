@@ -64,11 +64,7 @@ def fetch_due(folder: Path, now: dt.datetime, hours: int = 20) -> bool:
 
 
 def saved_rows(folder: Path) -> list[er.Scheduled]:
-    rows: list[er.Scheduled] = []
-    for path in sorted(folder.glob("av_calendar_*.csv")):
-        stamp = dt.datetime.strptime(path.stem.removeprefix("av_calendar_"), "%Y%m%dT%H%M%SZ")
-        rows += er.parse_calendar(path.read_text(encoding="utf-8"), stamp.replace(tzinfo=dt.timezone.utc))
-    return rows
+    return er.saved_calendars(folder)  # one reader for this view and the engine's EventsView (S11-P03)
 
 
 def tickers(archive: Path = DATA / "botdata" / "archive") -> list[str]:

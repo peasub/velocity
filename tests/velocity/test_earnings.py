@@ -77,16 +77,44 @@ def test_next_release_prefers_the_schedule_and_the_blackout_counts_sessions() ->
     estimated = er.next_release("CODX", releases, rows(), at(2026, 10, 13), CAL)
     assert (estimated.day, estimated.source) == (D(2026, 11, 4), "ESTIMATED")
     assert er.next_release("NONE", [], rows(), at(2026, 10, 13), CAL) is None
-    # 2026-11-04 reacts 16 sessions after 2026-10-13, 10 after 2026-10-21
-    assert not er.in_blackout(scheduled, D(2026, 10, 13), CAL)
-    assert er.in_blackout(scheduled, D(2026, 10, 21), CAL)
-    assert not er.in_blackout(scheduled, D(2026, 10, 20), CAL)  # 11 sessions ahead
+    # 2026-11-04 reacts 16 sessions after 2026-10-13, 10 after 2026-10-21. These lines count at the interim window of
+    # 10, passed explicitly since S11-P03 moved the default to 21 (VH-06); the 21-session cases are below.
+    assert not er.in_blackout(scheduled, D(2026, 10, 13), CAL, sessions=10)
+    assert er.in_blackout(scheduled, D(2026, 10, 21), CAL, sessions=10)
+    assert not er.in_blackout(scheduled, D(2026, 10, 20), CAL, sessions=10)  # 11 sessions ahead
     assert er.in_blackout(None, D(2026, 10, 21), CAL)  # no date: blocked, because ambiguity fails closed (F3)
     unknown = er.blackout(None, D(2026, 10, 21), CAL)
     assert (unknown.state, unknown.reason, unknown.blocks_entry) == ("UNKNOWN", "NO_DATE", True)
-    assert er.blackout(scheduled, D(2026, 10, 13), CAL).state == "CLEAR"
-    assert (er.blackout(scheduled, D(2026, 10, 21), CAL).state, er.blackout(scheduled, D(2026, 10, 21), CAL).reason) \
-        == ("BLOCKED", "SCHEDULED")
+    assert er.blackout(scheduled, D(2026, 10, 13), CAL, sessions=10).state == "CLEAR"
+    assert (er.blackout(scheduled, D(2026, 10, 21), CAL, sessions=10).state,
+            er.blackout(scheduled, D(2026, 10, 21), CAL, sessions=10).reason) == ("BLOCKED", "SCHEDULED")
+
+
+def test_the_default_window_is_the_longest_hold_plus_one() -> None:
+    """S11-P03 (VH-06's reading, item 2; PROPOSED until Juno's review): the default window is VH-06's registered arm B,
+    the 20-session hold + 1. A release 16 sessions ahead now blocks; one 22 sessions ahead does not; 21 is the edge."""
+    from velocity.studies import vh06
+    assert er.EARNINGS_BLACKOUT_SESSIONS == vh06.WINDOW == vh06.HOLD + 1 == 21
+    scheduled = er.next_release("ARRY", [at(2025, 11, 5, 21)], rows(), at(2026, 10, 13), CAL)
+    assert scheduled is not None and scheduled.reaction == D(2026, 11, 4)
+    assert er.blackout(scheduled, D(2026, 10, 13), CAL).state == "BLOCKED"  # 16 sessions ahead
+    edge = CAL.sessions(D(2026, 9, 1), D(2026, 11, 4))
+    at_21, at_22 = edge[-22], edge[-23]  # decided 21 and 22 sessions before the reaction session
+    assert len(CAL.sessions(at_21 + dt.timedelta(days=1), D(2026, 11, 4))) == 21
+    assert er.blackout(scheduled, at_21, CAL).state == "BLOCKED"
+    assert er.blackout(scheduled, at_22, CAL).state == "CLEAR"
+
+
+def test_saved_calendars_count_each_row_from_its_fetch_stamp(tmp_path) -> None:
+    """The engine's EventsView and the weekly view read the saved calendars one way (S11-P03): a row is known from its
+    file's stamp, a file without a valid stamp is skipped, and no folder gives no rows (never an error)."""
+    text = "symbol,name,reportDate,fiscalDateEnding,estimate,currency,timeOfTheDay\nARRY,Array,2026-11-04,,,USD,\n"
+    (tmp_path / "av_calendar_20261012T130000Z.csv").write_text(text, encoding="utf-8")
+    (tmp_path / "av_calendar_not-a-stamp.csv").write_text(text, encoding="utf-8")
+    got = er.saved_calendars(tmp_path)
+    assert [(r.symbol, r.report_date, r.known_at) for r in got] == [
+        ("ARRY", D(2026, 11, 4), dt.datetime(2026, 10, 12, 13, tzinfo=dt.timezone.utc))]
+    assert er.saved_calendars(tmp_path / "missing") == []
 
 
 def test_on_its_own_the_estimate_moves_past_an_early_quarterly_guess() -> None:
@@ -113,6 +141,22 @@ def test_a_late_release_stays_overdue_and_blocks_until_it_comes_or_the_cap() -> 
     capped = er.next_release("X", YEARLY, [], at(2026, 3, 10, 21), CAL)  # 24 sessions late: past the cap of 20
     assert (capped.source, capped.day) == ("ESTIMATED", D(2026, 5, 5))
     assert er.next_release("X", YEARLY, [], at(2026, 2, 4, 21), CAL, overdue_cap=0).source == "ESTIMATED"
+
+
+def test_a_window_of_0_removes_the_window_but_overdue_and_unknown_dates_still_block() -> None:
+    """Juno's S11-P03 review, P3-2: what the knob's rollback says (config/knobs.toml, ADR-019). At 0 a release one
+    session ahead is CLEAR, while a release due by the decided session (overdue, or reacting that day) and a stock
+    with no date still block."""
+    late = er.next_release("X", YEARLY, [], at(2026, 2, 4, 21), CAL)
+    assert er.blackout(late, D(2026, 2, 4), CAL, sessions=0).state == "BLOCKED"
+    assert er.blackout(None, D(2026, 2, 4), CAL, sessions=0).blocks_entry
+    soon = er.next_release("ARRY", [at(2025, 11, 5, 21)], rows(), at(2026, 11, 3), CAL)
+    assert soon is not None and soon.reaction == D(2026, 11, 4)
+    assert er.blackout(soon, D(2026, 11, 3), CAL, sessions=0).state == "CLEAR"
+    assert er.blackout(soon, D(2026, 11, 3), CAL, sessions=1).state == "BLOCKED"
+    today = er.next_release("ARRY", [at(2025, 11, 5, 21)], rows(), at(2026, 11, 4, 21), CAL)
+    assert today is not None and today.reaction == D(2026, 11, 4)
+    assert er.blackout(today, D(2026, 11, 4), CAL, sessions=0).state == "BLOCKED"
 
 
 def test_a_scheduled_date_that_passes_without_a_release_is_overdue() -> None:

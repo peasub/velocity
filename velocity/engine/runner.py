@@ -3,7 +3,8 @@
 The loop is the only coordinator (ARCHITECTURE §2.2):
 - at each **OPEN** the executor works what risk approved at the previous close;
 - at each **CLOSE**: ``orchestrator.decide(ctx)`` -> ``risk.review(proposal)`` for every proposal with legs ->
-  the journal records the decision and the review -> ``executor.submit(approvals)``.
+  the journal records the decision and the review -> ``executor.submit(approvals)`` -> report requests (telemetry,
+  last, and never able to stop the run).
 
 The Orchestrator sees only the clock-bound views in its ``DecisionContext``. Execution accepts only risk-issued
 approvals. The risk engine is ``velocity.risk.engine.Risk`` (S12-P02), wired with its own exposure (``SimExposure``
@@ -24,6 +25,7 @@ The seam fails closed (Juno's S11-P01 review, findings 2, 3, 5 and 7):
 from __future__ import annotations
 
 import datetime as dt
+import logging
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Iterable, Protocol
@@ -35,12 +37,15 @@ from velocity.engine.costs import Schedule, cost
 from velocity.engine.fills import Fill, Kind, Side, SimOrder, TimeInForce, match, trail_after_close
 from velocity.engine.portfolio import Portfolio
 from velocity.engine.view import EventsView, MarketView, ResearchView
+from velocity.engine.wiring import ask_for_reports
 from velocity.orchestrator.types import DecisionContext, Orchestrator, Proposal, WorkingOrder
+from velocity.research.requests import NoRequests, ReportRequester
 from velocity.risk.approval import Approval, RiskEngine, Vetoed, verify
 from velocity.risk.record import review_line
 from velocity.risk.sources import Exposure
 
 SIM_MODES = ("DEV", "BACKTEST")
+log = logging.getLogger(__name__)
 
 
 class SeamError(ValueError):
@@ -327,7 +332,8 @@ def _decision_line(p: Proposal) -> dict[str, object]:
             "reasons": [{"code": r.code, "text": r.text} for r in p.reasons],
             "legs": [{"leg": g.leg, "side": g.side.value, "kind": g.kind.value, "quantity": g.quantity,
                       "limit": g.limit, "stop": g.stop, "trail": g.trail, "tif": g.tif.value} for g in p.legs],
-            "feature_versions": dict(p.feature_versions)}
+            "feature_versions": dict(p.feature_versions),
+            "research": dict(p.research) if p.research is not None else None}  # the run named (RI-3; S11-P03)
 
 
 def _same_order(proposed: object, approved: object) -> bool:
@@ -362,10 +368,19 @@ def _check_verdict(p: Proposal, verdict: object) -> None:
 
 def run(events: Iterable[Event], clock: SimClock, view: MarketView, orchestrator: Orchestrator,
         executor: Executor, risk: RiskEngine, research: ResearchView | None = None,
-        earnings: EventsView | None = None) -> list[dict[str, object]]:
+        earnings: EventsView | None = None, requests: ReportRequester | None = None) -> list[dict[str, object]]:
     """Drive one Orchestrator through the events, every proposal through risk, and only approvals to the executor.
     Returns the journal: one ``decision`` line per proposal (NO_TRADE included) and one ``risk_review`` line per
-    proposal with legs, in the order they happened."""
+    proposal with legs, in the order they happened.
+
+    ``requests`` (S11-P03; RI-7): after each close's approvals are submitted (and ``on_close``), the engine asks it for
+    a fresh SI2601 report wherever a decision's reasons say one may help (``wiring.ask_for_reports``). A failed
+    request, whatever it raises, is logged and the run goes on, so telemetry can never drop an approved order (Juno's
+    S11-P03 review, P2-1). Only a PAPER or LIVE executor may get one that records anything: any other is refused unless
+    it is ``NoRequests``, so a replay never writes into the live request list (Juno's S06-P02 review, should-fix 6)."""
+    if requests is not None and type(requests) is not NoRequests and getattr(executor, "mode", None) not in ("PAPER",
+                                                                                                             "LIVE"):
+        raise SeamError("only a PAPER or LIVE run may write the report request list; give any other NoRequests")
     executor_view = getattr(executor, "view", None)  # an executor that reads through a view must share the clock
     risk_bound = getattr(risk, "bound_to", None)  # so must risk's own views (Risk.bound_to; S12-P02 review S1)
     stub = getattr(risk, "stub", False)
@@ -408,4 +423,12 @@ def run(events: Iterable[Event], clock: SimClock, view: MarketView, orchestrator
                 approvals.append(verdict)
         executor.submit(approvals, event.session)
         executor.on_close(event.session)
+        if requests is not None:  # telemetry, after the orders: it reads the proposals and changes none of them
+            try:
+                ask_for_reports(proposals, requests)
+            except Exception as exc:  # no request error may stop the run (Juno's S11-P03 review, P2-1)
+                # wiring logs the expected failures (REQUEST_ERRORS) itself; anything here is unexpected, so an
+                # ERROR with its traceback, never a quiet line
+                log.error("report requests after the %s close failed, the run goes on: %s: %s", event.session,
+                          type(exc).__name__, exc, exc_info=True)
     return journal

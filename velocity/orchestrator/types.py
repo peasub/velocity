@@ -31,6 +31,12 @@ class Action(str, Enum):
 
 TRADING = frozenset({Action.BUY, Action.TRIM, Action.EXIT})  # the only actions that carry legs
 
+# Reason codes after which a fresh SI2601 report may let a later decision buy (RI-7): provisional research, a run that
+# may have been replaced, a newer run rejected. They belong to the seam, not to one rule set: the engine asks for a
+# report for any decision that carries one (``velocity.engine.wiring.ask_for_reports``), and imports no rule module
+# (Juno's S11-P03 review, P3-7). ``velocity.orchestrator.entry`` gives all three.
+REQUEST_CODES = frozenset({"RESEARCH_PROVISIONAL", "RESEARCH_AMBIGUOUS", "NEWER_RUN_REJECTED"})
+
 
 def _text(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())

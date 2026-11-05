@@ -11,10 +11,15 @@ steady yearly rhythm, and the estimate uses only releases public at ``as_of``. A
 stays expected (OVERDUE) for up to ``EARNINGS_OVERDUE_CAP_SESSIONS`` sessions, instead of the guess jumping past it, and
 a calendar older than ``CALENDAR_MAX_AGE_DAYS`` no longer beats the estimate alone (Juno's S11-P05 review, F2, F4).
 
-``blackout`` is the interim rule of ADR-019 (fail closed, until study VH-06 decides): BLOCKED when the next release
-reacts within ``EARNINGS_BLACKOUT_SESSIONS`` sessions, CLEAR when it does not, UNKNOWN when the stock has no known or
-estimated date (F3). Only CLEAR lets a new entry through by default. Evidence: in the small SI2601 names, earnings
-sessions opened 10% or more lower 25 times as often as other days (docs/reviews/S11-P08_TRADER_REVIEW_2026-10-12.md).
+``blackout`` is ADR-019's rule (fail closed): BLOCKED when the next release reacts within
+``EARNINGS_BLACKOUT_SESSIONS`` sessions, CLEAR when it does not, UNKNOWN when the stock has no known or estimated date
+(F3). Only CLEAR lets a new entry through by default. Evidence: in the small SI2601 names, earnings sessions opened 10%
+or more lower 25 times as often as other days (docs/reviews/S11-P08_TRADER_REVIEW_2026-10-12.md). The window is the
+longest planned hold + 1 (21 for VH-06's 20-session hold, ``vh06.WINDOW``): VH-06's arm B cut the trades hit by a 10%+
+earnings gap by 93.2% as registered, which kept date-unknown stocks, and by 91.8% with them blocked, as here; the
+interim 10 cut about half (INCONCLUSIVE on cost, which is not settled; S11-P03, PROPOSED until Juno's review;
+docs/studies/VH06_VERDICT_READING_2026-10-15.md). A window of 0 removes the window ahead only: a release due by the
+decided session (overdue included) and unknown dates still block (Juno's S11-P03 review, P3-2).
 """
 
 from __future__ import annotations
@@ -23,11 +28,12 @@ import csv
 import datetime as dt
 import io
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Iterable, Protocol
 
 from velocity.data.bars import as_utc
 
-EARNINGS_BLACKOUT_SESSIONS = 10  # PROPOSED knob (ADR-019): no new entry this many sessions before a release reacts
+EARNINGS_BLACKOUT_SESSIONS = 21  # PROPOSED knob (ADR-019, VH-06): no new entry this many sessions before a release reacts
 EARNINGS_OVERDUE_CAP_SESSIONS = 20  # PROPOSED knob: an overdue release keeps the blackout on this long (S11-P05 F2)
 CALENDAR_MAX_AGE_DAYS = 3  # PROPOSED knob: an older calendar no longer beats the estimate alone (S11-P05 F4)
 YEAR = dt.timedelta(days=364)  # 52 weeks: the same weekday a year later
@@ -115,6 +121,25 @@ def parse_calendar(text: str, known_at: dt.datetime) -> list[Scheduled]:
         if symbol:
             out.append(Scheduled(symbol, report, fiscal, str(row.get("timeOfTheDay") or "").strip(), known_at))
     return out
+
+
+CALENDAR_PREFIX = "av_calendar_"  # scripts/earnings_calendar.py saves each fetch as av_calendar_<UTC stamp>.csv
+
+
+def saved_calendars(folder: Path) -> list[Scheduled]:
+    """Every saved calendar in ``folder``, each row known from its file's fetch stamp (the name says when Velocity
+    received it; the file is never changed). A missing folder gives no rows: with no calendar every date is the SEC
+    estimate, or unknown, and unknown blocks (ADR-019). A file whose name carries no valid stamp is skipped."""
+    rows: list[Scheduled] = []
+    if not Path(folder).is_dir():
+        return rows
+    for path in sorted(Path(folder).glob(f"{CALENDAR_PREFIX}*.csv")):
+        try:
+            stamp = dt.datetime.strptime(path.stem.removeprefix(CALENDAR_PREFIX), "%Y%m%dT%H%M%SZ")
+        except ValueError:
+            continue
+        rows += parse_calendar(path.read_text(encoding="utf-8"), stamp.replace(tzinfo=dt.timezone.utc))
+    return rows
 
 
 def _latest_fetch(rows: Iterable[Scheduled], symbol: str, as_of: dt.datetime) -> list[Scheduled]:

@@ -1,0 +1,484 @@
+"""Entry decisions: an SI2601 candidate to BUY, WATCH or NO TRADE (S11-P03; OR-1, OR-2, OR-4, OR-6, OR-8, RI-3, RI-4,
+ADR-013 rule 4, ADR-019). Version ``entry.v1``.
+
+Pure decision code. It reads only the clock-bound views in its ``DecisionContext`` (ARCHITECTURE §4.4), returns
+``Proposal``s, and holds no broker, risk engine or report requester. No LLM is anywhere in it (OR-8). Risk reviews
+every BUY and keeps the final veto (OR-7): nothing here is a permission risk does not check again.
+
+**One decision per security per close**, for every fresh SI2601 run the research view lists. A run Velocity cannot
+place on a US listing gets NO TRADE too, so every candidate is explained (OR-6). A decision collects every reason that
+applies. Any NO TRADE reason makes it NO TRADE; otherwise any WATCH reason makes it WATCH; otherwise it is a BUY.
+- **NO TRADE** (not eligible): no US listing; research missing, doubted or on another security; SI2601 says avoid;
+  closed bars missing, suspect or too short; below the liquidity floor; no earnings data, or no known release date;
+  no cash for one share; no stop can be set.
+- **WATCH** (eligible, waiting for permission): provisional research; a newer run of the company was rejected;
+  SI2601's verdict is not a buy; the earnings blackout; an order still working.
+- **HOLD:** the security is held already. No adds; S11-P04 manages a position against its entry plan.
+
+**The BUY** (OR-1): buy at the next open, the study control (OR-4; VH-03 FAILED for a pullback limit), with a 3 x ATR(14)
+trailing stop as a risk control (VH-02 INCONCLUSIVE). SI2601's entry zone and stop are kept only as agree or disagree
+(RI-3): neither changes the order. The quantity is an upper bound for risk, which sizes it (S12-P02): the whole shares
+an even split of the cash over this close's BUYs pays for at the newest close, slippage and fees included (Juno's
+S11-P03 review, P1-1). BUYs come first, the newest research run first (no ranking rule has passed a study; the order
+only decides which BUY risk reviews first).
+
+**Evidence:** every reason code has its entry in ``EVIDENCE``: a study verdict, the control, or a constraint (a
+requirement or an ADR). None claims an edge, and Gate D is not met (docs/studies/VH_VERDICT_READING_2026-10-14.md).
+The rule set is PROPOSED until Juno's review of S11-P03; SI2601's verdict as the permission is the one rule with no
+study or constraint behind it (it only removes trades), and its vocabulary is UNVERIFIED until the Mac re-run.
+
+**What this slice leaves out** (S11-P03 backlog): the IBKR listing name in research lookups (Juno's S06-P11 should-fix
+4; without it the lookup by ISIN alone is the stricter one, so it fails closed), Remy's T3 and split-ex-date tasks, the
+exits of held names before a release (S11-P04's exit plan), and the bounded form of "buy at the next open" that PAPER
+and LIVE need: risk vetoes a market-on-open entry there (``ENTRY_UNBOUNDED``), so this rule's BUYs reach orders only in
+DEV and BACKTEST until a bounded entry is pre-registered and checked against the control.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from dataclasses import dataclass
+from decimal import ROUND_DOWN, ROUND_FLOOR, Decimal
+from typing import Any, Mapping, Sequence
+
+from velocity.data.bars import Bar
+from velocity.data.earnings import Blackout
+from velocity.data.universe import MIN_DOLLAR_VOLUME_20D, MIN_PRICE, ticker_of
+from velocity.data.volume import STORED_LOT, TIER_START, round_lot
+from velocity.engine.costs import Schedule, cost
+from velocity.engine.fills import Kind, Side
+from velocity.features.research import VERSION as RESEARCH_VERSION
+from velocity.features.research import research_features
+from velocity.features.volatility import VERSION as VOL_VERSION
+from velocity.features.volatility import atr
+from velocity.orchestrator.types import MAX_LEG_QUANTITY, Action, DecisionContext, Leg, Proposal, Reason
+from velocity.research.provider import NEWER_RUN_REJECTED, Candidate, possible_replacements
+
+VERSION = "entry.v1"
+
+# Fixed by the studies these rules come from, not tunable knobs: changing one is a new rule, with its own study.
+HISTORY_SESSIONS = 252  # VH_COMMON (2026-10-12 clarification): every VH signal had 252 sessions of history
+LIQUIDITY_SESSIONS = 20  # the 20-session average dollar volume of the liquidity floor (DE-2, ADR-009, VH_COMMON)
+ATR_SESSIONS = 14  # ATR(14), the simple mean of 14 true ranges, as the VH studies computed it (VH_COMMON Changes)
+TRAIL_ATR = Decimal(3)  # VH-02's arm A, 3 x ATR(14), kept as a risk control (VH reading, item 3)
+PRICE_PLACES = Decimal("0.000001")  # the store's DECIMAL(18,6); rounding to IBKR's tick is S13's (deferred decisions)
+FEED = "RESEARCH:FEED"  # the id of the one NO TRADE an unreadable research feed gives; never a US security id
+
+# Reason codes. Blocking codes decide the action; the BUY's own codes say why it is a BUY.
+NOT_US_LISTING = "NOT_US_LISTING"
+RESEARCH_NONE = "RESEARCH_NONE"
+RESEARCH_AMBIGUOUS = "RESEARCH_AMBIGUOUS"
+RESEARCH_ISIN_CONFLICT = "RESEARCH_ISIN_CONFLICT"
+RESEARCH_RUN_MISMATCH = "RESEARCH_RUN_MISMATCH"
+RESEARCH_UNREADABLE = "RESEARCH_UNREADABLE"
+RESEARCH_PROVISIONAL = "RESEARCH_PROVISIONAL"
+RESEARCH_NOT_BUY = "RESEARCH_NOT_BUY"
+RESEARCH_AVOID = "RESEARCH_AVOID"
+MARKET_DATA = "MARKET_DATA"
+HISTORY_SHORT = "HISTORY_SHORT"
+ILLIQUID = "ILLIQUID"
+EARNINGS_BLACKOUT = "EARNINGS_BLACKOUT"
+EARNINGS_DATE_UNKNOWN = "EARNINGS_DATE_UNKNOWN"
+EARNINGS_NO_DATA = "EARNINGS_NO_DATA"
+ALREADY_HELD = "ALREADY_HELD"
+ORDER_WORKING = "ORDER_WORKING"
+NO_CASH = "NO_CASH"
+NO_STOP = "NO_STOP"
+RESEARCH_FRESH = "RESEARCH_FRESH"
+LIQUID = "LIQUID"
+EARNINGS_CLEAR = "EARNINGS_CLEAR"
+ENTRY_NEXT_OPEN = "ENTRY_NEXT_OPEN"
+STOP_ATR_TRAIL = "STOP_ATR_TRAIL"
+SIZE_UPPER_BOUND = "SIZE_UPPER_BOUND"
+
+EVIDENCE: Mapping[str, str] = {
+    NOT_US_LISTING: "constraint: SC-2, D1, ADR-009 (US listings only; a run not resolved to one is never guessed)",
+    RESEARCH_NONE: "constraint: ADR-013 rule 4, RI-4 (an entry needs a FRESH SI2601 run of the security)",
+    RESEARCH_AMBIGUOUS: "constraint: ADR-010 amendment points 3 and 8 (a run another fresh run may have replaced is "
+                        "not served; the risk gate vetoes it too)",
+    RESEARCH_ISIN_CONFLICT: "constraint: ADR-010 amendment point 8 (two valid ISINs for one security: one is wrong, "
+                            "or it changed)",
+    RESEARCH_RUN_MISMATCH: "constraint: Juno's S06-P11 round-2 review, should-fix 2 (a BUY only on a served run whose "
+                           "security_id matches, named in the proposal)",
+    RESEARCH_UNREADABLE: "constraint: ambiguity fails closed (AGENTS.md); research that cannot be read is no evidence",
+    RESEARCH_PROVISIONAL: "constraint: RI-4 (provisional evidence never triggers a trade on its own)",
+    NEWER_RUN_REJECTED: "constraint: Juno's S06-P02 round-2 review, must-fix 2 (never a BUY while a newer run of the "
+                        "company was rejected)",
+    RESEARCH_NOT_BUY: "PROPOSED, no study: SI2601's verdict is the permission PRODUCT §6 names for WATCH; it only "
+                      "removes trades. VH-05 tests SI2601's picks, not its verdicts; the vocabulary is UNVERIFIED",
+    RESEARCH_AVOID: "PROPOSED, no study: SI2601 itself says avoid or sell (as RESEARCH_NOT_BUY)",
+    MARKET_DATA: "constraint: DE-1 (decisions read closed bars only); missing or suspect data fails closed",
+    HISTORY_SHORT: "the control's population: VH_COMMON (2026-10-12): every VH signal had 252 sessions of history, "
+                   "so no study covers a younger stock",
+    ILLIQUID: "constraint: DE-2, ADR-009, the VH universe rule (price >= $5 and 20-day average dollar volume >= $5M; "
+              "VH_COMMON); knobs liquidity_min_price and liquidity_min_dollar_volume_20d",
+    EARNINGS_BLACKOUT: "risk rule: ADR-019, VH-06 INCONCLUSIVE (arm B, window 21, cut 10%+ earnings-gap trades by "
+                       "93.2% as registered, which kept date-unknown stocks; 91.8% with them blocked, as here; cost "
+                       "not settled); knob earnings_blackout_sessions",
+    EARNINGS_DATE_UNKNOWN: "risk rule: ADR-019 (unknown dates stay blocked; VH-06 reading, item 3)",
+    EARNINGS_NO_DATA: "risk rule: ADR-019 (no earnings data, no new entry; Juno's S11-P11 review, J8, and round 2, K1)",
+    ALREADY_HELD: "constraint: PRODUCT §6 (HOLD, TRIM and EXIT follow the plan made at entry; no adds; S11-P04)",
+    ORDER_WORKING: "constraint: ARCHITECTURE §4 (no stacking: one working entry and one working exit per security)",
+    NO_CASH: "constraint: a BUY is at least one whole share (Leg), paid for with its slippage and fees (a cash "
+             "account cannot borrow: velocity.engine.portfolio); risk may only shrink it (OR-7)",
+    NO_STOP: "constraint: risk vetoes a BUY without a protective stop (ARCHITECTURE §4, Risk)",
+    RESEARCH_FRESH: "constraint: ADR-013 rule 4, RI-4 (the FRESH run the BUY is built on)",
+    LIQUID: "constraint: DE-2, ADR-009, the VH universe rule (passed; as ILLIQUID)",
+    EARNINGS_CLEAR: "risk rule: ADR-019, VH-06 (as EARNINGS_BLACKOUT)",
+    ENTRY_NEXT_OPEN: "the control: buy at the next open (OR-4); VH-03 FAILED (a limit at close - 1 x ATR minus the next "
+                     "open: -0.44% per signal week), so no level rule is used",
+    STOP_ATR_TRAIL: "risk control: VH-02 INCONCLUSIVE (3 x ATR trail minus holding 20 sessions: +0.04%); kept as a "
+                    "risk control, not an edge (VH reading, item 3); the exit plan is S11-P04's",
+    SIZE_UPPER_BOUND: "constraint: risk sizes every entry (S12-P02); the proposal asks for at most what an even share "
+                      "of cash pays for at the close, slippage and fees included (Juno's S11-P03 review, P1-1)",
+}
+# RESEARCH_PROVISIONAL, RESEARCH_AMBIGUOUS and NEWER_RUN_REJECTED are the seam's ``REQUEST_CODES``
+# (``velocity.orchestrator.types``): after them the engine asks for a fresh report (RI-7, never decision code).
+_BUY_VERDICTS = frozenset({"BUY", "STRONG BUY"})
+_AVOID_VERDICTS = frozenset({"AVOID", "SELL", "STRONG SELL"})
+
+
+def verdict_word(verdict: object) -> str | None:
+    """SI2601's verdict as one upper-case phrase ("strong_buy" -> "STRONG BUY"); None when it gives none."""
+    if not isinstance(verdict, str) or not verdict.strip():
+        return None
+    return " ".join(verdict.replace("_", " ").replace("-", " ").upper().split())
+
+
+@dataclass(frozen=True)
+class _Check:
+    action: Action  # NO_TRADE or WATCH: what this reason forces
+    reason: Reason
+
+
+@dataclass(frozen=True)
+class _Plan:
+    """A BUY waiting for its size (the cash is split once every BUY of the close is known)."""
+
+    security_id: str
+    con_id: int | None
+    close: Decimal
+    trail: Decimal
+    generated_at: dt.datetime
+    reasons: tuple[Reason, ...]
+    research: Mapping[str, object]
+    versions: Mapping[str, str]
+
+
+def _no(code: str, text: str) -> _Check:
+    return _Check(Action.NO_TRADE, Reason(code, text))
+
+
+def _wait(code: str, text: str) -> _Check:
+    return _Check(Action.WATCH, Reason(code, text))
+
+
+def decision_id(session: dt.date, security_id: str, key: str = "") -> str:
+    """One decision per security per close (and per company key for a run with no US listing)."""
+    return f"{session.isoformat()}/{security_id}{'/' + key if key else ''}/{VERSION}"
+
+
+class EntryRules:
+    """The Orchestrator's entry rules (S11-P03). ``decide`` is pure: the same context gives the same proposals.
+
+    ``fees`` is the cost schedule the executor books (``SimExecutor.schedule``): the BUY's upper bound pays for its
+    slippage and fees from it (P1-1). A session builds the rules with ``from_settings``, which reads
+    ``execution.slippage_bps`` as ``Risk.from_settings`` does, and gives the executor the same ``fees``."""
+
+    name = VERSION
+
+    def __init__(self, fees: Schedule = Schedule()) -> None:
+        if type(fees) is not Schedule:
+            raise ValueError("fees is the executor's cost Schedule (velocity.engine.costs)")
+        self._fees = fees
+
+    @classmethod
+    def from_settings(cls, settings: Any) -> "EntryRules":
+        """The rules for the loaded settings: the fee schedule at ``execution.slippage_bps`` (``velocity.config``)."""
+        return cls(fees=Schedule(slippage_bps=settings.get("execution", "slippage_bps")))
+
+    @property
+    def fees(self) -> Schedule:
+        """The cost schedule the BUY bound is priced with: the executor's must be the same."""
+        return self._fees
+
+    def decide(self, ctx: DecisionContext) -> list[Proposal]:
+        if ctx.research is None:
+            return []  # no research view: no candidate to decide on (risk vetoes any entry without one too)
+        try:
+            runs = list(ctx.research.candidates())
+        except Exception as exc:  # an unreadable feed gives no entry, and says so in the journal (OR-6)
+            return [Proposal(decision_id(ctx.session, FEED), ctx.session, FEED, Action.NO_TRADE,
+                             (Reason(RESEARCH_UNREADABLE, f"the research feed could not be read ({type(exc).__name__}): "
+                                                          "no entry this close"),), feature_versions={"entry": VERSION})]
+        by_security: dict[str, list[Candidate]] = {}
+        unplaced: dict[tuple[str, str], list[Candidate]] = {}
+        for c in runs:
+            if c.security_id is None:
+                unplaced.setdefault((c.ticker, c.company_key), []).append(c)
+            else:
+                by_security.setdefault(c.security_id, []).append(c)
+        plans: list[_Plan] = []
+        others: list[Proposal] = []
+        for sid in sorted(by_security):
+            outcome = self._security(ctx, sid, by_security[sid], runs)
+            (plans if isinstance(outcome, _Plan) else others).append(outcome)  # type: ignore[arg-type]
+        for (ticker, key), group in sorted(unplaced.items()):
+            names = ", ".join(sorted(c.run_id for c in group))
+            others.append(Proposal(
+                decision_id(ctx.session, f"UNRESOLVED:{ticker}", key), ctx.session, f"UNRESOLVED:{ticker}",
+                Action.NO_TRADE, (Reason(NOT_US_LISTING, f"{ticker}: SI2601 run(s) {names} not matched to a US listing "
+                                                          "(SC-2, D1, ADR-009)"),),
+                research={"run_ids": tuple(sorted(c.run_id for c in group)), "company_key": key},
+                feature_versions={"entry": VERSION}))
+        return self._sized(ctx, plans) + others
+
+    # ------------------------------------------------------------------ one security
+
+    def _security(self, ctx: DecisionContext, sid: str, own: list[Candidate], runs: list[Candidate]) -> Proposal | _Plan:
+        versions = {"entry": VERSION, "research": RESEARCH_VERSION, "vol": VOL_VERSION}
+        try:
+            ticker = ticker_of(sid)
+        except ValueError:
+            return Proposal(decision_id(ctx.session, sid), ctx.session, sid, Action.NO_TRADE,
+                            (Reason(NOT_US_LISTING, f"{sid} is not a US listing id (SC-2, D1)"),),
+                            feature_versions=versions)
+        if ctx.holdings.get(sid, 0) > 0:
+            return Proposal(decision_id(ctx.session, sid), ctx.session, sid, Action.HOLD,
+                            (Reason(ALREADY_HELD, f"{ctx.holdings[sid]} shares held: no adds; the position follows its "
+                                                  "entry plan (S11-P04)"),), feature_versions=versions)
+        checks: list[_Check] = []
+        served, research = self._research(ctx, sid, ticker, own, runs, checks)
+        bars = self._bars(ctx, sid, checks)
+        close = self._liquidity(bars, checks) if bars else None
+        trail = self._trail(bars, checks) if bars else None
+        self._earnings(ctx, sid, checks)
+        working = ctx.working.get(sid, ())
+        if working:
+            legs = ", ".join(sorted({f"{o.leg} {o.kind.value}" for o in working}))
+            checks.append(_wait(ORDER_WORKING, f"an order is still working ({legs}): nothing is stacked on it"))
+        if close is not None and trail is not None and served is not None:
+            research = {**research, **_levels(served, close, close - trail)}
+        if checks:
+            action = Action.NO_TRADE if any(c.action is Action.NO_TRADE for c in checks) else Action.WATCH
+            return Proposal(decision_id(ctx.session, sid), ctx.session, sid, action, tuple(c.reason for c in checks),
+                            con_id=bars[-1].con_id if bars else None, research=research or None,
+                            feature_versions=versions)
+        assert served is not None and close is not None and trail is not None and bars  # no check failed
+        reasons = (
+            Reason(RESEARCH_FRESH, f"FRESH SI2601 run {served.run_id} ({served.framework}, verdict "
+                                   f"{verdict_word(served.verdict)}), carrying {sid}"),
+            Reason(LIQUID, f"close {close} >= ${MIN_PRICE}; 20-session average dollar volume >= ${MIN_DOLLAR_VOLUME_20D}"),
+            Reason(EARNINGS_CLEAR, "no earnings release reacts within the blackout window (ADR-019)"),
+            Reason(ENTRY_NEXT_OPEN, "buy at the next open: the control; VH-03 failed for a pullback limit (OR-4)"),
+            Reason(STOP_ATR_TRAIL, f"protective trailing stop {trail} = 3 x ATR(14): a risk control (VH-02)"),
+        )
+        return _Plan(sid, bars[-1].con_id, close, trail, served.generated_at, reasons, research, versions)
+
+    def _research(self, ctx: DecisionContext, sid: str, ticker: str, own: list[Candidate], runs: list[Candidate],
+                  checks: list[_Check]) -> tuple[Candidate | None, dict[str, object]]:
+        """The run a BUY would be built on: the research features' served run (``research.v6``), looked up by the
+        security's ISIN when its runs carry one, else by ticker. The IBKR listing name is not passed yet (Juno's S06-P11
+        should-fix 4, left in the backlog), so the lookup by ISIN alone is used, which is the stricter one."""
+        isins = sorted({c.isin for c in own if c.isin is not None})
+        if len(isins) > 1:
+            checks.append(_no(RESEARCH_ISIN_CONFLICT, f"the fresh runs of {sid} carry {len(isins)} valid ISINs "
+                                                      f"({', '.join(isins)}): one is wrong, or it changed (ADR-010)"))
+        try:
+            doubted = sorted(c.run_id for c in own if possible_replacements(c, runs))
+            features = research_features(ctx.research, ticker, isin=isins[0] if len(isins) == 1 else None)  # type: ignore[arg-type]
+        except Exception as exc:
+            checks.append(_no(RESEARCH_UNREADABLE, f"the research could not be read ({type(exc).__name__})"))
+            return None, {}
+        if doubted:
+            checks.append(_no(RESEARCH_AMBIGUOUS, f"run(s) {', '.join(doubted)} of {sid} may have been replaced by "
+                                                  "another fresh run on the ticker Velocity cannot tell apart (ADR-010)"))
+        state = features.get("research_state")
+        if state == "AMBIGUOUS":
+            if not doubted:
+                checks.append(_no(RESEARCH_AMBIGUOUS, f"the research lookup for {ticker} is ambiguous (ADR-010)"))
+            return None, {"research_state": state}
+        if state not in ("FRESH", "PROVISIONAL"):
+            checks.append(_no(RESEARCH_NONE, f"no FRESH SI2601 run found for {ticker} (ADR-013 rule 4)"))
+            return None, {"research_state": state}
+        served = next((c for c in runs if c.run_id == features.get("run_id")), None)
+        if served is None or served.security_id != sid:
+            where = "none" if served is None else str(served.security_id)
+            checks.append(_no(RESEARCH_RUN_MISMATCH, f"the served run {features.get('run_id')} carries {where}, not "
+                                                     f"{sid}: no BUY on another security's run"))
+            return None, {"research_state": state, "run_id": features.get("run_id")}
+        record: dict[str, object] = {
+            "research_state": state, "match": features.get("match"), "run_id": served.run_id,
+            "framework": served.framework, "engine_key": served.engine_key, "security_id": served.security_id,
+            "generated_at": served.generated_at.isoformat(), "known_at": served.known_at.isoformat(),
+            "file_name": served.file_name, "sha256": served.sha256, "verdict": served.verdict,
+        }
+        if state == "PROVISIONAL":
+            checks.append(_wait(RESEARCH_PROVISIONAL, f"run {served.run_id} is provisional ({served.status}): it never "
+                                                      "trades alone (RI-4); a full report is asked for"))
+        rejected = sorted({f for c in own if NEWER_RUN_REJECTED in c.warnings for f in c.newer_rejected})
+        if any(NEWER_RUN_REJECTED in c.warnings for c in own):
+            checks.append(_wait(NEWER_RUN_REJECTED, f"a newer run of the company was rejected "
+                                                    f"({', '.join(rejected) or 'file not named'}): no BUY on the older "
+                                                    "one; a fresh report is asked for"))
+        word = verdict_word(served.verdict)
+        if word in _AVOID_VERDICTS:
+            checks.append(_no(RESEARCH_AVOID, f"SI2601's verdict is {word}"))
+        elif word not in _BUY_VERDICTS:
+            checks.append(_wait(RESEARCH_NOT_BUY, f"SI2601's verdict is {word or 'not given'}, not a buy"))
+        return served, record
+
+    @staticmethod
+    def _bars(ctx: DecisionContext, sid: str, checks: list[_Check]) -> list[Bar]:
+        try:
+            bars = ctx.market.history(sid, HISTORY_SESSIONS)
+        except Exception as exc:  # a read that fails is no data (fails closed)
+            checks.append(_no(MARKET_DATA, f"the bars of {sid} could not be read ({type(exc).__name__})"))
+            return []
+        if not bars or bars[-1].session != ctx.session:
+            last = bars[-1].session.isoformat() if bars else "none"
+            checks.append(_no(MARKET_DATA, f"no bar for the session decided ({ctx.session}); the newest is {last}"))
+            return []
+        if len(bars) < HISTORY_SESSIONS:
+            checks.append(_no(HISTORY_SHORT, f"{len(bars)} sessions of history, fewer than {HISTORY_SESSIONS}: no "
+                                             "study covers it (VH_COMMON)"))
+        used = bars[-(max(LIQUIDITY_SESSIONS, ATR_SESSIONS + 1)):]
+        suspect = [b.session.isoformat() for b in used if b.quality != "OK"]
+        if suspect:
+            checks.append(_no(MARKET_DATA, f"bars not OK in the window used: {', '.join(suspect)}"))
+            return []
+        return bars
+
+    @staticmethod
+    def _liquidity(bars: Sequence[Bar], checks: list[_Check]) -> Decimal | None:
+        """The DE-2 floor on the newest close and the 20-session average dollar volume (the VH universe rule). Stored
+        volume is IBKR's round-lot count x 100; since 2025-11-03 a stock above $250 trades in smaller lots, so its
+        shares are the stored number x lot / 100 (``velocity.data.volume``), for each bar pulled since then. The lot
+        here comes from the highest close in the bars read, the smallest lot it can be: never more volume than the study
+        panel's reading when the pull's evaluation month is among them (it is, for a pull at the decision; a backtest
+        on a later pull can differ, S11-P06's parity task)."""
+        close = bars[-1].close
+        window = bars[-LIQUIDITY_SESSIONS:]
+        if len(window) < LIQUIDITY_SESSIONS:
+            checks.append(_no(ILLIQUID, f"{len(window)} sessions, fewer than the {LIQUIDITY_SESSIONS} the floor reads"))
+            return None
+        tiered = Decimal(round_lot(float(max(b.close for b in bars)))) / Decimal(STORED_LOT)
+        dollar = sum((b.close * b.volume * (tiered if b.known_at.date() >= TIER_START else Decimal(1))  # per pull
+                      for b in window), Decimal(0)) / Decimal(LIQUIDITY_SESSIONS)
+        if close < MIN_PRICE:
+            checks.append(_no(ILLIQUID, f"close {close} below ${MIN_PRICE} (DE-2)"))
+        if dollar < MIN_DOLLAR_VOLUME_20D:
+            checks.append(_no(ILLIQUID, f"20-session average dollar volume {dollar.quantize(Decimal(1))} below "
+                                        f"${MIN_DOLLAR_VOLUME_20D} (DE-2)"))
+        return close
+
+    @staticmethod
+    def _trail(bars: Sequence[Bar], checks: list[_Check]) -> Decimal | None:
+        value = atr(list(bars[-(ATR_SESSIONS + 1):]), ATR_SESSIONS, method="sma")
+        trail = (TRAIL_ATR * value).quantize(PRICE_PLACES, rounding=ROUND_DOWN) if value is not None else None
+        if trail is None or not trail.is_finite() or trail <= 0 or trail >= bars[-1].close:
+            checks.append(_no(NO_STOP, f"no protective stop can be set (3 x ATR(14) = {trail})"))
+            return None
+        return trail
+
+    @staticmethod
+    def _earnings(ctx: DecisionContext, sid: str, checks: list[_Check]) -> None:
+        """ADR-019 through ``ctx.events`` (never a time of its own). A source that cannot map the security raises, and
+        that is no data, never "no release" (Juno's S11-P11 review, round 2, K1)."""
+        try:
+            answer: Blackout = ctx.events.blackout(sid)  # type: ignore[union-attr]
+        except Exception as exc:
+            checks.append(_no(EARNINGS_NO_DATA, f"no earnings data for {sid} ({type(exc).__name__}): no new entry"))
+            return
+        if answer.state == "CLEAR":
+            return
+        if answer.state == "UNKNOWN":
+            checks.append(_no(EARNINGS_DATE_UNKNOWN, "date unknown: no known or estimated release, so no new entry "
+                                                     "(ADR-019)"))
+        elif answer.reason == "NO_DATA" or answer.release is None:
+            checks.append(_no(EARNINGS_NO_DATA, "this run has no earnings data: no new entry (ADR-019)"))
+        else:
+            release = answer.release
+            checks.append(_wait(EARNINGS_BLACKOUT, f"earnings {release.source.lower()} for {release.day.isoformat()}, "
+                                                   f"reacting {release.reaction.isoformat()}, within the blackout "
+                                                   "window (ADR-019)"))
+
+    # ------------------------------------------------------------------ sizing and order
+
+    def _sized(self, ctx: DecisionContext, plans: list[_Plan]) -> list[Proposal]:
+        """Newest research first. Each BUY asks for at most the whole shares an even share of the cash pays for at the
+        close, with the slippage and fees the executor books (``fees``; ``velocity.engine.costs``), so the close's BUYs
+        together never cost more than the cash when they fill at that price. This bound is what keeps a BUY within
+        cash: risk sizes against its caps, the equity share and the planned loss, never against cash (Juno's S11-P03
+        review, P1-1), and the approve-all stub fills it as proposed. A gap up at the open can still cost more than the
+        cash, and the simulator's portfolio then refuses the fill (``AccountingError``); that case is open in the
+        backlog (S12-P04: risk sizing to cash, the simulator leaving an unpaid entry unfilled)."""
+        plans = sorted(plans, key=lambda p: (-p.generated_at.timestamp(), p.security_id))
+        out = []
+        budget = ctx.cash / Decimal(len(plans)) if plans else Decimal(0)
+        for p in plans:
+            research, versions = dict(p.research), dict(p.versions)
+            qty = _affordable(budget, p.close, ctx.session, self._fees)
+            if qty < 1:
+                out.append(Proposal(decision_id(ctx.session, p.security_id), ctx.session, p.security_id,
+                                    Action.NO_TRADE, (Reason(NO_CASH, f"{budget.quantize(Decimal('0.01'))} of cash for "
+                                                                      f"this BUY pays for no share at {p.close} with "
+                                                                      "slippage and fees"),),
+                                    con_id=p.con_id, research=research, feature_versions=versions))
+                continue
+            legs = (Leg("entry", Side.BUY, Kind.MARKET_ON_OPEN, qty),
+                    Leg("protective", Side.SELL, Kind.TRAILING_STOP, qty, trail=p.trail))
+            why = p.reasons + (Reason(SIZE_UPPER_BOUND, f"{qty} shares: the most an even share of cash pays for at the "
+                                                        f"close {p.close}, slippage and fees included; risk sizes the "
+                                                        "entry (S12-P02)"),)
+            out.append(Proposal(decision_id(ctx.session, p.security_id), ctx.session, p.security_id, Action.BUY, why,
+                                legs=legs, con_id=p.con_id, research=research, feature_versions=versions))
+        return out
+
+
+def _affordable(budget: Decimal, close: Decimal, day: dt.date, fees: Schedule) -> int:
+    """The most whole shares, at most ``MAX_LEG_QUANTITY``, whose buy at ``close`` costs no more than ``budget`` as the
+    portfolio books it: shares x the price after slippage, plus commission and regulatory fees (``costs.cost``). The
+    cost never falls as shares grow, so a binary search finds it. It is priced on the decision day, while the buy fills
+    at the next open: a buy's fees do not depend on the day today (only a sale's TAF does, ``costs.regulatory``)."""
+    shares = (budget / close).to_integral_value(rounding=ROUND_FLOOR)  # before costs: never fewer than the answer
+    low, high = 0, int(min(max(shares, Decimal(0)), Decimal(MAX_LEG_QUANTITY)))
+    while low < high:
+        mid = (low + high + 1) // 2
+        c = cost(Side.BUY, mid, close, day, fees)
+        if Decimal(mid) * c.price + c.fees <= budget:
+            low = mid
+        else:
+            high = mid - 1
+    return low
+
+
+def _levels(served: Candidate, close: Decimal, stop: Decimal) -> dict[str, object]:
+    """SI2601's entry zone and stop against Velocity's own (RI-3), recorded only: neither changes the order. Velocity's
+    entry is the next open, unknown at the decision, so the zone is compared with the decision's close. An uncertain
+    level (text naming several prices) is never read as a number (``features.research``)."""
+    entry = next((x for x in served.levels if x.name == "preferred_entry"), None)
+    stop_level = next((x for x in served.levels if x.name == "invalidation_stop"), None)
+    if entry is None or entry.low is None:
+        entry_check: str = "NO_LEVEL"
+    elif not entry.certain:
+        entry_check = "UNCERTAIN"
+    else:
+        high = entry.high if entry.high is not None else entry.low
+        entry_check = "IN_ZONE" if entry.low <= close <= high else ("ABOVE_ZONE" if close > high else "BELOW_ZONE")
+    if stop_level is None or stop_level.low is None:
+        stop_check: str = "NO_LEVEL"
+    elif not stop_level.certain:
+        stop_check = "UNCERTAIN"
+    else:
+        stop_check = "SAME" if stop_level.low == stop else ("VELOCITY_HIGHER" if stop > stop_level.low
+                                                            else "VELOCITY_LOWER")
+    return {
+        "reference_close": close, "velocity_entry": "NEXT_OPEN", "velocity_stop_start": stop,
+        "si2601_entry": None if entry is None else {"text": entry.text, "low": entry.low, "high": entry.high,
+                                                    "certain": entry.certain},
+        "si2601_stop": None if stop_level is None else {"text": stop_level.text, "low": stop_level.low,
+                                                        "certain": stop_level.certain},
+        "entry_check": entry_check, "stop_check": stop_check,
+        "entry_agrees": {"IN_ZONE": True, "ABOVE_ZONE": False, "BELOW_ZONE": False}.get(entry_check),
+    }
