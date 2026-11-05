@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-05:** Quinn built the exit plan: every buy now carries a stop that only moves up, a 20-session time limit and a sale before a known earnings release. The test engine now follows the one-seller rule. Juno passed it on round 2. No edge is claimed yet; that is the next study. Nothing needs you.
 - **2026-11-05:** Plan housekeeping only: the replays (S11-P06) now wait for the portfolio-limits package (S12-P04), and the verdict-gate study moved from S12-P03 to S11-P06. The rest of the ready work needs the Mac or Opus builds, so this cycle stopped here. Nothing needs you.
 - **2026-11-05:** Kai added what Remy asked for the research-conflict case: a blocked name now records which other company's run blocks it, and a report spots when a second run piles on. The run also stops if the cost settings disagree. Juno found two faults; both fixed. A few small items remain on the card. Nothing needs you.
-- **2026-11-05:** Juno reviewed the model-and-effort plan: it holds, with fixes. I fixed the main one (every money-path job steps up to the strongest setting). Atlas has the smaller list. It stays in review until we see the budget last to Monday. Nothing needs you.
 
 ## Breakthroughs
 
@@ -21,7 +21,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 ## Project manager's report
 
-- **Done:** 6 of 21 sprints · 98 of 117 planned packages
+- **Done:** 6 of 21 sprints · 99 of 117 planned packages
 - **Activity** (finished steps in team.log): Nova 118 · Atlas 49 · Sage 10 · Quinn 31 · Rowan 36 · Kai 91 · Vera 24 · Juno 112 · Piper 15 · Finch 1 · Orion 3 · Iris 12 · Ari 18 · Ellis 8 · Remy 3
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
@@ -100,7 +100,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 9/11 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
-| S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 5/11 done |
+| S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 6/11 done |
 | S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 2/8 done |
 | S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | NOT STARTED | epic |
 | S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | NOT STARTED | epic |

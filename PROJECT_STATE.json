@@ -3,7 +3,7 @@
   "current_stage": "1 Foundation (kickoff 2026-10-12)",
   "current_sprint": "S04 - Architecture (P01-P08, P10 and S13-P01 DONE; S04-P09 DONE (Juno round 6 PASS, 2026-10-22); S04-P11 DONE (Juno closing check PASS, 2026-10-22; operator to look)); S05 DONE; S06-P02 in REVIEW, P04 in REVIEW (Kai's fixes, 2026-10-29), P07 DONE (Juno round 2, 2026-10-29), P11 in REVIEW (Rowan fixes, 2026-10-29), P08 in progress (Juno round 2 R2-1, 2026-10-29; then SEC re-run local), P09 planned (local); S08 verdicts recorded (S08-P06 VH-05 in progress); S11-P07 and S11-P08 in progress (Juno round 2 R2-1, 2026-10-29; then SEC re-run local); S12-P01 in progress (Juno round 2 PASS WITH FIXES, R2-M1 for Kai); S12-P08 in progress (Juno PASS WITH FIXES, M1-M2 for Finch); S11-P03 next",
   "current_package": "S11-P03 first slice merged; T3 asks 1-2 and R2-1 done (Juno round 3 PASS WITH FIXES, fixed, 2026-11-05); R2-2..R2-4, R3-3..R3-7 open",
-  "next_package": "Kai: S11-P03 follow-ups, S11-P07, S12-P04 gap fix; Quinn: S11-P04 exits, S08-P06/P07; local: S06-P08 SEC run, S06-P09",
+  "next_package": "Kai: S11-P03 follow-ups, S11-P07, S12-P04 gap fix; Quinn: S11-P04 DONE (Juno round 2 PASS, 2026-11-05), S12-P03, S08-P06/P07; local: S06-P08 SEC run, S06-P09",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S00",
   "last_completed_package": "S06-P11",

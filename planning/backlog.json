@@ -6604,7 +6604,7 @@
     {
      "id": "S11-P04",
      "title": "Exit plan: protective stop, trailing stop and time limit",
-     "status": "IN PROGRESS",
+     "status": "DONE",
      "owner": "Quinn (quant)",
      "estimate": "1 session",
      "goal": "Every BUY carries its exit plan (OR-3): the default unless VH-02 says otherwise.",
@@ -9453,6 +9453,12 @@
    "by": "nova",
    "needs_reply": false,
    "text": "Plan housekeeping only: the replays (S11-P06) now wait for the portfolio-limits package (S12-P04), and the verdict-gate study moved from S12-P03 to S11-P06. The rest of the ready work needs the Mac or Opus builds, so this cycle stopped here. Nothing needs you."
+  },
+  {
+   "date": "2026-11-05",
+   "by": "nova",
+   "needs_reply": false,
+   "text": "Quinn built the exit plan: every buy now carries a stop that only moves up, a 20-session time limit and a sale before a known earnings release. The test engine now follows the one-seller rule. Juno passed it on round 2. No edge is claimed yet; that is the next study. Nothing needs you."
   }
  ],
  "breakthroughs": [
