@@ -147,6 +147,20 @@ class EventsView:
         """True unless the answer is CLEAR: a stock with no known date is blocked too (ambiguity fails closed)."""
         return self.blackout(security_id).blocks_entry
 
+    def reacts_within(self, security_id: str, sessions: int) -> "Blackout":
+        """For a held name (S11-P04; ADR-019): BLOCKED when the next release reacts within ``sessions`` sessions after
+        the newest closed session, or is OVERDUE (it may react at any open); CLEAR when it reacts later; UNKNOWN when no
+        date is known or estimated. The same count as ``blackout``, with the caller's window: an exit rule that sells
+        at the open before the reaction asks with 2 (the next open, and the reaction at the one after)."""
+        from velocity.data import earnings
+        if type(sessions) is not int or sessions < 0:
+            raise ValueError("sessions is a whole number of sessions, 0 or more")
+        release = self.next_release(security_id)
+        session = self._clock.last_closed_session()
+        if session is None:  # no closed session yet: nothing to count from
+            return earnings.Blackout("BLOCKED", "NO_DATA", release)
+        return earnings.blackout(release, session, self._calendar, sessions)
+
 
 class NoEarnings:
     """The earnings view of a run without earnings data. Every new entry is in blackout, because ADR-019 fails closed,
@@ -164,6 +178,12 @@ class NoEarnings:
         from velocity.data import earnings
         ticker_of(security_id)
         return earnings.Blackout("BLOCKED", "NO_DATA")
+
+    def reacts_within(self, security_id: str, sessions: int) -> "Blackout":
+        """No earnings data: it raises, as ``next_release`` does, so a held name's rule never reads it as "no release"
+        (S11-P04)."""
+        ticker_of(security_id)
+        raise LookupError("this run has no earnings data (pass run(..., earnings=EventsView(...))); ADR-019 fails closed")
 
     def in_blackout(self, security_id: str) -> bool:
         return self.blackout(security_id).blocks_entry

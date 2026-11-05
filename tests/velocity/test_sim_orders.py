@@ -117,24 +117,27 @@ def test_a_second_working_exit_is_refused_and_an_exit_cannot_sell_more_than_held
     ex = sim(bars([FLAT_BAR] * 4))
     ex.submit([RISK.review(buy(DAYS[0], Leg("entry", Side.BUY, Kind.MARKET_ON_OPEN, 30)))], DAYS[0])
     ex.on_open(DAYS[1])
-    trim = Leg("exit", Side.SELL, Kind.LIMIT, 10, limit=D("120"))  # GTC by default, far above the market
-    ex.submit([RISK.review(sell(DAYS[1], Action.TRIM, trim))], DAYS[1])
+    # S11-P04: a TRIM is market-on-open only (ADR-018 rule 3), so the working exit here is a full EXIT at a limit
+    target = Leg("exit", Side.SELL, Kind.LIMIT, 30, limit=D("120"))  # GTC by default, far above the market
+    ex.submit([RISK.review(sell(DAYS[1], Action.EXIT, target))], DAYS[1])
     with pytest.raises(SeamError, match="working exit"):
-        ex.submit([RISK.review(sell(DAYS[2], Action.TRIM, trim))], DAYS[2])
+        ex.submit([RISK.review(sell(DAYS[2], Action.EXIT, target))], DAYS[2])
     with pytest.raises(SeamError, match="more than the"):
         sim(bars([FLAT_BAR])).submit(
             [RISK.review(sell(DAYS[0], Action.EXIT, Leg("exit", Side.SELL, Kind.MARKET_ON_OPEN, 5)))], DAYS[0])
 
 
 class BlindTrim:
-    """Juno's round-2 probe: a TRIM of 10 re-proposed at every close, never looking at what is working."""
+    """Juno's round-2 probe: a sale re-proposed at every close, never looking at what is working. It was a LIMIT TRIM
+    of 10; since S11-P04 a TRIM is market-on-open only (ADR-018 rule 3), so the working sale is a full EXIT at a limit
+    (a blind market-on-open TRIM is in test_exit_plan_s11_p04.py)."""
 
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
         if not ctx.holdings.get(SID):
             return [Proposal(f"{ctx.session}:buy", ctx.session, SID, Action.BUY, WHY,
                              legs=(Leg("entry", Side.BUY, Kind.MARKET_ON_OPEN, 30),))]
-        return [Proposal(f"{ctx.session}:trim", ctx.session, SID, Action.TRIM, WHY,
-                         legs=(Leg("exit", Side.SELL, Kind.LIMIT, 10, limit=D("150")),))]
+        return [Proposal(f"{ctx.session}:trim", ctx.session, SID, Action.EXIT, WHY,
+                         legs=(Leg("exit", Side.SELL, Kind.LIMIT, 30, limit=D("150")),))]
 
 
 def test_blindly_re_proposed_trims_never_sell_more_than_one_trim() -> None:

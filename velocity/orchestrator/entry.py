@@ -33,10 +33,16 @@ decision records the runs that keep it there (``research["competing_runs"]``: co
 other-company run that arrives while the first still blocks the name: a ticker collision, fixed at the source.
 
 **What this slice leaves out** (S11-P03 backlog): the IBKR listing name in research lookups (Juno's S06-P11 should-fix
-4; without it the lookup by ISIN alone is the stricter one, so it fails closed), Remy's split-ex-date task, the
-exits of held names before a release (S11-P04's exit plan), and the bounded form of "buy at the next open" that PAPER
-and LIVE need: risk vetoes a market-on-open entry there (``ENTRY_UNBOUNDED``), so this rule's BUYs reach orders only in
-DEV and BACKTEST until a bounded entry is pre-registered and checked against the control.
+4; without it the lookup by ISIN alone is the stricter one, so it fails closed), Remy's split-ex-date task, and the
+bounded form of "buy at the next open" that PAPER and LIVE need: risk vetoes a market-on-open entry there
+(``ENTRY_UNBOUNDED``), so this rule's BUYs reach orders only in DEV and BACKTEST until a bounded entry is
+pre-registered and checked against the control.
+
+**The exit plan is S11-P04's** (``velocity.orchestrator.exits``): ``TradePlan(EntryRules())`` attaches exit.v1 to
+every BUY (the trail, a 20-session time limit and the sale before an expected release) and decides every held name.
+**Run alone, entry.v1 sets no exit plan:** its positions hold until the 3 x ATR trail fires, so a backtest of
+``EntryRules`` alone holds through any earnings release more than ADR-019's 21-session window after the entry, and its
+report must say so (Juno's S11-P03 review, P2-3c).
 """
 
 from __future__ import annotations
@@ -134,7 +140,7 @@ EVIDENCE: Mapping[str, str] = {
     ENTRY_NEXT_OPEN: "the control: buy at the next open (OR-4); VH-03 FAILED (a limit at close - 1 x ATR minus the next "
                      "open: -0.44% per signal week), so no level rule is used",
     STOP_ATR_TRAIL: "risk control: VH-02 INCONCLUSIVE (3 x ATR trail minus holding 20 sessions: +0.04%); kept as a "
-                    "risk control, not an edge (VH reading, item 3); the exit plan is S11-P04's",
+                    "risk control, not an edge (VH reading, item 3); the exit plan is S11-P04's (exits.TradePlan)",
     SIZE_UPPER_BOUND: "constraint: risk sizes every entry (S12-P02); the proposal asks for at most what an even share "
                       "of cash pays for at the close, slippage and fees included (Juno's S11-P03 review, P1-1)",
 }

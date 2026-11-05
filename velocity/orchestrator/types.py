@@ -106,6 +106,33 @@ class Leg:
                 raise ValueError(f"a {kind.value} leg needs its {name} as a finite Decimal above zero")
 
 
+MAX_HOLD_SESSIONS = 252  # a sanity bound on a plan's time limit (one year of sessions); the plan sets the real one
+
+
+@dataclass(frozen=True)
+class ExitPlan:
+    """The exit plan a BUY carries (OR-1, OR-3; S11-P04), made at entry and followed until the position is flat.
+
+    The protective stop is the BUY's own protective leg: it rests at the broker and is ratcheted there, so it is not
+    repeated here. The plan adds what decision code acts on later, and only this, never a new opinion mid-trade:
+    - ``hold_sessions``: the time limit. The position is sold at the open after it has been held this many sessions
+      (the session of its first fill counts as one), as the studies' "sell N sessions later" control does;
+    - ``exit_before_release``: sell at the open before the expected earnings reaction (ADR-019's PROPOSED default,
+      VH-06's arm C)."""
+
+    version: str
+    hold_sessions: int
+    exit_before_release: bool
+
+    def __post_init__(self) -> None:
+        if not _text(self.version):
+            raise ValueError("an exit plan names its rule version")
+        if type(self.hold_sessions) is not int or not 0 < self.hold_sessions <= MAX_HOLD_SESSIONS:
+            raise ValueError(f"an exit plan's time limit is a whole number of sessions from 1 to {MAX_HOLD_SESSIONS}")
+        if type(self.exit_before_release) is not bool:
+            raise ValueError("exit_before_release is True or False")
+
+
 @dataclass(frozen=True)
 class Proposal:
     decision_id: str
@@ -117,6 +144,7 @@ class Proposal:
     con_id: int | None = None
     research: Mapping[str, object] | None = None  # SI2601's levels and whether Velocity agrees (RI-3)
     feature_versions: Mapping[str, str] = field(default_factory=dict)
+    plan: ExitPlan | None = None  # a BUY's exit plan (OR-1, OR-3; S11-P04); no other action carries one
 
     def __post_init__(self) -> None:
         if not (_text(self.decision_id) and _text(self.security_id)):
@@ -151,6 +179,13 @@ class Proposal:
                 raise ValueError("a protective stop at or above its limit entry's price would sell at once (R3)")
         if self.action in (Action.TRIM, Action.EXIT) and ("exit" not in roles or roles - {"exit"}):
             raise ValueError(f"a {self.action.value} carries exit legs only")
+        if self.action is Action.TRIM and any(g.kind is not Kind.MARKET_ON_OPEN for g in self.legs):
+            # ADR-018 rule 3, ARCHITECTURE §5.2 (c): a TRIM is a MOO sent after the stop is amended down by its size,
+            # and the stop is amended back after the auction. A TRIM that works longer would sit beside a stop sized
+            # for shares it may sell (Juno's S11-P10 review round 2, N2)
+            raise ValueError("a TRIM is a market-on-open order (ADR-018 rule 3)")
+        if self.plan is not None and (type(self.plan) is not ExitPlan or self.action is not Action.BUY):
+            raise ValueError("only a BUY carries an exit plan, as an ExitPlan (OR-1, OR-3)")
 
 
 @dataclass(frozen=True)
@@ -171,6 +206,20 @@ class WorkingOrder:
 
 
 @dataclass(frozen=True)
+class Held:
+    """A position held at the close, as decision code sees it (S11-P04): the BUY that opened it, when, and its plan.
+    The engine builds it from the executor (which order opened the position, and in which session) and from the
+    plans of the BUYs risk approved; decision code never counts sessions itself."""
+
+    security_id: str
+    quantity: int
+    decision_id: str  # the BUY whose entry opened the position
+    opened: dt.date  # the session of the position's first fill
+    sessions: int  # sessions held: from the first fill's session to the decided session, both included
+    plan: ExitPlan | None  # the plan that BUY carried; None when it carried none
+
+
+@dataclass(frozen=True)
 class DecisionContext:
     """Everything decision code may see at a session's close: views bound to the engine clock, never a store.
     Not built yet (ARCHITECTURE §4.1): the market condition and settled cash; ``cash`` is total cash."""
@@ -183,6 +232,7 @@ class DecisionContext:
     cash: Decimal
     working: Mapping[str, tuple[WorkingOrder, ...]] = field(default_factory=dict)
     events: "EventsView | NoEarnings | None" = None  # earnings at the engine clock (S11-P11; ADR-019)
+    positions: Mapping[str, Held] = field(default_factory=dict)  # held positions and their plans (S11-P04)
 
     def __post_init__(self) -> None:
         if self.events is None:  # no earnings data: every new entry is in blackout (Juno's S11-P11 review, J8)
