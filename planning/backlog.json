@@ -1895,6 +1895,11 @@
               "by": "atlas",
               "needs_reply": true,
               "text": "One question for you: may routine jobs (minutes, board, docs) run at medium effort, with money-path work and study verdicts staying at extra high? Reply 'split' to say yes, or 'keep' to leave everything at extra high."
+            },
+            {
+              "date": "2026-11-05",
+              "from": "You",
+              "text": "split.. use the best model and effort accoridng to the task pm think is best. double check the work with the ceo to make sure we are using the best resources"
             }
           ],
           "review_since": "2026-11-04"
@@ -3383,6 +3388,11 @@
               "by": "kai",
               "needs_reply": true,
               "text": "Fixed. Velocity's code was not changed (checked); Velocity's dashboard runs on 8502 again, in a Terminal window that stays open. The launcher now refuses to show another program's page as Velocity's, and your Desktop shortcut uses it. When you have a minute: does the puzzle on http://localhost:8502 look right?"
+            },
+            {
+              "date": "2026-11-05",
+              "from": "You",
+              "text": "if this is done move it to the right section"
             }
           ]
         }
@@ -8625,7 +8635,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-10-28T17:26:56.920Z",
+  "comments_read_through": "2026-11-05T01:59:58.906Z",
   "session_notes": [
     {
       "date": "2026-10-11",
