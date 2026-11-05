@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-05:** Plan housekeeping only: the replays (S11-P06) now wait for the portfolio-limits package (S12-P04), and the verdict-gate study moved from S12-P03 to S11-P06. The rest of the ready work needs the Mac or Opus builds, so this cycle stopped here. Nothing needs you.
 - **2026-11-05:** Kai added what Remy asked for the research-conflict case: a blocked name now records which other company's run blocks it, and a report spots when a second run piles on. The run also stops if the cost settings disagree. Juno found two faults; both fixed. A few small items remain on the card. Nothing needs you.
 - **2026-11-05:** Juno reviewed the model-and-effort plan: it holds, with fixes. I fixed the main one (every money-path job steps up to the strongest setting). Atlas has the smaller list. It stays in review until we see the budget last to Monday. Nothing needs you.
-- **2026-11-05:** Your 'split' is in: Atlas set the model and effort per job, Orion checked it and tightened four spots, and the cloud uses it from its next cycle. The cloud has run every 3 hours since yesterday: S06-P11 and S08-P11 done, the VH-05 study code built, the entry rules' first slice merged. The puzzle card is in Done. Nothing needs you.
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 98 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 117 · Atlas 49 · Sage 10 · Quinn 29 · Rowan 36 · Kai 91 · Vera 24 · Juno 110 · Piper 15 · Finch 1 · Orion 3 · Iris 12 · Ari 18 · Ellis 8 · Remy 3
+- **Activity** (finished steps in team.log): Nova 118 · Atlas 49 · Sage 10 · Quinn 29 · Rowan 36 · Kai 91 · Vera 24 · Juno 110 · Piper 15 · Finch 1 · Orion 3 · Iris 12 · Ari 18 · Ellis 8 · Remy 3
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -30,7 +30,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-05 · S00-P28: Applied Juno's P1 and wording fixes to MODEL_POLICY.md and the scrum-master file (re-pinned); P2 items handed to Atlas. |
+| 🧭 Nova | Scrum master | 2026-11-05 · S11-P03: Cloud cycle: queue 'next' kept returning S00-P28 (already reviewed, released); skipped it. Closed Juno R2-2 and R2-4 in the plan (S11-P06 depends on S12-P04; P2-2 moved to S11-P06). Rest needs Mac or Opus builds. |
 | 📅 Atlas | Project manager | 2026-11-05 · S00-P28: Effort per job added to docs/team/MODEL_POLICY.md after the operator's "split.." (2026-11-05): floors (money-path work, pre-registrations, verdicts, gates on Opus xhigh; reviewer never weaker), a model and effort per member, max and Fable unused. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-04 · S11-P03: Entry rules first slice on wip/S11-P03: EntryRules (gates, next-open entry, 3xATR trail, reason codes with evidence), earnings and request wiring, blackout 21; hand-built tests. |

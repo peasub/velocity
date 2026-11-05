@@ -6507,7 +6507,7 @@
        "done": false
       },
       {
-       "t": "Juno S11-P03 round 2 follow-ups (docs/reviews/S11-P03_REVIEW_ROUND2_2026-11-05.md): R2-1 a SeamError in run() when the rules' fee schedule differs from the simulator's (Kai); R2-2 S11-P06 replays need the S12-P04 gap fix first (Atlas: add the dependency); R2-3 the decision line lacks its inputs (OR-6) and the archive is rescanned on every lookup (Kai); R2-4 move P2-2 (verdict-gate study) from S12-P03 to S11-P06 or Gate D (Atlas/Quinn) [R2-1 fee-schedule SeamError DONE 2026-11-05 (Kai, Juno round 3 PASS WITH FIXES, R3-1/R3-2/R8 fixed); R2-2..R2-4 open]",
+       "t": "Juno S11-P03 round 2 follow-ups (docs/reviews/S11-P03_REVIEW_ROUND2_2026-11-05.md): R2-1 a SeamError in run() when the rules' fee schedule differs from the simulator's (Kai); R2-2 S11-P06 replays need the S12-P04 gap fix first (Atlas: add the dependency); R2-3 the decision line lacks its inputs (OR-6) and the archive is rescanned on every lookup (Kai); R2-4 move P2-2 (verdict-gate study) from S12-P03 to S11-P06 or Gate D (Atlas/Quinn) [R2-1 fee-schedule SeamError DONE 2026-11-05 (Kai, Juno round 3 PASS WITH FIXES, R3-1/R3-2/R8 fixed); R2-2 DONE 2026-11-05 (Atlas role, Nova: S11-P06 now depends on S12-P04) and R2-4 DONE (P2-2 moved from S12-P03 to S11-P06); R2-3 open]",
        "done": false
       },
       {
@@ -6872,7 +6872,8 @@
       {
        "t": "Parity: the simulator's fill cap (fills.PARTICIPATION, fills.py:92) reads the stored IBKR volume; read it through velocity.data.volume like the study panel (Juno S08-P10 round 2, G5)",
        "done": false
-      }
+      },
+      "Juno S11-P03 round 1, P2-2 (Quinn): entry.v1's verdict gate (RESEARCH_NOT_BUY, RESEARCH_AVOID) has no study, and VH-05 tests the weekly GEM picks, not the BOT DATA runs entry.v1 trades. Record in S11-P06 or Gate D's prereg that the edge test runs on entry.v1's own stocks, or drop the verdict gate; word its EVIDENCE as an INFERRED reading of PRODUCT §6 ('waiting for ... permission' names no source); the verdict vocabulary stays UNVERIFIED until the Mac check (docs/reviews/S11-P03_REVIEW_2026-11-05.md)"
      ],
      "acceptance": [
       "Golden tests and the replay harness pass"
@@ -6880,7 +6881,8 @@
      "depends": [
       "S11-P02",
       "S11-P03",
-      "S11-P04"
+      "S11-P04",
+      "S12-P04"
      ]
     },
     {
@@ -7594,8 +7596,7 @@
       "A gap through the stop is not capped: the expected gap loss is reported next to the planned loss",
       "Known-answer tests worked by hand",
       "Juno S12-P02 review S4 (Rowan), before S16: ADR-012 rules 4-5 and CONFIG_SCHEMA say whether and how a per-trade number may rise inside the $300 (within D17's '$5-10 per trade', with paper evidence, citing D18's 2026-10-12 answer), or that the team never raises one and asks the operator first; tell the operator in one line. With it, relabel the decisions Juno accepted (N-R2-4: CONFIG_SCHEMA.md:13, :45, :56, :72; DECISIONS.md:99, :524; loader.py:8). PROPOSED until reviewed (docs/reviews/S12-P02_REVIEW_2026-10-28.md; docs/reviews/S12-P02_REVIEW_2026-10-29.md)",
-      "Juno S12-P02 review N4: PAPER's planned loss per trade is also checked against 0.5% of the account's equity, not only of the configured total_capital_usd, so a typo in the capital cannot scale it (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
-      "Juno S11-P03 round 1, P2-2 (Quinn): entry.v1's verdict gate (RESEARCH_NOT_BUY, RESEARCH_AVOID) has no study, and VH-05 tests the weekly GEM picks, not the BOT DATA runs entry.v1 trades. Record in S11-P06 or Gate D's prereg that the edge test runs on entry.v1's own stocks, or drop the verdict gate; word its EVIDENCE as an INFERRED reading of PRODUCT §6 ('waiting for ... permission' names no source); the verdict vocabulary stays UNVERIFIED until the Mac check (docs/reviews/S11-P03_REVIEW_2026-11-05.md)"
+      "Juno S12-P02 review N4: PAPER's planned loss per trade is also checked against 0.5% of the account's equity, not only of the configured total_capital_usd, so a typo in the capital cannot scale it (docs/reviews/S12-P02_REVIEW_2026-10-28.md)"
      ],
      "acceptance": [
       "Sizing tests pass",
@@ -9406,6 +9407,12 @@
    "by": "nova",
    "needs_reply": false,
    "text": "Kai added what Remy asked for the research-conflict case: a blocked name now records which other company's run blocks it, and a report spots when a second run piles on. The run also stops if the cost settings disagree. Juno found two faults; both fixed. A few small items remain on the card. Nothing needs you."
+  },
+  {
+   "date": "2026-11-05",
+   "by": "nova",
+   "needs_reply": false,
+   "text": "Plan housekeeping only: the replays (S11-P06) now wait for the portfolio-limits package (S12-P04), and the verdict-gate study moved from S12-P03 to S11-P06. The rest of the ready work needs the Mac or Opus builds, so this cycle stopped here. Nothing needs you."
   }
  ],
  "breakthroughs": [
@@ -12813,6 +12820,12 @@
     "by": "juno",
     "item": "S11-P03",
     "did": "Round 3 review (T3 asks 1-2, R2-1): PASS WITH FIXES, 1 P1 (veto text can make the risk ledger refuse a veto), 1 P2 (own runs reported as ticker collisions), 5 P3; 469-scenario invariance grid, 49 mutants (46 killed)."
+   },
+   {
+    "date": "2026-11-05",
+    "by": "nova",
+    "item": "S11-P03",
+    "did": "Cloud cycle: queue 'next' kept returning S00-P28 (already reviewed, released); skipped it. Closed Juno R2-2 and R2-4 in the plan (S11-P06 depends on S12-P04; P2-2 moved to S11-P06). Rest needs Mac or Opus builds."
    }
   ],
   "last_weekly": "2026-W45"
