@@ -1900,6 +1900,20 @@
               "date": "2026-11-05",
               "from": "You",
               "text": "split.. use the best model and effort accoridng to the task pm think is best. double check the work with the ceo to make sure we are using the best resources"
+            },
+            {
+              "date": "2026-11-05",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Effort is now set per job (docs/team/MODEL_POLICY.md): money-path code, its tests and reviews, pre-registrations, study verdicts and gates on Opus at extra high; everyday work on Sonnet at high; routine jobs at medium or low; 'max' and Fable unused."
+            },
+            {
+              "date": "2026-11-05",
+              "from": "Claude",
+              "by": "orion",
+              "needs_reply": false,
+              "text": "Checked: accepted with 4 changes, all in (pre-registrations under the floor; the board keeper steps up when it records your words; Juno checks money-path fixes; a budget cut never touches money-path work)."
             }
           ],
           "review_since": "2026-11-04"
@@ -9349,6 +9363,12 @@
       "by": "nova",
       "text": "Cloud cycle: daily loop done. The entry-rules first slice (BUY / WATCH / NO TRADE) is now on main. Remy accepted the T3 cost; Juno found two real bugs (a cash-limited buy crashing a backtest; a report-request failure that could drop an order), Kai fixed them and Juno passed round 2. Still open: gap-up days can overspend cash in replays (fix routed to S12-P04). Nothing needs you.",
       "needs_reply": false
+    },
+    {
+      "date": "2026-11-05",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Your 'split' is in: Atlas set the model and effort per job, Orion checked it and tightened four spots, and the cloud uses it from its next cycle. The cloud has run every 3 hours since yesterday: S06-P11 and S08-P11 done, the VH-05 study code built, the entry rules' first slice merged. The puzzle card is in Done. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -12720,6 +12740,24 @@
         "by": "juno",
         "item": "S11-P03",
         "did": "Round 2 review of Kai's fixes: PASS. P1-1 (99/2/998 shares recomputed; 1,440-case grid, 0 mismatches; real risk engine e2e) and P2-1 fixed; P3-1/2/4/5/7 fixed; 24 mutants, 0 survive; 4 P3 follow-ups (fee-schedule parity, S11-P06 after S12-P04, P3-6/P3-8 unrouted, P2-2 placement); docs/reviews/S11-P03_REVIEW_ROUND2_2026-11-05.md."
+      },
+      {
+        "date": "2026-11-05",
+        "by": "atlas",
+        "item": "S00-P28",
+        "did": "Effort per job added to docs/team/MODEL_POLICY.md after the operator's \"split..\" (2026-11-05): floors (money-path work, pre-registrations, verdicts, gates on Opus xhigh; reviewer never weaker), a model and effort per member, max and Fable unused."
+      },
+      {
+        "date": "2026-11-05",
+        "by": "orion",
+        "item": "S00-P28",
+        "did": "CEO check of the effort table (operator: \"double check the work with the ceo\"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied."
+      },
+      {
+        "date": "2026-11-05",
+        "by": "nova",
+        "item": "S00-P28",
+        "did": "Local: recorded the operator's two comments (S04-P12, S00-P28); copied the effort decision into ROUTINE_PROMPT.md, the stored routine, AGENTS.md and TEAM.md; a test pins the policy's floors; the routine has no effort setting (checked), so the policy says so."
       }
     ],
     "last_weekly": "2026-W45"

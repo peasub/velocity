@@ -358,7 +358,7 @@ def test_every_member_has_a_role_file_that_signs_with_its_id() -> None:
         head = frontmatter(text)
         assert head, f"{m['id']}: a role file opens with frontmatter"
         assert f"name: {m['agent']}" in head, m["id"]
-        assert "effort: xhigh" in head, f"{m['id']}: effort: xhigh (operator, 2026-10-13: \"keep it at extra high\")"
+        assert "effort: xhigh" in head, f"{m['id']}: effort: xhigh, the fallback when a start passes none (MODEL_POLICY.md section 4)"
         assert f'"by": "{m["id"]}"' in text, f"{m['id']}: the file must say how to sign"
         assert m["name"] in text and m["emoji"] in text, m["id"]
 
@@ -1534,9 +1534,25 @@ if __name__ == "__main__":
 
 def test_the_routine_prompt_keeps_the_operators_effort_and_the_two_agent_limit() -> None:
     """Juno's S00-P18 review: nothing checked the copy's effort, so a prompt set back to "max" or without the two-agent
-    limit passed every test. The operator's latest word is "keep it at extra high" (2026-10-13)."""
+    limit passed every test. The operator's latest word is "split.." (2026-11-05): effort and model per job from
+    docs/team/MODEL_POLICY.md, with money-path work on Opus at xhigh (S00-P28)."""
     body = (ROOT / "docs" / "team" / "ROUTINE_PROMPT.md").read_text(encoding="utf-8").split("\n---\n\n", 1)[1]
     effort = line_starting(body, "EFFORT:")
-    assert '"keep it at extra high"' in effort and 'always pass effort: "xhigh"' in effort
-    assert 'via the Agent tool (effort: "xhigh"), at most 2 agents at once' in line_starting(body, "7. Run the work")
+    assert '"split.. use the best model and effort accoridng to the task pm think is best.' in effort
+    assert "always pass both effort and model from docs/team/MODEL_POLICY.md section 2" in effort
+    assert 'model "opus", effort "xhigh"; never "max"); never leave effort out' in effort
+    assert "never on a weaker model or a lower effort than the author" in effort
+    assert ("via the Agent tool (effort and model from docs/team/MODEL_POLICY.md section 2), at most 2 agents at once"
+            in line_starting(body, "7. Run the work"))
     assert 'effort: "max"' not in body and "at most 2 agents at once" in effort
+
+
+def test_the_model_policy_keeps_the_money_path_floor() -> None:
+    """The project manager may change the model and effort table, never its floors (S00-P28; the operator, 2026-11-05:
+    "split.."): money-path work on Opus at xhigh, a reviewer never weaker than the author, Fable and max unused."""
+    policy = (ROOT / "docs" / "team" / "MODEL_POLICY.md").read_text(encoding="utf-8")
+    floors = policy.split("**Fixed floors.**", 1)[1].split("**Rule of thumb:**", 1)[0]
+    assert "**Opus at `xhigh` at least**" in floors and "every review of it" in floors and "(D18)" in floors
+    assert "never on a weaker model or a lower effort than the author" in floors
+    assert "Fable stays unused" in floors
+    assert "**Is `max` worth it anywhere? No.**" in policy

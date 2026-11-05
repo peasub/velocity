@@ -18,7 +18,7 @@
     "Security: delete the Trello comment on S05-P06 holding the API keys",
     "S06-P02: how a request for a fresh SI2601 report reaches Stock Bro"
   ],
-  "next_action": "Every session first: git pull --rebase, trello_sync.py --apply and --verify (operator: \"always update trello\"). Follow docs/team/MODEL_POLICY.md (models per job, cycles every 3 hours, at most 2 packages, 2 review rounds). Waiting on the operator: 'split' or 'keep' (S00-P28) and their look at the puzzle (S04-P12). Cloud: daily loop and weekly review W45 due; S00-P28 review; S12-P02 risk core fixes (Kai, Opus); S08-P07; S06-P11 (stale claim). Check on 2026-11-09 (day 6) that work still lands.",
+  "next_action": "Every session first: git pull --rebase, trello_sync.py --apply and --verify (operator: \"always update trello\"). Follow docs/team/MODEL_POLICY.md (model and effort per job, set by Atlas and checked by Orion after the operator's \"split..\" of 2026-11-05; cycles every 3 hours, at most 2 packages, 2 review rounds). Cloud: Juno's S00-P28 review; S12-P04 (cash-bound sizing, gap-up fills); S12-P02 risk core fixes (Kai, Opus); S08-P07; S11-P03 follow-ups. Local only: S06-P08, S06-P09. Check on Saturday 2026-11-07 and Monday 2026-11-09 (day 6) that work still lands.",
   "planning_source": "planning/backlog.json",
   "board": "https://trello.com/b/tDdOy0Ng/velocity-bot (synced by local sessions after each push and by GitHub's scheduled job every 2 hours at best, S00-P16; secrets set 2026-10-10)",
   "updated_at": "2026-11-05"

@@ -48,10 +48,11 @@ At most **2 agents at once** (AGENTS.md: usage limits). More members means more 
 - The frontmatter holds exactly 4 keys, each once and on one line: `name`, `description`, `tools` and `effort`. Any other key (for example `permissionMode`) fails the test, and no re-pin passes it: adding a key means changing the test, which Juno reviews.
 - A deny-list of risky phrasings ("may place orders", "may override the risk engine", "may connect to the live account") stays as a tripwire, not the control: reworded grants pass it (Juno's S00-P13 review, F6).
 
-**Effort: extra high (xhigh)** (operator, 2026-10-13: "keep it at extra high"; on 2026-10-12 it was "use max effort for now tell the agents to use max effort. push today"):
-- every agent file sets `effort: xhigh`, and they all run on Opus 5.5;
-- the cloud routine asks Nova to pass `effort: xhigh` to every agent it starts;
-- high effort uses the shared usage budget faster, so cycles may pause at the 5-hour limit more often. Work in progress is pushed to `wip/<id>` after each step, so nothing is lost.
+**Effort and model: per job** (`docs/team/MODEL_POLICY.md`; operator, 2026-11-05: "split.. use the best model and effort accoridng to the task pm think is best. double check the work with the ceo to make sure we are using the best resources"; it replaced 2026-10-13's "keep it at extra high"):
+- Atlas sets a model and an effort for each member's jobs; Orion checks the choice, now and at each weekly review;
+- money-path code, its tests and every review of it, study verdicts, pre-registrations, gates and the $300 ceiling run on Opus at `xhigh`; a reviewer is never on a weaker model or a lower effort than the author; `max` and Fable are not used;
+- the cloud routine asks Nova to pass both from that page on every Agent start; every agent file still sets `effort: xhigh`, the fallback when a start passes none;
+- work in progress is pushed to `wip/<id>` after each step, so a usage limit loses nothing.
 
 ## How the work never stops
 

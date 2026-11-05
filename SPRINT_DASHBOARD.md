@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-05:** Your 'split' is in: Atlas set the model and effort per job, Orion checked it and tightened four spots, and the cloud uses it from its next cycle. The cloud has run every 3 hours since yesterday: S06-P11 and S08-P11 done, the VH-05 study code built, the entry rules' first slice merged. The puzzle card is in Done. Nothing needs you.
 - **2026-11-05:** Cloud cycle: daily loop done. The entry-rules first slice (BUY / WATCH / NO TRADE) is now on main. Remy accepted the T3 cost; Juno found two real bugs (a cash-limited buy crashing a backtest; a report-request failure that could drop an order), Kai fixed them and Juno passed round 2. Still open: gap-up days can overspend cash in replays (fix routed to S12-P04). Nothing needs you.
 - **2026-11-04:** Fifth cloud cycle: Quinn built the first part of S11-P03 (entry decisions: BUY, WATCH, NO TRADE with a reason for each). It is saved on branch wip/S11-P03 and all tests pass. It is not merged: Juno's rule says Remy must record his view of the 14-day ticker veto first. Two points for the team: market-on-open entries are vetoed by risk in PAPER/LIVE, so a bounded entry needs its own check. Nothing needs you now.
-- **2026-11-04:** Fourth cloud cycle: the VH-05 code (does SI2601 pick better stocks?) is built and checked twice by Juno. It cannot run here: it needs the price data on your Mac. Heads-up on power: if SI2601's picks beat matched stocks by only 1% per hold, the test usually will not show it within a year; only a large edge shows. Nothing needs you now.
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 98 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 115 · Atlas 48 · Sage 10 · Quinn 29 · Rowan 36 · Kai 91 · Vera 24 · Juno 108 · Piper 15 · Finch 1 · Orion 2 · Iris 12 · Ari 18 · Ellis 8 · Remy 3
+- **Activity** (finished steps in team.log): Nova 116 · Atlas 49 · Sage 10 · Quinn 29 · Rowan 36 · Kai 91 · Vera 24 · Juno 108 · Piper 15 · Finch 1 · Orion 3 · Iris 12 · Ari 18 · Ellis 8 · Remy 3
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -30,8 +30,8 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-05 · S00-P11: Blocker meeting: 0 blocked, 0 stale claims; S00-P28 and S04-P12 stay on Your decisions (owner Nova, next step: keep working around them). |
-| 📅 Atlas | Project manager | 2026-11-04 · S00-P11: Board check (Nova ran team_queue.py status; Atlas not started): 14 packages ready for cloud, 2 for local, no PLAN NEEDED, board and backlog agree per the blocker report. |
+| 🧭 Nova | Scrum master | 2026-11-05 · S00-P28: Local: recorded the operator's two comments (S04-P12, S00-P28); copied the effort decision into ROUTINE_PROMPT.md, the stored routine, AGENTS.md and TEAM.md; a test pins the policy's floors; the routine has no effort setting (checked), so the policy says so. |
+| 📅 Atlas | Project manager | 2026-11-05 · S00-P28: Effort per job added to docs/team/MODEL_POLICY.md after the operator's "split.." (2026-11-05): floors (money-path work, pre-registrations, verdicts, gates on Opus xhigh; reviewer never weaker), a model and effort per member, max and Fable unused. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-04 · S11-P03: Entry rules first slice on wip/S11-P03: EntryRules (gates, next-open entry, 3xATR trail, reason codes with evidence), earnings and request wiring, blackout 21; hand-built tests. |
 | 📐 Rowan | Architect | 2026-11-04 · S06-P11: Closed Juno's round-3 must-fixes: point 7's X9 sentence qualified (by ISIN alone AMBIGUOUS, gate veto: T3); mutant P14 pinned (new 4-case test fails on P14, passes on the code); her P3 items 3-6 in docs; ADR-010 points 7 and 8 ACCEPTED on her round-3 words; two S11-P03 tasks (Remy's T3 view, the tie-breaker's 'newest run'); tests 1894 passed/3 skipped, resources 286; not committed |
@@ -40,7 +40,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | ✅ Juno | Reviewer | 2026-11-05 · S11-P03: Round 2 review of Kai's fixes: PASS. P1-1 (99/2/998 shares recomputed; 1,440-case grid, 0 mismatches; real risk engine e2e) and P2-1 fixed; P3-1/2/4/5/7 fixed; 24 mutants, 0 survive; 4 P3 follow-ups (fee-schedule parity, S11-P06 after S12-P04, P3-6/P3-8 unrouted, P2-2 placement); docs/reviews/S11-P03_REVIEW_ROUND2_2026-11-05.md. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
-| 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |
+| 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
 | 📝 Iris | Secretary | 2026-11-05 · S00-P11: Minutes: decisions none; actions Remy T3 note (today), Juno review S11-P03 (next), Atlas keeps 3+ packages ready (S11-P04, S09-P04, S11-P07). |
 | 🤝 Ari | Agent Resources | 2026-11-05 · S00-P11: Activation check: 6 idle; Remy gets S11-P08 (T3 cost view for S11-P03) today; Finch S12-P08 next; Sage, Vera, Ellis, Orion get training tied to S11-P03/S11-P04 (Vera: tests for S11-P03 slice); Ellis S06-P08 stays local. |
 | 💹 Ellis | Financial analyst | 2026-10-29 · S06-P08: Round-3 should-fixes: Sources quote each report field whole with its length (S1, Juno's 284-character probe); '(field does not name it)' mark (S2); one test per surviving mutant J06, J12, J14, J15, J16-J18, J29, J44 (rebuilt from her descriptions), each applied and seen to fail (36 of 36 targeted mutants killed); filing-side denials counted as a hint (S5); 40-F docstring and the unused going-concern term (S6); dated section 9 in the note; 37 new tests. Package set to local: only the Mac run is left |
