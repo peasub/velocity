@@ -29,7 +29,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 98 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 113 · Atlas 48 · Sage 10 · Quinn 29 · Rowan 36 · Kai 90 · Vera 24 · Juno 106 · Piper 15 · Finch 1 · Orion 2 · Iris 11 · Ari 17 · Ellis 8 · Remy 3
+- **Activity** (finished steps in team.log): Nova 113 · Atlas 48 · Sage 10 · Quinn 29 · Rowan 36 · Kai 90 · Vera 24 · Juno 107 · Piper 15 · Finch 1 · Orion 2 · Iris 11 · Ari 17 · Ellis 8 · Remy 3
 - **Blocked (0):** nothing
 - **Waiting on you (2):** S00-P28 (asked 2026-11-04), S04-P12 (asked 2026-10-29)
 
@@ -44,7 +44,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📐 Rowan | Architect | 2026-11-04 · S06-P11: Closed Juno's round-3 must-fixes: point 7's X9 sentence qualified (by ISIN alone AMBIGUOUS, gate veto: T3); mutant P14 pinned (new 4-case test fails on P14, passes on the code); her P3 items 3-6 in docs; ADR-010 points 7 and 8 ACCEPTED on her round-3 words; two S11-P03 tasks (Remy's T3 view, the tie-breaker's 'newest run'); tests 1894 passed/3 skipped, resources 286; not committed |
 | 🔧 Kai | Senior developer | 2026-11-04 · S08-P06: Built velocity/studies/vh05.py and 65 tests for VH-05 (offline; synthetic bars). |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
-| ✅ Juno | Reviewer | 2026-11-04 · S08-P06: Review rounds 1 and 2 of VH-05: PASS WITH FIXES both; F1 intraday known-time leak, F2 false-PASS 10-16%, F3 entry timing, F4 H=60 block. docs/reviews/S08-P06_REVIEW_2026-11-04.md |
+| ✅ Juno | Reviewer | 2026-11-05 · S11-P03: Round 1 review of the entry rules slice: PASS WITH FIXES (P1-1 cash-bound backtest crash, P2-1 request telemetry before submit, P2-2/P2-3 routed, 9 P3); three-run grid closes should-fix 2; 22 mutants, 5 survive; docs/reviews/S11-P03_REVIEW_2026-11-05.md. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |
