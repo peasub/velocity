@@ -379,7 +379,8 @@ class Risk:
         The veto's text names each run that may have replaced one (``provider.competing_runs``: company key and name,
         ISIN, generated_at, days until stale at ``view``'s time and window), so the daily review can tell T3 from the
         ISIN-change pause, X5 and a run that names no company (Remy's T3 note, ask 1). It changes no verdict and no
-        reason code: when the record cannot be made, the text says so."""
+        reason code: when the record cannot be made, the text says so, and the report's company key and name come
+        redacted, so the ledger never refuses the veto for an account-shaped name (Juno's round-3 review, R3-1)."""
         try:
             replaced = [(c.run_id, possible_replacements(c, every_run)) for c in runs]
             doubted = sorted({run_id for run_id, found in replaced if found})

@@ -28,9 +28,11 @@ from velocity.engine.fills import Kind, Side
 from velocity.engine.portfolio import Portfolio
 from velocity.engine.runner import SeamError, SimExecutor, _decision_line, run
 from velocity.engine.view import MarketView, ResearchView
+from velocity.ledger.log import ACCOUNT_IN_CLEAR, canonical
 from velocity.orchestrator.entry import EntryRules
 from velocity.orchestrator.types import Action, DecisionContext, Leg, Proposal, Reason
 from velocity.reporting.collisions import CollisionReport, ticker_collisions
+from velocity.research import botdata as bd
 from velocity.research.provider import Candidate, FileResearchProvider, competing_runs, competing_text
 from velocity.risk.approval import Vetoed
 from velocity.risk.stub import ApproveAllRisk
@@ -89,6 +91,18 @@ def test_competing_runs_give_the_fields_remy_asked_for_with_the_days_until_stale
     assert competing_text([]) == "" and competing_text(competing_runs([other], CLOSE)) == T3_CLAUSE
     nameless = competing_runs([run_of(company="", generated=dt.datetime(2026, 9, 12, tzinfo=UTC))], CLOSE)
     assert competing_text(nameless).startswith("; competing run(s): TICKER:LHX: (no company name, ISIN none)")
+
+
+@pytest.mark.parametrize("stale_days", [14, 7])
+def test_a_run_is_fresh_up_to_and_including_stale_after_and_stale_one_microsecond_later(stale_days: int) -> None:
+    """Juno's round-3 mutant R8 (``>`` made ``>=`` in ``botdata.is_stale``): the record and the collision report read
+    "fresh until ``stale_after``", the moment included."""
+    generated = dt.datetime(2026, 9, 12, tzinfo=UTC)
+    report = bd.Report("r.json", "0" * 64, generated, {}, generated_at=generated)
+    edge = bd.stale_after(generated, stale_days)
+    assert edge == generated + dt.timedelta(days=stale_days)
+    assert not bd.is_stale(report, edge, stale_days)
+    assert bd.is_stale(report, edge + dt.timedelta(microseconds=1), stale_days)
 
 
 def test_competing_runs_name_each_run_once_oldest_first() -> None:
@@ -230,6 +244,32 @@ def test_the_risk_veto_names_each_competing_run_once_oldest_first(tmp_path: Path
     assert clause.index(APPLE) < clause.index(MSFT)  # 2026-09-02 before 2026-09-12
 
 
+ACCOUNT_SHAPED = "F1234567 Holdings"  # a report's free text that has the shape of an IBKR account number
+
+
+@pytest.mark.parametrize("isin", [MSFT, None])  # its own ISIN (T3), and ISIN-less: the name is in its company key too
+def test_an_account_shaped_company_name_is_masked_so_the_real_ledger_takes_the_veto(tmp_path: Path,
+                                                                                    isin: str | None) -> None:
+    """Juno's round-3 review, R3-1: the ledger refuses an account number in clear, so a competing run named
+    "F1234567 Holdings" made ``Risk.review`` raise LedgerRefused instead of vetoing. Now the gate still vetoes
+    RESEARCH_AMBIGUOUS, the verdict is in the real AppendLog, and neither the text nor the ledger holds the name in
+    clear. The decision's record and text are masked the same way and pass the ledger's checks."""
+    own, other = run_of(**TELIX), talanx(isin=isin, company=ACCOUNT_SHAPED)
+    clock = clock_at()
+    verdict = risk_engine(tmp_path, clock, ResearchView(Runs(own, other), clock), market_for_run()).review(a_buy())
+    assert type(verdict) is Vetoed and codes(verdict) == {"RESEARCH_AMBIGUOUS"}  # type: ignore[arg-type]
+    text = verdict.reasons[0].text
+    assert "(F*****67 Holdings, ISIN " in text and not ACCOUNT_IN_CLEAR.search(text)
+    ledger = (tmp_path / "ledger-BACKTEST.jsonl").read_text(encoding="utf-8")
+    assert '"RESEARCH_AMBIGUOUS"' in ledger and "F*****67 Holdings" in ledger and "F1234567" not in ledger
+    p = decide(own, other)[SID]
+    assert p.action is Action.NO_TRADE and codes(p) == {"RESEARCH_AMBIGUOUS"}
+    (named,) = p.research["competing_runs"]  # type: ignore[index]
+    assert named["company_name"] == "F*****67 Holdings" and named["isin"] == isin
+    assert named["company_key"] == (isin or "TICKER:LHX:F*****67 HOLDINGS")
+    assert "F1234567" not in canonical(_decision_line(p))  # the ledger's own checks pass on the decision's line
+
+
 def test_a_record_the_gate_cannot_make_leaves_the_veto_and_its_reasons(tmp_path: Path) -> None:
     """The window the view refuses: still RESEARCH_AMBIGUOUS, with the ISIN-split cause kept, and the text says the
     competing runs could not be recorded."""
@@ -295,6 +335,44 @@ def test_two_other_company_runs_blocking_at_one_close_are_one_collision() -> Non
                                                                                           third.run_id)]
     one = ticker_collisions(lines(run_of(**TELIX), talanx()))
     assert one == CollisionReport((), ())  # one other-company run is a pause, not a collision
+
+
+def own_isin_runs() -> tuple[Candidate, Candidate]:
+    """Telix's ISIN-less run of 09-08 and its ISIN run of 09-09, which may have replaced it: both carry its id."""
+    return (run_of(company="Telix Pharmaceuticals", generated=dt.datetime(2026, 9, 8, tzinfo=UTC)),
+            run_of(**TELIX, generated=dt.datetime(2026, 9, 9, tzinfo=UTC)))
+
+
+def test_at_one_close_the_securitys_own_run_is_no_blocker_so_one_other_company_run_is_a_pause() -> None:
+    """Juno's round-3 review, R3-2, case A: the decision names Telix's own ISIN run (it carries the security's id) and
+    Talanx's single run. Only Talanx's counts, and one other-company run is a pause, not a collision."""
+    journal = lines(*own_isin_runs(), talanx())
+    (line,) = [d for d in journal if d["security_id"] == SID]
+    assert [c["security_id"] for c in line["research"]["competing_runs"]] == [SID, None]  # type: ignore[index]
+    assert ticker_collisions(journal) == CollisionReport((), ())
+
+
+def test_in_the_engine_loop_the_securitys_own_rerun_is_no_ticker_collision() -> None:
+    """R3-2, case B: no other company at all. Telix's ISIN-less run stays fresh while its ISIN run of 09-09 is rerun on
+    09-16 (the provider then serves the rerun). Every close is NO TRADE, RESEARCH_AMBIGUOUS, naming Telix's own ISIN
+    run, and nothing is reported: both runs carry the security's id."""
+    isinless, first = own_isin_runs()
+    rerun = run_of(**TELIX, generated=dt.datetime(2026, 9, 16, 10, tzinfo=UTC))
+    bars, clock = market_for_run(), SimClock(CAL)
+    days = CAL.sessions(DAY, dt.date(2026, 9, 17))
+    ex = SimExecutor(Portfolio(cash=Decimal("100000")), store=bars, mode="BACKTEST")
+    journal = run(timeline(CAL, days[0], days[-1]), clock, MarketView(bars, clock, vintage=LOADED), EntryRules(), ex,
+                  ApproveAllRisk("BACKTEST"), research=ResearchView(Served(isinless, first, rerun), clock),
+                  earnings=events(clock))
+    mine = [j for j in journal if j["kind"] == "decision" and j["security_id"] == SID]
+    assert [d["action"] for d in mine] == ["NO_TRADE"] * 3 and not ex.fills
+    assert all("RESEARCH_AMBIGUOUS" in {r["code"] for r in d["reasons"]} for d in mine)  # type: ignore[union-attr]
+    assert [[(c["run_id"], c["security_id"]) for c in d["research"]["competing_runs"]] for d in mine] == [  # type: ignore[index]
+        [(first.run_id, SID)], [(rerun.run_id, SID)], [(rerun.run_id, SID)]]
+    assert ticker_collisions(journal) == CollisionReport((), ())
+    other = [{**d, "research": {"competing_runs": [{**c, "security_id": None}  # type: ignore[index]
+                                                   for c in d["research"]["competing_runs"]]}} for d in mine]
+    assert pairs(ticker_collisions(other)) == [(first.run_id, rerun.run_id)]  # the same runs with no id: a collision
 
 
 def test_one_companys_runs_on_two_frameworks_generated_together_are_one_pause_not_a_chain() -> None:

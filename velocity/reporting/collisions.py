@@ -17,9 +17,12 @@ became known, and ``n`` stays fresh longer (``b.known_at <= n.known_at <= b.stal
   which no single close shows (the provider serves one run per company). Any other decision of the name (a BUY, a
   WATCH, a HOLD) ends the chain.
 Each arriving run is reported once per security. Two runs generated together (one company's two frameworks) are one
-pause, not a chain. A rerun of the security's own company that Velocity cannot tell apart (X5: a wrong ISIN under a
-name written another way) looks the same, and it too is fixed at the source. A line whose competing runs cannot be
-read is skipped and named, never the end of the report, and it ends the name's chain.
+pause, not a chain. A competing run that carries the decision's own security id (the security's ISIN run that may have
+replaced its ISIN-less one) is the security's own, not another company's: it neither blocks nor arrives (Juno's
+S11-P03 round-3 review, R3-2). A rerun of the security's own company that Velocity cannot tell apart (X5: a wrong ISIN
+under a name written another way) or an ISIN change carries no id, so it looks the same, and it too is fixed at the
+source. A line whose competing runs cannot be read is skipped and named, never the end of the report, and it ends the
+name's chain.
 
 Reporting, not decision code (``velocity.reporting``): no rule reads its answer, and the seam scan keeps decision code
 from importing it.
@@ -68,12 +71,15 @@ class _Run:
 
 
 def _competing(line: Mapping[str, Any]) -> list[_Run] | None:
-    """The competing runs a RESEARCH_AMBIGUOUS decision names, oldest known first; None for any other decision.
-    Raises on a record it cannot read."""
+    """The competing runs a RESEARCH_AMBIGUOUS decision names that do not carry the decision's security id, oldest
+    known first; None for any other decision. Raises on a record it cannot read."""
     if AMBIGUOUS not in {r.get("code") for r in line.get("reasons") or ()}:
         return None
+    own = line.get("security_id")
     out = []
     for run in (line.get("research") or {}).get("competing_runs") or ():
+        if own is not None and run.get("security_id") == own:  # the security's own run: no other company (R3-2)
+            continue
         known, stale = dt.datetime.fromisoformat(run["known_at"]), dt.datetime.fromisoformat(run["stale_after"])
         if known.utcoffset() is None or stale.utcoffset() is None:
             raise ValueError("a competing run's times are naive (ADR-008)")
@@ -100,7 +106,7 @@ def ticker_collisions(journal: Iterable[Mapping[str, Any]]) -> CollisionReport:
         if named is None:  # not blocked: the chain ends
             before[sid] = []
             continue
-        if not named:  # blocked, but no run named (the ISIN-split case): the chain goes on
+        if not named:  # blocked, no other company's run named (the ISIN-split case, its own runs): the chain goes on
             continue
         pool = sorted({r.run_id: r for r in (*before.get(sid, []), *named)}.values(),
                       key=lambda r: (r.known_at, r.run_id))

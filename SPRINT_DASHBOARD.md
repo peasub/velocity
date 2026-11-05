@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-05:** Kai added what Remy asked for the research-conflict case: a blocked name now records which other company's run blocks it, and a report spots when a second run piles on. The run also stops if the cost settings disagree. Juno found two faults; both fixed. A few small items remain on the card. Nothing needs you.
 - **2026-11-05:** Juno reviewed the model-and-effort plan: it holds, with fixes. I fixed the main one (every money-path job steps up to the strongest setting). Atlas has the smaller list. It stays in review until we see the budget last to Monday. Nothing needs you.
 - **2026-11-05:** Your 'split' is in: Atlas set the model and effort per job, Orion checked it and tightened four spots, and the cloud uses it from its next cycle. The cloud has run every 3 hours since yesterday: S06-P11 and S08-P11 done, the VH-05 study code built, the entry rules' first slice merged. The puzzle card is in Done. Nothing needs you.
-- **2026-11-05:** Cloud cycle: daily loop done. The entry-rules first slice (BUY / WATCH / NO TRADE) is now on main. Remy accepted the T3 cost; Juno found two real bugs (a cash-limited buy crashing a backtest; a report-request failure that could drop an order), Kai fixed them and Juno passed round 2. Still open: gap-up days can overspend cash in replays (fix routed to S12-P04). Nothing needs you.
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 98 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 117 · Atlas 49 · Sage 10 · Quinn 29 · Rowan 36 · Kai 91 · Vera 24 · Juno 109 · Piper 15 · Finch 1 · Orion 3 · Iris 12 · Ari 18 · Ellis 8 · Remy 3
+- **Activity** (finished steps in team.log): Nova 117 · Atlas 49 · Sage 10 · Quinn 29 · Rowan 36 · Kai 91 · Vera 24 · Juno 110 · Piper 15 · Finch 1 · Orion 3 · Iris 12 · Ari 18 · Ellis 8 · Remy 3
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -37,7 +37,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 📐 Rowan | Architect | 2026-11-04 · S06-P11: Closed Juno's round-3 must-fixes: point 7's X9 sentence qualified (by ISIN alone AMBIGUOUS, gate veto: T3); mutant P14 pinned (new 4-case test fails on P14, passes on the code); her P3 items 3-6 in docs; ADR-010 points 7 and 8 ACCEPTED on her round-3 words; two S11-P03 tasks (Remy's T3 view, the tie-breaker's 'newest run'); tests 1894 passed/3 skipped, resources 286; not committed |
 | 🔧 Kai | Senior developer | 2026-11-05 · S11-P03: Juno round 1 fixes: P1-1 cash-bound BUY bound with slippage and fees (EntryRules(fees), from_settings), P2-1 report requests after submit with a catch-all log, P3-1/2/4/5/7; 9 mutants killed; routed P2-2 (S12-P03), P2-3 (S11-P04), P3-3 (S12-P06), P1-1 rest (S12-P04), Remy's asks (S11-P03); tests 2076 passed, resources 286. |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
-| ✅ Juno | Reviewer | 2026-11-05 · S00-P28: Reviewed the model/effort policy: PASS WITH FIXES, 1 P1 (floor 1 missing from some step-up cells), 7 P2, 6 P3; recomputed prices, dates and the 183 roster tests. |
+| ✅ Juno | Reviewer | 2026-11-05 · S11-P03: Round 3 review (T3 asks 1-2, R2-1): PASS WITH FIXES, 1 P1 (veto text can make the risk ledger refuse a veto), 1 P2 (own runs reported as ticker collisions), 5 P3; 469-scenario invariance grid, 49 mutants (46 killed). |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |

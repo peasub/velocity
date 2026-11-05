@@ -35,6 +35,7 @@ from typing import Iterable, Mapping, Protocol
 
 from velocity.data.bars import as_utc
 from velocity.data.universe import _same_name, name_key
+from velocity.reporting.redact import redact
 from velocity.research import botdata as bd
 from velocity.research import requests as rq
 from velocity.research.archive import LEGACY_ARRIVALS, first_seen, original_name
@@ -193,15 +194,20 @@ def competing_runs(runs: Iterable[Candidate], now: dt.datetime,
     ``stale_days`` after its generation, ``stale_after``). The daily review then tells T3 (another company's own ISIN
     and name) from the ISIN-change pause (the company's name under a new valid ISIN), X5 (a wrong ISIN under a name
     written another way, which to Velocity looks exactly like T3) and a run that names no company.
-    ``days_until_stale`` is rounded down to 0.01 of a day. Pure: it reads only its arguments."""
+    ``days_until_stale`` is rounded down to 0.01 of a day. The company key and name are a report's free text, so they
+    pass through ``velocity.reporting.redact`` ("F1234567 Holdings" becomes "F*****67 Holdings"): the ledger refuses an
+    account number in clear, and a veto it refuses would raise instead of vetoing (Juno's S11-P03 round-3 review, R3-1).
+    The ISIN (normalized, with a known country prefix) and the times keep their form. Pure: it reads only its arguments
+    and the redaction rule, which changes the text only."""
     now = as_utc(now, "now")
     out = []
     for run in sorted({r.run_id: r for r in runs}.values(), key=lambda r: (r.generated_at, r.run_id)):
         stale_after = bd.stale_after(run.generated_at, stale_days)
         left = (stale_after - now) // dt.timedelta(microseconds=1)
         out.append({
-            "run_id": run.run_id, "framework": run.framework, "company_key": run.company_key,
-            "company_name": run.company_name, "isin": run.isin, "security_id": run.security_id,
+            "run_id": run.run_id, "framework": run.framework, "company_key": redact(run.company_key),
+            "company_name": None if run.company_name is None else redact(run.company_name), "isin": run.isin,
+            "security_id": run.security_id,
             "generated_at": run.generated_at.isoformat(), "known_at": run.known_at.isoformat(),
             "stale_after": stale_after.isoformat(),
             "days_until_stale": (Decimal(left) / _DAY_MICROSECONDS).quantize(Decimal("0.01"), rounding=ROUND_FLOOR),
@@ -210,9 +216,10 @@ def competing_runs(runs: Iterable[Candidate], now: dt.datetime,
 
 
 def run_label(record: Mapping[str, object]) -> str:
-    """A competing run's company in plain English: its company key, name and ISIN (``competing_runs``)."""
-    return (f"{record['company_key']} ({record.get('company_name') or 'no company name'}, ISIN "
-            f"{record.get('isin') or 'none'})")
+    """A competing run's company in plain English: its company key, name and ISIN (``competing_runs``), redacted again
+    so a record built elsewhere (a journal line read back) puts no account number in clear into a text (R3-1)."""
+    return redact(f"{record['company_key']} ({record.get('company_name') or 'no company name'}, ISIN "
+                  f"{record.get('isin') or 'none'})")
 
 
 def competing_text(competing: Iterable[Mapping[str, object]]) -> str:
