@@ -9532,7 +9532,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-04",
+    "last_daily": "2026-11-05",
     "log": [
       {
         "date": "2026-10-12",
@@ -12572,6 +12572,30 @@
         "by": "nova",
         "item": "S08-P06",
         "did": "Fixed Juno R2-1/R2-2; VH-05 code merged; the measurement itself waits for the Mac's price data."
+      },
+      {
+        "date": "2026-11-05",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Stand-up: yesterday S08-P06 code merged, S11-P03 first slice built on wip/S11-P03; today Remy records the T3 view then Juno reviews S11-P03; no blockers, 2 packages wait on the operator (S00-P28, S04-P12)."
+      },
+      {
+        "date": "2026-11-05",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Blocker meeting: 0 blocked, 0 stale claims; S00-P28 and S04-P12 stay on Your decisions (owner Nova, next step: keep working around them)."
+      },
+      {
+        "date": "2026-11-05",
+        "by": "ari",
+        "item": "S00-P11",
+        "did": "Activation check: 6 idle; Remy gets S11-P08 (T3 cost view for S11-P03) today; Finch S12-P08 next; Sage, Vera, Ellis, Orion get training tied to S11-P03/S11-P04 (Vera: tests for S11-P03 slice); Ellis S06-P08 stays local."
+      },
+      {
+        "date": "2026-11-05",
+        "by": "iris",
+        "item": "S00-P11",
+        "did": "Minutes: decisions none; actions Remy T3 note (today), Juno review S11-P03 (next), Atlas keeps 3+ packages ready (S11-P04, S09-P04, S11-P07)."
       }
     ],
     "last_weekly": "2026-W45"

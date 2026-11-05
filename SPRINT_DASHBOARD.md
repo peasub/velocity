@@ -29,7 +29,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 98 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 113 · Atlas 48 · Sage 10 · Quinn 28 · Rowan 36 · Kai 90 · Vera 24 · Juno 106 · Piper 15 · Finch 1 · Orion 2 · Iris 11 · Ari 17 · Ellis 8 · Remy 2
+- **Activity** (finished steps in team.log): Nova 115 · Atlas 48 · Sage 10 · Quinn 28 · Rowan 36 · Kai 90 · Vera 24 · Juno 106 · Piper 15 · Finch 1 · Orion 2 · Iris 12 · Ari 18 · Ellis 8 · Remy 2
 - **Blocked (0):** nothing
 - **Waiting on you (2):** S00-P28 (asked 2026-11-04), S04-P12 (asked 2026-10-29)
 
@@ -37,7 +37,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-04 · S08-P06: Fixed Juno R2-1/R2-2; VH-05 code merged; the measurement itself waits for the Mac's price data. |
+| 🧭 Nova | Scrum master | 2026-11-05 · S00-P11: Blocker meeting: 0 blocked, 0 stale claims; S00-P28 and S04-P12 stay on Your decisions (owner Nova, next step: keep working around them). |
 | 📅 Atlas | Project manager | 2026-11-04 · S00-P11: Board check (Nova ran team_queue.py status; Atlas not started): 14 packages ready for cloud, 2 for local, no PLAN NEEDED, board and backlog agree per the blocker report. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-04 · S08-P06: Fixed F1-F9: HAR t-test with alpha spending, first_decision entry, H=60 descriptive; prereg hash now 9a8ae182; simulated false-PASS ~2.5%. |
@@ -48,8 +48,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-10-21 · S00-P12: Chaired the 2026-W43 weekly review; top 3: (1) reopen the operator's channel (Piper; S00-P18, S00-P17, S00-P19); (2) reviews before builds (Juno; S12-P01, S12-P08, S04-P09); (3) Gate D on evidence (Quinn; S08-P07); keep one-shot verdict runs; change: a stale board report is a blocker |
-| 📝 Iris | Secretary | 2026-11-04 · S00-P11: Minutes (written by Nova, Iris not started): decisions: none. Actions: Rowan S06-P11 today; Juno round-3 diff-only review after; operator still owes 'split' or 'keep' (S00-P28) and a look at S04-P12. |
-| 🤝 Ari | Agent Resources | 2026-11-04 · S00-P12: Activation check (run by Nova to save budget; Ari not started): Rowan builds S06-P11 today. Others get jobs when their package is the next top priority: Kai S11-P07/S08-P11, Quinn S08-P06 then S08-P07, Remy S11-P08, Finch S12-P08, Ellis/Kai local packages S06-P08/S06-P09 on the next local cycle. Sage, Vera, Orion, Iris, Ari, Juno: review or training tasks when work lands. Not all 12 idle members get work this cycle: the pacing rules cap a cycle at 2 packages. |
+| 📝 Iris | Secretary | 2026-11-05 · S00-P11: Minutes: decisions none; actions Remy T3 note (today), Juno review S11-P03 (next), Atlas keeps 3+ packages ready (S11-P04, S09-P04, S11-P07). |
+| 🤝 Ari | Agent Resources | 2026-11-05 · S00-P11: Activation check: 6 idle; Remy gets S11-P08 (T3 cost view for S11-P03) today; Finch S12-P08 next; Sage, Vera, Ellis, Orion get training tied to S11-P03/S11-P04 (Vera: tests for S11-P03 slice); Ellis S06-P08 stays local. |
 | 💹 Ellis | Financial analyst | 2026-10-29 · S06-P08: Round-3 should-fixes: Sources quote each report field whole with its length (S1, Juno's 284-character probe); '(field does not name it)' mark (S2); one test per surviving mutant J06, J12, J14, J15, J16-J18, J29, J44 (rebuilt from her descriptions), each applied and seen to fail (36 of 36 targeted mutants killed); filing-side denials counted as a hint (S5); 40-F docstring and the unused going-concern term (S6); dated section 9 in the note; 37 new tests. Package set to local: only the Mac run is left |
 | 🎯 Remy | Senior trader | 2026-10-29 · S06-P11: Desk check of the ISIN_CONFLICT entry block: ACCEPT. Reverse splits change the ISIN (DFLI x3, CODX on the list); the pause is at most 14 days, about 7 in DFLI's real case, in a weak window; exits never wait. A rerun alone must not clear it; PROPOSED IBKR-ISIN tie-breaker for S11-P03. Gap routed to S11-P03: a pre-split run with no rerun stays FRESH with levels off by the split ratio. |
 
