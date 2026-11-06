@@ -7065,6 +7065,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Fixed R3-1 and R3-2 (commits 6ba6f2d, ea55a0c): a veto ends entries and exits but never a stop (new 'replaces' field for a re-place); legs capped by quantity per decision and role; M22 pinned. tests/ 2350 pass, resources 294. Next: Juno round 4, diff only. Open for S13: broker OrderIntent needs 'replaces'; re-place after an unseen cancel stays blocked (ARCHITECTURE 2.2); ADR-016 rule 3 wording (Atlas)."
+            },
+            {
+              "date": "2026-11-06",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 4 (diff only, 6ba6f2d + ea55a0c): PASS WITH FIXES (docs/reviews/S11-P07_REVIEW_ROUND4_2026-11-06.md). R3-1 and R3-2 fixed (PROVEN; 47/47 mutants caught; search to depth 7 found no stop-less hole). Open: R4-1 (P2) re-place while the old stop is UNKNOWN/CANCEL_PENDING/ERROR, now a gating S13 task; R4-2..R4-5 (P3) for Kai, mechanical. Resources tests reproduce as 289, not 294. Stays REVIEW."
             }
           ],
           "review_since": "2026-11-06"
@@ -7924,7 +7931,8 @@
         "Stop execution practice (Juno S04-P09 rounds 2-3, N3 and R6 b): Remy and Quinn choose the unknown-cause ratio trade-off (ARCHITECTURE §5.2 rule P) and the 'sold as the stop firing' practice (the marketable limit's price, and what happens if it does not fill in a falling market) before S13 builds them",
         "Account-id mask check (Juno S00-P20 review F3, local): mask_keys(<real paper account id>) == '[key hidden]', printing only True or False; widen the shape in scripts/trello_sync.py if it fails",
         "Order-safety leftovers (Juno S04-P09 rounds 4-6, docs/reviews/S04-P09_REVIEW_2026-10-12.md): round 4 R10 and the R3/R4/R6(c) wording nits; round 5 Park 1-8; round 6 Park 9-12 (fresh all-clients open-order read before every sell, 'agrees with today's executions' defined, adopt a found lone stop, Remy's UNEXPLAINED_QTY formula); Remy confirms R11's 'subtract' or switches to 'send nothing' before S13 builds",
-        "One seller against the resting stop (Juno S12-P02 review N3): the live exposure source reports every working sell that is not the position's own protective stop as an exit leg, hand-placed sells included (ADR-018); confirm refuses to send an exit while a full-size stop still rests; one test each (docs/reviews/S12-P02_REVIEW_2026-10-28.md)"
+        "One seller against the resting stop (Juno S12-P02 review N3): the live exposure source reports every working sell that is not the position's own protective stop as an exit leg, hand-placed sells included (ADR-018); confirm refuses to send an exit while a full-size stop still rests; one test each (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
+        "GATING (Juno S11-P07 round 4, R4-1, P2): the ledger refuses a re-place of a stop while the old one is UNKNOWN, CANCEL_PENDING or ERROR (log.py:782-785), against ARCHITECTURE.md:399 and ADR-018 rules 1 and 4; settle how the open-orders read is recorded (Rowan and Juno) and fix before any live stop is re-placed. Also S13 constraint: risk.confirm sizes every stop to the shares held (0 when flat), and an approval backing a re-place or amend is later than the stop's terminal event or latest amend (R4-3, R4-4)"
       ]
     },
     {
@@ -9566,6 +9574,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: Kai fixed Juno's round-3 findings on the order ledger (a stop can always be placed after a veto; exit sizes capped by shares). Back in REVIEW for Juno's round 4. No order was placed, nothing needs you."
+    },
+    {
+      "date": "2026-11-06",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: Juno re-checked the order-ledger fixes. Both are fixed; one gap remains (re-placing a stop while the old one's state is unknown), now a must-do task before the broker work. No order was placed, nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -13063,6 +13078,18 @@
         "by": "nova",
         "item": "S11-P07",
         "did": "Cloud cycle: claimed Juno's round 3 on Opus xhigh, recorded the verdict, released the claim; Kai fixes R3-1/R3-2 next. Daily loop and weekly review were already done today"
+      },
+      {
+        "date": "2026-11-06",
+        "by": "juno",
+        "item": "S11-P07",
+        "did": "Round 4 (diff only, 6ba6f2d + ea55a0c): PASS WITH FIXES. R3-1, R3-2 fixed (PROVEN). R4-1 P2: re-place while the old stop is UNKNOWN/CANCEL_PENDING/ERROR needs a gating S13 task. R4-2 to R4-5 P3. tests 2350 passed; resources 289; 47/47 mutants caught."
+      },
+      {
+        "date": "2026-11-06",
+        "by": "nova",
+        "item": "S00-P28",
+        "did": "Claimed then released: its review waits for 2026-11-09. Claimed S11-P07 for Juno's round 4."
       }
     ],
     "last_weekly": "2026-W45"
