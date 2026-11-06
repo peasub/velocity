@@ -570,7 +570,7 @@ def test_two_risk_objects_on_one_ledger_never_back_two_entries_of_one_decision(t
                  "purpose": "ENTRY", "security_id": SID, "side": "BUY", "type": "LMT", "tif": "DAY", "quantity": 10,
                  "limit": D("100"), "mode": "BACKTEST"}
         log.append("order_intent", entry)
-        with pytest.raises(LedgerRefused, match="entry leg 0 was already used under another approval"):
+        with pytest.raises(LedgerRefused, match="entry intents would total 20 shares, more than the 10"):
             log.append("order_intent", {**entry, "intent_id": "VEL-2", "approval_id": b.approval_id})
         assert [r["intent_id"] for r in log.records("order_intent")] == ["VEL-1"]
 
@@ -585,6 +585,42 @@ def test_a_second_risk_object_cannot_approve_a_decision_the_first_vetoed(tmp_pat
         with pytest.raises(LedgerRefused, match="has a VETOED review: a veto is final"):
             second.review(p)
         assert [r["verdict"] for r in log.records("risk_review")] == ["VETOED"]
+
+
+def test_after_a_restart_veto_the_position_still_gets_its_stop(tmp_path: Path) -> None:
+    """Juno's S11-P07 review round 3, R3-1 (P1; her probe_restart.py, with this engine). The BUY is approved and its
+    entry intent written; the process crashes before the stop intent. On restart the same close is decided again,
+    and risk vetoes it as ALREADY_REVIEWED, which revokes the first approval. The position's stop then takes a
+    send-time CONFIRM of the protective leg alone (S13's ``risk.confirm``, written here as its record): the ledger
+    takes that approval and its stop, and still refuses another entry (ADR-018 rule 4)."""
+    path = tmp_path / "ledger.jsonl"
+    p = buy(qty=10, decision="d-crash")
+    with AppendLog.open(path) as log:
+        log.append("decision", _decision_record(p))
+        first = risk(tmp_path, ledger=log).review(p)
+        assert type(first) is Approval
+        entry = {"intent_id": "VEL-1", "approval_id": first.approval_id, "decision_id": p.decision_id, "leg": "entry",
+                 "purpose": "ENTRY", "security_id": SID, "side": "BUY", "type": "LMT", "tif": "DAY", "quantity": 10,
+                 "limit": D("100"), "mode": "BACKTEST"}
+        log.append("order_intent", entry)  # sent; the crash comes before the stop intent
+    with AppendLog.open(path) as log:
+        assert codes(risk(tmp_path, ledger=log).review(p)) == {"ALREADY_REVIEWED"}
+        stop = {**entry, "intent_id": "VEL-2", "leg": "protective", "purpose": "PROTECTIVE", "side": "SELL",
+                "type": "STP", "tif": "GTC", "limit": None, "stop": D("95")}
+        with pytest.raises(LedgerRefused, match="revoked by a VETOED review"):
+            log.append("order_intent", stop)
+        legs = next(log.records("risk_review"))["legs"]
+        confirm = {"decision_id": p.decision_id, "approval_id": "RISK-d-crash-confirm", "security_id": SID,
+                   "stage": "CONFIRM", "verdict": "APPROVED", "mode": "BACKTEST", "risk_hash": HASH,
+                   "valid_for_session": p.session, "reasons": [{"code": "WITHIN_LIMITS", "text": "the stop's check"}],
+                   "legs": [g for g in legs if g["leg"] == "protective"]}
+        with pytest.raises(LedgerRefused, match="a veto is final for its entries and exits"):
+            log.append("risk_review", {**confirm, "legs": legs})  # the entry with it: refused
+        log.append("risk_review", confirm)
+        with pytest.raises(LedgerRefused, match="has no single leg 'entry'"):
+            log.append("order_intent", {**entry, "intent_id": "VEL-3", "approval_id": "RISK-d-crash-confirm"})
+        log.append("order_intent", {**stop, "approval_id": "RISK-d-crash-confirm"})
+        assert [r["intent_id"] for r in log.records("order_intent")] == ["VEL-1", "VEL-2"]
 
 
 @pytest.mark.parametrize("prefix, decision", [("risk", "d"), ("RISK-", "d"), ("", "d"), ("RISK", " "), ("RISK", 5)])

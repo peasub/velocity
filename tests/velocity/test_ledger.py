@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from velocity.ledger import Adoption, AppendLog, LedgerCorrupt, LedgerRefused
-from velocity.ledger.log import _digest, canonical
+from velocity.ledger.log import PURPOSE_OF, _digest, canonical
 
 UTC = dt.timezone.utc
 NOW = dt.datetime(2026, 10, 12, 20, 0, tzinfo=UTC)
@@ -993,8 +993,8 @@ STOP = {**INTENT, "leg": "protective", "purpose": "PROTECTIVE", "side": "SELL", 
 
 def test_a_decisions_entry_backs_one_intent_across_all_its_approvals(tmp_path: Path) -> None:
     """R2-1 (P1): a decision may hold several approvals (a send-time CONFIRM; two risk objects on one ledger). Its
-    entry leg is counted per decision, by role and place, so the second approval lists its legs in another order and
-    still cannot back a second entry, by role name or by index, before or after a reopen."""
+    entry shares are counted per decision (R3-2: by quantity), so the second approval lists its legs in another order
+    and still cannot back a second entry, by role name or by index, before or after a reopen."""
     path = tmp_path / "ledger.jsonl"
     with AppendLog.open(path) as log:
         log.append("decision", DECISION, now=NOW)
@@ -1002,31 +1002,34 @@ def test_a_decisions_entry_backs_one_intent_across_all_its_approvals(tmp_path: P
         log.append("risk_review", review("a2", stage="CONFIRM", legs=[LEGS[1], LEGS[0]]), now=NOW)
         log.append("order_intent", INTENT, now=NOW)
         for leg in ("entry", 1):
-            with pytest.raises(LedgerRefused, match="decision d1's entry leg 0 was already used under another"):
+            with pytest.raises(LedgerRefused, match="decision d1's entry intents would total 20 shares, more than the "
+                                                    "10 that any one of its approvals approved"):
                 log.append("order_intent", {**INTENT, "intent_id": "VEL-2", "approval_id": "a2", "leg": leg}, now=NOW)
     with AppendLog.open(path) as log:
-        with pytest.raises(LedgerRefused, match="decision d1's entry leg 0 was already used"):
+        with pytest.raises(LedgerRefused, match="decision d1's entry intents would total 20 shares"):
             log.append("order_intent", {**INTENT, "intent_id": "VEL-2", "approval_id": "a2"}, now=NOW)
         assert [r["intent_id"] for r in log.records("order_intent")] == ["VEL-1"]
 
 
-def test_exit_legs_are_counted_per_decision_by_role_and_place(tmp_path: Path) -> None:
-    """R2-1: an EXIT's two exit legs are places 0 and 1 of the role "exit" in every approval of the decision. Each
-    backs one sell across the decision's approvals: a second approval adds no shares to sell."""
+def test_exit_legs_are_counted_per_decision_by_quantity(tmp_path: Path) -> None:
+    """R2-1, R3-2: an EXIT's two exit legs back sells across the decision's approvals for no more shares, together,
+    than one approval approved for the role: a second approval adds no shares to sell, before or after a reopen."""
     exits = [{"leg": "exit", "side": "SELL", "kind": "MOO", "approved": 4},
              {"leg": "exit", "side": "SELL", "kind": "MOO", "approved": 6}]
     sell = {**INTENT, "purpose": "EXIT", "side": "SELL", "type": "MOO", "limit": None}
-    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+    path = tmp_path / "ledger.jsonl"
+    with AppendLog.open(path) as log:
         log.append("decision", {**DECISION, "action": "EXIT"}, now=NOW)
         approve(log, "a1", "a2", legs=exits)
         log.append("order_intent", {**sell, "leg": 0, "quantity": 4}, now=NOW)
-        with pytest.raises(LedgerRefused, match="exit leg 0 was already used under another approval"):
-            log.append("order_intent", {**sell, "intent_id": "VEL-2", "approval_id": "a2", "leg": 0, "quantity": 4},
-                       now=NOW)
         log.append("order_intent", {**sell, "intent_id": "VEL-2", "approval_id": "a2", "leg": 1, "quantity": 6},
                    now=NOW)
-        with pytest.raises(LedgerRefused, match="exit leg 1 was already used under another approval"):
-            log.append("order_intent", {**sell, "intent_id": "VEL-3", "leg": 1, "quantity": 6}, now=NOW)
+        with pytest.raises(LedgerRefused, match="exit intents would total 14 shares, more than the 10"):
+            log.append("order_intent", {**sell, "intent_id": "VEL-3", "approval_id": "a2", "leg": 0, "quantity": 4},
+                       now=NOW)
+    with AppendLog.open(path) as log:
+        with pytest.raises(LedgerRefused, match="exit intents would total 11 shares, more than the 10"):
+            log.append("order_intent", {**sell, "intent_id": "VEL-3", "leg": 1, "quantity": 1}, now=NOW)
         assert sum(r["quantity"] for r in log.records("order_intent")) == 10
 
 
@@ -1047,7 +1050,7 @@ def test_a_stop_uses_a_later_approval_only_to_amend_the_stop_it_names(tmp_path: 
         log.append("order_intent", {**STOP, "intent_id": "VEL-S2", "approval_id": "b1", "decision_id": "d2"}, now=NOW)
         approve(log, "a3")
         cases = [
-            ({}, "decision d1's protective leg 0 was already used under another approval.*an amend of the stop names"),
+            ({}, "decision d1 already has its protective stop VEL-2: .* names it in amends"),
             ({"amends": "VEL-1"}, "names no protective stop of decision d1"),  # the entry is not a stop
             ({"amends": "VEL-9"}, "names no protective stop of decision d1"),  # no such intent
             ({"amends": "VEL-S2"}, "names no protective stop of decision d1"),  # another decision's stop
@@ -1057,7 +1060,7 @@ def test_a_stop_uses_a_later_approval_only_to_amend_the_stop_it_names(tmp_path: 
         for change, words in cases:
             with pytest.raises(LedgerRefused, match=words):
                 log.append("order_intent", {**STOP, "intent_id": "VEL-3", "approval_id": "a3", **change}, now=NOW)
-        with pytest.raises(LedgerRefused, match="only a protective stop names a stop it amends"):
+        with pytest.raises(LedgerRefused, match="only a protective stop names a stop it amends or replaces"):
             log.append("order_intent", {**INTENT, "intent_id": "VEL-3", "approval_id": "a3", "amends": "VEL-2"},
                        now=NOW)
         log.append("order_intent", {**STOP, "intent_id": "VEL-3", "approval_id": "a3", "amends": "VEL-2"}, now=NOW)
@@ -1065,7 +1068,7 @@ def test_a_stop_uses_a_later_approval_only_to_amend_the_stop_it_names(tmp_path: 
         with pytest.raises(LedgerRefused, match="approval a3 was already used for leg protective"):
             log.append("order_intent", {**STOP, "intent_id": "VEL-4", "approval_id": "a3", "amends": "VEL-2"},
                        now=NOW)
-        with pytest.raises(LedgerRefused, match="decision d1's entry leg 0 was already used"):
+        with pytest.raises(LedgerRefused, match="decision d1's entry intents would total 20 shares"):
             log.append("order_intent", {**INTENT, "intent_id": "VEL-4", "approval_id": "a3"}, now=NOW)
 
 
@@ -1085,14 +1088,17 @@ def test_a_veto_is_final_for_its_decision(tmp_path: Path, stage: str) -> None:
 
 def test_an_older_ledgers_approval_after_a_veto_never_backs_an_intent(tmp_path: Path) -> None:
     """R2-1: a ledger written before the rule may hold an approval recorded after a veto of its decision. It is
-    refused again at the intent, and the lookup does not return it."""
+    refused again at the intent, its stop too, since it is not an approval of the stop alone (R3-1), and the lookup
+    does not return it."""
     path = tmp_path / "ledger.jsonl"
     _legacy(path, ("decision", DECISION), ("risk_review", review(None, verdict="VETOED", legs=[])),
-            ("risk_review", review("a2")))
+            ("risk_review", review("a2")), ("risk_review", review("a3", legs=[])))
     with AppendLog.open(path, adopt=ADOPTION) as log:
-        assert log.approval("a2") is None
-        with pytest.raises(LedgerRefused, match="approval a2 was revoked by a VETOED review of its decision: a veto"):
-            log.append("order_intent", {**INTENT, "approval_id": "a2"}, now=NOW)
+        assert log.approval("a2") is None and log.approval("a3") is None  # no legs is not "protective legs only"
+        for intent in ({**INTENT, "approval_id": "a2"}, {**STOP, "approval_id": "a2"}):
+            with pytest.raises(LedgerRefused, match="decision d1 has a VETOED review: a veto is final for its "
+                                                    "entries and exits, and approval a2 is no later approval of its"):
+                log.append("order_intent", intent, now=NOW)
 
 
 @pytest.mark.parametrize("decision_id", [None, "", 7])
@@ -1192,9 +1198,336 @@ def test_a_second_protective_leg_in_a_later_approval_is_no_second_stop(tmp_path:
         log.append("decision", DECISION, now=NOW)
         approve(log, "a1", "a2", legs=[*LEGS, LEGS[1]])
         log.append("order_intent", {**STOP, "intent_id": "VEL-1", "leg": 1}, now=NOW)
-        with pytest.raises(LedgerRefused, match="decision d1's protective leg 0 was already used"):
+        with pytest.raises(LedgerRefused, match="decision d1 already has its protective stop VEL-1"):
             log.append("order_intent", {**STOP, "intent_id": "VEL-2", "approval_id": "a2", "leg": 2}, now=NOW)
         with pytest.raises(LedgerRefused, match="approval a1 is not later than approval a1"):
             log.append("order_intent", {**STOP, "intent_id": "VEL-2", "leg": 2, "amends": "VEL-1"}, now=NOW)
         log.append("order_intent", {**STOP, "intent_id": "VEL-2", "approval_id": "a2", "leg": 2, "amends": "VEL-1"},
                    now=NOW)
+
+
+# --------------------------------------------------------------------------- Juno's S11-P07 review, round 3 fixes
+
+
+STOP_ONLY = [LEGS[1]]  # a send-time CONFIRM of the protective leg alone (ARCHITECTURE §3.1)
+
+
+def _event(log: AppendLog, intent_id: str, state: str) -> None:
+    log.append("order_event", {"intent_id": intent_id, "state": state, "known_at": NOW}, now=NOW)
+
+
+@pytest.mark.parametrize("stage", ["REVIEW", "CONFIRM"])
+def test_after_any_veto_of_its_buy_a_position_still_gets_its_stop(tmp_path: Path, stage: str) -> None:
+    """R3-1 (P1): the BUY is approved and its entry written; the process crashes before the stop intent. Then risk
+    vetoes the decision: on restart (``ALREADY_REVIEWED``, a REVIEW) or at a send-time check (a CONFIRM). The veto
+    stays final for entries and exits, but a later approval of the protective leg alone backs the position's first
+    stop, an amend and a re-place, each under a fresh one, before and after a reopen, and after a second veto too
+    (ADR-018 rule 4: "Protection is never blocked")."""
+    path = tmp_path / "ledger.jsonl"
+    with AppendLog.open(path) as log:
+        log.append("decision", DECISION, now=NOW)
+        approve(log, "a1")
+        log.append("order_intent", INTENT, now=NOW)  # VEL-1, the entry; the crash comes before its stop
+        log.append("risk_review", review(None, stage=stage, verdict="VETOED", legs=[]), now=NOW)
+        with pytest.raises(LedgerRefused, match="approval a1 was revoked by a VETOED review"):
+            log.append("order_intent", {**STOP, "intent_id": "VEL-2"}, now=NOW)
+        with pytest.raises(LedgerRefused, match="a veto is final for its entries and exits, so a later review"):
+            log.append("risk_review", review("a2", stage="CONFIRM"), now=NOW)  # the entry and the stop: refused
+        approve(log, "a2", stage="CONFIRM", legs=STOP_ONLY)
+        assert log.approval("a1") is None and log.approval("a2")["legs"] == STOP_ONLY
+        with pytest.raises(LedgerRefused, match="has no single leg 'entry'"):
+            log.append("order_intent", {**INTENT, "intent_id": "VEL-2", "approval_id": "a2"}, now=NOW)
+        log.append("order_intent", {**STOP, "intent_id": "VEL-2", "approval_id": "a2"}, now=NOW)  # the first stop
+    with AppendLog.open(path) as log:
+        approve(log, "a3", "a4", stage="CONFIRM", legs=STOP_ONLY)
+        with pytest.raises(LedgerRefused, match="already has its protective stop VEL-2"):
+            log.append("order_intent", {**STOP, "intent_id": "VEL-3", "approval_id": "a3"}, now=NOW)
+        log.append("order_intent", {**STOP, "intent_id": "VEL-3", "approval_id": "a3", "amends": "VEL-2"}, now=NOW)
+        _event(log, "VEL-2", "CANCELLED")  # IBKR cancels the stop on a corporate action
+        log.append("risk_review", review(None, stage="CONFIRM", verdict="VETOED", legs=[]), now=NOW)  # its check
+        replace = {**STOP, "intent_id": "VEL-4", "approval_id": "a4", "replaces": "VEL-2"}
+        with pytest.raises(LedgerRefused, match="approval a4 was revoked by a VETOED review"):
+            log.append("order_intent", replace, now=NOW)
+        approve(log, "a5", stage="CONFIRM", legs=STOP_ONLY)  # the next check passes: the stop is re-placed
+        log.append("order_intent", {**replace, "approval_id": "a5"}, now=NOW)
+    with AppendLog.open(path) as log:
+        assert log.approval("a5") is not None and log.approval("a4") is None
+        with pytest.raises(LedgerRefused, match="approval a1 was revoked"):
+            log.append("order_intent", {**INTENT, "intent_id": "VEL-5", "quantity": 1}, now=NOW)
+        assert [r["intent_id"] for r in log.records("order_intent")] == ["VEL-1", "VEL-2", "VEL-3", "VEL-4"]
+
+
+def test_a_stop_in_a_final_state_is_re_placed_once_by_a_new_order_that_names_it(tmp_path: Path) -> None:
+    """R3-1, Juno's probe B5: IBKR rejects or cancels the working stop. The re-place is a new order, so it cannot
+    name ``amends`` (``place`` refuses it, ``IS_AN_AMEND``): it names the stop it replaces in ``replaces``, under a
+    fresh approval, once that stop is in a final state, and each stop is re-placed once, so a position never has
+    two stops working (ADR-018 rules 3 and 4)."""
+    path = tmp_path / "ledger.jsonl"
+    with AppendLog.open(path) as log:
+        log.append("decision", DECISION, now=NOW)
+        log.append("decision", {**DECISION, "decision_id": "d2"}, now=NOW)
+        approve(log, "a1", "a2")
+        approve(log, "b1", decision_id="d2")
+        log.append("order_intent", INTENT, now=NOW)  # VEL-1, the entry under a1
+        log.append("order_intent", {**STOP, "intent_id": "VEL-2", "approval_id": "a2"}, now=NOW)  # the stop
+        log.append("order_intent", {**STOP, "intent_id": "VEL-S2", "approval_id": "b1", "decision_id": "d2"}, now=NOW)
+        _event(log, "VEL-S2", "CANCELLED")
+        approve(log, "a3", "a4", stage="CONFIRM", legs=STOP_ONLY)
+        approve(log, "a5")  # an entry and a stop, for the entry case below
+        replace = {**STOP, "intent_id": "VEL-3", "approval_id": "a3", "replaces": "VEL-2"}
+        with pytest.raises(LedgerRefused, match="stop VEL-2 is not sent, not in a final state"):
+            log.append("order_intent", replace, now=NOW)
+        for state in ("SUBMISSION_PENDING", "ACKNOWLEDGED", "UNKNOWN", "CANCEL_PENDING"):
+            _event(log, "VEL-2", state)
+            with pytest.raises(LedgerRefused, match=f"stop VEL-2 is {state}, not in a final state"):
+                log.append("order_intent", replace, now=NOW)
+        _event(log, "VEL-2", "REJECTED")
+        cases = [
+            ({"replaces": None}, "already has its protective stop VEL-2: .* in replaces once it is in a final state"),
+            ({"replaces": "VEL-1"}, "replaces VEL-1 names no protective stop of decision d1"),  # the entry
+            ({"replaces": "VEL-S2"}, "replaces VEL-S2 names no protective stop of decision d1"),  # another decision's
+            ({"replaces": "VEL-9"}, "replaces VEL-9 names no protective stop"),  # no such intent
+            ({"replaces": ""}, "replaces must be a non-empty string"),
+            ({"amends": "VEL-2"}, "amends a working stop \\(amends\\) or replaces .* not both"),
+            ({"approval_id": "a1"}, "approval a1 is not later than approval a2 of the stop VEL-2 it replaces"),
+        ]
+        for change, words in cases:
+            with pytest.raises(LedgerRefused, match=words):
+                log.append("order_intent", {**replace, **change}, now=NOW)
+        with pytest.raises(LedgerRefused, match="only a protective stop names a stop it amends or replaces"):
+            log.append("order_intent", {**INTENT, "intent_id": "VEL-3", "approval_id": "a5", "replaces": "VEL-2"},
+                       now=NOW)
+        log.append("order_intent", replace, now=NOW)  # VEL-3, the re-place
+        with pytest.raises(LedgerRefused, match="stop VEL-2 was already replaced"):
+            log.append("order_intent", {**replace, "intent_id": "VEL-4", "approval_id": "a4"}, now=NOW)
+    with AppendLog.open(path) as log:  # the same after a reopen
+        with pytest.raises(LedgerRefused, match="stop VEL-2 was already replaced"):
+            log.append("order_intent", {**replace, "intent_id": "VEL-4", "approval_id": "a4"}, now=NOW)
+        with pytest.raises(LedgerRefused, match="stop VEL-3 is not sent, not in a final state"):
+            log.append("order_intent", {**replace, "intent_id": "VEL-4", "approval_id": "a4", "replaces": "VEL-3"},
+                       now=NOW)
+        _event(log, "VEL-2", "ERROR")  # a late status for it (ARCHITECTURE §5.1): replaced, it is still no stop
+        with pytest.raises(LedgerRefused, match="stop VEL-2 is replaced: a stop in a final state is re-placed"):
+            log.append("order_intent", {**STOP, "intent_id": "VEL-4", "approval_id": "a4", "amends": "VEL-2"},
+                       now=NOW)
+        log.append("order_intent", {**STOP, "intent_id": "VEL-4", "approval_id": "a4", "amends": "VEL-3"}, now=NOW)
+        _event(log, "VEL-3", "CANCELLED")
+        _event(log, "VEL-4", "CANCELLED")
+        approve(log, "a6", "a7", stage="CONFIRM", legs=STOP_ONLY)
+        with pytest.raises(LedgerRefused, match="stop VEL-3 is CANCELLED: a stop in a final state is re-placed"):
+            log.append("order_intent", {**STOP, "intent_id": "VEL-5", "approval_id": "a7", "amends": "VEL-3"},
+                       now=NOW)
+        with pytest.raises(LedgerRefused, match="replaces VEL-4 names an amend: a re-place names the stop order"):
+            log.append("order_intent", {**replace, "intent_id": "VEL-5", "approval_id": "a6", "replaces": "VEL-4"},
+                       now=NOW)
+        log.append("order_intent", {**replace, "intent_id": "VEL-5", "approval_id": "a6", "replaces": "VEL-3"},
+                   now=NOW)
+
+
+@pytest.mark.parametrize("states, final", [
+    (("ACKNOWLEDGED", "FILLED"), True), (("ACKNOWLEDGED", "CANCELLED"), True),
+    (("SUBMISSION_PENDING", "REJECTED"), True), (("EXPIRED",), True), (("UNKNOWN", "ABANDONED"), True),
+    (("ACKNOWLEDGED", "CANCELLED", "ERROR"), False),  # a fill or status after a terminal state (ARCHITECTURE §5.1)
+    (("SUBMITTED",), False), (("PARTIALLY_FILLED",), False), ((), False),
+])
+def test_a_re_place_needs_its_stops_latest_state_to_be_final(tmp_path: Path, states: tuple[str, ...],
+                                                              final: bool) -> None:
+    """R3-1: ARCHITECTURE §5.1's terminal states, read from the stop's latest order_event."""
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        log.append("decision", DECISION, now=NOW)
+        approve(log, "a1")
+        log.append("order_intent", {**STOP, "intent_id": "VEL-1"}, now=NOW)
+        for state in states:
+            _event(log, "VEL-1", state)
+        approve(log, "a2", stage="CONFIRM", legs=STOP_ONLY)
+        replace = {**STOP, "intent_id": "VEL-2", "approval_id": "a2", "replaces": "VEL-1"}
+        if final:
+            log.append("order_intent", replace, now=NOW)
+        else:
+            with pytest.raises(LedgerRefused, match="not in a final state"):
+                log.append("order_intent", replace, now=NOW)
+
+
+def _exit(kind: str, approved: int) -> dict:
+    return {"leg": "exit", "side": "SELL", "kind": kind, "approved": approved}
+
+
+SELL = {**INTENT, "purpose": "EXIT", "side": "SELL", "type": "MOO", "limit": None}  # an exit leg's intent
+
+
+@pytest.mark.parametrize("action, approvals, tries, total", [
+    # B1: a2 lists a1's exit legs in another order; the 6-share leg once backed one sell under each (SELL 12 of 10)
+    ("EXIT", {"a1": [_exit("MOO", 4), _exit("MOO", 6)], "a2": [_exit("MOO", 6), _exit("MOO", 4)]},
+     [("a1", 1, 6, True), ("a2", 0, 6, False), ("a2", 1, 4, True)], 10),
+    # B2 and B3: a CONFIRM lists only the MOO; its 6 and a1's LMT 4 are one exit of 10, a second 6 is refused
+    ("EXIT", {"a1": [_exit("LMT", 4), _exit("MOO", 6)], "a2": [_exit("MOO", 6)]},
+     [("a2", 0, 6, True), ("a1", 1, 6, False), ("a1", 0, 4, True)], 10),
+    # B10: equal sizes in another order stay bounded
+    ("EXIT", {"a1": [_exit("MOO", 4), _exit("MOO", 4)], "a2": [_exit("MOO", 4), _exit("MOO", 4)]},
+     [("a1", 0, 4, True), ("a2", 0, 4, True), ("a2", 1, 4, False), ("a1", 1, 4, False)], 8),
+    # a send-time CONFIRM that shrank the exit: one approval's total, not the sum of both
+    ("EXIT", {"a1": [_exit("MOO", 10)], "a2": [_exit("MOO", 6)]}, [("a1", 0, 10, True), ("a2", 0, 6, False)], 10),
+    # a role's total counts that role's legs only: a protective SELL beside the exit adds nothing to sell
+    ("EXIT", {"a1": [_exit("MOO", 10), LEGS[1]], "a2": [_exit("MOO", 10)]},
+     [("a1", 0, 10, True), ("a2", 0, 10, False)], 10),
+    # B6: a partial first entry may be finished under a second approval, up to the one approval's 10
+    ("BUY", {"a1": LEGS, "a2": LEGS}, [("a1", 0, 5, True), ("a2", 0, 6, False), ("a2", 0, 5, True)], 10),
+])
+def test_a_decisions_entries_and_exits_are_capped_by_quantity_in_any_order_or_subset(
+        tmp_path: Path, action: str, approvals: dict, tries: list, total: int) -> None:
+    """R3-2 (P2): legs were counted by their place among the role's legs, which is not stable across approvals: two
+    approvals listing the same exit legs in another order, or a CONFIRM listing some of them, let one EXIT sell 12 of
+    10 held (SC-1). Now a decision's intents of a role total no more than the most one approval approved for it."""
+    path = tmp_path / "ledger.jsonl"
+    with AppendLog.open(path) as log:
+        log.append("decision", {**DECISION, "action": action}, now=NOW)
+        for approval_id, legs in approvals.items():
+            approve(log, approval_id, legs=legs)
+        role = "entry" if action == "BUY" else "exit"
+        cap = max(sum(g["approved"] for g in legs if g["leg"] == role) for legs in approvals.values())
+        used = 0
+        for n, (approval_id, leg, quantity, accepted) in enumerate(tries, 1):
+            approved = approvals[approval_id][leg]
+            intent = {**INTENT, "intent_id": f"VEL-{n}", "approval_id": approval_id, "leg": leg,
+                      "purpose": PURPOSE_OF[approved["leg"]], "side": approved["side"], "type": approved["kind"],
+                      "quantity": quantity}
+            if accepted:
+                log.append("order_intent", intent, now=NOW)
+                used += quantity
+            else:
+                with pytest.raises(LedgerRefused, match=f"intents would total {used + quantity} shares, more than "
+                                                        f"the {cap} that any one of its approvals approved"):
+                    log.append("order_intent", intent, now=NOW)
+    with AppendLog.open(path) as log:
+        assert sum(r["quantity"] for r in log.records("order_intent")) == total
+
+
+def test_a_revoked_approval_never_widens_a_decisions_cap(tmp_path: Path) -> None:
+    """R3-2: the cap is the most one *unrevoked* approval approved. A veto that names an approval revokes it (here
+    one recorded for another decision, Juno's B7), so its larger total no longer lets the others sell more."""
+    exits = [_exit("MOO", 2), _exit("MOO", 2)]
+    sell = {**SELL, "quantity": 2}
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        log.append("decision", {**DECISION, "action": "EXIT"}, now=NOW)
+        log.append("decision", {**DECISION, "decision_id": "d2"}, now=NOW)
+        approve(log, "a1", legs=[_exit("MOO", 10)])
+        approve(log, "a2", "a3", legs=exits)
+        log.append("risk_review", review("a1", decision_id="d2", verdict="VETOED", legs=[]), now=NOW)
+        log.append("order_intent", {**sell, "approval_id": "a2", "leg": 0}, now=NOW)
+        log.append("order_intent", {**sell, "intent_id": "VEL-2", "approval_id": "a2", "leg": 1}, now=NOW)
+        with pytest.raises(LedgerRefused, match="exit intents would total 6 shares, more than the 4"):
+            log.append("order_intent", {**sell, "intent_id": "VEL-3", "approval_id": "a3", "leg": 0}, now=NOW)
+
+
+def test_an_older_stop_whose_approval_was_never_recorded_is_never_amended_or_re_placed(tmp_path: Path) -> None:
+    """R3-4 (Juno's surviving mutant M22): a ledger written before the rules may hold a stop intent whose approval was
+    never recorded. No approval is later than an unknown one, so neither an amend nor a re-place of it is taken, and
+    it still counts as the position's stop: the operator repairs that ledger first (docs/runbooks/LEDGER_REPAIR.md)."""
+    path = tmp_path / "ledger.jsonl"
+    _legacy(path, ("decision", DECISION), ("order_intent", {**STOP, "approval_id": "a0"}),
+            ("order_event", {"intent_id": "VEL-1", "state": "CANCELLED", "known_at": NOW}))
+    with AppendLog.open(path, adopt=ADOPTION) as log:
+        approve(log, "a1", legs=STOP_ONLY)
+        for field in ("amends", "replaces"):
+            with pytest.raises(LedgerRefused, match=f"approval a1 is not later than approval a0 of the stop VEL-1 it "
+                                                    f"{field}"):
+                log.append("order_intent", {**STOP, "intent_id": "VEL-2", "approval_id": "a1", field: "VEL-1"},
+                           now=NOW)
+        with pytest.raises(LedgerRefused, match="already has its protective stop VEL-1"):
+            log.append("order_intent", {**STOP, "intent_id": "VEL-2", "approval_id": "a1"}, now=NOW)
+
+
+def test_an_older_intent_without_a_whole_number_of_shares_ends_its_role(tmp_path: Path) -> None:
+    """R3-2: shares that cannot be counted are never treated as none. An older exit intent with its quantity as text
+    leaves the decision's exits unbounded, so no later exit intent of that decision is taken."""
+    path = tmp_path / "ledger.jsonl"
+    exits = [_exit("MOO", 4), _exit("MOO", 6)]
+    _legacy(path, ("decision", {**DECISION, "action": "EXIT"}), ("risk_review", review(legs=exits)),
+            ("order_intent", {**SELL, "leg": 0, "quantity": "4"}))
+    with AppendLog.open(path, adopt=ADOPTION) as log:
+        with pytest.raises(LedgerRefused, match="VEL-1, an earlier exit intent of decision d1, has no whole number of "
+                                                "shares \\('4'\\)"):
+            log.append("order_intent", {**SELL, "intent_id": "VEL-2", "leg": 1, "quantity": 1}, now=NOW)
+
+
+def test_an_older_approvals_text_quantity_adds_nothing_to_a_cap_and_never_raises(tmp_path: Path) -> None:
+    """R3-2 with R2-5: an older approval of the decision with ``approved`` as text counts 0 towards the cap (it can
+    only lower it) and is never a TypeError; the decision's newer approval still backs its own exit."""
+    path = tmp_path / "ledger.jsonl"
+    sell = {**SELL, "approval_id": "a2", "leg": 0}
+    _legacy(path, ("decision", {**DECISION, "action": "EXIT"}),
+            ("risk_review", review(legs=[{**_exit("MOO", 10), "approved": "10"}])))
+    with AppendLog.open(path, adopt=ADOPTION) as log:
+        approve(log, "a2", legs=[_exit("MOO", 4)])
+        log.append("order_intent", {**sell, "quantity": 4}, now=NOW)
+        with pytest.raises(LedgerRefused, match="has no approved quantity as a whole number \\('10'\\)"):
+            log.append("order_intent", {**sell, "intent_id": "VEL-2", "approval_id": "a1", "quantity": 1}, now=NOW)
+
+
+# --------------------------------------------------------------------------- Kai's self-review of the round 3 fixes
+
+
+@pytest.mark.parametrize("leg", [
+    {"leg": "protective", "side": "BUY", "kind": "MOO", "approved": 100},  # an entry labelled as a stop
+    {"leg": "protective", "side": "SELL", "kind": "LMT", "approved": 10},  # not a stop order
+    {"leg": "entry", "side": "SELL", "kind": "LMT", "approved": 10},  # a short sale (SC-1)
+    {"leg": "exit", "side": "BUY", "kind": "MOO", "approved": 10},
+])
+@pytest.mark.parametrize("vetoed", [False, True])
+def test_an_approved_leg_is_long_or_flat_and_a_stop_is_a_sell_stop(tmp_path: Path, leg: dict, vetoed: bool) -> None:
+    """After a veto only a protective-only approval is taken (R3-1), so the role alone must not let a BUY through:
+    each leg is its role's side, and a protective leg a SELL STP or TRAIL, as ``velocity.orchestrator.Leg`` builds
+    them. Refused at the review, and at the intent for an older ledger's approval."""
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        log.append("decision", DECISION, now=NOW)
+        if vetoed:
+            log.append("risk_review", review(None, verdict="VETOED", legs=[]), now=NOW)
+        with pytest.raises(LedgerRefused, match="long or flat \\(SC-1\\)"):
+            log.append("risk_review", review("a2", legs=[leg]), now=NOW)
+    path = tmp_path / "older.jsonl"
+    vetoes = (("risk_review", review(None, verdict="VETOED", legs=[])),) if vetoed else ()
+    _legacy(path, ("decision", DECISION), *vetoes, ("risk_review", review("a2", legs=[leg])))
+    intent = {**INTENT, "approval_id": "a2", "leg": 0, "purpose": PURPOSE_OF[leg["leg"]], "side": leg["side"],
+              "type": leg["kind"], "quantity": 10}
+    words = "a veto is final" if vetoed and leg["leg"] != "protective" else "long or flat \\(SC-1\\)"
+    with AppendLog.open(path, adopt=ADOPTION) as log, pytest.raises(LedgerRefused, match=words):
+        log.append("order_intent", intent, now=NOW)
+
+
+@pytest.mark.parametrize("change", [
+    {"security_id": "NYSE:BBB"}, {"mode": "BACKTEST"}, {"approval_id": "STUB-d1-1"},
+    {"legs": [{**_exit("MOO", 100), "side": "BUY"}]},  # an exit leg that is a BUY
+])
+def test_an_approval_that_could_never_back_an_intent_never_widens_the_cap(tmp_path: Path, change: dict) -> None:
+    """R3-2: an older approval of the decision for another security, another mode, the stub's in PAPER, or with an
+    exit leg on the wrong side, backs no intent, so its larger total does not let the decision's real approvals sell
+    more than one of them approved."""
+    path = tmp_path / "ledger.jsonl"
+    _legacy(path, ("decision", {**DECISION, "action": "EXIT"}),
+            ("risk_review", review(**{"legs": [_exit("MOO", 100)], **change})))
+    with AppendLog.open(path, adopt=ADOPTION) as log:
+        approve(log, "a2", "a3", legs=[_exit("MOO", 10)])
+        log.append("order_intent", {**SELL, "approval_id": "a2", "leg": 0}, now=NOW)
+        with pytest.raises(LedgerRefused, match="exit intents would total 20 shares, more than the 10"):
+            log.append("order_intent", {**SELL, "intent_id": "VEL-2", "approval_id": "a3", "leg": 0}, now=NOW)
+
+
+def test_after_a_veto_a_stop_needs_the_decisions_entry(tmp_path: Path) -> None:
+    """R3-1 opens a stop path after a veto. A BUY vetoed before any entry was written holds no position, so its
+    protective-only approval backs no stop (a SELL stop on no shares would short, SC-1)."""
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        log.append("decision", DECISION, now=NOW)
+        log.append("risk_review", review(None, verdict="VETOED", legs=[]), now=NOW)
+        approve(log, "a1", stage="CONFIRM", legs=STOP_ONLY)
+        with pytest.raises(LedgerRefused, match="has a VETOED review and no entry intent: there is no position"):
+            log.append("order_intent", STOP, now=NOW)
+
+
+def test_a_stop_belongs_to_the_buy_decision(tmp_path: Path) -> None:
+    """One stop per position is counted per decision, so a stop is only ever a BUY decision's: a TRIM or EXIT
+    approval that lists a protective leg never places a second stop beside the BUY's (ARCHITECTURE §2.2)."""
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        log.append("decision", {**DECISION, "action": "EXIT"}, now=NOW)
+        approve(log, "a1", legs=[_exit("MOO", 10), LEGS[1]])
+        with pytest.raises(LedgerRefused, match="no protective stop under a EXIT decision"):
+            log.append("order_intent", {**STOP, "leg": 1}, now=NOW)
