@@ -22,7 +22,7 @@ from velocity.engine.clock import Event, Phase, SimClock
 from velocity.engine.costs import Schedule, cost
 from velocity.engine.fills import Kind, Side
 from velocity.engine.view import MarketView, ResearchView
-from velocity.ledger import AppendLog
+from velocity.ledger import AppendLog, LedgerRefused
 from velocity.orchestrator import Action, Leg, Proposal, Reason, WorkingOrder
 from velocity.research.provider import Candidate
 from velocity.risk import approval as approval_module
@@ -540,10 +540,51 @@ def test_an_id_already_in_the_ledger_is_never_issued_again(tmp_path: Path, monke
     with AppendLog.open(path) as log:
         log.append("risk_review", {"decision_id": "d-restart", "approval_id": "RISK-d-restart-1", "stage": "CONFIRM",
                                    "verdict": "APPROVED", "mode": "BACKTEST", "risk_hash": HASH, "security_id": SID,
-                                   "valid_for_session": DAY, "legs": [{"leg": "entry", "side": "BUY", "approved": 1}]})
+                                   "valid_for_session": DAY,
+                                   "legs": [{"leg": "entry", "side": "BUY", "kind": "LMT", "approved": 1}]})
         r = risk(tmp_path, ledger=log)
         verdict = r.review(buy(decision="d-restart"))
     assert type(verdict) is Approval and verdict.approval_id == "RISK-d-restart-2"
+
+
+def _decision_record(p: Proposal) -> dict[str, Any]:
+    """The ledger's decision record for ``p`` (the fields it requires), so the ledger takes intents for it."""
+    return {"decision_id": p.decision_id, "as_of": p.session, "security_id": p.security_id, "action": p.action.value,
+            "reasons": [{"code": "TEST", "text": "test"}], "inputs": {}, "mode": "BACKTEST", "engine_version": "0",
+            "config_hash": HASH, "research_engine_key": None, "feature_versions": {}, "feature_snapshot_ref": "f",
+            "strategy_version": "s", "regime": None, "portfolio_state_ref": "p", "risk_state_ref": "r",
+            "model_id": None, "model_version": None, "prediction": None, "calibration": None}
+
+
+def test_two_risk_objects_on_one_ledger_never_back_two_entries_of_one_decision(tmp_path: Path) -> None:
+    """Juno's S11-P07 review round 2, R2-1 (PROVEN by her probe with this engine): two risk objects on one ledger, both
+    built before either review, each approve the same decision, since neither knows the other's review. The ledger
+    counts the decision's legs across both approvals, so it takes one entry order, not two at twice the size."""
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        first, second = risk(tmp_path, ledger=log), risk(tmp_path, ledger=log)
+        p = buy(qty=10, decision="d-twice")
+        log.append("decision", _decision_record(p))
+        a, b = first.review(p), second.review(p)
+        assert type(a) is Approval and type(b) is Approval and a.approval_id != b.approval_id
+        entry = {"intent_id": "VEL-1", "approval_id": a.approval_id, "decision_id": p.decision_id, "leg": "entry",
+                 "purpose": "ENTRY", "security_id": SID, "side": "BUY", "type": "LMT", "tif": "DAY", "quantity": 10,
+                 "limit": D("100"), "mode": "BACKTEST"}
+        log.append("order_intent", entry)
+        with pytest.raises(LedgerRefused, match="entry leg 0 was already used under another approval"):
+            log.append("order_intent", {**entry, "intent_id": "VEL-2", "approval_id": b.approval_id})
+        assert [r["intent_id"] for r in log.records("order_intent")] == ["VEL-1"]
+
+
+def test_a_second_risk_object_cannot_approve_a_decision_the_first_vetoed(tmp_path: Path) -> None:
+    """R2-1: a veto is final for its decision. A risk object that does not know the first one's veto approves; the
+    ledger refuses that review, so ``review`` raises and returns no approval."""
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        first, second = risk(tmp_path, ledger=log, entries_allowed=False), risk(tmp_path, ledger=log)
+        p = buy(decision="d-vetoed")
+        assert type(first.review(p)) is Vetoed
+        with pytest.raises(LedgerRefused, match="has a VETOED review: a veto is final"):
+            second.review(p)
+        assert [r["verdict"] for r in log.records("risk_review")] == ["VETOED"]
 
 
 @pytest.mark.parametrize("prefix, decision", [("risk", "d"), ("RISK-", "d"), ("", "d"), ("RISK", " "), ("RISK", 5)])

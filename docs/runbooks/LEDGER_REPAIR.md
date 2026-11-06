@@ -21,6 +21,7 @@
 | "no head anchor beside a non-empty log" | the `.head` was lost or deleted: handle it as lost lines. Only a log that **never** had an anchor goes to step 4 | step 3 (step 4 only for a log that never had one) |
 | "`.head` is unreadable" | the anchor file was damaged | step 3, as for "behind its anchor" |
 | "already open for writing" | another process holds the ledger | step 5 |
+| "holds PAPER records, not LIVE" (or any two modes) | the run's `persistence.ledger_path` names another mode's ledger: a wrong setting, not damage. Each mode has its own ledger file (one file per mode) | fix `ledger_path` in that mode's settings file so it names the mode's own ledger (`config/<mode>.toml`), then start again. Never edit, rename, copy or merge a ledger to make it fit (Juno's S11-P07 review round 2, R2-5) |
 | "its .lock was deleted or replaced while this writer held it" | someone deleted the `.lock` under a running writer; that writer stopped, and another may have opened | step 5, then open the ledger: it must open; if not, the message's row |
 
 ## 2. A torn last line

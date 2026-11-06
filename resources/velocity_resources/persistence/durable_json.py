@@ -35,6 +35,9 @@ CHANGES AFTER EXTRACTION
       volume without it (EINVAL, ENOTSUP, ENOTTY) falls back to ``fsync``; any other error is raised, as before.
       The helper is public, ``full_fsync``: ``velocity.ledger`` syncs its log, anchor and folder with it, so the
       barrier lives in one place.
+    * 2026-11-06 (Velocity S11-P07; Juno's S11-P07 review round 2, R2-4): the fallback to ``fsync`` logs a WARNING,
+      once per volume in a process, so a runtime volume without ``F_FULLFSYNC`` (the iMac's, to be checked) is seen
+      rather than silent.
 
 KNOWN LIMITATIONS
     * POSIX semantics (macOS/Linux). On a directory fsync failure the new file may already
@@ -47,6 +50,7 @@ from __future__ import annotations
 import errno
 import fcntl
 import json
+import logging
 import os
 import sys
 import tempfile
@@ -59,6 +63,8 @@ __all__ = ["write_json", "write_bytes", "read_json_strict", "full_fsync"]
 PathLike = Union[str, "os.PathLike[str]"]
 _FULLFSYNC = getattr(fcntl, "F_FULLFSYNC", None) if sys.platform == "darwin" else None
 _UNSUPPORTED = frozenset({errno.EINVAL, errno.ENOTSUP, errno.ENOTTY, getattr(errno, "EOPNOTSUPP", errno.ENOTSUP)})
+_LOG = logging.getLogger(__name__)
+_FELL_BACK: set[int | None] = set()  # the volumes (st_dev) whose fallback to fsync was logged in this process
 
 
 def full_fsync(fd: int) -> None:
@@ -70,7 +76,20 @@ def full_fsync(fd: int) -> None:
         except OSError as exc:
             if exc.errno not in _UNSUPPORTED:
                 raise
+            _warn_fallback(fd, exc.errno)
     os.fsync(fd)
+
+
+def _warn_fallback(fd: int, code: int) -> None:
+    """One WARNING per volume: the fallback is logged, never silent (R2-4). The log never stops the sync."""
+    try:
+        volume: int | None = os.fstat(fd).st_dev
+    except OSError:
+        volume = None
+    if volume not in _FELL_BACK:
+        _FELL_BACK.add(volume)
+        _LOG.warning("F_FULLFSYNC is not supported on volume %s (%s): falling back to fsync, which on macOS is not a "
+                     "write barrier (durable_json; logged once per volume)", volume, errno.errorcode.get(code, code))
 
 
 def _default(obj: Any) -> Any:

@@ -11,6 +11,10 @@ Changes (Kai, 2026-11-06, while fixing the review; each test keeps its purpose):
   rename too;
 - an approving review names its security, session and approved legs, and a later veto of a decision revokes its
   approvals (should-fix 5): ``REVIEW`` carries those fields, and the reopen test gives each review its own decision.
+
+Changes (Kai, 2026-11-06, round 2; each test keeps its purpose):
+- an approved leg names its order type, and the intent's ``type`` must be it (round 2, R2-2): ``REVIEW``'s entry leg
+  carries ``kind`` ``LMT``, the type of ``INTENT``.
 """
 
 from __future__ import annotations
@@ -35,7 +39,7 @@ DECISION = {"decision_id": "d1", "as_of": dt.date(2026, 10, 15), "security_id": 
             "model_id": None, "model_version": None, "prediction": None, "calibration": None}
 REVIEW = {"decision_id": "d1", "approval_id": "a1", "stage": "REVIEW", "verdict": "APPROVED", "mode": "PAPER",
           "risk_hash": "r" * 64, "security_id": "NYSE:LHX", "valid_for_session": dt.date(2026, 10, 15),
-          "legs": [{"leg": "entry", "side": "BUY", "approved": 10}]}
+          "legs": [{"leg": "entry", "side": "BUY", "kind": "LMT", "approved": 10}]}
 INTENT = {"intent_id": "VEL-1", "approval_id": "a1", "decision_id": "d1", "leg": "entry", "purpose": "ENTRY",
           "security_id": "NYSE:LHX", "side": "BUY", "type": "LMT", "quantity": 10, "limit": Decimal("250.10"),
           "mode": "PAPER"}

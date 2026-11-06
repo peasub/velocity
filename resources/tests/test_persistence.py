@@ -160,6 +160,31 @@ def test_on_macos_file_and_directory_use_a_full_fsync_and_fall_back_only_when_un
     assert json.loads(path.read_text()) == {"a": 1}
 
 
+def test_a_fallback_to_fsync_is_logged_once_per_volume(path, monkeypatch, caplog):
+    """Velocity S11-P07 (Juno's review round 2, R2-4): the fallback was silent, so a runtime volume without
+    ``F_FULLFSYNC`` would go unnoticed. It logs one WARNING per volume in a process; a working full fsync logs none."""
+    import errno
+    import logging
+
+    monkeypatch.setattr(J, "_FULLFSYNC", 51)
+    monkeypatch.setattr(J, "_FELL_BACK", set())
+    monkeypatch.setattr(J.fcntl, "fcntl", lambda fd, cmd, *args: 0)
+    with caplog.at_level(logging.WARNING, logger=J.__name__):
+        write_json(path, {"a": 1})
+    assert caplog.records == []
+
+    def unsupported(fd, cmd, *args):
+        raise OSError(errno.ENOTSUP, "not supported here")
+
+    monkeypatch.setattr(J.fcntl, "fcntl", unsupported)
+    with caplog.at_level(logging.WARNING, logger=J.__name__):
+        write_json(path, {"a": 2})  # the file and its folder: two fallbacks on one volume
+        write_json(path, {"a": 3})
+    assert [r.levelname for r in caplog.records] == ["WARNING"]
+    assert "F_FULLFSYNC is not supported" in caplog.text and "ENOTSUP" in caplog.text
+    assert read_json_strict(path) == {"a": 3}  # it still syncs, with fsync
+
+
 @pytest.mark.parametrize("payload", ["{broken", "[]", '{"position_qty": NaN}', '{"cooldown_until": Infinity}'])
 def test_v1_corrupt_load_is_latched_and_preserved(path, payload):
     path.write_text(payload)
@@ -245,3 +270,30 @@ def test_concurrent_reader_never_sees_partial_file(path):
     assert read_json_strict(path) == big
     assert sorted(p.name for p in path.parent.iterdir()) == ["state.json"]
     assert os.access(path, os.R_OK)
+
+
+def test_a_fallback_that_cannot_name_its_volume_still_syncs(path, monkeypatch):
+    """R2-4: the warning never stops the sync; a failed fstat while logging still falls back to fsync."""
+    import errno
+
+    def unsupported(fd, cmd, *args):
+        raise OSError(errno.ENOTSUP, "not supported here")
+
+    fd = os.open(path.parent, os.O_RDONLY)
+    real_fstat, real_fsync, synced = J.os.fstat, J.os.fsync, []
+
+    def no_fstat(n):
+        if n == fd:  # only this descriptor: pytest's own machinery uses fstat too
+            raise OSError(errno.EBADF, "bad file descriptor")
+        return real_fstat(n)
+
+    monkeypatch.setattr(J, "_FULLFSYNC", 51)
+    monkeypatch.setattr(J, "_FELL_BACK", set())
+    monkeypatch.setattr(J.fcntl, "fcntl", unsupported)
+    monkeypatch.setattr(J.os, "fstat", no_fstat)
+    monkeypatch.setattr(J.os, "fsync", lambda n: (synced.append(n), real_fsync(n))[1])
+    try:
+        J.full_fsync(fd)
+    finally:
+        os.close(fd)
+    assert synced == [fd] and J._FELL_BACK == {None}

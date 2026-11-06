@@ -10,9 +10,11 @@ ARCHITECTURE §§4-5, DATA_CONTRACTS §§3-4).
 and, through the head anchor ``<name>.head`` written atomically after each append (review F4), a cut-off, emptied or
 deleted log, or a log restored without its ``.head``. **What it cannot detect:** a folder restored or lost as a
 whole, log and ``.head`` together (an older backup, or a wrong ``ledger_path``): the anchor lives beside the log, so
-it goes back with it. The guards there are start-up reconciliation with IBKR (S14) and the intent allocator's own
-high-water mark (ARCHITECTURE §5.1 rule 4; Juno's S11-P07 review, must-fix 3). The hash is unkeyed SHA-256, so it
-catches accidents and partial edits, not a deliberate rewrite of every line together with the anchor.
+it goes back with it. The guard there is start-up reconciliation with IBKR (S14); the intent allocator's own
+high-water mark (ARCHITECTURE §5.1 rule 4) is S13's and not built, and it guards this case only if it is kept apart
+from the ledger folder, since a restore of both rolls both back (Juno's S11-P07 review, must-fix 3; round 2, R2-3).
+The hash is unkeyed SHA-256, so it catches accidents and partial edits, not a deliberate rewrite of every line
+together with the anchor.
 
 **Rules:**
 - **One writer per file:** ``open`` resolves the path (a symlink is the same file) and takes an exclusive ``flock``
@@ -31,13 +33,26 @@ catches accidents and partial edits, not a deliberate rewrite of every line toge
   (the reason and the operator's words), which the ledger records as its next line.
 - **One file per mode:** the first record that names a ``mode`` binds the file; another mode's record is refused.
 - **Every intent is bound to its exact approval** (should-fix 5): recorded by risk for the same decision, security
-  and mode, not revoked by a later veto, never the stub's outside DEV and BACKTEST; its leg one of the approval's,
-  unused, on the same side and within the approved quantity. The session, the prices and a send-time CONFIRM are
-  S13's checks, not these.
+  and mode, never the stub's outside DEV and BACKTEST; its leg one of the approval's, on the same side, of the same
+  order type (``type`` is the leg's ``kind``), with the purpose of the leg's role, the leg's time in force when the
+  intent names one, and within the approved quantity (Juno's S11-P07 review round 2, R2-2).
+- **Legs are counted per decision** (round 2, R2-1): a decision may hold several approvals (a send-time CONFIRM, or
+  two risk objects on one ledger), so an entry or exit leg, keyed by its role and its place among that role's legs,
+  backs one intent across all of them. A protective leg backs the decision's one stop (one per position); a later
+  approval's protective leg backs another only when the intent names the earlier stop it replaces in ``amends``.
+- **A veto is final for its decision:** a VETOED review, at either stage, revokes every approval of its decision,
+  and no later review of that decision may approve it. So S13 records a stop's checks so that a veto of one never
+  ends the BUY decision whose stop it is (ARCHITECTURE §2.2, constraints for S13).
+- **Not checked here yet** (S13's executor): that the approval is valid for today's session, the intent's prices
+  against the approved ones, the time in force of an intent that names none, and that the intent uses the
+  decision's newest approval (a send-time CONFIRM that shrank or re-priced the REVIEW). A re-place sent as a new
+  order cannot name ``amends`` (``place`` refuses it, ``IS_AN_AMEND``), so the ledger refuses it until S13 binds
+  re-places.
 - **Never twice:** a ``decision_id`` already recorded, an ``order_intent`` with an ``intent_id`` already used, an
-  ``exec_id`` seen before, or a ``risk_review`` approval consumed twice for the same leg raises ``LedgerRefused``
-  before anything is written. One-time ids are non-empty ``str``s and a leg is a ``str`` or an ``int`` (exact types:
-  no Enum, Decimal or subclass), and every comparison runs on the plain values stored (review F8; S11-P07 must-fix 1).
+  ``exec_id`` seen before, or a leg used twice (per approval, and per decision across its approvals) raises
+  ``LedgerRefused`` before anything is written. One-time ids are non-empty ``str``s and a leg is a ``str`` or an
+  ``int`` (exact types: no Enum, Decimal or subclass), and every comparison runs on the plain values stored (review
+  F8; S11-P07 must-fix 1).
 - **Complete records:** each kind's required fields are checked (DATA_CONTRACTS §3); a ``decision`` must carry
   the master prompt §46 fields, with model fields written explicitly as none until S10. Floats, bool quantities,
   non-finite Decimals, naive or non-UTC times, time text without a UTC offset (any shape ``fromisoformat`` reads,
@@ -91,6 +106,9 @@ VERDICTS = frozenset({"APPROVED", "SHRUNK", "VETOED"})
 APPROVING = ("APPROVED", "SHRUNK")
 APPROVAL_REQUIRED = ("approval_id", "security_id", "valid_for_session", "legs")  # on APPROVED and SHRUNK
 STAGES = frozenset({"REVIEW", "CONFIRM"})
+SIDES = ("BUY", "SELL")  # long or flat (SC-1)
+PURPOSE_OF = {"entry": "ENTRY", "protective": "PROTECTIVE", "exit": "EXIT"}  # a leg's role -> its intent's purpose
+ORDER_TYPES = ("MOO", "LMT", "STP", "TRAIL")  # velocity.engine.fills.Kind (a test keeps them equal)
 MODES = ("DEV", "BACKTEST", "PAPER", "LIVE_READ_ONLY", "LIVE")  # velocity.risk.approval.MODES (a test keeps them equal)
 SIM_MODES = ("DEV", "BACKTEST")
 
@@ -356,6 +374,15 @@ def _leg_index(review: Mapping[str, Any], leg: Any) -> int | None:
     return found[0] if len(found) == 1 else None
 
 
+def _slot(review: Mapping[str, Any], index: int) -> tuple[str | None, int]:
+    """The leg's role and its place among the approval's legs of that role: the key a decision's legs are counted by
+    across all its approvals, since two approvals may list their legs in another order (round 2, R2-1). A position has
+    one protective stop (ARCHITECTURE §4), so every protective leg is place 0: a second one is an amend."""
+    roles = [g.get("leg") if type(g.get("leg")) is str else None for g in _legs_of(review)]
+    role = roles[index]
+    return role, 0 if role == "protective" else roles[:index].count(role)
+
+
 def _check_approval(plain: Mapping[str, Any], record: Mapping[str, Any]) -> None:
     """An APPROVED or SHRUNK review names its approval, security, session and approved legs (should-fix 5)."""
     missing = [k for k in APPROVAL_REQUIRED if k not in record]
@@ -370,10 +397,12 @@ def _check_approval(plain: Mapping[str, Any], record: Mapping[str, Any]) -> None
     if not isinstance(legs, (list, tuple)) or not legs:
         raise LedgerRefused("an approving risk_review lists its approved legs")
     for raw, leg in zip(legs, plain["legs"]):
-        if not isinstance(raw, Mapping) or type(raw.get("leg")) is not str or leg.get("side") not in ("BUY", "SELL") \
+        if not isinstance(raw, Mapping) or type(raw.get("leg")) is not str or leg.get("leg") not in PURPOSE_OF \
+                or leg.get("side") not in SIDES or leg.get("kind") not in ORDER_TYPES \
                 or type(raw.get("approved")) is not int or raw["approved"] < 0:
-            raise LedgerRefused("each approved leg names its role (leg), its side (BUY or SELL) and its approved "
-                                "quantity (an int, 0 or more)")
+            raise LedgerRefused("each approved leg names its role (leg: entry, protective or exit), its side (BUY or "
+                                "SELL), its order type (kind: MOO, LMT, STP or TRAIL) and its approved quantity (an "
+                                "int, 0 or more; round 2, R2-2)")
 
 
 class AppendLog:
@@ -388,10 +417,12 @@ class AppendLog:
         self._mode = mode  # the ledger's mode: the first record that names one, or the opener's (one file per mode)
         self._decisions: dict[str, Mapping[str, Any]] = {}
         self._approvals: dict[str, Mapping[str, Any]] = {}  # approval_id -> its APPROVED or SHRUNK review
-        self._approvals_of: dict[str, list[str]] = {}  # decision_id -> its approval ids, oldest first
-        self._revoked: set[str] = set()  # approvals a later VETOED review of their decision revoked
-        self._intents: set[str] = set()
+        self._approval_order: dict[str, int] = {}  # approval_id -> its place among approvals, oldest first
+        self._vetoed: set[str] = set()  # decisions with a VETOED review: a veto is final (R2-1)
+        self._revoked: set[str] = set()  # approvals a VETOED review named by approval_id
+        self._intents: dict[str, Mapping[str, Any]] = {}  # intent_id -> its record
         self._legs: set[tuple[str, Any]] = set()  # (approval_id, leg index) consumed
+        self._decision_legs: set[tuple[str, str | None, int]] = set()  # (decision_id, role, place) consumed (R2-1)
         self._execs: set[str] = set()
         for rec in records:  # the same indexing as after an append, so a reopen sees exactly what was written
             if mode is not None and isinstance(rec.get("mode"), str) and rec["mode"] != mode:
@@ -404,18 +435,21 @@ class AppendLog:
             self._decisions[rec["decision_id"]] = rec  # stored records are never changed: readers get copies
         elif kind == "risk_review":
             decision_id, approval_id = rec.get("decision_id"), rec.get("approval_id")
-            if rec.get("verdict") in APPROVING and approval_id:
+            if rec.get("verdict") in APPROVING and type(approval_id) is str and approval_id:
                 self._approvals[approval_id] = rec
-                self._approvals_of.setdefault(decision_id, []).append(approval_id)
-            elif rec.get("verdict") == "VETOED":  # a later veto, at either stage, revokes the decision's approvals
-                self._revoked.update(self._approvals_of.get(decision_id, ()))
-                if approval_id:
+                self._approval_order[approval_id] = len(self._approval_order)
+            elif rec.get("verdict") == "VETOED":  # at either stage: revokes every approval of its decision, for good
+                if type(decision_id) is str:
+                    self._vetoed.add(decision_id)
+                if type(approval_id) is str and approval_id:
                     self._revoked.add(approval_id)
         elif kind == "order_intent":
-            self._intents.add(rec["intent_id"])
+            self._intents[rec["intent_id"]] = rec
             approval = self._approvals.get(rec["approval_id"])
             index = _leg_index(approval, rec["leg"]) if approval is not None else None
             self._legs.add((rec["approval_id"], index if index is not None else ("as written", rec["leg"])))
+            if approval is not None and index is not None:
+                self._decision_legs.add((rec["decision_id"], *_slot(approval, index)))
         elif kind == "fill":
             self._execs.add(rec["exec_id"])
         if self._mode is None and isinstance(rec.get("mode"), str):
@@ -541,20 +575,27 @@ class AppendLog:
             raise LedgerRefused(f"risk_review verdict must be one of {sorted(VERDICTS)}")
         if plain["stage"] not in STAGES:
             raise LedgerRefused(f"risk_review stage must be one of {sorted(STAGES)}")
+        _one_time_id("a risk_review's", "decision_id", record["decision_id"])
         if plain["verdict"] not in APPROVING:
             return
         _check_approval(plain, record)
         if plain["approval_id"] in self._approvals:
             raise LedgerRefused(f"approval {plain['approval_id']} is already recorded: one approval per approval_id")
+        if plain["decision_id"] in self._vetoed:
+            raise LedgerRefused(f"decision {plain['decision_id']} has a VETOED review: a veto is final for its "
+                                "decision, so no later review approves it (Juno's S11-P07 review round 2, R2-1)")
         if plain["mode"] not in SIM_MODES and _stub(plain):
             raise LedgerRefused("the approve-all stub's approval is never recorded outside DEV and BACKTEST")
 
     def _check_intent(self, record: Mapping[str, Any], plain: Mapping[str, Any]) -> None:
         """An intent is bound to its exact approval (Juno's S11-P07 review, should-fix 5): an approval risk recorded
-        for this decision, security and mode, not revoked by a later veto, and not the stub's outside DEV and
-        BACKTEST; its leg one of the approval's, unused, on the same side and for no more than approved."""
+        for this decision, security and mode, and not the stub's outside DEV and BACKTEST; no VETOED review of the
+        decision; its leg one of the approval's, unused by this approval and by the decision (round 2, R2-1), with the
+        leg's side, order type, purpose and time in force (R2-2), for no more than approved."""
         for field in ("intent_id", "approval_id", "decision_id"):
             _one_time_id("order_intent", field, record[field])
+        if plain.get("amends") is not None:
+            _one_time_id("order_intent", "amends", record["amends"])
         _leg(record["leg"])
         if type(record["quantity"]) is not int or record["quantity"] <= 0:
             raise LedgerRefused("an order_intent quantity is a whole number of shares above 0")
@@ -569,11 +610,12 @@ class AppendLog:
         approval = self._approvals.get(approval_id)
         if approval is None:
             raise LedgerRefused(f"order_intent without a recorded approval {approval_id}: only risk approves")
-        if approval_id in self._revoked:
-            raise LedgerRefused(f"approval {approval_id} was revoked by a later VETOED review of its decision")
         if approval.get("decision_id") != decision_id:
             raise LedgerRefused(f"approval {approval_id} is for decision {approval.get('decision_id')}, not "
                                 f"{decision_id}")
+        if approval_id in self._revoked or decision_id in self._vetoed:  # before or after it: a veto is final
+            raise LedgerRefused(f"approval {approval_id} was revoked by a VETOED review of its decision: a veto is "
+                                "final for its decision (round 2, R2-1)")
         if not plain["security_id"] == approval.get("security_id") == decision.get("security_id"):
             raise LedgerRefused(f"the intent's security {plain['security_id']} is not the one its decision and "
                                 f"approval name ({decision.get('security_id')}, {approval.get('security_id')})")
@@ -587,13 +629,50 @@ class AppendLog:
                                 "by its index when one role appears twice")
         if (approval_id, index) in self._legs:
             raise LedgerRefused(f"approval {approval_id} was already used for leg {plain['leg']}")
-        leg = _legs_of(approval)[index]
-        if leg.get("side") != plain["side"]:
-            raise LedgerRefused(f"leg {plain['leg']} of approval {approval_id} is a {leg.get('side')}, not a "
-                                f"{plain['side']}")
-        if not 0 < plain["quantity"] <= leg.get("approved", 0):
+        leg, (role, place) = _legs_of(approval)[index], _slot(approval, index)
+        what = f"leg {plain['leg']} of approval {approval_id}"
+        # Each value is checked as known before it is compared, so an older leg without it never matches a None.
+        if leg.get("side") not in SIDES or leg["side"] != plain["side"]:
+            raise LedgerRefused(f"{what} is a {leg.get('side')}, not a {plain['side']}")
+        if leg.get("kind") not in ORDER_TYPES or leg["kind"] != plain["type"]:  # a MOO under a LMT has no price bound
+            raise LedgerRefused(f"{what} is a {leg.get('kind')} order, not a {plain['type']}: the intent's type is "
+                                "the approved leg's kind (round 2, R2-2)")
+        if role not in PURPOSE_OF or plain["purpose"] != PURPOSE_OF[role]:  # halts act on entries only (§3.2)
+            raise LedgerRefused(f"{what} is the {role} leg, so its intent's purpose is {PURPOSE_OF.get(role)}, not "
+                                f"{plain['purpose']} (round 2, R2-2)")
+        if plain.get("tif") is not None and plain["tif"] != leg.get("tif"):
+            raise LedgerRefused(f"{what} is {leg.get('tif')}, not {plain['tif']}: the intent's time in force is the "
+                                "approved leg's (round 2, R2-2)")
+        approved = leg.get("approved")
+        if type(approved) is not int:  # an older approval format: refused, never a TypeError (round 2, R2-5)
+            raise LedgerRefused(f"{what} has no approved quantity as a whole number ({approved!r}): no intent is "
+                                "bound to it")
+        if not 0 < plain["quantity"] <= approved:
             raise LedgerRefused(f"{plain['quantity']} shares is more than approval {approval_id} approved for leg "
-                                f"{plain['leg']} ({leg.get('approved')})")
+                                f"{plain['leg']} ({approved})")
+        self._check_decision_leg(plain, approval_id, role, place)
+
+    def _check_decision_leg(self, plain: Mapping[str, Any], approval_id: str, role: str | None, place: int) -> None:
+        """One decision, one use of each leg across all its approvals (Juno's S11-P07 review round 2, R2-1). Only a
+        protective stop may use a later approval's leg again, and only when it names the earlier stop it replaces in
+        ``amends`` (DATA_CONTRACTS §4): a ratchet or an amend gets a fresh approval (ARCHITECTURE §2.2)."""
+        decision_id, amends = plain["decision_id"], plain.get("amends")
+        if amends is None:
+            if (decision_id, role, place) in self._decision_legs:
+                raise LedgerRefused(
+                    f"decision {decision_id}'s {role} leg {place} was already used under another approval: a "
+                    "decision's legs back one order each across all its approvals (round 2, R2-1)"
+                    + ("; an amend of the stop names it in amends" if role == "protective" else ""))
+            return
+        if role != "protective":
+            raise LedgerRefused("only a protective stop names a stop it amends (amends; DATA_CONTRACTS §4)")
+        stop = self._intents.get(amends)
+        if stop is None or stop.get("decision_id") != decision_id or stop.get("purpose") != "PROTECTIVE":
+            raise LedgerRefused(f"amends {amends} names no protective stop of decision {decision_id}")
+        earlier, mine = stop.get("approval_id"), self._approval_order[approval_id]
+        if not (type(earlier) is str and self._approval_order.get(earlier, mine) < mine):
+            raise LedgerRefused(f"approval {approval_id} is not later than approval {earlier} of the stop {amends} "
+                                "it amends: an amend uses a fresh approval (round 2, R2-1)")
 
     def append(self, kind: str, record: Mapping[str, Any], *, now: dt.datetime | None = None) -> dict[str, Any]:
         """Write one record durably and return a copy with seq, prev_hash and hash. Act on it only after this
@@ -643,10 +722,14 @@ class AppendLog:
         return copy.deepcopy(full)
 
     def approval(self, approval_id: str) -> dict[str, Any] | None:
-        """A copy of the APPROVED or SHRUNK review recorded under ``approval_id``, or None when there is none or a
-        later veto revoked it: the lookup execution re-checks an approval with before an intent (review F8)."""
+        """A copy of the APPROVED or SHRUNK review recorded under ``approval_id``, or None when there is none, a veto
+        named it, or its decision has a VETOED review (final for the decision, round 2 R2-1): the lookup execution
+        re-checks an approval with before an intent (review F8)."""
         found = self._approvals.get(approval_id)
-        return copy.deepcopy(found) if found is not None and approval_id not in self._revoked else None
+        if found is None or approval_id in self._revoked:
+            return None
+        decision_id = found.get("decision_id")
+        return None if type(decision_id) is str and decision_id in self._vetoed else copy.deepcopy(found)
 
     @property
     def mode(self) -> str | None:
