@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-06:** Cloud cycle: Kai fixed Juno's round-3 findings on the order ledger (a stop can always be placed after a veto; exit sizes capped by shares). Back in REVIEW for Juno's round 4. No order was placed, nothing needs you.
 - **2026-11-06:** Juno re-checked the ledger fix: the two-orders hole is closed, but the fix has a side effect. After a BUY is vetoed (for example on a restart) the position's stop could not be placed. Nothing live is affected. Kai fixes it next cycle.
 - **2026-11-06:** Cycle: Juno reviewed the ledger (S11-P07) and found one real hole: one decision with two approvals could get two orders. Kai fixed it and four smaller items. Tests pass. Juno checks the fix next cycle. No orders, nothing live.
-- **2026-11-06:** Cloud cycle: daily loop done. Kai fixed the ledger so an order must match its exact risk approval (S11-P07); tests pass; Juno reviews next. Still open: outcome records, S06-P02 O3. No operator input needed.
 
 ## Breakthroughs
 

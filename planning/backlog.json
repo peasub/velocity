@@ -6953,7 +6953,7 @@
         {
           "id": "S11-P07",
           "title": "Ledger follow-ups from Juno's S11-P02 review",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Close F4, F8 (rest), F9 and F10 of docs/reviews/S11-P02_REVIEW_2026-10-12.md and the DE-3 outcome records, before any PAPER order.",
@@ -7058,6 +7058,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 3 (Opus xhigh, diff only): PASS WITH FIXES (docs/reviews/S11-P07_REVIEW_ROUND3_2026-11-06.md). R2-1/R2-2 closed. New: R3-1 (P1, latent) after any veto of a BUY, its stop can never be placed (breaks ADR-018 rule 4; restart makes ALREADY_REVIEWED veto); R3-2 (P2) exit legs counted by place. No capital at risk: nothing outside the ledger writes intents. Kai fixes both before S13; stays REVIEW."
+            },
+            {
+              "date": "2026-11-06",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed R3-1 and R3-2 (commits 6ba6f2d, ea55a0c): a veto ends entries and exits but never a stop (new 'replaces' field for a re-place); legs capped by quantity per decision and role; M22 pinned. tests/ 2350 pass, resources 294. Next: Juno round 4, diff only. Open for S13: broker OrderIntent needs 'replaces'; re-place after an unseen cancel stays blocked (ARCHITECTURE 2.2); ADR-016 rule 3 wording (Atlas)."
             }
           ],
           "review_since": "2026-11-06"
@@ -9552,6 +9559,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Juno re-checked the ledger fix: the two-orders hole is closed, but the fix has a side effect. After a BUY is vetoed (for example on a restart) the position's stop could not be placed. Nothing live is affected. Kai fixes it next cycle."
+    },
+    {
+      "date": "2026-11-06",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: Kai fixed Juno's round-3 findings on the order ledger (a stop can always be placed after a veto; exit sizes capped by shares). Back in REVIEW for Juno's round 4. No order was placed, nothing needs you."
     }
   ],
   "breakthroughs": [
