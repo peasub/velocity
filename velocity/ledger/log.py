@@ -15,17 +15,25 @@ high-water mark (ARCHITECTURE §5.1 rule 4; Juno's S11-P07 review, must-fix 3). 
 catches accidents and partial edits, not a deliberate rewrite of every line together with the anchor.
 
 **Rules:**
-- **One writer per file:** ``open`` takes an exclusive ``flock`` on a sibling ``<name>.lock`` and holds it until
-  ``close``; a second opener (another process, or a second ``open`` in this one) gets ``LedgerRefused``.
-- **Durable before acting:** ``append`` opens with ``O_APPEND``, writes one whole line and ``fsync``s before it
-  returns; when it creates the file (or ``open`` creates its folder), the parent folder is fsynced too. A caller
-  acts (sends an order, returns an approval) only after ``append`` has returned. After any failed write or fsync
-  the object is broken and refuses every later append: reopen to verify the file.
+- **One writer per file:** ``open`` resolves the path (a symlink is the same file) and takes an exclusive ``flock``
+  on a sibling ``<name>.lock``, held until ``close``; a second opener (another process, or a second ``open`` in this
+  one) gets ``LedgerRefused``. Each append first checks that the locked file is still the one at the lock's path,
+  so a ``.lock`` deleted under a writer breaks that writer instead of letting two append (should-fix 10).
+- **Durable before acting:** ``append`` opens with ``O_APPEND``, writes one whole line and syncs it before it
+  returns (``fsync``; on macOS ``F_FULLFSYNC``, should-fix 7); when it creates the file (or ``open`` creates its
+  folder), the parent folder is synced too. A caller acts (sends an order, returns an approval) only after
+  ``append`` has returned. After any failed write or sync the object is broken and refuses every later append:
+  reopen to verify the file.
 - **Fail closed at startup:** ``open`` checks the whole chain and the anchor. A torn last line (a crash mid-write), a
   bad hash, a gap in ``seq``, a broken ``prev_hash``, a log behind its anchor, or a non-empty log without one raises
   ``LedgerCorrupt``, and the caller halts new orders. The log is never truncated or repaired silently; repair is an
   operator step (``docs/runbooks/LEDGER_REPAIR.md``). Adopting a log that never had an anchor takes an ``Adoption``
   (the reason and the operator's words), which the ledger records as its next line.
+- **One file per mode:** the first record that names a ``mode`` binds the file; another mode's record is refused.
+- **Every intent is bound to its exact approval** (should-fix 5): recorded by risk for the same decision, security
+  and mode, not revoked by a later veto, never the stub's outside DEV and BACKTEST; its leg one of the approval's,
+  unused, on the same side and within the approved quantity. The session, the prices and a send-time CONFIRM are
+  S13's checks, not these.
 - **Never twice:** a ``decision_id`` already recorded, an ``order_intent`` with an ``intent_id`` already used, an
   ``exec_id`` seen before, or a ``risk_review`` approval consumed twice for the same leg raises ``LedgerRefused``
   before anything is written. One-time ids are non-empty ``str``s and a leg is a ``str`` or an ``int`` (exact types:
@@ -44,11 +52,14 @@ from __future__ import annotations
 
 import copy
 import datetime as dt
+import errno
 import fcntl
 import hashlib
 import json
+import logging
 import os
 import re
+import sys
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import Enum
@@ -58,6 +69,7 @@ from typing import Any, Iterator, Mapping
 from velocity.reporting.redact import ACCOUNT_PATTERN as ACCOUNT_IN_CLEAR  # the pattern, for readers and tests
 from velocity.reporting.redact import account_numbers
 
+_LOG = logging.getLogger(__name__)
 GENESIS = "0" * 64
 REQUIRED: dict[str, tuple[str, ...]] = {
     "decision": ("decision_id", "as_of", "security_id", "action", "reasons", "inputs", "mode", "engine_version",
@@ -227,11 +239,29 @@ def _digest(record: Mapping[str, Any]) -> str:
     return hashlib.sha256(_dumps(_plain({k: v for k, v in record.items() if k != "hash"})).encode()).hexdigest()
 
 
+_FULLFSYNC: int | None = getattr(fcntl, "F_FULLFSYNC", None) if sys.platform == "darwin" else None
+_UNSUPPORTED = frozenset({errno.EINVAL, errno.ENOTSUP, errno.ENOTTY, getattr(errno, "EOPNOTSUPP", errno.ENOTSUP)})
+
+
+def _sync(fd: int) -> None:
+    """Make ``fd``'s data durable. On macOS, ``fcntl(F_FULLFSYNC)``: there ``fsync`` hands the data to the drive,
+    which may write it later and out of order (Apple's fsync(2) manual page, INFERRED; Juno's S11-P07 review,
+    should-fix 7). A filesystem without it falls back to ``fsync``; any other error is raised."""
+    if _FULLFSYNC is not None:
+        try:
+            fcntl.fcntl(fd, _FULLFSYNC)
+            return
+        except OSError as exc:
+            if exc.errno not in _UNSUPPORTED:
+                raise
+    os.fsync(fd)
+
+
 def _fsync_dir(path: Path) -> None:
     """Make a new directory entry durable: POSIX fsync(2) syncs a file's data, not the folder that names it."""
     fd = os.open(path, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
     try:
-        os.fsync(fd)
+        _sync(fd)
     finally:
         os.close(fd)
 
@@ -243,10 +273,12 @@ def anchor_path(path: Path) -> Path:
 def _write_anchor(path: Path, seq: int, head: str) -> None:
     """Record the newest seq and hash beside the log, atomically (temp file, fsync, rename, folder fsync)."""
     anchor, tmp = anchor_path(path), path.with_name(path.name + ".head.tmp")
+    data = json.dumps({"seq": seq, "hash": head}).encode()
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
-        os.write(fd, json.dumps({"seq": seq, "hash": head}).encode())
-        os.fsync(fd)
+        if os.write(fd, data) != len(data):  # review note 11: never rename a short anchor into place
+            raise LedgerCorrupt(f"{anchor.name}: short write; new orders halt; reopen to verify")
+        _sync(fd)
     finally:
         os.close(fd)
     os.replace(tmp, anchor)
@@ -291,9 +323,23 @@ def _check_anchor(path: Path, records: list[dict[str, Any]], adopt: Any) -> Adop
                             + _BEHIND)
     if adopt:
         raise LedgerRefused(f"{path.name} has its head anchor: there is nothing to adopt")
+    if len(records) > seq + 1:  # a crash explains one line, not more (review note 11): opened, but said so
+        _LOG.warning("%s is %d lines ahead of its anchor (seq %d): a crash explains one; an older .head may have been "
+                     "restored beside a newer log (docs/runbooks/LEDGER_REPAIR.md)", path.name, len(records) - seq, seq)
     if len(records) > seq:  # a crash between the line's fsync and the anchor's: the line is durable, catch up
         _write_anchor(path, records[-1]["seq"], records[-1]["hash"])
     return None
+
+
+def _holds(lock: Any) -> bool:
+    """Whether the locked file is still the one at the lock's path: a deleted or replaced ``.lock`` would let a
+    second writer take a new one beside this one (Juno's S11-P07 review, should-fix 10)."""
+    try:
+        at_path = os.stat(lock.name)
+    except OSError:
+        return False
+    held = os.fstat(lock.fileno())
+    return (at_path.st_dev, at_path.st_ino) == (held.st_dev, held.st_ino)
 
 
 def _one_time_id(kind: str, field: str, value: Any) -> None:
@@ -403,7 +449,9 @@ class AppendLog:
         anchors a log that never had an anchor and records the adoption as its next line."""
         if mode is not None and mode not in MODES:
             raise LedgerRefused(f"unknown mode {mode!r}")
-        path = Path(path).expanduser()  # the configs write "~/velocity-data/…" (must-fix 2)
+        # "~" expanded (the configs write "~/velocity-data/…", must-fix 2) and links resolved, so a second name for
+        # the same file (a symlink) takes the same lock and anchor (should-fix 10).
+        path = Path(path).expanduser().resolve()
         missing = [d for d in (path.parent, *path.parent.parents) if not d.exists()]
         path.parent.mkdir(parents=True, exist_ok=True)
         for d in reversed(missing):
@@ -413,7 +461,11 @@ class AppendLog:
             fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             lock.close()
-            raise LedgerRefused(f"{path.name} is already open for writing: one writer per file") from None
+            raise LedgerRefused(f"{path.name} is already open for writing: one writer per file "
+                                "(docs/runbooks/LEDGER_REPAIR.md step 5)") from None
+        if not _holds(lock):
+            lock.close()
+            raise LedgerRefused(f"{path.name}: the lock file was replaced while it was being taken; open again")
         try:
             records = cls._verify(path)
             adoption = _check_anchor(path, records, adopt)
@@ -572,6 +624,10 @@ class AppendLog:
             raise LedgerCorrupt(f"{self.path.name}: an earlier write failed; new orders halt; reopen to verify")
         if self._lock is None:
             raise LedgerRefused(f"{self.path.name} is closed")
+        if not _holds(self._lock):
+            self._broken = True
+            raise LedgerCorrupt(f"{self.path.name}: its .lock was deleted or replaced while this writer held it, so "
+                                "another writer may be in; new orders halt (docs/runbooks/LEDGER_REPAIR.md step 5)")
         written_at = now or dt.datetime.now(dt.timezone.utc)
         if not isinstance(record, Mapping):
             raise LedgerRefused("a ledger record is a mapping of fields")
@@ -595,7 +651,7 @@ class AppendLog:
                 written = os.write(fd, line)
                 if written != len(line):
                     raise LedgerCorrupt(f"{self.path.name}: short write; new orders halt")
-                os.fsync(fd)
+                _sync(fd)
             finally:
                 os.close(fd)
             if created:

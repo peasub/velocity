@@ -783,3 +783,120 @@ def test_events_and_outcomes_need_their_intent_and_decision(tmp_path: Path) -> N
         with pytest.raises(LedgerRefused, match="says it is a config_loaded"):
             log.append("config_changed", {"kind": "config_loaded", "config_hash": "c", "previous_config_hash": "b",
                                           "changed_keys": []}, now=NOW)
+
+
+# --------------------------------------------------------------------------- should-fix 7 and 10, note 11
+
+
+def test_on_macos_every_sync_is_a_full_fsync_and_an_unsupported_one_falls_back(tmp_path: Path,
+                                                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    """Should-fix 7: on macOS fsync(2) is not a write barrier, so the line, the anchor's temp file and the folder use
+    fcntl(F_FULLFSYNC). A volume without it falls back to fsync; any other error is raised and breaks the object."""
+    import errno
+    import fcntl as fcntl_module
+
+    from velocity.ledger import log as ledger_log
+    full, plain, real_fsync = [], [], os.fsync
+
+    def kind(fd: int) -> str:
+        return "dir" if stat.S_ISDIR(os.fstat(fd).st_mode) else "file"
+
+    def fake_fcntl(fd: int, cmd: int, *args: object) -> int:
+        assert cmd == 51
+        if kind(fd) == "dir":
+            raise OSError(errno.ENOTSUP, "not supported here")
+        full.append(kind(fd))
+        return 0
+
+    monkeypatch.setattr(ledger_log, "_FULLFSYNC", 51)  # F_FULLFSYNC's value on macOS
+    monkeypatch.setattr(fcntl_module, "fcntl", fake_fcntl)
+    monkeypatch.setattr(os, "fsync", lambda fd: (plain.append(kind(fd)), real_fsync(fd))[1])
+    path = tmp_path / "ledger.jsonl"
+    with AppendLog.open(path) as log:
+        full.clear(), plain.clear()
+        log.append("decision", DECISION, now=NOW)
+        assert full == ["file", "file"] and plain == ["dir", "dir"]  # the line and the anchor; the folder falls back
+
+    def eio(fd: int, cmd: int, *args: object) -> int:
+        raise OSError(errno.EIO, "Input/output error")
+
+    monkeypatch.setattr(fcntl_module, "fcntl", eio)
+    with AppendLog.open(path) as log:
+        with pytest.raises(OSError):
+            log.append("decision", {**DECISION, "decision_id": "d2"}, now=NOW)
+        with pytest.raises(LedgerCorrupt, match="earlier write failed"):
+            log.append("decision", {**DECISION, "decision_id": "d3"}, now=NOW)
+
+
+def test_a_deleted_lock_lets_no_second_writer_append_beside_the_first(tmp_path: Path) -> None:
+    """Should-fix 10: deleting ledger.jsonl.lock while A holds it lets B take a new lock, so A, which no longer holds
+    the file at the lock's path, refuses to append and stays broken. The file never forks."""
+    path = tmp_path / "ledger.jsonl"
+    a = AppendLog.open(path)
+    a.append("decision", DECISION, now=NOW)
+    (tmp_path / "ledger.jsonl.lock").unlink()
+    with AppendLog.open(path) as b:
+        b.append("decision", {**DECISION, "decision_id": "d2"}, now=NOW)
+        with pytest.raises(LedgerCorrupt, match="lock was deleted or replaced"):
+            a.append("decision", {**DECISION, "decision_id": "d3"}, now=NOW)
+        with pytest.raises(LedgerCorrupt, match="earlier write failed"):
+            a.append("decision", {**DECISION, "decision_id": "d3"}, now=NOW)
+    a.close()
+    with AppendLog.open(path) as again:
+        assert [r["decision_id"] for r in again.records()] == ["d1", "d2"]
+
+
+def test_a_symlink_to_the_ledger_takes_the_same_lock_and_anchor(tmp_path: Path) -> None:
+    """Should-fix 10: a second name for the file is resolved, so it is the same writer slot and the same anchor."""
+    path, alias = tmp_path / "ledger.jsonl", tmp_path / "alias.jsonl"
+    with AppendLog.open(path) as log:
+        log.append("decision", DECISION, now=NOW)
+        alias.symlink_to(path)
+        with pytest.raises(LedgerRefused, match="already open for writing"):
+            AppendLog.open(alias)
+    with AppendLog.open(alias) as log:
+        assert log.path == path.resolve() and len(list(log.records())) == 1
+    assert not (tmp_path / "alias.jsonl.head").exists() and not (tmp_path / "alias.jsonl.lock").exists()
+
+
+def test_a_lock_file_replaced_while_it_is_taken_refuses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import fcntl as fcntl_module
+    path, real_flock = tmp_path / "ledger.jsonl", fcntl_module.flock
+
+    def flock_then_lose_it(fd: int, op: int) -> None:
+        real_flock(fd, op)
+        (tmp_path / "ledger.jsonl.lock").unlink()  # another opener replaced it between open() and flock()
+
+    monkeypatch.setattr(fcntl_module, "flock", flock_then_lose_it)
+    with pytest.raises(LedgerRefused, match="lock file was replaced"):
+        AppendLog.open(path)
+
+
+def test_a_short_anchor_write_is_never_renamed_into_place(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review note 11: after a short anchor write, append once returned and the next open refused as unreadable."""
+    path, real_write = tmp_path / "ledger.jsonl", os.write
+    log = AppendLog.open(path)
+    log.append("decision", DECISION, now=NOW)
+    monkeypatch.setattr(os, "write", lambda fd, data: real_write(fd, data if data.endswith(b"\n") else data[:-3]))
+    with pytest.raises(LedgerCorrupt, match="head: short write"):
+        log.append("decision", {**DECISION, "decision_id": "d2"}, now=NOW)
+    monkeypatch.setattr(os, "write", real_write)
+    log.close()
+    with AppendLog.open(path) as again:  # the old anchor stayed; the durable line catches up
+        assert [r["decision_id"] for r in again.records()] == ["d1", "d2"]
+
+
+def test_a_log_far_ahead_of_its_anchor_opens_and_says_so(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    """Review note 11: a crash explains one line ahead of the anchor; more opens (nothing is lost) with a warning."""
+    path = tmp_path / "ledger.jsonl"
+    with AppendLog.open(path) as log:
+        log.append("decision", DECISION, now=NOW)
+    old_anchor = (tmp_path / "ledger.jsonl.head").read_bytes()
+    with AppendLog.open(path) as log:
+        log.append("decision", {**DECISION, "decision_id": "d2"}, now=NOW)
+        log.append("decision", {**DECISION, "decision_id": "d3"}, now=NOW)
+    (tmp_path / "ledger.jsonl.head").write_bytes(old_anchor)
+    with caplog.at_level("WARNING", logger="velocity.ledger.log"), AppendLog.open(path):
+        pass
+    assert "2 lines ahead of its anchor" in caplog.text
+    assert json.loads((tmp_path / "ledger.jsonl.head").read_text())["seq"] == 3

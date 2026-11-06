@@ -21,6 +21,7 @@
 | "no head anchor beside a non-empty log" | the `.head` was lost or deleted: handle it as lost lines. Only a log that **never** had an anchor goes to step 4 | step 3 (step 4 only for a log that never had one) |
 | "`.head` is unreadable" | the anchor file was damaged | step 3, as for "behind its anchor" |
 | "already open for writing" | another process holds the ledger | step 5 |
+| "its .lock was deleted or replaced while this writer held it" | someone deleted the `.lock` under a running writer; that writer stopped, and another may have opened | step 5, then open the ledger: it must open; if not, the message's row |
 
 ## 2. A torn last line
 
