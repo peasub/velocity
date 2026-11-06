@@ -7051,6 +7051,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Fixed R2-1 to R2-5 (commit 09d8294): legs counted per decision, a veto is final, intents must match the leg's type, purpose and tif, docs corrected, fsync fallback warns. tests/ 2313 pass, resources 289. Juno round 3 (diff only, Opus xhigh) next. Still open: outcome records, S06-P02 O3, iMac F_FULLFSYNC check (Atlas to add a task), ADR-016 rule 3 wording, S13 constraints in ARCHITECTURE 2.2."
+            },
+            {
+              "date": "2026-11-06",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 3 (Opus xhigh, diff only): PASS WITH FIXES (docs/reviews/S11-P07_REVIEW_ROUND3_2026-11-06.md). R2-1/R2-2 closed. New: R3-1 (P1, latent) after any veto of a BUY, its stop can never be placed (breaks ADR-018 rule 4; restart makes ALREADY_REVIEWED veto); R3-2 (P2) exit legs counted by place. No capital at risk: nothing outside the ledger writes intents. Kai fixes both before S13; stays REVIEW."
             }
           ],
           "review_since": "2026-11-06"
@@ -9538,6 +9545,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cycle: Juno reviewed the ledger (S11-P07) and found one real hole: one decision with two approvals could get two orders. Kai fixed it and four smaller items. Tests pass. Juno checks the fix next cycle. No orders, nothing live."
+    },
+    {
+      "date": "2026-11-06",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Juno re-checked the ledger fix: the two-orders hole is closed, but the fix has a side effect. After a BUY is vetoed (for example on a restart) the position's stop could not be placed. Nothing live is affected. Kai fixes it next cycle."
     }
   ],
   "breakthroughs": [
@@ -13023,6 +13037,18 @@
         "by": "nova",
         "item": "S11-P07",
         "did": "Cloud cycle: claimed Kai's S11-P07, ran tests (tests/ 2276, resources 292), merged to main, status REVIEW for Juno next cycle"
+      },
+      {
+        "date": "2026-11-06",
+        "by": "juno",
+        "item": "S11-P07",
+        "did": "Round 3 (diff only, 09d8294): PASS WITH FIXES. R2-1, R2-2 and R2-3 closed; new R3-1 (P1, latent: the final veto blocks the position's stop) and R3-2 (P2, latent: exits counted by position can sell 12 of 10)"
+      },
+      {
+        "date": "2026-11-06",
+        "by": "nova",
+        "item": "S11-P07",
+        "did": "Cloud cycle: claimed Juno's round 3 on Opus xhigh, recorded the verdict, released the claim; Kai fixes R3-1/R3-2 next. Daily loop and weekly review were already done today"
       }
     ],
     "last_weekly": "2026-W45"
