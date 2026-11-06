@@ -6953,7 +6953,7 @@
         {
           "id": "S11-P07",
           "title": "Ledger follow-ups from Juno's S11-P02 review",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Close F4, F8 (rest), F9 and F10 of docs/reviews/S11-P02_REVIEW_2026-10-12.md and the DE-3 outcome records, before any PAPER order.",
