@@ -539,7 +539,8 @@ def test_an_id_already_in_the_ledger_is_never_issued_again(tmp_path: Path, monke
     path = tmp_path / "ledger.jsonl"
     with AppendLog.open(path) as log:
         log.append("risk_review", {"decision_id": "d-restart", "approval_id": "RISK-d-restart-1", "stage": "CONFIRM",
-                                   "verdict": "APPROVED", "mode": "BACKTEST", "risk_hash": HASH})
+                                   "verdict": "APPROVED", "mode": "BACKTEST", "risk_hash": HASH, "security_id": SID,
+                                   "valid_for_session": DAY, "legs": [{"leg": "entry", "side": "BUY", "approved": 1}]})
         r = risk(tmp_path, ledger=log)
         verdict = r.review(buy(decision="d-restart"))
     assert type(verdict) is Approval and verdict.approval_id == "RISK-d-restart-2"

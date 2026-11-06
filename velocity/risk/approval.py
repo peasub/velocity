@@ -8,8 +8,11 @@ An ``Approval`` exists only if ``issue()`` made it (Juno's S11-P01 review, findi
   An approval built around the constructor (``object.__new__``) or changed afterwards (``object.__setattr__``)
   fails ``verify``, and every executor calls ``verify`` before it queues anything.
 
-Python cannot make a value truly unforgeable (INFERRED). The ledger check before every intent is the real guard
-(S11-P07); this is the first one, and an AST test keeps other modules from calling ``issue``.
+Python cannot make a value truly unforgeable (INFERRED). The ledger binds every intent to the approval risk recorded
+(the same decision, security and mode; its leg unused, on the same side and within the approved quantity; not
+revoked by a later veto; never the stub's outside DEV and BACKTEST; S11-P07), so for what it checks it is the guard
+outside the process; the session, the prices and the send-time CONFIRM are S13's. This is the first guard, and an AST
+test keeps other modules from calling ``issue``.
 
 **Approval ids are unique in the process** (S12-P02; Juno's S11-P01 review round 2, N6; S11-P11 review, J6):
 ``new_approval_id`` numbers every id from one process-wide counter, so two runs in one process, or two issuers,

@@ -75,8 +75,13 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "ledger_adopted": ("reason", "operator_words", "adopted_seq", "adopted_hash"),
 }
 ACTIONS = frozenset({"NO_TRADE", "WATCH", "BUY", "HOLD", "TRIM", "EXIT"})
+ORDER_ACTIONS = frozenset({"BUY", "TRIM", "EXIT"})  # the actions whose proposals carry order legs
 VERDICTS = frozenset({"APPROVED", "SHRUNK", "VETOED"})
 APPROVING = ("APPROVED", "SHRUNK")
+APPROVAL_REQUIRED = ("approval_id", "security_id", "valid_for_session", "legs")  # on APPROVED and SHRUNK
+STAGES = frozenset({"REVIEW", "CONFIRM"})
+MODES = ("DEV", "BACKTEST", "PAPER", "LIVE_READ_ONLY", "LIVE")  # velocity.risk.approval.MODES (a test keeps them equal)
+SIM_MODES = ("DEV", "BACKTEST")
 
 NAIVE_ISO_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$")  # a backstop; _time_text reads more
 IBKR_TIME = re.compile(r"\d{8}[ \-]+\d{2}:\d{2}(:\d{2})?(\s+[A-Za-z][\w/+\-]*)?")  # "20261015  14:30:00 US/Eastern"
@@ -301,26 +306,103 @@ def _leg(value: Any) -> None:
         raise LedgerRefused("an order_intent leg is a non-empty str or an int, compared as stored (must-fix 1)")
 
 
+def _stub(review: Mapping[str, Any]) -> bool:
+    """Any of the approve-all stub's marks (velocity.risk.stub; ``verify`` checks the same three, S11-P11 J5)."""
+    reasons = review.get("reasons")
+    return (str(review.get("approval_id", "")).startswith("STUB-") or review.get("risk_hash") == "stub"
+            or review.get("risk_engine") == "ApproveAllRisk"
+            or (isinstance(reasons, list) and any(isinstance(r, Mapping) and r.get("code") == "STUB" for r in reasons)))
+
+
+def _legs_of(review: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    legs = review.get("legs")
+    return [g for g in legs if isinstance(g, Mapping)] if isinstance(legs, list) else []
+
+
+def _leg_index(review: Mapping[str, Any], leg: Any) -> int | None:
+    """The intent's leg as its index in the approval's ``legs``: an int is the index itself (the executor's key), a
+    role name ("entry", "protective", "exit") must name exactly one leg. None if it names none, or several."""
+    legs = _legs_of(review)
+    if type(leg) is int:
+        return leg if 0 <= leg < len(legs) else None
+    found = [i for i, g in enumerate(legs) if g.get("leg") == leg]
+    return found[0] if len(found) == 1 else None
+
+
+def _check_approval(plain: Mapping[str, Any], record: Mapping[str, Any]) -> None:
+    """An APPROVED or SHRUNK review names its approval, security, session and approved legs (should-fix 5)."""
+    missing = [k for k in APPROVAL_REQUIRED if k not in record]
+    if missing:
+        raise LedgerRefused(f"an approving risk_review is missing {', '.join(missing)} (should-fix 5)")
+    _one_time_id("an approving review's", "approval_id", record["approval_id"])
+    if type(record["security_id"]) is not str or not record["security_id"]:
+        raise LedgerRefused("an approving risk_review names its security_id")
+    if type(record["valid_for_session"]) is not dt.date:
+        raise LedgerRefused("an approving risk_review's valid_for_session is a session date")
+    legs = record["legs"]
+    if not isinstance(legs, (list, tuple)) or not legs:
+        raise LedgerRefused("an approving risk_review lists its approved legs")
+    for raw, leg in zip(legs, plain["legs"]):
+        if not isinstance(raw, Mapping) or type(raw.get("leg")) is not str or leg.get("side") not in ("BUY", "SELL") \
+                or type(raw.get("approved")) is not int or raw["approved"] < 0:
+            raise LedgerRefused("each approved leg names its role (leg), its side (BUY or SELL) and its approved "
+                                "quantity (an int, 0 or more)")
+
+
 class AppendLog:
     """One ledger file, one writer. Use ``AppendLog.open(path)`` (it locks and verifies the chain before any append)
     and ``close()`` it, or use it as a context manager."""
 
-    def __init__(self, path: Path, records: list[dict[str, Any]], lock: Any = None) -> None:
+    def __init__(self, path: Path, records: list[dict[str, Any]], lock: Any = None, mode: str | None = None) -> None:
         self.path = Path(path)
         self._lock = lock
         self._broken = False
         self._records = records
-        self._decisions = {r["decision_id"] for r in records if r.get("kind") == "decision"}
-        self._intents = {r["intent_id"] for r in records if r.get("kind") == "order_intent"}
-        self._execs = {r["exec_id"] for r in records if r.get("kind") == "fill"}
-        self._legs = {(r["approval_id"], r["leg"]) for r in records if r.get("kind") == "order_intent"}
-        self._approvals = {r["approval_id"] for r in records if r.get("kind") == "risk_review"
-                           and r.get("verdict") in APPROVING and r.get("approval_id")}
+        self._mode = mode  # the ledger's mode: the first record that names one, or the opener's (one file per mode)
+        self._decisions: dict[str, dict[str, Any]] = {}
+        self._approvals: dict[str, dict[str, Any]] = {}  # approval_id -> its APPROVED or SHRUNK review
+        self._approvals_of: dict[str, list[str]] = {}  # decision_id -> its approval ids, oldest first
+        self._revoked: set[str] = set()  # approvals a later VETOED review of their decision revoked
+        self._intents: set[str] = set()
+        self._legs: set[tuple[str, Any]] = set()  # (approval_id, leg index) consumed
+        self._execs: set[str] = set()
+        for rec in records:  # the same indexing as after an append, so a reopen sees exactly what was written
+            if self._mode is None and isinstance(rec.get("mode"), str):
+                self._mode = rec["mode"]
+            elif mode is not None and isinstance(rec.get("mode"), str) and rec["mode"] != mode:
+                raise LedgerRefused(f"{self.path.name} holds {rec['mode']} records, not {mode}: one file per mode")
+            self._index(rec)
+
+    def _index(self, rec: Mapping[str, Any]) -> None:
+        kind = rec.get("kind")
+        if kind == "decision":
+            self._decisions[rec["decision_id"]] = dict(rec)
+        elif kind == "risk_review":
+            decision_id, approval_id = rec.get("decision_id"), rec.get("approval_id")
+            if rec.get("verdict") in APPROVING and approval_id:
+                self._approvals[approval_id] = dict(rec)
+                self._approvals_of.setdefault(decision_id, []).append(approval_id)
+            elif rec.get("verdict") == "VETOED":  # a later veto, at either stage, revokes the decision's approvals
+                self._revoked.update(self._approvals_of.get(decision_id, ()))
+                if approval_id:
+                    self._revoked.add(approval_id)
+        elif kind == "order_intent":
+            self._intents.add(rec["intent_id"])
+            approval = self._approvals.get(rec["approval_id"])
+            index = _leg_index(approval, rec["leg"]) if approval is not None else None
+            self._legs.add((rec["approval_id"], index if index is not None else ("as written", rec["leg"])))
+        elif kind == "fill":
+            self._execs.add(rec["exec_id"])
+        if self._mode is None and isinstance(rec.get("mode"), str):
+            self._mode = rec["mode"]
 
     @classmethod
-    def open(cls, path: Path | str, *, adopt: Adoption | None = None) -> "AppendLog":
-        """Lock, verify the chain and the head anchor. ``adopt=Adoption(...)`` (an operator step, runbook step 4)
+    def open(cls, path: Path | str, *, adopt: Adoption | None = None, mode: str | None = None) -> "AppendLog":
+        """Lock, verify the chain and the head anchor. ``mode`` (the run's mode) refuses a ledger that holds another
+        mode's records, and binds a new one to it. ``adopt=Adoption(...)`` (an operator step, runbook step 4)
         anchors a log that never had an anchor and records the adoption as its next line."""
+        if mode is not None and mode not in MODES:
+            raise LedgerRefused(f"unknown mode {mode!r}")
         path = Path(path).expanduser()  # the configs write "~/velocity-data/…" (must-fix 2)
         missing = [d for d in (path.parent, *path.parent.parents) if not d.exists()]
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -335,7 +417,7 @@ class AppendLog:
         try:
             records = cls._verify(path)
             adoption = _check_anchor(path, records, adopt)
-            log = cls(path, records, lock)
+            log = cls(path, records, lock, mode)
             if adoption is not None:
                 last = records[-1]
                 _write_anchor(path, last["seq"], last["hash"])
@@ -391,8 +473,16 @@ class AppendLog:
         missing = [k for k in REQUIRED[kind] if k not in record]
         if missing:
             raise LedgerRefused(f"{kind} is missing {', '.join(missing)}")
+        if "kind" in record and plain["kind"] != kind:
+            raise LedgerRefused(f"a record that says it is a {plain['kind']} is not appended as a {kind}")
         if isinstance(record.get("quantity"), bool):
             raise LedgerRefused(f"{kind} quantity must be an int or Decimal, not a bool")
+        if "mode" in record:
+            if plain["mode"] not in MODES:
+                raise LedgerRefused(f"{kind} mode must be one of {list(MODES)}")
+            if self._mode is not None and plain["mode"] != self._mode:
+                raise LedgerRefused(f"{self.path.name} is the {self._mode} ledger: a {plain['mode']} {kind} belongs in "
+                                    "that mode's own file (one file per mode; should-fix 5)")
         if kind == "decision":
             _one_time_id(kind, "decision_id", record["decision_id"])
             if plain["decision_id"] in self._decisions:
@@ -401,27 +491,79 @@ class AppendLog:
                 raise LedgerRefused(f"decision action must be one of {sorted(ACTIONS)}")
             if not record["reasons"]:
                 raise LedgerRefused("every decision, NO_TRADE included, carries its reasons (OR-6)")
-        if kind == "risk_review" and plain["verdict"] not in VERDICTS:
-            raise LedgerRefused(f"risk_review verdict must be one of {sorted(VERDICTS)}")
+        if kind == "risk_review":
+            self._check_review(record, plain)
         if kind == "order_intent":
-            for field in ("intent_id", "approval_id", "decision_id"):
-                _one_time_id(kind, field, record[field])
-            _leg(record["leg"])
-            if plain["intent_id"] in self._intents:
-                raise LedgerRefused(f"intent_id {plain['intent_id']} was already used: it is never reused")
-            if (plain["approval_id"], plain["leg"]) in self._legs:
-                raise LedgerRefused(f"approval {plain['approval_id']} was already used for leg {plain['leg']}")
-            if plain["decision_id"] not in self._decisions:
-                raise LedgerRefused(f"order_intent for unknown decision {plain['decision_id']} (review F8)")
-            if plain["approval_id"] not in self._approvals:
-                raise LedgerRefused(f"order_intent without a recorded approval {plain['approval_id']}: only risk "
-                                    "approves")
+            self._check_intent(record, plain)
+        if kind == "order_event" and plain["intent_id"] not in self._intents:
+            raise LedgerRefused(f"order_event for unknown intent {plain['intent_id']} (review note 13)")
+        if kind == "outcome" and plain["decision_id"] not in self._decisions:
+            raise LedgerRefused(f"outcome for unknown decision {plain['decision_id']} (review note 13)")
         if kind == "fill":
             _one_time_id(kind, "exec_id", record["exec_id"])
             if plain["intent_id"] not in self._intents:
                 raise LedgerRefused(f"fill for unknown intent {plain['intent_id']} (review F8)")
             if plain["exec_id"] in self._execs:
                 raise LedgerRefused(f"exec_id {plain['exec_id']} is already recorded")
+
+    def _check_review(self, record: Mapping[str, Any], plain: Mapping[str, Any]) -> None:
+        if plain["verdict"] not in VERDICTS:
+            raise LedgerRefused(f"risk_review verdict must be one of {sorted(VERDICTS)}")
+        if plain["stage"] not in STAGES:
+            raise LedgerRefused(f"risk_review stage must be one of {sorted(STAGES)}")
+        if plain["verdict"] not in APPROVING:
+            return
+        _check_approval(plain, record)
+        if plain["approval_id"] in self._approvals:
+            raise LedgerRefused(f"approval {plain['approval_id']} is already recorded: one approval per approval_id")
+        if plain["mode"] not in SIM_MODES and _stub(plain):
+            raise LedgerRefused("the approve-all stub's approval is never recorded outside DEV and BACKTEST")
+
+    def _check_intent(self, record: Mapping[str, Any], plain: Mapping[str, Any]) -> None:
+        """An intent is bound to its exact approval (Juno's S11-P07 review, should-fix 5): an approval risk recorded
+        for this decision, security and mode, not revoked by a later veto, and not the stub's outside DEV and
+        BACKTEST; its leg one of the approval's, unused, on the same side and for no more than approved."""
+        for field in ("intent_id", "approval_id", "decision_id"):
+            _one_time_id("order_intent", field, record[field])
+        _leg(record["leg"])
+        if type(record["quantity"]) is not int or record["quantity"] <= 0:
+            raise LedgerRefused("an order_intent quantity is a whole number of shares above 0")
+        intent_id, approval_id, decision_id = plain["intent_id"], plain["approval_id"], plain["decision_id"]
+        if intent_id in self._intents:
+            raise LedgerRefused(f"intent_id {intent_id} was already used: it is never reused")
+        decision = self._decisions.get(decision_id)
+        if decision is None:
+            raise LedgerRefused(f"order_intent for unknown decision {decision_id} (review F8)")
+        if decision.get("action") not in ORDER_ACTIONS:
+            raise LedgerRefused(f"no order for a {decision.get('action')} decision: only BUY, TRIM and EXIT carry legs")
+        approval = self._approvals.get(approval_id)
+        if approval is None:
+            raise LedgerRefused(f"order_intent without a recorded approval {approval_id}: only risk approves")
+        if approval_id in self._revoked:
+            raise LedgerRefused(f"approval {approval_id} was revoked by a later VETOED review of its decision")
+        if approval.get("decision_id") != decision_id:
+            raise LedgerRefused(f"approval {approval_id} is for decision {approval.get('decision_id')}, not "
+                                f"{decision_id}")
+        if not plain["security_id"] == approval.get("security_id") == decision.get("security_id"):
+            raise LedgerRefused(f"the intent's security {plain['security_id']} is not the one its decision and "
+                                f"approval name ({decision.get('security_id')}, {approval.get('security_id')})")
+        if approval.get("mode") != plain["mode"]:
+            raise LedgerRefused(f"approval {approval_id} was issued in {approval.get('mode')}, not {plain['mode']}")
+        if plain["mode"] not in SIM_MODES and _stub(approval):
+            raise LedgerRefused("an approve-all stub approval never backs an intent outside DEV and BACKTEST")
+        index = _leg_index(approval, plain["leg"])
+        if index is None:
+            raise LedgerRefused(f"approval {approval_id} has no single leg {plain['leg']!r}: name a leg it approved, "
+                                "by its index when one role appears twice")
+        if (approval_id, index) in self._legs:
+            raise LedgerRefused(f"approval {approval_id} was already used for leg {plain['leg']}")
+        leg = _legs_of(approval)[index]
+        if leg.get("side") != plain["side"]:
+            raise LedgerRefused(f"leg {plain['leg']} of approval {approval_id} is a {leg.get('side')}, not a "
+                                f"{plain['side']}")
+        if not 0 < plain["quantity"] <= leg.get("approved", 0):
+            raise LedgerRefused(f"{plain['quantity']} shares is more than approval {approval_id} approved for leg "
+                                f"{plain['leg']} ({leg.get('approved')})")
 
     def append(self, kind: str, record: Mapping[str, Any], *, now: dt.datetime | None = None) -> dict[str, Any]:
         """Write one record durably and return a copy with seq, prev_hash and hash. Act on it only after this
@@ -463,16 +605,19 @@ class AppendLog:
             self._broken = True  # disk and memory may differ now: never append after a torn or unsynced line
             raise
         self._records.append(full)
-        if kind == "decision":
-            self._decisions.add(full["decision_id"])
-        if kind == "risk_review" and full.get("verdict") in APPROVING and full.get("approval_id"):
-            self._approvals.add(full["approval_id"])
-        if kind == "order_intent":
-            self._intents.add(full["intent_id"])
-            self._legs.add((full["approval_id"], full["leg"]))
-        if kind == "fill":
-            self._execs.add(full["exec_id"])
+        self._index(full)
         return copy.deepcopy(full)
+
+    def approval(self, approval_id: str) -> dict[str, Any] | None:
+        """A copy of the APPROVED or SHRUNK review recorded under ``approval_id``, or None when there is none or a
+        later veto revoked it: the lookup execution re-checks an approval with before an intent (review F8)."""
+        found = self._approvals.get(approval_id)
+        return copy.deepcopy(found) if found is not None and approval_id not in self._revoked else None
+
+    @property
+    def mode(self) -> str | None:
+        """The ledger's mode: the first record that names one, or the mode it was opened for (one file per mode)."""
+        return self._mode
 
     def records(self, kind: str | None = None) -> Iterator[dict[str, Any]]:
         """Deep copies of the records, oldest first: editing them never changes the ledger (review F7)."""

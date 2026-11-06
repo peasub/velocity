@@ -23,8 +23,8 @@ from velocity.ledger.log import _digest, canonical
 UTC = dt.timezone.utc
 NOW = dt.datetime(2026, 10, 12, 20, 0, tzinfo=UTC)
 DECISION = {"decision_id": "d1", "as_of": dt.date(2026, 10, 12), "security_id": "NYSE:LHX", "con_id": 371886040,
-            "action": "NO_TRADE", "reasons": [{"code": "RESEARCH_STALE", "text": "report older than 14 days"}],
-            "inputs": {"run_id": None}, "mode": "BACKTEST", "engine_version": "0.1", "config_hash": "c" * 64,
+            "action": "BUY", "reasons": [{"code": "ENTRY", "text": "a fresh SI2601 buy run"}],
+            "inputs": {"run_id": None}, "mode": "PAPER", "engine_version": "0.1", "config_hash": "c" * 64,
             "research_engine_key": None, "feature_versions": {"trend": "trend.v1"}, "feature_snapshot_ref": "f" * 64,
             "strategy_version": "control", "regime": None, "portfolio_state_ref": "p", "risk_state_ref": "r",
             "model_id": None, "model_version": None, "prediction": None, "calibration": None}
@@ -33,11 +33,21 @@ INTENT = {"intent_id": "VEL-1", "approval_id": "a1", "decision_id": "d1", "leg":
           "mode": "PAPER"}
 
 
-def approve(log: AppendLog, *approval_ids: str) -> None:
+LEGS = [{"leg": "entry", "side": "BUY", "kind": "LMT", "proposed": 10, "approved": 10},
+        {"leg": "protective", "side": "SELL", "kind": "TRAIL", "proposed": 10, "approved": 10}]
+
+
+def review(approval_id: str | None = "a1", **change: object) -> dict:
+    """A risk_review shaped as velocity.risk.record.review_record writes it (the fields the ledger checks)."""
+    return {"decision_id": "d1", "approval_id": approval_id, "security_id": "NYSE:LHX", "stage": "REVIEW",
+            "verdict": "APPROVED", "mode": "PAPER", "risk_hash": "r" * 64, "valid_for_session": dt.date(2026, 10, 12),
+            "legs": LEGS, "reasons": [{"code": "WITHIN_LIMITS", "text": "every risk check passed"}], **change}
+
+
+def approve(log: AppendLog, *approval_ids: str, **change: object) -> None:
     """Record risk approvals, as velocity.risk will before any intent (review F8)."""
     for aid in approval_ids:
-        log.append("risk_review", {"decision_id": "d1", "approval_id": aid, "stage": "REVIEW", "verdict": "APPROVED",
-                                   "mode": "PAPER", "risk_hash": "r" * 64}, now=NOW)
+        log.append("risk_review", review(aid, **change), now=NOW)
 
 
 def test_records_chain_and_survive_a_reopen(tmp_path: Path) -> None:
@@ -71,7 +81,7 @@ def test_any_edit_breaks_the_chain(tmp_path: Path) -> None:
     with AppendLog.open(path) as log:
         log.append("decision", DECISION, now=NOW)
         log.append("decision", {**DECISION, "decision_id": "d2"}, now=NOW)
-    path.write_text(path.read_text().replace('"NO_TRADE"', '"BUY"', 1))
+    path.write_text(path.read_text().replace('"BUY"', '"EXIT"', 1))
     with pytest.raises(LedgerCorrupt, match="breaks at line 1"):
         AppendLog.open(path)
 
@@ -347,8 +357,7 @@ def test_intents_need_their_decision_and_approval_and_fills_their_intent(tmp_pat
         log.append("decision", DECISION, now=NOW)
         with pytest.raises(LedgerRefused, match="only risk approves"):
             log.append("order_intent", INTENT, now=NOW)
-        log.append("risk_review", {"decision_id": "d1", "approval_id": "a1", "stage": "REVIEW", "verdict": "VETOED",
-                                   "mode": "PAPER", "risk_hash": "r" * 64}, now=NOW)
+        log.append("risk_review", review("a1", verdict="VETOED"), now=NOW)
         with pytest.raises(LedgerRefused, match="only risk approves"):
             log.append("order_intent", INTENT, now=NOW)  # a veto is not an approval
         with pytest.raises(LedgerRefused, match="unknown intent"):
@@ -590,3 +599,187 @@ def test_the_contracts_time_fields_are_utc_datetimes_never_text(tmp_path: Path, 
         with pytest.raises(LedgerRefused, match="now is a UTC datetime"):
             log.append("fill", FILL, now="2026-10-12T20:00:00+00:00")  # type: ignore[arg-type]
         log.append("fill", FILL, now=NOW)
+
+
+# --------------------------------------------------------------------------- should-fix 5: an intent's exact approval
+
+
+def _bought(path: Path, *decisions: dict, reviews: tuple[dict, ...] = ()) -> None:
+    with AppendLog.open(path) as log:
+        for d in decisions or (DECISION,):
+            log.append("decision", d, now=NOW)
+        for r in reviews or (review(),):
+            log.append("risk_review", r, now=NOW)
+
+
+@pytest.mark.parametrize("decisions, reviews, intent, words", [
+    # Juno's probe: an approval for d1 used by an intent for d2, another security
+    ((DECISION, {**DECISION, "decision_id": "d2", "security_id": "NYSE:BBB"}), (review(),),
+     {**INTENT, "decision_id": "d2", "security_id": "NYSE:BBB"}, "is for decision d1, not d2"),
+    # the intent names another security than its decision and approval
+    ((DECISION,), (review(),), {**INTENT, "security_id": "NYSE:BBB"}, "not the one its decision and approval"),
+    # a PAPER approval used by a LIVE intent in the same file
+    ((DECISION,), (review(),), {**INTENT, "mode": "LIVE"}, "is the PAPER ledger"),
+    # REVIEW approved, then a send-time CONFIRM veto shaped as DATA_CONTRACTS says (no approval_id)
+    ((DECISION,), (review(), review(None, stage="CONFIRM", verdict="VETOED")), INTENT, "revoked by a later VETOED"),
+    # the same, with the approval_id on the veto
+    ((DECISION,), (review(), review("a1", stage="CONFIRM", verdict="VETOED")), INTENT, "revoked by a later VETOED"),
+    # 500 shares under an approval for 10
+    ((DECISION,), (review(),), {**INTENT, "quantity": 500}, "more than approval a1 approved"),
+    # an approval leg approved at 0 shares
+    ((DECISION,), (review(legs=[{**LEGS[0], "approved": 0}]),), {**INTENT, "quantity": 1}, "more than"),
+    # an intent for a NO_TRADE decision (or WATCH, HOLD)
+    (({**DECISION, "action": "NO_TRADE"},), (review(),), INTENT, "no order for a NO_TRADE decision"),
+    (({**DECISION, "action": "HOLD"},), (review(),), INTENT, "no order for a HOLD decision"),
+    # a SELL sent under the entry leg's approval
+    ((DECISION,), (review(),), {**INTENT, "side": "SELL"}, "is a BUY, not a SELL"),
+    # a leg the approval does not have
+    ((DECISION,), (review(),), {**INTENT, "leg": "exit"}, "has no single leg 'exit'"),
+    ((DECISION,), (review(),), {**INTENT, "leg": 2}, "has no single leg 2"),
+    # zero or fractional shares
+    ((DECISION,), (review(),), {**INTENT, "quantity": 0}, "whole number of shares above 0"),
+    ((DECISION,), (review(),), {**INTENT, "quantity": Decimal("10")}, "whole number of shares above 0"),
+])
+def test_an_intent_is_bound_to_its_exact_approval(tmp_path: Path, decisions: tuple, reviews: tuple, intent: dict,
+                                                 words: str) -> None:
+    """Juno's S11-P07 review, should-fix 5: each case her probe accepted is refused, and nothing is written."""
+    path = tmp_path / "ledger.jsonl"
+    _bought(path, *decisions, reviews=reviews)
+    with AppendLog.open(path) as log:
+        before = len(list(log.records()))
+        with pytest.raises(LedgerRefused, match=words):
+            log.append("order_intent", intent, now=NOW)
+        assert len(list(log.records())) == before
+
+
+def test_a_revocation_and_a_used_leg_hold_after_a_reopen(tmp_path: Path) -> None:
+    path = tmp_path / "ledger.jsonl"
+    _bought(path, DECISION, {**DECISION, "decision_id": "d2"},
+            reviews=(review(), review("a2", decision_id="d2"), review(None, decision_id="d2", verdict="VETOED")))
+    with AppendLog.open(path) as log:
+        log.append("order_intent", INTENT, now=NOW)
+    with AppendLog.open(path) as log:
+        with pytest.raises(LedgerRefused, match="revoked"):
+            log.append("order_intent", {**INTENT, "intent_id": "VEL-2", "approval_id": "a2", "decision_id": "d2"},
+                       now=NOW)
+        with pytest.raises(LedgerRefused, match="already used for leg 0"):  # "entry" is leg 0: one leg, one order
+            log.append("order_intent", {**INTENT, "intent_id": "VEL-3", "leg": 0}, now=NOW)
+        assert log.approval("a2") is None and log.approval("a1")["approval_id"] == "a1"
+        copy_ = log.approval("a1")
+        copy_["legs"].clear()
+        assert log.approval("a1")["legs"] == LEGS  # a copy: a reader never changes ledger state
+
+
+def test_two_exit_legs_are_named_by_index_and_each_is_used_once(tmp_path: Path) -> None:
+    """Review note 14: a TRIM or EXIT may carry several exit legs. Their shared role name is ambiguous, so the leg is
+    named by its index (the executor's key), and each index is consumed once."""
+    exits = [{"leg": "exit", "side": "SELL", "approved": 4}, {"leg": "exit", "side": "SELL", "approved": 6}]
+    path = tmp_path / "ledger.jsonl"
+    _bought(path, {**DECISION, "action": "EXIT"}, reviews=(review(legs=exits),))
+    sell = {**INTENT, "purpose": "EXIT", "side": "SELL", "type": "MOO"}
+    with AppendLog.open(path) as log:
+        with pytest.raises(LedgerRefused, match="by its index when one role appears twice"):
+            log.append("order_intent", {**sell, "leg": "exit", "quantity": 4}, now=NOW)
+        log.append("order_intent", {**sell, "intent_id": "VEL-1", "leg": 0, "quantity": 4}, now=NOW)
+        with pytest.raises(LedgerRefused, match="more than"):
+            log.append("order_intent", {**sell, "intent_id": "VEL-2", "leg": 1, "quantity": 7}, now=NOW)
+        log.append("order_intent", {**sell, "intent_id": "VEL-2", "leg": 1, "quantity": 6}, now=NOW)
+        with pytest.raises(LedgerRefused, match="already used for leg 1"):
+            log.append("order_intent", {**sell, "intent_id": "VEL-3", "leg": 1, "quantity": 1}, now=NOW)
+
+
+@pytest.mark.parametrize("change", [
+    {"approval_id": "STUB-d1-1"}, {"risk_hash": "stub"}, {"risk_engine": "ApproveAllRisk"},
+    {"reasons": [{"code": "STUB", "text": "approve-all stub"}]},
+])
+def test_the_approve_all_stub_never_approves_outside_dev_and_backtest(tmp_path: Path, change: dict) -> None:
+    """Should-fix 5: each of the stub's marks on its own keeps its approval out of a PAPER ledger; in a BACKTEST
+    ledger it is recorded and backs a BACKTEST intent."""
+    with AppendLog.open(tmp_path / "paper.jsonl") as log:
+        log.append("decision", DECISION, now=NOW)
+        with pytest.raises(LedgerRefused, match="stub's approval is never recorded outside DEV and BACKTEST"):
+            log.append("risk_review", review(**change), now=NOW)
+    with AppendLog.open(tmp_path / "backtest.jsonl") as log:
+        log.append("decision", {**DECISION, "mode": "BACKTEST"}, now=NOW)
+        log.append("risk_review", review(**{"approval_id": "a1", **change}, mode="BACKTEST"), now=NOW)
+        log.append("order_intent", {**INTENT, "approval_id": change.get("approval_id", "a1"), "mode": "BACKTEST"},
+                   now=NOW)
+
+
+def test_the_ledgers_stub_marks_and_modes_are_risks(tmp_path: Path) -> None:
+    """The ledger keeps its own copy of the modes and the stub's marks (it must not import velocity.risk, which
+    depends on it); this pins them to velocity.risk's."""
+    from velocity.ledger import log as ledger_log
+    from velocity.risk import approval as risk_approval
+    from velocity.risk.stub import STUB_REASON, ApproveAllRisk
+    assert ledger_log.MODES == risk_approval.MODES and ledger_log.SIM_MODES == risk_approval.SIM_MODES
+    assert STUB_REASON.code == "STUB" and ApproveAllRisk.name == "ApproveAllRisk"
+    assert risk_approval.new_approval_id("STUB", "d1").startswith("STUB-")
+
+
+@pytest.mark.parametrize("change, words", [
+    ({"legs": []}, "lists its approved legs"),
+    ({"legs": [{"leg": "entry", "side": "BUY"}]}, "approved quantity"),
+    ({"legs": [{"leg": "entry", "side": "BUY", "approved": True}]}, "approved quantity"),
+    ({"legs": [{"leg": "entry", "side": "LONG", "approved": 10}]}, "side"),
+    ({"legs": [{"leg": 0, "side": "BUY", "approved": 10}]}, "role"),
+    ({"valid_for_session": dt.datetime(2026, 10, 12, tzinfo=UTC)}, "session date"),
+    ({"security_id": ""}, "names its security_id"),
+    ({"approval_id": None}, "approval_id must be a non-empty string"),
+    ({"stage": "LATER"}, "stage must be one of"),
+])
+def test_an_approving_review_names_its_approval_security_session_and_legs(tmp_path: Path, change: dict,
+                                                                          words: str) -> None:
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        log.append("decision", DECISION, now=NOW)
+        with pytest.raises(LedgerRefused, match=words):
+            log.append("risk_review", review(**change), now=NOW)
+        missing = {k: v for k, v in review().items() if k != "legs"}
+        with pytest.raises(LedgerRefused, match="approving risk_review is missing legs"):
+            log.append("risk_review", missing, now=NOW)
+        log.append("risk_review", review(None, verdict="VETOED", legs=[], security_id=None), now=NOW)  # a veto: free
+
+
+def test_one_approving_review_per_approval_id(tmp_path: Path) -> None:
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        log.append("decision", DECISION, now=NOW)
+        approve(log, "a1")
+        with pytest.raises(LedgerRefused, match="one approval per approval_id"):
+            approve(log, "a1", verdict="SHRUNK")
+
+
+def test_one_file_per_mode(tmp_path: Path) -> None:
+    """Should-fix 5: the first record that names a mode binds the ledger to it, and ``open(mode=)`` checks it."""
+    path = tmp_path / "ledger.jsonl"
+    with AppendLog.open(path, mode="PAPER") as log:
+        assert log.mode == "PAPER"
+        with pytest.raises(LedgerRefused, match="is the PAPER ledger: a LIVE decision"):
+            log.append("decision", {**DECISION, "mode": "LIVE"}, now=NOW)
+        log.append("decision", DECISION, now=NOW)
+    with pytest.raises(LedgerRefused, match="holds PAPER records, not LIVE"):
+        AppendLog.open(path, mode="LIVE")
+    with pytest.raises(LedgerRefused, match="unknown mode"):
+        AppendLog.open(path, mode="paper")
+    with AppendLog.open(path) as log:
+        assert log.mode == "PAPER"
+        with pytest.raises(LedgerRefused, match="is the PAPER ledger"):
+            log.append("config_loaded", {"mode": "BACKTEST", "config_hash": "c" * 64, "git_commit": "a" * 40}, now=NOW)
+        with pytest.raises(LedgerRefused, match="mode must be one of"):
+            log.append("config_loaded", {"mode": "SHADOW", "config_hash": "c" * 64, "git_commit": "a" * 40}, now=NOW)
+
+
+def test_events_and_outcomes_need_their_intent_and_decision(tmp_path: Path) -> None:
+    """Review note 13: an order_event for an unknown intent, or an outcome for an unknown decision, is refused."""
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        with pytest.raises(LedgerRefused, match="order_event for unknown intent"):
+            log.append("order_event", {"intent_id": "VEL-1", "state": "SUBMITTED", "known_at": NOW}, now=NOW)
+        with pytest.raises(LedgerRefused, match="outcome for unknown decision"):
+            log.append("outcome", {"decision_id": "d1", "horizon": 20, "measured_at": NOW}, now=NOW)
+        log.append("decision", DECISION, now=NOW)
+        approve(log, "a1")
+        log.append("order_intent", INTENT, now=NOW)
+        log.append("order_event", {"intent_id": "VEL-1", "state": "SUBMITTED", "known_at": NOW}, now=NOW)
+        log.append("outcome", {"decision_id": "d1", "horizon": 20, "measured_at": NOW}, now=NOW)
+        with pytest.raises(LedgerRefused, match="says it is a config_loaded"):
+            log.append("config_changed", {"kind": "config_loaded", "config_hash": "c", "previous_config_hash": "b",
+                                          "changed_keys": []}, now=NOW)

@@ -8,7 +8,9 @@ the reviewed code. The open defects of the review (docs/reviews/S11-P07_REVIEW_2
 
 Changes (Kai, 2026-11-06, while fixing the review; each test keeps its purpose):
 - a new ledger now gets a seq-0 anchor when it is opened (should-fix 6), so the atomic-rename test expects that
-  rename too.
+  rename too;
+- an approving review names its security, session and approved legs, and a later veto of a decision revokes its
+  approvals (should-fix 5): ``REVIEW`` carries those fields, and the reopen test gives each review its own decision.
 """
 
 from __future__ import annotations
@@ -32,7 +34,8 @@ DECISION = {"decision_id": "d1", "as_of": dt.date(2026, 10, 15), "security_id": 
             "strategy_version": "s", "regime": None, "portfolio_state_ref": "p", "risk_state_ref": "r",
             "model_id": None, "model_version": None, "prediction": None, "calibration": None}
 REVIEW = {"decision_id": "d1", "approval_id": "a1", "stage": "REVIEW", "verdict": "APPROVED", "mode": "PAPER",
-          "risk_hash": "r" * 64}
+          "risk_hash": "r" * 64, "security_id": "NYSE:LHX", "valid_for_session": dt.date(2026, 10, 15),
+          "legs": [{"leg": "entry", "side": "BUY", "approved": 10}]}
 INTENT = {"intent_id": "VEL-1", "approval_id": "a1", "decision_id": "d1", "leg": "entry", "purpose": "ENTRY",
           "security_id": "NYSE:LHX", "side": "BUY", "type": "LMT", "quantity": 10, "limit": Decimal("250.10"),
           "mode": "PAPER"}
@@ -110,17 +113,20 @@ def test_the_anchor_is_replaced_atomically(tmp_path: Path, monkeypatch: pytest.M
 def test_approvals_survive_a_reopen_a_veto_never_becomes_one_and_shrunk_is_one(tmp_path: Path) -> None:
     path = tmp_path / "ledger.jsonl"
     with AppendLog.open(path) as log:
-        log.append("decision", DECISION, now=NOW)
+        for n in (1, 2, 3, 4):  # one decision per review: a veto of a decision revokes its approvals (should-fix 5)
+            log.append("decision", {**DECISION, "decision_id": f"d{n}"}, now=NOW)
         log.append("risk_review", REVIEW, now=NOW)
-        log.append("risk_review", {**REVIEW, "approval_id": "a2", "verdict": "VETOED"}, now=NOW)
-        log.append("risk_review", {**REVIEW, "approval_id": "a3", "verdict": "SHRUNK"}, now=NOW)
-        log.append("risk_review", {**REVIEW, "approval_id": "a4", "verdict": "SHRUNK"}, now=NOW)
-        log.append("order_intent", {**INTENT, "intent_id": "VEL-4", "approval_id": "a4"}, now=NOW)
+        log.append("risk_review", {**REVIEW, "decision_id": "d2", "approval_id": "a2", "verdict": "VETOED"}, now=NOW)
+        log.append("risk_review", {**REVIEW, "decision_id": "d3", "approval_id": "a3", "verdict": "SHRUNK"}, now=NOW)
+        log.append("risk_review", {**REVIEW, "decision_id": "d4", "approval_id": "a4", "verdict": "SHRUNK"}, now=NOW)
+        log.append("order_intent", {**INTENT, "intent_id": "VEL-4", "approval_id": "a4", "decision_id": "d4"}, now=NOW)
     with AppendLog.open(path) as log:
         with pytest.raises(LedgerRefused, match="only risk approves"):
-            log.append("order_intent", {**INTENT, "intent_id": "VEL-2", "approval_id": "a2"}, now=NOW)
+            log.append("order_intent", {**INTENT, "intent_id": "VEL-2", "approval_id": "a2", "decision_id": "d2"},
+                       now=NOW)
         log.append("order_intent", INTENT, now=NOW)
-        log.append("order_intent", {**INTENT, "intent_id": "VEL-3", "approval_id": "a3"}, now=NOW)
+        log.append("order_intent", {**INTENT, "intent_id": "VEL-3", "approval_id": "a3", "decision_id": "d3"},
+                   now=NOW)
 
 
 @pytest.mark.parametrize("kind, field, value", [
