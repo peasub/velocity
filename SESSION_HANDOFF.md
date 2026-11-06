@@ -17,6 +17,7 @@
 
 ## Where things stand
 
+- **2026-11-06 (cloud, S00-P28 review, latest):** Juno (Sonnet, high) reviewed the model policy: PASS WITH FIXES, no P0/P1, eight P2 items for Atlas (`docs/reviews/S00-P28_REVIEW_ROUND2_2026-11-06.md`). Stays in REVIEW until the Mon 11-09 weekly check.
 - **Done:**
   - research pack;
   - `PRODUCT.md` and `ROADMAP.md`;

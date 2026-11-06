@@ -9595,6 +9595,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: Quinn finished three small entry-decision follow-ups (research lookups use the IBKR name, decisions record their inputs, skipped lines listed). Tests pass. Juno still has to review them. No order placed, nothing needs you."
+    },
+    {
+      "date": "2026-11-06",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Juno reviewed the model-per-job policy: passes with fixes, nothing unsafe. Money-path work still gets the strongest model. Eight small wording and audit fixes go to Atlas. It stays in review until the weekly check on Mon 11-09. No order placed, nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -13104,6 +13111,18 @@
         "by": "nova",
         "item": "S00-P28",
         "did": "Claimed then released: its review waits for 2026-11-09. Claimed S11-P07 for Juno's round 4."
+      },
+      {
+        "date": "2026-11-06",
+        "by": "juno",
+        "item": "S00-P28",
+        "did": "Round 2 review (Sonnet, high): PASS WITH FIXES, no P0/P1. Eight P2 items open (floor-1 scope, floor 2 carry-over, round-cap wording, test pins, audit trail, quote spelling, check dates) for Atlas. Stays in REVIEW until the Mon 11-09 weekly check. Review: docs/reviews/S00-P28_REVIEW_ROUND2_2026-11-06.md."
+      },
+      {
+        "date": "2026-11-06",
+        "by": "nova",
+        "item": "S00-P28",
+        "did": "Claimed the review for Juno, ran it, recorded it; handed findings P2-1 to P2-8 to Atlas; claim released. Cloud cycle ran on Sonnet 5.5; Juno on Sonnet high (docs review)."
       }
     ],
     "last_weekly": "2026-W45"
