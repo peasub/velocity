@@ -549,6 +549,7 @@ def _decision_line(p: Proposal) -> dict[str, object]:
             "legs": [{"leg": g.leg, "side": g.side.value, "kind": g.kind.value, "quantity": g.quantity,
                       "limit": g.limit, "stop": g.stop, "trail": g.trail, "tif": g.tif.value} for g in p.legs],
             "feature_versions": dict(p.feature_versions),
+            "inputs": dict(p.inputs),  # the values the rules read (OR-6; Juno's S11-P03 review, P3-6)
             "research": dict(p.research) if p.research is not None else None,  # the run named (RI-3; S11-P03)
             "plan": None if p.plan is None else {"version": p.plan.version, "hold_sessions": p.plan.hold_sessions,
                                                  "exit_before_release": p.plan.exit_before_release}}  # OR-1 (S11-P04)

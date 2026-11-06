@@ -19,6 +19,8 @@ review, must-fix 1):
   claims, and so is a file that cannot be read (READ_ERROR): one bad entry never stops the feed. When a company's
   newer run is rejected and an older one is served, the served run carries NEWER_RUN_REJECTED and the file names;
 - **who started a run:** ``started_by``, from the request list when one is given (``velocity.research.requests``);
+- **IBKR listing names:** ``listing_names`` (security_id -> name, ``listing_names_from_universe``), which
+  ``ResearchView.listing_name`` gives the research lookups with the ISIN (Juno's S06-P11 review, should-fix 4);
 - **fresh reports** are requested through ``velocity.research.requests`` (RI-7), not through the provider.
 """
 
@@ -232,17 +234,21 @@ def competing_text(competing: Iterable[Mapping[str, object]]) -> str:
 class FileResearchProvider:
     def __init__(self, folder: Path, *, stale_days: int = bd.STALE_DAYS, operator_selected: bool = True,
                  published: Mapping[str, DriveTime] | None = None,
-                 securities: Mapping[str, str] | None = None, requests: Path | None = None) -> None:
+                 securities: Mapping[str, str] | None = None, requests: Path | None = None,
+                 listing_names: Mapping[str, str] | None = None) -> None:
         """``published`` (file name -> ``DriveTime``, from ``history.published``; S06-P04) replays the past: a file
         of the listed bytes counts from the moment it reached Drive instead of the moment the mirror recorded it. A
         bare time is refused: it would tie the time to the name, not to the bytes. ``requests`` is the request list
-        (read only), for ``started_by``."""
+        (read only), for ``started_by``. ``listing_names`` (security_id -> IBKR listing name, from
+        ``listing_names_from_universe``) is what ``ResearchView.listing_name`` gives the research lookups (Juno's
+        S06-P11 review, should-fix 4)."""
         self.folder = Path(folder)
         self.published = dict(published or {})
         bare = sorted(name for name, drive in self.published.items() if not isinstance(drive, DriveTime))
         if bare:
             raise TypeError(f"published maps file names to DriveTime; build it with history.published ({bare[:3]})")
         self.securities = dict(securities or {})  # ISIN or run_id -> security_id (securities_from_universe)
+        self.listing_names = dict(listing_names or {})  # security_id -> IBKR listing name (listing_names_from_universe)
         self.requests = Path(requests) if requests is not None else None
         self.stale_days = stale_days
         self.operator_selected = operator_selected
@@ -388,3 +394,20 @@ def securities_from_universe(rows: Iterable[Mapping[str, str]], reports: Iterabl
             if unmatched is not None:
                 unmatched.append(miss)
     return out
+
+
+def listing_names_from_universe(rows: Iterable[Mapping[str, str]]) -> dict[str, str]:
+    """security_id -> IBKR listing name (``ibkr_name``) of every US row of the universe file, the rows and the name
+    ``securities_from_universe`` matches reports against. The research lookups pass it with the security's ISIN
+    (``ResearchView.listing_name``; Juno's S06-P11 review, should-fix 4). A security whose rows give two different
+    names is left out and logged: its lookups then go by the ISIN alone, the stricter one (fails closed)."""
+    found: dict[str, set[str]] = {}
+    for row in rows:
+        sid, name = row.get("security_id"), row.get("ibkr_name")
+        if row.get("status") == "US" and sid and isinstance(name, str) and name.strip():
+            found.setdefault(sid, set()).add(name)
+    split = sorted(sid for sid, names in found.items() if len(names) > 1)
+    if split:
+        log.warning("universe rows give %d security id(s) two IBKR names, left out of the research lookups: %s",
+                    len(split), ", ".join(split[:5]))
+    return {sid: next(iter(names)) for sid, names in found.items() if len(names) == 1}

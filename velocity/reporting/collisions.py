@@ -22,7 +22,9 @@ replaced its ISIN-less one) is the security's own, not another company's: it nei
 S11-P03 round-3 review, R3-2). A rerun of the security's own company that Velocity cannot tell apart (X5: a wrong ISIN
 under a name written another way) or an ISIN change carries no id, so it looks the same, and it too is fixed at the
 source. A line whose competing runs cannot be read is skipped and named, never the end of the report, and it ends the
-name's chain.
+name's chain. A ``RESEARCH_AMBIGUOUS`` line whose decision could not record its competing runs (``competing_runs_error``)
+is listed in ``skipped`` with that error, so a gap in the record is never silent; the name was still blocked at that
+close, so its chain goes on (Juno's S11-P03 round-3 review, R3-5).
 
 Reporting, not decision code (``velocity.reporting``): no rule reads its answer, and the seam scan keeps decision code
 from importing it.
@@ -59,7 +61,7 @@ class TickerCollision:
 @dataclass(frozen=True)
 class CollisionReport:
     collisions: tuple[TickerCollision, ...]
-    skipped: tuple[str, ...]  # decision lines whose competing runs could not be read, each with why
+    skipped: tuple[str, ...]  # decision lines whose competing runs could not be read or recorded, each with why
 
 
 @dataclass(frozen=True)
@@ -70,14 +72,22 @@ class _Run:
     record: Mapping[str, object]
 
 
+class _NotRecorded(Exception):
+    """A RESEARCH_AMBIGUOUS decision that could not record its competing runs (``competing_runs_error``)."""
+
+
 def _competing(line: Mapping[str, Any]) -> list[_Run] | None:
     """The competing runs a RESEARCH_AMBIGUOUS decision names that do not carry the decision's security id, oldest
-    known first; None for any other decision. Raises on a record it cannot read."""
+    known first; None for any other decision. Raises on a record it cannot read, and ``_NotRecorded`` when the decision
+    says its record could not be made (R3-5)."""
     if AMBIGUOUS not in {r.get("code") for r in line.get("reasons") or ()}:
         return None
+    research = line.get("research") or {}
+    if research.get("competing_runs_error") is not None:
+        raise _NotRecorded(f"the competing runs could not be recorded ({research['competing_runs_error']})")
     own = line.get("security_id")
     out = []
-    for run in (line.get("research") or {}).get("competing_runs") or ():
+    for run in research.get("competing_runs") or ():
         if own is not None and run.get("security_id") == own:  # the security's own run: no other company (R3-2)
             continue
         known, stale = dt.datetime.fromisoformat(run["known_at"]), dt.datetime.fromisoformat(run["stale_after"])
@@ -99,6 +109,9 @@ def ticker_collisions(journal: Iterable[Mapping[str, Any]]) -> CollisionReport:
         sid = str(line.get("security_id"))
         try:
             named = _competing(line)
+        except _NotRecorded as gap:  # blocked, with no record of why: named in skipped, and the chain goes on (R3-5)
+            skipped.append(f"{line.get('decision_id')}: {gap}")
+            continue
         except Exception as exc:  # one bad line is skipped and named, and the name's chain starts again
             skipped.append(f"{line.get('decision_id')}: {type(exc).__name__}: {exc}")
             before[sid] = []

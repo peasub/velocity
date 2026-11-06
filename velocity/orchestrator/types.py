@@ -9,6 +9,7 @@ proposal carries its reasons, NO_TRADE included (OR-6). Its legs are requests: o
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Mapping as AbcMapping
 from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import Enum
@@ -143,8 +144,9 @@ class Proposal:
     legs: tuple[Leg, ...] = ()
     con_id: int | None = None
     research: Mapping[str, object] | None = None  # SI2601's levels and whether Velocity agrees (RI-3)
-    feature_versions: Mapping[str, str] = field(default_factory=dict)
+    feature_versions: Mapping[str, str] = field(default_factory=dict)  # rule versions, and the settings they read (OR-6)
     plan: ExitPlan | None = None  # a BUY's exit plan (OR-1, OR-3; S11-P04); no other action carries one
+    inputs: Mapping[str, object] = field(default_factory=dict)  # the values the decision's rules read (OR-6)
 
     def __post_init__(self) -> None:
         if not (_text(self.decision_id) and _text(self.security_id)):
@@ -186,6 +188,8 @@ class Proposal:
             raise ValueError("a TRIM is a market-on-open order (ADR-018 rule 3)")
         if self.plan is not None and (type(self.plan) is not ExitPlan or self.action is not Action.BUY):
             raise ValueError("only a BUY carries an exit plan, as an ExitPlan (OR-1, OR-3)")
+        if not isinstance(self.inputs, AbcMapping):
+            raise ValueError("a proposal's inputs are a mapping of the values its rules read (OR-6)")
 
 
 @dataclass(frozen=True)

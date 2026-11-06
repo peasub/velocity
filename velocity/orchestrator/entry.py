@@ -32,11 +32,21 @@ decision records the runs that keep it there (``research["competing_runs"]``: co
 ``generated_at``, days until stale), and ``velocity.reporting.collisions`` reads the journal for a second
 other-company run that arrives while the first still blocks the name: a ticker collision, fixed at the source.
 
-**What this slice leaves out** (S11-P03 backlog): the IBKR listing name in research lookups (Juno's S06-P11 should-fix
-4; without it the lookup by ISIN alone is the stricter one, so it fails closed), Remy's split-ex-date task, and the
-bounded form of "buy at the next open" that PAPER and LIVE need: risk vetoes a market-on-open entry there
-(``ENTRY_UNBOUNDED``), so this rule's BUYs reach orders only in DEV and BACKTEST until a bounded entry is
-pre-registered and checked against the control.
+**The research lookup** passes the security's ISIN with its IBKR listing name (``ResearchView.listing_name``; Juno's
+S06-P11 review, should-fix 4). A provider that keeps no names gives none, and the lookup by the ISIN alone is the
+stricter one, so it fails closed. The doubt check stays nameless, as the risk gate's, so a name never lets a BUY
+through that the gate would veto.
+
+**The record** (OR-6; Juno's S11-P03 review, P3-6, round 2, R2-3): ``inputs`` holds the values the rules read (the
+listing name, the close and the sessions of history, the 20-session average dollar volume, ATR(14) and the trail, the
+earnings answer with its window, and a BUY's cash split), and ``feature_versions`` holds the knob values next to the
+rule versions (``knob:<name>`` as in ``config/knobs.toml``: the liquidity floor, the slippage the BUY bound pays, and
+the blackout window the earnings answer was counted with). The BUY's reasons say the dollar volume, the ATR and the
+window too.
+
+**What this slice leaves out** (S11-P03 backlog): Remy's split-ex-date task, and the bounded form of "buy at the next
+open" that PAPER and LIVE need: risk vetoes a market-on-open entry there (``ENTRY_UNBOUNDED``), so this rule's BUYs
+reach orders only in DEV and BACKTEST until a bounded entry is pre-registered and checked against the control.
 
 **The exit plan is S11-P04's** (``velocity.orchestrator.exits``): ``TradePlan(EntryRules())`` attaches exit.v1 to
 every BUY (the trail, a 20-session time limit and the sale before an expected release) and decides every held name.
@@ -175,6 +185,7 @@ class _Plan:
     reasons: tuple[Reason, ...]
     research: Mapping[str, object]
     versions: Mapping[str, str]
+    inputs: Mapping[str, object]
 
 
 def _no(code: str, text: str) -> _Check:
@@ -214,6 +225,14 @@ class EntryRules:
         """The cost schedule the BUY bound is priced with: the executor's must be the same."""
         return self._fees
 
+    def _knobs(self) -> dict[str, str]:
+        """The knob values these rules read themselves, by their names in ``config/knobs.toml`` (OR-6; Juno's S11-P03
+        review, P3-6): the liquidity floor and the slippage the BUY bound pays. The blackout window is added from the
+        earnings answer it was counted with (``Blackout.window``), so the record is the window used, not a default."""
+        return {"knob:liquidity_min_price": str(MIN_PRICE),
+                "knob:liquidity_min_dollar_volume_20d": str(MIN_DOLLAR_VOLUME_20D),
+                "knob:slippage_bps": str(self._fees.slippage_bps)}
+
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
         if ctx.research is None:
             return []  # no research view: no candidate to decide on (risk vetoes any entry without one too)
@@ -248,7 +267,7 @@ class EntryRules:
     # ------------------------------------------------------------------ one security
 
     def _security(self, ctx: DecisionContext, sid: str, own: list[Candidate], runs: list[Candidate]) -> Proposal | _Plan:
-        versions = {"entry": VERSION, "research": RESEARCH_VERSION, "vol": VOL_VERSION}
+        versions = {"entry": VERSION, "research": RESEARCH_VERSION, "vol": VOL_VERSION, **self._knobs()}
         try:
             ticker = ticker_of(sid)
         except ValueError:
@@ -260,11 +279,16 @@ class EntryRules:
                             (Reason(ALREADY_HELD, f"{ctx.holdings[sid]} shares held: no adds; the position follows its "
                                                   "entry plan (S11-P04)"),), feature_versions=versions)
         checks: list[_Check] = []
-        served, research = self._research(ctx, sid, ticker, own, runs, checks)
+        inputs: dict[str, object] = {}  # what the rules read, for the record (OR-6); never read back by a rule
+        served, research = self._research(ctx, sid, ticker, own, runs, checks, inputs)
         bars = self._bars(ctx, sid, checks)
-        close = self._liquidity(bars, checks) if bars else None
-        trail = self._trail(bars, checks) if bars else None
-        self._earnings(ctx, sid, checks)
+        if bars:
+            inputs.update(close=bars[-1].close, history_sessions=len(bars))
+        close = self._liquidity(bars, checks, inputs) if bars else None
+        trail = self._trail(bars, checks, inputs) if bars else None
+        answer = self._earnings(ctx, sid, checks, inputs)
+        if answer is not None and answer.window is not None:
+            versions["knob:earnings_blackout_sessions"] = str(answer.window)
         working = ctx.working.get(sid, ())
         if working:
             legs = ", ".join(sorted({f"{o.leg} {o.kind.value}" for o in working}))
@@ -275,34 +299,45 @@ class EntryRules:
             action = Action.NO_TRADE if any(c.action is Action.NO_TRADE for c in checks) else Action.WATCH
             return Proposal(decision_id(ctx.session, sid), ctx.session, sid, action, tuple(c.reason for c in checks),
                             con_id=bars[-1].con_id if bars else None, research=research or None,
-                            feature_versions=versions)
+                            feature_versions=versions, inputs=inputs)
         assert served is not None and close is not None and trail is not None and bars  # no check failed
+        dollar, value = inputs["dollar_volume_20d"], inputs["atr_14"]
+        assert isinstance(dollar, Decimal) and isinstance(value, Decimal)  # set by the checks that passed
         reasons = (
             Reason(RESEARCH_FRESH, f"FRESH SI2601 run {served.run_id} ({served.framework}, verdict "
                                    f"{verdict_word(served.verdict)}), carrying {sid}"),
-            Reason(LIQUID, f"close {close} >= ${MIN_PRICE}; 20-session average dollar volume >= ${MIN_DOLLAR_VOLUME_20D}"),
-            Reason(EARNINGS_CLEAR, "no earnings release reacts within the blackout window (ADR-019)"),
+            Reason(LIQUID, f"close {close} >= ${MIN_PRICE}; 20-session average dollar volume "
+                           f"{dollar.quantize(Decimal(1), rounding=ROUND_FLOOR)} >= ${MIN_DOLLAR_VOLUME_20D}"),
+            Reason(EARNINGS_CLEAR, _clear_text(answer)),
             Reason(ENTRY_NEXT_OPEN, "buy at the next open: the control; VH-03 failed for a pullback limit (OR-4)"),
-            Reason(STOP_ATR_TRAIL, f"protective trailing stop {trail} = 3 x ATR(14): a risk control (VH-02)"),
+            Reason(STOP_ATR_TRAIL, f"protective trailing stop {trail} = 3 x ATR(14) "
+                                   f"{value.quantize(PRICE_PLACES, rounding=ROUND_DOWN)}: a risk control (VH-02)"),
         )
-        return _Plan(sid, bars[-1].con_id, close, trail, served.generated_at, reasons, research, versions)
+        return _Plan(sid, bars[-1].con_id, close, trail, served.generated_at, reasons, research, versions, inputs)
 
     def _research(self, ctx: DecisionContext, sid: str, ticker: str, own: list[Candidate], runs: list[Candidate],
-                  checks: list[_Check]) -> tuple[Candidate | None, dict[str, object]]:
+                  checks: list[_Check], inputs: dict[str, object]) -> tuple[Candidate | None, dict[str, object]]:
         """The run a BUY would be built on: the research features' served run (``research.v6``), looked up by the
-        security's ISIN when its runs carry one, else by ticker. The IBKR listing name is not passed yet (Juno's S06-P11
-        should-fix 4, left in the backlog), so the lookup by ISIN alone is used, which is the stricter one."""
+        security's ISIN and its IBKR listing name when its runs carry an ISIN, else by ticker (Juno's S06-P11 review,
+        should-fix 4). With a name, the lookup may serve the security's own run where the ISIN alone reads AMBIGUOUS
+        (another company's own ISIN run on the ticker, T3), and its fallback to the ticker's ISIN-less runs takes only
+        a run whose name agrees (``features.research``). The doubt check below stays nameless, as the risk gate's
+        (``possible_replacements`` with no name), so it holds every case the ISIN alone would: a name changes what the
+        record shows, never a NO TRADE into a BUY."""
         isins = sorted({c.isin for c in own if c.isin is not None})
         if len(isins) > 1:
             checks.append(_no(RESEARCH_ISIN_CONFLICT, f"the fresh runs of {sid} carry {len(isins)} valid ISINs "
                                                       f"({', '.join(isins)}): one is wrong, or it changed (ADR-010)"))
         try:
+            name = ctx.research.listing_name(sid)  # type: ignore[union-attr]  # set: decide() checks
             replaced = [(c.run_id, possible_replacements(c, runs)) for c in own]
             doubted = sorted(run_id for run_id, found in replaced if found)
-            features = research_features(ctx.research, ticker, isin=isins[0] if len(isins) == 1 else None)  # type: ignore[arg-type]
+            features = research_features(ctx.research, ticker, isin=isins[0] if len(isins) == 1 else None,  # type: ignore[arg-type]
+                                         company_name=name)
         except Exception as exc:
             checks.append(_no(RESEARCH_UNREADABLE, f"the research could not be read ({type(exc).__name__})"))
             return None, {}
+        inputs["listing_name"] = name
         state = features.get("research_state")
         doubt: dict[str, object] = {}
         named = ""
@@ -374,7 +409,7 @@ class EntryRules:
         return bars
 
     @staticmethod
-    def _liquidity(bars: Sequence[Bar], checks: list[_Check]) -> Decimal | None:
+    def _liquidity(bars: Sequence[Bar], checks: list[_Check], inputs: dict[str, object]) -> Decimal | None:
         """The DE-2 floor on the newest close and the 20-session average dollar volume (the VH universe rule). Stored
         volume is IBKR's round-lot count x 100; since 2025-11-03 a stock above $250 trades in smaller lots, so its
         shares are the stored number x lot / 100 (``velocity.data.volume``), for each bar pulled since then. The lot
@@ -389,6 +424,7 @@ class EntryRules:
         tiered = Decimal(round_lot(float(max(b.close for b in bars)))) / Decimal(STORED_LOT)
         dollar = sum((b.close * b.volume * (tiered if b.known_at.date() >= TIER_START else Decimal(1))  # per pull
                       for b in window), Decimal(0)) / Decimal(LIQUIDITY_SESSIONS)
+        inputs["dollar_volume_20d"] = dollar  # as compared with the floor, unrounded (OR-6)
         if close < MIN_PRICE:
             checks.append(_no(ILLIQUID, f"close {close} below ${MIN_PRICE} (DE-2)"))
         if dollar < MIN_DOLLAR_VOLUME_20D:
@@ -397,25 +433,35 @@ class EntryRules:
         return close
 
     @staticmethod
-    def _trail(bars: Sequence[Bar], checks: list[_Check]) -> Decimal | None:
+    def _trail(bars: Sequence[Bar], checks: list[_Check], inputs: dict[str, object]) -> Decimal | None:
         value = atr(list(bars[-(ATR_SESSIONS + 1):]), ATR_SESSIONS, method="sma")
+        inputs["atr_14"] = value  # OR-6: the ATR the trail is 3 x of
         trail = (TRAIL_ATR * value).quantize(PRICE_PLACES, rounding=ROUND_DOWN) if value is not None else None
         if trail is None or not trail.is_finite() or trail <= 0 or trail >= bars[-1].close:
             checks.append(_no(NO_STOP, f"no protective stop can be set (3 x ATR(14) = {trail})"))
             return None
+        inputs["trail"] = trail
         return trail
 
     @staticmethod
-    def _earnings(ctx: DecisionContext, sid: str, checks: list[_Check]) -> None:
+    def _earnings(ctx: DecisionContext, sid: str, checks: list[_Check], inputs: dict[str, object]) -> Blackout | None:
         """ADR-019 through ``ctx.events`` (never a time of its own). A source that cannot map the security raises, and
-        that is no data, never "no release" (Juno's S11-P11 review, round 2, K1)."""
+        that is no data, never "no release" (Juno's S11-P11 review, round 2, K1). The answer, with the window it was
+        counted with, goes into ``inputs`` (OR-6); None when there is none."""
         try:
             answer: Blackout = ctx.events.blackout(sid)  # type: ignore[union-attr]
         except Exception as exc:
             checks.append(_no(EARNINGS_NO_DATA, f"no earnings data for {sid} ({type(exc).__name__}): no new entry"))
-            return
+            inputs["earnings"] = {"error": type(exc).__name__}
+            return None
+        release = answer.release
+        inputs["earnings"] = {
+            "state": answer.state, "reason": answer.reason, "window": answer.window,
+            "release": None if release is None else {"day": release.day.isoformat(), "source": release.source,
+                                                     "reaction": release.reaction.isoformat()},
+        }
         if answer.state == "CLEAR":
-            return
+            return answer
         if answer.state == "UNKNOWN":
             checks.append(_no(EARNINGS_DATE_UNKNOWN, "date unknown: no known or estimated release, so no new entry "
                                                      "(ADR-019)"))
@@ -425,7 +471,8 @@ class EntryRules:
             release = answer.release
             checks.append(_wait(EARNINGS_BLACKOUT, f"earnings {release.source.lower()} for {release.day.isoformat()}, "
                                                    f"reacting {release.reaction.isoformat()}, within the blackout "
-                                                   "window (ADR-019)"))
+                                                   f"window{_sessions(answer.window)} (ADR-019)"))
+        return answer
 
     # ------------------------------------------------------------------ sizing and order
 
@@ -443,12 +490,14 @@ class EntryRules:
         for p in plans:
             research, versions = dict(p.research), dict(p.versions)
             qty = _affordable(budget, p.close, ctx.session, self._fees)
+            inputs = {**p.inputs, "cash": ctx.cash, "buys_this_close": len(plans), "budget": budget,
+                      "affordable_shares": qty}  # the cash split the bound was priced on (OR-6)
             if qty < 1:
                 out.append(Proposal(decision_id(ctx.session, p.security_id), ctx.session, p.security_id,
                                     Action.NO_TRADE, (Reason(NO_CASH, f"{budget.quantize(Decimal('0.01'))} of cash for "
                                                                       f"this BUY pays for no share at {p.close} with "
                                                                       "slippage and fees"),),
-                                    con_id=p.con_id, research=research, feature_versions=versions))
+                                    con_id=p.con_id, research=research, feature_versions=versions, inputs=inputs))
                 continue
             legs = (Leg("entry", Side.BUY, Kind.MARKET_ON_OPEN, qty),
                     Leg("protective", Side.SELL, Kind.TRAILING_STOP, qty, trail=p.trail))
@@ -456,7 +505,8 @@ class EntryRules:
                                                         f"close {p.close}, slippage and fees included; risk sizes the "
                                                         "entry (S12-P02)"),)
             out.append(Proposal(decision_id(ctx.session, p.security_id), ctx.session, p.security_id, Action.BUY, why,
-                                legs=legs, con_id=p.con_id, research=research, feature_versions=versions))
+                                legs=legs, con_id=p.con_id, research=research, feature_versions=versions,
+                                inputs=inputs))
         return out
 
 
@@ -487,6 +537,21 @@ def _competing(ctx: DecisionContext, sid: str, ticker: str, replacing: Sequence[
       security's id: the runs the lookup cannot tell from the security's own."""
     found = replacing or [r for r in runs if r.ticker == ticker and r.security_id != sid]
     return competing_runs(found, ctx.now, ctx.research.stale_days)  # type: ignore[union-attr]  # set: decide() checks
+
+
+def _sessions(window: int | None) -> str:
+    """" of 21 sessions" for a window the earnings answer was counted with; "" when it gives none."""
+    return "" if window is None else f" of {window} sessions"
+
+
+def _clear_text(answer: Blackout | None) -> str:
+    """EARNINGS_CLEAR's text: the window it was counted with and the next release (OR-6)."""
+    window, release = (None, None) if answer is None else (answer.window, answer.release)
+    text = f"no earnings release reacts within the blackout window{_sessions(window)} (ADR-019)"
+    if release is not None:
+        text += (f"; the next, {release.source.lower()} for {release.day.isoformat()}, reacts "
+                 f"{release.reaction.isoformat()}")
+    return text
 
 
 def _levels(served: Candidate, close: Decimal, stop: Decimal) -> dict[str, object]:

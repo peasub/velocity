@@ -69,11 +69,14 @@ class NextRelease:
 class Blackout:
     """ADR-019's answer for a new entry (Juno's S11-P05 review, F3). ``state``: BLOCKED, CLEAR, or UNKNOWN when the
     stock has no known or estimated date. ``reason``: the release's source, NO_DATE, or NO_DATA when a run has no
-    earnings data at all."""
+    earnings data at all. ``window``: the sessions the answer was counted with, set by ``EventsView.blackout``, which
+    passes it to ``blackout``, so a decision records the window it used (OR-6; Juno's S11-P03 review, P3-6); None when
+    the giver does not say (``blackout`` itself leaves it: its source is pinned by VH-06's pre-registration)."""
 
     state: str
     reason: str
     release: NextRelease | None = None
+    window: int | None = None
 
     @property
     def blocks_entry(self) -> bool:

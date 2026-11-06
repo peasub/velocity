@@ -11,6 +11,8 @@ Every read is checked, and a read that would reach past the newest closed sessio
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Mapping
+from dataclasses import replace
 
 from velocity.data.bars import Bar, as_utc
 from velocity.data.store import BarStore
@@ -82,6 +84,7 @@ class ResearchView:
     def __init__(self, provider: "ResearchProvider", clock: Clock) -> None:
         self._provider = provider
         self._clock = clock
+        self._snapshot: tuple[dt.datetime, tuple["Candidate", ...]] | None = None  # (now, the runs read at it)
 
     def bound_to(self, clock: Clock) -> bool:
         return self._clock is clock
@@ -90,7 +93,33 @@ class ResearchView:
         return self._clock.now()
 
     def candidates(self) -> list["Candidate"]:
-        return self._provider.candidates(self._clock.now())
+        """The provider's candidates at the clock's now, read once per now (Juno's S11-P03 review, P3-8; round 2, R2-3).
+        The first read at a time scans the provider (``FileResearchProvider`` reads and hashes every archive file);
+        every later read at the same time gets the same runs. So a close's decisions, the research lookup of each
+        security and a risk engine that shares this view read one snapshot, and cannot mix two scans of a folder that
+        changed between them. What is known when is unchanged: a new time reads again, and the provider answers at
+        that time as before. A read that raises is not kept, so the next read tries again. Each caller gets its own
+        list."""
+        now = self._clock.now()
+        if self._snapshot is None or self._snapshot[0] != now:
+            self._snapshot = (now, tuple(self._provider.candidates(now)))
+        return list(self._snapshot[1])
+
+    def listing_name(self, security_id: str) -> str | None:
+        """The security's IBKR listing name, which the research lookups pass with its ISIN (Juno's S06-P11 review,
+        should-fix 4): the provider's ``listing_names`` (security_id -> IBKR name, built from the universe file by
+        ``provider.listing_names_from_universe``), or None for a provider that keeps none or does not know the
+        security; the lookup then goes by the ISIN alone, the stricter one. Static data, as the provider's
+        ``securities``: it reads no clock and no file. A name that is not text raises, so it fails closed."""
+        names = getattr(self._provider, "listing_names", None)
+        if names is None:
+            return None
+        if not isinstance(names, Mapping):
+            raise ValueError(f"the research provider's listing_names is not a mapping: {type(names).__name__}")
+        name = names.get(security_id)
+        if name is not None and (not isinstance(name, str) or not name.strip()):
+            raise ValueError(f"the IBKR listing name of {security_id!r} is not text: {name!r}")
+        return name
 
     @property
     def stale_days(self) -> int:
@@ -141,7 +170,8 @@ class EventsView:
         session = self._clock.last_closed_session()
         if session is None:  # no closed session yet: nothing to count from, so no entry (fail closed)
             return earnings.Blackout("BLOCKED", "NO_DATA", release)
-        return earnings.blackout(release, session, self._calendar)
+        window = earnings.EARNINGS_BLACKOUT_SESSIONS  # passed and recorded, so the decision names the window it used
+        return replace(earnings.blackout(release, session, self._calendar, window), window=window)  # (OR-6)
 
     def in_blackout(self, security_id: str) -> bool:
         """True unless the answer is CLEAR: a stock with no known date is blocked too (ambiguity fails closed)."""
