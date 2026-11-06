@@ -67,8 +67,11 @@ def clear_secrets() -> None:
 
 
 def _accounts(text: str) -> list[re.Match[str]]:
+    found = list(_ACCOUNT.finditer(text))
+    if not found:  # the common case: no candidate, so no hex scan (the ledger checks every key and value)
+        return []
     hex_spans = [m.span() for m in _HEX_RUN.finditer(text)]  # an upper-case hex digest is a hash, not an account
-    return [m for m in _ACCOUNT.finditer(text) if not any(a <= m.start() and m.end() <= b for a, b in hex_spans)]
+    return [m for m in found if not any(a <= m.start() and m.end() <= b for a, b in hex_spans)]
 
 
 def account_numbers(text: str) -> list[str]:

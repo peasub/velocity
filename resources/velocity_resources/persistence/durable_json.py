@@ -33,6 +33,8 @@ CHANGES AFTER EXTRACTION
       synced with ``fcntl(F_FULLFSYNC)``, because there ``fsync`` hands the data to the drive, which may write it
       later and out of order (Apple's fsync(2) manual page, INFERRED; not run on macOS in the cloud session). A
       volume without it (EINVAL, ENOTSUP, ENOTTY) falls back to ``fsync``; any other error is raised, as before.
+      The helper is public, ``full_fsync``: ``velocity.ledger`` syncs its log, anchor and folder with it, so the
+      barrier lives in one place.
 
 KNOWN LIMITATIONS
     * POSIX semantics (macOS/Linux). On a directory fsync failure the new file may already
@@ -52,15 +54,15 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, Union
 
-__all__ = ["write_json", "write_bytes", "read_json_strict"]
+__all__ = ["write_json", "write_bytes", "read_json_strict", "full_fsync"]
 
 PathLike = Union[str, "os.PathLike[str]"]
 _FULLFSYNC = getattr(fcntl, "F_FULLFSYNC", None) if sys.platform == "darwin" else None
 _UNSUPPORTED = frozenset({errno.EINVAL, errno.ENOTSUP, errno.ENOTTY, getattr(errno, "EOPNOTSUPP", errno.ENOTSUP)})
 
 
-def _sync(fd: int) -> None:
-    """``fsync``, or on macOS ``fcntl(F_FULLFSYNC)`` (see CHANGES AFTER EXTRACTION)."""
+def full_fsync(fd: int) -> None:
+    """Make ``fd``'s data durable: ``fsync``, or on macOS ``fcntl(F_FULLFSYNC)`` (see CHANGES AFTER EXTRACTION)."""
     if _FULLFSYNC is not None:
         try:
             fcntl.fcntl(fd, _FULLFSYNC)
@@ -97,11 +99,11 @@ def write_bytes(path: PathLike, encoded: bytes) -> None:
         with os.fdopen(fd, "wb") as handle:
             handle.write(encoded)
             handle.flush()
-            _sync(handle.fileno())
+            full_fsync(handle.fileno())
         os.replace(temporary, path)
         directory_fd = os.open(path.parent, os.O_RDONLY)
         try:
-            _sync(directory_fd)
+            full_fsync(directory_fd)
         finally:
             os.close(directory_fd)
     finally:

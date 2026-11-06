@@ -52,14 +52,12 @@ from __future__ import annotations
 
 import copy
 import datetime as dt
-import errno
 import fcntl
 import hashlib
 import json
 import logging
 import os
 import re
-import sys
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import Enum
@@ -68,6 +66,7 @@ from typing import Any, Iterator, Mapping
 
 from velocity.reporting.redact import ACCOUNT_PATTERN as ACCOUNT_IN_CLEAR  # the pattern, for readers and tests
 from velocity.reporting.redact import account_numbers
+from velocity_resources.persistence.durable_json import full_fsync  # F_FULLFSYNC on macOS (should-fix 7)
 
 _LOG = logging.getLogger(__name__)
 GENESIS = "0" * 64
@@ -239,29 +238,11 @@ def _digest(record: Mapping[str, Any]) -> str:
     return hashlib.sha256(_dumps(_plain({k: v for k, v in record.items() if k != "hash"})).encode()).hexdigest()
 
 
-_FULLFSYNC: int | None = getattr(fcntl, "F_FULLFSYNC", None) if sys.platform == "darwin" else None
-_UNSUPPORTED = frozenset({errno.EINVAL, errno.ENOTSUP, errno.ENOTTY, getattr(errno, "EOPNOTSUPP", errno.ENOTSUP)})
-
-
-def _sync(fd: int) -> None:
-    """Make ``fd``'s data durable. On macOS, ``fcntl(F_FULLFSYNC)``: there ``fsync`` hands the data to the drive,
-    which may write it later and out of order (Apple's fsync(2) manual page, INFERRED; Juno's S11-P07 review,
-    should-fix 7). A filesystem without it falls back to ``fsync``; any other error is raised."""
-    if _FULLFSYNC is not None:
-        try:
-            fcntl.fcntl(fd, _FULLFSYNC)
-            return
-        except OSError as exc:
-            if exc.errno not in _UNSUPPORTED:
-                raise
-    os.fsync(fd)
-
-
 def _fsync_dir(path: Path) -> None:
     """Make a new directory entry durable: POSIX fsync(2) syncs a file's data, not the folder that names it."""
     fd = os.open(path, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
     try:
-        _sync(fd)
+        full_fsync(fd)
     finally:
         os.close(fd)
 
@@ -278,7 +259,7 @@ def _write_anchor(path: Path, seq: int, head: str) -> None:
     try:
         if os.write(fd, data) != len(data):  # review note 11: never rename a short anchor into place
             raise LedgerCorrupt(f"{anchor.name}: short write; new orders halt; reopen to verify")
-        _sync(fd)
+        full_fsync(fd)
     finally:
         os.close(fd)
     os.replace(tmp, anchor)
@@ -405,8 +386,8 @@ class AppendLog:
         self._broken = False
         self._records = records
         self._mode = mode  # the ledger's mode: the first record that names one, or the opener's (one file per mode)
-        self._decisions: dict[str, dict[str, Any]] = {}
-        self._approvals: dict[str, dict[str, Any]] = {}  # approval_id -> its APPROVED or SHRUNK review
+        self._decisions: dict[str, Mapping[str, Any]] = {}
+        self._approvals: dict[str, Mapping[str, Any]] = {}  # approval_id -> its APPROVED or SHRUNK review
         self._approvals_of: dict[str, list[str]] = {}  # decision_id -> its approval ids, oldest first
         self._revoked: set[str] = set()  # approvals a later VETOED review of their decision revoked
         self._intents: set[str] = set()
@@ -420,11 +401,11 @@ class AppendLog:
     def _index(self, rec: Mapping[str, Any]) -> None:
         kind = rec.get("kind")
         if kind == "decision":
-            self._decisions[rec["decision_id"]] = dict(rec)
+            self._decisions[rec["decision_id"]] = rec  # stored records are never changed: readers get copies
         elif kind == "risk_review":
             decision_id, approval_id = rec.get("decision_id"), rec.get("approval_id")
             if rec.get("verdict") in APPROVING and approval_id:
-                self._approvals[approval_id] = dict(rec)
+                self._approvals[approval_id] = rec
                 self._approvals_of.setdefault(decision_id, []).append(approval_id)
             elif rec.get("verdict") == "VETOED":  # a later veto, at either stage, revokes the decision's approvals
                 self._revoked.update(self._approvals_of.get(decision_id, ()))
@@ -648,7 +629,7 @@ class AppendLog:
                 written = os.write(fd, line)
                 if written != len(line):
                     raise LedgerCorrupt(f"{self.path.name}: short write; new orders halt")
-                _sync(fd)
+                full_fsync(fd)
             finally:
                 os.close(fd)
             if created:

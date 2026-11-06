@@ -795,7 +795,7 @@ def test_on_macos_every_sync_is_a_full_fsync_and_an_unsupported_one_falls_back(t
     import errno
     import fcntl as fcntl_module
 
-    from velocity.ledger import log as ledger_log
+    from velocity_resources.persistence import durable_json
     full, plain, real_fsync = [], [], os.fsync
 
     def kind(fd: int) -> str:
@@ -808,7 +808,7 @@ def test_on_macos_every_sync_is_a_full_fsync_and_an_unsupported_one_falls_back(t
         full.append(kind(fd))
         return 0
 
-    monkeypatch.setattr(ledger_log, "_FULLFSYNC", 51)  # F_FULLFSYNC's value on macOS
+    monkeypatch.setattr(durable_json, "_FULLFSYNC", 51)  # F_FULLFSYNC's value on macOS (the shared helper)
     monkeypatch.setattr(fcntl_module, "fcntl", fake_fcntl)
     monkeypatch.setattr(os, "fsync", lambda fd: (plain.append(kind(fd)), real_fsync(fd))[1])
     path = tmp_path / "ledger.jsonl"
