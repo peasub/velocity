@@ -127,6 +127,39 @@ def test_v1_file_and_directory_fsync_required(path, failing_call):
     assert store.entry_blocker().startswith("state_save_failed")
 
 
+def test_on_macos_file_and_directory_use_a_full_fsync_and_fall_back_only_when_unsupported(path, monkeypatch):
+    """Velocity S11-P07 (Juno's review, should-fix 7): on macOS ``fsync`` is not a write barrier, so both syncs use
+    ``fcntl(F_FULLFSYNC)``; a volume without it falls back to ``fsync``, and any other error still fails the write."""
+    import errno
+    import stat
+
+    calls = []
+
+    def kind(fd):
+        return "dir" if stat.S_ISDIR(os.fstat(fd).st_mode) else "file"
+
+    def fake_fcntl(fd, cmd, *args):
+        assert cmd == 51
+        calls.append(("full", kind(fd)))
+        if kind(fd) == "dir":
+            raise OSError(errno.ENOTSUP, "not supported here")
+        return 0
+
+    real_fsync = J.os.fsync
+    monkeypatch.setattr(J, "_FULLFSYNC", 51)
+    monkeypatch.setattr(J.fcntl, "fcntl", fake_fcntl)
+    monkeypatch.setattr(J.os, "fsync", lambda fd: (calls.append(("fsync", kind(fd))), real_fsync(fd))[1])
+    write_json(path, {"a": 1})
+    assert calls == [("full", "file"), ("full", "dir"), ("fsync", "dir")]
+
+    def eio(fd, cmd, *args):
+        raise OSError(errno.EIO, "Input/output error")
+
+    monkeypatch.setattr(J.fcntl, "fcntl", eio)
+    assert not DurableJsonStore(path).save({"a": 2})
+    assert json.loads(path.read_text()) == {"a": 1}
+
+
 @pytest.mark.parametrize("payload", ["{broken", "[]", '{"position_qty": NaN}', '{"cooldown_until": Infinity}'])
 def test_v1_corrupt_load_is_latched_and_preserved(path, payload):
     path.write_text(payload)

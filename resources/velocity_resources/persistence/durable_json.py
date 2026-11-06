@@ -28,6 +28,12 @@ CHANGES MADE IN EXTRACTION
     * New ``read_json_strict``: rejects symlinks, NaN/Infinity tokens, duplicate keys and a
       non-object top level - the read-side counterpart V1 implemented inside state.py.
 
+CHANGES AFTER EXTRACTION
+    * 2026-11-06 (Velocity S11-P07; Juno's S11-P07 review, should-fix 7): on macOS the file and the directory are
+      synced with ``fcntl(F_FULLFSYNC)``, because there ``fsync`` hands the data to the drive, which may write it
+      later and out of order (Apple's fsync(2) manual page, INFERRED; not run on macOS in the cloud session). A
+      volume without it (EINVAL, ENOTSUP, ENOTTY) falls back to ``fsync``; any other error is raised, as before.
+
 KNOWN LIMITATIONS
     * POSIX semantics (macOS/Linux). On a directory fsync failure the new file may already
       be in place; the call still raises, so callers must treat the state as "not known
@@ -36,8 +42,11 @@ KNOWN LIMITATIONS
 """
 from __future__ import annotations
 
+import errno
+import fcntl
 import json
 import os
+import sys
 import tempfile
 from decimal import Decimal
 from pathlib import Path
@@ -46,6 +55,20 @@ from typing import Any, Dict, Union
 __all__ = ["write_json", "write_bytes", "read_json_strict"]
 
 PathLike = Union[str, "os.PathLike[str]"]
+_FULLFSYNC = getattr(fcntl, "F_FULLFSYNC", None) if sys.platform == "darwin" else None
+_UNSUPPORTED = frozenset({errno.EINVAL, errno.ENOTSUP, errno.ENOTTY, getattr(errno, "EOPNOTSUPP", errno.ENOTSUP)})
+
+
+def _sync(fd: int) -> None:
+    """``fsync``, or on macOS ``fcntl(F_FULLFSYNC)`` (see CHANGES AFTER EXTRACTION)."""
+    if _FULLFSYNC is not None:
+        try:
+            fcntl.fcntl(fd, _FULLFSYNC)
+            return
+        except OSError as exc:
+            if exc.errno not in _UNSUPPORTED:
+                raise
+    os.fsync(fd)
 
 
 def _default(obj: Any) -> Any:
@@ -74,11 +97,11 @@ def write_bytes(path: PathLike, encoded: bytes) -> None:
         with os.fdopen(fd, "wb") as handle:
             handle.write(encoded)
             handle.flush()
-            os.fsync(handle.fileno())
+            _sync(handle.fileno())
         os.replace(temporary, path)
         directory_fd = os.open(path.parent, os.O_RDONLY)
         try:
-            os.fsync(directory_fd)
+            _sync(directory_fd)
         finally:
             os.close(directory_fd)
     finally:
