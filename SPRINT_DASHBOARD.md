@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-06:** Cloud cycle: no new Trello comments. Nothing ready fits the budget rules (money-path fixes need Opus; reviews are at their round cap). No order placed, nothing needs you.
 - **2026-11-06:** Juno reviewed the model-per-job policy: passes with fixes, nothing unsafe. Money-path work still gets the strongest model. Eight small wording and audit fixes go to Atlas. It stays in review until the weekly check on Mon 11-09. No order placed, nothing needs you.
 - **2026-11-06:** Cloud cycle: Quinn finished three small entry-decision follow-ups (research lookups use the IBKR name, decisions record their inputs, skipped lines listed). Tests pass. Juno still has to review them. No order placed, nothing needs you.
-- **2026-11-06:** Cloud cycle: Juno re-checked the order-ledger fixes. Both are fixed; one gap remains (re-placing a stop while the old one's state is unknown), now a must-do task before the broker work. No order was placed, nothing needs you.
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 99 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 125 · Atlas 49 · Sage 10 · Quinn 31 · Rowan 36 · Kai 92 · Vera 24 · Juno 116 · Piper 15 · Finch 1 · Orion 3 · Iris 13 · Ari 19 · Ellis 8 · Remy 3
+- **Activity** (finished steps in team.log): Nova 126 · Atlas 49 · Sage 10 · Quinn 31 · Rowan 36 · Kai 92 · Vera 24 · Juno 116 · Piper 15 · Finch 1 · Orion 3 · Iris 13 · Ari 19 · Ellis 8 · Remy 3
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -30,7 +30,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-06 · S00-P28: Claimed the review for Juno, ran it, recorded it; handed findings P2-1 to P2-8 to Atlas; claim released. Cloud cycle ran on Sonnet 5.5; Juno on Sonnet high (docs review). |
+| 🧭 Nova | Scrum master | 2026-11-06 · S11-P03: Claimed S11-P03 for Quinn, found nothing left that fits a Sonnet cycle: R3-3/R3-4 are Kai's money-path work with S12-P04, R3-7 is Remy's, the Mac tasks wait, and a 4th Juno round is over the 2-round cap. Claim released. Daily loop and weekly review were already done today. |
 | 📅 Atlas | Project manager | 2026-11-05 · S00-P28: Effort per job added to docs/team/MODEL_POLICY.md after the operator's "split.." (2026-11-05): floors (money-path work, pre-registrations, verdicts, gates on Opus xhigh; reviewer never weaker), a model and effort per member, max and Fable unused. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-05 · S11-P04: Fixed Juno's round 1: P1-1 (modify only to Invariant S; cancelled TRIM restores the stop), P2-2 evidence text, P2-3 narrow catch, P3-3, P3-4; tests J01, J02/J08, J03; routed P2-1 and P2-2 count to S11-P06, P2-3 alert to S12-P05, P2-4 to S14 |
