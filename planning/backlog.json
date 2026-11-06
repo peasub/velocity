@@ -9775,7 +9775,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-05",
+    "last_daily": "2026-11-06",
     "log": [
       {
         "date": "2026-10-12",
@@ -12947,6 +12947,30 @@
         "by": "nova",
         "item": "S09-P04",
         "did": "Cloud cycle: daily/weekly already done; claimed Juno's S09-P04 review (S00-P28 held in REVIEW to 11-09); released after round 1"
+      },
+      {
+        "date": "2026-11-06",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "Stand-up: yesterday S09-P04 Juno round 1 (fixes owed), S11-P04 PASS; today Kai on S11-P07 ledger fixes (Opus xhigh); blockers: none, Quinn over the WIP limit (3), S09-P04 fix round needs a claim path (queue treats it as a review of the builder's work)"
+      },
+      {
+        "date": "2026-11-06",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "Blocker meeting: no blocked or stale items; Quinn over WIP (S08-P06, S09-P04, S11-P03): Quinn finishes S09-P04 fixes before S11-P03; Atlas to add a fix-round task path"
+      },
+      {
+        "date": "2026-11-06",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Activation check: Finch -> S12-P08 (cloud, next cycle); Ellis -> S06-P08 (local); Sage and Vera idle, no ready package: Atlas to plan research/test packages (Vera: tests for S11-P07 once Kai lands it)"
+      },
+      {
+        "date": "2026-11-06",
+        "by": "iris",
+        "item": "S00-P12",
+        "did": "Daily minutes: Kai builds S11-P07 today; no operator input since 2026-11-05; actions: Atlas packages for Sage/Vera, Quinn S09-P04 fixes, Nova day-4 budget look 11-07"
       }
     ],
     "last_weekly": "2026-W45"
