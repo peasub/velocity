@@ -41,6 +41,7 @@
     - a planned loss of at most $5 per trade;
     - halt and a Telegram message at $50 total or $15 in one day.
 - **In progress:**
+  - **2026-11-06 (cloud, later):** S11-P07 round 2 by Juno (Opus xhigh): PASS WITH FIXES (`docs/reviews/S11-P07_REVIEW_2026-11-06.md`); Kai fixed R2-1..R2-5 (`09d8294`: legs per decision, veto final, intent matches leg). tests/ 2313 pass, resources 289. Next: Juno round 3, diff only. Open: outcome records, S06-P02 O3, iMac F_FULLFSYNC task (Atlas), ADR-016 rule 3 wording.
   - **2026-11-06 (cloud):** daily loop done. S11-P07 (ledger: each order bound to its exact approval, time/account guards, fsync, lock) built by Kai on Opus, merged to main, in REVIEW for Juno (Opus xhigh, next cycle). Open: outcome records (DE-3), S06-P02 O3, F_FULLFSYNC check on the iMac. S09-P04 fixes still owed by Quinn (queue refuses a builder claiming a REVIEW package: Atlas to route).
   - **2026-11-05 (cloud, later):** S09-P04 Juno round 1 PASS WITH FIXES (`docs/reviews/S09-P04_REVIEW_2026-11-05.md`): no leak, values recomputed; fix P2-1 (leakage test vacuous for regime), P3-1, P3-2 before DONE; history report still open (P2-2, P2-3, P2-5); P2-4 to Atlas. Stays REVIEW.
   - **2026-11-05 (cloud, S09-P04):** REVIEW. regime.v1 features (SPY trend, VIX, breadth, labels; features only, no rule reads them) built by Quinn; 12 tests, tests/ 2180 pass. Open: Juno review; 2007-to-today history run needs data (VIX id CBOE:VIX unconfirmed; breadth universe not wired). S00-P28 stays in REVIEW to 11-09. No edge claimed.

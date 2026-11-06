@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-06:** Cycle: Juno reviewed the ledger (S11-P07) and found one real hole: one decision with two approvals could get two orders. Kai fixed it and four smaller items. Tests pass. Juno checks the fix next cycle. No orders, nothing live.
 - **2026-11-06:** Cloud cycle: daily loop done. Kai fixed the ledger so an order must match its exact risk approval (S11-P07); tests pass; Juno reviews next. Still open: outcome records, S06-P02 O3. No operator input needed.
 - **2026-11-05:** Juno reviewed the market-mood features: the maths and the no-peeking checks hold, but the CI leakage test does not actually exercise them yet. Fixes are queued for Quinn, and the 2007-to-today history run still needs data on the Mac. No edge claimed.
-- **2026-11-05:** Quinn built the market-mood features (SPY trend, VIX, how many stocks sit above their 200-day average). They are labels only; no rule uses them yet. Juno reviews next; the history run needs data on the Mac. No edge claimed.
 
 ## Breakthroughs
 

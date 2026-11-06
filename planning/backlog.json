@@ -6993,6 +6993,10 @@
             {
               "t": "Juno S06-P02 round 2, carried O3: the decision record keeps only the research run_id; record what the ledger needs to replay the research input",
               "done": false
+            },
+            {
+              "t": "Juno round 3 (diff-only) on commit 09d8294; Atlas: add the iMac F_FULLFSYNC check task and update ADR-016 rule 3 wording (per decision, not per approval_id/leg)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -7033,6 +7037,20 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Closed Juno's must-fix 1-4, F8, should-fix 5 (each order bound to its exact approval) and 6-10. Not done: outcome records (DE-3), S06-P02 O3, F_FULLFSYNC check on the iMac. Correction to my 2026-10-12 note: a folder restored as a whole is not caught. tests/ 2276 passed, resources 292 passed. Juno reviews next (Opus)."
+            },
+            {
+              "date": "2026-11-06",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2: PASS WITH FIXES (docs/reviews/S11-P07_REVIEW_2026-11-06.md). All round-1 items closed. New: one decision with two approvals could get two entry orders (R2-1, P1); order type and purpose not matched to the approval (R2-2). Outcome records, O3 and the iMac F_FULLFSYNC check stay open."
+            },
+            {
+              "date": "2026-11-06",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed R2-1 to R2-5 (commit 09d8294): legs counted per decision, a veto is final, intents must match the leg's type, purpose and tif, docs corrected, fsync fallback warns. tests/ 2313 pass, resources 289. Juno round 3 (diff only, Opus xhigh) next. Still open: outcome records, S06-P02 O3, iMac F_FULLFSYNC check (Atlas to add a task), ADR-016 rule 3 wording, S13 constraints in ARCHITECTURE 2.2."
             }
           ],
           "review_since": "2026-11-06"
@@ -9513,6 +9531,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: daily loop done. Kai fixed the ledger so an order must match its exact risk approval (S11-P07); tests pass; Juno reviews next. Still open: outcome records, S06-P02 O3. No operator input needed."
+    },
+    {
+      "date": "2026-11-06",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cycle: Juno reviewed the ledger (S11-P07) and found one real hole: one decision with two approvals could get two orders. Kai fixed it and four smaller items. Tests pass. Juno checks the fix next cycle. No orders, nothing live."
     }
   ],
   "breakthroughs": [
