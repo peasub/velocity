@@ -6499,7 +6499,7 @@
             },
             {
               "t": "Juno S06-P11 should-fix 4: pass the IBKR listing name with the ISIN to research lookups, pinned by a test",
-              "done": false
+              "done": true
             },
             {
               "t": "From Juno's S06-P11 round 2 (should-fix 2, P2): build a BUY only on a served run whose security_id matches, and name that run in the proposal (the gate checks the security's runs, not the BUY's own run; 18 three-run cases)",
@@ -6534,11 +6534,11 @@
               "done": false
             },
             {
-              "t": "Juno S11-P03 round 2 follow-ups (docs/reviews/S11-P03_REVIEW_ROUND2_2026-11-05.md): R2-1 a SeamError in run() when the rules' fee schedule differs from the simulator's (Kai); R2-2 S11-P06 replays need the S12-P04 gap fix first (Atlas: add the dependency); R2-3 the decision line lacks its inputs (OR-6) and the archive is rescanned on every lookup (Kai); R2-4 move P2-2 (verdict-gate study) from S12-P03 to S11-P06 or Gate D (Atlas/Quinn) [R2-1 fee-schedule SeamError DONE 2026-11-05 (Kai, Juno round 3 PASS WITH FIXES, R3-1/R3-2/R8 fixed); R2-2 DONE 2026-11-05 (Atlas role, Nova: S11-P06 now depends on S12-P04) and R2-4 DONE (P2-2 moved from S12-P03 to S11-P06); R2-3 open]",
+              "t": "Juno S11-P03 round 2 follow-ups (docs/reviews/S11-P03_REVIEW_ROUND2_2026-11-05.md): R2-1 a SeamError in run() when the rules' fee schedule differs from the simulator's (Kai); R2-2 S11-P06 replays need the S12-P04 gap fix first (Atlas: add the dependency); R2-3 the decision line lacks its inputs (OR-6) and the archive is rescanned on every lookup (Kai); R2-4 move P2-2 (verdict-gate study) from S12-P03 to S11-P06 or Gate D (Atlas/Quinn) [R2-1 fee-schedule SeamError DONE 2026-11-05 (Kai, Juno round 3 PASS WITH FIXES, R3-1/R3-2/R8 fixed); R2-2 DONE 2026-11-05 (Atlas role, Nova: S11-P06 now depends on S12-P04) and R2-4 DONE (P2-2 moved from S12-P03 to S11-P06); R2-3 DONE 2026-11-06 (Quinn, Opus; Juno review open)]",
               "done": false
             },
             {
-              "t": "Juno S11-P03 round 3 leftovers (docs/reviews/S11-P03_REVIEW_ROUND3_2026-11-05.md): R3-3 Risk's own fees not compared with the simulator's (public Risk.fees + one check in run(); owner Kai, with S12-P04); R3-4 fee check fails open for a wrapper without fees; R3-5 competing_runs_error lines not listed in skipped; R3-6 mutants E4, C11; R3-7 wire ticker_collisions into S17's daily review (Remy); run ids and framework are free text and unmasked (needs a mask for account-shaped text only, before the decision ledger writer)",
+              "t": "Juno S11-P03 round 3 leftovers (docs/reviews/S11-P03_REVIEW_ROUND3_2026-11-05.md): R3-3 Risk's own fees not compared with the simulator's (public Risk.fees + one check in run(); owner Kai, with S12-P04); R3-4 fee check fails open for a wrapper without fees; R3-5 competing_runs_error lines not listed in skipped; R3-6 mutants E4, C11; R3-7 wire ticker_collisions into S17's daily review (Remy); run ids and framework are free text and unmasked (needs a mask for account-shaped text only, before the decision ledger writer) [R3-5 DONE 2026-11-06 (Quinn); Juno review open]",
               "done": false
             }
           ],
@@ -6625,6 +6625,13 @@
               "date": "2026-11-05",
               "text": "Remy's T3 asks 1-2 and R2-1 built by Kai; Juno round 3 PASS WITH FIXES, P1 (ledger refusing a masked-name veto) and P2 fixed, tests 2116 pass. Leftovers R3-3..R3-7 listed as a task.",
               "needs_reply": false
+            },
+            {
+              "date": "2026-11-06",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Three follow-ups built on wip/S11-P03 (a3c9144, PROPOSED, Juno review open): the IBKR listing name goes to research lookups with the ISIN (should-fix 4); the decision line now records its inputs (OR-6) and the research archive is read once per close (R2-3); competing_runs_error lines are listed in skipped (R3-5). 19 new tests; tests/ 2369 pass. Not done: nothing builds listing names yet (ISIN-only until a session factory exists); listing name unmasked until the ledger writer."
             }
           ]
         },
@@ -9581,6 +9588,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: Juno re-checked the order-ledger fixes. Both are fixed; one gap remains (re-placing a stop while the old one's state is unknown), now a must-do task before the broker work. No order was placed, nothing needs you."
+    },
+    {
+      "date": "2026-11-06",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: Quinn finished three small entry-decision follow-ups (research lookups use the IBKR name, decisions record their inputs, skipped lines listed). Tests pass. Juno still has to review them. No order placed, nothing needs you."
     }
   ],
   "breakthroughs": [

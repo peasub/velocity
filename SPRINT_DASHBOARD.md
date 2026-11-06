@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-06:** Cloud cycle: Quinn finished three small entry-decision follow-ups (research lookups use the IBKR name, decisions record their inputs, skipped lines listed). Tests pass. Juno still has to review them. No order placed, nothing needs you.
 - **2026-11-06:** Cloud cycle: Juno re-checked the order-ledger fixes. Both are fixed; one gap remains (re-placing a stop while the old one's state is unknown), now a must-do task before the broker work. No order was placed, nothing needs you.
 - **2026-11-06:** Cloud cycle: Kai fixed Juno's round-3 findings on the order ledger (a stop can always be placed after a veto; exit sizes capped by shares). Back in REVIEW for Juno's round 4. No order was placed, nothing needs you.
-- **2026-11-06:** Juno re-checked the ledger fix: the two-orders hole is closed, but the fix has a side effect. After a BUY is vetoed (for example on a restart) the position's stop could not be placed. Nothing live is affected. Kai fixes it next cycle.
 
 ## Breakthroughs
 
