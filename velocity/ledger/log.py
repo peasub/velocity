@@ -32,8 +32,9 @@ catches accidents and partial edits, not a deliberate rewrite of every line toge
   no Enum, Decimal or subclass), and every comparison runs on the plain values stored (review F8; S11-P07 must-fix 1).
 - **Complete records:** each kind's required fields are checked (DATA_CONTRACTS §3); a ``decision`` must carry
   the master prompt §46 fields, with model fields written explicitly as none until S10. Floats, bool quantities,
-  non-finite Decimals, naive or non-UTC times, offset-less time text and unknown types are refused (ADR-007,
-  ADR-008).
+  non-finite Decimals, naive or non-UTC times, time text without a UTC offset (any shape ``fromisoformat`` reads,
+  and IBKR's local forms) and unknown types are refused, and the contracts' time fields (``TIME_FIELDS``) must be
+  UTC ``datetime``s (ADR-007, ADR-008; S11-P07 should-fix 9).
 - **No account number in clear** in any key or value, by the one rule ``velocity.reporting.redact`` masks them
   with; a value under an ``account…`` or ``acct…`` key must be masked (review F9; S11-P07 must-fix 4).
 - **Readers get copies:** ``append`` and ``records`` return deep copies, so a reader cannot change ledger state.
@@ -77,7 +78,9 @@ ACTIONS = frozenset({"NO_TRADE", "WATCH", "BUY", "HOLD", "TRIM", "EXIT"})
 VERDICTS = frozenset({"APPROVED", "SHRUNK", "VETOED"})
 APPROVING = ("APPROVED", "SHRUNK")
 
-NAIVE_ISO_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$")
+NAIVE_ISO_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$")  # a backstop; _time_text reads more
+IBKR_TIME = re.compile(r"\d{8}[ \-]+\d{2}:\d{2}(:\d{2})?(\s+[A-Za-z][\w/+\-]*)?")  # "20261015  14:30:00 US/Eastern"
+TIME_FIELDS = ("known_at", "executed_at", "broker_time", "measured_at", "created_at")  # DATA_CONTRACTS §§3-4
 HEX64 = re.compile(r"[0-9a-f]{64}")
 MASKED_ACCOUNT = re.compile(r"[A-Za-z0-9]{0,2}\*+[A-Za-z0-9]{0,3}")  # "DU*****67" (redact.mask_account), "U****567"
 
@@ -114,6 +117,29 @@ def _text(value: str, what: str = "text") -> None:
         raise LedgerRefused(f"{what} that is not valid Unicode (a lone surrogate): decode it first") from None
     if account_numbers(value):
         raise LedgerRefused("an account number in clear: mask it first (velocity.reporting.redact; review F9)")
+
+
+def _time_text(text: str) -> str | None:
+    """Why ``text`` is refused as a time, or None. Any text Python's ``fromisoformat`` reads as a time without an
+    offset, or with one other than UTC, and IBKR's local-time forms (Juno's S11-P07 review, should-fix 9). A date
+    alone ("2026-10-15") is a session, not a time, and is kept."""
+    s = text.strip()
+    if not (8 <= len(s) <= 40 and s[:4].isdigit()):
+        return None
+    if IBKR_TIME.fullmatch(s) or NAIVE_ISO_TIME.match(s):
+        return "a time without an offset"
+    try:
+        dt.date.fromisoformat(s)
+        return None
+    except ValueError:
+        pass
+    try:
+        offset = dt.datetime.fromisoformat(s).utcoffset()
+    except ValueError:
+        return None
+    if offset is None:
+        return "a time without an offset"
+    return None if offset == dt.timedelta(0) else "a time with a non-UTC offset"
 
 
 def _masked(key: str, value: Any) -> None:
@@ -157,8 +183,9 @@ def _safe(value: Any) -> None:
         raise LedgerRefused("no floats in the ledger: money and quantities are Decimal or int (ADR-007)")
     if isinstance(value, str):
         _text(value)
-        if NAIVE_ISO_TIME.match(value):
-            raise LedgerRefused(f"a time without an offset ({value!r}): pass a UTC datetime (ADR-008; review F8)")
+        why = _time_text(value)
+        if why:
+            raise LedgerRefused(f"{why} ({value!r}): pass a UTC datetime (ADR-008; review F8, should-fix 9)")
         return
     if value is None or isinstance(value, (int, dt.date)):
         return
@@ -404,6 +431,13 @@ class AppendLog:
         if self._lock is None:
             raise LedgerRefused(f"{self.path.name} is closed")
         written_at = now or dt.datetime.now(dt.timezone.utc)
+        if not isinstance(record, Mapping):
+            raise LedgerRefused("a ledger record is a mapping of fields")
+        for field in TIME_FIELDS:  # the contracts' own time fields are UTC datetimes, never text (should-fix 9)
+            if field in record and not isinstance(record[field], dt.datetime):
+                raise LedgerRefused(f"{kind} {field} must be a UTC datetime, not {type(record[field]).__name__}")
+        if not isinstance(written_at, dt.datetime):
+            raise LedgerRefused("now is a UTC datetime")
         _safe(record)  # value safety first: floats, NaN, naive or non-UTC times, accounts in clear
         _safe(written_at)
         plain = _plain(record)

@@ -551,3 +551,42 @@ def test_a_malformed_anchor_is_unreadable_never_an_index_error(tmp_path: Path, a
     (tmp_path / "ledger.jsonl.head").write_text(json.dumps(anchor))
     with pytest.raises(LedgerCorrupt, match="unreadable"):
         AppendLog.open(path)
+
+
+@pytest.mark.parametrize("text, words", [
+    ("20261015-14:30:00", "without an offset"), ("20261015T200000", "without an offset"),
+    ("2026-10-15T20", "without an offset"), ("2026-10-15T20:00:00,5", "without an offset"),
+    ("2026-10-15t20:00:00", "without an offset"), (" 2026-10-15T20:00:00", "without an offset"),
+    ("20261015  14:30:00", "without an offset"), ("20261015 14:30:00 US/Eastern", "without an offset"),
+    ("2026-10-15 20:00", "without an offset"), ("2026-10-15T13:00:00-07:00", "non-UTC offset"),
+    ("2026-10-15T21:00:00+01:00", "non-UTC offset"),
+])
+def test_naive_and_non_utc_time_text_is_refused_in_any_shape_python_reads(tmp_path: Path, text: str,
+                                                                          words: str) -> None:
+    """Should-fix 9 (F8): every shape fromisoformat reads without an offset, IBKR's local-time forms, and text
+    offsets other than UTC, which a datetime with the same offset was already refused for."""
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log, pytest.raises(LedgerRefused, match=words):
+        log.append("decision", {**DECISION, "inputs": {"seen": [text]}}, now=NOW)
+
+
+def test_utc_time_text_dates_and_ids_that_look_like_dates_are_kept(tmp_path: Path) -> None:
+    kept = ["2026-10-15T20:00:00Z", "2026-10-15T20:00:00+00:00", "2026-10-15", "20261015", "2026-10-15:NYSE:U",
+            "RISK-d1-1", "12345678", "2026-W42-4"]
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        log.append("decision", {**DECISION, "inputs": {"kept": kept}}, now=NOW)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("executed_at", "2026-10-12T20:00:00+00:00"), ("known_at", None), ("known_at", dt.date(2026, 10, 12)),
+])
+def test_the_contracts_time_fields_are_utc_datetimes_never_text(tmp_path: Path, field: str, value: object) -> None:
+    """Should-fix 9: known_at, executed_at, broker_time, measured_at and created_at must be datetimes."""
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        log.append("decision", DECISION, now=NOW)
+        approve(log, "a1")
+        log.append("order_intent", INTENT, now=NOW)
+        with pytest.raises(LedgerRefused, match=f"{field} must be a UTC datetime"):
+            log.append("fill", {**FILL, field: value}, now=NOW)
+        with pytest.raises(LedgerRefused, match="now is a UTC datetime"):
+            log.append("fill", FILL, now="2026-10-12T20:00:00+00:00")  # type: ignore[arg-type]
+        log.append("fill", FILL, now=NOW)
