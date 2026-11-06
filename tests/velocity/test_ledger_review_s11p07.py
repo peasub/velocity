@@ -5,6 +5,10 @@ anchor catching up after a crash, another history of the same length, the atomic
 reopen (a veto never becomes one; SHRUNK does), string-only ids, a failed anchor write, the F/DF prefixes and
 space-separated times, ``adopt`` never overriding an anchor, and a deleted log beside its anchor. Each test passes on
 the reviewed code. The open defects of the review (docs/reviews/S11-P07_REVIEW_2026-10-15.md) are not pinned here.
+
+Changes (Kai, 2026-11-06, while fixing the review; each test keeps its purpose):
+- a new ledger now gets a seq-0 anchor when it is opened (should-fix 6), so the atomic-rename test expects that
+  rename too.
 """
 
 from __future__ import annotations
@@ -99,7 +103,7 @@ def test_the_anchor_is_replaced_atomically(tmp_path: Path, monkeypatch: pytest.M
     monkeypatch.setattr(os, "replace", spy)
     with AppendLog.open(path) as log:
         log.append("decision", DECISION, now=NOW)
-    assert renames == [("ledger.jsonl.head.tmp", "ledger.jsonl.head")]
+    assert renames == [("ledger.jsonl.head.tmp", "ledger.jsonl.head")] * 2  # the seq-0 anchor, then the line's
     assert not (tmp_path / "ledger.jsonl.head.tmp").exists()
 
 

@@ -1,5 +1,7 @@
-"""The append-only, hash-chained, fsynced ledger (S11-P02): torn writes, edits, a second writer and second uses
-fail closed. Truncating the tail is not detected yet (review F4)."""
+"""The append-only, hash-chained, fsynced ledger (S11-P02, S11-P07): torn writes, edits, a second writer and second
+uses fail closed. A cut-off, emptied or deleted log, or one restored without its ``.head``, refuses to open (the head
+anchor, review F4); a folder restored or lost as a whole, log and ``.head`` together, is not detected (Juno's
+S11-P07 review, must-fix 3): reconciliation with IBKR and the intent allocator guard that case."""
 
 from __future__ import annotations
 
@@ -10,11 +12,12 @@ import stat
 import subprocess
 import sys
 from decimal import Decimal
+from enum import Enum
 from pathlib import Path
 
 import pytest
 
-from velocity.ledger import AppendLog, LedgerCorrupt, LedgerRefused
+from velocity.ledger import Adoption, AppendLog, LedgerCorrupt, LedgerRefused
 from velocity.ledger.log import _digest, canonical
 
 UTC = dt.timezone.utc
@@ -108,6 +111,7 @@ def test_a_decision_without_the_section_46_fields_is_refused(tmp_path: Path) -> 
 
 
 REPO = Path(__file__).resolve().parents[2]
+ADOPTION = Adoption(reason="a ledger written before the head anchor existed", operator_words="adopt it")
 FILL = {"intent_id": "VEL-1", "exec_id": "e1", "quantity": 10, "price": Decimal("250"), "commission": Decimal("1"),
         "executed_at": NOW, "known_at": NOW}
 
@@ -260,7 +264,7 @@ def test_records_are_fsynced_and_a_new_file_fsyncs_its_folder(tmp_path: Path, mo
     monkeypatch.setattr(os, "fsync", spy)
     path = tmp_path / "new" / "deeper" / "ledger.jsonl"
     with AppendLog.open(path) as log:
-        assert synced == ["dir", "dir"]  # the parents of the two folders open() created
+        assert synced == ["dir", "dir", "file", "dir"]  # the two new folders' parents, then the seq-0 anchor
         synced.clear()
         log.append("decision", DECISION, now=NOW)
         assert synced == ["file", "dir", "file", "dir"]  # the record, its new directory entry, the anchor, its rename
@@ -330,7 +334,9 @@ def test_a_log_without_an_anchor_needs_an_operator_to_adopt_it(tmp_path: Path) -
     (tmp_path / "ledger.jsonl.head").unlink()
     with pytest.raises(LedgerCorrupt, match="no head anchor"):
         AppendLog.open(path)
-    AppendLog.open(path, adopt=True).close()
+    with pytest.raises(LedgerRefused, match="Adoption"):  # a bare adopt=True is retired: who and why are recorded
+        AppendLog.open(path, adopt=True)  # type: ignore[arg-type]
+    AppendLog.open(path, adopt=ADOPTION).close()
     AppendLog.open(path).close()
 
 
@@ -359,3 +365,189 @@ def test_accounts_in_clear_and_offset_less_times_are_refused(tmp_path: Path, rec
         log.append("decision", record, now=NOW)
     with AppendLog.open(tmp_path / "ok.jsonl") as log:
         log.append("decision", {**DECISION, "inputs": {"account": "U****567", "at": "2026-10-12T20:00:00+00:00"}}, now=NOW)
+
+
+# --------------------------------------------------------------------------- Juno's S11-P07 review, round 1 fixes
+
+
+class LegKind(Enum):
+    ENTRY = "entry"
+
+
+class StrLeg(str, Enum):
+    ENTRY = "entry"
+
+
+@pytest.mark.parametrize("leg", [LegKind.ENTRY, StrLeg.ENTRY, Decimal("1"), True, ""])
+def test_a_leg_is_a_plain_str_or_int_so_one_approval_leg_is_never_used_twice(tmp_path: Path, leg: object) -> None:
+    """Must-fix 1: an Enum or Decimal leg, stored as "entry" or "1", once slipped past the comparison with stored legs
+    and gave one approval two orders. Only an exact str or int is taken."""
+    path = tmp_path / "ledger.jsonl"
+    with AppendLog.open(path) as log:
+        log.append("decision", DECISION, now=NOW)
+        approve(log, "a1")
+        with pytest.raises(LedgerRefused, match="leg is a non-empty str or an int"):
+            log.append("order_intent", {**INTENT, "leg": leg}, now=NOW)
+        log.append("order_intent", INTENT, now=NOW)
+    with AppendLog.open(path) as log:  # the stored "entry" still counts after a reopen
+        with pytest.raises(LedgerRefused, match="already used for leg"):
+            log.append("order_intent", {**INTENT, "intent_id": "VEL-2"}, now=NOW)
+
+
+@pytest.mark.parametrize("field", ["intent_id", "decision_id", "approval_id"])
+def test_ids_given_as_a_str_enum_are_refused(tmp_path: Path, field: str) -> None:
+    """Exact types: a str subclass can compare, hash or print as another value than the one stored."""
+    class Ref(str, Enum):
+        ONE = "VEL-1" if field == "intent_id" else "d1" if field == "decision_id" else "a1"
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        log.append("decision", DECISION, now=NOW)
+        approve(log, "a1")
+        with pytest.raises(LedgerRefused, match="non-empty string"):
+            log.append("order_intent", {**INTENT, field: Ref.ONE}, now=NOW)
+
+
+def test_an_adoption_is_recorded_in_the_chain_and_never_adopts_a_missing_or_empty_log(tmp_path: Path) -> None:
+    """Must-fix 2: adopting writes a ledger_adopted line with the reason and the operator's words; a missing or empty
+    log, or one that has its anchor, is never adopted."""
+    path = tmp_path / "ledger.jsonl"
+    with pytest.raises(LedgerRefused, match="nothing to adopt"):
+        AppendLog.open(path, adopt=ADOPTION)  # missing
+    path.write_bytes(b"")
+    with pytest.raises(LedgerRefused, match="nothing to adopt"):
+        AppendLog.open(path, adopt=ADOPTION)  # empty
+    path.unlink()
+    with AppendLog.open(path) as log:
+        log.append("decision", DECISION, now=NOW)
+    with pytest.raises(LedgerRefused, match="has its head anchor"):
+        AppendLog.open(path, adopt=ADOPTION)
+    (tmp_path / "ledger.jsonl.head").unlink()
+    with AppendLog.open(path, adopt=ADOPTION) as log:
+        adopted = list(log.records())[-1]
+    assert adopted["kind"] == "ledger_adopted" and adopted["seq"] == 2 and adopted["adopted_seq"] == 1
+    assert (adopted["reason"], adopted["operator_words"]) == (ADOPTION.reason, ADOPTION.operator_words)
+    with AppendLog.open(path) as log:
+        assert [r["kind"] for r in log.records()] == ["decision", "ledger_adopted"]
+    with pytest.raises(LedgerRefused, match="reason and the operator's own words"):
+        Adoption(reason="", operator_words="adopt it")
+
+
+def test_a_deleted_head_beside_a_cut_off_log_refuses_and_points_to_a_restore(tmp_path: Path) -> None:
+    """Must-fix 2: deleting .head no longer turns "behind its anchor" into an adoption route: the message names the
+    restore step, and adopting needs the operator's recorded words."""
+    path = tmp_path / "ledger.jsonl"
+    with AppendLog.open(path) as log:
+        log.append("decision", DECISION, now=NOW)
+        approve(log, "a1")
+        log.append("order_intent", INTENT, now=NOW)
+    path.write_bytes(b"".join(path.read_bytes().splitlines(keepends=True)[:2]))
+    (tmp_path / "ledger.jsonl.head").unlink()
+    with pytest.raises(LedgerCorrupt, match="treat it as lost lines .*step 3"):
+        AppendLog.open(path)
+
+
+def test_a_home_relative_path_is_expanded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Must-fix 2: the configs write "~/velocity-data/…"; Path alone would make a "./~" folder in the working one."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.chdir(tmp_path)
+    with AppendLog.open("~/velocity-data/ledger/paper.jsonl") as log:
+        log.append("decision", DECISION, now=NOW)
+    assert (tmp_path / "home" / "velocity-data" / "ledger" / "paper.jsonl").exists()
+    assert not (tmp_path / "~").exists()
+
+
+@pytest.mark.parametrize("value", [
+    "DU1234567_positions.csv", "acctU1234567", "snap_DU1234567", "DU12345", "F12345 and more",
+])
+def test_the_account_guard_is_the_redaction_rule(tmp_path: Path, value: str) -> None:
+    """Must-fix 4: every form velocity.reporting.redact masks is refused, and what redact leaves is accepted."""
+    from velocity.reporting.redact import redact
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        with pytest.raises(LedgerRefused, match="account number in clear"):
+            log.append("decision", {**DECISION, "inputs": {"file": value}}, now=NOW)
+        log.append("decision", {**DECISION, "inputs": {"file": redact(value)}}, now=NOW)
+
+
+@pytest.mark.parametrize("inputs, words", [
+    ({"DU1234567": "positions"}, "account number in clear"),  # a key, not only a value
+    ({"account": 1234567}, "masked"),  # a bare number under an account key
+    ({"account": "du1234567"}, "masked"),  # lower case, which the text rule does not catch
+    ({"account_id": ["DU*****67", "U7654321"]}, "masked"),
+    ({"acct": "1234567"}, "masked"),
+    ({"accounts": ["DU*****67", "x1234567"]}, "masked"),
+])
+def test_account_keys_and_values_are_refused_unless_masked(tmp_path: Path, inputs: dict, words: str) -> None:
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log, pytest.raises(LedgerRefused, match=words):
+        log.append("decision", {**DECISION, "inputs": inputs}, now=NOW)
+
+
+def test_masked_accounts_and_upper_case_digests_are_accepted(tmp_path: Path) -> None:
+    digest = "ABCDEF0123456789F1234567ABCDEF0123456789ABCDEF0123456789ABCDEF01"  # a hash, as redact leaves it
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        log.append("decision", {**DECISION, "inputs": {"account": "DU*****67", "account_kind_known": True,
+                                                      "accounts": ["U*****21", None], "digest": digest,
+                                                      "account_snapshot": {"cash": Decimal("10")}}}, now=NOW)
+
+
+def test_a_rule_made_stricter_later_never_stops_an_older_ledger_from_opening(tmp_path: Path) -> None:
+    """Opening verifies the chain and the anchor only; the value rules run on new records. A line written under an
+    older, weaker account rule still opens (and its hash still matches)."""
+    path = tmp_path / "ledger.jsonl"
+    rec = {**json.loads(canonical(DECISION)), "inputs": {"file": "snap_DU1234567"}, "kind": "decision", "seq": 1,
+           "prev_hash": "0" * 64, "written_at": NOW.isoformat()}
+    rec["hash"] = _digest(rec)
+    path.write_bytes(json.dumps(rec, sort_keys=True, separators=(",", ":")).encode() + b"\n")
+    with AppendLog.open(path, adopt=ADOPTION) as log:
+        assert list(log.records())[0]["inputs"] == {"file": "snap_DU1234567"}
+
+
+@pytest.mark.parametrize("text", ["\ud800", "ok \udfff"])
+def test_a_lone_surrogate_is_refused_as_a_record_and_leaves_the_object_usable(tmp_path: Path, text: str) -> None:
+    """Review note 12: once a UnicodeEncodeError, now LedgerRefused before anything is written."""
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        with pytest.raises(LedgerRefused, match="lone surrogate"):
+            log.append("decision", {**DECISION, "reasons": [{"code": "X", "text": text}]}, now=NOW)
+        with pytest.raises(LedgerRefused, match="lone surrogate"):
+            log.append("decision", {**DECISION, "inputs": {text: 1}}, now=NOW)
+        log.append("decision", DECISION, now=NOW)
+
+
+class Crash(BaseException):
+    """The process dies here: nothing after this point runs."""
+
+
+def test_a_crash_during_the_first_append_catches_up_instead_of_refusing(tmp_path: Path,
+                                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    """Should-fix 6: the line is fsynced, the anchor's rename never happens. With the seq-0 anchor written at open,
+    the reopen catches up as it does for any later line, instead of refusing as "no head anchor"."""
+    path = tmp_path / "ledger.jsonl"
+    AppendLog.open(path).close()
+    assert json.loads((tmp_path / "ledger.jsonl.head").read_text()) == {"seq": 0, "hash": "0" * 64}
+    assert not path.exists()  # the log itself appears with its first line
+    real_replace = os.replace
+
+    def crash(src: object, dst: object) -> None:
+        raise Crash("power cut before the anchor rename")
+
+    log = AppendLog.open(path)
+    monkeypatch.setattr(os, "replace", crash)
+    with pytest.raises(Crash):
+        log.append("decision", DECISION, now=NOW)
+    monkeypatch.setattr(os, "replace", real_replace)
+    log.close()
+    with AppendLog.open(path) as again:
+        assert [r["decision_id"] for r in again.records()] == ["d1"]
+    assert json.loads((tmp_path / "ledger.jsonl.head").read_text())["seq"] == 1
+
+
+@pytest.mark.parametrize("anchor", [
+    {"seq": -1, "hash": "0" * 64}, {"seq": "1", "hash": "a" * 64}, {"seq": 1, "hash": "0" * 64},
+    {"seq": 0, "hash": "a" * 64}, {"seq": 1, "hash": "XYZ"}, {"seq": True, "hash": "a" * 64}, [1, 2], 7,
+])
+def test_a_malformed_anchor_is_unreadable_never_an_index_error(tmp_path: Path, anchor: object) -> None:
+    """Review note 11: an anchor with seq -1 beside a one-line log once raised IndexError."""
+    path = tmp_path / "ledger.jsonl"
+    with AppendLog.open(path) as log:
+        log.append("decision", DECISION, now=NOW)
+    (tmp_path / "ledger.jsonl.head").write_text(json.dumps(anchor))
+    with pytest.raises(LedgerCorrupt, match="unreadable"):
+        AppendLog.open(path)

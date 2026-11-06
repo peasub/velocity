@@ -17,7 +17,8 @@ What is replaced:
 - **IBKR account numbers** (paper "DU…", live "U…", "DF…"/"F…" with 5 or more digits) are masked to the last
   2 digits exactly as `scripts/ibkr_check.mask` shows them ("DU1234567" -> "DU*****67"). They are caught after `_`
   and when glued to letters on either side; only a digit right before the prefix, or lying inside a 32+ character
-  hex run (an upper-case digest), stops a match.
+  hex run (an upper-case digest), stops a match. ``account_numbers`` finds them by the same rule: the ledger refuses
+  any record that holds one, so one detector serves free text and records (Juno's S11-P07 review, must-fix 4).
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ _AV_KEY = re.compile(r"(?<![A-Za-z0-9])(?=[A-Z0-9]*\d[A-Z0-9]*\d)(?=[A-Z0-9]*[A-
 _RUN = re.compile(r"[A-Za-z0-9_\-]{20,}")
 _SEGMENT = re.compile(r"[A-Za-z0-9]{20,}")
 _ACCOUNT = re.compile(r"(?<![0-9])(DU|DF|U|F)(\d{5,})(?![0-9])")
+ACCOUNT_PATTERN = _ACCOUNT  # public: the ledger names it (velocity.ledger.log.ACCOUNT_IN_CLEAR)
 _HEX_RUN = re.compile(r"[0-9A-Fa-f]{32,}")
 _secrets: set[str] = set()
 
@@ -64,6 +66,16 @@ def clear_secrets() -> None:
     _secrets.clear()
 
 
+def _accounts(text: str) -> list[re.Match[str]]:
+    hex_spans = [m.span() for m in _HEX_RUN.finditer(text)]  # an upper-case hex digest is a hash, not an account
+    return [m for m in _ACCOUNT.finditer(text) if not any(a <= m.start() and m.end() <= b for a, b in hex_spans)]
+
+
+def account_numbers(text: str) -> list[str]:
+    """The IBKR account numbers in clear in ``text``, by the rule ``redact`` masks them with (see the module doc)."""
+    return [m.group(0) for m in _accounts(text)]
+
+
 def _is_random(run: re.Match[str]) -> str:
     for seg in _SEGMENT.findall(run.group(0)):
         if any(c.isupper() for c in seg) and any(c.islower() for c in seg) and any(c.isdigit() for c in seg):
@@ -81,11 +93,8 @@ def redact(text: object) -> str:
     out = _LONG_DIGITS.sub("[token]", out)
     out = _AV_KEY.sub("[token]", out)
     out = _RUN.sub(_is_random, out)
-    hex_spans = [m.span() for m in _HEX_RUN.finditer(out)]  # an upper-case hex digest is a hash, not an account
-
-    def account(m: re.Match[str]) -> str:
-        if any(a <= m.start() and m.end() <= b for a, b in hex_spans):
-            return m.group(0)
-        return mask_account(m.group(1) + m.group(2))
-
-    return _ACCOUNT.sub(account, out)
+    pieces, end = [], 0
+    for m in _accounts(out):
+        pieces += [out[end:m.start()], mask_account(m.group(1) + m.group(2))]
+        end = m.end()
+    return "".join(pieces) + out[end:]
