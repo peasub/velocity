@@ -164,7 +164,7 @@ def _masked(key: str, value: Any) -> None:
     if isinstance(value, Mapping):
         return  # its own keys are checked as they come
     for v in value if isinstance(value, (list, tuple)) else (value,):
-        if not (v is None or isinstance(v, bool) or (isinstance(v, str) and MASKED_ACCOUNT.fullmatch(v))):
+        if not (v is None or isinstance(v, (bool, Mapping)) or (isinstance(v, str) and MASKED_ACCOUNT.fullmatch(v))):
             raise LedgerRefused(f"{key}: account numbers are masked before they reach the ledger "
                                 "(velocity.reporting.redact.mask_account; review F9)")
 
@@ -361,8 +361,8 @@ def _stub(review: Mapping[str, Any]) -> bool:
 
 
 def _legs_of(review: Mapping[str, Any]) -> list[Mapping[str, Any]]:
-    legs = review.get("legs")
-    return [g for g in legs if isinstance(g, Mapping)] if isinstance(legs, list) else []
+    legs = review.get("legs")  # positions kept: an intent's int leg is an index into this list
+    return [g if isinstance(g, Mapping) else {} for g in legs] if isinstance(legs, list) else []
 
 
 def _leg_index(review: Mapping[str, Any], leg: Any) -> int | None:
@@ -413,9 +413,7 @@ class AppendLog:
         self._legs: set[tuple[str, Any]] = set()  # (approval_id, leg index) consumed
         self._execs: set[str] = set()
         for rec in records:  # the same indexing as after an append, so a reopen sees exactly what was written
-            if self._mode is None and isinstance(rec.get("mode"), str):
-                self._mode = rec["mode"]
-            elif mode is not None and isinstance(rec.get("mode"), str) and rec["mode"] != mode:
+            if mode is not None and isinstance(rec.get("mode"), str) and rec["mode"] != mode:
                 raise LedgerRefused(f"{self.path.name} holds {rec['mode']} records, not {mode}: one file per mode")
             self._index(rec)
 
@@ -470,9 +468,8 @@ class AppendLog:
             records = cls._verify(path)
             adoption = _check_anchor(path, records, adopt)
             log = cls(path, records, lock, mode)
-            if adoption is not None:
+            if adoption is not None:  # the append writes the anchor after the record, so no adoption goes unrecorded
                 last = records[-1]
-                _write_anchor(path, last["seq"], last["hash"])
                 log.append("ledger_adopted", {"reason": adoption.reason, "operator_words": adoption.operator_words,
                                               "adopted_seq": last["seq"], "adopted_hash": last["hash"]})
             return log
@@ -638,7 +635,7 @@ class AppendLog:
             raise LedgerRefused("now is a UTC datetime")
         _safe(record)  # value safety first: floats, NaN, naive or non-UTC times, accounts in clear
         _safe(written_at)
-        plain = _plain(record)
+        plain = json.loads(_dumps(_plain(record)))  # built-in values only, exactly as a reopen reads them (must-fix 1)
         self._check(kind, record, plain)
         full = dict(plain)
         full.update(kind=kind, seq=len(self._records) + 1, prev_hash=self.head, written_at=_plain(written_at))

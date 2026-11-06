@@ -900,3 +900,84 @@ def test_a_log_far_ahead_of_its_anchor_opens_and_says_so(tmp_path: Path, caplog:
         pass
     assert "2 lines ahead of its anchor" in caplog.text
     assert json.loads((tmp_path / "ledger.jsonl.head").read_text())["seq"] == 3
+
+
+# --------------------------------------------------------------------------- defence in depth (Kai's mutation check)
+
+
+def _legacy(path: Path, *records: tuple[str, dict]) -> None:
+    """A ledger written before this package's rules, chained but never checked by them, and without an anchor."""
+    prev, lines = "0" * 64, []
+    for seq, (kind, rec) in enumerate(records, 1):
+        full = {**json.loads(json.dumps(rec, default=str)), "kind": kind, "seq": seq, "prev_hash": prev,
+                "written_at": NOW.isoformat()}
+        full["hash"] = prev = _digest(full)
+        lines.append(json.dumps(full, sort_keys=True, separators=(",", ":")).encode())
+    path.write_bytes(b"\n".join(lines) + b"\n")
+
+
+@pytest.mark.parametrize("approval, intent, words", [
+    (review(mode="BACKTEST"), INTENT, "was issued in BACKTEST, not PAPER"),
+    (review(approval_id="STUB-d1-1"), {**INTENT, "approval_id": "STUB-d1-1"}, "stub approval never backs an intent"),
+])
+def test_an_older_file_cannot_lend_another_modes_or_the_stubs_approval(tmp_path: Path, approval: dict,
+                                                                         intent: dict, words: str) -> None:
+    """Records written before the rules (one file per mode; no stub approval outside DEV and BACKTEST) are refused
+    again at the intent itself."""
+    path = tmp_path / "ledger.jsonl"
+    _legacy(path, ("decision", DECISION), ("risk_review", approval))
+    with AppendLog.open(path, adopt=ADOPTION) as log, pytest.raises(LedgerRefused, match=words):
+        log.append("order_intent", intent, now=NOW)
+
+
+def test_an_older_approvals_legs_keep_their_positions(tmp_path: Path) -> None:
+    """An int leg is the executor's index into the approval's legs: a malformed leg written before the rules keeps
+    its place, so index 1 is still the entry."""
+    path = tmp_path / "ledger.jsonl"
+    _legacy(path, ("decision", DECISION), ("risk_review", review(legs=["not a leg", LEGS[0]])))
+    with AppendLog.open(path, adopt=ADOPTION) as log:
+        log.append("order_intent", {**INTENT, "leg": 1}, now=NOW)
+
+
+def test_a_veto_that_names_an_approval_revokes_it(tmp_path: Path) -> None:
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        log.append("decision", DECISION, now=NOW)
+        log.append("decision", {**DECISION, "decision_id": "d2"}, now=NOW)
+        approve(log, "a1")
+        log.append("risk_review", review("a1", decision_id="d2", verdict="VETOED"), now=NOW)
+        with pytest.raises(LedgerRefused, match="revoked"):
+            log.append("order_intent", INTENT, now=NOW)
+
+
+def test_a_negative_anchor_with_any_hash_is_unreadable(tmp_path: Path) -> None:
+    path = tmp_path / "ledger.jsonl"
+    with AppendLog.open(path) as log:
+        log.append("decision", DECISION, now=NOW)
+    (tmp_path / "ledger.jsonl.head").write_text(json.dumps({"seq": -1, "hash": "a" * 64}))
+    with pytest.raises(LedgerCorrupt, match="unreadable"):
+        AppendLog.open(path)
+
+
+class Anything(str):
+    """A str subclass that says it equals anything: the kind of value plain comparisons must not trust."""
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+    __hash__ = str.__hash__
+
+
+def test_comparisons_run_on_the_stored_text_not_on_a_str_subclass(tmp_path: Path) -> None:
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        log.append("decision", DECISION, now=NOW)
+        approve(log, "a1")
+        with pytest.raises(LedgerRefused, match="not the one its decision and approval name"):
+            log.append("order_intent", {**INTENT, "security_id": Anything("NYSE:BBB")}, now=NOW)
+
+
+def test_mappings_under_an_account_key_are_checked_by_their_own_keys(tmp_path: Path) -> None:
+    with AppendLog.open(tmp_path / "ledger.jsonl") as log:
+        log.append("decision", {**DECISION, "inputs": {"accounts": [{"id": "DU*****67"}]}}, now=NOW)
+        with pytest.raises(LedgerRefused, match="account number in clear"):
+            log.append("decision", {**DECISION, "decision_id": "d2", "inputs": {"accounts": [{"id": "DU1234567"}]}},
+                       now=NOW)
