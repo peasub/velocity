@@ -35,7 +35,8 @@ other-company run that arrives while the first still blocks the name: a ticker c
 **The research lookup** passes the security's ISIN with its IBKR listing name (``ResearchView.listing_name``; Juno's
 S06-P11 review, should-fix 4). A provider that keeps no names gives none, and the lookup by the ISIN alone is the
 stricter one, so it fails closed. The doubt check stays nameless, as the risk gate's, so a name never lets a BUY
-through that the gate would veto.
+through that the gate would veto, and whenever the ISIN alone reads AMBIGUOUS the decision stays
+``RESEARCH_AMBIGUOUS`` with its report request: the name changes only the record (Juno's S11-P03 round 4, R4-1).
 
 **The record** (OR-6; Juno's S11-P03 review, P3-6, round 2, R2-3): ``inputs`` holds the values the rules read (the
 listing name, the close and the sessions of history, the 20-session average dollar volume, ATR(14) and the trail, the
@@ -319,29 +320,35 @@ class EntryRules:
                   checks: list[_Check], inputs: dict[str, object]) -> tuple[Candidate | None, dict[str, object]]:
         """The run a BUY would be built on: the research features' served run (``research.v6``), looked up by the
         security's ISIN and its IBKR listing name when its runs carry an ISIN, else by ticker (Juno's S06-P11 review,
-        should-fix 4). With a name, the lookup may serve the security's own run where the ISIN alone reads AMBIGUOUS
-        (another company's own ISIN run on the ticker, T3), and its fallback to the ticker's ISIN-less runs takes only
-        a run whose name agrees (``features.research``). The doubt check below stays nameless, as the risk gate's
-        (``possible_replacements`` with no name), so it holds every case the ISIN alone would: a name changes what the
-        record shows, never a NO TRADE into a BUY."""
+        should-fix 4). With a name, the lookup may serve a run where the ISIN alone reads AMBIGUOUS: the security's own
+        run under another company's own ISIN run on the ticker (T3), or the company's run on another framework with no
+        listing. So the decision reads the lookup by the ISIN alone too: whenever that reads AMBIGUOUS, the decision is
+        ``RESEARCH_AMBIGUOUS``, with its competing runs and its report request, and no other code from the lookup, as
+        with no name; the named lookup's run goes into the record only (Juno's S11-P03 round 4, R4-1). The doubt check
+        stays nameless, as the risk gate's (``possible_replacements`` with no name). A name changes the record, never
+        a reason code or a request, and never a NO TRADE into a BUY. ``research["research_state"]`` is then the named
+        lookup's ("FRESH" under ``RESEARCH_AMBIGUOUS`` names the run it served): the decision is in the codes."""
         isins = sorted({c.isin for c in own if c.isin is not None})
         if len(isins) > 1:
             checks.append(_no(RESEARCH_ISIN_CONFLICT, f"the fresh runs of {sid} carry {len(isins)} valid ISINs "
                                                       f"({', '.join(isins)}): one is wrong, or it changed (ADR-010)"))
+        isin = isins[0] if len(isins) == 1 else None
         try:
             name = ctx.research.listing_name(sid)  # type: ignore[union-attr]  # set: decide() checks
             replaced = [(c.run_id, possible_replacements(c, runs)) for c in own]
             doubted = sorted(run_id for run_id, found in replaced if found)
-            features = research_features(ctx.research, ticker, isin=isins[0] if len(isins) == 1 else None,  # type: ignore[arg-type]
-                                         company_name=name)
+            alone = research_features(ctx.research, ticker, isin=isin, company_name=None)  # type: ignore[arg-type]
+            features = alone if name is None else research_features(
+                ctx.research, ticker, isin=isin, company_name=name)  # type: ignore[arg-type]
         except Exception as exc:
             checks.append(_no(RESEARCH_UNREADABLE, f"the research could not be read ({type(exc).__name__})"))
             return None, {}
         inputs["listing_name"] = name
         state = features.get("research_state")
+        ambiguous = "AMBIGUOUS" in (state, alone.get("research_state"))  # the decision's reading (R4-1)
         doubt: dict[str, object] = {}
         named = ""
-        if doubted or state == "AMBIGUOUS":  # Remy's T3 note, ask 1: a record only, never a cause of the decision
+        if doubted or ambiguous:  # Remy's T3 note, ask 1: a record only, never a cause of the decision
             try:
                 competing = _competing(ctx, sid, ticker, [r for _, found in replaced for r in found], runs)
                 doubt, named = ({"competing_runs": competing} if competing else {}), competing_text(competing)
@@ -352,19 +359,18 @@ class EntryRules:
             checks.append(_no(RESEARCH_AMBIGUOUS, f"run(s) {', '.join(doubted)} of {sid} may have been replaced by "
                                                   "another fresh run on the ticker Velocity cannot tell apart (ADR-010)"
                                                   + named))
-        if state == "AMBIGUOUS":
-            if not doubted:
-                checks.append(_no(RESEARCH_AMBIGUOUS, f"the research lookup for {ticker} is ambiguous (ADR-010)"
-                                                      + named))
-            return None, {"research_state": state, **doubt}
-        if state not in ("FRESH", "PROVISIONAL"):
-            checks.append(_no(RESEARCH_NONE, f"no FRESH SI2601 run found for {ticker} (ADR-013 rule 4)"))
+        elif ambiguous:
+            checks.append(_no(RESEARCH_AMBIGUOUS, f"the research lookup for {ticker} is ambiguous (ADR-010)" + named))
+        if state not in ("FRESH", "PROVISIONAL"):  # AMBIGUOUS or NONE
+            if not ambiguous:
+                checks.append(_no(RESEARCH_NONE, f"no FRESH SI2601 run found for {ticker} (ADR-013 rule 4)"))
             return None, {"research_state": state, **doubt}
         served = next((c for c in runs if c.run_id == features.get("run_id")), None)
         if served is None or served.security_id != sid:
-            where = "none" if served is None else str(served.security_id)
-            checks.append(_no(RESEARCH_RUN_MISMATCH, f"the served run {features.get('run_id')} carries {where}, not "
-                                                     f"{sid}: no BUY on another security's run"))
+            if not ambiguous:
+                where = "none" if served is None else str(served.security_id)
+                checks.append(_no(RESEARCH_RUN_MISMATCH, f"the served run {features.get('run_id')} carries {where}, "
+                                                         f"not {sid}: no BUY on another security's run"))
             return None, {"research_state": state, "run_id": features.get("run_id"), **doubt}
         record: dict[str, object] = {
             "research_state": state, "match": features.get("match"), "run_id": served.run_id,
@@ -372,6 +378,8 @@ class EntryRules:
             "generated_at": served.generated_at.isoformat(), "known_at": served.known_at.isoformat(),
             "file_name": served.file_name, "sha256": served.sha256, "verdict": served.verdict, **doubt,
         }
+        if ambiguous:  # the name served the security's own run (T3): the record names it; no BUY is built on it
+            return None, record
         if state == "PROVISIONAL":
             checks.append(_wait(RESEARCH_PROVISIONAL, f"run {served.run_id} is provisional ({served.status}): it never "
                                                       "trades alone (RI-4); a full report is asked for"))

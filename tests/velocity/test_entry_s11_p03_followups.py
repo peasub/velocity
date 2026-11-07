@@ -1,9 +1,11 @@
-"""S11-P03 follow-ups: Juno's S06-P11 should-fix 4, S11-P03 round-2 R2-3 and round-3 R3-5.
+"""S11-P03 follow-ups: Juno's S06-P11 should-fix 4, S11-P03 round-2 R2-3, round-3 R3-5 and round-4 R4-1 and R4-3.
 
 - Should-fix 4 (docs/reviews/S06-P11_REVIEW_2026-10-29.md): the research lookup gets the IBKR listing name with the
-  ISIN (``ResearchView.listing_name``), and a name never turns a NO TRADE into a BUY.
+  ISIN (``ResearchView.listing_name``), and a name never turns a NO TRADE into a BUY. R4-1
+  (docs/reviews/S11-P03_REVIEW_ROUND4_2026-11-07.md): nor does it change a reason code or a report request.
 - R2-3 (docs/reviews/S11-P03_REVIEW_ROUND2_2026-11-05.md), round 1's P3-6 (OR-6): the decision line records the inputs
-  the rules read and the knob values; P3-8: one research snapshot per close, with the same decisions and known-at rule.
+  the rules read and the knob values (R4-3: a 2-BUY cash split and a short history); P3-8: one research snapshot per
+  close on the simulated clock, with the same decisions and known-at rule (R4-2).
 - R3-5 (docs/reviews/S11-P03_REVIEW_ROUND3_2026-11-05.md): a decision whose competing runs could not be recorded is
   listed in the collision report's ``skipped``.
 
@@ -24,10 +26,11 @@ from typing import Any
 import pytest
 
 from test_botdata import airo, listed
-from test_entry_s11_p03 import (APPLE, CAL, DAY, LOADED, MSFT, OTHER, SID, Runs, clock_at, codes, context, decide,
-                                events, market_for_run, risk_engine, run_of, store)
+from test_entry_s11_p03 import (APPLE, CAL, DAY, LOADED, MSFT, OTHER, SID, Asker, Runs, clock_at, codes, context,
+                                decide, events, market_for_run, risk_engine, run_of, store)
 from test_entry_s11_p03_t3 import A, B_AT, TELIX, Windowed, a_buy, named, talanx, view_of
 from velocity.data import earnings as er
+from velocity.engine import wiring
 from velocity.engine.clock import Event, Phase, SimClock, timeline
 from velocity.engine.portfolio import Portfolio
 from velocity.engine.runner import SimExecutor, _decision_line, run
@@ -36,9 +39,9 @@ from velocity.features.research import research_features
 from velocity.ledger.log import canonical
 from velocity.orchestrator import entry
 from velocity.orchestrator.entry import EntryRules
-from velocity.orchestrator.types import Action, DecisionContext, Proposal, Reason
+from velocity.orchestrator.types import REQUEST_CODES, Action, DecisionContext, Proposal, Reason
 from velocity.reporting.collisions import ticker_collisions
-from velocity.research.provider import Candidate, FileResearchProvider, listing_names_from_universe
+from velocity.research.provider import NEWER_RUN_REJECTED, Candidate, FileResearchProvider, listing_names_from_universe
 from velocity.risk.approval import Vetoed
 from velocity.risk.stub import ApproveAllRisk
 
@@ -71,7 +74,8 @@ def decide_on(provider: Any) -> dict[str, Proposal]:
 def test_the_research_lookup_gets_the_ibkr_listing_name_with_the_isin(monkeypatch: pytest.MonkeyPatch,
                                                                       names: bool) -> None:
     """Juno's S06-P11 review, should-fix 4: the lookup is by the security's ISIN and its IBKR name; a provider with no
-    names gives None, the lookup by the ISIN alone (the stricter one). The name is recorded as an input (OR-6)."""
+    names gives None, the lookup by the ISIN alone (the stricter one). The lookup by the ISIN alone always runs too:
+    the decision reads it where it is AMBIGUOUS (Juno's S11-P03 round 4, R4-1). The name is recorded as an input."""
     seen: list[dict[str, Any]] = []
 
     def spy(view: Any, ticker: str, **kw: Any) -> dict[str, object]:
@@ -82,7 +86,8 @@ def test_the_research_lookup_gets_the_ibkr_listing_name_with_the_isin(monkeypatc
     provider = Named(run_of(**TELIX)) if names else Runs(run_of(**TELIX))
     p = decide_on(provider)[SID]
     want = TELIX_IBKR if names else None
-    assert seen == [{"ticker": "LHX", "isin": APPLE, "company_name": want}]
+    alone = {"ticker": "LHX", "isin": APPLE, "company_name": None}
+    assert seen == ([alone, {**alone, "company_name": TELIX_IBKR}] if names else [alone])
     assert p.action is Action.BUY and p.inputs["listing_name"] == want
 
 
@@ -114,20 +119,64 @@ POOL = (
     run_of(company="", generated=dt.datetime(2026, 9, 13, tzinfo=UTC), security_id=None),  # names no company
     run_of(isin=APPLE, company="Telix Pharmaceuticals", generated=dt.datetime(2026, 9, 14, tzinfo=UTC),
            security_id=None),  # the company's newer run with no listing (RESEARCH_RUN_MISMATCH)
+    # Juno's round 4, R4-1 (p3_request_flip): with POOL[0], the company's ISIN run on another framework with no
+    # listing, and Talanx's own ISIN run on that framework
+    run_of(isin=APPLE, company="Telix Pharmaceuticals", framework="S2602",
+           generated=dt.datetime(2026, 9, 12, tzinfo=UTC), security_id=None),
+    run_of(isin=MSFT, company="Talanx", framework="S2602", generated=dt.datetime(2026, 9, 13, tzinfo=UTC),
+           security_id=None),
 )
 
 
 def test_a_name_never_turns_a_no_trade_into_a_buy_on_a_grid_of_runs() -> None:
-    """Every set of 1 to 3 runs from the pool (63 sets): the same action for every security, and the same legs for
-    every BUY, with and without the IBKR name; the name does change the record in some sets."""
-    changed = 0
+    """Every set of 1 to 3 runs from the pool (129 sets): the same action for every security, the same legs for every
+    BUY, and the same reasons, codes and texts (so the same report requests, ``REQUEST_CODES``), with and without the
+    IBKR name (Juno's S11-P03 round 4, R4-1); the name does change the record in some sets."""
+    changed = asked = 0
     for size in (1, 2, 3):
         for runs in itertools.combinations(POOL, size):
             alone, with_name = decide_on(Runs(*runs)), decide_on(Named(*runs))
             assert {s: p.action for s, p in alone.items()} == {s: p.action for s, p in with_name.items()}, runs
             assert {s: p.legs for s, p in alone.items()} == {s: p.legs for s, p in with_name.items()}, runs
+            assert {s: p.reasons for s, p in alone.items()} == {s: p.reasons for s, p in with_name.items()}, runs
             changed += any(alone[s].research != with_name[s].research for s in alone)
-    assert changed > 0
+            asked += any(codes(p) & REQUEST_CODES for p in alone.values())
+    assert changed > 0 and asked > 0
+
+
+@pytest.mark.parametrize("kw", [dict(provisional=True), dict(verdict="HOLD"), dict(verdict="SELL"),
+                                dict(warnings=(NEWER_RUN_REJECTED,), newer_rejected=("newer.json",))])
+def test_under_t3_the_name_adds_no_code_from_the_securitys_own_run(kw: dict[str, Any]) -> None:
+    """R4-1: with the name the lookup serves the security's own run under T3; its provisional status, its verdict or
+    a rejected newer run add no code there (RESEARCH_PROVISIONAL, RESEARCH_NOT_BUY, RESEARCH_AVOID, NEWER_RUN_REJECTED),
+    as by the ISIN alone: RESEARCH_AMBIGUOUS only, with the same reasons."""
+    own = run_of(**TELIX, **kw)
+    alone, with_name = decide_on(Runs(own, talanx()))[SID], decide_on(Named(own, talanx()))[SID]
+    assert codes(alone) == codes(with_name) == {"RESEARCH_AMBIGUOUS"} and alone.reasons == with_name.reasons
+    assert with_name.research["run_id"] == own.run_id and "reference_close" not in with_name.research  # type: ignore[index]
+
+
+FLIP = POOL[0], POOL[7], POOL[8]  # Telix's own S2601 run (09-08), its S2602 run with no listing (09-12), Talanx (09-13)
+
+
+def test_where_the_isin_alone_reads_ambiguous_the_name_keeps_research_ambiguous_and_its_report_request() -> None:
+    """Juno's round 4, R4-1 (p3_request_flip). By the ISIN alone the lookup reads AMBIGUOUS: NO TRADE,
+    RESEARCH_AMBIGUOUS, naming the two S2602 runs, and a fresh LHX report is asked for. With Telix's IBKR name the
+    lookup serves the S2602 run with no listing; that used to give RESEARCH_RUN_MISMATCH, which named no run, asked
+    for no report and was not blocked to the collision report. Now the name changes only the record."""
+    alone, with_name = decide_on(Runs(*FLIP))[SID], decide_on(Named(*FLIP))[SID]
+    assert alone.reasons == with_name.reasons
+    for p in (alone, with_name):
+        assert p.action is Action.NO_TRADE and codes(p) == {"RESEARCH_AMBIGUOUS"} and not p.legs
+        assert [c["run_id"] for c in p.research["competing_runs"]] == [FLIP[1].run_id, FLIP[2].run_id]  # type: ignore[index]
+        asker = Asker()
+        assert [a.symbol for a in wiring.ask_for_reports([p], asker)] == ["LHX"] and asker.asked == ["LHX"]
+    assert alone.research["research_state"] == "AMBIGUOUS"  # type: ignore[index]
+    assert (with_name.research["research_state"], with_name.research["run_id"]) == ("FRESH", FLIP[1].run_id)  # type: ignore[index]
+    report = ticker_collisions([_decision_line(alone)])
+    assert report == ticker_collisions([_decision_line(with_name)])  # blocked either way
+    assert [(c.blocking["run_id"], c.arriving["run_id"]) for c in report.collisions] == [(FLIP[1].run_id,
+                                                                                           FLIP[2].run_id)]
 
 
 @pytest.mark.parametrize("names", [{SID: 5}, {SID: "  "}, [SID]])
@@ -176,6 +225,28 @@ def test_a_buy_records_its_inputs_and_the_knob_values_it_read() -> None:
     line = _decision_line(p)
     assert line["inputs"] == p.inputs and line["feature_versions"]["knob:earnings_blackout_sessions"] == "21"  # type: ignore[index]
     canonical(line)  # no float, no naive time, no account number: the ledger would take it
+
+
+def test_two_buys_record_the_cash_split_each_was_priced_on() -> None:
+    """Juno's round 4, R4-3 (mutants I6, I7): two BUYs at one close each record the whole cash, the 2 BUYs, the half of
+    the cash its bound was priced on, and the shares that half pays for (OR-6)."""
+    got = decide(run_of(isin=APPLE), run_of(OTHER, isin=MSFT, company="Other Co"))
+    assert [p.action for p in got.values()] == [Action.BUY, Action.BUY]
+    for sid, shares in ((SID, 499), (OTHER, 998)):  # $50,000 at $100 and at $50, slippage and fees included
+        inputs = got[sid].inputs
+        assert (inputs["cash"], inputs["buys_this_close"], inputs["budget"], inputs["affordable_shares"]) == (
+            Decimal("100000"), 2, Decimal("50000"), shares)
+        assert [leg.quantity for leg in got[sid].legs] == [shares, shares]
+        canonical(_decision_line(got[sid]))
+
+
+def test_a_short_history_records_the_sessions_it_has() -> None:
+    """Juno's round 4, R4-3 (mutant I8): a HISTORY_SHORT NO TRADE records the sessions of history it read, not 252."""
+    start = dt.date(2026, 6, 1)
+    p = decide(run_of(), bars=store(start=start))[SID]
+    assert p.action is Action.NO_TRADE and codes(p) == {"HISTORY_SHORT"}
+    assert p.inputs["history_sessions"] == len(CAL.sessions(start, DAY)) == 74 < entry.HISTORY_SESSIONS
+    assert p.inputs["close"] == Decimal("100")
 
 
 def test_the_knob_values_recorded_are_the_registrys() -> None:

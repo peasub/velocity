@@ -95,11 +95,14 @@ class ResearchView:
     def candidates(self) -> list["Candidate"]:
         """The provider's candidates at the clock's now, read once per now (Juno's S11-P03 review, P3-8; round 2, R2-3).
         The first read at a time scans the provider (``FileResearchProvider`` reads and hashes every archive file);
-        every later read at the same time gets the same runs. So a close's decisions, the research lookup of each
+        every later read at the same time gets the same runs. So, on the simulated clock (``SimClock``, the only clock
+        ``run()`` takes, whose now stays at the close event's time), a close's decisions, the research lookup of each
         security and a risk engine that shares this view read one snapshot, and cannot mix two scans of a folder that
-        changed between them. What is known when is unchanged: a new time reads again, and the provider answers at
-        that time as before. A read that raises is not kept, so the next read tries again. Each caller gets its own
-        list."""
+        changed between them. On ``RealClock`` now moves on every call, so every read scans again (Juno's S11-P03
+        round 4, R4-2): a run that becomes known between the decision's read and a lookup then fails closed
+        (``RESEARCH_RUN_MISMATCH``) until the paper loop decides each close at a fixed decision time (backlog, S17).
+        What is known when is unchanged: a new time reads again, and the provider answers at that time as before. A
+        read that raises is not kept, so the next read tries again. Each caller gets its own list."""
         now = self._clock.now()
         if self._snapshot is None or self._snapshot[0] != now:
             self._snapshot = (now, tuple(self._provider.candidates(now)))

@@ -6498,8 +6498,8 @@
               "done": false
             },
             {
-              "t": "Juno S06-P11 should-fix 4: pass the IBKR listing name with the ISIN to research lookups, pinned by a test",
-              "done": true
+              "t": "Juno S06-P11 should-fix 4: pass the IBKR listing name with the ISIN to research lookups, pinned by a test [lookups take the name: DONE 2026-11-06 (Quinn, a3c9144). Open, owner Kai (Juno S11-P03 round 4, R4-4): where a session builds FileResearchProvider, pass it listing_names_from_universe and securities_from_universe from the universe file, with a test that the session's view gives the name; nothing builds them yet, so every lookup is by the ISIN alone]",
+              "done": false
             },
             {
               "t": "From Juno's S06-P11 round 2 (should-fix 2, P2): build a BUY only on a served run whose security_id matches, and name that run in the proposal (the gate checks the security's runs, not the BUY's own run; 18 three-run cases)",
@@ -6538,12 +6538,12 @@
               "done": false
             },
             {
-              "t": "Juno S11-P03 round 3 leftovers (docs/reviews/S11-P03_REVIEW_ROUND3_2026-11-05.md): R3-3 Risk's own fees not compared with the simulator's (public Risk.fees + one check in run(); owner Kai, with S12-P04); R3-4 fee check fails open for a wrapper without fees; R3-5 competing_runs_error lines not listed in skipped; R3-6 mutants E4, C11; R3-7 wire ticker_collisions into S17's daily review (Remy); run ids and framework are free text and unmasked (needs a mask for account-shaped text only, before the decision ledger writer) [R3-5 DONE 2026-11-06 (Quinn); Juno review open]",
+              "t": "Juno S11-P03 round 3 leftovers (docs/reviews/S11-P03_REVIEW_ROUND3_2026-11-05.md): R3-3 Risk's own fees not compared with the simulator's (public Risk.fees + one check in run(); owner Kai, with S12-P04); R3-4 fee check fails open for a wrapper without fees; R3-5 competing_runs_error lines not listed in skipped; R3-6 mutants E4, C11; R3-7 wire ticker_collisions into S17's daily review (Remy); run ids, framework and the IBKR listing name (Proposal.inputs; Juno round 4, R4-4) are free text and unmasked (needs a mask for account-shaped text only, before the decision ledger writer) [R3-5 DONE 2026-11-06 (Quinn); Juno review open]",
               "done": false
             },
             {
-              "t": "Juno round 4 on a3c9144 (docs/reviews/S11-P03_REVIEW_ROUND4_2026-11-07.md), PASS, P3 only: R4-1 the IBKR name can turn RESEARCH_AMBIGUOUS into RESEARCH_RUN_MISMATCH and drop a report request (entry.py:335-368; keep AMBIGUOUS, and compare reason codes in the grid test); R4-2 'one snapshot per close' holds only on the simulated clock (qualify wording; fixed decision time per close for the paper-loop package); R4-3 one test with 2 BUYs and a short-history case for the decision-line record (3 mutants survive); R4-4 should-fix 4 is ticked but nothing calls listing_names_from_universe: give the wiring an owner and add the listing name to the masking task (Kai)",
-              "done": false
+              "t": "Juno round 4 on a3c9144 (docs/reviews/S11-P03_REVIEW_ROUND4_2026-11-07.md), PASS, P3 only: R4-1 the IBKR name can turn RESEARCH_AMBIGUOUS into RESEARCH_RUN_MISMATCH and drop a report request (entry.py:335-368; keep AMBIGUOUS, and compare reason codes in the grid test); R4-2 'one snapshot per close' holds only on the simulated clock (qualify wording; fixed decision time per close for the paper-loop package); R4-3 one test with 2 BUYs and a short-history case for the decision-line record (3 mutants survive); R4-4 should-fix 4 is ticked but nothing calls listing_names_from_universe: give the wiring an owner and add the listing name to the masking task (Kai) [DONE 2026-11-07 (Kai): R4-1 where the lookup by the ISIN alone reads AMBIGUOUS the decision stays RESEARCH_AMBIGUOUS with its report request, so the name changes only the record; the grid compares reasons and REQUEST_CODES, with Juno's p3_request_flip case; R4-2 wording qualified (view.py, ARCHITECTURE) and the paper-loop task added to S17; R4-3 the 2-BUY and short-history tests; R4-4 should-fix 4 unticked with Kai owning the wiring, and the masking task names the listing name; Juno review open]",
+              "done": true
             }
           ],
           "acceptance": [
@@ -6650,6 +6650,13 @@
               "date": "2026-11-07",
               "needs_reply": false,
               "text": "Juno round 4 (Opus, xhigh) on Quinn's follow-ups (a3c9144): PASS, no P1 or P2. Four small P3 items listed as a task for Kai. Same actions and risk verdicts on 469 scenario sets; no leakage."
+            },
+            {
+              "date": "2026-11-07",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Juno's round-4 P3s fixed on cyc-s11p03 (PROPOSED until Juno rechecks). R4-1: when the lookup by the ISIN alone reads AMBIGUOUS, the decision now stays RESEARCH_AMBIGUOUS, naming the competing runs and asking for a fresh report; the IBKR name changes only the record. Juno's Telix/Talanx case is pinned, and the name grid (now 129 sets) compares every reason. R4-2: 'one research read per close' is now stated for the simulated clock only; a new S17 paper-loop item decides each close at a fixed time, with a test. R4-3: tests for a 2-BUY cash split and a short history; Juno's 3 surviving mutants now fail. R4-4: should-fix 4 is unticked until a session passes the universe file's names (owner Kai); the masking task now names the listing name. Tests: tests 2,376 passed, 3 skipped (tests/velocity 1,993, 1 skipped); resources 289. No orders, no IBKR."
             }
           ]
         },
@@ -8014,7 +8021,8 @@
         "Daily reconciliation report: Velocity vs IBKR, zero unexplained mismatches",
         "Drills on paper: Gateway restart, weekly re-login, disconnect with stops resting, loss halts; research checks V13-03 to V13-06 and the Gateway-kill test V13-16 (ADR-017)",
         "Gate I review with the operator",
-        "Before paper: the config account scan reuses redact's account pattern case-insensitively and scans every file read, knobs.toml and live.toml included (Juno S12-P01 round 2 S8; docs/reviews/S12-P01_REVIEW_2026-10-21.md)"
+        "Before paper: the config account scan reuses redact's account pattern case-insensitively and scans every file read, knobs.toml and live.toml included (Juno S12-P01 round 2 S8; docs/reviews/S12-P01_REVIEW_2026-10-21.md)",
+        "Paper loop: one research scan per close (Juno S11-P03 round 4, R4-2): decide each close at a fixed decision time, the close event's time (the views bound to it, S11-P09 F11), so under RealClock a close's decisions, research lookups and a risk engine sharing the view read one snapshot, as under SimClock; a test that one close's reads scan the provider once (docs/reviews/S11-P03_REVIEW_ROUND4_2026-11-07.md)"
       ],
       "depends": [
         "S13",
@@ -13197,6 +13205,12 @@
         "by": "juno",
         "item": "S11-P03",
         "did": "Round 4 (diff only, a3c9144): PASS, no P0/P1/P2. Name grid 469 sets and snapshot grid 63 runs: no action, size or verdict change; 27/31 mutants caught. P3s R4-1 to R4-4 to fix or route. tests 2369 passed, 3 skipped. Review: docs/reviews/S11-P03_REVIEW_ROUND4_2026-11-07.md."
+      },
+      {
+        "date": "2026-11-07",
+        "by": "kai",
+        "item": "S11-P03",
+        "did": "Fixed Juno round-4 P3s: R4-1 the name keeps RESEARCH_AMBIGUOUS and its report request (grid compares reasons; p3_request_flip case); R4-2 'one snapshot per close' qualified to SimClock, S17 paper-loop item; R4-3 2-BUY and short-history record tests; R4-4 should-fix 4 unticked (wiring owner Kai), masking task names the listing name. 6/6 mutants killed."
       }
     ],
     "last_weekly": "2026-W45"

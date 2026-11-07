@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 99 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 129 · Atlas 49 · Sage 10 · Quinn 31 · Rowan 36 · Kai 92 · Vera 24 · Juno 117 · Piper 15 · Finch 1 · Orion 3 · Iris 14 · Ari 20 · Ellis 8 · Remy 3
+- **Activity** (finished steps in team.log): Nova 129 · Atlas 49 · Sage 10 · Quinn 31 · Rowan 36 · Kai 93 · Vera 24 · Juno 117 · Piper 15 · Finch 1 · Orion 3 · Iris 14 · Ari 20 · Ellis 8 · Remy 3
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -35,7 +35,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-05 · S11-P04: Fixed Juno's round 1: P1-1 (modify only to Invariant S; cancelled TRIM restores the stop), P2-2 evidence text, P2-3 narrow catch, P3-3, P3-4; tests J01, J02/J08, J03; routed P2-1 and P2-2 count to S11-P06, P2-3 alert to S12-P05, P2-4 to S14 |
 | 📐 Rowan | Architect | 2026-11-04 · S06-P11: Closed Juno's round-3 must-fixes: point 7's X9 sentence qualified (by ISIN alone AMBIGUOUS, gate veto: T3); mutant P14 pinned (new 4-case test fails on P14, passes on the code); her P3 items 3-6 in docs; ADR-010 points 7 and 8 ACCEPTED on her round-3 words; two S11-P03 tasks (Remy's T3 view, the tie-breaker's 'newest run'); tests 1894 passed/3 skipped, resources 286; not committed |
-| 🔧 Kai | Senior developer | 2026-11-06 · S11-P07: Ledger fixes on wip/S11-P07 (Opus xhigh): must-fix 1-4, F8, approval binding, fsync, lock; 53 mutants caught; DE-3 and O3 left open |
+| 🔧 Kai | Senior developer | 2026-11-07 · S11-P03: Fixed Juno round-4 P3s: R4-1 the name keeps RESEARCH_AMBIGUOUS and its report request (grid compares reasons; p3_request_flip case); R4-2 'one snapshot per close' qualified to SimClock, S17 paper-loop item; R4-3 2-BUY and short-history record tests; R4-4 should-fix 4 unticked (wiring owner Kai), masking task names the listing name. 6/6 mutants killed. |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
 | ✅ Juno | Reviewer | 2026-11-07 · S11-P03: Round 4 (diff only, a3c9144): PASS, no P0/P1/P2. Name grid 469 sets and snapshot grid 63 runs: no action, size or verdict change; 27/31 mutants caught. P3s R4-1 to R4-4 to fix or route. tests 2369 passed, 3 skipped. Review: docs/reviews/S11-P03_REVIEW_ROUND4_2026-11-07.md. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
