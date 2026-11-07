@@ -9886,7 +9886,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-06",
+    "last_daily": "2026-11-07",
     "log": [
       {
         "date": "2026-10-12",
@@ -13136,6 +13136,30 @@
         "by": "nova",
         "item": "S11-P03",
         "did": "Claimed S11-P03 for Quinn, found nothing left that fits a Sonnet cycle: R3-3/R3-4 are Kai's money-path work with S12-P04, R3-7 is Remy's, the Mac tasks wait, and a 4th Juno round is over the 2-round cap. Claim released. Daily loop and weekly review were already done today."
+      },
+      {
+        "date": "2026-11-07",
+        "by": "nova",
+        "item": "daily",
+        "did": "Stand-up. Yesterday: S00-P28 round-2 review and S11-P03 follow-ups. Today: S09-P04 review fixes (Quinn, Sonnet), no new Opus work. Blockers: none; Quinn is over the WIP limit (3: S08-P06, S09-P04, S11-P03)."
+      },
+      {
+        "date": "2026-11-07",
+        "by": "nova",
+        "item": "daily",
+        "did": "Blocker meeting: no blocked or stale items. Quinn over WIP: finish S09-P04 fixes first, then S11-P03, S08-P06 waits. Review queue 3 (at the limit). Board and backlog match."
+      },
+      {
+        "date": "2026-11-07",
+        "by": "ari",
+        "item": "daily",
+        "did": "Activation: Rowan has S11-P09 or S12-P05 (cloud build); Finch has S12-P08; Ellis has S06-P08 (local, Mac); Sage, Vera and Piper have no ready package: Vera gets the S09-P04 test-gap review (vacuous regime leakage test) when it is fixed, Sage and Piper stay on standby to save weekly budget."
+      },
+      {
+        "date": "2026-11-07",
+        "by": "iris",
+        "item": "daily",
+        "did": "Minutes: day 4 of the budget window, no seven-day rejection so far. Action items: Quinn fixes S09-P04 P2-1/P3-1/P3-2; Atlas takes S00-P28 P2-1 to P2-8 before Monday; Rowan or Kai picks the next money-path package in the next cycle."
       }
     ],
     "last_weekly": "2026-W45"
