@@ -13160,6 +13160,12 @@
         "by": "iris",
         "item": "S00-P11",
         "did": "Minutes: day 4 of the budget window, no seven-day rejection so far. Action items: Quinn fixes S09-P04 P2-1/P3-1/P3-2; Atlas takes S00-P28 P2-1 to P2-8 before Monday; Rowan or Kai picks the next money-path package in the next cycle."
+      },
+      {
+        "date": "2026-11-07",
+        "by": "nova",
+        "item": "S09-P04",
+        "did": "Cloud cycle on Sonnet: ran the daily loop; no package claimable: S09-P04 and S11-P07 are in REVIEW with fixes owed (round cap reached, S11-P07 R4 items for Kai), S00-P28 waits for Monday. Nothing claimed; day-4 budget kept."
       }
     ],
     "last_weekly": "2026-W45"
