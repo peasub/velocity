@@ -8022,7 +8022,7 @@
         "Drills on paper: Gateway restart, weekly re-login, disconnect with stops resting, loss halts; research checks V13-03 to V13-06 and the Gateway-kill test V13-16 (ADR-017)",
         "Gate I review with the operator",
         "Before paper: the config account scan reuses redact's account pattern case-insensitively and scans every file read, knobs.toml and live.toml included (Juno S12-P01 round 2 S8; docs/reviews/S12-P01_REVIEW_2026-10-21.md)",
-        "Paper loop: one research scan per close (Juno S11-P03 round 4, R4-2): decide each close at a fixed decision time, the close event's time (the views bound to it, S11-P09 F11), so under RealClock a close's decisions, research lookups and a risk engine sharing the view read one snapshot, as under SimClock; a test that one close's reads scan the provider once (docs/reviews/S11-P03_REVIEW_ROUND4_2026-11-07.md)"
+        "Paper loop: one research scan per close (Juno S11-P03 round 4, R4-2): decide each close at a fixed decision time, the close event's time (the views bound to it, S11-P09 F11), so under RealClock a close's decisions, research lookups and a risk engine sharing the view read one snapshot, as under SimClock; a test that one close's reads scan the provider once, including a run that appears between the nameless and the named lookup (docs/reviews/S11-P03_REVIEW_ROUND4_2026-11-07.md; round 5, R5-1)"
       ],
       "depends": [
         "S13",
@@ -9642,6 +9642,13 @@
       "date": "2026-11-07",
       "needs_reply": false,
       "text": "Cycle: Juno reviewed the entry-rule follow-ups (S11-P03): PASS, four small notes routed. No orders, no IBKR. Next: Kai closes the four notes; S12 risk work and the edge studies stay the priorities."
+    },
+    {
+      "from": "Claude",
+      "by": "nova",
+      "date": "2026-11-07",
+      "needs_reply": false,
+      "text": "Entry-rule notes closed (S11-P03): Kai fixed the four small points and Juno's second check passed. The IBKR name now changes only the record, never a decision or a report request. No orders, no IBKR. Tests: 2,670 passed. Next: S12 risk work and the edge studies."
     }
   ],
   "breakthroughs": [
@@ -13211,6 +13218,18 @@
         "by": "kai",
         "item": "S11-P03",
         "did": "Fixed Juno round-4 P3s: R4-1 the name keeps RESEARCH_AMBIGUOUS and its report request (grid compares reasons; p3_request_flip case); R4-2 'one snapshot per close' qualified to SimClock, S17 paper-loop item; R4-3 2-BUY and short-history record tests; R4-4 should-fix 4 unticked (wiring owner Kai), masking task names the listing name. 6/6 mutants killed."
+      },
+      {
+        "date": "2026-11-07",
+        "by": "juno",
+        "item": "S11-P03",
+        "did": "Round 5 (Opus xhigh, diff-only on 6c15c21): PASS. R4-1..R4-4 fixed; 6/6 mutants killed; 1,536-decision grid shows the name changes only the record. One P3 (R5-1, wording) fixed by Nova. docs/reviews/S11-P03_REVIEW_ROUND5_2026-11-07.md"
+      },
+      {
+        "date": "2026-11-07",
+        "by": "nova",
+        "item": "S11-P03",
+        "did": "Cycle: Kai fixed Juno's round-4 P3s, Juno round 5 PASS; claim released."
       }
     ],
     "last_weekly": "2026-W45"

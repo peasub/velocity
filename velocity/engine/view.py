@@ -100,7 +100,7 @@ class ResearchView:
         security and a risk engine that shares this view read one snapshot, and cannot mix two scans of a folder that
         changed between them. On ``RealClock`` now moves on every call, so every read scans again (Juno's S11-P03
         round 4, R4-2): a run that becomes known between the decision's read and a lookup then fails closed
-        (``RESEARCH_RUN_MISMATCH``) until the paper loop decides each close at a fixed decision time (backlog, S17).
+        (``RESEARCH_RUN_MISMATCH``, or a BUY that the risk gate's ``RESEARCH_AMBIGUOUS`` veto stops; Juno's round 5, R5-1) until the paper loop decides each close at a fixed decision time (backlog, S17).
         What is known when is unchanged: a new time reads again, and the provider answers at that time as before. A
         read that raises is not kept, so the next read tries again. Each caller gets its own list."""
         now = self._clock.now()
