@@ -800,3 +800,27 @@ def test_the_interval_is_the_ewc_t_test_with_4_terms_at_26_and_6_at_52() -> None
 def test_summarize_repeats_exactly() -> None:
     frame = runs_frame(noisy(30, 0.004), d5=steady(30, 0.01))
     assert repr(vh05.summarize(frame)) == repr(vh05.summarize(frame.copy()))  # repr: NaN is never equal to NaN
+
+
+# Juno S08-P06 round 2, R2-3: three mutants that were not equivalent and survived (N12, N16, N17).
+def test_a_monitor_pass_is_stamped_at_the_later_of_the_two_crossings() -> None:  # N12: min(up, up2) for max
+    d = [0.3] * 40
+    d2 = [0.0] * 10 + [0.3] * 30  # the 2x series crosses well after d does
+    keep = [True] * 40
+    up, up2 = vh05._first_crossing(d, "greater"), vh05._first_crossing(d2, "greater")
+    assert up and up2 and up < up2
+    decision = vh05._decide(d, d2, keep)
+    assert decision.decision == "PASS" and decision.decided_at == up2 and "monitor" in decision.reason
+
+
+def test_the_h60_p_never_reaches_holm_even_when_it_would_be_small() -> None:  # N16
+    s = vh05.summarize(runs_frame(noisy(26, 0.004), d5=steady(26, 0.020), d60=steady(26, 0.05)))
+    p5 = s.secondaries[0].test.p_two_sided
+    assert s.secondaries[1].test.p_two_sided is None
+    assert [x.holm_p for x in s.secondaries] == holm([p5, 1.0, 1.0])
+
+
+def test_every_kind_of_verdict_line_carries_the_caveats() -> None:  # N17
+    sample = pd.DataFrame({"run": pd.date_range("2026-09-06", periods=3, freq="7D")})
+    for kind in (vh05.PASS, vh05.FAIL, vh05.INCONCLUSIVE, vh05.NO_VERDICT):
+        assert vh05.CAVEATS in vh05._evidence(kind, sample), kind

@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-07:** Cloud cycle: added the three missing tests Juno asked for on the VH-05 study code (S08-P06). No other work was ready: S00-P28 waits for its time check on 11-10.
 - **2026-11-07:** Entry-rule notes closed (S11-P03): Kai fixed the four small points and Juno's second check passed. The IBKR name now changes only the record, never a decision or a report request. No orders, no IBKR. Tests: 2,670 passed. Next: S12 risk work and the edge studies.
 - **2026-11-07:** Cycle: Juno reviewed the entry-rule follow-ups (S11-P03): PASS, four small notes routed. No orders, no IBKR. Next: Kai closes the four notes; S12 risk work and the edge studies stay the priorities.
-- **2026-11-06:** Cloud cycle: no new Trello comments. Nothing ready fits the budget rules (money-path fixes need Opus; reviews are at their round cap). No order placed, nothing needs you.
 
 ## Breakthroughs
 

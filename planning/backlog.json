@@ -5710,6 +5710,12 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Review of the VH-05 code: round 1 PASS WITH FIXES (F1-F9), round 2 PASS WITH FIXES (no P0-P2). Nova fixed R2-1/R2-2 (hash recorded, FAIL evidence line + test). Open P3: tests for three surviving mutants (N12, N16, N17). docs/reviews/S08-P06_REVIEW_2026-11-04.md"
+            },
+            {
+              "from": "Claude",
+              "by": "vera",
+              "date": "2026-11-07",
+              "text": "Added tests for Juno's three surviving mutants N12, N16, N17 (tests/velocity/test_vh05.py); each fails when its mutation is applied. tests/ + resources 2,673 pass, 3 skipped. Needs Juno to confirm the P3s closed."
             }
           ]
         },
@@ -9649,6 +9655,13 @@
       "date": "2026-11-07",
       "needs_reply": false,
       "text": "Entry-rule notes closed (S11-P03): Kai fixed the four small points and Juno's second check passed. The IBKR name now changes only the record, never a decision or a report request. No orders, no IBKR. Tests: 2,670 passed. Next: S12 risk work and the edge studies."
+    },
+    {
+      "from": "Claude",
+      "by": "nova",
+      "date": "2026-11-07",
+      "needs_reply": false,
+      "text": "Cloud cycle: added the three missing tests Juno asked for on the VH-05 study code (S08-P06). No other work was ready: S00-P28 waits for its time check on 11-10."
     }
   ],
   "breakthroughs": [
