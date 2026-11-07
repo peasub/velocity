@@ -17,6 +17,7 @@
 
 ## Where things stand
 
+- **2026-11-07 (cloud, Nova):** Juno round 4 (Opus xhigh) on S11-P03 follow-ups (a3c9144): PASS, four P3s (R4-1..R4-4) added as a task for Kai (`docs/reviews/S11-P03_REVIEW_ROUND4_2026-11-07.md`). S11-P03 stays IN PROGRESS. Tests: tests/ 2369 pass, 3 skipped.
 - **2026-11-06 (cloud, S00-P28 review, latest):** Juno (Sonnet, high) reviewed the model policy: PASS WITH FIXES, no P0/P1, eight P2 items for Atlas (`docs/reviews/S00-P28_REVIEW_ROUND2_2026-11-06.md`). Stays in REVIEW until the Mon 11-09 weekly check.
 - **Done:**
   - research pack;

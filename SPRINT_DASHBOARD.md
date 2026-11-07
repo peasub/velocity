@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-07:** Cycle: Juno reviewed the entry-rule follow-ups (S11-P03): PASS, four small notes routed. No orders, no IBKR. Next: Kai closes the four notes; S12 risk work and the edge studies stay the priorities.
 - **2026-11-06:** Cloud cycle: no new Trello comments. Nothing ready fits the budget rules (money-path fixes need Opus; reviews are at their round cap). No order placed, nothing needs you.
 - **2026-11-06:** Juno reviewed the model-per-job policy: passes with fixes, nothing unsafe. Money-path work still gets the strongest model. Eight small wording and audit fixes go to Atlas. It stays in review until the weekly check on Mon 11-09. No order placed, nothing needs you.
-- **2026-11-06:** Cloud cycle: Quinn finished three small entry-decision follow-ups (research lookups use the IBKR name, decisions record their inputs, skipped lines listed). Tests pass. Juno still has to review them. No order placed, nothing needs you.
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 99 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 129 · Atlas 49 · Sage 10 · Quinn 31 · Rowan 36 · Kai 92 · Vera 24 · Juno 116 · Piper 15 · Finch 1 · Orion 3 · Iris 14 · Ari 20 · Ellis 8 · Remy 3
+- **Activity** (finished steps in team.log): Nova 129 · Atlas 49 · Sage 10 · Quinn 31 · Rowan 36 · Kai 92 · Vera 24 · Juno 117 · Piper 15 · Finch 1 · Orion 3 · Iris 14 · Ari 20 · Ellis 8 · Remy 3
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -37,7 +37,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 📐 Rowan | Architect | 2026-11-04 · S06-P11: Closed Juno's round-3 must-fixes: point 7's X9 sentence qualified (by ISIN alone AMBIGUOUS, gate veto: T3); mutant P14 pinned (new 4-case test fails on P14, passes on the code); her P3 items 3-6 in docs; ADR-010 points 7 and 8 ACCEPTED on her round-3 words; two S11-P03 tasks (Remy's T3 view, the tie-breaker's 'newest run'); tests 1894 passed/3 skipped, resources 286; not committed |
 | 🔧 Kai | Senior developer | 2026-11-06 · S11-P07: Ledger fixes on wip/S11-P07 (Opus xhigh): must-fix 1-4, F8, approval binding, fsync, lock; 53 mutants caught; DE-3 and O3 left open |
 | 🧪 Vera | Tester | 2026-10-21 · S00-P23: Read Juno's own-file lines :45 and :49 (Kai built, Ari drafted): PASS; own Perl hasher 588/588 role pins, 303/303 config; roster tests 176 passed |
-| ✅ Juno | Reviewer | 2026-11-06 · S00-P28: Round 2 review (Sonnet, high): PASS WITH FIXES, no P0/P1. Eight P2 items open (floor-1 scope, floor 2 carry-over, round-cap wording, test pins, audit trail, quote spelling, check dates) for Atlas. Stays in REVIEW until the Mon 11-09 weekly check. Review: docs/reviews/S00-P28_REVIEW_ROUND2_2026-11-06.md. |
+| ✅ Juno | Reviewer | 2026-11-07 · S11-P03: Round 4 (diff only, a3c9144): PASS, no P0/P1/P2. Name grid 469 sets and snapshot grid 63 runs: no action, size or verdict change; 27/31 mutants caught. P3s R4-1 to R4-4 to fix or route. tests 2369 passed, 3 skipped. Review: docs/reviews/S11-P03_REVIEW_ROUND4_2026-11-07.md. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |

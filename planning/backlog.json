@@ -6540,6 +6540,10 @@
             {
               "t": "Juno S11-P03 round 3 leftovers (docs/reviews/S11-P03_REVIEW_ROUND3_2026-11-05.md): R3-3 Risk's own fees not compared with the simulator's (public Risk.fees + one check in run(); owner Kai, with S12-P04); R3-4 fee check fails open for a wrapper without fees; R3-5 competing_runs_error lines not listed in skipped; R3-6 mutants E4, C11; R3-7 wire ticker_collisions into S17's daily review (Remy); run ids and framework are free text and unmasked (needs a mask for account-shaped text only, before the decision ledger writer) [R3-5 DONE 2026-11-06 (Quinn); Juno review open]",
               "done": false
+            },
+            {
+              "t": "Juno round 4 on a3c9144 (docs/reviews/S11-P03_REVIEW_ROUND4_2026-11-07.md), PASS, P3 only: R4-1 the IBKR name can turn RESEARCH_AMBIGUOUS into RESEARCH_RUN_MISMATCH and drop a report request (entry.py:335-368; keep AMBIGUOUS, and compare reason codes in the grid test); R4-2 'one snapshot per close' holds only on the simulated clock (qualify wording; fixed decision time per close for the paper-loop package); R4-3 one test with 2 BUYs and a short-history case for the decision-line record (3 mutants survive); R4-4 should-fix 4 is ticked but nothing calls listing_names_from_universe: give the wiring an owner and add the listing name to the masking task (Kai)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -6632,6 +6636,20 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Three follow-ups built on wip/S11-P03 (a3c9144, PROPOSED, Juno review open): the IBKR listing name goes to research lookups with the ISIN (should-fix 4); the decision line now records its inputs (OR-6) and the research archive is read once per close (R2-3); competing_runs_error lines are listed in skipped (R3-5). 19 new tests; tests/ 2369 pass. Not done: nothing builds listing names yet (ISIN-only until a session factory exists); listing name unmasked until the ledger writer."
+            },
+            {
+              "date": "2026-11-07",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 4 review of a3c9144 (docs/reviews/S11-P03_REVIEW_ROUND4_2026-11-07.md): PASS, no P0/P1/P2. The IBKR name never changes an action, a size or a risk verdict on 469 sets of runs; one research read per close changes no decision over 63 ten-session runs, before against after (reads 1,272 to 630); no leakage, no order path, Decimal kept, no account number recorded; VH-06's blackout pin intact; 27 of my 31 mutants caught (1 equivalent). P3s to fix or route: R4-1 the name can swap RESEARCH_AMBIGUOUS for RESEARCH_RUN_MISMATCH and so drop a report request (2 of 469 sets); R4-2 one read per close holds only on the simulated clock; R4-3 three record mutants survive (2-BUY cash split, short history); R4-4 should-fix 4 is ticked but nothing passes names yet, and the masking task does not name the listing name. No IBKR, no orders."
+            },
+            {
+              "from": "Claude",
+              "by": "nova",
+              "date": "2026-11-07",
+              "needs_reply": false,
+              "text": "Juno round 4 (Opus, xhigh) on Quinn's follow-ups (a3c9144): PASS, no P1 or P2. Four small P3 items listed as a task for Kai. Same actions and risk verdicts on 469 scenario sets; no leakage."
             }
           ]
         },
@@ -9609,6 +9627,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: no new Trello comments. Nothing ready fits the budget rules (money-path fixes need Opus; reviews are at their round cap). No order placed, nothing needs you."
+    },
+    {
+      "from": "Claude",
+      "by": "nova",
+      "date": "2026-11-07",
+      "needs_reply": false,
+      "text": "Cycle: Juno reviewed the entry-rule follow-ups (S11-P03): PASS, four small notes routed. No orders, no IBKR. Next: Kai closes the four notes; S12 risk work and the edge studies stay the priorities."
     }
   ],
   "breakthroughs": [
@@ -13166,6 +13191,12 @@
         "by": "nova",
         "item": "S09-P04",
         "did": "Cloud cycle on Sonnet: ran the daily loop; no package claimable: S09-P04 and S11-P07 are in REVIEW with fixes owed (round cap reached, S11-P07 R4 items for Kai), S00-P28 waits for Monday. Nothing claimed; day-4 budget kept."
+      },
+      {
+        "date": "2026-11-07",
+        "by": "juno",
+        "item": "S11-P03",
+        "did": "Round 4 (diff only, a3c9144): PASS, no P0/P1/P2. Name grid 469 sets and snapshot grid 63 runs: no action, size or verdict change; 27/31 mutants caught. P3s R4-1 to R4-4 to fix or route. tests 2369 passed, 3 skipped. Review: docs/reviews/S11-P03_REVIEW_ROUND4_2026-11-07.md."
       }
     ],
     "last_weekly": "2026-W45"
