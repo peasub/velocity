@@ -4,10 +4,10 @@
 ## Waiting on you (0; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
 - none
 
-## Inbox ideas (1)
-- get one of the team members like juno to select the right model to use the weekly token more efficiently. is this possible. we need to sustain the token to last longer (https://trello.com/c/NW5uHPJ2) [answered]
+## Inbox ideas (0)
+- none
 
-## Cards you added outside the Inbox (9)
+## Cards you added outside the Inbox (10)
 - Pouria Notes in 'Notes from Claude' (https://trello.com/c/G0S7ZdVF)
 - dvelop a graphic visual completion of pieces being completed like a puzzle being completed or modlule bing installed on a system. something easily representing the staut of the project in the development progress tab of dashbaord. for a human to understand the project pieces being put toghther in 'Review' (https://trello.com/c/P0UUzGVg)
 - start setup up the dashabord like the one from the old bot. in 'Blocked' (https://trello.com/c/MHGIZYJj)
@@ -17,6 +17,7 @@
 - if you need run si2601 report for your trading decision whitout me asking in 'Done' (https://trello.com/c/FnOmRmWJ)
 - lets setup a develop agent team project manager, researcher, excuter, senior programers, testers and etc as researech like a scrum master team and have them aciated to work on this project ujtil its complete and tehy can retire once the project is done in 'Done' (https://trello.com/c/IH34dDLq)
 - develop new note for the break  through findings and innovations. special finding . oplact it in the note from Claude in 'Done' (https://trello.com/c/eksgmYfo)
+- get one of the team members like juno to select the right model to use the weekly token more efficiently. is this possible. we need to sustain the token to last longer in 'Done' (https://trello.com/c/NW5uHPJ2)
 
 ## Cards where the board and the backlog differ (0; you moved them, or plan changes are not pushed yet. The next sync applies the backlog)
 - none
