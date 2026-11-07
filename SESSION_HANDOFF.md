@@ -17,6 +17,7 @@
 
 ## Where things stand
 
+- **2026-11-07 (cloud, Nova, latest):** Juno round 3 (Opus xhigh) on S08-P06: PASS; N12, N16, N17 killed by Vera's tests, R2-3 closed (`docs/reviews/S08-P06_REVIEW_ROUND3_2026-11-07.md`). Two optional P3s. Nothing else ready.
 - **2026-11-07 (cloud, Nova, latest):** Vera added tests for Juno's three surviving VH-05 mutants N12, N16, N17 (S08-P06); each fails under its mutation. tests/ + resources 2,673 pass, 3 skipped. Nothing else was ready (S00-P28 waits for its 11-10 check).
 - **2026-11-07 (cloud, Nova, latest):** Kai fixed Juno's round-4 P3s on S11-P03 (6c15c21); Juno round 5 (Opus xhigh): PASS, one wording P3 fixed (`docs/reviews/S11-P03_REVIEW_ROUND5_2026-11-07.md`). Open on S11-P03: the Kai wiring task for listing names, the S06-P09 rule and L2-L3. Tests: tests/ + resources 2,670 pass, 3 skipped.
 

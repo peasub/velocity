@@ -5716,6 +5716,13 @@
               "by": "vera",
               "date": "2026-11-07",
               "text": "Added tests for Juno's three surviving mutants N12, N16, N17 (tests/velocity/test_vh05.py); each fails when its mutation is applied. tests/ + resources 2,673 pass, 3 skipped. Needs Juno to confirm the P3s closed."
+            },
+            {
+              "date": "2026-11-07",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 3 (Opus, xhigh): PASS. Mutants N12, N16, N17 are each killed only by Vera's new tests; R2-3 closed. Optional P3s: pin (10, 20) in the N12 test; Vera's log line. docs/reviews/S08-P06_REVIEW_ROUND3_2026-11-07.md"
             }
           ]
         },
@@ -9662,6 +9669,13 @@
       "date": "2026-11-07",
       "needs_reply": false,
       "text": "Cloud cycle: added the three missing tests Juno asked for on the VH-05 study code (S08-P06). No other work was ready: S00-P28 waits for its time check on 11-10."
+    },
+    {
+      "from": "Claude",
+      "by": "nova",
+      "date": "2026-11-07",
+      "needs_reply": false,
+      "text": "Juno re-checked the VH-05 study tests: all three missing tests now catch their bugs. The review of the VH-05 code is closed (PASS). Nothing else was ready."
     }
   ],
   "breakthroughs": [
@@ -13243,6 +13257,24 @@
         "by": "nova",
         "item": "S11-P03",
         "did": "Cycle: Kai fixed Juno's round-4 P3s, Juno round 5 PASS; claim released."
+      },
+      {
+        "date": "2026-11-07",
+        "by": "vera",
+        "item": "S08-P06",
+        "did": "Added tests killing mutants N12, N16, N17 (3f1007e)."
+      },
+      {
+        "date": "2026-11-07",
+        "by": "juno",
+        "item": "S08-P06",
+        "did": "Round 3: PASS. N12, N16, N17 each killed by Vera's new tests; R2-3 closed; two optional P3 nits. docs/reviews/S08-P06_REVIEW_ROUND3_2026-11-07.md"
+      },
+      {
+        "date": "2026-11-07",
+        "by": "nova",
+        "item": "S08-P06",
+        "did": "Cycle: Juno round 3 PASS; claim released."
       }
     ],
     "last_weekly": "2026-W45"
