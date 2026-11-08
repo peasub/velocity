@@ -13299,6 +13299,12 @@
         "by": "iris",
         "item": "S00-P12",
         "did": "Minutes: no operator input; review queue goes to Juno first; Atlas to cut packages for Sage and Piper; skills update skipped (no member worked with new evidence beyond logged reviews)."
+      },
+      {
+        "date": "2026-11-08",
+        "by": "nova",
+        "item": "S09-P04",
+        "did": "Cycle: daily loop done. S09-P04 and S11-P07 sit in REVIEW with open Juno fixes (P2-1, P3s) that the queue will not let a builder claim; Atlas to move them back to a fix status. Nothing else ready; claim released."
       }
     ],
     "last_weekly": "2026-W45"
