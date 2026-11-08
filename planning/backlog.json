@@ -9953,7 +9953,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-07",
+    "last_daily": "2026-11-08",
     "log": [
       {
         "date": "2026-10-12",
@@ -13275,6 +13275,30 @@
         "by": "nova",
         "item": "S08-P06",
         "did": "Cycle: Juno round 3 PASS; claim released."
+      },
+      {
+        "date": "2026-11-08",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "Stand-up. Yesterday: S08-P06 Juno round 3 PASS, S11-P03 round 5 PASS. Today: review queue (S11-P07, S09-P04). Blockers: none; no new operator comments."
+      },
+      {
+        "date": "2026-11-08",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "Blocker meeting: no blocked items or stale claims. Quinn over WIP limit (S08-P06, S09-P04 review, S11-P03): Quinn takes no new build until a review closes."
+      },
+      {
+        "date": "2026-11-08",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Activation check: 7 idle. Jobs today: Quinn finishes S08-P06 close-out; Rowan S11-P09; Finch S12-P08; Remy S11-P08; Ellis S06-P08 (local); Sage and Piper have no ready package, Atlas to plan some."
+      },
+      {
+        "date": "2026-11-08",
+        "by": "iris",
+        "item": "S00-P12",
+        "did": "Minutes: no operator input; review queue goes to Juno first; Atlas to cut packages for Sage and Piper; skills update skipped (no member worked with new evidence beyond logged reviews)."
       }
     ],
     "last_weekly": "2026-W45"
