@@ -71,6 +71,14 @@ def test_trend_up_down_mixed_from_bars() -> None:
     assert mixed["spy_sma50_above_sma200"] is True
 
 
+def test_sma50_slope20_hand_value_on_a_linear_ramp() -> None:
+    # closes 100, 101, ..., 359 (260 bars). The 50-day SMA of a ramp is its mid-point: now 359 - 24.5 = 334.5, twenty
+    # sessions earlier 314.5, so the slope is 334.5 / 314.5 - 1 = 20 / 314.5 = 40 / 629. A different SMA length or
+    # slope lag gives another number.
+    f = regime_features(view_of(base(spy=[100.0 + i for i in range(260)])), OWN)
+    assert abs(f["spy_sma50_slope20"] - D(40) / D(629)) < D("1e-20")
+
+
 def test_trend_label_rules() -> None:
     d = D
     assert trend_label(d(110), d(105), d(100), d("0.01")) == "UP"
@@ -89,10 +97,13 @@ def test_vol_label_boundaries() -> None:
 
 
 def test_vix_level_change_and_label_from_bars() -> None:
-    f = regime_features(view_of(base(vix=[18.0, 18.0, 20.0, 22.0, 30.0, 30.0])), OWN)
-    assert f["vix"] == D("30") and f["vol_label"] == "STRESS"
-    # 5 sessions back from the last close is the first of six bars: 18.0 -> 30.0
-    assert abs(f["vix_change5"] - (D("30") / D("18") - 1)) < D("0.0000001")
+    f = regime_features(view_of(base(vix=[17.0, 18.0, 20.0, 22.0, 30.0, 31.0])), OWN)
+    assert f["vix"] == D("31") and f["vol_label"] == "STRESS"
+    # 5 sessions back from the last close is the first of six bars: 17 -> 31 (distinct values pin the window)
+    assert abs(f["vix_change5"] - (D("31") / D("17") - 1)) < D("0.0000001")
+    # a seventh, older bar is not used: still measured from the bar 5 sessions back (17), not 6 back (99)
+    g = regime_features(view_of(base(vix=[99.0, 17.0, 18.0, 20.0, 22.0, 30.0, 31.0])), OWN)
+    assert abs(g["vix_change5"] - (D("31") / D("17") - 1)) < D("0.0000001")
     calm = regime_features(view_of(base(vix=[12.0] * 6)), OWN)
     assert calm["vol_label"] == "CALM" and calm["vix_change5"] == 0
 
@@ -141,6 +152,17 @@ def test_stale_market_series_is_none() -> None:
     put(s, "CBOE:VIX", [20.0] * 6, days=DAYS[:-1])
     f = regime_features(view_of(s), OWN)
     assert f["session"] == DAYS[-1] and f["trend_label"] is None and f["vix"] is None and f["vol_label"] is None
+
+
+def test_a_stale_spy_in_the_fallback_gives_no_regime() -> None:
+    # the security has no bars and SPY ends 10 sessions before the clock (Juno S09-P04 P3-1): no session, all None
+    s = BarStore()
+    put(s, "ARCA:SPY", ramp(300, 500, 260), days=DAYS[:-10])
+    put(s, "CBOE:VIX", [20.0] * 6, days=DAYS[:-10])
+    f = regime_features(view_of(s), "NYSE:NONE")
+    assert f["session"] is None
+    assert f["trend_label"] is None and f["spy_above_sma200"] is None and f["vix"] is None and f["vol_label"] is None
+    assert regime_features(view_of(s, DAYS[-11]), "NYSE:NONE")["trend_label"] == "UP"  # the same bars are fresh at their own clock
 
 
 def test_session_falls_back_to_spy_when_the_security_has_no_bars() -> None:

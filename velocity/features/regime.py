@@ -8,8 +8,10 @@ gives None, never a default and never a guess.
 The labels (trend UP/DOWN/MIXED, vol CALM/NORMAL/STRESS, breadth STRONG/WEAK/NEUTRAL) are FEATURES ONLY. No rule,
 gate or sizing reads them (S09-P04 task 2); a rule that wants one needs its own pre-registered study (VH-0n).
 
-The reference session is the last closed session of the security asked (like the other groups), or SPY's when that
-security has no bars. A market series must share it; a stale series is None.
+The reference session is the last closed session of the security asked (like the other groups), or, when that
+security has no bars, SPY's last session, but only if it is the clock's last closed session (a stale SPY gives no
+session and every market value None). A market series must share the reference session; a stale series is None.
+``vix_change5`` is a fraction (0.5 = +50%), not VIX points.
 """
 
 from __future__ import annotations
@@ -86,7 +88,10 @@ def regime_features(view: MarketView, security_id: str,
     """Market regime at the last closed session. ``universe`` is the breadth universe (None: breadth is None)."""
     own = view.history(security_id, 1)
     spy_all = view.history(MARKET, HISTORY)
-    session = own[-1].session if own else (spy_all[-1].session if spy_all else None)
+    if own:
+        session = own[-1].session
+    else:  # fallback: SPY's session counts only when it is the clock's last closed one (P3-1: no stale regime)
+        session = spy_all[-1].session if spy_all and spy_all[-1].session == view.last_closed_session() else None
     spy = spy_all if spy_all and spy_all[-1].session == session else []
     last = spy[-1].close if spy else None
     s50, s200, slope20 = sma(spy, MID), sma(spy, LONG), slope(spy, MID, SLOPE_LAG)

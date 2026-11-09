@@ -20,7 +20,8 @@ class FeatureGroup:
     version: str
     inputs: str
     known_at: str
-    compute: Callable[[MarketView, str], dict[str, object]]
+    compute: Callable[..., dict[str, object]]  # (view, security_id) or, when takes_universe, (view, id, universe)
+    takes_universe: bool = False  # the group has a breadth universe input; the leakage test must supply one
 
 
 REGISTRY: tuple[FeatureGroup, ...] = (
@@ -36,5 +37,5 @@ REGISTRY: tuple[FeatureGroup, ...] = (
                  "universe is supplied, each name (200 sessions); labels are features only, no rule reads them",
                  "the session's close (MarketView); each series must share the asked security's last session "
                  "(SPY's when the security has no bars), else None",
-                 regime.regime_features),
+                 regime.regime_features, takes_universe=True),
 )

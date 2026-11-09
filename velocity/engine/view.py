@@ -54,6 +54,10 @@ class MarketView:
         """The engine clock's now, the decision time: risk stamps its reviews with it (S12-P02), as ResearchView does."""
         return self._clock.now()
 
+    def last_closed_session(self) -> dt.date | None:
+        """The newest session that has closed at the clock's now (read-only; None before the first)."""
+        return self._clock.last_closed_session()
+
     def _as_of(self) -> dt.datetime:
         return self._vintage or self._clock.now()
 
