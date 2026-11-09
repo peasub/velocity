@@ -44,7 +44,9 @@ together with the anchor.
   protective stop, its BUY decision's: the first stop takes any approval's protective leg; after it, a stop intent
   names the working stop it amends (``amends``) or, as a new order, the stop it replaces (``replaces``: one in a
   final state, replaced once), under an approval recorded after that stop's. Both name a stop order, never an amend
-  (round 4, R4-2). A stop's shares are risk's to size (``risk.confirm``: the shares held, 0 when flat; R4-3).
+  (round 4, R4-2). A stop's shares are risk's to size (``risk.confirm``: an amend, a re-place or a
+  first stop sent on its own is sized to the shares held, 0 when flat; the bracket's STP child to its entry's
+  quantity; R4-3, R6-1).
 - **A veto is final for its decision's entries and exits, never for its protection** (round 3, R3-1; ADR-018 rule
   4): a VETOED review, at either stage, revokes the approval it names and every approval of its decision recorded
   before it. A later approving review of that decision is refused unless every leg it approves is protective; such an
