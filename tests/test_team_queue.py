@@ -380,6 +380,40 @@ def test_weekly_done_refuses_until_this_weeks_minutes_exist(plan: dict[str, Any]
     assert tq.main([*common, "weekly"]) == 1
 
 
+def test_a_package_waiting_until_a_date_is_offered_only_from_that_day(plan: dict[str, Any], tmp_path: Path,
+                                                                      capsys: pytest.CaptureFixture[str],
+                                                                      monkeypatch: pytest.MonkeyPatch) -> None:
+    """2026-11-09: S00-P28's review was held for its day-6 check, but `next` served it first (the oldest review), so
+    every cloud cycle stopped there from 11-08 03:40 to 11-09 06:40 UTC with 12 other packages ready. A
+    ``wait_until`` date parks a package: not offered before that UTC day, listed as waiting, offered again on it."""
+    monkeypatch.setattr(tq, "load_wip_times", lambda: None)
+    held, other = reviews(plan, "2026-10-01", "2026-10-11")  # S50-P10, the oldest review, and S50-P11
+    held["wait_until"] = "2026-10-13"
+    assert "S50-P10" not in ids(tq.ready(plan, [], "cloud", AT)) and ids(tq.ready(plan, [], "cloud", AT))[0] == "S50-P11"
+    late_evening = dt.datetime(2026, 10, 12, 16, 59, tzinfo=dt.timezone(dt.timedelta(hours=-7)))  # 23:59 UTC
+    assert "S50-P10" not in ids(tq.ready(plan, [], "cloud", late_evening))
+    assert ids(tq.ready(plan, [], "cloud", AT + dt.timedelta(days=1)))[0] == "S50-P10"  # its day has come
+    assert section(tq.status_text(plan, [], AT), "Waiting until a date") == ["S50-P10 Review 0: until 2026-10-13"]
+    assert "Waiting until a date" not in tq.status_text(plan, [], AT + dt.timedelta(days=1))
+    backlog = tmp_path / "backlog.json"
+    backlog.write_text(json.dumps(plan), encoding="utf-8")
+    monkeypatch.setattr(tq, "now", lambda: AT)
+    assert tq.main(["--backlog", str(backlog), "--claims", str(tmp_path / "claims"), "next", "--where", "cloud"]) == 0
+    assert capsys.readouterr().out == "S50-P11 review\n"
+
+
+def test_a_bad_or_finished_wait_until_fails_the_plan_check(plan: dict[str, Any]) -> None:
+    packages = plan["sprints"][0]["packages"]
+    packages[1]["wait_until"] = "2026-11-31"
+    packages[0]["wait_until"] = "2026-10-13"  # S50-P01 is DONE
+    errors = ts.validate(plan)
+    assert "S50-P02: wait_until is not a real date: '2026-11-31'" in errors
+    assert "S50-P01: wait_until belongs to unfinished work; remove it when the package is DONE" in errors
+    packages[1]["wait_until"], packages[0]["wait_until"] = "2026-10-13", None
+    del packages[0]["wait_until"]
+    assert not [e for e in ts.validate(plan) if "wait_until" in e]
+
+
 def test_a_bad_last_weekly_fails_the_plan_check(plan: dict[str, Any]) -> None:
     plan["team"]["last_weekly"] = "2026-42"
     assert "team.last_weekly must be an ISO week, YYYY-Www" in ts.validate(plan)

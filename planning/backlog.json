@@ -1867,6 +1867,10 @@
             {
               "t": "The effort question goes to the operator (their standing words: \"keep it at extra high\")",
               "done": true
+            },
+            {
+              "t": "Queue: a package can wait until a date (wait_until; team_queue skips it until that UTC day, status lists it, --check validates it), so a review held for a dated check never stops the cycles (found 2026-11-09: every cloud cycle from 11-08 03:40 to 11-09 06:40 UTC stopped at this package with 12 others ready)",
+              "done": true
             }
           ],
           "acceptance": [
@@ -1921,9 +1925,17 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Review: PASS WITH FIXES (docs/reviews/S00-P28_REVIEW_2026-11-05.md). P1 fixed by Nova (Orchestrator rules and gate verdicts now in the step-up cells) plus wording fixes. Open for Atlas: P2 items (floor list wider than risk/broker, floor 2 for Ari re-pinning Juno, round-cap wording, test pins only sentences, log model per start, quote spelling vs the card) and P3-2: stays in REVIEW until work lands on 2026-11-09."
+            },
+            {
+              "date": "2026-11-09",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Found on the day-6 check: the queue served this held review first, so every cloud cycle from 11-08 03:40 to 11-09 06:40 UTC stopped with 12 other packages ready (no budget limit was hit). Fixed: it waits until 2026-11-10 (new wait_until field) and the cloud takes the other work. The day-6 test is weak this week: the team idled for a day."
             }
           ],
-          "review_since": "2026-11-04"
+          "review_since": "2026-11-04",
+          "wait_until": "2026-11-10"
         }
       ]
     },
@@ -9697,6 +9709,12 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Your idea card (the zipline / pandas / Lightweight Charts post): mostly hype, nothing leaked; they are old free tools. We already use pandas. Zipline is not a fit. Lightweight Charts is good: a trade chart (candles, entry, stop, exit) is now in the dashboard plan. Nothing needs you."
+    },
+    {
+      "date": "2026-11-09",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "The cloud team sat idle from Nov 8 morning to now: the queue kept offering a review that was meant to wait, so each cycle stopped. Fixed, and a cycle was started by hand. The budget was not the problem. Also fixed 3 tests that failed only on the Mac."
     }
   ],
   "breakthroughs": [
@@ -13380,6 +13398,12 @@
         "by": "nova",
         "item": "S11-P07",
         "did": "Local: tests/velocity/test_ledger.py's fsync tests failed on macOS (F_FULLFSYNC bypasses the os.fsync spy); pinned _FULLFSYNC to None in those two tests and in resources' test_v1_file_and_directory_fsync_required; 196 ledger tests pass on the Mac; no-sync mutant caught; noted for Juno."
+      },
+      {
+        "date": "2026-11-09",
+        "by": "nova",
+        "item": "S00-P28",
+        "did": "Local day-6 check: run logs show no seven_day rejection, but cycles 11-08 03:40 to 11-09 06:40 UTC idled (next kept serving S00-P28's held review). Added wait_until to team_queue (ready skips it, status lists it) and to --check; 2 tests; mutant caught; S00-P28 waits until 2026-11-10. For Juno."
       }
     ],
     "last_weekly": "2026-W46"

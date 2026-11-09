@@ -28,7 +28,9 @@ clean tree, so a cycle that loses the race finds out before it starts work.
 
 Ready means: in a sprint planned at package level; NOT STARTED or IN PROGRESS
 (or REVIEW with no question waiting on the operator: a reviewer's job); every
-``depends`` entry DONE; no question waiting on the operator; not claimed.
+``depends`` entry DONE; no question waiting on the operator; not claimed; not parked by a ``wait_until`` date
+still to come (a review held for a dated check: without it the held package headed the queue and every cloud cycle
+stopped there, 2026-11-08 03:40 to 11-09 06:40 UTC, with 12 other packages ready; S00-P28).
 Reviews come first, the oldest first (by ``review_since``), then builds in plan
 order: finishing work comes before starting more.
 Packages with ``"where": "local"`` need the operator's machines (IBKR paper,
@@ -131,7 +133,7 @@ def ready(backlog: dict[str, Any], claims: list[dict[str, Any]], where: str,
         if sprint["detail"] != "package" or any(state.get(d) != "DONE" for d in sprint.get("depends", [])):
             continue
         for p in sprint["packages"]:
-            if p["status"] not in READY or p["id"] in taken or ts.open_question(p) is not None:
+            if p["status"] not in READY or p["id"] in taken or ts.open_question(p) is not None or waits_until(p, at):
                 continue
             if any(state.get(d) != "DONE" for d in p.get("depends", [])):
                 continue
@@ -145,6 +147,12 @@ def ready(backlog: dict[str, Any], claims: list[dict[str, Any]], where: str,
         return (2 if reviewer_built(backlog, p) else 0), review_since(p)
 
     return sorted(found, key=rank)  # stable: plan order within a rank and on the same day
+
+
+def waits_until(p: dict[str, Any], at: dt.datetime) -> str:
+    """The UTC date (YYYY-MM-DD) a package is parked until, while that date is still to come; else ""."""
+    day = str(p.get("wait_until") or "")
+    return day if day > at.astimezone(dt.timezone.utc).date().isoformat() else ""
 
 
 def next_epic(backlog: dict[str, Any]) -> dict[str, Any] | None:
@@ -418,6 +426,10 @@ def status_text(backlog: dict[str, Any], claims: list[dict[str, Any]], at: dt.da
         queue = ready(backlog, claims, where, at)
         lines += ["", f"## Ready for a {where} cycle ({len(queue)})"]
         lines += [f"- {p['id']} {p['title']} [{job(p)}; owner {p['owner']}]" for p in queue[:6]] or ["- none"]
+    parked = [p for s in backlog["sprints"] if s["detail"] == "package" for p in s["packages"] if waits_until(p, at)]
+    if parked:
+        lines += ["", f"## Waiting until a date ({len(parked)})"]
+        lines += [f"- {p['id']} {p['title']}: until {p['wait_until']}" for p in parked]
     if len(ready(backlog, claims, "cloud", at)) < LOW_WATER:
         epic = next_epic(backlog)
         if epic:

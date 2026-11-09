@@ -520,6 +520,17 @@ def validate(backlog: dict[str, Any], *, root: Path | None = ROOT, today: dt.dat
         if day is not None and day > today:
             errors.append(f"{owner}: review_since {since} is in the future (today is {today.isoformat()}, UTC)")
 
+    def check_wait_until(owner: str, pkg: dict[str, Any]) -> None:
+        """The UTC date a package is parked until (team_queue offers it from that day on; S00-P28): a real
+        YYYY-MM-DD date, on unfinished work only."""
+        until = pkg.get("wait_until")
+        if until is None:
+            return
+        check_day(owner, "wait_until", str(until), errors)
+        if pkg.get("status") in ("DONE", "DEFERRED"):
+            errors.append(f"{owner}: wait_until belongs to unfinished work; remove it when the package is "
+                          f"{pkg.get('status')}")
+
     def check_depends(owner: str, entry: dict[str, Any]) -> None:
         for dep in entry.get("depends", []):
             if dep not in known:
@@ -547,6 +558,7 @@ def validate(backlog: dict[str, Any], *, root: Path | None = ROOT, today: dt.dat
                         errors.append(f"{pid}: missing {key}")
                 check_status(pid, pkg)
                 check_review_since(pid, pkg)
+                check_wait_until(pid, pkg)
                 for part in unknown_owner_parts(str(pkg.get("owner", "")), roster) if roster else []:
                     errors.append(f"{pid}: owner part {part!r} is not a team member's name, Operator or AI dev; "
                                   "write each owner as 'Name' or 'Name (role)' and join them with ' + '")
