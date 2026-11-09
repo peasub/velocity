@@ -6224,7 +6224,7 @@
             },
             {
               "t": "Juno round 1 fixes (docs/reviews/S09-P04_REVIEW_2026-11-05.md): P2-1 the generic leakage test must hold SPY and VIX bars and assert one market value is not None; P3-1 stale SPY fallback gives None (or must equal the clock's last closed session); P3-2 pin window lengths with distinct VIX values and a hand-value SMA50 slope test",
-              "done": false
+              "done": true
             },
             {
               "t": "Run the regime history 2007 to today on real SPY, VIX and breadth data (VIX id CBOE:VIX unconfirmed; breadth universe provider not wired)",
@@ -6258,6 +6258,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Moved from REVIEW to IN PROGRESS so Kai can claim Juno's open fixes (P2-1, P3-1, P3-2); the 2007-to-today history run still needs data."
+            },
+            {
+              "date": "2026-11-09",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed Juno's P2-1, P3-1, P3-2: the leakage test now holds SPY, VIX, sector ETF and a 30-name breadth universe and asserts real values; a stale SPY gives no regime; window lengths pinned by hand-value tests. tests/ + resources 2,677 pass, 3 skipped. Open: the 2007-to-today history run (needs data) and Juno's check of these fixes."
             }
           ]
         },
@@ -9725,6 +9732,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "The cloud team sat idle from Nov 8 morning to now: the queue kept offering a review that was meant to wait, so each cycle stopped. Fixed, and a cycle was started by hand. The budget was not the problem. Also fixed 3 tests that failed only on the Mac."
+    },
+    {
+      "date": "2026-11-09",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: moved S09-P04 back to a fix status; Kai fixed Juno's three open findings (leakage test now real, stale SPY, window tests). 2,677 tests pass. Still open: S09-P04 history run needs data; S11-P07 fixes (Opus) not started."
     }
   ],
   "breakthroughs": [

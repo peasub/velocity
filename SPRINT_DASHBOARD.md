@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-09:** Cloud cycle: moved S09-P04 back to a fix status; Kai fixed Juno's three open findings (leakage test now real, stale SPY, window tests). 2,677 tests pass. Still open: S09-P04 history run needs data; S11-P07 fixes (Opus) not started.
 - **2026-11-09:** The cloud team sat idle from Nov 8 morning to now: the queue kept offering a review that was meant to wait, so each cycle stopped. Fixed, and a cycle was started by hand. The budget was not the problem. Also fixed 3 tests that failed only on the Mac.
 - **2026-11-09:** Your idea card (the zipline / pandas / Lightweight Charts post): mostly hype, nothing leaked; they are old free tools. We already use pandas. Zipline is not a fit. Lightweight Charts is good: a trade chart (candles, entry, stop, exit) is now in the dashboard plan. Nothing needs you.
-- **2026-11-09:** Ran the daily loop and the week-46 review (top 3: the edge studies, the risk path, entry decisions). The model-policy check (S00-P28) is due from Tuesday. No other package was ready.
 
 ## Breakthroughs
 

@@ -16,6 +16,7 @@
 5. Python is set up in `.venv`. VS Code picks it up from `.vscode/settings.json`, and the Testing panel runs both test suites.
 
 ## Where things stand
+- **2026-11-09 (cloud, Nova, latest):** S09-P04: Kai fixed Juno's P2-1, P3-1, P3-2 (real leakage test, stale SPY gives None, window tests). tests/ + resources 2,677 pass, 3 skipped. Open: history run needs data; S11-P07 fixes (Opus) not started.
 
 - **2026-11-09 (cloud, Nova, latest):** Daily loop and W46 weekly review done (`docs/team/WEEKLY_2026-W46.md`). S00-P28 check due on or after 11-10; nothing else ready for the cloud.
 - **2026-11-07 (cloud, Nova, latest):** Juno round 3 (Opus xhigh) on S08-P06: PASS; N12, N16, N17 killed by Vera's tests, R2-3 closed (`docs/reviews/S08-P06_REVIEW_ROUND3_2026-11-07.md`). Two optional P3s. Nothing else ready.
