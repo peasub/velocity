@@ -7153,6 +7153,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Local (Mac): two ledger tests failed on macOS only (they spied on os.fsync, but macOS uses F_FULLFSYNC; the cloud runs Linux). Test-only fix: both, and resources' test_v1_file_and_directory_fsync_required, now pin durable_json._FULLFSYNC to None, so they test the fsync path on every OS; the macOS path keeps its own test. A no-sync mutant is caught. For Juno to check in her next S11-P07 review."
+            },
+            {
+              "date": "2026-11-09",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 5 (Opus xhigh, diff only): PASS WITH FIXES (docs/reviews/S11-P07_REVIEW_ROUND5_2026-11-09.md). Nova's macOS fsync test fix is sound (10/10 no-sync mutants caught). New P3s R5-1, R5-2 (missing tests). Still open for Kai: R4-2..R4-5. Atlas: reword R4-1 to 'before S13 writes any intent, PAPER included'; R3-3 wording. tests/ + resources 2,677 pass, 3 skipped. Stays REVIEW."
             }
           ],
           "review_since": "2026-11-06"
@@ -9739,6 +9746,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: moved S09-P04 back to a fix status; Kai fixed Juno's three open findings (leakage test now real, stale SPY, window tests). 2,677 tests pass. Still open: S09-P04 history run needs data; S11-P07 fixes (Opus) not started."
+    },
+    {
+      "date": "2026-11-09",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: Juno re-reviewed the ledger package (S11-P07) after the Mac test fix: the fix is fine, but small test gaps and the doc fixes R4-2..R4-5 are still for Kai. Nothing blocked on you."
     }
   ],
   "breakthroughs": [
@@ -13428,6 +13442,12 @@
         "by": "nova",
         "item": "S00-P28",
         "did": "Local day-6 check: run logs show no seven_day rejection, but cycles 11-08 03:40 to 11-09 06:40 UTC idled (next kept serving S00-P28's held review). Added wait_until to team_queue (ready skips it, status lists it) and to --check; 2 tests; mutant caught; S00-P28 waits until 2026-11-10. For Juno."
+      },
+      {
+        "date": "2026-11-09",
+        "by": "juno",
+        "item": "S11-P07",
+        "did": "Round 5 (Opus xhigh, diff only, a73a16f): PASS. Nova's macOS test pin is a no-op on Linux; 10/10 no-sync mutants caught. New P3s R5-1 (no test that macOS picks F_FULLFSYNC), R5-2 (fsync error on the ledger line not pinned). R4-2..R4-5, R3-3 still open."
       }
     ],
     "last_weekly": "2026-W46"
