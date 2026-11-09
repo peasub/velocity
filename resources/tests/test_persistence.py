@@ -110,7 +110,8 @@ def test_v1_disk_failure_blocks_then_recovers_without_erasing_last_save(path):
 
 
 @pytest.mark.parametrize("failing_call", [1, 2], ids=["file_fsync", "directory_fsync"])
-def test_v1_file_and_directory_fsync_required(path, failing_call):
+def test_v1_file_and_directory_fsync_required(path, failing_call, monkeypatch):
+    monkeypatch.setattr(J, "_FULLFSYNC", None)  # the fsync path on every OS; macOS's has its own test below
     store = DurableJsonStore(path)
     count = 0
     real = J.os.fsync

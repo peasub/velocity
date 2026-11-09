@@ -1,11 +1,11 @@
-<!-- Written by .github/workflows/board-report.yml from the live board. Do not edit. -->
+<!-- Written from the live board by scripts/trello_sync.py --report --report-file. Do not edit. -->
 # Trello board report (https://trello.com/b/tDdOy0Ng/velocity-bot)
 
 ## Waiting on you (0; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
 - none
 
-## Inbox ideas (0)
-- none
+## Inbox ideas (1)
+- seeif this ia good approach or bunch of social media overhyped clickbait. if its good use it (https://trello.com/c/rDQHlzzy) [answered]
 
 ## Cards you added outside the Inbox (10)
 - Pouria Notes in 'Notes from Claude' (https://trello.com/c/G0S7ZdVF)

@@ -7117,6 +7117,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 4 (diff only, 6ba6f2d + ea55a0c): PASS WITH FIXES (docs/reviews/S11-P07_REVIEW_ROUND4_2026-11-06.md). R3-1 and R3-2 fixed (PROVEN; 47/47 mutants caught; search to depth 7 found no stop-less hole). Open: R4-1 (P2) re-place while the old stop is UNKNOWN/CANCEL_PENDING/ERROR, now a gating S13 task; R4-2..R4-5 (P3) for Kai, mechanical. Resources tests reproduce as 289, not 294. Stays REVIEW."
+            },
+            {
+              "date": "2026-11-09",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Local (Mac): two ledger tests failed on macOS only (they spied on os.fsync, but macOS uses F_FULLFSYNC; the cloud runs Linux). Test-only fix: both, and resources' test_v1_file_and_directory_fsync_required, now pin durable_json._FULLFSYNC to None, so they test the fsync path on every OS; the macOS path keeps its own test. A no-sync mutant is caught. For Juno to check in her next S11-P07 review."
             }
           ],
           "review_since": "2026-11-06"
@@ -8016,7 +8023,8 @@
         "Knob census report (S04-P10 review S5)",
         "Hash-pin Streamlit and altair (requirements/ui.txt) before the operator dashboard (ADR-015)",
         "Research problem lists describe one call only (rejected, set_aside, unrecorded, problems are instance state; Juno S06-P02 round 1 nit 13)",
-        "Dashboard test write guard ignores pytest's __pycache__ writes, or runs with PYTHONDONTWRITEBYTECODE=1 (Vera; Juno S12-P01 round 2 S-R2-6; tests/test_dashboard.py:76)"
+        "Dashboard test write guard ignores pytest's __pycache__ writes, or runs with PYTHONDONTWRITEBYTECODE=1 (Vera; Juno S12-P01 round 2 S-R2-6; tests/test_dashboard.py:76)",
+        "Trade chart: daily candles with each trade's entry, stop and exit, drawn with TradingView's free Lightweight Charts (Apache-2.0; version pinned, TradingView attribution kept; no paid service). Reads recorded trades and closed bars only, writes nothing. From the operator's idea card rDQHlzzy (2026-11-09: \"if its good use it\"); can be pulled forward once S11-P06's replays produce trades, for Remy's trade review"
       ]
     },
     {
@@ -9683,6 +9691,12 @@
       "date": "2026-11-09",
       "needs_reply": false,
       "text": "Ran the daily loop and the week-46 review (top 3: the edge studies, the risk path, entry decisions). The model-policy check (S00-P28) is due from Tuesday. No other package was ready."
+    },
+    {
+      "date": "2026-11-09",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Your idea card (the zipline / pandas / Lightweight Charts post): mostly hype, nothing leaked; they are old free tools. We already use pandas. Zipline is not a fit. Lightweight Charts is good: a trade chart (candles, entry, stop, exit) is now in the dashboard plan. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -9833,6 +9847,12 @@
       "date": "2026-11-04",
       "by": "atlas",
       "text": "Yes, it is possible. I'm deciding which model each job uses (package S00-P28): the cheaper ones for routine work, the strongest only for money-path code and its checks."
+    },
+    {
+      "card": "rDQHlzzy",
+      "date": "2026-11-09",
+      "by": "nova",
+      "text": "Mostly clickbait: nothing leaked. All three are free open-source tools, public since 2010-2019. We already use pandas, and the trading-calendar code that came out of zipline. We skip zipline: it only backtests, the bot needs one engine for testing and live trading, and the post's recipe is a crypto test with no costs. Lightweight Charts is good: it is in the dashboard plan (S15) to draw each trade's candles, entry, stop and exit."
     }
   ],
   "team": {
@@ -13348,6 +13368,18 @@
         "by": "nova",
         "item": "S00-P28",
         "did": "Cycle: daily loop and weekly review W46 done. S00-P28 stays in REVIEW: the day-7 check is due on or after 11-10 (Juno round-2 finding 8/10); claim released. Nothing else ready for a cloud cycle."
+      },
+      {
+        "date": "2026-11-09",
+        "by": "nova",
+        "item": "S15",
+        "did": "Local: checked the operator's idea card rDQHlzzy (a social-media post on zipline, pandas and Lightweight Charts). Verified on GitHub: all public open source (zipline 2012, Apache-2.0; pandas 2010; lightweight-charts 2019, Apache-2.0); exchange_calendars (ADR-003) is a fork of quantopian/trading_calendars. pandas already used; zipline not adopted (backtest-only, no known_at, breaks one engine for backtest and live); Lightweight Charts added to S15 as a trade chart."
+      },
+      {
+        "date": "2026-11-09",
+        "by": "nova",
+        "item": "S11-P07",
+        "did": "Local: tests/velocity/test_ledger.py's fsync tests failed on macOS (F_FULLFSYNC bypasses the os.fsync spy); pinned _FULLFSYNC to None in those two tests and in resources' test_v1_file_and_directory_fsync_required; 196 ledger tests pass on the Mac; no-sync mutant caught; noted for Juno."
       }
     ],
     "last_weekly": "2026-W46"

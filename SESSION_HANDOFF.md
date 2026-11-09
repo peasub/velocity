@@ -24,6 +24,7 @@
 
 - **2026-11-07 (cloud, Nova):** Juno round 4 (Opus xhigh) on S11-P03 follow-ups (a3c9144): PASS, four P3s (R4-1..R4-4) added as a task for Kai (`docs/reviews/S11-P03_REVIEW_ROUND4_2026-11-07.md`). S11-P03 stays IN PROGRESS. Tests: tests/ 2369 pass, 3 skipped.
 - **2026-11-06 (cloud, S00-P28 review, latest):** Juno (Sonnet, high) reviewed the model policy: PASS WITH FIXES, no P0/P1, eight P2 items for Atlas (`docs/reviews/S00-P28_REVIEW_ROUND2_2026-11-06.md`). Stays in REVIEW until the Mon 11-09 weekly check.
+- **2026-11-09 (local):** the operator's idea card rDQHlzzy (two screenshots of a post: "citadel & two sigma … LEAKED their hedge fund stack": zipline, pandas, Lightweight Charts), asking "seeif this ia good approach or bunch of social media overhyped clickbait. if its good use it". Answer on the card: mostly clickbait (all public open source; checked on GitHub). pandas and exchange_calendars (a fork of Quantopian's trading_calendars) are already used; zipline not adopted (backtest-only; one engine for backtest and live; no known_at); Lightweight Charts added to S15 as a trade chart.
 - **Done:**
   - research pack;
   - `PRODUCT.md` and `ROADMAP.md`;

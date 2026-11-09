@@ -19,6 +19,7 @@ import pytest
 
 from velocity.ledger import Adoption, AppendLog, LedgerCorrupt, LedgerRefused
 from velocity.ledger.log import PURPOSE_OF, _digest, canonical
+from velocity_resources.persistence import durable_json
 
 UTC = dt.timezone.utc
 NOW = dt.datetime(2026, 10, 12, 20, 0, tzinfo=UTC)
@@ -249,6 +250,7 @@ def test_a_short_write_breaks_the_object(tmp_path: Path, monkeypatch: pytest.Mon
 def test_an_fsync_error_breaks_the_object(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "ledger.jsonl"
     real_fsync = os.fsync
+    monkeypatch.setattr(durable_json, "_FULLFSYNC", None)  # the fsync path on every OS; macOS's has its own test below
     with AppendLog.open(path) as log:
         log.append("decision", DECISION, now=NOW)
         approve(log, "a1")
@@ -271,6 +273,7 @@ def test_records_are_fsynced_and_a_new_file_fsyncs_its_folder(tmp_path: Path, mo
         mode = os.fstat(fd).st_mode
         synced.append("dir" if stat.S_ISDIR(mode) else "file" if stat.S_ISREG(mode) else "other")
         real_fsync(fd)
+    monkeypatch.setattr(durable_json, "_FULLFSYNC", None)  # the fsync path on every OS; macOS's has its own test below
     monkeypatch.setattr(os, "fsync", spy)
     path = tmp_path / "new" / "deeper" / "ledger.jsonl"
     with AppendLog.open(path) as log:

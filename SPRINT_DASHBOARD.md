@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-09:** Your idea card (the zipline / pandas / Lightweight Charts post): mostly hype, nothing leaked; they are old free tools. We already use pandas. Zipline is not a fit. Lightweight Charts is good: a trade chart (candles, entry, stop, exit) is now in the dashboard plan. Nothing needs you.
 - **2026-11-09:** Ran the daily loop and the week-46 review (top 3: the edge studies, the risk path, entry decisions). The model-policy check (S00-P28) is due from Tuesday. No other package was ready.
 - **2026-11-07:** Juno re-checked the VH-05 study tests: all three missing tests now catch their bugs. The review of the VH-05 code is closed (PASS). Nothing else was ready.
-- **2026-11-07:** Cloud cycle: added the three missing tests Juno asked for on the VH-05 study code (S08-P06). No other work was ready: S00-P28 waits for its time check on 11-10.
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 99 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 138 · Atlas 49 · Sage 10 · Quinn 31 · Rowan 36 · Kai 93 · Vera 25 · Juno 119 · Piper 15 · Finch 1 · Orion 3 · Iris 16 · Ari 22 · Ellis 8 · Remy 3
+- **Activity** (finished steps in team.log): Nova 140 · Atlas 49 · Sage 10 · Quinn 31 · Rowan 36 · Kai 93 · Vera 25 · Juno 119 · Piper 15 · Finch 1 · Orion 3 · Iris 16 · Ari 22 · Ellis 8 · Remy 3
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -30,7 +30,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-09 · S00-P28: Cycle: daily loop and weekly review W46 done. S00-P28 stays in REVIEW: the day-7 check is due on or after 11-10 (Juno round-2 finding 8/10); claim released. Nothing else ready for a cloud cycle. |
+| 🧭 Nova | Scrum master | 2026-11-09 · S11-P07: Local: tests/velocity/test_ledger.py's fsync tests failed on macOS (F_FULLFSYNC bypasses the os.fsync spy); pinned _FULLFSYNC to None in those two tests and in resources' test_v1_file_and_directory_fsync_required; 196 ledger tests pass on the Mac; no-sync mutant caught; noted for Juno. |
 | 📅 Atlas | Project manager | 2026-11-05 · S00-P28: Effort per job added to docs/team/MODEL_POLICY.md after the operator's "split.." (2026-11-05): floors (money-path work, pre-registrations, verdicts, gates on Opus xhigh; reviewer never weaker), a model and effort per member, max and Fable unused. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-05 · S11-P04: Fixed Juno's round 1: P1-1 (modify only to Invariant S; cancelled TRIM restores the stop), P2-2 evidence text, P2-3 narrow catch, P3-3, P3-4; tests J01, J02/J08, J03; routed P2-1 and P2-2 count to S11-P06, P2-3 alert to S12-P05, P2-4 to S14 |
