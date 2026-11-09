@@ -6,6 +6,7 @@ S11-P07 review, must-fix 3): reconciliation with IBKR and the intent allocator g
 from __future__ import annotations
 
 import datetime as dt
+import errno
 import json
 import os
 import stat
@@ -1320,7 +1321,7 @@ def test_a_stop_in_a_final_state_is_re_placed_once_by_a_new_order_that_names_it(
         with pytest.raises(LedgerRefused, match="stop VEL-3 is CANCELLED: a stop in a final state is re-placed"):
             log.append("order_intent", {**STOP, "intent_id": "VEL-5", "approval_id": "a7", "amends": "VEL-3"},
                        now=NOW)
-        with pytest.raises(LedgerRefused, match="replaces VEL-4 names an amend: a re-place names the stop order"):
+        with pytest.raises(LedgerRefused, match="replaces VEL-4 names an amend: .* a re-place the stop order it"):
             log.append("order_intent", {**replace, "intent_id": "VEL-5", "approval_id": "a6", "replaces": "VEL-4"},
                        now=NOW)
         log.append("order_intent", {**replace, "intent_id": "VEL-5", "approval_id": "a6", "replaces": "VEL-3"},
@@ -1534,3 +1535,65 @@ def test_a_stop_belongs_to_the_buy_decision(tmp_path: Path) -> None:
         approve(log, "a1", legs=[_exit("MOO", 10), LEGS[1]])
         with pytest.raises(LedgerRefused, match="no protective stop under a EXIT decision"):
             log.append("order_intent", {**STOP, "leg": 1}, now=NOW)
+
+
+# --------------------------------------------------------------------------- Juno's S11-P07 review, rounds 4 and 5
+
+
+def test_an_amend_names_the_stop_order_never_another_amend(tmp_path: Path) -> None:
+    """R4-2, Juno's probe C3: an amend is no order of its own (IBKR's ``orderRef`` stays the stop's, ARCHITECTURE
+    §4.2), so ``amends``, like ``replaces``, names a stop order and never an amend. Before the cancel a second ratchet
+    names the stop, not the first ratchet; after the stop is cancelled and re-placed, an amend of the old stop's
+    amend would name an order that no longer works, before and after a reopen."""
+    path = tmp_path / "ledger.jsonl"
+    with AppendLog.open(path) as log:
+        log.append("decision", DECISION, now=NOW)
+        approve(log, "a1")
+        log.append("order_intent", INTENT, now=NOW)  # VEL-1, the entry
+        log.append("order_intent", {**STOP, "intent_id": "VEL-2"}, now=NOW)  # the stop
+        approve(log, "a2", "a3", "a4", "a5", stage="CONFIRM", legs=STOP_ONLY)
+        log.append("order_intent", {**STOP, "intent_id": "VEL-3", "approval_id": "a2", "amends": "VEL-2"}, now=NOW)
+        ratchet = {**STOP, "intent_id": "VEL-4", "approval_id": "a3"}
+        with pytest.raises(LedgerRefused, match="amends VEL-3 names an amend: an amend names the stop order it"):
+            log.append("order_intent", {**ratchet, "amends": "VEL-3"}, now=NOW)
+        log.append("order_intent", {**ratchet, "amends": "VEL-2"}, now=NOW)  # the second ratchet names the stop
+        _event(log, "VEL-2", "CANCELLED")  # IBKR cancels the stop
+        log.append("order_intent", {**STOP, "intent_id": "VEL-5", "approval_id": "a4", "replaces": "VEL-2"}, now=NOW)
+    with AppendLog.open(path) as log:
+        amend = {**STOP, "intent_id": "VEL-6", "approval_id": "a5"}
+        for named in ("VEL-3", "VEL-4"):  # probe C3: the amends of the cancelled and replaced VEL-2
+            with pytest.raises(LedgerRefused, match=f"amends {named} names an amend"):
+                log.append("order_intent", {**amend, "amends": named}, now=NOW)
+        with pytest.raises(LedgerRefused, match="replaces VEL-3 names an amend"):  # the control
+            log.append("order_intent", {**amend, "replaces": "VEL-3"}, now=NOW)
+        log.append("order_intent", {**amend, "amends": "VEL-5"}, now=NOW)  # the working re-placed stop
+        assert [r["intent_id"] for r in log.records("order_intent")] == [f"VEL-{n}" for n in range(1, 7)]
+
+
+def test_an_fsync_error_on_the_ledger_line_alone_leaves_the_anchor_behind(tmp_path: Path,
+                                                                           monkeypatch: pytest.MonkeyPatch) -> None:
+    """R5-2 (round 5, mutant N9): only the log file's own sync fails, a real EIO on that one file, so the anchor's
+    sync would pass. The append still raises and breaks the object, and the anchor still names the last synced line
+    (seq 2): it never names a line that may not be on disk."""
+    path, real_fsync, failed = tmp_path / "ledger.jsonl", os.fsync, []
+    anchor = path.with_name(path.name + ".head")
+    monkeypatch.setattr(durable_json, "_FULLFSYNC", None)  # the fsync path on every OS
+    with AppendLog.open(path) as log:
+        log.append("decision", DECISION, now=NOW)
+        approve(log, "a1")
+        anchored = json.loads(anchor.read_text())
+        assert anchored == {"seq": 2, "hash": log.head}
+
+        def eio_on_the_log(fd: int) -> None:
+            if os.path.samestat(os.fstat(fd), os.stat(path)):
+                failed.append(fd)
+                raise OSError(errno.EIO, "Input/output error")
+            real_fsync(fd)
+        monkeypatch.setattr(os, "fsync", eio_on_the_log)
+        with pytest.raises(OSError, match="Input/output error"):
+            log.append("order_intent", INTENT, now=NOW)
+        assert len(failed) == 1 and json.loads(anchor.read_text()) == anchored  # still seq 2
+        monkeypatch.setattr(os, "fsync", real_fsync)
+        with pytest.raises(LedgerCorrupt, match="earlier write failed"):
+            log.append("order_intent", INTENT, now=NOW)
+    assert len(path.read_bytes().splitlines()) == 3  # the unsynced line stays last; no line reuses its seq

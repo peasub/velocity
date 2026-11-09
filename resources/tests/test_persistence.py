@@ -8,8 +8,10 @@ permission. New: Decimal encoding, strict reader, symlinks, duplicate keys, quar
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
+import sys
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -184,6 +186,25 @@ def test_a_fallback_to_fsync_is_logged_once_per_volume(path, monkeypatch, caplog
     assert [r.levelname for r in caplog.records] == ["WARNING"]
     assert "F_FULLFSYNC is not supported" in caplog.text and "ENOTSUP" in caplog.text
     assert read_json_strict(path) == {"a": 3}  # it still syncs, with fsync
+
+
+@pytest.mark.parametrize("platform, expected", [("darwin", 51), ("linux", None), ("freebsd14", None)])
+def test_only_macos_chooses_f_fullfsync(platform, expected, monkeypatch):
+    """Velocity S11-P07 (Juno's review round 5, R5-1; her mutant M5, ``"darwin"`` misspelt): every macOS-path test
+    sets ``_FULLFSYNC`` itself, so nothing checked that macOS chooses it. A fresh copy of the module, loaded with
+    ``sys.platform`` patched and ``fcntl.F_FULLFSYNC`` present (51, its value on macOS), takes it on darwin only."""
+    monkeypatch.setattr(sys, "platform", platform)
+    monkeypatch.setattr(J.fcntl, "F_FULLFSYNC", 51, raising=False)
+    spec = importlib.util.spec_from_file_location(f"durable_json_on_{platform}", J.__file__)
+    module = importlib.util.module_from_spec(spec)  # never put in sys.modules: J itself is untouched
+    spec.loader.exec_module(module)
+    assert module._FULLFSYNC == expected
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="the real platform's choice, on macOS only")
+def test_on_a_real_mac_the_module_uses_f_fullfsync():
+    """R5-1: on the iMac the module chose the platform's own ``F_FULLFSYNC``, never the plain-fsync fallback."""
+    assert J._FULLFSYNC is not None and J._FULLFSYNC == J.fcntl.F_FULLFSYNC
 
 
 @pytest.mark.parametrize("payload", ["{broken", "[]", '{"position_qty": NaN}', '{"cooldown_until": Infinity}'])

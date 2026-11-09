@@ -43,7 +43,8 @@ together with the anchor.
   its role's side (an entry a BUY, an exit and a stop a SELL) and a stop a STP or TRAIL. A position has one
   protective stop, its BUY decision's: the first stop takes any approval's protective leg; after it, a stop intent
   names the working stop it amends (``amends``) or, as a new order, the stop it replaces (``replaces``: one in a
-  final state, replaced once), under an approval recorded after that stop's.
+  final state, replaced once), under an approval recorded after that stop's. Both name a stop order, never an amend
+  (round 4, R4-2). A stop's shares are risk's to size (``risk.confirm``: the shares held, 0 when flat; R4-3).
 - **A veto is final for its decision's entries and exits, never for its protection** (round 3, R3-1; ADR-018 rule
   4): a VETOED review, at either stage, revokes the approval it names and every approval of its decision recorded
   before it. A later approving review of that decision is refused unless every leg it approves is protective; such an
@@ -117,6 +118,8 @@ PURPOSE_OF = {"entry": "ENTRY", "protective": "PROTECTIVE", "exit": "EXIT"}  # a
 SIDE_OF = {"entry": "BUY", "protective": "SELL", "exit": "SELL"}  # long or flat (SC-1; velocity.orchestrator.Leg)
 ORDER_TYPES = ("MOO", "LMT", "STP", "TRAIL")  # velocity.engine.fills.Kind (a test keeps them equal)
 STOP_TYPES = ("STP", "TRAIL")  # a protective leg's order types (velocity.orchestrator.Leg)
+# FILLED stays re-placeable on purpose: a stop smaller than the position (Invariant S) can fill with shares left to
+# protect, so dropping it would block protection; risk sizes the re-place to the shares held (round 4, R4-3).
 TERMINAL = ("FILLED", "CANCELLED", "REJECTED", "EXPIRED", "ABANDONED")  # ARCHITECTURE §5.1's terminal order states
 MODES = ("DEV", "BACKTEST", "PAPER", "LIVE_READ_ONLY", "LIVE")  # velocity.risk.approval.MODES (a test keeps them equal)
 SIM_MODES = ("DEV", "BACKTEST")
@@ -739,11 +742,12 @@ class AppendLog:
 
     def _check_stop(self, plain: Mapping[str, Any], approval_id: str) -> None:
         """A position has one protective stop (ARCHITECTURE §4). The decision's first stop takes any approval's
-        protective leg (after a veto, only once the decision has its entry intent: no position, no stop). After it, a
-        stop intent names an earlier stop of the same decision, placed under an approval recorded before this one (a
-        fresh check, ARCHITECTURE §2.2): in ``amends`` the working stop it changes, never one replaced or in a final
-        state (round 2, R2-1), or in ``replaces`` the stop order it replaces as a new order, once that one is in a
-        final state and only once (ADR-018 rule 4; round 3, R3-1). ``place`` refuses an intent with ``amends``."""
+        protective leg (after a veto, only once the decision has an entry intent; a stop's shares are risk's to size:
+        an approved 0 backs no stop, round 4, R4-3). After it, a stop intent names an earlier stop order of the same
+        decision, never an amend (round 4, R4-2), placed under an approval recorded before this one (a fresh check,
+        ARCHITECTURE §2.2): in ``amends`` the working stop it changes, never one replaced or in a final state (round 2,
+        R2-1), or in ``replaces`` the stop order it replaces as a new order, once that one is in a final state and
+        only once (ADR-018 rule 4; round 3, R3-1). ``place`` refuses an intent with ``amends``."""
         decision_id, amends, replaces = plain["decision_id"], plain.get("amends"), plain.get("replaces")
         if amends is not None and replaces is not None:
             raise LedgerRefused("a stop intent amends a working stop (amends) or replaces a stop in a final state "
@@ -767,6 +771,9 @@ class AppendLog:
         if not (type(earlier) is str and self._approval_order.get(earlier, order) < order):
             raise LedgerRefused(f"approval {approval_id} is not later than approval {earlier} of the stop {named} "
                                 f"it {field}: an amend or a re-place uses a fresh approval (rounds 2 and 3)")
+        if stop.get("amends") is not None:  # an amend is no order of its own: IBKR's orderRef stays the stop's (R4-2)
+            raise LedgerRefused(f"{field} {named} names an amend: an amend names the stop order it changes, and a "
+                                "re-place the stop order it replaces (ARCHITECTURE §4.2; round 4, R4-2)")
         state = self._states.get(named)
         if replaces is None:
             if named in self._replaced or state in TERMINAL:
@@ -774,8 +781,6 @@ class AppendLog:
                                     "final state is re-placed (replaces), never amended, so an amend changes the one "
                                     "working stop (ADR-018 rule 3)")
             return
-        if stop.get("amends") is not None:
-            raise LedgerRefused(f"replaces {named} names an amend: a re-place names the stop order it replaces")
         if named in self._replaced:
             raise LedgerRefused(f"stop {named} was already replaced: each stop is re-placed once, so a position never "
                                 "has two (ADR-018 rule 3)")
