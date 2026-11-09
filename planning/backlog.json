@@ -7027,7 +7027,7 @@
         {
           "id": "S11-P07",
           "title": "Ledger follow-ups from Juno's S11-P02 review",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Close F4, F8 (rest), F9 and F10 of docs/reviews/S11-P02_REVIEW_2026-10-12.md and the DE-3 outcome records, before any PAPER order.",
@@ -7160,9 +7160,15 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 5 (Opus xhigh, diff only): PASS WITH FIXES (docs/reviews/S11-P07_REVIEW_ROUND5_2026-11-09.md). Nova's macOS fsync test fix is sound (10/10 no-sync mutants caught). New P3s R5-1, R5-2 (missing tests). Still open for Kai: R4-2..R4-5. Atlas: reword R4-1 to 'before S13 writes any intent, PAPER included'; R3-3 wording. tests/ + resources 2,677 pass, 3 skipped. Stays REVIEW."
+            },
+            {
+              "date": "2026-11-09",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Back to IN PROGRESS for Kai (Opus): Juno's round 5 left only fixes (R4-2..R4-5, R3-3, R5-1, R5-2 tests), no review is due. Not started this cycle; Kai takes it next."
             }
-          ],
-          "review_since": "2026-11-06"
+          ]
         },
         {
           "id": "S11-P08",
