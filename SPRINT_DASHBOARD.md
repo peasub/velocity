@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 99 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 134 · Atlas 49 · Sage 10 · Quinn 31 · Rowan 36 · Kai 93 · Vera 25 · Juno 119 · Piper 15 · Finch 1 · Orion 3 · Iris 15 · Ari 21 · Ellis 8 · Remy 3
+- **Activity** (finished steps in team.log): Nova 137 · Atlas 49 · Sage 10 · Quinn 31 · Rowan 36 · Kai 93 · Vera 25 · Juno 119 · Piper 15 · Finch 1 · Orion 3 · Iris 16 · Ari 22 · Ellis 8 · Remy 3
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -30,7 +30,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-08 · S09-P04: Cycle: daily loop done. S09-P04 and S11-P07 sit in REVIEW with open Juno fixes (P2-1, P3s) that the queue will not let a builder claim; Atlas to move them back to a fix status. Nothing else ready; claim released. |
+| 🧭 Nova | Scrum master | 2026-11-09 · S00-P12: Weekly review W46 written (docs/team/WEEKLY_2026-W46.md): top 3 = S08-P06/P07 evidence, S12-P03/P04 risk path, S11-P03 follow-ups; S00-P28 pacing test passed; no member started to save budget. |
 | 📅 Atlas | Project manager | 2026-11-05 · S00-P28: Effort per job added to docs/team/MODEL_POLICY.md after the operator's "split.." (2026-11-05): floors (money-path work, pre-registrations, verdicts, gates on Opus xhigh; reviewer never weaker), a model and effort per member, max and Fable unused. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-05 · S11-P04: Fixed Juno's round 1: P1-1 (modify only to Invariant S; cancelled TRIM restores the stop), P2-2 evidence text, P2-3 narrow catch, P3-3, P3-4; tests J01, J02/J08, J03; routed P2-1 and P2-2 count to S11-P06, P2-3 alert to S12-P05, P2-4 to S14 |
@@ -41,8 +41,8 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
-| 📝 Iris | Secretary | 2026-11-08 · S00-P12: Minutes: no operator input; review queue goes to Juno first; Atlas to cut packages for Sage and Piper; skills update skipped (no member worked with new evidence beyond logged reviews). |
-| 🤝 Ari | Agent Resources | 2026-11-08 · S00-P12: Activation check: 7 idle. Jobs today: Quinn finishes S08-P06 close-out; Rowan S11-P09; Finch S12-P08; Remy S11-P08; Ellis S06-P08 (local); Sage and Piper have no ready package, Atlas to plan some. |
+| 📝 Iris | Secretary | 2026-11-09 · S00-P12: Minutes: no operator input; skills update skipped (no new evidence); Atlas to keep 3 packages ready; weekly review follows today. |
+| 🤝 Ari | Agent Resources | 2026-11-09 · S00-P12: Activation check: 7 idle (Sage, Quinn, Rowan, Piper, Finch, Ellis, Remy); jobs today: Quinn S08-P06, Rowan S11-P09, Remy S11-P08, Finch S12-P08, Ellis S06-P08 (local), Sage and Piper get training tasks tied to S11-P08 and the board check; budget decides which start. |
 | 💹 Ellis | Financial analyst | 2026-10-29 · S06-P08: Round-3 should-fixes: Sources quote each report field whole with its length (S1, Juno's 284-character probe); '(field does not name it)' mark (S2); one test per surviving mutant J06, J12, J14, J15, J16-J18, J29, J44 (rebuilt from her descriptions), each applied and seen to fail (36 of 36 targeted mutants killed); filing-side denials counted as a hint (S5); 40-F docstring and the unused going-concern term (S6); dated section 9 in the note; 37 new tests. Package set to local: only the Mac run is left |
 | 🎯 Remy | Senior trader | 2026-11-05 · S11-P03: Weighed cost T3 for Juno's round-3 condition: ACCEPT (frequency UNVERIFIED), three monitoring asks, no rule change; docs/reviews/S11-P03_REMY_T3_2026-11-05.md, dated line on the ADR-010 Cost T3 bullet. |
 

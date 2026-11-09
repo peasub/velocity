@@ -9953,7 +9953,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-08",
+    "last_daily": "2026-11-09",
     "log": [
       {
         "date": "2026-10-12",
@@ -13305,8 +13305,38 @@
         "by": "nova",
         "item": "S09-P04",
         "did": "Cycle: daily loop done. S09-P04 and S11-P07 sit in REVIEW with open Juno fixes (P2-1, P3s) that the queue will not let a builder claim; Atlas to move them back to a fix status. Nothing else ready; claim released."
+      },
+      {
+        "date": "2026-11-09",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "Stand-up: yesterday no work was ready (S09-P04, S11-P07 held in REVIEW with open fixes); today the weekly review (W46), S00-P28 day-6 check, then the next ready package; no blockers, no operator input."
+      },
+      {
+        "date": "2026-11-09",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "Blocker meeting: no blocked items, none waiting on the operator, no stale claims; Quinn over the WIP limit (S08-P06, S09-P04 review, S11-P03): Quinn takes S08-P06 first (owner Quinn, next step: Quinn runs it after Juno clears reviews)."
+      },
+      {
+        "date": "2026-11-09",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Activation check: 7 idle (Sage, Quinn, Rowan, Piper, Finch, Ellis, Remy); jobs today: Quinn S08-P06, Rowan S11-P09, Remy S11-P08, Finch S12-P08, Ellis S06-P08 (local), Sage and Piper get training tasks tied to S11-P08 and the board check; budget decides which start."
+      },
+      {
+        "date": "2026-11-09",
+        "by": "iris",
+        "item": "S00-P12",
+        "did": "Minutes: no operator input; skills update skipped (no new evidence); Atlas to keep 3 packages ready; weekly review follows today."
+      },
+      {
+        "date": "2026-11-09",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "Weekly review W46 written (docs/team/WEEKLY_2026-W46.md): top 3 = S08-P06/P07 evidence, S12-P03/P04 risk path, S11-P03 follow-ups; S00-P28 pacing test passed; no member started to save budget."
       }
     ],
-    "last_weekly": "2026-W45"
+    "last_weekly": "2026-W46"
   }
 }
