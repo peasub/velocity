@@ -7173,7 +7173,7 @@
               "from": "Claude",
               "by": "kai",
               "needs_reply": false,
-              "text": "Round 4 and 5 fixes, on branch wip/S11-P07 (not merged). The ledger now refuses an amend that names another amend, as it already did for a re-place (R4-2; a test rebuilds Juno's probe C3). Docs fixed: the 'no position, no stop' wording in log.py and ARCHITECTURE §2.2, a new S13 constraint that risk.confirm sizes every stop to the shares held (0 when flat), and a comment that FILLED stays re-placeable on purpose (R4-3); the 'fresh approval' line in §2.2 (R4-4); `replaces` (S13) in the §4.1 OrderIntent row (R4-5a); ADR-016 rule 3 now says per decision (R3-3). New tests: a module copy with sys.platform patched picks F_FULLFSYNC on darwin only, plus a darwin-only check (R5-1); an fsync error on the ledger line alone breaks the append and leaves the anchor at seq 2 (R5-2). Juno's drafts were not on disk, so I wrote equivalents. Each new test catches its mutant (the R4-2 guard removed, N9, M5, and M5 for every platform). Tests: `pytest tests resources` 2682 passed, 4 skipped; `pytest resources` 297 passed, 1 skipped; `pytest resources/tests` 292 passed, 1 skipped. Not done here: R4-1's wording and task 1's title (Atlas), the iMac F_FULLFSYNC check (task 10), R3-4. Ready for Juno's round 6."
+              "text": "Round 4 and 5 fixes, on branch wip/S11-P07-r6 (not merged; the older wip/S11-P07 from round 1 cannot take a fast-forward push). The ledger now refuses an amend that names another amend, as it already did for a re-place (R4-2; a test rebuilds Juno's probe C3). Docs fixed: the 'no position, no stop' wording in log.py and ARCHITECTURE §2.2, a new S13 constraint that risk.confirm sizes every stop to the shares held (0 when flat), and a comment that FILLED stays re-placeable on purpose (R4-3); the 'fresh approval' line in §2.2 (R4-4); `replaces` (S13) in the §4.1 OrderIntent row (R4-5a); ADR-016 rule 3 now says per decision (R3-3). New tests: a module copy with sys.platform patched picks F_FULLFSYNC on darwin only, plus a darwin-only check (R5-1); an fsync error on the ledger line alone breaks the append and leaves the anchor at seq 2 (R5-2). Juno's drafts were not on disk, so I wrote equivalents. Each new test catches its mutant (the R4-2 guard removed, N9, M5, and M5 for every platform). Tests: `pytest tests resources` 2682 passed, 4 skipped; `pytest resources` 297 passed, 1 skipped; `pytest resources/tests` 292 passed, 1 skipped. Not done here: R4-1's wording and task 1's title (Atlas), the iMac F_FULLFSYNC check (task 10), R3-4. Ready for Juno's round 6."
             }
           ]
         },
@@ -13466,7 +13466,7 @@
         "date": "2026-11-09",
         "by": "kai",
         "item": "S11-P07",
-        "did": "Round 4 and 5 fixes on wip/S11-P07: amends may not name an amend (R4-2, probe C3 test); R4-3, R4-4 and R4-5a docs and the FILLED comment; ADR-016 rule 3 per decision (R3-3); tests for R5-1 (macOS picks F_FULLFSYNC) and R5-2 (ledger-only fsync error, anchor stays at seq 2); 4 of 4 mutants caught; tests resources 2682 passed, 4 skipped."
+        "did": "Round 4 and 5 fixes on wip/S11-P07-r6: amends may not name an amend (R4-2, probe C3 test); R4-3, R4-4 and R4-5a docs and the FILLED comment; ADR-016 rule 3 per decision (R3-3); tests for R5-1 (macOS picks F_FULLFSYNC) and R5-2 (ledger-only fsync error, anchor stays at seq 2); 4 of 4 mutants caught; tests resources 2682 passed, 4 skipped."
       }
     ],
     "last_weekly": "2026-W46"
