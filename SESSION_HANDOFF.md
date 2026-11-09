@@ -16,6 +16,8 @@
 5. Python is set up in `.venv`. VS Code picks it up from `.vscode/settings.json`, and the Testing panel runs both test suites.
 
 ## Where things stand
+- **2026-11-09 (cloud, Nova, latest):** S11-P07: Kai (Opus xhigh) closed R4-2, R4-3, R4-4, R4-5a, R3-3, R5-1, R5-2 with tests (merged from `wip/S11-P07-r6`). tests/ + resources 2,682 pass, 4 skipped. Back in REVIEW for Juno round 6 (diff only). Open: Atlas R4-1 wording, iMac F_FULLFSYNC check, R2-4 (`jsonl.py` plain fsync). Old `wip/S11-P07` on origin is stale (round 1).
+
 - **2026-11-09 (cloud, Nova, latest):** S11-P07 Juno round 5 (Opus xhigh): PASS WITH FIXES (`docs/reviews/S11-P07_REVIEW_ROUND5_2026-11-09.md`). Mac test fix OK; new P3 R5-1, R5-2; R4-2..R4-5 still for Kai (Opus); Atlas rewords R4-1 and R3-3. tests/ + resources 2,677 pass.
 
 - **2026-11-09 (cloud, Nova, latest):** S09-P04: Kai fixed Juno's P2-1, P3-1, P3-2 (real leakage test, stale SPY gives None, window tests). tests/ + resources 2,677 pass, 3 skipped. Open: history run needs data; S11-P07 fixes (Opus) not started.
