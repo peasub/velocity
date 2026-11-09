@@ -17,18 +17,19 @@
 
 ## Where things stand
 
-- **2026-11-09 (cloud, Nova, latest):** S08-P06: pinned the N12 test's expected crossings (10, 20), closing Juno's optional R3-1. The VH-05 run still needs the weekly archive (Mac). Nothing else claimed.
-- **2026-11-09 (cloud, Nova, latest):** S11-P07 Juno round 6 (Opus xhigh): PASS WITH FIXES (`docs/reviews/S11-P07_REVIEW_ROUND6_2026-11-09.md`). Code fine; wording only: R6-1 (P2, first-stop sizing vs ADR-017 rule 5), R6-2, R6-3. Package IN PROGRESS for Kai/Atlas, then a Juno docs-only check (no round 7).
-- **2026-11-09 (cloud, Nova, latest):** S11-P07: Kai (Opus xhigh) closed R4-2, R4-3, R4-4, R4-5a, R3-3, R5-1, R5-2 with tests (merged from `wip/S11-P07-r6`). tests/ + resources 2,682 pass, 4 skipped. Back in REVIEW for Juno round 6 (diff only). Open: Atlas R4-1 wording, iMac F_FULLFSYNC check, R2-4 (`jsonl.py` plain fsync). Old `wip/S11-P07` on origin is stale (round 1).
+- **2026-11-09 (cloud, Nova, latest):** S11-P07: Atlas fixed Juno round 6 wording (R6-1, R6-2, R6-3, R4-1 in `ARCHITECTURE.md:73`, `log.py` docstring, S13 GATING entry). Juno docs-only check (Opus xhigh): PASS WITH FIXES, the §4 reference fixed. tests/ + resources 2,682 pass. Open: R3-3 task 1 title, R3-4, F_FULLFSYNC on iMac, R2-4.
+- **2026-11-09 (cloud, Nova):** S08-P06: pinned the N12 test's expected crossings (10, 20), closing Juno's optional R3-1. The VH-05 run still needs the weekly archive (Mac). Nothing else claimed.
+- **2026-11-09 (cloud, Nova):** S11-P07 Juno round 6 (Opus xhigh): PASS WITH FIXES (`docs/reviews/S11-P07_REVIEW_ROUND6_2026-11-09.md`). Code fine; wording only: R6-1 (P2, first-stop sizing vs ADR-017 rule 5), R6-2, R6-3. Package IN PROGRESS for Kai/Atlas, then a Juno docs-only check (no round 7).
+- **2026-11-09 (cloud, Nova, latest):** S11-P07: Kai (Opus xhigh) closed R4-2, R4-3, R4-4, R4-5a, R3-3 (ADR half; task 1's title still open), R5-1, R5-2 with tests (merged from `wip/S11-P07-r6`). tests/ + resources 2,682 pass, 4 skipped. Back in REVIEW for Juno round 6 (diff only). Open: Atlas R4-1 wording, iMac F_FULLFSYNC check, R2-4 (`jsonl.py` plain fsync). Old `wip/S11-P07` on origin is stale (round 1).
 
-- **2026-11-09 (cloud, Nova, latest):** S11-P07 Juno round 5 (Opus xhigh): PASS WITH FIXES (`docs/reviews/S11-P07_REVIEW_ROUND5_2026-11-09.md`). Mac test fix OK; new P3 R5-1, R5-2; R4-2..R4-5 still for Kai (Opus); Atlas rewords R4-1 and R3-3. tests/ + resources 2,677 pass.
+- **2026-11-09 (cloud, Nova):** S11-P07 Juno round 5 (Opus xhigh): PASS WITH FIXES (`docs/reviews/S11-P07_REVIEW_ROUND5_2026-11-09.md`). Mac test fix OK; new P3 R5-1, R5-2; R4-2..R4-5 still for Kai (Opus); Atlas rewords R4-1 and R3-3. tests/ + resources 2,677 pass.
 
-- **2026-11-09 (cloud, Nova, latest):** S09-P04: Kai fixed Juno's P2-1, P3-1, P3-2 (real leakage test, stale SPY gives None, window tests). tests/ + resources 2,677 pass, 3 skipped. Open: history run needs data; S11-P07 fixes (Opus) not started.
+- **2026-11-09 (cloud, Nova):** S09-P04: Kai fixed Juno's P2-1, P3-1, P3-2 (real leakage test, stale SPY gives None, window tests). tests/ + resources 2,677 pass, 3 skipped. Open: history run needs data; S11-P07 fixes (Opus) not started.
 
-- **2026-11-09 (cloud, Nova, latest):** Daily loop and W46 weekly review done (`docs/team/WEEKLY_2026-W46.md`). S00-P28 check due on or after 11-10; nothing else ready for the cloud.
-- **2026-11-07 (cloud, Nova, latest):** Juno round 3 (Opus xhigh) on S08-P06: PASS; N12, N16, N17 killed by Vera's tests, R2-3 closed (`docs/reviews/S08-P06_REVIEW_ROUND3_2026-11-07.md`). Two optional P3s. Nothing else ready.
-- **2026-11-07 (cloud, Nova, latest):** Vera added tests for Juno's three surviving VH-05 mutants N12, N16, N17 (S08-P06); each fails under its mutation. tests/ + resources 2,673 pass, 3 skipped. Nothing else was ready (S00-P28 waits for its 11-10 check).
-- **2026-11-07 (cloud, Nova, latest):** Kai fixed Juno's round-4 P3s on S11-P03 (6c15c21); Juno round 5 (Opus xhigh): PASS, one wording P3 fixed (`docs/reviews/S11-P03_REVIEW_ROUND5_2026-11-07.md`). Open on S11-P03: the Kai wiring task for listing names, the S06-P09 rule and L2-L3. Tests: tests/ + resources 2,670 pass, 3 skipped.
+- **2026-11-09 (cloud, Nova):** Daily loop and W46 weekly review done (`docs/team/WEEKLY_2026-W46.md`). S00-P28 check due on or after 11-10; nothing else ready for the cloud.
+- **2026-11-07 (cloud, Nova):** Juno round 3 (Opus xhigh) on S08-P06: PASS; N12, N16, N17 killed by Vera's tests, R2-3 closed (`docs/reviews/S08-P06_REVIEW_ROUND3_2026-11-07.md`). Two optional P3s. Nothing else ready.
+- **2026-11-07 (cloud, Nova):** Vera added tests for Juno's three surviving VH-05 mutants N12, N16, N17 (S08-P06); each fails under its mutation. tests/ + resources 2,673 pass, 3 skipped. Nothing else was ready (S00-P28 waits for its 11-10 check).
+- **2026-11-07 (cloud, Nova):** Kai fixed Juno's round-4 P3s on S11-P03 (6c15c21); Juno round 5 (Opus xhigh): PASS, one wording P3 fixed (`docs/reviews/S11-P03_REVIEW_ROUND5_2026-11-07.md`). Open on S11-P03: the Kai wiring task for listing names, the S06-P09 rule and L2-L3. Tests: tests/ + resources 2,670 pass, 3 skipped.
 
 - **2026-11-07 (cloud, Nova):** Juno round 4 (Opus xhigh) on S11-P03 follow-ups (a3c9144): PASS, four P3s (R4-1..R4-4) added as a task for Kai (`docs/reviews/S11-P03_REVIEW_ROUND4_2026-11-07.md`). S11-P03 stays IN PROGRESS. Tests: tests/ 2369 pass, 3 skipped.
 - **2026-11-06 (cloud, S00-P28 review, latest):** Juno (Sonnet, high) reviewed the model policy: PASS WITH FIXES, no P0/P1, eight P2 items for Atlas (`docs/reviews/S00-P28_REVIEW_ROUND2_2026-11-06.md`). Stays in REVIEW until the Mon 11-09 weekly check.

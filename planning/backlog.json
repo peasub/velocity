@@ -9791,6 +9791,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: tidied one small test for the SI2601 stock-picking study (VH-05). The study itself still waits for the weekly archive on the Mac. Nothing blocked on you."
+    },
+    {
+      "date": "2026-11-09",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: fixed the wording problems Juno found in the order-protection docs (S11-P07). Juno re-checked: only a section number was off, now fixed. Tests pass. Nothing blocked on you."
     }
   ],
   "breakthroughs": [

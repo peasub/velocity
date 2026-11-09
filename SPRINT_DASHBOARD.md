@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-09:** Cloud cycle: fixed the wording problems Juno found in the order-protection docs (S11-P07). Juno re-checked: only a section number was off, now fixed. Tests pass. Nothing blocked on you.
 - **2026-11-09:** Cloud cycle: tidied one small test for the SI2601 stock-picking study (VH-05). The study itself still waits for the weekly archive on the Mac. Nothing blocked on you.
 - **2026-11-09:** Cloud cycle: Juno's round 6 on the ledger package (S11-P07) says the code is right; only three wording fixes in the docs remain, then a quick docs check. Nothing blocked on you.
-- **2026-11-09:** Cloud cycle: Juno re-reviewed the ledger package (S11-P07) after the Mac test fix: the fix is fine, but small test gaps and the doc fixes R4-2..R4-5 are still for Kai. Nothing blocked on you.
 
 ## Breakthroughs
 
