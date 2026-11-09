@@ -7027,7 +7027,7 @@
         {
           "id": "S11-P07",
           "title": "Ledger follow-ups from Juno's S11-P02 review",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Close F4, F8 (rest), F9 and F10 of docs/reviews/S11-P02_REVIEW_2026-10-12.md and the DE-3 outcome records, before any PAPER order.",
@@ -7070,6 +7070,10 @@
             },
             {
               "t": "Juno round 3 (diff-only) on commit 09d8294; Atlas: add the iMac F_FULLFSYNC check task and update ADR-016 rule 3 wording (per decision, not per approval_id/leg)",
+              "done": false
+            },
+            {
+              "t": "Juno round 6 (docs/reviews/S11-P07_REVIEW_ROUND6_2026-11-09.md), wording only: R6-1 (P2) reword the 'confirm sizes first stop to shares held' rule to match ADR-017 rule 5 (ARCHITECTURE.md:73, log.py:47, S13 GATING entry); R6-2 ledger entry-intent check happens only after a veto; R6-3 stale S13 line references and R3-3 task-1 half. Then Juno docs-only check, no round 7",
               "done": false
             }
           ],
@@ -7182,8 +7186,7 @@
               "needs_reply": false,
               "text": "Kai (Opus) closed R4-2, R4-3, R4-4, R4-5a, R3-3, R5-1 and R5-2 with tests (tests+resources 2682 pass, 4 skipped). Juno round 6 (diff only) is next. Atlas still owes the R4-1 wording; iMac F_FULLFSYNC check and R2-4 stay open."
             }
-          ],
-          "review_since": "2026-11-09"
+          ]
         },
         {
           "id": "S11-P08",
@@ -9774,6 +9777,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: Juno re-reviewed the ledger package (S11-P07) after the Mac test fix: the fix is fine, but small test gaps and the doc fixes R4-2..R4-5 are still for Kai. Nothing blocked on you."
+    },
+    {
+      "date": "2026-11-09",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: Juno's round 6 on the ledger package (S11-P07) says the code is right; only three wording fixes in the docs remain, then a quick docs check. Nothing blocked on you."
     }
   ],
   "breakthroughs": [
@@ -13475,6 +13485,18 @@
         "by": "kai",
         "item": "S11-P07",
         "did": "Round 4 and 5 fixes on wip/S11-P07-r6: amends may not name an amend (R4-2, probe C3 test); R4-3, R4-4 and R4-5a docs and the FILLED comment; ADR-016 rule 3 per decision (R3-3); tests for R5-1 (macOS picks F_FULLFSYNC) and R5-2 (ledger-only fsync error, anchor stays at seq 2); 4 of 4 mutants caught; tests resources 2682 passed, 4 skipped."
+      },
+      {
+        "date": "2026-11-09",
+        "by": "juno",
+        "item": "S11-P07",
+        "did": "Round 6 (Opus xhigh, diff only): PASS WITH FIXES. All seven fixes hold; 2682 passed, 4 skipped; 10 of 11 mutants caught. New wording findings R6-1 (P2), R6-2, R6-3 (P3). Next a docs-only check."
+      },
+      {
+        "date": "2026-11-09",
+        "by": "nova",
+        "item": "S11-P07",
+        "did": "Claimed the Juno round-6 review, ran it, released the claim; package back to IN PROGRESS for a wording fix."
       }
     ],
     "last_weekly": "2026-W46"
