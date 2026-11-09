@@ -6259,8 +6259,7 @@
               "needs_reply": false,
               "text": "Moved from REVIEW to IN PROGRESS so Kai can claim Juno's open fixes (P2-1, P3-1, P3-2); the 2007-to-today history run still needs data."
             }
-          ],
-          "review_since": "2026-11-05"
+          ]
         },
         {
           "id": "S09-P05",
