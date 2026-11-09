@@ -808,7 +808,7 @@ def test_a_monitor_pass_is_stamped_at_the_later_of_the_two_crossings() -> None: 
     d2 = [0.0] * 10 + [0.3] * 30  # the 2x series crosses well after d does
     keep = [True] * 40
     up, up2 = vh05._first_crossing(d, "greater"), vh05._first_crossing(d2, "greater")
-    assert up and up2 and up < up2
+    assert (up, up2) == (10, 20)  # pinned, not read back from the code under test (Juno R3-1)
     decision = vh05._decide(d, d2, keep)
     assert decision.decision == "PASS" and decision.decided_at == up2 and "monitor" in decision.reason
 

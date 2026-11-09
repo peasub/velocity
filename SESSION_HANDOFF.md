@@ -17,6 +17,7 @@
 
 ## Where things stand
 
+- **2026-11-09 (cloud, Nova, latest):** S08-P06: pinned the N12 test's expected crossings (10, 20), closing Juno's optional R3-1. The VH-05 run still needs the weekly archive (Mac). Nothing else claimed.
 - **2026-11-09 (cloud, Nova, latest):** S11-P07 Juno round 6 (Opus xhigh): PASS WITH FIXES (`docs/reviews/S11-P07_REVIEW_ROUND6_2026-11-09.md`). Code fine; wording only: R6-1 (P2, first-stop sizing vs ADR-017 rule 5), R6-2, R6-3. Package IN PROGRESS for Kai/Atlas, then a Juno docs-only check (no round 7).
 - **2026-11-09 (cloud, Nova, latest):** S11-P07: Kai (Opus xhigh) closed R4-2, R4-3, R4-4, R4-5a, R3-3, R5-1, R5-2 with tests (merged from `wip/S11-P07-r6`). tests/ + resources 2,682 pass, 4 skipped. Back in REVIEW for Juno round 6 (diff only). Open: Atlas R4-1 wording, iMac F_FULLFSYNC check, R2-4 (`jsonl.py` plain fsync). Old `wip/S11-P07` on origin is stale (round 1).
 
