@@ -1,4 +1,4 @@
-<!-- Written from the live board by scripts/trello_sync.py --report --report-file. Do not edit. -->
+<!-- Written by .github/workflows/board-report.yml from the live board. Do not edit. -->
 # Trello board report (https://trello.com/b/tDdOy0Ng/velocity-bot)
 
 ## Waiting on you (0; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
