@@ -1,13 +1,13 @@
 # Velocity sprint dashboard
 
-Generated from `planning/backlog.json` (updated 2026-10-29) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
+Generated from `planning/backlog.json` (updated 2026-11-10) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
 Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-10:** Cloud cycle: Juno rechecked the code scan fix (S11-P03): L1-L3 closed, four small items left for Kai. VH-05 still waits for the Mac.
 - **2026-11-10:** Cloud cycle: Kai fixed the code scan's scope rules (Juno's S11-P03 items L2-L3). 29 new tests, all suites pass. Waits for Juno to recheck. VH-05 still waits for the Mac.
 - **2026-11-10:** Cloud cycle: Remy wrote the dated fixes for five of Juno's trader-review points (all marked PROPOSED). Remaining pieces go to Rowan, Kai, Vera and Atlas. VH-05 still waits for the Mac.
-- **2026-11-10:** Cloud cycle: logged your new picture comment on the idea card (a local session must read the image and answer). Gave Juno's loose trader-review findings an owner each in the plan. VH-05 still waits for the Mac.
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 99 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 148 · Atlas 50 · Sage 10 · Quinn 31 · Rowan 36 · Kai 95 · Vera 25 · Juno 122 · Piper 15 · Finch 1 · Orion 3 · Iris 17 · Ari 23 · Ellis 8 · Remy 5
+- **Activity** (finished steps in team.log): Nova 149 · Atlas 50 · Sage 10 · Quinn 31 · Rowan 36 · Kai 95 · Vera 25 · Juno 123 · Piper 15 · Finch 1 · Orion 3 · Iris 17 · Ari 23 · Ellis 8 · Remy 5
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -30,14 +30,14 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-10 · S11-P08: Claimed and ran Remy's doc fixes; claim released. |
+| 🧭 Nova | Scrum master | 2026-11-10 · S11-P03: Cycle: claimed for Juno, round 6 recorded; S08-P06 needs the Mac; claim released. |
 | 📅 Atlas | Project manager | 2026-11-10 · S00-P28: Fixed Juno round-2 P2 1-8 and P3 9, 12 (policy, prompt, PROJECT_STATE, AGENTS.md copy, policy-table test, W46 correction); Sonnet high; tests 2386 passed. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-05 · S11-P04: Fixed Juno's round 1: P1-1 (modify only to Invariant S; cancelled TRIM restores the stop), P2-2 evidence text, P2-3 narrow catch, P3-3, P3-4; tests J01, J02/J08, J03; routed P2-1 and P2-2 count to S11-P06, P2-3 alert to S12-P05, P2-4 to S14 |
 | 📐 Rowan | Architect | 2026-11-04 · S06-P11: Closed Juno's round-3 must-fixes: point 7's X9 sentence qualified (by ISIN alone AMBIGUOUS, gate veto: T3); mutant P14 pinned (new 4-case test fails on P14, passes on the code); her P3 items 3-6 in docs; ADR-010 points 7 and 8 ACCEPTED on her round-3 words; two S11-P03 tasks (Remy's T3 view, the tie-breaker's 'newest run'); tests 1894 passed/3 skipped, resources 286; not committed |
 | 🔧 Kai | Senior developer | 2026-11-10 · S11-P03: Scan alias scoping fixed for Juno's S11-P11 round 3 L2-L3, with 29 tests and a mutation check (PROPOSED; on wip/S11-P03-l2l3). |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-10 · S00-P28: Round 3 diff-only (Sonnet high): PASS WITH FIXES, P3 A and C open, B fixed by Nova; 184 roster tests pass; 4 mutations, 3 caught. |
+| ✅ Juno | Reviewer | 2026-11-10 · S11-P03: Round 6 review of 61c6459 (L1-L3): PASS WITH FIXES; L1-L3 closed; R6-1 to R6-4 (P3). |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
