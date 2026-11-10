@@ -10081,7 +10081,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-09",
+    "last_daily": "2026-11-10",
     "log": [
       {
         "date": "2026-10-12",
@@ -13511,6 +13511,30 @@
         "by": "nova",
         "item": "S11-P07",
         "did": "Claimed the Juno round-6 review, ran it, released the claim; package back to IN PROGRESS for a wording fix."
+      },
+      {
+        "date": "2026-11-10",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Stand-up. Yesterday: S11-P07 round 6 wording closed, S08-P06 tests pinned. Today: S00-P28 P2 fixes (Atlas) then a Juno diff check; S11-P07 Juno docs check follow-ups wait. Blockers: none; Quinn over the WIP limit (3: S08-P06, S09-P04, S11-P03)."
+      },
+      {
+        "date": "2026-11-10",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Blocker meeting: no blocked, no stale claims, nothing waiting on the operator. Quinn over WIP limit: owner Atlas, next step is to take S09-P04 or S11-P03 only after the S08-P06 history run (needs Mac archive) is parked."
+      },
+      {
+        "date": "2026-11-10",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Activation check: Atlas takes the S00-P28 P2 fixes today. Quinn, Rowan, Remy, Finch have ready cloud packages (S09-P04/S11-P03, S11-P09, S11-P08, S12-P08) for the next cycles; Ellis has S06-P08 (local). Sage, Vera, Piper: training tasks tied to coming work (Sage: S06-P08 SEC sources; Vera: S11-P08 desk tests; Piper: board check after S00-P28 close)."
+      },
+      {
+        "date": "2026-11-10",
+        "by": "iris",
+        "item": "S00-P11",
+        "did": "Minutes: decisions: S00-P28 stays in REVIEW until Atlas's P2 fixes (round 2 list 1-8) get a Juno diff check; day-6 test passed (25 commits since 11-09, no rate-limit rejection seen). Actions: Atlas fixes P2 1-8 (today); Juno diff check (next cycle); Orion rules at the W47 weekly review."
       }
     ],
     "last_weekly": "2026-W46"
