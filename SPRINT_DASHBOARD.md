@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 99 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 149 · Atlas 50 · Sage 10 · Quinn 31 · Rowan 36 · Kai 96 · Vera 25 · Juno 123 · Piper 15 · Finch 1 · Orion 3 · Iris 17 · Ari 23 · Ellis 8 · Remy 5
+- **Activity** (finished steps in team.log): Nova 149 · Atlas 50 · Sage 10 · Quinn 31 · Rowan 36 · Kai 96 · Vera 25 · Juno 124 · Piper 15 · Finch 1 · Orion 3 · Iris 17 · Ari 23 · Ellis 8 · Remy 5
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -37,7 +37,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 📐 Rowan | Architect | 2026-11-04 · S06-P11: Closed Juno's round-3 must-fixes: point 7's X9 sentence qualified (by ISIN alone AMBIGUOUS, gate veto: T3); mutant P14 pinned (new 4-case test fails on P14, passes on the code); her P3 items 3-6 in docs; ADR-010 points 7 and 8 ACCEPTED on her round-3 words; two S11-P03 tasks (Remy's T3 view, the tie-breaker's 'newest run'); tests 1894 passed/3 skipped, resources 286; not committed |
 | 🔧 Kai | Senior developer | 2026-11-10 · S11-P03: Juno round 6 R6-1 to R6-3 fixed in the seam scan, 49 tests, 26 of 27 mutants killed (PROPOSED; on wip/S11-P03-r6); R6-4 note corrected; the l2l3 branch delete refused by the cloud gateway (403). |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-10 · S11-P03: Round 6 review of 61c6459 (L1-L3): PASS WITH FIXES; L1-L3 closed; R6-1 to R6-4 (P3). |
+| ✅ Juno | Reviewer | 2026-11-10 · S11-P03: Round 7 diff-only recheck of 2db4e4c: PASS WITH FIXES; R6-1 to R6-3 closed; R7-1 (P3, ARCHITECTURE wording) for Kai; l2l3 branch delete left for a local session. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
