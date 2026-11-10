@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-10:** Cloud cycle: Kai fixed the code scan's scope rules (Juno's S11-P03 items L2-L3). 29 new tests, all suites pass. Waits for Juno to recheck. VH-05 still waits for the Mac.
 - **2026-11-10:** Cloud cycle: Remy wrote the dated fixes for five of Juno's trader-review points (all marked PROPOSED). Remaining pieces go to Rowan, Kai, Vera and Atlas. VH-05 still waits for the Mac.
 - **2026-11-10:** Cloud cycle: logged your new picture comment on the idea card (a local session must read the image and answer). Gave Juno's loose trader-review findings an owner each in the plan. VH-05 still waits for the Mac.
-- **2026-11-10:** Cloud cycle: Remy wrote the dated playbook revision for the trading rules (S11-P08, task M3). Still open: Juno's check and the other S11-P08 fixes. VH-05 (S08-P06) still waits for the Mac.
 
 ## Breakthroughs
 

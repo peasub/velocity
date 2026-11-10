@@ -9868,6 +9868,12 @@
       "date": "2026-11-10",
       "by": "nova",
       "text": "Cloud cycle: Remy wrote the dated fixes for five of Juno's trader-review points (all marked PROPOSED). Remaining pieces go to Rowan, Kai, Vera and Atlas. VH-05 still waits for the Mac."
+    },
+    {
+      "date": "2026-11-10",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: Kai fixed the code scan's scope rules (Juno's S11-P03 items L2-L3). 29 new tests, all suites pass. Waits for Juno to recheck. VH-05 still waits for the Mac."
     }
   ],
   "breakthroughs": [
