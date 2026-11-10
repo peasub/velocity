@@ -177,6 +177,22 @@ def _stored(node: ast.AST) -> bool:
     return isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
 
 
+def _binds(node: ast.AST) -> set[str]:
+    """Every name a node binds in the scope that runs it: a stored or deleted name, a def or class, an import, an
+    ``except … as`` name and a match capture (Juno's round 6, R6-2)."""
+    if isinstance(node, ast.Name):
+        return {node.id} if isinstance(node.ctx, (ast.Store, ast.Del)) else set()
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return {node.name}
+    if isinstance(node, (ast.Import, ast.ImportFrom)):
+        return {a.asname or a.name.split(".")[0] for a in node.names}
+    if isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)):
+        return {node.name} if node.name else set()
+    if isinstance(node, ast.MatchMapping):
+        return {node.rest} if node.rest else set()
+    return set()
+
+
 def _outer(node: ast.AST) -> list[ast.AST]:
     """The parts of a scope that Python evaluates outside it: decorators, type parameters (PEP 695: they see the
     enclosing names, not the parameters), a class's bases and keywords, defaults, annotations; a comprehension's first
@@ -191,34 +207,53 @@ def _outer(node: ast.AST) -> list[ast.AST]:
     return [p for p in parts if p is not None]
 
 
-def _bound(node: ast.AST) -> tuple[set[str], set[str]]:
-    """The names a scope binds, which hide a module alias of the same name inside it (K3), and the names it declares
-    ``global``, which mean the module's alias again.
-
-    A comprehension binds its loop names. A function binds its parameters and the names its body stores, less those it
-    declares ``global`` or ``nonlocal``. A class body hides nothing here (its methods see the enclosing names, as in
-    Python), but its ``global`` names count. A name stored inside a nested scope is that scope's, not this one's (Juno's
-    S11-P11 round 3, L2). Only stored names count, never one read inside a target such as ``d[strength]``; names
-    bound other ways (a walrus in a comprehension, ``except … as``, a nested def's name) are not counted either: a
-    missed name keeps the alias visible, so the scan flags more, never less."""
-    if isinstance(node, COMPREHENSIONS):
-        return {n.id for g in node.generators for n in ast.walk(g.target) if _stored(n)}, set()
-    names = set() if isinstance(node, ast.ClassDef) else {x.arg for x in _params(node)}
-    global_: set[str] = set()
-    nonlocal_: set[str] = set()
+def _own(node: ast.AST, outer_too: bool) -> Iterator[ast.AST]:
+    """The nodes a function or class body runs itself, never a nested scope's body. ``outer_too``: also the ``_outer``
+    parts of the scopes nested in it (a method's defaults and decorators run in the class body: R6-2)."""
     todo = list(node.body) if isinstance(node.body, list) else [node.body]  # type: ignore[attr-defined]
     while todo:
         n = todo.pop()
-        if _stored(n):
-            names.add(n.id)
-        elif isinstance(n, ast.Global):
+        yield n
+        if not isinstance(n, SCOPES):
+            todo.extend(ast.iter_child_nodes(n))
+        elif outer_too:
+            todo.extend(_outer(n))
+
+
+def _bound(node: ast.AST) -> tuple[set[str], set[str]]:
+    """The names a scope binds, which hide a module alias of the same name inside it (K3), and the names that mean the
+    module's alias again inside it.
+
+    A comprehension binds its loop names. A function binds its parameters and the names its body stores, less those it
+    declares ``global`` or ``nonlocal``; its ``global`` names mean the module's alias. A name stored inside a nested
+    scope is that scope's, not this one's (Juno's S11-P11 round 3, L2). Only stored names count, never one read inside
+    a target such as ``d[strength]``; names a function binds other ways (a walrus in a comprehension or in a nested
+    scope's default, ``except … as``, an import, a nested def's name) are not counted: a missed name keeps the alias
+    visible, so the scan flags more, never less.
+
+    A class body is the other way round (Juno's round 6, R6-2). A name it binds in any form (``_binds``), also in a
+    nested scope's outer part, less a ``nonlocal`` one, is the class's own, and Python reads it from the class dict,
+    then from the module, never from the enclosing function. So each such name, like each ``global`` one, means the
+    module's alias again in the body. Here a missed name would hide the alias, so every form counts. The scopes nested
+    in the body (a method, a comprehension past its first iterable) see these names too, though Python skips the class
+    there: that only flags more."""
+    if isinstance(node, COMPREHENSIONS):
+        return {n.id for g in node.generators for n in ast.walk(g.target) if _stored(n)}, set()
+    is_class = isinstance(node, ast.ClassDef)
+    names = set() if is_class else {x.arg for x in _params(node)}
+    global_: set[str] = set()
+    nonlocal_: set[str] = set()
+    for n in _own(node, outer_too=is_class):
+        if isinstance(n, ast.Global):
             global_.update(n.names)
         elif isinstance(n, ast.Nonlocal):
             nonlocal_.update(n.names)
-        if not isinstance(n, SCOPES):
-            todo.extend(ast.iter_child_nodes(n))
-    if isinstance(node, ast.ClassDef):
-        return set(), global_
+        elif is_class:
+            names |= _binds(n)
+        elif _stored(n):
+            names.add(n.id)
+    if is_class:
+        return set(), global_ | (names - nonlocal_)
     return names - global_ - nonlocal_, global_
 
 
@@ -226,10 +261,11 @@ def _scoped(node: ast.AST, aliases: dict[str, str], top: dict[str, str] | None =
             opened: tuple[dict[str, str], dict[str, str], set[int]] | None = None) -> Visible:
     """Every node with the module aliases visible where Python evaluates it (``top``: the module's own).
 
-    A scope hides the aliases it rebinds from its body (K3), and a ``global`` name means the module's alias again; its
-    ``_outer`` parts see the enclosing scope's (Juno's S11-P11 round 3, L2-L3). ``opened``: the enclosing aliases, the
-    scope's own and the outer parts' ids, for parameters and ``for`` clauses, which hold both kinds of part. One frame
-    per level, as before the fix, so a deep expression does not reach the recursion limit sooner."""
+    A scope hides the aliases it rebinds from its body (K3), and a ``global`` name, or a name a class body binds (R6-2),
+    means the module's alias again; its ``_outer`` parts see the enclosing scope's (Juno's S11-P11 round 3, L2-L3).
+    ``opened``: the enclosing aliases, the scope's own and the outer parts' ids, for parameters and ``for`` clauses,
+    which hold both kinds of part. One frame per level, as before the fix, so a deep expression does not reach the
+    recursion limit sooner."""
     top = aliases if top is None else top
     yield node, aliases
     if opened is not None:
@@ -251,10 +287,6 @@ def _scoped(node: ast.AST, aliases: dict[str, str], top: dict[str, str] | None =
 
 def _faults(node: ast.AST, module: str, root: Path, reads_files: bool, aliases: dict[str, str]) -> list[str]:
     """What one node of a decision file does that decision code may not."""
-    if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Delete)):
-        targets = node.targets if isinstance(node, (ast.Assign, ast.Delete)) else [node.target]
-        return [f"assigns to {ast.unparse(t)}" for t in targets
-                if isinstance(t, ast.Attribute) and module_named(t.value, aliases, root)]
     if isinstance(node, ast.Import):
         return [f"imports {a.name}" + (" (plain import: use from … import Name)" if a.name.split(".")[0] in
                                        VELOCITY_TOPS else "") for a in node.names if not _stdlib(a.name, reads_files)
@@ -272,16 +304,20 @@ def _faults(node: ast.AST, module: str, root: Path, reads_files: bool, aliases: 
                 out.append(f"imports {source}.{a.name}")
         return out
     if isinstance(node, ast.Attribute):
+        parent = module_named(node.value, aliases, root)
+        # a module attribute written or deleted in any target form: an assignment, a tuple or starred one, a for, with
+        # or comprehension target (Juno's round 6, R6-1: approval.SIM_MODES, which verify() reads)
+        written = parent is not None and isinstance(node.ctx, (ast.Store, ast.Del))
+        out = [f"assigns to {ast.unparse(node)}"] if written else []
         dunder = node.attr.startswith("__") and node.attr.endswith("__")
         set_attr = node.attr == "__setattr__" and isinstance(node.value, ast.Name) and node.value.id == "object"
         file_ref = node.attr in FILE_CALLS - {"open"} and not reads_files  # a method reference reads too (K2)
         if node.attr in FORBIDDEN_ATTRS | INTROSPECTION or file_ref \
                 or (dunder and node.attr not in ALLOWED_DUNDERS and not set_attr):
-            return [f"reads .{node.attr}"]
-        parent = module_named(node.value, aliases, root)
-        if parent is not None and not gives(parent, node.attr, root):
-            return [f"reaches {ast.unparse(node)}, which is not {parent}'s own"]
-        return []
+            out.append(f"reads .{node.attr}")
+        elif parent is not None and not gives(parent, node.attr, root):
+            out.append(f"reaches {ast.unparse(node)}, which is not {parent}'s own")
+        return out
     if isinstance(node, ast.Name) and node.id in FORBIDDEN_NAMES and not (reads_files and node.id == "open"):
         return [f"uses {node.id}"]
     if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in FORBIDDEN_ATTRS:

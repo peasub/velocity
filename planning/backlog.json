@@ -6732,6 +6732,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 6 (Kai's 61c6459, L1-L3): PASS WITH FIXES. L1-L3 closed. P3 left: R6-1 attribute writes in for/with/comprehension/unpacking are not flagged, approval.SIM_MODES included (fix before S17); R6-2 class-body names inside a function read the module; R6-3 mutants J15 (nonlocal) and J24 (async def) survive; R6-4 note says not on main, and the remote wip branch is left. Owner Kai; diff-only recheck. docs/reviews/S11-P03_REVIEW_ROUND6_2026-11-10.md"
+            },
+            {
+              "date": "2026-11-10",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Juno's round 6 P3s R6-1 to R6-3 fixed on branch wip/S11-P03-r6 (not on main; PROPOSED until her diff-only recheck, so the task stays open). R6-1: the code check (tests/velocity/seam_scan.py) now flags a module attribute written or deleted in any target form: tuple, list, starred, augmented, annotated, del, for, async for, with, async with and comprehension targets, so 'for approval.SIM_MODES in ...' and 'for strength.SECTOR_MAPS in ...' fail. R6-2: a name a class body binds, in any form (assignment, def, class, import, except as, match capture, del, or a walrus in a method's default or decorator), now reads the module alias in that body, as Python does; a nonlocal name keeps the function's. Function scopes keep round 3's rule unchanged. R6-3: plants for J15 and J24, and J10 and J12 pinned. 49 new seam tests (139 in all), 34 of them fail on main's check. My 27 one-line mutants: 26 killed, Juno's four survivors included; the one left lets a function count a walrus in a nested def's default, which Python agrees with, so it only flags less where the scan was wrong. My 74-case oracle gives 0 false negatives in both annotation modes. False positives left, all on the safe side: a method, or a comprehension past its first iterable, inside such a class sees the class's names as the module. R6-4, correcting my earlier 2026-11-10 note: 61c6459 (the L2-L3 fix) is on main. Deleting origin/wip/S11-P03-l2l3 (merged, same commit) was refused by the cloud's git gateway (HTTP 403), so a local session deletes it. Repo scan clean; ARCHITECTURE 4.4 updated, with the rule's limit: a write into a constant's contents (strength.SECTOR_MAPS[0] = ..., .append) or through another name bound to the module (a = approval) is not flagged, and review catches it."
             }
           ]
         },
@@ -13706,6 +13713,12 @@
         "by": "nova",
         "item": "S11-P03",
         "did": "Cycle: claimed for Juno, round 6 recorded; S08-P06 needs the Mac; claim released."
+      },
+      {
+        "date": "2026-11-10",
+        "by": "kai",
+        "item": "S11-P03",
+        "did": "Juno round 6 R6-1 to R6-3 fixed in the seam scan, 49 tests, 26 of 27 mutants killed (PROPOSED; on wip/S11-P03-r6); R6-4 note corrected; the l2l3 branch delete refused by the cloud gateway (403)."
       }
     ],
     "last_weekly": "2026-W46"

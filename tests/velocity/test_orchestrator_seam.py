@@ -136,6 +136,8 @@ def test_only_velocity_risk_builds_approvals() -> None:
 
 
 STRENGTH = "from velocity.features import strength\n\n\n"
+TREND = "from velocity.features import trend\n\n\n"
+APPROVAL = "from velocity.risk import approval\n\n\n"
 PLANTED_DECISION = {
     "from ..data.store import BarStore": "imports velocity.data.store",
     "import importlib": "imports importlib",
@@ -200,6 +202,60 @@ PLANTED_DECISION = {
         "d = {}\nx = [strength.Path for d[strength] in [1]]",
     )},
     STRENGTH + "def f():\n    [1 for strength in ()]\n    strength.SECTOR_MAPS = ()": "assigns to strength.SECTOR_MAPS",
+    # Juno's round 6, R6-1: a module attribute written in any target form (verify() reads approval.SIM_MODES)
+    **{APPROVAL + line: "assigns to approval.SIM_MODES" for line in (
+        "approval.SIM_MODES, _ = approval.MODES, 0",
+        "[approval.SIM_MODES] = [approval.MODES]",
+        "*approval.SIM_MODES, = approval.MODES",
+        "(approval.SIM_MODES, _), _ = (approval.MODES, 0), 0",
+        "approval.SIM_MODES += ('PAPER',)",
+        "approval.SIM_MODES: tuple = approval.MODES",
+        "del approval.SIM_MODES",
+        "for approval.SIM_MODES in [approval.MODES]:\n    pass",
+        "for _, approval.SIM_MODES in [(0, approval.MODES)]:\n    pass",
+        "with ctx as approval.SIM_MODES:\n    pass",
+        "_ = [0 for approval.SIM_MODES in [approval.MODES]]",
+        "_ = {0: 0 for approval.SIM_MODES in [approval.MODES]}",
+        "_ = list(0 for approval.SIM_MODES in [approval.MODES])",
+        "def f():\n    for approval.SIM_MODES in [approval.MODES]:\n        pass",
+        "async def f():\n    async for approval.SIM_MODES in g():\n        pass",
+        "async def f():\n    async with g() as approval.SIM_MODES:\n        pass",
+    )},
+    STRENGTH + "for strength.SECTOR_MAPS in [()]:\n    pass": "assigns to strength.SECTOR_MAPS",
+    "from velocity.features import registry\nregistry.strength.SECTOR_MAPS = ()":
+        "assigns to registry.strength.SECTOR_MAPS",
+    # R6-2: a name a class body binds, in any form, is read from the class dict and then the module, never from the
+    # enclosing function's names
+    **{STRENGTH + "def f(strength):\n    class C:\n        p = strength.Path\n" + line + "\n    return C":
+       "reaches strength.Path" for line in (
+        "        strength = None",
+        "        strength: int = 0",
+        "        for strength in ():\n            pass",
+        "        def strength(self):\n            pass",
+        "        async def strength(self):\n            pass",
+        "        class strength:\n            pass",
+        "        import re as strength",
+        "        from re import sub as strength",
+        "        try:\n            pass\n        except Exception as strength:\n            pass",
+        "        match 1:\n            case strength:\n                pass",
+        "        match [1]:\n            case [*strength]:\n                pass",
+        "        match {}:\n            case {**strength}:\n                pass",
+        "        if False:\n            del strength",
+        "        (strength := 1)",
+        "        def m(self, q=(strength := None)):\n            return q",
+        "        @(strength := (lambda g: g))\n        def m(self):\n            pass",
+        "        class D((strength := object)):\n            pass",
+        "        g = lambda q=(strength := None): q",
+    )},
+    STRENGTH + "def f():\n    strength = None\n\n    class C:\n        p = strength.Path\n        strength = 1\n"
+               "    return C": "reaches strength.Path",
+    STRENGTH + "def f(strength):\n    class C:\n        class D:\n            p = strength.Path\n"
+               "            strength = None\n    return C": "reaches strength.Path",
+    # R6-3: mutant J15 (a nonlocal name not subtracted) and J24 (async def not a scope)
+    "def f():\n    from velocity.features import strength\n\n    def g():\n        nonlocal strength\n"
+    "        p = strength.Path\n        strength = None\n    return g": "reaches strength.Path",
+    STRENGTH + "def f():\n    async def g():\n        strength = None\n    return strength.Path":
+        "reaches strength.Path",
 }
 # round 3, L3 (and L2's other side): here the name is the comprehension's or the scope's own, not the module alias
 SCOPE_OWN = (
@@ -211,6 +267,22 @@ SCOPE_OWN = (
     "def f():\n    trend = None\n\n    def g():\n        nonlocal trend\n        trend = 1\n        return trend.name\n    return g",
     "def f(g=lambda trend: trend.name):\n    return g",
     "def f():\n    trend = None\n\n    class C(trend.name):\n        global trend\n    return C",
+    # Juno's round 6: R6-3's J12 (a later for clause's names) and J10 (a class keyword runs outside the class); R6-2's
+    # other side: a class's nonlocal name, a name it does not bind, a name only its method binds
+    "x = [trend.name for _ in () for trend in ()]",
+    "def f():\n    trend = None\n\n    class C(metaclass=trend.name):\n        global trend\n    return C",
+    "def f():\n    trend = None\n\n    class C:\n        nonlocal trend\n        p = trend.name\n        trend = 1\n"
+    "    return C",
+    "def f(trend):\n    class C:\n        p = trend.name\n    return C",
+    "def f(trend):\n    class C:\n        p = trend.name\n\n        def m(self):\n            trend = 1\n"
+    "            return trend\n    return C",
+)
+# R6-1's other side: an attribute written on an object, or on a name a scope rebinds, is not a module write
+OBJECT_WRITES = (
+    "def f(c):\n    c.x, c.y = 1, 2\n    for c.z in [1]:\n        pass\n    del c.x",
+    "class C:\n    def m(self):\n        self.a, self.b = 1, 2\n        with ctx as self.c:\n            pass",
+    "def f(approval):\n    for approval.SIM_MODES in [1]:\n        pass",
+    "x = [0 for approval in [ctx] for approval.SIM_MODES in [1]]",
 )
 PLANTED_APPROVALS = {
     "from velocity.risk import approval as ra\ngrant = ra.issue": "reaches .issue",
@@ -237,7 +309,17 @@ def test_a_name_a_comprehension_or_inner_scope_binds_is_not_the_module(tmp_path:
     A later ``for`` clause sees the comprehension's name; ``nonlocal`` keeps the enclosing function's (L2)."""
     folder = tmp_path / "velocity" / "orchestrator"
     folder.mkdir(parents=True)
-    (folder / "probe.py").write_text("from velocity.features import trend\n\n\n" + line + "\n", encoding="utf-8")
+    (folder / "probe.py").write_text(TREND + line + "\n", encoding="utf-8")
+    assert scan_decision_code(tmp_path) == []
+
+
+@pytest.mark.parametrize("line", OBJECT_WRITES)
+def test_an_attribute_write_on_an_object_is_not_a_module_write(tmp_path: Path, line: str) -> None:
+    """Juno's round 6, R6-1: the write rule follows the same scopes, so an attribute written on an object, or on a
+    name a scope binds over the alias, scans clean."""
+    folder = tmp_path / "velocity" / "orchestrator"
+    folder.mkdir(parents=True)
+    (folder / "probe.py").write_text(APPROVAL + line + "\n", encoding="utf-8")
     assert scan_decision_code(tmp_path) == []
 
 
