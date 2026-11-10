@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-10:** Cloud cycle: Kai fixed the last code-scan gaps (S11-P03) and Juno's recheck closed them. One chore is left for a local session: delete the old branch wip/S11-P03-l2l3 (the cloud was refused). VH-05 still waits for the Mac.
 - **2026-11-10:** Cloud cycle: Juno rechecked the code scan fix (S11-P03): L1-L3 closed, four small items left for Kai. VH-05 still waits for the Mac.
 - **2026-11-10:** Cloud cycle: Kai fixed the code scan's scope rules (Juno's S11-P03 items L2-L3). 29 new tests, all suites pass. Waits for Juno to recheck. VH-05 still waits for the Mac.
-- **2026-11-10:** Cloud cycle: Remy wrote the dated fixes for five of Juno's trader-review points (all marked PROPOSED). Remaining pieces go to Rowan, Kai, Vera and Atlas. VH-05 still waits for the Mac.
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 99 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 149 · Atlas 50 · Sage 10 · Quinn 31 · Rowan 36 · Kai 96 · Vera 25 · Juno 124 · Piper 15 · Finch 1 · Orion 3 · Iris 17 · Ari 23 · Ellis 8 · Remy 5
+- **Activity** (finished steps in team.log): Nova 150 · Atlas 50 · Sage 10 · Quinn 31 · Rowan 36 · Kai 96 · Vera 25 · Juno 124 · Piper 15 · Finch 1 · Orion 3 · Iris 17 · Ari 23 · Ellis 8 · Remy 5
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -30,7 +30,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-10 · S11-P03: Cycle: claimed for Juno, round 6 recorded; S08-P06 needs the Mac; claim released. |
+| 🧭 Nova | Scrum master | 2026-11-10 · S11-P03: Closed the cycle: R7-1 wording fixed, R6 task ticked, claim released, merged to main. |
 | 📅 Atlas | Project manager | 2026-11-10 · S00-P28: Fixed Juno round-2 P2 1-8 and P3 9, 12 (policy, prompt, PROJECT_STATE, AGENTS.md copy, policy-table test, W46 correction); Sonnet high; tests 2386 passed. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-05 · S11-P04: Fixed Juno's round 1: P1-1 (modify only to Invariant S; cancelled TRIM restores the stop), P2-2 evidence text, P2-3 narrow catch, P3-3, P3-4; tests J01, J02/J08, J03; routed P2-1 and P2-2 count to S11-P06, P2-3 alert to S12-P05, P2-4 to S14 |

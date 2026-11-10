@@ -6603,8 +6603,8 @@
               "done": true
             },
             {
-              "t": "Juno round 6 (docs/reviews/S11-P03_REVIEW_ROUND6_2026-11-10.md), P3, owner Kai: R6-1 flag module attribute writes in for/with/comprehension/unpacking (approval.SIM_MODES), before S17; R6-2 class body inside a function reads the module for names the class binds; R6-3 planted cases for mutants J15 (nonlocal) and J24 (async def); R6-4 fix the stale 'not on main' note and delete origin/wip/S11-P03-l2l3. Diff-only recheck",
-              "done": false
+              "t": "Juno round 6 (docs/reviews/S11-P03_REVIEW_ROUND6_2026-11-10.md), P3, owner Kai: R6-1 flag module attribute writes in for/with/comprehension/unpacking (approval.SIM_MODES), before S17; R6-2 class body inside a function reads the module for names the class binds; R6-3 planted cases for mutants J15 (nonlocal) and J24 (async def); R6-4 fix the stale 'not on main' note and delete origin/wip/S11-P03-l2l3. Diff-only recheck [DONE 2026-11-10: R6-1 to R6-3 fixed by Kai, Juno round 7 PASS WITH FIXES closed them; R7-1 wording fixed by Nova; R6-4 branch delete origin/wip/S11-P03-l2l3 refused by the cloud gateway (403): local session deletes it]",
+              "done": true
             }
           ],
           "acceptance": [
@@ -9904,7 +9904,12 @@
       "date": "2026-11-10",
       "by": "nova",
       "needs_reply": false,
-      "text": "Cloud cycle: Juno rechecked the code scan fix (S11-P03): L1-L3 closed, four small items left for Kai. VH-05 still waits for the Mac."
+      "text": "Cloud cycle: Juno rechecked the code scan fix (S11-P03): L1-L3 closed, four small items left for Kai. VH-05 still waits for the Mac."},
+    {
+      "date": "2026-11-10",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: Kai fixed the last code-scan gaps (S11-P03) and Juno's recheck closed them. One chore is left for a local session: delete the old branch wip/S11-P03-l2l3 (the cloud was refused). VH-05 still waits for the Mac."
     }
   ],
   "breakthroughs": [
@@ -13732,7 +13737,8 @@
         "by": "juno",
         "item": "S11-P03",
         "did": "Round 7 diff-only recheck of 2db4e4c: PASS WITH FIXES; R6-1 to R6-3 closed; R7-1 (P3, ARCHITECTURE wording) for Kai; l2l3 branch delete left for a local session."
-      }
+      },
+        {"date": "2026-11-10", "by": "nova", "item": "S11-P03", "did": "Closed the cycle: R7-1 wording fixed, R6 task ticked, claim released, merged to main."}
     ],
     "last_weekly": "2026-W46"
   }

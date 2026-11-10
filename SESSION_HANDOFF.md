@@ -16,6 +16,7 @@
 5. Python is set up in `.venv`. VS Code picks it up from `.vscode/settings.json`, and the Testing panel runs both test suites.
 
 ## Where things stand
+- **2026-11-10 (cloud, Nova, 7th cycle):** S11-P03: Kai fixed R6-1 to R6-3 (seam scan flags module writes in any target, class-body names; 49 tests); Juno round 7 (Opus xhigh): PASS WITH FIXES, all closed; R7-1 wording fixed by Nova. tests 2,761 pass. Local chore: delete `origin/wip/S11-P03-l2l3` (cloud got 403). S08-P06 still needs the Mac.
 - **2026-11-10 (cloud, Nova, 6th cycle):** S11-P03: Juno round 6 (Opus xhigh) on 61c6459: PASS WITH FIXES; L1-L3 closed. Open P3 for Kai (R6-1 attribute writes e.g. `approval.SIM_MODES` before S17; R6-2; R6-3 mutants J15/J24; R6-4 stale note, delete `wip/S11-P03-l2l3`). Review: `docs/reviews/S11-P03_REVIEW_ROUND6_2026-11-10.md`. S08-P06 still needs the Mac.
 - **2026-11-10 (cloud, Nova, 5th cycle):** S11-P03: Kai fixed the seam scan's alias scoping (L2-L3, `tests/velocity/seam_scan.py`, 29 new tests; PROPOSED until Juno rechecks L1-L3). tests 2,415 pass. Extra P3 for Juno: `for strength.X in ...` targets are not flagged. S08-P06 still needs the Mac.
 - **2026-11-10 (cloud, Nova, 4th cycle):** S11-P08: Remy appended dated addenda for Juno S1, S2, S5, S6, S7 (PROPOSED). Open: S3, S4, S8, M1, Juno's check of the playbook revision. S08-P06 still needs the Mac.
