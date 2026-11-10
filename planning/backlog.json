@@ -7232,7 +7232,7 @@
             },
             {
               "t": "Juno M3 (P2): dated playbook revision in line with VH verdicts and OR-1/OR-3/OR-4: next-open entry with M1's cap; DAY limits can fill later in the session; no SI2601 invalidation stop; stop as bracket child (ADR-017 rule 5); no fixed target; time stop unstudied; target/time exits in the stop's OCA group; 21-session earnings window; no entry if one share exceeds the cap (Remy)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno should-fix S1-S8 (docs/reviews/S11-P08_REVIEW_2026-10-15.md): finding 1 addendum (Remy); 46% only for $100-$150 and IBKR 1%-under-$1 rule UNVERIFIED (Remy, Quinn, Sage); exit legs MOO/LMT only and OrderIntent refuses TRAIL (Rowan, Kai); gap past target books target (Kai, Vera); cite S08-P10 volume (Remy); halt claims labels (Remy, Rowan); finding 4 closed for stops (Remy); owner mismatches (Atlas)",
@@ -7272,6 +7272,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Back to IN PROGRESS for Remy with Juno's must-fix tasks; task 2 unticked until the open findings are routed. Review claim released."
+            },
+            {
+              "date": "2026-11-10",
+              "from": "Claude",
+              "by": "remy",
+              "needs_reply": false,
+              "text": "Dated playbook revision added (PROPOSED) to the trader review: next-open entry with a capped limit, 3xATR bracket stop, no default target, 21-session earnings window, no entry if one share exceeds the cap. Juno checks next."
             }
           ]
         },
@@ -9819,6 +9826,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: ran the daily loop. Fixed the model-policy gaps Juno found (stronger floors, clearer review-round rule, a test that really checks the table). Day-6 check passed: work kept landing. The package stays open until the day-7 check on 11-11."
+    },
+    {
+      "date": "2026-11-10",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: Remy wrote the dated playbook revision for the trading rules (S11-P08, task M3). Still open: Juno's check and the other S11-P08 fixes. VH-05 (S08-P06) still waits for the Mac."
     }
   ],
   "breakthroughs": [
@@ -13574,6 +13588,18 @@
         "by": "nova",
         "item": "S00-P28",
         "did": "Claimed the held review as juno, ran Atlas fixes then Juno diff check, fixed finding B, released the claim; waits to 11-11 for the day-7 check."
+      },
+      {
+        "date": "2026-11-10",
+        "by": "remy",
+        "item": "S11-P08",
+        "did": "Dated playbook revision (M3) added to the trader review, PROPOSED."
+      },
+      {
+        "date": "2026-11-10",
+        "by": "nova",
+        "item": "S11-P08",
+        "did": "Claimed and ran M3; S08-P06 skipped (needs the Mac); tests 2683 pass."
       }
     ],
     "last_weekly": "2026-W46"

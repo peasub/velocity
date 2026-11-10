@@ -66,3 +66,42 @@ The 9 small and mid caps are ABUS, AIRO, ARRY, CODX, DFLI, PACB, SMR, SPWR and U
    - a time stop after N sessions without progress (MOO);
    - out before earnings unless a study allows holding (finding 1).
 7. **A gap through the stop is booked as it happened** (the open). The daily and total halts count money net of fees (S12-P05).
+
+## DATED REVISION 2026-11-10: playbook after the VH verdicts and Juno's review (PROPOSED)
+
+- **By:** 🎯 Remy. Status: **PROPOSED** until Juno reviews. This answers must-fix 1 and must-fix 3 of `docs/reviews/S11-P08_REVIEW_2026-10-15.md`. The 2026-10-12 text above stays as written; where this revision differs, this revision wins.
+- **Sources checked today:** `velocity/engine/fills.py:100-117`; `docs/VELOCITY_REQUIREMENTS.md` OR-1, OR-3, OR-4 (lines 44-47); `docs/studies/VH02_RESULT_VERDICT_2026-10-14.md`, `VH03_RESULT_VERDICT_2026-10-14.md`, `VH06_VERDICT_READING_2026-10-15.md`; `docs/DECISIONS.md` ADR-017 rule 5 (line 487) and ADR-019 (line 551); `docs/ARCHITECTURE.md` Invariant S (b) (line 333). No new measurement was made.
+
+### Playbook items 1 and 2: entry (replaces the 2026-10-12 items 1 and 2)
+- **Entry = the next open, capped.** VH-03 FAILED (`VH03_..._VERDICT:16`), and OR-4 forbids a "right level" rule that has not beaten the next open. So the report's entry zone is not an entry rule. (PROVEN: verdict file.)
+- **Every entry is a limit order, in PAPER and in LIVE** (OR-1: a BUY comes with a limit price). No market-on-open entry. Paper runs the contract live will use. (PROPOSED: Juno must-fix 1.)
+- **Limit <= decision close + a set ATR multiple.** The multiple is a knob; Quinn sets it with the cost of the skipped gap-ups measured as in VH-06 (OR-4). (PROPOSED.)
+- **Size from the limit, never from the close.** Position value, the D18 $150 cap and the $5 planned loss are all computed at the limit, the worst price the order can fill at. (PROPOSED.)
+- **"Simply does not fill" is wrong for a DAY limit.** If the open gaps past the limit, the order can still fill later in the session at the limit when price trades through it: `fills.py:103-106` (PROVEN for the backtest); same at IBKR (INFERRED). Plan for that fill. If S13 sent an opening-only limit, the backtest would no longer match it (parity). (PROPOSED: decide which one before S11-P03.)
+- **The old item 1's cap on market-on-open volume** (finding 5) no longer applies to entries. It still applies to TRIM and exit MOO orders.
+
+### Playbook item 4: the stop (replaces the 2026-10-12 item 4)
+- **No SI2601 invalidation stop.** No study backs it, and SI2601's levels are advisory (AGENTS.md). Its invalidation level is an agree/disagree flag only. (PROVEN: rules; INFERRED: no study found.)
+- **Stop = the 3xATR trail that VH-02 tested (arm A).** It is a risk control, not an edge: VH-02's primary verdict is INCONCLUSIVE, +0.04% a week against hold (-0.39% to +0.59%). (PROVEN: `VH02_..._VERDICT:10,18`.)
+- **Sent with the entry, as the bracket's GTC STP child** (ADR-017 rule 5, `DECISIONS.md:487`), so there is no unprotected gap between fill and stop. It works only for shares filled; partial-fill behaviour is V13-05 (UNVERIFIED until S17).
+- Trail by amend only, after a close, never lowered (unchanged from item 5).
+
+### Playbook item 6: exits (replaces the 2026-10-12 item 6)
+- **No fixed target by default** (OR-3). VH-02 arm B (+10% / -5% bracket) did worse than holding: -0.71% a week, interval -1.40% to 0.00%, p = 0.051. (PROVEN: `VH02_..._VERDICT:10`.)
+- **Time stop: unstudied.** "N sessions without progress" has no study. VH-02's arm A used a flat 40 sessions, which is a different rule. Any time-stop rule needs a pre-registration first. (PROVEN: absence in the VH-02 design; UNVERIFIED that no other study covers it.)
+- **Any target or time exit goes in the stop's OCA group**, quantity <= held (Invariant S (b), `ARCHITECTURE.md:333`). Exit legs are MOO or LMT only (Juno should-fix 3).
+- **Earnings: window of 21 sessions, and sell before the release.** The 21-session blackout cut trades hit by a 10%+ earnings gap by 93.2%; selling before the release cut them by 85.8% (`DECISIONS.md:551`). VH-06's verdict is INCONCLUSIVE, so this is **PROPOSED**, PROVEN on the broad research universe and INFERRED for SI2601's names. ADR-019's interim window of 10 removes only about half of the hits (`VH06_VERDICT_READING:30`).
+
+### Two rules added (no new item numbers)
+- **No entry when one share costs more than the position cap.** Fail closed, in sizing and in risk. (PROPOSED; Juno cites S16's open task, see below.)
+- **At most 2 positions** (D18; Juno must-fix 3). Not re-checked against `ceiling.py` today.
+
+### Routing of this revision (one owner each)
+- Quinn: the ATR multiple, the gap-up skip cost, and the opening-only or DAY-limit choice (S11-P03, S12-P03).
+- Kai: risk vetoes a LIVE entry that has no price bound (S12-P02).
+- Rowan: the bracket child with the entry, and exit legs MOO or LMT only (S11-P04, S13).
+
+### Not verified today
+- Juno's pointer to the S16 task for the one-share rule (`backlog.json:5948`) and her pointer to Invariant S (b) at `ARCHITECTURE.md:312` do not match the current files. Invariant S (b) is at line 333. I found no S16 task for the one-share rule, so it is a new rule, not a cited one.
+- "At most 2 positions" was not re-read in `velocity/risk/ceiling.py` today.
+- Gap counts and the "25 times" figure are not re-run; they stay as in Juno's review and S11-P05.
