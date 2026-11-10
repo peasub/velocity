@@ -8925,7 +8925,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-11-05T01:59:58.906Z",
+  "comments_read_through": "2026-11-10T02:32:31.091Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -9989,6 +9989,18 @@
       "date": "2026-11-09",
       "by": "nova",
       "text": "Mostly clickbait: nothing leaked. All three are free open-source tools, public since 2010-2019. We already use pandas, and the trading-calendar code that came out of zipline. We skip zipline: it only backtests, the bot needs one engine for testing and live trading, and the post's recipe is a crypto test with no costs. Lightweight Charts is good: it is in the dashboard plan (S15) to draw each trade's candles, entry, stop and exit."
+    },
+    {
+      "card": "rDQHlzzy",
+      "date": "2026-11-10",
+      "from": "You",
+      "text": "[hedge fund.JPG attachment] what about this?"
+    },
+    {
+      "card": "rDQHlzzy",
+      "date": "2026-11-10",
+      "by": "nova",
+      "text": "Got your new picture (hedge fund.JPG). A cloud cycle cannot open the image, so a local session will read it and answer."
     }
   ],
   "team": {
