@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-10:** Cloud cycle: Remy wrote the dated fixes for five of Juno's trader-review points (all marked PROPOSED). Remaining pieces go to Rowan, Kai, Vera and Atlas. VH-05 still waits for the Mac.
 - **2026-11-10:** Cloud cycle: logged your new picture comment on the idea card (a local session must read the image and answer). Gave Juno's loose trader-review findings an owner each in the plan. VH-05 still waits for the Mac.
 - **2026-11-10:** Cloud cycle: Remy wrote the dated playbook revision for the trading rules (S11-P08, task M3). Still open: Juno's check and the other S11-P08 fixes. VH-05 (S08-P06) still waits for the Mac.
-- **2026-11-10:** Cloud cycle: ran the daily loop. Fixed the model-policy gaps Juno found (stronger floors, clearer review-round rule, a test that really checks the table). Day-6 check passed: work kept landing. The package stays open until the day-7 check on 11-11.
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 99 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 147 · Atlas 50 · Sage 10 · Quinn 31 · Rowan 36 · Kai 94 · Vera 25 · Juno 122 · Piper 15 · Finch 1 · Orion 3 · Iris 17 · Ari 23 · Ellis 8 · Remy 4
+- **Activity** (finished steps in team.log): Nova 148 · Atlas 50 · Sage 10 · Quinn 31 · Rowan 36 · Kai 94 · Vera 25 · Juno 122 · Piper 15 · Finch 1 · Orion 3 · Iris 17 · Ari 23 · Ellis 8 · Remy 5
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -30,7 +30,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-10 · S11-P08: Logged the operator's picture comment on rDQHlzzy; routed Juno M2 findings to owners in S08-P07, S12-P03, S12-P05. No code changed. |
+| 🧭 Nova | Scrum master | 2026-11-10 · S11-P08: Claimed and ran Remy's doc fixes; claim released. |
 | 📅 Atlas | Project manager | 2026-11-10 · S00-P28: Fixed Juno round-2 P2 1-8 and P3 9, 12 (policy, prompt, PROJECT_STATE, AGENTS.md copy, policy-table test, W46 correction); Sonnet high; tests 2386 passed. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-05 · S11-P04: Fixed Juno's round 1: P1-1 (modify only to Invariant S; cancelled TRIM restores the stop), P2-2 evidence text, P2-3 narrow catch, P3-3, P3-4; tests J01, J02/J08, J03; routed P2-1 and P2-2 count to S11-P06, P2-3 alert to S12-P05, P2-4 to S14 |
@@ -44,7 +44,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 📝 Iris | Secretary | 2026-11-10 · S00-P11: Minutes: decisions: S00-P28 stays in REVIEW until Atlas's P2 fixes (round 2 list 1-8) get a Juno diff check; day-6 test passed (25 commits since 11-09, no rate-limit rejection seen). Actions: Atlas fixes P2 1-8 (today); Juno diff check (next cycle); Orion rules at the W47 weekly review. |
 | 🤝 Ari | Agent Resources | 2026-11-10 · S00-P12: Activation check: Atlas takes the S00-P28 P2 fixes today. Quinn, Rowan, Remy, Finch have ready cloud packages (S09-P04/S11-P03, S11-P09, S11-P08, S12-P08) for the next cycles; Ellis has S06-P08 (local). Sage, Vera, Piper: training tasks tied to coming work (Sage: S06-P08 SEC sources; Vera: S11-P08 desk tests; Piper: board check after S00-P28 close). |
 | 💹 Ellis | Financial analyst | 2026-10-29 · S06-P08: Round-3 should-fixes: Sources quote each report field whole with its length (S1, Juno's 284-character probe); '(field does not name it)' mark (S2); one test per surviving mutant J06, J12, J14, J15, J16-J18, J29, J44 (rebuilt from her descriptions), each applied and seen to fail (36 of 36 targeted mutants killed); filing-side denials counted as a hint (S5); 40-F docstring and the unused going-concern term (S6); dated section 9 in the note; 37 new tests. Package set to local: only the Mac run is left |
-| 🎯 Remy | Senior trader | 2026-11-10 · S11-P08: Dated playbook revision (M3) added to the trader review, PROPOSED. |
+| 🎯 Remy | Senior trader | 2026-11-10 · S11-P08: Addenda S1, S2, S5, S6, S7 appended to the trader review (PROPOSED). |
 
 ## Current sprint: S00 Environment discovery & project setup
 2026-10-12 → 2026-10-18 · IN PROGRESS · 27/28 done

@@ -16,6 +16,7 @@
 5. Python is set up in `.venv`. VS Code picks it up from `.vscode/settings.json`, and the Testing panel runs both test suites.
 
 ## Where things stand
+- **2026-11-10 (cloud, Nova, 4th cycle):** S11-P08: Remy appended dated addenda for Juno S1, S2, S5, S6, S7 (PROPOSED). Open: S3, S4, S8, M1, Juno's check of the playbook revision. S08-P06 still needs the Mac.
 - **2026-11-10 (cloud, Nova, 3rd cycle):** Logged the operator's new picture comment on idea card rDQHlzzy (a local session must open `hedge fund.JPG` and answer). S11-P08 M2 done: findings 2a/2b/3/5/6 are tasks with owners in S08-P07, S12-P03, S12-P05. S08-P06 still needs the Mac archive.
 - **2026-11-10 (cloud, Nova, latest, 2nd cycle):** S11-P08 task M3 done: Remy appended a dated playbook revision (PROPOSED) to `docs/reviews/S11-P08_TRADER_REVIEW_2026-10-12.md`. Open: Juno check, M1/M2, should-fix S1-S8. S08-P06 still needs the Mac.
 - **2026-11-10 (cloud, Nova):** Daily loop done. S00-P28: Atlas fixed Juno round-2 P2 1-8 (policy floors, round-cap wording, policy-table test); Juno round 3 (diff only): PASS WITH FIXES, P3 A and C open, no round 4. Stays in REVIEW, waits to 2026-11-11 for the day-7 check. tests 2386 pass. Ready next: S08-P06, S09-P04, S11-P03, S11-P08, S11-P09.

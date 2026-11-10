@@ -105,3 +105,45 @@ The 9 small and mid caps are ABUS, AIRO, ARRY, CODX, DFLI, PACB, SMR, SPWR and U
 - Juno's pointer to the S16 task for the one-share rule (`backlog.json:5948`) and her pointer to Invariant S (b) at `ARCHITECTURE.md:312` do not match the current files. Invariant S (b) is at line 333. I found no S16 task for the one-share rule, so it is a new rule, not a cited one.
 - "At most 2 positions" was not re-read in `velocity/risk/ceiling.py` today.
 - Gap counts and the "25 times" figure are not re-run; they stay as in Juno's review and S11-P05.
+
+## DATED ADDENDA 2026-11-10: Juno's should-fix S1, S2, S5, S6 and S7 (PROPOSED until Juno reviews)
+
+- **By:** 🎯 Remy. Doc-only. The text above stays as written; where an addendum differs, the addendum wins. Sources: `docs/reviews/S11-P08_REVIEW_2026-10-15.md`, `docs/reviews/S11-P05_REVIEW_2026-10-13.md` (lines 48-61), `docs/research/VOLUME_UNITS_2026-10-14.md`, `docs/research/DATA_COVERAGE_2026-10-12.csv`. The price store (`~/velocity-data`) is not in this container, so **no gap count was re-run today**.
+- **Not done here (other owners):** S3 (Rowan, Kai), S4 (Kai, Vera), S8 (Atlas), the Orchestrator/risk code, and Quinn's and Sage's parts of S2 (the cost-share setting; settling IBKR's rule).
+
+### S1: addendum to finding 1's evidence
+- **Release times are late for 9 names.** The method read stored `known_at`. For ABUS, CODX, DFLI, ETN, PACB, PODD, RTX, SMR and VRT that time is 4-5 hours late (S11-P05 F1; PROVEN there). A pre-market release can be marked one session late. The bias slightly understates the risk.
+- **The small-cap row, restated.**
+  - n = 245 reproduces, and so does 21.63% down 5% or more (PROVEN, S11-P05).
+  - Down 10% or more reproduces as **13.06% (32 sessions), not the 13.47% (33) stated above**; one event apart.
+  - With corrected release times it is **13.9-14.3%**, 26.7-27.8 times the other days (PROVEN in S11-P05 for the corrected counts; the correction itself is Quinn's/Rowan's `release_time` fix, PROPOSED).
+  - The "25 times" in the Reading is a point estimate (24.9x). Its 95% interval is about 17-37x, not clustered by stock (INFERRED, Juno). The conclusion survives the low end.
+- **The 21 names** are the 23 US names in `DATA_COVERAGE_2026-10-12.csv` minus ATLX and TLX, which have no 8-K item 2.02 (Juno's reading; the list is INFERRED by me from the file): LHX, HII, RTX, LNG, VG, ETN, PWR, VRT, ABUS, AIRO, ARRY, CODX, DFLI, PACB, PODD, SMR, SNDK, SPWR, TMDX, UMAC, SRE.
+- **Denominators** reconcile exactly (PROVEN, Juno): 943 + 58,804 = 59,747 and 245 + 15,789 = 16,034, every session after a name's first counted once.
+- **1,005 releases became 943 sessions (255 became 245).** I did not record why and cannot re-run it without the store. UNVERIFIED. Likely causes (INFERRED, not tested): two releases mapping to one session, and releases before a name's first bar or after its last.
+- **Still open (UNVERIFIED):** whether the -42.7% "other day" is a shifted earnings reaction or an unadjusted corporate action; the rows other than the small-cap row were not reproduced. Needs the store.
+- **ADR-019's context still quotes 13.5%.** Correcting it is a dated ADR note, for Atlas or Quinn to route; not edited here.
+
+### S2: finding 2's scope (replaces the unscoped "46%")
+- **The 46% holds only for positions of $100 to $150 of value** (PROVEN arithmetic: $2.30 round trip, $2.31 after the TAF holiday, against $5; Juno's `costs_check.py` equals `costs.py`). From $100 up, the $1 minimum applies.
+- **Under $100 of value, `costs.py` charges 1% of value, not $1** (pinned in `tests/velocity/test_trader_review_s11p08.py`). The share then varies with the stop: 39% at a 3% stop, 30% at 5%, 17% at 8-10% (on a $10 stock; PROVEN arithmetic, Juno).
+- **IBKR's own rule when 1% of value is below $1 is UNVERIFIED.** Research 10 §3.3 quotes "$1 minimum, 1% maximum" but not which wins; IBKR's page is blocked from the cloud. If the $1 minimum always applies, the share stays near 41-44%. Sage owns settling it (a paper order under $100 in S17, or IBKR's page read from a local session). Quinn owns the setting; no value for the 25% knob until the rule is settled.
+- **D8's note** ("each buy and each sell costs at least $1") is true only if the $1 minimum applies under $100 of value. UNVERIFIED until the same check.
+- **Sizing consequence (PROVEN arithmetic):** D18 counts the $5 after costs, so a $150 position needs a stop within about 1.8% of the entry; wider stops give smaller positions.
+
+### S5: finding 5 (volume), citing S08-P10
+- **The stored volume is IBKR's round-lot count, not the tape.** For $5-$250 stocks, Nasdaq's share volume is about **2.2 times** the stored IBKR volume (median of medians 2.176, range 0.671-2.691; $0-$5 band: 1.326, range 1.043-1.504). PROVEN on 48 stocks, September-October 2026 (`VOLUME_UNITS_2026-10-14.md:71-75`, S08-P10). The cause is odd lots left out of IBKR's bars (PROVEN for the rule, INFERRED for IBKR's use of it).
+- **Effect on `fills.PARTICIPATION`.** `fills.py:28, 91-92` cap an order at 10% of the stored volume. For most SI2601 names that is already well under 10% of the real day (PROVEN for the code; the size of the gap is the S08-P10 sample). The shipped conversion `velocity.data.volume.shares` reads 1.04-2.69 times below the tape and no stock was overstated in that sample (PROVEN, `:109`). The note itself says the fill cap still reads the stored number (`:99`).
+- **Rule for the opening-order cap (PROPOSED, Quinn):** read volume through `velocity.data.volume.shares`, and treat the result as a floor on the tape, not the tape. Whether `SimExecutor` today reads the converted or the raw number was not re-checked today (UNVERIFIED). The opening auction's own share of a day's volume is still UNVERIFIED (finding 5 stays INFERRED on that point).
+
+### S6: finding 6, evidence labels
+- **Corporate actions that cancel resting orders: PROVEN as quoted.** ADR-017 evidence 6 quotes IBKR: GTC orders are cancelled on splits, stock distributions, dividends over 3% and special dividends. Already designed: ARCHITECTURE §5.2 rule P and §5.4. The "UNVERIFIED" label in finding 6 was too weak for this part.
+- **UNVERIFIED:** how IBKR treats a resting order across a symbol change; what happens to an order sent into a halt (the reopen-auction wait is INFERRED from how LULD halts work, not tested at IBKR).
+- **UNVERIFIED (new):** whether Velocity can see that a stock is halted on free delayed data. S13's market-data task must test it (Rowan). If it cannot, "no entry while halted" cannot be built as written.
+- **Routing:** "no entry in a halted stock" has one owner, Rowan (S13). Finding 6's "S14" is a sprint, not an owner (S8, Atlas).
+
+### S7: finding 4, closed for protective stops
+- **Closed in design for protective stops** (PROVEN: `docs/PARITY.md:16,19`; `velocity/broker/types.py:98-99` refuses a protective TRAIL). The trail moves by amending the resting GTC stop after a close (ADR-017 rule 6).
+- **"The amend path exists (S04-P09)" was too strong.** Only the Protocol and its fake exist (`velocity/broker/writer.py`, `fake.py`); S04-P09 was still in REVIEW at Juno's check, and `IbkrWriter.amend` comes in S13 (PROVEN, Juno; not re-read today).
+- **Still open for exit legs (not closed):** `OrderIntent` accepts purpose EXIT with a TRAIL, and an exit leg can be a stop or trail (Juno S3; Rowan, Kai).
+- **Residual live difference (INFERRED):** an amended stop moves once a day, so it sits lower than an IBKR tick-by-tick TRAIL would. That is the backtest's rule; paper (S17) measures it.

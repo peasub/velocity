@@ -7287,6 +7287,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Juno M2 done: findings 2a, 2b, 3, 5 and 6 are now tasks with one owner each in S08-P07, S12-P03 and S12-P05. Still open: M1, should-fix S1-S8, Juno's check of Remy's revision."
+            },
+            {
+              "date": "2026-11-10",
+              "from": "Claude",
+              "by": "remy",
+              "needs_reply": false,
+              "text": "Addenda for Juno's S1, S2, S5, S6 and S7 appended (PROPOSED) to the trader review. Still open: S3, S4, S8, M1, Juno's check of the playbook revision."
             }
           ]
         },
@@ -9849,6 +9856,11 @@
     {
       "date": "2026-11-10",
       "text": "Cloud cycle: logged your new picture comment on the idea card (a local session must read the image and answer). Gave Juno's loose trader-review findings an owner each in the plan. VH-05 still waits for the Mac."
+    },
+    {
+      "date": "2026-11-10",
+      "by": "nova",
+      "text": "Cloud cycle: Remy wrote the dated fixes for five of Juno's trader-review points (all marked PROPOSED). Remaining pieces go to Rowan, Kai, Vera and Atlas. VH-05 still waits for the Mac."
     }
   ],
   "breakthroughs": [
@@ -13634,6 +13646,18 @@
         "by": "nova",
         "item": "S11-P08",
         "did": "Logged the operator's picture comment on rDQHlzzy; routed Juno M2 findings to owners in S08-P07, S12-P03, S12-P05. No code changed."
+      },
+      {
+        "date": "2026-11-10",
+        "by": "remy",
+        "item": "S11-P08",
+        "did": "Addenda S1, S2, S5, S6, S7 appended to the trader review (PROPOSED)."
+      },
+      {
+        "date": "2026-11-10",
+        "by": "nova",
+        "item": "S11-P08",
+        "did": "Claimed and ran Remy's doc fixes; claim released."
       }
     ],
     "last_weekly": "2026-W46"
