@@ -6714,6 +6714,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Juno's round-4 P3s fixed on cyc-s11p03 (PROPOSED until Juno rechecks). R4-1: when the lookup by the ISIN alone reads AMBIGUOUS, the decision now stays RESEARCH_AMBIGUOUS, naming the competing runs and asking for a fresh report; the IBKR name changes only the record. Juno's Telix/Talanx case is pinned, and the name grid (now 129 sets) compares every reason. R4-2: 'one research read per close' is now stated for the simulated clock only; a new S17 paper-loop item decides each close at a fixed time, with a test. R4-3: tests for a 2-BUY cash split and a short history; Juno's 3 surviving mutants now fail. R4-4: should-fix 4 is unticked until a session passes the universe file's names (owner Kai); the masking task now names the listing name. Tests: tests 2,376 passed, 3 skipped (tests/velocity 1,993, 1 skipped); resources 289. No orders, no IBKR."
+            },
+            {
+              "date": "2026-11-10",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Juno's S11-P11 round 3, L2-L3: fixed on branch wip/S11-P03-l2l3 (not on main; PROPOSED until Juno rechecks L1-L3, so the task stays open). The code check (tests/velocity/seam_scan.py) now follows Python's scopes. These still read the module alias: a global name (also in a class body), a name bound only inside a nested def, lambda, class or comprehension, and what runs outside a scope (decorators, type parameters, a class's bases, defaults, annotations, a comprehension's first iterable). A comprehension's own loop name, also at module level, is no longer flagged (L3). 29 new tests: 20 fail on the old check, and each of the other 9 fails on a named mutant; 25 of 26 mutants are killed, and the survivor is equivalent. The code review also found and I fixed a recursion-depth regression in my first version. The repo scan stays clean; tests 2,415 passed, 3 skipped; resources 292 passed. Seen, not fixed (outside L2-L3, P3 for Juno; the same before this change): a for, with or comprehension target that writes a module attribute (for strength.SECTOR_MAPS in ...) is not flagged as an assignment. L1 (the next_release docstring) is Juno's recheck here."
             }
           ]
         },
@@ -13658,6 +13665,12 @@
         "by": "nova",
         "item": "S11-P08",
         "did": "Claimed and ran Remy's doc fixes; claim released."
+      },
+      {
+        "date": "2026-11-10",
+        "by": "kai",
+        "item": "S11-P03",
+        "did": "Scan alias scoping fixed for Juno's S11-P11 round 3 L2-L3, with 29 tests and a mutation check (PROPOSED; on wip/S11-P03-l2l3)."
       }
     ],
     "last_weekly": "2026-W46"

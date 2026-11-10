@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import sys
 from decimal import Decimal as D
 from pathlib import Path
 
@@ -134,6 +135,7 @@ def test_only_velocity_risk_builds_approvals() -> None:
     assert scan_approvals(ROOT) == []
 
 
+STRENGTH = "from velocity.features import strength\n\n\n"
 PLANTED_DECISION = {
     "from ..data.store import BarStore": "imports velocity.data.store",
     "import importlib": "imports importlib",
@@ -176,7 +178,40 @@ PLANTED_DECISION = {
     "from velocity.risk import approval\napproval.SIM_MODES = approval.MODES": "assigns to approval.SIM_MODES",
     "setattr(stub, 'SIM_MODES', ())": "uses setattr",
     "c = ctx.events._calendar": "reads ._calendar",
+    # round 3, L2: the scope binds the alias's name somewhere, yet here Python still reads the module
+    **{STRENGTH + line: "reaches strength.Path" for line in (
+        "def f():\n    global strength\n    p = strength.Path\n    strength = None",
+        "def f():\n    strength = None\n\n    def g():\n        global strength\n        return strength.Path\n    return g",
+        "def f(strength=None, p=strength.Path):\n    return p",
+        "def f(*, strength=None, p=strength.Path):\n    return p",
+        "f = lambda strength=None, p=strength.Path: p",
+        "@strength.Path\ndef f(strength):\n    return strength",
+        "def f(strength: strength.Path):\n    return strength",
+        "def f(strength) -> strength.Path:\n    return strength",
+        "def f():\n    [1 for strength in ()]\n    return strength.Path",
+        "def f():\n    def g():\n        strength = None\n    return strength.Path",
+        "def f():\n    g = lambda: (strength := None)\n    return strength.Path",
+        "def f():\n    class C:\n        strength = None\n    return strength.Path",
+        "def f():\n    strength = None\n\n    class C:\n        global strength\n        p = strength.Path\n    return C",
+        "class C:\n    strength = None\n\n    def m(self):\n        return strength.Path",
+        "x = [strength for strength in strength.Path]",
+        "x = [0 for s in () if strength.Path]",
+        "x = [0 for strength.Path in [1]]",
+        "d = {}\nx = [strength.Path for d[strength] in [1]]",
+    )},
+    STRENGTH + "def f():\n    [1 for strength in ()]\n    strength.SECTOR_MAPS = ()": "assigns to strength.SECTOR_MAPS",
 }
+# round 3, L3 (and L2's other side): here the name is the comprehension's or the scope's own, not the module alias
+SCOPE_OWN = (
+    "x = [trend.name for trend in ()]",
+    "x = {trend.name for trend in ()}",
+    "x = {trend.name: 0 for trend in ()}",
+    "x = list(trend.name for trend in ())",
+    "x = [p for trend in () for p in trend.name]",
+    "def f():\n    trend = None\n\n    def g():\n        nonlocal trend\n        trend = 1\n        return trend.name\n    return g",
+    "def f(g=lambda trend: trend.name):\n    return g",
+    "def f():\n    trend = None\n\n    class C(trend.name):\n        global trend\n    return C",
+)
 PLANTED_APPROVALS = {
     "from velocity.risk import approval as ra\ngrant = ra.issue": "reaches .issue",
     "from velocity.risk import approval as ra\nf = getattr(ra, 'issue')": "names 'issue'",
@@ -194,6 +229,35 @@ def test_the_decision_scan_catches_planted_lines(tmp_path: Path, line: str, word
     folder.mkdir(parents=True)
     (folder / "probe.py").write_text(line + "\n", encoding="utf-8")
     assert any(words in finding for finding in scan_decision_code(tmp_path))
+
+
+@pytest.mark.parametrize("line", SCOPE_OWN)
+def test_a_name_a_comprehension_or_inner_scope_binds_is_not_the_module(tmp_path: Path, line: str) -> None:
+    """Juno's S11-P11 round 3, L3: a module-level comprehension may reuse an alias's name, as a function may (K3).
+    A later ``for`` clause sees the comprehension's name; ``nonlocal`` keeps the enclosing function's (L2)."""
+    folder = tmp_path / "velocity" / "orchestrator"
+    folder.mkdir(parents=True)
+    (folder / "probe.py").write_text("from velocity.features import trend\n\n\n" + line + "\n", encoding="utf-8")
+    assert scan_decision_code(tmp_path) == []
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="PEP 695 type parameters are Python 3.12 syntax")
+def test_a_type_parameter_bound_reads_the_module(tmp_path: Path) -> None:
+    """Round 3, L2: a type parameter's bound sees the enclosing names, not the function's parameters."""
+    folder = tmp_path / "velocity" / "orchestrator"
+    folder.mkdir(parents=True)
+    (folder / "probe.py").write_text(STRENGTH + "def f[T: strength.Path](strength):\n    return strength\n",
+                                     encoding="utf-8")
+    assert any("reaches strength.Path" in finding for finding in scan_decision_code(tmp_path))
+
+
+def test_a_deep_expression_scans(tmp_path: Path) -> None:
+    """The scope walk takes one frame per level of the tree, as before round 3's fix: 700 levels scan, where two
+    frames per level reach the recursion limit."""
+    folder = tmp_path / "velocity" / "orchestrator"
+    folder.mkdir(parents=True)
+    (folder / "probe.py").write_text("x = " + "+".join(["1"] * 700) + "\n", encoding="utf-8")
+    assert scan_decision_code(tmp_path) == []
 
 
 @pytest.mark.parametrize("line, words", list(PLANTED_APPROVALS.items()))
