@@ -1932,10 +1932,24 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Found on the day-6 check: the queue served this held review first, so every cloud cycle from 11-08 03:40 to 11-09 06:40 UTC stopped with 12 other packages ready (no budget limit was hit). Fixed: it waits until 2026-11-10 (new wait_until field) and the cloud takes the other work. The day-6 test is weak this week: the team idled for a day."
+            },
+            {
+              "date": "2026-11-10",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Fixed Juno's round-2 list (floor 1 names engine, ledger and config limits; reviewer and author move together; rules 4 and 5 cover gate ADRs, AGENTS.md and role files; policy test now parses the table; check dates follow the weekly schedule). Day-6 check passed (INFERRED from git log)."
+            },
+            {
+              "date": "2026-11-10",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 3 (diff only): PASS WITH FIXES, P3 only (docs/reviews/S00-P28_REVIEW_ROUND3_2026-11-10.md). Open: A test does not pin floor-1 path list; C prompt fix-diff list wording. No round 4. Stays in REVIEW until the day-7 check on Wed 2026-11-11."
             }
           ],
           "review_since": "2026-11-04",
-          "wait_until": "2026-11-10"
+          "wait_until": "2026-11-11"
         }
       ]
     },
@@ -9798,6 +9812,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: fixed the wording problems Juno found in the order-protection docs (S11-P07). Juno re-checked: only a section number was off, now fixed. Tests pass. Nothing blocked on you."
+    },
+    {
+      "date": "2026-11-10",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: ran the daily loop. Fixed the model-policy gaps Juno found (stronger floors, clearer review-round rule, a test that really checks the table). Day-6 check passed: work kept landing. The package stays open until the day-7 check on 11-11."
     }
   ],
   "breakthroughs": [
@@ -13535,6 +13556,24 @@
         "by": "iris",
         "item": "S00-P11",
         "did": "Minutes: decisions: S00-P28 stays in REVIEW until Atlas's P2 fixes (round 2 list 1-8) get a Juno diff check; day-6 test passed (25 commits since 11-09, no rate-limit rejection seen). Actions: Atlas fixes P2 1-8 (today); Juno diff check (next cycle); Orion rules at the W47 weekly review."
+      },
+      {
+        "date": "2026-11-10",
+        "by": "atlas",
+        "item": "S00-P28",
+        "did": "Fixed Juno round-2 P2 1-8 and P3 9, 12 (policy, prompt, PROJECT_STATE, AGENTS.md copy, policy-table test, W46 correction); Sonnet high; tests 2386 passed."
+      },
+      {
+        "date": "2026-11-10",
+        "by": "juno",
+        "item": "S00-P28",
+        "did": "Round 3 diff-only (Sonnet high): PASS WITH FIXES, P3 A and C open, B fixed by Nova; 184 roster tests pass; 4 mutations, 3 caught."
+      },
+      {
+        "date": "2026-11-10",
+        "by": "nova",
+        "item": "S00-P28",
+        "did": "Claimed the held review as juno, ran Atlas fixes then Juno diff check, fixed finding B, released the claim; waits to 11-11 for the day-7 check."
       }
     ],
     "last_weekly": "2026-W46"

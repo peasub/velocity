@@ -151,7 +151,7 @@ How they work:
 
 Run at most **two agents in parallel**: larger waves exhausted the account's usage limits on 2026-10-04.
 
-**Effort:** set per job by the project manager in `docs/team/MODEL_POLICY.md`, checked by the CEO (operator, 2026-11-05: "split.. use the best model and effort accoridng to the task pm think is best. double check the work with the ceo to make sure we are using the best resources"; it replaced 2026-10-13's "keep it at extra high"). Pass both `effort` and `model` from that page when starting an agent with the Agent tool. Money-path code, its tests and reviews, study verdicts, pre-registrations and gates stay on Opus at `xhigh`. The role files' `effort: xhigh` is only the fallback.
+**Effort:** set per job by the project manager in `docs/team/MODEL_POLICY.md`, checked by the CEO (operator, 2026-11-05: "split.. use the best model and effort accoridng to the task pm think is best. double check the work with the ceo to make sure we are using the best resources"; it replaced 2026-10-13's "keep it at extra high"). Pass both `effort` and `model` from that page when starting an agent with the Agent tool. Money-path code, its tests and reviews, study verdicts, pre-registrations and gates stay on Opus at `xhigh`; a reviewer is never on a weaker model or a lower effort than the author; `max` and Fable are not used. The role files' `effort: xhigh` is only the fallback.
 
 ## Communicating with the operator
 Short, plain English. What changed, what is blocked, what decision is needed: one line each. No long tables unless asked.

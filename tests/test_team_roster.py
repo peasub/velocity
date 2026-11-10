@@ -1556,3 +1556,44 @@ def test_the_model_policy_keeps_the_money_path_floor() -> None:
     assert "never on a weaker model or a lower effort than the author" in floors
     assert "Fable stays unused" in floors
     assert "**Is `max` worth it anywhere? No.**" in policy
+
+
+def _policy_table() -> dict[str, list[str]]:
+    """Section 2's table as {member name: [normal cell, step-up cell]} (S00-P28, Juno's round 2, finding 5)."""
+    policy = (ROOT / "docs" / "team" / "MODEL_POLICY.md").read_text(encoding="utf-8")
+    section = policy.split("## 2.", 1)[1].split("**Is `max` worth it", 1)[0]
+    rows: dict[str, list[str]] = {}
+    for line in section.splitlines():
+        if line.startswith("|") and not line.startswith("|---") and not line.startswith("| Member"):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            rows[cells[0].split(" ")[0]] = cells[1:]
+    return rows
+
+
+def test_the_model_policy_table_has_a_row_per_member_and_keeps_the_floors() -> None:
+    """Juno's S00-P28 round 2, finding 5: a row per roster member; every floor-1 member steps up to Opus xhigh; no
+    `max` or Fable in any cell; the copies carry the floor sentence and rule 4's exception."""
+    import re
+    rows = _policy_table()
+    assert sorted(rows) == sorted(m["name"] for m in MEMBERS), "one table row per roster member"
+    policy = (ROOT / "docs" / "team" / "MODEL_POLICY.md").read_text(encoding="utf-8")
+    assert "Steps up to Opus `xhigh` when" in policy, "the step-up column means Opus at xhigh"
+    # Members whose jobs include floor-1 work must have a real step-up cell, never "never".
+    for name in ("Orion", "Atlas", "Rowan", "Kai", "Vera", "Finch", "Quinn", "Juno"):
+        step_up = rows[name][1]
+        assert step_up and not step_up.lower().startswith("never"), f"{name}: floor-1 members step up to Opus xhigh"
+    assert rows["Nova"][1].lower().startswith("never"), "Nova starts an Opus agent instead"
+    for name, cells in rows.items():
+        for cell in cells:
+            assert not re.search(r"\bmax\b|fable", cell, re.IGNORECASE), f"{name}: `max` and Fable are not used"
+    # The floor sentence and the review-round exception are carried by every copy.
+    weaker = "never on a weaker model or a lower effort than the author"
+    agents_md = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    team_md = (ROOT / "docs" / "TEAM.md").read_text(encoding="utf-8")
+    prompt = (ROOT / "docs" / "team" / "ROUTINE_PROMPT.md").read_text(encoding="utf-8")
+    for label, text in (("AGENTS.md", agents_md), ("docs/TEAM.md", team_md), ("ROUTINE_PROMPT.md", prompt)):
+        assert weaker in text, f"{label} carries the reviewer floor"
+        assert "Opus at `xhigh`" in text or 'effort "xhigh"' in text, f"{label} carries the Opus xhigh floor"
+    assert "diff-only round 3" in policy and "diff-only round 3" in prompt, "rule 4's exception in the prompt copy"
+    state = (ROOT / "PROJECT_STATE.json").read_text(encoding="utf-8")
+    assert "diff-only round 3" in state, "PROJECT_STATE.json next_action carries the round cap exception"

@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-10:** Cloud cycle: ran the daily loop. Fixed the model-policy gaps Juno found (stronger floors, clearer review-round rule, a test that really checks the table). Day-6 check passed: work kept landing. The package stays open until the day-7 check on 11-11.
 - **2026-11-09:** Cloud cycle: fixed the wording problems Juno found in the order-protection docs (S11-P07). Juno re-checked: only a section number was off, now fixed. Tests pass. Nothing blocked on you.
 - **2026-11-09:** Cloud cycle: tidied one small test for the SI2601 stock-picking study (VH-05). The study itself still waits for the weekly archive on the Mac. Nothing blocked on you.
-- **2026-11-09:** Cloud cycle: Juno's round 6 on the ledger package (S11-P07) says the code is right; only three wording fixes in the docs remain, then a quick docs check. Nothing blocked on you.
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 99 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 144 · Atlas 49 · Sage 10 · Quinn 31 · Rowan 36 · Kai 94 · Vera 25 · Juno 121 · Piper 15 · Finch 1 · Orion 3 · Iris 17 · Ari 23 · Ellis 8 · Remy 3
+- **Activity** (finished steps in team.log): Nova 145 · Atlas 50 · Sage 10 · Quinn 31 · Rowan 36 · Kai 94 · Vera 25 · Juno 122 · Piper 15 · Finch 1 · Orion 3 · Iris 17 · Ari 23 · Ellis 8 · Remy 3
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -30,14 +30,14 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-10 · S00-P11: Blocker meeting: no blocked, no stale claims, nothing waiting on the operator. Quinn over WIP limit: owner Atlas, next step is to take S09-P04 or S11-P03 only after the S08-P06 history run (needs Mac archive) is parked. |
-| 📅 Atlas | Project manager | 2026-11-05 · S00-P28: Effort per job added to docs/team/MODEL_POLICY.md after the operator's "split.." (2026-11-05): floors (money-path work, pre-registrations, verdicts, gates on Opus xhigh; reviewer never weaker), a model and effort per member, max and Fable unused. |
+| 🧭 Nova | Scrum master | 2026-11-10 · S00-P28: Claimed the held review as juno, ran Atlas fixes then Juno diff check, fixed finding B, released the claim; waits to 11-11 for the day-7 check. |
+| 📅 Atlas | Project manager | 2026-11-10 · S00-P28: Fixed Juno round-2 P2 1-8 and P3 9, 12 (policy, prompt, PROJECT_STATE, AGENTS.md copy, policy-table test, W46 correction); Sonnet high; tests 2386 passed. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-05 · S11-P04: Fixed Juno's round 1: P1-1 (modify only to Invariant S; cancelled TRIM restores the stop), P2-2 evidence text, P2-3 narrow catch, P3-3, P3-4; tests J01, J02/J08, J03; routed P2-1 and P2-2 count to S11-P06, P2-3 alert to S12-P05, P2-4 to S14 |
 | 📐 Rowan | Architect | 2026-11-04 · S06-P11: Closed Juno's round-3 must-fixes: point 7's X9 sentence qualified (by ISIN alone AMBIGUOUS, gate veto: T3); mutant P14 pinned (new 4-case test fails on P14, passes on the code); her P3 items 3-6 in docs; ADR-010 points 7 and 8 ACCEPTED on her round-3 words; two S11-P03 tasks (Remy's T3 view, the tie-breaker's 'newest run'); tests 1894 passed/3 skipped, resources 286; not committed |
 | 🔧 Kai | Senior developer | 2026-11-09 · S11-P07: Round 4 and 5 fixes on wip/S11-P07-r6: amends may not name an amend (R4-2, probe C3 test); R4-3, R4-4 and R4-5a docs and the FILLED comment; ADR-016 rule 3 per decision (R3-3); tests for R5-1 (macOS picks F_FULLFSYNC) and R5-2 (ledger-only fsync error, anchor stays at seq 2); 4 of 4 mutants caught; tests resources 2682 passed, 4 skipped. |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-09 · S11-P07: Round 6 (Opus xhigh, diff only): PASS WITH FIXES. All seven fixes hold; 2682 passed, 4 skipped; 10 of 11 mutants caught. New wording findings R6-1 (P2), R6-2, R6-3 (P3). Next a docs-only check. |
+| ✅ Juno | Reviewer | 2026-11-10 · S00-P28: Round 3 diff-only (Sonnet high): PASS WITH FIXES, P3 A and C open, B fixed by Nova; 184 roster tests pass; 4 mutations, 3 caught. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |

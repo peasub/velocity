@@ -29,3 +29,6 @@
 
 ## Action items
 1. Atlas: S00-P28 P2s; fix-status for S09-P04 and S11-P07. 2. Quinn: S08-P06. 3. Kai: S12-P03. 4. Nova: budget look on Saturday 11-14.
+
+## Corrections
+- 2026-11-10 (Atlas): W45's line "Operator question still open: effort 'split' or 'keep' (S00-P28)" was answered by the operator on 2026-11-05 ("split.."; MODEL_POLICY section 4). The W45 minutes are left as written.

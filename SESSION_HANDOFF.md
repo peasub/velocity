@@ -16,6 +16,7 @@
 5. Python is set up in `.venv`. VS Code picks it up from `.vscode/settings.json`, and the Testing panel runs both test suites.
 
 ## Where things stand
+- **2026-11-10 (cloud, Nova, latest):** Daily loop done. S00-P28: Atlas fixed Juno round-2 P2 1-8 (policy floors, round-cap wording, policy-table test); Juno round 3 (diff only): PASS WITH FIXES, P3 A and C open, no round 4. Stays in REVIEW, waits to 2026-11-11 for the day-7 check. tests 2386 pass. Ready next: S08-P06, S09-P04, S11-P03, S11-P08, S11-P09.
 
 - **2026-11-09 (cloud, Nova, latest):** S11-P07: Atlas fixed Juno round 6 wording (R6-1, R6-2, R6-3, R4-1 in `ARCHITECTURE.md:73`, `log.py` docstring, S13 GATING entry). Juno docs-only check (Opus xhigh): PASS WITH FIXES, the §4 reference fixed. tests/ + resources 2,682 pass. Open: R3-3 task 1 title, R3-4, F_FULLFSYNC on iMac, R2-4.
 - **2026-11-09 (cloud, Nova):** S08-P06: pinned the N12 test's expected crossings (10, 20), closing Juno's optional R3-1. The VH-05 run still needs the weekly archive (Mac). Nothing else claimed.
