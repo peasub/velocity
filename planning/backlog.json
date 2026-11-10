@@ -5762,7 +5762,8 @@
           "tasks": [
             "Overfitting checks",
             "Go/no-go report",
-            "Operator decision"
+            "Operator decision",
+            "Routed from Juno S11-P08 M2 (docs/reviews/S11-P08_REVIEW_2026-10-15.md finding 2a): report VH-01 to VH-06 and Gate D results again at D18 test sizes ($150 a trade; costs are 1.1-1.4 points more than at $10,000). Owner: Quinn"
           ],
           "acceptance": [
             "Gate D decision recorded"
@@ -7228,7 +7229,7 @@
             },
             {
               "t": "Juno M2 (P2): route the unrouted findings as tasks with one owner each: 2a VH results at D18 size (Quinn), 2b cost-share check in S12-P03 (Quinn), 3 half-tick slippage floor and stop-slippage setting (Kai) plus sensitivity runs (Quinn), 5 opening-order volume cap (Quinn), 6 no entry in a halted stock in S13 (Rowan), should-fix S3 (Nova/Atlas)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno M3 (P2): dated playbook revision in line with VH verdicts and OR-1/OR-3/OR-4: next-open entry with M1's cap; DAY limits can fill later in the session; no SI2601 invalidation stop; stop as bracket child (ADR-017 rule 5); no fixed target; time stop unstudied; target/time exits in the stop's OCA group; 21-session earnings window; no entry if one share exceeds the cap (Remy)",
@@ -7279,6 +7280,13 @@
               "by": "remy",
               "needs_reply": false,
               "text": "Dated playbook revision added (PROPOSED) to the trader review: next-open entry with a capped limit, 3xATR bracket stop, no default target, 21-session earnings window, no entry if one share exceeds the cap. Juno checks next."
+            },
+            {
+              "date": "2026-11-10",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Juno M2 done: findings 2a, 2b, 3, 5 and 6 are now tasks with one owner each in S08-P07, S12-P03 and S12-P05. Still open: M1, should-fix S1-S8, Juno's check of Remy's revision."
             }
           ]
         },
@@ -7841,7 +7849,10 @@
             "A gap through the stop is not capped: the expected gap loss is reported next to the planned loss",
             "Known-answer tests worked by hand",
             "Juno S12-P02 review S4 (Rowan), before S16: ADR-012 rules 4-5 and CONFIG_SCHEMA say whether and how a per-trade number may rise inside the $300 (within D17's '$5-10 per trade', with paper evidence, citing D18's 2026-10-12 answer), or that the team never raises one and asks the operator first; tell the operator in one line. With it, relabel the decisions Juno accepted (N-R2-4: CONFIG_SCHEMA.md:13, :45, :56, :72; DECISIONS.md:99, :524; loader.py:8). PROPOSED until reviewed (docs/reviews/S12-P02_REVIEW_2026-10-28.md; docs/reviews/S12-P02_REVIEW_2026-10-29.md)",
-            "Juno S12-P02 review N4: PAPER's planned loss per trade is also checked against 0.5% of the account's equity, not only of the configured total_capital_usd, so a typo in the capital cannot scale it (docs/reviews/S12-P02_REVIEW_2026-10-28.md)"
+            "Juno S12-P02 review N4: PAPER's planned loss per trade is also checked against 0.5% of the account's equity, not only of the configured total_capital_usd, so a typo in the capital cannot scale it (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
+            "Routed from Juno S11-P08 M2 (docs/reviews/S11-P08_REVIEW_2026-10-15.md finding 2b): cost-share check (fees and slippage as a share of the planned loss at D18 sizes). Owner: Quinn",
+            "Routed from Juno S11-P08 M2 (docs/reviews/S11-P08_REVIEW_2026-10-15.md finding 3): half-tick-a-side slippage floor in velocity/engine/costs.py and a separate stop-slippage setting, with tests. Owner: Kai; then sensitivity runs. Owner: Quinn",
+            "Routed from Juno S11-P08 M2 (docs/reviews/S11-P08_REVIEW_2026-10-15.md finding 5): cap for opening orders, read through velocity.data.volume (pair with S11-P06's G5 task). Owner: Quinn"
           ],
           "acceptance": [
             "Sizing tests pass",
@@ -7908,7 +7919,8 @@
               "done": false
             },
             "Juno S12-P02 review N2: an exit that risk vetoes on a held position (contract unknown or unreadable, exposure unreadable) sends a Telegram alert (D19), so a held stock whose contract stops resolving is never stuck silently (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
-            "Juno S11-P04 round 1, P2-3: in PAPER and LIVE, an exit.v1 HOLD with EARNINGS_NO_DATA_HELD (earnings data unreadable) or NO_EXIT_PLAN (no plan recorded) alerts the operator (Telegram), beside the vetoed-exit alert of S12-P02 review N2, so neither is only a reason code"
+            "Juno S11-P04 round 1, P2-3: in PAPER and LIVE, an exit.v1 HOLD with EARNINGS_NO_DATA_HELD (earnings data unreadable) or NO_EXIT_PLAN (no plan recorded) alerts the operator (Telegram), beside the vetoed-exit alert of S12-P02 review N2, so neither is only a reason code",
+            "Routed from Juno S11-P08 M2 (docs/reviews/S11-P08_REVIEW_2026-10-15.md finding 6): no entry in a halted stock (S13 execution), and check whether free delayed data shows a halt at all. Owner: Rowan; carried here until S13 has packages"
           ],
           "acceptance": [
             "Every row of the trigger-to-policy table has a test"
@@ -9833,6 +9845,10 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: Remy wrote the dated playbook revision for the trading rules (S11-P08, task M3). Still open: Juno's check and the other S11-P08 fixes. VH-05 (S08-P06) still waits for the Mac."
+    },
+    {
+      "date": "2026-11-10",
+      "text": "Cloud cycle: logged your new picture comment on the idea card (a local session must read the image and answer). Gave Juno's loose trader-review findings an owner each in the plan. VH-05 still waits for the Mac."
     }
   ],
   "breakthroughs": [
@@ -13612,6 +13628,12 @@
         "by": "nova",
         "item": "S11-P08",
         "did": "Claimed and ran M3; S08-P06 skipped (needs the Mac); tests 2683 pass."
+      },
+      {
+        "date": "2026-11-10",
+        "by": "nova",
+        "item": "S11-P08",
+        "did": "Logged the operator's picture comment on rDQHlzzy; routed Juno M2 findings to owners in S08-P07, S12-P03, S12-P05. No code changed."
       }
     ],
     "last_weekly": "2026-W46"
