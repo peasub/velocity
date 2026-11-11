@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-11:** Cloud cycle: Kai made every research run a decision names carry its file hash and first-seen time (S11-P07, O3). Juno found one gap, Kai fixed it. Still open on this package: outcome records (DE-3) and the iMac fsync check. Local chore: delete old branches wip/S11-P07-r8 and wip/S11-P07. VH-05 still waits for the Mac.
 - **2026-11-10:** Cloud cycle: Kai fixed the last code-scan gaps (S11-P03) and Juno's recheck closed them. One chore is left for a local session: delete the old branch wip/S11-P03-l2l3 (the cloud was refused). VH-05 still waits for the Mac.
 - **2026-11-10:** Cloud cycle: Juno rechecked the code scan fix (S11-P03): L1-L3 closed, four small items left for Kai. VH-05 still waits for the Mac.
-- **2026-11-10:** Cloud cycle: Kai fixed the code scan's scope rules (Juno's S11-P03 items L2-L3). 29 new tests, all suites pass. Waits for Juno to recheck. VH-05 still waits for the Mac.
 
 ## Breakthroughs
 
