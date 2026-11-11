@@ -1594,6 +1594,10 @@ def test_the_model_policy_table_has_a_row_per_member_and_keeps_the_floors() -> N
     for label, text in (("AGENTS.md", agents_md), ("docs/TEAM.md", team_md), ("ROUTINE_PROMPT.md", prompt)):
         assert weaker in text, f"{label} carries the reviewer floor"
         assert "Opus at `xhigh`" in text or 'effort "xhigh"' in text, f"{label} carries the Opus xhigh floor"
+    floor1 = policy.split("1. Money-path code", 1)[1].split("\n", 1)[0]
+    for path in ("velocity/risk", "velocity/broker", "velocity/engine", "velocity/ledger", "velocity/config"):
+        assert path in floor1, f"floor 1 names {path} (Juno S00-P28 round 3, item A)"
+    assert "$300 ceiling" in floor1 and "pre-registrations" in floor1
     assert "diff-only round 3" in policy and "diff-only round 3" in prompt, "rule 4's exception in the prompt copy"
     state = (ROOT / "PROJECT_STATE.json").read_text(encoding="utf-8")
     assert "diff-only round 3" in state, "PROJECT_STATE.json next_action carries the round cap exception"

@@ -1851,7 +1851,7 @@
         {
           "id": "S00-P28",
           "title": "The right model per job, so the weekly budget lasts (your idea)",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Atlas (project manager)",
           "estimate": "0.3 session",
           "goal": "Operator, Trello Inbox, 2026-11-03: \"get one of the team members like juno to select the right model to use the weekly token more efficiently. is this possible. we need to sustain the token to last longer\". The weekly budget lasted about 1.5 of 7 days (the cloud stopped from 2026-10-29 18:00 UTC to 11-04 05:00 UTC on the weekly limit).",
@@ -1946,10 +1946,15 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 3 (diff only): PASS WITH FIXES, P3 only (docs/reviews/S00-P28_REVIEW_ROUND3_2026-11-10.md). Open: A test does not pin floor-1 path list; C prompt fix-diff list wording. No round 4. Stays in REVIEW until the day-7 check on Wed 2026-11-11."
+            },
+            {
+              "date": "2026-11-11",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Day-7 check passed (INFERRED from git log: commits every day to 11-10 22:33 UTC, no rejection seen). Juno's round-3 P3 A (floor-1 paths pinned in a test) and C (prompt wording) fixed; B was already right. Closed. Atlas decides at the W47 review whether to loosen cadence one step."
             }
-          ],
-          "review_since": "2026-11-04",
-          "wait_until": "2026-11-11"
+          ]
         }
       ]
     },
@@ -13768,6 +13773,12 @@
         "by": "iris",
         "item": "S00-P12",
         "did": "Minutes: no decisions; action items: Juno S00-P28 review, Atlas splits Quinn's WIP."
+      },
+      {
+        "date": "2026-11-11",
+        "by": "nova",
+        "item": "S00-P28",
+        "did": "Day-7 check passed; fixed Juno round-3 P3 A and C (floor-1 paths pinned in a test, prompt wording); closed the package DONE."
       }
     ],
     "last_weekly": "2026-W46"

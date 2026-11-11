@@ -21,8 +21,8 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 ## Project manager's report
 
-- **Done:** 6 of 21 sprints · 99 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 152 · Atlas 50 · Sage 10 · Quinn 31 · Rowan 36 · Kai 96 · Vera 25 · Juno 124 · Piper 15 · Finch 1 · Orion 3 · Iris 18 · Ari 24 · Ellis 8 · Remy 5
+- **Done:** 7 of 21 sprints · 100 of 117 planned packages
+- **Activity** (finished steps in team.log): Nova 153 · Atlas 50 · Sage 10 · Quinn 31 · Rowan 36 · Kai 96 · Vera 25 · Juno 124 · Piper 15 · Finch 1 · Orion 3 · Iris 18 · Ari 24 · Ellis 8 · Remy 5
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -30,7 +30,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-11 · S00-P12: Blocker meeting: nothing blocked or stale; Quinn is over the WIP limit (S08-P06 needs the Mac); owner Atlas, next step: split Quinn's queue. |
+| 🧭 Nova | Scrum master | 2026-11-11 · S00-P28: Day-7 check passed; fixed Juno round-3 P3 A and C (floor-1 paths pinned in a test, prompt wording); closed the package DONE. |
 | 📅 Atlas | Project manager | 2026-11-10 · S00-P28: Fixed Juno round-2 P2 1-8 and P3 9, 12 (policy, prompt, PROJECT_STATE, AGENTS.md copy, policy-table test, W46 correction); Sonnet high; tests 2386 passed. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-05 · S11-P04: Fixed Juno's round 1: P1-1 (modify only to Invariant S; cancelled TRIM restores the stop), P2-2 evidence text, P2-3 narrow catch, P3-3, P3-4; tests J01, J02/J08, J03; routed P2-1 and P2-2 count to S11-P06, P2-3 alert to S12-P05, P2-4 to S14 |
@@ -47,7 +47,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 🎯 Remy | Senior trader | 2026-11-10 · S11-P08: Addenda S1, S2, S5, S6, S7 appended to the trader review (PROPOSED). |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · IN PROGRESS · 27/28 done
+2026-10-12 → 2026-10-18 · DONE · 28/28 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -78,7 +78,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | S00-P25 A gate can only be DONE with a recorded GO (Juno's S04-P11 follow-up) | DONE | Atlas (project manager) |
 | S00-P26 Team check-in (your Pouria Notes idea) | DONE | Ari (agent resources) |
 | S00-P27 Board sync reads every page of comments; @mentions in items | DONE | Nova (scrum master) |
-| S00-P28 The right model per job, so the weekly budget lasts (your idea) | REVIEW | Atlas (project manager) |
+| S00-P28 The right model per job, so the weekly budget lasts (your idea) | DONE | Atlas (project manager) |
 
 ## Open decisions (soonest first)
 
@@ -89,7 +89,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 27/28 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | DONE | 28/28 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
