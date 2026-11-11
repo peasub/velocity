@@ -7085,7 +7085,7 @@
           "goal": "Close F4, F8 (rest), F9 and F10 of docs/reviews/S11-P02_REVIEW_2026-10-12.md and the DE-3 outcome records, before any PAPER order.",
           "tasks": [
             {
-              "t": "F4: an anchor outside the file (latest seq and hash) so a cut-off, emptied or restored ledger refuses to open",
+              "t": "F4: an anchor outside the file (latest seq and hash) so a cut-off, emptied or deleted ledger, or one restored without its .head, refuses to open (a folder restored with its .head is not caught; Juno R2-3, R3-3)",
               "done": true
             },
             {
