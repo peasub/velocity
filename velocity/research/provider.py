@@ -129,6 +129,13 @@ class Candidate:
         """The headline score out of 10 (D14), when the report has one."""
         return next((s.out_of_10 for s in self.scores if s.name == "scores.gem_score"), None)
 
+    def file_ref(self) -> dict[str, object]:
+        """The run as a decision's record names it: its ``run_id`` with its file's SHA-256 and first-seen ``known_at``
+        (UTC ISO text), so the S17 replay can prove which bytes, and which first-seen time, the decision read, whatever
+        later happens to the archive (Juno's S06-P02 review, O3; DATA_CONTRACTS §3). The one form for every run a
+        decision names: the entry rules' research record and ``competing_runs``."""
+        return {"run_id": self.run_id, "sha256": self.sha256, "known_at": self.known_at.isoformat()}
+
 
 class ResearchProvider(Protocol):
     def candidates(self, as_of: dt.datetime) -> list[Candidate]: ...
@@ -195,22 +202,23 @@ def competing_runs(runs: Iterable[Candidate], now: dt.datetime,
     company key and name, ISIN, ``generated_at``, and the days until it is stale (``botdata.is_stale``: fresh until
     ``stale_days`` after its generation, ``stale_after``). The daily review then tells T3 (another company's own ISIN
     and name) from the ISIN-change pause (the company's name under a new valid ISIN), X5 (a wrong ISIN under a name
-    written another way, which to Velocity looks exactly like T3) and a run that names no company.
-    ``days_until_stale`` is rounded down to 0.01 of a day. The company key and name are a report's free text, so they
-    pass through ``velocity.reporting.redact`` ("F1234567 Holdings" becomes "F*****67 Holdings"): the ledger refuses an
-    account number in clear, and a veto it refuses would raise instead of vetoing (Juno's S11-P03 round-3 review, R3-1).
-    The ISIN (normalized, with a known country prefix) and the times keep their form. Pure: it reads only its arguments
-    and the redaction rule, which changes the text only."""
+    written another way, which to Velocity looks exactly like T3) and a run that names no company. Each is named by
+    ``Candidate.file_ref`` (its file's ``sha256`` beside its first-seen ``known_at``), so a replay can prove which bytes
+    kept the decision there (Juno's S06-P02 review, O3). ``days_until_stale`` is rounded down to 0.01 of a day. The
+    company key and name are a report's free text, so they pass through ``velocity.reporting.redact`` ("F1234567
+    Holdings" becomes "F*****67 Holdings"): the ledger refuses an account number in clear, and a veto it refuses would
+    raise instead of vetoing (Juno's S11-P03 round-3 review, R3-1). The ISIN (normalized, with a known country
+    prefix), the hash and the times keep their form. Pure: it reads only its arguments and the redaction rule, which
+    changes the text only."""
     now = as_utc(now, "now")
     out = []
     for run in sorted({r.run_id: r for r in runs}.values(), key=lambda r: (r.generated_at, r.run_id)):
         stale_after = bd.stale_after(run.generated_at, stale_days)
         left = (stale_after - now) // dt.timedelta(microseconds=1)
         out.append({
-            "run_id": run.run_id, "framework": run.framework, "company_key": redact(run.company_key),
+            **run.file_ref(), "framework": run.framework, "company_key": redact(run.company_key),
             "company_name": None if run.company_name is None else redact(run.company_name), "isin": run.isin,
-            "security_id": run.security_id,
-            "generated_at": run.generated_at.isoformat(), "known_at": run.known_at.isoformat(),
+            "security_id": run.security_id, "generated_at": run.generated_at.isoformat(),
             "stale_after": stale_after.isoformat(),
             "days_until_stale": (Decimal(left) / _DAY_MICROSECONDS).quantize(Decimal("0.01"), rounding=ROUND_FLOOR),
         })

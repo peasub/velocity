@@ -50,8 +50,8 @@ def talanx(generated: dt.datetime = dt.datetime(2026, 9, 12, tzinfo=UTC), **kw: 
 def record(run: Candidate, stale_after: str, days: str) -> dict[str, object]:
     return {"run_id": run.run_id, "framework": run.framework, "company_key": run.company_key,
             "company_name": run.company_name, "isin": run.isin, "security_id": run.security_id,
-            "generated_at": run.generated_at.isoformat(), "known_at": run.known_at.isoformat(),
-            "stale_after": stale_after, "days_until_stale": Decimal(days)}
+            "generated_at": run.generated_at.isoformat(), "known_at": run.known_at.isoformat(), "sha256": run.sha256,
+            "stale_after": stale_after, "days_until_stale": Decimal(days)}  # sha256: Juno's S06-P02 review, O3
 
 
 T3_CLAUSE = ("; competing run(s): US5949181045 (Talanx, ISIN US5949181045), generated 2026-09-12T00:00:00+00:00, "

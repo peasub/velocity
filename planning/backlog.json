@@ -7118,7 +7118,7 @@
             },
             {
               "t": "Juno S06-P02 round 2, carried O3: the decision record keeps only the research run_id; record what the ledger needs to replay the research input",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno round 3 (diff-only) on commit 09d8294; Atlas: add the iMac F_FULLFSYNC check task and update ADR-016 rule 3 wording (per decision, not per approval_id/leg)",
@@ -7126,7 +7126,7 @@
             },
             {
               "t": "Juno round 6 (docs/reviews/S11-P07_REVIEW_ROUND6_2026-11-09.md), wording only: R6-1 (P2) reword the 'confirm sizes first stop to shares held' rule to match ADR-017 rule 5 (ARCHITECTURE.md:73, log.py:47, S13 GATING entry); R6-2 ledger entry-intent check happens only after a veto; R6-3 stale S13 line references and R3-3 task-1 half. Then Juno docs-only check, no round 7",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -7237,6 +7237,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Kai (Opus) closed R4-2, R4-3, R4-4, R4-5a, R3-3, R5-1 and R5-2 with tests (tests+resources 2682 pass, 4 skipped). Juno round 6 (diff only) is next. Atlas still owes the R4-1 wording; iMac F_FULLFSYNC check and R2-4 stay open."
+            },
+            {
+              "date": "2026-11-11",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "On branch wip/S11-P07-r8 (the old wip/S11-P07 holds round-1 history and cannot take a fast-forward push). Round 6: R6-1, R6-2 and R6-3's anchors were already on main (3495036, 54f22e7); I fixed the last piece, task 1's title, which now says 'restored without its .head' (R3-3). O3: every research run a decision names now carries its file's SHA-256 and first-seen known_at beside its run_id, in one form (Candidate.file_ref). That covers the served run, a run served for another security, each run of an unmatched listing (a new `runs`, which replaces `run_ids`) and each competing run. DATA_CONTRACTS §3 says so. 12 new tests (tests/velocity/test_research_record_o3.py) catch 7 of 7 mutants. Not named by file: a rejected newer run (file name only), and on RealClock a run that arrives between the close's read and the lookup (run_id only, until S17). Open for Rowan and Juno when the ledger's decision writer is built (S13 or S14): whether the ledger refuses a decision that names a run without them, and whether it keeps runs in `inputs` or `research`. The handoff's single 'latest' (R6-3) is left to Piper. tests+resources: 2773 passed, 4 skipped. Ready for Juno, diff only."
             }
           ]
         },
@@ -13779,6 +13786,18 @@
         "by": "nova",
         "item": "S00-P28",
         "did": "Day-7 check passed; fixed Juno round-3 P3 A and C (floor-1 paths pinned in a test, prompt wording); closed the package DONE."
+      },
+      {
+        "date": "2026-11-11",
+        "by": "kai",
+        "item": "S11-P07",
+        "did": "Round 6 closed: task 1's title says 'restored without its .head' (R3-3 task-1 half); R6-1 to R6-3's anchors were already on main."
+      },
+      {
+        "date": "2026-11-11",
+        "by": "kai",
+        "item": "S11-P07",
+        "did": "O3: every research run a decision names carries its file's SHA-256 and first-seen known_at (Candidate.file_ref); DATA_CONTRACTS §3; 12 tests, 7 of 7 mutants caught."
       }
     ],
     "last_weekly": "2026-W46"

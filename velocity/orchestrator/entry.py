@@ -261,7 +261,8 @@ class EntryRules:
                 decision_id(ctx.session, f"UNRESOLVED:{ticker}", key), ctx.session, f"UNRESOLVED:{ticker}",
                 Action.NO_TRADE, (Reason(NOT_US_LISTING, f"{ticker}: SI2601 run(s) {names} not matched to a US listing "
                                                           "(SC-2, D1, ADR-009)"),),
-                research={"run_ids": tuple(sorted(c.run_id for c in group)), "company_key": key},
+                research={"runs": tuple(c.file_ref() for c in sorted(group, key=lambda c: c.run_id)),  # O3
+                          "company_key": key},
                 feature_versions={"entry": VERSION}))
         return self._sized(ctx, plans) + others
 
@@ -371,12 +372,15 @@ class EntryRules:
                 where = "none" if served is None else str(served.security_id)
                 checks.append(_no(RESEARCH_RUN_MISMATCH, f"the served run {features.get('run_id')} carries {where}, "
                                                          f"not {sid}: no BUY on another security's run"))
-            return None, {"research_state": state, "run_id": features.get("run_id"), **doubt}
+            # The run with its file (O3). A run the close's read does not list, which only RealClock's rescan between
+            # that read and the lookup gives (ResearchView.candidates), is named by run_id alone: that read has no file
+            ref = {"run_id": features.get("run_id")} if served is None else served.file_ref()
+            return None, {"research_state": state, **ref, **doubt}
         record: dict[str, object] = {
-            "research_state": state, "match": features.get("match"), "run_id": served.run_id,
+            "research_state": state, "match": features.get("match"), **served.file_ref(),
             "framework": served.framework, "engine_key": served.engine_key, "security_id": served.security_id,
-            "generated_at": served.generated_at.isoformat(), "known_at": served.known_at.isoformat(),
-            "file_name": served.file_name, "sha256": served.sha256, "verdict": served.verdict, **doubt,
+            "generated_at": served.generated_at.isoformat(), "file_name": served.file_name,
+            "verdict": served.verdict, **doubt,
         }
         if ambiguous:  # the name served the security's own run (T3): the record names it; no BUY is built on it
             return None, record
