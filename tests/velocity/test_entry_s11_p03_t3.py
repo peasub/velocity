@@ -118,7 +118,8 @@ def test_a_t3_no_trade_records_the_other_companys_run() -> None:
     p = decide(own, other)[SID]
     assert p.action is Action.NO_TRADE and codes(p) == {"RESEARCH_AMBIGUOUS"} and not p.legs
     assert p.research == {"research_state": "AMBIGUOUS",
-                          "competing_runs": (record(other, "2026-09-26T00:00:00+00:00", "10.16"),)}
+                          "competing_runs": (record(other, "2026-09-26T00:00:00+00:00", "10.16"),),
+                          "doubted_runs": (own.file_ref(),)}  # the run the text doubts, with its file (R8-1)
     assert p.reasons[0].text == (f"run(s) {own.run_id} of {SID} may have been replaced by another fresh run on the "
                                  f"ticker Velocity cannot tell apart (ADR-010){T3_CLAUSE}")
 
@@ -204,7 +205,8 @@ def test_a_record_that_cannot_be_made_changes_no_decision_and_a_clean_buy_never_
                                                                               stale_days=0)))}[SID]
     assert blocked.action is Action.NO_TRADE and codes(blocked) == {"RESEARCH_AMBIGUOUS"}
     assert blocked.reasons[0].text.endswith("(ADR-010); the competing runs could not be recorded (ValueError)")
-    assert blocked.research == {"research_state": "AMBIGUOUS", "competing_runs_error": "ValueError"}
+    assert blocked.research == {"research_state": "AMBIGUOUS", "competing_runs_error": "ValueError",
+                                "doubted_runs": (run_of(**TELIX).file_ref(),)}  # still named with its file (R8-1)
     clean = EntryRules().decide(view_of(Windowed(run_of(**TELIX), stale_days=0)))[0]
     assert clean.action is Action.BUY and "competing_runs" not in clean.research  # type: ignore[operator]
     assert "competing_runs_error" not in clean.research  # type: ignore[operator]

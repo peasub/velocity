@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 100 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 153 · Atlas 50 · Sage 10 · Quinn 31 · Rowan 36 · Kai 98 · Vera 25 · Juno 124 · Piper 15 · Finch 1 · Orion 3 · Iris 18 · Ari 24 · Ellis 8 · Remy 5
+- **Activity** (finished steps in team.log): Nova 153 · Atlas 50 · Sage 10 · Quinn 31 · Rowan 36 · Kai 99 · Vera 25 · Juno 125 · Piper 15 · Finch 1 · Orion 3 · Iris 18 · Ari 24 · Ellis 8 · Remy 5
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -35,9 +35,9 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-05 · S11-P04: Fixed Juno's round 1: P1-1 (modify only to Invariant S; cancelled TRIM restores the stop), P2-2 evidence text, P2-3 narrow catch, P3-3, P3-4; tests J01, J02/J08, J03; routed P2-1 and P2-2 count to S11-P06, P2-3 alert to S12-P05, P2-4 to S14 |
 | 📐 Rowan | Architect | 2026-11-04 · S06-P11: Closed Juno's round-3 must-fixes: point 7's X9 sentence qualified (by ISIN alone AMBIGUOUS, gate veto: T3); mutant P14 pinned (new 4-case test fails on P14, passes on the code); her P3 items 3-6 in docs; ADR-010 points 7 and 8 ACCEPTED on her round-3 words; two S11-P03 tasks (Remy's T3 view, the tie-breaker's 'newest run'); tests 1894 passed/3 skipped, resources 286; not committed |
-| 🔧 Kai | Senior developer | 2026-11-11 · S11-P07: O3: every research run a decision names carries its file's SHA-256 and first-seen known_at (Candidate.file_ref); DATA_CONTRACTS §3; 12 tests, 7 of 7 mutants caught. |
+| 🔧 Kai | Senior developer | 2026-11-11 · S11-P07: R8-1: RESEARCH_AMBIGUOUS records its doubted own runs (doubted_runs, file refs); O3 test checks run ids in reason text; 8 of 8 mutants caught. R8-2: DATA_CONTRACTS decision wording, S17 snapshot digest proposed. |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-10 · S11-P03: Round 7 diff-only recheck of 2db4e4c: PASS WITH FIXES; R6-1 to R6-3 closed; R7-1 (P3, ARCHITECTURE wording) for Kai; l2l3 branch delete left for a local session. |
+| ✅ Juno | Reviewer | 2026-11-11 · S11-P07: Round 8 diff-only review of d8ed94f/5c725e8: PASS WITH FIXES; R8-1 (P2) AMBIGUOUS own runs lack file refs, R8-2/R8-3 P3 |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |

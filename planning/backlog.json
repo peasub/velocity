@@ -7244,6 +7244,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "On branch wip/S11-P07-r8 (the old wip/S11-P07 holds round-1 history and cannot take a fast-forward push). Round 6: R6-1, R6-2 and R6-3's anchors were already on main (3495036, 54f22e7); I fixed the last piece, task 1's title, which now says 'restored without its .head' (R3-3). O3: every research run a decision names now carries its file's SHA-256 and first-seen known_at beside its run_id, in one form (Candidate.file_ref). That covers the served run, a run served for another security, each run of an unmatched listing (a new `runs`, which replaces `run_ids`) and each competing run. DATA_CONTRACTS §3 says so. 12 new tests (tests/velocity/test_research_record_o3.py) catch 7 of 7 mutants. Not named by file: a rejected newer run (file name only), and on RealClock a run that arrives between the close's read and the lookup (run_id only, until S17). Open for Rowan and Juno when the ledger's decision writer is built (S13 or S14): whether the ledger refuses a decision that names a run without them, and whether it keeps runs in `inputs` or `research`. The handoff's single 'latest' (R6-3) is left to Piper. tests+resources: 2773 passed, 4 skipped. Ready for Juno, diff only."
+            },
+            {
+              "date": "2026-11-11",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Juno's round 8 fixes, on wip/S11-P07-r8. R8-1 (P2): a RESEARCH_AMBIGUOUS decision now records the security's own runs it doubts as `doubted_runs`, each with its file (Candidate.file_ref), in run_id order, as the reason text names them. The general O3 test now also checks that every run id in a reason's text has a file in the record. New cases: an ISIN-less own run and own runs on two frameworks. 8 of 8 mutants caught; the text check alone catches the pre-fix code. So O3 stays ticked. R8-2 (P3): DATA_CONTRACTS §3 now says the runs sit in `inputs` or `research` (open) and that the record names only some of the runs a decision reads; it proposes one snapshot digest per close for S17. R8-3 (the handoff) is Piper's at merge; I did not touch SESSION_HANDOFF.md. Not in scope: the risk veto's text also names doubted run ids without files, but that is a risk_review, not the decision record. tests+resources: 2780 passed, 4 skipped. Ready for Juno's diff-only check."
             }
           ]
         },
@@ -13798,6 +13805,18 @@
         "by": "kai",
         "item": "S11-P07",
         "did": "O3: every research run a decision names carries its file's SHA-256 and first-seen known_at (Candidate.file_ref); DATA_CONTRACTS §3; 12 tests, 7 of 7 mutants caught."
+      },
+      {
+        "date": "2026-11-11",
+        "by": "juno",
+        "item": "S11-P07",
+        "did": "Round 8 diff-only review of d8ed94f/5c725e8: PASS WITH FIXES; R8-1 (P2) AMBIGUOUS own runs lack file refs, R8-2/R8-3 P3"
+      },
+      {
+        "date": "2026-11-11",
+        "by": "kai",
+        "item": "S11-P07",
+        "did": "R8-1: RESEARCH_AMBIGUOUS records its doubted own runs (doubted_runs, file refs); O3 test checks run ids in reason text; 8 of 8 mutants caught. R8-2: DATA_CONTRACTS decision wording, S17 snapshot digest proposed."
       }
     ],
     "last_weekly": "2026-W46"

@@ -29,8 +29,10 @@ study or constraint behind it (it only removes trades), and its vocabulary is UN
 
 **T3 monitoring** (Remy's T3 note of 2026-11-05, asks 1 and 2; neither changes a rule): a ``RESEARCH_AMBIGUOUS``
 decision records the runs that keep it there (``research["competing_runs"]``: company key and name, ISIN,
-``generated_at``, days until stale), and ``velocity.reporting.collisions`` reads the journal for a second
-other-company run that arrives while the first still blocks the name: a ticker collision, fixed at the source.
+``generated_at``, days until stale) and the security's own runs it doubts (``research["doubted_runs"]``, each by its
+file, ``Candidate.file_ref``; Juno's S11-P07 round 8, R8-1), and ``velocity.reporting.collisions`` reads the journal
+for a second other-company run that arrives while the first still blocks the name: a ticker collision, fixed at the
+source.
 
 **The research lookup** passes the security's ISIN with its IBKR listing name (``ResearchView.listing_name``; Juno's
 S06-P11 review, should-fix 4). A provider that keeps no names gives none, and the lookup by the ISIN alone is the
@@ -336,8 +338,8 @@ class EntryRules:
         isin = isins[0] if len(isins) == 1 else None
         try:
             name = ctx.research.listing_name(sid)  # type: ignore[union-attr]  # set: decide() checks
-            replaced = [(c.run_id, possible_replacements(c, runs)) for c in own]
-            doubted = sorted(run_id for run_id, found in replaced if found)
+            replaced = [(c, possible_replacements(c, runs)) for c in own]
+            doubted = sorted((c for c, found in replaced if found), key=lambda c: c.run_id)
             alone = research_features(ctx.research, ticker, isin=isin, company_name=None)  # type: ignore[arg-type]
             features = alone if name is None else research_features(
                 ctx.research, ticker, isin=isin, company_name=name)  # type: ignore[arg-type]
@@ -356,10 +358,11 @@ class EntryRules:
             except Exception as exc:
                 doubt = {"competing_runs_error": type(exc).__name__}
                 named = f"; the competing runs could not be recorded ({type(exc).__name__})"
-        if doubted:
-            checks.append(_no(RESEARCH_AMBIGUOUS, f"run(s) {', '.join(doubted)} of {sid} may have been replaced by "
-                                                  "another fresh run on the ticker Velocity cannot tell apart (ADR-010)"
-                                                  + named))
+        if doubted:  # the own runs the text names, each with its file too (O3; Juno's S11-P07 round 8, R8-1)
+            doubt["doubted_runs"] = tuple(c.file_ref() for c in doubted)
+            checks.append(_no(RESEARCH_AMBIGUOUS, f"run(s) {', '.join(c.run_id for c in doubted)} of {sid} may have "
+                                                  "been replaced by another fresh run on the ticker Velocity cannot "
+                                                  "tell apart (ADR-010)" + named))
         elif ambiguous:
             checks.append(_no(RESEARCH_AMBIGUOUS, f"the research lookup for {ticker} is ambiguous (ADR-010)" + named))
         if state not in ("FRESH", "PROVISIONAL"):  # AMBIGUOUS or NONE

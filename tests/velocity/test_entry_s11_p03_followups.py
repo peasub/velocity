@@ -445,7 +445,8 @@ def test_a_decision_whose_competing_runs_could_not_be_recorded_is_listed_in_skip
 def test_entry_v1s_own_unrecorded_line_reaches_skipped() -> None:
     """The window the view refuses: entry.v1's NO TRADE carries ``competing_runs_error``, and the report names it."""
     p = decide_on(Windowed(run_of(**TELIX), talanx(), stale_days=0))[SID]
-    assert p.research == {"research_state": "AMBIGUOUS", "competing_runs_error": "ValueError"}
+    assert p.research == {"research_state": "AMBIGUOUS", "competing_runs_error": "ValueError",
+                          "doubted_runs": (run_of(**TELIX).file_ref(),)}
     report = ticker_collisions([_decision_line(p)])
     assert report.collisions == ()
     assert report.skipped == (f"2026-09-15/{SID}/entry.v1: the competing runs could not be recorded (ValueError)",)

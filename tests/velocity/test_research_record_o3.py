@@ -23,10 +23,15 @@ from velocity.engine.view import ResearchView
 from velocity.ledger import AppendLog
 from velocity.orchestrator.entry import EntryRules
 from velocity.orchestrator.types import Action, Proposal
+from velocity.research import botdata as bd
 from velocity.research.provider import Candidate
 
 UTC = dt.timezone.utc
 HEX64 = re.compile(r"[0-9a-f]{64}")
+# A run id in free text: the contract's form, <time>_<TICKER>_<FRAMEWORK>[_v<version>] (botdata._RUN_ID), unanchored.
+# A report's file name (botdata._OLD_NAME, _NEW_NAME) never has this form, so NEWER_RUN_REJECTED's file names are not
+# taken for run ids.
+RUN_ID_TEXT = re.compile(bd._RUN_ID.pattern.removeprefix("^").removesuffix("$"))
 SEEN = dt.timedelta(hours=6)  # first seen after generation, so known_at never equals generated_at here
 
 
@@ -56,10 +61,16 @@ TELIX = dict(isin=APPLE, company="Telix Pharmaceuticals")
 SEP_1, SEP_10, SEP_12 = (dt.datetime(2026, 9, d, tzinfo=UTC) for d in (1, 10, 12))
 
 
+def talanx(n: int, framework: str = "S2601") -> Candidate:
+    """Talanx's newer run with its own ISIN on the security's ticker, unmatched to a US listing: the competing run."""
+    return filed(run_of(isin=MSFT, company="Talanx", generated=SEP_12, security_id=None, framework=framework), n)
+
+
 def cases() -> dict[str, tuple[Candidate, ...]]:
     """One case per path that names a run: a BUY, a WATCH and a NO TRADE on the served run, a run served for another
-    security (RESEARCH_RUN_MISMATCH), the runs of an unmatched listing (NOT_US_LISTING) and a competing run
-    (RESEARCH_AMBIGUOUS)."""
+    security (RESEARCH_RUN_MISMATCH), the runs of an unmatched listing (NOT_US_LISTING), and a RESEARCH_AMBIGUOUS
+    decision's competing runs and the security's own runs it doubts: with its ISIN, without one, and on two
+    frameworks (Juno's S11-P07 round 8, R8-1)."""
     return {
         "buy": (filed(run_of(), 1),),
         "provisional": (filed(run_of(provisional=True), 2),),
@@ -68,8 +79,11 @@ def cases() -> dict[str, tuple[Candidate, ...]]:
                      filed(run_of(isin=APPLE, generated=SEP_10, security_id=None), 5)),
         "unresolved": (filed(run_of(ticker="TLX", security_id=None, company="Talanx", generated=SEP_1), 6),
                        filed(run_of(ticker="TLX", security_id=None, company="Talanx", generated=SEP_10), 7)),
-        "ambiguous": (filed(run_of(**TELIX), 8),
-                      filed(run_of(isin=MSFT, company="Talanx", generated=SEP_12, security_id=None), 9)),
+        "ambiguous": (filed(run_of(**TELIX), 8), talanx(9)),
+        "ambiguous_isinless": (filed(run_of(), 10),
+                               filed(run_of(company="Other Company", generated=SEP_12, security_id=None), 11)),
+        "ambiguous_two_frameworks": (filed(run_of(**TELIX), 12), filed(run_of(**TELIX, framework="S2602"), 13),
+                                     talanx(14), talanx(15, "S2602")),
     }
 
 
@@ -108,6 +122,42 @@ def test_a_competing_run_is_named_with_its_file() -> None:
     p = decide(own, other)[SID]
     assert p.action is Action.NO_TRADE and codes(p) == {"RESEARCH_AMBIGUOUS"}
     assert [{k: c[k] for k in ref(other)} for c in p.research["competing_runs"]] == [ref(other)]  # type: ignore[index]
+
+
+@pytest.mark.parametrize("case", ["ambiguous", "ambiguous_isinless", "ambiguous_two_frameworks"])
+def test_an_ambiguous_decision_names_the_securitys_own_doubted_runs_with_their_files(case: str) -> None:
+    """Juno's S11-P07 round 8, R8-1: the reason text names the security's own runs that may have been replaced, and
+    the doubt is computed from their fields, so the record names each with its file (``doubted_runs``, run_id
+    order), as the text names them."""
+    runs = cases()[case]
+    own = sorted((r for r in runs if r.security_id == SID), key=lambda r: r.run_id)
+    p = {x.security_id: x for x in decided(runs)}[SID]
+    assert p.action is Action.NO_TRADE and "RESEARCH_AMBIGUOUS" in codes(p) and not p.legs
+    assert p.research is not None and p.research["doubted_runs"] == tuple(ref(r) for r in own)
+    assert run_ids_in(p.reasons[0].text) == [r.run_id for r in own]  # the text names the same runs
+
+
+def test_only_the_doubted_own_runs_are_named_as_doubted() -> None:
+    """An own run on a framework no other company's run shares is not doubted: it is not in ``doubted_runs``."""
+    doubted, clear = filed(run_of(**TELIX), 1), filed(run_of(**TELIX, framework="S2602"), 2)
+    p = decide(doubted, clear, talanx(3))[SID]
+    assert "RESEARCH_AMBIGUOUS" in codes(p)
+    assert p.research is not None and p.research["doubted_runs"] == (ref(doubted),)
+
+
+def test_a_decision_with_no_doubted_run_records_no_doubted_runs() -> None:
+    p = decide(filed(run_of(**TELIX), 1), filed(run_of(**TELIX, framework="S2602"), 2))[SID]
+    assert p.action is Action.BUY and p.research is not None and "doubted_runs" not in p.research
+
+
+def run_ids_in(text: str) -> list[str]:
+    """The run ids a text names, in order (``RUN_ID_TEXT``)."""
+    return [m.group(0) for m in RUN_ID_TEXT.finditer(text)]
+
+
+def text_run_ids(p: Proposal) -> set[str]:
+    """Every run id a decision's reason texts name."""
+    return {run_id for r in p.reasons for run_id in run_ids_in(r.text)}
 
 
 class Ticking:
@@ -150,14 +200,21 @@ def test_on_a_moving_clock_a_run_the_closes_read_does_not_list_is_named_by_run_i
 @pytest.mark.parametrize("case", sorted(cases()))
 def test_every_run_a_decision_names_carries_its_files_hash_and_first_seen_time(case: str) -> None:
     """The general rule, on every path that names a run: each mapping with a run_id carries that run's own SHA-256
-    and first-seen known_at, so a new path that names a run_id alone fails here."""
+    and first-seen known_at, and every run id a reason's text names has such a mapping in the record (Juno's
+    S11-P07 round 8, R8-1), so a new path that names a run by run_id alone, in the record or in the text, fails here.
+    The documented exceptions (DATA_CONTRACTS §3) are not among the cases: a rejected newer run is named by its file
+    name, which has no run id's form, and the RealClock run has its own test above."""
     runs = cases()[case]
     by_id = {r.run_id: r for r in runs}
-    found = [m for p in decided(runs) for m in named(p.research)]
+    proposals = decided(runs)
+    found = [m for p in proposals for m in named(p.research)]
     assert found, f"{case}: no decision named a run"
     for m in found:
         assert HEX64.fullmatch(str(m.get("sha256"))), f"{case}: {m['run_id']} has no file hash"
         assert {k: m.get(k) for k in ref(by_id[m["run_id"]])} == ref(by_id[m["run_id"]]), case
+    for p in proposals:
+        missing = text_run_ids(p) - {m["run_id"] for m in named(p.research)}
+        assert not missing, f"{case}: {p.security_id}'s reasons name {sorted(missing)} with no file in the record"
 
 
 def ledger_decision(p: Proposal) -> dict[str, object]:
