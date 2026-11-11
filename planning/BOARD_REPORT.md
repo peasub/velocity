@@ -22,5 +22,5 @@
 ## Cards where the board and the backlog differ (0; you moved them, or plan changes are not pushed yet. The next sync applies the backlog)
 - none
 
-## New comments (0 after 2026-11-10T02:32:31.091Z)
-- none
+## New comments (1 after 2026-11-10T02:32:31.091Z)
+- 2026-11-11T02:06:35.513Z Pouria Saheb on 'seeif this ia good approach or bunch of social media overhyped clickbait. if its good use it': why cant you open it its a regular jpg file
