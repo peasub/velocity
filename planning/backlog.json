@@ -9904,7 +9904,8 @@
       "date": "2026-11-10",
       "by": "nova",
       "needs_reply": false,
-      "text": "Cloud cycle: Juno rechecked the code scan fix (S11-P03): L1-L3 closed, four small items left for Kai. VH-05 still waits for the Mac."},
+      "text": "Cloud cycle: Juno rechecked the code scan fix (S11-P03): L1-L3 closed, four small items left for Kai. VH-05 still waits for the Mac."
+    },
     {
       "date": "2026-11-10",
       "by": "nova",
@@ -10205,7 +10206,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-10",
+    "last_daily": "2026-11-11",
     "log": [
       {
         "date": "2026-10-12",
@@ -13738,7 +13739,36 @@
         "item": "S11-P03",
         "did": "Round 7 diff-only recheck of 2db4e4c: PASS WITH FIXES; R6-1 to R6-3 closed; R7-1 (P3, ARCHITECTURE wording) for Kai; l2l3 branch delete left for a local session."
       },
-        {"date": "2026-11-10", "by": "nova", "item": "S11-P03", "did": "Closed the cycle: R7-1 wording fixed, R6 task ticked, claim released, merged to main."}
+      {
+        "date": "2026-11-10",
+        "by": "nova",
+        "item": "S11-P03",
+        "did": "Closed the cycle: R7-1 wording fixed, R6 task ticked, claim released, merged to main."
+      },
+      {
+        "date": "2026-11-11",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "Stand-up: yesterday S11-P03 round 7 passed with fixes; today Juno reviews S00-P28; no blockers, no new operator comments."
+      },
+      {
+        "date": "2026-11-11",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "Blocker meeting: nothing blocked or stale; Quinn is over the WIP limit (S08-P06 needs the Mac); owner Atlas, next step: split Quinn's queue."
+      },
+      {
+        "date": "2026-11-11",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Activation check: 7 idle. Today: Juno reviews S00-P28; Rowan S11-P09; Finch S12-P08; Kai S11-P07; Quinn S11-P03 follow-up; Sage, Vera, Piper wait for planned work; Ellis S06-P08 and Kai S06-P09 are local."
+      },
+      {
+        "date": "2026-11-11",
+        "by": "iris",
+        "item": "S00-P12",
+        "did": "Minutes: no decisions; action items: Juno S00-P28 review, Atlas splits Quinn's WIP."
+      }
     ],
     "last_weekly": "2026-W46"
   }

@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 6 of 21 sprints · 99 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 150 · Atlas 50 · Sage 10 · Quinn 31 · Rowan 36 · Kai 96 · Vera 25 · Juno 124 · Piper 15 · Finch 1 · Orion 3 · Iris 17 · Ari 23 · Ellis 8 · Remy 5
+- **Activity** (finished steps in team.log): Nova 152 · Atlas 50 · Sage 10 · Quinn 31 · Rowan 36 · Kai 96 · Vera 25 · Juno 124 · Piper 15 · Finch 1 · Orion 3 · Iris 18 · Ari 24 · Ellis 8 · Remy 5
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -30,7 +30,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-10 · S11-P03: Closed the cycle: R7-1 wording fixed, R6 task ticked, claim released, merged to main. |
+| 🧭 Nova | Scrum master | 2026-11-11 · S00-P12: Blocker meeting: nothing blocked or stale; Quinn is over the WIP limit (S08-P06 needs the Mac); owner Atlas, next step: split Quinn's queue. |
 | 📅 Atlas | Project manager | 2026-11-10 · S00-P28: Fixed Juno round-2 P2 1-8 and P3 9, 12 (policy, prompt, PROJECT_STATE, AGENTS.md copy, policy-table test, W46 correction); Sonnet high; tests 2386 passed. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-05 · S11-P04: Fixed Juno's round 1: P1-1 (modify only to Invariant S; cancelled TRIM restores the stop), P2-2 evidence text, P2-3 narrow catch, P3-3, P3-4; tests J01, J02/J08, J03; routed P2-1 and P2-2 count to S11-P06, P2-3 alert to S12-P05, P2-4 to S14 |
@@ -41,8 +41,8 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
-| 📝 Iris | Secretary | 2026-11-10 · S00-P11: Minutes: decisions: S00-P28 stays in REVIEW until Atlas's P2 fixes (round 2 list 1-8) get a Juno diff check; day-6 test passed (25 commits since 11-09, no rate-limit rejection seen). Actions: Atlas fixes P2 1-8 (today); Juno diff check (next cycle); Orion rules at the W47 weekly review. |
-| 🤝 Ari | Agent Resources | 2026-11-10 · S00-P12: Activation check: Atlas takes the S00-P28 P2 fixes today. Quinn, Rowan, Remy, Finch have ready cloud packages (S09-P04/S11-P03, S11-P09, S11-P08, S12-P08) for the next cycles; Ellis has S06-P08 (local). Sage, Vera, Piper: training tasks tied to coming work (Sage: S06-P08 SEC sources; Vera: S11-P08 desk tests; Piper: board check after S00-P28 close). |
+| 📝 Iris | Secretary | 2026-11-11 · S00-P12: Minutes: no decisions; action items: Juno S00-P28 review, Atlas splits Quinn's WIP. |
+| 🤝 Ari | Agent Resources | 2026-11-11 · S00-P12: Activation check: 7 idle. Today: Juno reviews S00-P28; Rowan S11-P09; Finch S12-P08; Kai S11-P07; Quinn S11-P03 follow-up; Sage, Vera, Piper wait for planned work; Ellis S06-P08 and Kai S06-P09 are local. |
 | 💹 Ellis | Financial analyst | 2026-10-29 · S06-P08: Round-3 should-fixes: Sources quote each report field whole with its length (S1, Juno's 284-character probe); '(field does not name it)' mark (S2); one test per surviving mutant J06, J12, J14, J15, J16-J18, J29, J44 (rebuilt from her descriptions), each applied and seen to fail (36 of 36 targeted mutants killed); filing-side denials counted as a hint (S5); 40-F docstring and the unused going-concern term (S6); dated section 9 in the note; 37 new tests. Package set to local: only the Mac run is left |
 | 🎯 Remy | Senior trader | 2026-11-10 · S11-P08: Addenda S1, S2, S5, S6, S7 appended to the trader review (PROPOSED). |
 
