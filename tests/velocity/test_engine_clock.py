@@ -11,6 +11,7 @@ import pytest
 from velocity.data.bars import make_bar
 from velocity.data.calendar import MarketCalendar
 from velocity.data.store import BarStore
+from velocity.engine import clock as clock_module
 from velocity.engine.clock import Event, EventNotYet, Phase, RealClock, SimClock, TimeTravelError, timeline
 from velocity.engine.view import LookAheadError, MarketView
 
@@ -89,12 +90,19 @@ def test_the_real_clock_reads_wall_time_in_utc() -> None:
     assert wall.utcoffset() == dt.timedelta(0) and abs(dt.datetime.now(UTC) - wall) < dt.timedelta(seconds=5)
 
 
-def test_the_real_clocks_now_is_the_decision_events_time_not_the_wall_time() -> None:
+def test_the_real_clock_takes_no_clock() -> None:
+    """No caller can hand a PAPER or LIVE run another wall time to check its events against (S11-P09, as the mirror)."""
+    with pytest.raises(TypeError):
+        RealClock(CAL, wall_time=lambda: dt.datetime(2030, 1, 1, tzinfo=UTC))  # type: ignore[call-arg]
+
+
+def test_the_real_clocks_now_is_the_decision_events_time_not_the_wall_time(monkeypatch: pytest.MonkeyPatch) -> None:
     """Juno's S11-P01 review, F11 (S11-P09): decide() runs after the close, but the views read the close event's time,
     as the replay does; before its first event the real clock has no now, as the simulated one."""
     session = dt.date(2026, 10, 8)
     wall = [CAL.close_utc(session) + dt.timedelta(hours=3)]
-    clock = RealClock(CAL, wall_time=lambda: wall[0])
+    monkeypatch.setattr(clock_module, "utc_now", lambda: wall[0])
+    clock = RealClock(CAL)
     with pytest.raises(RuntimeError, match="has not started"):
         clock.now()
     at(clock, session, Phase.CLOSE)
@@ -106,24 +114,27 @@ def test_the_real_clocks_now_is_the_decision_events_time_not_the_wall_time() -> 
     assert MarketView(store, clock).history("NYSE:LHX", 1) == []  # the bar came after the event: not in this decision
 
 
-def test_the_real_clock_never_moves_to_an_event_the_wall_time_has_not_reached() -> None:
+def test_the_real_clock_never_moves_to_an_event_the_wall_time_has_not_reached(monkeypatch: pytest.MonkeyPatch) -> None:
     session = dt.date(2026, 10, 9)
     close = CAL.close_utc(session)
-    clock = RealClock(CAL, wall_time=lambda: close - dt.timedelta(seconds=1))
+    monkeypatch.setattr(clock_module, "utc_now", lambda: close - dt.timedelta(seconds=1))
+    clock = RealClock(CAL)
     with pytest.raises(EventNotYet, match="wall time is only"):
         at(clock, session, Phase.CLOSE)
     with pytest.raises(RuntimeError):
         clock.now()  # nothing moved
     at(clock, session, Phase.OPEN)  # the open has happened
     assert clock.now() == CAL.open_utc(session)
-    late = RealClock(CAL, wall_time=lambda: close)
+    monkeypatch.setattr(clock_module, "utc_now", lambda: close)
+    late = RealClock(CAL)
     at(late, session, Phase.CLOSE)  # exactly at the event: it has happened
     with pytest.raises(TimeTravelError):
         at(late, session, Phase.OPEN)
 
 
-def test_the_real_clock_refuses_a_naive_wall_time() -> None:
-    clock = RealClock(CAL, wall_time=lambda: dt.datetime(2026, 10, 9, 21))
+def test_the_real_clock_refuses_a_naive_wall_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(clock_module, "utc_now", lambda: dt.datetime(2026, 10, 9, 21))
+    clock = RealClock(CAL)
     with pytest.raises(ValueError, match="timezone-aware"):
         clock.wall()
     with pytest.raises(ValueError, match="timezone-aware"):

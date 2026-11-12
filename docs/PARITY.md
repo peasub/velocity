@@ -6,11 +6,12 @@
 
 - `velocity/engine/runner.py` `run()`:
   - at each OPEN, the executor works the orders decided at the previous close;
-  - at each CLOSE, the strategy decides from what `MarketView` shows;
-  - every decision is journaled before it reaches the executor.
+  - at each CLOSE, the Orchestrator decides from its `DecisionContext`;
+  - every decision is journaled before it reaches the executor, as the ledger stores it (`velocity.engine.journal`, DATA_CONTRACTS §3): a `decision` line is the `velocity.decision.v1` record, and a `risk_review` line the risk engine's record less what only risk sees (S11-P09; Juno's S11-P01 review, F9).
+- **One time per decision** (S11-P09; F11): on `SimClock` and `RealClock` alike, the clock's now is the current event's time, and every view reads at it. A paper decision made hours after the close sees no research uploaded, and no bar corrected, after its event, just as the replay through the same events does (`tests/velocity/test_s11_p09.py`). `RealClock` also refuses an event the wall time has not reached.
 - The Orchestrator depends only on:
-  - `DecisionContext`: session, time, `MarketView`, `ResearchView`, holdings and cash;
-  - `Proposal`: action, reasons and legs (side, kind, quantity, limit, stop or trail).
+  - `DecisionContext`: session, time (the event's), `MarketView`, `ResearchView`, `EventsView`, holdings, cash, working orders and held positions;
+  - `Proposal`: action, reasons and legs (side, kind, quantity, limit, stop or trail, time in force), with the inputs, research and exit plan it records.
   It never sees which executor or risk engine it runs with.
 - Every proposal with legs goes through `risk.review`. Only approvals reach the executor (S11-P01). A backtest passes the risk engine (`velocity.risk.engine.Risk`, S12-P02, with `SimExposure` as its exposure) or the `ApproveAllRisk` stub, and the journal names which.
 - **Where a trailing stop starts** (S11-P10 review, R3 and R6): at the newest close at or before the decision session, less the trail. This is ADR-017's daily-amended GTC stop, which Velocity sets from the decision close. An IBKR native TRAIL order would start from its fill price; Velocity does not use one (S11-P08 review, finding 4).
@@ -35,8 +36,8 @@
 
 | | Backtest | Paper (S17) | Live (S16) |
 |---|---|---|---|
-| Clock | `SimClock`: forward only | `RealClock` | `RealClock` |
-| Market view | stored bars, stated vintage | fresh bars, strict (versions known by now) | same as paper |
+| Clock | `SimClock`: forward only; now is the event's time | `RealClock`: now is the event's time, never the wall time; it refuses an event the wall time has not reached (S11-P09) | same as paper |
+| Market view | stored bars, stated vintage | fresh bars, strict (versions known at the decision event) | same as paper |
 | Executor | `SimExecutor`: fills.py, costs.py, portfolio.py | IBKR paper (S13) | IBKR live (S13), under risk and the dollar cap |
 | Holdings and cash | the simulated portfolio | **IBKR** (EX-1: IBKR is the truth for holdings) | **IBKR** |
 | Earnings dates (ADR-019) | estimated from SEC 8-K releases only: no calendar before 2026-10-12 was saved | the saved calendar, counted from each fetch, else the estimate | same as paper |
@@ -44,24 +45,26 @@
 | Research known from (S06-P02) | the run's Drive upload time (`published` from `history.published`, S06-P04) when the file's bytes match the Drive listing, else the mirror's first-seen record | the mirror's first-seen record (`manifest.jsonl`, the mirror is its only writer) | same as paper |
 | Fresh-report requests (RI-7) | none written (`NoRequests`) | written to the request list, delivered by Telegram (D19) | same as paper |
 
-Research timing (INFERRED; Juno's S06-P04 review, should-fix 8): a replay counts a run from its Drive upload and decides at the close instant, so a run feeds the first close at or after its upload (`history.first_decision`). Paper and live count it from the mirror's record and decide after the close, once the research intake has run (`ARCHITECTURE.md` §3). So a replay is not early as a rule; the two differ both ways:
-- **Later in a replay:** a run that reaches Drive between the close and the live intake is used that day live, but the next day in a replay. DFLI on 2026-10-05 (16:15 New York time) would be one. The intake's time is not fixed yet.
-- **Earlier in a replay:** a run uploaded before the close that reaches the mirror only after the live intake is used a day earlier in a replay. TLX on 2026-09-30, 25 minutes before the close, is the one real run where this can matter.
+Research timing (INFERRED; Juno's S06-P04 review, should-fix 8; S11-P09): every view reads at the decision event's time on both clocks, so what a decision sees is set by its event's time and each run's `known_at`, never by when `decide()` happens to run.
+- **The replay of a paper day** (test 2 below) runs through the paper loop's own events, with the mirror's first-seen records: it sees what paper saw.
+- **A historical backtest** counts a run from its Drive upload and decides at the close instant (`timeline()`), so a run feeds the first close at or after its upload (`history.first_decision`). Paper and live count it from the mirror's record and decide at the paper loop's decision time, after the research intake (`ARCHITECTURE.md` §3, §4.4; the decision time is S17's, PROPOSED). So a backtest is not early as a rule; the two differ both ways:
+  - **Later in a backtest:** a run that reaches Drive between the close and the paper decision time is used that day in paper, but the next day in a backtest. DFLI on 2026-10-05 (16:15 New York time) would be one.
+  - **Earlier in a backtest:** a run uploaded before the close that reaches the mirror only after the paper decision time is used a day earlier in a backtest. TLX on 2026-09-30, 25 minutes before the close, is the one real run where this can matter.
 
-Replay results state it.
+Backtest results state it.
 
 ## Parity tests
 
 1. **Engine against an independent loop:** `tests/velocity/test_engine_runner.py`. The same rule, written as a plain loop, gives the same fills and the same cash to the cent. The S07-P06 spike did the same against NautilusTrader on real bars.
 2. **Replay against paper (S17, daily):** the next morning, replay the paper day's inputs through `SimExecutor`:
-   - inputs: the bars and research known at each close, taken from the decision ledger's `inputs`;
-   - compare: the decision journals line by line (each `decision` line's action, legs and reasons, and each `risk_review` verdict);
+   - inputs: the paper loop's own events (its decision times), the bars known at each (the store keeps every version with its `known_at`) and the research archive with the mirror's first-seen records; each paper `decision` record names the runs it read by file hash and first-seen time (`research`), so the replay can prove it read the same bytes;
+   - compare: the replay's journal with the paper ledger's records read back as journal lines (`journal.from_ledger`), line by line: each `decision` line's action, legs, reasons, inputs and research (`feature_snapshot_ref` hashes the inputs), and each `risk_review` line's verdict and approved quantities. One serializer and one builder make both (S11-P09), so the lines compare field by field. `mode` differs by design (PAPER against BACKTEST), and `portfolio_state_ref` wherever an earlier fill differed, explained with that fill;
    - expected: identical decisions. Fills may differ only in price and partial quantity, and every difference is listed with its cause (a real fill against the simulated one, a reject, a partial fill).
    - A decision mismatch is a defect. It stops promotion to S16 until explained.
 3. **Fill realism (S17, weekly):** compare paper fills with `fills.py` and `costs.py` on the same orders. The gap feeds the slippage knob (ADR-002), which is changed only with this evidence.
 
 ## Rules that keep parity
 
-- The strategy never reads the clock, files, the network or the broker directly. Everything comes through `Context`.
+- The Orchestrator never reads the clock, files, the network or the broker directly. Everything comes through `DecisionContext` and its views, which read at the decision event's time on both clocks.
 - Decisions are made only at the CLOSE event; orders are only worked at the OPEN.
 - A `LookAheadError` in any mode is a defect, never caught and ignored.

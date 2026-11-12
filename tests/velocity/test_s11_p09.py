@@ -24,6 +24,7 @@ from test_risk_engine import CAL, LOADED, SESSIONS, SID, WHY, Runs, candidate
 from test_risk_seam import BuyOnceThenHold, wired
 from velocity.data.bars import make_bar
 from velocity.data.store import BarStore
+from velocity.engine import clock as clock_module
 from velocity.engine.clock import EventNotYet, Phase, RealClock, SimClock, timeline
 from velocity.engine.fills import Kind, Side
 from velocity.engine.journal import (LEDGER_OWN, SCHEMA, RunStamp, decision_line, decision_record, from_ledger,
@@ -209,15 +210,15 @@ class Desk:
         return {}
 
 
-def test_a_paper_run_runs_on_the_real_clock_and_names_its_code_and_settings() -> None:
+def test_a_paper_run_runs_on_the_real_clock_and_names_its_code_and_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     bars = store_at_close()
     events = list(timeline(CAL, DAYS[0], DAYS[0]))
-    after = CAL.close_utc(DAYS[0]) + dt.timedelta(hours=2)
+    monkeypatch.setattr(clock_module, "utc_now", lambda: CAL.close_utc(DAYS[0]) + dt.timedelta(hours=2))
     sim = SimClock(CAL)
     with pytest.raises(SeamError, match="runs on RealClock"):
         run(iter(events), sim, MarketView(bars, sim), BuyOnceThenHold(), Desk(), Counting(), engine_version="v",
             config_hash="c" * 64)
-    real = RealClock(CAL, wall_time=lambda: after)
+    real = RealClock(CAL)
     for missing in ({"engine_version": "v"}, {"config_hash": "c" * 64}, {}):
         with pytest.raises(SeamError, match="names its engine_version and config_hash"):
             run(iter(events), real, MarketView(bars, real), BuyOnceThenHold(), Desk(), Counting(), **missing)
@@ -316,12 +317,13 @@ def replay(clock: SimClock | RealClock) -> list[dict[str, object]]:
                ApproveAllRisk("BACKTEST"), research=ResearchView(Runs(late), clock))
 
 
-def test_on_the_real_clock_a_decision_sees_what_the_replay_sees() -> None:
+def test_on_the_real_clock_a_decision_sees_what_the_replay_sees(monkeypatch: pytest.MonkeyPatch) -> None:
     """Juno's S11-P01 review, F11: live decides after the close, so a view on the wall time would see research uploaded
     and bars corrected between the close and ``decide()``, which the next-morning replay cannot. Both clocks now give
     the views the event's time: the journals are identical, line for line."""
     hours_later = iter(CAL.close_utc(DAYS[-1]) + dt.timedelta(hours=3, seconds=n) for n in range(10**6))
-    real = replay(RealClock(CAL, wall_time=lambda: next(hours_later)))  # a wall time that moves on every read
+    monkeypatch.setattr(clock_module, "utc_now", lambda: next(hours_later))  # a wall time that moves on every read
+    real = replay(RealClock(CAL))
     assert real == replay(SimClock(CAL))
     by_day = {j["as_of"]: j["inputs"] for j in real}
     day_2 = by_day[DAYS[1].isoformat()]
@@ -331,8 +333,9 @@ def test_on_the_real_clock_a_decision_sees_what_the_replay_sees() -> None:
     assert [j["created_at"] for j in real] == [CAL.close_utc(d).isoformat() for d in DAYS]
 
 
-def test_the_run_stops_at_an_event_the_wall_time_has_not_reached() -> None:
-    clock = RealClock(CAL, wall_time=lambda: CAL.close_utc(DAYS[0]) + dt.timedelta(hours=1))
+def test_the_run_stops_at_an_event_the_wall_time_has_not_reached(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(clock_module, "utc_now", lambda: CAL.close_utc(DAYS[0]) + dt.timedelta(hours=1))
+    clock = RealClock(CAL)
     rules = Capture(Sees())
     bars = store_at_close()
     ex = SimExecutor(Portfolio(cash=D("1000")), store=bars, mode="BACKTEST")
@@ -354,11 +357,12 @@ class Scans:
         return [candidate(SID)] * self.scans
 
 
-def test_on_the_real_clock_one_close_reads_one_research_snapshot() -> None:
+def test_on_the_real_clock_one_close_reads_one_research_snapshot(monkeypatch: pytest.MonkeyPatch) -> None:
     """Juno's S11-P03 round 4, R4-2 (the RealClock case): the close's reads no longer scan again while the wall time
     moves, so a decision and its lookups cannot see two different folders."""
     wall = iter(CAL.close_utc(DAYS[0]) + dt.timedelta(minutes=n) for n in range(1, 10**6))
-    clock = RealClock(CAL, wall_time=lambda: next(wall))
+    monkeypatch.setattr(clock_module, "utc_now", lambda: next(wall))
+    clock = RealClock(CAL)
     clock.advance(next(e for e in timeline(CAL, DAYS[0], DAYS[0]) if e.phase is Phase.CLOSE))
     provider = Scans()
     view = ResearchView(provider, clock)

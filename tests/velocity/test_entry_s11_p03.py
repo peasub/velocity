@@ -8,13 +8,15 @@ reason codes. Nothing connects to anything.
 from __future__ import annotations
 
 import ast
+import contextlib
 import dataclasses
 import datetime as dt
 import functools
 import logging
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
+from unittest import mock
 
 import pytest
 
@@ -24,6 +26,7 @@ from velocity.data.calendar import MarketCalendar
 from velocity.data.store import BarStore
 from velocity.data.universe import ticker_of
 from velocity.engine import wiring
+from velocity.engine import clock as engine_clock
 from velocity.engine.clock import Event, Phase, RealClock, SimClock, timeline
 from velocity.engine.costs import Schedule, cost
 from velocity.engine.fills import Fill, Kind, Side, TimeInForce
@@ -740,9 +743,12 @@ def test_a_replay_never_gets_a_requester_that_writes() -> None:
 PAPER_RUN = {"engine_version": "test", "config_hash": "c" * 64}  # a PAPER run names its code and settings (S11-P09)
 
 
-def paper_clock() -> RealClock:
-    """A PAPER run's clock (S11-P09): the real clock, with a wall time after every event of these tests."""
-    return RealClock(CAL, wall_time=lambda: dt.datetime(2030, 1, 1, tzinfo=UTC))
+@contextlib.contextmanager
+def paper_clock() -> Iterator[RealClock]:
+    """A PAPER run's clock (S11-P09): the real clock, with a wall time after every event of these tests while the run
+    runs (``RealClock`` takes no clock: the wall time is patched)."""
+    with mock.patch.object(engine_clock, "utc_now", lambda: dt.datetime(2030, 1, 1, tzinfo=UTC)):
+        yield RealClock(CAL)
 
 
 class PaperDesk:
@@ -787,11 +793,10 @@ class VetoAll:
 
 def test_in_the_loop_a_failing_request_list_is_logged_and_the_run_finishes(caplog: pytest.LogCaptureFixture) -> None:
     bars = market_for_run()
-    clock = paper_clock()
     days = CAL.sessions(DAY, dt.date(2026, 9, 17))
     asker = Asker(LockBusy("held"), ClockBehind("behind"), FileNotFoundError("gone"))
     desk = PaperDesk()
-    with caplog.at_level(logging.WARNING, logger="velocity.engine.wiring"):
+    with paper_clock() as clock, caplog.at_level(logging.WARNING, logger="velocity.engine.wiring"):
         journal = run(timeline(CAL, days[0], days[-1]), clock, MarketView(bars, clock, vintage=LOADED), EntryRules(),
                       desk, VetoAll(), research=ResearchView(Runs(run_of(provisional=True)), clock),
                       earnings=events(clock), requests=asker, **PAPER_RUN)
@@ -830,11 +835,10 @@ def test_a_requester_that_fails_in_any_way_never_stops_the_run_or_drops_an_appro
             raise RuntimeError("an error no one named")
 
     bars = store(end=dt.date(2026, 9, 30))
-    clock = paper_clock()
     days = CAL.sessions(DAY, dt.date(2026, 9, 17))
     desk = PaperDesk(calls)
-    research = ResearchView(Runs(run_of(), run_of(OTHER, provisional=True)), clock)
-    with caplog.at_level(logging.WARNING, logger="velocity.engine.runner"):
+    with paper_clock() as clock, caplog.at_level(logging.WARNING, logger="velocity.engine.runner"):
+        research = ResearchView(Runs(run_of(), run_of(OTHER, provisional=True)), clock)
         journal = run(timeline(CAL, days[0], days[-1]), clock, MarketView(bars, clock, vintage=LOADED), EntryRules(),
                       desk, ApproveForPaperDesk(), research=research, earnings=events(clock), requests=Broken(),
                       **PAPER_RUN)

@@ -16,7 +16,7 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass
 from enum import Enum
-from typing import Callable, Iterator, Protocol
+from typing import Iterator, Protocol
 
 from velocity.data.bars import as_utc
 from velocity.data.calendar import MarketCalendar
@@ -111,20 +111,21 @@ class SimClock(_EventClockBase):
     """The backtest clock: set by the event loop, forward only."""
 
 
+def utc_now() -> dt.datetime:
+    """The wall time in UTC: ``RealClock``'s only source of it. ``RealClock`` takes no clock, so no caller can hand a
+    PAPER or LIVE run another time to check its events against (as ``research.archive.mirror``; Juno's S06-P02 review,
+    must-fix 1); tests stand one in by patching this function."""
+    return dt.datetime.now(dt.timezone.utc)
+
+
 class RealClock(_EventClockBase):
     """The paper and live clock (S11-P09; Juno's S11-P01 review, F11). Its now is the decision event's time, as
     ``SimClock``'s, not the wall time when ``decide()`` runs: research uploaded, or a bar corrected, after the event
     stays out of the decision, as it does in the replay. ``advance`` also checks that the wall time has reached the
-    event (``EventNotYet``); it never waits. ``wall`` is the wall time in UTC: ``wall_time`` stands in for it in tests
-    only, and any time it gives must be timezone-aware."""
-
-    def __init__(self, calendar: MarketCalendar,
-                 wall_time: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.timezone.utc)) -> None:
-        super().__init__(calendar)
-        self._wall_time = wall_time
+    event (``EventNotYet``); it never waits. ``wall`` is the wall time in UTC (``utc_now``), refused if naive."""
 
     def wall(self) -> dt.datetime:
-        return as_utc(self._wall_time(), "the wall time")
+        return as_utc(utc_now(), "the wall time")
 
     def advance(self, event: Event) -> None:
         wall = self.wall()

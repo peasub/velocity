@@ -7583,6 +7583,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "New package from Juno's S11-P01 review (the smaller findings)."
+            },
+            {
+              "date": "2026-11-12",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Built on wip/S11-P09, ready for Juno. F9: the journal now uses the ledger's own serializer (velocity.ledger.stored, Decimals as text) and its lines are the ledger's records: the decision line is velocity.decision.v1 (velocity/engine/journal.py), the risk_review line is risk's record less checks and exposure_session. A PAPER or LIVE run must name engine_version and config_hash and run on RealClock. F10: the provider has only read since S06-P02; a new test runs a backtest through run() on a read-only archive and proves nothing is written and unrecorded files stay invisible. F11: on both clocks now is the decision event's time; RealClock.advance refuses an event the wall time has not reached. Docs: DATA_CONTRACTS §3, PARITY, ARCHITECTURE §1, §2.2, §4, §4.1, §4.4; the Vera log line corrected. Open for S17: the paper loop's decision time (after the data refresh and research intake), PROPOSED."
             }
           ]
         },
@@ -11218,7 +11225,7 @@
         "date": "2026-10-12",
         "by": "vera",
         "item": "S11-P01",
-        "did": "11 seam tests (veto path, approvals only, stub never on an account, import and approval-builder AST checks); parity still to the cent."
+        "did": "11 seam tests (veto path, approvals only, the stub refused by run() beside a PAPER or LIVE executor (wording corrected in S11-P09: the executor's own mode check came with Juno's finding 2), import and approval-builder AST checks); parity still to the cent."
       },
       {
         "date": "2026-10-12",
@@ -14215,6 +14222,12 @@
         "by": "nova",
         "item": "S08-P07",
         "did": "Took over a stale claim; merged wip/S08-P07 into main (backlog conflicts kept both sides); tests/ 2,604 passed, resources 297 passed; --check OK."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "rowan",
+        "item": "S11-P09",
+        "did": "Closed Juno's S11-P01 findings 9-11 on wip/S11-P09: one serializer for journal and ledger (Decimals as text), journal lines = ledger records (decision.v1, risk_review.v1), views bound to the decision event on both clocks, RealClock.advance checks the wall time; F10 already met since S06-P02, now tested through run(); docs aligned; tests/ and resources/ pass. For Juno's review."
       }
     ],
     "last_weekly": "2026-W46"
