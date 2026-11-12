@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-12:** Cloud cycle: closed S11-P09 (Rowan, passed by Juno). The decision journal and the ledger now share one writer, the clock can no longer decide on old or future events, and paper/live runs refuse mixed modes. Still waiting on you: GO or NO-GO on the Gate D card.
 - **2026-11-12:** Cloud cycle: finished the overfitting checks for the first studies (Quinn, passed by Juno). No tested rule beats 'buy at the next open', and at the $300 test's small trades costs would make even that lose. The team recommends NO-GO for Gate D. Waiting on you: reply GO or NO-GO on the Gate D card.
 - **2026-11-12:** Local cycle on your Mac: two packages done (Ellis's SEC check of the reports' numbers; Kai's rebuild of the 16 past report runs), both passed by Juno. Quinn re-ran the first study's report section with the right times: 3 of its 6 early results had bought before the report existed, so they are withdrawn; the rest are too few to say anything (and they include a report that said AVOID). Waiting on you: the price database is gone from the Mac (S08-P06 card: 'restore' or 'rebuild'); the smaller price file also stops on Oct 9, so IBKR's Gateway will be needed either way. Local work pauses here to save the week's budget; the cloud keeps going.
-- **2026-11-12:** Cloud cycle: recorded your question on the hedge-fund picture (cloud runs cannot download Trello attachments; a Mac session will read it). Daily loop done. Remy checked S11-P08: his five fixes were already in the trader review, so nothing new. Open for others: exit-leg types and gap-past-target (Rowan, Kai, Vera), owner mismatches (Atlas), entry price cap (Quinn). VH-05 still waits for the Mac.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 ## Project manager's report
 
-- **Done:** 7 of 21 sprints · 102 of 118 planned packages
+- **Done:** 7 of 21 sprints · 103 of 118 planned packages
 - **Activity** (finished steps in team.log): Nova 159 · Atlas 52 · Sage 10 · Quinn 35 · Rowan 39 · Kai 101 · Vera 25 · Juno 133 · Piper 15 · Finch 1 · Orion 3 · Iris 19 · Ari 25 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (2):** S08-P06 (asked 2026-11-12), GATE-D (asked 2026-11-12)
@@ -107,7 +107,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 9/11 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
-| S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 6/11 done |
+| S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 7/11 done |
 | S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 2/8 done |
 | S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | NOT STARTED | epic |
 | S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | NOT STARTED | epic |

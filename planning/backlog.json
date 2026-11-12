@@ -7552,7 +7552,7 @@
         {
           "id": "S11-P09",
           "title": "S11-P01 review leftovers: journal shape, documents, read-only research, live clock",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "depends": [
@@ -7562,15 +7562,15 @@
           "tasks": [
             {
               "t": "F9: one serializer for the journal and the ledger (Decimals as text); the decision and risk_review lines carry the velocity.decision.v1 fields; DATA_CONTRACTS, PARITY, ARCHITECTURE §2.2/§4.1/§4.4 and the dashboard's Vera line match the code",
-              "done": false
+              "done": true
             },
             {
               "t": "F10: a read-only research provider for BACKTEST and replays (no arrivals.json writes)",
-              "done": false
+              "done": true
             },
             {
               "t": "F11: views bound to the decision event's time; RealClock.advance checks the wall time has passed it",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -7618,9 +7618,15 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Juno's round 2 (PASS) P3s made on wip/S11-P09, for Nova's check. K1: _check_verdict refuses an approval whose mode is not the run's, so the review line's mode holds by a check. K2: RealClock refuses a CLOSE stamped before its session's close and an OPEN before its open (EventMistimed). K3: S13 now has two tasks, the decision writer with the J7 scan (only journal.decision_record builds a decision record), and Juno's note that the executor refuses or defines a market-on-open order sent after the opening auction. Each fix has a test that fails without it (2 of 2 mutants killed). Package left in REVIEW."
+            },
+            {
+              "date": "2026-11-12",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Closed: Juno round 2 PASS (Opus xhigh); K1-K3 fixed by Rowan and checked against her list. Merged to main; tests 2,632 / resources 297 pass. Leftovers recorded as S13 tasks."
             }
-          ],
-          "review_since": "2026-11-12"
+          ]
         },
         {
           "id": "S11-P10",
@@ -10209,6 +10215,12 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: finished the overfitting checks for the first studies (Quinn, passed by Juno). No tested rule beats 'buy at the next open', and at the $300 test's small trades costs would make even that lose. The team recommends NO-GO for Gate D. Waiting on you: reply GO or NO-GO on the Gate D card."
+    },
+    {
+      "date": "2026-11-12",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: closed S11-P09 (Rowan, passed by Juno). The decision journal and the ledger now share one writer, the clock can no longer decide on old or future events, and paper/live runs refuse mixed modes. Still waiting on you: GO or NO-GO on the Gate D card."
     }
   ],
   "breakthroughs": [
