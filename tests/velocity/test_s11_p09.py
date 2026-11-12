@@ -20,12 +20,13 @@ import pytest
 
 from test_botdata import arrive
 from test_research_s06_p02 import AIRO_ID, SEEN, put, report, snapshot
-from test_risk_engine import CAL, LOADED, SESSIONS, SID, WHY, Runs, candidate
+from test_risk_engine import (CAL, HASH, LIVE_ACCOUNT, LIVE_LIMITS, LOADED, PAPER_ACCOUNT, PAPER_LIMITS, SESSIONS, SID, US,
+                              WHY, Account, Fixed, Runs, candidate, flat)
 from test_risk_seam import BuyOnceThenHold, wired
 from velocity.data.bars import make_bar
 from velocity.data.store import BarStore
 from velocity.engine import clock as clock_module
-from velocity.engine.clock import EventNotYet, Phase, RealClock, SimClock, timeline
+from velocity.engine.clock import Event, EventNotYet, EventTooLate, Phase, RealClock, SimClock, timeline
 from velocity.engine.fills import Kind, Side
 from velocity.engine.journal import (LEDGER_OWN, SCHEMA, RunStamp, decision_line, decision_record, from_ledger,
                                      portfolio_state_ref)
@@ -39,6 +40,7 @@ from velocity.orchestrator import Action, DecisionContext, Leg, Proposal, Reason
 from velocity.research.archive import LEGACY_ARRIVALS
 from velocity.research.provider import FileResearchProvider
 from velocity.risk.approval import Approval, Vetoed
+from velocity.risk.engine import Risk
 from velocity.risk.record import RISK_ONLY
 from velocity.risk.stub import ApproveAllRisk
 
@@ -156,14 +158,20 @@ def test_the_decision_line_is_the_records_stored_form() -> None:
 
 
 class Counting:
-    name, reviews = "Counting", 0
+    """A risk engine that vetoes everything and counts its reviews. It names its mode and its settings' hash, as a
+    run's risk engine must (Juno's S11-P09 review, J3 and J5)."""
+
+    name = "Counting"
+
+    def __init__(self, mode: str | None = "BACKTEST", risk_hash: object = "a" * 64) -> None:
+        self.mode, self.risk_hash, self.reviews = mode, risk_hash, 0
 
     @staticmethod
     def bound_to(clock: object) -> bool:
         return True
 
     def review(self, proposal: Proposal) -> Approval | Vetoed:
-        Counting.reviews += 1
+        self.reviews += 1
         return Vetoed(proposal.decision_id, WHY)
 
 
@@ -177,16 +185,17 @@ def test_a_line_the_ledger_would_refuse_stops_the_run_before_risk_and_any_order(
     bars = store_at_close()
     clock = SimClock(CAL)
     ex = SimExecutor(Portfolio(cash=D("100000")), store=bars, mode="BACKTEST")
-    Counting.reviews = 0
+    risk = Counting()
     with pytest.raises(LedgerRefused, match="no floats"):
-        run(timeline(CAL, DAYS[0], DAYS[1]), clock, MarketView(bars, clock), FloatInput(), ex, Counting())
-    assert Counting.reviews == 0 and ex.working == [] and ex.fills == []
+        run(timeline(CAL, DAYS[0], DAYS[1]), clock, MarketView(bars, clock), FloatInput(), ex, risk)
+    assert risk.reviews == 0 and ex.working == [] and ex.fills == []
 
 
 class Desk:
     """A PAPER executor that holds nothing and records nothing (no broker, no order)."""
 
     mode = "PAPER"
+    view: MarketView | None = None  # an executor that reads through a view (run() checks its clock and vintage)
 
     def on_open(self, session: dt.date) -> list[Any]:
         return []
@@ -210,30 +219,118 @@ class Desk:
         return {}
 
 
+PAPER = {"engine_version": "v0.9-paper", "config_hash": "c" * 64}
+
+
+def close_of(day: dt.date, after: dt.timedelta = dt.timedelta(0)) -> Event:
+    """A session's CLOSE event, ``after`` the close (the paper loop's decision time)."""
+    return Event(CAL.close_utc(day) + after, Phase.CLOSE, day)
+
+
 def test_a_paper_run_runs_on_the_real_clock_and_names_its_code_and_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     bars = store_at_close()
-    events = list(timeline(CAL, DAYS[0], DAYS[0]))
+    events = [close_of(DAYS[0])]
     monkeypatch.setattr(clock_module, "utc_now", lambda: CAL.close_utc(DAYS[0]) + dt.timedelta(hours=2))
     sim = SimClock(CAL)
     with pytest.raises(SeamError, match="runs on RealClock"):
-        run(iter(events), sim, MarketView(bars, sim), BuyOnceThenHold(), Desk(), Counting(), engine_version="v",
-            config_hash="c" * 64)
+        run(iter(events), sim, MarketView(bars, sim), BuyOnceThenHold(), Desk(), Counting("PAPER"), **PAPER)
     real = RealClock(CAL)
     for missing in ({"engine_version": "v"}, {"config_hash": "c" * 64}, {}):
         with pytest.raises(SeamError, match="names its engine_version and config_hash"):
-            run(iter(events), real, MarketView(bars, real), BuyOnceThenHold(), Desk(), Counting(), **missing)
+            run(iter(events), real, MarketView(bars, real), BuyOnceThenHold(), Desk(), Counting("PAPER"), **missing)
     with pytest.raises(SeamError, match="config_hash is the settings' SHA-256"):
-        run(iter(events), real, MarketView(bars, real), BuyOnceThenHold(), Desk(), Counting(), engine_version="v",
-            config_hash="not a hash")
+        run(iter(events), real, MarketView(bars, real), BuyOnceThenHold(), Desk(), Counting("PAPER"),
+            engine_version="v", config_hash="not a hash")
     nameless = Desk()
     nameless.mode = "SHADOW"  # type: ignore[misc]  # no such mode (D12)
     with pytest.raises(SeamError, match="names no known mode"):
-        run(iter(events), real, MarketView(bars, real), BuyOnceThenHold(), nameless, Counting())
-    Counting.reviews = 0
-    journal = run(iter(events), real, MarketView(bars, real), BuyOnceThenHold(), Desk(), Counting(),
-                  engine_version="v0.9-paper", config_hash="c" * 64)
+        run(iter(events), real, MarketView(bars, real), BuyOnceThenHold(), nameless, Counting("SHADOW"))
+    risk = Counting("PAPER")
+    journal = run(iter(events), real, MarketView(bars, real), BuyOnceThenHold(), Desk(), risk, **PAPER)
     assert [(j["kind"], j["mode"]) for j in journal] == [("decision", "PAPER"), ("risk_review", "PAPER")]
     assert journal[0]["created_at"] == CAL.close_utc(DAYS[0]).isoformat()  # the event's time, not the wall time
+    assert journal[1]["risk_hash"] == "a" * 64 and journal[1]["verdict"] == "VETOED" and risk.reviews == 1  # J5
+
+
+def test_risk_reviews_in_the_executors_mode_or_the_run_does_not_start(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Juno's S11-P09 review, J3 (her p4): a PAPER executor with a BACKTEST risk engine journaled PAPER decisions and
+    BACKTEST reviews, and the BACKTEST approval reached the PAPER executor; risk in BACKTEST reads no account and
+    applies no D18 limit. Now the run refuses any risk engine whose mode is not the executor's, the stub included."""
+    bars = store_at_close()
+    monkeypatch.setattr(clock_module, "utc_now", lambda: CAL.close_utc(DAYS[0]) + dt.timedelta(hours=2))
+    real = RealClock(CAL)
+
+    class NoMode:
+        name, risk_hash = "NoMode", "a" * 64
+
+        @staticmethod
+        def bound_to(clock: object) -> bool:
+            return True
+
+    for risk in (Counting("BACKTEST"), Counting("LIVE"), Counting(None), NoMode()):
+        with pytest.raises(SeamError, match="one mode per run"):
+            run(iter([close_of(DAYS[0])]), real, MarketView(bars, real), BuyOnceThenHold(), Desk(), risk, **PAPER)
+        assert getattr(risk, "reviews", 0) == 0
+    sim = SimClock(CAL)
+    ex = SimExecutor(Portfolio(cash=D("1000")), store=bars, mode="BACKTEST")
+    with pytest.raises(SeamError, match="risk reviews in 'DEV' and the executor is BACKTEST"):
+        run(timeline(CAL, DAYS[0], DAYS[0]), sim, MarketView(bars, sim), BuyOnceThenHold(), ex, ApproveAllRisk("DEV"))
+    assert ex.working == [] and ex.fills == []
+
+
+@pytest.mark.parametrize("risk_hash", [None, "stub", "A" * 64, "a" * 63, 7])
+def test_a_paper_runs_risk_engine_names_its_settings_hash(monkeypatch: pytest.MonkeyPatch, risk_hash: object) -> None:
+    """Juno's S11-P09 review, J5: a veto's journal line names the reviewing engine's ``risk_hash``. Outside DEV and
+    BACKTEST a risk engine without one (64 lower-case hex digits) is refused, never journaled as null."""
+    bars = store_at_close()
+    monkeypatch.setattr(clock_module, "utc_now", lambda: CAL.close_utc(DAYS[0]) + dt.timedelta(hours=2))
+    real = RealClock(CAL)
+    risk = Counting("PAPER", risk_hash)
+    with pytest.raises(SeamError, match="names its risk_hash"):
+        run(iter([close_of(DAYS[0])]), real, MarketView(bars, real), BuyOnceThenHold(), Desk(), risk, **PAPER)
+    assert risk.reviews == 0
+
+
+class SeesClose:
+    """Records the newest close it can see."""
+
+    name = "sees-close.v1"
+
+    def decide(self, ctx: DecisionContext) -> list[Proposal]:
+        return [Proposal(f"{ctx.session}:{SID}", ctx.session, SID, Action.NO_TRADE, WHY,
+                         inputs={"close": ctx.market.history(SID, 1)[-1].close})]
+
+
+def test_a_paper_run_takes_no_vintage_on_any_view(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Juno's S11-P09 review, J1 (her p1): day 1's bar is corrected from 100 to 120 thirty minutes after its close. A
+    PAPER decision at the close saw 120 through a view with a vintage (the wall time, or 9999), which the replay through
+    the same events cannot see. Outside DEV and BACKTEST the run now refuses a vintage on the decision view and on an
+    executor's view, and ``Risk`` refuses one on its own view; with none, the decision sees 100."""
+    bars = store_at_close(correct_day=DAYS[0])
+    wall = CAL.close_utc(DAYS[0]) + dt.timedelta(hours=2)
+    monkeypatch.setattr(clock_module, "utc_now", lambda: wall)
+    real = RealClock(CAL)
+    for vintage in (wall, dt.datetime(9999, 1, 1, tzinfo=UTC)):
+        with pytest.raises(SeamError, match="no view takes a vintage"):
+            run(iter([close_of(DAYS[0])]), real, MarketView(bars, real, vintage=vintage), SeesClose(), Desk(),
+                Counting("PAPER"), **PAPER)
+        reader = Desk()
+        reader.view = MarketView(bars, real, vintage=vintage)
+        with pytest.raises(SeamError, match="no view takes a vintage"):
+            run(iter([close_of(DAYS[0])]), real, MarketView(bars, real), SeesClose(), reader, Counting("PAPER"),
+                **PAPER)
+    with AppendLog.open(tmp_path / "ledger.jsonl") as ledger:
+        for mode, limits, account in (("PAPER", PAPER_LIMITS, PAPER_ACCOUNT), ("LIVE_READ_ONLY", LIVE_LIMITS,
+                                      LIVE_ACCOUNT), ("LIVE", LIVE_LIMITS, LIVE_ACCOUNT)):
+            with pytest.raises(ValueError, match="its market view takes no vintage"):
+                Risk(mode=mode, limits=limits, risk_hash=HASH, exposure=Fixed(flat()),
+                     market=MarketView(bars, real, vintage=wall), contracts=US, ledger=ledger,
+                     account=Account(account))
+            assert Risk(mode=mode, limits=limits, risk_hash=HASH, exposure=Fixed(flat()), market=MarketView(bars, real),
+                        contracts=US, ledger=ledger, account=Account(account)).mode == mode
+    journal = run(iter([close_of(DAYS[0])]), real, MarketView(bars, real), SeesClose(), Desk(), Counting("PAPER"),
+                  **PAPER)
+    assert D(journal[0]["inputs"]["close"]) == D("100")  # type: ignore[index]  # the bar as it was at the event
 
 
 # --------------------------------------------------------------------------- F10: reading research writes nothing
@@ -309,22 +406,31 @@ class Sees:
                                  "runs": sorted(c.run_id for c in ctx.research.candidates())})]
 
 
-def replay(clock: SimClock | RealClock) -> list[dict[str, object]]:
+def replay(clock: SimClock | RealClock, events: Any) -> list[dict[str, object]]:
     bars = store_at_close(correct_day=DAYS[1])
     late = candidate(SID, known=CAL.close_utc(DAYS[1]) + dt.timedelta(hours=1))  # uploaded after day 2's close
     ex = SimExecutor(Portfolio(cash=D("1000")), store=bars, mode="BACKTEST")
-    return run(timeline(CAL, DAYS[0], DAYS[-1]), clock, MarketView(bars, clock), Sees(), ex,
-               ApproveAllRisk("BACKTEST"), research=ResearchView(Runs(late), clock))
+    return run(events, clock, MarketView(bars, clock), Sees(), ex, ApproveAllRisk("BACKTEST"),
+               research=ResearchView(Runs(late), clock))
+
+
+def live(events: Any, wall: list[dt.datetime], after: dt.timedelta) -> Any:
+    """The events as live meets them: the wall time is ``after`` each event as it comes (inside its window)."""
+    for event in events:
+        wall[:] = [event.at + after]
+        yield event
 
 
 def test_on_the_real_clock_a_decision_sees_what_the_replay_sees(monkeypatch: pytest.MonkeyPatch) -> None:
     """Juno's S11-P01 review, F11: live decides after the close, so a view on the wall time would see research uploaded
     and bars corrected between the close and ``decide()``, which the next-morning replay cannot. Both clocks now give
     the views the event's time: the journals are identical, line for line."""
-    hours_later = iter(CAL.close_utc(DAYS[-1]) + dt.timedelta(hours=3, seconds=n) for n in range(10**6))
-    monkeypatch.setattr(clock_module, "utc_now", lambda: next(hours_later))  # a wall time that moves on every read
-    real = replay(RealClock(CAL))
-    assert real == replay(SimClock(CAL))
+    wall: list[dt.datetime] = []
+    ticks = iter(range(10**6))
+    monkeypatch.setattr(clock_module, "utc_now",  # three hours after each event, and moving on every read
+                        lambda: wall[0] + dt.timedelta(microseconds=next(ticks)))
+    real = replay(RealClock(CAL), live(timeline(CAL, DAYS[0], DAYS[-1]), wall, dt.timedelta(hours=3)))
+    assert real == replay(SimClock(CAL), timeline(CAL, DAYS[0], DAYS[-1]))
     by_day = {j["as_of"]: j["inputs"] for j in real}
     day_2 = by_day[DAYS[1].isoformat()]
     assert D(day_2["close"]) == D("100") and day_2["runs"] == []  # type: ignore[index]  # no correction, no late run
@@ -339,11 +445,51 @@ def test_the_run_stops_at_an_event_the_wall_time_has_not_reached(monkeypatch: py
     rules = Capture(Sees())
     bars = store_at_close()
     ex = SimExecutor(Portfolio(cash=D("1000")), store=bars, mode="BACKTEST")
-    with pytest.raises(EventNotYet):
-        run(timeline(CAL, DAYS[0], DAYS[1]), clock, MarketView(bars, clock), rules, ex, ApproveAllRisk("BACKTEST"),
-            research=ResearchView(Runs(), clock))
+    with pytest.raises(EventNotYet):  # day 1's close, then day 2's open, which has not happened
+        run(list(timeline(CAL, DAYS[0], DAYS[1]))[1:], clock, MarketView(bars, clock), rules, ex,
+            ApproveAllRisk("BACKTEST"), research=ResearchView(Runs(), clock))
     assert [ctx.session for ctx, _ in rules.closes] == [DAYS[0]]  # day 1 decided; day 2's open had not happened
     assert clock.event.phase is Phase.CLOSE and clock.event.session == DAYS[0]
+
+
+def test_the_real_clock_refuses_an_event_whose_window_has_passed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Juno's S11-P09 review, J2: a CLOSE's decisions are orders for the next session's open, and an OPEN's orders
+    are for its session, so the real clock refuses a CLOSE once the next open has come and an OPEN once its session's
+    close has come (``EventTooLate``). A Friday close decided on Saturday is in time."""
+    friday, monday = dt.date(2026, 10, 9), dt.date(2026, 10, 12)
+    wall: list[dt.datetime] = []
+    monkeypatch.setattr(clock_module, "utc_now", lambda: wall[0])
+    decided = close_of(friday, dt.timedelta(hours=1))
+    for at, ok in ((dt.datetime(2026, 10, 10, 12, tzinfo=UTC), True), (CAL.open_utc(monday) - dt.timedelta(seconds=1),
+                   True), (CAL.open_utc(monday), False), (CAL.close_utc(monday), False)):
+        wall[:] = [at]
+        clock = RealClock(CAL)
+        if ok:
+            clock.advance(decided)
+            assert clock.now() == decided.at
+        else:
+            with pytest.raises(EventTooLate, match="no stale decision is acted on"):
+                clock.advance(decided)
+            with pytest.raises(RuntimeError, match="has not started"):
+                clock.now()  # nothing moved
+    opening = Event(CAL.open_utc(monday), Phase.OPEN, monday)
+    wall[:] = [CAL.close_utc(monday) - dt.timedelta(seconds=1)]
+    RealClock(CAL).advance(opening)
+    wall[:] = [CAL.close_utc(monday)]
+    with pytest.raises(EventTooLate):
+        RealClock(CAL).advance(opening)
+
+
+def test_a_paper_run_fed_old_events_stops_at_the_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Juno's S11-P09 review, J2 (her p1 P2): a PAPER run over September's events, in November, decided five closes and
+    worked every open. Now it stops at the first event: nothing is decided, reviewed or worked."""
+    monkeypatch.setattr(clock_module, "utc_now", lambda: dt.datetime(2026, 11, 12, 15, tzinfo=UTC))
+    bars = store_at_close()
+    real = RealClock(CAL)
+    rules, risk = Capture(SeesClose()), Counting("PAPER")
+    with pytest.raises(EventTooLate):
+        run(timeline(CAL, DAYS[0], DAYS[-1]), real, MarketView(bars, real), rules, Desk(), risk, **PAPER)
+    assert rules.closes == [] and risk.reviews == 0
 
 
 class Scans:

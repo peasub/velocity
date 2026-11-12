@@ -88,9 +88,19 @@ def test_without_an_si2601_run_nothing_reaches_execution(tmp_path: Path) -> None
 
 
 def test_an_approval_from_another_mode_never_reaches_the_executor(tmp_path: Path) -> None:
-    clock, view, executor, risk, _ = wired(tmp_path, mode="DEV")
-    with pytest.raises(SeamError, match="is for DEV, the executor is BACKTEST"):
+    """The loop refuses a risk engine in another mode before its first event (Juno's S11-P09 review, J3), and the
+    executor still refuses another mode's approval on its own."""
+    clock, view, executor, risk, ledger = wired(tmp_path, mode="DEV")
+    with pytest.raises(SeamError, match="risk reviews in 'DEV' and the executor is BACKTEST: one mode per run"):
         run(timeline(CAL, DAYS[0], DAYS[-1]), clock, view, BuyOnceThenHold(), executor, risk)
+    assert executor.working == [] and executor.fills == [] and list(ledger.records("risk_review")) == []
+    clock.advance(Event(CAL.close_utc(DAYS[0]), Phase.CLOSE, DAYS[0]))
+    p = Proposal(f"{DAYS[0]}:{SID}", DAYS[0], SID, Action.BUY, WHY, legs=(
+        Leg("entry", Side.BUY, Kind.MARKET_ON_OPEN, 10), Leg("protective", Side.SELL, Kind.STOP, 10, stop=D("90"))))
+    approval = risk.review(p)
+    assert type(approval) is Approval and approval.mode == "DEV"
+    with pytest.raises(SeamError, match="is for DEV, the executor is BACKTEST"):
+        executor.submit([approval], DAYS[0])
     assert executor.working == [] and executor.fills == []
 
 

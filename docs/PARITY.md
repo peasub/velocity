@@ -8,7 +8,7 @@
   - at each OPEN, the executor works the orders decided at the previous close;
   - at each CLOSE, the Orchestrator decides from its `DecisionContext`;
   - every decision is journaled before it reaches the executor, as the ledger stores it (`velocity.engine.journal`, DATA_CONTRACTS §3): a `decision` line is the `velocity.decision.v1` record, and a `risk_review` line the risk engine's record less what only risk sees (S11-P09; Juno's S11-P01 review, F9).
-- **One time per decision** (S11-P09; F11): on `SimClock` and `RealClock` alike, the clock's now is the current event's time, and every view reads at it. A paper decision made hours after the close sees no research uploaded, and no bar corrected, after its event, just as the replay through the same events does (`tests/velocity/test_s11_p09.py`). `RealClock` also refuses an event the wall time has not reached.
+- **One time per decision** (S11-P09; F11): on `SimClock` and `RealClock` alike, the clock's now is the current event's time, and every view reads at it. A paper decision made hours after the close sees no research uploaded, and no bar corrected, after its event, just as the replay through the same events does (`tests/velocity/test_s11_p09.py`). `RealClock` also refuses an event the wall time has not reached, or whose window has passed, and outside DEV and BACKTEST no view takes a vintage (Juno's S11-P09 review, J1, J2).
 - The Orchestrator depends only on:
   - `DecisionContext`: session, time (the event's), `MarketView`, `ResearchView`, `EventsView`, holdings, cash, working orders and held positions;
   - `Proposal`: action, reasons and legs (side, kind, quantity, limit, stop or trail, time in force), with the inputs, research and exit plan it records.
@@ -36,8 +36,8 @@
 
 | | Backtest | Paper (S17) | Live (S16) |
 |---|---|---|---|
-| Clock | `SimClock`: forward only; now is the event's time | `RealClock`: now is the event's time, never the wall time; it refuses an event the wall time has not reached (S11-P09) | same as paper |
-| Market view | stored bars, stated vintage | fresh bars, strict (versions known at the decision event) | same as paper |
+| Clock | `SimClock`: forward only; now is the event's time | `RealClock`: now is the event's time, never the wall time; it refuses an event the wall time has not reached, or whose window has passed (S11-P09) | same as paper |
+| Market view | stored bars, stated vintage | fresh bars, strict (versions known at the decision event); no vintage, refused (J1) | same as paper |
 | Executor | `SimExecutor`: fills.py, costs.py, portfolio.py | IBKR paper (S13) | IBKR live (S13), under risk and the dollar cap |
 | Holdings and cash | the simulated portfolio | **IBKR** (EX-1: IBKR is the truth for holdings) | **IBKR** |
 | Earnings dates (ADR-019) | estimated from SEC 8-K releases only: no calendar before 2026-10-12 was saved | the saved calendar, counted from each fetch, else the estimate | same as paper |

@@ -48,7 +48,7 @@ class AlwaysBuy:
 
 
 class VetoAll:
-    name = "VetoAll"
+    name, mode = "VetoAll", "BACKTEST"  # risk reviews in the run's mode (S11-P09 review, J3)
 
     @staticmethod
     def bound_to(clock: object) -> bool:  # reads no view (run() asks every risk engine; S12-P02 review S1)

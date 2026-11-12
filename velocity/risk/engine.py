@@ -140,6 +140,9 @@ class Risk:
             raise ValueError("entries_allowed is True or False, and fees a Schedule")
         if type(market) is not MarketView or (research is not None and type(research) is not ResearchView):
             raise ValueError("risk reads the market and research through the clock-bound views (ARCHITECTURE §4.4)")
+        if mode not in SIM_MODES and market.vintage is not None:  # Juno's S11-P09 review, J1
+            raise ValueError(f"risk in {mode} reads bars known at each decision event: its market view takes no vintage, "
+                             "which would show versions that arrived after the event (ARCHITECTURE §4.4)")
         self._mode = mode
         self._limits = limits
         self._risk_hash = risk_hash

@@ -119,7 +119,8 @@ def risk(tmp_path: Path, *, mode: str = "BACKTEST", limits: Limits = BIG, exposu
     if research == "all":
         research = ResearchView(Runs(*(candidate(s) for s in CLOSES)), clock)
     return Risk(mode=mode, limits=limits, risk_hash=HASH, exposure=exposure or Fixed(flat()),
-                market=MarketView(bars or store(), clock, vintage=LOADED), research=research, contracts=contracts,
+                market=MarketView(bars or store(), clock, vintage=LOADED if mode in ("DEV", "BACKTEST") else None),
+                research=research, contracts=contracts,
                 ledger=ledger or AppendLog.open(tmp_path / f"ledger-{next(_n)}.jsonl"), account=account,
                 allow_list=allow_list, **kw)
 
@@ -509,7 +510,7 @@ def test_risk_takes_its_limits_from_the_settings_risk_contract(tmp_path: Path) -
     secrets = (lambda name: "fake-receipt-key-for-tests-only-0123456789" if name == RECEIPT_KEY else "fake-token")
     settings = load("LIVE", live_flag=True, config_dir=cfg, local_path=local, secrets=secrets)
     clock = clock_at()
-    r = Risk.from_settings(settings, exposure=Fixed(flat("300")), market=MarketView(store(), clock, vintage=LOADED),
+    r = Risk.from_settings(settings, exposure=Fixed(flat("300")), market=MarketView(store(), clock),  # no vintage (J1)
                            research=ResearchView(Runs(candidate(AAA)), clock), contracts=US,
                            ledger=AppendLog.open(tmp_path / "live.jsonl"), account=Account(LIVE_ACCOUNT))
     assert r.mode == "LIVE" and r.limits == LIVE_LIMITS

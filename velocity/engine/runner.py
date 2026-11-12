@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import re
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Iterable, Protocol
@@ -595,19 +596,39 @@ def _check_verdict(p: Proposal, verdict: object) -> None:
                         "together; ADR-017 rule 4)")
 
 
-def _stamp(orchestrator: Orchestrator, executor: Executor, clock: EventClock, engine_version: str | None,
-           config_hash: str | None) -> RunStamp:
+_HEX64 = re.compile(r"[0-9a-f]{64}")
+
+
+def _stamp(orchestrator: Orchestrator, executor: Executor, risk: RiskEngine, clock: EventClock, view: MarketView,
+           engine_version: str | None, config_hash: str | None) -> RunStamp:
     """What every decision line names about the run: the executor's mode, the rule set's ``name``, the code and the
-    settings. Outside DEV and BACKTEST a run names both of the last two and runs on ``RealClock``, which never moves
-    ahead of the wall time, or it does not start (S11-P09, F9 and F11)."""
+    settings; and the run's own checks of them (S11-P09, F9 and F11; Juno's S11-P09 review, J1, J3, J5). The run
+    does not start unless:
+    - the executor names a known mode, and risk reviews in that same mode (the stub too): a review in another mode
+      skips that mode's checks (an account read, the D18 limits) and its approvals are another mode's;
+    - outside DEV and BACKTEST, it runs on ``RealClock`` (never ahead of the wall time, never on a stale event); it
+      names its code and settings; the risk engine names its ``risk_hash`` (the settings' SHA-256), so a veto's line
+      carries it; and no decision or executor view has a vintage, which would let a decision see data versions that
+      arrived after its event (``Risk`` refuses one on its own view)."""
     mode = getattr(executor, "mode", None)
     if mode not in MODES:
         raise SeamError(f"the executor names no known mode ({mode!r}): every decision records its run's mode")
-    if mode not in SIM_MODES and type(clock) is not RealClock:
-        raise SeamError(f"a {mode} run runs on RealClock: a simulated clock could decide ahead of the wall time")
-    if mode not in SIM_MODES and (engine_version is None or config_hash is None):
-        raise SeamError(f"a {mode} run names its engine_version and config_hash: every decision says which code and "
-                        "settings made it (DATA_CONTRACTS §3)")
+    risk_mode = getattr(risk, "mode", None)
+    if risk_mode != mode:
+        raise SeamError(f"risk reviews in {risk_mode!r} and the executor is {mode}: one mode per run (J3)")
+    if mode not in SIM_MODES:
+        if type(clock) is not RealClock:
+            raise SeamError(f"a {mode} run runs on RealClock: a simulated clock could decide ahead of the wall time")
+        if engine_version is None or config_hash is None:
+            raise SeamError(f"a {mode} run names its engine_version and config_hash: every decision says which code "
+                            "and settings made it (DATA_CONTRACTS §3)")
+        risk_hash = getattr(risk, "risk_hash", None)
+        if not (isinstance(risk_hash, str) and _HEX64.fullmatch(risk_hash)):
+            raise SeamError(f"a {mode} run's risk engine names its risk_hash, the settings' SHA-256 (J5)")
+        executor_view = getattr(executor, "view", None)
+        if view.vintage is not None or getattr(executor_view, "vintage", None) is not None:
+            raise SeamError(f"a {mode} run reads bars known at each decision event, so no view takes a vintage: one "
+                            "would show versions that arrived after the event (ARCHITECTURE §4.4; J1)")
     try:
         return RunStamp(mode, getattr(orchestrator, "name", type(orchestrator).__name__), engine_version, config_hash)
     except ValueError as exc:
@@ -625,8 +646,10 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
 
     ``clock`` is ``SimClock`` (DEV, BACKTEST) or ``RealClock`` (PAPER, LIVE): either is moved to each event, and its
     now is that event's time, so the views read what was known at the event (F11). ``RealClock`` also refuses an
-    event the wall time has not reached. ``engine_version`` (the release or git commit) and ``config_hash`` (the
-    settings' hash) go on every decision line; a PAPER, LIVE_READ_ONLY or LIVE run must give both.
+    event the wall time has not reached, or whose window has passed (J2). ``engine_version`` (the release or git
+    commit) and ``config_hash`` (the settings' hash) go on every decision line; a PAPER, LIVE_READ_ONLY or LIVE run
+    must give both, and the other checks before the first event are ``_stamp``'s (one mode per run, a risk_hash, no
+    vintage outside DEV and BACKTEST).
 
     ``requests`` (S11-P03; RI-7): after each close's approvals are submitted (and ``on_close``), the engine asks it for
     a fresh SI2601 report wherever a decision's reasons say one may help (``wiring.ask_for_reports``). A failed
@@ -659,7 +682,8 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
         raise SeamError(f"the rules price a BUY's bound with {fees}, the simulator books {booked}: a cash-bound BUY "
                         "would cost more than the cash. Build both from one settings call (EntryRules.from_settings, "
                         "Schedule at execution.slippage_bps)")
-    stamp = _stamp(orchestrator, executor, clock, engine_version, config_hash)
+    stamp = _stamp(orchestrator, executor, risk, clock, view, engine_version, config_hash)
+    risk_hash_of_run = getattr(risk, "risk_hash", None)  # 64 hex outside DEV and BACKTEST (_stamp); a veto names it
     journal: list[dict[str, object]] = []
     seen: set[str] = set()
     plans: dict[str, ExitPlan] = {}  # decision_id -> the exit plan of a BUY risk approved (S11-P04)
@@ -689,12 +713,10 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
                 continue
             verdict = risk.review(proposal)
             _check_verdict(proposal, verdict)
-            if type(verdict) is Approval:  # the reviewing engine's mode and hash, as it records them (F9)
-                mode, risk_hash = verdict.mode, verdict.risk_hash
-            else:
-                mode, risk_hash = getattr(risk, "mode", stamp.mode), getattr(risk, "risk_hash", None)
+            # the run's one mode (risk's and the executor's, _stamp) and the reviewing engine's hash, as it records them
+            risk_hash = verdict.risk_hash if type(verdict) is Approval else risk_hash_of_run
             journal.append(stored(review_line(proposal, verdict, engine=getattr(risk, "name", type(risk).__name__),
-                                              mode=mode, risk_hash=risk_hash, created_at=ctx.now)))
+                                              mode=stamp.mode, risk_hash=risk_hash, created_at=ctx.now)))
             if type(verdict) is Approval:
                 approvals.append(verdict)
                 if proposal.plan is not None:  # the plan made at entry, followed until the position is flat (OR-3)

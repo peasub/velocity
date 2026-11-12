@@ -156,7 +156,7 @@ def exit_five(session: dt.date) -> Proposal:
 
 
 class Answer:
-    name = "Answer"
+    name, mode = "Answer", "BACKTEST"  # risk reviews in the run's mode (S11-P09 review, J3)
 
     @staticmethod
     def bound_to(clock: object) -> bool:  # reads no view (run() asks every risk engine; S12-P02 review S1)

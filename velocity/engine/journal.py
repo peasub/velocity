@@ -10,8 +10,9 @@ text, dates and times as ISO text), so:
   only risk sees (``RISK_ONLY``).
 ``from_ledger`` turns a ledger record into the journal line it answers, which is what PARITY test 2 (S17) compares.
 
-A line the ledger would refuse (a float, a naive time, an account number in clear) stops the run before the review
-and before any order (``LedgerRefused``): the backtest refuses what paper and live could not record.
+A line the ledger would refuse (a float, a naive time, an account number in clear) stops the run before any order
+(``LedgerRefused``): a decision line before its review, a review line after ``risk.review`` (and after the risk
+engine's own ledger append), but before ``submit``. The backtest refuses what paper and live could not record.
 """
 
 from __future__ import annotations

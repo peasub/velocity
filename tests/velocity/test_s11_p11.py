@@ -141,7 +141,7 @@ def test_no_subclass_gets_past_the_digest() -> None:
 class CountingRisk:
     """The approve-all stub, counting its reviews."""
 
-    stub = True
+    stub, mode = True, "BACKTEST"  # risk reviews in the run's mode (S11-P09 review, J3)
 
     def __init__(self) -> None:
         self.inner, self.reviews = ApproveAllRisk("BACKTEST"), 0

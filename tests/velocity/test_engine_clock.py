@@ -91,9 +91,15 @@ def test_the_real_clock_reads_wall_time_in_utc() -> None:
 
 
 def test_the_real_clock_takes_no_clock() -> None:
-    """No caller can hand a PAPER or LIVE run another wall time to check its events against (S11-P09, as the mirror)."""
+    """No caller hands a PAPER or LIVE run another wall time through the constructor or an attribute (S11-P09, as the
+    mirror; Juno's S11-P09 review, J4: an instance override of ``wall`` once passed ``type(clock) is RealClock``)."""
     with pytest.raises(TypeError):
         RealClock(CAL, wall_time=lambda: dt.datetime(2030, 1, 1, tzinfo=UTC))  # type: ignore[call-arg]
+    for clock in (RealClock(CAL), SimClock(CAL)):
+        assert not hasattr(clock, "__dict__")
+        for name in ("wall", "now", "advance", "window_end", "last_closed_session"):
+            with pytest.raises(AttributeError):
+                setattr(clock, name, lambda *a: dt.datetime(2099, 1, 1, tzinfo=UTC))
 
 
 def test_the_real_clocks_now_is_the_decision_events_time_not_the_wall_time(monkeypatch: pytest.MonkeyPatch) -> None:

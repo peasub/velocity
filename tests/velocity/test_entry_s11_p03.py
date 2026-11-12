@@ -61,22 +61,27 @@ CON = {SID: 1, OTHER: 2}
 # --------------------------------------------------------------------------- builders
 
 
+AFTER_CLOSE = dt.timedelta(minutes=30)  # a paper bar is fetched this long after its session's close (J1)
+DECIDE_AFTER = dt.timedelta(hours=1)  # a paper CLOSE event: after the bars are in (ARCHITECTURE §4.4; S17 sets it)
+
+
 def store(prices: dict[str, tuple[str, int]] | None = None, start: dt.date = START, end: dt.date = END,
-          known: dt.datetime = LOADED, suspect: dt.date | None = None, half_range: str = "0.01") -> BarStore:
+          known: dt.datetime | None = LOADED, suspect: dt.date | None = None, half_range: str = "0.01") -> BarStore:
     """Bars with a 2% daily range (``half_range`` either side of the close), so ATR(14) is 2% of the close and the
-    trail 6%. Built once per shape: decisions only read the store."""
+    trail 6%. Built once per shape: decisions only read the store. ``known=None`` stamps each bar as paper fetches it,
+    ``AFTER_CLOSE`` after its session's close (DATA_CONTRACTS §1 ``known_at``), for runs with no vintage."""
     return _store(tuple(sorted((prices or {SID: ("100", 10**6), OTHER: ("50", 10**6)}).items())), start, end, known,
                   suspect, Decimal(half_range))
 
 
 @functools.lru_cache(maxsize=None)
-def _store(prices: tuple[tuple[str, tuple[str, int]], ...], start: dt.date, end: dt.date, known: dt.datetime,
+def _store(prices: tuple[tuple[str, tuple[str, int]], ...], start: dt.date, end: dt.date, known: dt.datetime | None,
            suspect: dt.date | None, half_range: Decimal) -> BarStore:
     s = BarStore()
     for sid, (close, volume) in prices:
         c = Decimal(close)
         bars = [make_bar(sid, sid.split(":")[1], d, c, c * (1 + half_range), c * (1 - half_range), c, volume, "test",
-                         known, con_id=CON.get(sid)) for d in CAL.sessions(start, end)]
+                         known or CAL.close_utc(d) + AFTER_CLOSE, con_id=CON.get(sid)) for d in CAL.sessions(start, end)]
         s.add(b.with_quality("SUSPECT") if b.session == suspect else b for b in bars)
     return s
 
@@ -590,8 +595,10 @@ def test_no_rule_reads_age_days() -> None:
 # --------------------------------------------------------------------------- the engine loop and risk
 
 
-def market_for_run() -> BarStore:
-    return store({SID: ("100", 10**6)}, end=dt.date(2026, 9, 30))
+def market_for_run(paper: bool = False) -> BarStore:
+    """One stock's bars to 2026-09-30: loaded on LOADED (a backtest's vintage), or, for ``paper``, each fetched after
+    its close."""
+    return store({SID: ("100", 10**6)}, end=dt.date(2026, 9, 30), known=None if paper else LOADED)
 
 
 LOOSE = Limits(Decimal("100000"), Decimal("20000"), Decimal("1"), Decimal("20000"), Decimal("20000"), Decimal("20000"),
@@ -612,7 +619,8 @@ def risk_engine(tmp_path: Path, clock: SimClock, research: ResearchView, bars: B
 
     return Risk(mode=mode, limits=limits, risk_hash="a" * 64,
                 exposure=exposure or Fixed(Exposure(DAY, {}, {}, Decimal("100000"))),
-                market=MarketView(bars, clock, vintage=LOADED), research=research,
+                market=MarketView(bars, clock, vintage=LOADED if mode in ("DEV", "BACKTEST") else None),
+                research=research,
                 contracts=KnownContracts.of([Contract(SID, "STK", "USD", "NYSE", 1)]),
                 ledger=AppendLog.open(tmp_path / f"ledger-{mode}.jsonl"), account=account)
 
@@ -633,8 +641,11 @@ def test_the_independent_risk_engine_reviews_the_buy_and_sizes_it(tmp_path: Path
         def account_id(self) -> str:
             return "DU0000001"  # an obvious fake paper id
 
-    paper = risk_engine(tmp_path, clock, ctx.research, bars, mode="PAPER", account=Account()).review(p)  # type: ignore[arg-type]
-    assert type(paper) is Vetoed and "ENTRY_UNBOUNDED" in {r.code for r in paper.reasons}
+    late = SimClock(CAL)  # PAPER: no vintage, bars fetched after the close, reviewed at the decision time (J1)
+    late.advance(Event(CAL.close_utc(DAY) + DECIDE_AFTER, Phase.CLOSE, DAY))
+    paper = risk_engine(tmp_path, late, ResearchView(Runs(run_of()), late), market_for_run(paper=True), mode="PAPER",
+                        account=Account()).review(p)
+    assert type(paper) is Vetoed and {r.code for r in paper.reasons} == {"ENTRY_UNBOUNDED"}  # it saw the day's bar
 
 
 def test_the_rules_run_in_the_engine_loop_through_risk_and_buy_at_the_next_open(tmp_path: Path) -> None:
@@ -744,11 +755,20 @@ PAPER_RUN = {"engine_version": "test", "config_hash": "c" * 64}  # a PAPER run n
 
 
 @contextlib.contextmanager
-def paper_clock() -> Iterator[RealClock]:
-    """A PAPER run's clock (S11-P09): the real clock, with a wall time after every event of these tests while the run
-    runs (``RealClock`` takes no clock: the wall time is patched)."""
-    with mock.patch.object(engine_clock, "utc_now", lambda: dt.datetime(2030, 1, 1, tzinfo=UTC)):
-        yield RealClock(CAL)
+def paper_run(start: dt.date, end: dt.date) -> Iterator[tuple[RealClock, Iterator[Event]]]:
+    """A PAPER run's clock and events (S11-P09; Juno's S11-P09 review, J1 and J2): each CLOSE event at the decision
+    time, ``DECIDE_AFTER`` the close, once the bars are fetched; and the wall time five minutes after each event as it
+    comes, inside its window (``RealClock`` takes no clock: the wall time is patched)."""
+    wall: list[dt.datetime] = []
+
+    def events() -> Iterator[Event]:
+        for e in timeline(CAL, start, end):
+            at = e.at + DECIDE_AFTER if e.phase is Phase.CLOSE else e.at
+            wall[:] = [at + dt.timedelta(minutes=5)]
+            yield Event(at, e.phase, e.session)
+
+    with mock.patch.object(engine_clock, "utc_now", lambda: wall[0]):
+        yield RealClock(CAL), events()
 
 
 class PaperDesk:
@@ -781,7 +801,7 @@ class PaperDesk:
 
 
 class VetoAll:
-    name = "VetoAll"
+    name, mode, risk_hash = "VetoAll", "PAPER", "a" * 64  # a PAPER run's risk names its mode and hash (J3, J5)
 
     @staticmethod
     def bound_to(clock: object) -> bool:
@@ -792,12 +812,13 @@ class VetoAll:
 
 
 def test_in_the_loop_a_failing_request_list_is_logged_and_the_run_finishes(caplog: pytest.LogCaptureFixture) -> None:
-    bars = market_for_run()
+    bars = market_for_run(paper=True)
     days = CAL.sessions(DAY, dt.date(2026, 9, 17))
     asker = Asker(LockBusy("held"), ClockBehind("behind"), FileNotFoundError("gone"))
     desk = PaperDesk()
-    with paper_clock() as clock, caplog.at_level(logging.WARNING, logger="velocity.engine.wiring"):
-        journal = run(timeline(CAL, days[0], days[-1]), clock, MarketView(bars, clock, vintage=LOADED), EntryRules(),
+    with paper_run(days[0], days[-1]) as (clock, paper_events), \
+            caplog.at_level(logging.WARNING, logger="velocity.engine.wiring"):
+        journal = run(paper_events, clock, MarketView(bars, clock), EntryRules(),
                       desk, VetoAll(), research=ResearchView(Runs(run_of(provisional=True)), clock),
                       earnings=events(clock), requests=asker, **PAPER_RUN)
     decisions = [j for j in journal if j["kind"] == "decision"]
@@ -809,7 +830,7 @@ class ApproveForPaperDesk:
     """A test double of risk for the PaperDesk, which only records: it approves every proposal as it stands. Not the
     risk engine, which vetoes entry.v1's market-on-open BUY in PAPER (ENTRY_UNBOUNDED)."""
 
-    name = "ApproveForPaperDesk"
+    name, mode, risk_hash = "ApproveForPaperDesk", "PAPER", "a" * 64
 
     @staticmethod
     def bound_to(clock: object) -> bool:
@@ -818,7 +839,7 @@ class ApproveForPaperDesk:
     def review(self, proposal: Proposal) -> Approval:
         return issue(approval_id=new_approval_id("TEST", proposal.decision_id), decision_id=proposal.decision_id,
                      security_id=proposal.security_id, legs=proposal.legs, verdict="APPROVED", mode="PAPER",
-                     reasons=(Reason("TEST", "approved in a test"),), risk_hash="test",
+                     reasons=(Reason("TEST", "approved in a test"),), risk_hash=self.risk_hash,
                      valid_for_session=proposal.session)
 
 
@@ -834,12 +855,13 @@ def test_a_requester_that_fails_in_any_way_never_stops_the_run_or_drops_an_appro
             calls.append(f"ask {symbol}")
             raise RuntimeError("an error no one named")
 
-    bars = store(end=dt.date(2026, 9, 30))
+    bars = store(end=dt.date(2026, 9, 30), known=None)  # fetched after each close: a PAPER run takes no vintage (J1)
     days = CAL.sessions(DAY, dt.date(2026, 9, 17))
     desk = PaperDesk(calls)
-    with paper_clock() as clock, caplog.at_level(logging.WARNING, logger="velocity.engine.runner"):
+    with paper_run(days[0], days[-1]) as (clock, paper_events), \
+            caplog.at_level(logging.WARNING, logger="velocity.engine.runner"):
         research = ResearchView(Runs(run_of(), run_of(OTHER, provisional=True)), clock)
-        journal = run(timeline(CAL, days[0], days[-1]), clock, MarketView(bars, clock, vintage=LOADED), EntryRules(),
+        journal = run(paper_events, clock, MarketView(bars, clock), EntryRules(),
                       desk, ApproveForPaperDesk(), research=research, earnings=events(clock), requests=Broken(),
                       **PAPER_RUN)
     assert [d["action"] for d in journal if d["kind"] == "decision"] == ["BUY", "WATCH"] * len(days)

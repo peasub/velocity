@@ -7552,7 +7552,7 @@
         {
           "id": "S11-P09",
           "title": "S11-P01 review leftovers: journal shape, documents, read-only research, live clock",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "depends": [
@@ -7597,8 +7597,16 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 1 review (docs/reviews/S11-P09_REVIEW_2026-11-12.md): PASS WITH FIXES. F9, F10 and F11 are closed with tests (tests/ 2620 passed, resources 297; 12 of 12 reverted fixes caught). To fix here: J1, a PAPER or LIVE run still accepts a market view with a vintage, which lets paper see bar corrections made after its decision time; the PAPER tests rely on it. Here or as S13 tasks: J2, the real clock accepts events weeks old; J3, the risk engine's mode is not checked against the executor's. Six small P3s."
+            },
+            {
+              "date": "2026-11-12",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Juno's round 1 (PASS WITH FIXES) fixed on wip/S11-P09, for her diff check. J1: outside DEV and BACKTEST, run() refuses a vintage on the decision view or an executor's view, and Risk refuses one on its own view; the PAPER tests now use bars fetched 30 minutes after each close and CLOSE events an hour after it. J2: RealClock refuses an event whose window has passed (EventTooLate: a CLOSE once the next open has come, an OPEN once its close has come). J3: the run refuses a risk engine whose mode is not the executor's, the stub too. J4: the clocks keep no instance dictionary (__slots__), so wall() cannot be replaced on an instance; the docs say a module patch stays possible. J5: outside DEV and BACKTEST the risk engine must name a 64-hex risk_hash; a veto's line uses the run's one mode. J6: wording fixed. J8: this status. J9: the S17 paper-loop task now matches ARCHITECTURE §4.4. Left for S13/S14: J7, a scan that only journal.decision_record builds a decision record, once the decision writer exists. Each fix has a test that fails when the fix is removed (6 of 6 mutants killed)."
             }
-          ]
+          ],
+          "review_since": "2026-11-12"
         },
         {
           "id": "S11-P10",
@@ -8409,7 +8417,7 @@
         "Drills on paper: Gateway restart, weekly re-login, disconnect with stops resting, loss halts; research checks V13-03 to V13-06 and the Gateway-kill test V13-16 (ADR-017)",
         "Gate I review with the operator",
         "Before paper: the config account scan reuses redact's account pattern case-insensitively and scans every file read, knobs.toml and live.toml included (Juno S12-P01 round 2 S8; docs/reviews/S12-P01_REVIEW_2026-10-21.md)",
-        "Paper loop: one research scan per close (Juno S11-P03 round 4, R4-2): decide each close at a fixed decision time, the close event's time (the views bound to it, S11-P09 F11), so under RealClock a close's decisions, research lookups and a risk engine sharing the view read one snapshot, as under SimClock; a test that one close's reads scan the provider once, including a run that appears between the nameless and the named lookup (docs/reviews/S11-P03_REVIEW_ROUND4_2026-11-07.md; round 5, R5-1)"
+        "Paper loop decision time (ARCHITECTURE §4.4; Juno's S11-P09 review, J9): each CLOSE event at a fixed decision time after the data refresh and the research intake, never timeline()'s close instant (there the day's bar is not yet known and entry.v1 decides NO TRADE, MARKET_DATA). The delay is a new knob, decision_delay_minutes (PROPOSED: owner, evidence and rollback per ADR-002), and the replay of a paper day runs through the same events. No view takes a vintage (run() and Risk refuse one outside DEV and BACKTEST, S11-P09 J1). Already done in S11-P09: both clocks read at the event's time, so one close reads one research snapshot under RealClock as under SimClock (Juno S11-P03 round 4, R4-2; round 5, R5-1; tests/velocity/test_s11_p09.py); RealClock refuses an event not yet reached or whose window has passed (J2). Still to do: a test that the paper loop's events carry the knob's decision time"
       ],
       "depends": [
         "S13",
@@ -14241,6 +14249,12 @@
         "by": "juno",
         "item": "S11-P09",
         "did": "Round 1 review on wip/S11-P09: PASS WITH FIXES. F9-F11 closed (journal = ledger records recomputed independently; provider writes nothing; views at the event's time); 12/12 mutants killed; J1 (P2, vintage accepted in PAPER/LIVE) to fix here, J2 (stale events) and J3 (risk/executor mode) here or in S13; 6 P3."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "rowan",
+        "item": "S11-P09",
+        "did": "Fixed Juno's round 1 (J1-J6, J8, J9): no vintage outside DEV/BACKTEST (run() and Risk), EventTooLate, one mode per run, __slots__ clocks, risk_hash required in account modes; PAPER tests rewritten with after-close bars and decision-time events; 6 of 6 fix mutants killed; package in REVIEW."
       }
     ],
     "last_weekly": "2026-W46"

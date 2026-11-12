@@ -13,7 +13,6 @@ generated 2026-09-12 00:00 UTC is stale after 2026-09-26 00:00 UTC: 10 days and 
 
 from __future__ import annotations
 
-import contextlib
 import datetime as dt
 from decimal import Decimal
 from pathlib import Path
@@ -23,7 +22,7 @@ import pytest
 
 from test_entry_s11_p03 import (APPLE, CAL, DAY, LOADED, MSFT, OTHER, PAPER_RUN, SID, ApproveForPaperDesk, PaperDesk,
                                 Runs, clock_at, codes, context, decide, events, journal_line, market_for_run,
-                                paper_clock, risk_engine, run_of)
+                                paper_run, risk_engine, run_of)
 from velocity.engine.clock import Phase, SimClock, timeline
 from velocity.engine.costs import Schedule
 from velocity.engine.fills import Kind, Side
@@ -493,11 +492,14 @@ def sim(schedule: Schedule) -> SimExecutor:
 
 def loop(rules: Any, ex: Any, risk: Any = None, events_: Any = None) -> list[dict[str, object]]:
     """Two closes, 2026-09-15 and 09-16, of one fresh BUY candidate; a PAPER desk on the real clock (S11-P09)."""
-    paper = getattr(ex, "mode", None) == "PAPER"
-    with paper_clock() if paper else contextlib.nullcontext(SimClock(CAL)) as clock:
-        return run(events_ or timeline(CAL, DAY, dt.date(2026, 9, 16)), clock,
-                   MarketView(BARS, clock, vintage=LOADED), rules, ex, risk or ApproveAllRisk("BACKTEST"),
-                   research=ResearchView(Runs(run_of()), clock), earnings=events(clock), **(PAPER_RUN if paper else {}))
+    if getattr(ex, "mode", None) == "PAPER":  # bars fetched after each close, decided after them (J1, J2)
+        with paper_run(DAY, dt.date(2026, 9, 16)) as (clock, paper_events):
+            return run(paper_events, clock, MarketView(market_for_run(paper=True), clock), rules, ex, risk,
+                       research=ResearchView(Runs(run_of()), clock), earnings=events(clock), **PAPER_RUN)
+    clock = SimClock(CAL)
+    return run(events_ or timeline(CAL, DAY, dt.date(2026, 9, 16)), clock, MarketView(BARS, clock, vintage=LOADED),
+               rules, ex, risk or ApproveAllRisk("BACKTEST"), research=ResearchView(Runs(run_of()), clock),
+               earnings=events(clock))
 
 
 @pytest.mark.parametrize("schedule", [WIDE, Schedule(minimum=Decimal("0.35"))])
