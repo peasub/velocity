@@ -12,9 +12,10 @@ Source: IBKR's stock commissions page, read 2026-10-12 (PROVEN there):
 - **slippage:** against the trader on each side, three PROPOSED knobs (ADR-002, ``config/knobs.toml``):
   - ``slippage_bps``, in basis points of the price, for every fill but a stop's. The edge test (S08) reports results
     across a range of it;
-  - ``stop_slippage_bps``, the same for a stop's fill (``cost(..., stop=True)``): a triggered stop is a market order
-    and pays the spread, and after a trading halt it can fill far from the stop (Remy's S11-P08 finding 3, INFERRED).
-    It equals ``slippage_bps`` until paper (S17) measures trigger against fill; Quinn's sensitivity runs vary it;
+  - ``stop_slippage_bps``, the same for a stop's fill, never below ``slippage_bps`` (``cost(..., stop=True)``): a
+    triggered stop is a market order and pays the spread, and after a trading halt it can fill far from the stop
+    (Remy's S11-P08 finding 3, INFERRED). It equals ``slippage_bps`` until paper (S17) measures trigger against
+    fill; Quinn's sensitivity runs vary it;
   - a floor of ``min_slippage_ticks`` ticks a side, half a tick (S12-P03; S11-P08 finding 3, Juno's review must-fix
     2): a flat 10 bps is under half a one-cent spread for any price under $5.00 (PROVEN arithmetic), and no fill pays
     less than half the narrowest spread a stock can quote. The tick is $0.01 from $1.00 up and $0.0001 below (SEC Reg
@@ -66,8 +67,9 @@ class Schedule:
     @classmethod
     def from_settings(cls, settings: Any) -> "Schedule":
         """The schedule for the loaded settings (``velocity.config``): ``execution.slippage_bps`` and
-        ``execution.stop_slippage_bps``. The risk engine, the entry rules and the executor all build theirs here, so
-        the planned loss, a BUY's bound and the booked fills use one schedule (the engine loop checks it)."""
+        ``execution.stop_slippage_bps``. The risk engine, the entry rules and the executor build theirs here, so the
+        planned loss, a BUY's bound and the booked fills use one schedule. The engine loop checks only the rules'
+        schedule against the executor's (``run``); risk's is not compared there yet."""
         return cls(slippage_bps=settings.get("execution", "slippage_bps"),
                    stop_slippage_bps=settings.get("execution", "stop_slippage_bps"))
 
@@ -105,9 +107,10 @@ def regulatory(side: Side, quantity: int, price: Decimal, day: dt.date, schedule
 
 
 def with_slippage(side: Side, price: Decimal, schedule: Schedule = Schedule(), *, stop: bool = False) -> Decimal:
-    """``price`` moved against the trader: the larger of the bps (``stop_slippage_bps`` for a stop's fill) and
-    ``min_slippage_ticks`` ticks. A sale never prices below zero."""
-    bps = schedule.stop_slippage_bps if stop else schedule.slippage_bps
+    """``price`` moved against the trader: the larger of the bps and ``min_slippage_ticks`` ticks. A stop's fill
+    pays the larger of ``stop_slippage_bps`` and ``slippage_bps``, never less than an ordinary fill (a 2x slippage
+    run raises both). A sale never prices below zero."""
+    bps = max(schedule.stop_slippage_bps, schedule.slippage_bps) if stop else schedule.slippage_bps
     shift = max(price * bps / Decimal(10_000), schedule.min_slippage_ticks * tick(price))
     return price + shift if side is Side.BUY else max(price - shift, ZERO)
 

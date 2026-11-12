@@ -2,7 +2,7 @@
 
 **The control:** "buy at the next open, hold to the horizon". A signal at session t's close buys at the open of
 t+1 and sells at the open H sessions later. It has no stop and no target. Everything is net of IBKR Fixed costs
-and slippage (costs.py), on a fixed notional.
+and a flat slippage (costs.py, ``REGISTERED``: no half-tick floor), on a fixed notional.
 
 **The benchmark:** SPY (or a sector ETF) bought and sold at the same opens, before costs: the passive
 alternative.
@@ -24,6 +24,10 @@ from velocity.engine.costs import Schedule, cost
 from velocity.engine.fills import Side
 
 NOTIONAL = Decimal("10000")
+# The studies' pre-registered cost: IBKR Fixed and a flat 10 bps a side (VH_COMMON, PROTOCOL). The engine's half-tick
+# floor (S12-P03) is off here, so a re-run of a registered study prices as registered; adopting the floor is a dated
+# change to the pre-registration (docs/PARITY.md).
+REGISTERED = Schedule(min_slippage_ticks=Decimal("0"))
 
 # Stated next to every backtest result (ADR-001 "Known limitation"; Juno's S05-P09 review, N2). There is no raw-price
 # source or split history yet, so the price floor and per-share costs cannot be put back on traded prices; until
@@ -68,7 +72,7 @@ def round_trip(entry: Bar, exit_: Bar, schedule: Schedule, notional: Decimal = N
     return float(exit_.open / entry.open - 1), float(got / paid - 1)
 
 
-def control(bars: Sequence[Bar], signal_days: Iterable[dt.date], horizon: int, schedule: Schedule = Schedule(),
+def control(bars: Sequence[Bar], signal_days: Iterable[dt.date], horizon: int, schedule: Schedule = REGISTERED,
             benchmark: Sequence[Bar] = ()) -> list[Outcome]:
     """The control for each signal day: buy at the next open, sell at the open ``horizon`` sessions later.
     Signals too close to the end of the data to finish are left out (never filled in)."""

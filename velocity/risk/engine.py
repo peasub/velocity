@@ -42,11 +42,11 @@ SC-2 covers sales): an exit risk cannot check waits, while the position's restin
   (``total_capital_usd``), the number of positions (``max_positions``), and the planned loss at the stop after
   IBKR's costs (``planned_loss_per_trade_usd``; ``velocity.engine.costs``, the stop's sale at the stop slippage).
   In PAPER the planned loss is also at most 0.5% of the account's equity (requirements §7), so a typo in
-  ``total_capital_usd`` cannot scale it (Juno's S12-P02 review, N4); the smaller wins. A working entry counts as if filled, and
-  so do approvals issued earlier at this close. In PAPER, LIVE_READ_ONLY and LIVE a working entry that is not a
-  LIMIT (placed before M1, or by hand) has no bound to value it by, so new entries wait (``NO_MARK``). In LIVE and
-  LIVE_READ_ONLY the limits sit under the D18 ceiling, and in PAPER inside requirements §7, checked again here
-  (``risk.limits``).
+  ``total_capital_usd`` cannot scale it (Juno's S12-P02 review, N4); the smaller wins. A working entry counts as if
+  filled, and so do approvals issued earlier at this close. In PAPER, LIVE_READ_ONLY and LIVE a working entry that
+  is not a LIMIT (placed before M1, or by hand) has no bound to value it by, so new entries wait (``NO_MARK``). In
+  LIVE and LIVE_READ_ONLY the limits sit under the D18 ceiling, and in PAPER inside requirements §7, checked again
+  here (``risk.limits``).
 
 **Prices pass through unchanged.** Review changes quantities only; whether it may tighten a price is a PROPOSED
 decision in docs/DECISIONS.md (deferred decisions; S12-P02), and the engine loop's ``_check_verdict`` refuses any
@@ -90,7 +90,7 @@ from typing import Any, Callable
 from velocity.data.universe import US_VENUES, ticker_of
 from velocity.engine.costs import Schedule, cost
 from velocity.engine.fills import Kind, Side
-from velocity.engine.view import MarketView, ResearchView
+from velocity.engine.view import LookAheadError, MarketView, ResearchView
 from velocity.orchestrator.types import Action, Leg, Proposal, Reason, WorkingOrder
 from velocity.research.provider import competing_runs, competing_text, possible_replacements
 from velocity.risk.account import account_mismatch
@@ -452,10 +452,14 @@ class Risk:
     def _worst_gap(self, security_id: str, session: dt.date) -> tuple[Decimal | None, int]:
         """The largest fall from a close to the next bar's open in the security's closed bars of the last ``GAP_DAYS``
         days, as a share of that close (0 when none fell; rounded down to a basis point), and how many such steps
-        were read; (None, 0) with fewer than two bars or a market that cannot be read. Reporting only (S12-P03)."""
+        were read; (None, 0) with fewer than two bars or a market that cannot be read. Reporting only (S12-P03).
+        A step across missing sessions counts as one gap: a halt's reopen is one, while a hole in free data
+        overstates it."""
         try:
             bars = self._market.bars_between(security_id, session - dt.timedelta(days=GAP_DAYS), session)
-        except Exception:  # a report that cannot be made says so; it never changes the review
+        except LookAheadError:  # a leak is a bug that invalidates the run (master prompt §19): never a quiet None
+            raise
+        except Exception:  # data that cannot be read: the report says so; it never changes the review
             return None, 0
         steps = [b.open / a.close - 1 for a, b in zip(bars, bars[1:]) if a.close > 0]
         if not steps:
@@ -549,17 +553,21 @@ class Risk:
             return (cost(Side.BUY, q, price, p.session, self._fees, stop=stop_entry).total
                     + cost(Side.SELL, q, sold_at, p.session, self._fees, stop=True).total)
 
-        def planned_loss(q: int) -> Decimal:
-            return Decimal(q) * (price - stop) + costs(q, stop)
+        def loss_at(q: int, sold_at: Decimal) -> Decimal:
+            """``q`` shares bought at the entry's price and sold by the stop at ``sold_at``, after costs."""
+            return Decimal(q) * (price - sold_at) + costs(q, sold_at)
 
-        by_loss = _most_within(loss_limit, entry.quantity, planned_loss)
+        by_loss = _most_within(loss_limit, entry.quantity, lambda q: loss_at(q, stop))
         quantity = min(entry.quantity, by_position, by_total, by_count, by_loss)
-        paid = costs(quantity, stop) if quantity > 0 else ZERO
-        loss = Decimal(quantity) * (price - stop) + paid if quantity > 0 else ZERO  # planned_loss(quantity)
         worst, gaps_read = self._worst_gap(sid, p.session)
         gap_fill = stop * (1 + worst) if worst is not None else None
-        gap_loss = None if gap_fill is None else ZERO if quantity <= 0 else \
-            (Decimal(quantity) * (price - gap_fill) + costs(quantity, gap_fill)).quantize(CENT, ROUND_HALF_UP)
+        paid = loss = ZERO  # a veto plans, pays and risks nothing
+        gap_loss = None if gap_fill is None else ZERO
+        if quantity > 0:
+            paid = costs(quantity, stop)
+            loss = Decimal(quantity) * (price - stop) + paid  # loss_at(quantity, stop)
+            if gap_fill is not None:
+                gap_loss = loss_at(quantity, gap_fill).quantize(CENT, ROUND_HALF_UP)
         sized: list[tuple[str, str, int, dict[str, object]]] = [  # (reason code, the limit in words, allows, record)
             ("POSITION_CAP", f"one position may hold at most {position_cap} USD (RK-2)", by_position,
              {"check": "max_position_usd", "limit": position_cap, "equity": equity, "in_name": in_name,

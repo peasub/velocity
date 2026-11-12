@@ -267,6 +267,38 @@ def test_a_stop_fill_pays_the_stop_slippage() -> None:
     assert cost(Side.SELL, 100, D("20"), DAY, wide).slippage == D("2.00")
     assert cost(Side.BUY, 100, D("20"), DAY, wide, stop=True).price == D("20.10")  # a buy stop too
     assert Schedule().stop_slippage_bps == Schedule().slippage_bps == D("10")
+    doubled = Schedule(slippage_bps=D("20"))  # a 2x slippage run: a stop never pays less than an ordinary fill
+    assert cost(Side.SELL, 100, D("20"), DAY, doubled, stop=True).slippage == D("4.00")
+
+
+def test_a_leak_in_the_gap_read_stops_the_review_rather_than_reading_as_no_gap(tmp_path: Path) -> None:
+    """Master prompt §19: a leak invalidates the run. The view's LookAheadError passes through the gap report, while
+    data that cannot be read only empties it (above)."""
+    from velocity.engine.view import LookAheadError
+
+    inner = store()
+
+    class Leaky:
+        def bars(self, security_id: str, start: dt.date, end: dt.date, as_of: Any) -> list[Any]:
+            if end - start > dt.timedelta(days=31):  # only the gap report's year-long read
+                raise LookAheadError("the store returned an unclosed session")
+            return inner.bars(security_id, start, end, as_of)
+
+    with pytest.raises(LookAheadError):
+        live(tmp_path, bars=Leaky()).review(limit_buy(AAA, "20", "19.50"))
+
+
+def test_the_studies_keep_their_registered_flat_slippage() -> None:
+    """The controls price as pre-registered (10 bps a side, no floor; docs/PARITY.md): a re-run of S08-P01 or a VH
+    study is unchanged by S12-P03 until its pre-registration records the floor."""
+    import inspect
+
+    from velocity.studies import baselines
+    assert baselines.REGISTERED == Schedule(min_slippage_ticks=D("0"))
+    assert inspect.signature(baselines.control).parameters["schedule"].default is baselines.REGISTERED
+    assert with_slippage(Side.BUY, D("2.00"), baselines.REGISTERED) == D("2.002")
+    source = (ROOT / "scripts" / "run_vh_studies.py").read_text(encoding="utf-8")
+    assert 'Schedule(slippage_bps=slip, min_slippage_ticks=Decimal("0"))' in source
 
 
 def test_risk_prices_the_stop_at_the_stop_slippage(tmp_path: Path) -> None:

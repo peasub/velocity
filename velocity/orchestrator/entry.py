@@ -230,11 +230,12 @@ class EntryRules:
 
     def _knobs(self) -> dict[str, str]:
         """The knob values these rules read themselves, by their names in ``config/knobs.toml`` (OR-6; Juno's S11-P03
-        review, P3-6): the liquidity floor and the slippage the BUY bound pays. The blackout window is added from the
+        review, P3-6): the liquidity floor and the slippage the BUY bound pays, with its half-tick floor. The blackout window is added from the
         earnings answer it was counted with (``Blackout.window``), so the record is the window used, not a default."""
         return {"knob:liquidity_min_price": str(MIN_PRICE),
                 "knob:liquidity_min_dollar_volume_20d": str(MIN_DOLLAR_VOLUME_20D),
-                "knob:slippage_bps": str(self._fees.slippage_bps)}
+                "knob:slippage_bps": str(self._fees.slippage_bps),
+                "knob:min_slippage_ticks": str(self._fees.min_slippage_ticks)}  # the BUY bound's floor (S12-P03)
 
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
         if ctx.research is None:

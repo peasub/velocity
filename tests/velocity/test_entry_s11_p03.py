@@ -174,7 +174,8 @@ def test_a_fresh_liquid_clear_candidate_with_a_buy_verdict_is_a_buy_at_the_next_
     assert p.con_id == 1 and p.session == DAY and p.decision_id == f"2026-09-15/{SID}/entry.v1"
     assert p.feature_versions == {"entry": "entry.v1", "research": "research.v6", "vol": "vol.v1",
                                   "knob:liquidity_min_price": "5", "knob:liquidity_min_dollar_volume_20d": "5000000",
-                                  "knob:slippage_bps": "10", "knob:earnings_blackout_sessions": "21"}  # OR-6 (P3-6)
+                                  "knob:slippage_bps": "10", "knob:min_slippage_ticks": "0.5",
+                                  "knob:earnings_blackout_sessions": "21"}  # OR-6 (P3-6)
 
 
 def test_the_buy_names_the_served_run_it_was_built_on() -> None:

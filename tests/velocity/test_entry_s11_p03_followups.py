@@ -257,7 +257,7 @@ def test_the_knob_values_recorded_are_the_registrys() -> None:
     knobs = {k.removeprefix("knob:"): v for k, v in decide(run_of())[SID].feature_versions.items()
              if k.startswith("knob:")}
     assert set(knobs) == {"liquidity_min_price", "liquidity_min_dollar_volume_20d", "slippage_bps",
-                          "earnings_blackout_sessions"}
+                          "min_slippage_ticks", "earnings_blackout_sessions"}  # the floor: S12-P03
     assert knobs == {name: str(registry[name]["value"]) for name in knobs}
     wide = EntryRules(fees=replace(EntryRules().fees, slippage_bps=Decimal("50"))).decide(context(run_of()))
     assert by_sid(wide)[SID].feature_versions["knob:slippage_bps"] == "50"  # the rules' own schedule, not a default

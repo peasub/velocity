@@ -234,7 +234,7 @@ def portfolio(up: pd.DataFrame, allow: dict, calendar: list[pd.Timestamp], slots
     position is sold on its exit day, or on the first calendar day after it when SPY has no bar that day. Entries that
     cannot be bought add (reason, net return) to ``skipped``: "price" when a split-adjusted price is above one slot,
     "cash" when the order and its fees are above the cash left (Juno's VH readiness review, rounds 2 and 3)."""
-    schedule = Schedule(slippage_bps=slip)
+    schedule = Schedule(slippage_bps=slip, min_slippage_ticks=Decimal("0"))  # as registered: flat bps (S12-P03)
     by_entry: dict = {}
     for _, s in up.iterrows():
         if allow.get(s["session"], True):
