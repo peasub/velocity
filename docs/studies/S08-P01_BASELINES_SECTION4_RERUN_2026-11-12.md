@@ -115,3 +115,22 @@ Everything above this heading is the script's output, unedited. The code that ma
 - **Filling the "not yet" cells needs bars after 2026-10-09.** The store has to be updated on the operator's Mac first (IBKR history, read-only). Then comes a new dated re-run with `VINTAGE` and `END` in `scripts/run_baselines.py` moved to that load (they are fixed at the 10-12 load today). It stays descriptive.
 - **A judgement on SI2601's picks** needs VH-05's pre-registered test (picked against matched non-picked stocks, over many weeks; `docs/studies/VH05_PREREG.md`), not this table.
 - **Not done here:** the SHA-256 match (S06-P12, task 1) still waits for a Drive listing with checksums. This re-run's Drive times rest on name, size and time (`MATCHED_NAME_SIZE`), as the counts line says.
+
+## Notes added after review (2026-11-12)
+
+Added by 📊 Quinn after Juno's review (`docs/reviews/S06-P12_REVIEW_2026-11-12.md`, P2-1 and P3-1). Everything above this heading is unchanged (PROTOCOL.md: dated additions, never silent edits).
+
+**1. The mean is the control's, not SI2601's calls' (P2-1).**
+- The control buys at the next open after every served run, whatever the run's verdict. The 4 runs with an H=5 number carry these `scores.verdict` values (PROVEN, read by Quinn on 2026-11-12 from the raw files in `~/velocity-data/botdata/archive`):
+  - TLX 2026-09-26 08:21Z: `ACCUMULATE`;
+  - UMAC 2026-09-29 01:01Z: `AVOID / REJECT`, and its -13.60% is the biggest loss in the table;
+  - ATLX 2026-09-30 17:43Z: `WATCH`;
+  - TLX 2026-09-30 19:35Z: `WATCH`.
+- So only 1 of the 4 was a buy call, and the largest loss followed a call to avoid. The per-stock mean (net -5.93%, excess -7.27%) therefore says nothing about how SI2601's buy picks do. It is a control, EXPLORATORY.
+- "Traded" in section 4's counts line means "bought by the control", not "recommended by SI2601".
+- The next dated re-run adds a Verdict column and says "bought by the control" instead of "Traded".
+
+**2. Which commit made this report (P3-1).**
+- The provenance line "commit 44d78db, with uncommitted changes" means the script that ran was not yet committed. The committed script is in c9267df. 44d78db still had the old rule (`cal.last_closed_session` at line 124 of `scripts/run_baselines.py`) and no `--bot-data-only` flag (PROVEN, `git show`).
+- Juno re-ran the report from c9267df on a clean tree on 2026-11-12: it is identical apart from the Command, Code and Generated lines (PROVEN, Juno's review).
+- Next time: commit before generating, or print the script's own SHA-256 on the Code line.

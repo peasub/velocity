@@ -20,7 +20,7 @@
 - get one of the team members like juno to select the right model to use the weekly token more efficiently. is this possible. we need to sustain the token to last longer in 'Done' (https://trello.com/c/NW5uHPJ2)
 
 ## Cards where the board and the backlog differ (1; you moved them, or plan changes are not pushed yet. The next sync applies the backlog)
-- S06-P09 · Rebuild past runs from archived files (Juno's S06-P04 review): on the board in 'Review', the backlog says 'Done'
+- S06-P12 · SHA-256 match of archived runs to Drive, and the O1 re-run (split from S06-P09): on the board in 'In progress', the backlog says 'Blocked'
 
 ## New comments (0 after 2026-11-11T02:06:35.513Z)
 - none
