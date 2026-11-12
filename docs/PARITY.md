@@ -31,6 +31,10 @@
   - The pre-registered VH studies (Gate D evidence) price their trades in `velocity/studies/paths.py`: numpy, with their own hold, trailing, bracket and limit-entry rules, not through `run()`.
   - No study strategy used the old `Strategy` interface, so none was ported.
   - S11-P06 replays a sample of each VH rule's trades through `run()` and reports the difference before Gate D relies on `paths.py`.
+- **Slippage in the engine and in the studies** (S12-P03; Remy's S11-P08 finding 3, Juno's S11-P08 review, must-fix 2):
+  - The engine (`costs.py`: `SimExecutor`, the risk step's planned loss, the entry rules' BUY bound) charges each side the larger of the bps and half a tick (`min_slippage_ticks`: $0.005 a share from $1.00 up), and a stop's fill pays `stop_slippage_bps`, today equal to `slippage_bps` (10).
+  - The study panel (`velocity.studies.panel.costs_round_trip`, which prices the VH studies' trades, `paths.py`'s exits included, in `velocity/studies/vh.py`) keeps the flat bps its pre-registrations name ("10 bps slippage a side": VH_COMMON, VH05_PREREG), with no floor and no separate stop slippage. At 10 bps the two agree from $5.00 a share up (`tests/velocity/test_studies_panel.py`); below $5.00 the engine charges more. A study that adopts the floor or a stop slippage records it as a dated change to its pre-registration first (Quinn's sensitivity runs).
+  - Paper (S17) measures both against real fills (item 3 below).
 
 ## What differs by mode
 

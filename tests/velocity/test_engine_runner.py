@@ -24,7 +24,7 @@ CAL = MarketCalendar("XNYS")
 LOADED = dt.datetime(2026, 10, 12, tzinfo=UTC)
 SID = "NYSE:LHX"
 WINDOW = 5
-NO_SLIP = Schedule(slippage_bps=D("0"))
+NO_SLIP = Schedule(slippage_bps=D("0"), stop_slippage_bps=D("0"), min_slippage_ticks=D("0"))  # no slippage at all
 CLOSES = [100, 101, 102, 103, 104, 106, 108, 107, 103, 99, 97, 98, 101, 104, 107, 110, 108, 104, 100, 98]
 
 

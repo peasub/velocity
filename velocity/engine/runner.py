@@ -499,8 +499,9 @@ class SimExecutor:
                 order = replace(order, quantity=held)
         role = self._role(order)
         fill, left = match(order, bar)
-        if fill is not None:
-            c = cost(fill.side, fill.quantity, fill.price, session, self.schedule)
+        if fill is not None:  # a stop's fill pays the stop slippage (costs.py; S12-P03, S11-P08 finding 3)
+            c = cost(fill.side, fill.quantity, fill.price, session, self.schedule,
+                     stop=order.kind in (Kind.STOP, Kind.TRAILING_STOP))
             self.portfolio.apply(fill, c)
             today.append(fill)
             sid = order.security_id
@@ -684,7 +685,7 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
     if fees is not None and booked is not None and fees != booked:  # Juno's S11-P03 round-2 review, R2-1
         raise SeamError(f"the rules price a BUY's bound with {fees}, the simulator books {booked}: a cash-bound BUY "
                         "would cost more than the cash. Build both from one settings call (EntryRules.from_settings, "
-                        "Schedule at execution.slippage_bps)")
+                        "Schedule.from_settings)")
     stamp = _stamp(orchestrator, executor, risk, clock, view, engine_version, config_hash)
     risk_hash_of_run = getattr(risk, "risk_hash", None)  # 64 hex outside DEV and BACKTEST (_stamp); a veto names it
     journal: list[dict[str, object]] = []

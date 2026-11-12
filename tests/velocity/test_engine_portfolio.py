@@ -11,7 +11,7 @@ from velocity.engine.costs import Schedule, cost
 from velocity.engine.fills import Fill, Side
 from velocity.engine.portfolio import AccountingError, Portfolio
 
-NO_SLIP = Schedule(slippage_bps=D("0"))
+NO_SLIP = Schedule(slippage_bps=D("0"), stop_slippage_bps=D("0"), min_slippage_ticks=D("0"))  # no slippage at all
 DAY = dt.date(2026, 9, 1)  # outside the FINRA fee holiday
 
 

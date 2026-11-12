@@ -480,12 +480,12 @@ def test_the_rules_take_the_configured_slippage_from_the_settings(tmp_path: Path
 
     class Settings:
         @staticmethod
-        def get(section: str, key: str) -> Decimal:
-            assert (section, key) == ("execution", "slippage_bps")
-            return Decimal("50")
+        def get(section: str, key: str) -> Decimal:  # S12-P03: the stop slippage comes from the settings too
+            assert section == "execution" and key in ("slippage_bps", "stop_slippage_bps")
+            return Decimal("50") if key == "slippage_bps" else Decimal("30")
 
     wide = EntryRules.from_settings(Settings())
-    assert wide.fees == Schedule(slippage_bps=Decimal("50"))
+    assert wide.fees == Schedule(slippage_bps=Decimal("50"), stop_slippage_bps=Decimal("30"))
     assert wide.decide(context(run_of(), cash="10040"))[0].legs[0].quantity == 99
     cfg = tmp_path / "config"
     shutil.copytree(Path(__file__).resolve().parents[2] / "config", cfg)

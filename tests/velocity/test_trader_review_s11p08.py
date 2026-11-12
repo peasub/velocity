@@ -9,6 +9,11 @@ They pin, as known answers worked by hand, what the review leans on and no test 
   so any price bound on an entry has to come from the entry order and the sizing (the review's must-fix 1).
 Each test passes on the reviewed code. The open defects of the review (docs/reviews/S11-P08_REVIEW_2026-10-15.md) are
 not pinned here.
+
+2026-11-12 (S12-P03, by Kai): finding 3's fix is built, a slippage floor of half a tick a side (``costs.py``). Three
+pins move with it, each kept as written for prices from $5.00 up: the $2.00 case of the $150 round trip ($2.76, not
+$2.30), the 10 bps check (10 bps alone is still under half a cent at $2.00; the floor now lifts the fill to it), and
+the market-on-open gap case, whose "slippage off" schedule now turns the floor off as well.
 """
 
 from __future__ import annotations
@@ -51,10 +56,17 @@ def test_a_full_d18_position_costs_2_30_a_round_trip_in_the_taf_holiday_and_2_31
     assert round_trip(30, "5", "5", IN_HOLIDAY) / D("5") == D("0.46")
 
 
-@pytest.mark.parametrize("qty, price", [(75, "2"), (3, "50"), (1, "149")])
+@pytest.mark.parametrize("qty, price", [(3, "50"), (1, "149")])
 def test_a_150_position_costs_the_same_round_trip_at_any_price(qty: int, price: str) -> None:
     # From $100 of value up, the $1 minimum (or the per-share rate) sets the commission, not the price.
     assert round_trip(qty, price, price, IN_HOLIDAY) == D("2.30")
+
+
+def test_under_five_dollars_the_half_tick_floor_raises_the_150_round_trip() -> None:
+    # S12-P03: 75 shares at $2.00. Slippage max(10 bps = $0.002, half a tick = $0.005) = $0.005 a share, $0.375 ->
+    # $0.38 a side; commissions $1.00 each (1% of about $150 is $1.50, no cap); fees under half a cent in the holiday.
+    # So $2.76 a round trip, 55% of the $5 planned loss (it was $2.30 at the flat 10 bps).
+    assert round_trip(75, "2", "2", IN_HOLIDAY) == D("2.76")
 
 
 @pytest.mark.parametrize("qty, price, expected", [
@@ -68,7 +80,8 @@ def test_under_100_of_value_the_one_percent_maximum_sets_the_commission(qty: int
 
 def test_ten_bps_of_slippage_is_under_half_a_cent_below_five_dollars() -> None:
     half_tick = D("0.005")  # half of a one-cent spread, the tightest quote a stock above $1 can have
-    assert with_slippage(Side.BUY, D("2.00")) - D("2.00") == D("0.002") < half_tick
+    assert D("2.00") * Schedule().slippage_bps / 10_000 == D("0.002") < half_tick  # the flat 10 bps alone
+    assert with_slippage(Side.BUY, D("2.00")) - D("2.00") == half_tick  # S12-P03: the floor lifts it to half a tick
     assert with_slippage(Side.BUY, D("5.00")) - D("5.00") == half_tick
     assert Schedule().slippage_bps == D("10")
 
@@ -91,7 +104,8 @@ def test_a_market_on_open_entry_fills_at_a_gapped_open_and_its_stop_keeps_its_pr
     store = BarStore()
     rows = [("10", "10.1", "9.9", "10"), ("10.80", "10.9", "10.7", "10.75"), ("9.90", "9.95", "9.60", "9.65")]
     store.add(make_bar(SID, "LHX", d, o, h, lo, c, 10**6, "test", LOADED) for d, (o, h, lo, c) in zip(DAYS, rows))
-    ex = SimExecutor(Portfolio(cash=D("300")), Schedule(slippage_bps=D("0")), store=store, mode="BACKTEST")
+    off = Schedule(slippage_bps=D("0"), stop_slippage_bps=D("0"), min_slippage_ticks=D("0"))  # slippage off (S12-P03)
+    ex = SimExecutor(Portfolio(cash=D("300")), off, store=store, mode="BACKTEST")
     buy = Proposal("b1", DAYS[0], SID, Action.BUY, (Reason("TEST", "test"),), legs=(
         Leg("entry", Side.BUY, Kind.MARKET_ON_OPEN, 15), Leg("protective", Side.SELL, Kind.STOP, 15, stop=D("9.83"))))
     ex.submit([ApproveAllRisk("BACKTEST").review(buy)], DAYS[0])

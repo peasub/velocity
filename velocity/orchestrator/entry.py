@@ -208,8 +208,8 @@ class EntryRules:
     """The Orchestrator's entry rules (S11-P03). ``decide`` is pure: the same context gives the same proposals.
 
     ``fees`` is the cost schedule the executor books (``SimExecutor.schedule``): the BUY's upper bound pays for its
-    slippage and fees from it (P1-1). A session builds the rules with ``from_settings``, which reads
-    ``execution.slippage_bps`` as ``Risk.from_settings`` does, and gives the executor the same ``fees``."""
+    slippage and fees from it (P1-1). A session builds the rules with ``from_settings``, which reads the schedule
+    with ``Schedule.from_settings`` as ``Risk.from_settings`` does, and gives the executor the same ``fees``."""
 
     name = VERSION
 
@@ -220,8 +220,8 @@ class EntryRules:
 
     @classmethod
     def from_settings(cls, settings: Any) -> "EntryRules":
-        """The rules for the loaded settings: the fee schedule at ``execution.slippage_bps`` (``velocity.config``)."""
-        return cls(fees=Schedule(slippage_bps=settings.get("execution", "slippage_bps")))
+        """The rules for the loaded settings: the fee schedule of ``Schedule.from_settings`` (``velocity.config``)."""
+        return cls(fees=Schedule.from_settings(settings))
 
     @property
     def fees(self) -> Schedule:

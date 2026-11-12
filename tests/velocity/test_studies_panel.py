@@ -25,10 +25,15 @@ def test_vectorised_costs_match_the_engine(entry: str, exit_: str, day: str) -> 
     session = dt.date.fromisoformat(day)
     a = make_bar("X:A", "A", session - dt.timedelta(days=7), entry, entry, entry, entry, 10**6, "t", dt.datetime(2026, 10, 12, tzinfo=UTC))
     b = make_bar("X:A", "A", session, exit_, exit_, exit_, exit_, 10**6, "t", dt.datetime(2026, 10, 12, tzinfo=UTC))
-    gross_d, net_d = round_trip(a, b, Schedule())
+    # The panel keeps the studies' pre-registered flat 10 bps (VH_COMMON, VH05_PREREG): it matches the engine with
+    # the S12-P03 half-tick floor off. With the floor on, they differ only under $5.00 (the $1.40 case; docs/PARITY.md).
+    flat_bps = Schedule(min_slippage_ticks=D("0"))
+    gross_d, net_d = round_trip(a, b, flat_bps)
     gross_v, net_v = costs_round_trip(np.array([float(entry)]), np.array([float(exit_)]), pd.Series([pd.Timestamp(day)]))
     assert gross_v[0] == pytest.approx(gross_d, abs=1e-12)
     assert net_v[0] == pytest.approx(net_d, abs=2e-6)  # cent rounding may differ by one cent at most
+    floored = round_trip(a, b, Schedule())[1]
+    assert (floored == net_d) is (min(D(entry), D(exit_)) >= 5)
 
 
 def frame(closes: list[float], volume: float = 1_000_000.0) -> pd.DataFrame:

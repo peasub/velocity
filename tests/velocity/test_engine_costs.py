@@ -36,7 +36,9 @@ def test_regulatory_fees_fall_on_sales_and_follow_the_taf_holiday() -> None:
 def test_slippage_always_works_against_the_trader() -> None:
     assert with_slippage(Side.BUY, D("100")) == D("100.10")
     assert with_slippage(Side.SELL, D("100")) == D("99.90")
-    assert with_slippage(Side.BUY, D("100"), Schedule(slippage_bps=D("0"))) == D("100")
+    # S12-P03: 0 bps still pays the floor of half a one-cent tick; only no floor as well is frictionless
+    assert with_slippage(Side.BUY, D("100"), Schedule(slippage_bps=D("0"))) == D("100.005")
+    assert with_slippage(Side.BUY, D("100"), Schedule(slippage_bps=D("0"), min_slippage_ticks=D("0"))) == D("100")
 
 
 def test_one_fill_costs_add_up() -> None:

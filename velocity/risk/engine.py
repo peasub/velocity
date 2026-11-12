@@ -40,7 +40,9 @@ SC-2 covers sales): an exit risk cannot check waits, while the position's restin
 - the limits, each as the most shares it allows (shrinks the entry and its stop together; 0 is a veto):
   one position (``max_position_usd``, and ``max_position_pct`` of equity: the smaller wins), the total invested
   (``total_capital_usd``), the number of positions (``max_positions``), and the planned loss at the stop after
-  IBKR's costs (``planned_loss_per_trade_usd``; ``velocity.engine.costs``). A working entry counts as if filled, and
+  IBKR's costs (``planned_loss_per_trade_usd``; ``velocity.engine.costs``, the stop's sale at the stop slippage).
+  In PAPER the planned loss is also at most 0.5% of the account's equity (requirements §7), so a typo in
+  ``total_capital_usd`` cannot scale it (Juno's S12-P02 review, N4); the smaller wins. A working entry counts as if filled, and
   so do approvals issued earlier at this close. In PAPER, LIVE_READ_ONLY and LIVE a working entry that is not a
   LIMIT (placed before M1, or by hand) has no bound to value it by, so new entries wait (``NO_MARK``). In LIVE and
   LIVE_READ_ONLY the limits sit under the D18 ceiling, and in PAPER inside requirements §7, checked again here
@@ -57,9 +59,24 @@ BACKTEST, where the other kinds are allowed: a market-on-open entry at the newes
 of its stop and the newest close; there a gap at the open can exceed a cap by the gap, in simulation only. (A
 send-time ``confirm`` could not bound them: the opening price does not exist when the order is sent, and the
 bracket's stop keeps the price it was sent with.) A trailing protective stop starts at the newest close minus the
-trail. Planned losses use ``fees``: ``Risk.from_settings`` takes ``execution.slippage_bps`` from the settings, so
-wire the simulator's ``Schedule`` from the same value. Not here yet: loss halts (S12-P05), settled cash and the
-industry cap (S12-P04), gap-loss reporting (S12-P03), stale data and working-order duplicates (S12-P06).
+trail. Planned losses use ``fees``: ``Risk.from_settings`` takes ``Schedule.from_settings`` (the slippage and the
+stop slippage), so wire the simulator's ``Schedule`` from the same call.
+
+**Reported beside the planned loss, never a verdict** (S12-P03; the planned-loss check of the record):
+- **the cost share:** the round trip's commission, fees and slippage as a share of the planned loss (Remy's S11-P08
+  finding 2; Juno's S11-P08 review, must-fix 2, item 2b). No veto on it yet: its threshold is Quinn's setting, and it
+  gets no value until IBKR's rule for a commission when 1% of the value is under $1 is settled (Juno's S11-P08
+  review, should-fix 2; Sage);
+- **the gap loss:** a gap through the stop is not capped; the stop fills at the open. The record names the worst
+  fall from a close to the next open in the security's closed bars of the last ``GAP_DAYS`` days, the stop's fill
+  if that fall opened from just above the stop (``stop × (1 + fall)``, the worst fill for a fall of that size), and
+  the loss there after costs, at the approved quantity (D18: "A price gap can still make a loss bigger than
+  planned"; Juno's S12-P02 round-2 review, N-R2-2). One year of one stock's history: a split the data did not adjust
+  reads as a gap, and a fall not yet seen is not in it.
+
+Not here yet: loss halts (S12-P05), settled cash and the industry cap (S12-P04), stale data and working-order
+duplicates (S12-P06), a cap for opening orders (S11-P08 finding 5: ``velocity.data.volume`` has no per-bar reader
+for the engine yet).
 """
 
 from __future__ import annotations
@@ -67,7 +84,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 from dataclasses import dataclass, replace
-from decimal import ROUND_FLOOR, Decimal
+from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from typing import Any, Callable
 
 from velocity.data.universe import US_VENUES, ticker_of
@@ -78,13 +95,17 @@ from velocity.orchestrator.types import Action, Leg, Proposal, Reason, WorkingOr
 from velocity.research.provider import competing_runs, competing_text, possible_replacements
 from velocity.risk.account import account_mismatch
 from velocity.risk.approval import MODES, SIM_MODES, Approval, Vetoed, issue, new_approval_id
+from velocity.risk.ceiling import SECTION_7_SHARES
 from velocity.risk.limits import Limits, check_limits
 from velocity.risk.record import KIND, REVIEW, review_record
 from velocity.risk.sources import AccountSource, Contract, ContractSource, Exposure, ExposureSource, ReviewLedger
 
 ZERO = Decimal("0")
+CENT = Decimal("0.01")
 STAGE = REVIEW  # the stage of a review at the close (velocity.risk.record)
 RISK_HASH = re.compile(r"[0-9a-f]{64}")
+GAP_DAYS = 365  # calendar days of closed bars the gap report reads (S12-P03); it changes no verdict
+SHARE = Decimal("0.0001")  # shares (a gap, the cost share) are recorded to one basis point
 
 
 @dataclass(frozen=True)
@@ -167,12 +188,12 @@ class Risk:
     def from_settings(cls, settings: Any, **sources: Any) -> "Risk":
         """Risk for the loaded settings: the risk section and allow-list from ``velocity.config``'s risk contract
         (ADR-002 rule 3, read once and frozen), ``portfolio.max_positions``, the mode, ``risk_hash``, whether new
-        entries are allowed, and the fee schedule at ``execution.slippage_bps``. ``sources`` are the keyword sources
+        entries are allowed, and the fee schedule of ``Schedule.from_settings``. ``sources`` are the keyword sources
         of ``Risk(...)``."""
         contract = settings.risk_contract_for_risk("velocity.risk")
         mode = getattr(settings.mode, "value", settings.mode)
         limits = Limits.from_contract(contract.section, settings.get("portfolio", "max_positions"))
-        sources.setdefault("fees", Schedule(slippage_bps=settings.get("execution", "slippage_bps")))
+        sources.setdefault("fees", Schedule.from_settings(settings))
         return cls(mode=mode, limits=limits, risk_hash=settings.risk_hash, allow_list=tuple(contract.allow_list),
                    entries_allowed=bool(settings.entries_allowed), **sources)
 
@@ -428,6 +449,19 @@ class Risk:
             self._closes[security_id] = bars[-1].close if bars else None
         return self._closes[security_id]
 
+    def _worst_gap(self, security_id: str, session: dt.date) -> tuple[Decimal | None, int]:
+        """The largest fall from a close to the next bar's open in the security's closed bars of the last ``GAP_DAYS``
+        days, as a share of that close (0 when none fell; rounded down to a basis point), and how many such steps
+        were read; (None, 0) with fewer than two bars or a market that cannot be read. Reporting only (S12-P03)."""
+        try:
+            bars = self._market.bars_between(security_id, session - dt.timedelta(days=GAP_DAYS), session)
+        except Exception:  # a report that cannot be made says so; it never changes the review
+            return None, 0
+        steps = [b.open / a.close - 1 for a, b in zip(bars, bars[1:]) if a.close > 0]
+        if not steps:
+            return None, 0
+        return min(min(steps), ZERO).quantize(SHARE, rounding=ROUND_FLOOR), len(steps)
+
     def _bounded(self, kind: Kind) -> bool:
         """Whether an entry of ``kind`` may be priced here (M1): only a LIMIT in PAPER, LIVE_READ_ONLY and LIVE, where
         no estimate stands in for a bound; every kind in DEV and BACKTEST."""
@@ -498,15 +532,34 @@ class Risk:
         by_total = _floor((limits.total_capital_usd - invested) / price)
         by_count = entry.quantity if sid in names or len(names) < limits.max_positions else 0
 
-        def planned_loss(q: int) -> Decimal:
-            buy = cost(Side.BUY, q, price, p.session, self._fees)
-            # the stop-out priced on the decision day: a later sale outside the FINRA fee holiday also pays the TAF,
-            # $0.000166 a share, under a cent at D18 sizes (Juno's S12-P02 review, N6: no change needed)
-            sell = cost(Side.SELL, q, stop, p.session, self._fees)
-            return Decimal(q) * (price - stop) + buy.total + sell.total
+        loss_limit, equity_limit = limits.planned_loss_per_trade_usd, None
+        loss_text = f"the planned loss at the stop, after costs, may be at most {loss_limit} USD (RK-2)"
+        if self._mode == "PAPER":  # requirements §7: 0.5% of equity, not only of the configured capital (N4)
+            equity_limit = (SECTION_7_SHARES["planned_loss_per_trade_usd"] * equity).quantize(CENT, ROUND_FLOOR)
+            if equity_limit < loss_limit:
+                loss_limit = equity_limit
+                loss_text = (f"the planned loss at the stop, after costs, may be at most {loss_limit} USD, 0.5% of "
+                             f"the account's equity {equity} (requirements §7; Juno's S12-P02 review, N4)")
+        stop_entry = entry.kind is Kind.STOP  # a buy stop fills as a stop order (DEV and BACKTEST only, M1)
 
-        by_loss = _most_within(limits.planned_loss_per_trade_usd, entry.quantity, planned_loss)
+        def costs(q: int, sold_at: Decimal) -> Decimal:
+            """Both sides' commission, fees and slippage; the sale is the protective stop's fill. It is priced on the
+            decision day: a later sale outside the FINRA fee holiday also pays the TAF, $0.000166 a share, under a
+            cent at D18 sizes (Juno's S12-P02 review, N6: no change needed)."""
+            return (cost(Side.BUY, q, price, p.session, self._fees, stop=stop_entry).total
+                    + cost(Side.SELL, q, sold_at, p.session, self._fees, stop=True).total)
+
+        def planned_loss(q: int) -> Decimal:
+            return Decimal(q) * (price - stop) + costs(q, stop)
+
+        by_loss = _most_within(loss_limit, entry.quantity, planned_loss)
         quantity = min(entry.quantity, by_position, by_total, by_count, by_loss)
+        paid = costs(quantity, stop) if quantity > 0 else ZERO
+        loss = Decimal(quantity) * (price - stop) + paid if quantity > 0 else ZERO  # planned_loss(quantity)
+        worst, gaps_read = self._worst_gap(sid, p.session)
+        gap_fill = stop * (1 + worst) if worst is not None else None
+        gap_loss = None if gap_fill is None else ZERO if quantity <= 0 else \
+            (Decimal(quantity) * (price - gap_fill) + costs(quantity, gap_fill)).quantize(CENT, ROUND_HALF_UP)
         sized: list[tuple[str, str, int, dict[str, object]]] = [  # (reason code, the limit in words, allows, record)
             ("POSITION_CAP", f"one position may hold at most {position_cap} USD (RK-2)", by_position,
              {"check": "max_position_usd", "limit": position_cap, "equity": equity, "in_name": in_name,
@@ -516,10 +569,13 @@ class Risk:
               "allows": by_total}),
             ("MAX_POSITIONS", f"at most {limits.max_positions} positions (RK-2)", by_count,
              {"check": "max_positions", "limit": limits.max_positions, "positions": len(names), "allows": by_count}),
-            ("PLANNED_LOSS", "the planned loss at the stop, after costs, may be at most "
-                             f"{limits.planned_loss_per_trade_usd} USD (RK-2)", by_loss,
-             {"check": "planned_loss_per_trade_usd", "limit": limits.planned_loss_per_trade_usd, "price": price,
-              "stop": stop, "planned_loss": planned_loss(quantity) if quantity > 0 else ZERO, "allows": by_loss}),
+            ("PLANNED_LOSS", loss_text, by_loss,
+             {"check": "planned_loss_per_trade_usd", "limit": loss_limit,
+              "configured": limits.planned_loss_per_trade_usd, "equity_limit": equity_limit, "price": price,
+              "stop": stop, "planned_loss": loss, "costs": paid,
+              "cost_share": (paid / loss).quantize(SHARE, ROUND_HALF_UP) if loss > 0 else None,
+              "worst_gap": worst, "gaps_read": gaps_read, "gap_fill": gap_fill, "gap_loss": gap_loss,
+              "allows": by_loss}),
         ]
         checks = [record for *_, record in sized]
         # the limits that set the size: each allows exactly the approved quantity, below the proposed

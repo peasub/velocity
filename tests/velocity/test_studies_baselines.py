@@ -16,7 +16,7 @@ UTC = dt.timezone.utc
 CAL = MarketCalendar("XNYS")
 DAYS = CAL.sessions(dt.date(2026, 9, 1), dt.date(2026, 9, 30))
 FREE = Schedule(per_share=D("0"), minimum=D("0"), sec_rate=D("0"), taf_per_share=D("0"), cat_per_share=D("0"),
-                slippage_bps=D("0"))
+                slippage_bps=D("0"), stop_slippage_bps=D("0"), min_slippage_ticks=D("0"))
 
 
 def series(sid: str, opens: list[str]) -> list:

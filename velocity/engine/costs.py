@@ -9,8 +9,20 @@ Source: IBKR's stock commissions page, read 2026-10-12 (PROVEN there):
     not on the IBKR page during the holiday);
   - FINRA CAT fee: USD 0.000003 a share.
 - **not charged:** currency conversion, because the bot never converts (D7: one manual conversion).
-- **slippage:** a PROPOSED knob (ADR-002), in basis points of the price, against the trader on each side. The
-  edge test (S08) reports results across a range of it.
+- **slippage:** against the trader on each side, three PROPOSED knobs (ADR-002, ``config/knobs.toml``):
+  - ``slippage_bps``, in basis points of the price, for every fill but a stop's. The edge test (S08) reports results
+    across a range of it;
+  - ``stop_slippage_bps``, the same for a stop's fill (``cost(..., stop=True)``): a triggered stop is a market order
+    and pays the spread, and after a trading halt it can fill far from the stop (Remy's S11-P08 finding 3, INFERRED).
+    It equals ``slippage_bps`` until paper (S17) measures trigger against fill; Quinn's sensitivity runs vary it;
+  - a floor of ``min_slippage_ticks`` ticks a side, half a tick (S12-P03; S11-P08 finding 3, Juno's review must-fix
+    2): a flat 10 bps is under half a one-cent spread for any price under $5.00 (PROVEN arithmetic), and no fill pays
+    less than half the narrowest spread a stock can quote. The tick is $0.01 from $1.00 up and $0.0001 below (SEC Reg
+    NMS Rule 612; ``tick``). At 10 bps the floor binds only under $5.00 a share, where Velocity never buys
+    (``universe.MIN_PRICE``), so it reaches stop-outs below $5 and sensitivity runs at low bps. UNVERIFIED: whether
+    the 2024 amendment's $0.005 tick for the tightest-quoted stocks is in force; for such a stock the floor errs
+    against the trader. The study panel (``velocity.studies.panel.costs_round_trip``) keeps its pre-registered flat
+    bps with no floor (docs/PARITY.md).
 All amounts are Decimal and rounded to cents per order.
 """
 
@@ -19,15 +31,23 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
 
 from velocity.engine.fills import Side
 
 CENT = Decimal("0.01")
+SUB_DOLLAR_TICK = Decimal("0.0001")  # Rule 612: quotes under $1.00 may step by $0.0001
+ZERO = Decimal("0")
 TAF_HOLIDAY = (dt.date(2026, 10, 1), dt.date(2026, 12, 31))
 
 
 def cents(value: Decimal) -> Decimal:
     return value.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def tick(price: Decimal) -> Decimal:
+    """The narrowest quoting step at ``price`` (SEC Reg NMS Rule 612): $0.01 from $1.00 up, $0.0001 below."""
+    return CENT if price >= 1 else SUB_DOLLAR_TICK
 
 
 @dataclass(frozen=True)
@@ -40,6 +60,16 @@ class Schedule:
     taf_cap: Decimal = Decimal("8.30")
     cat_per_share: Decimal = Decimal("0.000003")
     slippage_bps: Decimal = Decimal("10")  # PROPOSED knob: 0.10% against the trader on each side
+    stop_slippage_bps: Decimal = Decimal("10")  # PROPOSED knob: the same for a stop's fill (S11-P08 finding 3)
+    min_slippage_ticks: Decimal = Decimal("0.5")  # PROPOSED knob: at least half a tick a side (S11-P08 finding 3)
+
+    @classmethod
+    def from_settings(cls, settings: Any) -> "Schedule":
+        """The schedule for the loaded settings (``velocity.config``): ``execution.slippage_bps`` and
+        ``execution.stop_slippage_bps``. The risk engine, the entry rules and the executor all build theirs here, so
+        the planned loss, a BUY's bound and the booked fills use one schedule (the engine loop checks it)."""
+        return cls(slippage_bps=settings.get("execution", "slippage_bps"),
+                   stop_slippage_bps=settings.get("execution", "stop_slippage_bps"))
 
 
 @dataclass(frozen=True)
@@ -74,13 +104,18 @@ def regulatory(side: Side, quantity: int, price: Decimal, day: dt.date, schedule
     return cents(fee)
 
 
-def with_slippage(side: Side, price: Decimal, schedule: Schedule = Schedule()) -> Decimal:
-    shift = price * schedule.slippage_bps / Decimal(10_000)
-    return price + shift if side is Side.BUY else price - shift
+def with_slippage(side: Side, price: Decimal, schedule: Schedule = Schedule(), *, stop: bool = False) -> Decimal:
+    """``price`` moved against the trader: the larger of the bps (``stop_slippage_bps`` for a stop's fill) and
+    ``min_slippage_ticks`` ticks. A sale never prices below zero."""
+    bps = schedule.stop_slippage_bps if stop else schedule.slippage_bps
+    shift = max(price * bps / Decimal(10_000), schedule.min_slippage_ticks * tick(price))
+    return price + shift if side is Side.BUY else max(price - shift, ZERO)
 
 
-def cost(side: Side, quantity: int, price: Decimal, day: dt.date, schedule: Schedule = Schedule()) -> Cost:
-    """Every cost of one fill at ``price`` (the simulated fill price, before slippage)."""
-    worse = with_slippage(side, price, schedule)
+def cost(side: Side, quantity: int, price: Decimal, day: dt.date, schedule: Schedule = Schedule(), *,
+         stop: bool = False) -> Cost:
+    """Every cost of one fill at ``price`` (the simulated fill price, before slippage); ``stop`` when the fill is a
+    stop order's (a triggered stop trades as a market order)."""
+    worse = with_slippage(side, price, schedule, stop=stop)
     return Cost(commission(quantity, worse, schedule), regulatory(side, quantity, worse, day, schedule),
                 cents(abs(worse - price) * quantity), worse)

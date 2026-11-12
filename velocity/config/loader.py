@@ -89,6 +89,8 @@ SCHEMA: dict[str, tuple[frozenset[Mode], dict[str, Key]]] = {
                    "max_position_usd": Key("money"), "planned_loss_per_trade_usd": Key("money"),
                    "daily_halt_usd": Key("money"), "total_halt_usd": Key("money"), "total_capital_usd": Key("money")}),
     "execution": (ALL, {"slippage_bps": Key("money", required=False, check=lambda v: 0 <= v <= 100, rule="0-100"),
+                        "stop_slippage_bps": Key("money", required=False, check=lambda v: 0 <= v <= 100,
+                                                 rule="0-100"),
                         "participation": Key("fraction", required=False, check=lambda v: 0 < v <= 1, rule="> 0 and <= 1")}),
     "logging": (ALL, {"level": Key("level", required=False, default="INFO")}),
     "persistence": (ALL, {"ledger_path": Key("path"), "journal_path": Key("path")}),
@@ -97,7 +99,8 @@ SCHEMA: dict[str, tuple[frozenset[Mode], dict[str, Key]]] = {
 KNOB_DEFAULTS = {("universe", "min_price"): "liquidity_min_price",
                  ("universe", "min_dollar_volume_20d"): "liquidity_min_dollar_volume_20d",
                  ("research", "stale_days"): "research_stale_days",
-                 ("execution", "slippage_bps"): "slippage_bps", ("execution", "participation"): "fill_participation"}
+                 ("execution", "slippage_bps"): "slippage_bps", ("execution", "stop_slippage_bps"): "stop_slippage_bps",
+                 ("execution", "participation"): "fill_participation"}
 LIVE_RISK_KNOBS = {("portfolio" if name == "max_positions" else "risk", name): f"live_{name}"
                    for name in sorted(D18_TEAM)}  # the team's limits inside D18 (S12-P02; RISK owner)
 RISK_PAIRS = (("planned_loss_per_trade_usd", "max_position_usd"), ("daily_halt_usd", "total_halt_usd"),

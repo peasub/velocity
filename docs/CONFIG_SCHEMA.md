@@ -35,7 +35,7 @@
 | risk | daily_halt_usd | USD | > 0; ≤ `total_halt_usd`; DEV, BACKTEST, PAPER ≤ 2% of `total_capital_usd` (§7); LIVE ≤ the knob `live_daily_halt_usd` ≤ $15 | RISK (in LIVE: the knob, D18 split) | none | all | yes |
 | risk | total_halt_usd | USD | > 0; DEV, BACKTEST, PAPER ≤ 10% of `total_capital_usd` (§7); LIVE ≤ the knob `live_total_halt_usd` ≤ $50 (D18) | RISK (in LIVE: the knob, D18 split; OPERATOR until 2026-10-29, Juno's S12-P02 review S3) | none | all | yes |
 | risk | total_capital_usd | USD | > 0; LIVE ≤ $300 (D18) | OPERATOR (the $300 in LIVE is the operator's own number) | none | all | yes |
-| execution | slippage_bps, participation | bps, fraction | 0–100; > 0 and ≤ 1 | RESEARCH | `config/knobs.toml` | all | no |
+| execution | slippage_bps, stop_slippage_bps, participation | bps, bps, fraction | 0–100; 0–100; > 0 and ≤ 1 | RESEARCH | `config/knobs.toml` | all | no |
 | logging | level | DEBUG, INFO, WARNING | — | RESEARCH | default INFO | all | yes |
 | persistence | ledger_path, journal_path | path | outside the repo, on the runtime host; one ledger file holds every record kind, `journal_path` is reserved and unused (S11-P07) | OPERATOR | none | all | yes |
 | notify | telegram | boolean | a **check, not a knob**: must be true in PAPER and LIVE (D19); either value in LIVE_READ_ONLY | OPERATOR | none | PAPER, LIVE_READ_ONLY, LIVE | yes |
