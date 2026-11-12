@@ -29,7 +29,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 102 of 118 planned packages
-- **Activity** (finished steps in team.log): Nova 159 · Atlas 52 · Sage 10 · Quinn 35 · Rowan 38 · Kai 101 · Vera 25 · Juno 132 · Piper 15 · Finch 1 · Orion 3 · Iris 19 · Ari 25 · Ellis 9 · Remy 6
+- **Activity** (finished steps in team.log): Nova 159 · Atlas 52 · Sage 10 · Quinn 35 · Rowan 38 · Kai 101 · Vera 25 · Juno 133 · Piper 15 · Finch 1 · Orion 3 · Iris 19 · Ari 25 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (2):** S08-P06 (asked 2026-11-12), GATE-D (asked 2026-11-12)
 
@@ -44,7 +44,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📐 Rowan | Architect | 2026-11-12 · S11-P09: Fixed Juno's round 1 (J1-J6, J8, J9): no vintage outside DEV/BACKTEST (run() and Risk), EventTooLate, one mode per run, __slots__ clocks, risk_hash required in account modes; PAPER tests rewritten with after-close bars and decision-time events; 6 of 6 fix mutants killed; package in REVIEW. |
 | 🔧 Kai | Senior developer | 2026-11-12 · S06-P09: Round-1 fixes: DRIVE_MANIFEST_2026-11-12.json (5 modified_times from Drive metadata, 11 UNVERIFIED), real-archive test at the later time; 3 mutant tests (AMBIGUOUS, modified across a close, earliest archived_at); known_from drive_modified; symlink guards; R3 J43/K15, R4 repeated name exits 1, R5 int size, R6 ADR-001 list; 12 mutants killed; tests 2506, resources 293. |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-12 · S11-P09: Round 1 review on wip/S11-P09: PASS WITH FIXES. F9-F11 closed (journal = ledger records recomputed independently; provider writes nothing; views at the event's time); 12/12 mutants killed; J1 (P2, vintage accepted in PAPER/LIVE) to fix here, J2 (stale events) and J3 (risk/executor mode) here or in S13; 6 P3. |
+| ✅ Juno | Reviewer | 2026-11-12 · S11-P09: Round 2 diff check of 51adb0c: PASS. J1-J6, J8, J9 closed (p1/p4 re-run now refused; 8/8 guard mutants killed); tests 2629, resources 297; K1-K3 P3 mechanical, no round 3. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |

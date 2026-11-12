@@ -7604,6 +7604,13 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Juno's round 1 (PASS WITH FIXES) fixed on wip/S11-P09, for her diff check. J1: outside DEV and BACKTEST, run() refuses a vintage on the decision view or an executor's view, and Risk refuses one on its own view; the PAPER tests now use bars fetched 30 minutes after each close and CLOSE events an hour after it. J2: RealClock refuses an event whose window has passed (EventTooLate: a CLOSE once the next open has come, an OPEN once its close has come). J3: the run refuses a risk engine whose mode is not the executor's, the stub too. J4: the clocks keep no instance dictionary (__slots__), so wall() cannot be replaced on an instance; the docs say a module patch stays possible. J5: outside DEV and BACKTEST the risk engine must name a 64-hex risk_hash; a veto's line uses the run's one mode. J6: wording fixed. J8: this status. J9: the S17 paper-loop task now matches ARCHITECTURE §4.4. Left for S13/S14: J7, a scan that only journal.decision_record builds a decision record, once the decision writer exists. Each fix has a test that fails when the fix is removed (6 of 6 mutants killed)."
+            },
+            {
+              "date": "2026-11-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2 (diff check of 51adb0c): PASS. J1-J6, J8 and J9 are closed: my probes are now refused (vintage, stale events, overriding the clock, mixed modes), and each of 8 reverted guards makes a test fail. tests/ 2629 passed, resources 297. Three small mechanical items left (K1-K3, no round 3): check an approval's mode against the run's; optionally refuse a CLOSE event stamped before the close; add J7 as an S13/S14 task. Section in docs/reviews/S11-P09_REVIEW_2026-11-12.md."
             }
           ],
           "review_since": "2026-11-12"
@@ -14255,6 +14262,12 @@
         "by": "rowan",
         "item": "S11-P09",
         "did": "Fixed Juno's round 1 (J1-J6, J8, J9): no vintage outside DEV/BACKTEST (run() and Risk), EventTooLate, one mode per run, __slots__ clocks, risk_hash required in account modes; PAPER tests rewritten with after-close bars and decision-time events; 6 of 6 fix mutants killed; package in REVIEW."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "juno",
+        "item": "S11-P09",
+        "did": "Round 2 diff check of 51adb0c: PASS. J1-J6, J8, J9 closed (p1/p4 re-run now refused; 8/8 guard mutants killed); tests 2629, resources 297; K1-K3 P3 mechanical, no round 3."
       }
     ],
     "last_weekly": "2026-W46"
