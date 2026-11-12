@@ -4,9 +4,9 @@ Source: IBKR's stock commissions page, read 2026-10-12 (PROVEN there):
 - **commission:** USD 0.005 a share, at least USD 1.00 and at most 1% of the trade value, per order. Which wins when
   1% of the value is under $1 is UNVERIFIED (Juno's S11-P08 review, should-fix 2). ``commission`` lets the 1% maximum
   win, the cheaper reading, and the simulator books it; risk plans with the costlier one, the $1 minimum always
-  charged (``minimum_always``; Juno's S12-P03 review, P1-1), so for any order worth $1 or more a planned loss is
-  never priced cheaper than either reading. When the rule is settled, the stricter pricing is kept or dropped as a
-  dated change;
+  charged (``minimum_always``; Juno's S12-P03 review, P1-1), so a planned loss is never priced cheaper than either
+  reading, for an order of any value, one worth under $1 included (round 2, R2-1). When the rule is settled, the
+  stricter pricing is kept or dropped as a dated change;
 - **regulatory fees passed through on Fixed:**
   - SEC transaction fee: USD 0.0000206 × the value of sales;
   - FINRA trading activity fee (TAF): USD 0.00 a share sold during the fee holiday, 2026-10-01 to 2026-12-31.
@@ -69,6 +69,7 @@ class Schedule:
     slippage_bps: Decimal = Decimal("10")  # PROPOSED knob: 0.10% against the trader on each side
     stop_slippage_bps: Decimal = Decimal("10")  # PROPOSED knob: the same for a stop's fill (S11-P08 finding 3)
     min_slippage_ticks: Decimal = Decimal("0.5")  # PROPOSED knob: at least half a tick a side (S11-P08 finding 3)
+    minimum_floor: bool = False  # code only, no setting: True under ``minimum_always``, risk's pricing (R2-1)
 
     @classmethod
     def from_settings(cls, settings: Any) -> "Schedule":
@@ -81,21 +82,24 @@ class Schedule:
                    stop_slippage_bps=settings.get("execution", "stop_slippage_bps"))
 
 
-MINIMUM_ALWAYS = Decimal("1")  # maximum_share_of_value under which the $1 minimum wins for any order of $1 or more
+MINIMUM_ALWAYS = Decimal("1")  # maximum_share_of_value under minimum_always: 100% of the value, never the 1%
 
 
 def minimum_always(schedule: Schedule) -> Schedule:
     """``schedule`` under the costlier reading of IBKR's minimum: USD 1.00 or USD 0.005 a share, whichever is more,
-    not capped at 1% of the value (Juno's S12-P03 review, P1-1). The cap becomes 100% of the value, so the result is
-    exact for any order worth $1 or more; a smaller one pays its value (one share sold under about $1, some 80% under
-    the $5.00 a share the entry rules buy at least). A schedule with a higher maximum keeps it."""
-    return replace(schedule, maximum_share_of_value=max(schedule.maximum_share_of_value, MINIMUM_ALWAYS))
+    not capped at 1% of the value (Juno's S12-P03 review, P1-1). The cap becomes 100% of the value, and the minimum
+    floors the commission after it (``minimum_floor``), so every order pays at least USD 1.00: one worth under $1
+    too, and a sale at $0, such as a trailing stop started at zero (Juno's round-2 review, R2-1). The result is
+    exactly USD 1.00 or USD 0.005 a share, the more, at any price from $0.005 a share up; below that the 100% cap
+    may bind above the minimum, never under either reading. A schedule with a higher maximum keeps it."""
+    return replace(schedule, maximum_share_of_value=max(schedule.maximum_share_of_value, MINIMUM_ALWAYS),
+                   minimum_floor=True)
 
 
 def cheaper_fields(schedule: Schedule, than: Schedule) -> list[str]:
     """The fields in which ``schedule`` is lower than ``than``. Every cost here rises with each field (a commission,
-    a fee, a cap, the slippage or its floor), so with none lower, ``schedule`` never prices a fill cheaper than
-    ``than`` books it, to within a cent's rounding (Juno's S12-P03 review, P2-1)."""
+    a fee, a cap, the minimum's floor, the slippage or its floor), so with none lower, ``schedule`` never prices a
+    fill cheaper than ``than`` books it, to within a cent's rounding (Juno's S12-P03 review, P2-1)."""
     return [f.name for f in fields(Schedule) if getattr(schedule, f.name) < getattr(than, f.name)]
 
 
@@ -117,9 +121,11 @@ class Cost:
 
 
 def commission(quantity: int, price: Decimal, schedule: Schedule = Schedule()) -> Decimal:
+    """The per-share fee, at least the minimum, capped at ``maximum_share_of_value`` of the value; with
+    ``minimum_floor`` never under the minimum, even where the cap is lower (``minimum_always``)."""
     value = Decimal(quantity) * price
-    fee = max(schedule.minimum, schedule.per_share * quantity)
-    return cents(min(fee, schedule.maximum_share_of_value * value))
+    fee = min(max(schedule.minimum, schedule.per_share * quantity), schedule.maximum_share_of_value * value)
+    return cents(max(fee, schedule.minimum) if schedule.minimum_floor else fee)
 
 
 def regulatory(side: Side, quantity: int, price: Decimal, day: dt.date, schedule: Schedule = Schedule()) -> Decimal:

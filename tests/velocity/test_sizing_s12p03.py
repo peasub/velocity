@@ -30,7 +30,7 @@ from typing import Any
 import pytest
 
 from test_risk_engine import (AAA, BBB, CCC, DAY, LIVE_LIMITS, LOADED, PAPER_LIMITS, SESSIONS, SID, US, Account,
-                              Fixed, checked, clock_at, codes, flat, risk, store)
+                              Fixed, buy as buy_with, checked, clock_at, codes, flat, risk, store)
 from velocity.data.bars import make_bar
 from velocity.data.calendar import MarketCalendar
 from velocity.data.store import BarStore
@@ -40,6 +40,7 @@ from velocity.engine.portfolio import Portfolio
 from velocity.engine.runner import SimExecutor
 from velocity.orchestrator import Action, Leg, Proposal, Reason
 from velocity.risk.approval import Approval, Vetoed
+from velocity.risk.ceiling import D18
 from velocity.risk.limits import Limits
 from velocity.risk.stub import ApproveAllRisk
 
@@ -107,12 +108,40 @@ def test_risk_plans_with_the_1_dollar_minimum_always_charged(tmp_path: Path) -> 
     verdict = r.review(limit_buy(CCC, "10", "9.50"))
     assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [5, 5]
     assert D(checked(r)["planned_loss_per_trade_usd"]["planned_loss"]) == D("4.60")
-    assert r.fees == replace(Schedule(), maximum_share_of_value=D("1"))
-    assert Schedule().maximum_share_of_value == D("0.01")  # the simulator's reading
+    assert r.fees == replace(Schedule(), maximum_share_of_value=D("1"), minimum_floor=True)
+    assert Schedule().maximum_share_of_value == D("0.01") and not Schedule().minimum_floor  # the simulator's reading
     seven = [cost(side, 7, px, DAY, schedule).total for schedule in (Schedule(), r.fees)
              for side, px in ((Side.BUY, D("10")), (Side.SELL, D("9.50")))]
     assert 7 * D("0.50") + sum(seven[:2]) == D("5.00") and 7 * D("0.50") + sum(seven[2:]) == D("5.64")
     assert minimum_always(Schedule(maximum_share_of_value=D("2"))).maximum_share_of_value == D("2")  # never cheaper
+
+
+@pytest.mark.parametrize("sid, limit, stop, trail, shares, planned", [
+    # $3.33, stop $0.33: 1 share buys for $1.01 (the $1.00 minimum; half a tick, $0.005, rounds up to a cent) and the
+    # stop sells at $0.32967 (10 bps). Its commission was its value, $0.33, so 1 share planned $3.00 + $1.01 + $0.33 =
+    # $4.34 and was approved; with the $1 minimum it is $5.01, and no share fits: a veto.
+    (AAA, "3.33", "0.33", None, 0, "0"),
+    # $0.50, stop $0.10: 8 shares planned $3.20 + $1.00 + $0.80 (100% of the sale's $0.7992) = $5.00 and were
+    # approved, and lose $5.20 with the $1 minimum. 7 plan $2.80 + $1.00 + $1.00 = $4.80.
+    (AAA, "0.50", "0.10", None, 7, "4.80"),
+    # A trailing stop of $10 started at CCC's $10 close sells at $0: a commission of 100% of nothing. 1 share planned
+    # $3.33 + $1.01 = $4.34; with the $1 minimum it is $5.34, a veto. (A cap of 1,000,000x the value would miss this.)
+    (CCC, "3.33", None, "10", 0, "0"),
+])
+def test_risk_charges_the_1_dollar_minimum_on_an_order_worth_under_1_dollar(tmp_path: Path, sid: str, limit: str,
+                                                                            stop: str | None, trail: str | None,
+                                                                            shares: int, planned: str) -> None:
+    """Juno's S12-P03 round-2 review, R2-1: under ``minimum_always`` the commission was capped at 100% of the value, so
+    a stop's sale worth under $1 paid its value, not the $1 minimum, and risk planned up to $5.88 in LIVE's $5. The
+    minimum now floors the commission after the cap. The simulator's reading is unchanged (the 1% maximum wins)."""
+    sales = [cost(Side.SELL, 1, px, DAY, schedule, stop=True).commission
+             for schedule in (minimum_always(Schedule()), Schedule()) for px in (D("0.33"), D("0"))]
+    assert sales == [D("1.00"), D("1.00"), D("0.00"), D("0.00")]  # risk's reading, then the simulator's
+    r = live(tmp_path)
+    verdict = r.review(buy_with(sid, 1000, limit=limit, stop=stop, trail=trail))
+    q = verdict.legs[0].quantity if isinstance(verdict, Approval) else 0
+    assert q == shares and codes(verdict) == {"PLANNED_LOSS"}
+    assert D(checked(r)["planned_loss_per_trade_usd"]["planned_loss"]) == D(planned)
 
 
 def test_a_veto_records_no_cost_share(tmp_path: Path) -> None:
@@ -233,6 +262,31 @@ def test_paper_equity_above_the_capital_keeps_the_configured_limit(tmp_path: Pat
     r.review(limit_buy(SID, "100", "90", qty=1000))
     loss = checked(r)["planned_loss_per_trade_usd"]
     assert (D(loss["limit"]), D(loss["equity_limit"])) == (D("1500"), D("2000"))
+
+
+INSIDE_D18 = Limits(D("300"), D("30"), D("0.10"), D("1.50"), D("6"), D("30"), 2)  # §7 on $300, inside every D18 cap
+
+
+def test_paper_caps_limits_inside_d18_at_half_a_percent_of_the_accounts_equity(tmp_path: Path) -> None:
+    """Juno's S12-P03 round-2 review, R2-2: PAPER gets the equity cap by its mode, not by the limits' shape. A paper
+    contract inside requirements §7 on $300 and inside every D18 ceiling is not paper-shaped, yet PAPER still caps its
+    planned loss at 0.5% of the account's equity: $200 gives $1.00 of the configured $1.50. A backtest of the same
+    contract models the $300 test and keeps the $1.50 (docs/PARITY.md). Both veto: the $1 minimum on each side costs
+    more than either limit. $10, stop $9.50: the position cap (10% of $200) would allow 2 shares."""
+    from velocity.risk.limits import paper_shaped
+
+    assert not paper_shaped(INSIDE_D18) and all(getattr(INSIDE_D18, k) <= v for k, v in D18.items())
+    paper = risk(tmp_path, mode="PAPER", limits=INSIDE_D18, account=Account("DU0000001"), exposure=Fixed(flat("200")))
+    verdict = paper.review(limit_buy(CCC, "10", "9.50"))
+    assert type(verdict) is Vetoed and codes(verdict) == {"PLANNED_LOSS"}
+    assert "at most 1.00 USD, 0.5% of the account's equity 200" in verdict.reasons[0].text
+    loss, cap = checked(paper)["planned_loss_per_trade_usd"], checked(paper)["max_position_usd"]
+    assert (D(loss["limit"]), D(loss["configured"]), D(loss["equity_limit"])) == (D("1.00"), D("1.50"), D("1.00"))
+    assert (D(cap["limit"]), cap["allows"]) == (D("20"), 2)
+    replayed = risk(tmp_path, mode="BACKTEST", limits=INSIDE_D18, exposure=Fixed(flat("200")))
+    assert type(replayed.review(limit_buy(CCC, "10", "9.50"))) is Vetoed
+    loss = checked(replayed)["planned_loss_per_trade_usd"]
+    assert (D(loss["limit"]), loss["equity_limit"]) == (D("1.50"), None)
 
 
 # --------------------------------------------------------------------------- the gap loss, reported (task 3)
@@ -487,12 +541,14 @@ def _run(tmp_path: Path, risk_fees: Schedule, booked: Schedule, wrap: Any = None
     return run(timeline(calendar, SESSIONS[0], SESSIONS[1]), clock, view, _Hold(), executor, risk_engine)
 
 
-@pytest.mark.parametrize("name", [f.name for f in fields(Schedule)])
+@pytest.mark.parametrize("name", [f.name for f in fields(Schedule) if not isinstance(f.default, bool)])
 def test_run_refuses_a_risk_schedule_cheaper_than_the_simulators_in_any_field(tmp_path: Path, name: str) -> None:
     """Juno's S12-P03 review, P2-1: a sensitivity run that raises a cost on the simulator but builds risk with the
     default schedule sizes for 10 bps while it books 25 or 50, and a stop-out loses more than risk planned. Every
     field of the schedule raises a cost, so run() refuses risk's when any field is lower than the simulator's, here
-    each in turn at twice risk's value (maximum_share_of_value at 2, above risk's 1 under minimum_always)."""
+    each in turn at twice risk's value (maximum_share_of_value at 2, above risk's 1 under minimum_always). The flag
+    ``minimum_floor`` cannot be doubled, and a real risk engine always sets it: its direction is checked with
+    ``cheaper_fields`` in the next test."""
     from velocity.engine.runner import SeamError
 
     priced = minimum_always(Schedule())
@@ -510,6 +566,11 @@ def test_run_takes_a_risk_schedule_equal_to_or_costlier_than_the_simulators(tmp_
     assert _run(tmp_path, wide, wide) == [] and _run(tmp_path, Schedule(stop_slippage_bps=D("50")), Schedule()) == []
     assert cheaper_fields(minimum_always(Schedule()), Schedule()) == []
     assert cheaper_fields(Schedule(), wide) == ["slippage_bps", "stop_slippage_bps"]
+    # R2-1's floor is a cost too: a schedule without it is cheaper than one with it, and a simulator that books the
+    # minimum always (a sensitivity run) still runs, because risk always prices with it
+    strict = minimum_always(Schedule())
+    assert cheaper_fields(replace(strict, minimum_floor=False), strict) == ["minimum_floor"]
+    assert _run(tmp_path, Schedule(), strict) == []
 
 
 class _Forwarding:
