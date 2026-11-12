@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 102 of 118 planned packages
-- **Activity** (finished steps in team.log): Nova 158 · Atlas 52 · Sage 10 · Quinn 32 · Rowan 36 · Kai 101 · Vera 25 · Juno 128 · Piper 15 · Finch 1 · Orion 3 · Iris 19 · Ari 25 · Ellis 9 · Remy 6
+- **Activity** (finished steps in team.log): Nova 158 · Atlas 52 · Sage 10 · Quinn 32 · Rowan 36 · Kai 101 · Vera 25 · Juno 129 · Piper 15 · Finch 1 · Orion 3 · Iris 19 · Ari 25 · Ellis 9 · Remy 6
 - **Blocked (0):** nothing
 - **Waiting on you (1):** S08-P06 (asked 2026-11-12)
 
@@ -43,7 +43,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📐 Rowan | Architect | 2026-11-04 · S06-P11: Closed Juno's round-3 must-fixes: point 7's X9 sentence qualified (by ISIN alone AMBIGUOUS, gate veto: T3); mutant P14 pinned (new 4-case test fails on P14, passes on the code); her P3 items 3-6 in docs; ADR-010 points 7 and 8 ACCEPTED on her round-3 words; two S11-P03 tasks (Remy's T3 view, the tie-breaker's 'newest run'); tests 1894 passed/3 skipped, resources 286; not committed |
 | 🔧 Kai | Senior developer | 2026-11-12 · S06-P09: Round-1 fixes: DRIVE_MANIFEST_2026-11-12.json (5 modified_times from Drive metadata, 11 UNVERIFIED), real-archive test at the later time; 3 mutant tests (AMBIGUOUS, modified across a close, earliest archived_at); known_from drive_modified; symlink guards; R3 J43/K15, R4 repeated name exits 1, R5 int size, R6 ADR-001 list; 12 mutants killed; tests 2506, resources 293. |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-12 · S06-P09: Local round 2 (diff only, Sonnet high): PASS; manifest diff checked against the archive mtimes; 3 drive_match mutants plus known_from, symlink, J43, K15 and size re-run and killed; tests 2506, resources 293; P3 run-history regeneration routed to S06-P12; DONE. |
+| ✅ Juno | Reviewer | 2026-11-12 · S06-P12: Local round 1 (Opus xhigh), independent code without velocity imports: 16 = 14 served + 2 set aside, 11 runs of 9 US stocks, H=5 -5.93% net / -7.27% excess, 3 of 6 10-12 results pre-run; P2-1 verdict-blind control unstated, P3-1 provenance commit, P3-2 5 result mutants survive, P3-3 digests, P3-4 missing bar; PASS WITH FIXES. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |

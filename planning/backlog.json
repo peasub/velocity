@@ -5033,7 +5033,7 @@
         {
           "id": "S06-P12",
           "title": "SHA-256 match of archived runs to Drive, and the O1 re-run (split from S06-P09)",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer) + Quinn (thinker) + Operator",
           "estimate": "1 session",
           "where": "local",
@@ -5057,6 +5057,14 @@
             {
               "t": "Juno S06-P09 round 2 P3: regenerate the run history as a new dated file from DRIVE_MANIFEST_2026-11-12.json (or the next listing), so the 4 later versions show known_from drive_modified (RUN_HISTORY_2026-11-12.csv says drive_created; the README says so)",
               "done": true
+            },
+            {
+              "t": "Juno S06-P12 round 1 P2-1 (Quinn): a dated note in the section-4 re-run report that the control buys every served run whatever its verdict (TLX ACCUMULATE, UMAC AVOID / REJECT, ATLX and TLX 09-30 WATCH), so -5.9% is not SI2601's picks losing; next re-run gets a Verdict column and 'bought by the control' (docs/reviews/S06-P12_REVIEW_2026-11-12.md)",
+              "done": false
+            },
+            {
+              "t": "Juno S06-P12 round 1 P3-1 (Quinn): a dated provenance note naming commit c9267df (44d78db still had the old rule); P3-2 to P3-4 (5 surviving result mutants, digests for the runs and universe file, 'not yet' covers a missing bar) go to the next re-run, which needs bars after 2026-10-09",
+              "done": false
             }
           ],
           "acceptance": [
@@ -5087,9 +5095,15 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Re-run done (docs/studies/S08-P01_BASELINES_SECTION4_RERUN_2026-11-12.md; the 10-12 report is kept): each run now counts from its first decision. 3 of the 10-12 report's 6 five-day results bought before the run existed and are withdrawn; 3 stocks remain (mean -5.9% net, EXPLORATORY, no edge claim). Listed 16 = matched 16 + unmatched 0 (name and size); the 11-12 modifiedTime check moved no close. Price store ends 2026-10-09."
+            },
+            {
+              "date": "2026-11-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 1 (Opus, xhigh): PASS WITH FIXES (docs/reviews/S06-P12_REVIEW_2026-11-12.md). My own code reproduces every number. Note: the control buys every report the operator asked for, including UMAC's 'AVOID / REJECT' (its -13.6% is the biggest loss), so -5.9% is not SI2601's picks losing. Quinn adds two dated notes; I check that diff only."
             }
-          ],
-          "review_since": "2026-11-12"
+          ]
         }
       ]
     },
@@ -14089,6 +14103,12 @@
         "by": "quinn",
         "item": "S06-P12",
         "did": "Local, Opus xhigh: run_baselines.py takes first_decision with each file's generated time and keeps only provider-served runs (--bot-data-only; refuses overwrite; reads a SHA-checked copy of bars.duckdb); 7 tests, 7 mutants killed; new dated section-4 report; RUN_HISTORY_FROM_MANIFEST_2026-11-12.csv (4 later versions drive_modified); tests 2513, resources 293."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "juno",
+        "item": "S06-P12",
+        "did": "Local round 1 (Opus xhigh), independent code without velocity imports: 16 = 14 served + 2 set aside, 11 runs of 9 US stocks, H=5 -5.93% net / -7.27% excess, 3 of 6 10-12 results pre-run; P2-1 verdict-blind control unstated, P3-1 provenance commit, P3-2 5 result mutants survive, P3-3 digests, P3-4 missing bar; PASS WITH FIXES."
       }
     ],
     "last_weekly": "2026-W46"
