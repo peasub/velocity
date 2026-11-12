@@ -469,6 +469,11 @@ def load(mode: Mode | str, *, live_flag: bool = False, config_dir: Path = CONFIG
         raise ConfigError(f"{path.name}: holds an account-number-shaped value; accounts live only in machine-local settings")
     knobs = _knobs(config_dir)
     sections = _sections(mode, data, knobs, path.name)
+    execution = sections["execution"]  # both set only in knobs.toml (KNOB_DEFAULTS)
+    if execution["stop_slippage_bps"] < execution["slippage_bps"]:  # Juno's S12-P03 review, P3-5
+        raise ConfigError(f"knobs.toml: stop_slippage_bps = {execution['stop_slippage_bps']} is below slippage_bps = "
+                          f"{execution['slippage_bps']}; a stop's fill pays the larger, so config_loaded would record "
+                          "a slippage no fill pays")
     if sections["environment"]["mode"] is not mode:
         raise ConfigError(f"{path.name} says mode {sections['environment']['mode'].value}, the command line says {mode.value}")
     if mode.connects and sections["broker"]["port"] != PORTS[mode]:

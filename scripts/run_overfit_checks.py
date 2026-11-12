@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from velocity.engine.costs import Schedule, cost  # noqa: E402
+from velocity.engine.costs import Schedule, cost, minimum_always  # noqa: E402
 from velocity.engine.fills import Side  # noqa: E402
 from velocity.studies import overfit  # noqa: E402
 from velocity.studies.panel import costs_round_trip  # noqa: E402
@@ -234,12 +234,17 @@ def envelope(cents_from: int = 500, cents_to: int = 15_000) -> Envelope:
 # velocity.risk.engine sizes PLANNED_LOSS and POSITION_CAP for one position (velocity/risk/ceiling.py: D18).
 D18_PLANNED_LOSS = Decimal("5")
 SIZING = ((10, (0.018, 0.03, 0.05, 0.08, 0.12)), (40, (0.03, 0.05, 0.08, 0.12)))  # (price, stop distances)
-FLOOR_SCHEDULE = Schedule(maximum_share_of_value=Decimal("1"))  # the $1 minimum always applies (UNVERIFIED rule)
+FLOOR_SCHEDULE = minimum_always(Schedule())  # the $1 minimum always applies (UNVERIFIED rule), as risk prices it
 
 
 def d18_shares(price: float, stop_distance: float, *, cap: bool = True) -> int:
     """The engine's rule (``Risk._size``: ``planned_loss`` and ``by_position``) for one position: costs from
-    ``velocity.engine.costs.cost`` at 10 bps, the stop-out priced after the TAF holiday."""
+    ``velocity.engine.costs.cost`` at 10 bps, the stop-out priced after the TAF holiday.
+    2026-11-12 (Juno's S12-P03 review, P3-6): no longer exactly the engine's rule. Since S12-P03 risk prices the
+    stop's sale at ``stop_slippage_bps``, caps a PAPER (or paper-shaped) planned loss at 0.5% of equity, prices both
+    sides on the decision day (so no TAF inside FINRA's holiday), and charges the $1 minimum always
+    (``minimum_always``, as ``cap=False`` here). At 10/10 bps and D18's flat limits the "floor" rows follow risk's
+    reading and the "cap" rows the simulator's; the numbers this script prints are unchanged."""
     px = Decimal(str(price))
     stop = px * (1 - Decimal(str(stop_distance)))
     schedule = Schedule() if cap else FLOOR_SCHEDULE

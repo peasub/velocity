@@ -163,6 +163,7 @@ class Counting:
     run's risk engine must (Juno's S11-P09 review, J3 and J5)."""
 
     name = "Counting"
+    fees = None  # plans no costs (run() asks every risk engine; Juno's S12-P03 review, P2-1)
 
     def __init__(self, mode: str | None = "BACKTEST", risk_hash: object = "a" * 64) -> None:
         self.mode, self.risk_hash, self.reviews = mode, risk_hash, 0

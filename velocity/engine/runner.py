@@ -20,7 +20,8 @@ costs.py, portfolio.py); paper and live plug in an IBKR executor with the same m
 
 The seam fails closed (Juno's S11-P01 review, findings 2, 3, 5 and 7):
 - the views must read on the run's own clock;
-- the rules' cost schedule must be the simulator's (Juno's S11-P03 round-2 review, R2-1);
+- the rules' cost schedule must be the simulator's (Juno's S11-P03 round-2 review, R2-1), and risk's no cheaper than
+  it in any field (Juno's S12-P03 review, P2-1);
 - each close's proposals are listed before any review;
 - a repeated decision_id is refused;
 - every verdict must answer its own proposal: same ids and session, the same legs, and no larger quantity;
@@ -40,7 +41,7 @@ from typing import Iterable, Protocol
 from velocity.data.bars import Bar
 from velocity.data.store import BarStore
 from velocity.engine.clock import Event, EventClock, Phase, RealClock, SimClock
-from velocity.engine.costs import Schedule, cost
+from velocity.engine.costs import Schedule, cheaper_fields, cost
 from velocity.engine.fills import Fill, Kind, Side, SimOrder, TimeInForce, match, trail_after_close
 from velocity.engine.journal import RunStamp, decision_line, portfolio_state_ref
 from velocity.engine.portfolio import Portfolio
@@ -663,8 +664,12 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
 
     An orchestrator that prices its BUYs with a cost schedule (``fees``, as ``EntryRules``) must use the one the
     executor books (``schedule``, as ``SimExecutor``), or the run stops before its first event (Juno's S11-P03 round-2
-    review, R2-1). An executor without a schedule (paper and live: IBKR books the real costs) is not compared. Risk's
-    own fees are not compared here."""
+    review, R2-1). Risk's schedule (``fees``, as ``Risk``) must be no cheaper than the executor's in any field (it may
+    be costlier: ``costs.minimum_always``), or the run stops there too, so a sensitivity run cannot book wider
+    slippage than risk plans for (Juno's S12-P03 review, P2-1). An executor without a schedule (paper and live: IBKR
+    books the real costs) is not compared. Against one with a schedule, every risk engine but the approve-all stub
+    must have ``fees``, as it must have ``bound_to``, so a wrapper cannot hide the check; ``None`` says it plans no
+    costs (a test fake)."""
     if requests is not None and type(requests) is not NoRequests and getattr(executor, "mode", None) not in ("PAPER",
                                                                                                              "LIVE"):
         raise SeamError("only a PAPER or LIVE run may write the report request list; give any other NoRequests")
@@ -686,6 +691,15 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
         raise SeamError(f"the rules price a BUY's bound with {fees}, the simulator books {booked}: a cash-bound BUY "
                         "would cost more than the cash. Build both from one settings call (EntryRules.from_settings, "
                         "Schedule.from_settings)")
+    if booked is not None and not stub and not hasattr(risk, "fees"):  # fail closed: a wrapper must forward it
+        raise SeamError("a risk engine must name the cost schedule it plans losses with (fees; None for one that "
+                        "plans none, such as a test fake); only the approve-all stub is exempt")
+    priced = getattr(risk, "fees", None)  # Juno's S12-P03 review, P2-1: never cheaper, so not equality
+    cheaper = cheaper_fields(priced, booked) if priced is not None and booked is not None else []
+    if cheaper:
+        raise SeamError(f"risk plans losses with {priced}, cheaper in {', '.join(cheaper)} than the simulator books "
+                        f"{booked}: a stop-out would lose more than risk planned. Build both from one settings call "
+                        "(Risk.from_settings, Schedule.from_settings)")
     stamp = _stamp(orchestrator, executor, risk, clock, view, engine_version, config_hash)
     risk_hash_of_run = getattr(risk, "risk_hash", None)  # 64 hex outside DEV and BACKTEST (_stamp); a veto names it
     journal: list[dict[str, object]] = []

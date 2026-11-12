@@ -1,7 +1,12 @@
 """Trading costs for US stocks at IBKR Pro Fixed (S07-P03; SC-4, D8, research 10).
 
 Source: IBKR's stock commissions page, read 2026-10-12 (PROVEN there):
-- **commission:** USD 0.005 a share, at least USD 1.00 and at most 1% of the trade value, per order;
+- **commission:** USD 0.005 a share, at least USD 1.00 and at most 1% of the trade value, per order. Which wins when
+  1% of the value is under $1 is UNVERIFIED (Juno's S11-P08 review, should-fix 2). ``commission`` lets the 1% maximum
+  win, the cheaper reading, and the simulator books it; risk plans with the costlier one, the $1 minimum always
+  charged (``minimum_always``; Juno's S12-P03 review, P1-1), so for any order worth $1 or more a planned loss is
+  never priced cheaper than either reading. When the rule is settled, the stricter pricing is kept or dropped as a
+  dated change;
 - **regulatory fees passed through on Fixed:**
   - SEC transaction fee: USD 0.0000206 × the value of sales;
   - FINRA trading activity fee (TAF): USD 0.00 a share sold during the fee holiday, 2026-10-01 to 2026-12-31.
@@ -12,10 +17,11 @@ Source: IBKR's stock commissions page, read 2026-10-12 (PROVEN there):
 - **slippage:** against the trader on each side, three PROPOSED knobs (ADR-002, ``config/knobs.toml``):
   - ``slippage_bps``, in basis points of the price, for every fill but a stop's. The edge test (S08) reports results
     across a range of it;
-  - ``stop_slippage_bps``, the same for a stop's fill, never below ``slippage_bps`` (``cost(..., stop=True)``): a
-    triggered stop is a market order and pays the spread, and after a trading halt it can fill far from the stop
-    (Remy's S11-P08 finding 3, INFERRED). It equals ``slippage_bps`` until paper (S17) measures trigger against
-    fill; Quinn's sensitivity runs vary it;
+  - ``stop_slippage_bps``, the same for a stop's fill, never below ``slippage_bps`` (``cost(..., stop=True)`` pays
+    the larger, and the loader refuses a lower one: Juno's S12-P03 review, P3-5): a triggered stop is a market
+    order and pays the spread, and after a trading halt it can fill far from the stop (Remy's S11-P08 finding 3,
+    INFERRED). It equals ``slippage_bps`` until paper (S17) measures trigger against fill; Quinn's sensitivity runs
+    vary it;
   - a floor of ``min_slippage_ticks`` ticks a side, half a tick (S12-P03; S11-P08 finding 3, Juno's review must-fix
     2): a flat 10 bps is under half a one-cent spread for any price under $5.00 (PROVEN arithmetic), and no fill pays
     less than half the narrowest spread a stock can quote. The tick is $0.01 from $1.00 up and $0.0001 below (SEC Reg
@@ -30,7 +36,7 @@ All amounts are Decimal and rounded to cents per order.
 from __future__ import annotations
 
 import datetime as dt
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, replace
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
@@ -67,11 +73,30 @@ class Schedule:
     @classmethod
     def from_settings(cls, settings: Any) -> "Schedule":
         """The schedule for the loaded settings (``velocity.config``): ``execution.slippage_bps`` and
-        ``execution.stop_slippage_bps``. The risk engine, the entry rules and the executor build theirs here, so the
-        planned loss, a BUY's bound and the booked fills use one schedule. The engine loop checks only the rules'
-        schedule against the executor's (``run``); risk's is not compared there yet."""
+        ``execution.stop_slippage_bps``. The risk engine, the entry rules and the executor must build theirs here, so
+        the planned loss, a BUY's bound and the booked fills use one schedule (no wiring builds a ``SimExecutor`` from
+        settings yet: S13 and S17's must). The engine loop (``run``) checks that the rules' schedule is the executor's,
+        and that risk's is never cheaper than it, field by field (``cheaper_fields``)."""
         return cls(slippage_bps=settings.get("execution", "slippage_bps"),
                    stop_slippage_bps=settings.get("execution", "stop_slippage_bps"))
+
+
+MINIMUM_ALWAYS = Decimal("1")  # maximum_share_of_value under which the $1 minimum wins for any order of $1 or more
+
+
+def minimum_always(schedule: Schedule) -> Schedule:
+    """``schedule`` under the costlier reading of IBKR's minimum: USD 1.00 or USD 0.005 a share, whichever is more,
+    not capped at 1% of the value (Juno's S12-P03 review, P1-1). The cap becomes 100% of the value, so the result is
+    exact for any order worth $1 or more; a smaller one pays its value (one share sold under about $1, some 80% under
+    the $5.00 a share the entry rules buy at least). A schedule with a higher maximum keeps it."""
+    return replace(schedule, maximum_share_of_value=max(schedule.maximum_share_of_value, MINIMUM_ALWAYS))
+
+
+def cheaper_fields(schedule: Schedule, than: Schedule) -> list[str]:
+    """The fields in which ``schedule`` is lower than ``than``. Every cost here rises with each field (a commission,
+    a fee, a cap, the slippage or its floor), so with none lower, ``schedule`` never prices a fill cheaper than
+    ``than`` books it, to within a cent's rounding (Juno's S12-P03 review, P2-1)."""
+    return [f.name for f in fields(Schedule) if getattr(schedule, f.name) < getattr(than, f.name)]
 
 
 @dataclass(frozen=True)

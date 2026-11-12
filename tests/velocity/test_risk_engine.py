@@ -19,7 +19,7 @@ from velocity.data.bars import make_bar
 from velocity.data.calendar import MarketCalendar
 from velocity.data.store import BarStore
 from velocity.engine.clock import Event, Phase, SimClock
-from velocity.engine.costs import Schedule, cost
+from velocity.engine.costs import Schedule, cost, minimum_always
 from velocity.engine.fills import Kind, Side
 from velocity.engine.view import MarketView, ResearchView
 from velocity.ledger import AppendLog, LedgerRefused
@@ -187,16 +187,19 @@ def test_the_d18_planned_loss_known_answer(tmp_path: Path) -> None:
     - 10 shares: 5.00 at the stop + buy costs 1.20 (commission 1.00, slippage 0.20) + sell costs 1.21 (1.00, fees 0.01,
       slippage 0.20) = 7.41, over $5;
     - 6 shares: 3.00 + 1.12 + 1.12 = 5.24, over $5;
-    - 5 shares: 2.50 + 1.10 + 1.07 (commission capped at 1% of 97.40: 0.97; slippage 0.10) = 4.67, within $5.
-    The $150 cap allows 7 shares (D18), so the planned loss binds: 5 shares."""
+    - 5 shares: 2.50 + 1.10 + 1.10 (the $1.00 minimum; slippage 0.10) = 4.70, within $5.
+    The $150 cap allows 7 shares (D18), so the planned loss binds: 5 shares. 2026-11-12 (Juno's S12-P03 review,
+    P1-1): risk charges the $1 minimum always (``minimum_always``); with the commission capped at 1% of $97.40 the
+    5-share sale cost 1.07 and the plan 4.67."""
     r = risk(tmp_path, mode="BACKTEST", limits=LIVE_LIMITS, exposure=Fixed(flat("300")))
     verdict = r.review(buy(AAA, qty=10, limit="20", stop="19.50"))
     assert type(verdict) is Approval and verdict.verdict == "SHRUNK"
     assert [g.quantity for g in verdict.legs] == [5, 5] and codes(verdict) == {"PLANNED_LOSS"}  # 7 < 10 cuts too
     loss = {c["check"]: c for c in last_review(r)["checks"]}["planned_loss_per_trade_usd"]
-    assert (loss["allows"], loss["planned_loss"]) == (5, "4.67")
-    for q, total in ((10, D("7.41")), (6, D("5.24")), (5, D("4.67"))):
-        buy_cost, sell_cost = cost(Side.BUY, q, D("20"), DAY, Schedule()), cost(Side.SELL, q, D("19.50"), DAY, Schedule())
+    assert (loss["allows"], loss["planned_loss"]) == (5, "4.70")
+    strict = minimum_always(Schedule())
+    for q, total in ((10, D("7.41")), (6, D("5.24")), (5, D("4.70"))):
+        buy_cost, sell_cost = cost(Side.BUY, q, D("20"), DAY, strict), cost(Side.SELL, q, D("19.50"), DAY, strict)
         assert q * D("0.50") + buy_cost.total + sell_cost.total == total
 
 
@@ -670,15 +673,16 @@ def test_risk_prices_planned_losses_at_the_settings_slippage(tmp_path: Path) -> 
     cfg = tmp_path / "config"
     shutil.copytree(Path(__file__).resolve().parents[2] / "config", cfg)
     knobs = (cfg / "knobs.toml").read_text(encoding="utf-8")
-    block = knobs.index("[knobs.slippage_bps]")
-    (cfg / "knobs.toml").write_text(knobs[:block] + knobs[block:].replace('value = "10"', 'value = "50"', 1),
-                                    encoding="utf-8")
+    for name in ("slippage_bps", "stop_slippage_bps"):  # the loader refuses a stop slippage below it (S12-P03, P3-5)
+        block = knobs.index(f"[knobs.{name}]")
+        knobs = knobs[:block] + knobs[block:].replace('value = "10"', 'value = "50"', 1)
+    (cfg / "knobs.toml").write_text(knobs, encoding="utf-8")
     secrets = (lambda name: "fake-receipt-key-for-tests-only-0123456789" if name == RECEIPT_KEY else "fake-token")
     settings = load("BACKTEST", config_dir=cfg, local_path=tmp_path / "absent.toml", secrets=secrets)
     clock = clock_at()
     r = Risk.from_settings(settings, exposure=Fixed(flat()), market=MarketView(store(), clock, vintage=LOADED),
                            contracts=US, ledger=AppendLog.open(tmp_path / "bt.jsonl"))
-    assert r._fees == Schedule(slippage_bps=D("50"))
+    assert r.fees == minimum_always(Schedule(slippage_bps=D("50"), stop_slippage_bps=D("50")))
 
 
 def test_risk_and_the_loader_read_account_ids_with_one_pattern() -> None:
@@ -733,7 +737,9 @@ def test_an_entry_with_no_price_bound_is_vetoed_in_paper_and_live(tmp_path: Path
 def test_dev_and_backtest_still_size_market_on_open_and_buy_stop_entries(tmp_path: Path, mode: str) -> None:
     """"Buy at the next open" is the required study control, so DEV and BACKTEST keep both kinds. Juno's M1 case at
     D18 (her own cost model): a market-on-open entry is valued at the $10.00 close, 15 shares, $4.86 planned loss. A
-    buy stop above the close is valued at its trigger: $10.20 with the stop at $9.50 allows 5 shares ($4.58)."""
+    buy stop above the close is valued at its trigger: $10.20 with the stop at $9.50 allows 4 shares ($4.88: 4 x
+    $0.70, and $1.04 a side with the $1.00 minimum; 5 would plan $5.60). 2026-11-12 (Juno's S12-P03 review, P1-1):
+    with the commission capped at 1% of the value it allowed 5 ($4.58)."""
     moo = risk(tmp_path, mode=mode, limits=LIVE_LIMITS, exposure=Fixed(flat("300")))
     verdict = moo.review(buy(CCC, qty=1000, limit=None, stop="9.83"))
     assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [15, 15]
@@ -741,10 +747,10 @@ def test_dev_and_backtest_still_size_market_on_open_and_buy_stop_entries(tmp_pat
     assert (D(loss["price"]), D(loss["planned_loss"]), loss["allows"]) == (D("10"), D("4.86"), 15)
     stop = risk(tmp_path, mode=mode, limits=LIVE_LIMITS, exposure=Fixed(flat("300")))
     verdict = stop.review(buy_stop(trigger="10.20", stop="9.50"))
-    assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [5, 5] and codes(verdict) == {
+    assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [4, 4] and codes(verdict) == {
         "PLANNED_LOSS"}
     loss = checked(stop)["planned_loss_per_trade_usd"]
-    assert (D(loss["price"]), D(loss["planned_loss"])) == (D("10.20"), D("4.58"))
+    assert (D(loss["price"]), D(loss["planned_loss"])) == (D("10.20"), D("4.88"))
 
 
 # --------------------------------------------------------------------------- Juno's S12-P02 review: S2 (mutants)
@@ -796,14 +802,15 @@ def test_the_total_cap_counts_a_working_entry_and_this_closes_approvals(tmp_path
 
 def test_a_buy_stop_below_the_close_is_valued_at_the_close(tmp_path: Path) -> None:
     """S2, survivor 4 (BACKTEST, where buy stops stay after M1). A trigger at $9.80 under the $10.00 close fills at
-    once, near the close, so it is valued at the close: with the stop at $9.50, 7 shares plan to lose exactly $5.00.
-    Valued at its trigger, 9 would pass."""
+    once, near the close, so it is valued at the close: with the stop at $9.50, 5 shares plan to lose $4.60 (6 would
+    plan $5.12). Valued at its trigger, 9 would pass ($4.88). 2026-11-12 (Juno's S12-P03 review, P1-1): with the
+    commission capped at 1% of the value it was 7 shares, exactly $5.00."""
     r = risk(tmp_path, limits=LIVE_LIMITS, exposure=Fixed(flat("300")))
     verdict = r.review(buy_stop(trigger="9.80", stop="9.50"))
-    assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [7, 7]
+    assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [5, 5]
     assert codes(verdict) == {"PLANNED_LOSS"}
     loss = checked(r)["planned_loss_per_trade_usd"]
-    assert (D(loss["price"]), D(loss["planned_loss"]), loss["allows"]) == (D("10"), D("5.00"), 7)
+    assert (D(loss["price"]), D(loss["planned_loss"]), loss["allows"]) == (D("10"), D("4.60"), 5)
 
 
 @pytest.mark.parametrize("mode", CONNECTED)

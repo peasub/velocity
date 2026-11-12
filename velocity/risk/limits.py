@@ -66,6 +66,16 @@ class Limits:
         return {f.name: getattr(self, f.name) for f in fields(self)}
 
 
+def paper_shaped(limits: Limits) -> bool:
+    """Whether simulated limits model paper (Juno's S12-P03 review, P2-2): the planned loss at most requirements §7's
+    0.5% of ``total_capital_usd``, and some limit above its D18 ceiling. Limits inside D18 model the $300 test, where
+    the $5 is absolute (D18's $5 of $300 is 1.67%, and a tighter $1.50 must not shrink with the equity either). Risk
+    then caps the planned loss at 0.5% of the simulated equity too, as PAPER does with the account's."""
+    within_d18 = all(getattr(limits, name) <= ceiling for name, ceiling in D18.items())
+    share = SECTION_7_SHARES["planned_loss_per_trade_usd"]
+    return limits.planned_loss_per_trade_usd <= share * limits.total_capital_usd and not within_d18
+
+
 def check_limits(mode: str, limits: Limits) -> None:
     """Raise ValueError when ``limits`` may not run in ``mode``: above D18 in a live mode, outside requirements §7 in
     PAPER. Configuration may only tighten either one."""

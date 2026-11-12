@@ -40,13 +40,16 @@ SC-2 covers sales): an exit risk cannot check waits, while the position's restin
 - the limits, each as the most shares it allows (shrinks the entry and its stop together; 0 is a veto):
   one position (``max_position_usd``, and ``max_position_pct`` of equity: the smaller wins), the total invested
   (``total_capital_usd``), the number of positions (``max_positions``), and the planned loss at the stop after
-  IBKR's costs (``planned_loss_per_trade_usd``; ``velocity.engine.costs``, the stop's sale at the stop slippage).
+  IBKR's costs (``planned_loss_per_trade_usd``; ``velocity.engine.costs``, the stop's sale at the stop slippage, and
+  the $1 minimum commission always charged: ``costs.minimum_always``, Juno's S12-P03 review, P1-1).
   In PAPER the planned loss is also at most 0.5% of the account's equity (requirements §7), so a typo in
-  ``total_capital_usd`` cannot scale it (Juno's S12-P02 review, N4); the smaller wins. A working entry counts as if
-  filled, and so do approvals issued earlier at this close. In PAPER, LIVE_READ_ONLY and LIVE a working entry that
-  is not a LIMIT (placed before M1, or by hand) has no bound to value it by, so new entries wait (``NO_MARK``). In
-  LIVE and LIVE_READ_ONLY the limits sit under the D18 ceiling, and in PAPER inside requirements §7, checked again
-  here (``risk.limits``).
+  ``total_capital_usd`` cannot scale it (Juno's S12-P02 review, N4); the smaller wins. DEV and BACKTEST apply it too
+  when the limits are paper-shaped (``limits.paper_shaped``), so the backtest that replays paper prices the contract
+  paper runs (Juno's S12-P03 review, P2-2; docs/PARITY.md). LIVE and LIVE_READ_ONLY never do: D18's $5 is absolute,
+  and so is a backtest's model of it. A working entry counts as if filled, and so do approvals issued earlier at this
+  close. In PAPER, LIVE_READ_ONLY and LIVE a working entry that is not a LIMIT (placed before M1, or by hand) has no
+  bound to value it by, so new entries wait (``NO_MARK``). In LIVE and LIVE_READ_ONLY the limits sit under the D18
+  ceiling, and in PAPER inside requirements §7, checked again here (``risk.limits``).
 
 **Prices pass through unchanged.** Review changes quantities only; whether it may tighten a price is a PROPOSED
 decision in docs/DECISIONS.md (deferred decisions; S12-P02), and the engine loop's ``_check_verdict`` refuses any
@@ -54,13 +57,18 @@ price change meanwhile.
 
 **Reference prices.** The newest close is the newest bar at or before the decision session within 31 days, the
 window the simulator starts a trailing stop from (``SimExecutor._last_close``); a market read that fails counts as
-no close, which vetoes the entry. A LIMIT entry is valued at its limit, the most it can pay. Only in DEV and
-BACKTEST, where the other kinds are allowed: a market-on-open entry at the newest close, and a buy stop at the higher
-of its stop and the newest close; there a gap at the open can exceed a cap by the gap, in simulation only. (A
-send-time ``confirm`` could not bound them: the opening price does not exist when the order is sent, and the
-bracket's stop keeps the price it was sent with.) A trailing protective stop starts at the newest close minus the
-trail. Planned losses use ``fees``: ``Risk.from_settings`` takes ``Schedule.from_settings`` (the slippage and the
-stop slippage), so wire the simulator's ``Schedule`` from the same call.
+no close, which vetoes the entry. A refused read (``LookAheadError``) is a broken clock or store, never a market
+condition: it raises from the review, in the close and in the gap report alike (master prompt §19; Juno's S12-P03
+review, P3-3), so ``run()`` stops before ``executor.submit`` and none of that close's approvals are sent, exits
+included; the positions' protective stops keep resting at the broker (ADR-017). A LIMIT entry is valued at its
+limit, the most it can pay. Only in DEV and BACKTEST, where the other kinds are allowed: a market-on-open entry at
+the newest close, and a buy stop at the higher of its stop and the newest close; there a gap at the open can exceed a
+cap by the gap, in simulation only. (A send-time ``confirm`` could not bound them: the opening price does not exist
+when the order is sent, and the bracket's stop keeps the price it was sent with.) A trailing protective stop starts
+at the newest close minus the trail. Planned losses use ``fees``: ``Risk.from_settings`` takes
+``Schedule.from_settings`` (the slippage and the stop slippage), so wire the simulator's ``Schedule`` from the same
+call. Risk prices with that schedule under ``minimum_always`` (``Risk.fees``), and ``run()`` refuses a risk schedule
+cheaper than the simulator's in any field (Juno's S12-P03 review, P2-1).
 
 **Reported beside the planned loss, never a verdict** (S12-P03; the planned-loss check of the record):
 - **the cost share:** the round trip's commission, fees and slippage as a share of the planned loss (Remy's S11-P08
@@ -88,7 +96,7 @@ from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from typing import Any, Callable
 
 from velocity.data.universe import US_VENUES, ticker_of
-from velocity.engine.costs import Schedule, cost
+from velocity.engine.costs import Schedule, cost, minimum_always
 from velocity.engine.fills import Kind, Side
 from velocity.engine.view import LookAheadError, MarketView, ResearchView
 from velocity.orchestrator.types import Action, Leg, Proposal, Reason, WorkingOrder
@@ -96,7 +104,7 @@ from velocity.research.provider import competing_runs, competing_text, possible_
 from velocity.risk.account import account_mismatch
 from velocity.risk.approval import MODES, SIM_MODES, Approval, Vetoed, issue, new_approval_id
 from velocity.risk.ceiling import SECTION_7_SHARES
-from velocity.risk.limits import Limits, check_limits
+from velocity.risk.limits import Limits, check_limits, paper_shaped
 from velocity.risk.record import KIND, REVIEW, review_record
 from velocity.risk.sources import AccountSource, Contract, ContractSource, Exposure, ExposureSource, ReviewLedger
 
@@ -175,7 +183,9 @@ class Risk:
         self._account = account
         self._allow_list = allow_list
         self._entries_allowed = entries_allowed
-        self._fees = fees
+        self._fees = minimum_always(fees)  # the costlier reading of IBKR's minimum (Juno's S12-P03 review, P1-1)
+        # requirements §7's 0.5% of equity: PAPER, and a paper-shaped simulation of it (Juno's S12-P03 review, P2-2)
+        self._equity_share = mode == "PAPER" or (mode in SIM_MODES and paper_shaped(limits))
         earlier = list(ledger.records(KIND))
         self._used_ids = {r.get("approval_id") for r in earlier if r.get("approval_id")}
         self._reviewed = {r.get("decision_id") for r in earlier if r.get("stage") == STAGE}
@@ -204,6 +214,12 @@ class Risk:
     @property
     def limits(self) -> Limits:
         return self._limits
+
+    @property
+    def fees(self) -> Schedule:
+        """The cost schedule planned losses are priced with: the one given, under ``minimum_always``. ``run()``
+        refuses it when it is cheaper than the simulator's in any field (Juno's S12-P03 review, P2-1)."""
+        return self._fees
 
     @property
     def risk_hash(self) -> str:
@@ -438,29 +454,32 @@ class Risk:
             named = f"; the competing runs could not be recorded ({type(exc).__name__})"
         return [Reason("RESEARCH_AMBIGUOUS", "; and ".join(why) + ", and Velocity cannot tell which (ADR-010)" + named)]
 
+    def _bars(self, security_id: str, session: dt.date, days: int) -> list[Any] | None:
+        """The security's closed bars of the ``days`` calendar days to ``session``; None when the market cannot be
+        read, which is no price, never a guess. A refused read (``LookAheadError``) raises: a leak is a bug that
+        invalidates the run, never "no data" (master prompt §19; Juno's S12-P03 review, P3-3)."""
+        try:
+            return list(self._market.bars_between(security_id, session - dt.timedelta(days=days), session))
+        except LookAheadError:
+            raise
+        except Exception:
+            return None
+
     def _close(self, security_id: str, session: dt.date) -> Decimal | None:
         """The newest close at or before ``session`` within 31 days (the simulator's trail window), read once per
         close; None when there is none or the market cannot be read, which vetoes an entry that needs it."""
         if security_id not in self._closes:
-            try:
-                bars = self._market.bars_between(security_id, session - dt.timedelta(days=31), session)
-            except Exception:  # a market that cannot be read is no price, never a guess
-                bars = []
+            bars = self._bars(security_id, session, 31)
             self._closes[security_id] = bars[-1].close if bars else None
         return self._closes[security_id]
 
     def _worst_gap(self, security_id: str, session: dt.date) -> tuple[Decimal | None, int]:
         """The largest fall from a close to the next bar's open in the security's closed bars of the last ``GAP_DAYS``
         days, as a share of that close (0 when none fell; rounded down to a basis point), and how many such steps
-        were read; (None, 0) with fewer than two bars or a market that cannot be read. Reporting only (S12-P03).
-        A step across missing sessions counts as one gap: a halt's reopen is one, while a hole in free data
-        overstates it."""
-        try:
-            bars = self._market.bars_between(security_id, session - dt.timedelta(days=GAP_DAYS), session)
-        except LookAheadError:  # a leak is a bug that invalidates the run (master prompt §19): never a quiet None
-            raise
-        except Exception:  # data that cannot be read: the report says so; it never changes the review
-            return None, 0
+        were read; (None, 0) with fewer than two bars or a market that cannot be read: the report says so, and it
+        never changes the review. Reporting only (S12-P03). A step across missing sessions counts as one gap: a
+        halt's reopen is one, while a hole in free data overstates it."""
+        bars = self._bars(security_id, session, GAP_DAYS) or []
         steps = [b.open / a.close - 1 for a, b in zip(bars, bars[1:]) if a.close > 0]
         if not steps:
             return None, 0
@@ -538,12 +557,13 @@ class Risk:
 
         loss_limit, equity_limit = limits.planned_loss_per_trade_usd, None
         loss_text = f"the planned loss at the stop, after costs, may be at most {loss_limit} USD (RK-2)"
-        if self._mode == "PAPER":  # requirements §7: 0.5% of equity, not only of the configured capital (N4)
+        if self._equity_share:  # requirements §7: 0.5% of equity, not only of the configured capital (N4, P2-2)
             equity_limit = (SECTION_7_SHARES["planned_loss_per_trade_usd"] * equity).quantize(CENT, ROUND_FLOOR)
             if equity_limit < loss_limit:
                 loss_limit = equity_limit
+                where = "the account's equity" if self._mode == "PAPER" else "the simulated equity"
                 loss_text = (f"the planned loss at the stop, after costs, may be at most {loss_limit} USD, 0.5% of "
-                             f"the account's equity {equity} (requirements §7; Juno's S12-P02 review, N4)")
+                             f"{where} {equity} (requirements §7; Juno's S12-P02 review, N4; S12-P03 review, P2-2)")
         stop_entry = entry.kind is Kind.STOP  # a buy stop fills as a stop order (DEV and BACKTEST only, M1)
 
         def costs(q: int, sold_at: Decimal) -> Decimal:
