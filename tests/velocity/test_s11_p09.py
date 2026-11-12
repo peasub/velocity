@@ -26,7 +26,8 @@ from test_risk_seam import BuyOnceThenHold, wired
 from velocity.data.bars import make_bar
 from velocity.data.store import BarStore
 from velocity.engine import clock as clock_module
-from velocity.engine.clock import Event, EventNotYet, EventTooLate, Phase, RealClock, SimClock, timeline
+from velocity.engine.clock import (Event, EventMistimed, EventNotYet, EventTooLate, Phase, RealClock, SimClock,
+                                   timeline)
 from velocity.engine.fills import Kind, Side
 from velocity.engine.journal import (LEDGER_OWN, SCHEMA, RunStamp, decision_line, decision_record, from_ledger,
                                      portfolio_state_ref)
@@ -39,7 +40,7 @@ from velocity.ledger.log import REQUIRED
 from velocity.orchestrator import Action, DecisionContext, Leg, Proposal, Reason
 from velocity.research.archive import LEGACY_ARRIVALS
 from velocity.research.provider import FileResearchProvider
-from velocity.risk.approval import Approval, Vetoed
+from velocity.risk.approval import Approval, Vetoed, issue, new_approval_id
 from velocity.risk.engine import Risk
 from velocity.risk.record import RISK_ONLY
 from velocity.risk.stub import ApproveAllRisk
@@ -490,6 +491,76 @@ def test_a_paper_run_fed_old_events_stops_at_the_first(monkeypatch: pytest.Monke
     with pytest.raises(EventTooLate):
         run(timeline(CAL, DAYS[0], DAYS[-1]), real, MarketView(bars, real), rules, Desk(), risk, **PAPER)
     assert rules.closes == [] and risk.reviews == 0
+
+
+def test_the_real_clock_refuses_an_event_stamped_before_its_moment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Juno's S11-P09 review round 2, K2 (her probe E2): a CLOSE of 2026-09-01 stamped 17:00 UTC, three hours before the
+    close, ran; it decided on the previous session's bars with a mid-session ``created_at``. Now a CLOSE before its
+    session's close, and an OPEN before its open, are refused (``EventMistimed``), and nothing is decided."""
+    day = DAYS[0]
+    opens, closes = CAL.open_utc(day), CAL.close_utc(day)
+    wall = [closes + dt.timedelta(hours=2)]
+    monkeypatch.setattr(clock_module, "utc_now", lambda: wall[0])
+    for early in (Event(closes - dt.timedelta(hours=3), Phase.CLOSE, day),
+                  Event(closes - dt.timedelta(seconds=1), Phase.CLOSE, day),
+                  Event(opens - dt.timedelta(seconds=1), Phase.OPEN, day)):
+        clock = RealClock(CAL)
+        with pytest.raises(EventMistimed, match="before its session's"):
+            clock.advance(early)
+        with pytest.raises(RuntimeError, match="has not started"):
+            clock.now()  # nothing moved
+    RealClock(CAL).advance(Event(closes, Phase.CLOSE, day))  # at its moment: accepted
+    wall[:] = [opens + dt.timedelta(hours=1)]
+    RealClock(CAL).advance(Event(opens, Phase.OPEN, day))
+    wall[:] = [closes + dt.timedelta(hours=2)]
+    real, rules, risk = RealClock(CAL), Capture(SeesClose()), Counting("PAPER")
+    with pytest.raises(EventMistimed):
+        run(iter([Event(closes - dt.timedelta(hours=3), Phase.CLOSE, day)]), real, MarketView(store_at_close(), real),
+            rules, Desk(), risk, **PAPER)
+    assert rules.closes == [] and risk.reviews == 0
+
+
+class Recording(Desk):
+    """A PAPER desk that keeps every approval it is given (no broker, no order)."""
+
+    def __init__(self) -> None:
+        self.received: list[Approval] = []
+
+    def submit(self, approvals: list[Approval], session: dt.date) -> None:
+        self.received.extend(approvals)
+
+
+class OtherModeApprover:
+    """A PAPER-mode risk double whose approvals name another mode (Juno's S11-P09 review round 2, probe E1). The real
+    ``Risk`` issues in its own mode; only a double can do this, since only ``velocity.risk`` may call ``issue``."""
+
+    name, mode, risk_hash = "OtherModeApprover", "PAPER", "a" * 64
+
+    def __init__(self, approval_mode: str) -> None:
+        self.approval_mode = approval_mode
+
+    @staticmethod
+    def bound_to(clock: object) -> bool:
+        return True
+
+    def review(self, proposal: Proposal) -> Approval:
+        return issue(approval_id=new_approval_id("TEST", proposal.decision_id), decision_id=proposal.decision_id,
+                     security_id=proposal.security_id, legs=proposal.legs, verdict="APPROVED", mode=self.approval_mode,
+                     reasons=(Reason("TEST", "approved in a test"),), risk_hash=self.risk_hash,
+                     valid_for_session=proposal.session)
+
+
+@pytest.mark.parametrize("approval_mode", ["LIVE", "BACKTEST"])
+def test_an_approval_in_another_mode_than_the_run_never_reaches_the_executor(monkeypatch: pytest.MonkeyPatch,
+                                                                             approval_mode: str) -> None:
+    """Juno's S11-P09 review round 2, K1: the review line names the run's one mode, so an approval of another mode is
+    refused before the executor, never journaled as the run's (it once reached the PAPER desk as PAPER)."""
+    monkeypatch.setattr(clock_module, "utc_now", lambda: CAL.close_utc(DAYS[0]) + dt.timedelta(hours=2))
+    real, desk = RealClock(CAL), Recording()
+    with pytest.raises(SeamError, match=f"is for {approval_mode}, and the run is PAPER"):
+        run(iter([close_of(DAYS[0])]), real, MarketView(store_at_close(), real), BuyOnceThenHold(), desk,
+            OtherModeApprover(approval_mode), **PAPER)
+    assert desk.received == []
 
 
 class Scans:

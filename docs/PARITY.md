@@ -36,7 +36,7 @@
 
 | | Backtest | Paper (S17) | Live (S16) |
 |---|---|---|---|
-| Clock | `SimClock`: forward only; now is the event's time | `RealClock`: now is the event's time, never the wall time; it refuses an event the wall time has not reached, or whose window has passed (S11-P09) | same as paper |
+| Clock | `SimClock`: forward only; now is the event's time | `RealClock`: now is the event's time, never the wall time; it refuses an event the wall time has not reached, one whose window has passed, and one stamped before its own moment (S11-P09) | same as paper |
 | Market view | stored bars, stated vintage | fresh bars, strict (versions known at the decision event); no vintage, refused (J1) | same as paper |
 | Executor | `SimExecutor`: fills.py, costs.py, portfolio.py | IBKR paper (S13) | IBKR live (S13), under risk and the dollar cap |
 | Holdings and cash | the simulated portfolio | **IBKR** (EX-1: IBKR is the truth for holdings) | **IBKR** |

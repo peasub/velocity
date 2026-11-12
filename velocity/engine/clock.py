@@ -45,6 +45,11 @@ class EventNotYet(RuntimeError):
     """The real clock was asked to move to an event the wall time has not reached: live never decides ahead of time."""
 
 
+class EventMistimed(RuntimeError):
+    """The real clock was asked to move to an event stamped before its own moment: a CLOSE before its session's close,
+    or an OPEN before its session's open (Juno's S11-P09 review round 2, K2)."""
+
+
 class EventTooLate(RuntimeError):
     """The real clock was asked to move to an event whose window the wall time has passed: live never acts on a stale
     event (a restart or a loop bug that feeds old events stops here; Juno's S11-P09 review, J2)."""
@@ -138,9 +143,11 @@ def utc_now() -> dt.datetime:
 class RealClock(_EventClockBase):
     """The paper and live clock (S11-P09; Juno's S11-P01 review, F11). Its now is the decision event's time, as
     ``SimClock``'s, not the wall time when ``decide()`` runs: research uploaded, or a bar corrected, after the event
-    stays out of the decision, as it does in the replay. ``advance`` also checks that the wall time is inside the
-    event's window (``window_end``): it has reached the event (``EventNotYet``) and not yet the window's end
-    (``EventTooLate``). It never waits. ``wall`` is the wall time in UTC (``utc_now``), refused if naive."""
+    stays out of the decision, as it does in the replay. ``advance`` also checks that the event is stamped at or after
+    its own moment (a CLOSE at or after its session's close, an OPEN at or after its open: ``EventMistimed``) and that
+    the wall time is inside the event's window (``window_end``): it has reached the event (``EventNotYet``) and not
+    yet the window's end (``EventTooLate``). It never waits. ``wall`` is the wall time in UTC (``utc_now``), refused
+    if naive."""
 
     __slots__ = ()
 
@@ -156,6 +163,11 @@ class RealClock(_EventClockBase):
 
     def advance(self, event: Event) -> None:
         self._forward(event)
+        moment = (self.calendar.open_utc if event.phase is Phase.OPEN else self.calendar.close_utc)(event.session)
+        if event.at < moment:  # a mid-session CLOSE would decide on yesterday's bars (fails closed, but mislabelled)
+            raise EventMistimed(f"the {event.phase.value} event of {event.session.isoformat()} is stamped "
+                                f"{event.at.isoformat()}, before its session's {event.phase.value.lower()} at "
+                                f"{moment.isoformat()}")
         wall = self.wall()
         if wall < event.at:
             raise EventNotYet(f"the {event.phase.value} event of {event.session.isoformat()} is at "

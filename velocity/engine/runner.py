@@ -572,14 +572,17 @@ def _same_order(proposed: object, approved: object) -> bool:
     return all(getattr(proposed, n) == getattr(approved, n) for n in names)
 
 
-def _check_verdict(p: Proposal, verdict: object) -> None:
-    """Fail closed unless the verdict answers this proposal: risk may shrink a leg, never grow, add or change one
-    (Juno's S11-P01 review, finding 3)."""
+def _check_verdict(p: Proposal, verdict: object, mode: str) -> None:
+    """Fail closed unless the verdict answers this proposal in the run's mode: risk may shrink a leg, never grow, add or
+    change one (Juno's S11-P01 review, finding 3), and an approval is the run's one mode, which its journal line
+    names (Juno's S11-P09 review round 2, K1)."""
     if type(verdict) is Vetoed:
         if verdict.decision_id != p.decision_id:
             raise SeamError(f"a veto for {verdict.decision_id} answered {p.decision_id}")
         return
     approval = verify(verdict)
+    if approval.mode != mode:
+        raise SeamError(f"approval {approval.approval_id} is for {approval.mode}, and the run is {mode}")
     if (approval.decision_id, approval.security_id, approval.valid_for_session) != (p.decision_id, p.security_id,
                                                                                      p.session):
         raise SeamError(f"approval {approval.approval_id} does not answer {p.decision_id}")
@@ -712,7 +715,7 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
             if not proposal.legs:
                 continue
             verdict = risk.review(proposal)
-            _check_verdict(proposal, verdict)
+            _check_verdict(proposal, verdict, stamp.mode)
             # the run's one mode (risk's and the executor's, _stamp) and the reviewing engine's hash, as it records them
             risk_hash = verdict.risk_hash if type(verdict) is Approval else risk_hash_of_run
             journal.append(stored(review_line(proposal, verdict, engine=getattr(risk, "name", type(risk).__name__),

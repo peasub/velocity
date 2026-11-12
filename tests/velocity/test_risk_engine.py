@@ -230,7 +230,7 @@ def test_every_verdict_answers_the_engine_loops_checks(tmp_path: Path) -> None:
     from velocity.engine.runner import _check_verdict
     r = risk(tmp_path)
     for p in (buy(qty=10), buy(qty=500), buy(qty=10, limit=None, stop=None, trail="5"), sell(qty=1)):
-        _check_verdict(p, r.review(p))
+        _check_verdict(p, r.review(p), r.mode)
 
 
 # --------------------------------------------------------------------------- vetoes for every proposal

@@ -7611,6 +7611,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 2 (diff check of 51adb0c): PASS. J1-J6, J8 and J9 are closed: my probes are now refused (vintage, stale events, overriding the clock, mixed modes), and each of 8 reverted guards makes a test fail. tests/ 2629 passed, resources 297. Three small mechanical items left (K1-K3, no round 3): check an approval's mode against the run's; optionally refuse a CLOSE event stamped before the close; add J7 as an S13/S14 task. Section in docs/reviews/S11-P09_REVIEW_2026-11-12.md."
+            },
+            {
+              "date": "2026-11-12",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Juno's round 2 (PASS) P3s made on wip/S11-P09, for Nova's check. K1: _check_verdict refuses an approval whose mode is not the run's, so the review line's mode holds by a check. K2: RealClock refuses a CLOSE stamped before its session's close and an OPEN before its open (EventMistimed). K3: S13 now has two tasks, the decision writer with the J7 scan (only journal.decision_record builds a decision record), and Juno's note that the executor refuses or defines a market-on-open order sent after the opening auction. Each fix has a test that fails without it (2 of 2 mutants killed). Package left in REVIEW."
             }
           ],
           "review_since": "2026-11-12"
@@ -8365,7 +8372,9 @@
         "Account-id mask check (Juno S00-P20 review F3, local): mask_keys(<real paper account id>) == '[key hidden]', printing only True or False; widen the shape in scripts/trello_sync.py if it fails",
         "Order-safety leftovers (Juno S04-P09 rounds 4-6, docs/reviews/S04-P09_REVIEW_2026-10-12.md): round 4 R10 and the R3/R4/R6(c) wording nits; round 5 Park 1-8; round 6 Park 9-12 (fresh all-clients open-order read before every sell, 'agrees with today's executions' defined, adopt a found lone stop, Remy's UNEXPLAINED_QTY formula); Remy confirms R11's 'subtract' or switches to 'send nothing' before S13 builds",
         "One seller against the resting stop (Juno S12-P02 review N3): the live exposure source reports every working sell that is not the position's own protective stop as an exit leg, hand-placed sells included (ADR-018); confirm refuses to send an exit while a full-size stop still rests; one test each (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
-        "GATING (Juno S11-P07 round 4, R4-1, P2): the ledger refuses a re-place of a stop while the old one is UNKNOWN, CANCEL_PENDING or ERROR (`_check_stop`'s 'not in a final state' refusal), against the ARCHITECTURE.md §5.3 MISSING_AT_BROKER row and ADR-018 rules 1 and 4; settle how the open-orders read is recorded (Rowan and Juno) and fix before S13 writes any intent, PAPER included. Also S13 constraint: risk.confirm sizes an amend, a re-place and a first stop sent on its own to the shares held (0 when flat); the bracket's STP child is sized to its entry's quantity (R6-1); and an approval backing a re-place or amend is later than the stop's terminal event or latest amend (R4-3, R4-4)"
+        "GATING (Juno S11-P07 round 4, R4-1, P2): the ledger refuses a re-place of a stop while the old one is UNKNOWN, CANCEL_PENDING or ERROR (`_check_stop`'s 'not in a final state' refusal), against the ARCHITECTURE.md §5.3 MISSING_AT_BROKER row and ADR-018 rules 1 and 4; settle how the open-orders read is recorded (Rowan and Juno) and fix before S13 writes any intent, PAPER included. Also S13 constraint: risk.confirm sizes an amend, a re-place and a first stop sent on its own to the shares held (0 when flat); the bracket's STP child is sized to its entry's quantity (R6-1); and an approval backing a re-place or amend is later than the stop's terminal event or latest amend (R4-3, R4-4)",
+        "Decision writer (DATA_CONTRACTS §3; Juno S11-P09 review, J7 and round 2 K3): in PAPER, LIVE_READ_ONLY and LIVE the engine loop appends each decision's velocity.engine.journal.decision_record to the mode's ledger before its review; a scan like scan_approvals (tests/velocity/seam_scan.py) fails any module but velocity.engine.journal that builds a decision record, so the writer and the journal can never drift apart; a test reads the ledger back as the journal's lines (journal.from_ledger)",
+        "Market-on-open after the auction (Juno S11-P09 review round 2, note for S13): an OPEN event is valid until its session's close (RealClock.window_end), so the executor can be asked to send a market-on-open order after the opening auction has run; it refuses such an order, or ADR-018/ARCHITECTURE §5 say what it does instead (never a silent market order mid-session), with a test"
       ]
     },
     {
@@ -14268,6 +14277,12 @@
         "by": "juno",
         "item": "S11-P09",
         "did": "Round 2 diff check of 51adb0c: PASS. J1-J6, J8, J9 closed (p1/p4 re-run now refused; 8/8 guard mutants killed); tests 2629, resources 297; K1-K3 P3 mechanical, no round 3."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "rowan",
+        "item": "S11-P09",
+        "did": "Juno round 2 P3s: K1 approval mode = run mode, K2 EventMistimed (CLOSE before close, OPEN before open), K3 two S13 tasks (decision writer + J7 scan; MOO after the auction); 2 of 2 mutants killed; still in REVIEW."
       }
     ],
     "last_weekly": "2026-W46"
