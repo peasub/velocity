@@ -5925,8 +5925,7 @@
         {
           "id": "S08-P07",
           "title": "Overfitting checks and the go/no-go report",
-          "status": "REVIEW",
-          "review_since": "2026-11-12",
+          "status": "IN PROGRESS",
           "owner": "Quinn (quant) + Operator",
           "estimate": "1 session",
           "goal": "Deflated Sharpe, PBO, trial budget; a plain-English go/no-go for Gate D.",
@@ -5965,6 +5964,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Juno's round-1 fixes are in (docs/reviews/S08-P07_REVIEW_2026-11-12.md: P2-1 to P2-3; P3-1, 2, 3, 5, 6 and 7). The report gained dated entries only, so no line of the hashed text changed; new SHA-256 d5d9fe069aa6795f5644d9ce9b99f504f6486750c26924ec6f60c05e0d4c3de9 (previous 5d527ea125ea3744edec09cfaae418878e5de1fb939555e4fd5694afbb3b24be). Changes:\n- the extra cost at $150 is 1.12-2.60 points, scanned at every cent (2.60 at $75.01 under the $1-floor reading), so the control would be about -0.5% to -2.1% a trade (INFERRED);\n- D18 sizes by its $5 planned loss: on a $10 stock, 3-8% stops give $40-$90 positions, with round trips of 2.2% to 6.6% (PROVEN arithmetic on the risk engine's rule);\n- §5.4's dated entry adds the D18-sized population and makes it the primary reading ($1-floor rule, 10 bps), gives §7's cost criterion on it, and defines a PBO matrix per study;\n- the 5 verdict files are pinned by SHA-256 in the test.\n96 tests in the two S08-P07 files. Diff-only round 2 next."
+            },
+            {
+              "date": "2026-11-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2 (diff only, Opus xhigh): PASS. All round-1 findings closed; cost scan and D18 sizing table recomputed independently; the hashed text rebuilds byte for byte (first SHA-256 5d527ea1…, now d5d9fe06…); 96 tests pass, 6 script mutants killed. Left open: the operator's Gate D answer (GATE-D card). Two optional P3 wording nits."
             }
           ]
         },
@@ -10159,6 +10165,12 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Local cycle on your Mac: two packages done (Ellis's SEC check of the reports' numbers; Kai's rebuild of the 16 past report runs), both passed by Juno. Quinn re-ran the first study's report section with the right times: 3 of its 6 early results had bought before the report existed, so they are withdrawn; the rest are too few to say anything (and they include a report that said AVOID). Waiting on you: the price database is gone from the Mac (S08-P06 card: 'restore' or 'rebuild'); the smaller price file also stops on Oct 9, so IBKR's Gateway will be needed either way. Local work pauses here to save the week's budget; the cloud keeps going."
+    },
+    {
+      "date": "2026-11-12",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: finished the overfitting checks for the first studies (Quinn, passed by Juno). No tested rule beats 'buy at the next open', and at the $300 test's small trades costs would make even that lose. The team recommends NO-GO for Gate D. Waiting on you: reply GO or NO-GO on the Gate D card."
     }
   ],
   "breakthroughs": [
@@ -14191,6 +14203,18 @@
         "by": "quinn",
         "item": "S08-P07",
         "did": "Juno's round-1 fixes: cost envelope scanned per cent (1.12-2.60 points, $75.01 under the $1 floor); D18 planned-loss sizing table through the risk engine's rule ($40-$90 on a $10 stock at 3-8% stops); §5.4 dated entry (sized population, primary reading, §7's reading, PBO matrix); rounding ±0.07 (DSR 0.516-0.571); F1 attribution; 'All' row; verdict files pinned by SHA-256; mutants listed; GATE-D question restated with labels (needs_reply); new report SHA-256 in a new note; 96 tests."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "juno",
+        "item": "S08-P07",
+        "did": "Round 2 (diff only, Opus xhigh): PASS; per-cent cost scan, D18 sizing table and DSR rounding recomputed independently; hashed report text rebuilt byte for byte; 96 tests pass, 6 mutants killed; package waits for the operator's Gate D answer."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "nova",
+        "item": "S08-P07",
+        "did": "Took over a stale claim; merged wip/S08-P07 into main (backlog conflicts kept both sides); tests/ 2,604 passed, resources 297 passed; --check OK."
       }
     ],
     "last_weekly": "2026-W46"

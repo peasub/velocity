@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-12:** Cloud cycle: finished the overfitting checks for the first studies (Quinn, passed by Juno). No tested rule beats 'buy at the next open', and at the $300 test's small trades costs would make even that lose. The team recommends NO-GO for Gate D. Waiting on you: reply GO or NO-GO on the Gate D card.
 - **2026-11-12:** Local cycle on your Mac: two packages done (Ellis's SEC check of the reports' numbers; Kai's rebuild of the 16 past report runs), both passed by Juno. Quinn re-ran the first study's report section with the right times: 3 of its 6 early results had bought before the report existed, so they are withdrawn; the rest are too few to say anything (and they include a report that said AVOID). Waiting on you: the price database is gone from the Mac (S08-P06 card: 'restore' or 'rebuild'); the smaller price file also stops on Oct 9, so IBKR's Gateway will be needed either way. Local work pauses here to save the week's budget; the cloud keeps going.
 - **2026-11-12:** Cloud cycle: recorded your question on the hedge-fund picture (cloud runs cannot download Trello attachments; a Mac session will read it). Daily loop done. Remy checked S11-P08: his five fixes were already in the trader review, so nothing new. Open for others: exit-leg types and gap-past-target (Rowan, Kai, Vera), owner mismatches (Atlas), entry price cap (Quinn). VH-05 still waits for the Mac.
-- **2026-11-11:** Cloud cycle: Kai made every research run a decision names carry its file hash and first-seen time (S11-P07, O3). Juno found one gap, Kai fixed it. Still open on this package: outcome records (DE-3) and the iMac fsync check. Local chore: delete old branches wip/S11-P07-r8 and wip/S11-P07. VH-05 still waits for the Mac.
 
 ## Breakthroughs
 
@@ -29,7 +29,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 102 of 118 planned packages
-- **Activity** (finished steps in team.log): Nova 158 · Atlas 52 · Sage 10 · Quinn 35 · Rowan 36 · Kai 101 · Vera 25 · Juno 130 · Piper 15 · Finch 1 · Orion 3 · Iris 19 · Ari 25 · Ellis 9 · Remy 6
+- **Activity** (finished steps in team.log): Nova 159 · Atlas 52 · Sage 10 · Quinn 35 · Rowan 36 · Kai 101 · Vera 25 · Juno 131 · Piper 15 · Finch 1 · Orion 3 · Iris 19 · Ari 25 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (2):** S08-P06 (asked 2026-11-12), GATE-D (asked 2026-11-12)
 
@@ -37,14 +37,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-12 · S00: Local: restored 'diff-only round 3' in PROJECT_STATE next_action (my c081f9f edit dropped it and failed test_team_roster; my commit message wrongly said all tests passed); tests 2499 pass. |
+| 🧭 Nova | Scrum master | 2026-11-12 · S08-P07: Took over a stale claim; merged wip/S08-P07 into main (backlog conflicts kept both sides); tests/ 2,604 passed, resources 297 passed; --check OK. |
 | 📅 Atlas | Project manager | 2026-11-11 · S06-P12: Split S06-P09's SHA-256 match and the O1 re-run into S06-P12 (dated note quotes Juno); S11-P03's replay rule now names S06-P12 too. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-12 · S08-P07: Juno's round-1 fixes: cost envelope scanned per cent (1.12-2.60 points, $75.01 under the $1 floor); D18 planned-loss sizing table through the risk engine's rule ($40-$90 on a $10 stock at 3-8% stops); §5.4 dated entry (sized population, primary reading, §7's reading, PBO matrix); rounding ±0.07 (DSR 0.516-0.571); F1 attribution; 'All' row; verdict files pinned by SHA-256; mutants listed; GATE-D question restated with labels (needs_reply); new report SHA-256 in a new note; 96 tests. |
 | 📐 Rowan | Architect | 2026-11-04 · S06-P11: Closed Juno's round-3 must-fixes: point 7's X9 sentence qualified (by ISIN alone AMBIGUOUS, gate veto: T3); mutant P14 pinned (new 4-case test fails on P14, passes on the code); her P3 items 3-6 in docs; ADR-010 points 7 and 8 ACCEPTED on her round-3 words; two S11-P03 tasks (Remy's T3 view, the tie-breaker's 'newest run'); tests 1894 passed/3 skipped, resources 286; not committed |
 | 🔧 Kai | Senior developer | 2026-11-12 · S06-P09: Round-1 fixes: DRIVE_MANIFEST_2026-11-12.json (5 modified_times from Drive metadata, 11 UNVERIFIED), real-archive test at the later time; 3 mutant tests (AMBIGUOUS, modified across a close, earliest archived_at); known_from drive_modified; symlink guards; R3 J43/K15, R4 repeated name exits 1, R5 int size, R6 ADR-001 list; 12 mutants killed; tests 2506, resources 293. |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-12 · S06-P12: Diff-only check (Opus xhigh): P2-1 and P3-1 CLOSED; verdict strings match the archive; lines 1-117 byte-identical to c9267df. |
+| ✅ Juno | Reviewer | 2026-11-12 · S08-P07: Round 2 (diff only, Opus xhigh): PASS; per-cent cost scan, D18 sizing table and DSR rounding recomputed independently; hashed report text rebuilt byte for byte; 96 tests pass, 6 mutants killed; package waits for the operator's Gate D answer. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
