@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-12:** Cloud cycle: position sizing at the stop is built and reviewed (S12-P03). The risk engine now reports gap loss and cost share, caps paper loss at 0.5% of real equity, and prices IBKR's $1 minimum on every order, so a $300 account cannot plan above $5 or $150. Package stays open for small follow-ups owned by Rowan, Atlas, Quinn and Sage. Still waiting on you: GO or NO-GO on the Gate D card.
 - **2026-11-12:** Cloud cycle: closed S11-P09 (Rowan, passed by Juno). The decision journal and the ledger now share one writer, the clock can no longer decide on old or future events, and paper/live runs refuse mixed modes. Still waiting on you: GO or NO-GO on the Gate D card.
 - **2026-11-12:** Cloud cycle: finished the overfitting checks for the first studies (Quinn, passed by Juno). No tested rule beats 'buy at the next open', and at the $300 test's small trades costs would make even that lose. The team recommends NO-GO for Gate D. Waiting on you: reply GO or NO-GO on the Gate D card.
-- **2026-11-12:** Local cycle on your Mac: two packages done (Ellis's SEC check of the reports' numbers; Kai's rebuild of the 16 past report runs), both passed by Juno. Quinn re-ran the first study's report section with the right times: 3 of its 6 early results had bought before the report existed, so they are withdrawn; the rest are too few to say anything (and they include a report that said AVOID). Waiting on you: the price database is gone from the Mac (S08-P06 card: 'restore' or 'rebuild'); the smaller price file also stops on Oct 9, so IBKR's Gateway will be needed either way. Local work pauses here to save the week's budget; the cloud keeps going.
 
 ## Breakthroughs
 
@@ -29,7 +29,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 103 of 118 planned packages
-- **Activity** (finished steps in team.log): Nova 159 · Atlas 52 · Sage 10 · Quinn 35 · Rowan 39 · Kai 101 · Vera 25 · Juno 133 · Piper 15 · Finch 1 · Orion 3 · Iris 19 · Ari 25 · Ellis 9 · Remy 6
+- **Activity** (finished steps in team.log): Nova 159 · Atlas 52 · Sage 10 · Quinn 35 · Rowan 39 · Kai 102 · Vera 25 · Juno 134 · Piper 15 · Finch 1 · Orion 3 · Iris 19 · Ari 25 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (2):** S08-P06 (asked 2026-11-12), GATE-D (asked 2026-11-12)
 
@@ -42,9 +42,9 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-12 · S08-P07: Juno's round-1 fixes: cost envelope scanned per cent (1.12-2.60 points, $75.01 under the $1 floor); D18 planned-loss sizing table through the risk engine's rule ($40-$90 on a $10 stock at 3-8% stops); §5.4 dated entry (sized population, primary reading, §7's reading, PBO matrix); rounding ±0.07 (DSR 0.516-0.571); F1 attribution; 'All' row; verdict files pinned by SHA-256; mutants listed; GATE-D question restated with labels (needs_reply); new report SHA-256 in a new note; 96 tests. |
 | 📐 Rowan | Architect | 2026-11-12 · S11-P09: Juno round 2 P3s: K1 approval mode = run mode, K2 EventMistimed (CLOSE before close, OPEN before open), K3 two S13 tasks (decision writer + J7 scan; MOO after the auction); 2 of 2 mutants killed; still in REVIEW. |
-| 🔧 Kai | Senior developer | 2026-11-12 · S06-P09: Round-1 fixes: DRIVE_MANIFEST_2026-11-12.json (5 modified_times from Drive metadata, 11 UNVERIFIED), real-archive test at the later time; 3 mutant tests (AMBIGUOUS, modified across a close, earliest archived_at); known_from drive_modified; symlink guards; R3 J43/K15, R4 repeated name exits 1, R5 int size, R6 ADR-001 list; 12 mutants killed; tests 2506, resources 293. |
+| 🔧 Kai | Senior developer | 2026-11-12 · S12-P03: S12-P03: gap loss, cost share, N4 equity cap, half-tick floor, stop slippage, minimum_floor, 36+ known-answer tests (f850890..bf11c41) |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-12 · S11-P09: Round 2 diff check of 51adb0c: PASS. J1-J6, J8, J9 closed (p1/p4 re-run now refused; 8/8 guard mutants killed); tests 2629, resources 297; K1-K3 P3 mechanical, no round 3. |
+| ✅ Juno | Reviewer | 2026-11-12 · S12-P03: S12-P03: round 1 and 2 PASS WITH FIXES, diff check PASS; 4,320-case LIVE recompute, mutants |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |

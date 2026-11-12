@@ -8139,7 +8139,7 @@
         {
           "id": "S12-P03",
           "title": "Position sizing at the stop, net of costs",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "Size each position so the loss at the stop, after costs, stays within the per-trade risk (requirements §7; D18 in LIVE).",
@@ -8169,6 +8169,13 @@
               "by": "remy",
               "needs_reply": false,
               "text": "From the S11-P08 review (finding 2): at $150 a trade, IBKR's $1 minimum commission makes the round trip about 46% of the $5 planned loss. Sizing should refuse trades whose costs are too large a share of their planned loss (a PROPOSED setting)."
+            },
+            {
+              "date": "2026-11-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "S12-P03 built by Kai (Opus xhigh): gap loss and cost share reported beside the planned loss; PAPER loss also capped at 0.5% of equity (N4); half-tick slippage floor and stop slippage; risk prices the $1 minimum commission on every order. Juno: round 1 and 2 PASS WITH FIXES, diff check PASS (docs/reviews/S12-P03_REVIEW_2026-11-12.md). Left: S4 wording (Rowan), S6 task rewrite (Atlas), sensitivity runs and cost-share threshold (Quinn), opening-order cap moved to S11-P06 G5/S13 (Quinn), and one owner to settle IBKR $1 minimum vs 1% cap before S16 (Sage)."
             }
           ]
         },
@@ -10221,6 +10228,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: closed S11-P09 (Rowan, passed by Juno). The decision journal and the ledger now share one writer, the clock can no longer decide on old or future events, and paper/live runs refuse mixed modes. Still waiting on you: GO or NO-GO on the Gate D card."
+    },
+    {
+      "date": "2026-11-12",
+      "by": "nova",
+      "from": "Claude",
+      "needs_reply": false,
+      "text": "Cloud cycle: position sizing at the stop is built and reviewed (S12-P03). The risk engine now reports gap loss and cost share, caps paper loss at 0.5% of real equity, and prices IBKR's $1 minimum on every order, so a $300 account cannot plan above $5 or $150. Package stays open for small follow-ups owned by Rowan, Atlas, Quinn and Sage. Still waiting on you: GO or NO-GO on the Gate D card."
     }
   ],
   "breakthroughs": [
@@ -14295,6 +14309,18 @@
         "by": "rowan",
         "item": "S11-P09",
         "did": "Juno round 2 P3s: K1 approval mode = run mode, K2 EventMistimed (CLOSE before close, OPEN before open), K3 two S13 tasks (decision writer + J7 scan; MOO after the auction); 2 of 2 mutants killed; still in REVIEW."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "kai",
+        "item": "S12-P03",
+        "did": "S12-P03: gap loss, cost share, N4 equity cap, half-tick floor, stop slippage, minimum_floor, 36+ known-answer tests (f850890..bf11c41)"
+      },
+      {
+        "date": "2026-11-12",
+        "by": "juno",
+        "item": "S12-P03",
+        "did": "S12-P03: round 1 and 2 PASS WITH FIXES, diff check PASS; 4,320-case LIVE recompute, mutants"
       }
     ],
     "last_weekly": "2026-W46"
