@@ -1,4 +1,4 @@
-<!-- Written from the live board by scripts/trello_sync.py --report --report-file. Do not edit. -->
+<!-- Written by .github/workflows/board-report.yml from the live board. Do not edit. -->
 # Trello board report (https://trello.com/b/tDdOy0Ng/velocity-bot)
 
 ## Waiting on you (1; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
@@ -19,8 +19,8 @@
 - develop new note for the break  through findings and innovations. special finding . oplact it in the note from Claude in 'Done' (https://trello.com/c/eksgmYfo)
 - get one of the team members like juno to select the right model to use the weekly token more efficiently. is this possible. we need to sustain the token to last longer in 'Done' (https://trello.com/c/NW5uHPJ2)
 
-## Cards where the board and the backlog differ (1; you moved them, or plan changes are not pushed yet. The next sync applies the backlog)
-- S06-P12 · SHA-256 match of archived runs to Drive, and the O1 re-run (split from S06-P09): on the board in 'In progress', the backlog says 'Blocked'
+## Cards where the board and the backlog differ (0; you moved them, or plan changes are not pushed yet. The next sync applies the backlog)
+- none
 
 ## New comments (0 after 2026-11-11T02:06:35.513Z)
 - none
