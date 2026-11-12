@@ -259,7 +259,9 @@ def test_first_sync_builds_the_board_and_second_sync_changes_nothing(backlog: di
     package(backlog, "S00-P01").pop("notes", None)  # a needs_reply note would move it to "Your decisions"
     package(backlog, "S00-P04").update(status="BLOCKED", blocked_reason="waiting for access")
     package(backlog, "S01-P01").update(status="NOT STARTED")
-    next(g for g in backlog["gates"] if g["id"] == "GATE-D")["status"] = "NOT STARTED"
+    gate_d = next(g for g in backlog["gates"] if g["id"] == "GATE-D")
+    gate_d["status"] = "NOT STARTED"
+    gate_d.pop("notes", None)  # S08-P07's needs_reply question would move it to "Your decisions"
     fake = FakeTrello()
     log = run_sync(fake, backlog)
     desired = ts.desired_board(backlog)

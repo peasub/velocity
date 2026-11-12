@@ -170,6 +170,7 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
   - secondary analyses are Holm-adjusted (`holm` in `scripts/run_vh_studies.py`).
 - **Not adopted:** `purgedcv` and skfolio are not installed or pinned anywhere. The first fitted model (S10) chooses between them and the tested purged, embargoed walk-forward splitter already in `resources/ml/walk_forward_gate.py`, through ADR-015's steps.
 - **Not built yet (PROPOSED, S08-P07):** the deflated and probabilistic Sharpe ratios and PBO (CSCV), in-house, with known-answer tests from the published papers. `pypbo` (AGPL) is only a source of reference numbers, never copied.
+  - **2026-11-12, S08-P07 (by 📊 Quinn; PROPOSED until Juno's review):** built in `velocity/studies/overfit.py`: `probabilistic_sharpe`, `deflated_sharpe` (with `expected_max_z` and an exact `expected_max_z_exact`), `sharpe_from_interval` and `pbo_cscv`. No third-party code. `tests/velocity/test_overfit.py` checks them against the 2014 paper's example (DSR 0.9004), the closed forms for 2 and 3 draws, and PBO values counted by hand. First use: `docs/studies/S08-P07_OVERFIT_GO_NO_GO_2026-11-12.md`. For the duplicate helpers under Consequences, a registered study keeps its own; new studies use `velocity.studies.stats` and the `resources` `holm` (PROPOSED there, §8).
 - **The pass bars are not set here.** `docs/studies/PROTOCOL.md` §1 and each pre-registration set them (for a rule promoted to the strategy: DSR ≥ 0.95 and PBO ≤ 0.2). Its citation of this ADR means "computed with these methods".
 - **Alternatives:** row-level intervals (rejected: trades in one week are not independent; V1's "cluster-true n", research `01_…` §13.2); random-shuffled cross-validation as primary evidence (rejected: master prompt §19).
 - **Consequences:** two week-cluster bootstraps and two Holm helpers now exist (the studies' and `resources/stats`'). INFERRED: one of each should remain; Quinn decides in S08-P07, and a registered study keeps the method it was registered with.
@@ -577,7 +578,7 @@ Each has a package that settles it; until then the "meanwhile" rule holds. None 
 |---|---|---|
 | Model registry, Champion/Challenger records, promotion rules (master prompt §20) | S10, with `docs/MODEL_GOVERNANCE.md` | no model is used; rules only |
 | Purged cross-validation for fitted models (`purgedcv`, skfolio or `resources/ml`) | S10, through ADR-015 | ADR-004 |
-| Deflated and probabilistic Sharpe, PBO | S08-P07 | ADR-004 (PROPOSED) |
+| Deflated and probabilistic Sharpe, PBO | S08-P07 (built 2026-11-12, `velocity/studies/overfit.py`; Juno's review pending) | ADR-004 (PROPOSED) |
 | Raw prices and split history | when a free source exists | ADR-001's split-basis caveat on every result |
 | Parquet export, backups and a restore test | S18 | re-pull from the source (ADR-001) |
 | Following a ticker change through `security_map` | S13, S14 | ADR-009 |

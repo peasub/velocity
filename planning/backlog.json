@@ -5884,13 +5884,20 @@
         {
           "id": "S08-P07",
           "title": "Overfitting checks and the go/no-go report",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
+          "review_since": "2026-11-12",
           "owner": "Quinn (quant) + Operator",
           "estimate": "1 session",
           "goal": "Deflated Sharpe, PBO, trial budget; a plain-English go/no-go for Gate D.",
           "tasks": [
-            "Overfitting checks",
-            "Go/no-go report",
+            {
+              "t": "Overfitting checks",
+              "done": true
+            },
+            {
+              "t": "Go/no-go report",
+              "done": true
+            },
             "Operator decision",
             "Routed from Juno S11-P08 M2 (docs/reviews/S11-P08_REVIEW_2026-10-15.md finding 2a): report VH-01 to VH-06 and Gate D results again at D18 test sizes ($150 a trade; costs are 1.1-1.4 points more than at $10,000). Owner: Quinn"
           ],
@@ -5902,6 +5909,15 @@
             "S08-P03",
             "S08-P04",
             "S08-P05"
+          ],
+          "notes": [
+            {
+              "date": "2026-11-12",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Overfitting checks and the go/no-go report: docs/studies/S08-P07_OVERFIT_GO_NO_GO_2026-11-12.md (SHA-256 5d527ea125ea3744edec09cfaae418878e5de1fb939555e4fd5694afbb3b24be; it fixes the D18 re-report's spec, §5.4, before any $150 number exists). 13 variants tried, 17 of 30 left. No comparison reaches DSR 0.95: the largest is 0.54 (a secondary) and every primary is 0.23 or below (PROVEN arithmetic on the reports). PBO not computed: the weekly series were never saved and the Mac's price store is missing (UNVERIFIED). At $150 a trade costs 1.1-2.4 points more, so the control's +0.48% to +0.62% becomes about -0.5% to -2% (INFERRED). The D18 re-run on data waits for the Mac. Recommendation: NO-GO; the decision is asked on GATE-D. Code: velocity/studies/overfit.py and scripts/run_overfit_checks.py with 84 tests; waits for Juno's review."
+            }
           ]
         },
         {
@@ -8451,7 +8467,16 @@
       "due": "2027-01-24",
       "stage": "3",
       "status": "NOT STARTED",
-      "criteria": "Pre-registered studies beat their controls net of costs, after overfitting checks. If not: stop and rethink."
+      "criteria": "Pre-registered studies beat their controls net of costs, after overfitting checks. If not: stop and rethink.",
+      "notes": [
+        {
+          "date": "2026-11-12",
+          "from": "Claude",
+          "by": "quinn",
+          "needs_reply": true,
+          "text": "Gate D needs your decision: no tested rule beat simple 'buy at the next open and hold' after the overfitting checks, at the $300 test's $150 trades costs would turn even that into a loss of about 0.5-2% a trade, and VH-05 (do SI2601's picks beat others) has not run yet. The team recommends NO-GO, which keeps the $300 live test on hold while paper testing goes on (docs/studies/S08-P07_OVERFIT_GO_NO_GO_2026-11-12.md): reply GO or NO-GO."
+        }
+      ]
     },
     {
       "id": "GATE-E",
@@ -14075,6 +14100,12 @@
         "by": "juno",
         "item": "S06-P09",
         "did": "Local round 2 (diff only, Sonnet high): PASS; manifest diff checked against the archive mtimes; 3 drive_match mutants plus known_from, symlink, J43, K15 and size re-run and killed; tests 2506, resources 293; P3 run-history regeneration routed to S06-P12; DONE."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "quinn",
+        "item": "S08-P07",
+        "did": "Overfitting checks and Gate D go/no-go report (S08-P07_OVERFIT_GO_NO_GO_2026-11-12.md): built velocity/studies/overfit.py (PSR, DSR, PBO by CSCV; DSR matches the 2014 paper's 0.9004) and scripts/run_overfit_checks.py; 13 trials, largest DSR 0.54, none reaches 0.95; PBO not computable (no weekly series saved, Mac store missing); D18 $150 costs +1.1-2.4 points, control about -0.5% to -2% a trade (INFERRED); D18 re-report specified; recommendation NO-GO, asked on GATE-D (needs_reply); REVIEW for Juno."
       }
     ],
     "last_weekly": "2026-W46"
