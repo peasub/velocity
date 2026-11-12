@@ -25,6 +25,15 @@ recommendation. It does not pass or fail the gate.
   database, which has been missing since 2026-11-11.
 - **The team recommends NO-GO on Gate D.** Under ADR-012 this keeps the $300 live test (S16) on hold. Paper trading
   work (S17) can go on, because paper tests plumbing, not profit. The decision is yours.
+- **Corrected 2026-11-12, after Juno's round-1 review (P2-1, P2-2; the bullets above stay as first written):**
+  - $150 is D18's largest trade, so the cost figures above are its cheapest case. Checked at every cent from $5 to
+    $150, the extra cost runs from 1.12 to 2.60 points, not 2.4. PROVEN arithmetic; the top end assumes IBKR's $1
+    minimum applies under $100 of value, which is UNVERIFIED. At $150 the control would then lose about 0.5% to 2.1%
+    per trade (INFERRED).
+  - D18 also caps the loss at the stop at $5 after costs. So a stop 3% to 8% away gives a $40 to $90 position on a
+    $10 stock, and the round trip costs about 2.2%, or 2.4% to 6.6% if the $1 minimum always applies. PROVEN
+    arithmetic on the risk engine's rule; how far away the signals' stops are is not known here. At the test's real
+    sizes the expected loss per trade is larger than 0.5% to 2% (INFERRED).
 
 ## 1. What was checked
 
@@ -220,6 +229,43 @@ This section is fixed by this file's SHA-256 in the S08-P07 backlog note. Any la
 - **Labels:** each report is named "re-report at D18 size". The 2026-10-14 verdict words stand. There are no new
   arms and no retuning; the variants are the same at a different cost, so N stays 13.
 
+#### Dated entries below §5.4
+
+- **2026-11-12, before any $150 number exists (Juno's S08-P07 round 1, P2-2 and P2-3; by 📊 Quinn).** The text
+  above is unchanged. This entry adds a sized population, names the primary reading, fixes how §7's cost criterion
+  reads, and defines the PBO matrix.
+  - **Population (c), sized as D18 sizes.** For each signal the shares are the largest whole number q with both:
+    - q × close ≤ $150;
+    - q × (close − stop) + the buy's and the stop-out sale's costs ≤ $5. Here stop = close − 3 × ATR(14) at the
+      signal close: VH-02 arm A's registered stop, with ATR as the studies compute it (the simple mean of 14 true
+      ranges). The costs are `velocity.engine.costs` at the reading's slippage.
+
+    This is how `velocity.risk.engine` (`Risk._size`) sizes POSITION_CAP and PLANNED_LOSS for one position in a fresh
+    $300 account, where the total and count limits do not bind. A signal with q = 0 is not traded; the report counts
+    these signals and shows their mean net at $10,000 (descriptive). Every arm of a study buys the same q at the next
+    open, whatever the gap.
+  - **The primary reading:** population (c), with IBKR's $1 minimum always applied, for sizing and returns alike, at
+    10 bps slippage. That rule is the worse of the two: it never costs less than the 1% cap. Every other reading
+    (populations (a) and (b), and the 1%-cap rule) is sensitivity and carries no verdict weight. The 2× slippage
+    figures are reported for every reading.
+  - **§7's cost criterion reads on the primary:** the arm proposed for the test has a mean net per trade above 0, and
+    the lower bound of its 95% interval (4-week blocks) is above 0, at 10 bps and at 20 bps.
+  - **The PBO matrix, one per study, never pooled:**
+    - rows: signal weeks, kept only where every column has a value;
+    - columns: the control and each registered arm, each as the weekly mean absolute net per trade of the trades
+      entered that week:
+      - VH-01: all signals, UP, SMA50 > SMA200, and 12-1 momentum;
+      - VH-02: hold 20, A, B and A2, on the same entries;
+      - VH-03: the next open, 1×ATR and 0.5×ATR, with unfilled signals at 0;
+      - VH-06: A, B, C and B10;
+    - VH-04 is left out, because its book does not carry over to $300 (§5.2);
+    - S = 16 blocks of equal size, the earliest leftover weeks dropped, and the Sharpe-ratio metric (the defaults of
+      `pbo_cscv`);
+    - computed on the primary reading, and at the registered $10,000 as a reference.
+
+    With 3 or 4 columns, a study's PBO is coarse: the chosen column's rank can take only 3 or 4 values.
+  - **N stays 13:** population (c) and the readings re-price the same variants and add none.
+
 ## 6. VH-05 and Gate D
 
 - **What VH-05 is:** the only study of the project's premise, that SI2601's picks beat matched non-picked stocks
@@ -295,3 +341,57 @@ buying at the next open and holding, and that this simple control trailed SPY.
   the consolidated tape (S08-P10).
 
 The full wording is in each verdict report's caveat line.
+
+## Changes
+
+- **2026-11-12, after Juno's round-1 review (`docs/reviews/S08-P07_REVIEW_2026-11-12.md`, PASS WITH FIXES; by 📊
+  Quinn).** The text above stays as first written and hashed (SHA-256 `5d527ea1…24be`, in the first S08-P07 note).
+  Where it is wrong or incomplete, this entry corrects it, and the new hash is in a new S08-P07 note.
+  `scripts/run_overfit_checks.py` now prints the corrected figures.
+  - **P2-1, the cost range (§5.1, §5.2, the plain words).** "1.12 to 2.44 points for prices from $5 to $150" held
+    only at the 12 grid prices. Scanned at every cent:
+    - the extra cost runs from 1.12 points (at $5.00) to 2.60 (at $75.01: one share, under the $1-floor reading);
+    - under the 1%-cap reading it is at most 1.96 (at $75.58);
+    - PROVEN arithmetic, pinned in `tests/velocity/test_overfit_checks.py`.
+
+    So, INFERRED: the control at $150 becomes about −0.64% to −2.12% (VH-02 and VH-03's sample) and −0.50% to −1.98%
+    (VH-01 and VH-06's sample), and VH-03's mechanical shift is +0.59 to +1.36 points, not +1.27.
+  - **P2-2, D18 sizes by the planned loss (§5).** "$150 a trade" is D18's cap and its cheapest case, not its usual
+    trade. D18 caps the loss at the stop, after costs, at $5 (`velocity/risk/ceiling.py`), so a wider stop buys fewer
+    shares. The risk engine's rule (`Risk._size`), in whole shares:
+
+    | Price | Stop distance | Shares (1%-cap) | Position | Round trip | Extra vs $10,000 | Shares ($1 floor) | Position | Round trip | Extra vs $10,000 |
+    |---|---|---|---|---|---|---|---|---|---|
+    | $10 | 1.8% | 14 | $140 | 1.62% | 1.32 | 14 | $140 | 1.62% | 1.32 |
+    | $10 | 3.0% | 9 | $90 | 2.18% | 1.87 | 9 | $90 | 2.39% | 2.09 |
+    | $10 | 5.0% | 7 | $70 | 2.18% | 1.87 | 5 | $50 | 4.11% | 3.81 |
+    | $10 | 8.0% | 4 | $40 | 2.18% | 1.87 | 3 | $30 | 6.64% | 6.34 |
+    | $10 | 12.0% | 3 | $30 | 2.18% | 1.87 | 2 | $20 | 9.71% | 9.40 |
+    | $40 | 3.0% | 2 | $80 | 2.18% | 1.95 | 2 | $80 | 2.66% | 2.44 |
+    | $40 | 5.0% | 1 | $40 | 2.18% | 1.95 | 1 | $40 | 5.07% | 4.84 |
+    | $40 | 8.0% | 1 | $40 | 2.18% | 1.95 | 0 (no trade) | n/a | n/a | n/a |
+    | $40 | 12.0% | 0 (no trade) | n/a | n/a | n/a | 0 (no trade) | n/a | n/a | n/a |
+
+    - **PROVEN:** the arithmetic, through `velocity.engine.costs`.
+    - **Juno's figures:** her $96, $69 and $49 at 3%, 5% and 8% on a $10 stock were continuous approximations. Whole
+      shares give $90, $70 and $40.
+    - **UNVERIFIED:** how far away the signals' stops are. 3×ATR(14) was not saved per signal. A 3×ATR stop is
+      commonly several percent of the price and can pass 10% (general knowledge, not measured here).
+    - **So:** at the test's real sizes, the round trip costs about 2.2% under the 1%-cap reading and up to about 10%
+      under the $1-floor reading. The expected loss per trade is larger than §5.2 says (INFERRED). The dated entry
+      below §5.4 adds this population and makes it the primary reading.
+  - **P2-3:** the dated entry below §5.4 names §5.4's primary reading, fixes §7's reading and defines the PBO matrix.
+  - **§7, the GO criterion's reading.** "A positive absolute net per trade at the test's $150 size" reads on §5.4's
+    primary reading: D18-sized, the $1-floor rule, 10 bps. It means a mean net per trade above 0, and the lower bound
+    of its 95% interval above 0, at 10 bps and at 20 bps.
+  - **P3-1, rounding (§3).** Over every rounding of the printed mean and interval ends, t moves by up to about ±0.07,
+    not ±0.05. For the largest result, VH-01's 12-1 momentum, t runs from 1.75 to 1.89 and its DSR at N = 13 from
+    0.516 to 0.571. No reading changes.
+  - **P3-2, Juno's F1 (§3).** F1 measured the per-trade sign for VH-01's primary (UP), not for the 12-1 momentum
+    secondary. The sentence should read: "Per trade, VH-01's primary runs the other way."
+  - **P3-6, the 7 mutants (§1):** they are listed in the docstring of `tests/velocity/test_overfit.py`. Juno's own 17
+    are in her review.
+  - **P3-7, the budget table's "All" row (§2).** Its two 14s are different counts: the budgets add to 14, and the 14
+    registered tests are 13 return comparisons plus 1 hit-rate test. The script now prints "13 return comparisons + 1
+    hit-rate test".
+  - **The Gate D note (Juno's P3-5):** the question on GATE-D is restated with evidence labels in a new note.

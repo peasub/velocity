@@ -15,6 +15,7 @@ import math
 import statistics
 import sys
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,6 +24,8 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
+from velocity.engine.costs import Schedule, cost  # noqa: E402
+from velocity.engine.fills import Side  # noqa: E402
 from velocity.studies import overfit  # noqa: E402
 from velocity.studies.panel import costs_round_trip  # noqa: E402
 
@@ -162,7 +165,11 @@ def explicit_cost(price: float, notional: float, *, cap: bool = True) -> float:
     """The same cost written out, so the one rule in doubt can be switched: ``cap=False`` charges at least USD 1 a
     side even when 1% of the value is less (IBKR's rule there is UNVERIFIED; S11-P08 review, should-fix 2). With
     ``cap=True`` it equals ``study_cost`` (pinned by a test)."""
-    qty = max(math.floor(notional / price), 1)
+    return shares_cost(price, max(math.floor(notional / price), 1), cap=cap)
+
+
+def shares_cost(price: float, qty: int, *, cap: bool = True) -> float:
+    """``explicit_cost`` for a given number of shares."""
     buy_px, sell_px = price * 1.001, price * 0.999
 
     def commission(px: float) -> float:
@@ -192,6 +199,85 @@ def cost_rows() -> list[dict]:
                      "cost10k": big, "addon": small - big, "addon_floor": small_floor - big,
                      "refused": value > D18_TRADE})
     return rows
+
+
+@dataclass(frozen=True)
+class Envelope:
+    """The extra round-trip cost at $150 over $10,000, scanned over every cent from $5.00 to $150.00 (Juno's S08-P07
+    review, P2-1: the 12 grid prices missed the one-share band just above $75)."""
+    low: float  # the smallest extra, in points, under either reading
+    low_price: float
+    high_cap: float  # the largest under the 1%-cap reading (costs.py's)
+    high_cap_price: float
+    high: float  # the largest under the $1-floor reading, the worse of the two
+    high_price: float
+
+
+def envelope(cents_from: int = 500, cents_to: int = 15_000) -> Envelope:
+    best = {"low": (math.inf, 0.0), "cap": (-math.inf, 0.0), "floor": (-math.inf, 0.0)}
+    for c in range(cents_from, cents_to + 1):
+        p = c / 100
+        big = explicit_cost(p, STUDY_TRADE)
+        cap = explicit_cost(p, D18_TRADE) - big
+        floor = explicit_cost(p, D18_TRADE, cap=False) - big
+        if min(cap, floor) < best["low"][0]:
+            best["low"] = (min(cap, floor), p)
+        if cap > best["cap"][0]:
+            best["cap"] = (cap, p)
+        if floor > best["floor"][0]:
+            best["floor"] = (floor, p)
+    return Envelope(*best["low"], *best["cap"], *best["floor"])
+
+
+# D18 sizes by the planned loss, not only by the $150 cap (Juno's S08-P07 review, P2-2): the largest whole number of
+# shares whose loss at the stop, after both sides' costs, is at most $5, and whose value is at most $150, as
+# velocity.risk.engine sizes PLANNED_LOSS and POSITION_CAP for one position (velocity/risk/ceiling.py: D18).
+D18_PLANNED_LOSS = Decimal("5")
+SIZING = ((10, (0.018, 0.03, 0.05, 0.08, 0.12)), (40, (0.03, 0.05, 0.08, 0.12)))  # (price, stop distances)
+FLOOR_SCHEDULE = Schedule(maximum_share_of_value=Decimal("1"))  # the $1 minimum always applies (UNVERIFIED rule)
+
+
+def d18_shares(price: float, stop_distance: float, *, cap: bool = True) -> int:
+    """The engine's rule (``Risk._size``: ``planned_loss`` and ``by_position``) for one position: costs from
+    ``velocity.engine.costs.cost`` at 10 bps, the stop-out priced after the TAF holiday."""
+    px = Decimal(str(price))
+    stop = px * (1 - Decimal(str(stop_distance)))
+    schedule = Schedule() if cap else FLOOR_SCHEDULE
+    best = 0
+    for q in range(1, int(Decimal("150") // px) + 1):
+        loss = (Decimal(q) * (px - stop) + cost(Side.BUY, q, px, EXIT_DAY, schedule).total
+                + cost(Side.SELL, q, stop, EXIT_DAY, schedule).total)
+        if loss <= D18_PLANNED_LOSS:
+            best = q
+    return best
+
+
+def sizing_rows() -> list[dict]:
+    rows = []
+    for price, stops in SIZING:
+        for d in stops:
+            row = {"price": price, "stop": d}
+            for name, cap in (("cap", True), ("floor", False)):
+                q = d18_shares(price, d, cap=cap)
+                cost_pct = shares_cost(price, q, cap=cap) if q else None
+                row[name] = (q, q * price, cost_pct, None if q == 0 else cost_pct - explicit_cost(price, STUDY_TRADE))
+            rows.append(row)
+    return rows
+
+
+def rounding_bounds(trial: Trial) -> tuple[float, float, float, float]:
+    """The implied t and the DSR (N = 13, null V) over every rounding of the printed mean and interval ends: half a
+    unit of the last digit each way, 0.005% (0.05 bp for VH-06). Juno's S08-P07 review, P3-1."""
+    half = 0.0005 if trial.study == "VH-06" else 0.005
+    ts, dsrs = [], []
+    for dm in (-half, half):
+        for dl in (-half, half):
+            for dh in (-half, half):
+                sr = overfit.sharpe_from_interval(trial.mean + dm, trial.lo + dl, trial.hi + dh, trial.weeks)
+                ts.append(sr * math.sqrt(trial.weeks))
+                dsrs.append(overfit.deflated_sharpe(sr, trial.weeks, N_TRIALS,
+                                                    overfit.null_sharpe_variance(trial.weeks)))
+    return min(ts), max(ts), min(dsrs), max(dsrs)
 
 
 def pct(x: float | None, digits: int = 2) -> str:
@@ -243,6 +329,13 @@ def render() -> str:
     out.append("")
     out.append(f"Moments: with skewness from -3 to 3 and raw kurtosis from 3 to 30, the largest trial's DSR at "
                f"N = {N_TRIALS} stays between {lo:.3f} and {hi:.3f}.")
+    t_lo, t_hi, d_lo, d_hi = rounding_bounds(t)
+    widest = max((rounding_bounds(r["trial"])[1] - rounding_bounds(r["trial"])[0]) / 2 for r in rows
+                 if r["sr"] is not None)
+    out.append("")
+    out.append(f"Rounding: over every rounding of the printed mean and interval ends, the largest trial's t runs from "
+               f"{t_lo:.2f} to {t_hi:.2f} and its DSR at N = {N_TRIALS} from {d_lo:.3f} to {d_hi:.3f}; across all "
+               f"trials t moves by at most about ±{widest:.2f}.")
     out.append("")
     out.append(f"Registered return comparisons: {N_TRIALS}; other registered tests: {len(NON_RETURN_TESTS)} "
                f"({NON_RETURN_TESTS[0]}).")
@@ -253,7 +346,7 @@ def render() -> str:
     for study, budget, spent, note in BUDGETS:
         out.append(f"| {study} | {budget} | {spent} | {note} |")
     total_b, total_s = sum(b[1] for b in BUDGETS), sum(b[2] for b in BUDGETS)
-    out.append(f"| All | {total_b} | {total_s} | {N_TRIALS + len(NON_RETURN_TESTS)} registered tests in all |")
+    out.append(f"| All | {total_b} | {total_s} | {N_TRIALS} return comparisons + {len(NON_RETURN_TESTS)} hit-rate test |")
     out.append("")
     out.append("### Round-trip cost at $150 a trade against $10,000 (no price move, 10 bps slippage a side)\n")
     out.append("| Price | Shares at $150 | Position | Cost at $150 | Cost at $150 if the $1 minimum always applies | "
@@ -264,11 +357,13 @@ def render() -> str:
         note = " (D18 refuses: one share is above $150)" if c["refused"] else ""
         out.append(f"| ${c['price']} | {c['shares']} | ${c['value']:.0f}{note} | {pct(c['cost150'])} | "
                    f"{pct(c['cost150_floor'])} | {pct(c['cost10k'])} | {c['addon']:.2f} to {c['addon_floor']:.2f} |")
-    usable = [c for c in costs if not c["refused"]]
-    a_lo = min(c["addon"] for c in usable)
-    a_hi = max(c["addon_floor"] for c in usable)
+    env = envelope()
+    a_lo, a_hi = env.low, env.high
     out.append("")
-    out.append(f"Extra cost at $150, over prices $5 to $150: {a_lo:.2f} to {a_hi:.2f} points a round trip.")
+    out.append(f"Extra cost at $150, over every cent from $5.00 to $150.00: {a_lo:.2f} (at ${env.low_price:.2f}) to "
+               f"{a_hi:.2f} points a round trip (at ${env.high_price:.2f}, the $1-floor reading); under the 1%-cap "
+               f"reading at most {env.high_cap:.2f} (at ${env.high_cap_price:.2f}). These are D18's cheapest case: "
+               "$150 is its cap, and the planned loss usually sizes a trade smaller (below).")
     for net in CONTROL_NET_10K:
         out.append(f"- A control earning {net:.2f}% net at $10,000 would earn about {net - a_hi:.2f}% to "
                    f"{net - a_lo:.2f}% at $150 (INFERRED: the price mix of the signals is not known here).")
@@ -276,6 +371,18 @@ def render() -> str:
                f"their extra cost, a mechanical shift of about +{(1 - VH03_FILL_RATE) * a_lo:.2f} to "
                f"+{(1 - VH03_FILL_RATE) * a_hi:.2f} points in its favour that comes from trading less, not from the "
                "level.")
+    out.append("")
+    out.append("### D18 sizing: at most $5 lost at the stop after costs, at most $150 a position\n")
+    out.append("| Price | Stop distance | Shares (1%-cap) | Position | Round trip | Extra vs $10,000 | "
+               "Shares ($1 floor) | Position | Round trip | Extra vs $10,000 |")
+    out.append("|---|---|---|---|---|---|---|---|---|---|")
+    for r in sizing_rows():
+        cells = []
+        for name in ("cap", "floor"):
+            q, value, c, extra = r[name]
+            cells.append(f"{q} | ${value:.0f} | {pct(c)} | {'n/a' if extra is None else f'{extra:.2f}'}"
+                         if q else "0 (no trade) | n/a | n/a | n/a")
+        out.append(f"| ${r['price']} | {100 * r['stop']:.1f}% | {cells[0]} | {cells[1]} |")
     return "\n".join(out) + "\n"
 
 

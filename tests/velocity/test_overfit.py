@@ -2,7 +2,12 @@
 
 Known answers: Bailey and López de Prado (2014), "The deflated Sharpe ratio", numerical example (SR0 = 0.1132 a day,
 DSR = 0.9004); the expected maximum of 2 and 3 standard normals (1/sqrt(pi) and 3/(2 sqrt(pi))); and PBO values
-enumerated by hand on small matrices."""
+enumerated by hand on small matrices.
+
+The 7 mutants of ``overfit.py`` the author ran on 2026-11-12, each caught by this file (Juno's S08-P07 review, P3-6;
+her own 17 are listed in her review): ``lam <= 0`` to ``lam < 0``; the in-sample tie to the last index; ``(1 + gamma)``
+for ``(1 - gamma)``; ``(kurtosis - 3) / 4`` for ``(kurtosis - 1) / 4``; ``sqrt(n_obs)`` for ``sqrt(n_obs - 1)``;
+minimum ranks (``i + 1``) for average ranks; keeping the earliest rows instead of dropping them."""
 
 from __future__ import annotations
 

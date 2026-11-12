@@ -5917,6 +5917,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "Overfitting checks and the go/no-go report: docs/studies/S08-P07_OVERFIT_GO_NO_GO_2026-11-12.md (SHA-256 5d527ea125ea3744edec09cfaae418878e5de1fb939555e4fd5694afbb3b24be; it fixes the D18 re-report's spec, §5.4, before any $150 number exists). 13 variants tried, 17 of 30 left. No comparison reaches DSR 0.95: the largest is 0.54 (a secondary) and every primary is 0.23 or below (PROVEN arithmetic on the reports). PBO not computed: the weekly series were never saved and the Mac's price store is missing (UNVERIFIED). At $150 a trade costs 1.1-2.4 points more, so the control's +0.48% to +0.62% becomes about -0.5% to -2% (INFERRED). The D18 re-run on data waits for the Mac. Recommendation: NO-GO; the decision is asked on GATE-D. Code: velocity/studies/overfit.py and scripts/run_overfit_checks.py with 84 tests; waits for Juno's review."
+            },
+            {
+              "date": "2026-11-12",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Juno's round-1 fixes are in (docs/reviews/S08-P07_REVIEW_2026-11-12.md: P2-1 to P2-3; P3-1, 2, 3, 5, 6 and 7). The report gained dated entries only, so no line of the hashed text changed; new SHA-256 d5d9fe069aa6795f5644d9ce9b99f504f6486750c26924ec6f60c05e0d4c3de9 (previous 5d527ea125ea3744edec09cfaae418878e5de1fb939555e4fd5694afbb3b24be). Changes:\n- the extra cost at $150 is 1.12-2.60 points, scanned at every cent (2.60 at $75.01 under the $1-floor reading), so the control would be about -0.5% to -2.1% a trade (INFERRED);\n- D18 sizes by its $5 planned loss: on a $10 stock, 3-8% stops give $40-$90 positions, with round trips of 2.2% to 6.6% (PROVEN arithmetic on the risk engine's rule);\n- §5.4's dated entry adds the D18-sized population and makes it the primary reading ($1-floor rule, 10 bps), gives §7's cost criterion on it, and defines a PBO matrix per study;\n- the 5 verdict files are pinned by SHA-256 in the test.\n96 tests in the two S08-P07 files. Diff-only round 2 next."
             }
           ]
         },
@@ -8475,6 +8482,13 @@
           "by": "quinn",
           "needs_reply": true,
           "text": "Gate D needs your decision: no tested rule beat simple 'buy at the next open and hold' after the overfitting checks, at the $300 test's $150 trades costs would turn even that into a loss of about 0.5-2% a trade, and VH-05 (do SI2601's picks beat others) has not run yet. The team recommends NO-GO, which keeps the $300 live test on hold while paper testing goes on (docs/studies/S08-P07_OVERFIT_GO_NO_GO_2026-11-12.md): reply GO or NO-GO."
+        },
+        {
+          "date": "2026-11-12",
+          "from": "Claude",
+          "by": "quinn",
+          "needs_reply": true,
+          "text": "Restated with evidence labels; this replaces the question above. Gate D needs your decision: GO or NO-GO.\n- No tested rule beat simple 'buy at the next open and hold' after the overfitting checks (PROVEN: the verdict reports).\n- At the $300 test's sizes, costs would turn even that into a loss: about 0.5-2.1% a trade at the $150 cap, the cheapest case, and more at the smaller sizes D18's $5 loss limit sets (INFERRED).\n- VH-05, which asks whether SI2601's picks beat other stocks, has not run (UNVERIFIED).\nQuinn recommends NO-GO; Juno's review round 1 was PASS WITH FIXES, the fixes are in and round 2 is pending. NO-GO keeps the $300 live test on hold while paper testing goes on (docs/studies/S08-P07_OVERFIT_GO_NO_GO_2026-11-12.md)."
         }
       ]
     },
@@ -14106,6 +14120,12 @@
         "by": "quinn",
         "item": "S08-P07",
         "did": "Overfitting checks and Gate D go/no-go report (S08-P07_OVERFIT_GO_NO_GO_2026-11-12.md): built velocity/studies/overfit.py (PSR, DSR, PBO by CSCV; DSR matches the 2014 paper's 0.9004) and scripts/run_overfit_checks.py; 13 trials, largest DSR 0.54, none reaches 0.95; PBO not computable (no weekly series saved, Mac store missing); D18 $150 costs +1.1-2.4 points, control about -0.5% to -2% a trade (INFERRED); D18 re-report specified; recommendation NO-GO, asked on GATE-D (needs_reply); REVIEW for Juno."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "quinn",
+        "item": "S08-P07",
+        "did": "Juno's round-1 fixes: cost envelope scanned per cent (1.12-2.60 points, $75.01 under the $1 floor); D18 planned-loss sizing table through the risk engine's rule ($40-$90 on a $10 stock at 3-8% stops); §5.4 dated entry (sized population, primary reading, §7's reading, PBO matrix); rounding ±0.07 (DSR 0.516-0.571); F1 attribution; 'All' row; verdict files pinned by SHA-256; mutants listed; GATE-D question restated with labels (needs_reply); new report SHA-256 in a new note; 96 tests."
       }
     ],
     "last_weekly": "2026-W46"
