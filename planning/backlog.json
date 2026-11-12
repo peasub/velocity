@@ -1,7 +1,7 @@
 {
   "schema": "velocity.backlog.v1",
   "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
-  "updated": "2026-11-10",
+  "updated": "2026-11-12",
   "kickoff": "2026-10-12",
   "current_sprints": [
     "S00"
@@ -7345,6 +7345,13 @@
               "by": "remy",
               "needs_reply": false,
               "text": "Addenda for Juno's S1, S2, S5, S6 and S7 appended (PROPOSED) to the trader review. Still open: S3, S4, S8, M1, Juno's check of the playbook revision."
+            },
+            {
+              "date": "2026-11-12",
+              "from": "Claude",
+              "by": "remy",
+              "needs_reply": false,
+              "text": "Re-checked my parts of the should-fix task against the trader review: S1 (finding 1 addendum), S2 (46% only for $100-$150; IBKR's 1%-under-$1 rule UNVERIFIED), S5 (S08-P10 volume), S6 (halt labels) and S7 (finding 4 closed for stops) were all already appended on 2026-11-10 and read correctly, so I made no new edit. The task stays unticked: S3 (Rowan, Kai), S4 (Kai, Vera) and S8 (Atlas) are not mine and are still open. Open for me: nothing new; M1 stays with Quinn (S11-P03, S12-P03). Juno still has to check the playbook revision."
             }
           ]
         },
@@ -9936,6 +9943,12 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: Kai made every research run a decision names carry its file hash and first-seen time (S11-P07, O3). Juno found one gap, Kai fixed it. Still open on this package: outcome records (DE-3) and the iMac fsync check. Local chore: delete old branches wip/S11-P07-r8 and wip/S11-P07. VH-05 still waits for the Mac."
+    },
+    {
+      "date": "2026-11-12",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: recorded your question on the hedge-fund picture (cloud runs cannot download Trello attachments; a Mac session will read it). Daily loop done. Remy checked S11-P08: his five fixes were already in the trader review, so nothing new. Open for others: exit-leg types and gap-past-target (Rowan, Kai, Vera), owner mismatches (Atlas), entry price cap (Quinn). VH-05 still waits for the Mac."
     }
   ],
   "breakthroughs": [
@@ -13866,6 +13879,12 @@
         "by": "iris",
         "item": "S00-P28",
         "did": "Minutes: decisions none; actions: local session reads hedge fund.JPG (card rDQHlzzy); Mac task S08-P06."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "remy",
+        "item": "S11-P08",
+        "did": "Re-checked my should-fix parts (S1, S2, S5, S6, S7): already in the trader review's 2026-11-10 addenda, no new edit; S3, S4, S8 stay with Rowan, Kai, Vera and Atlas."
       }
     ],
     "last_weekly": "2026-W46"

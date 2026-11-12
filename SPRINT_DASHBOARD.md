@@ -1,13 +1,13 @@
 # Velocity sprint dashboard
 
-Generated from `planning/backlog.json` (updated 2026-11-10) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
+Generated from `planning/backlog.json` (updated 2026-11-12) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
 Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-12:** Cloud cycle: recorded your question on the hedge-fund picture (cloud runs cannot download Trello attachments; a Mac session will read it). Daily loop done. Remy checked S11-P08: his five fixes were already in the trader review, so nothing new. Open for others: exit-leg types and gap-past-target (Rowan, Kai, Vera), owner mismatches (Atlas), entry price cap (Quinn). VH-05 still waits for the Mac.
 - **2026-11-11:** Cloud cycle: Kai made every research run a decision names carry its file hash and first-seen time (S11-P07, O3). Juno found one gap, Kai fixed it. Still open on this package: outcome records (DE-3) and the iMac fsync check. Local chore: delete old branches wip/S11-P07-r8 and wip/S11-P07. VH-05 still waits for the Mac.
 - **2026-11-10:** Cloud cycle: Kai fixed the last code-scan gaps (S11-P03) and Juno's recheck closed them. One chore is left for a local session: delete the old branch wip/S11-P03-l2l3 (the cloud was refused). VH-05 still waits for the Mac.
-- **2026-11-10:** Cloud cycle: Juno rechecked the code scan fix (S11-P03): L1-L3 closed, four small items left for Kai. VH-05 still waits for the Mac.
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 100 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 155 · Atlas 51 · Sage 10 · Quinn 31 · Rowan 36 · Kai 99 · Vera 25 · Juno 125 · Piper 15 · Finch 1 · Orion 3 · Iris 19 · Ari 25 · Ellis 8 · Remy 5
+- **Activity** (finished steps in team.log): Nova 155 · Atlas 51 · Sage 10 · Quinn 31 · Rowan 36 · Kai 99 · Vera 25 · Juno 125 · Piper 15 · Finch 1 · Orion 3 · Iris 19 · Ari 25 · Ellis 8 · Remy 6
 - **Blocked (0):** nothing
 - **Waiting on you (0):** nothing
 
@@ -44,7 +44,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 📝 Iris | Secretary | 2026-11-12 · S00-P28: Minutes: decisions none; actions: local session reads hedge fund.JPG (card rDQHlzzy); Mac task S08-P06. |
 | 🤝 Ari | Agent Resources | 2026-11-12 · S00-P28: Activation check: 7 idle. Rowan -> S11-P09/S12-P05, Finch -> S12-P08, Ellis -> S06-P08 (local), Quinn -> S09-P04; Sage, Vera, Piper: training only, to save budget (W46 pacing). |
 | 💹 Ellis | Financial analyst | 2026-10-29 · S06-P08: Round-3 should-fixes: Sources quote each report field whole with its length (S1, Juno's 284-character probe); '(field does not name it)' mark (S2); one test per surviving mutant J06, J12, J14, J15, J16-J18, J29, J44 (rebuilt from her descriptions), each applied and seen to fail (36 of 36 targeted mutants killed); filing-side denials counted as a hint (S5); 40-F docstring and the unused going-concern term (S6); dated section 9 in the note; 37 new tests. Package set to local: only the Mac run is left |
-| 🎯 Remy | Senior trader | 2026-11-10 · S11-P08: Addenda S1, S2, S5, S6, S7 appended to the trader review (PROPOSED). |
+| 🎯 Remy | Senior trader | 2026-11-12 · S11-P08: Re-checked my should-fix parts (S1, S2, S5, S6, S7): already in the trader review's 2026-11-10 addenda, no new edit; S3, S4, S8 stay with Rowan, Kai, Vera and Atlas. |
 
 ## Current sprint: S00 Environment discovery & project setup
 2026-10-12 → 2026-10-18 · DONE · 28/28 done
