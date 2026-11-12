@@ -5754,6 +5754,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 3 (Opus, xhigh): PASS. Mutants N12, N16, N17 are each killed only by Vera's new tests; R2-3 closed. Optional P3s: pin (10, 20) in the N12 test; Vera's log line. docs/reviews/S08-P06_REVIEW_ROUND3_2026-11-07.md"
+            },
+            {
+              "date": "2026-11-12",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": true,
+              "text": "Your Mac's price database (~/velocity-data/broad.duckdb: 15 million daily bars, 5,476 stocks) is gone since about 7:40 pm on Nov 11; this study and the market-regime history need it. Reply 'restore' if your Time Machine disk has it (plug it in), or 'rebuild' and start the IBKR paper Gateway (reloading takes about 9 hours)."
             }
           ]
         },
