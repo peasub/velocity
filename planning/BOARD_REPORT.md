@@ -1,7 +1,8 @@
 <!-- Written by .github/workflows/board-report.yml from the live board. Do not edit. -->
 # Trello board report (https://trello.com/b/tDdOy0Ng/velocity-bot)
 
-## Waiting on you (1; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
+## Waiting on you (2; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
+- Gate D: GO / NO-GO, does the logic beat simple controls? (asked 2026-11-12)
 - S08-P06 · Study VH-05: does SI2601 pick better stocks? (start) (asked 2026-11-12)
 
 ## Inbox ideas (1)
