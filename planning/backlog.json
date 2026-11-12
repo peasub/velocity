@@ -4520,7 +4520,7 @@
         {
           "id": "S06-P08",
           "title": "Check the reports' company numbers against SEC filings",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Ellis (financial analyst)",
           "estimate": "1 session",
           "goal": "Know how far the BOT DATA reports' cash, debt and share numbers can be trusted, and which financing risks they miss, before research feeds decisions (S11-P03).",
@@ -4531,7 +4531,7 @@
             },
             {
               "t": "Financing and dilution flags: financing filings by kind and the report's ATM text (2026-10-12); going-concern, convertible and warrant language from the newest 10-K/10-Q (code 2026-10-29; results need a local run)",
-              "done": false
+              "done": true
             },
             {
               "t": "Research note with sources and evidence labels; fundamental feature ideas go to Quinn as hypotheses",
@@ -4563,6 +4563,10 @@
             },
             {
               "t": "Local (Mac): run check_report_numbers.py --runs (note section 7; add METX and RKV run ids from the archive) into a new dated note, plus the 3 store queries (two share classes, PACB revenue tags, UMAC equity tag); this answers task 2. The cloud cannot reach SEC (proxy 403)",
+              "done": true
+            },
+            {
+              "t": "Ellis's Mac run (docs/research/REPORT_NUMBERS_CHECK_2026-11-12.md): add the third PACB revenue tag (RevenueFromContractWithCustomerIncludingAssessedTax) to report_check.REVENUE, with a test (Kai or Ellis); it changes nothing in the note (the report's revenue_ttm is null)",
               "done": false
             }
           ],
@@ -4669,8 +4673,16 @@
               "by": "ellis",
               "needs_reply": false,
               "text": "Round 3 fixed before the Mac run: the check now quotes each report field whole, with its length, so the words behind every row are shown. A field that never names the risk is marked '(field does not name it)', and the filing's own 'no warrants' style lines are counted as a hint. 37 new tests; all 9 of Juno's surviving mutants, rebuilt from her review, now fail one. My earlier 'never reads as covering' held only for the wordings tested. Only the Mac run is left."
+            },
+            {
+              "date": "2026-11-12",
+              "from": "Claude",
+              "by": "ellis",
+              "needs_reply": false,
+              "text": "Mac run done (docs/research/REPORT_NUMBERS_CHECK_2026-11-12.md): no real miss. Same numbers and four explained differences as on 10-12; all 36 dilution-language rows read by hand (CODX the one real going-concern case, and its report says so); ATM and convertible items all in the reports. For Juno's closing check."
             }
-          ]
+          ],
+          "review_since": "2026-11-12"
         },
         {
           "id": "S06-P09",
@@ -13892,6 +13904,12 @@
         "by": "remy",
         "item": "S11-P08",
         "did": "Re-checked my should-fix parts (S1, S2, S5, S6, S7): already in the trader review's 2026-11-10 addenda, no new edit; S3, S4, S8 stay with Rowan, Kai, Vera and Atlas."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "ellis",
+        "item": "S06-P08",
+        "did": "Local Mac run of check_report_numbers.py (--runs, then without): 11 reports, numbers unchanged since 10-12; 36 language rows classified by hand; 3 store queries (0 two-class rows; PACB full-year revenue under a third tag; UMAC equity tag and accession); METX/RKV Canadian-only; 3 PROPOSED hypotheses to Quinn. New dated note; no code changed."
       }
     ],
     "last_weekly": "2026-W46"

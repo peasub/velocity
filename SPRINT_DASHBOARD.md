@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 100 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 155 · Atlas 51 · Sage 10 · Quinn 31 · Rowan 36 · Kai 99 · Vera 25 · Juno 125 · Piper 15 · Finch 1 · Orion 3 · Iris 19 · Ari 25 · Ellis 8 · Remy 6
+- **Activity** (finished steps in team.log): Nova 155 · Atlas 51 · Sage 10 · Quinn 31 · Rowan 36 · Kai 99 · Vera 25 · Juno 125 · Piper 15 · Finch 1 · Orion 3 · Iris 19 · Ari 25 · Ellis 9 · Remy 6
 - **Blocked (0):** nothing
 - **Waiting on you (1):** S08-P06 (asked 2026-11-12)
 
@@ -49,7 +49,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
 | 📝 Iris | Secretary | 2026-11-12 · S00-P28: Minutes: decisions none; actions: local session reads hedge fund.JPG (card rDQHlzzy); Mac task S08-P06. |
 | 🤝 Ari | Agent Resources | 2026-11-12 · S00-P28: Activation check: 7 idle. Rowan -> S11-P09/S12-P05, Finch -> S12-P08, Ellis -> S06-P08 (local), Quinn -> S09-P04; Sage, Vera, Piper: training only, to save budget (W46 pacing). |
-| 💹 Ellis | Financial analyst | 2026-10-29 · S06-P08: Round-3 should-fixes: Sources quote each report field whole with its length (S1, Juno's 284-character probe); '(field does not name it)' mark (S2); one test per surviving mutant J06, J12, J14, J15, J16-J18, J29, J44 (rebuilt from her descriptions), each applied and seen to fail (36 of 36 targeted mutants killed); filing-side denials counted as a hint (S5); 40-F docstring and the unused going-concern term (S6); dated section 9 in the note; 37 new tests. Package set to local: only the Mac run is left |
+| 💹 Ellis | Financial analyst | 2026-11-12 · S06-P08: Local Mac run of check_report_numbers.py (--runs, then without): 11 reports, numbers unchanged since 10-12; 36 language rows classified by hand; 3 store queries (0 two-class rows; PACB full-year revenue under a third tag; UMAC equity tag and accession); METX/RKV Canadian-only; 3 PROPOSED hypotheses to Quinn. New dated note; no code changed. |
 | 🎯 Remy | Senior trader | 2026-11-12 · S11-P08: Re-checked my should-fix parts (S1, S2, S5, S6, S7): already in the trader review's 2026-11-10 addenda, no new edit; S3, S4, S8 stay with Rowan, Kai, Vera and Atlas. |
 
 ## Current sprint: S00 Environment discovery & project setup
