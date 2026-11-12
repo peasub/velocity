@@ -133,7 +133,8 @@ class HistoryRow:
     version: str | None
     generated_at: dt.datetime
     known_at: dt.datetime
-    known_from: str  # "drive_created", or "velocity_seen": the mirror's record (not the listed bytes, or no Drive time)
+    known_from: str  # "drive_created", "drive_modified" (the later modified_time set the time), or "velocity_seen": the
+    # mirror's record (not the listed bytes, or no Drive time)
     lag_minutes: int  # whole minutes from generated_at to known_at, rounded down; for reading only (flags use the time)
     rerun_of: str | None  # the run generated just before it for the same ticker and framework on the same New York date
     flags: tuple[str, ...]  # CLOCK_ERROR, SLOW_PUBLISH, DRIVE_MISMATCH (see ``history``)
@@ -202,7 +203,7 @@ def history(files: Iterable[Mapping[str, Any]], reports: Mapping[str, bd.Report]
                                     "first-seen record) or could not read it")
             continue
         listed = entry.get("created_time")
-        drive = bd.parse_time(listed)
+        drive = created = bd.parse_time(listed)
         if drive is not None and entry.get("modified_time") is not None:
             try:
                 drive = _bytes_listed_from(entry, drive)  # the same time ``published`` gives the provider
@@ -222,9 +223,9 @@ def history(files: Iterable[Mapping[str, Any]], reports: Mapping[str, bd.Report]
             ticker=report.ticker if report and report.ticker else parsed.ticker if parsed else "?",
             framework=report.framework if report and report.framework else parsed.framework if parsed else "?",
             version=parsed.version if parsed else None, generated_at=generated, known_at=known,
-            known_from="drive_created" if known == drive else "velocity_seen",
+            known_from=("velocity_seen" if known != drive else "drive_created" if drive == created else "drive_modified"),
             lag_minutes=int((known - generated).total_seconds() // 60), rerun_of=None, flags=flags,
-            drive_id=entry.get("drive_id"), size=entry.get("size"),
+            drive_id=entry.get("drive_id"), size=listed_size(entry.get("size")),
             sha256=report.sha256 if report else None, ok=report.ok if report else None,
             errors=tuple(sorted({i.code for i in report.issues if i.error})) if report else ()))
     rows.sort(key=lambda r: (r.known_at, r.file_name))

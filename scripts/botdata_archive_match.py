@@ -31,7 +31,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.archive.is_dir():
         print(f"--archive: no folder at {args.archive}", file=sys.stderr)
         return 2
-    if args.out.exists():
+    if args.out.exists() or args.out.is_symlink():  # a broken symlink is not 'exists', yet writing follows it
         print(f"--out: {args.out} exists; write to a new dated file", file=sys.stderr)
         return 2
     try:

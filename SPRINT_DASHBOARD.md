@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 101 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 158 · Atlas 51 · Sage 10 · Quinn 31 · Rowan 36 · Kai 100 · Vera 25 · Juno 127 · Piper 15 · Finch 1 · Orion 3 · Iris 19 · Ari 25 · Ellis 9 · Remy 6
+- **Activity** (finished steps in team.log): Nova 158 · Atlas 51 · Sage 10 · Quinn 31 · Rowan 36 · Kai 101 · Vera 25 · Juno 127 · Piper 15 · Finch 1 · Orion 3 · Iris 19 · Ari 25 · Ellis 9 · Remy 6
 - **Blocked (0):** nothing
 - **Waiting on you (1):** S08-P06 (asked 2026-11-12)
 
@@ -41,7 +41,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-05 · S11-P04: Fixed Juno's round 1: P1-1 (modify only to Invariant S; cancelled TRIM restores the stop), P2-2 evidence text, P2-3 narrow catch, P3-3, P3-4; tests J01, J02/J08, J03; routed P2-1 and P2-2 count to S11-P06, P2-3 alert to S12-P05, P2-4 to S14 |
 | 📐 Rowan | Architect | 2026-11-04 · S06-P11: Closed Juno's round-3 must-fixes: point 7's X9 sentence qualified (by ISIN alone AMBIGUOUS, gate veto: T3); mutant P14 pinned (new 4-case test fails on P14, passes on the code); her P3 items 3-6 in docs; ADR-010 points 7 and 8 ACCEPTED on her round-3 words; two S11-P03 tasks (Remy's T3 view, the tie-breaker's 'newest run'); tests 1894 passed/3 skipped, resources 286; not committed |
-| 🔧 Kai | Senior developer | 2026-11-12 · S06-P09: Local: rebuilt RUN_HISTORY_2026-11-12.csv from the archive (16 runs, 11 stocks, 0 excluded, 0 clock errors); drive_match module + botdata_archive_match.py (ARCHIVE_MATCH_2026-11-12.csv, name+size, md5/SHA-256 per file); published() takes modifiedTime; --out refuses an existing file (R1); skip-path test (R2); 11 mutants killed; tests 2499, resources 293. |
+| 🔧 Kai | Senior developer | 2026-11-12 · S06-P09: Round-1 fixes: DRIVE_MANIFEST_2026-11-12.json (5 modified_times from Drive metadata, 11 UNVERIFIED), real-archive test at the later time; 3 mutant tests (AMBIGUOUS, modified across a close, earliest archived_at); known_from drive_modified; symlink guards; R3 J43/K15, R4 repeated name exits 1, R5 int size, R6 ADR-001 list; 12 mutants killed; tests 2506, resources 293. |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
 | ✅ Juno | Reviewer | 2026-11-12 · S06-P09: Local round 1 (Sonnet, high): independent recount matches (16 runs, 11 stocks, hashes, 4 gaps); R1/R2/O2 closed; P1 main red from c081f9f's PROJECT_STATE edit (fixed by Nova); P2 modified_time manifest, P2 SHA-256 open, P3 three mutants; PASS WITH FIXES. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |

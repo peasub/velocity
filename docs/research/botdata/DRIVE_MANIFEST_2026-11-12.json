@@ -1,0 +1,22 @@
+{
+  "source": "Google Drive folder BOT DATA (1IKJoUkXlxLYcq0RXKY885Knwk4QuxYjM). The entries (name, drive_id, created_time, size) are from the listing of 2026-10-12, read-only through the Drive connector, copied unchanged from DRIVE_MANIFEST_2026-10-12.json. modified_time was added on 2026-11-12 for 5 of the 16 files from Drive file metadata via the connector, read-only, by the local session.",
+  "modified_time_note": "The 11 files with no modified_time: UNVERIFIED from Drive (not checked in Drive metadata). The archive records source_mtime equal to created_time for them, so published() uses created_time (INFERRED; no later version is known). TLX_S2601_BOTDATA_2026-09-26T082128Z.json: Drive modifiedTime equals createdTime.",
+  "files": [
+    {"name": "TLX_S2601_BOTDATA_2026-09-26T082128Z.json", "drive_id": "1-clFZGg-qk2ULhKIJhBK0vyP3dK0c_Zf", "created_time": "2026-09-26T08:21:37.391Z", "modified_time": "2026-09-26T08:21:37.391Z", "size": 27417},
+    {"name": "UMAC_S2601_BOTDATA_2026-09-29T010105Z.json", "drive_id": "1cEfokGcLkD9-ag0U43zuSbTjzEM78jal", "created_time": "2026-09-29T01:09:39.736Z", "size": 27807},
+    {"name": "ATLX_S2601_BOTDATA_2026-09-30T164114Z.json", "drive_id": "1LUgfApDWrHhSFLGawgrKyz_qE5b6koph", "created_time": "2026-09-30T16:43:10.728Z", "size": 26778},
+    {"name": "ATLX_S2601_BOTDATA_2026-09-30T174340Z.json", "drive_id": "1po3fkWwGx9SiNvwXH-FARyak-2SkOXJe", "created_time": "2026-09-30T17:46:20.886Z", "size": 29309},
+    {"name": "TLX_S2601_BOTDATA_2026-09-30T193508Z.json", "drive_id": "1S5MywYhIBNAMKDxTbyi69-0budpkmlWN", "created_time": "2026-09-30T19:35:16.508Z", "size": 32011},
+    {"name": "PACB_S2601_BOTDATA_2026-10-02T053413Z.json", "drive_id": "1gh-PB1HE6R4Wer8sKatCD1wibhOWmnLY", "created_time": "2026-10-02T05:45:02.551Z", "size": 29818},
+    {"name": "RKV_S2601_BOTDATA_2026-10-02T183710Z.json", "drive_id": "1UNoVR1NFnbOwNAO-zrYGfBJJV4vm36ID", "created_time": "2026-10-02T18:40:17.291Z", "modified_time": "2026-10-02T18:40:42.439Z", "size": 30069},
+    {"name": "RKV_S2601_BOTDATA_2026-10-04T233642Z.json", "drive_id": "1cX86-JawoP8qYc1B3BIzMxfeVziM7lSy", "created_time": "2026-10-04T23:40:12.691Z", "modified_time": "2026-10-04T23:40:29.487Z", "size": 35156},
+    {"name": "PACB_S2601_BOTDATA_2026-10-05T001336Z.json", "drive_id": "1OIO9FTCEaqDOo66fF3L8XnqkEBhVivot", "created_time": "2026-10-05T00:22:22.059Z", "modified_time": "2026-10-05T00:22:41.435Z", "size": 30108},
+    {"name": "BOT_DATA_PACB_S2601_v1.4_20261005T031416Z.json", "drive_id": "19YaO7U50H5avTwLNVobEUYINqMowwOGt", "created_time": "2026-10-05T03:18:43.246Z", "modified_time": "2026-10-05T03:19:24.195Z", "size": 28506},
+    {"name": "BOT_DATA_DFLI_S2601_v1.4.2_20261005T185500Z.json", "drive_id": "1FX3S7xNWdHOwRelcX0yMuOvuk8kDMR_5", "created_time": "2026-10-05T20:15:33.945Z", "size": 29383},
+    {"name": "BOT_DATA_ARRY_S2601_v1.4.2_20261007T035059Z.json", "drive_id": "1I3WcvTtk9zt6RVsuo-RMataS-IqUkXVF", "created_time": "2026-10-07T03:52:24Z", "size": 31050},
+    {"name": "BOT_DATA_CODX_S2601_v1.4.2_20261007T042508Z.json", "drive_id": "1LChie29Se94nUKZpGFGQrkJ93IxZVJ7S", "created_time": "2026-10-07T04:29:09.323Z", "size": 32371},
+    {"name": "BOT_DATA_METX_S2601_v1.4.2_20261007T045258Z.json", "drive_id": "1S3y6fHm5egDl5oScyz9GpZYg_FVxyuuN", "created_time": "2026-10-07T04:55:13.227Z", "size": 32949},
+    {"name": "BOT_DATA_ABUS_S2601_v1.4.2_20261007T052257Z.json", "drive_id": "1IGm1IBxeuDBfagn4ZdOxVbNB3vzLQZmp", "created_time": "2026-10-07T05:24:32.524Z", "size": 32236},
+    {"name": "BOT_DATA_AIRO_S2601_v1.4.2_20261008T012535Z.json", "drive_id": "1K5YAn6OlCDrvbsZ6KfdqUUv62HP6E3Y-", "created_time": "2026-10-08T01:28:29.490Z", "size": 31299}
+  ]
+}

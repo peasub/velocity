@@ -294,6 +294,21 @@ def test_flags_use_the_exact_time_and_the_providers_clock_rule(uploaded: str, fl
     assert ("CLOCK_ERROR" in flags) == bd.clock_error(row.generated_at, row.known_at)
 
 
+def test_a_naive_time_is_refused_by_the_clock_rule_and_the_contents_framework_beats_the_names(tmp_path: Path) -> None:
+    """Juno's S06-P04 round 2, R3: ``botdata.clock_error`` refuses a naive known_at (ADR-008; mutant J43), and a row's
+    framework is the content's, not the file name's (mutant K15), which is what the rerun key uses."""
+    generated = at("2026-09-30T16:41:14Z")
+    with pytest.raises(ValueError, match="known_at"):
+        bd.clock_error(generated, dt.datetime(2026, 9, 30, 16, 43, 10))
+    data = json.loads(atlx())
+    data["run"]["framework"] = "S2602"  # the name says S2601
+    (tmp_path / ATLX).write_text(json.dumps(data), encoding="utf-8")
+    files = [entry(ATLX, "2026-09-30T16:43:10.728Z", size=(tmp_path / ATLX).stat().st_size)]
+    reports = {r.file_name: r for r in FileResearchProvider(tmp_path, published=hist.published(files)).scan()}
+    row, = hist.history(files, reports)
+    assert (row.framework, bd.parse_name(ATLX).framework) == ("S2602", "S2601")
+
+
 def test_weeks_are_counted_from_the_upload_by_new_york_dates_from_a_monday() -> None:
     """H14, H15, H21 and nit 10. A run generated on a Sunday evening and uploaded on Monday counts in Monday's week;
     a Sunday-evening upload at 00:22Z on Monday in UTC counts in Sunday's week; a start on a Wednesday still counts
@@ -491,6 +506,27 @@ def test_the_script_never_overwrites_an_existing_table(tmp_path: Path, capsys) -
     assert load_script().main([str(manifest), "--out", str(tmp_path / "new.csv")]) == 0
 
 
+def test_the_script_refuses_a_broken_symlink_and_a_repeated_name_with_a_message(tmp_path: Path, capsys) -> None:
+    """A broken symlink as ``--out`` is not 'exists' but writing would follow it; a name listed twice (Juno's S06-P04
+    round 2, R4) exits 1 with a message, not a traceback, and writes nothing."""
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"files": [FILES[0]]}), encoding="utf-8")
+    link = tmp_path / "link.csv"
+    link.symlink_to(tmp_path / "nowhere" / "target.csv")
+    assert load_script().main([str(manifest), "--out", str(link)]) == 2
+    assert "exists" in capsys.readouterr().err and not (tmp_path / "nowhere").exists()
+    manifest.write_text(json.dumps({"files": [FILES[0], FILES[0]]}), encoding="utf-8")
+    out = tmp_path / "twice.csv"
+    assert load_script().main([str(manifest), "--out", str(out)]) == 1
+    assert "listed twice" in capsys.readouterr().err and not out.exists()
+
+
+def test_a_size_listed_as_a_string_is_a_number_in_the_row() -> None:
+    """R5: Drive's API gives int64 sizes as strings; ``HistoryRow.size`` is typed int."""
+    row, = hist.history([entry(ATLX, "2026-09-30T16:43:10.728Z", size="26778")])
+    assert row.size == 26778 and isinstance(row.size, int)
+
+
 def test_the_documented_command_does_not_name_the_kept_first_build() -> None:
     docstring = (ROOT / "scripts" / "botdata_history.py").read_text(encoding="utf-8").split('"""')[1]
     command = docstring.split("--out ")[1].split()[0]
@@ -511,7 +547,10 @@ def test_a_corrected_file_counts_from_its_modified_time(tmp_path: Path) -> None:
     assert [c.known_at for c in provider.candidates(at("2026-09-30T16:43:41.003Z"))] == [at("2026-09-30T16:43:41.003Z")]
     reports = {r.file_name: r for r in provider.scan()}
     row, = hist.history(files, reports)
-    assert (row.known_at, row.known_from, row.flags) == (at("2026-09-30T16:43:41.003Z"), "drive_created", ())
+    assert (row.known_at, row.known_from, row.flags) == (at("2026-09-30T16:43:41.003Z"), "drive_modified", ())
+    assert hist.history(files)[0].known_from == "drive_modified"  # no file read: the same time, named for its source
+    early = [entry(ATLX, "2026-09-30T16:43:10.728Z", size=size, modified_time="2026-09-30T16:00:00Z")]
+    assert (hist.history(early)[0].known_at, hist.history(early)[0].known_from) == (ATLX_UPLOADED, "drive_created")
     # a modified time earlier than the creation time changes nothing; one without a zone is refused
     assert hist.published([entry(ATLX, "2026-09-30T16:43:10.728Z", size=size,
                                  modified_time="2026-09-30T16:00:00Z")])[ATLX].created == ATLX_UPLOADED

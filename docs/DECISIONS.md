@@ -32,6 +32,7 @@ Every lasting choice is recorded here (master prompt §§77-78); a material chan
       - `MarketView`, the research provider's `candidates`, `research_features`;
       - the calendar's `last_closed_session`;
       - `corporate.adjustment_factors` and `history.known_by` (S05-P12): with these, every point-in-time read is covered.
+      - the research history's own readers (S06-P04, S06-P09): `history.first_decision`, `history.published` (and `DriveTime`, which refuses a time without a zone) and `botdata.clock_error` (Juno's S06-P04 round 2, R6).
     - Loads are full pulls of `--years` per security (`scripts/load_history.py`, with `--skip-loaded`); there is no incremental mode yet.
   - **SEC facts and events:** `velocity/data/fundamentals.py`, `~/velocity-data/fundamentals.duckdb`.
   - **Research:** BOT DATA files are copied byte for byte into `~/velocity-data/botdata/archive/`, with an append-only `manifest.jsonl` of hashes (`velocity/research/archive.py`).

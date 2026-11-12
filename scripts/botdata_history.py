@@ -36,10 +36,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reports", type=Path, help="the BOT DATA archive (~/velocity-data/botdata/archive)")
     args = parser.parse_args(argv)
 
-    if args.out.exists():
+    if args.out.exists() or args.out.is_symlink():  # a broken symlink is not 'exists', yet writing follows it
         print(f"--out: {args.out} exists; write to a new dated file", file=sys.stderr)
         return 2
     files = hist.load_manifest(args.manifest)
+    try:
+        hist.unique_entries(files)
+    except ValueError as exc:  # a name listed twice: refused with a message, nothing written (Juno S06-P04 round 2, R4)
+        print(f"refused: {exc}", file=sys.stderr)
+        return 1
     names = [str(entry["name"]) for entry in files]
     reports, undated, provider = {}, [], None
     if args.reports is not None:
