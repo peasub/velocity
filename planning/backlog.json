@@ -8995,7 +8995,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-11-10T02:32:31.091Z",
+  "comments_read_through": "2026-11-11T02:06:35.513Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -10104,6 +10104,19 @@
       "date": "2026-11-10",
       "by": "nova",
       "text": "Got your new picture (hedge fund.JPG). A cloud cycle cannot open the image, so a local session will read it and answer."
+    },
+    {
+      "card": "rDQHlzzy",
+      "date": "2026-11-11",
+      "from": "You",
+      "text": "why cant you open it its a regular jpg file"
+    },
+    {
+      "card": "rDQHlzzy",
+      "date": "2026-11-12",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "The scheduled cloud runs have no Trello access, so they cannot download card attachments, even a plain JPG. A local session on your Mac can; it will read hedge fund.JPG and answer."
     }
   ],
   "team": {
@@ -10231,7 +10244,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-11",
+    "last_daily": "2026-11-12",
     "log": [
       {
         "date": "2026-10-12",
@@ -13823,6 +13836,36 @@
         "by": "kai",
         "item": "S11-P07",
         "did": "R8-1: RESEARCH_AMBIGUOUS records its doubted own runs (doubted_runs, file refs); O3 test checks run ids in reason text; 8 of 8 mutants caught. R8-2: DATA_CONTRACTS decision wording, S17 snapshot digest proposed."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "nova",
+        "item": "S00-P28",
+        "did": "Stand-up: yesterday S11-P07 round 8 closed; today daily loop, then next ready package; blockers none (S08-P06 needs the Mac)."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "nova",
+        "item": "S00-P28",
+        "did": "Blocker meeting: no blocked or stale items; Quinn over WIP limit (S08-P06, S09-P04, S11-P03): he finishes S11-P03 follow-ups first."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "ari",
+        "item": "S00-P28",
+        "did": "Activation check: 7 idle. Rowan -> S11-P09/S12-P05, Finch -> S12-P08, Ellis -> S06-P08 (local), Quinn -> S09-P04; Sage, Vera, Piper: training only, to save budget (W46 pacing)."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "atlas",
+        "item": "S00-P28",
+        "did": "Assign: 12 packages ready for cloud, 2 for local; no plan needed."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "iris",
+        "item": "S00-P28",
+        "did": "Minutes: decisions none; actions: local session reads hedge fund.JPG (card rDQHlzzy); Mac task S08-P06."
       }
     ],
     "last_weekly": "2026-W46"
