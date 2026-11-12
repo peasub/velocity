@@ -5033,7 +5033,7 @@
         {
           "id": "S06-P12",
           "title": "SHA-256 match of archived runs to Drive, and the O1 re-run (split from S06-P09)",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Kai (senior developer) + Quinn (thinker) + Operator",
           "estimate": "1 session",
           "where": "local",
@@ -5048,15 +5048,15 @@
             },
             {
               "t": "O1 for Quinn: re-run S08-P01 section 4 with history.first_decision as a new dated report (keep the old one); count stocks, not files. Quinn on Opus, xhigh. Does not wait for the SHA task",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S06-P04 round 2 (O1 detail): scripts/run_baselines.py:124 still uses last_closed_session; the re-run uses first_decision with the content's generated time, keeps only runs the provider serves; card names the modifiedTime check and 'listed = matched + unmatched'",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S06-P09 round 2 P3: regenerate the run history as a new dated file from DRIVE_MANIFEST_2026-11-12.json (or the next listing), so the 4 later versions show known_from drive_modified (RUN_HISTORY_2026-11-12.csv says drive_created; the README says so)",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -5066,7 +5066,7 @@
             },
             {
               "t": "New dated S08-P01 section 4 report (old one kept)",
-              "done": false
+              "done": true
             },
             {
               "t": "Checked by Juno",
@@ -5080,8 +5080,16 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Created from S06-P09 (Juno round 1 allowed a dated split). The SHA task is blocked until a Drive listing with checksums can be run locally; the O1 re-run can go first."
+            },
+            {
+              "date": "2026-11-12",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Re-run done (docs/studies/S08-P01_BASELINES_SECTION4_RERUN_2026-11-12.md; the 10-12 report is kept): each run now counts from its first decision. 3 of the 10-12 report's 6 five-day results bought before the run existed and are withdrawn; 3 stocks remain (mean -5.9% net, EXPLORATORY, no edge claim). Listed 16 = matched 16 + unmatched 0 (name and size); the 11-12 modifiedTime check moved no close. Price store ends 2026-10-09."
             }
-          ]
+          ],
+          "review_since": "2026-11-12"
         }
       ]
     },
@@ -10078,7 +10086,7 @@
       "date": "2026-11-12",
       "by": "nova",
       "needs_reply": false,
-      "text": "Local cycle on your Mac: two packages done. Ellis checked the reports' company numbers against SEC filings (no real miss), and Kai rebuilt the 16 past report runs from the archive; Juno passed both. Two small leftovers became S06-P12. Waiting on you: the price database is gone from the Mac (S08-P06 card: 'restore' or 'rebuild'). For Orion's next weekly review: reviews are looping (S11-P07 at round 8) despite the 2-round cap."
+      "text": "Local cycle on your Mac: two packages done (Ellis's SEC check of the reports' numbers; Kai's rebuild of the 16 past report runs), both passed by Juno. Quinn re-ran the first study's report section with the right times: 3 of its 6 early results had bought before the report existed, so they are withdrawn; too few results remain to say anything. Juno reviews it next. Waiting on you: the price database is gone from the Mac (S08-P06 card: 'restore' or 'rebuild'); the smaller price file also stops on Oct 9, so either way IBKR's Gateway will be needed to bring prices up to date."
     }
   ],
   "breakthroughs": [
@@ -14075,6 +14083,12 @@
         "by": "juno",
         "item": "S06-P09",
         "did": "Local round 2 (diff only, Sonnet high): PASS; manifest diff checked against the archive mtimes; 3 drive_match mutants plus known_from, symlink, J43, K15 and size re-run and killed; tests 2506, resources 293; P3 run-history regeneration routed to S06-P12; DONE."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "quinn",
+        "item": "S06-P12",
+        "did": "Local, Opus xhigh: run_baselines.py takes first_decision with each file's generated time and keeps only provider-served runs (--bot-data-only; refuses overwrite; reads a SHA-checked copy of bars.duckdb); 7 tests, 7 mutants killed; new dated section-4 report; RUN_HISTORY_FROM_MANIFEST_2026-11-12.csv (4 later versions drive_modified); tests 2513, resources 293."
       }
     ],
     "last_weekly": "2026-W46"
