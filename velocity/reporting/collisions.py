@@ -130,7 +130,8 @@ def ticker_collisions(journal: Iterable[Mapping[str, Any]]) -> CollisionReport:
                             and b.known_at <= run.known_at <= b.stale_after < run.stale_after), None)
             if blocker is not None:
                 reported.add((sid, run.run_id))
-                found.append(TickerCollision(str(line.get("session")), sid, str(line.get("decision_id")),
-                                             blocker.record, run.record))
+                session = line.get("as_of", line.get("session"))  # velocity.decision.v1; "session" before S11-P09
+                found.append(TickerCollision(str(session), sid, str(line.get("decision_id")), blocker.record,
+                                             run.record))
         before[sid] = named
     return CollisionReport(tuple(found), tuple(skipped))

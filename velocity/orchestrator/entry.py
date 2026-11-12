@@ -375,8 +375,9 @@ class EntryRules:
                 where = "none" if served is None else str(served.security_id)
                 checks.append(_no(RESEARCH_RUN_MISMATCH, f"the served run {features.get('run_id')} carries {where}, "
                                                          f"not {sid}: no BUY on another security's run"))
-            # The run with its file (O3). A run the close's read does not list, which only RealClock's rescan between
-            # that read and the lookup gives (ResearchView.candidates), is named by run_id alone: that read has no file
+            # The run with its file (O3). A run the close's read does not list, which only a clock whose now moves
+            # between that read and the lookup gives (ResearchView.candidates; no engine clock since S11-P09, F11), is
+            # named by run_id alone: that read has no file
             ref = {"run_id": features.get("run_id")} if served is None else served.file_ref()
             return None, {"research_state": state, **ref, **doubt}
         record: dict[str, object] = {

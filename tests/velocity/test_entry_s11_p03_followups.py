@@ -27,16 +27,16 @@ import pytest
 
 from test_botdata import airo, listed
 from test_entry_s11_p03 import (APPLE, CAL, DAY, LOADED, MSFT, OTHER, SID, Asker, Runs, clock_at, codes, context,
-                                decide, events, market_for_run, risk_engine, run_of, store)
+                                decide, events, journal_line, market_for_run, risk_engine, run_of, store)
 from test_entry_s11_p03_t3 import A, B_AT, TELIX, Windowed, a_buy, named, talanx, view_of
 from velocity.data import earnings as er
 from velocity.engine import wiring
 from velocity.engine.clock import Event, Phase, SimClock, timeline
 from velocity.engine.portfolio import Portfolio
-from velocity.engine.runner import SimExecutor, _decision_line, run
+from velocity.engine.runner import SimExecutor, run
 from velocity.engine.view import MarketView, NoEarnings, ResearchView
 from velocity.features.research import research_features
-from velocity.ledger.log import canonical
+from velocity.ledger.log import canonical, stored
 from velocity.orchestrator import entry
 from velocity.orchestrator.entry import EntryRules
 from velocity.orchestrator.types import REQUEST_CODES, Action, DecisionContext, Proposal, Reason
@@ -173,8 +173,8 @@ def test_where_the_isin_alone_reads_ambiguous_the_name_keeps_research_ambiguous_
         assert [a.symbol for a in wiring.ask_for_reports([p], asker)] == ["LHX"] and asker.asked == ["LHX"]
     assert alone.research["research_state"] == "AMBIGUOUS"  # type: ignore[index]
     assert (with_name.research["research_state"], with_name.research["run_id"]) == ("FRESH", FLIP[1].run_id)  # type: ignore[index]
-    report = ticker_collisions([_decision_line(alone)])
-    assert report == ticker_collisions([_decision_line(with_name)])  # blocked either way
+    report = ticker_collisions([journal_line(alone)])
+    assert report == ticker_collisions([journal_line(with_name)])  # blocked either way
     assert [(c.blocking["run_id"], c.arriving["run_id"]) for c in report.collisions] == [(FLIP[1].run_id,
                                                                                            FLIP[2].run_id)]
 
@@ -222,8 +222,10 @@ def test_a_buy_records_its_inputs_and_the_knob_values_it_read() -> None:
     assert "= 3 x ATR(14) 2.000000:" in text["STOP_ATR_TRAIL"]
     assert text["EARNINGS_CLEAR"] == ("no earnings release reacts within the blackout window of 21 sessions (ADR-019); "
                                       "the next, scheduled for 2026-11-24, reacts 2026-11-24")
-    line = _decision_line(p)
-    assert line["inputs"] == p.inputs and line["feature_versions"]["knob:earnings_blackout_sessions"] == "21"  # type: ignore[index]
+    line = journal_line(p)
+    assert line["inputs"] == stored(p.inputs) and line["feature_versions"]["knob:earnings_blackout_sessions"] == "21"  # type: ignore[index]
+    assert line["inputs"]["dollar_volume_20d"] == str(p.inputs["dollar_volume_20d"])  # type: ignore[index]  # Decimal text
+    assert line["inputs"]["budget"] == "100000" and line["inputs"]["buys_this_close"] == 1  # type: ignore[index]
     canonical(line)  # no float, no naive time, no account number: the ledger would take it
 
 
@@ -237,7 +239,7 @@ def test_two_buys_record_the_cash_split_each_was_priced_on() -> None:
         assert (inputs["cash"], inputs["buys_this_close"], inputs["budget"], inputs["affordable_shares"]) == (
             Decimal("100000"), 2, Decimal("50000"), shares)
         assert [leg.quantity for leg in got[sid].legs] == [shares, shares]
-        canonical(_decision_line(got[sid]))
+        canonical(journal_line(got[sid]))
 
 
 def test_a_short_history_records_the_sessions_it_has() -> None:
@@ -376,7 +378,7 @@ def test_across_closes_the_snapshot_follows_the_clock_and_changes_no_decision() 
     cached_runs, uncached_runs = Counting(*runs), Counting(*runs)
     cached, uncached = journal(ResearchView, cached_runs), journal(Uncached, uncached_runs)
     assert cached == uncached
-    assert [(d["session"], d["security_id"], d["action"]) for d in cached] == [
+    assert [(d["as_of"], d["security_id"], d["action"]) for d in cached] == [
         ("2026-09-15", SID, "BUY"), ("2026-09-16", OTHER, "BUY"), ("2026-09-16", SID, "HOLD")]  # BUYs come first
     assert cached_runs.calls == 2 and uncached_runs.calls > 2  # once per close
 
@@ -447,6 +449,6 @@ def test_entry_v1s_own_unrecorded_line_reaches_skipped() -> None:
     p = decide_on(Windowed(run_of(**TELIX), talanx(), stale_days=0))[SID]
     assert p.research == {"research_state": "AMBIGUOUS", "competing_runs_error": "ValueError",
                           "doubted_runs": (run_of(**TELIX).file_ref(),)}
-    report = ticker_collisions([_decision_line(p)])
+    report = ticker_collisions([journal_line(p)])
     assert report.collisions == ()
     assert report.skipped == (f"2026-09-15/{SID}/entry.v1: the competing runs could not be recorded (ValueError)",)

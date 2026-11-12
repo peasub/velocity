@@ -24,9 +24,10 @@ from velocity.data.calendar import MarketCalendar
 from velocity.data.store import BarStore
 from velocity.data.universe import ticker_of
 from velocity.engine import wiring
-from velocity.engine.clock import Event, Phase, SimClock, timeline
+from velocity.engine.clock import Event, Phase, RealClock, SimClock, timeline
 from velocity.engine.costs import Schedule, cost
 from velocity.engine.fills import Fill, Kind, Side, TimeInForce
+from velocity.engine.journal import RunStamp, decision_line
 from velocity.engine.portfolio import AccountingError, Portfolio
 from velocity.engine.runner import SeamError, SimExecutor, SimExposure, run
 from velocity.engine.view import EventsView, MarketView, NoEarnings, ResearchView
@@ -139,6 +140,13 @@ def decide(*runs: Candidate, **kw: Any) -> dict[str, Proposal]:
 
 def codes(p: Proposal) -> set[str]:
     return {r.code for r in p.reasons}
+
+
+def journal_line(p: Proposal) -> dict[str, object]:
+    """``p``'s line in the engine loop's journal, as a BACKTEST run of entry.v1 writes it (``velocity.engine.journal``;
+    S11-P09): the ledger's stored form, decided at the session's close."""
+    return decision_line(p, RunStamp("BACKTEST", entry.VERSION), created_at=CAL.close_utc(p.session),
+                         portfolio_state_ref=None)
 
 
 # --------------------------------------------------------------------------- the BUY
@@ -729,6 +737,14 @@ def test_a_replay_never_gets_a_requester_that_writes() -> None:
             ApproveAllRisk("BACKTEST"), research=ResearchView(Runs(run_of()), clock), requests=Asker())
 
 
+PAPER_RUN = {"engine_version": "test", "config_hash": "c" * 64}  # a PAPER run names its code and settings (S11-P09)
+
+
+def paper_clock() -> RealClock:
+    """A PAPER run's clock (S11-P09): the real clock, with a wall time after every event of these tests."""
+    return RealClock(CAL, wall_time=lambda: dt.datetime(2030, 1, 1, tzinfo=UTC))
+
+
 class PaperDesk:
     """A stand-in PAPER executor that holds nothing and records what it is given (no broker, no order)."""
 
@@ -771,14 +787,14 @@ class VetoAll:
 
 def test_in_the_loop_a_failing_request_list_is_logged_and_the_run_finishes(caplog: pytest.LogCaptureFixture) -> None:
     bars = market_for_run()
-    clock = SimClock(CAL)
+    clock = paper_clock()
     days = CAL.sessions(DAY, dt.date(2026, 9, 17))
     asker = Asker(LockBusy("held"), ClockBehind("behind"), FileNotFoundError("gone"))
     desk = PaperDesk()
     with caplog.at_level(logging.WARNING, logger="velocity.engine.wiring"):
         journal = run(timeline(CAL, days[0], days[-1]), clock, MarketView(bars, clock, vintage=LOADED), EntryRules(),
                       desk, VetoAll(), research=ResearchView(Runs(run_of(provisional=True)), clock),
-                      earnings=events(clock), requests=asker)
+                      earnings=events(clock), requests=asker, **PAPER_RUN)
     decisions = [j for j in journal if j["kind"] == "decision"]
     assert [d["action"] for d in decisions] == ["WATCH"] * len(days) and len(desk.submitted) == len(days)
     assert asker.asked == ["LHX"] * len(days) and caplog.text.count("failed, the decision run goes on") == 3
@@ -814,13 +830,14 @@ def test_a_requester_that_fails_in_any_way_never_stops_the_run_or_drops_an_appro
             raise RuntimeError("an error no one named")
 
     bars = store(end=dt.date(2026, 9, 30))
-    clock = SimClock(CAL)
+    clock = paper_clock()
     days = CAL.sessions(DAY, dt.date(2026, 9, 17))
     desk = PaperDesk(calls)
     research = ResearchView(Runs(run_of(), run_of(OTHER, provisional=True)), clock)
     with caplog.at_level(logging.WARNING, logger="velocity.engine.runner"):
         journal = run(timeline(CAL, days[0], days[-1]), clock, MarketView(bars, clock, vintage=LOADED), EntryRules(),
-                      desk, ApproveForPaperDesk(), research=research, earnings=events(clock), requests=Broken())
+                      desk, ApproveForPaperDesk(), research=research, earnings=events(clock), requests=Broken(),
+                      **PAPER_RUN)
     assert [d["action"] for d in journal if d["kind"] == "decision"] == ["BUY", "WATCH"] * len(days)
     assert [[a.security_id for a in close] for close in desk.submitted] == [[SID]] * len(days)
     assert calls == ["submit", "close", "ask AAA"] * len(days)  # asked after the approvals went

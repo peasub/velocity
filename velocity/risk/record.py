@@ -4,6 +4,11 @@ Only ``velocity.risk`` writes a review: the risk engine appends ``review_record(
 the verdict, and the engine loop's in-memory journal takes ``review_line(...)`` from here instead of building one
 itself. An AST test (``tests/velocity/seam_scan.py``, ``scan_approvals``) fails any module outside ``velocity/risk``
 that builds or writes a ``risk_review`` record.
+
+One shape (S11-P09; Juno's S11-P01 review, F9): ``review_line`` is ``review_record`` with ``kind`` and without the two
+fields only risk knows (``RISK_ONLY``: the limits it checked and the exposure's session), so a journal line, once
+serialized as the ledger stores it (``velocity.ledger.stored``), equals the ledger's record of the same review less
+those two fields and the ledger's own (``seq``, ``prev_hash``, ``hash``, ``written_at``).
 """
 
 from __future__ import annotations
@@ -16,26 +21,26 @@ from velocity.risk.approval import Approval, Vetoed
 
 SCHEMA = "velocity.risk_review.v1"
 KIND = "risk_review"
+REVIEW = "REVIEW"  # the stage at the close; CONFIRM, at send time, comes with S13
+RISK_ONLY = ("checks", "exposure_session")  # in risk's ledger record only: the engine loop does not see them
 
 
 def _reasons(verdict: Approval | Vetoed) -> list[dict[str, str]]:
     return [{"code": r.code, "text": r.text} for r in verdict.reasons]
 
 
-def review_line(proposal: Proposal, verdict: Approval | Vetoed, engine: str) -> dict[str, object]:
-    """The engine loop's journal line for one review (the S11-P01 shape, unchanged)."""
-    line: dict[str, object] = {"kind": KIND, "decision_id": proposal.decision_id, "risk_engine": engine,
-                               "reasons": _reasons(verdict)}
-    if isinstance(verdict, Approval):
-        line.update(verdict=verdict.verdict, approval_id=verdict.approval_id, risk_hash=verdict.risk_hash,
-                    mode=verdict.mode, approved=[{"leg": g.leg, "quantity": g.quantity} for g in verdict.legs])
-    else:
-        line.update(verdict="VETOED")
-    return line
+def review_line(proposal: Proposal, verdict: Approval | Vetoed, *, engine: str, mode: str, risk_hash: str | None,
+                created_at: dt.datetime, stage: str = REVIEW) -> dict[str, object]:
+    """The engine loop's journal line for one review: the ledger record's shape (``review_record``) with ``kind``,
+    less ``RISK_ONLY``. ``mode`` and ``risk_hash`` are the reviewing engine's (an approval's own for an approval),
+    ``created_at`` the decision time (the risk engine stamps its record with ``MarketView.now()``, the same time)."""
+    record = review_record(proposal, verdict, engine=engine, stage=stage, mode=mode, risk_hash=risk_hash, checks=[],
+                           exposure_session=None, created_at=created_at)
+    return {"kind": KIND, **{k: v for k, v in record.items() if k not in RISK_ONLY}}
 
 
 def review_record(proposal: Proposal, verdict: Approval | Vetoed, *, engine: str, stage: str, mode: str,
-                  risk_hash: str, checks: list[Mapping[str, object]], exposure_session: dt.date | None,
+                  risk_hash: str | None, checks: list[Mapping[str, object]], exposure_session: dt.date | None,
                   created_at: dt.datetime) -> dict[str, object]:
     """The ledger record (DATA_CONTRACTS §3): every proposed leg with its approved quantity (0 when vetoed) and its
     prices, the limits checked with their values, the exposure's session, the mode and ``risk_hash``. ``halt_state``

@@ -20,13 +20,14 @@ from typing import Any
 
 import pytest
 
-from test_entry_s11_p03 import (APPLE, CAL, DAY, LOADED, MSFT, OTHER, SID, ApproveForPaperDesk, PaperDesk, Runs,
-                                clock_at, codes, context, decide, events, market_for_run, risk_engine, run_of)
+from test_entry_s11_p03 import (APPLE, CAL, DAY, LOADED, MSFT, OTHER, PAPER_RUN, SID, ApproveForPaperDesk, PaperDesk,
+                                Runs, clock_at, codes, context, decide, events, journal_line, market_for_run,
+                                paper_clock, risk_engine, run_of)
 from velocity.engine.clock import Phase, SimClock, timeline
 from velocity.engine.costs import Schedule
 from velocity.engine.fills import Kind, Side
 from velocity.engine.portfolio import Portfolio
-from velocity.engine.runner import SeamError, SimExecutor, _decision_line, run
+from velocity.engine.runner import SeamError, SimExecutor, run
 from velocity.engine.view import MarketView, ResearchView
 from velocity.ledger.log import ACCOUNT_IN_CLEAR, canonical
 from velocity.orchestrator.entry import EntryRules
@@ -269,7 +270,7 @@ def test_an_account_shaped_company_name_is_masked_so_the_real_ledger_takes_the_v
     (named,) = p.research["competing_runs"]  # type: ignore[index]
     assert named["company_name"] == "F*****67 Holdings" and named["isin"] == isin
     assert named["company_key"] == (isin or "TICKER:LHX:F*****67 HOLDINGS")
-    assert "F1234567" not in canonical(_decision_line(p))  # the ledger's own checks pass on the decision's line
+    assert "F1234567" not in canonical(journal_line(p))  # the ledger's own checks pass on the decision's line
 
 
 def test_a_record_the_gate_cannot_make_leaves_the_veto_and_its_reasons(tmp_path: Path) -> None:
@@ -327,7 +328,7 @@ def test_in_the_engine_loop_another_companys_rerun_while_its_run_blocks_is_one_t
 
 
 def lines(*runs: Candidate, **kw: Any) -> list[dict[str, object]]:
-    return [_decision_line(p) for p in EntryRules().decide(context(*runs, **kw))]
+    return [journal_line(p) for p in EntryRules().decide(context(*runs, **kw))]
 
 
 def test_two_other_company_runs_blocking_at_one_close_are_one_collision() -> None:
@@ -490,11 +491,12 @@ def sim(schedule: Schedule) -> SimExecutor:
 
 
 def loop(rules: Any, ex: Any, risk: Any = None, events_: Any = None) -> list[dict[str, object]]:
-    """Two closes, 2026-09-15 and 09-16, of one fresh BUY candidate."""
-    clock = SimClock(CAL)
+    """Two closes, 2026-09-15 and 09-16, of one fresh BUY candidate; a PAPER desk on the real clock (S11-P09)."""
+    paper = getattr(ex, "mode", None) == "PAPER"
+    clock = paper_clock() if paper else SimClock(CAL)
     return run(events_ or timeline(CAL, DAY, dt.date(2026, 9, 16)), clock, MarketView(BARS, clock, vintage=LOADED),
                rules, ex, risk or ApproveAllRisk("BACKTEST"), research=ResearchView(Runs(run_of()), clock),
-               earnings=events(clock))
+               earnings=events(clock), **(PAPER_RUN if paper else {}))
 
 
 @pytest.mark.parametrize("schedule", [WIDE, Schedule(minimum=Decimal("0.35"))])

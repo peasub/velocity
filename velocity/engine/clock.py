@@ -1,8 +1,14 @@
-"""Event timeline and clocks (S07-P01; ADR-008, DE-1).
+"""Event timeline and clocks (S07-P01; ADR-008, DE-1; S11-P09).
 
 A trading day has two moments: the OPEN, when orders decided at the previous close are sent, and the CLOSE,
-when the day's bar exists and tomorrow's decisions are made. The simulated clock only moves forward. The
-real clock reads the wall time. Both answer the ARCHITECTURE §4 ``Clock`` interface.
+when the day's bar exists and tomorrow's decisions are made. Both clocks answer the ARCHITECTURE §4 ``Clock``
+interface, and the engine loop moves both from event to event (``advance``), forward only:
+- **now is the current event's time, in every mode** (Juno's S11-P01 review, F11). The views read the clock's now, so
+  a decision sees what was known at its event, never what arrived while ``decide()`` ran: a replay of the day,
+  driven through the same events, sees the same bars, research and earnings dates (docs/PARITY.md). It is also one
+  time for the whole close, so a close's reads give one snapshot on either clock;
+- the real clock (paper and live) also checks, at each ``advance``, that the wall time has reached the event: live
+  never decides ahead of time. ``RealClock.wall()`` is the wall time, for what is stamped as it happens (S13).
 """
 
 from __future__ import annotations
@@ -10,8 +16,9 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass
 from enum import Enum
-from typing import Iterator, Protocol
+from typing import Callable, Iterator, Protocol
 
+from velocity.data.bars import as_utc
 from velocity.data.calendar import MarketCalendar
 
 
@@ -28,7 +35,11 @@ class Event:
 
 
 class TimeTravelError(RuntimeError):
-    """The simulated clock was asked to move backwards."""
+    """The clock was asked to move backwards."""
+
+
+class EventNotYet(RuntimeError):
+    """The real clock was asked to move to an event the wall time has not reached: live never decides ahead of time."""
 
 
 class Clock(Protocol):
@@ -37,6 +48,14 @@ class Clock(Protocol):
     def is_trading_day(self, day: dt.date) -> bool: ...
 
     def last_closed_session(self) -> dt.date | None: ...
+
+
+class EventClock(Clock, Protocol):
+    """The clock ``run()`` drives: ``SimClock`` or ``RealClock``."""
+
+    calendar: MarketCalendar
+
+    def advance(self, event: Event) -> None: ...
 
 
 def timeline(calendar: MarketCalendar, start: dt.date, end: dt.date) -> Iterator[Event]:
@@ -66,8 +85,8 @@ class _SessionsMixin:
         return None
 
 
-class SimClock(_SessionsMixin):
-    """The backtest clock: set by the event loop, forward only."""
+class _EventClockBase(_SessionsMixin):
+    """Moved by the engine loop from event to event, forward only; its now is the current event's time."""
 
     def __init__(self, calendar: MarketCalendar) -> None:
         self.calendar = calendar
@@ -81,18 +100,35 @@ class SimClock(_SessionsMixin):
     @property
     def event(self) -> Event:
         if self._event is None:
-            raise RuntimeError("the simulated clock has not started")
+            raise RuntimeError(f"the {type(self).__name__} has not started: run() advances it to the first event")
         return self._event
 
     def now(self) -> dt.datetime:
         return self.event.at
 
 
-class RealClock(_SessionsMixin):
-    """The paper and live clock: wall time in UTC."""
+class SimClock(_EventClockBase):
+    """The backtest clock: set by the event loop, forward only."""
 
-    def __init__(self, calendar: MarketCalendar) -> None:
-        self.calendar = calendar
 
-    def now(self) -> dt.datetime:
-        return dt.datetime.now(dt.timezone.utc)
+class RealClock(_EventClockBase):
+    """The paper and live clock (S11-P09; Juno's S11-P01 review, F11). Its now is the decision event's time, as
+    ``SimClock``'s, not the wall time when ``decide()`` runs: research uploaded, or a bar corrected, after the event
+    stays out of the decision, as it does in the replay. ``advance`` also checks that the wall time has reached the
+    event (``EventNotYet``); it never waits. ``wall`` is the wall time in UTC: ``wall_time`` stands in for it in tests
+    only, and any time it gives must be timezone-aware."""
+
+    def __init__(self, calendar: MarketCalendar,
+                 wall_time: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.timezone.utc)) -> None:
+        super().__init__(calendar)
+        self._wall_time = wall_time
+
+    def wall(self) -> dt.datetime:
+        return as_utc(self._wall_time(), "the wall time")
+
+    def advance(self, event: Event) -> None:
+        wall = self.wall()
+        if wall < event.at:
+            raise EventNotYet(f"the {event.phase.value} event of {event.session.isoformat()} is at "
+                              f"{event.at.isoformat()}, and the wall time is only {wall.isoformat()}")
+        super().advance(event)

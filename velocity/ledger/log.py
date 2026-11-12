@@ -266,6 +266,17 @@ def canonical(record: Mapping[str, Any]) -> str:
     return _dumps(_plain(record))
 
 
+def stored(record: Mapping[str, Any]) -> dict[str, Any]:
+    """The one serializer for the ledger and the engine loop's journal (Juno's S11-P01 review, F9): ``record`` as the
+    ledger stores it and a reopen reads it back, after the ledger's value checks (``LedgerRefused`` if it could not be
+    stored). Decimals become their text (``Decimal("101.50")`` -> ``"101.50"``, never a float), dates and times ISO
+    text, enums their values, tuples lists; only built-in JSON values remain, so ``json.dumps`` of the result works."""
+    if not isinstance(record, Mapping):
+        raise LedgerRefused("a ledger record is a mapping of fields")
+    out: dict[str, Any] = json.loads(canonical(record))
+    return out
+
+
 def _digest(record: Mapping[str, Any]) -> str:
     return hashlib.sha256(_dumps(_plain({k: v for k, v in record.items() if k != "hash"})).encode()).hexdigest()
 
@@ -810,9 +821,10 @@ class AppendLog:
                 raise LedgerRefused(f"{kind} {field} must be a UTC datetime, not {type(record[field]).__name__}")
         if not isinstance(written_at, dt.datetime):
             raise LedgerRefused("now is a UTC datetime")
-        _safe(record)  # value safety first: floats, NaN, naive or non-UTC times, accounts in clear
+        # value safety first (floats, NaN, naive or non-UTC times, accounts in clear), then built-in values only,
+        # exactly as a reopen reads them (must-fix 1): the journal's serializer too (F9)
+        plain = stored(record)
         _safe(written_at)
-        plain = json.loads(_dumps(_plain(record)))  # built-in values only, exactly as a reopen reads them (must-fix 1)
         self._check(kind, record, plain)
         full = dict(plain)
         full.update(kind=kind, seq=len(self._records) + 1, prev_hash=self.head, written_at=_plain(written_at))

@@ -79,11 +79,11 @@ from velocity.research.provider import competing_runs, competing_text, possible_
 from velocity.risk.account import account_mismatch
 from velocity.risk.approval import MODES, SIM_MODES, Approval, Vetoed, issue, new_approval_id
 from velocity.risk.limits import Limits, check_limits
-from velocity.risk.record import KIND, review_record
+from velocity.risk.record import KIND, REVIEW, review_record
 from velocity.risk.sources import AccountSource, Contract, ContractSource, Exposure, ExposureSource, ReviewLedger
 
 ZERO = Decimal("0")
-STAGE = "REVIEW"
+STAGE = REVIEW  # the stage of a review at the close (velocity.risk.record)
 RISK_HASH = re.compile(r"[0-9a-f]{64}")
 
 
@@ -180,6 +180,12 @@ class Risk:
     @property
     def limits(self) -> Limits:
         return self._limits
+
+    @property
+    def risk_hash(self) -> str:
+        """The SHA-256 of the risk and portfolio sections this engine reviews under (ADR-002 rule 5): in every record
+        it writes, and on the engine loop's journal line of each review, a veto's included (S11-P09)."""
+        return self._risk_hash
 
     def bound_to(self, clock: Any) -> bool:
         """Whether risk's own views read on ``clock``: its market view, and its research view when it has one (Juno's

@@ -18,7 +18,7 @@ from typing import Any, Iterator, Mapping
 import pytest
 
 from test_entry_s11_p03 import APPLE, MSFT, SID, codes, context, decide, run_of
-from velocity.engine.runner import _decision_line
+from velocity.engine.journal import RunStamp, decision_record
 from velocity.engine.view import ResearchView
 from velocity.ledger import AppendLog
 from velocity.orchestrator.entry import EntryRules
@@ -218,13 +218,10 @@ def test_every_run_a_decision_names_carries_its_files_hash_and_first_seen_time(c
 
 
 def ledger_decision(p: Proposal) -> dict[str, object]:
-    """The journal's decision line with the ledger's other required fields (DATA_CONTRACTS §3), as S13 or S14's
-    writer would complete it."""
-    line = {k: v for k, v in _decision_line(p).items() if k != "kind"}
-    return {**line, "as_of": p.session, "mode": "BACKTEST", "engine_version": "0.1", "config_hash": "c" * 64,
-            "research_engine_key": None, "feature_snapshot_ref": "f" * 64, "strategy_version": "entry.v1",
-            "regime": None, "portfolio_state_ref": "p", "risk_state_ref": "r", "model_id": None,
-            "model_version": None, "prediction": None, "calibration": None}
+    """The decision's ``velocity.decision.v1`` record, the one the journal's line is made from and the decision writer
+    (S13 or S14) appends (``velocity.engine.journal``; S11-P09)."""
+    return decision_record(p, RunStamp("BACKTEST", "entry.v1", "0.1", "c" * 64),
+                           created_at=dt.datetime(2026, 9, 15, 20, tzinfo=UTC), portfolio_state_ref="p" * 64)
 
 
 def test_the_ledger_keeps_each_named_runs_hash_and_first_seen_time_across_a_reopen(tmp_path: Path) -> None:

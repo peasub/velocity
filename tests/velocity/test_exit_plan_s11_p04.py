@@ -215,7 +215,7 @@ def test_the_time_limit_sells_at_the_open_after_20_sessions_held() -> None:
     assert [(f.side, f.session, f.price) for f in ex.fills] == [
         (Side.BUY, DAYS[1], D(rows[1][0])), (Side.SELL, DAYS[21], D(rows[21][0]))]
     assert ex.holdings().get(SID, 0) == 0 and ex.working == []  # the stop went with the position (OCA, FLAT)
-    mine = {j["session"]: j for j in journal if j["kind"] == "decision" and j["security_id"] == SID
+    mine = {j["as_of"]: j for j in journal if j["kind"] == "decision" and j["security_id"] == SID
             and str(j["decision_id"]).endswith(exits.VERSION)}
     assert mine[DAYS[20].isoformat()]["action"] == "EXIT"
     assert [r["code"] for r in mine[DAYS[20].isoformat()]["reasons"]] == [TIME_LIMIT]  # type: ignore[index]
@@ -231,7 +231,7 @@ def test_a_time_limit_exit_on_a_session_without_a_bar_sells_at_the_next_open() -
     ex, journal = run_plan(rows, 23, DAYS[0] + dt.timedelta(days=120))
     assert [(f.side, f.session) for f in ex.fills] == [(Side.BUY, DAYS[1]), (Side.SELL, DAYS[22])]
     assert ex.fills[-1].price == D(rows[22][0])
-    exits_decided = [j["session"] for j in journal if j["kind"] == "decision" and j["action"] == "EXIT"]
+    exits_decided = [j["as_of"] for j in journal if j["kind"] == "decision" and j["action"] == "EXIT"]
     assert exits_decided == [DAYS[20].isoformat(), DAYS[21].isoformat()]
 
 
@@ -313,7 +313,7 @@ def test_the_exit_before_a_release_runs_in_the_loop_at_the_open_before_the_react
     assert [(f.side, f.session, f.price) for f in ex.fills] == [
         (Side.BUY, DAYS[1], D(rows[1][0])), (Side.SELL, DAYS[7], D(rows[7][0]))]
     exit_line = next(j for j in journal if j["kind"] == "decision" and j["action"] == "EXIT")
-    assert exit_line["session"] == DAYS[6].isoformat()
+    assert exit_line["as_of"] == DAYS[6].isoformat()
     assert [r["code"] for r in exit_line["reasons"]] == [EARNINGS_AHEAD]  # type: ignore[union-attr]
 
 
@@ -781,7 +781,7 @@ def test_the_trade_plan_runs_through_the_real_risk_engine_and_sells_at_the_time_
     trades = [(f.side, f.session) for f in ex.fills]
     assert trades == [(Side.BUY, days[1]), (Side.SELL, days[21])]  # the run went stale meanwhile: no second BUY
     exit_line = next(j for j in journal if j["kind"] == "decision" and j["action"] == "EXIT")
-    assert exit_line["session"] == days[20].isoformat()
+    assert exit_line["as_of"] == days[20].isoformat()
     review = next(j for j in journal if j["kind"] == "risk_review" and j["decision_id"] == exit_line["decision_id"])
     assert review["verdict"] == "APPROVED"
     assert next(j for j in journal if j["kind"] == "decision" and j["action"] == "BUY")["plan"]["hold_sessions"] == 20  # type: ignore[index]

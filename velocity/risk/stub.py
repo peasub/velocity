@@ -28,6 +28,11 @@ class ApproveAllRisk:
     def mode(self) -> str:
         return self._mode
 
+    @property
+    def risk_hash(self) -> str:
+        """No risk settings: "stub", one of the stub's three marks (``verify``), on every approval and journal line."""
+        return "stub"
+
     def review(self, proposal: Proposal) -> Approval | Vetoed:
         return issue(approval_id=new_approval_id("STUB", proposal.decision_id), decision_id=proposal.decision_id,
                      security_id=proposal.security_id, legs=proposal.legs, verdict="APPROVED", mode=self._mode,

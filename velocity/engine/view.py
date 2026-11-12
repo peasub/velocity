@@ -6,6 +6,10 @@ Two clocks of knowledge apply to every bar:
   history loaded later passes the load time as its vintage, because earlier versions were never recorded;
   that limitation is stated next to its results.
 Every read is checked, and a read that would reach past the newest closed session raises LookAheadError.
+
+Every view reads its clock's now, and on both engine clocks that is the current event's time (``SimClock``,
+``RealClock``; S11-P09, Juno's S11-P01 review, F11): a decision sees what was known at its event, never what arrived
+while it ran, and a replay through the same events sees the same.
 """
 
 from __future__ import annotations
@@ -51,7 +55,8 @@ class MarketView:
         return self._clock is clock
 
     def now(self) -> dt.datetime:
-        """The engine clock's now, the decision time: risk stamps its reviews with it (S12-P02), as ResearchView does."""
+        """The engine clock's now, the decision event's time: risk stamps its reviews with it (S12-P02), and the
+        journal its lines (S11-P09)."""
         return self._clock.now()
 
     def last_closed_session(self) -> dt.date | None:
@@ -82,8 +87,10 @@ class MarketView:
 
 
 class ResearchView:
-    """What decision code may know of research: the provider's candidates at the engine clock's now (ARCHITECTURE
-    §4.4). Decision code never passes a time, so it cannot ask for research Velocity did not have yet."""
+    """What decision code may know of research: the provider's candidates at the engine clock's now, the decision
+    event's time (ARCHITECTURE §4.4). Decision code never passes a time, so it cannot ask for research Velocity did not
+    have yet. It has no vintage: what was known when is the provider's ``known_at`` (the mirror's first-seen record, or
+    a replay's Drive time)."""
 
     def __init__(self, provider: "ResearchProvider", clock: Clock) -> None:
         self._provider = provider
@@ -99,14 +106,15 @@ class ResearchView:
     def candidates(self) -> list["Candidate"]:
         """The provider's candidates at the clock's now, read once per now (Juno's S11-P03 review, P3-8; round 2, R2-3).
         The first read at a time scans the provider (``FileResearchProvider`` reads and hashes every archive file);
-        every later read at the same time gets the same runs. So, on the simulated clock (``SimClock``, the only clock
-        ``run()`` takes, whose now stays at the close event's time), a close's decisions, the research lookup of each
-        security and a risk engine that shares this view read one snapshot, and cannot mix two scans of a folder that
-        changed between them. On ``RealClock`` now moves on every call, so every read scans again (Juno's S11-P03
-        round 4, R4-2): a run that becomes known between the decision's read and a lookup then fails closed
-        (``RESEARCH_RUN_MISMATCH``, or a BUY that the risk gate's ``RESEARCH_AMBIGUOUS`` veto stops; Juno's round 5, R5-1) until the paper loop decides each close at a fixed decision time (backlog, S17).
-        What is known when is unchanged: a new time reads again, and the provider answers at that time as before. A
-        read that raises is not kept, so the next read tries again. Each caller gets its own list."""
+        every later read at the same time gets the same runs. On both engine clocks (``SimClock``, ``RealClock``) now
+        stays at the event's time for the whole close (S11-P09, F11), so a close's decisions, the research lookup of
+        each security and a risk engine that shares this view read one snapshot, and cannot mix two scans of a folder
+        that changed between them (Juno's S11-P03 round 4, R4-2, closed for the engine clocks). A clock whose now
+        moves between reads (none of the engine's) scans again each time: a run that becomes known between the
+        decision's read and a lookup then fails closed (``RESEARCH_RUN_MISMATCH``, or a BUY that the risk gate's
+        ``RESEARCH_AMBIGUOUS`` veto stops; Juno's round 5, R5-1). What is known when is unchanged: a new time reads
+        again, and the provider answers at that time as before. A read that raises is not kept, so the next read tries
+        again. Each caller gets its own list."""
         now = self._clock.now()
         if self._snapshot is None or self._snapshot[0] != now:
             self._snapshot = (now, tuple(self._provider.candidates(now)))

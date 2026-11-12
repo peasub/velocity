@@ -1,4 +1,5 @@
-"""Event timeline, clocks and the point-in-time market view (S07-P01): nothing is seen before it exists."""
+"""Event timeline, clocks and the point-in-time market view (S07-P01; S11-P09): nothing is seen before it exists,
+and on both clocks a decision reads at its event's time."""
 
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ import pytest
 from velocity.data.bars import make_bar
 from velocity.data.calendar import MarketCalendar
 from velocity.data.store import BarStore
-from velocity.engine.clock import Event, Phase, RealClock, SimClock, TimeTravelError, timeline
+from velocity.engine.clock import Event, EventNotYet, Phase, RealClock, SimClock, TimeTravelError, timeline
 from velocity.engine.view import LookAheadError, MarketView
 
 UTC = dt.timezone.utc
@@ -25,7 +26,7 @@ def store_with(days: list[dt.date], known_at: dt.datetime = LOADED) -> BarStore:
     return store
 
 
-def at(clock: SimClock, session: dt.date, phase: Phase) -> None:
+def at(clock: SimClock | RealClock, session: dt.date, phase: Phase) -> None:
     when = CAL.open_utc(session) if phase is Phase.OPEN else CAL.close_utc(session)
     clock.advance(Event(when, phase, session))
 
@@ -84,5 +85,46 @@ def test_live_reads_see_only_data_versions_known_by_now() -> None:
 
 
 def test_the_real_clock_reads_wall_time_in_utc() -> None:
-    now = RealClock(CAL).now()
-    assert now.tzinfo is not None and abs(dt.datetime.now(UTC) - now) < dt.timedelta(seconds=5)
+    wall = RealClock(CAL).wall()
+    assert wall.utcoffset() == dt.timedelta(0) and abs(dt.datetime.now(UTC) - wall) < dt.timedelta(seconds=5)
+
+
+def test_the_real_clocks_now_is_the_decision_events_time_not_the_wall_time() -> None:
+    """Juno's S11-P01 review, F11 (S11-P09): decide() runs after the close, but the views read the close event's time,
+    as the replay does; before its first event the real clock has no now, as the simulated one."""
+    session = dt.date(2026, 10, 8)
+    wall = [CAL.close_utc(session) + dt.timedelta(hours=3)]
+    clock = RealClock(CAL, wall_time=lambda: wall[0])
+    with pytest.raises(RuntimeError, match="has not started"):
+        clock.now()
+    at(clock, session, Phase.CLOSE)
+    assert clock.now() == CAL.close_utc(session) and clock.wall() == wall[0]
+    assert clock.last_closed_session() == session
+    wall[0] += dt.timedelta(hours=1)
+    assert clock.now() == CAL.close_utc(session)  # one time for the whole close: one research snapshot
+    store = store_with([session], known_at=CAL.close_utc(session) + dt.timedelta(minutes=30))
+    assert MarketView(store, clock).history("NYSE:LHX", 1) == []  # the bar came after the event: not in this decision
+
+
+def test_the_real_clock_never_moves_to_an_event_the_wall_time_has_not_reached() -> None:
+    session = dt.date(2026, 10, 9)
+    close = CAL.close_utc(session)
+    clock = RealClock(CAL, wall_time=lambda: close - dt.timedelta(seconds=1))
+    with pytest.raises(EventNotYet, match="wall time is only"):
+        at(clock, session, Phase.CLOSE)
+    with pytest.raises(RuntimeError):
+        clock.now()  # nothing moved
+    at(clock, session, Phase.OPEN)  # the open has happened
+    assert clock.now() == CAL.open_utc(session)
+    late = RealClock(CAL, wall_time=lambda: close)
+    at(late, session, Phase.CLOSE)  # exactly at the event: it has happened
+    with pytest.raises(TimeTravelError):
+        at(late, session, Phase.OPEN)
+
+
+def test_the_real_clock_refuses_a_naive_wall_time() -> None:
+    clock = RealClock(CAL, wall_time=lambda: dt.datetime(2026, 10, 9, 21))
+    with pytest.raises(ValueError, match="timezone-aware"):
+        clock.wall()
+    with pytest.raises(ValueError, match="timezone-aware"):
+        at(clock, dt.date(2026, 10, 9), Phase.CLOSE)

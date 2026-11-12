@@ -6,6 +6,11 @@ The loop is the only coordinator (ARCHITECTURE §2.2):
   the journal records the decision and the review -> ``executor.submit(approvals)`` -> report requests (telemetry,
   last, and never able to stop the run).
 
+The clock is ``SimClock`` or ``RealClock``: on both, now is the current event's time, so every view reads what was
+known at the decision event (Juno's S11-P01 review, F11). The journal's lines are the ledger's records in its stored
+form (``velocity.engine.journal``; F9): a ``decision`` line per proposal (``velocity.decision.v1``) and a
+``risk_review`` line per review (``velocity.risk.record.review_line``).
+
 The Orchestrator sees only the clock-bound views in its ``DecisionContext``. Execution accepts only risk-issued
 approvals. The risk engine is ``velocity.risk.engine.Risk`` (S12-P02), wired with its own exposure (``SimExposure``
 in a backtest), and it records each review in its ledger before it returns it; ``ApproveAllRisk`` stays as the
@@ -33,15 +38,17 @@ from typing import Iterable, Protocol
 
 from velocity.data.bars import Bar
 from velocity.data.store import BarStore
-from velocity.engine.clock import Event, Phase, SimClock
+from velocity.engine.clock import Event, EventClock, Phase, RealClock, SimClock
 from velocity.engine.costs import Schedule, cost
 from velocity.engine.fills import Fill, Kind, Side, SimOrder, TimeInForce, match, trail_after_close
+from velocity.engine.journal import RunStamp, decision_line, portfolio_state_ref
 from velocity.engine.portfolio import Portfolio
 from velocity.engine.view import EventsView, MarketView, ResearchView
 from velocity.engine.wiring import ask_for_reports
+from velocity.ledger.log import stored
 from velocity.orchestrator.types import DecisionContext, ExitPlan, Held, Orchestrator, Proposal, WorkingOrder
 from velocity.research.requests import NoRequests, ReportRequester
-from velocity.risk.approval import Approval, RiskEngine, Vetoed, verify
+from velocity.risk.approval import MODES, Approval, RiskEngine, Vetoed, verify
 from velocity.risk.record import review_line
 from velocity.risk.sources import Exposure
 
@@ -542,20 +549,7 @@ class SimExposure:
         return Exposure(session, dict(self.executor.holdings()), self.executor.working_orders(), self.executor.cash())
 
 
-def _decision_line(p: Proposal) -> dict[str, object]:
-    return {"kind": "decision", "session": p.session.isoformat(), "decision_id": p.decision_id,
-            "security_id": p.security_id, "action": p.action.value,
-            "reasons": [{"code": r.code, "text": r.text} for r in p.reasons],
-            "legs": [{"leg": g.leg, "side": g.side.value, "kind": g.kind.value, "quantity": g.quantity,
-                      "limit": g.limit, "stop": g.stop, "trail": g.trail, "tif": g.tif.value} for g in p.legs],
-            "feature_versions": dict(p.feature_versions),
-            "inputs": dict(p.inputs),  # the values the rules read (OR-6; Juno's S11-P03 review, P3-6)
-            "research": dict(p.research) if p.research is not None else None,  # the run named (RI-3; S11-P03)
-            "plan": None if p.plan is None else {"version": p.plan.version, "hold_sessions": p.plan.hold_sessions,
-                                                 "exit_before_release": p.plan.exit_before_release}}  # OR-1 (S11-P04)
-
-
-def _positions(executor: Executor, holdings: dict[str, int], plans: dict[str, ExitPlan], clock: SimClock,
+def _positions(executor: Executor, holdings: dict[str, int], plans: dict[str, ExitPlan], clock: EventClock,
                session: dt.date) -> dict[str, Held]:
     """Each held position with the BUY that opened it, its age in sessions and that BUY's exit plan (S11-P04). The
     executor names the opening decision and the first fill's session; the plan is the one the BUY carried when risk approved it. A
@@ -601,12 +595,38 @@ def _check_verdict(p: Proposal, verdict: object) -> None:
                         "together; ADR-017 rule 4)")
 
 
-def run(events: Iterable[Event], clock: SimClock, view: MarketView, orchestrator: Orchestrator,
+def _stamp(orchestrator: Orchestrator, executor: Executor, clock: EventClock, engine_version: str | None,
+           config_hash: str | None) -> RunStamp:
+    """What every decision line names about the run: the executor's mode, the rule set's ``name``, the code and the
+    settings. Outside DEV and BACKTEST a run names both of the last two and runs on ``RealClock``, which never moves
+    ahead of the wall time, or it does not start (S11-P09, F9 and F11)."""
+    mode = getattr(executor, "mode", None)
+    if mode not in MODES:
+        raise SeamError(f"the executor names no known mode ({mode!r}): every decision records its run's mode")
+    if mode not in SIM_MODES and type(clock) is not RealClock:
+        raise SeamError(f"a {mode} run runs on RealClock: a simulated clock could decide ahead of the wall time")
+    if mode not in SIM_MODES and (engine_version is None or config_hash is None):
+        raise SeamError(f"a {mode} run names its engine_version and config_hash: every decision says which code and "
+                        "settings made it (DATA_CONTRACTS §3)")
+    try:
+        return RunStamp(mode, getattr(orchestrator, "name", type(orchestrator).__name__), engine_version, config_hash)
+    except ValueError as exc:
+        raise SeamError(str(exc)) from None
+
+
+def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrator: Orchestrator,
         executor: Executor, risk: RiskEngine, research: ResearchView | None = None,
-        earnings: EventsView | None = None, requests: ReportRequester | None = None) -> list[dict[str, object]]:
+        earnings: EventsView | None = None, requests: ReportRequester | None = None, *,
+        engine_version: str | None = None, config_hash: str | None = None) -> list[dict[str, object]]:
     """Drive one Orchestrator through the events, every proposal through risk, and only approvals to the executor.
     Returns the journal: one ``decision`` line per proposal (NO_TRADE included) and one ``risk_review`` line per
-    proposal with legs, in the order they happened.
+    proposal with legs, in the order they happened, each in the ledger's stored form (``velocity.engine.journal``):
+    ``json.dumps`` takes it, and a line the ledger would refuse stops the run before any order (F9).
+
+    ``clock`` is ``SimClock`` (DEV, BACKTEST) or ``RealClock`` (PAPER, LIVE): either is moved to each event, and its
+    now is that event's time, so the views read what was known at the event (F11). ``RealClock`` also refuses an
+    event the wall time has not reached. ``engine_version`` (the release or git commit) and ``config_hash`` (the
+    settings' hash) go on every decision line; a PAPER, LIVE_READ_ONLY or LIVE run must give both.
 
     ``requests`` (S11-P03; RI-7): after each close's approvals are submitted (and ``on_close``), the engine asks it for
     a fresh SI2601 report wherever a decision's reasons say one may help (``wiring.ask_for_reports``). A failed
@@ -639,6 +659,7 @@ def run(events: Iterable[Event], clock: SimClock, view: MarketView, orchestrator
         raise SeamError(f"the rules price a BUY's bound with {fees}, the simulator books {booked}: a cash-bound BUY "
                         "would cost more than the cash. Build both from one settings call (EntryRules.from_settings, "
                         "Schedule at execution.slippage_bps)")
+    stamp = _stamp(orchestrator, executor, clock, engine_version, config_hash)
     journal: list[dict[str, object]] = []
     seen: set[str] = set()
     plans: dict[str, ExitPlan] = {}  # decision_id -> the exit plan of a BUY risk approved (S11-P04)
@@ -652,6 +673,7 @@ def run(events: Iterable[Event], clock: SimClock, view: MarketView, orchestrator
             if any(q > 0 for q in holdings.values()) else {}
         ctx = DecisionContext(event.session, event.at, view, research, holdings, executor.cash(),
                               executor.working_orders(), earnings, positions=positions)
+        state = portfolio_state_ref(ctx)  # what this close's decisions saw of the portfolio
         proposals = list(orchestrator.decide(ctx))  # every proposal fixed before any review (finding 3)
         approvals: list[Approval] = []
         for proposal in proposals:
@@ -662,12 +684,17 @@ def run(events: Iterable[Event], clock: SimClock, view: MarketView, orchestrator
             if proposal.decision_id in seen:
                 raise SeamError(f"decision_id {proposal.decision_id} was already decided in this run")
             seen.add(proposal.decision_id)
-            journal.append(_decision_line(proposal))
+            journal.append(decision_line(proposal, stamp, created_at=ctx.now, portfolio_state_ref=state))
             if not proposal.legs:
                 continue
             verdict = risk.review(proposal)
             _check_verdict(proposal, verdict)
-            journal.append(review_line(proposal, verdict, getattr(risk, "name", type(risk).__name__)))
+            if type(verdict) is Approval:  # the reviewing engine's mode and hash, as it records them (F9)
+                mode, risk_hash = verdict.mode, verdict.risk_hash
+            else:
+                mode, risk_hash = getattr(risk, "mode", stamp.mode), getattr(risk, "risk_hash", None)
+            journal.append(stored(review_line(proposal, verdict, engine=getattr(risk, "name", type(risk).__name__),
+                                              mode=mode, risk_hash=risk_hash, created_at=ctx.now)))
             if type(verdict) is Approval:
                 approvals.append(verdict)
                 if proposal.plan is not None:  # the plan made at entry, followed until the position is flat (OR-3)
