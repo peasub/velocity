@@ -5,7 +5,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
-- **2026-11-12:** Local cycle on your Mac: Ellis checked the reports' company numbers against SEC filings (no real miss; Juno passed it: DONE). Kai rebuilt the 16 past report runs from the archive; Juno found two gaps to close first. Waiting on you: the price database is gone from the Mac (see the S08-P06 card: 'restore' or 'rebuild'). For Orion's next weekly review: reviews are looping (S11-P07 at round 8) despite the 2-round cap.
+- **2026-11-12:** Local cycle on your Mac: two packages done. Ellis checked the reports' company numbers against SEC filings (no real miss), and Kai rebuilt the 16 past report runs from the archive; Juno passed both. Two small leftovers became S06-P12. Waiting on you: the price database is gone from the Mac (S08-P06 card: 'restore' or 'rebuild'). For Orion's next weekly review: reviews are looping (S11-P07 at round 8) despite the 2-round cap.
 - **2026-11-12:** Cloud cycle: recorded your question on the hedge-fund picture (cloud runs cannot download Trello attachments; a Mac session will read it). Daily loop done. Remy checked S11-P08: his five fixes were already in the trader review, so nothing new. Open for others: exit-leg types and gap-past-target (Rowan, Kai, Vera), owner mismatches (Atlas), entry price cap (Quinn). VH-05 still waits for the Mac.
 - **2026-11-11:** Cloud cycle: Kai made every research run a decision names carry its file hash and first-seen time (S11-P07, O3). Juno found one gap, Kai fixed it. Still open on this package: outcome records (DE-3) and the iMac fsync check. Local chore: delete old branches wip/S11-P07-r8 and wip/S11-P07. VH-05 still waits for the Mac.
 
@@ -27,8 +27,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 ## Project manager's report
 
-- **Done:** 7 of 21 sprints · 101 of 117 planned packages
-- **Activity** (finished steps in team.log): Nova 158 · Atlas 51 · Sage 10 · Quinn 31 · Rowan 36 · Kai 101 · Vera 25 · Juno 127 · Piper 15 · Finch 1 · Orion 3 · Iris 19 · Ari 25 · Ellis 9 · Remy 6
+- **Done:** 7 of 21 sprints · 102 of 118 planned packages
+- **Activity** (finished steps in team.log): Nova 158 · Atlas 52 · Sage 10 · Quinn 31 · Rowan 36 · Kai 101 · Vera 25 · Juno 128 · Piper 15 · Finch 1 · Orion 3 · Iris 19 · Ari 25 · Ellis 9 · Remy 6
 - **Blocked (0):** nothing
 - **Waiting on you (1):** S08-P06 (asked 2026-11-12)
 
@@ -37,13 +37,13 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | Member | Role | Latest activity |
 |---|---|---|
 | 🧭 Nova | Scrum master | 2026-11-12 · S00: Local: restored 'diff-only round 3' in PROJECT_STATE next_action (my c081f9f edit dropped it and failed test_team_roster; my commit message wrongly said all tests passed); tests 2499 pass. |
-| 📅 Atlas | Project manager | 2026-11-12 · S00-P28: Assign: 12 packages ready for cloud, 2 for local; no plan needed. |
+| 📅 Atlas | Project manager | 2026-11-11 · S06-P12: Split S06-P09's SHA-256 match and the O1 re-run into S06-P12 (dated note quotes Juno); S11-P03's replay rule now names S06-P12 too. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-05 · S11-P04: Fixed Juno's round 1: P1-1 (modify only to Invariant S; cancelled TRIM restores the stop), P2-2 evidence text, P2-3 narrow catch, P3-3, P3-4; tests J01, J02/J08, J03; routed P2-1 and P2-2 count to S11-P06, P2-3 alert to S12-P05, P2-4 to S14 |
 | 📐 Rowan | Architect | 2026-11-04 · S06-P11: Closed Juno's round-3 must-fixes: point 7's X9 sentence qualified (by ISIN alone AMBIGUOUS, gate veto: T3); mutant P14 pinned (new 4-case test fails on P14, passes on the code); her P3 items 3-6 in docs; ADR-010 points 7 and 8 ACCEPTED on her round-3 words; two S11-P03 tasks (Remy's T3 view, the tie-breaker's 'newest run'); tests 1894 passed/3 skipped, resources 286; not committed |
 | 🔧 Kai | Senior developer | 2026-11-12 · S06-P09: Round-1 fixes: DRIVE_MANIFEST_2026-11-12.json (5 modified_times from Drive metadata, 11 UNVERIFIED), real-archive test at the later time; 3 mutant tests (AMBIGUOUS, modified across a close, earliest archived_at); known_from drive_modified; symlink guards; R3 J43/K15, R4 repeated name exits 1, R5 int size, R6 ADR-001 list; 12 mutants killed; tests 2506, resources 293. |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-12 · S06-P09: Local round 1 (Sonnet, high): independent recount matches (16 runs, 11 stocks, hashes, 4 gaps); R1/R2/O2 closed; P1 main red from c081f9f's PROJECT_STATE edit (fixed by Nova); P2 modified_time manifest, P2 SHA-256 open, P3 three mutants; PASS WITH FIXES. |
+| ✅ Juno | Reviewer | 2026-11-12 · S06-P09: Local round 2 (diff only, Sonnet high): PASS; manifest diff checked against the archive mtimes; 3 drive_match mutants plus known_from, symlink, J43, K15 and size re-run and killed; tests 2506, resources 293; P3 run-history regeneration routed to S06-P12; DONE. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
@@ -101,7 +101,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
 | S04 Architecture | 2026-11-02 → 2026-11-15 | 1 Foundation | DONE | 13/13 done |
 | S05 Data foundation | 2026-11-16 → 2026-12-06 | 2 Research engine | DONE | 12/12 done |
-| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 7/11 done |
+| S06 SI2601 contract and weekly archive | 2026-11-30 → 2026-12-13 | 2 Research engine | IN PROGRESS | 8/12 done |
 | S07 Backtest engine | 2026-12-07 → 2027-01-03 | 2 Research engine | DONE | 6/6 done |
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 9/11 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |

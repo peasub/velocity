@@ -4695,7 +4695,7 @@
         {
           "id": "S06-P09",
           "title": "Rebuild past runs from archived files (Juno's S06-P04 review)",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "where": "local",
@@ -4708,14 +4708,6 @@
             {
               "t": "Rebuild past runs from archived files only (moved from S06-P04); needs the archive on the operator's Mac and S06-P02's must-fix 1 (one writer of arrivals.json)",
               "done": true
-            },
-            {
-              "t": "Match each archived file to its Drive entry by SHA-256; record the manifest's origin (script, query, listing time) [name, size and Drive times matched 16 of 16 (ARCHIVE_MATCH_2026-11-12.csv); origin recorded. Open: SHA-256, which needs a Drive files.list with md5Checksum/sha256Checksum; the Drive connector gives none (checked 2026-11-12)] [Juno round 1: the package cannot close without it. The Drive connector downloads only as base64 into the session (about 25K tokens a file), so it needs a files.list with checksums from a local tool, or Atlas splits it into a blocked follow-up with a dated note]",
-              "done": false
-            },
-            {
-              "t": "O1 for Quinn: re-run S08-P01 section 4 with history.first_decision as a new dated report (keep the old one); count stocks, not files",
-              "done": false
             },
             {
               "t": "Juno S06-P02 round 2, carried O2 (P3): 'published' has no content check",
@@ -4734,10 +4726,6 @@
               "done": true
             },
             {
-              "t": "Juno S06-P04 round 2 (O1 detail): scripts/run_baselines.py:124 still uses last_closed_session; the re-run uses first_decision with the content's generated time, keeps only runs the provider serves; card names the modifiedTime check and 'listed = matched + unmatched'",
-              "done": false
-            },
-            {
               "t": "Juno S06-P09 round 1 P2 (Kai): a new dated manifest (never edit the 10-12 one) with modified_time for the files Drive shows later (4) or equal (TLX); the real-archive test asserts a run is served at its later time, not before; fix the test docstring's claim (docs/reviews/S06-P09_REVIEW_2026-11-12.md)",
               "done": true
             },
@@ -4747,9 +4735,18 @@
             }
           ],
           "acceptance": [
-            "Each archived file's SHA-256 matched to its Drive entry",
-            "Replay over the real archive never serves a run before its Drive time (test)",
-            "New dated S08-P01 section 4 report"
+            {
+              "t": "Replay over the real archive never serves a run before its Drive time (test)",
+              "done": true
+            },
+            {
+              "t": "Name, size and Drive times matched 16 of 16 (ARCHIVE_MATCH_2026-11-12.csv); the SHA-256 match and the O1 re-run moved to S06-P12 (see the 2026-11-11 note), not dropped",
+              "done": true
+            },
+            {
+              "t": "Checked by Juno (round 2 PASS, docs/reviews/S06-P09_REVIEW_ROUND2_2026-11-12.md)",
+              "done": true
+            }
           ],
           "notes": [
             {
@@ -4779,9 +4776,22 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Round-1 fixes done: a new dated Drive manifest with modified_time for the 5 files checked in Drive (the test now checks each run is served at its later time, never before); tests for the 3 surviving mutants; known_from names drive_modified; broken-symlink guard; R3-R6. Left: Quinn's O1 re-run (and run_baselines.py:124 with it) and the SHA-256 match. Juno round 2, diff only."
+            },
+            {
+              "date": "2026-11-11",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Split, not relaxed. Juno round 1: \"Do not relax the acceptance silently; if the team prefers to split it into a blocked follow-up package, that is Atlas's change with a dated note.\" Moved to the new S06-P12: the SHA-256 match (task 2's SHA part and its acceptance line, word for word) and 'O1 for Quinn' with the O1 detail (run_baselines.py:124) and the new-dated-report acceptance. Why: the SHA match needs a local Drive listing with checksums (the connector gives none, about 25K tokens a file), and the O1 re-run is a study that needs Quinn on Opus; neither is Kai's code. Everything else here is done. S11-P03's replay rule now points at S06-P12 too."
+            },
+            {
+              "date": "2026-11-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2 (diff only): PASS (docs/reviews/S06-P09_REVIEW_ROUND2_2026-11-12.md). Every round-1 finding closed; mutants re-run and killed; tests 2506, resources 293. With the SHA-256 match and Quinn's re-run split into S06-P12, DONE; no round 3."
             }
-          ],
-          "review_since": "2026-11-12"
+          ]
         },
         {
           "id": "S06-P10",
@@ -5017,6 +5027,59 @@
               "text": "DONE after Juno's round 3 (two rounds plus one diff-only, per the pacing rule). Left open, not blocking: mutants W04 and H06b (P3 test pins) and the Mac re-run of the archive report (local). Remy's view of T3 is a condition on S11-P03.",
               "needs_reply": false,
               "date": "2026-11-04"
+            }
+          ]
+        },
+        {
+          "id": "S06-P12",
+          "title": "SHA-256 match of archived runs to Drive, and the O1 re-run (split from S06-P09)",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer) + Quinn (thinker) + Operator",
+          "estimate": "1 session",
+          "where": "local",
+          "goal": "Each archived SI2601 file is proven the same bytes as its Drive entry (SHA-256), and S08-P01 section 4 is re-run on first-decision times, so replay results that use SI2601 research can be trusted.",
+          "depends": [
+            "S06-P09"
+          ],
+          "tasks": [
+            {
+              "t": "Match each archived file to its Drive entry by SHA-256; record the manifest's origin (script, query, listing time) [from S06-P09 task 2: name, size and Drive times matched 16 of 16 (ARCHIVE_MATCH_2026-11-12.csv); origin recorded. Open: SHA-256, which needs a Drive files.list with md5Checksum/sha256Checksum from a local tool; the Drive connector gives none (checked 2026-11-12) and downloads only as base64 into the session, about 25K tokens a file for 16 files]",
+              "done": false
+            },
+            {
+              "t": "O1 for Quinn: re-run S08-P01 section 4 with history.first_decision as a new dated report (keep the old one); count stocks, not files. Quinn on Opus, xhigh. Does not wait for the SHA task",
+              "done": false
+            },
+            {
+              "t": "Juno S06-P04 round 2 (O1 detail): scripts/run_baselines.py:124 still uses last_closed_session; the re-run uses first_decision with the content's generated time, keeps only runs the provider serves; card names the modifiedTime check and 'listed = matched + unmatched'",
+              "done": false
+            },
+            {
+              "t": "Juno S06-P09 round 2 P3: regenerate the run history as a new dated file from DRIVE_MANIFEST_2026-11-12.json (or the next listing), so the 4 later versions show known_from drive_modified (RUN_HISTORY_2026-11-12.csv says drive_created; the README says so)",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "Each archived file's SHA-256 matched to its Drive entry",
+              "done": false
+            },
+            {
+              "t": "New dated S08-P01 section 4 report (old one kept)",
+              "done": false
+            },
+            {
+              "t": "Checked by Juno",
+              "done": false
+            }
+          ],
+          "notes": [
+            {
+              "date": "2026-11-11",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Created from S06-P09 (Juno round 1 allowed a dated split). The SHA task is blocked until a Drive listing with checksums can be run locally; the O1 re-run can go first."
             }
           ]
         }
@@ -6609,7 +6672,7 @@
               "done": true
             },
             {
-              "t": "From Juno's S06-P04 review: no replay result that uses SI2601 research counts until S06-P09 is done",
+              "t": "From Juno's S06-P04 review: no replay result that uses SI2601 research counts until S06-P09 and S06-P12 are done (S06-P12 holds the SHA-256 match, part of trusting the replay)",
               "done": false
             },
             {
@@ -10015,7 +10078,7 @@
       "date": "2026-11-12",
       "by": "nova",
       "needs_reply": false,
-      "text": "Local cycle on your Mac: Ellis checked the reports' company numbers against SEC filings (no real miss; Juno passed it: DONE). Kai rebuilt the 16 past report runs from the archive; Juno found two gaps to close first. Waiting on you: the price database is gone from the Mac (see the S08-P06 card: 'restore' or 'rebuild'). For Orion's next weekly review: reviews are looping (S11-P07 at round 8) despite the 2-round cap."
+      "text": "Local cycle on your Mac: two packages done. Ellis checked the reports' company numbers against SEC filings (no real miss), and Kai rebuilt the 16 past report runs from the archive; Juno passed both. Two small leftovers became S06-P12. Waiting on you: the price database is gone from the Mac (S08-P06 card: 'restore' or 'rebuild'). For Orion's next weekly review: reviews are looping (S11-P07 at round 8) despite the 2-round cap."
     }
   ],
   "breakthroughs": [
@@ -14000,6 +14063,18 @@
         "by": "kai",
         "item": "S06-P09",
         "did": "Round-1 fixes: DRIVE_MANIFEST_2026-11-12.json (5 modified_times from Drive metadata, 11 UNVERIFIED), real-archive test at the later time; 3 mutant tests (AMBIGUOUS, modified across a close, earliest archived_at); known_from drive_modified; symlink guards; R3 J43/K15, R4 repeated name exits 1, R5 int size, R6 ADR-001 list; 12 mutants killed; tests 2506, resources 293."
+      },
+      {
+        "date": "2026-11-11",
+        "by": "atlas",
+        "item": "S06-P12",
+        "did": "Split S06-P09's SHA-256 match and the O1 re-run into S06-P12 (dated note quotes Juno); S11-P03's replay rule now names S06-P12 too."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "juno",
+        "item": "S06-P09",
+        "did": "Local round 2 (diff only, Sonnet high): PASS; manifest diff checked against the archive mtimes; 3 drive_match mutants plus known_from, symlink, J43, K15 and size re-run and killed; tests 2506, resources 293; P3 run-history regeneration routed to S06-P12; DONE."
       }
     ],
     "last_weekly": "2026-W46"

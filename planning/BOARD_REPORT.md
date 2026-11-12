@@ -1,8 +1,8 @@
-<!-- Written by .github/workflows/board-report.yml from the live board. Do not edit. -->
+<!-- Written from the live board by scripts/trello_sync.py --report --report-file. Do not edit. -->
 # Trello board report (https://trello.com/b/tDdOy0Ng/velocity-bot)
 
-## Waiting on you (0; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
-- none
+## Waiting on you (1; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
+- S08-P06 · Study VH-05: does SI2601 pick better stocks? (start) (asked 2026-11-12)
 
 ## Inbox ideas (1)
 - seeif this ia good approach or bunch of social media overhyped clickbait. if its good use it (https://trello.com/c/rDQHlzzy) [answered]
@@ -19,8 +19,8 @@
 - develop new note for the break  through findings and innovations. special finding . oplact it in the note from Claude in 'Done' (https://trello.com/c/eksgmYfo)
 - get one of the team members like juno to select the right model to use the weekly token more efficiently. is this possible. we need to sustain the token to last longer in 'Done' (https://trello.com/c/NW5uHPJ2)
 
-## Cards where the board and the backlog differ (0; you moved them, or plan changes are not pushed yet. The next sync applies the backlog)
-- none
+## Cards where the board and the backlog differ (1; you moved them, or plan changes are not pushed yet. The next sync applies the backlog)
+- S06-P09 · Rebuild past runs from archived files (Juno's S06-P04 review): on the board in 'Review', the backlog says 'Done'
 
-## New comments (1 after 2026-11-10T02:32:31.091Z)
-- 2026-11-11T02:06:35.513Z Pouria Saheb on 'seeif this ia good approach or bunch of social media overhyped clickbait. if its good use it': why cant you open it its a regular jpg file
+## New comments (0 after 2026-11-11T02:06:35.513Z)
+- none
