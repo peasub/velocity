@@ -72,7 +72,7 @@ class DriveTime:
         return None
 
 
-def _unique(files: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+def unique_entries(files: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     """The manifest entries, refusing a name listed twice: Drive allows it, and a time could then belong to either."""
     entries, names = list(files), set()
     for entry in entries:
@@ -83,9 +83,19 @@ def _unique(files: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     return entries
 
 
-def _size(value: Any) -> Any:
+def listed_size(value: Any) -> Any:
     """Drive's API gives a size as a string of digits (int64 in JSON), and a listing saved as received keeps it."""
     return int(value) if isinstance(value, str) and value.isascii() and value.isdigit() else value
+
+
+def _bytes_listed_from(entry: Mapping[str, Any], created: dt.datetime) -> dt.datetime:
+    """``created``, or the entry's ``modified_time`` when that is later (ValueError when it is not a time with a zone)."""
+    if (text := entry.get("modified_time")) is None:
+        return created
+    modified = bd.parse_time(text)
+    if modified is None:
+        raise ValueError(f"modified_time {text!r} is not a time with a zone")
+    return max(created, modified)  # Drive keeps createdTime when a file is corrected in place
 
 
 def published(files: Iterable[Mapping[str, Any]], skipped: list[Excluded] | None = None) -> dict[str, DriveTime]:
@@ -93,15 +103,21 @@ def published(files: Iterable[Mapping[str, Any]], skipped: list[Excluded] | None
     never by hand. A name listed twice is always refused (ValueError). So is an entry whose Drive time is missing or
     has no zone, or that gives neither the file's size nor its SHA-256; with ``skipped`` such an entry is appended
     there with its reason instead (UNUSABLE_LISTING), so a report over a whole listing goes on, and its file counts
-    from the mirror's record."""
+    from the mirror's record.
+
+    An entry may also give ``modified_time`` (Drive's ``modifiedTime``, S06-P09; Juno's S06-P02 review, O2). Drive keeps
+    ``createdTime`` when a file is corrected in place and a listing shows the newest version's bytes, so those bytes
+    existed only from ``modifiedTime``: the time used is the later of the two. A ``modified_time`` without a zone is
+    refused like ``created_time``."""
     out: dict[str, DriveTime] = {}
-    for entry in _unique(files):
+    for entry in unique_entries(files):
         name = str(entry["name"])
         try:
             created = bd.parse_time(entry.get("created_time"))
             if created is None:
                 raise ValueError(f"created_time {entry.get('created_time')!r} is not a time with a zone")
-            out[name] = DriveTime(created, _size(entry.get("size")), entry.get("sha256"))
+            created = _bytes_listed_from(entry, created)
+            out[name] = DriveTime(created, listed_size(entry.get("size")), entry.get("sha256"))
         except ValueError as exc:
             if skipped is None:
                 raise ValueError(f"{name}: {exc}") from None
@@ -171,7 +187,7 @@ def history(files: Iterable[Mapping[str, Any]], reports: Mapping[str, bd.Report]
         if excluded is not None:
             excluded.append(Excluded(name, reason, detail))
 
-    for entry in _unique(files):
+    for entry in unique_entries(files):
         name = str(entry["name"])
         parsed = bd.parse_name(name)
         report = reports.get(name)
@@ -187,10 +203,15 @@ def history(files: Iterable[Mapping[str, Any]], reports: Mapping[str, bd.Report]
             continue
         listed = entry.get("created_time")
         drive = bd.parse_time(listed)
+        if drive is not None and entry.get("modified_time") is not None:
+            try:
+                drive = _bytes_listed_from(entry, drive)  # the same time ``published`` gives the provider
+            except ValueError:
+                drive = None
         known = report.known_at if report is not None else drive
         if known is None:
             skip(name, "NO_DRIVE_TIME" if listed in (None, "") else "BAD_DRIVE_TIME",
-                 f"created_time {listed!r} is not a time with a zone, and the file was not read")
+                 f"created_time {listed!r} (or its modified_time) is not a time with a zone, and the file was not read")
             continue
         flags = tuple(flag for flag, on in (
             ("CLOCK_ERROR", bd.clock_error(generated, known)),
@@ -271,14 +292,14 @@ def to_csv(rows: list[HistoryRow]) -> str:
     writer.writerow(["file_name", "ticker", "framework", "version", "generated_at_utc", "known_at_utc", "known_from",
                      "lag_minutes", "rerun_of", "flags", "drive_id", "size", "sha256", "contract", "errors"])
     for r in rows:
-        writer.writerow([r.file_name, r.ticker, r.framework, r.version or "", _stamp(r.generated_at),
-                         _stamp(r.known_at), r.known_from, r.lag_minutes, r.rerun_of or "", " ".join(r.flags),
+        writer.writerow([r.file_name, r.ticker, r.framework, r.version or "", utc_stamp(r.generated_at),
+                         utc_stamp(r.known_at), r.known_from, r.lag_minutes, r.rerun_of or "", " ".join(r.flags),
                          r.drive_id or "", r.size if r.size is not None else "", r.sha256 or "",
                          "" if r.ok is None else "ok" if r.ok else "rejected", " ".join(r.errors)])
     return out.getvalue()
 
 
-def _stamp(at: dt.datetime) -> str:
+def utc_stamp(at: dt.datetime) -> str:
     """UTC with "Z", to the second, millisecond or microsecond the time has: exact, so never early."""
     at = at.astimezone(dt.timezone.utc)
     spec = "seconds" if not at.microsecond else "milliseconds" if at.microsecond % 1000 == 0 else "microseconds"

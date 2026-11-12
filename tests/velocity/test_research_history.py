@@ -378,7 +378,7 @@ def test_the_script_handles_an_empty_manifest_and_refuses_a_missing_folder(tmp_p
     out = tmp_path / "history.csv"
     assert script.main([str(manifest), "--out", str(out)]) == 0
     assert out.read_text(encoding="utf-8").count("\n") == 1 and "listed 1 = 0 runs + 1 excluded" in capsys.readouterr().out
-    assert script.main([str(manifest), "--out", str(out), "--reports", str(tmp_path / "missing")]) == 2
+    assert script.main([str(manifest), "--out", str(tmp_path / "other.csv"), "--reports", str(tmp_path / "missing")]) == 2
 
 
 def test_the_script_reads_the_archive_as_a_replay_does(tmp_path: Path, capsys) -> None:
@@ -452,3 +452,71 @@ def test_the_first_decision_waits_for_the_generated_time_as_the_provider_does(tm
 def test_the_first_decision_refuses_a_time_beyond_the_calendar() -> None:
     with pytest.raises(ValueError, match="last session"):
         hist.first_decision(dt.datetime.combine(CAL.last_session, dt.time(23, 0), UTC), CAL)
+
+
+# ---------------------------------------------------------------- S06-P09: Juno's S06-P04 round 2 (R1, R2) and O2
+
+def test_the_script_skips_a_bad_listing_entry_and_goes_on(tmp_path: Path, capsys) -> None:
+    """R2: one listing entry without a zone is named and skipped, the table is still written, and its file counts from
+    the mirror's first-seen record. (Without the skip, ``published`` raised and no table was written.)"""
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    umac = run_name("UMAC", "2026-09-29T01:01:05Z")
+    (archive / ATLX).write_bytes(atlx())
+    (archive / umac).write_bytes(atlx().replace(b"20260930T164114Z_ATLX", b"20260929T010105Z_UMAC")
+                                 .replace(b"2026-09-30T16:41:14Z", b"2026-09-29T01:01:05Z").replace(b"ATLX", b"UMAC"))
+    mirrored = dt.datetime(2026, 10, 12, 9, 22, 37, 586256, tzinfo=UTC)
+    arrive(archive, mirrored)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"files": [
+        entry(ATLX, "2026-09-30T16:43:10.728Z", size=(archive / ATLX).stat().st_size),
+        entry(umac, "2026-09-29T01:09:39", size=(archive / umac).stat().st_size)]}), encoding="utf-8")  # no zone
+    out = tmp_path / "history.csv"
+    assert load_script().main([str(manifest), "--out", str(out), "--reports", str(archive)]) == 0
+    printed = capsys.readouterr().out
+    assert f"no Drive time for {umac}: " in printed and "listed 2 = 2 runs + 0 excluded" in printed
+    rows = {line.split(",")[0]: line.split(",") for line in out.read_text(encoding="utf-8").splitlines()[1:]}
+    assert rows[ATLX][5] == "2026-09-30T16:43:10.728Z" and rows[ATLX][6] == "drive_created"
+    assert rows[umac][5] == "2026-10-12T09:22:37.586256Z" and rows[umac][6] == "velocity_seen"
+
+
+def test_the_script_never_overwrites_an_existing_table(tmp_path: Path, capsys) -> None:
+    """R1: ``--out`` is a new dated file, so the kept first build can never be rewritten."""
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"files": [FILES[0]]}), encoding="utf-8")
+    kept = tmp_path / "RUN_HISTORY_kept.csv"
+    kept.write_text("kept\n", encoding="utf-8")
+    assert load_script().main([str(manifest), "--out", str(kept)]) == 2
+    assert kept.read_text(encoding="utf-8") == "kept\n" and "exists" in capsys.readouterr().err
+    assert load_script().main([str(manifest), "--out", str(tmp_path / "new.csv")]) == 0
+
+
+def test_the_documented_command_does_not_name_the_kept_first_build() -> None:
+    docstring = (ROOT / "scripts" / "botdata_history.py").read_text(encoding="utf-8").split('"""')[1]
+    command = docstring.split("--out ")[1].split()[0]
+    assert command != "docs/research/botdata/RUN_HISTORY_2026-10-12.csv" and not (ROOT / command).exists()
+
+
+def test_a_corrected_file_counts_from_its_modified_time(tmp_path: Path) -> None:
+    """O2: Drive keeps createdTime when a file is corrected in place; the listed bytes are the newest version, so
+    they existed only from modifiedTime. The provider serves them from the later time, and the table does not call
+    that a mismatch."""
+    (tmp_path / ATLX).write_bytes(atlx())
+    size = (tmp_path / ATLX).stat().st_size
+    files = [entry(ATLX, "2026-09-30T16:43:10.728Z", size=size, modified_time="2026-09-30T16:43:41.003Z")]
+    drive = hist.published(files)[ATLX]
+    assert drive.created == at("2026-09-30T16:43:41.003Z")
+    provider = FileResearchProvider(tmp_path, published=hist.published(files))
+    assert provider.candidates(at("2026-09-30T16:43:41.002Z")) == []  # created, but not yet these bytes
+    assert [c.known_at for c in provider.candidates(at("2026-09-30T16:43:41.003Z"))] == [at("2026-09-30T16:43:41.003Z")]
+    reports = {r.file_name: r for r in provider.scan()}
+    row, = hist.history(files, reports)
+    assert (row.known_at, row.known_from, row.flags) == (at("2026-09-30T16:43:41.003Z"), "drive_created", ())
+    # a modified time earlier than the creation time changes nothing; one without a zone is refused
+    assert hist.published([entry(ATLX, "2026-09-30T16:43:10.728Z", size=size,
+                                 modified_time="2026-09-30T16:00:00Z")])[ATLX].created == ATLX_UPLOADED
+    with pytest.raises(ValueError, match="modified_time '2026-09-30T16:43:41' is not a time with a zone"):
+        hist.published([entry(ATLX, "2026-09-30T16:43:10.728Z", size=size, modified_time="2026-09-30T16:43:41")])
+    skipped: list[hist.Excluded] = []
+    assert hist.published([entry(ATLX, "2026-09-30T16:43:10.728Z", size=size, modified_time="x")], skipped) == {}
+    assert [e.reason for e in skipped] == ["UNUSABLE_LISTING"]

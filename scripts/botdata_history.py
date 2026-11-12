@@ -2,7 +2,10 @@
 """Write the point-in-time history of BOT DATA runs (S06-P04) from a Drive manifest.
 
     python scripts/botdata_history.py docs/research/botdata/DRIVE_MANIFEST_2026-10-12.json \
-        --out docs/research/botdata/RUN_HISTORY_2026-10-12.csv [--reports ~/velocity-data/botdata/archive]
+        --out docs/research/botdata/RUN_HISTORY_<today>.csv [--reports ~/velocity-data/botdata/archive]
+
+``--out`` is always a new dated file: an existing file is never overwritten (the kept first build,
+``RUN_HISTORY_2026-10-12.csv``, and the other dated tables stay as they were; Juno's S06-P04 round-2 review, R1).
 
 ``--reports`` is the archive the mirror keeps (ADR-001). Its files are read the way a replay reads them
 (``FileResearchProvider`` with the manifest's Drive times), so each row gets the content's own clock, its SHA-256 and
@@ -33,6 +36,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reports", type=Path, help="the BOT DATA archive (~/velocity-data/botdata/archive)")
     args = parser.parse_args(argv)
 
+    if args.out.exists():
+        print(f"--out: {args.out} exists; write to a new dated file", file=sys.stderr)
+        return 2
     files = hist.load_manifest(args.manifest)
     names = [str(entry["name"]) for entry in files]
     reports, undated, provider = {}, [], None

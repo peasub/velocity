@@ -4687,7 +4687,7 @@
         {
           "id": "S06-P09",
           "title": "Rebuild past runs from archived files (Juno's S06-P04 review)",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "where": "local",
@@ -4699,10 +4699,10 @@
           "tasks": [
             {
               "t": "Rebuild past runs from archived files only (moved from S06-P04); needs the archive on the operator's Mac and S06-P02's must-fix 1 (one writer of arrivals.json)",
-              "done": false
+              "done": true
             },
             {
-              "t": "Match each archived file to its Drive entry by SHA-256; record the manifest's origin (script, query, listing time)",
+              "t": "Match each archived file to its Drive entry by SHA-256; record the manifest's origin (script, query, listing time) [name, size and Drive times matched 16 of 16 (ARCHIVE_MATCH_2026-11-12.csv); origin recorded. Open: SHA-256, which needs a Drive files.list with md5Checksum/sha256Checksum; the Drive connector gives none (checked 2026-11-12)]",
               "done": false
             },
             {
@@ -4711,15 +4711,15 @@
             },
             {
               "t": "Juno S06-P02 round 2, carried O2 (P3): 'published' has no content check",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S06-P04 round 2 R1 (should-fix): the docstring command in scripts/botdata_history.py:4-5 overwrites RUN_HISTORY_2026-10-12.csv, the kept first build; point it at a new dated file",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S06-P04 round 2 R2 (should-fix): test the script's skip-a-bad-listing-entry path (a mutant removing it passes)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno S06-P04 round 2 R3-R6 (nits): botdata.clock_error refuses a naive time; name-vs-content framework mutant; a repeated name exits with a message, not a traceback; HistoryRow.size as a number; ADR-001's naive-time list names first_decision, published/DriveTime and clock_error",
@@ -4742,8 +4742,16 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Planned from Juno's S06-P04 review (must-fix 3, O1, O2). Local, because the archive lives on the Mac."
+            },
+            {
+              "date": "2026-11-12",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built on the Mac: 16 archived runs for 11 stocks rebuilt (all pass the contract, 0 clock errors) and tied to their Drive entries by name, size and time; 4 files are later Drive versions (no first decision changes). The kept CSV can no longer be overwritten; Juno's R2 test and O2 done. Quinn's O1 re-run is now possible. Checksum match waits for a Drive listing with checksums. For Juno."
             }
-          ]
+          ],
+          "review_since": "2026-11-12"
         },
         {
           "id": "S06-P10",
@@ -9968,6 +9976,12 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: recorded your question on the hedge-fund picture (cloud runs cannot download Trello attachments; a Mac session will read it). Daily loop done. Remy checked S11-P08: his five fixes were already in the trader review, so nothing new. Open for others: exit-leg types and gap-past-target (Rowan, Kai, Vera), owner mismatches (Atlas), entry price cap (Quinn). VH-05 still waits for the Mac."
+    },
+    {
+      "date": "2026-11-12",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Local cycle on your Mac: Ellis checked the reports' company numbers against SEC filings (no real miss) and Kai rebuilt the 16 past report runs from the archive; both go to Juno. Waiting on you: the price database is gone from the Mac (see the S08-P06 card: 'restore' or 'rebuild'). Also for Orion's next weekly review: reviews are looping (S11-P07 at round 8) despite the 2-round cap."
     }
   ],
   "breakthroughs": [
@@ -13910,6 +13924,24 @@
         "by": "ellis",
         "item": "S06-P08",
         "did": "Local Mac run of check_report_numbers.py (--runs, then without): 11 reports, numbers unchanged since 10-12; 36 language rows classified by hand; 3 store queries (0 two-class rows; PACB full-year revenue under a third tag; UMAC equity tag and accession); METX/RKV Canadian-only; 3 PROPOSED hypotheses to Quinn. New dated note; no code changed."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "kai",
+        "item": "S06-P09",
+        "did": "Local: rebuilt RUN_HISTORY_2026-11-12.csv from the archive (16 runs, 11 stocks, 0 excluded, 0 clock errors); drive_match module + botdata_archive_match.py (ARCHIVE_MATCH_2026-11-12.csv, name+size, md5/SHA-256 per file); published() takes modifiedTime; --out refuses an existing file (R1); skip-path test (R2); 11 mutants killed; tests 2499, resources 293."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "nova",
+        "item": "S06-P09",
+        "did": "Local: Drive metadata (read-only) for 5 files: modifiedTime equals the archive's mtime to the ms for the 4 later-version files, so Kai's INFERRED link is PROVEN for them; the connector gives no checksums. Noted in docs/research/botdata/README.md."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "nova",
+        "item": "S08-P06",
+        "did": "Local: ~/velocity-data/broad.duckdb missing since 2026-11-11 19:40 local (no copy in repo, Trash or Spotlight; Time Machine disk not mounted); asked the operator restore or rebuild (needs_reply)."
       }
     ],
     "last_weekly": "2026-W46"
