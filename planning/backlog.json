@@ -7590,6 +7590,13 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Built on wip/S11-P09, ready for Juno. F9: the journal now uses the ledger's own serializer (velocity.ledger.stored, Decimals as text) and its lines are the ledger's records: the decision line is velocity.decision.v1 (velocity/engine/journal.py), the risk_review line is risk's record less checks and exposure_session. A PAPER or LIVE run must name engine_version and config_hash and run on RealClock. F10: the provider has only read since S06-P02; a new test runs a backtest through run() on a read-only archive and proves nothing is written and unrecorded files stay invisible. F11: on both clocks now is the decision event's time; RealClock.advance refuses an event the wall time has not reached. Docs: DATA_CONTRACTS §3, PARITY, ARCHITECTURE §1, §2.2, §4, §4.1, §4.4; the Vera log line corrected. Open for S17: the paper loop's decision time (after the data refresh and research intake), PROPOSED."
+            },
+            {
+              "date": "2026-11-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 1 review (docs/reviews/S11-P09_REVIEW_2026-11-12.md): PASS WITH FIXES. F9, F10 and F11 are closed with tests (tests/ 2620 passed, resources 297; 12 of 12 reverted fixes caught). To fix here: J1, a PAPER or LIVE run still accepts a market view with a vintage, which lets paper see bar corrections made after its decision time; the PAPER tests rely on it. Here or as S13 tasks: J2, the real clock accepts events weeks old; J3, the risk engine's mode is not checked against the executor's. Six small P3s."
             }
           ]
         },
@@ -14228,6 +14235,12 @@
         "by": "rowan",
         "item": "S11-P09",
         "did": "Closed Juno's S11-P01 findings 9-11 on wip/S11-P09: one serializer for journal and ledger (Decimals as text), journal lines = ledger records (decision.v1, risk_review.v1), views bound to the decision event on both clocks, RealClock.advance checks the wall time; F10 already met since S06-P02, now tested through run(); docs aligned; tests/ and resources/ pass. For Juno's review."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "juno",
+        "item": "S11-P09",
+        "did": "Round 1 review on wip/S11-P09: PASS WITH FIXES. F9-F11 closed (journal = ledger records recomputed independently; provider writes nothing; views at the event's time); 12/12 mutants killed; J1 (P2, vintage accepted in PAPER/LIVE) to fix here, J2 (stale events) and J3 (risk/executor mode) here or in S13; 6 P3."
       }
     ],
     "last_weekly": "2026-W46"
