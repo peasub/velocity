@@ -4520,7 +4520,7 @@
         {
           "id": "S06-P08",
           "title": "Check the reports' company numbers against SEC filings",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Ellis (financial analyst)",
           "estimate": "1 session",
           "goal": "Know how far the BOT DATA reports' cash, debt and share numbers can be trusted, and which financing risks they miss, before research feeds decisions (S11-P03).",
@@ -4564,15 +4564,17 @@
             {
               "t": "Local (Mac): run check_report_numbers.py --runs (note section 7; add METX and RKV run ids from the archive) into a new dated note, plus the 3 store queries (two share classes, PACB revenue tags, UMAC equity tag); this answers task 2. The cloud cannot reach SEC (proxy 403)",
               "done": true
-            },
-            {
-              "t": "Ellis's Mac run (docs/research/REPORT_NUMBERS_CHECK_2026-11-12.md): add the third PACB revenue tag (RevenueFromContractWithCustomerIncludingAssessedTax) to report_check.REVENUE, with a test (Kai or Ellis); it changes nothing in the note (the report's revenue_ttm is null)",
-              "done": false
             }
           ],
           "acceptance": [
-            "Every active run checked, or the gap explained (no SEC data, foreign filer)",
-            "Checked by Juno"
+            {
+              "t": "Every active run checked, or the gap explained (no SEC data, foreign filer)",
+              "done": true
+            },
+            {
+              "t": "Checked by Juno",
+              "done": true
+            }
           ],
           "where": "local",
           "notes": [
@@ -4680,14 +4682,20 @@
               "by": "ellis",
               "needs_reply": false,
               "text": "Mac run done (docs/research/REPORT_NUMBERS_CHECK_2026-11-12.md): no real miss. Same numbers and four explained differences as on 10-12; all 36 dilution-language rows read by hand (CODX the one real going-concern case, and its report says so); ATM and convertible items all in the reports. For Juno's closing check."
+            },
+            {
+              "date": "2026-11-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Closing check: PASS WITH FIXES, no must-fix (docs/reviews/S06-P08_REVIEW_ROUND4_2026-11-12.md). My re-run is byte-identical to the note; the 3 store queries reproduce; all 36 rows hold. Three wording fixes made in the note. DONE; the PACB revenue tag moves to S06-P10."
             }
-          ],
-          "review_since": "2026-11-12"
+          ]
         },
         {
           "id": "S06-P09",
           "title": "Rebuild past runs from archived files (Juno's S06-P04 review)",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "where": "local",
@@ -4702,7 +4710,7 @@
               "done": true
             },
             {
-              "t": "Match each archived file to its Drive entry by SHA-256; record the manifest's origin (script, query, listing time) [name, size and Drive times matched 16 of 16 (ARCHIVE_MATCH_2026-11-12.csv); origin recorded. Open: SHA-256, which needs a Drive files.list with md5Checksum/sha256Checksum; the Drive connector gives none (checked 2026-11-12)]",
+              "t": "Match each archived file to its Drive entry by SHA-256; record the manifest's origin (script, query, listing time) [name, size and Drive times matched 16 of 16 (ARCHIVE_MATCH_2026-11-12.csv); origin recorded. Open: SHA-256, which needs a Drive files.list with md5Checksum/sha256Checksum; the Drive connector gives none (checked 2026-11-12)] [Juno round 1: the package cannot close without it. The Drive connector downloads only as base64 into the session (about 25K tokens a file), so it needs a files.list with checksums from a local tool, or Atlas splits it into a blocked follow-up with a dated note]",
               "done": false
             },
             {
@@ -4728,6 +4736,14 @@
             {
               "t": "Juno S06-P04 round 2 (O1 detail): scripts/run_baselines.py:124 still uses last_closed_session; the re-run uses first_decision with the content's generated time, keeps only runs the provider serves; card names the modifiedTime check and 'listed = matched + unmatched'",
               "done": false
+            },
+            {
+              "t": "Juno S06-P09 round 1 P2 (Kai): a new dated manifest (never edit the 10-12 one) with modified_time for the files Drive shows later (4) or equal (TLX); the real-archive test asserts a run is served at its later time, not before; fix the test docstring's claim (docs/reviews/S06-P09_REVIEW_2026-11-12.md)",
+              "done": false
+            },
+            {
+              "t": "Juno S06-P09 round 1 P3 (Kai or Vera): tests for the 3 surviving drive_match.py mutants (AMBIGUOUS branch, first_decision_modified, earliest archived_at); known_from says drive_modified when modified_time set the time; --out refuses a broken symlink",
+              "done": false
             }
           ],
           "acceptance": [
@@ -4749,9 +4765,15 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Built on the Mac: 16 archived runs for 11 stocks rebuilt (all pass the contract, 0 clock errors) and tied to their Drive entries by name, size and time; 4 files are later Drive versions (no first decision changes). The kept CSV can no longer be overwritten; Juno's R2 test and O2 done. Quinn's O1 re-run is now possible. Checksum match waits for a Drive listing with checksums. For Juno."
+            },
+            {
+              "date": "2026-11-12",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 1: PASS WITH FIXES (docs/reviews/S06-P09_REVIEW_2026-11-12.md). My own code reproduces 16 runs, 11 stocks, every hash and the 4 later versions; no decision changes; R1, R2, O2 closed. Before DONE: the modified_time manifest and test (P2), the SHA-256 match or a dated split, three mutant tests, O1 and R3-R6."
             }
-          ],
-          "review_since": "2026-11-12"
+          ]
         },
         {
           "id": "S06-P10",
@@ -4791,6 +4813,10 @@
             },
             {
               "t": "Juno's S06-P02 round 3: a request that waits for the bot and is answered weeks later is labelled RUN_BY_OPERATOR (velocity/research/requests.py:161); decide with Atlas how late delivery is labelled, and test it",
+              "done": false
+            },
+            {
+              "t": "From S06-P08 (Juno round 4, F4; Ellis's Mac run 2026-11-12): add PACB's third revenue tag RevenueFromContractWithCustomerIncludingAssessedTax to report_check.REVENUE, with a test (Kai or Vera); no note changes (the report's revenue_ttm is null)",
               "done": false
             }
           ],
@@ -9981,7 +10007,7 @@
       "date": "2026-11-12",
       "by": "nova",
       "needs_reply": false,
-      "text": "Local cycle on your Mac: Ellis checked the reports' company numbers against SEC filings (no real miss) and Kai rebuilt the 16 past report runs from the archive; both go to Juno. Waiting on you: the price database is gone from the Mac (see the S08-P06 card: 'restore' or 'rebuild'). Also for Orion's next weekly review: reviews are looping (S11-P07 at round 8) despite the 2-round cap."
+      "text": "Local cycle on your Mac: Ellis checked the reports' company numbers against SEC filings (no real miss; Juno passed it: DONE). Kai rebuilt the 16 past report runs from the archive; Juno found two gaps to close first. Waiting on you: the price database is gone from the Mac (see the S08-P06 card: 'restore' or 'rebuild'). For Orion's next weekly review: reviews are looping (S11-P07 at round 8) despite the 2-round cap."
     }
   ],
   "breakthroughs": [
@@ -13942,6 +13968,24 @@
         "by": "nova",
         "item": "S08-P06",
         "did": "Local: ~/velocity-data/broad.duckdb missing since 2026-11-11 19:40 local (no copy in repo, Trash or Spotlight; Time Machine disk not mounted); asked the operator restore or rebuild (needs_reply)."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "juno",
+        "item": "S06-P08",
+        "did": "Local closing check (Sonnet, high): re-run byte-identical; 3 store queries reproduce; CODX, DFLI, UMAC, ATLX, TLX, ABUS and ARRY rows checked against filings and reports; F1-F3 wording fixed in the note; F4 (PACB tag) routed; PASS WITH FIXES, DONE."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "juno",
+        "item": "S06-P09",
+        "did": "Local round 1 (Sonnet, high): independent recount matches (16 runs, 11 stocks, hashes, 4 gaps); R1/R2/O2 closed; P1 main red from c081f9f's PROJECT_STATE edit (fixed by Nova); P2 modified_time manifest, P2 SHA-256 open, P3 three mutants; PASS WITH FIXES."
+      },
+      {
+        "date": "2026-11-12",
+        "by": "nova",
+        "item": "S00",
+        "did": "Local: restored 'diff-only round 3' in PROJECT_STATE next_action (my c081f9f edit dropped it and failed test_team_roster; my commit message wrongly said all tests passed); tests 2499 pass."
       }
     ],
     "last_weekly": "2026-W46"
