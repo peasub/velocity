@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-13:** S11-P07 (ledger follow-ups): Juno's round 9 passed Kai's last fixes, already on main. Two small tasks stay open (outcome records, iMac fsync check). Nothing needs you.
 - **2026-11-13:** S12-P04 (portfolio limits and settled cash) is done: Kai built it, Juno's round 2 passed. Cash from a sale is spendable only the next day; PAPER industry cap 30%. Three small test gaps are noted for later. Nothing needs you.
 - **2026-11-13:** Your two answers are in. The price database can't be recovered on the Mac (only a Time Machine disk could have it), so: log in IB Gateway (Paper) on the iMac and double-click 'Velocity Rebuild Prices' on your Desktop (about 9 hours). The data folder is now tagged red 'DO NOT DELETE'. Gate D is rewritten in plain words: reply NO-GO to confirm 'paper first, then live'.
-- **2026-11-12:** Cloud cycle: position sizing at the stop is built and reviewed (S12-P03). The risk engine now reports gap loss and cost share, caps paper loss at 0.5% of real equity, and prices IBKR's $1 minimum on every order, so a $300 account cannot plan above $5 or $150. Package stays open for small follow-ups owned by Rowan, Atlas, Quinn and Sage. Still waiting on you: GO or NO-GO on the Gate D card.
 
 ## Breakthroughs
 

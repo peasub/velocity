@@ -7473,6 +7473,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Juno's round 8 fixes, on wip/S11-P07-r8. R8-1 (P2): a RESEARCH_AMBIGUOUS decision now records the security's own runs it doubts as `doubted_runs`, each with its file (Candidate.file_ref), in run_id order, as the reason text names them. The general O3 test now also checks that every run id in a reason's text has a file in the record. New cases: an ISIN-less own run and own runs on two frameworks. 8 of 8 mutants caught; the text check alone catches the pre-fix code. So O3 stays ticked. R8-2 (P3): DATA_CONTRACTS §3 now says the runs sit in `inputs` or `research` (open) and that the record names only some of the runs a decision reads; it proposes one snapshot digest per close for S17. R8-3 (the handoff) is Piper's at merge; I did not touch SESSION_HANDOFF.md. Not in scope: the risk veto's text also names doubted run ids without files, but that is a risk_review, not the decision record. tests+resources: 2780 passed, 4 skipped. Ready for Juno's diff-only check."
+            },
+            {
+              "date": "2026-11-13",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 9 (diff only) on wip/S11-P07-r8, 2d6c41d: PASS. R8-1 closed (PROVEN): a RESEARCH_AMBIGUOUS decision records doubted_runs with their files, in run_id order, same list as the reason text. R8-2 closed (DATA_CONTRACTS §3 wording). 10 of 10 mutants caught. tests+resources 2780 pass, 4 skipped. R8-3 (handoff 'latest') is Piper's. Optional P3: Candidate.file_ref docstring lists only two users. Risk veto text naming doubted runs without files goes to S13/S14 (INFERRED)."
             }
           ]
         },
@@ -10288,6 +10295,12 @@
       "by": "nova",
       "needs_reply": false,
       "text": "S12-P04 (portfolio limits and settled cash) is done: Kai built it, Juno's round 2 passed. Cash from a sale is spendable only the next day; PAPER industry cap 30%. Three small test gaps are noted for later. Nothing needs you."
+    },
+    {
+      "date": "2026-11-13",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "S11-P07 (ledger follow-ups): Juno's round 9 passed Kai's last fixes, already on main. Two small tasks stay open (outcome records, iMac fsync check). Nothing needs you."
     }
   ],
   "breakthroughs": [
