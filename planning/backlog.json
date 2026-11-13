@@ -10543,7 +10543,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-12",
+    "last_daily": "2026-11-13",
     "log": [
       {
         "date": "2026-10-12",
@@ -14321,6 +14321,30 @@
         "by": "juno",
         "item": "S12-P03",
         "did": "S12-P03: round 1 and 2 PASS WITH FIXES, diff check PASS; 4,320-case LIVE recompute, mutants"
+      },
+      {
+        "date": "2026-11-13",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Stand-up: yesterday S12-P03 merged (Kai, Juno PASS), S11-P09 and S08-P07 report done; today S12-P04 (stale claim, take over); blockers: Gate D and S08-P06 wait on the operator, no new Trello comments."
+      },
+      {
+        "date": "2026-11-13",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Blocker meeting: S06-P12 needs a Mac/Drive checksum listing (owner Kai+Quinn+operator, no cloud step); S12-P04 claim stale, Nova resumes with Kai; Quinn over WIP limit (5): only operator-blocked items, no new Quinn work today."
+      },
+      {
+        "date": "2026-11-13",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Activation: Finch gets S12-P08 (ready, cloud); Sage, Vera, Piper and Orion have no ready package: Vera tests S12-P04 after Kai builds; Piper keeps the board in step at close; Sage and Orion training tasks tied to S12-P06/S16 readiness, no cloud work today."
+      },
+      {
+        "date": "2026-11-13",
+        "by": "iris",
+        "item": "S00-P11",
+        "did": "Minutes 2026-11-13: decisions: resume S12-P04 on Opus xhigh with Juno review; action items: operator answers Gate D and S08-P06; Mac session for S06-P12 and Mac store/PBO."
       }
     ],
     "last_weekly": "2026-W46"

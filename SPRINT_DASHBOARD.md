@@ -29,7 +29,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 103 of 118 planned packages
-- **Activity** (finished steps in team.log): Nova 159 · Atlas 52 · Sage 10 · Quinn 35 · Rowan 39 · Kai 102 · Vera 25 · Juno 134 · Piper 15 · Finch 1 · Orion 3 · Iris 19 · Ari 25 · Ellis 9 · Remy 6
+- **Activity** (finished steps in team.log): Nova 161 · Atlas 52 · Sage 10 · Quinn 35 · Rowan 39 · Kai 102 · Vera 25 · Juno 134 · Piper 15 · Finch 1 · Orion 3 · Iris 20 · Ari 26 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (2):** S08-P06 (asked 2026-11-12), GATE-D (asked 2026-11-12)
 
@@ -37,7 +37,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-12 · S08-P07: Took over a stale claim; merged wip/S08-P07 into main (backlog conflicts kept both sides); tests/ 2,604 passed, resources 297 passed; --check OK. |
+| 🧭 Nova | Scrum master | 2026-11-13 · S00-P11: Blocker meeting: S06-P12 needs a Mac/Drive checksum listing (owner Kai+Quinn+operator, no cloud step); S12-P04 claim stale, Nova resumes with Kai; Quinn over WIP limit (5): only operator-blocked items, no new Quinn work today. |
 | 📅 Atlas | Project manager | 2026-11-11 · S06-P12: Split S06-P09's SHA-256 match and the O1 re-run into S06-P12 (dated note quotes Juno); S11-P03's replay rule now names S06-P12 too. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-12 · S08-P07: Juno's round-1 fixes: cost envelope scanned per cent (1.12-2.60 points, $75.01 under the $1 floor); D18 planned-loss sizing table through the risk engine's rule ($40-$90 on a $10 stock at 3-8% stops); §5.4 dated entry (sized population, primary reading, §7's reading, PBO matrix); rounding ±0.07 (DSR 0.516-0.571); F1 attribution; 'All' row; verdict files pinned by SHA-256; mutants listed; GATE-D question restated with labels (needs_reply); new report SHA-256 in a new note; 96 tests. |
@@ -48,8 +48,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
-| 📝 Iris | Secretary | 2026-11-12 · S00-P28: Minutes: decisions none; actions: local session reads hedge fund.JPG (card rDQHlzzy); Mac task S08-P06. |
-| 🤝 Ari | Agent Resources | 2026-11-12 · S00-P28: Activation check: 7 idle. Rowan -> S11-P09/S12-P05, Finch -> S12-P08, Ellis -> S06-P08 (local), Quinn -> S09-P04; Sage, Vera, Piper: training only, to save budget (W46 pacing). |
+| 📝 Iris | Secretary | 2026-11-13 · S00-P11: Minutes 2026-11-13: decisions: resume S12-P04 on Opus xhigh with Juno review; action items: operator answers Gate D and S08-P06; Mac session for S06-P12 and Mac store/PBO. |
+| 🤝 Ari | Agent Resources | 2026-11-13 · S00-P12: Activation: Finch gets S12-P08 (ready, cloud); Sage, Vera, Piper and Orion have no ready package: Vera tests S12-P04 after Kai builds; Piper keeps the board in step at close; Sage and Orion training tasks tied to S12-P06/S16 readiness, no cloud work today. |
 | 💹 Ellis | Financial analyst | 2026-11-12 · S06-P08: Local Mac run of check_report_numbers.py (--runs, then without): 11 reports, numbers unchanged since 10-12; 36 language rows classified by hand; 3 store queries (0 two-class rows; PACB full-year revenue under a third tag; UMAC equity tag and accession); METX/RKV Canadian-only; 3 PROPOSED hypotheses to Quinn. New dated note; no code changed. |
 | 🎯 Remy | Senior trader | 2026-11-12 · S11-P08: Re-checked my should-fix parts (S1, S2, S5, S6, S7): already in the trader review's 2026-11-10 addenda, no new edit; S3, S4, S8 stay with Rowan, Kai, Vera and Atlas. |
 
