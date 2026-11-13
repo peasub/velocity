@@ -34,8 +34,10 @@ ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines i
     "velocity.engine.fills": {"Kind", "Side", "TimeInForce"},
     # risk prices planned losses after IBKR's fees (S12-P02), and the entry rules keep room for them in a BUY's upper
     # bound (S11-P03; Juno's review, P1-1): a fixed schedule and a pure function, no data, no time. minimum_always:
-    # risk's costlier reading of IBKR's $1 minimum (Juno's S12-P03 review, P1-1; pure, on a schedule)
-    "velocity.engine.costs": {"Schedule", "cost", "minimum_always"},
+    # risk's costlier reading of IBKR's $1 minimum (Juno's S12-P03 review, P1-1; pure, on a schedule). outlay: the one
+    # formula for what a buy takes from cash, read by risk's settled-cash check and the entry rules' bound (S12-P04;
+    # pure: shares and a Cost)
+    "velocity.engine.costs": {"Schedule", "cost", "minimum_always", "outlay"},
     "velocity.engine.view": {"MarketView", "ResearchView", "EventsView", "NoEarnings", "LookAheadError"},
     "velocity.data.bars": {"Bar", "as_utc"},
     # US_VENUES: risk's venue veto (S12-P02). MIN_PRICE, MIN_DOLLAR_VOLUME_20D: the liquidity floor's two knobs, read

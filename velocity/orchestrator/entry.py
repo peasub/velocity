@@ -69,7 +69,7 @@ from velocity.data.bars import Bar
 from velocity.data.earnings import Blackout
 from velocity.data.universe import MIN_DOLLAR_VOLUME_20D, MIN_PRICE, ticker_of
 from velocity.data.volume import STORED_LOT, TIER_START, round_lot
-from velocity.engine.costs import Schedule, cost
+from velocity.engine.costs import Schedule, cost, outlay
 from velocity.engine.fills import Kind, Side
 from velocity.features.research import VERSION as RESEARCH_VERSION
 from velocity.features.research import research_features
@@ -497,11 +497,11 @@ class EntryRules:
     def _sized(self, ctx: DecisionContext, plans: list[_Plan]) -> list[Proposal]:
         """Newest research first. Each BUY asks for at most the whole shares an even share of the cash pays for at the
         close, with the slippage and fees the executor books (``fees``; ``velocity.engine.costs``), so the close's BUYs
-        together never cost more than the cash when they fill at that price. This bound is what keeps a BUY within
-        cash: risk sizes against its caps, the equity share and the planned loss, never against cash (Juno's S11-P03
-        review, P1-1), and the approve-all stub fills it as proposed. A gap up at the open can still cost more than the
-        cash, and the simulator's portfolio then refuses the fill (``AccountingError``); that case is open in the
-        backlog (S12-P04: risk sizing to cash, the simulator leaving an unpaid entry unfilled)."""
+        together never cost more than the cash when they fill at that price (Juno's S11-P03 review, P1-1); the
+        approve-all stub fills it as proposed. ``ctx.cash`` is total cash: since S12-P04 risk also shrinks each BUY to
+        the settled cash its own exposure shows, after the close's earlier approvals and with costs, so after a sale
+        the BUYs reviewed first take the settled cash. A gap up at the open can still cost more than the cash; the
+        simulator then leaves the entry unfilled (``SimExecutor.unpaid``) rather than stopping the replay."""
         plans = sorted(plans, key=lambda p: (-p.generated_at.timestamp(), p.security_id))
         out = []
         budget = ctx.cash / Decimal(len(plans)) if plans else Decimal(0)
@@ -530,15 +530,14 @@ class EntryRules:
 
 def _affordable(budget: Decimal, close: Decimal, day: dt.date, fees: Schedule) -> int:
     """The most whole shares, at most ``MAX_LEG_QUANTITY``, whose buy at ``close`` costs no more than ``budget`` as the
-    portfolio books it: shares x the price after slippage, plus commission and regulatory fees (``costs.cost``). The
+    portfolio books it: shares x the price after slippage, plus commission and regulatory fees (``costs.outlay``). The
     cost never falls as shares grow, so a binary search finds it. It is priced on the decision day, while the buy fills
     at the next open: a buy's fees do not depend on the day today (only a sale's TAF does, ``costs.regulatory``)."""
     shares = (budget / close).to_integral_value(rounding=ROUND_FLOOR)  # before costs: never fewer than the answer
     low, high = 0, int(min(max(shares, Decimal(0)), Decimal(MAX_LEG_QUANTITY)))
     while low < high:
         mid = (low + high + 1) // 2
-        c = cost(Side.BUY, mid, close, day, fees)
-        if Decimal(mid) * c.price + c.fees <= budget:
+        if outlay(mid, cost(Side.BUY, mid, close, day, fees)) <= budget:
             low = mid
         else:
             high = mid - 1

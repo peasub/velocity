@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Mapping
 
-from velocity.engine.costs import Cost
+from velocity.engine.costs import Cost, outlay as cash_out
 from velocity.engine.fills import Fill, Side
 
 ZERO = Decimal("0")
@@ -54,18 +54,13 @@ class Portfolio:
     fees_paid: Decimal = ZERO
     slippage_paid: Decimal = ZERO
 
-    @staticmethod
-    def outlay(fill: Fill, cost: Cost) -> Decimal:
-        """What a buy takes from cash: the shares at ``cost.price`` (after slippage), plus the fees."""
-        return Decimal(fill.quantity) * cost.price + cost.fees
-
     def apply(self, fill: Fill, cost: Cost) -> None:
         """Book one fill at ``cost.price`` (the price after slippage) with its fees. A buy the cash cannot pay for
         raises before anything changes."""
         position = self.positions.get(fill.security_id) or Position(fill.security_id)  # stored only once booked
         value = Decimal(fill.quantity) * cost.price
         if fill.side is Side.BUY:
-            outlay = self.outlay(fill, cost)
+            outlay = cash_out(fill.quantity, cost)
             if outlay > self.cash:
                 raise AccountingError(f"{fill.security_id}: a buy of {outlay} with {self.cash} cash; a cash account cannot borrow")
             self.cash -= outlay

@@ -109,7 +109,7 @@ from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from typing import Any, Callable
 
 from velocity.data.universe import US_VENUES, ticker_of
-from velocity.engine.costs import Schedule, cost, minimum_always
+from velocity.engine.costs import Schedule, cost, minimum_always, outlay
 from velocity.engine.fills import Kind, Side
 from velocity.engine.view import LookAheadError, MarketView, ResearchView
 from velocity.orchestrator.types import Action, Leg, Proposal, Reason, WorkingOrder
@@ -368,7 +368,8 @@ class Risk:
             contract = self._contracts.contract(p.security_id)
         except Exception as exc:
             return [Reason("CONTRACT_UNREADABLE", f"the contract could not be read ({type(exc).__name__})")]
-        self._industries[p.security_id] = _label(contract, p.security_id)  # this fresh read, for the industry cap
+        # the industry cap's label: the first read at this close, so one close never groups a security two ways
+        self._industries.setdefault(p.security_id, _label(contract, p.security_id))
         if type(contract) is not Contract:
             return [Reason("CONTRACT_UNKNOWN", "no contract details for this security: nothing is sent unchecked "
                                                "(ARCHITECTURE §3.1 check 3)")]
@@ -502,9 +503,10 @@ class Risk:
         return self._closes[security_id]
 
     def _industry(self, security_id: str) -> str | None:
-        """The security's industry from risk's own contract source, read once per close (the proposal's own from the
-        review's fresh contract read); None when it is unknown: no contract, no label, or a source that cannot be
-        read. The industry cap counts an unknown holding toward the entry's industry, the worst case (S12-P04)."""
+        """The security's industry from risk's own contract source, read once per close (a proposal's own from its
+        review's contract read, when it is the close's first); None when it is unknown: no contract, no label, or a
+        source that cannot be read. The industry cap counts an unknown holding toward the entry's industry, the worst
+        case (S12-P04)."""
         if security_id not in self._industries:
             try:
                 contract = self._contracts.contract(security_id)
@@ -517,8 +519,7 @@ class Risk:
         """What ``quantity`` shares bought at ``price`` take from cash: the shares at the price after slippage, plus the
         commission and fees, as ``Portfolio.apply`` books a buy, priced with risk's schedule (``fees``: the $1 minimum
         always, and never cheaper than the simulator's in any field). ``stop``: a buy stop fills as a stop order."""
-        c = cost(Side.BUY, quantity, price, session, self._fees, stop=stop)
-        return Decimal(quantity) * c.price + c.fees
+        return outlay(quantity, cost(Side.BUY, quantity, price, session, self._fees, stop=stop))
 
     def _worst_gap(self, security_id: str, session: dt.date) -> tuple[Decimal | None, int]:
         """The largest fall from a close to the next bar's open in the security's closed bars of the last ``GAP_DAYS``
@@ -575,7 +576,8 @@ class Risk:
         industry = self._industry(sid) if self._section_7 else None
         if self._section_7 and industry is None:
             return 0, [], [], [Reason("INDUSTRY_UNKNOWN", "the security's contract names no industry: the 30% "
-                                                          "industry cap cannot be checked (requirements §7)")]
+                                                          "industry cap cannot be checked (requirements §7; a "
+                                                          "paper-shaped backtest's contracts need Contract.industry)")]
         stop_entry = entry.kind is Kind.STOP  # a buy stop fills as a stop order (DEV and BACKTEST only, M1)
         marks: dict[str, Decimal] = {}
         for held in exposure.holdings:
@@ -616,7 +618,8 @@ class Risk:
         # every sale before D has settled and a sale on D has not. Its cash is counted from the next close: a stricter
         # reading than "from the session the buy trades on", which would count it one close sooner (ADR-007's "a sale
         # can delay the next entry by one session"). Entries working and approved at this close take their cash first.
-        unsettled = sum((s.proceeds for s in exposure.sales if s.session >= p.session), ZERO)
+        # A sale whose fees exceeded its value brought no cash to settle (its fees left at once): it counts as 0.
+        unsettled = sum((max(s.proceeds, ZERO) for s in exposure.sales if s.session >= p.session), ZERO)
         available = exposure.cash - unsettled - committed
         by_cash = _most_within(available, entry.quantity, lambda q: self._outlay(q, price, p.session, stop_entry))
 

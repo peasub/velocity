@@ -120,6 +120,13 @@ class Cost:
         return self.commission + self.regulatory + self.slippage
 
 
+def outlay(quantity: int, c: Cost) -> Decimal:
+    """What a buy of ``quantity`` shares at the costs ``c`` takes from cash: the shares at the price after slippage,
+    plus the commission and fees. One formula for the portfolio's booking (``Portfolio.apply``), the simulator's
+    unpaid-entry check, risk's settled-cash check and the entry rules' cash bound (S12-P04)."""
+    return Decimal(quantity) * c.price + c.fees
+
+
 def commission(quantity: int, price: Decimal, schedule: Schedule = Schedule()) -> Decimal:
     """The per-share fee, at least the minimum, capped at ``maximum_share_of_value`` of the value; with
     ``minimum_floor`` never under the minimum, even where the cap is lower (``minimum_always``)."""

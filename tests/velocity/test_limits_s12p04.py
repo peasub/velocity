@@ -299,7 +299,6 @@ def test_the_sim_exposure_carries_the_sessions_sale_executions() -> None:
 @pytest.mark.parametrize("bad, words", [
     (dict(quantity=0), "at least one"),
     (dict(quantity=1.0), "whole number"),
-    (dict(proceeds=D("-1")), "never negative"),
     (dict(proceeds=1.5), "finite Decimal"),
     (dict(proceeds=D("NaN")), "finite Decimal"),
     (dict(session=dt.datetime(2026, 9, 4, tzinfo=dt.timezone.utc)), "as a date"),
@@ -308,6 +307,48 @@ def test_a_sale_is_whole_shares_and_decimal_cash(bad: dict[str, Any], words: str
     values: dict[str, Any] = dict(security_id=SID, session=DAY, quantity=1, proceeds=D("1"))
     with pytest.raises(ValueError, match=words):
         Sale(**{**values, **bad})
+
+
+def test_a_sale_whose_fees_exceed_its_value_is_read_and_brings_no_unsettled_cash(tmp_path: Path) -> None:
+    """A stop that gapped to nothing sells at $0 (``with_slippage`` floors a sale there), and its fees take cash out:
+    proceeds below zero. Such a sale is a fact of the account, so the exposure takes it (the exits it must let through
+    stay reviewable), and it brings no cash to settle: its fees left at once. $300 of cash with today's -$1.00 sale
+    and a $100.00 one: $200.00 is settled, never $201.00."""
+    sold = (Sale(CCC, DAY, 2000, D("-1.00")), Sale(AAA, DAY, 5, D("100")))
+    r = live(tmp_path, flat("300", holdings={CCC: 1}, sales=sold))
+    assert type(r.review(sell(CCC, qty=1))) is Approval
+    r.review(buy(BBB, qty=10, limit="50", stop="49.50"))
+    cash = checked(r)["settled_cash"]
+    assert (D(cash["unsettled"]), D(cash["limit"])) == (D("100"), D("200"))
+
+
+def test_a_limit_entry_the_cash_cannot_pay_still_raises() -> None:
+    """A LIMIT entry never pays more than its limit, which risk sized it at with costs and settled cash, so one the
+    cash cannot pay is a sizing bug (here the approve-all stub with 100 shares for $5,000): it still stops the replay,
+    fail loud. Only an entry with no price bound (market-on-open, buy stop) can gap past the cash and be left unpaid."""
+    from velocity.engine.portfolio import AccountingError
+    from velocity.risk.stub import ApproveAllRisk
+
+    ex = SimExecutor(Portfolio(cash=D("5000")), store=store(), mode="BACKTEST")
+    p = Proposal("over-limit", SESSIONS[1], SID, Action.BUY, WHY, legs=(
+        Leg("entry", Side.BUY, Kind.LIMIT, 100, limit=D("100")), Leg("protective", Side.SELL, Kind.STOP, 100,
+                                                                      stop=D("90"))))
+    ex.submit([ApproveAllRisk("BACKTEST").review(p)], SESSIONS[1])
+    with pytest.raises(AccountingError, match="a cash account cannot borrow"):
+        ex.on_open(SESSIONS[2])
+    assert ex.unpaid == []
+
+
+def test_the_simulators_sales_are_read_whatever_their_order() -> None:
+    """``sales(since)`` reads every realised sale, so a portfolio whose records are not in session order (seeded, or
+    restored) cannot hide today's sale behind an older one and have its cash read as settled."""
+    from velocity.engine.portfolio import Realised
+
+    portfolio = Portfolio(cash=D("300"), realised=[Realised(AAA, FRIDAY, 1, D("20"), D("19"), D("1")),
+                                                    Realised(BBB, SESSIONS[2], 1, D("50"), D("49"), D("1"))])
+    ex = SimExecutor(portfolio, store=store(), mode="BACKTEST")
+    assert ex.sales(FRIDAY) == (Sale(AAA, FRIDAY, 1, D("20")),)
+    assert ex.sales(SESSIONS[2]) == (Sale(AAA, FRIDAY, 1, D("20")), Sale(BBB, SESSIONS[2], 1, D("50")))
 
 
 def test_an_exposure_names_its_sales_and_none_after_its_session(tmp_path: Path) -> None:
@@ -457,3 +498,25 @@ def test_industries_are_read_once_per_close(tmp_path: Path) -> None:
     r.review(buy(AAA, qty=10, limit="20", stop="19.50"))
     r.review(buy(CCC, qty=10, limit="10", stop="9.50"))
     assert reads == [AAA, BBB, CCC]
+
+
+def test_one_close_groups_a_security_one_way(tmp_path: Path) -> None:
+    """A label that changes between two reads at one close (a source that answers differently) never groups the
+    security two ways at that close: the first read wins until the next close. BBB is held ($15,000) and read as
+    Aerospace/Defense for AAA's review; a BUY of BBB itself reads it as Semiconductors, and CCC's review still counts
+    BBB, with this close's approvals of 10 AAA ($200) and 10 BBB ($500), in Aerospace/Defense."""
+    answers = {BBB: iter(["Aerospace/Defense", "Semiconductors", "Semiconductors"])}
+
+    class Shifting:
+        def contract(self, security_id: str) -> Contract | None:
+            label = next(answers[security_id]) if security_id in answers else DEFENSE[security_id]
+            return Contract(security_id, "STK", "USD", security_id.split(":")[0], industry=label)
+
+    r = risk(tmp_path, mode="PAPER", limits=PAPER_LIMITS, account=Account(PAPER_ACCOUNT), contracts=Shifting(),
+             exposure=Fixed(flat("285000", holdings={BBB: 300})))
+    assert type(r.review(buy(AAA, qty=10, limit="20", stop="19.50"))) is Approval
+    assert D(checked(r)["industry_share"]["in_industry"]) == D("15000")
+    assert type(r.review(buy(BBB, qty=10, limit="50", stop="49.50"))) is Approval
+    assert checked(r)["industry_share"]["industry"] == "Aerospace/Defense"
+    r.review(buy(CCC, qty=10, limit="10", stop="9.50"))
+    assert D(checked(r)["industry_share"]["in_industry"]) == D("15000") + 10 * D("20") + 10 * D("50")
