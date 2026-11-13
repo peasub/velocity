@@ -27,7 +27,9 @@ from velocity.orchestrator.types import WorkingOrder
 @dataclass(frozen=True)
 class Sale:
     """One sale's execution as risk counts its cash (S12-P04; ADR-007 rule 2): the session it traded on, the shares,
-    and the cash it brought in after its fees. Risk decides from the session alone when that cash has settled."""
+    and the cash it brought in after its fees. Risk decides from the session alone when that cash has settled. The
+    proceeds may be below zero, a sale whose fees exceed its value (a stop that gapped to nothing): that sale brought
+    no unsettled cash, and its fees left the cash at once."""
 
     security_id: str
     session: dt.date
@@ -39,8 +41,8 @@ class Sale:
             raise ValueError("a sale names its security and the session it traded on, as a date")
         if type(self.quantity) is not int or self.quantity <= 0:
             raise ValueError("a sale sells a whole number of shares, at least one")
-        if type(self.proceeds) is not Decimal or not self.proceeds.is_finite() or self.proceeds < 0:
-            raise ValueError("a sale's proceeds are a finite Decimal, never negative (ADR-007)")
+        if type(self.proceeds) is not Decimal or not self.proceeds.is_finite():
+            raise ValueError("a sale's proceeds are a finite Decimal (ADR-007)")
 
 
 @dataclass(frozen=True)
@@ -92,9 +94,11 @@ class ExposureSource(Protocol):
 @dataclass(frozen=True)
 class Contract:
     """The facts the contract vetoes need (ARCHITECTURE §3.1 check 3; ADR-009), and the industry the PAPER industry
-    cap groups by (S12-P04; requirements §7). ``industry`` is a label, compared exactly; None, or blank, is unknown.
-    Which classification fills it is the wiring's (PROPOSED: IBKR's contract-details ``category``, the industry level,
-    as ``docs/research/SECTOR_MAP_SI2601.csv`` holds it, until SI2601's bot data carries its own industry)."""
+    cap groups by (S12-P04; requirements §7). ``industry`` is a label, compared exactly after trimming; None, or
+    blank, is unknown. Which classification fills it is the wiring's, PROPOSED: IBKR's contract-details ``category``
+    ("Aerospace/Defense"), the column of that name in ``docs/research/SECTOR_MAP_SI2601.csv``, until SI2601's bot data
+    carries its own industry. Not IBKR's field called ``industry``: that is a sector ("Industrial"), which would group
+    more broadly and so cap more tightly (the safe direction, but not §7's industry)."""
 
     security_id: str
     sec_type: str

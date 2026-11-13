@@ -41,7 +41,7 @@ from typing import Iterable, Protocol
 from velocity.data.bars import Bar
 from velocity.data.store import BarStore
 from velocity.engine.clock import Event, EventClock, Phase, RealClock, SimClock
-from velocity.engine.costs import Schedule, cheaper_fields, cost
+from velocity.engine.costs import Schedule, cheaper_fields, cost, outlay
 from velocity.engine.fills import Fill, Kind, Side, SimOrder, TimeInForce, match, trail_after_close
 from velocity.engine.journal import RunStamp, decision_line, portfolio_state_ref
 from velocity.engine.portfolio import Portfolio
@@ -136,9 +136,11 @@ class SimExecutor:
       newest close at or before the decision session (ADR-017's daily-amend stop; docs/PARITY.md; R6).
     - ``opened()`` names, for each held security, the decision whose entry opened the position and the session of
       that first fill: the engine reads the position's exit plan and age from it (S11-P04).
-    - **an entry the cash cannot pay for** (a gap up at the open past what risk sized at the close) is left unfilled
-      and leaves the book, as IBKR would reject it, recorded in ``unpaid`` and logged; it no longer stops the replay
-      with the portfolio's ``AccountingError`` (Juno's S11-P03 review, P1-1; S12-P04). A sale never is.
+    - **an entry the cash cannot pay for** at the open, a market-on-open or buy-stop entry that gapped up past what
+      risk sized at the close, is left unfilled and leaves the book, recorded in ``unpaid`` and logged; it no longer
+      stops the replay with the portfolio's ``AccountingError`` (Juno's S11-P03 review, P1-1; S12-P04). IBKR's
+      cash-account check would refuse it (UNVERIFIED whether at the fill or before: S17). A LIMIT entry never pays more
+      than the limit risk sized it at, so one the cash cannot pay is a sizing bug, and still raises. A sale never is.
     - ``sales(since)`` gives the sale executions from that session on, with the cash each brought in after its fees:
       risk's exposure counts settled cash from them (ADR-007 rule 2; S12-P04)."""
 
@@ -526,10 +528,12 @@ class SimExecutor:
         if fill is not None:  # a stop's fill pays the stop slippage (costs.py; S12-P03, S11-P08 finding 3)
             c = cost(fill.side, fill.quantity, fill.price, session, self.schedule,
                      stop=order.kind in (Kind.STOP, Kind.TRAILING_STOP))
-            if fill.side is Side.BUY and Portfolio.outlay(fill, c) > self.portfolio.cash:
-                self._leave_unpaid(order, fill, Portfolio.outlay(fill, c))  # IBKR would reject it (P1-1)
-                return
-            self.portfolio.apply(fill, c)
+            if fill.side is Side.BUY and order.kind is not Kind.LIMIT:  # no price bound: a gap up can pass the cash
+                needed = outlay(fill.quantity, c)
+                if needed > self.portfolio.cash:
+                    self._leave_unpaid(order, fill, needed)  # P1-1: never the AccountingError below
+                    return
+            self.portfolio.apply(fill, c)  # a LIMIT the cash cannot pay still raises: its sizing ignored the cash
             today.append(fill)
             sid = order.security_id
             if fill.side is Side.BUY and held == 0:  # a new position: its own OCA group, and who opened it when
@@ -547,27 +551,25 @@ class SimExecutor:
         else:
             self._ended(order)
 
-    def _leave_unpaid(self, order: SimOrder, fill: Fill, outlay: Decimal) -> None:
-        """A cash account never borrows, and IBKR rejects a buy the cash cannot pay for: the entry is not filled and
-        leaves the book, its stop bookkeeping with it (``_ended``; a stop already started for earlier fills keeps
-        working). Recorded and logged, so the replay states how many entries it lost to cash (Juno's S11-P03 review,
-        P1-1)."""
+    def _leave_unpaid(self, order: SimOrder, fill: Fill, needed: Decimal) -> None:
+        """A cash account never borrows: the entry is not filled and leaves the book, its stop bookkeeping with it
+        (``_ended``; a stop already started for earlier fills keeps working), as IBKR's cash-account check would
+        refuse it (Juno's S11-P03 review, P1-1; UNVERIFIED whether IBKR refuses such an order at the fill or fills it
+        into a deficit: S17's paper runs). Recorded and logged, so the replay states how many entries it lost to cash.
+        """
         decision_id = self._origin.get(order.order_id, ("", ""))[0]
         self.unpaid.append(Unpaid(order.order_id, decision_id, order.security_id, fill.session, fill.quantity,
-                                  fill.price, outlay, self.portfolio.cash))
-        log.warning("%s: entry %s of %s shares at %s needs %s with %s cash: left unfilled, as IBKR would reject it",
-                    fill.session, order.order_id, fill.quantity, order.security_id, outlay, self.portfolio.cash)
+                                  fill.price, needed, self.portfolio.cash))
+        log.warning("%s: entry %s of %s shares of %s needs %s with %s cash: left unfilled (a cash account never "
+                    "borrows)", fill.session, order.order_id, fill.quantity, order.security_id, needed,
+                    self.portfolio.cash)
         self._ended(order)
 
     def sales(self, since: dt.date) -> tuple[Sale, ...]:
-        """The sale executions from ``since`` on, oldest first, each with the cash it brought in after its fees (the
-        portfolio's realised records, which are in session order)."""
-        found = []
-        for r in reversed(self.portfolio.realised):
-            if r.session < since:
-                break
-            found.append(Sale(r.security_id, r.session, r.quantity, r.proceeds))
-        return tuple(reversed(found))
+        """The sale executions from ``since`` on, in the order they were booked, each with the cash it brought in after
+        its fees (the portfolio's realised records; all of them are read, so no order is assumed)."""
+        return tuple(Sale(r.security_id, r.session, r.quantity, r.proceeds) for r in self.portfolio.realised
+                     if r.session >= since)
 
     def on_close(self, session: dt.date) -> None:
         """The daily ratchet (ADR-017 rule 6's amend): a trailing stop's high-water mark rises with the close, never
