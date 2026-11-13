@@ -59,11 +59,10 @@ def bar(session: dt.date, o: str, h: str, low: str, c: str, known_at: dt.datetim
     return make_bar(SID, "LHX", session, o, h, low, c, 1_000_000, "test", known_at or CAL.close_utc(session))
 
 
-def store_with(prices: dict = PRICES, extra: tuple = ()) -> BarStore:
-    store = BarStore()
-    store.add([bar(d, *p) for d, p in prices.items()])
-    for b in extra:
-        store.add([b])
+def store_with(prices: dict = PRICES, extra: tuple = (), store: BarStore | None = None) -> BarStore:
+    """``store`` (a new one by default) holding a bar per session of ``prices``, known at its close, and ``extra``."""
+    store = store if store is not None else BarStore()
+    store.add([bar(d, *p) for d, p in prices.items()] + list(extra))
     return store
 
 
@@ -308,10 +307,7 @@ def test_no_bar_known_after_measured_at_is_used() -> None:
     extra = (bar(END, "80", "81", "79", "80", known_at=late), bar(AFTER, "1", "900", "0.5", "1"))
     legs = (MOO_100, Leg("protective", Side.SELL, Kind.TRAILING_STOP, 100, trail=D("2")))
     baseline = measure(decision(legs=legs), view_at(store_with()), CAL, H, NO_SLIP)
-    store = RecordingStore()
-    store.add([bar(d, *p) for d, p in PRICES.items()])
-    for b in extra:
-        store.add([b])
+    store = store_with(extra=extra, store=RecordingStore())
     out = measure(decision(legs=legs), view_at(store), CAL, H, NO_SLIP)
     assert out["returns"] == baseline["returns"] and out["paths"] == baseline["paths"]
     assert out["bars_known_at"] <= out["measured_at"] == CAL.close_utc(END)

@@ -57,10 +57,9 @@ from velocity.ledger.log import MODES, stored
 from velocity.orchestrator.types import MAX_HOLD_SESSIONS, Action, ExitPlan, Leg, Proposal, Reason
 
 SCHEMA = "velocity.outcome.v1"
-KIND = "outcome"
 NOTIONAL = Decimal("10000")  # the studies' fixed notional (velocity.studies.baselines.NOTIONAL; a test keeps them equal)
 PLACES = Decimal("0.000001")  # a return to 0.01 basis point; 6 places keep its text plain ("0.000000", never "0E-8")
-ZERO = Decimal("0")
+FLAT = Decimal("0").quantize(PLACES)  # the return of a path that never trades
 MEASURED = (Action.NO_TRADE, Action.WATCH, Action.BUY)  # the decisions measured here (see "Not measured here")
 TRAIL_LOOKBACK = dt.timedelta(days=31)  # where a trailing stop's first close is looked for (SimExecutor._last_close)
 BASIS = "PROPOSED_LEGS_ON_BARS"  # what the decision's return is: its legs as proposed, on the bars, not its fills
@@ -111,7 +110,15 @@ def _trade(window: list[Bar], entry: SimOrder, schedule: Schedule, *, stop: SimO
     """Work ``entry`` (and its ``stop`` from the entry's fill, and the plan's time limit ``hold``) through the window
     by the engine's fill rules, and sell what is still held at the last session's open."""
     quantity, last = entry.quantity, len(window) - 1
-    bought: tuple[int, Decimal, str] | None = None  # the entry's session index, fill price and how it filled
+    bought: tuple[Bar, Decimal, str] | None = None  # the entry's bar, fill price and how it filled
+    limit_at = last  # where the plan's time limit sells, once the entry has filled
+
+    def sold(end: str, bar: Bar, price: Decimal, how: str, *, by_stop: bool) -> _Path:
+        assert bought is not None
+        start, paid_price, how_in = bought
+        return _Path(end, _net(quantity, start, paid_price, bar, price, schedule, stop=by_stop),
+                     _fill(start, paid_price, how_in), _fill(bar, price, how))
+
     for i, bar in enumerate(window):
         if bought is None:
             if i == last or (i > 0 and (entry.kind is Kind.MARKET_ON_OPEN or entry.tif is TimeInForce.DAY)):
@@ -119,22 +126,20 @@ def _trade(window: list[Bar], entry: SimOrder, schedule: Schedule, *, stop: SimO
             found = fill_price(entry, bar)
             if found is None:
                 continue
-            bought = (i, *found)
+            bought = (bar, *found)
+            if hold is not None:
+                limit_at = i + hold
             if found[1] in ("limit", "stop"):  # filled inside the bar: its stop is matched from that fill (R3)
                 bar = replace(bar, open=found[0])
-        elif i == last or (hold is not None and i == bought[0] + hold):  # sold at the open, before any stop (MOO)
-            start = window[bought[0]]
-            return _Path("TIME_LIMIT" if hold is not None and i == bought[0] + hold else "HORIZON",
-                         _net(quantity, start, bought[1], bar, bar.open, schedule, stop=False),
-                         _fill(start, bought[1], bought[2]), _fill(bar, bar.open, "open"))
+        elif i in (limit_at, last):  # sold at the open, before any stop (a market-on-open sale)
+            return sold("TIME_LIMIT" if i == limit_at and hold is not None else "HORIZON", bar, bar.open, "open",
+                        by_stop=False)
         if stop is not None:
             hit = fill_price(stop, bar)
             if hit is not None:
-                start = window[bought[0]]
-                return _Path("STOP", _net(quantity, start, bought[1], bar, hit[0], schedule, stop=True),
-                             _fill(start, bought[1], bought[2]), _fill(bar, hit[0], hit[1]))
+                return sold("STOP", bar, hit[0], hit[1], by_stop=True)
             stop = trail_after_close(stop, bar)  # the daily ratchet: closes only, applies from the next session
-    return _Path("NOT_FILLED", ZERO.quantize(PLACES))
+    return _Path("NOT_FILLED", FLAT)
 
 
 def _price(value: Any) -> Decimal | None:
@@ -200,29 +205,34 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
         raise OutcomeNotYet(f"{proposal.decision_id}: the {horizon}-session horizon ends at the open of "
                             f"{days[-1].isoformat()}, which has not closed at {measured_at.isoformat()}")
     sid = proposal.security_id
-    found = {b.session: b for b in view.bars_between(sid, days[0], days[-1])}
+    # one read: the window, and the month before it, where a trailing stop finds its first close
+    bars = view.bars_between(sid, proposal.session - TRAIL_LOOKBACK, days[-1])
+    found = {b.session: b for b in bars}
+    problems = []
     missing = [d.isoformat() for d in days if d not in found]
+    if missing:
+        problems.append(f"no bar on {', '.join(missing)}")
     suspect = [f"{d.isoformat()} ({found[d].quality})" for d in days if d in found and found[d].quality != "OK"]
-    if missing or suspect:
+    if suspect:
+        problems.append(f"bars not OK on {', '.join(suspect)}")
+    if problems:
         raise OutcomeRefused(f"{sid}: the window {days[0].isoformat()} to {days[-1].isoformat()} has "
-                             + "; ".join(filter(None, [missing and f"no bar on {', '.join(missing)}",
-                                                       suspect and f"bars not OK on {', '.join(suspect)}"]))
-                             + ": measured again once repaired, never filled in")
+                             f"{'; '.join(problems)}: measured again once repaired, never filled in")
     window = [found[d] for d in days]
-    used = [b.known_at for b in window]  # every bar read, for bars_known_at
+    used = [b.known_at for b in window]  # every bar the paths read, for bars_known_at
     opening = window[0].open
     entries = [g for g in proposal.legs if g.leg == "entry"]
     if entries:
-        quantity, basis_of_shares = entries[0].quantity, "DECISION"
+        quantity, quantity_basis = entries[0].quantity, "DECISION"
     else:
         if opening <= 0:
             raise OutcomeRefused(f"{sid}: an open of {opening} on {days[0].isoformat()} buys no shares")
         quantity = max(1, int((notional / opening).to_integral_value(rounding=ROUND_FLOOR)))
-        basis_of_shares = "NOTIONAL"
+        quantity_basis = "NOTIONAL"
     next_open = SimOrder("buy_next_open", sid, Side.BUY, Kind.MARKET_ON_OPEN, quantity, tif=TimeInForce.DAY)
     control = _trade(window, next_open, schedule)
     if not entries:  # a NO TRADE or WATCH: no order, flat; its own entry is the next open's
-        own, hold_control = _Path("NO_ORDER", ZERO.quantize(PLACES)), control
+        own, hold_control = _Path("NO_ORDER", FLAT), control
     else:
         entry = entries[0]
         buy = SimOrder("entry", sid, entry.side, entry.kind, entry.quantity, limit=entry.limit, stop=entry.stop,
@@ -232,7 +242,7 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
         if protective is not None:
             high_water = None
             if protective.kind is Kind.TRAILING_STOP:  # starts from the decision session's close (SimExecutor, R6)
-                before = view.bars_between(sid, proposal.session - TRAIL_LOOKBACK, proposal.session)
+                before = [b for b in bars if b.session <= proposal.session]
                 if not before:
                     raise OutcomeRefused(f"{sid}: no close in the month to {proposal.session.isoformat()}: a trailing "
                                          "stop starts from one")
@@ -251,7 +261,7 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
         "schema": SCHEMA, "decision_id": proposal.decision_id, "security_id": sid, "action": proposal.action.value,
         "as_of": proposal.session, "mode": mode, "horizon": horizon,
         "entry_session": days[0], "end_session": days[-1],
-        "quantity": quantity, "quantity_basis": basis_of_shares, "basis": BASIS,
+        "quantity": quantity, "quantity_basis": quantity_basis, "basis": BASIS,
         "returns": {"decision": own.net, "buy_next_open": control.net, "hold_to_horizon": hold_control.net},
         "paths": {"decision": own.record(), "buy_next_open": control.record(),
                   "hold_to_horizon": hold_control.record()},
