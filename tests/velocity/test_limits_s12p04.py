@@ -20,15 +20,15 @@ from typing import Any
 
 import pytest
 
-from test_risk_engine import (AAA, BBB, CAL, CCC, DAY, LIVE_ACCOUNT, LIVE_LIMITS, LOADED, PAPER_ACCOUNT, PAPER_LIMITS,
-                              SESSIONS, SID, US, WHY, Account, Fixed, Runs, buy, candidate, checked, clock_at, codes,
-                              entry_order, flat, last_review, risk, sell, store)
+from test_risk_engine import (AAA, BBB, CAL, CCC, CLOSES, DAY, LIVE_ACCOUNT, LIVE_LIMITS, LOADED, PAPER_ACCOUNT,
+                              PAPER_LIMITS, SESSIONS, SID, US, WHY, Account, Fixed, Runs, buy, candidate, checked,
+                              clock_at, codes, entry_order, flat, last_review, risk, sell, store)
 from velocity.data.bars import make_bar
 from velocity.data.store import BarStore
 from velocity.engine.clock import SimClock, timeline
 from velocity.engine.fills import Kind, Side
 from velocity.engine.portfolio import Portfolio
-from velocity.engine.runner import SimExecutor, SimExposure, Unpaid, run
+from velocity.engine.runner import SimExecutor, SimExposure, Unpaid, UnpaidWhy, run
 from velocity.engine.view import MarketView, ResearchView
 from velocity.ledger import AppendLog
 from velocity.orchestrator import Action, DecisionContext, Leg, Proposal
@@ -230,10 +230,16 @@ def test_two_buys_bound_by_cash_at_one_close_both_fill(tmp_path: Path) -> None:
 
 
 def _gapped(open_: str) -> BarStore:
-    """LHX closes at $100.00 every session, but opens at ``open_`` on SESSIONS[2]."""
+    """Every security trades flat at its ``CLOSES`` price, but LHX (closing at $100.00) opens at ``open_`` on
+    SESSIONS[2]."""
+    def bar(sid: str, close: str, d: dt.date) -> Any:
+        gap = sid == SID and d == SESSIONS[2]
+        return make_bar(sid, sid.split(":")[1], d, open_ if gap else close, max(D(open_), D(close)) if gap else close,
+                        close, close, 10**6, "test", LOADED)
+
     s = BarStore()
-    s.add(make_bar(SID, "LHX", d, open_ if d == SESSIONS[2] else "100", max(D(open_), D(100)) if d == SESSIONS[2]
-                   else "100", "100", "100", 10**6, "test", LOADED) for d in SESSIONS)
+    for sid, close in CLOSES.items():
+        s.add(bar(sid, close, d) for d in SESSIONS)
     return s
 
 
@@ -248,7 +254,7 @@ def test_an_entry_the_cash_cannot_pay_at_the_open_is_left_unfilled(tmp_path: Pat
     ex, _, journal = _replay(tmp_path, Scripted(buy_at), D("10000"), LOOSE, _gapped("110"), SESSIONS[1], SESSIONS[3],
                              research=(SID,))
     assert ex.unpaid == [Unpaid("S000001", f"{SESSIONS[1]}:lhx", SID, SESSIONS[2], 99, D("110"), D("10901.89"),
-                                D("10000"))]
+                                D("10000"), UnpaidWhy.GAP)]
     assert [j["legs"][0]["approved"] for j in journal if j["kind"] == "risk_review"] == [99, 99]  # type: ignore[index]
     assert [(f.session, f.quantity, f.price) for f in ex.fills] == [(SESSIONS[3], 99, D("100"))]  # bought the next day
     assert ex.holdings() == {SID: 99} and ex.cash() == D("10000") - outlay(99, "100")
@@ -266,6 +272,40 @@ def test_an_unpaid_entry_leaves_the_book_with_its_stop_and_spends_nothing() -> N
     assert ex.cash() == D("5000") and ex.holdings() == {} and ex.fills == []
     assert [(u.quantity, u.outlay, u.cash) for u in ex.unpaid] == [(100, D("10011.00"), D("5000"))]
     assert ex.on_open(SESSIONS[3]) == []  # nothing is left to work
+
+
+@pytest.mark.parametrize("entry, sized_at", [
+    (Leg("entry", Side.BUY, Kind.MARKET_ON_OPEN, 49), "100"),
+    (Leg("entry", Side.BUY, Kind.STOP, 49, stop=D("101")), "101"),
+], ids=["market-on-open", "buy-stop"])
+def test_a_limit_entry_after_a_gapped_entry_on_the_same_bar_is_left_unpaid(tmp_path: Path, entry: Leg,
+                                                                            sized_at: str) -> None:
+    """Juno's S12-P04 review, MF-1 (R1). BACKTEST, $10,000, limits looser than the cash. At one close risk approves an
+    unbounded BUY of 49 LHX, then a LIMIT BUY of 100 BBB at $50, 100 x $50.05 + $1.00 = $5,006.00, within what is
+    left. A market-on-open entry is valued at the $100 close, 49 x $100.10 + $1.00 = $4,905.90; a buy stop at its
+    $101 trigger, 49 x $101.101 + $1.00 = $4,954.949. LHX opens at $110: either fills there for 49 x $110.11 + $1.00
+    = $5,396.39, leaving $4,603.61, so BBB's LIMIT cannot be paid at its $50 limit. It is left unpaid
+    (``GAPPED_BEFORE_IT``), where the portfolio's AccountingError used to stop the replay, and the run goes on with
+    the 49 LHX held. Without the gap (an open at the price risk valued it at) both fill."""
+    both = [Proposal("u-lhx", SESSIONS[1], SID, Action.BUY, WHY, legs=(
+                entry, Leg("protective", Side.SELL, Kind.STOP, 49, stop=D("90")))),
+            buy(BBB, qty=100, limit="50", stop="45", decision="l-bbb", session=SESSIONS[1])]
+    ex, _, journal = _replay(tmp_path, Scripted({SESSIONS[1]: both}), D("10000"), LOOSE, _gapped("110"), SESSIONS[1],
+                             SESSIONS[3], research=(SID, BBB))
+    assert [j["verdict"] for j in journal if j["kind"] == "risk_review"] == ["APPROVED", "APPROVED"]
+    assert (outlay(49, "100"), outlay(49, "101"), outlay(100, "50"), outlay(49, "110")) == (
+        D("4905.90"), D("4954.949"), D("5006.00"), D("5396.39"))
+    assert outlay(49, sized_at) + outlay(100, "50") <= D("10000")  # risk's sizing fitted the cash
+    assert ex.unpaid == [Unpaid("S000003", "l-bbb", BBB, SESSIONS[2], 100, D("50"), D("5006.00"), D("4603.61"),
+                                UnpaidWhy.GAPPED_BEFORE_IT)]
+    assert [(f.security_id, f.session, f.quantity, f.price) for f in ex.fills] == [(SID, SESSIONS[2], 49, D("110"))]
+    assert ex.holdings() == {SID: 49} and ex.cash() == D("4603.61")
+    assert [o.security_id for o in ex.working] == [SID]  # LHX's stop works; BBB's never started
+
+    quiet, _, _ = _replay(tmp_path, Scripted({SESSIONS[1]: both}), D("10000"), LOOSE, _gapped(sized_at), SESSIONS[1],
+                          SESSIONS[3], research=(SID, BBB))
+    assert quiet.holdings() == {SID: 49, BBB: 100} and quiet.unpaid == []
+    assert quiet.cash() == D("10000") - outlay(49, sized_at) - outlay(100, "50")
 
 
 # --------------------------------------------------------------------------- the exposure carries the sales
@@ -320,20 +360,29 @@ def test_a_sale_whose_fees_exceed_its_value_is_read_and_brings_no_unsettled_cash
 
 
 def test_a_limit_entry_the_cash_cannot_pay_still_raises() -> None:
-    """A LIMIT entry never pays more than its limit, which risk sized it at with costs and settled cash, so one the
-    cash cannot pay is a sizing bug (here the approve-all stub with 100 shares for $5,000): it still stops the replay,
-    fail loud. Only an entry with no price bound (market-on-open, buy stop) can gap past the cash and be left unpaid."""
+    """A LIMIT entry never pays more than its limit, which risk sized it at with costs and settled cash. So when no
+    market-on-open or buy-stop BUY filled before it on the bar (MF-1's case), a LIMIT the cash cannot pay comes from
+    something risk did not plan, here the approve-all stub's 100 LHX for $10,011.00 with under $5,000, and it still
+    stops the replay, fail loud. Only an unbounded BUY filled on the same bar counts: not the market-on-open BUY of 10
+    CCC on the bar before, nor CCC's market-on-open sale in this bar's auction, nor the market-on-open BUY of 1,000
+    BBB ($50,055.00) left unpaid in that auction, nor the LIMIT BUY of 10 AAA filled just before LHX's."""
     from velocity.engine.portfolio import AccountingError
     from velocity.risk.stub import ApproveAllRisk
 
+    stub = ApproveAllRisk("BACKTEST")
     ex = SimExecutor(Portfolio(cash=D("5000")), store=store(), mode="BACKTEST")
-    p = Proposal("over-limit", SESSIONS[1], SID, Action.BUY, WHY, legs=(
-        Leg("entry", Side.BUY, Kind.LIMIT, 100, limit=D("100")), Leg("protective", Side.SELL, Kind.STOP, 100,
-                                                                      stop=D("90"))))
-    ex.submit([ApproveAllRisk("BACKTEST").review(p)], SESSIONS[1])
-    with pytest.raises(AccountingError, match="a cash account cannot borrow"):
+    ex.submit([stub.review(buy(CCC, qty=10, limit=None, stop="9", session=SESSIONS[0]))], SESSIONS[0])
+    assert [f.security_id for f in ex.on_open(SESSIONS[1])] == [CCC] and ex.cash() == D("5000") - outlay(10, "10")
+    exit_ccc = Proposal("exit-ccc", SESSIONS[1], CCC, Action.EXIT, WHY, legs=(
+        Leg("exit", Side.SELL, Kind.MARKET_ON_OPEN, 10),))
+    later = (exit_ccc, buy(BBB, qty=1000, limit=None, stop="45", session=SESSIONS[1]),
+             buy(AAA, qty=10, limit="20", stop="18", session=SESSIONS[1]),
+             buy(SID, qty=100, limit="100", stop="90", session=SESSIONS[1]))
+    ex.submit([stub.review(p) for p in later], SESSIONS[1])
+    with pytest.raises(AccountingError, match="NYSE:LHX: a buy of 10011.000000 .* a cash account cannot borrow"):
         ex.on_open(SESSIONS[2])
-    assert ex.unpaid == []
+    assert [(u.security_id, u.outlay, u.why) for u in ex.unpaid] == [(BBB, D("50055.00"), UnpaidWhy.GAP)]
+    assert ex.portfolio.held(CCC) == 0 and ex.portfolio.held(AAA) == 10  # all before LHX's LIMIT
 
 
 def test_the_simulators_sales_are_read_whatever_their_order() -> None:
@@ -425,6 +474,36 @@ def test_the_industry_cap_counts_holdings_working_entries_and_this_closes_approv
     assert type(approved.review(buy(SID, qty=300, limit="100", stop="99"))) is Approval
     approved.review(buy(AAA, qty=1500, limit="20", stop="19.90"))
     assert D(checked(approved)["industry_share"]["in_industry"]) == D("30000")
+
+
+def test_the_industry_cap_is_a_share_of_equity_not_of_configured_capital(tmp_path: Path) -> None:
+    """Juno's S12-P04 review, MF-4 (M11). Requirements §7 says "of equity": after a drawdown the cap shrinks, as the
+    position cap's does. PAPER at $250,000 of equity, not the configured $300,000: $190,000 of cash, 600 BBB at $50 and
+    3,000 CCC at $10, $60,000 in Aerospace/Defense. The cap is 30% of $250,000, $75,000, so a BUY of 5,000 AAA at $20
+    gets the $15,000 left: 750 shares, the industry cap binding. The position cap allows 1,250 (10% of the equity);
+    a cap on the configured capital ($90,000) would have left that to bind."""
+    r = paper(tmp_path, flat("190000", holdings={BBB: 600, CCC: 3000}), DEFENSE)
+    verdict = r.review(buy(AAA, qty=5000, limit="20", stop="19.95"))
+    assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [750, 750]
+    assert codes(verdict) == {"INDUSTRY_CAP"}
+    cap = checked(r)["industry_share"]
+    assert (D(cap["equity"]), D(cap["limit"]), D(cap["in_industry"]), cap["allows"]) == (
+        D("250000"), D("75000"), D("60000"), 750)
+    assert checked(r)["max_position_usd"]["allows"] == 1250
+
+
+def test_the_entrys_own_holding_counts_in_its_industry(tmp_path: Path) -> None:
+    """Juno's S12-P04 review, MF-4 (M12). PAPER, $300,000 of equity: $215,000 of cash, 150 LHX ($15,000) and $70,000
+    more in its industry (600 BBB, 4,000 CCC). A BUY of 300 more LHX at $100 has $5,000 of the $90,000 left: 50
+    shares, the industry cap binding. The position cap allows 150 ($15,000 of LHX's $30,000 left); leaving LHX's own
+    holding out of its industry would have approved those and ended the industry at $100,000."""
+    r = paper(tmp_path, flat("215000", holdings={SID: 150, BBB: 600, CCC: 4000}), DEFENSE)
+    verdict = r.review(buy(SID, qty=300, limit="100", stop="99"))
+    assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [50, 50]
+    assert codes(verdict) == {"INDUSTRY_CAP"}
+    cap = checked(r)["industry_share"]
+    assert (D(cap["limit"]), D(cap["in_industry"]), cap["allows"]) == (D("90000"), D("85000"), 50)
+    assert checked(r)["max_position_usd"]["allows"] == 150
 
 
 def test_a_holding_of_unknown_industry_counts_toward_the_entrys(tmp_path: Path) -> None:

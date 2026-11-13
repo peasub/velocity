@@ -798,7 +798,9 @@ def test_the_total_cap_counts_a_working_entry_and_this_closes_approvals(tmp_path
     a $10 stock. The position cap (15) and the planned loss (10) alone would allow all 10.
     2026-11-13 (S12-P04): the settled cash binds first, because the three buys pay their costs out of the same $300:
     BBB 2 x $50.05 + $1.00 = $101.10 and AAA 7 x $20.02 + $1.00 = $141.14 leave $57.76; 6 CCC cost $61.06, 5 cost
-    $51.05. The total cap's record still allows 6 (the survivor stays killed)."""
+    $51.05. The total cap's record still allows 6, so S12-P02's survivor 2 (``invested`` without working entries)
+    stays killed; that the total cap binds at all is pinned by ``test_the_total_cap_binds_below_the_settled_cash``
+    (Juno's S12-P04 review, MF-2)."""
     limits = Limits(D("300"), D("150"), D("0.50"), D("5"), D("15"), D("50"), 8)
     r = risk(tmp_path, limits=limits, exposure=Fixed(flat("300", working={BBB: (entry_order(BBB, 2, "50"),)})))
     first = r.review(buy(AAA, qty=7, limit="20", stop="19.90"))
@@ -810,6 +812,24 @@ def test_the_total_cap_counts_a_working_entry_and_this_closes_approvals(tmp_path
     assert (D(total["invested"]), total["allows"]) == (D("240"), 6)
     cash = checked(r)["settled_cash"]
     assert (D(cash["committed"]), D(cash["limit"]), cash["allows"]) == (D("242.24"), D("57.76"), 5)
+
+
+def test_the_total_cap_binds_below_the_settled_cash(tmp_path: Path) -> None:
+    """Juno's S12-P04 review, MF-2: the total-invested cap binds on its own. BACKTEST (in LIVE the $150 position cap
+    would bind at the same size), a $300 total and a $300 position, and $1,000 of cash, more than the configured
+    total, as configuration may lower a D18 limit but never raise it. 15 CCC held at the $10 close leave $150 of the
+    total: 3 BBB at the $50 limit. The position cap allows 6, the count and the planned loss the 4 proposed, and the
+    settled cash 4 (4 x $50.05 + $1.00 = $201.20 of the $1,000), so the answer is 3, ``TOTAL_CAP`` alone."""
+    limits = Limits(D("300"), D("300"), D("1"), D("300"), D("300"), D("300"), 8)
+    r = risk(tmp_path, limits=limits, exposure=Fixed(flat("1000", holdings={CCC: 15})))
+    verdict = r.review(buy(BBB, qty=4, limit="50", stop="45"))
+    assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [3, 3]
+    assert codes(verdict) == {"TOTAL_CAP"}
+    checks = checked(r)
+    assert D(checks["total_capital_usd"]["invested"]) == D("150")
+    assert {k: c["allows"] for k, c in checks.items()} == {"max_position_usd": 6, "total_capital_usd": 3,
+                                                           "max_positions": 4, "planned_loss_per_trade_usd": 4,
+                                                           "settled_cash": 4}
 
 
 def test_a_buy_stop_below_the_close_is_valued_at_the_close(tmp_path: Path) -> None:
