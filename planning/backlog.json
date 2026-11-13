@@ -8210,7 +8210,7 @@
         {
           "id": "S12-P04",
           "title": "Portfolio limits and settled cash",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "Open positions, industry share, total invested and settled cash checked from risk's own view of exposure (ARCHITECTURE §4.3).",
@@ -8221,7 +8221,8 @@
             "Settled-cash rule: sale proceeds usable only after T+1 settlement, with a known-answer test (S04-P06 review F4c)",
             "Exposure rebuilt from executions and working orders, never from a caller's numbers",
             "Juno S11-P03 round 1, P1-1 rest (Kai): risk shrinks a BUY to the cash its exposure shows after the close's earlier approvals, costs included; today it sizes against the caps, the equity share and the planned loss only, and entry.v1's bound covers a fill at the close, not a gap up at the open (docs/reviews/S11-P03_REVIEW_2026-11-05.md)",
-            "Juno S11-P03 round 1, P1-1 rest (Kai): SimExecutor leaves an entry it cannot pay for at the open (a gap up past the cash) unfilled, as IBKR would reject it, instead of the portfolio's AccountingError stopping the replay; S11-P06's replays of entry.v1 need it"
+            "Juno S11-P03 round 1, P1-1 rest (Kai): SimExecutor leaves an entry it cannot pay for at the open (a gap up past the cash) unfilled, as IBKR would reject it, instead of the portfolio's AccountingError stopping the replay; S11-P06's replays of entry.v1 need it",
+            "Juno round 2 P3 follow-ups (Vera or Kai, before S11-P06's parity check): survivors R7, M16, M19, M22, C1 and the entry's own earlier approval in its industry (docs/reviews/S12-P04_REVIEW_2026-11-13.md, Round 2)"
           ],
           "acceptance": [
             "Limit tests pass, including the settled-cash known answer"
@@ -10281,6 +10282,12 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Your two answers are in. The price database can't be recovered on the Mac (only a Time Machine disk could have it), so: log in IB Gateway (Paper) on the iMac and double-click 'Velocity Rebuild Prices' on your Desktop (about 9 hours). The data folder is now tagged red 'DO NOT DELETE'. Gate D is rewritten in plain words: reply NO-GO to confirm 'paper first, then live'."
+    },
+    {
+      "date": "2026-11-13",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "S12-P04 (portfolio limits and settled cash) is done: Kai built it, Juno's round 2 passed. Cash from a sale is spendable only the next day; PAPER industry cap 30%. Three small test gaps are noted for later. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -14397,6 +14404,18 @@
         "by": "nova",
         "item": "S08-P06",
         "did": "Local: broad.duckdb not recoverable on the Mac (Trash, local snapshots checked); ~/velocity-data tagged red 'DO NOT DELETE' with a note file; scripts/broad_rebuild_when_ready.sh (reloads the 10-12 universe, never rewrites it; 3 tests) and a Desktop shortcut; this session's IBKR connection was refused by the permission check, so the operator starts it. Gate D question restated in plain words."
+      },
+      {
+        "date": "2026-11-13",
+        "by": "juno",
+        "item": "S12-P04",
+        "did": "Round 2 (34b1cd4): PASS. MF-1 to MF-4 verified; M20, M11, M12 and 12 flag mutants killed. P3: survivors R7, M16, M19, M22, C1 and own-approval industry gap, one follow-up task."
+      },
+      {
+        "date": "2026-11-13",
+        "by": "nova",
+        "item": "S12-P04",
+        "did": "Took over Kai's stale claim, ran Juno round 2 (Opus xhigh), merged to main, closed DONE."
       }
     ],
     "last_weekly": "2026-W46"

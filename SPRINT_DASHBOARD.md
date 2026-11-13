@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-13:** S12-P04 (portfolio limits and settled cash) is done: Kai built it, Juno's round 2 passed. Cash from a sale is spendable only the next day; PAPER industry cap 30%. Three small test gaps are noted for later. Nothing needs you.
 - **2026-11-13:** Your two answers are in. The price database can't be recovered on the Mac (only a Time Machine disk could have it), so: log in IB Gateway (Paper) on the iMac and double-click 'Velocity Rebuild Prices' on your Desktop (about 9 hours). The data folder is now tagged red 'DO NOT DELETE'. Gate D is rewritten in plain words: reply NO-GO to confirm 'paper first, then live'.
 - **2026-11-12:** Cloud cycle: position sizing at the stop is built and reviewed (S12-P03). The risk engine now reports gap loss and cost share, caps paper loss at 0.5% of real equity, and prices IBKR's $1 minimum on every order, so a $300 account cannot plan above $5 or $150. Package stays open for small follow-ups owned by Rowan, Atlas, Quinn and Sage. Still waiting on you: GO or NO-GO on the Gate D card.
-- **2026-11-12:** Cloud cycle: closed S11-P09 (Rowan, passed by Juno). The decision journal and the ledger now share one writer, the clock can no longer decide on old or future events, and paper/live runs refuse mixed modes. Still waiting on you: GO or NO-GO on the Gate D card.
 
 ## Breakthroughs
 
@@ -28,8 +28,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 ## Project manager's report
 
-- **Done:** 7 of 21 sprints · 103 of 118 planned packages
-- **Activity** (finished steps in team.log): Nova 162 · Atlas 52 · Sage 10 · Quinn 35 · Rowan 39 · Kai 102 · Vera 25 · Juno 134 · Piper 15 · Finch 1 · Orion 3 · Iris 20 · Ari 26 · Ellis 9 · Remy 6
+- **Done:** 7 of 21 sprints · 104 of 118 planned packages
+- **Activity** (finished steps in team.log): Nova 163 · Atlas 52 · Sage 10 · Quinn 35 · Rowan 39 · Kai 102 · Vera 25 · Juno 135 · Piper 15 · Finch 1 · Orion 3 · Iris 20 · Ari 26 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (2):** S08-P06 (asked 2026-11-13), GATE-D (asked 2026-11-13)
 
@@ -37,14 +37,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-13 · S08-P06: Local: broad.duckdb not recoverable on the Mac (Trash, local snapshots checked); ~/velocity-data tagged red 'DO NOT DELETE' with a note file; scripts/broad_rebuild_when_ready.sh (reloads the 10-12 universe, never rewrites it; 3 tests) and a Desktop shortcut; this session's IBKR connection was refused by the permission check, so the operator starts it. Gate D question restated in plain words. |
+| 🧭 Nova | Scrum master | 2026-11-13 · S12-P04: Took over Kai's stale claim, ran Juno round 2 (Opus xhigh), merged to main, closed DONE. |
 | 📅 Atlas | Project manager | 2026-11-11 · S06-P12: Split S06-P09's SHA-256 match and the O1 re-run into S06-P12 (dated note quotes Juno); S11-P03's replay rule now names S06-P12 too. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-12 · S08-P07: Juno's round-1 fixes: cost envelope scanned per cent (1.12-2.60 points, $75.01 under the $1 floor); D18 planned-loss sizing table through the risk engine's rule ($40-$90 on a $10 stock at 3-8% stops); §5.4 dated entry (sized population, primary reading, §7's reading, PBO matrix); rounding ±0.07 (DSR 0.516-0.571); F1 attribution; 'All' row; verdict files pinned by SHA-256; mutants listed; GATE-D question restated with labels (needs_reply); new report SHA-256 in a new note; 96 tests. |
 | 📐 Rowan | Architect | 2026-11-12 · S11-P09: Juno round 2 P3s: K1 approval mode = run mode, K2 EventMistimed (CLOSE before close, OPEN before open), K3 two S13 tasks (decision writer + J7 scan; MOO after the auction); 2 of 2 mutants killed; still in REVIEW. |
 | 🔧 Kai | Senior developer | 2026-11-12 · S12-P03: S12-P03: gap loss, cost share, N4 equity cap, half-tick floor, stop slippage, minimum_floor, 36+ known-answer tests (f850890..bf11c41) |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-12 · S12-P03: S12-P03: round 1 and 2 PASS WITH FIXES, diff check PASS; 4,320-case LIVE recompute, mutants |
+| ✅ Juno | Reviewer | 2026-11-13 · S12-P04: Round 2 (34b1cd4): PASS. MF-1 to MF-4 verified; M20, M11, M12 and 12 flag mutants killed. P3: survivors R7, M16, M19, M22, C1 and own-approval industry gap, one follow-up task. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
@@ -108,7 +108,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 7/11 done |
-| S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 2/8 done |
+| S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 3/8 done |
 | S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | NOT STARTED | epic |
 | S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | NOT STARTED | epic |
 | S15 Operator dashboard | 2027-03-15 → 2027-03-28 | 5 Prove it runs safely | NOT STARTED | epic |
