@@ -1,10 +1,13 @@
 """What risk reads, through sources wired in at start and never passed by a caller (S12-P02; ARCHITECTURE §4.3).
 
-- ``ExposureSource.exposure()``: risk's own view of the account: shares held, orders still working, cash, and the
-  session it reflects. Backtest: ``velocity.engine.runner.SimExposure`` over the simulator. Paper and live (S13):
-  the broker's positions and open orders plus the ledger's approved, not yet terminal intents.
-- ``ContractSource.contract(security_id)``: the contract facts the US-only and USD-only vetoes check (SC-2, SC-6).
-  Backtest: ``KnownContracts`` from the resolved universe; paper and live (S13): ``BrokerReader.contract(con_id)``.
+- ``ExposureSource.exposure()``: risk's own view of the account: shares held, orders still working, cash, the sales
+  executed on the session it reflects (``Sale``: risk counts settled cash from them itself, S12-P04, ADR-007 rule 2)
+  and that session. Backtest: ``velocity.engine.runner.SimExposure`` over the simulator's portfolio and its sale
+  executions. Paper and live (S13): the broker's positions, open orders and today's executions, plus the ledger's
+  approved, not yet terminal intents.
+- ``ContractSource.contract(security_id)``: the contract facts the US-only and USD-only vetoes check (SC-2, SC-6),
+  and the industry the PAPER industry cap groups by (S12-P04; requirements §7). Backtest: ``KnownContracts`` from the
+  resolved universe; paper and live (S13): ``BrokerReader.contract(con_id)``.
 - ``AccountSource.account_id()``: the connected account, read fresh for every review in PAPER, LIVE_READ_ONLY and
   LIVE (RK-5). The full id stays inside ``velocity.risk``: no reason text or record ever holds it (ADR-002 rule 7).
 - ``ReviewLedger``: the append-only ledger (``velocity.ledger.AppendLog``) that every review is written to before
@@ -22,13 +25,38 @@ from velocity.orchestrator.types import WorkingOrder
 
 
 @dataclass(frozen=True)
+class Sale:
+    """One sale's execution as risk counts its cash (S12-P04; ADR-007 rule 2): the session it traded on, the shares,
+    and the cash it brought in after its fees. Risk decides from the session alone when that cash has settled."""
+
+    security_id: str
+    session: dt.date
+    quantity: int
+    proceeds: Decimal
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.security_id, str) or type(self.session) is not dt.date:
+            raise ValueError("a sale names its security and the session it traded on, as a date")
+        if type(self.quantity) is not int or self.quantity <= 0:
+            raise ValueError("a sale sells a whole number of shares, at least one")
+        if type(self.proceeds) is not Decimal or not self.proceeds.is_finite() or self.proceeds < 0:
+            raise ValueError("a sale's proceeds are a finite Decimal, never negative (ADR-007)")
+
+
+@dataclass(frozen=True)
 class Exposure:
-    """The account as risk sees it at a session's close. A working order counts as if filled for every limit."""
+    """The account as risk sees it at a session's close. A working order counts as if filled for every limit.
+
+    ``sales`` are the sale executions the account's cash already holds the proceeds of, at least every one on
+    ``session``: risk counts their cash as unsettled until their settlement session (ADR-007 rule 2). The field has no
+    default, so a source cannot leave it out and have unsettled cash read as settled (fail closed). A sale after the
+    session the exposure reflects is refused: it cannot have happened yet."""
 
     session: dt.date
     holdings: Mapping[str, int]
     working: Mapping[str, tuple[WorkingOrder, ...]]
     cash: Decimal
+    sales: tuple[Sale, ...]
 
     def __post_init__(self) -> None:
         if type(self.session) is not dt.date:
@@ -41,8 +69,14 @@ class Exposure:
             raise ValueError("working orders are WorkingOrder values")
         if type(self.cash) is not Decimal or not self.cash.is_finite():
             raise ValueError("cash is a finite Decimal (ADR-007)")
+        sales = tuple(self.sales)
+        if not all(type(s) is Sale for s in sales):
+            raise ValueError("an exposure's sales are Sale values")
+        if any(s.session > self.session for s in sales):
+            raise ValueError("a sale after the session the exposure reflects cannot have happened yet")
         object.__setattr__(self, "holdings", {s: q for s, q in held.items() if q})
         object.__setattr__(self, "working", working)
+        object.__setattr__(self, "sales", sales)
 
     def held(self, security_id: str) -> int:
         return self.holdings.get(security_id, 0)
@@ -57,13 +91,17 @@ class ExposureSource(Protocol):
 
 @dataclass(frozen=True)
 class Contract:
-    """The facts the contract vetoes need (ARCHITECTURE §3.1 check 3; ADR-009)."""
+    """The facts the contract vetoes need (ARCHITECTURE §3.1 check 3; ADR-009), and the industry the PAPER industry
+    cap groups by (S12-P04; requirements §7). ``industry`` is a label, compared exactly; None, or blank, is unknown.
+    Which classification fills it is the wiring's (PROPOSED: IBKR's contract-details ``category``, the industry level,
+    as ``docs/research/SECTOR_MAP_SI2601.csv`` holds it, until SI2601's bot data carries its own industry)."""
 
     security_id: str
     sec_type: str
     currency: str
     primary_exchange: str
     con_id: int | None = None
+    industry: str | None = None
 
 
 class ContractSource(Protocol):

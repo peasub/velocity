@@ -619,10 +619,10 @@ def risk_engine(tmp_path: Path, clock: SimClock, research: ResearchView, bars: B
             return self.value
 
     return Risk(mode=mode, limits=limits, risk_hash="a" * 64,
-                exposure=exposure or Fixed(Exposure(DAY, {}, {}, Decimal("100000"))),
+                exposure=exposure or Fixed(Exposure(DAY, {}, {}, Decimal("100000"), ())),
                 market=MarketView(bars, clock, vintage=LOADED if mode in ("DEV", "BACKTEST") else None),
                 research=research,
-                contracts=KnownContracts.of([Contract(SID, "STK", "USD", "NYSE", 1)]),
+                contracts=KnownContracts.of([Contract(SID, "STK", "USD", "NYSE", 1, industry="Aerospace/Defense")]),
                 ledger=AppendLog.open(tmp_path / f"ledger-{mode}.jsonl"), account=account)
 
 

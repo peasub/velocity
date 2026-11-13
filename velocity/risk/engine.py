@@ -39,17 +39,27 @@ SC-2 covers sales): an exit risk cannot check waits, while the position's restin
   close within 31 days): the planned loss cannot be known;
 - the limits, each as the most shares it allows (shrinks the entry and its stop together; 0 is a veto):
   one position (``max_position_usd``, and ``max_position_pct`` of equity: the smaller wins), the total invested
-  (``total_capital_usd``), the number of positions (``max_positions``), and the planned loss at the stop after
+  (``total_capital_usd``), the number of positions (``max_positions``), the planned loss at the stop after
   IBKR's costs (``planned_loss_per_trade_usd``; ``velocity.engine.costs``, the stop's sale at the stop slippage, and
-  the $1 minimum commission always charged: ``costs.minimum_always``, Juno's S12-P03 review, P1-1).
+  the $1 minimum commission always charged: ``costs.minimum_always``, Juno's S12-P03 review, P1-1), and the settled
+  cash (``SETTLED_CASH``, every mode; S12-P04, ADR-007 rule 2, D2): a cash account spends only settled cash and never
+  borrows, so the entry with its slippage, commission and fees (``_outlay``, as ``Portfolio.apply`` books a buy) fits
+  the exposure's cash less the proceeds of sales not yet settled (T+1: a sale on the decision session, counted from
+  the next close) and less what entries working or approved earlier at this close take, costs included (Juno's
+  S11-P03 review, P1-1). Risk counts it from the exposure's own sale executions (``Exposure.sales``), never a figure
+  a caller gives. Every entry is paid from cash, so the total invested also stays within 100% of equity (§7).
   In PAPER the planned loss is also at most 0.5% of the account's equity (requirements §7), so a typo in
-  ``total_capital_usd`` cannot scale it (Juno's S12-P02 review, N4); the smaller wins. DEV and BACKTEST apply it too
-  when the limits are paper-shaped (``limits.paper_shaped``), so the backtest that replays paper prices the contract
-  paper runs (Juno's S12-P03 review, P2-2; docs/PARITY.md). LIVE and LIVE_READ_ONLY never do: D18's $5 is absolute,
-  and so is a backtest's model of it. A working entry counts as if filled, and so do approvals issued earlier at this
-  close. In PAPER, LIVE_READ_ONLY and LIVE a working entry that is not a LIMIT (placed before M1, or by hand) has no
-  bound to value it by, so new entries wait (``NO_MARK``). In LIVE and LIVE_READ_ONLY the limits sit under the D18
-  ceiling, and in PAPER inside requirements §7, checked again here (``risk.limits``).
+  ``total_capital_usd`` cannot scale it (Juno's S12-P02 review, N4); the smaller wins; and one SI2601 industry holds
+  at most 30% of equity (``INDUSTRY_CAP``; S12-P04): the industry is the contract's (``Contract.industry``, from
+  risk's own contract source, read once per close), an entry whose industry is unknown is vetoed
+  (``INDUSTRY_UNKNOWN``), and a holding or working entry of unknown industry counts toward the entry's (the worst
+  case). DEV and BACKTEST apply both §7 checks too when the limits are paper-shaped (``limits.paper_shaped``), so the
+  backtest that replays paper prices the contract paper runs (Juno's S12-P03 review, P2-2; docs/PARITY.md). LIVE and
+  LIVE_READ_ONLY never do: D18's $5 is absolute, and so is a backtest's model of it, and D18 has no industry limit.
+  A working entry counts as if filled, and so do approvals issued earlier at this close. In PAPER, LIVE_READ_ONLY and
+  LIVE a working entry that is not a LIMIT (placed before M1, or by hand) has no bound to value it by, so new entries
+  wait (``NO_MARK``). In LIVE and LIVE_READ_ONLY the limits sit under the D18 ceiling, and in PAPER inside
+  requirements §7, checked again here (``risk.limits``).
 
 **Prices pass through unchanged.** Review changes quantities only; whether it may tighten a price is a PROPOSED
 decision in docs/DECISIONS.md (deferred decisions; S12-P02), and the engine loop's ``_check_verdict`` refuses any
@@ -82,9 +92,12 @@ cheaper than the simulator's in any field (Juno's S12-P03 review, P2-1).
   planned"; Juno's S12-P02 round-2 review, N-R2-2). One year of one stock's history: a split the data did not adjust
   reads as a gap, and a fall not yet seen is not in it.
 
-Not here yet: loss halts (S12-P05), settled cash and the industry cap (S12-P04), stale data and working-order
-duplicates (S12-P06), a cap for opening orders (S11-P08 finding 5: ``velocity.data.volume`` has no per-bar reader
-for the engine yet).
+Not here yet: loss halts (S12-P05), stale data and working-order duplicates (S12-P06), a cap for opening orders
+(S11-P08 finding 5: ``velocity.data.volume`` has no per-bar reader for the engine yet), IBKR's own settled-cash figure
+beside risk's count (ADR-007 rule 2: S13 reads it in PAPER and LIVE and uses the smaller), and the settlement
+calendar's bank holidays: T+1 is counted in exchange sessions (ADR-007), while on the two weekdays a year the exchange
+opens and the banks do not (Columbus Day, Veterans Day) a sale settles one session later (INFERRED; S13's IBKR figure
+covers it in PAPER and LIVE, and a backtest may count such a sale one close early).
 """
 
 from __future__ import annotations
@@ -103,7 +116,7 @@ from velocity.orchestrator.types import Action, Leg, Proposal, Reason, WorkingOr
 from velocity.research.provider import competing_runs, competing_text, possible_replacements
 from velocity.risk.account import account_mismatch
 from velocity.risk.approval import MODES, SIM_MODES, Approval, Vetoed, issue, new_approval_id
-from velocity.risk.ceiling import SECTION_7_SHARES
+from velocity.risk.ceiling import SECTION_7_INDUSTRY_SHARE, SECTION_7_SHARES
 from velocity.risk.limits import Limits, check_limits, paper_shaped
 from velocity.risk.record import KIND, REVIEW, review_record
 from velocity.risk.sources import AccountSource, Contract, ContractSource, Exposure, ExposureSource, ReviewLedger
@@ -118,15 +131,25 @@ SHARE = Decimal("0.0001")  # shares (a gap, the cost share) are recorded to one 
 
 @dataclass(frozen=True)
 class _Pending:
-    """An approval issued at this close, not yet in the exposure: the loop submits approvals after every review."""
+    """An approval issued at this close, not yet in the exposure: the loop submits approvals after every review. Its
+    entry's value at its price (the caps), and what that entry takes from cash with its costs (the cash check)."""
 
     security_id: str
     entry_value: Decimal
     exit_quantity: int
+    outlay: Decimal
 
 
 def _floor(value: Decimal) -> int:
     return max(0, int(value.to_integral_value(rounding=ROUND_FLOOR)))
+
+
+def _label(contract: object, security_id: str) -> str | None:
+    """The industry of ``contract`` when it is the security's own and names one; None (unknown) otherwise."""
+    if type(contract) is not Contract or contract.security_id != security_id:
+        return None
+    industry = contract.industry
+    return industry.strip() if isinstance(industry, str) and industry.strip() else None
 
 
 def _most_within(budget: Decimal, high: int, spend: Callable[[int], Decimal]) -> int:
@@ -184,14 +207,16 @@ class Risk:
         self._allow_list = allow_list
         self._entries_allowed = entries_allowed
         self._fees = minimum_always(fees)  # the costlier reading of IBKR's minimum (Juno's S12-P03 review, P1-1)
-        # requirements §7's 0.5% of equity: PAPER, and a paper-shaped simulation of it (Juno's S12-P03 review, P2-2)
-        self._equity_share = mode == "PAPER" or (mode in SIM_MODES and paper_shaped(limits))
+        # requirements §7's paper column on equity, the 0.5% planned loss and the 30% industry cap: PAPER, and a
+        # paper-shaped simulation of it (Juno's S12-P03 review, P2-2; S12-P04)
+        self._section_7 = mode == "PAPER" or (mode in SIM_MODES and paper_shaped(limits))
         earlier = list(ledger.records(KIND))
         self._used_ids = {r.get("approval_id") for r in earlier if r.get("approval_id")}
         self._reviewed = {r.get("decision_id") for r in earlier if r.get("stage") == STAGE}
         self._session: dt.date | None = None  # the close being reviewed: pending approvals and closes are per close
         self._pending: list[_Pending] = []
         self._closes: dict[str, Decimal | None] = {}
+        self._industries: dict[str, str | None] = {}  # security -> industry label, read once per close (S12-P04)
         self._runs_at: tuple[dt.datetime, list[Any]] | None = None
 
     @classmethod
@@ -244,7 +269,7 @@ class Risk:
             raise ValueError(f"{proposal.decision_id}: only a proposal with order legs is reviewed")
         created_at = self._market.now()
         if self._session != proposal.session:  # a new close: earlier approvals are in the exposure now
-            self._session, self._pending, self._closes = proposal.session, [], {}
+            self._session, self._pending, self._closes, self._industries = proposal.session, [], {}, {}
         exposure, vetoes = self._exposure_for(proposal)
         vetoes += self._account_vetoes()
         vetoes += self._contract_vetoes(proposal)
@@ -299,12 +324,14 @@ class Risk:
 
     def _pending_of(self, approval: Approval) -> _Pending:
         entry = next((g for g in approval.legs if g.leg == "entry"), None)
-        value = ZERO
+        value = outlay = ZERO
         if entry is not None:
             price = self._entry_price(entry, self._close(approval.security_id, approval.valid_for_session))
-            value = Decimal(entry.quantity) * price if price is not None else ZERO
+            if price is not None:
+                value = Decimal(entry.quantity) * price
+                outlay = self._outlay(entry.quantity, price, approval.valid_for_session, entry.kind is Kind.STOP)
         exits = sum(g.quantity for g in approval.legs if g.leg == "exit")
-        return _Pending(approval.security_id, value, exits)
+        return _Pending(approval.security_id, value, exits, outlay)
 
     # ------------------------------------------------------------------ vetoes for every proposal
 
@@ -341,6 +368,7 @@ class Risk:
             contract = self._contracts.contract(p.security_id)
         except Exception as exc:
             return [Reason("CONTRACT_UNREADABLE", f"the contract could not be read ({type(exc).__name__})")]
+        self._industries[p.security_id] = _label(contract, p.security_id)  # this fresh read, for the industry cap
         if type(contract) is not Contract:
             return [Reason("CONTRACT_UNKNOWN", "no contract details for this security: nothing is sent unchecked "
                                                "(ARCHITECTURE §3.1 check 3)")]
@@ -473,6 +501,25 @@ class Risk:
             self._closes[security_id] = bars[-1].close if bars else None
         return self._closes[security_id]
 
+    def _industry(self, security_id: str) -> str | None:
+        """The security's industry from risk's own contract source, read once per close (the proposal's own from the
+        review's fresh contract read); None when it is unknown: no contract, no label, or a source that cannot be
+        read. The industry cap counts an unknown holding toward the entry's industry, the worst case (S12-P04)."""
+        if security_id not in self._industries:
+            try:
+                contract = self._contracts.contract(security_id)
+            except Exception:  # unknown, never a guess: the cap then counts it against every industry
+                contract = None
+            self._industries[security_id] = _label(contract, security_id)
+        return self._industries[security_id]
+
+    def _outlay(self, quantity: int, price: Decimal, session: dt.date, stop: bool) -> Decimal:
+        """What ``quantity`` shares bought at ``price`` take from cash: the shares at the price after slippage, plus the
+        commission and fees, as ``Portfolio.apply`` books a buy, priced with risk's schedule (``fees``: the $1 minimum
+        always, and never cheaper than the simulator's in any field). ``stop``: a buy stop fills as a stop order."""
+        c = cost(Side.BUY, quantity, price, session, self._fees, stop=stop)
+        return Decimal(quantity) * c.price + c.fees
+
     def _worst_gap(self, security_id: str, session: dt.date) -> tuple[Decimal | None, int]:
         """The largest fall from a close to the next bar's open in the security's closed bars of the last ``GAP_DAYS``
         days, as a share of that close (0 when none fell; rounded down to a basis point), and how many such steps
@@ -525,6 +572,11 @@ class Risk:
         if stop >= price:
             return 0, [], [], [Reason("STOP_NOT_BELOW_ENTRY", f"the protective stop starts at {stop}, not below the "
                                                               f"entry's {price}: it would sell at once")]
+        industry = self._industry(sid) if self._section_7 else None
+        if self._section_7 and industry is None:
+            return 0, [], [], [Reason("INDUSTRY_UNKNOWN", "the security's contract names no industry: the 30% "
+                                                          "industry cap cannot be checked (requirements §7)")]
+        stop_entry = entry.kind is Kind.STOP  # a buy stop fills as a stop order (DEV and BACKTEST only, M1)
         marks: dict[str, Decimal] = {}
         for held in exposure.holdings:
             mark = self._close(held, p.session)
@@ -533,6 +585,7 @@ class Risk:
                                                      "be read: the limits cannot be checked")]
             marks[held] = mark
         working_value: dict[str, Decimal] = {}
+        committed = sum((d.outlay for d in self._pending), ZERO)  # cash the entries already working or approved take
         for security, orders in exposure.working.items():
             for o in orders:
                 if o.leg != "entry":
@@ -542,12 +595,15 @@ class Risk:
                     return 0, [], [], [Reason("NO_MARK", f"a working {o.kind.value} entry has no price to value it "
                                                          "by: the limits cannot be checked")]
                 working_value[security] = working_value.get(security, ZERO) + Decimal(o.quantity) * value
+                committed += self._outlay(o.quantity, value, p.session, o.kind is Kind.STOP)
         for d in self._pending:
             working_value[d.security_id] = working_value.get(d.security_id, ZERO) + d.entry_value
         held_value = {s: Decimal(q) * marks[s] for s, q in exposure.holdings.items()}
+        exposed = {s: held_value.get(s, ZERO) + working_value.get(s, ZERO)  # by security: held, working, approved
+                   for s in set(held_value) | set(working_value)}
         equity = exposure.cash + sum(held_value.values(), ZERO)
-        in_name = held_value.get(sid, ZERO) + working_value.get(sid, ZERO)
-        invested = sum(held_value.values(), ZERO) + sum(working_value.values(), ZERO)
+        in_name = exposed.get(sid, ZERO)
+        invested = sum(exposed.values(), ZERO)
         names = set(held_value) | {s for s, v in working_value.items() if v > 0}
 
         position_cap = min(limits.max_position_usd, limits.max_position_pct * equity)
@@ -555,16 +611,24 @@ class Risk:
         by_total = _floor((limits.total_capital_usd - invested) / price)
         by_count = entry.quantity if sid in names or len(names) < limits.max_positions else 0
 
+        # A cash account spends only settled cash and never borrows (ADR-007 rule 2, D2; S12-P04). T+1: a sale on
+        # session S settles on the next exchange session, which is at or before any later session D, so at D's close
+        # every sale before D has settled and a sale on D has not. Its cash is counted from the next close: a stricter
+        # reading than "from the session the buy trades on", which would count it one close sooner (ADR-007's "a sale
+        # can delay the next entry by one session"). Entries working and approved at this close take their cash first.
+        unsettled = sum((s.proceeds for s in exposure.sales if s.session >= p.session), ZERO)
+        available = exposure.cash - unsettled - committed
+        by_cash = _most_within(available, entry.quantity, lambda q: self._outlay(q, price, p.session, stop_entry))
+
         loss_limit, equity_limit = limits.planned_loss_per_trade_usd, None
         loss_text = f"the planned loss at the stop, after costs, may be at most {loss_limit} USD (RK-2)"
-        if self._equity_share:  # requirements §7: 0.5% of equity, not only of the configured capital (N4, P2-2)
+        if self._section_7:  # requirements §7: 0.5% of equity, not only of the configured capital (N4, P2-2)
             equity_limit = (SECTION_7_SHARES["planned_loss_per_trade_usd"] * equity).quantize(CENT, ROUND_FLOOR)
             if equity_limit < loss_limit:
                 loss_limit = equity_limit
                 where = "the account's equity" if self._mode == "PAPER" else "the simulated equity"
                 loss_text = (f"the planned loss at the stop, after costs, may be at most {loss_limit} USD, 0.5% of "
                              f"{where} {equity} (requirements §7; Juno's S12-P02 review, N4; S12-P03 review, P2-2)")
-        stop_entry = entry.kind is Kind.STOP  # a buy stop fills as a stop order (DEV and BACKTEST only, M1)
 
         def costs(q: int, sold_at: Decimal) -> Decimal:
             """Both sides' commission, fees and slippage; the sale is the protective stop's fill. It is priced on the
@@ -578,7 +642,20 @@ class Risk:
             return Decimal(q) * (price - sold_at) + costs(q, sold_at)
 
         by_loss = _most_within(loss_limit, entry.quantity, lambda q: loss_at(q, stop))
-        quantity = min(entry.quantity, by_position, by_total, by_count, by_loss)
+        by_industry, industry_check = entry.quantity, None
+        if industry is not None:  # requirements §7, PAPER: one SI2601 industry at most 30% of equity (S12-P04)
+            unknown = sorted(s for s in exposed if s != sid and self._industry(s) is None)
+            in_industry = sum((v for s, v in exposed.items() if s == sid or self._industry(s) in (industry, None)),
+                              ZERO)
+            industry_cap = SECTION_7_INDUSTRY_SHARE * equity
+            by_industry = _floor((industry_cap - in_industry) / price)
+            industry_check = ("INDUSTRY_CAP", f"one SI2601 industry ({industry}) may hold at most {industry_cap} USD, "
+                                              f"30% of equity {equity}, a holding of unknown industry counted in it "
+                                              "(requirements §7)", by_industry,
+                              {"check": "industry_share", "limit": industry_cap, "industry": industry,
+                               "equity": equity, "in_industry": in_industry, "unknown": unknown, "price": price,
+                               "allows": by_industry})
+        quantity = min(entry.quantity, by_position, by_total, by_count, by_loss, by_cash, by_industry)
         worst, gaps_read = self._worst_gap(sid, p.session)
         gap_fill = stop * (1 + worst) if worst is not None else None
         paid = loss = ZERO  # a veto plans, pays and risks nothing
@@ -604,6 +681,14 @@ class Risk:
               "cost_share": (paid / loss).quantize(SHARE, ROUND_HALF_UP) if loss > 0 else None,
               "worst_gap": worst, "gaps_read": gaps_read, "gap_fill": gap_fill, "gap_loss": gap_loss,
               "allows": by_loss}),
+            ("SETTLED_CASH", f"a cash account spends only settled cash, costs included: {available} USD, after "
+                             f"{unsettled} USD of sales not settled until the next session (T+1) and {committed} USD "
+                             "for entries working or approved at this close (ADR-007 rule 2)", by_cash,
+             {"check": "settled_cash", "limit": available, "cash": exposure.cash, "unsettled": unsettled,
+              "committed": committed, "price": price,
+              "outlay": self._outlay(quantity, price, p.session, stop_entry) if quantity > 0 else ZERO,
+              "allows": by_cash}),
+            *([industry_check] if industry_check is not None else []),
         ]
         checks = [record for *_, record in sized]
         # the limits that set the size: each allows exactly the approved quantity, below the proposed
