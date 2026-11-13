@@ -36,6 +36,7 @@ import logging
 import re
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
+from enum import Enum
 from typing import Iterable, Protocol
 
 from velocity.data.bars import Bar
@@ -86,10 +87,17 @@ class Executor(Protocol):
     def modify(self, order_id: str, *, quantity: int | None = None, stop: Decimal | None = None) -> None: ...
 
 
+class UnpaidWhy(str, Enum):
+    """Which rule left an entry unpaid (Juno's S12-P04 review, MF-1). It names the case, not a measured cause."""
+
+    GAP = "GAP"  # the entry has no price bound (market-on-open, buy stop): never paid past the cash, never raised
+    GAPPED_BEFORE_IT = "GAPPED_BEFORE_IT"  # a LIMIT entry on a bar where an unbounded BUY filled before it
+
+
 @dataclass(frozen=True)
 class Unpaid:
     """An entry the simulator left unfilled because the cash could not pay for its fill (S12-P04): what it needed,
-    after slippage and fees, and the cash there was."""
+    after slippage and fees, the cash there was, and which rule left it (``UnpaidWhy``)."""
 
     order_id: str
     decision_id: str
@@ -99,6 +107,7 @@ class Unpaid:
     price: Decimal  # the fill price before slippage
     outlay: Decimal
     cash: Decimal
+    why: UnpaidWhy
 
 
 @dataclass
@@ -137,10 +146,16 @@ class SimExecutor:
     - ``opened()`` names, for each held security, the decision whose entry opened the position and the session of
       that first fill: the engine reads the position's exit plan and age from it (S11-P04).
     - **an entry the cash cannot pay for** at the open, a market-on-open or buy-stop entry that gapped up past what
-      risk sized at the close, is left unfilled and leaves the book, recorded in ``unpaid`` and logged; it no longer
-      stops the replay with the portfolio's ``AccountingError`` (Juno's S11-P03 review, P1-1; S12-P04). IBKR's
-      cash-account check would refuse it (UNVERIFIED whether at the fill or before: S17). A LIMIT entry never pays more
-      than the limit risk sized it at, so one the cash cannot pay is a sizing bug, and still raises. A sale never is.
+      risk sized at the close, is left unfilled and leaves the book, recorded in ``unpaid`` (``GAP``) and logged; it
+      no longer stops the replay with the portfolio's ``AccountingError`` (Juno's S11-P03 review, P1-1; S12-P04).
+      IBKR's cash-account check would refuse it (UNVERIFIED whether at the fill or before: S17). A LIMIT entry never
+      pays more than the limit risk sized it at, but an unbounded buy that filled earlier on the same bar may have
+      taken the cash risk left for it: such a LIMIT is left unpaid too (``GAPPED_BEFORE_IT``; Juno's S12-P04 review,
+      MF-1). The rule is a per-bar flag, not a measure of how much that buy overspent, so on such a bar a LIMIT short
+      for another reason is left unpaid too. With no unbounded buy filled before it on the bar (one left unpaid does
+      not count), a LIMIT the cash cannot pay still raises, fail loud: risk sized it inside the settled cash, so the
+      shortfall comes from something risk did not plan, such as a sizing that ignored the cash (the approve-all
+      stub's) or a sale on that bar whose fees exceeded its value. A sale never is left unpaid.
     - ``sales(since)`` gives the sale executions from that session on, with the cash each brought in after its fees:
       risk's exposure counts settled cash from them (ADR-007 rule 2; S12-P04)."""
 
@@ -167,6 +182,7 @@ class SimExecutor:
     _dead: set[str] = field(default_factory=set)  # orders an OCA fill cancelled during this open
     _oca_cancelled: list[tuple[SimOrder, str]] = field(default_factory=list)  # (stop, its decision_id) this open
     _books: tuple[list[SimOrder], ...] = ()  # during on_open: every list an order of this bar may sit in
+    _unbounded_bought: bool = False  # during on_open: a market-on-open or buy-stop BUY filled on this bar (MF-1)
 
     def __post_init__(self) -> None:
         if self.mode not in SIM_MODES:
@@ -487,6 +503,7 @@ class SimExecutor:
             self._replace_stops(still)  # cancelled by a fill after the auction: re-placed, worked from tomorrow
         finally:
             self._books = ()
+            self._unbounded_bought = False
         kept = []
         for order in still:  # at FLAT every leftover sell is cancelled; a stop never exceeds the shares held (R7)
             if order.order_id in self._dead:
@@ -528,12 +545,16 @@ class SimExecutor:
         if fill is not None:  # a stop's fill pays the stop slippage (costs.py; S12-P03, S11-P08 finding 3)
             c = cost(fill.side, fill.quantity, fill.price, session, self.schedule,
                      stop=order.kind in (Kind.STOP, Kind.TRAILING_STOP))
-            if fill.side is Side.BUY and order.kind is not Kind.LIMIT:  # no price bound: a gap up can pass the cash
+            unbounded = order.kind is not Kind.LIMIT  # no price bound: a gap up can pass the cash
+            if fill.side is Side.BUY and (unbounded or self._unbounded_bought):
                 needed = outlay(fill.quantity, c)
-                if needed > self.portfolio.cash:
-                    self._leave_unpaid(order, fill, needed)  # P1-1: never the AccountingError below
+                if needed > self.portfolio.cash:  # P1-1: never the AccountingError below
+                    self._leave_unpaid(order, fill, needed,
+                                       UnpaidWhy.GAP if unbounded else UnpaidWhy.GAPPED_BEFORE_IT)
                     return
-            self.portfolio.apply(fill, c)  # a LIMIT the cash cannot pay still raises: its sizing ignored the cash
+            self.portfolio.apply(fill, c)  # any other LIMIT the cash cannot pay still raises (MF-1): fail loud
+            if fill.side is Side.BUY and unbounded:
+                self._unbounded_bought = True
             today.append(fill)
             sid = order.security_id
             if fill.side is Side.BUY and held == 0:  # a new position: its own OCA group, and who opened it when
@@ -551,7 +572,7 @@ class SimExecutor:
         else:
             self._ended(order)
 
-    def _leave_unpaid(self, order: SimOrder, fill: Fill, needed: Decimal) -> None:
+    def _leave_unpaid(self, order: SimOrder, fill: Fill, needed: Decimal, why: UnpaidWhy) -> None:
         """A cash account never borrows: the entry is not filled and leaves the book, its stop bookkeeping with it
         (``_ended``; a stop already started for earlier fills keeps working), as IBKR's cash-account check would
         refuse it (Juno's S11-P03 review, P1-1; UNVERIFIED whether IBKR refuses such an order at the fill or fills it
@@ -559,10 +580,10 @@ class SimExecutor:
         """
         decision_id = self._origin.get(order.order_id, ("", ""))[0]
         self.unpaid.append(Unpaid(order.order_id, decision_id, order.security_id, fill.session, fill.quantity,
-                                  fill.price, needed, self.portfolio.cash))
-        log.warning("%s: entry %s of %s shares of %s needs %s with %s cash: left unfilled (a cash account never "
+                                  fill.price, needed, self.portfolio.cash, why))
+        log.warning("%s: entry %s of %s shares of %s needs %s with %s cash: left unfilled, %s (a cash account never "
                     "borrows)", fill.session, order.order_id, fill.quantity, order.security_id, needed,
-                    self.portfolio.cash)
+                    self.portfolio.cash, why.value)
         self._ended(order)
 
     def sales(self, since: dt.date) -> tuple[Sale, ...]:

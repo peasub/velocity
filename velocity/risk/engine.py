@@ -94,10 +94,14 @@ cheaper than the simulator's in any field (Juno's S12-P03 review, P2-1).
 
 Not here yet: loss halts (S12-P05), stale data and working-order duplicates (S12-P06), a cap for opening orders
 (S11-P08 finding 5: ``velocity.data.volume`` has no per-bar reader for the engine yet), IBKR's own settled-cash figure
-beside risk's count (ADR-007 rule 2: S13 reads it in PAPER and LIVE and uses the smaller), and the settlement
-calendar's bank holidays: T+1 is counted in exchange sessions (ADR-007), while on the two weekdays a year the exchange
-opens and the banks do not (Columbus Day, Veterans Day) a sale settles one session later (INFERRED; S13's IBKR figure
-covers it in PAPER and LIVE, and a backtest may count such a sale one close early).
+beside risk's count (ADR-007 rule 2: S13 reads it in PAPER and LIVE and uses the smaller, the cross-check).
+
+Bank holidays need no settlement calendar here (Juno's S12-P04 review, MF-3a): T+1 is counted in exchange sessions
+(ADR-007), and on the two weekdays a year the exchange opens and the banks do not (Columbus Day, Veterans Day) a sale
+the session before settles one session later. Under the strict reading a sale on session S counts only at the close of
+the next session, so the buy it pays for trades two sessions after S, on or after the real settlement date: 0 of the
+44 such sessions in 2015-2034 break it (INFERRED: Juno's check used the US federal holiday calendar for the
+settlement calendar, which errs strict).
 """
 
 from __future__ import annotations
