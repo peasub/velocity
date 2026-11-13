@@ -647,9 +647,9 @@ class Risk:
         by_loss = _most_within(loss_limit, entry.quantity, lambda q: loss_at(q, stop))
         by_industry, industry_check = entry.quantity, None
         if industry is not None:  # requirements §7, PAPER: one SI2601 industry at most 30% of equity (S12-P04)
-            unknown = sorted(s for s in exposed if s != sid and self._industry(s) is None)
-            in_industry = sum((v for s, v in exposed.items() if s == sid or self._industry(s) in (industry, None)),
-                              ZERO)
+            others = {s: self._industry(s) for s in exposed if s != sid}  # each read once per close
+            unknown = sorted(s for s, label in others.items() if label is None)
+            in_industry = in_name + sum((exposed[s] for s, label in others.items() if label in (industry, None)), ZERO)
             industry_cap = SECTION_7_INDUSTRY_SHARE * equity
             by_industry = _floor((industry_cap - in_industry) / price)
             industry_check = ("INDUSTRY_CAP", f"one SI2601 industry ({industry}) may hold at most {industry_cap} USD, "
