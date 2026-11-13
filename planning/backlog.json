@@ -5869,6 +5869,10 @@
             {
               "t": "Run it on the Mac: load the prices, wire a runner script (dated report with vintage and commit; refuse to recompute a decided study; Juno R2-5), append new weekly runs with a stated UTC offset",
               "done": false
+            },
+            {
+              "t": "Rebuild ~/velocity-data/broad.duckdb (deleted 2026-11-11 while the Mac was cleaned; operator 2026-11-12: \"we need to do it again\"): scripts/broad_rebuild_when_ready.sh reloads the same BROAD_UNIVERSE_2026-10-12.csv, read-only and paper-only; the operator starts it from the Desktop shortcut 'Velocity Rebuild Prices' with IB Gateway (Paper) logged in; then check coverage against BROAD_COVERAGE_2026-10-14.md (5,476 of 5,495 stocks, 15.3 M bars) and the studies' vintage cutoff",
+              "done": false
             }
           ],
           "acceptance": [
@@ -5919,6 +5923,30 @@
               "by": "nova",
               "needs_reply": true,
               "text": "Your Mac's price database (~/velocity-data/broad.duckdb: 15 million daily bars, 5,476 stocks) is gone since about 7:40 pm on Nov 11; this study and the market-regime history need it. Reply 'restore' if your Time Machine disk has it (plug it in), or 'rebuild' and start the IBKR paper Gateway (reloading takes about 9 hours)."
+            },
+            {
+              "date": "2026-11-12",
+              "from": "You",
+              "text": "sorry its deleted we need to do it again. i was clean the mac see if you can recover. mark the folder spcicailly and say do not delete"
+            },
+            {
+              "date": "2026-11-13",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": true,
+              "text": "Recovery: not possible on this Mac (not in the Trash, no Time Machine snapshots on it); only your Time Machine disk could still have it. The folder now has a red 'DO NOT DELETE' tag and a note inside. To rebuild: 1) log in IB Gateway (Paper) on the iMac; 2) double-click 'Velocity Rebuild Prices' on your Desktop and leave the window open (about 9 hours). I could not start it myself: this session may not connect to IBKR. Reply 'started' when it runs."
+            },
+            {
+              "date": "2026-11-13",
+              "from": "You",
+              "text": "interactive broker is logged in imac again i am not sure what else you need me to do"
+            },
+            {
+              "date": "2026-11-13",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": true,
+              "text": "Thanks, that was step 1. One step left, on your MacBook (not the iMac): double-click 'Velocity Rebuild Prices' on the Desktop. A Terminal window opens; leave it open about 9 hours. Reply 'started' when you see it loading."
             }
           ]
         },
@@ -8587,6 +8615,18 @@
           "by": "quinn",
           "needs_reply": true,
           "text": "Restated with evidence labels; this replaces the question above. Gate D needs your decision: GO or NO-GO.\n- No tested rule beat simple 'buy at the next open and hold' after the overfitting checks (PROVEN: the verdict reports).\n- At the $300 test's sizes, costs would turn even that into a loss: about 0.5-2.1% a trade at the $150 cap, the cheapest case, and more at the smaller sizes D18's $5 loss limit sets (INFERRED).\n- VH-05, which asks whether SI2601's picks beat other stocks, has not run (UNVERIFIED).\nQuinn recommends NO-GO; Juno's review round 1 was PASS WITH FIXES, the fixes are in and round 2 is pending. NO-GO keeps the $300 live test on hold while paper testing goes on (docs/studies/S08-P07_OVERFIT_GO_NO_GO_2026-11-12.md)."
+        },
+        {
+          "date": "2026-11-12",
+          "from": "You",
+          "text": "lets test on paper first and than we go live. make your inquireis more clear. i need a decoding to understandrd what you want me to do here… come on make it easier for me"
+        },
+        {
+          "date": "2026-11-13",
+          "from": "Claude",
+          "by": "nova",
+          "needs_reply": true,
+          "text": "In plain words: Gate D asks 'has any trading rule proven it makes money after costs?' So far the answer is no. NO-GO means: keep building and testing on paper, and no real money until a rule proves itself. That is what you said ('test on paper first and than we go live'). Reply NO-GO to confirm."
         }
       ]
     },
@@ -9263,7 +9303,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-11-11T02:06:35.513Z",
+  "comments_read_through": "2026-11-12T22:45:09.656Z",
   "session_notes": [
     {
       "date": "2026-10-11",
@@ -10235,6 +10275,12 @@
       "from": "Claude",
       "needs_reply": false,
       "text": "Cloud cycle: position sizing at the stop is built and reviewed (S12-P03). The risk engine now reports gap loss and cost share, caps paper loss at 0.5% of real equity, and prices IBKR's $1 minimum on every order, so a $300 account cannot plan above $5 or $150. Package stays open for small follow-ups owned by Rowan, Atlas, Quinn and Sage. Still waiting on you: GO or NO-GO on the Gate D card."
+    },
+    {
+      "date": "2026-11-13",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Your two answers are in. The price database can't be recovered on the Mac (only a Time Machine disk could have it), so: log in IB Gateway (Paper) on the iMac and double-click 'Velocity Rebuild Prices' on your Desktop (about 9 hours). The data folder is now tagged red 'DO NOT DELETE'. Gate D is rewritten in plain words: reply NO-GO to confirm 'paper first, then live'."
     }
   ],
   "breakthroughs": [
@@ -14345,6 +14391,12 @@
         "by": "iris",
         "item": "S00-P11",
         "did": "Minutes 2026-11-13: decisions: resume S12-P04 on Opus xhigh with Juno review; action items: operator answers Gate D and S08-P06; Mac session for S06-P12 and Mac store/PBO."
+      },
+      {
+        "date": "2026-11-13",
+        "by": "nova",
+        "item": "S08-P06",
+        "did": "Local: broad.duckdb not recoverable on the Mac (Trash, local snapshots checked); ~/velocity-data tagged red 'DO NOT DELETE' with a note file; scripts/broad_rebuild_when_ready.sh (reloads the 10-12 universe, never rewrites it; 3 tests) and a Desktop shortcut; this session's IBKR connection was refused by the permission check, so the operator starts it. Gate D question restated in plain words."
       }
     ],
     "last_weekly": "2026-W46"
