@@ -23,5 +23,6 @@
 ## Cards where the board and the backlog differ (0; you moved them, or plan changes are not pushed yet. The next sync applies the backlog)
 - none
 
-## New comments (0 after 2026-11-11T02:06:35.513Z)
-- none
+## New comments (2 after 2026-11-11T02:06:35.513Z)
+- 2026-11-12T22:45:09.656Z Pouria Saheb on 'S08-P06 · Study VH-05: does SI2601 pick better stocks? (start)': sorry its deleted we need to do it again. i was clean the mac see if you can recover. mark the folder spcicailly and say do not delete
+- 2026-11-12T22:43:03.405Z Pouria Saheb on 'Gate D: GO / NO-GO, does the logic beat simple controls?': lets test on paper first and than we go live. make your inquireis more clear. i need a decoding to understandrd what you want me to do here… come on make it easier for me
