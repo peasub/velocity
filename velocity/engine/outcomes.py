@@ -1,0 +1,262 @@
+"""Outcome records: each decision's return over a horizon, beside its two controls' (S11-P07; DE-3, OR-3, OR-4, OR-6;
+DATA_CONTRACTS §3 ``velocity.outcome.v1``).
+
+``measure(decision, view, calendar, horizon, schedule)`` is pure: it reads the decision record and the security's
+closed bars through the clock-bound ``MarketView``, and returns the ``outcome`` record the ledger appends (it writes
+nothing itself). One window for all three returns: from the open of the session after the decision (``entry_session``)
+to the open ``horizon`` sessions later (``end_session``), where whatever is still held is sold. That is the study
+control's window (``velocity.studies.baselines.control``: bought at the open of t+1, sold at the open of t+1+H).
+
+**The three returns**, each net of every cost (``velocity.engine.costs``: commission, regulatory fees, slippage; the
+schedule the executor books, ``Schedule.from_settings``), a fraction of the cash a buy takes (``costs.outlay``):
+``(shares x sale price after slippage - the sale's fees) / outlay - 1``, rounded to 6 places (0.01 basis point):
+- ``decision``: the decision's own legs, as proposed, on the bars, by the engine's fill rules (``fills.fill_price``,
+  ``fills.trail_after_close``, as ``SimExecutor`` works them): the entry within its time in force (a market-on-open or
+  DAY entry only on the first session); its protective stop from the bar the entry fills on (matched from the entry's
+  fill price when the entry filled inside the bar, R3), a trailing stop starting from the decision session's close and
+  ratcheted at each close once working; the plan's time limit (``plan.hold_sessions``: sold at the open that many
+  sessions after the first fill's session, as exit.v1 does). A BUY whose entry never fills is flat: 0. A NO TRADE or
+  WATCH places no order: 0 (Velocity stayed out; the cash earns nothing in this price-only measure).
+- ``buy_next_open`` (OR-4's control): bought at the entry session's open, held to the end, no stop.
+- ``hold_to_horizon`` (OR-3's control): the decision's own entry, held to the end with no stop and no time limit; an
+  entry that never fills counts as flat (OR-4: "counting its unfilled trades"). A decision with no entry leg (NO
+  TRADE, WATCH) or a market-on-open entry has the same entry as ``buy_next_open``, so the two controls are one trade.
+
+**Shares:** a BUY's entry quantity for all three paths; a NO TRADE or WATCH, the whole shares ``notional`` ($10,000,
+the studies' ``NOTIONAL``) buys at the entry session's open, at least one.
+
+**No look-ahead, no partial data** (DE-1, ADR-008): ``measured_at`` is the view's now, and the record's known_at. A
+horizon whose end session has not closed by then raises ``OutcomeNotYet``; every bar is read through the view, so only
+closed sessions and the versions known at its time (or its vintage, recorded, in a backtest on history loaded later)
+are used. A session of the window without a bar, or with a bar whose quality is not OK, refuses the outcome
+(``OutcomeRefused``): it is measured again once the data is repaired, never filled in.
+
+**Not measured here** (open, for Rowan and Juno): a HOLD, TRIM or EXIT, decisions on a held position, whose return
+needs the position's own stop and size (the stop lives at the broker; S14 rebuilds positions from the ledger), and
+the base such a return is measured on; they raise ``OutcomeRefused``. Also left out, and stated in the record's
+``basis``: the risk verdict (a vetoed or shrunk BUY is measured as proposed: the Orchestrator's choice, not the
+account's; the account's own P&L comes from its fills), the cash a gapped market-on-open entry could not pay
+(``SimExecutor``'s ``unpaid``), the 10% volume cap on a fill (``fills.PARTICIPATION``) and a sale before an earnings
+release (a later EXIT decision).
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from dataclasses import dataclass, fields, replace
+from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
+from typing import Any, Mapping
+
+from velocity.data.bars import Bar, as_utc, to_decimal
+from velocity.data.calendar import MarketCalendar
+from velocity.engine.costs import Schedule, cost, outlay
+from velocity.engine.fills import Kind, Side, SimOrder, TimeInForce, fill_price, trail_after_close
+from velocity.engine.journal import SCHEMA as DECISION_SCHEMA
+from velocity.engine.view import LookAheadError, MarketView
+from velocity.ledger.log import MODES, stored
+from velocity.orchestrator.types import MAX_HOLD_SESSIONS, Action, ExitPlan, Leg, Proposal, Reason
+
+SCHEMA = "velocity.outcome.v1"
+KIND = "outcome"
+NOTIONAL = Decimal("10000")  # the studies' fixed notional (velocity.studies.baselines.NOTIONAL; a test keeps them equal)
+PLACES = Decimal("0.000001")  # a return to 0.01 basis point; 6 places keep its text plain ("0.000000", never "0E-8")
+ZERO = Decimal("0")
+MEASURED = (Action.NO_TRADE, Action.WATCH, Action.BUY)  # the decisions measured here (see "Not measured here")
+TRAIL_LOOKBACK = dt.timedelta(days=31)  # where a trailing stop's first close is looked for (SimExecutor._last_close)
+BASIS = "PROPOSED_LEGS_ON_BARS"  # what the decision's return is: its legs as proposed, on the bars, not its fills
+
+
+class OutcomeRefused(ValueError):
+    """An outcome that cannot be measured from this decision and these bars (a decision kind not measured here, a
+    missing or suspect bar, a record that is not a decision). Nothing is returned, so nothing is written."""
+
+
+class OutcomeNotYet(LookAheadError):
+    """The horizon's end session has not closed at the view's now: measuring now would need bars not yet known."""
+
+
+@dataclass(frozen=True)
+class _Path:
+    """One path through the window: how it ended (``HORIZON``, ``STOP``, ``TIME_LIMIT``, ``NOT_FILLED`` or
+    ``NO_ORDER``), its net return, and its fills (session, price before slippage, and how it filled)."""
+
+    end: str
+    net: Decimal
+    entry: dict[str, Any] | None = None
+    exit: dict[str, Any] | None = None
+
+    def record(self) -> dict[str, Any]:
+        return {"end": self.end, "entry": self.entry, "exit": self.exit}
+
+
+def _fill(bar: Bar, price: Decimal, how: str) -> dict[str, Any]:
+    return {"session": bar.session, "price": price, "how": how}
+
+
+def _net(quantity: int, bought: Bar, buy_price: Decimal, sold: Bar, sell_price: Decimal, schedule: Schedule, *,
+         stop: bool) -> Decimal:
+    """The round trip's return after costs, as ``Portfolio.apply`` books it: the sale's cash after its fees over the
+    buy's outlay, less one (``velocity.studies.baselines.round_trip``'s formula, in Decimal)."""
+    buy = cost(Side.BUY, quantity, buy_price, bought.session, schedule)
+    sell = cost(Side.SELL, quantity, sell_price, sold.session, schedule, stop=stop)
+    paid = outlay(quantity, buy)
+    if paid <= 0:
+        raise OutcomeRefused(f"a buy of {quantity} at {buy_price} on {bought.session} costs nothing: no return")
+    got = Decimal(quantity) * sell.price - sell.fees
+    return ((got - paid) / paid).quantize(PLACES, rounding=ROUND_HALF_UP)
+
+
+def _trade(window: list[Bar], entry: SimOrder, schedule: Schedule, *, stop: SimOrder | None = None,
+           hold: int | None = None) -> _Path:
+    """Work ``entry`` (and its ``stop`` from the entry's fill, and the plan's time limit ``hold``) through the window
+    by the engine's fill rules, and sell what is still held at the last session's open."""
+    quantity, last = entry.quantity, len(window) - 1
+    bought: tuple[int, Decimal, str] | None = None  # the entry's session index, fill price and how it filled
+    for i, bar in enumerate(window):
+        if bought is None:
+            if i == last or (i > 0 and (entry.kind is Kind.MARKET_ON_OPEN or entry.tif is TimeInForce.DAY)):
+                break  # the horizon is over, or a market-on-open or DAY entry ended with its session (fills.match)
+            found = fill_price(entry, bar)
+            if found is None:
+                continue
+            bought = (i, *found)
+            if found[1] in ("limit", "stop"):  # filled inside the bar: its stop is matched from that fill (R3)
+                bar = replace(bar, open=found[0])
+        elif i == last or (hold is not None and i == bought[0] + hold):  # sold at the open, before any stop (MOO)
+            start = window[bought[0]]
+            return _Path("TIME_LIMIT" if hold is not None and i == bought[0] + hold else "HORIZON",
+                         _net(quantity, start, bought[1], bar, bar.open, schedule, stop=False),
+                         _fill(start, bought[1], bought[2]), _fill(bar, bar.open, "open"))
+        if stop is not None:
+            hit = fill_price(stop, bar)
+            if hit is not None:
+                start = window[bought[0]]
+                return _Path("STOP", _net(quantity, start, bought[1], bar, hit[0], schedule, stop=True),
+                             _fill(start, bought[1], bought[2]), _fill(bar, hit[0], hit[1]))
+            stop = trail_after_close(stop, bar)  # the daily ratchet: closes only, applies from the next session
+    return _Path("NOT_FILLED", ZERO.quantize(PLACES))
+
+
+def _price(value: Any) -> Decimal | None:
+    return None if value is None else to_decimal(value)
+
+
+def _read(decision: Mapping[str, Any]) -> tuple[Proposal, str]:
+    """The decision record (as ``journal.decision_record`` builds it, or as the ledger stores and reads it back),
+    checked as a ``Proposal`` is, and its mode."""
+    if not isinstance(decision, Mapping):
+        raise OutcomeRefused("a decision record is a mapping of fields")
+    try:
+        plain = stored(decision)  # the ledger's value checks; both forms become the stored one
+    except ValueError as exc:
+        raise OutcomeRefused(f"the decision record could not be stored: {exc}") from None
+    if plain.get("kind", "decision") != "decision" or plain.get("schema") != DECISION_SCHEMA:
+        raise OutcomeRefused(f"not a {DECISION_SCHEMA} record")
+    if plain.get("mode") not in MODES:
+        raise OutcomeRefused(f"the decision's mode must be one of {list(MODES)}")
+    try:
+        legs = tuple(Leg(g["leg"], Side(g["side"]), Kind(g["kind"]), g["quantity"], limit=_price(g.get("limit")),
+                         stop=_price(g.get("stop")), trail=_price(g.get("trail")),
+                         tif=None if g.get("tif") is None else TimeInForce(g["tif"]))
+                     for g in plain.get("legs") or ())
+        plan = plain.get("plan")
+        proposal = Proposal(plain["decision_id"], dt.date.fromisoformat(plain["as_of"]), plain["security_id"],
+                            Action(plain["action"]), tuple(Reason(r["code"], r["text"]) for r in plain["reasons"]),
+                            legs=legs, plan=None if plan is None else ExitPlan(plan["version"], plan["hold_sessions"],
+                                                                               plan["exit_before_release"]))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise OutcomeRefused(f"the decision record cannot be read as a decision: {exc}") from None
+    return proposal, plain["mode"]
+
+
+def _window(calendar: MarketCalendar, as_of: dt.date, horizon: int) -> list[dt.date]:
+    """The sessions from the one after ``as_of`` to ``horizon`` sessions after it, both included."""
+    days = [calendar.next_session(as_of)]
+    while len(days) <= horizon:
+        days.append(calendar.next_session(days[-1]))
+    return days
+
+
+def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalendar, horizon: int,
+            schedule: Schedule = Schedule(), *, notional: Decimal = NOTIONAL) -> dict[str, Any]:
+    """The ``velocity.outcome.v1`` record of ``decision`` at ``horizon`` sessions, measured at ``view``'s now (module
+    docstring). Raises ``OutcomeNotYet`` before the horizon's end session has closed, and ``OutcomeRefused`` for a
+    decision not measured here or bars that are missing or not OK. The record is ready for
+    ``AppendLog.append("outcome", record)`` after its decision (DATA_CONTRACTS §3)."""
+    proposal, mode = _read(decision)
+    if type(horizon) is not int or not 1 <= horizon <= MAX_HOLD_SESSIONS:
+        raise OutcomeRefused(f"a horizon is a whole number of sessions from 1 to {MAX_HOLD_SESSIONS}")
+    if type(schedule) is not Schedule:
+        raise OutcomeRefused("costs come from a velocity.engine.costs.Schedule (the executor's)")
+    if type(notional) is not Decimal or not notional.is_finite() or notional <= 0:
+        raise OutcomeRefused("the notional is a finite Decimal above zero")
+    if proposal.action not in MEASURED:
+        raise OutcomeRefused(f"a {proposal.action.value} decides a held position: its outcome needs the position's "
+                             "own stop and size, not measured yet (S11-P07, open for Rowan and Juno)")
+    measured_at = as_utc(view.now(), "the view's now")
+    days = _window(calendar, proposal.session, horizon)
+    closed = view.last_closed_session()
+    if closed is None or closed < days[-1]:
+        raise OutcomeNotYet(f"{proposal.decision_id}: the {horizon}-session horizon ends at the open of "
+                            f"{days[-1].isoformat()}, which has not closed at {measured_at.isoformat()}")
+    sid = proposal.security_id
+    found = {b.session: b for b in view.bars_between(sid, days[0], days[-1])}
+    missing = [d.isoformat() for d in days if d not in found]
+    suspect = [f"{d.isoformat()} ({found[d].quality})" for d in days if d in found and found[d].quality != "OK"]
+    if missing or suspect:
+        raise OutcomeRefused(f"{sid}: the window {days[0].isoformat()} to {days[-1].isoformat()} has "
+                             + "; ".join(filter(None, [missing and f"no bar on {', '.join(missing)}",
+                                                       suspect and f"bars not OK on {', '.join(suspect)}"]))
+                             + ": measured again once repaired, never filled in")
+    window = [found[d] for d in days]
+    used = [b.known_at for b in window]  # every bar read, for bars_known_at
+    opening = window[0].open
+    entries = [g for g in proposal.legs if g.leg == "entry"]
+    if entries:
+        quantity, basis_of_shares = entries[0].quantity, "DECISION"
+    else:
+        if opening <= 0:
+            raise OutcomeRefused(f"{sid}: an open of {opening} on {days[0].isoformat()} buys no shares")
+        quantity = max(1, int((notional / opening).to_integral_value(rounding=ROUND_FLOOR)))
+        basis_of_shares = "NOTIONAL"
+    next_open = SimOrder("buy_next_open", sid, Side.BUY, Kind.MARKET_ON_OPEN, quantity, tif=TimeInForce.DAY)
+    control = _trade(window, next_open, schedule)
+    if not entries:  # a NO TRADE or WATCH: no order, flat; its own entry is the next open's
+        own, hold_control = _Path("NO_ORDER", ZERO.quantize(PLACES)), control
+    else:
+        entry = entries[0]
+        buy = SimOrder("entry", sid, entry.side, entry.kind, entry.quantity, limit=entry.limit, stop=entry.stop,
+                       tif=entry.tif)
+        protective = next((g for g in proposal.legs if g.leg == "protective"), None)
+        stop = None
+        if protective is not None:
+            high_water = None
+            if protective.kind is Kind.TRAILING_STOP:  # starts from the decision session's close (SimExecutor, R6)
+                before = view.bars_between(sid, proposal.session - TRAIL_LOOKBACK, proposal.session)
+                if not before:
+                    raise OutcomeRefused(f"{sid}: no close in the month to {proposal.session.isoformat()}: a trailing "
+                                         "stop starts from one")
+                high_water = before[-1].close
+                used.append(before[-1].known_at)
+                if entry.kind is Kind.LIMIT and high_water - protective.trail >= entry.limit:
+                    raise OutcomeRefused(f"{sid}: a trailing stop starting at {high_water - protective.trail} would "
+                                         f"sell at once below its limit entry at {entry.limit}; the simulator refuses "
+                                         "this bracket (S11-P10 review round 2, N4)")
+            stop = SimOrder("protective", sid, protective.side, protective.kind, protective.quantity,
+                            stop=protective.stop, trail=protective.trail, high_water=high_water, tif=protective.tif)
+        hold = proposal.plan.hold_sessions if proposal.plan is not None else None
+        own = _trade(window, buy, schedule, stop=stop, hold=hold)
+        hold_control = _trade(window, buy, schedule)
+    return {
+        "schema": SCHEMA, "decision_id": proposal.decision_id, "security_id": sid, "action": proposal.action.value,
+        "as_of": proposal.session, "mode": mode, "horizon": horizon,
+        "entry_session": days[0], "end_session": days[-1],
+        "quantity": quantity, "quantity_basis": basis_of_shares, "basis": BASIS,
+        "returns": {"decision": own.net, "buy_next_open": control.net, "hold_to_horizon": hold_control.net},
+        "paths": {"decision": own.record(), "buy_next_open": control.record(),
+                  "hold_to_horizon": hold_control.record()},
+        "costs": {f.name: getattr(schedule, f.name) for f in fields(Schedule)},
+        "vintage": None if view.vintage is None else as_utc(view.vintage, "vintage"),
+        "bars_known_at": as_utc(max(used), "a bar's known_at"),
+        "measured_at": measured_at,
+    }
