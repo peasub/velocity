@@ -31,7 +31,7 @@ from velocity.risk.approval import Approval, Vetoed, verify
 from velocity.risk.ceiling import D18, SECTION_7_SHARES
 from velocity.risk.engine import Risk
 from velocity.risk.limits import Limits, check_limits
-from velocity.risk.sources import Contract, Exposure, KnownContracts
+from velocity.risk.sources import Contract, Exposure, KnownContracts, Sale
 
 UTC = dt.timezone.utc
 CAL = MarketCalendar("XNYS")
@@ -105,11 +105,13 @@ class Account:
 
 
 def flat(cash: str = "100000", day: dt.date = DAY, holdings: dict[str, int] | None = None,
-         working: dict[str, tuple[WorkingOrder, ...]] | None = None) -> Exposure:
-    return Exposure(day, holdings or {}, working or {}, D(cash))
+         working: dict[str, tuple[WorkingOrder, ...]] | None = None, sales: tuple[Sale, ...] = ()) -> Exposure:
+    return Exposure(day, holdings or {}, working or {}, D(cash), sales)
 
 
-US = KnownContracts.of(Contract(sid, "STK", "USD", sid.split(":")[0], n) for n, sid in enumerate(CLOSES, 1))
+# one industry per security, so the PAPER industry cap (S12-P04) never binds where a test does not ask it to
+US = KnownContracts.of(Contract(sid, "STK", "USD", sid.split(":")[0], n, industry=f"Industry {n}")
+                       for n, sid in enumerate(CLOSES, 1))
 
 
 def risk(tmp_path: Path, *, mode: str = "BACKTEST", limits: Limits = BIG, exposure: Any = None,
@@ -169,7 +171,8 @@ def test_a_proposal_inside_every_limit_is_approved_unchanged_and_recorded(tmp_pa
     assert rec["schema"] == "velocity.risk_review.v1" and rec["exposure_session"] == DAY.isoformat()
     assert [(g["leg"], g["proposed"], g["approved"]) for g in rec["legs"]] == [("entry", 10, 10), ("protective", 10, 10)]
     assert {c["check"] for c in rec["checks"]} == {"max_position_usd", "total_capital_usd", "max_positions",
-                                                  "planned_loss_per_trade_usd"}
+                                                  "planned_loss_per_trade_usd", "settled_cash",
+                                                  "industry_share"}  # BIG is paper-shaped: §7's industry cap (S12-P04)
     assert rec["created_at"] == CAL.close_utc(DAY).isoformat()
 
 
@@ -419,14 +422,18 @@ def test_positions_and_totals_count_working_entries_and_this_closes_approvals(tm
 
 def test_the_total_cap_counts_holdings_at_their_close(tmp_path: Path) -> None:
     """$9,200 of LHX held at its $100 close, $800 cash: $800 of the $10,000 total is left, 40 shares of a $20 stock;
-    one position may hold $1,000 (10% of $10,000 equity), 50 shares, so the total binds."""
+    one position may hold $1,000 (10% of $10,000 equity), 50 shares, so the total allows 40.
+    2026-11-13 (S12-P04): the settled cash binds first. 40 shares cost 40 x $20.02 (10 bps) + $1.00 = $801.80, more
+    than the $800 cash, the buy Juno's S11-P03 review, P1-1, saw stop a backtest; 39 cost $781.78."""
     limits = Limits(D("10000"), D("1000"), D("0.10"), D("50"), D("200"), D("1000"), 8)
     r = risk(tmp_path, mode="PAPER", limits=limits, account=Account(PAPER_ACCOUNT),
              exposure=Fixed(flat("800", holdings={SID: 92})))
     verdict = r.review(buy(AAA, qty=100, limit="20", stop="19.90"))
-    assert type(verdict) is Approval and verdict.legs[0].quantity == 40 and codes(verdict) == {"TOTAL_CAP"}
+    assert type(verdict) is Approval and verdict.legs[0].quantity == 39 and codes(verdict) == {"SETTLED_CASH"}
     total = {c["check"]: c for c in last_review(r)["checks"]}["total_capital_usd"]
-    assert (D(total["invested"]), total["allows"]) == (D("9200"), 40)
+    assert (D(total["invested"]), total["allows"]) == (D("9200"), 40)  # the total cap still counts the holding
+    cash = {c["check"]: c for c in last_review(r)["checks"]}["settled_cash"]
+    assert (D(cash["limit"]), D(cash["outlay"]), cash["allows"]) == (D("800"), D("781.78"), 39)
 
 
 def test_dev_and_backtest_may_model_the_d18_test(tmp_path: Path) -> None:
@@ -788,16 +795,21 @@ def test_a_working_entry_fills_its_names_position_cap(tmp_path: Path) -> None:
 def test_the_total_cap_counts_a_working_entry_and_this_closes_approvals(tmp_path: Path) -> None:
     """S2, survivor 2. $300 in all, $150 a position and 8 positions (BACKTEST), so neither the count nor the position
     cap implies the total. A working BBB entry ($100) and an AAA approval at this close ($140) leave $60: 6 shares of
-    a $10 stock. The position cap (15) and the planned loss (10) alone would allow all 10."""
+    a $10 stock. The position cap (15) and the planned loss (10) alone would allow all 10.
+    2026-11-13 (S12-P04): the settled cash binds first, because the three buys pay their costs out of the same $300:
+    BBB 2 x $50.05 + $1.00 = $101.10 and AAA 7 x $20.02 + $1.00 = $141.14 leave $57.76; 6 CCC cost $61.06, 5 cost
+    $51.05. The total cap's record still allows 6 (the survivor stays killed)."""
     limits = Limits(D("300"), D("150"), D("0.50"), D("5"), D("15"), D("50"), 8)
     r = risk(tmp_path, limits=limits, exposure=Fixed(flat("300", working={BBB: (entry_order(BBB, 2, "50"),)})))
     first = r.review(buy(AAA, qty=7, limit="20", stop="19.90"))
     assert type(first) is Approval and first.verdict == "APPROVED"
     verdict = r.review(buy(CCC, qty=10, limit="10", stop="9.90"))
-    assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [6, 6]
-    assert codes(verdict) == {"TOTAL_CAP"}
+    assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [5, 5]
+    assert codes(verdict) == {"SETTLED_CASH"}
     total = checked(r)["total_capital_usd"]
     assert (D(total["invested"]), total["allows"]) == (D("240"), 6)
+    cash = checked(r)["settled_cash"]
+    assert (D(cash["committed"]), D(cash["limit"]), cash["allows"]) == (D("242.24"), D("57.76"), 5)
 
 
 def test_a_buy_stop_below_the_close_is_valued_at_the_close(tmp_path: Path) -> None:

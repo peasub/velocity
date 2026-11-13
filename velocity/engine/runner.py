@@ -52,7 +52,7 @@ from velocity.orchestrator.types import DecisionContext, ExitPlan, Held, Orchest
 from velocity.research.requests import NoRequests, ReportRequester
 from velocity.risk.approval import MODES, Approval, RiskEngine, Vetoed, verify
 from velocity.risk.record import review_line
-from velocity.risk.sources import Exposure
+from velocity.risk.sources import Exposure, Sale
 
 SIM_MODES = ("DEV", "BACKTEST")
 log = logging.getLogger(__name__)
@@ -75,6 +75,8 @@ class Executor(Protocol):
 
     def cash(self) -> Decimal: ...
 
+    def sales(self, since: dt.date) -> tuple[Sale, ...]: ...
+
     def working_orders(self) -> dict[str, tuple[WorkingOrder, ...]]: ...
 
     def opened(self) -> dict[str, tuple[str, dt.date]]: ...
@@ -82,6 +84,21 @@ class Executor(Protocol):
     def cancel(self, order_id: str) -> bool: ...
 
     def modify(self, order_id: str, *, quantity: int | None = None, stop: Decimal | None = None) -> None: ...
+
+
+@dataclass(frozen=True)
+class Unpaid:
+    """An entry the simulator left unfilled because the cash could not pay for its fill (S12-P04): what it needed,
+    after slippage and fees, and the cash there was."""
+
+    order_id: str
+    decision_id: str
+    security_id: str
+    session: dt.date
+    quantity: int
+    price: Decimal  # the fill price before slippage
+    outlay: Decimal
+    cash: Decimal
 
 
 @dataclass
@@ -118,7 +135,12 @@ class SimExecutor:
     - ``submit`` builds every order before it records anything: all or nothing. A trailing stop starts from the
       newest close at or before the decision session (ADR-017's daily-amend stop; docs/PARITY.md; R6).
     - ``opened()`` names, for each held security, the decision whose entry opened the position and the session of
-      that first fill: the engine reads the position's exit plan and age from it (S11-P04)."""
+      that first fill: the engine reads the position's exit plan and age from it (S11-P04).
+    - **an entry the cash cannot pay for** (a gap up at the open past what risk sized at the close) is left unfilled
+      and leaves the book, as IBKR would reject it, recorded in ``unpaid`` and logged; it no longer stops the replay
+      with the portfolio's ``AccountingError`` (Juno's S11-P03 review, P1-1; S12-P04). A sale never is.
+    - ``sales(since)`` gives the sale executions from that session on, with the cash each brought in after its fees:
+      risk's exposure counts settled cash from them (ADR-007 rule 2; S12-P04)."""
 
     portfolio: Portfolio
     schedule: Schedule = field(default_factory=Schedule)
@@ -126,6 +148,7 @@ class SimExecutor:
     mode: str = field(kw_only=True)  # DEV or BACKTEST: an approval of any other mode is refused (finding 2)
     working: list[SimOrder] = field(default_factory=list)
     fills: list[Fill] = field(default_factory=list)
+    unpaid: list[Unpaid] = field(default_factory=list)  # entries left unfilled for want of cash (S12-P04)
     _count: int = 0
     _consumed: set[tuple[str, int]] = field(default_factory=set)
     _origin: dict[str, tuple[str, str]] = field(default_factory=dict)  # order_id -> (decision_id, leg role)
@@ -503,6 +526,9 @@ class SimExecutor:
         if fill is not None:  # a stop's fill pays the stop slippage (costs.py; S12-P03, S11-P08 finding 3)
             c = cost(fill.side, fill.quantity, fill.price, session, self.schedule,
                      stop=order.kind in (Kind.STOP, Kind.TRAILING_STOP))
+            if fill.side is Side.BUY and Portfolio.outlay(fill, c) > self.portfolio.cash:
+                self._leave_unpaid(order, fill, Portfolio.outlay(fill, c))  # IBKR would reject it (P1-1)
+                return
             self.portfolio.apply(fill, c)
             today.append(fill)
             sid = order.security_id
@@ -520,6 +546,28 @@ class SimExecutor:
             still.append(left)
         else:
             self._ended(order)
+
+    def _leave_unpaid(self, order: SimOrder, fill: Fill, outlay: Decimal) -> None:
+        """A cash account never borrows, and IBKR rejects a buy the cash cannot pay for: the entry is not filled and
+        leaves the book, its stop bookkeeping with it (``_ended``; a stop already started for earlier fills keeps
+        working). Recorded and logged, so the replay states how many entries it lost to cash (Juno's S11-P03 review,
+        P1-1)."""
+        decision_id = self._origin.get(order.order_id, ("", ""))[0]
+        self.unpaid.append(Unpaid(order.order_id, decision_id, order.security_id, fill.session, fill.quantity,
+                                  fill.price, outlay, self.portfolio.cash))
+        log.warning("%s: entry %s of %s shares at %s needs %s with %s cash: left unfilled, as IBKR would reject it",
+                    fill.session, order.order_id, fill.quantity, order.security_id, outlay, self.portfolio.cash)
+        self._ended(order)
+
+    def sales(self, since: dt.date) -> tuple[Sale, ...]:
+        """The sale executions from ``since`` on, oldest first, each with the cash it brought in after its fees (the
+        portfolio's realised records, which are in session order)."""
+        found = []
+        for r in reversed(self.portfolio.realised):
+            if r.session < since:
+                break
+            found.append(Sale(r.security_id, r.session, r.quantity, r.proceeds))
+        return tuple(reversed(found))
 
     def on_close(self, session: dt.date) -> None:
         """The daily ratchet (ADR-017 rule 6's amend): a trailing stop's high-water mark rises with the close, never
@@ -540,7 +588,8 @@ class SimExecutor:
 @dataclass(frozen=True)
 class SimExposure:
     """Risk's own view of a simulated account (ARCHITECTURE §4.3; S12-P02): the executor's holdings, working orders
-    and cash, stamped with the clock's newest closed session. Wired into ``Risk`` at start; no caller passes it."""
+    and cash, and its sale executions of the session (risk counts settled cash from them: ADR-007 rule 2, S12-P04),
+    stamped with the clock's newest closed session. Wired into ``Risk`` at start; no caller passes it."""
 
     executor: Executor
     clock: SimClock
@@ -549,7 +598,8 @@ class SimExposure:
         session = self.clock.last_closed_session()
         if session is None:
             raise LookupError("no session has closed yet: there is no exposure to review against")
-        return Exposure(session, dict(self.executor.holdings()), self.executor.working_orders(), self.executor.cash())
+        return Exposure(session, dict(self.executor.holdings()), self.executor.working_orders(), self.executor.cash(),
+                        self.executor.sales(session))
 
 
 def _positions(executor: Executor, holdings: dict[str, int], plans: dict[str, ExitPlan], clock: EventClock,

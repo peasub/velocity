@@ -29,6 +29,11 @@ as shares of ``total_capital_usd``: one position at most 10%, planned loss per t
 most 2%, the total halt at most 10%, and at most 8 open positions. §7 is a PROPOSED draft (requirements §8: the team
 may set paper numbers inside it), so these bound what a mode file may say; they are not the operator's numbers.
 A one-zero typo such as ``total_halt_usd = "300000"`` on $300,000 of capital now refuses to start.
+
+**One SI2601 industry at most 30% of equity (PAPER; S12-P04).** §7's paper column again, as a share of the account's
+equity, checked by risk on every PAPER entry (and in a paper-shaped DEV or BACKTEST run, ``limits.paper_shaped``).
+D18 has no industry limit ("n/a (2 positions)"): with $150 of $300 in each of two slots, one name is already 50%. It is
+code, not a setting: §7's number, with no knob, so it moves only by a reviewed commit (PROPOSED, as §7 is).
 """
 
 from __future__ import annotations
@@ -61,3 +66,4 @@ SECTION_7_SHARES = MappingProxyType({  # requirements §7, paper column: each as
 })
 SECTION_7_MAX_POSITION_PCT = Decimal("0.10")  # one position at most 10% of equity
 SECTION_7_MAX_POSITIONS = 8
+SECTION_7_INDUSTRY_SHARE = Decimal("0.30")  # one SI2601 industry at most 30% of equity (PAPER; S12-P04)

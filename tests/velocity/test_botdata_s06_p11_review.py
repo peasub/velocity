@@ -69,7 +69,8 @@ def real_gate(tmp_path: Path, runs: list[dict[str, Any]], listing: tuple[str, st
     clock = clock_at(day)
     bars = store()
     bars.add(make_bar(sid, ticker, d, "20", "20", "20", "20", 10**6, "test", LOADED) for d in SESSIONS)
-    contracts = KnownContracts.of([*US.contracts.values(), Contract(sid, "STK", "USD", "NASDAQ", 99)])
+    contracts = KnownContracts.of([*US.contracts.values(), Contract(sid, "STK", "USD", "NASDAQ", 99,
+                                                                    industry="Test industry")])
     return risk(tmp_path, research=ResearchView(provider, clock), clock=clock, bars=bars, contracts=contracts,
                 exposure=Fixed(flat(day=day, holdings={sid: 10}))), provider
 
