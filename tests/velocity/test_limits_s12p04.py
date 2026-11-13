@@ -21,8 +21,8 @@ from typing import Any
 import pytest
 
 from test_risk_engine import (AAA, BBB, CAL, CCC, DAY, LIVE_ACCOUNT, LIVE_LIMITS, LOADED, PAPER_ACCOUNT, PAPER_LIMITS,
-                              SESSIONS, SID, US, WHY, Account, Fixed, Runs, buy, candidate, checked, codes, entry_order,
-                              flat, last_review, risk, sell, store)
+                              SESSIONS, SID, US, WHY, Account, Fixed, Runs, buy, candidate, checked, clock_at, codes,
+                              entry_order, flat, last_review, risk, sell, store)
 from velocity.data.bars import make_bar
 from velocity.data.store import BarStore
 from velocity.engine.clock import SimClock, timeline
@@ -56,8 +56,6 @@ def outlay(q: int, px: str) -> D:
 
 
 def live(tmp_path: Path, exposure: Exposure, day: dt.date = DAY) -> Risk:
-    from test_risk_engine import clock_at
-
     return risk(tmp_path, mode="LIVE", limits=LIVE_LIMITS, account=Account(LIVE_ACCOUNT), allow_list=(LIVE_ACCOUNT,),
                 exposure=Fixed(exposure), clock=clock_at(day))
 
@@ -279,7 +277,6 @@ def test_the_sim_exposure_carries_the_sessions_sale_executions() -> None:
     $0.0206, TAF $0.00166, CAT $0.00003) is in the exposure of that session with its $997.98, and a later session's
     exposure starts its sales from that session."""
     from velocity.risk.stub import ApproveAllRisk
-    from test_risk_engine import clock_at
 
     ex = SimExecutor(Portfolio(cash=D("10000")), store=store(), mode="BACKTEST")
     stub = ApproveAllRisk("BACKTEST")
@@ -488,8 +485,6 @@ def test_industries_are_read_once_per_close(tmp_path: Path) -> None:
         def contract(self, security_id: str) -> Contract | None:
             reads.append(security_id)
             return industries(DEFENSE).contract(security_id)
-
-    from test_risk_engine import clock_at
 
     clock = clock_at(FRIDAY)
     exposure = Fixed(flat("270000", holdings={BBB: 600}))
