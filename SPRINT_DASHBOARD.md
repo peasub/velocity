@@ -29,7 +29,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 105 of 130 planned packages
-- **Activity** (finished steps in team.log): Nova 170 · Atlas 53 · Sage 10 · Quinn 35 · Rowan 39 · Kai 102 · Vera 25 · Juno 136 · Piper 15 · Finch 2 · Orion 3 · Iris 21 · Ari 27 · Ellis 9 · Remy 6
+- **Activity** (finished steps in team.log): Nova 170 · Atlas 53 · Sage 10 · Quinn 35 · Rowan 39 · Kai 103 · Vera 25 · Juno 136 · Piper 15 · Finch 2 · Orion 3 · Iris 21 · Ari 27 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (2):** S08-P06 (asked 2026-11-15), GATE-D (asked 2026-11-13)
 
@@ -42,7 +42,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-12 · S08-P07: Juno's round-1 fixes: cost envelope scanned per cent (1.12-2.60 points, $75.01 under the $1 floor); D18 planned-loss sizing table through the risk engine's rule ($40-$90 on a $10 stock at 3-8% stops); §5.4 dated entry (sized population, primary reading, §7's reading, PBO matrix); rounding ±0.07 (DSR 0.516-0.571); F1 attribution; 'All' row; verdict files pinned by SHA-256; mutants listed; GATE-D question restated with labels (needs_reply); new report SHA-256 in a new note; 96 tests. |
 | 📐 Rowan | Architect | 2026-11-12 · S11-P09: Juno round 2 P3s: K1 approval mode = run mode, K2 EventMistimed (CLOSE before close, OPEN before open), K3 two S13 tasks (decision writer + J7 scan; MOO after the auction); 2 of 2 mutants killed; still in REVIEW. |
-| 🔧 Kai | Senior developer | 2026-11-12 · S12-P03: S12-P03: gap loss, cost share, N4 equity cap, half-tick floor, stop slippage, minimum_floor, 36+ known-answer tests (f850890..bf11c41) |
+| 🔧 Kai | Senior developer | 2026-11-15 · S13-P04: Local, Opus xhigh: IbkrReader/IbkrWriter (ibkr.py), BrokerReader Protocol and records, wiring.broker_for per mode, loopback refusal, import test, FakeReader, Flex ExecutionHistory, lazy ib_async (ADR-015 4a PROPOSED); 7 self-review defects fixed; 21 mutants killed; pushed wip/S13-P04 with --force-with-lease after a rebase (rule breach). |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
 | ✅ Juno | Reviewer | 2026-11-15 · S12-P08: Local round 2 (Sonnet high), V1 read only at ed25d9b4: both Finch corrections verified; reference copy byte-identical (cmp), no secrets; resources 293; PASS WITH FIXES (P2-1 S13 routing, P2-2 S5 three lines, P3 loss-streak, nits). |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
@@ -109,7 +109,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 7/11 done |
 | S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 4/8 done |
-| S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | NOT STARTED | 0/12 done |
+| S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | IN PROGRESS | 0/12 done |
 | S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | NOT STARTED | epic |
 | S15 Operator dashboard | 2027-03-15 → 2027-03-28 | 5 Prove it runs safely | NOT STARTED | epic |
 | S17 Paper trading on IBKR's paper account | 2027-03-22 → 2027-04-18 | 5 Prove it runs safely | NOT STARTED | epic |
