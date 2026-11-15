@@ -266,14 +266,39 @@ def test_cancel_outcomes(broker: tuple[FakeAccount, FakeWriter], outcome: str, s
         assert isinstance(again, t.Rejected) and again.code == "10147"  # already cancelled: nothing to send
 
 
-def test_broker_package_opens_no_connection() -> None:
-    """The fake and the types must not reach a network: no socket, asyncio streams or IBKR client imports."""
-    banned = {"socket", "ib_async", "ibapi", "asyncio", "http", "urllib", "requests", "ssl"}
+PURE_MODULES = frozenset({"__init__.py", "types.py", "writer.py", "reader.py", "fake.py", "wiring.py"})
+ADAPTER_MODULES = frozenset({"ibkr.py", "flex.py"})  # the only modules that may reach IBKR (S13-P04, ADR-015)
+
+
+def _imports(path: Path) -> list[str]:
+    names: list[str] = []
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            names += [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            names.append(node.module or "")
+    return names
+
+
+def test_every_broker_module_is_classified() -> None:
+    """A new module in velocity/broker must be put on one list on purpose: pure (no network) or an adapter."""
     root = Path(__file__).resolve().parents[2] / "velocity" / "broker"
+    found = {p.name for p in root.glob("*.py")}
+    assert found <= PURE_MODULES | ADAPTER_MODULES, sorted(found - PURE_MODULES - ADAPTER_MODULES)
+    assert not PURE_MODULES & ADAPTER_MODULES
+
+
+def test_broker_package_opens_no_connection() -> None:
+    """The fake, the types, the Protocols and the wiring must not reach a network: no socket, asyncio streams or
+    IBKR client imports. Narrowed in S13-P04 to these modules: the adapters (``ibkr.py``, ``flex.py``) are the only
+    ones that may, and they are tested against fakes (test_broker_ibkr.py, test_broker_flex.py)."""
+    banned = {"socket", "ib_async", "ibapi", "asyncio", "http", "urllib", "requests", "ssl", "subprocess"}
+    root = Path(__file__).resolve().parents[2] / "velocity" / "broker"
+    checked = 0
     for path in root.glob("*.py"):
-        tree = ast.parse(path.read_text())
-        for node in ast.walk(tree):
-            names = [a.name for a in node.names] if isinstance(node, ast.Import) else (
-                [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
-            for name in names:
-                assert name.split(".")[0] not in banned, f"{path.name} imports {name}"
+        if path.name not in PURE_MODULES:
+            continue
+        checked += 1
+        for name in _imports(path):
+            assert name.split(".")[0] not in banned, f"{path.name} imports {name}"
+    assert checked >= 4  # __init__, types, writer, reader, fake (wiring once built)
