@@ -22,6 +22,7 @@ import json
 import re
 import subprocess
 import tomllib
+import weakref
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from enum import Enum
@@ -398,6 +399,34 @@ def _shared(mode: Mode, sections: Mapping[str, Mapping[str, Any]], config_dir: P
                                   "files (docs/CONFIG_SCHEMA.md)")
 
 
+# Every Settings that load() returned in this process, with the mode and sections it was built with (Juno's S13-P04
+# review, P2-3). A frozen dataclass can still be copied with changes (``dataclasses.replace``), which makes a new
+# object that never passed load()'s checks (``--live``, the port, the loopback host): `velocity.broker.wiring` builds
+# broker objects only from an object listed here, unchanged. A lint against mistakes, not a sandbox: code that writes
+# into this table on purpose gets past it, and review catches that.
+_LOADED: dict[int, tuple[weakref.ref[Settings], Mode, Mapping[str, Mapping[str, Any]]]] = {}
+
+
+def _sealed(settings: Settings) -> Settings:
+    key = id(settings)
+
+    def forget(ref: weakref.ref[Settings]) -> None:
+        entry = _LOADED.get(key)
+        if entry is not None and entry[0] is ref:  # not a newer object that reuses the id
+            del _LOADED[key]
+
+    _LOADED[key] = (weakref.ref(settings, forget), settings.mode, settings.sections)
+    return settings
+
+
+def is_loaded(settings: object) -> bool:
+    """True only for a `Settings` that `load()` returned in this process, with the very mode and sections it was built
+    with. A copy (``dataclasses.replace``, even with no change) or an object whose fields were overwritten is not."""
+    entry = _LOADED.get(id(settings))
+    return (entry is not None and entry[0]() is settings and getattr(settings, "mode", None) is entry[1]
+            and getattr(settings, "sections", None) is entry[2])
+
+
 def is_loopback(host: object) -> bool:
     """True for an IP literal on the loopback range (127.0.0.0/8, ::1). A host name, "localhost" included, is not:
     what a name resolves to is the machine's hosts file, not this setting (ADR-014 rule 3, S13-P04)."""
@@ -492,8 +521,9 @@ def load(mode: Mode | str, *, live_flag: bool = False, config_dir: Path = CONFIG
     if mode.connects and sections["broker"]["port"] != PORTS[mode]:
         raise ConfigError(f"{path.name}: broker.port must be {PORTS[mode]} in {mode.value}")
     if mode in LOOPBACK_MODES and not is_loopback(sections["broker"]["host"]):
-        raise ConfigError(f"{path.name}: broker.host must be a loopback address (127.0.0.1) in {mode.value}: the "
-                          "live Gateway accepts its own machine only (ADR-014 rule 3, ADR-017 rule 1)")
+        raise ConfigError(f"{path.name}: broker.host must be a loopback address (an IP literal in 127.0.0.0/8 or ::1, "
+                          f"such as 127.0.0.1) in {mode.value}: the live Gateway accepts its own machine only "
+                          "(ADR-014 rule 3, ADR-017 rule 1)")
     if mode in (Mode.PAPER, Mode.LIVE) and not sections["notify"]["telegram"]:
         raise ConfigError(f"{path.name}: notify.telegram must be true in {mode.value} (halts message the operator, D19)")
     _check_risk(mode, sections, knobs, path.name)
@@ -518,5 +548,5 @@ def load(mode: Mode | str, *, live_flag: bool = False, config_dir: Path = CONFIG
     frozen = MappingProxyType({k: MappingProxyType(dict(v)) for k, v in sections.items()})
     commit = _git_commit()
     effective = {"sections": sections, "risk_hash": risk_hash, "allow_list_hmac": digest}
-    return Settings(mode, frozen, _sha({"effective": effective, "commit": commit}), risk_hash, commit,
-                    entries_allowed=not missing, missing_secrets=missing, allow_list_hmac=digest, _risk=risk)
+    return _sealed(Settings(mode, frozen, _sha({"effective": effective, "commit": commit}), risk_hash, commit,
+                            entries_allowed=not missing, missing_secrets=missing, allow_list_hmac=digest, _risk=risk))

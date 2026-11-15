@@ -16,6 +16,7 @@ from velocity.broker import types as t
 from velocity.broker.ibkr import IbkrReader, IbkrWriter
 from velocity.broker.reader import BrokerReader
 from velocity.broker.writer import BrokerWriter
+from velocity.config.loader import Mode
 
 UTC = dt.timezone.utc
 NOW = dt.datetime(2026, 10, 12, 15, 0, tzinfo=UTC)
@@ -46,13 +47,34 @@ def amend_of(target: t.OrderIntent, **kw: object) -> t.OrderIntent:
     return replace(target, **fields)  # type: ignore[arg-type]
 
 
+def up() -> bool:
+    return True
+
+
 def writer(ib: FakeIB, **kw: object) -> IbkrWriter:
-    return IbkrWriter(ib, 21, contract_of=lambda c: LHX if c == 4242 else None, now=lambda: NOW, api=API,
-                      wait_steps=4, **kw)  # type: ignore[arg-type]
+    base: dict[str, object] = dict(client_id=21, mode=Mode.PAPER, contract_of=lambda c: LHX if c == 4242 else None,
+                                   now=lambda: NOW, connected=up, api=API, wait_steps=4)
+    base.update(kw)
+    return IbkrWriter(ib, **base)  # type: ignore[arg-type]
 
 
-def reader(ib: FakeIB) -> IbkrReader:
-    return IbkrReader(ib, now=lambda: NOW, session_start=lambda: OPEN, api=API)
+def reader(ib: FakeIB, connected: object = up) -> IbkrReader:
+    return IbkrReader(ib, now=lambda: NOW, session_start=lambda: OPEN, connected=connected, api=API)  # type: ignore
+
+
+def answer_in_sleep(ib: FakeIB, trade_of: object, *entries: tuple[str, str, int]) -> None:
+    """IBKR's answers, as ib_async logs them, arriving in the first IB.sleep: (status, message, errorCode)."""
+    ib.answer, slept, done = "silent", ib.sleep, []
+
+    def sleep(seconds: float) -> None:
+        slept(seconds)
+        if not done:
+            trade = trade_of()  # type: ignore[operator]
+            for status, message, code in entries:
+                trade.log.append(type(trade.log[0])(NOW, status, message, code))
+            done.append(True)
+
+    ib.sleep = sleep  # type: ignore[method-assign]
 
 
 # -- the writer ---------------------------------------------------------------------------------------------------
@@ -150,7 +172,7 @@ def test_the_intent_must_carry_the_writers_client_id() -> None:
 def test_the_contract_is_checked_by_con_id_before_the_send(details: t.ContractDetails | None) -> None:
     """ADR-016 rule 4's conId check, the writer's copy: a USD stock on a US venue, or nothing is sent (D1)."""
     ib = FakeIB()
-    w = IbkrWriter(ib, 21, contract_of=lambda c: details, now=lambda: NOW, api=API)
+    w = writer(ib, contract_of=lambda c: details)
     result = w.place(intent())
     assert isinstance(result, t.Refused) and result.code == t.CONTRACT_MISMATCH and ib.sent == []
 
@@ -160,7 +182,7 @@ def test_a_failed_contract_lookup_refuses() -> None:
         raise TimeoutError("no answer")
 
     ib = FakeIB()
-    result = IbkrWriter(ib, 21, contract_of=lookup, now=lambda: NOW, api=API).place(intent())
+    result = writer(ib, contract_of=lookup).place(intent())
     assert isinstance(result, t.Refused) and result.code == t.CONTRACT_MISMATCH and ib.sent == []
 
 
@@ -205,7 +227,7 @@ def test_place_refuses_an_amend() -> None:
 def test_the_writer_refuses_the_read_only_client_id() -> None:
     for bad in (0, 17, 1000, True):
         with pytest.raises(ValueError):
-            IbkrWriter(FakeIB(), bad, contract_of=lambda c: LHX, now=lambda: NOW, api=API)  # type: ignore[arg-type]
+            writer(FakeIB(), client_id=bad)
 
 
 # -- cancel -------------------------------------------------------------------------------------------------------
@@ -226,8 +248,10 @@ def test_cancel_of_another_clients_order_sends_nothing() -> None:
     assert isinstance(result, t.Refused) and result.code == t.CLIENT_ID_MISMATCH and ib.sent == []
 
 
-@pytest.mark.parametrize("answer, kind", [("reject", t.Rejected), ("silent", t.Unknown), ("raise", t.Unknown)])
+@pytest.mark.parametrize("answer, kind", [("reject", t.Unknown), ("silent", t.Unknown), ("raise", t.Unknown)])
 def test_cancel_outcomes(answer: str, kind: type) -> None:
+    """A cancel's error code alone is never Rejected (Juno's review, P1-2): here IBKR keeps the order working after
+    the error, so "the cancel failed" or "the order is gone" would both be a guess; reconciliation reads it."""
     ib = FakeIB()
     w = writer(ib)
     placed = w.place(intent())
@@ -441,7 +465,7 @@ def test_the_orders_build_with_ib_async_s_own_classes() -> None:
     """A misspelt field passes the fake but fails here (ib_async's Order and Contract are dataclasses). Runs where
     ib_async is installed (the operator's Mac); CI does not install it (ADR-015, S13-P04)."""
     ib_async = pytest.importorskip("ib_async")
-    w = IbkrWriter(FakeIB(), 21, contract_of=lambda c: LHX, now=lambda: NOW, api=ib_async)
+    w = writer(FakeIB(), api=ib_async)
     for i in (intent(), entry(), intent(intent_id="velpaper-I005", leg="exit", purpose=t.Purpose.EXIT,
                                       order_type=t.OrderType.MARKET_ON_OPEN, stop=None, order_id=105),
               intent(intent_id="velpaper-I006", purpose=t.Purpose.EXIT, order_type=t.OrderType.TRAILING_STOP, stop=None,
@@ -453,6 +477,27 @@ def test_the_orders_build_with_ib_async_s_own_classes() -> None:
     real = ({f.name for f in dataclasses.fields(ib_async.Order)}
             | {f.name for f in dataclasses.fields(ib_async.Contract)})
     assert fake_fields <= real  # the fake speaks ib_async's names
+
+
+def test_ib_async_s_own_classes_read_ibkrs_zero_echo() -> None:
+    """Juno's review, P1-3, with ib_async's own Order, Trade and decoder: the wire text "0" in an unused price becomes
+    0.0 (only an empty field is unset), and the reader still reads a STP, a MKT and a LMT. Runs where ib_async is
+    installed (CI's last step installs the pinned client for these tests)."""
+    ib_async = pytest.importorskip("ib_async")
+    from ib_async.decoder import Decoder
+
+    def echo(order_id: int, kind: str, lmt: str, aux: str) -> object:
+        order = ib_async.Order(orderId=order_id, clientId=21, permId=9000 + order_id, action="SELL",
+                               totalQuantity="50", orderType=kind, lmtPrice=lmt, auxPrice=aux, orderRef="x")
+        Decoder.parse(None, order)  # type: ignore[arg-type]  # as ib_async's decoder does to IBKR's fields
+        return ib_async.Trade(ib_async.Contract(conId=4242), order, ib_async.OrderStatus(status="Submitted"))
+
+    trades = [echo(1, "STP", "0", "95.5"), echo(2, "MKT", "0", "0"), echo(3, "LMT", "120.25", "0")]
+    assert [tr.order.lmtPrice for tr in trades] == [0.0, 0.0, 120.25]  # the decoder's 0.0, not UNSET
+    ib = FakeIB()
+    ib.reqAllOpenOrders = lambda: trades  # type: ignore[method-assign]
+    got = [(o.order_type, o.limit, o.stop) for o in reader(ib).open_orders()]
+    assert got == [("STP", None, Decimal("95.5")), ("MKT", None, None), ("LMT", Decimal("120.25"), None)]
 
 
 # -- Kai's code-review round (S13-P04, before handover) -----------------------------------------------------------
@@ -470,17 +515,25 @@ def test_a_cancel_answered_with_202_is_acknowledged() -> None:
 
 
 def test_a_cancel_after_a_failed_amend_never_answers_from_the_old_error() -> None:
-    """After a rejected amend ib_async marks the trade Cancelled with error 201 while IBKR keeps the stop. A cancel
-    then must not read that old entry: neither Rejected('201') nor Acknowledged from the stale status."""
+    """After a modify error ib_async marks the trade Cancelled with error 201 while IBKR keeps the stop. A cancel
+    then must not read that old entry: neither Rejected('201') nor Acknowledged from the stale status. Once a fresh
+    read has refreshed the status (the amend's own confirmation read does), the cancel's real answer counts."""
     ib = FakeIB()
     w = writer(ib)
     placed = w.place(intent())
     assert isinstance(placed, t.Acknowledged)
-    ib.answer = "reject"
-    assert isinstance(w.amend(amend_of(intent(), stop=Decimal("97"))), t.Rejected)
+    trade = ib.book[(21, 101)]
+    trade.orderStatus.status = "Cancelled"  # ib_async's mark after the modify error; IBKR still works the stop
+    trade.log.append(type(trade.log[0])(NOW, "Cancelled", "Error 201, reqId 101: modify rejected", 201))
     result = w.cancel(placed.broker_ref)
     assert isinstance(result, t.Unknown)  # IBKR's answer is not visible on a trade ib_async marks done
-    assert ib.book[(21, 101)].live == "Cancelled"  # the cancel did reach IBKR: reconciliation will see it
+    assert trade.live == "Cancelled"  # the cancel did reach IBKR: reconciliation will see it
+    ib2 = FakeIB()
+    w2 = writer(ib2)
+    assert isinstance(w2.place(intent()), t.Acknowledged)
+    ib2.answer = "reject"
+    assert isinstance(w2.amend(amend_of(intent(), stop=Decimal("97"))), t.Rejected)
+    assert isinstance(w2.cancel(placed.broker_ref), t.Acknowledged)  # from the cancel's own Cancelled entry
 
 
 def test_an_order_held_inactive_is_unknown_not_rejected() -> None:
@@ -493,9 +546,8 @@ def test_a_202_after_a_modify_is_unknown() -> None:
     ib = FakeIB()
     w = writer(ib)
     assert isinstance(w.place(intent()), t.Acknowledged)
-    trade = ib.book[(21, 101)]
-    w.ib.placeOrder = lambda c, o: (trade.log.append(type(trade.log[0])(NOW, "Cancelled", "Error 202: canceled", 202))
-                                    or trade)  # type: ignore[method-assign]
+    # IBKR's answer to the modify: 202, which ib_async logs as an order error
+    answer_in_sleep(ib, lambda: ib.book[(21, 101)], ("Cancelled", "Error 202, reqId 101: Order Canceled", 202))
     result = w.amend(amend_of(intent(), stop=Decimal("97")))
     assert isinstance(result, t.Unknown) and "202" in result.detail
 
@@ -524,7 +576,7 @@ def test_the_reader_answers_nothing_without_the_link() -> None:
     """ib_async keeps account values cached; without the link they would read as fresh."""
     ib = FakeIB(values=[value("TotalCashValue", "1"), value("SettledCash", "1"), value("NetLiquidation", "1")])
     link = [True]
-    r = IbkrReader(ib, now=lambda: NOW, session_start=lambda: OPEN, connected=lambda: link[0], api=API)
+    r = reader(ib, connected=lambda: link[0])
     assert r.account().cash == Decimal("1")
     link[0] = False
     for read in (r.account, r.positions, r.open_orders, r.completed_orders, lambda: r.executions(OPEN),
@@ -532,6 +584,323 @@ def test_the_reader_answers_nothing_without_the_link() -> None:
         with pytest.raises(ConnectionError):
             read()
     ib.connected, link[0] = False, True
-    assert r.account().cash == Decimal("1")  # the injected link state wins over the client's own
     with pytest.raises(ConnectionError):
-        reader(ib).account()  # without one, the client's isConnected()
+        r.account()  # both must say up (review P3-2): the link state alone may lag a dropped socket
+
+
+# -- Juno's review, round 1 (S13-P04, 2026-11-15) -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("answer", ["info", "info_silent"])
+def test_an_informational_code_is_never_a_rejection(answer: str) -> None:
+    """P1-2: ib_async marks the trade Cancelled after any code outside its warning list, 10349 ("Order TIF was set to
+    DAY based on order preset") included, while IBKR works the order. Rejected would let execution place a second
+    stop: Unknown, so reconciliation reads what IBKR holds."""
+    ib = FakeIB(answer=answer)
+    result = writer(ib).place(intent())
+    assert isinstance(result, t.Unknown) and "10349" in result.detail
+    assert ib.book[(21, 101)].live == "Submitted"  # IBKR's side: the stop works
+
+
+def test_even_a_refusal_code_followed_by_a_working_status_is_unknown() -> None:
+    """P1-2: IBKR's own status report outranks a code: a working order after error 201 is not "nothing is working"."""
+    ib = FakeIB(answer="info", code=201)
+    result = writer(ib).place(intent())
+    assert isinstance(result, t.Unknown) and "201" in result.detail and "Submitted" in result.detail
+
+
+def test_a_refusal_waits_for_the_whole_answer() -> None:
+    """P1-2: an error alone never ends the wait; a refusal code is Rejected only once the wait has ended without a
+    working status (here IBKR sends none)."""
+    ib = FakeIB(answer="reject")
+    w = writer(ib)
+    assert w.place(intent()) == t.Rejected("201", "Error 201, reqId 1: Order rejected", NOW)
+    assert ib.sleeps == w.wait_steps
+
+
+@pytest.mark.parametrize("answer", ["info", "info_silent"])
+def test_an_amend_answered_with_an_informational_code_is_never_rejected(
+        stop_working: tuple[FakeIB, IbkrWriter], answer: str) -> None:
+    """P1-2 for amend: a Rejected amend reads as "the old stop still works" (ARCHITECTURE §4.2)."""
+    ib, w = stop_working
+    ib.answer = answer
+    result = w.amend(amend_of(intent(), stop=Decimal("97")))
+    assert isinstance(result, t.Unknown) and "10349" in result.detail
+    assert ib.book[(21, 101)].order.auxPrice == 97.0  # IBKR applied it
+
+
+@pytest.mark.parametrize("after", ["gone", "moved", "unreadable"])
+def test_a_refused_amend_is_rejected_only_if_the_old_stop_still_works(
+        stop_working: tuple[FakeIB, IbkrWriter], after: str) -> None:
+    """P1-2: before an amend is Rejected, a fresh read must show the old stop working at its old values."""
+    ib, w = stop_working
+    ib.answer = "reject"
+    reads = [0]
+    fresh = ib.reqAllOpenOrders
+
+    def second_read() -> list[object]:
+        reads[0] += 1
+        trades = fresh()
+        if reads[0] == 1:
+            return trades  # the amend's own guards
+        if after == "unreadable":
+            raise TimeoutError("no answer")
+        if after == "moved":
+            for tr in trades:
+                tr.order.auxPrice = 96.0
+            return trades
+        return []
+
+    ib.reqAllOpenOrders = second_read  # type: ignore[method-assign]
+    result = w.amend(amend_of(intent(), stop=Decimal("97")))
+    assert isinstance(result, t.Unknown) and "201" in result.detail and reads[0] == 2
+
+
+def test_an_answer_after_the_last_wait_step_is_read_and_no_step_is_wasted() -> None:
+    """P3-3: the log is read once more after the last IB.sleep, and no sleep follows the last read."""
+    ib = FakeIB(answer="silent")
+    w = writer(ib)
+    assert isinstance(w.place(intent()), t.Unknown)
+    assert ib.sleeps == w.wait_steps
+    late = FakeIB()
+    w2 = writer(late, wait_steps=1)
+    assert isinstance(w2.place(intent()), t.Acknowledged) and late.sleeps == 1  # the answer came in the one sleep
+
+
+def manual(ib: FakeIB, order_id: int, **order: object) -> None:
+    """An order another client placed (the operator's: client 0, no orderRef), as IBKR works it."""
+    other = FakeIB(client_id=0)
+    trade = other.placeOrder(Contract(conId=4242), Order(orderId=order_id, action="SELL", totalQuantity=10.0,
+                                                         **order))  # type: ignore[arg-type]
+    other.sleep(0)
+    ib.book[(0, order_id)] = trade
+
+
+def test_the_reader_reads_ibkrs_zero_echo_of_unused_prices() -> None:
+    """P1-3: IBKR echoes "0" in a price the order type does not use and ib_async reads it as 0.0, so a STP echoes
+    lmtPrice 0.0 and a MKT both 0.0. The book of every stop must still read."""
+    ib = FakeIB()
+    w = writer(ib)
+    assert isinstance(w.place(intent()), t.Acknowledged)  # STP 95
+    manual(ib, 7, orderType="MKT")
+    manual(ib, 8, orderType="LMT", lmtPrice=120.0)
+    manual(ib, 9, orderType="STP LMT", lmtPrice=89.5, auxPrice=90.0)
+    manual(ib, 10, orderType="TRAIL", auxPrice=2.0, trailStopPrice=93.0)
+    manual(ib, 11, orderType="MKT", lmtPrice=3.0, auxPrice=4.0, trailStopPrice=5.0)  # leftovers of another type
+    got = {o.broker_ref.order_id: (o.order_type, o.limit, o.stop) for o in reader(ib).open_orders()}
+    assert ib.book[(21, 101)].order.lmtPrice == 0.0 and ib.book[(0, 7)].order.auxPrice == 0.0  # the echo
+    assert got == {101: ("STP", None, Decimal("95.0")), 7: ("MKT", None, None), 8: ("LMT", Decimal("120.0"), None),
+                   9: ("STP LMT", Decimal("89.5"), Decimal("90.0")), 10: ("TRAIL", None, Decimal("93.0")),
+                   11: ("MKT", None, None)}  # only the prices the type uses are read
+    w.cancel(t.BrokerRef("velpaper-I001", 101, 21))
+    [done] = reader(ib).completed_orders()
+    assert (done.order_type, done.limit, done.stop, done.status) == ("STP", None, Decimal("95.0"), "Cancelled")
+
+
+def test_a_used_price_of_zero_is_no_price_and_a_negative_one_fails_closed() -> None:
+    ib = FakeIB()
+    manual(ib, 7, orderType="LMT", lmtPrice=0.0)
+    [order] = reader(ib).open_orders()
+    assert order.limit is None
+    ib.book[(0, 7)].order.lmtPrice = -1.0
+    with pytest.raises(t.BrokerDataError, match="lmtPrice"):
+        reader(ib).open_orders()
+
+
+def _bad_side(ib: FakeIB) -> None:
+    manual(ib, 7, orderType="LMT", lmtPrice=120.0)
+    ib.book[(0, 7)].order.action = ""
+
+
+@pytest.mark.parametrize("read, spoil", [
+    ("open_orders", _bad_side),
+    ("positions", lambda ib: ib.positions_.append(SimpleNamespace(
+        account="DU0000001", contract=Contract(conId=4242, symbol=""), position=5.0, avgCost=1.0))),
+    ("executions", lambda ib: setattr(ib.fills[0].execution, "price", 0.0)),
+    ("contract", lambda ib: setattr(ib.details[4242][0], "minTick", 0.0)),
+    ("account", lambda ib: setattr(ib, "accounts", [""])),
+])
+def test_a_value_a_record_refuses_is_a_broker_data_error(read: str, spoil: object) -> None:
+    """P1-3: the reader's contract is BrokerDataError for a value Velocity cannot represent, never a bare ValueError
+    from a record (a side of "", a symbol of "", a price of 0, a min tick of 0, an empty account id)."""
+    ib = FakeIB(fills=[fill("e1.01", NOW, account="")],
+                values=[value(tag, "1", account="") for tag in ("TotalCashValue", "SettledCash", "NetLiquidation")],
+                details={4242: [SimpleNamespace(contract=Contract(conId=4242, symbol="LHX", secType="STK",
+                                                                  currency="USD", primaryExchange="NYSE"),
+                                                minTick=0.01)]})
+    ib.accounts = [""] if read != "positions" else ["DU0000001"]
+    r = reader(ib)
+    call = {"executions": lambda: r.executions(OPEN), "contract": lambda: r.contract(4242)}.get(read, getattr(r, read))
+    if read not in ("account", "executions"):
+        call()  # reads before the value is spoilt
+    spoil(ib)  # type: ignore[operator]
+    with pytest.raises(t.BrokerDataError) as caught:
+        call()
+    assert type(caught.value) is t.BrokerDataError
+
+
+def test_a_link_check_that_raises_is_a_broken_link() -> None:
+    """P3-1 (mutant P8): a link check that raises never reads as up, for the reader and the writer alike."""
+    def broken() -> bool:
+        raise RuntimeError("link state unreadable")
+
+    ib = FakeIB()
+    with pytest.raises(ConnectionError):
+        reader(ib, connected=broken).positions()
+    result = writer(ib, connected=broken).place(intent())
+    assert result == t.Refused(t.NOT_CONNECTED, NOW) and ib.sent == []
+    ib2 = FakeIB()
+    ib2.isConnected = broken  # type: ignore[method-assign]
+    with pytest.raises(ConnectionError):
+        reader(ib2).positions()
+
+
+def test_two_managed_accounts_are_never_a_pick() -> None:
+    """P3-1 (mutant R4): with the first account's values all present, two visible accounts still fail closed."""
+    ib = FakeIB(accounts=["DU0000001", "DU0000002"],
+                values=[value(tag, "1") for tag in ("TotalCashValue", "SettledCash", "NetLiquidation")],
+                fills=[fill("e1.01", NOW)])
+    r = reader(ib)
+    for read in (r.account, r.positions, lambda: r.executions(OPEN)):
+        with pytest.raises(t.BrokerDataError, match="2 accounts"):
+            read()
+    assert reader(FakeIB(values=ib.values)).account().cash == Decimal("1")  # one account: the same values read
+
+
+def test_an_order_id_whose_send_raised_is_never_reused() -> None:
+    """P3-5: ib_async keeps no trade when placeOrder raises, yet the request may have left with that order id."""
+    ib = FakeIB(answer="raise")
+    w = writer(ib)
+    assert isinstance(w.place(entry()), t.Unknown) and ib.trades() == []
+    result = w.place(intent(order_id=100))
+    assert result == t.Refused(t.ORDER_ID_IN_USE, NOW) and ib.sent == []
+
+
+@pytest.mark.parametrize("change", [
+    dict(limit=Decimal("94.50")),  # a STP with a limit
+    dict(trail=Decimal("2")),  # a STP with a trail
+    dict(order_type=t.OrderType.MARKET_ON_OPEN, purpose=t.Purpose.EXIT, stop=None, limit=Decimal("94.50")),
+    dict(order_type=t.OrderType.LIMIT, purpose=t.Purpose.EXIT, stop=Decimal("95"), limit=Decimal("99")),
+])
+def test_a_price_the_order_type_does_not_use_is_refused(change: dict[str, object]) -> None:
+    """P3-6: never sent for IBKR to ignore or misread."""
+    ib = FakeIB()
+    result = writer(ib).place(intent(**change))
+    assert result == t.Refused(t.UNSUPPORTED_ORDER, NOW) and ib.sent == []
+
+
+def test_an_intent_from_another_mode_is_refused(stop_working: tuple[FakeIB, IbkrWriter]) -> None:
+    """P3-8: the writer knows its mode; risk checks it too."""
+    ib, w = stop_working
+    assert w.place(intent(intent_id="vellive-I001", order_id=102, mode="LIVE")) == t.Refused(t.MODE_MISMATCH, NOW)
+    assert w.amend(amend_of(intent(), stop=Decimal("97"), mode="LIVE")) == t.Refused(t.MODE_MISMATCH, NOW)
+    assert ib.sent == [("place", 101)]
+    for bad in (Mode.LIVE_READ_ONLY, Mode.DEV, "PAPER", None):
+        with pytest.raises(ValueError):
+            writer(FakeIB(), mode=bad)
+    with pytest.raises(ValueError, match="link state"):
+        writer(FakeIB(), connected=None)
+
+
+def test_the_contract_must_be_the_intents_security() -> None:
+    """P3-8: ``VENUE:TICKER`` of the contract found by conId must be the intent's security id (risk's rule)."""
+    for details in (replace(LHX, symbol="LHXW"), replace(LHX, primary_exchange="NASDAQ")):
+        ib = FakeIB()
+        result = writer(ib, contract_of=lambda c: details).place(intent())
+        assert result == t.Refused(t.CONTRACT_MISMATCH, NOW) and ib.sent == []
+
+
+def test_the_snapshot_records_which_tags_it_read() -> None:
+    """P3-9: IBKR's tags measure different things, and which ones it reports is UNVERIFIED until S13-P12."""
+    ib = FakeIB(values=[value("TotalCashValue", "1"), value("SettledCash", "2"), value("NetLiquidationByCurrency", "3"),
+                        value("NetLiquidation", "4")])
+    assert reader(ib).account().tags == (("cash", "TotalCashValue"), ("settled_cash", "SettledCash"),
+                                         ("net_liquidation", "NetLiquidationByCurrency"))
+    ib2 = FakeIB(values=[value("CashBalance", "1"), value("SettledCash", "2"), value("NetLiquidation", "4")])
+    snap = reader(ib2).account()
+    assert snap.tags == (("cash", "CashBalance"), ("settled_cash", "SettledCash"),
+                         ("net_liquidation", "NetLiquidation"))
+    assert snap.net_liquidation == Decimal("4")
+
+
+def test_one_writer_per_connection_until_it_is_gone() -> None:
+    """P3-4: a second writer over the same client would start with an empty duplicate-intent set."""
+    import gc
+
+    ib = FakeIB()
+    first = writer(ib)
+    with pytest.raises(ValueError, match="already has a writer"):
+        writer(ib)
+    del first
+    gc.collect()
+    assert isinstance(writer(ib), IbkrWriter)
+
+
+# -- Kai's code review of the round-1 fixes -----------------------------------------------------------------------
+
+
+def test_a_fill_entry_is_never_read_as_ibkrs_status() -> None:
+    """ib_async's execDetails logs "Fill …" with the trade's local status, which is its own Cancelled mark after an
+    informational code: the order filled, so never Rejected; a fill is IBKR working the order."""
+    ib = FakeIB()
+    answer_in_sleep(ib, lambda: ib.book[(21, 100)], ("Cancelled", "Error 10349, reqId 100: TIF set to DAY", 10349),
+                    ("Cancelled", "Fill 50.0@100.25", 0))
+    result = writer(ib).place(entry())
+    assert isinstance(result, t.Unknown) and "10349" in result.detail
+    ib2 = FakeIB()
+    answer_in_sleep(ib2, lambda: ib2.book[(21, 100)], ("PendingSubmit", "Fill 50.0@100.25", 0))
+    assert isinstance(writer(ib2).place(entry()), t.Acknowledged)  # a fill with no error: working (filled)
+
+
+def test_ib_async_s_own_entries_after_a_cancel_are_no_answer() -> None:
+    """The mark is taken after cancelOrder returns: its own local entry (here a Cancelled one, as ib_async writes for
+    an untransmitted order) is never IBKR's answer."""
+    ib = FakeIB()
+    w = writer(ib)
+    placed = w.place(intent())
+    assert isinstance(placed, t.Acknowledged)
+    original = ib.cancelOrder
+
+    def local_cancel(order: Order, manualCancelOrderTime: str = "") -> object:
+        trade = original(order)
+        trade.log.append(type(trade.log[0])(NOW, "Cancelled"))  # ib_async's own guess, before IBKR answers
+        return trade
+
+    ib.cancelOrder = local_cancel  # type: ignore[method-assign]
+    ib.answer = "silent"
+    assert isinstance(w.cancel(placed.broker_ref), t.Unknown)
+
+
+@pytest.mark.parametrize("status, kind, code", [("Cancelled", t.Acknowledged, None), ("Filled", t.Rejected, "FILLED")])
+def test_ibkrs_own_report_on_a_cancel_stands_after_an_error(status: str, kind: type, code: str | None) -> None:
+    """For a cancel, IBKR's own status after an error code is the answer: Cancelled is done, Filled is FILLED."""
+    ib = FakeIB()
+    w = writer(ib)
+    placed = w.place(intent())
+    assert isinstance(placed, t.Acknowledged)
+    answer_in_sleep(ib, lambda: ib.book[(21, 101)], ("Cancelled", "Error 10148, reqId 101: cannot cancel", 10148),
+                    (status, "", 0))
+    result = w.cancel(placed.broker_ref)
+    assert isinstance(result, kind) and getattr(result, "code", None) == code
+
+
+def test_if_touched_orders_show_their_trigger_price() -> None:
+    ib = FakeIB()
+    manual(ib, 12, orderType="MIT", auxPrice=110.0)
+    manual(ib, 13, orderType="LIT", lmtPrice=109.5, auxPrice=110.0)
+    got = {o.broker_ref.order_id: (o.limit, o.stop) for o in reader(ib).open_orders()}
+    assert got == {12: (None, Decimal("110.0")), 13: (Decimal("109.5"), Decimal("110.0"))}
+
+
+def test_a_naive_since_is_the_callers_error_not_ibkrs_data() -> None:
+    with pytest.raises(ValueError) as caught:
+        reader(FakeIB()).executions(dt.datetime(2026, 10, 12, 14))
+    assert type(caught.value) is ValueError
+
+
+def test_only_the_entries_ibkrs_order_status_writes_are_statuses() -> None:
+    """An entry ib_async writes itself (``"Modify"``, or any message but ``""``/``"Modified"``) carries the trade's
+    local status: never read as IBKR's answer, even a working one."""
+    ib = FakeIB()
+    answer_in_sleep(ib, lambda: ib.book[(21, 101)], ("Submitted", "Modify", 0), ("PreSubmitted", "local note", 0))
+    assert isinstance(writer(ib).place(intent()), t.Unknown)

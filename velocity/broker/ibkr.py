@@ -1,39 +1,61 @@
-"""`IbkrReader` and `IbkrWriter` over ib_async (S13-P04; ADR-016 rules 2 and 5, ADR-017 rules 4, 6, 7 and 8;
+"""`IbkrReader` and `IbkrWriter` over ib_async (S13-P04; ADR-016 rules 2 and 5, ADR-017 rules 1, 4, 6, 7 and 8;
 ARCHITECTURE §4.2).
 
 - **Two objects.** The reader only reads; the writer only places, cancels and amends. A mode without a writer
   (DEV, BACKTEST, LIVE_READ_ONLY) cannot send, whatever IBKR's Read-Only API switch says (ADR-016 rule 2). Which
   objects exist is decided by `velocity.broker.wiring`, never by a flag here.
+- **The reader holds no order method** (Juno's review, P2-4): it keeps a `ReadOnlyIB`, the client's read calls and
+  nothing else (no ``placeOrder``, ``cancelOrder``, ``reqGlobalCancel``, no ``client``).
 - **No connection here.** Both take an ib_async `IB` (or a test double) that the Gateway connection hands them
-  (S13-P05: the right Gateway for the mode, link state, reconnects). Nothing in this module connects. Both take
-  ``connected()``, the link state; without the link a read raises `ConnectionError` (ib_async's cached account
-  values would otherwise be returned as fresh) and a send is `Refused(NOT_CONNECTED)`.
+  (S13-P05: the right Gateway for the mode, link state, reconnects). Nothing in this module connects. Both need
+  ``connected()``, the connection's link state, which also knows IBKR's 1100 (the Gateway up, IBKR lost) that the
+  client's ``isConnected()`` does not: the link is up only when **both** say so (review P1-1, P3-2). Without it a
+  read raises `ConnectionError` (ib_async's cached account values would otherwise be returned as fresh) and a send
+  is `Refused(NOT_CONNECTED)`.
+- **A writer only on the Gateway's own machine** (ADR-017 rule 1, review P2-2): it refuses a client whose host is not
+  a loopback address, and one client gets one writer in this process (review P3-4), so the duplicate-intent guard
+  sees every send over that connection.
 - **ib_async is imported lazily** (ADR-015 rule 4a, S13-P04's choice): only `_api()` imports it, and only when an
-  adapter is built without an injected ``api``. So DEV, BACKTEST, the cloud and CI never load the IBKR client, and
-  CI needs no `requirements/ibkr.txt`. The tests inject a fake client and fake order types; where ib_async is
-  installed (the operator's Mac), a test also builds the orders with ib_async's own classes, so a misspelt field
-  fails there (`tests/velocity/test_broker_ibkr.py`).
+  adapter is built without an injected ``api``. So DEV, BACKTEST, the cloud and CI's main tests never load the IBKR
+  client. The tests inject a fake client and fake order types; one test also builds the orders with ib_async's own
+  classes, so a misspelt field fails there (`tests/velocity/test_broker_ibkr.py`; CI installs the pinned client for
+  that test only).
 - **Edges.** Floats from IBKR become Decimal through ``str`` and share counts must be whole, else
-  `BrokerDataError` (fail closed: a read never rounds). Decimal prices become floats only in the order sent, and a
-  price that does not survive the round trip is refused (`UNSUPPORTED_ORDER`). Times must be timezone-aware
-  (ADR-008). Error texts pass through `velocity.reporting.redact` (ADR-002 rule 7).
+  `BrokerDataError` (fail closed: a read never rounds), as is any value a read record refuses (review P1-3). Decimal
+  prices become floats only in the order sent, and a price that does not survive the round trip is refused
+  (`UNSUPPORTED_ORDER`). Times must be timezone-aware (ADR-008). Error texts pass through `velocity.reporting.redact`
+  (ADR-002 rule 7).
 
 The writer's results (ARCHITECTURE §4.2; ADR-016 rule 5):
 - ``Refused(code)``: Velocity refused before sending; this call sent nothing.
-- ``Rejected(code, text)``: IBKR refused (an error for the order, or the order cancelled on arrival).
-- ``Unknown(detail)``: the request may have left and no clear answer came in time, or the client raised (a
-  transport error): never raised to the caller, and only reconciliation resolves it.
-- ``Acknowledged(ref)``: IBKR shows the order working (``PreSubmitted``, ``Submitted`` or already ``Filled``); for a
-  cancel, ``Cancelled``; for an amend, IBKR's ``Modified`` answer or the working stop at the amend's targets.
+- ``Rejected(code, text)``: IBKR refused: its own status report says so, or one of IBKR's refusal codes
+  (`REFUSALS`) came and no working status followed before the wait ended; for an amend, a fresh read also shows the
+  old stop still working at its old values. A cancel's error code alone is never `Rejected`.
+- ``Unknown(detail)``: the request may have left and no clear answer came in time, any other error code came, or the
+  client raised (a transport error): never raised to the caller, and only reconciliation resolves it. A
+  ``BaseException`` that is not an ``Exception`` (``KeyboardInterrupt``, ``asyncio.CancelledError`` from
+  ``IB.sleep``) is not caught: it stops the process, the intent stays ``SUBMISSION_PENDING`` in the ledger, and a
+  restart reads it as ``UNKNOWN`` (ARCHITECTURE §5.1 rule 2 a; review P3-7).
+- ``Acknowledged(ref)``: IBKR shows the order working (``PreSubmitted``, ``Submitted`` or already ``Filled``) with no
+  error before it; for a cancel, ``Cancelled``; for an amend, IBKR's ``Modified`` answer or the working stop at the
+  amend's targets.
 
 ib_async facts the writer relies on (read in ib_async 2.1.0's source, 2026-11-15; PROVEN for that version, IBKR's
 side UNVERIFIED until S17 paper):
 - ``placeOrder`` and ``cancelOrder`` send at once and return; IBKR's answers arrive while the client's loop runs
   (``IB.sleep``) and are appended to ``Trade.log`` (``TradeLogEntry.errorCode`` for an error). Only entries added
   after the call are read: a trade's earlier state says nothing about this request.
-- After any order error ib_async marks the trade ``Cancelled`` locally, **a modify error included, although IBKR
-  keeps the old order working** (its own comment says so). So the writer reads the error entry, never the local
-  status: a failed amend is `Rejected`, never "the stop is gone".
+- After **any** error code outside its short warning list ib_async marks the trade ``Cancelled`` locally (the error
+  entry's status), a modify error and an informational code included (10349 "Order TIF was set to DAY based on
+  order preset"), while IBKR may keep the order working (``wrapper.error``). A later ``orderStatus`` from IBKR is
+  still logged (``wrapper.orderStatus`` updates a done trade too). So the writer reads IBKR's status reports, never
+  ib_async's mark, and an error code alone is `Rejected` only under the rule above (Juno's review, P1-2).
+- Which ``Trade.log`` entries are IBKR's status reports: only those ``wrapper.orderStatus`` writes, with the message
+  ``""`` or ``"Modified"`` and no error code. ib_async writes its own entries too, each with the trade's *local*
+  status: ``placeOrder``'s (``"Modify"`` for a modify), ``cancelOrder``'s (``PendingCancel``), and ``execDetails``'s
+  ``"Fill <shares>@<price>"``, which may carry ib_async's ``Cancelled`` mark. The writer reads only entries added after
+  its own call returned, so its own entries are never read; a fill entry counts for a new order as IBKR working it,
+  and is no answer to a cancel or a modify.
 - IBKR's *warnings* (399, 321, 10167 …) are logged with an ``errorCode`` too, under status ``ValidationError``, and
   the order may still be live: a warning is never `Rejected`; the send waits and is otherwise `Unknown`.
 - Code 202 ("Order Canceled") is logged as an order *error*: for a cancel it is the success answer; after a modify
@@ -42,6 +64,9 @@ side UNVERIFIED until S17 paper):
   error is `Unknown`, so reconciliation decides (never "nothing is working").
 - ``reqCompletedOrders`` builds each trade's status from the status text alone, so the filled count comes from the
   order's ``filledQuantity``.
+- ib_async's decoder reads a price field IBKR sends as ``"0"`` as ``0.0`` (only an empty field is unset), so an
+  order echo carries 0 in the prices its type does not use: the reader reads only the prices the type uses, and 0
+  there is "no price" (review P1-3; that IBKR sends ``"0"`` is INFERRED until S13-P12).
 - Whether IBKR answers every accepted modify with an order status is UNVERIFIED (V13-06); without one in time the
   amend is `Unknown`, which is safe (the old or the new stop works, and the compare-and-set accepts a re-send).
 """
@@ -50,9 +75,11 @@ from __future__ import annotations
 
 import copy
 import datetime as dt
+import functools
+import weakref
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Any, Callable
+from typing import Any, Callable, TypeVar
 
 from velocity.broker.types import (
     AMEND_STALE,
@@ -62,6 +89,7 @@ from velocity.broker.types import (
     DUPLICATE_INTENT,
     IBKR_ORDER_TYPES,
     IS_AN_AMEND,
+    MODE_MISMATCH,
     NOT_AN_AMEND,
     NOT_CONNECTED,
     ORDER_ID_IN_USE,
@@ -90,6 +118,7 @@ from velocity.broker.types import (
     utc,
     whole_shares,
 )
+from velocity.config.loader import Mode, is_loopback
 from velocity.data.universe import US_VENUES
 from velocity.reporting.redact import redact
 
@@ -98,10 +127,36 @@ NOT_YET_WORKING = frozenset({"PendingSubmit", "ApiPending"})
 STILL_OPEN = WORKING | NOT_YET_WORKING | {"PendingCancel", "Unreported"}  # an order with shares left to work
 CANCELLED = frozenset({"Cancelled", "ApiCancelled"})
 ORDER_CANCELED = 202  # IBKR's "Order Canceled" (an error code in ib_async's log)
-# The USD account values the snapshot reads, first found wins. UNVERIFIED which of these IBKR reports in USD on a
-# Canadian account (CAD base): S13-P12 checks it on the real paper account. A missing one fails closed.
+# IBKR's error codes that mean "this order is refused" (IBKR's API message codes; UNVERIFIED on Velocity's orders
+# until S17 paper). Only these can make a place or an amend `Rejected`, and only when no working status follows them
+# in the wait (Juno's review, P1-2); every other code is `Unknown`, which reconciliation resolves.
+REFUSALS = frozenset({
+    103,  # duplicate order id
+    110,  # the price does not conform to the minimum price variation (an error, not a warning, for a new order)
+    200,  # no security definition has been found
+    201,  # order rejected, with IBKR's reason
+    202,  # order cancelled: for a new order, IBKR does not work it (a cancel's and an amend's 202 are read first, as
+    #       success and as Unknown)
+    203,  # the security is not available or allowed for this account
+})
+# The USD account values the snapshot reads, first found wins, and the tag used is recorded (`AccountSnapshot.tags`).
+# UNVERIFIED which of these IBKR reports in USD on a Canadian account (CAD base), and they measure different things
+# (``TotalCashValue`` is the account's cash, ``CashBalance`` the USD balance): S13-P12 checks them on the real paper
+# account and pins one per field (review P3-9). A missing one fails closed.
 ACCOUNT_TAGS = {"cash": ("TotalCashValue", "CashBalance"), "settled_cash": ("SettledCash",),
                 "net_liquidation": ("NetLiquidationByCurrency", "NetLiquidation")}
+# Which prices an order type uses (IBKR's ``orderType`` text). Any other price field in IBKR's echo is not read.
+# `BrokerOrder.stop` is the order's trigger price: a stop's, a trailing stop's current stop, an if-touched order's.
+LIMIT_PRICED = frozenset({"LMT", "STP LMT", "LIT", "TRAIL LIMIT", "LOC", "LOO"})
+STOP_FIELD = {"STP": "auxPrice", "STP LMT": "auxPrice", "MIT": "auxPrice", "LIT": "auxPrice",
+              "TRAIL": "trailStopPrice", "TRAIL LIMIT": "trailStopPrice"}
+IBKR_STATUS = frozenset({"", "Modified"})  # the messages of the entries wrapper.orderStatus writes (IBKR's reports)
+FILL = "Fill "  # the start of the entry wrapper.execDetails writes for one of IBKR's executions
+# The client calls a reader may make (`ReadOnlyIB`); the writer's are on the client itself.
+READ_CALLS = ("isConnected", "managedAccounts", "accountValues", "reqPositions", "reqAllOpenOrders",
+              "reqCompletedOrders", "reqExecutions", "reqContractDetails")
+
+R = TypeVar("R")
 
 
 def _api() -> Any:
@@ -109,6 +164,25 @@ def _api() -> Any:
     import ib_async
 
     return ib_async
+
+
+class ReadOnlyIB:
+    """The read calls of an ib_async ``IB`` (`READ_CALLS`) and nothing else: no ``placeOrder``, ``cancelOrder``,
+    ``reqGlobalCancel`` and no ``client`` (Juno's review, P2-4), so a reader is never one attribute away from an order.
+    It keeps the bound read methods only. Python can still reach the client through a method's ``__self__``: that is
+    deliberate introspection, which the import test's name scan and review catch, never a slip."""
+
+    __slots__ = READ_CALLS
+
+    def __init__(self, ib: Any) -> None:
+        for name in READ_CALLS:
+            object.__setattr__(self, name, getattr(ib, name))
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        raise AttributeError("the read-only client cannot be changed")
+
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError("the read-only client cannot be changed")
 
 
 def _price(value: Decimal) -> float:
@@ -126,9 +200,37 @@ def _time(value: Any, name: str) -> dt.datetime:
         raise BrokerDataError(f"{name}: IBKR sent a naive or missing time (ADR-008)") from None
 
 
+def _reads(read: Callable[..., R]) -> Callable[..., R]:
+    """A reader call: any ValueError or TypeError while turning IBKR's objects into read records is a value Velocity
+    cannot represent, so it is `BrokerDataError` (review P1-3: a record refuses a value, never rounds it). A missing
+    link (`ConnectionError`), a timeout and `OutsideApiWindow` pass as they are."""
+
+    @functools.wraps(read)
+    def wrapped(*args: Any, **kw: Any) -> R:
+        try:
+            return read(*args, **kw)
+        except BrokerDataError:
+            raise
+        except (ValueError, TypeError) as exc:
+            raise BrokerDataError(f"{read.__name__}: {redact(exc)}") from None
+
+    return wrapped
+
+
 def _ref(order: Any) -> BrokerRef:
     perm = int(getattr(order, "permId", 0) or 0)
     return BrokerRef(order.orderRef or "", int(order.orderId), int(order.clientId), perm or None)
+
+
+def _order_price(order: Any, name: str) -> Decimal | None:
+    """A price field the order's type uses. IBKR writes 0 for "none" (review P1-3), so 0 is no price; a negative one
+    is a value Velocity cannot represent."""
+    number = opt_decimal(getattr(order, name, None), name)
+    if number is None or number == 0:
+        return None
+    if number < 0:
+        raise BrokerDataError(f"{name}: {number} is not a price")
+    return number
 
 
 def _order(trade: Any, at: dt.datetime) -> BrokerOrder:
@@ -142,21 +244,28 @@ def _order(trade: Any, at: dt.datetime) -> BrokerOrder:
     text = status.status or "Unreported"
     remaining = max(quantity - filled, 0) if text in STILL_OPEN else 0  # a completed order works no longer
     kind = order.orderType
-    stop_field = order.auxPrice if kind in ("STP", "STP LMT") else getattr(order, "trailStopPrice", None)
+    limit = _order_price(order, "lmtPrice") if kind in LIMIT_PRICED else None
+    stop = _order_price(order, STOP_FIELD[kind]) if kind in STOP_FIELD else None
     return BrokerOrder(order.orderRef or "", _ref(order), int(contract.conId), order.action, kind, quantity, filled,
-                       remaining, text, at, opt_decimal(order.lmtPrice, "lmtPrice"), opt_decimal(stop_field, "stop"))
+                       remaining, text, at, limit, stop)
 
 
-def _link(ib: Any, connected: Callable[[], bool] | None) -> bool:
+def _link(ib: Any, connected: Callable[[], bool]) -> bool:
+    """Up only when the client's socket is (``isConnected``) **and** the connection's link state says so (S13-P05's,
+    which also knows 1100); a check that raises is a broken link (review P3-2)."""
     try:
-        return bool(connected() if connected is not None else ib.isConnected())
-    except Exception:  # a broken link check is a broken link
+        return bool(ib.isConnected()) and bool(connected())
+    except Exception:
         return False
 
 
-@dataclass
+def _code(entry: Any) -> int:
+    return int(getattr(entry, "errorCode", 0) or 0)
+
+
+@dataclass(frozen=True)
 class IbkrReader:
-    """`BrokerReader` over a connected ib_async ``IB`` (ADR-017 rule 8). It calls no order method.
+    """`BrokerReader` over a connected ib_async ``IB`` (ADR-017 rule 8). It holds only a `ReadOnlyIB` of it.
 
     ``session_start()`` is today's regular-session open from the exchange calendar (the wiring's); executions before
     it raise `OutsideApiWindow`. Reads raise `ConnectionError` without the link, raise when IBKR does not answer
@@ -166,12 +275,16 @@ class IbkrReader:
     ib: Any
     now: Callable[[], dt.datetime]
     session_start: Callable[[], dt.datetime]
-    connected: Callable[[], bool] | None = None
+    connected: Callable[[], bool]
     api: Any = None
 
     def __post_init__(self) -> None:
+        if not callable(self.connected):
+            raise ValueError("the reader needs the connection's link state (review P1-1)")
+        if not isinstance(self.ib, ReadOnlyIB):
+            object.__setattr__(self, "ib", ReadOnlyIB(self.ib))
         if self.api is None:
-            self.api = _api()
+            object.__setattr__(self, "api", _api())
 
     def _up(self) -> dt.datetime:
         if not _link(self.ib, self.connected):
@@ -184,19 +297,24 @@ class IbkrReader:
             raise BrokerDataError(f"{len(accounts)} accounts are visible on this connection; Velocity expects one")
         return accounts[0]
 
+    @_reads
     def account(self) -> AccountSnapshot:
         at = self._up()
         account_id = self._account_id()
         values = {(v.tag, v.currency): v.value for v in self.ib.accountValues(account_id)}
         found: dict[str, Decimal] = {}
+        used: list[tuple[str, str]] = []
         for name, tags in ACCOUNT_TAGS.items():
-            read = (opt_decimal(values.get((tag, "USD")), tag) for tag in tags)
-            number = next((n for n in read if n is not None), None)
+            read = ((tag, opt_decimal(values.get((tag, "USD")), tag)) for tag in tags)
+            tag, number = next(((t, n) for t, n in read if n is not None), ("", None))
             if number is None:
                 raise BrokerDataError(f"no USD {name} in the account values ({', '.join(tags)}); fail closed")
             found[name] = number
-        return AccountSnapshot(account_id, "USD", found["cash"], found["settled_cash"], found["net_liquidation"], at)
+            used.append((name, tag))
+        return AccountSnapshot(account_id, "USD", found["cash"], found["settled_cash"], found["net_liquidation"], at,
+                               tags=tuple(used))
 
+    @_reads
     def positions(self) -> list[BrokerPosition]:
         at = self._up()
         account_id = self._account_id()
@@ -204,18 +322,24 @@ class IbkrReader:
                                decimal_of(p.avgCost, "avgCost"), at)
                 for p in self.ib.reqPositions() if p.account == account_id and p.position]
 
+    @_reads
     def open_orders(self) -> list[BrokerOrder]:
         at = self._up()
         return [_order(trade, at) for trade in self.ib.reqAllOpenOrders()]  # every client's (§5.3)
 
+    @_reads
     def completed_orders(self) -> list[BrokerOrder]:
         at = self._up()
         return [_order(trade, at) for trade in self.ib.reqCompletedOrders(apiOnly=False)]  # manual ones too
 
     def executions(self, since: dt.datetime) -> list[Execution]:
-        since = utc(since, "since")
+        since = utc(since, "since")  # the caller's argument: a naive one is a ValueError, not IBKR's data
         if since < utc(self.session_start(), "session_start"):
             raise OutsideApiWindow(f"{since.isoformat()} is before today's session start; ask Flex")
+        return self._executions(since)
+
+    @_reads
+    def _executions(self, since: dt.datetime) -> list[Execution]:
         at = self._up()
         account_id = self._account_id()
         out = []
@@ -237,6 +361,7 @@ class IbkrReader:
                 commission_currency=(report.currency or currency) if arrived else None))
         return out
 
+    @_reads
     def contract(self, con_id: int) -> ContractDetails | None:
         at = self._up()
         found = self.ib.reqContractDetails(self.api.Contract(conId=con_id))
@@ -251,36 +376,60 @@ class IbkrReader:
                                decimal_of(details.minTick, "minTick"), at)
 
 
-Done = Callable[[list[Any]], "PlaceResult | None"]
+Status = Callable[[Any], "PlaceResult | None"]  # one of IBKR's status reports -> a result, or None (not yet clear)
+WRITER_MODES = frozenset({Mode.PAPER, Mode.LIVE})  # ARCHITECTURE §2.1: the only modes with a writer (the wiring's)
+# The live writer of each client object in this process (review P3-4): a second one would start with an empty
+# duplicate-intent set. Keyed by the client's id (a writer holds its client, so the id is not reused while it lives);
+# a writer that is gone drops out by itself and frees its client.
+_WRITERS: weakref.WeakValueDictionary[int, IbkrWriter] = weakref.WeakValueDictionary()
 
 
 @dataclass
 class IbkrWriter:
-    """`BrokerWriter` over a connected ib_async ``IB`` (ADR-016 rule 5, ADR-017 rules 4, 6, 7). Built only by
+    """`BrokerWriter` over a connected ib_async ``IB`` (ADR-016 rule 5, ADR-017 rules 1, 4, 6, 7). Built only by
     `velocity.broker.wiring` in PAPER and LIVE.
 
     - ``client_id`` is the mode's one fixed ``broker.client_id`` (ADR-017 rule 7); the connection must use it.
+    - ``mode`` is the process's mode (`Mode.PAPER` or `Mode.LIVE`); an intent made in another mode is refused
+      (``MODE_MISMATCH``; risk checks it too, review P3-8).
     - ``contract_of`` is the reader's ``contract``: before a new order is sent its conId must be a USD stock on a US
-      venue (``CONTRACT_MISMATCH`` otherwise, or when the lookup fails: unconfirmed is not confirmed).
-    - ``connected()`` is the link state (S13-P05 passes its own, which also knows 1100); by default the client's.
-    - ``wait_steps`` × ``step`` seconds of ``IB.sleep`` is how long a send waits for IBKR's answer before `Unknown`.
+      venue whose ``VENUE:TICKER`` is the intent's ``security_id`` (``CONTRACT_MISMATCH`` otherwise, or when the
+      lookup fails: unconfirmed is not confirmed).
+    - ``connected()`` is the connection's link state (S13-P05's, which also knows 1100), ANDed with the client's.
+    - ``wait_steps`` × ``step`` seconds of ``IB.sleep`` is how long a send waits for IBKR's answer before `Unknown`;
+      a refused order also waits it out, so that a working status after the refusal code is seen (review P1-2).
+    - One writer per client object while it lives (review P3-4): the Gateway connection (S13-P05) keeps its one
+      `Broker` across reconnects and never builds a second writer for the same client.
     """
 
     ib: Any
     client_id: int
+    mode: Mode
     contract_of: Callable[[int], ContractDetails | None]
     now: Callable[[], dt.datetime]
-    connected: Callable[[], bool] | None = None
+    connected: Callable[[], bool]
     wait_steps: int = 40
     step: float = 0.25
     api: Any = None
     _sent: set[str] = field(default_factory=set, repr=False)
+    _order_ids: set[int] = field(default_factory=set, repr=False)
 
     def __post_init__(self) -> None:
         if not client_id_ok(self.client_id):
             raise ValueError("client_id must be 1-999 and never 17 (ADR-017 rule 7; 17 is the read-only checks')")
+        if type(self.mode) is not Mode or self.mode not in WRITER_MODES:
+            raise ValueError(f"a writer exists only in PAPER and LIVE, not {self.mode!r} (ARCHITECTURE §2.1)")
+        if not callable(self.connected):
+            raise ValueError("the writer needs the connection's link state (review P1-1)")
+        if not is_loopback(getattr(getattr(self.ib, "client", None), "host", None)):
+            raise ValueError("a writer sends only through a Gateway on its own machine: the connection's host is not "
+                             "a loopback address (ADR-017 rule 1, ADR-014 rule 3; review P2-2)")
+        if _WRITERS.get(id(self.ib)) is not None:
+            raise ValueError("this connection already has a writer: one per connection in a process, so the "
+                             "duplicate-intent guard sees every send (review P3-4)")
         if self.api is None:
             self.api = _api()
+        _WRITERS[id(self.ib)] = self
 
     # -- guards (each sends nothing) --------------------------------------------------------------------------
     def _client_matches(self, client_id: int) -> bool:
@@ -294,10 +443,14 @@ class IbkrWriter:
         return found[-1] if found else None
 
     def _order_id_free(self, order_id: int) -> bool:
-        """No order of this client in this session has ``order_id``. IBKR, and ib_async's ``placeOrder``, treat a
-        known order id as a modify of that order, so a new intent with a reused id could change a working order
-        (ADR-017 evidence 8). The planned id is strictly increasing from ``nextValidId`` (S13-P08); this is the
-        writer's own guard. A failed check is not free."""
+        """No order this writer sent, and no order of this client in this session, has ``order_id``. IBKR, and
+        ib_async's ``placeOrder``, treat a known order id as a modify of that order, so a new intent with a reused id
+        could change a working order (ADR-017 evidence 8). The writer remembers every id it sent, also one whose
+        ``placeOrder`` raised before ib_async kept the trade (review P3-5). The planned id is strictly increasing from
+        ``nextValidId`` (S13-P08), which also covers an earlier session's orders; this is the writer's own guard. A
+        failed check is not free."""
+        if order_id in self._order_ids:
+            return False
         try:
             return self._known(order_id) is None
         except Exception:
@@ -309,20 +462,27 @@ class IbkrWriter:
         except Exception:
             return False
         return (details is not None and details.con_id == intent.con_id and details.sec_type == "STK"
-                and details.currency == "USD" and details.primary_exchange in US_VENUES)
+                and details.currency == "USD" and details.primary_exchange in US_VENUES
+                and f"{details.primary_exchange}:{details.symbol}" == intent.security_id)  # risk's rule (review P3-8)
 
     def _build(self, intent: OrderIntent) -> tuple[Any, Any]:
-        """The ib_async contract and order for a new intent; ValueError for one it cannot build yet."""
+        """The ib_async contract and order for a new intent; ValueError for one it cannot build: GTD, a price off the
+        float grid, or a price the order type does not use (review P3-6: never sent for IBKR to ignore or misread)."""
         if intent.tif is TimeInForce.GTD:
             raise ValueError("GTD needs an expiry time the intent does not carry yet (S13-P08)")
+        uses = {OrderType.LIMIT: "limit", OrderType.STOP: "stop", OrderType.TRAILING_STOP: "trail"}.get(
+            intent.order_type)
+        extra = [name for name in ("limit", "stop", "trail") if name != uses and getattr(intent, name) is not None]
+        if extra:
+            raise ValueError(f"a {intent.order_type.value} order uses no {', '.join(extra)}")
         kind = IBKR_ORDER_TYPES[intent.order_type]
         tif = "OPG" if intent.order_type is OrderType.MARKET_ON_OPEN else intent.tif.value  # MKT + OPG = at the open
         fields: dict[str, Any] = dict(
             orderId=intent.order_id, clientId=self.client_id, action=intent.side.value,
             totalQuantity=float(intent.quantity), orderType=kind, tif=tif, orderRef=intent.intent_id,
             outsideRth=False, transmit=True)  # ADR-017 rule 4: regular hours only, never left untransmitted
-        if intent.limit is not None:
-            fields["lmtPrice"] = _price(intent.limit)
+        if intent.order_type is OrderType.LIMIT:
+            fields["lmtPrice"] = _price(intent.limit)  # type: ignore[arg-type]
         if intent.order_type is OrderType.STOP:
             fields["auxPrice"] = _price(intent.stop)  # type: ignore[arg-type]
         if intent.order_type is OrderType.TRAILING_STOP:
@@ -333,24 +493,71 @@ class IbkrWriter:
         return contract, self.api.Order(**fields)
 
     # -- the wait for IBKR's answer ---------------------------------------------------------------------------
-    def _await(self, trade: Any, mark: int, done: Done, what: str,
-               on_code: dict[int, Callable[[], PlaceResult]] | None = None) -> PlaceResult:
-        """Read the entries IBKR's answers add to ``trade.log`` after ``mark``. An error entry (not a warning) is
-        `Rejected` unless ``on_code`` names its code; ``done`` decides from the new entries; else `Unknown`."""
-        for _ in range(self.wait_steps + 1):
-            new = list(trade.log[mark:])
-            for entry in new:
-                code = int(getattr(entry, "errorCode", 0) or 0)
-                if code and entry.status != "ValidationError":
-                    if on_code and code in on_code:
-                        return on_code[code]()
-                    return Rejected(str(code), redact(entry.message), self.now())
-            result = done(new)
+    def _scan(self, new: list[Any], status: Status, what: str, on_code: dict[int, Callable[[], PlaceResult]] | None,
+              fill: Callable[[], PlaceResult] | None, doubt: bool) -> tuple[PlaceResult | None, Any]:
+        """One read of the entries since the call, in order: a result, or None; and the first error entry seen.
+
+        Only IBKR's status reports are read as statuses (see the module text); a fill entry gives ``fill()``. With
+        ``doubt`` (a place or an amend), a success after an error is `Unknown` (IBKR works the order, but not as sent
+        without comment) and a failure is `Rejected` with the error's code. A cancel's success or failure after an
+        error stands: IBKR's own report says the order is cancelled or filled."""
+        error = None
+        for entry in new:
+            code = _code(entry)
+            if code and entry.status == "ValidationError":
+                continue  # a warning: the order may be live
+            if code:
+                if on_code and code in on_code:
+                    return on_code[code](), error
+                error = error or entry  # its status is ib_async's local mark, not IBKR's: never read as a status
+                continue
+            message = entry.message or ""
+            if message.startswith(FILL):
+                result = fill() if fill is not None else None  # its status is ib_async's, perhaps its Cancelled mark
+            elif message in IBKR_STATUS:
+                result = status(entry)
+            else:
+                continue  # an entry ib_async wrote itself
+            if result is None:
+                continue
+            if error is None or not doubt:
+                return result, error
+            if isinstance(result, Acknowledged):
+                seen = message if message.startswith(FILL) else entry.status
+                return Unknown(f"IBKR answered error {_code(error)} and then {seen} for the {what}; reconciliation "
+                               "decides", self.now()), error
+            return Rejected(str(_code(error)), redact(error.message), self.now()), error  # IBKR's status confirms it
+        return None, error
+
+    def _await(self, trade: Any, mark: int, status: Status, what: str, *,
+               on_code: dict[int, Callable[[], PlaceResult]] | None = None, refusals: frozenset[int] = frozenset(),
+               confirmed: Callable[[], bool] | None = None, fill: Callable[[], PlaceResult] | None = None,
+               doubt: bool = True) -> PlaceResult:
+        """Read the entries IBKR's answers add to ``trade.log`` after ``mark``, before each ``IB.sleep`` and once
+        after the last (review P3-3).
+
+        - ``status(entry)`` reads one of IBKR's status reports, and ``fill()`` answers a fill entry. A success with no
+          error before it ends the wait, and so does a failure; after an error, see `_scan`.
+        - An error entry (not a warning) never ends the wait by itself (review P1-2), unless ``on_code`` names its
+          code. If no status follows it, it is `Rejected` at the end only for a code in ``refusals`` and only when
+          ``confirmed()`` (if given) agrees; any other code is `Unknown`.
+        """
+        error = None
+        for step in range(self.wait_steps + 1):
+            if step:
+                self.ib.sleep(self.step)
+            result, error = self._scan(list(trade.log[mark:]), status, what, on_code, fill, doubt)
             if result is not None:
                 return result
-            self.ib.sleep(self.step)
-        warnings = sorted({str(e.errorCode) for e in trade.log[mark:] if getattr(e, "errorCode", 0)})
-        return Unknown(f"no clear answer from IBKR for the {what} in {self.wait_steps * self.step:.0f} s"
+        seconds = f"{self.wait_steps * self.step:.0f} s"
+        if error is not None:
+            code = _code(error)
+            if code in refusals and (confirmed is None or confirmed()):
+                return Rejected(str(code), redact(error.message), self.now())
+            return Unknown(f"IBKR error {code} for the {what} and no status after it in {seconds}; ib_async marks the "
+                           "trade cancelled after any error, so reconciliation decides", self.now())
+        warnings = sorted({str(_code(e)) for e in trade.log[mark:] if _code(e)})
+        return Unknown(f"no clear answer from IBKR for the {what} in {seconds}"
                        + (f" (warnings {', '.join(warnings)})" if warnings else ""), self.now())
 
     # -- BrokerWriter -----------------------------------------------------------------------------------------
@@ -359,6 +566,8 @@ class IbkrWriter:
             return Refused(IS_AN_AMEND, self.now())  # an amend goes through amend(), never place()
         if intent.intent_id in self._sent:
             return Refused(DUPLICATE_INTENT, self.now())
+        if intent.mode != self.mode.value:
+            return Refused(MODE_MISMATCH, self.now())
         if not _link(self.ib, self.connected):
             return Refused(NOT_CONNECTED, self.now())
         if not self._client_matches(intent.client_id):
@@ -372,79 +581,89 @@ class IbkrWriter:
         except (ValueError, TypeError):
             return Refused(UNSUPPORTED_ORDER, self.now())
         self._sent.add(intent.intent_id)  # before the send: a lost reply still counts as sent
+        self._order_ids.add(intent.order_id)
         try:
             trade = self.ib.placeOrder(contract, order)
             mark = len(trade.log)  # after placeOrder's own PendingSubmit entry
 
-            def acked(new: list[Any]) -> PlaceResult | None:
-                statuses = [e.status for e in new]
-                if any(s in WORKING or s == "Filled" for s in statuses):
-                    perm = int(getattr(trade.order, "permId", 0) or 0) or None
-                    return Acknowledged(BrokerRef(intent.intent_id, intent.order_id, self.client_id, perm), self.now())
-                if any(s in CANCELLED for s in statuses):
-                    return Rejected(statuses[-1], "IBKR cancelled the order on arrival", self.now())
-                return None  # Inactive, PendingSubmit, a warning: not yet clear
+            def working() -> PlaceResult:
+                perm = int(getattr(trade.order, "permId", 0) or 0) or None
+                return Acknowledged(BrokerRef(intent.intent_id, intent.order_id, self.client_id, perm), self.now())
 
-            return self._await(trade, mark, acked, "order")
+            def acked(entry: Any) -> PlaceResult | None:
+                if entry.status in WORKING or entry.status == "Filled":
+                    return working()
+                if entry.status in CANCELLED:
+                    return Rejected(entry.status, "IBKR cancelled the order on arrival", self.now())
+                return None  # Inactive, PendingSubmit: not yet clear
+
+            return self._await(trade, mark, acked, "order", refusals=REFUSALS, fill=working)
         except Exception as exc:  # a transport error after the request may have left: never raised (ADR-016 rule 5)
             return Unknown(f"the client raised {type(exc).__name__} while sending", self.now())
 
     def cancel(self, broker_ref: BrokerRef) -> PlaceResult:
+        """A cancel's error code alone is never `Rejected` (review P1-2): IBKR's cancel errors (10147 not found, 10148
+        or 161 not cancellable) do not say whether the order still works, so they are `Unknown` and the cancel may be
+        sent again once reconciliation shows the order working (ARCHITECTURE §4.2)."""
         if not _link(self.ib, self.connected):
             return Refused(NOT_CONNECTED, self.now())
         if not self._client_matches(broker_ref.client_id):
             return Refused(CLIENT_ID_MISMATCH, self.now())  # IBKR binds an order id to its client id
-        try:
-            before = self._known(broker_ref.order_id)
-        except Exception:
-            before = None  # nothing has left yet; the mark falls back to cancelOrder's own entry
-        mark = len(before.log) if before is not None else None
         try:
             trade = self.ib.cancelOrder(self.api.Order(orderId=broker_ref.order_id, clientId=broker_ref.client_id,
                                                        permId=broker_ref.perm_id or 0))
             if trade is None:  # this session does not track the order: the cancel left, its answer cannot be seen
                 return Unknown("cancel sent for an order this session does not track; reconciliation decides",
                                self.now())
-            if mark is None:
-                mark = max(len(trade.log) - 1, 0)  # cancelOrder's own PendingCancel entry is the first new one
+            mark = len(trade.log)  # after cancelOrder's own entry: IBKR answers only while IB.sleep runs
 
-            def cancelled(new: list[Any]) -> PlaceResult | None:
-                statuses = [e.status for e in new]
-                if any(s in CANCELLED for s in statuses):
+            def cancelled(entry: Any) -> PlaceResult | None:
+                if entry.status in CANCELLED:
                     return Acknowledged(_ref(trade.order), self.now())
-                if "Filled" in statuses:
+                if entry.status == "Filled":
                     return Rejected("FILLED", "the order filled before the cancel", self.now())
                 return None
 
-            return self._await(trade, mark, cancelled, "cancel",
+            return self._await(trade, mark, cancelled, "cancel", doubt=False,
                                on_code={ORDER_CANCELED: lambda: Acknowledged(_ref(trade.order), self.now())})
         except Exception as exc:
             return Unknown(f"the client raised {type(exc).__name__} while cancelling", self.now())
 
+    def _stops(self, intent: OrderIntent) -> list[Any]:
+        """A fresh read of IBKR's open orders: the working SELL STPs with the amend's ``orderRef`` and conId."""
+        return [tr for tr in self.ib.reqAllOpenOrders()
+                if tr.order.orderRef == intent.amends and tr.order.orderType == "STP"
+                and tr.order.action == Side.SELL.value and int(tr.contract.conId) == intent.con_id
+                and tr.orderStatus.status in WORKING | NOT_YET_WORKING]
+
     def amend(self, intent: OrderIntent) -> PlaceResult:
         """Modify the working protective stop in place (ADR-017 rule 6): same order id, client id and ``orderRef``
         (the stop's, ``intent.amends``), never a cancel first. The guards, compare-and-set included, read IBKR's
-        open orders fresh, as the fake does its book (``velocity/broker/fake.py``)."""
+        open orders fresh, as the fake does its book (``velocity/broker/fake.py``). A refusal code is `Rejected`
+        only when a second fresh read shows the old stop still working at the values it had before the send
+        (review P1-2): `Rejected` here means "the old stop keeps working" (ARCHITECTURE §4.2)."""
         if intent.amends is None:
             return Refused(NOT_AN_AMEND, self.now())
+        if intent.mode != self.mode.value:
+            return Refused(MODE_MISMATCH, self.now())
         if not _link(self.ib, self.connected):
             return Refused(NOT_CONNECTED, self.now())
         try:
-            trades = list(self.ib.reqAllOpenOrders())
+            targets = self._stops(intent)
         except Exception:
             return Refused(NOT_CONNECTED, self.now())  # no fresh read, so no amend: nothing was sent
-        targets = [tr for tr in trades
-                   if tr.order.orderRef == intent.amends and tr.order.orderType == "STP"
-                   and tr.order.action == Side.SELL.value and int(tr.contract.conId) == intent.con_id
-                   and tr.orderStatus.status in WORKING | NOT_YET_WORKING]
         if len(targets) != 1 or int(targets[0].order.orderId) != intent.order_id:
             return Refused(AMEND_TARGET_UNKNOWN, self.now())  # none, a duplicate, or another order id
         target = targets[0]
         if int(target.order.clientId) != self.client_id or not self._client_matches(intent.client_id):
             return Refused(CLIENT_ID_MISMATCH, self.now())
+
+        def values(trade: Any) -> tuple[Decimal, int]:
+            return (decimal_of(trade.order.auxPrice, "auxPrice"),
+                    whole_shares(trade.order.totalQuantity, "totalQuantity"))
+
         try:
-            working = (decimal_of(target.order.auxPrice, "auxPrice"),
-                       whole_shares(target.order.totalQuantity, "totalQuantity"))
+            working = values(target)
         except BrokerDataError:
             return Refused(AMEND_TARGET_UNKNOWN, self.now())
         assert intent.stop is not None  # a protective intent is a STP (types.py)
@@ -461,21 +680,28 @@ class IbkrWriter:
             return Refused(UNSUPPORTED_ORDER, self.now())
         ref = BrokerRef(intent.amends, intent.order_id, self.client_id,
                         int(getattr(target.order, "permId", 0) or 0) or None)
-        try:
-            before = len(target.log)
-            trade = self.ib.placeOrder(target.contract, modified)
-            mark = before if trade is target else 0  # ib_async returns the same trade for a modify
 
-            def modified_ok(new: list[Any]) -> PlaceResult | None:
-                answered = [e for e in new if e.message != "Modify"]  # placeOrder's own entry is not an answer
+        def old_stop_works() -> bool:
+            try:
+                found = [tr for tr in self._stops(intent) if int(tr.order.orderId) == intent.order_id]
+                return len(found) == 1 and values(found[0]) == working
+            except Exception:
+                return False
+
+        try:
+            trade = self.ib.placeOrder(target.contract, modified)  # ib_async returns the same trade for a modify
+            mark = len(trade.log)  # after placeOrder's own Modify entry: IBKR answers only while IB.sleep runs
+
+            def modified_ok(entry: Any) -> PlaceResult | None:
                 at_targets = (opt_decimal(trade.order.auxPrice, "auxPrice") == intent.stop
                               and opt_decimal(trade.order.totalQuantity, "totalQuantity") == intent.quantity)
-                if any(e.message == "Modified" for e in answered) or (
-                        at_targets and any(e.status in WORKING for e in answered)):
+                if entry.message == "Modified" or (at_targets and entry.status in WORKING):
                     return Acknowledged(ref, self.now())
                 return None
 
-            return self._await(trade, mark, modified_ok, "modify", on_code={ORDER_CANCELED: lambda: Unknown(
-                "IBKR reported the stop cancelled (202) after the modify; reconciliation decides", self.now())})
+            return self._await(trade, mark, modified_ok, "modify", refusals=REFUSALS, confirmed=old_stop_works,
+                               on_code={ORDER_CANCELED: lambda: Unknown(
+                                   "IBKR reported the stop cancelled (202) after the modify; reconciliation decides",
+                                   self.now())})
         except Exception as exc:
             return Unknown(f"the client raised {type(exc).__name__} while modifying", self.now())

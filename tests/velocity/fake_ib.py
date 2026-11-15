@@ -10,17 +10,24 @@ It copies the ib_async 2.1.0 behaviour that `velocity/broker/ibkr.py` relies on 
 
 - a cancel answered with code 202 ("Order Canceled"), which ib_async logs as an error;
 - ``cancelOrder`` on a trade ib_async already marks done adds no entry, and an unchanged status adds none either;
-- ``reqCompletedOrders`` trades carry only the status text; the fill count is the order's ``filledQuantity``.
+- ``reqCompletedOrders`` trades carry only the status text; the fill count is the order's ``filledQuantity``;
+- an error code outside ib_async's warning list marks the trade Cancelled locally even when it is informational,
+  and IBKR's later ``orderStatus`` is still logged (``wrapper.orderStatus`` updates a done trade too);
+- IBKR's open- and completed-order echoes write ``"0"`` in a price field the order type does not use, which
+  ib_async's decoder reads as ``0.0`` (only an empty field is unset; INFERRED for IBKR's side, Juno's S13-P04
+  review P1-3): ``reqAllOpenOrders`` and ``reqCompletedOrders`` echo an unset price as 0.0;
+- the client keeps the ``host`` and ``port`` it connected to (``IB.client.host``, ``.port``).
 
 Tests script IBKR's next answer with ``FakeIB.answer``: ``ack``, ``reject``, ``warn``, ``inactive``, ``cancel_202``,
-``silent``, ``raise`` (the client raises before anything leaves) or ``raise_after`` (it raises after the request
-left).
+``info`` (IBKR sends the informational code ``FakeIB.code``, 10349 by default, then works the order or applies the
+modify), ``info_silent`` (the code, then nothing in the wait while IBKR works the order), ``silent``, ``raise`` (the
+client raises before anything leaves) or ``raise_after`` (it raises after the request left).
 """
 
 from __future__ import annotations
 
 import datetime as dt
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import SimpleNamespace
 from typing import Any
 
@@ -85,9 +92,20 @@ class Trade:
 API = SimpleNamespace(Contract=Contract, Order=Order)
 
 
+def _echo(order: Order) -> Order:
+    """IBKR's echo of an order: 0.0 in every price field it leaves unset (see the module text)."""
+    for name in ("lmtPrice", "auxPrice", "trailStopPrice"):
+        if getattr(order, name) == UNSET_DOUBLE:
+            setattr(order, name, 0.0)
+    return order
+
+
 @dataclass
 class FakeIB:
     client_id: int = 21
+    host: str = "127.0.0.1"
+    port: int = 4002
+    code: int = 10349  # the informational code the "info" answers send (outside ib_async's warning list)
     accounts: list[str] = field(default_factory=lambda: ["DU0000001"])
     values: list[Any] = field(default_factory=list)
     positions_: list[Any] = field(default_factory=list)
@@ -102,7 +120,7 @@ class FakeIB:
     _perm: int = 9000
 
     def __post_init__(self) -> None:
-        self.client = SimpleNamespace(clientId=self.client_id)
+        self.client = SimpleNamespace(clientId=self.client_id, host=self.host, port=self.port)
 
     # -- reads --------------------------------------------------------------------------------------------------
     def isConnected(self) -> bool:
@@ -124,14 +142,15 @@ class FakeIB:
         out = []
         for trade in self.book.values():
             if trade.live in ("PreSubmitted", "Submitted"):
+                _echo(trade.order)  # ib_async's openOrder copies IBKR's prices onto the trade's order
                 trade.orderStatus.status = trade.live  # IBKR's orderStatus refreshes ib_async's mark
                 out.append(trade)
         return out
 
     def reqCompletedOrders(self, apiOnly: bool) -> list[Trade]:
         assert apiOnly is False
-        return [Trade(t.contract, t.order, OrderStatus(t.live)) for t in self.book.values()  # status text only
-                if t.live in ("Cancelled", "Filled", "Inactive")]
+        return [Trade(t.contract, _echo(replace(t.order)), OrderStatus(t.live))  # a new order: status text only
+                for t in self.book.values() if t.live in ("Cancelled", "Filled", "Inactive")]
 
     def reqExecutions(self) -> list[Any]:
         return list(self.fills)
@@ -200,6 +219,21 @@ class FakeIB:
             if answer == "inactive" and what == "new":
                 trade.live = trade.orderStatus.status = "Inactive"  # held by IBKR, no error
                 trade.log.append(LogEntry(self._now(), "Inactive"))
+                continue
+            if answer in ("info", "info_silent") and what in ("new", "modify"):
+                if trade.orderStatus.status not in ("Cancelled", "ApiCancelled", "Filled", "Inactive"):
+                    trade.orderStatus.status = "Cancelled"  # ib_async's mark after any non-warning code
+                    trade.log.append(LogEntry(self._now(), "Cancelled", f"Error {self.code}, reqId 1: for information",
+                                              self.code))
+                if what == "new":
+                    self._perm += 1
+                    trade.order.permId = self._perm
+                else:
+                    trade.order.auxPrice, trade.order.totalQuantity = sent.auxPrice, sent.totalQuantity
+                trade.live = "Submitted"  # IBKR works the order (or applies the modify)
+                if answer == "info":
+                    trade.orderStatus.status = "Submitted"  # IBKR's orderStatus: a change, so ib_async logs it
+                    trade.log.append(LogEntry(self._now(), "Submitted"))
                 continue
             if answer == "cancel_202" and what == "cancel":
                 trade.live = "Cancelled"

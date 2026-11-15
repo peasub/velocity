@@ -183,7 +183,9 @@ AMEND_TARGET_UNKNOWN = "AMEND_TARGET_UNKNOWN"
 CLIENT_ID_MISMATCH = "CLIENT_ID_MISMATCH"
 WOULD_LOOSEN = "WOULD_LOOSEN"
 ORDER_ID_IN_USE = "ORDER_ID_IN_USE"  # IBKR reads a known order id as a modify of that order: never sent as new
-UNSUPPORTED_ORDER = "UNSUPPORTED_ORDER"  # an order the adapter cannot build yet (GTD, a price off the float grid)
+UNSUPPORTED_ORDER = "UNSUPPORTED_ORDER"  # an order the adapter cannot build (GTD, a price off the float grid, or a
+# price the order type does not use)
+MODE_MISMATCH = "MODE_MISMATCH"  # the intent was made in another mode than the writer's (S13-P04 review P3-8)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -277,7 +279,10 @@ def _text(value: object, name: str, *, empty: bool = False) -> None:
 class AccountSnapshot:
     """One read of the connected account. ``account_id`` is the full id, which only risk compares with the
     allow-list (ADR-002 rule 4); it is kept out of ``repr`` and every other module shows ``masked`` (ADR-002 rule 7).
-    ``kind`` is PAPER, LIVE or None (unknown: risk refuses, RK-5)."""
+    ``kind`` is PAPER, LIVE or None (unknown: risk refuses, RK-5). ``tags`` names the broker field each amount came
+    from, as ``(("cash", "TotalCashValue"), …)``, since IBKR's tags measure different things (the USD balance or the
+    whole account) and which one IBKR reports is UNVERIFIED until S13-P12 (Juno's S13-P04 review, P3-9); empty for a
+    fake."""
 
     account_id: str = field(repr=False)
     currency: str
@@ -285,12 +290,16 @@ class AccountSnapshot:
     settled_cash: Decimal
     net_liquidation: Decimal
     as_of: dt.datetime
+    tags: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self) -> None:
         _text(self.account_id, "account_id")
         _text(self.currency, "currency")
         for name in ("cash", "settled_cash", "net_liquidation"):
             _money(getattr(self, name), name)
+        if not isinstance(self.tags, tuple) or not all(
+                isinstance(p, tuple) and len(p) == 2 and all(isinstance(s, str) and s for s in p) for p in self.tags):
+            raise ValueError("tags must be (amount, broker tag) pairs of text")
         object.__setattr__(self, "as_of", utc(self.as_of, "as_of"))
 
     @property
