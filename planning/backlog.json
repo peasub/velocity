@@ -8563,7 +8563,7 @@
         {
           "id": "S13-P04",
           "title": "Split broker: IbkrReader and IbkrWriter, read-only wiring and the loopback rule",
-          "status": "REVIEW",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer)",
           "estimate": "2 sessions",
           "goal": "Velocity's IBKR code has two separate halves, a reader and a writer: read-only modes never build a writer, and live refuses any Gateway that is not on its own machine (ADR-016, ADR-014).",
@@ -8626,7 +8626,6 @@
             "A test shows LIVE and LIVE_READ_ONLY refuse a non-loopback broker.host at load; the import test passes",
             "Checked by Juno"
           ],
-          "review_since": "2026-11-15",
           "notes": [
             {
               "date": "2026-11-15",
