@@ -37,7 +37,7 @@ The writer's results (ARCHITECTURE §4.2; ADR-016 rule 5):
   ``IB.sleep``) is not caught: it stops the process, the intent stays ``SUBMISSION_PENDING`` in the ledger, and a
   restart reads it as ``UNKNOWN`` (ARCHITECTURE §5.1 rule 2 a; review P3-7).
 - ``Acknowledged(ref)``: IBKR shows the order working (``PreSubmitted``, ``Submitted`` or already ``Filled``) with no
-  error before it; for a cancel, ``Cancelled``; for an amend, IBKR's ``Modified`` answer, a working status with the
+  error before it; for a cancel, ``Cancelled``; for an amend, a working status report (ib_async's ``Modified`` included) with the
   stop at the amend's targets, or, when the wait ends with no code at all, a fresh read that shows the one working
   stop with this order id at the amend's targets (review R2-1).
 
@@ -418,8 +418,8 @@ class IbkrWriter:
       `Broker` across reconnects and never builds a second writer for the same client.
     - **Frozen** (review R2-7): no field can be reassigned after ``__post_init__`` checked loopback, mode and one
       writer per client; only the two guard sets change, inside. The client's ``host`` and ``port`` at construction
-      (the ones the wiring checked against the settings) are kept, and every send checks them again: ib_async's
-      ``Client.reset()`` clears them on a disconnect and ``connect()`` sets them anew, so a reconnect to another
+      (the ones the wiring checked against the settings) are kept, and every send checks them again: ib_async
+      keeps the last host and port after a disconnect and ``connectAsync`` sets them anew, so a reconnect to another
       Gateway is `Refused(NOT_CONNECTED)` and sends nothing.
     """
 
@@ -765,7 +765,7 @@ class IbkrWriter:
             mark = len(trade.log)  # after placeOrder's own Modify entry: IBKR answers only while IB.sleep runs
 
             def modified_ok(entry: Any) -> PlaceResult | None:
-                if entry.message == "Modified" or (entry.status in WORKING and at_targets(trade)):
+                if entry.status in WORKING and at_targets(trade):
                     return Acknowledged(ref, self.now())
                 return None
 

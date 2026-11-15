@@ -1130,7 +1130,7 @@ def test_the_writer_cannot_be_changed_after_its_checks() -> None:
                                    dict(host=None, port=None)])
 def test_a_client_on_another_gateway_sends_nothing(stop_working: tuple[FakeIB, IbkrWriter],
                                                    moved: dict[str, object]) -> None:
-    """R2-7: ib_async's Client.reset() clears host and port on a disconnect and connect() sets them anew; every send
+    """R2-7: ib_async keeps the last host and port after a disconnect and connectAsync sets them anew; every send
     checks them against the ones the writer was built (and the wiring checked) with."""
     ib, w = stop_working
     seen = (ib.client.host, ib.client.port)
@@ -1209,3 +1209,14 @@ def test_ib_async_s_own_classes_active_states_are_still_open() -> None:
 
     assert ib_async.OrderStatus.ActiveStates <= ibkr.STILL_OPEN
     assert not ib_async.OrderStatus.DoneStates & ibkr.STILL_OPEN
+
+
+def test_a_modified_entry_with_the_old_price_is_not_acknowledged() -> None:
+    """R3-1: ib_async's "Modified" only means an unchanged Submitted status followed the modify; the stop must be at
+    the amend's targets before the writer says Acknowledged."""
+    ib = FakeIB()
+    w = writer(ib)
+    assert isinstance(w.place(intent()), t.Acknowledged)
+    answer_in_sleep(ib, lambda: ib.book[(21, 101)], ("Submitted", "Modified", 0))  # stop still at 95
+    result = w.amend(amend_of(intent(), stop=Decimal("97")))
+    assert isinstance(result, t.Unknown) and ib.book[(21, 101)].order.auxPrice == 95.0
