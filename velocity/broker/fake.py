@@ -24,6 +24,7 @@ from typing import Literal
 
 from velocity.broker.types import (
     AMEND_STALE,
+    IBKR_ORDER_TYPES,
     AccountSnapshot,
     BrokerOrder,
     BrokerPosition,
@@ -95,7 +96,7 @@ class FakeAccount:
 
     def working(self, con_id: int | None = None) -> list[FakeOrder]:
         return [o for o in self.orders.values()
-                if o.status == "Submitted" and (con_id is None or o.con_id == con_id)]
+                if o.status in OPEN_STATUSES and (con_id is None or o.con_id == con_id)]
 
     def _accept(self, intent: OrderIntent) -> FakeOrder | str:
         if intent.order_id <= self._last_order_id.get(intent.client_id, 0):
@@ -152,7 +153,7 @@ class FakeWriter:
         matches = [o for o in self.account.orders.values()
                    if o.order_id == broker_ref.order_id and o.client_id == broker_ref.client_id]
         order = matches[0] if len(matches) == 1 else None
-        if order is None or order.status != "Submitted":
+        if order is None or order.status not in OPEN_STATUSES:
             return Rejected("10147", "order to cancel not found", self.now())
         if order.client_id != self.client_id:
             return Refused(CLIENT_ID_MISMATCH, self.now())
@@ -203,7 +204,8 @@ class FakeReader:
 
     ``session_start`` is today's regular-session open; ``executions(since)`` before it raises `OutsideApiWindow`, as
     the IBKR reader does. Without the link (``link_up=False``) every read raises `ConnectionError`: a read never
-    answers from a stale copy."""
+    answers from a stale copy. Order types read as IBKR writes them (``MKT`` for a market-on-open), as `IbkrReader`
+    does. The fake has no fills yet, so ``filled`` is 0 (S13-P10 adds fills)."""
 
     book: FakeAccount
     now: Callable[[], dt.datetime] = lambda: _EPOCH
@@ -225,7 +227,7 @@ class FakeReader:
 
     def _orders(self, open_: bool) -> list[BrokerOrder]:
         at = self._up()
-        return [BrokerOrder(o.order_ref, o.ref, o.con_id, o.side.value, o.order_type.value, o.quantity, 0,
+        return [BrokerOrder(o.order_ref, o.ref, o.con_id, o.side.value, IBKR_ORDER_TYPES[o.order_type], o.quantity, 0,
                             o.quantity if o.status in OPEN_STATUSES else 0, o.status, at, o.limit, o.stop)
                 for o in self.book.orders.values() if (o.status in OPEN_STATUSES) is open_]
 

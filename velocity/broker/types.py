@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import Enum
 
+from velocity.reporting.redact import mask_account
+
 US_ROUTES = frozenset({"SMART", "NYSE", "NASDAQ", "AMEX", "ARCA", "BATS"})  # D1: never a Canadian venue
 ACCOUNT_ID = re.compile(r"(DU|U)\d+")  # risk's and the loader's pattern (a test keeps the three equal); fullmatch
 
@@ -30,6 +32,18 @@ class OrderType(str, Enum):
     LIMIT = "LMT"
     STOP = "STP"
     TRAILING_STOP = "TRAIL"
+
+
+# How IBKR writes each type (its ``orderType`` text); a market-on-open is a MKT order with time in force OPG. The
+# IBKR adapter sends these and the fake reports them, so a reader shows the same text for the same order (S13-P04).
+IBKR_ORDER_TYPES = {OrderType.MARKET_ON_OPEN: "MKT", OrderType.LIMIT: "LMT", OrderType.STOP: "STP",
+                    OrderType.TRAILING_STOP: "TRAIL"}
+
+
+def client_id_ok(value: object) -> bool:
+    """The mode's fixed API client id: 1-999 and never 17, which the read-only checks use (ADR-017 rule 7,
+    docs/CONFIG_SCHEMA.md). Shared by `OrderIntent` and `velocity.broker.ibkr.IbkrWriter`."""
+    return not isinstance(value, bool) and isinstance(value, int) and 1 <= value <= 999 and value != 17
 
 
 class Purpose(str, Enum):
@@ -89,7 +103,7 @@ class OrderIntent:
             raise ValueError("quantity must be a positive int")
         if self.sec_type != "STK" or self.currency != "USD" or self.route not in US_ROUTES:
             raise ValueError("only USD stocks on a US route (D1, SC-6)")
-        if not (1 <= self.client_id <= 999) or self.client_id == 17:
+        if not client_id_ok(self.client_id):
             raise ValueError("client_id must be 1-999 and never 17 (docs/CONFIG_SCHEMA.md)")
         if self.order_id <= 0:
             raise ValueError("order_id must be positive")
@@ -200,14 +214,6 @@ def account_kind(account_id: object) -> str | None:
     return "PAPER" if account_id.startswith("DU") else "LIVE"
 
 
-def _mask(account: str) -> str:
-    """``velocity.reporting.redact.mask_account``'s rule (a test keeps them equal); kept here so types stay pure."""
-    if len(account) <= 4:
-        return "*" * len(account)
-    head = 2 if account[:2].isalpha() else 1
-    return account[:head] + "*" * (len(account) - head - 2) + account[-2:]
-
-
 def _money(value: object, name: str, *, positive: bool = False, optional: bool = False) -> None:
     if value is None and optional:
         return
@@ -255,7 +261,7 @@ class AccountSnapshot:
 
     @property
     def masked(self) -> str:
-        return _mask(self.account_id)
+        return mask_account(self.account_id)
 
 
 @dataclass(frozen=True)
@@ -311,8 +317,10 @@ class BrokerOrder:
 
 @dataclass(frozen=True)
 class Execution:
-    """One execution (DATA_CONTRACTS §4, ``velocity.fill.v1``'s source fields). ``commission`` is None until IBKR's
-    commission report arrives: never booked as zero (S13-P10). ``source`` is ``API`` (today) or ``FLEX``."""
+    """One execution (DATA_CONTRACTS §4, ``velocity.fill.v1``'s source fields). ``currency`` is the trade's (the
+    contract's); ``commission`` is None until IBKR's commission report arrives, never booked as zero (S13-P10), and
+    then comes with its own ``commission_currency``, which on a CAD-base account may differ from the trade's
+    (UNVERIFIED until S17 paper executions). ``source`` is ``API`` (today) or ``FLEX``."""
 
     exec_id: str
     order_ref: str
@@ -326,6 +334,7 @@ class Execution:
     known_at: dt.datetime
     source: str
     commission: Decimal | None = None
+    commission_currency: str | None = None
 
     def __post_init__(self) -> None:
         _text(self.exec_id, "exec_id")
@@ -335,6 +344,10 @@ class Execution:
         _int(self.quantity, "quantity", minimum=1)
         _money(self.price, "price", positive=True)
         _money(self.commission, "commission", optional=True)
+        if (self.commission is None) != (self.commission_currency is None):
+            raise ValueError("commission and commission_currency come together")
+        if self.commission_currency is not None:
+            _text(self.commission_currency, "commission_currency")
         _text(self.currency, "currency")
         if self.source not in ("API", "FLEX"):
             raise ValueError("source must be API or FLEX")

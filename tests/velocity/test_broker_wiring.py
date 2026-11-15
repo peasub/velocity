@@ -75,7 +75,8 @@ def built(monkeypatch: pytest.MonkeyPatch) -> list[object]:
 
 
 def wire(s: object, client: object | None = None):
-    return wiring.broker_for(s, client=client, now=lambda: NOW, session_start=lambda: OPEN, api=API)  # type: ignore[arg-type]
+    return wiring.broker_for(s, client=client, now=lambda: NOW, session_start=lambda: OPEN,  # type: ignore[arg-type]
+                             api=API)
 
 
 # -- acceptance 1: who builds a writer ----------------------------------------------------------------------------

@@ -24,6 +24,7 @@ so ``order_id`` and ``client_id`` are 0 and reconciliation matches a Flex row by
 from __future__ import annotations
 
 import datetime as dt
+import time
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -99,7 +100,9 @@ def _execution(row: ET.Element, known_at: dt.datetime) -> Execution:
         con_id=int(a.get("conid", "0") or 0), side=side, quantity=int(quantity),
         price=_decimal(a.get("tradePrice"), "tradePrice"), currency=a.get("currency", ""),
         executed_at=local.replace(tzinfo=FLEX_ZONE).astimezone(dt.timezone.utc), known_at=known_at, source="FLEX",
-        commission=-_decimal(commission, "ibCommission") if commission not in (None, "") else None)
+        commission=-_decimal(commission, "ibCommission") if commission not in (None, "") else None,
+        commission_currency=(a.get("ibCommissionCurrency") or a.get("currency", "")) if commission not in (None, "")
+        else None)
 
 
 def parse_statement(xml_text: str, *, known_at: dt.datetime, account_id: str | None = None) -> FlexStatement:
@@ -156,7 +159,7 @@ class ExecutionHistory:
     account_id: Callable[[], str] | None = None  # the reader's account, to check the statement's
     secret: Callable[[str], str | None] = read_secret
     urlopen: Opener = urllib.request.urlopen
-    sleep: Callable[[float], None] = lambda s: None
+    sleep: Callable[[float], None] = time.sleep  # between polls while IBKR builds the statement
     polls: int = 6
     wait: float = 10.0
     timeout: float = 30.0

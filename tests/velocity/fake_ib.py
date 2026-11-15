@@ -8,8 +8,13 @@ It copies the ib_async 2.1.0 behaviour that `velocity/broker/ibkr.py` relies on 
 - a warning is a log entry with its ``errorCode`` under status ``ValidationError``;
 - ``reqAllOpenOrders`` refreshes the local status of every order IBKR still works.
 
-Tests script IBKR's next answer with ``FakeIB.answer``: ``ack``, ``reject``, ``warn``, ``silent``, ``raise`` (the
-client raises before anything leaves) or ``raise_after`` (it raises after the request left).
+- a cancel answered with code 202 ("Order Canceled"), which ib_async logs as an error;
+- ``cancelOrder`` on a trade ib_async already marks done adds no entry, and an unchanged status adds none either;
+- ``reqCompletedOrders`` trades carry only the status text; the fill count is the order's ``filledQuantity``.
+
+Tests script IBKR's next answer with ``FakeIB.answer``: ``ack``, ``reject``, ``warn``, ``inactive``, ``cancel_202``,
+``silent``, ``raise`` (the client raises before anything leaves) or ``raise_after`` (it raises after the request
+left).
 """
 
 from __future__ import annotations
@@ -44,6 +49,7 @@ class Order:  # the ib_async field names the adapter uses
     lmtPrice: float = UNSET_DOUBLE
     auxPrice: float = UNSET_DOUBLE
     trailStopPrice: float = UNSET_DOUBLE
+    filledQuantity: float = UNSET_DOUBLE
     tif: str = ""
     ocaGroup: str = ""
     ocaType: int = 0
@@ -124,7 +130,8 @@ class FakeIB:
 
     def reqCompletedOrders(self, apiOnly: bool) -> list[Trade]:
         assert apiOnly is False
-        return [t for t in self.book.values() if t.live in ("Cancelled", "Filled", "Inactive")]
+        return [Trade(t.contract, t.order, OrderStatus(t.live)) for t in self.book.values()  # status text only
+                if t.live in ("Cancelled", "Filled", "Inactive")]
 
     def reqExecutions(self) -> list[Any]:
         return list(self.fills)
@@ -169,9 +176,11 @@ class FakeIB:
         trade = self.book.get((order.clientId, order.orderId))
         if trade is None:
             return None
-        trade.orderStatus.status = "PendingCancel"
-        trade.log.append(LogEntry(self._now(), "PendingCancel"))
-        self._pending.append((answer, trade, ("cancel", None)))
+        done = trade.orderStatus.status in ("Cancelled", "ApiCancelled", "Filled", "Inactive")
+        if not done:  # ib_async adds nothing for a trade it already marks done
+            trade.orderStatus.status = "PendingCancel"
+            trade.log.append(LogEntry(self._now(), "PendingCancel"))
+        self._pending.append((answer, trade, ("cancel", done)))
         return trade
 
     def sleep(self, seconds: float) -> None:
@@ -187,6 +196,16 @@ class FakeIB:
                 trade.log.append(LogEntry(self._now(), "ValidationError", "Warning 399: placed at the open", 399))
                 if what == "new":
                     trade.live = "PreSubmitted"  # IBKR holds it: it is working
+                continue
+            if answer == "inactive" and what == "new":
+                trade.live = trade.orderStatus.status = "Inactive"  # held by IBKR, no error
+                trade.log.append(LogEntry(self._now(), "Inactive"))
+                continue
+            if answer == "cancel_202" and what == "cancel":
+                trade.live = "Cancelled"
+                if not sent:
+                    trade.orderStatus.status = "Cancelled"
+                    trade.log.append(LogEntry(self._now(), "Cancelled", "Error 202, reqId 101: Order Canceled", 202))
                 continue
             if answer == "reject":
                 trade.orderStatus.status = "Cancelled"  # ib_async's local mark, also after a modify error
@@ -204,5 +223,7 @@ class FakeIB:
                 trade.live = trade.orderStatus.status = "Submitted"
                 trade.log.append(LogEntry(self._now(), "Submitted", "Modified"))
             else:
-                trade.live = trade.orderStatus.status = "Cancelled"
-                trade.log.append(LogEntry(self._now(), "Cancelled"))
+                trade.live = "Cancelled"
+                if trade.orderStatus.status != "Cancelled":  # an unchanged status adds no entry in ib_async
+                    trade.orderStatus.status = "Cancelled"
+                    trade.log.append(LogEntry(self._now(), "Cancelled"))

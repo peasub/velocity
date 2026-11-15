@@ -450,5 +450,88 @@ def test_the_orders_build_with_ib_async_s_own_classes() -> None:
         assert type(order) is ib_async.Order and type(contract) is ib_async.Contract
         assert order.orderRef == i.intent_id and order.outsideRth is False and order.transmit is True
     fake_fields = {f.name for f in dataclasses.fields(Order)} | {f.name for f in dataclasses.fields(Contract)}
-    real = {f.name for f in dataclasses.fields(ib_async.Order)} | {f.name for f in dataclasses.fields(ib_async.Contract)}
+    real = ({f.name for f in dataclasses.fields(ib_async.Order)}
+            | {f.name for f in dataclasses.fields(ib_async.Contract)})
     assert fake_fields <= real  # the fake speaks ib_async's names
+
+
+# -- Kai's code-review round (S13-P04, before handover) -----------------------------------------------------------
+
+
+def test_a_cancel_answered_with_202_is_acknowledged() -> None:
+    """ib_async logs IBKR's 202 ("Order Canceled") as an order error; for a cancel it is the success answer."""
+    ib = FakeIB()
+    w = writer(ib)
+    placed = w.place(intent())
+    assert isinstance(placed, t.Acknowledged)
+    ib.answer = "cancel_202"
+    assert isinstance(w.cancel(placed.broker_ref), t.Acknowledged)
+    assert ib.book[(21, 101)].live == "Cancelled"
+
+
+def test_a_cancel_after_a_failed_amend_never_answers_from_the_old_error() -> None:
+    """After a rejected amend ib_async marks the trade Cancelled with error 201 while IBKR keeps the stop. A cancel
+    then must not read that old entry: neither Rejected('201') nor Acknowledged from the stale status."""
+    ib = FakeIB()
+    w = writer(ib)
+    placed = w.place(intent())
+    assert isinstance(placed, t.Acknowledged)
+    ib.answer = "reject"
+    assert isinstance(w.amend(amend_of(intent(), stop=Decimal("97"))), t.Rejected)
+    result = w.cancel(placed.broker_ref)
+    assert isinstance(result, t.Unknown)  # IBKR's answer is not visible on a trade ib_async marks done
+    assert ib.book[(21, 101)].live == "Cancelled"  # the cancel did reach IBKR: reconciliation will see it
+
+
+def test_an_order_held_inactive_is_unknown_not_rejected() -> None:
+    """IBKR uses Inactive for orders it holds too: never "nothing is working" without an error."""
+    result = writer(FakeIB(answer="inactive")).place(intent())
+    assert isinstance(result, t.Unknown)
+
+
+def test_a_202_after_a_modify_is_unknown() -> None:
+    ib = FakeIB()
+    w = writer(ib)
+    assert isinstance(w.place(intent()), t.Acknowledged)
+    trade = ib.book[(21, 101)]
+    w.ib.placeOrder = lambda c, o: (trade.log.append(type(trade.log[0])(NOW, "Cancelled", "Error 202: canceled", 202))
+                                    or trade)  # type: ignore[method-assign]
+    result = w.amend(amend_of(intent(), stop=Decimal("97")))
+    assert isinstance(result, t.Unknown) and "202" in result.detail
+
+
+def test_completed_orders_carry_their_fill_count() -> None:
+    """reqCompletedOrders gives only the status text; the filled shares are the order's filledQuantity."""
+    ib = FakeIB()
+    w = writer(ib)
+    w.place(intent())
+    trade = ib.book[(21, 101)]
+    trade.live, trade.order.filledQuantity = "Filled", 50.0
+    [done] = reader(ib).completed_orders()
+    assert (done.status, done.filled, done.remaining) == ("Filled", 50, 0)
+
+
+def test_the_execution_currency_is_the_trades_and_the_commission_keeps_its_own() -> None:
+    f = fill("e1.01", NOW, commission_for="e1.01")
+    f.commissionReport.currency = "CAD"
+    [e] = reader(FakeIB(fills=[f])).executions(OPEN)
+    assert (e.currency, e.commission, e.commission_currency) == ("USD", Decimal("1.0"), "CAD")
+    [pending] = reader(FakeIB(fills=[fill("e2.01", NOW)])).executions(OPEN)
+    assert (pending.currency, pending.commission, pending.commission_currency) == ("USD", None, None)
+
+
+def test_the_reader_answers_nothing_without_the_link() -> None:
+    """ib_async keeps account values cached; without the link they would read as fresh."""
+    ib = FakeIB(values=[value("TotalCashValue", "1"), value("SettledCash", "1"), value("NetLiquidation", "1")])
+    link = [True]
+    r = IbkrReader(ib, now=lambda: NOW, session_start=lambda: OPEN, connected=lambda: link[0], api=API)
+    assert r.account().cash == Decimal("1")
+    link[0] = False
+    for read in (r.account, r.positions, r.open_orders, r.completed_orders, lambda: r.executions(OPEN),
+                 lambda: r.contract(4242)):
+        with pytest.raises(ConnectionError):
+            read()
+    ib.connected, link[0] = False, True
+    assert r.account().cash == Decimal("1")  # the injected link state wins over the client's own
+    with pytest.raises(ConnectionError):
+        reader(ib).account()  # without one, the client's isConnected()

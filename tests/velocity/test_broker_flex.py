@@ -47,8 +47,14 @@ class Opener:
 
 
 def history(opener: Opener, token: str | None = TOKEN, **kw: Any) -> ExecutionHistory:
+    kw.setdefault("sleep", lambda seconds: None)
     return ExecutionHistory("000000", now=lambda: NOW, secret=lambda name: token if name == flex.FLEX_TOKEN else None,
                             urlopen=opener, **kw)
+
+
+def test_the_polls_really_wait_by_default() -> None:
+    """Review (S13-P04): a no-op default would run every poll at once and never get a statement."""
+    assert ExecutionHistory.__dataclass_fields__["sleep"].default is flex.time.sleep
 
 
 def test_the_fixture_parses_to_api_shaped_executions() -> None:
@@ -60,6 +66,7 @@ def test_the_fixture_parses_to_api_shaped_executions() -> None:
         "0000f1a1.0001.01.01", "velpaper-I000", "BOT", 50, Decimal("100.10"), Decimal("1.00"))
     assert first.executed_at == dt.datetime(2026, 10, 9, 13, 30, 1, tzinfo=UTC)  # 09:30:01 New York (EDT)
     assert first.broker_ref.perm_id == 1000001 and first.source == "FLEX" and first.known_at == NOW
+    assert first.currency == first.commission_currency == "USD"
     assert (sale.side, sale.quantity) == ("SLD", 20)  # Flex writes a sale as a negative quantity
     assert other.order_ref == "" and other.con_id == 5151  # a row without Velocity's orderRef is kept, not dropped
 

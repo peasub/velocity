@@ -6,6 +6,7 @@ Every account id here is made up (ADR-002 rule 7). Nothing opens a connection.
 from __future__ import annotations
 
 import datetime as dt
+from dataclasses import replace
 from decimal import Decimal
 
 import pytest
@@ -33,7 +34,8 @@ def stop(**kw: object) -> t.OrderIntent:
 
 
 def execution(exec_id: str = "0000e1.01", at: dt.datetime = NOW, **kw: object) -> t.Execution:
-    base: dict[str, object] = dict(exec_id=exec_id, order_ref="velpaper-I000", broker_ref=t.BrokerRef("velpaper-I000", 100, 21),
+    base: dict[str, object] = dict(exec_id=exec_id, order_ref="velpaper-I000",
+                                   broker_ref=t.BrokerRef("velpaper-I000", 100, 21),
                                    con_id=4242, side="BOT", quantity=50, price=Decimal("100.10"), currency="USD",
                                    executed_at=at, known_at=at, source="API")
     base.update(kw)
@@ -93,16 +95,13 @@ def test_the_account_patterns_are_one() -> None:
     assert t.ACCOUNT_ID.pattern == risk_account.ACCOUNT_ID.pattern == loader.ACCOUNT_ID.pattern
 
 
-@pytest.mark.parametrize("account_id", ["DU0000001", "U00012", "AB", "DU12"])
-def test_the_mask_is_redacts(account_id: str) -> None:
-    assert t._mask(account_id) == mask_account(account_id)
-
-
 def test_positions_and_contract(book: FakeAccount) -> None:
     reader = FakeReader(book, now=lambda: NOW)
     [pos] = reader.positions()
-    assert (pos.con_id, pos.symbol, pos.quantity, pos.average_cost, pos.as_of) == (4242, "LHX", 50, Decimal("100.10"), NOW)
-    assert reader.contract(4242) is not None and reader.contract(4242).min_tick == Decimal("0.01")  # type: ignore[union-attr]
+    assert (pos.con_id, pos.symbol, pos.quantity, pos.average_cost, pos.as_of) == (
+        4242, "LHX", 50, Decimal("100.10"), NOW)
+    details = reader.contract(4242)
+    assert details is not None and details.min_tick == Decimal("0.01")
     assert reader.contract(1) is None
 
 
@@ -153,3 +152,29 @@ def test_read_records_refuse_naive_times_and_floats() -> None:
         t.BrokerOrder("", t.BrokerRef("", 0, 0), 4242, "SELL", "STP", 10, 0, 10, "Submitted", NOW, stop=Decimal("-1"))
     toronto = dt.timezone(dt.timedelta(hours=-4))
     assert t.BrokerPosition(4242, "LHX", -5, Decimal("1"), NOW.astimezone(toronto)).as_of.tzinfo is UTC  # a short shows
+
+
+def test_the_fake_reports_ibkr_s_order_types_and_one_open_rule(book: FakeAccount) -> None:
+    """Review (S13-P04): the fake reads an order as IbkrReader does (a market-on-open is IBKR's MKT), and an order
+    the reader lists as open is one the fake writer can amend and cancel."""
+    writer = FakeWriter(book, 21)
+    exit_ = stop(intent_id="velpaper-I005", leg="exit", purpose=t.Purpose.EXIT, order_type=t.OrderType.MARKET_ON_OPEN,
+                 stop=None, order_id=100)
+    assert isinstance(writer.place(exit_), t.Acknowledged)
+    assert [o.order_type for o in FakeReader(book).open_orders()] == ["MKT"]
+    placed = writer.place(stop())
+    assert isinstance(placed, t.Acknowledged)
+    perm = placed.broker_ref.perm_id
+    book.orders[perm] = replace(book.orders[perm], status="PreSubmitted")  # IBKR's usual status for a held stop
+    assert placed.broker_ref in [o.broker_ref for o in FakeReader(book).open_orders()]
+    amend = replace(stop(), intent_id="velpaper-I006", leg="stop-amend", amends="velpaper-I001",
+                    from_stop=Decimal("95.00"), from_quantity=50, stop=Decimal("96.00"))
+    assert isinstance(writer.amend(amend), t.Acknowledged)
+    assert isinstance(writer.cancel(placed.broker_ref), t.Acknowledged)
+
+
+def test_commission_and_its_currency_come_together() -> None:
+    assert execution(commission=Decimal("1"), commission_currency="CAD").commission_currency == "CAD"
+    for bad in (dict(commission=Decimal("1")), dict(commission_currency="USD")):
+        with pytest.raises(ValueError):
+            execution(**bad)
