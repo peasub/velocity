@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import ipaddress
 import json
 import re
 import subprocess
@@ -110,6 +111,7 @@ SHARED_ACROSS_MODES = (("environment", "data_dir"),)  # "may differ by mode: no"
 PAPER_LIST, LIVE_LIST = "paper_allow_list", "live_allow_list"  # Rowan's rule 2 (Juno S12-P01 round 2, S2)
 LOCAL_SCHEMA = {"sec": {"user_agent"}, "botdata": {"source"}, "account": {PAPER_LIST, LIVE_LIST}}
 PORTS = {Mode.PAPER: 4002, Mode.LIVE_READ_ONLY: 4001, Mode.LIVE: 4001}
+LOOPBACK_MODES = frozenset({Mode.LIVE_READ_ONLY, Mode.LIVE})  # ADR-014 rule 3 (S13-P04); PAPER joins them at S17
 SAFETY_SECRETS = ("velocity-telegram-token", "velocity-telegram-chat", "velocity-flex-token")
 RECEIPT_KEY = "velocity-receipt-key"  # machine-local secret keying the allow-list HMAC (ADR-002 rule 7)
 RECEIPT_KEY_MIN = 32
@@ -396,6 +398,17 @@ def _shared(mode: Mode, sections: Mapping[str, Mapping[str, Any]], config_dir: P
                                   "files (docs/CONFIG_SCHEMA.md)")
 
 
+def is_loopback(host: object) -> bool:
+    """True for an IP literal on the loopback range (127.0.0.0/8, ::1). A host name, "localhost" included, is not:
+    what a name resolves to is the machine's hosts file, not this setting (ADR-014 rule 3, S13-P04)."""
+    if not isinstance(host, str):
+        return False
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 def _kind(account: object) -> str | None:
     """PAPER for a full ``DU…`` id, LIVE for a full ``U…`` id, None for anything else (as ``velocity.risk.account``)."""
     if not isinstance(account, str) or not ACCOUNT_ID.fullmatch(account):
@@ -478,6 +491,9 @@ def load(mode: Mode | str, *, live_flag: bool = False, config_dir: Path = CONFIG
         raise ConfigError(f"{path.name} says mode {sections['environment']['mode'].value}, the command line says {mode.value}")
     if mode.connects and sections["broker"]["port"] != PORTS[mode]:
         raise ConfigError(f"{path.name}: broker.port must be {PORTS[mode]} in {mode.value}")
+    if mode in LOOPBACK_MODES and not is_loopback(sections["broker"]["host"]):
+        raise ConfigError(f"{path.name}: broker.host must be a loopback address (127.0.0.1) in {mode.value}: the "
+                          "live Gateway accepts its own machine only (ADR-014 rule 3, ADR-017 rule 1)")
     if mode in (Mode.PAPER, Mode.LIVE) and not sections["notify"]["telegram"]:
         raise ConfigError(f"{path.name}: notify.telegram must be true in {mode.value} (halts message the operator, D19)")
     _check_risk(mode, sections, knobs, path.name)
