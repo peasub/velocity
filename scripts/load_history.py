@@ -64,7 +64,14 @@ def main(argv: list[str] | None = None) -> int:
         expected_last = cal.last_closed_session(dt.datetime.now(dt.timezone.utc))
         for r in rows:
             contract = Contract(conId=int(r["con_id"]), exchange="SMART")
-            ib.qualifyContracts(contract)
+            if not [c for c in ib.qualifyContracts(contract) if c]:
+                # IBKR no longer knows this conId (delisted or changed since the universe file): no history request
+                # and no pacing pause, which only fits empty answers for live contracts (2026-11-15 rebuild: dead
+                # conIds re-tried on every restart cost 10-minute pauses). A later run tries it again.
+                report.append({"security_id": r["security_id"], "bars": 0, "first": None, "last": None,
+                               "issues": "unknown_contract", "sha256": ""})
+                print(f"{r['security_id']:14}     0 bars  unknown contract (skipped)", flush=True)
+                continue
             batch = fetch(ib, contract, r["security_id"], args.years, cal, pacer)
             if not batch.bars:  # IBKR sometimes times out on the first request for a contract: retry once
                 batch = fetch(ib, contract, r["security_id"], args.years, cal, pacer)

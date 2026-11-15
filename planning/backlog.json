@@ -5976,6 +5976,13 @@
               "by": "piper",
               "needs_reply": false,
               "text": "Recorded. The rebuild can retry now that you have logged out elsewhere; a local session checks the data run."
+            },
+            {
+              "date": "2026-11-15",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Rebuild: 1,746 of 5,495 stocks so far; after your logout the 'no permission' refusals mostly stopped. The slow part now is stocks IBKR no longer knows (delisted or changed since October): the loader re-tried them on every restart with 10-minute pauses. Fixed: it now skips them at once (load_history.py, with a test); the running loader picks this up at its next restart."
             }
           ]
         },
@@ -11083,6 +11090,12 @@
       "by": "nova",
       "needs_reply": false,
       "text": "The IBKR order/read split (S13-P04) is finished and reviewed. Juno found and we fixed one real flaw (a stop change could be reported as done when IBKR had not applied it). Nothing uses this code yet, so no money is at risk. Next: S13-P05 and S13-P08 pick up two small follow-ups."
+    },
+    {
+      "date": "2026-11-15",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Thanks for both answers (Gate D 'no go', logged out of live IBKR). The price rebuild is at 1,746 of 5,495 stocks; I made it skip stocks IBKR no longer knows, so it should speed up. The cloud finished the IBKR read/order split (S13-P04) and is on the stock-picking study (S08-P06)."
     }
   ],
   "breakthroughs": [
@@ -15307,6 +15320,12 @@
         "by": "nova",
         "item": "S13-P04",
         "did": "Claimed for Kai, briefed Kai and Juno, applied Juno's R3-1 line, test and wording verbatim (9aebf53), merged to main, closed DONE; routed R2-4 and R2-5 to S13-P08 and S13-P05"
+      },
+      {
+        "date": "2026-11-15",
+        "by": "nova",
+        "item": "S08-P06",
+        "did": "Local: broad rebuild 1,746 of 5,495; load_history.py skips a conId IBKR cannot qualify (no request, no 10-minute pause; reported unknown_contract), 2 tests, mutant caught; the running loader takes it at its next restart."
       }
     ],
     "last_weekly": "2026-W46"
