@@ -6,6 +6,8 @@ Copied into the stored routine on 2026-10-28 by a local session (S00-P18): steps
 
 Updated in the stored routine on 2026-11-04 by a local session (S00-P28): the MODEL line, the pacing in the USAGE line and steps 7 and 9, from Atlas's `docs/team/MODEL_POLICY.md` (the operator delegated the model choice, 2026-11-03). The routine itself now runs on Sonnet 5.5 (`claude-sonnet-5-5`, was `claude-opus-5-5`) and every 3 hours at :40 (`40 */3 * * *`, was hourly).
 
+Schedule changed on the stored routine on 2026-11-15 by a local session (prompt unchanged): every hour (`40 * * * *`) until the weekly reset on 2026-11-18 05:00 UTC, then back to every 3 hours; the operator, 2026-11-15: "dont wait untill we had a extra reset to use are full 100% lets push till tuesday" (MODEL_POLICY.md section 3).
+
 Updated in the stored routine on 2026-11-05 by a local session (S00-P28): the EFFORT line and step 7, after the operator's "split.." answer (2026-11-05): effort and model per job from `docs/team/MODEL_POLICY.md` section 2. The routine has no effort setting of its own (its stored settings hold only the model).
 
 ---
