@@ -9,11 +9,14 @@ is timezone-aware UTC (ADR-008): a naive time raises. The read records (S13-P04:
 from __future__ import annotations
 
 import datetime as dt
+import math
 import re
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from enum import Enum
+from typing import Any
 
+from velocity.data.bars import as_utc
 from velocity.reporting.redact import mask_account
 
 US_ROUTES = frozenset({"SMART", "NYSE", "NASDAQ", "AMEX", "ARCA", "BATS"})  # D1: never a Canadian venue
@@ -199,10 +202,45 @@ class BrokerDataError(ValueError):
 
 
 def utc(t: dt.datetime, name: str) -> dt.datetime:
-    """``t`` in UTC; a naive or non-datetime value raises (ADR-008; the rule of ``velocity.data.bars.as_utc``)."""
-    if not isinstance(t, dt.datetime) or t.tzinfo is None or t.utcoffset() is None:
+    """``t`` in UTC; a naive or non-datetime value raises ValueError (ADR-008, ``velocity.data.bars.as_utc``)."""
+    if not isinstance(t, dt.datetime):
         raise ValueError(f"{name} must be a timezone-aware datetime (ADR-008)")
-    return t.astimezone(dt.timezone.utc)
+    return as_utc(t, name)
+
+
+UNSET = 1e300  # ib_async's UNSET_DOUBLE is sys.float_info.max: anything this large is "no value"
+
+
+def opt_decimal(value: Any, name: str) -> Decimal | None:
+    """IBKR's float or text as a Decimal, through ``str`` (the float edge, ADR-007); None for an unset, empty or
+    non-finite value; text that is not a number raises `BrokerDataError`. Shared by the IBKR and Flex adapters."""
+    if isinstance(value, Decimal):
+        return value if value.is_finite() else None
+    if isinstance(value, bool) or value is None or value == "":
+        return None
+    if isinstance(value, float) and (not math.isfinite(value) or abs(value) >= UNSET):
+        return None
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        raise BrokerDataError(f"{name}: not a number") from None
+    return number if number.is_finite() else None
+
+
+def decimal_of(value: Any, name: str) -> Decimal:
+    """As `opt_decimal`, but a missing value raises `BrokerDataError` (fail closed)."""
+    number = opt_decimal(value, name)
+    if number is None:
+        raise BrokerDataError(f"{name}: IBKR sent no value")
+    return number
+
+
+def whole_shares(value: Any, name: str) -> int:
+    """A share count as an int; a fractional one raises `BrokerDataError` (whole shares; never rounded)."""
+    number = decimal_of(value, name)
+    if number != number.to_integral_value():
+        raise BrokerDataError(f"{name}: {number} is not a whole number of shares")
+    return int(number)
 
 
 def account_kind(account_id: object) -> str | None:

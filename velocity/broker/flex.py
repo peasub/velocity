@@ -28,17 +28,17 @@ import time
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation
+from dataclasses import dataclass
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
-from velocity.broker.types import BrokerDataError, BrokerRef, Execution, utc
+from velocity.broker.types import BrokerDataError, BrokerRef, Execution, decimal_of, utc, whole_shares
 from velocity.config.keychain import read_secret
 from velocity.reporting.redact import redact
 
 FLEX_TOKEN = "velocity-flex-token"  # the Keychain service (ADR-002 rule 7; velocity.config.loader.SAFETY_SECRETS)
 SEND_URL = "https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService/SendRequest"
+FLEX_VERSION = "3"
 FLEX_ZONE = ZoneInfo("America/New_York")  # UNVERIFIED: Flex's default time zone (S13-P10)
 SIDES = {"BUY": "BOT", "SELL": "SLD"}  # as the API's Execution.side, so both sources read alike
 
@@ -67,16 +67,6 @@ def _date(text: str | None, name: str) -> dt.date:
         raise BrokerDataError(f"Flex {name}: not a yyyyMMdd date") from None
 
 
-def _decimal(text: str | None, name: str) -> Decimal:
-    try:
-        value = Decimal(text or "")
-    except InvalidOperation:
-        raise BrokerDataError(f"Flex {name}: not a number") from None
-    if not value.is_finite():
-        raise BrokerDataError(f"Flex {name}: not a finite number")
-    return value
-
-
 def _execution(row: ET.Element, known_at: dt.datetime) -> Execution:
     a = row.attrib
     side = SIDES.get(a.get("buySell", ""))
@@ -84,9 +74,7 @@ def _execution(row: ET.Element, known_at: dt.datetime) -> Execution:
         raise BrokerDataError(f"buySell {a.get('buySell')!r} (a cancellation or correction row: S13-P10)")
     if a.get("assetCategory") != "STK":
         raise BrokerDataError(f"assetCategory {a.get('assetCategory')!r}: Velocity trades stocks only")
-    quantity = abs(_decimal(a.get("quantity"), "quantity"))
-    if quantity != quantity.to_integral_value() or quantity == 0:
-        raise BrokerDataError(f"quantity {quantity} is not a whole, non-zero number of shares")
+    quantity = abs(whole_shares(a.get("quantity"), "quantity"))  # Flex writes a sale as a negative quantity
     try:
         local = dt.datetime.strptime(a.get("dateTime", ""), "%Y%m%d;%H%M%S")
     except ValueError:
@@ -97,10 +85,10 @@ def _execution(row: ET.Element, known_at: dt.datetime) -> Execution:
     return Execution(
         exec_id=a.get("ibExecID", ""), order_ref=order_ref,
         broker_ref=BrokerRef(order_ref, 0, 0, int(perm) if perm.isdigit() and int(perm) else None),
-        con_id=int(a.get("conid", "0") or 0), side=side, quantity=int(quantity),
-        price=_decimal(a.get("tradePrice"), "tradePrice"), currency=a.get("currency", ""),
+        con_id=int(a.get("conid", "0") or 0), side=side, quantity=quantity,
+        price=decimal_of(a.get("tradePrice"), "tradePrice"), currency=a.get("currency", ""),
         executed_at=local.replace(tzinfo=FLEX_ZONE).astimezone(dt.timezone.utc), known_at=known_at, source="FLEX",
-        commission=-_decimal(commission, "ibCommission") if commission not in (None, "") else None,
+        commission=-decimal_of(commission, "ibCommission") if commission not in (None, "") else None,
         commission_currency=(a.get("ibCommissionCurrency") or a.get("currency", "")) if commission not in (None, "")
         else None)
 
@@ -109,12 +97,7 @@ def parse_statement(xml_text: str, *, known_at: dt.datetime, account_id: str | N
     """One Flex statement's executions. ``account_id``, when given, must be the statement's account (compared, never
     shown: the message masks nothing because it names no id)."""
     known_at = utc(known_at, "known_at")
-    if "<!DOCTYPE" in xml_text or "<!ENTITY" in xml_text:
-        raise BrokerDataError("a Flex statement with a DOCTYPE or an entity declaration is refused")
-    try:
-        root = ET.fromstring(xml_text)
-    except ET.ParseError:
-        raise BrokerDataError("the Flex statement is not well-formed XML") from None
+    root = _xml(xml_text, BrokerDataError)
     statements = root.findall("./FlexStatements/FlexStatement")
     if len(statements) != 1:
         raise BrokerDataError(f"expected one FlexStatement, found {len(statements)}")
@@ -132,6 +115,16 @@ def parse_statement(xml_text: str, *, known_at: dt.datetime, account_id: str | N
             unreadable.append(f"{row.get('ibExecID') or 'a row without ibExecID'}: {redact(exc)}")
     return FlexStatement(_date(st.get("fromDate"), "fromDate"), _date(st.get("toDate"), "toDate"),
                          tuple(executions), tuple(unreadable), other)
+
+
+def _xml(text: str, broken: type[Exception]) -> ET.Element:
+    """Untrusted XML: a DOCTYPE or an entity declaration is refused before parsing; a parse error raises ``broken``."""
+    if "<!DOCTYPE" in text or "<!ENTITY" in text:
+        raise BrokerDataError("a Flex answer with a DOCTYPE or an entity declaration is refused")
+    try:
+        return ET.fromstring(text)
+    except ET.ParseError:
+        raise broken("the Flex answer is not well-formed XML") from None
 
 
 Opener = Callable[..., Any]
@@ -163,21 +156,20 @@ class ExecutionHistory:
     polls: int = 6
     wait: float = 10.0
     timeout: float = 30.0
-    _version: str = field(default="3", repr=False)
 
     def statement(self) -> FlexStatement:
         token = self.secret(FLEX_TOKEN)
         if not token:
             raise FlexUnavailable(f"no Flex token in the Keychain ({FLEX_TOKEN}); reconciliation history is blocked")
-        sent = self._xml(_get(self.urlopen, SEND_URL, {"t": token, "q": self.query_id, "v": self._version},
-                              self.timeout))
+        sent = _xml(_get(self.urlopen, SEND_URL, {"t": token, "q": self.query_id, "v": FLEX_VERSION}, self.timeout),
+                    FlexUnavailable)
         if sent.findtext("Status") != "Success":
             raise FlexUnavailable(f"Flex refused the request (error {sent.findtext('ErrorCode') or '?'}: "
                                   f"{redact(sent.findtext('ErrorMessage') or '')})")
         reference, url = sent.findtext("ReferenceCode") or "", sent.findtext("Url") or ""
         for _ in range(self.polls):
-            text = _get(self.urlopen, url, {"t": token, "q": reference, "v": self._version}, self.timeout)
-            head = self._xml(text)
+            text = _get(self.urlopen, url, {"t": token, "q": reference, "v": FLEX_VERSION}, self.timeout)
+            head = _xml(text, FlexUnavailable)
             if head.tag != "FlexStatementResponse":  # the statement itself
                 return parse_statement(text, known_at=self.now(),
                                        account_id=self.account_id() if self.account_id else None)
@@ -186,15 +178,6 @@ class ExecutionHistory:
                                       f"{redact(head.findtext('ErrorMessage') or '')}")
             self.sleep(self.wait)
         raise FlexUnavailable(f"the Flex statement was not ready after {self.polls} tries")
-
-    @staticmethod
-    def _xml(text: str) -> ET.Element:
-        if "<!DOCTYPE" in text or "<!ENTITY" in text:
-            raise BrokerDataError("a Flex answer with a DOCTYPE or an entity declaration is refused")
-        try:
-            return ET.fromstring(text)
-        except ET.ParseError:
-            raise FlexUnavailable("Flex answered with something that is not XML") from None
 
     def executions(self, start: dt.date, end: dt.date) -> list[Execution]:
         if not (isinstance(start, dt.date) and isinstance(end, dt.date)) or start > end:

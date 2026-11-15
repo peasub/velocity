@@ -50,9 +50,8 @@ from __future__ import annotations
 
 import copy
 import datetime as dt
-import math
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Any, Callable
 
 from velocity.broker.types import (
@@ -86,13 +85,17 @@ from velocity.broker.types import (
     TimeInForce,
     Unknown,
     client_id_ok,
+    decimal_of,
+    opt_decimal,
     utc,
+    whole_shares,
 )
 from velocity.data.universe import US_VENUES
 from velocity.reporting.redact import redact
 
-UNSET = 1e300  # ib_async's UNSET_DOUBLE is sys.float_info.max: anything this large is "no value"
 WORKING = frozenset({"PreSubmitted", "Submitted"})
+NOT_YET_WORKING = frozenset({"PendingSubmit", "ApiPending"})
+STILL_OPEN = WORKING | NOT_YET_WORKING | {"PendingCancel", "Unreported"}  # an order with shares left to work
 CANCELLED = frozenset({"Cancelled", "ApiCancelled"})
 ORDER_CANCELED = 202  # IBKR's "Order Canceled" (an error code in ib_async's log)
 # The USD account values the snapshot reads, first found wins. UNVERIFIED which of these IBKR reports in USD on a
@@ -108,36 +111,6 @@ def _api() -> Any:
     return ib_async
 
 
-def _opt_dec(value: Any, name: str) -> Decimal | None:
-    """IBKR's float or text as a Decimal (through ``str``, ADR-007); None for an unset, empty or non-finite value."""
-    if isinstance(value, Decimal):
-        return value if value.is_finite() else None
-    if isinstance(value, bool) or value is None or value == "":
-        return None
-    if isinstance(value, float) and (not math.isfinite(value) or abs(value) >= UNSET):
-        return None
-    try:
-        number = Decimal(str(value))
-    except (InvalidOperation, ValueError):
-        raise BrokerDataError(f"{name}: not a number") from None
-    return number if number.is_finite() else None
-
-
-def _dec(value: Any, name: str) -> Decimal:
-    number = _opt_dec(value, name)
-    if number is None:
-        raise BrokerDataError(f"{name}: IBKR sent no value")
-    return number
-
-
-def _shares(value: Any, name: str) -> int:
-    """A share count as an int; a fractional one raises (Velocity trades whole shares; never rounded)."""
-    number = _dec(value, name)
-    if number != number.to_integral_value():
-        raise BrokerDataError(f"{name}: {number} is not a whole number of shares")
-    return int(number)
-
-
 def _price(value: Decimal) -> float:
     """A Decimal price as the float ib_async sends; one that does not round-trip exactly is refused."""
     out = float(value)
@@ -147,9 +120,10 @@ def _price(value: Decimal) -> float:
 
 
 def _time(value: Any, name: str) -> dt.datetime:
-    if not isinstance(value, dt.datetime) or value.tzinfo is None:
-        raise BrokerDataError(f"{name}: IBKR sent a naive or missing time (ADR-008)")
-    return utc(value, name)
+    try:
+        return utc(value, name)
+    except ValueError:
+        raise BrokerDataError(f"{name}: IBKR sent a naive or missing time (ADR-008)") from None
 
 
 def _ref(order: Any) -> BrokerRef:
@@ -161,18 +135,16 @@ def _order(trade: Any, at: dt.datetime) -> BrokerOrder:
     order, status, contract = trade.order, trade.orderStatus, trade.contract
     if not int(getattr(contract, "conId", 0) or 0):
         raise BrokerDataError("an order without a conId")  # never hidden: reconciliation must see every seller
-    quantity = _shares(order.totalQuantity, "totalQuantity")
-    reported = _opt_dec(getattr(order, "filledQuantity", None), "filledQuantity")  # completed orders carry it here
-    filled = max(_shares(status.filled or 0, "filled"), _shares(reported, "filledQuantity") if reported else 0)
+    quantity = whole_shares(order.totalQuantity, "totalQuantity")
+    reported = opt_decimal(getattr(order, "filledQuantity", None), "filledQuantity")  # completed orders carry it here
+    filled = max(whole_shares(status.filled or 0, "filled"),
+                 whole_shares(reported, "filledQuantity") if reported else 0)
     text = status.status or "Unreported"
-    if text in WORKING or text in ("PendingSubmit", "ApiPending", "PendingCancel", "Unreported"):
-        remaining = max(quantity - filled, 0)
-    else:
-        remaining = 0  # a completed order works no longer
+    remaining = max(quantity - filled, 0) if text in STILL_OPEN else 0  # a completed order works no longer
     kind = order.orderType
     stop_field = order.auxPrice if kind in ("STP", "STP LMT") else getattr(order, "trailStopPrice", None)
     return BrokerOrder(order.orderRef or "", _ref(order), int(contract.conId), order.action, kind, quantity, filled,
-                       remaining, text, at, _opt_dec(order.lmtPrice, "lmtPrice"), _opt_dec(stop_field, "stop"))
+                       remaining, text, at, opt_decimal(order.lmtPrice, "lmtPrice"), opt_decimal(stop_field, "stop"))
 
 
 def _link(ib: Any, connected: Callable[[], bool] | None) -> bool:
@@ -218,7 +190,8 @@ class IbkrReader:
         values = {(v.tag, v.currency): v.value for v in self.ib.accountValues(account_id)}
         found: dict[str, Decimal] = {}
         for name, tags in ACCOUNT_TAGS.items():
-            number = next((n for n in (_opt_dec(values.get((tag, "USD")), tag) for tag in tags) if n is not None), None)
+            read = (opt_decimal(values.get((tag, "USD")), tag) for tag in tags)
+            number = next((n for n in read if n is not None), None)
             if number is None:
                 raise BrokerDataError(f"no USD {name} in the account values ({', '.join(tags)}); fail closed")
             found[name] = number
@@ -227,8 +200,8 @@ class IbkrReader:
     def positions(self) -> list[BrokerPosition]:
         at = self._up()
         account_id = self._account_id()
-        return [BrokerPosition(int(p.contract.conId), p.contract.symbol, _shares(p.position, "position"),
-                               _dec(p.avgCost, "avgCost"), at)
+        return [BrokerPosition(int(p.contract.conId), p.contract.symbol, whole_shares(p.position, "position"),
+                               decimal_of(p.avgCost, "avgCost"), at)
                 for p in self.ib.reqPositions() if p.account == account_id and p.position]
 
     def open_orders(self) -> list[BrokerOrder]:
@@ -258,9 +231,9 @@ class IbkrReader:
             out.append(Execution(
                 ex.execId, ex.orderRef or "", BrokerRef(ex.orderRef or "", int(ex.orderId), int(ex.clientId),
                                                         int(ex.permId) or None),
-                int(fill.contract.conId), ex.side, _shares(ex.shares, "shares"), _dec(ex.price, "price"), currency,
-                executed, at, "API",
-                commission=_dec(report.commission, "commission") if arrived else None,
+                int(fill.contract.conId), ex.side, whole_shares(ex.shares, "shares"), decimal_of(ex.price, "price"),
+                currency, executed, at, "API",
+                commission=decimal_of(report.commission, "commission") if arrived else None,
                 commission_currency=(report.currency or currency) if arrived else None))
         return out
 
@@ -275,7 +248,7 @@ class IbkrReader:
         if int(c.conId) != con_id:
             raise BrokerDataError(f"asked for conId {con_id}, IBKR answered {c.conId}")
         return ContractDetails(con_id, c.symbol, c.secType, c.currency, c.primaryExchange or "",
-                               _dec(details.minTick, "minTick"), at)
+                               decimal_of(details.minTick, "minTick"), at)
 
 
 Done = Callable[[list[Any]], "PlaceResult | None"]
@@ -463,14 +436,15 @@ class IbkrWriter:
         targets = [tr for tr in trades
                    if tr.order.orderRef == intent.amends and tr.order.orderType == "STP"
                    and tr.order.action == Side.SELL.value and int(tr.contract.conId) == intent.con_id
-                   and tr.orderStatus.status in WORKING | {"PendingSubmit", "ApiPending"}]
+                   and tr.orderStatus.status in WORKING | NOT_YET_WORKING]
         if len(targets) != 1 or int(targets[0].order.orderId) != intent.order_id:
             return Refused(AMEND_TARGET_UNKNOWN, self.now())  # none, a duplicate, or another order id
         target = targets[0]
         if int(target.order.clientId) != self.client_id or not self._client_matches(intent.client_id):
             return Refused(CLIENT_ID_MISMATCH, self.now())
         try:
-            working = (_dec(target.order.auxPrice, "auxPrice"), _shares(target.order.totalQuantity, "totalQuantity"))
+            working = (decimal_of(target.order.auxPrice, "auxPrice"),
+                       whole_shares(target.order.totalQuantity, "totalQuantity"))
         except BrokerDataError:
             return Refused(AMEND_TARGET_UNKNOWN, self.now())
         assert intent.stop is not None  # a protective intent is a STP (types.py)
@@ -494,15 +468,14 @@ class IbkrWriter:
 
             def modified_ok(new: list[Any]) -> PlaceResult | None:
                 answered = [e for e in new if e.message != "Modify"]  # placeOrder's own entry is not an answer
-                at_targets = (_opt_dec(trade.order.auxPrice, "auxPrice") == intent.stop
-                              and _opt_dec(trade.order.totalQuantity, "totalQuantity") == intent.quantity)
+                at_targets = (opt_decimal(trade.order.auxPrice, "auxPrice") == intent.stop
+                              and opt_decimal(trade.order.totalQuantity, "totalQuantity") == intent.quantity)
                 if any(e.message == "Modified" for e in answered) or (
                         at_targets and any(e.status in WORKING for e in answered)):
                     return Acknowledged(ref, self.now())
                 return None
 
-            gone = lambda: Unknown("IBKR reported the stop cancelled (202) after the modify; reconciliation decides",
-                                   self.now())  # noqa: E731
-            return self._await(trade, mark, modified_ok, "modify", on_code={ORDER_CANCELED: gone})
+            return self._await(trade, mark, modified_ok, "modify", on_code={ORDER_CANCELED: lambda: Unknown(
+                "IBKR reported the stop cancelled (202) after the modify; reconciliation decides", self.now())})
         except Exception as exc:
             return Unknown(f"the client raised {type(exc).__name__} while modifying", self.now())
