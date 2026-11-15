@@ -10638,7 +10638,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-13",
+    "last_daily": "2026-11-15",
     "log": [
       {
         "date": "2026-10-12",
@@ -14470,6 +14470,30 @@
         "by": "nova",
         "item": "S00-P28",
         "did": "Local: the weekly limit was reset early (a manual run at 02:49 UTC worked); per the operator's 'push till tuesday' the routine runs every hour until 2026-11-18 05:00 UTC (MODEL_POLICY section 3 note; ROUTINE_PROMPT header); revert to 40 */3 at the reset."
+      },
+      {
+        "date": "2026-11-15",
+        "by": "nova",
+        "item": null,
+        "did": "Stand-up: yesterday the routine moved to hourly until 2026-11-18 05:00 UTC; today take the next ready package; blockers: S06-P12 (needs local Drive checksums and prices after 2026-10-09), Gate D and S08-P06 wait on the operator."
+      },
+      {
+        "date": "2026-11-15",
+        "by": "nova",
+        "item": null,
+        "did": "Blocker meeting: S06-P12 owner Kai+Quinn, next step local Drive listing (operator machine); Gate D and S08-P06 stay on 'Your decisions', work around them; stale S11-P07 claim (Kai) owner Nova, next step take over this cycle; Quinn over WIP limit (5), owner Atlas, next step re-spread S09-P04 and S11-P03 to others when planning."
+      },
+      {
+        "date": "2026-11-15",
+        "by": "ari",
+        "item": null,
+        "did": "Activation check: 11 idle; ready work: Kai S11-P07 or S12-P06, Rowan S12-P05, Finch S12-P08, Remy S11-P08, Quinn four packages (over WIP, take one at a time); Atlas, Sage, Vera, Piper, Orion, Ellis have none ready and get training tasks tied to coming work; skills update skipped (nobody worked in the last day)."
+      },
+      {
+        "date": "2026-11-15",
+        "by": "iris",
+        "item": null,
+        "did": "Minutes: decisions: finish stale S11-P07 first, keep 3+ packages ready; action items: Nova claims S11-P07 (today), Atlas re-spreads Quinn's packages (next planning), Kai/Quinn S06-P12 waits on the operator's local Drive listing."
       }
     ],
     "last_weekly": "2026-W46"
