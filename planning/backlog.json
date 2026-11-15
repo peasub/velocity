@@ -8268,11 +8268,11 @@
             "Halt state persisted and read fresh at send time; a halt may only tighten, never loosen, during a session",
             "Tests for each trigger and policy",
             {
-              "t": "Halts count money net of commissions and fees, as the account sees it (V1 lesson: on 2026-07-20 a gross counter read -116 bps while the account was at -236 and never halted; docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md)",
+              "t": "Halts count money net of commissions and fees, as the account sees it (V1 lesson: on 2026-07-20 a gross counter read -116 bps while the true net day was -236 bps (halt line -200 bps), so it never halted; docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md)",
               "done": false
             },
             {
-              "t": "An exit with unknown P&L, or an accounting error, blocks new entries until resolved; open positions and their stops stay managed (V1 RNA-M02)",
+              "t": "An exit with unknown P&L, or an accounting error, blocks new entries until resolved; open positions and their stops stay managed (V1 protections.py l.243-260 and state.py:34-47 at commit ed25d9b4; the tag RNA-M02 names two rules)",
               "done": false
             },
             {
@@ -8284,6 +8284,10 @@
             "Routed from Juno S11-P08 M2 (docs/reviews/S11-P08_REVIEW_2026-10-15.md finding 6): no entry in a halted stock (S13 execution), and check whether free delayed data shows a halt at all. Owner: Rowan; carried here until S13 has packages",
             {
               "t": "The halt's money source in each mode, named and tested: BACKTEST from SimExecutor fills and costs; PAPER and LIVE from IBKR executions and commission reports (S13 builds that reader; until then PAPER/LIVE halts fail closed on an unknown result). Unknown results follow Finch's S5 design note (KNOWN, PENDING, UNRESOLVED; commissionReport then Flex; worst case while pending; a timeout with one Telegram alert) in docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md",
+              "done": false
+            },
+            {
+              "t": "Out of scope here, routed (Juno S12-P08 round 2, P3-1): a loss-streak pause (stop entries after N losing trades) is PROPOSED for a pre-registered study by Quinn in S08's study backlog; it must beat random removal of the same number of entries (V1's S190 net cut sat at the 35th percentile against random removal). Not built until a study passes",
               "done": false
             }
           ],
@@ -8362,7 +8366,7 @@
         {
           "id": "S12-P08",
           "title": "Scout the old bot for proven halt, kill-switch and reconciliation code",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Finch (code curator)",
           "estimate": "1 session",
           "goal": "Before S12-P05 (loss halts, kill switch) and S14 (reconciliation), know which proven V1 code can be reused through resources/, so nothing V1 already proved is rebuilt.",
@@ -8393,9 +8397,18 @@
             }
           ],
           "acceptance": [
-            "Candidate list with a fit verdict for each",
-            "Every extracted module tested, with provenance",
-            "Checked by Juno"
+            {
+              "t": "Candidate list with a fit verdict for each",
+              "done": true
+            },
+            {
+              "t": "Every extracted module tested, with provenance",
+              "done": true
+            },
+            {
+              "t": "Checked by Juno",
+              "done": true
+            }
           ],
           "notes": [
             {
@@ -8425,9 +8438,22 @@
               "by": "finch",
               "needs_reply": false,
               "text": "Juno's review closed (local, with V1 read-only on the Mac): exit_accounting.py added as a candidate (reference copy at V1 commit ed25d9b4); every V1 citation checked at that commit; two of the review's readings corrected (RNA-M02 names two rules; V1's HALT is an error-budget halt, not a loss halt); a design note for Kai on unknown results. For Juno."
+            },
+            {
+              "date": "2026-11-15",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2: PASS WITH FIXES, no P0/P1 (docs/reviews/S12-P08_REVIEW_ROUND2_2026-11-15.md). Both of Finch's corrections hold at V1 commit ed25d9b4; the reference copy is byte-identical and has no secret; the M2 and S4 wordings do not overstate D18. Fixes are wording and routing."
+            },
+            {
+              "date": "2026-11-15",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Mechanical fixes done and checked against Juno's list (MODEL_POLICY rule 4, no round 3): S13's executions task now names exactly-once and PENDING-never-zero; three lines added to the S5 note (and sent to Kai for S12-P05); the loss-streak pause routed to a PROPOSED study; the bps and RNA-M02 wording in S12-P05. The role-file lesson goes to the daily loop (Ari). DONE."
             }
-          ],
-          "review_since": "2026-11-15"
+          ]
         }
       ]
     },
@@ -8447,7 +8473,7 @@
         "Market-data state: free delayed data",
         "Orders with order reference and pre-send log",
         "Resting GTC stops and a daily stop-presence check; daily stop raise by amending the same order (BrokerWriter.amend, ADR-017)",
-        "Executions, commissions and Flex reports",
+        "Executions, commissions and Flex reports: each execution's result is counted exactly once (idempotent on exec_id_base; a correction supersedes); a result without its commission is PENDING, never booked as zero, and resolves from commissionReport, then the next day's Flex (S12-P05's halt fence and Finch's S5 design note in docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md; Juno S12-P08 round 2, P2-1)",
         "Live read-only check on the iMac (moved from S00-P09)",
         "Velocity's own IBKR username and the US stock permission (moved from S00-P09)",
         "conId to security_id mapping table (ADR-009, from S05-P10)",
@@ -14535,6 +14561,18 @@
         "by": "nova",
         "item": "S12-P08",
         "did": "Local: applied Finch's M2 wording to S12-P05's day-boundary task, the S4 adversarial case to S12-P07, and the halt money-source task to S12-P05 (non-blocking; fails closed until S13); S12-P08 to REVIEW."
+      },
+      {
+        "date": "2026-11-15",
+        "by": "juno",
+        "item": "S12-P08",
+        "did": "Local round 2 (Sonnet high), V1 read only at ed25d9b4: both Finch corrections verified; reference copy byte-identical (cmp), no secrets; resources 293; PASS WITH FIXES (P2-1 S13 routing, P2-2 S5 three lines, P3 loss-streak, nits)."
+      },
+      {
+        "date": "2026-11-15",
+        "by": "nova",
+        "item": "S12-P08",
+        "did": "Local: closed Juno's round-2 list without a round 3 (S13 task text, S5 note lines, loss-streak routing, S12-P05 wording); S12-P08 DONE; the three S5 rules sent to Kai for S12-P05."
       }
     ],
     "last_weekly": "2026-W46"
