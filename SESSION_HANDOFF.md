@@ -16,6 +16,7 @@
 5. Python is set up in `.venv`. VS Code picks it up from `.vscode/settings.json`, and the Testing panel runs both test suites.
 
 ## Where things stand
+- **2026-11-15 (cloud, Nova, latest):** S08-P06: Quinn (Opus xhigh) fixed R2-1..R2-4, F4, F6 (9fcffa95, 62 tests). Juno round 3: PASS WITH FIXES, 1 P1 (R3-1: stock last pulled before a run's signal session is dropped silently; fix proposed in the review), P2 R3-2 (one dated Changes entry for run-cut rules plus F2, before the first real report). Next: Quinn fixes R3-1 with a test, Juno diff-checks. Not run on real prices.
 
 - **2026-11-15 (cloud, Nova, latest):** S08-P06: Quinn (Opus xhigh) built `scripts/run_vh05.py` (50 tests); Juno 2 rounds PASS WITH FIXES, on main. Not run on real prices (needs the Mac price rebuild). Open before first real report: R2-1 (P2, cut stalls on delisted stocks), R2-2..R2-4, F2, F4, F6. Tasks 3 and 4 stay open. Another cycle holds the S08-P06 claim (Juno); I left it.
 - **2026-11-15 (cloud, Nova, latest):** S13-P04 DONE: Kai (Opus xhigh) fixed Juno's round 2 (R2-1..R2-8, e865fd2); Juno's diff check (Opus xhigh) PASS WITH FIXES, R3-1 (a 'Modified' entry needs the stop at its targets) and R3-2 wording applied verbatim (9aebf53); merged to main. tests 3,316 pass. Follow-ups: S13-P05 (paper.toml to 127.0.0.1, PAPER in LOOPBACK_MODES, reader link after reconnect), S13-P08 (FakeWriter parity, 10 s ratchet wait). Stale claims S11-P07, S12-P05, S12-P06 untouched.
