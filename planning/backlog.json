@@ -5947,6 +5947,18 @@
               "by": "nova",
               "needs_reply": true,
               "text": "Thanks, that was step 1. One step left, on your MacBook (not the iMac): double-click 'Velocity Rebuild Prices' on the Desktop. A Terminal window opens; leave it open about 9 hours. Reply 'started' when you see it loading."
+            },
+            {
+              "date": "2026-11-13",
+              "from": "You",
+              "text": "started"
+            },
+            {
+              "date": "2026-11-15",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": true,
+              "text": "The rebuild is running: 665 of 5,495 stocks loaded so far. IBKR often refuses the data ('no market data permissions'), then the job waits and retries by itself. A likely cause (INFERRED): your live IBKR account open on another device (phone app or computer) takes the market data from the paper login. Are you logged in to live IBKR elsewhere? If so, please log out while this runs."
             }
           ]
         },
@@ -10301,6 +10313,12 @@
       "by": "nova",
       "needs_reply": false,
       "text": "S11-P07 (ledger follow-ups): Juno's round 9 passed Kai's last fixes, already on main. Two small tasks stay open (outcome records, iMac fsync check). Nothing needs you."
+    },
+    {
+      "date": "2026-11-15",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "The cloud team is paused until Tue Nov 17, 10 pm (your time): the weekly budget ran out on Thursday, partly because of my big run on your Mac on Wednesday. The price rebuild runs on its own: 665 of 5,495 stocks so far; IBKR keeps refusing data at times (question on the S08-P06 card). Gate D still waits for your NO-GO."
     }
   ],
   "breakthroughs": [
@@ -14429,6 +14447,12 @@
         "by": "nova",
         "item": "S12-P04",
         "did": "Took over Kai's stale claim, ran Juno round 2 (Opus xhigh), merged to main, closed DONE."
+      },
+      {
+        "date": "2026-11-15",
+        "by": "nova",
+        "item": "S08-P06",
+        "did": "Local: rebuild 665 of 5,495 stocks (sessions load 134-336 stocks, others get IBKR Error 162 'No market data permissions' on every request; cause INFERRED: a competing live session); single-instance lock added to broad_rebuild_when_ready.sh (+1 test). Cloud: weekly limit hit about 2026-11-13 16:00-18:40 UTC (day 3; run logs 'rate_limit: rejected (seven_day)'), resets 2026-11-18 05:00 UTC; INFERRED cause: the 11-12 local cycle (2 Opus and 7 Sonnet jobs) on the shared budget."
       }
     ],
     "last_weekly": "2026-W46"

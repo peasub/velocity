@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-15:** The cloud team is paused until Tue Nov 17, 10 pm (your time): the weekly budget ran out on Thursday, partly because of my big run on your Mac on Wednesday. The price rebuild runs on its own: 665 of 5,495 stocks so far; IBKR keeps refusing data at times (question on the S08-P06 card). Gate D still waits for your NO-GO.
 - **2026-11-13:** S11-P07 (ledger follow-ups): Juno's round 9 passed Kai's last fixes, already on main. Two small tasks stay open (outcome records, iMac fsync check). Nothing needs you.
 - **2026-11-13:** S12-P04 (portfolio limits and settled cash) is done: Kai built it, Juno's round 2 passed. Cash from a sale is spendable only the next day; PAPER industry cap 30%. Three small test gaps are noted for later. Nothing needs you.
-- **2026-11-13:** Your two answers are in. The price database can't be recovered on the Mac (only a Time Machine disk could have it), so: log in IB Gateway (Paper) on the iMac and double-click 'Velocity Rebuild Prices' on your Desktop (about 9 hours). The data folder is now tagged red 'DO NOT DELETE'. Gate D is rewritten in plain words: reply NO-GO to confirm 'paper first, then live'.
 
 ## Breakthroughs
 
@@ -24,20 +24,20 @@ Special findings, newest first, each with its evidence label and plain meaning f
 Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
 
 - Gate D: GO / NO-GO, does the logic beat simple controls? (asked 2026-11-13)
-- S08-P06 · Study VH-05: does SI2601 pick better stocks? (start) (asked 2026-11-13)
+- S08-P06 · Study VH-05: does SI2601 pick better stocks? (start) (asked 2026-11-15)
 
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 104 of 118 planned packages
-- **Activity** (finished steps in team.log): Nova 163 · Atlas 52 · Sage 10 · Quinn 35 · Rowan 39 · Kai 102 · Vera 25 · Juno 135 · Piper 15 · Finch 1 · Orion 3 · Iris 20 · Ari 26 · Ellis 9 · Remy 6
+- **Activity** (finished steps in team.log): Nova 164 · Atlas 52 · Sage 10 · Quinn 35 · Rowan 39 · Kai 102 · Vera 25 · Juno 135 · Piper 15 · Finch 1 · Orion 3 · Iris 20 · Ari 26 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
-- **Waiting on you (2):** S08-P06 (asked 2026-11-13), GATE-D (asked 2026-11-13)
+- **Waiting on you (2):** S08-P06 (asked 2026-11-15), GATE-D (asked 2026-11-13)
 
 ## Dream Team
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-13 · S12-P04: Took over Kai's stale claim, ran Juno round 2 (Opus xhigh), merged to main, closed DONE. |
+| 🧭 Nova | Scrum master | 2026-11-15 · S08-P06: Local: rebuild 665 of 5,495 stocks (sessions load 134-336 stocks, others get IBKR Error 162 'No market data permissions' on every request; cause INFERRED: a competing live session); single-instance lock added to broad_rebuild_when_ready.sh (+1 test). Cloud: weekly limit hit about 2026-11-13 16:00-18:40 UTC (day 3; run logs 'rate_limit: rejected (seven_day)'), resets 2026-11-18 05:00 UTC; INFERRED cause: the 11-12 local cycle (2 Opus and 7 Sonnet jobs) on the shared budget. |
 | 📅 Atlas | Project manager | 2026-11-11 · S06-P12: Split S06-P09's SHA-256 match and the O1 re-run into S06-P12 (dated note quotes Juno); S11-P03's replay rule now names S06-P12 too. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-12 · S08-P07: Juno's round-1 fixes: cost envelope scanned per cent (1.12-2.60 points, $75.01 under the $1 floor); D18 planned-loss sizing table through the risk engine's rule ($40-$90 on a $10 stock at 3-8% stops); §5.4 dated entry (sized population, primary reading, §7's reading, PBO matrix); rounding ±0.07 (DSR 0.516-0.571); F1 attribution; 'All' row; verdict files pinned by SHA-256; mutants listed; GATE-D question restated with labels (needs_reply); new report SHA-256 in a new note; 96 tests. |

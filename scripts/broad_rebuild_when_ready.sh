@@ -17,6 +17,19 @@ LOG="$DATA/logs/broad_rebuild_$(date -u +%Y-%m-%d).log"
 mkdir -p "$DATA/logs"
 say() { echo "$(date -u +%FT%TZ) $*" | tee -a "$LOG"; }
 
+# One copy at a time: a second double-click would fight the first for the database's write lock.
+LOCK="$DATA/logs/.broad_rebuild.lock"
+if ! mkdir "$LOCK" 2>/dev/null; then
+  OTHER="$(cat "$LOCK/pid" 2>/dev/null)"
+  if [ -n "$OTHER" ] && kill -0 "$OTHER" 2>/dev/null; then
+    echo "The rebuild is already running (process $OTHER); this window can be closed. Log: $DATA/logs/"
+    exit 0
+  fi
+  rm -rf "$LOCK" && mkdir "$LOCK" || exit 1  # a stale lock from a closed window
+fi
+echo $$ > "$LOCK/pid"
+trap 'rm -rf "$LOCK"' EXIT
+
 say "Velocity: rebuilding the broad price database (about 9 hours). Keep this window open. Log: $LOG"
 while true; do
   until .venv/bin/python scripts/ibkr_check.py --host "$HOST" >> "$LOG" 2>&1; do
