@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A Flex statement written by hand for tests (S13-P04). Every id is made up: the account DU0000001, the conIds,
+     execution ids, order ids and query names are not real (ADR-002 rule 7). Attribute names follow IBKR's Flex
+     Trades section as UNVERIFIED until S13-P10 checks them against a real paper statement. -->
+<FlexQueryResponse queryName="velocity-test" type="AF">
+  <FlexStatements count="1">
+    <FlexStatement accountId="DU0000001" fromDate="20261009" toDate="20261013" period="Custom" whenGenerated="20261014;020000">
+      <Trades>
+        <Trade accountId="DU0000001" assetCategory="STK" symbol="LHX" conid="4242" currency="USD" buySell="BUY"
+               quantity="50" tradePrice="100.10" ibCommission="-1.00" ibCommissionCurrency="USD"
+               ibExecID="0000f1a1.0001.01.01" ibOrderID="1000001" orderReference="velpaper-I000"
+               dateTime="20261009;093001" tradeDate="20261009" levelOfDetail="EXECUTION" />
+        <Trade accountId="DU0000001" assetCategory="STK" symbol="LHX" conid="4242" currency="USD" buySell="BUY"
+               quantity="50" tradePrice="100.10" ibCommission="-1.00" ibCommissionCurrency="USD"
+               ibOrderID="1000001" orderReference="velpaper-I000" dateTime="20261009;093001" tradeDate="20261009"
+               levelOfDetail="ORDER" />
+        <Trade accountId="DU0000001" assetCategory="STK" symbol="LHX" conid="4242" currency="USD" buySell="SELL"
+               quantity="-20" tradePrice="104.55" ibCommission="-1.00" ibCommissionCurrency="USD"
+               ibExecID="0000f1a1.0002.01.01" ibOrderID="1000002" orderReference="velpaper-I007"
+               dateTime="20261013;093000" tradeDate="20261013" levelOfDetail="EXECUTION" />
+        <Trade accountId="DU0000001" assetCategory="STK" symbol="QQQ" conid="5151" currency="USD" buySell="SELL"
+               quantity="-3" tradePrice="401.2" ibCommission="-1.00" ibCommissionCurrency="USD"
+               ibExecID="0000f1a1.0003.01.01" ibOrderID="1000003" orderReference=""
+               dateTime="20261012;154500" tradeDate="20261012" levelOfDetail="EXECUTION" />
+      </Trades>
+    </FlexStatement>
+  </FlexStatements>
+</FlexQueryResponse>
