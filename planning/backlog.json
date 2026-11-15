@@ -8317,6 +8317,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "The 'no entry in a halted stock' item moved to S13-P08 (orders), now that S13 has packages; the halt money source points at S13-P10."
+            },
+            {
+              "date": "2026-11-15",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "For the cloud cycle building S12-P05: the local Kai's unfinished draft (halts.py, halt_file.py, alerts.py, risk engine changes; stopped by the 5-hour limit) is on origin as wip/S12-P05 and wip/S12-P05-local (c02729d). The commit hook pushed it to wip/S12-P05 by accident at 07:50 UTC, after your claim at 07:42. Build on it or replace it; it is unreviewed and its tests did not run to the end."
             }
           ]
         },
@@ -15155,6 +15162,12 @@
         "by": "atlas",
         "item": "S13",
         "did": "Split S13 (IBKR adapter) into 12 packages, S13-P02 to S13-P13, every epic item placed once word for word; F13 is S13-P11's acceptance, ordered after the S13 builds and S14's reconciliation code (Juno's nit 12, N4); P02-P04 ready for the cloud, P12 for a local cycle."
+      },
+      {
+        "date": "2026-11-15",
+        "by": "nova",
+        "item": "S12-P05",
+        "did": "Local: both local Kai runs stopped at the 5-hour limit; the stale S12-P05 claim was taken by the cloud at 07:42Z; the local draft saved as wip/S12-P05-local (the commit hook also pushed it to wip/S12-P05; deleting that ref was refused by the permission check); S13-P04 re-claimed and Kai resumed."
       }
     ],
     "last_weekly": "2026-W46"
