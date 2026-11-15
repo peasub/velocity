@@ -1,7 +1,7 @@
 {
   "schema": "velocity.backlog.v1",
   "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
-  "updated": "2026-11-12",
+  "updated": "2026-11-15",
   "kickoff": "2026-10-12",
   "current_sprints": [
     "S00"
@@ -8281,9 +8281,8 @@
             },
             "Juno S12-P02 review N2: an exit that risk vetoes on a held position (contract unknown or unreadable, exposure unreadable) sends a Telegram alert (D19), so a held stock whose contract stops resolving is never stuck silently (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
             "Juno S11-P04 round 1, P2-3: in PAPER and LIVE, an exit.v1 HOLD with EARNINGS_NO_DATA_HELD (earnings data unreadable) or NO_EXIT_PLAN (no plan recorded) alerts the operator (Telegram), beside the vetoed-exit alert of S12-P02 review N2, so neither is only a reason code",
-            "Routed from Juno S11-P08 M2 (docs/reviews/S11-P08_REVIEW_2026-10-15.md finding 6): no entry in a halted stock (S13 execution), and check whether free delayed data shows a halt at all. Owner: Rowan; carried here until S13 has packages",
             {
-              "t": "The halt's money source in each mode, named and tested: BACKTEST from SimExecutor fills and costs; PAPER and LIVE from IBKR executions and commission reports (S13 builds that reader; until then PAPER/LIVE halts fail closed on an unknown result). Unknown results follow Finch's S5 design note (KNOWN, PENDING, UNRESOLVED; commissionReport then Flex; worst case while pending; a timeout with one Telegram alert) in docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md",
+              "t": "The halt's money source in each mode, named and tested: BACKTEST from SimExecutor fills and costs; PAPER and LIVE from IBKR executions and commission reports (S13-P10 builds that reader; until then PAPER/LIVE halts fail closed on an unknown result). Unknown results follow Finch's S5 design note (KNOWN, PENDING, UNRESOLVED; commissionReport then Flex; worst case while pending; a timeout with one Telegram alert) in docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md",
               "done": false
             },
             {
@@ -8311,6 +8310,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Atlas's item from Finch: S12-P05's live money source is S13's executions and commissions reader. Recorded as a task (fail closed until S13), not a blocking dependency, so the halts are built and tested now."
+            },
+            {
+              "date": "2026-11-15",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "The 'no entry in a halted stock' item moved to S13-P08 (orders), now that S13 has packages; the halt money source points at S13-P10."
             }
           ]
         },
@@ -8463,33 +8469,597 @@
       "stage": "5",
       "start": "2027-02-22",
       "end": "2027-03-14",
-      "detail": "epic",
-      "status": "NOT STARTED",
-      "goal": "Live-account broker adapter. Read-only until the gates pass; then orders only inside the test-dollar cap. Stops rest at IBKR; no duplicates.",
+      "detail": "package",
       "packages": [
-        "Gateway connection, reconnect and weekly-login reminder (D3, D19)",
-        "Read-Only API mode until Gates D, F and G pass",
-        "Contract qualification (ISIN/CUSIP to IBKR contract)",
-        "Market-data state: free delayed data",
-        "Orders with order reference and pre-send log",
-        "Resting GTC stops and a daily stop-presence check; daily stop raise by amending the same order (BrokerWriter.amend, ADR-017)",
-        "Executions, commissions and Flex reports: each execution's result is counted exactly once (idempotent on exec_id_base; a correction supersedes); a result without its commission is PENDING, never booked as zero, and resolves from commissionReport, then the next day's Flex (S12-P05's halt fence and Finch's S5 design note in docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md; Juno S12-P08 round 2, P2-1)",
-        "Live read-only check on the iMac (moved from S00-P09)",
-        "Velocity's own IBKR username and the US stock permission (moved from S00-P09)",
-        "conId to security_id mapping table (ADR-009, from S05-P10)",
-        "ADR-016: split broker (IbkrReader / IbkrWriter; read-only builds no writer), place() results incl. Refused/Unknown, conId contract check, Flex execution history",
-        "Acceptance (S04-P04 review F13): every row of ARCHITECTURE §5.4 and every reconciliation class of §5.3 is a test against the fake broker (velocity/broker/fake.py, extended to crash, drop the link, queue during 1100, partially fill and correct executions) before any paper order",
-        "Invariant S code (ADR-018): runtime single-instance lock, allocator observes the ledger first, OCA group per position, TRIM after the stop is amended down; register broker.reconnect_settle_seconds in config/knobs.toml",
-        "ADR-014: LIVE and LIVE_READ_ONLY (and PAPER from S17) refuse a non-loopback broker.host, with a test; an import test keeps IBKR clients in velocity.broker and the read-only research scripts",
-        "Planning (Atlas, from Juno's S04-P09 review nit 12 and round 2 N4): when S13 is split, order the §5.3 class tests between S13 and S14, and make F13 a real acceptance criterion",
-        "Tick rounding at send (Juno S11-P01 round 2 N7; S11-P11 J6): each price rounded to the contract's minimum tick in the safe direction (BUY limit down, SELL limit up, stops up); a price that cannot be rounded is refused; the one exception: rule P's clamp is rounded down to the tick (a stop rounded up that then fails rule P is rounded down instead; Juno S04-P09 round 3, R4)",
-        "Stop execution practice (Juno S04-P09 rounds 2-3, N3 and R6 b): Remy and Quinn choose the unknown-cause ratio trade-off (ARCHITECTURE §5.2 rule P) and the 'sold as the stop firing' practice (the marketable limit's price, and what happens if it does not fill in a falling market) before S13 builds them",
-        "Account-id mask check (Juno S00-P20 review F3, local): mask_keys(<real paper account id>) == '[key hidden]', printing only True or False; widen the shape in scripts/trello_sync.py if it fails",
-        "Order-safety leftovers (Juno S04-P09 rounds 4-6, docs/reviews/S04-P09_REVIEW_2026-10-12.md): round 4 R10 and the R3/R4/R6(c) wording nits; round 5 Park 1-8; round 6 Park 9-12 (fresh all-clients open-order read before every sell, 'agrees with today's executions' defined, adopt a found lone stop, Remy's UNEXPLAINED_QTY formula); Remy confirms R11's 'subtract' or switches to 'send nothing' before S13 builds",
-        "One seller against the resting stop (Juno S12-P02 review N3): the live exposure source reports every working sell that is not the position's own protective stop as an exit leg, hand-placed sells included (ADR-018); confirm refuses to send an exit while a full-size stop still rests; one test each (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
-        "GATING (Juno S11-P07 round 4, R4-1, P2): the ledger refuses a re-place of a stop while the old one is UNKNOWN, CANCEL_PENDING or ERROR (`_check_stop`'s 'not in a final state' refusal), against the ARCHITECTURE.md §5.3 MISSING_AT_BROKER row and ADR-018 rules 1 and 4; settle how the open-orders read is recorded (Rowan and Juno) and fix before S13 writes any intent, PAPER included. Also S13 constraint: risk.confirm sizes an amend, a re-place and a first stop sent on its own to the shares held (0 when flat); the bracket's STP child is sized to its entry's quantity (R6-1); and an approval backing a re-place or amend is later than the stop's terminal event or latest amend (R4-3, R4-4)",
-        "Decision writer (DATA_CONTRACTS §3; Juno S11-P09 review, J7 and round 2 K3): in PAPER, LIVE_READ_ONLY and LIVE the engine loop appends each decision's velocity.engine.journal.decision_record to the mode's ledger before its review; a scan like scan_approvals (tests/velocity/seam_scan.py) fails any module but velocity.engine.journal that builds a decision record, so the writer and the journal can never drift apart; a test reads the ledger back as the journal's lines (journal.from_ledger)",
-        "Market-on-open after the auction (Juno S11-P09 review round 2, note for S13): an OPEN event is valid until its session's close (RealClock.window_end), so the executor can be asked to send a market-on-open order after the opening auction has run; it refuses such an order, or ADR-018/ARCHITECTURE §5 say what it does instead (never a silent market order mid-session), with a test"
+        {
+          "id": "S13-P02",
+          "title": "Order-safety choices before the build (stop practice, R11, the parked review points)",
+          "status": "NOT STARTED",
+          "owner": "Remy (senior trader) + Quinn (quant) + Rowan (architect)",
+          "estimate": "2 sessions",
+          "goal": "Remy and Quinn decide how a stop the price has gone through is sold, and the parked order-safety points are closed in the design, before any S13 code builds them.",
+          "tasks": [
+            {
+              "t": "Stop execution practice (Juno S04-P09 rounds 2-3, N3 and R6 b): Remy and Quinn choose the unknown-cause ratio trade-off (ARCHITECTURE §5.2 rule P) and the 'sold as the stop firing' practice (the marketable limit's price, and what happens if it does not fill in a falling market) before S13 builds them",
+              "done": false
+            },
+            {
+              "t": "Order-safety leftovers (Juno S04-P09 rounds 4-6, docs/reviews/S04-P09_REVIEW_2026-10-12.md): round 4 R10 and the R3/R4/R6(c) wording nits; round 5 Park 1-8; round 6 Park 9-12 (fresh all-clients open-order read before every sell, 'agrees with today's executions' defined, adopt a found lone stop, Remy's UNEXPLAINED_QTY formula); Remy confirms R11's 'subtract' or switches to 'send nothing' before S13 builds",
+              "done": false
+            },
+            {
+              "t": "Remy and Quinn write each choice with its trade-off and evidence label (PROVEN, INFERRED, PROPOSED, UNVERIFIED) in a dated note under docs/research/; Rowan writes the result into ARCHITECTURE.md §5.2 (rule P, Invariant S) and ADR-018, PROPOSED until Juno reviews",
+              "done": false
+            },
+            {
+              "t": "Park 9's 'record the read time' is settled once, together with S13-P07's open-orders read record (epic item 21, Rowan and Juno), so the code builds one record",
+              "done": false
+            },
+            {
+              "t": "Documents only: ARCHITECTURE.md, DECISIONS.md (ADR-018) and DATA_CONTRACTS.md; no code. A choice that touches an operator-reserved subject (requirements §8) goes to the operator on a card with needs_reply, never assumed",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Remy's and Quinn's choices on the unknown-cause ratio and on 'sold as the stop firing' (the marketable limit's price, and what happens if it does not fill in a falling market) are recorded with reasons",
+            "Remy's R11 answer ('subtract' or 'send nothing') is in ARCHITECTURE §5.2 and ADR-018; R10, the R3/R4/R6(c) wording nits and Park 1-12 are each closed or routed with a reason",
+            "Checked by Juno"
+          ]
+        },
+        {
+          "id": "S13-P03",
+          "title": "Decision writer: every paper and live decision in the mode's ledger before its review",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "goal": "In PAPER, LIVE_READ_ONLY and LIVE every decision is appended to the mode's ledger before risk reviews it, through the one record builder the journal uses.",
+          "tasks": [
+            {
+              "t": "Decision writer (DATA_CONTRACTS §3; Juno S11-P09 review, J7 and round 2 K3): in PAPER, LIVE_READ_ONLY and LIVE the engine loop appends each decision's velocity.engine.journal.decision_record to the mode's ledger before its review; a scan like scan_approvals (tests/velocity/seam_scan.py) fails any module but velocity.engine.journal that builds a decision record, so the writer and the journal can never drift apart; a test reads the ledger back as the journal's lines (journal.from_ledger)",
+              "done": false
+            },
+            {
+              "t": "The writer appends exactly what journal.decision_record returns, never a shape of its own; a failed append blocks that decision's review and every send for it (fail closed, ARCHITECTURE §5.1 rule 1)",
+              "done": false
+            },
+            {
+              "t": "DEV and BACKTEST keep the in-memory journal; PAPER, LIVE_READ_ONLY and LIVE without a ledger refuse to start",
+              "done": false
+            },
+            {
+              "t": "Routed from Juno's S11-P07 round 9 note (2026-11-13, INFERRED: 'Risk veto text naming doubted runs without files goes to S13/S14'): decide with Juno whether a risk veto that names doubted research runs must carry their files as the decision record does (Candidate.file_ref); fix it here, or close it with the reason in a signed note",
+              "done": false
+            },
+            {
+              "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "A test appends a PAPER run's decisions, approved and vetoed, and reads them back as the journal's lines (journal.from_ledger)",
+            "The scan fails a planted module outside velocity.engine.journal that builds a decision record",
+            "Checked by Juno"
+          ]
+        },
+        {
+          "id": "S13-P04",
+          "title": "Split broker: IbkrReader and IbkrWriter, read-only wiring and the loopback rule",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "2 sessions",
+          "goal": "Velocity's IBKR code has two separate halves, a reader and a writer: read-only modes never build a writer, and live refuses any Gateway that is not on its own machine (ADR-016, ADR-014).",
+          "tasks": [
+            {
+              "t": "ADR-016: split broker (IbkrReader / IbkrWriter; read-only builds no writer), place() results incl. Refused/Unknown, conId contract check, Flex execution history",
+              "done": false
+            },
+            {
+              "t": "Read-Only API mode until Gates D, F and G pass",
+              "done": false
+            },
+            {
+              "t": "ADR-014: LIVE and LIVE_READ_ONLY (and PAPER from S17) refuse a non-loopback broker.host, with a test; an import test keeps IBKR clients in velocity.broker and the read-only research scripts",
+              "done": false
+            },
+            {
+              "t": "A BrokerReader Protocol beside BrokerWriter (ARCHITECTURE §4.2): account(), positions(), open_orders() of all clients, completed_orders(), executions(since) raising OutsideApiWindow before today's session, contract(con_id); IbkrReader and IbkrWriter over ib_async (ADR-017 rule 8)",
+              "done": false
+            },
+            {
+              "t": "Read-only API until Gates D, F and G pass: the live Gateway keeps IBKR's Read-Only API switch on, and DEV, BACKTEST and LIVE_READ_ONLY construct no writer object at all, so read-only never rests on IBKR's switch alone (ADR-016 rule 2, ADR-017 rule 2)",
+              "done": false
+            },
+            {
+              "t": "LIVE is never the default: a missing or ambiguous mode fails closed, and LIVE needs the mode file, the command-line mode and --live to agree (ADR-002 rule 4)",
+              "done": false
+            },
+            {
+              "t": "The broker adapter is the only order path: only velocity.broker's IbkrWriter places, changes or cancels an order, and it exists only in PAPER and LIVE (ADR-016)",
+              "done": false
+            },
+            {
+              "t": "IbkrWriter.place never raises for a transport error (Unknown), returns Rejected only when IBKR refused, Refused when Velocity refused before sending, and refuses an intent id it already sent in this process (ARCHITECTURE §4.2)",
+              "done": false
+            },
+            {
+              "t": "ib_async is imported only by the adapter module(s); tests/velocity/test_broker_fake.py's no-network check is narrowed to the fake, types and Protocol modules; the cloud and CI either install the hash-pinned requirements/ibkr.txt or import ib_async lazily (ADR-015 rules 2-3, decided with Juno)",
+              "done": false
+            },
+            {
+              "t": "A FakeReader over the same FakeAccount as FakeWriter (velocity/broker/fake.py), so later packages test against one fake broker; the adapters are tested against a fake IB client only",
+              "done": false
+            },
+            {
+              "t": "Flex: velocity.broker.flex ExecutionHistory.executions(start, end) parses a saved Flex statement fixture with made-up ids; the Flex token is read only from the Keychain (velocity/config/keychain.py) and never logged; S13-P10 builds the counting on top",
+              "done": false
+            },
+            {
+              "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
+              "done": false
+            },
+            {
+              "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "A test shows DEV, BACKTEST and LIVE_READ_ONLY build no writer object, and PAPER and LIVE build one only through velocity.broker",
+            "A test shows LIVE and LIVE_READ_ONLY refuse a non-loopback broker.host at load; the import test passes",
+            "Checked by Juno"
+          ]
+        },
+        {
+          "id": "S13-P05",
+          "title": "Gateway connection: the right Gateway for the mode, link state, weekly-login reminder, delayed data",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer) + Sage (researcher)",
+          "estimate": "1 session",
+          "goal": "A connection that only reaches the Gateway its mode allows, sends nothing while the link is down, reminds the operator before the weekly login, and labels free delayed prices as delayed.",
+          "tasks": [
+            {
+              "t": "Gateway connection, reconnect and weekly-login reminder (D3, D19)",
+              "done": false
+            },
+            {
+              "t": "Market-data state: free delayed data",
+              "done": false
+            },
+            {
+              "t": "Paper and live have separate Gateways, ports and mode files: PAPER connects only to port 4002 and a DU… account, LIVE_READ_ONLY and LIVE only to port 4001 on 127.0.0.1 and a live U… account on live_allow_list; any disagreement refuses to start, so going live is never one switch (ADR-002 rule 4, ADR-017 rule 1)",
+              "done": false
+            },
+            {
+              "t": "The mode's one fixed broker.client_id (paper 21, live 31; never 0 or 17; ADR-017 rule 7); one connection owner per process, so in PAPER and LIVE the daily bar refresh reads through it (ADR-014 rule 4)",
+              "done": false
+            },
+            {
+              "t": "Link state (ARCHITECTURE §5.1 rule 5): 1100 blocks every send, protective amends included; 1101 blocks and is handled like a restart; after 1102 or any reconnect, sends wait for a fresh read of open orders; the connection reports the link state and the last reconnect time to the executor",
+              "done": false
+            },
+            {
+              "t": "Weekly login (D3, D19): a Telegram reminder before IBKR's weekly logout and an alert when logged out (velocity/reporting/notify.py); no sends while logged out; resting stops stay at IBKR (ADR-017 rule 9, docs/runbooks/IBKR_WEEKLY_LOGIN.md). The exact logout time is UNVERIFIED until V13-03 (S17)",
+              "done": false
+            },
+            {
+              "t": "Free delayed data only (D5, D6): the reader asks for IBKR's delayed data and labels each price as delayed with the time it arrived (known_at); a delayed price is never treated as a live quote",
+              "done": false
+            },
+            {
+              "t": "Extend the fake broker to drop the link, and to queue an order during 1100 and resubmit it after 1102, for the §5.4 rows",
+              "done": false
+            },
+            {
+              "t": "Sage checks the IBKR facts used (the 1100/1101/1102 codes, the delayed-data type, the weekly logout window) against IBKR's pages, each with its evidence label",
+              "done": false
+            },
+            {
+              "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
+              "done": false
+            },
+            {
+              "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Fake-broker tests for the §5.4 rows 'Gateway link lost (1100)' and 'Weekly Gateway logout': no send of any kind while the link is down or logged out, and a fresh read before sends resume",
+            "A test shows a port, host or account kind that does not match the mode refuses to start",
+            "Checked by Juno"
+          ],
+          "depends": [
+            "S13-P04"
+          ]
+        },
+        {
+          "id": "S13-P06",
+          "title": "Contracts: ISIN or CUSIP to one US-listed IBKR contract, and the conId map",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer) + Sage (researcher)",
+          "estimate": "1 session",
+          "goal": "Each stock is matched to exactly one US-listed IBKR contract by its ISIN or CUSIP, never by its ticker alone, and the conId-to-security map is kept and read with its dates.",
+          "tasks": [
+            {
+              "t": "Contract qualification (ISIN/CUSIP to IBKR contract)",
+              "done": false
+            },
+            {
+              "t": "conId to security_id mapping table (ADR-009, from S05-P10)",
+              "done": false
+            },
+            {
+              "t": "Qualified through the broker layer, never by symbol alone: accepted only as STK, USD and on a US primary exchange (NYSE, NASDAQ, AMEX, ARCA, BATS); a Canadian venue or any other contract is refused in every mode, paper included (D1, ADR-009, ADR-017 rule 3)",
+              "done": false
+            },
+            {
+              "t": "The live ContractSource for risk (velocity/risk/sources.py) reads qualified contracts; an unknown or unreadable contract is a veto (S12-P02)",
+              "done": false
+            },
+            {
+              "t": "New mappings are appended through BarStore.add_mapping with their known_at; reading security_map to follow a ticker change (ADR-009, PROPOSED for S13/S14) has a test",
+              "done": false
+            },
+            {
+              "t": "ContractDetails carry the minimum tick (and the market rule where the tick depends on the price) for S13-P08's tick rounding",
+              "done": false
+            },
+            {
+              "t": "Sage checks the IBKR facts used (ISIN and CUSIP lookups from a Canadian account, the minimum tick) against IBKR's pages, each with its evidence label",
+              "done": false
+            },
+            {
+              "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Tests: a US stock qualifies by ISIN and by CUSIP to one conId; a Canadian listing, a non-USD contract and an ambiguous match are refused; the map stays append-only",
+            "Checked by Juno"
+          ],
+          "depends": [
+            "S13-P04"
+          ]
+        },
+        {
+          "id": "S13-P07",
+          "title": "Send-time risk check and the ledger's stop gate (GATING: before S13 writes any intent)",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer) + Rowan (architect)",
+          "estimate": "2 sessions",
+          "goal": "Risk checks every order again at send time against IBKR's live view, and the ledger refuses a second stop while the first is in doubt, before any intent is written, paper included.",
+          "tasks": [
+            {
+              "t": "GATING (Juno S11-P07 round 4, R4-1, P2): the ledger refuses a re-place of a stop while the old one is UNKNOWN, CANCEL_PENDING or ERROR (`_check_stop`'s 'not in a final state' refusal), against the ARCHITECTURE.md §5.3 MISSING_AT_BROKER row and ADR-018 rules 1 and 4; settle how the open-orders read is recorded (Rowan and Juno) and fix before S13 writes any intent, PAPER included. Also S13 constraint: risk.confirm sizes an amend, a re-place and a first stop sent on its own to the shares held (0 when flat); the bracket's STP child is sized to its entry's quantity (R6-1); and an approval backing a re-place or amend is later than the stop's terminal event or latest amend (R4-3, R4-4)",
+              "done": false
+            },
+            {
+              "t": "One seller against the resting stop (Juno S12-P02 review N3): the live exposure source reports every working sell that is not the position's own protective stop as an exit leg, hand-placed sells included (ADR-018); confirm refuses to send an exit while a full-size stop still rests; one test each (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
+              "done": false
+            },
+            {
+              "t": "risk.confirm(approval) (ARCHITECTURE §3.1 check 2; risk_review stage CONFIRM): halt state read now from S12-P05's halt source (missing or unreadable: entries vetoed, protective stops still allowed), exposure rebuilt now (§4.3), settled cash (risk's own count and IBKR's figure, the smaller wins), the D18 cap in LIVE as a code constant; risk may shrink or veto, never enlarge",
+              "done": false
+            },
+            {
+              "t": "Account and mode before every send (§3.1 check 1): a fresh BrokerReader.account() read; a DU… account only in PAPER (on paper_allow_list when it names any), a live U… only on live_allow_list in LIVE_READ_ONLY and LIVE, exact match; any other prefix refuses",
+              "done": false
+            },
+            {
+              "t": "The live ExposureSource reads positions(), all clients' open_orders() fresh before every sell, today's sale executions and the ledger's approved non-terminal intents (UNKNOWN included); an unreadable or stale one is a veto",
+              "done": false
+            },
+            {
+              "t": "Stop price rule P (§5.2) for every stop place, re-place and amend, in confirm's always-allowed form: no halt, mismatch or disconnect blocks a protective stop, but risk checks its quantity (Invariant S) and price and may only tighten (§3.2); the knobs risk.stop_reference_margin_pct, risk.stop_fallback_pct and risk.unprotected_alert_minutes are registered in config/knobs.toml with owner, evidence and rollback (ADR-002 rule 6, PROPOSED)",
+              "done": false
+            },
+            {
+              "t": "Built to S13-P02's choices (R11's subtract or send nothing; Park 9's read record)",
+              "done": false
+            },
+            {
+              "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Each refusal in this package has a test: a re-place while the old stop is UNKNOWN, CANCEL_PENDING or ERROR; an exit while a full-size stop rests; a hand-placed sell counted as an exit leg; a stop sized to the shares held (0 when flat); an approval older than the stop's terminal event or latest amend",
+            "A test for each §3.1 check 1 refusal: wrong account kind, an id not on the allow-list, an unknown prefix",
+            "Checked by Juno"
+          ],
+          "depends": [
+            "S13-P02",
+            "S13-P04"
+          ]
+        },
+        {
+          "id": "S13-P08",
+          "title": "Orders sent once: write-ahead, one process, ids never reused, prices on the tick",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "2 sessions",
+          "goal": "Every order is written to the ledger before it is sent, is sent at most once by one Velocity process, carries a price on the tick, and is never a market-on-open after the opening auction.",
+          "tasks": [
+            {
+              "t": "Orders with order reference and pre-send log",
+              "done": false
+            },
+            {
+              "t": "Invariant S code (ADR-018): runtime single-instance lock, allocator observes the ledger first, OCA group per position, TRIM after the stop is amended down; register broker.reconnect_settle_seconds in config/knobs.toml",
+              "done": false
+            },
+            {
+              "t": "Tick rounding at send (Juno S11-P01 round 2 N7; S11-P11 J6): each price rounded to the contract's minimum tick in the safe direction (BUY limit down, SELL limit up, stops up); a price that cannot be rounded is refused; the one exception: rule P's clamp is rounded down to the tick (a stop rounded up that then fails rule P is rounded down instead; Juno S04-P09 round 3, R4)",
+              "done": false
+            },
+            {
+              "t": "Market-on-open after the auction (Juno S11-P09 review round 2, note for S13): an OPEN event is valid until its session's close (RealClock.window_end), so the executor can be asked to send a market-on-open order after the opening auction has run; it refuses such an order, or ADR-018/ARCHITECTURE §5 say what it does instead (never a silent market order mid-session), with a test",
+              "done": false
+            },
+            {
+              "t": "LiveExecutor (ADR-016 rule 1) runs §3.1's checks in order and stops at the first failure: account and mode, risk.confirm, the conId contract check (route SMART or a named US venue, anything else refused; never a Canadian exchange, D1), the fsynced intent, then BrokerWriter.place once, never retried (§5.1 rules 1-2)",
+              "done": false
+            },
+            {
+              "t": "The broker adapter is the only order path, and only for an approval risk issued (ADR-016 rules 2-3). The writer is tested only against the fake broker; the first real order is Velocity's own PAPER process in S17, after Gates F and G. In LIVE, IBKR's Read-Only API switch stays on until Gates D, F and G pass (ADR-012, ADR-017 rule 2)",
+              "done": false
+            },
+            {
+              "t": "Sends need link state CONNECTED; after a reconnect, the settle period runs from the later of the last reconnect and the order's last Unknown send (§5.1 rule 5)",
+              "done": false
+            },
+            {
+              "t": "intent_id from identity.SequenceAllocator in one namespace per mode (velpaper, vellive), with its high-water mark kept apart from the ledger folder (DATA_CONTRACTS §3); an intent never sent is EXPIRED at its session's cutoff",
+              "done": false
+            },
+            {
+              "t": "Extend the fake broker to crash at each write-ahead point (after ORDER_INTENT, after SUBMISSION_PENDING before and after place, after IBKR's acknowledgement), for the §5.4 rows",
+              "done": false
+            },
+            {
+              "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
+              "done": false
+            },
+            {
+              "t": "Routed from Juno S11-P08 M2 (docs/reviews/S11-P08_REVIEW_2026-10-15.md finding 6): no entry in a halted stock (S13 execution), and check whether free delayed data shows a halt at all. Owner: Rowan; moved from S12-P05 on 2026-11-15 when S13 was split",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Fake-broker tests for the §5.4 rows this package owns: the three crash rows, 'Second Velocity process, or a reused id after a crash', 'Stop and exit both working', 'A clamp inside the margin' and 'A stale intent'",
+            "Tests: BUY limit rounded down, SELL limit up, stops up, rule P's clamp down, an unroundable price refused; a market-on-open after the auction refused (or what ADR-018 then says), never a silent market order mid-session",
+            "Checked by Juno"
+          ],
+          "depends": [
+            "S13-P02",
+            "S13-P05",
+            "S13-P06",
+            "S13-P07"
+          ]
+        },
+        {
+          "id": "S13-P09",
+          "title": "Resting stops: GTC at IBKR, a daily presence check, raised only by amending the same order",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer) + Remy (senior trader)",
+          "estimate": "2 sessions",
+          "goal": "Every position keeps exactly one protective stop resting at IBKR, checked every day and raised only by amending the same order, never by cancelling first.",
+          "tasks": [
+            {
+              "t": "Resting GTC stops and a daily stop-presence check; daily stop raise by amending the same order (BrokerWriter.amend, ADR-017)",
+              "done": false
+            },
+            {
+              "t": "Exactly one SELL STP per position, tif GTC, outsideRth false, resting at IBKR, sized to Invariant S (a); never STP LMT, a client-side algo or a transmit=false order left pending (ADR-017 rule 4)",
+              "done": false
+            },
+            {
+              "t": "Entries are brackets: a limit parent (DAY or GTD) and the GTC STP child, and the stop follows the shares held on partial fills (ADR-017 rule 5; V13-05 UNVERIFIED until S17)",
+              "done": false
+            },
+            {
+              "t": "IbkrWriter.amend modifies the same IBKR order (same order id, client id and orderRef), never cancels first, may only tighten, and refuses a stale amend (AMEND_STALE) or another client id's stop; the executor re-sends an Unknown amend only while it is the latest and the shares held are unchanged",
+              "done": false
+            },
+            {
+              "t": "The daily presence check reads all clients' open orders: a missing stop or one of the wrong size makes the position UNPROTECTED and is escalated (Telegram, urgent); it is re-placed at a rule-P price only under the one-seller guard (§5.2)",
+              "done": false
+            },
+            {
+              "t": "The re-place after IBKR's GTC auto-cancel, the sale as the stop firing and the TRIM path follow S13-P02's choices (§5.2 rule P and rule c); Remy checks the execution practice before REVIEW",
+              "done": false
+            },
+            {
+              "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Fake-broker tests for the §5.4 stop rows: the TRIM rows, the stop filling while a TRIM works, a stop cancelled by a known or unknown corporate action, the price through the adjusted stop (with and without another sell in doubt), the blocking order ending, a passed ratchet, the ABA amend, no fresh reference price, a re-place while the old stop is UNKNOWN, an UNKNOWN stop not found, a sell Velocity cannot match, a failed or unknown ratchet, a stale amend, a restart under another client id",
+            "Remy's check of the execution practice is in a signed note",
+            "Checked by Juno"
+          ],
+          "depends": [
+            "S13-P08"
+          ]
+        },
+        {
+          "id": "S13-P10",
+          "title": "Executions, commissions and Flex: every result counted once, never booked at zero",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "goal": "Every fill and its commission is counted exactly once, and a missing commission stays PENDING, so the paper and live loss halts see the true net result.",
+          "tasks": [
+            {
+              "t": "Executions, commissions and Flex reports: each execution's result is counted exactly once (idempotent on exec_id_base; a correction supersedes); a result without its commission is PENDING, never booked as zero, and resolves from commissionReport, then the next day's Flex (S12-P05's halt fence and Finch's S5 design note in docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md; Juno S12-P08 round 2, P2-1)",
+              "done": false
+            },
+            {
+              "t": "executions(since) raises OutsideApiWindow before today's session start and never answers 'none' for a window it cannot see; earlier days come from Flex (ARCHITECTURE §4.2)",
+              "done": false
+            },
+            {
+              "t": "Fills are written as velocity.fill.v1 (exec_id, exec_id_base, supersedes, source API or FLEX; DATA_CONTRACTS §4); the exact correction-suffix format is UNVERIFIED until S17's paper executions",
+              "done": false
+            },
+            {
+              "t": "S12-P05's PAPER and LIVE halts get their money source from this reader, net of commissions, through the interface S12-P05 names",
+              "done": false
+            },
+            {
+              "t": "The Flex token comes only from the Keychain and is never logged; a missing Flex token blocks new entries (ADR-002 rule 7)",
+              "done": false
+            },
+            {
+              "t": "Extend the fake broker to fill partially and to correct an execution (a new exec-id suffix), for the §5.4 rows",
+              "done": false
+            },
+            {
+              "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Tests: a repeated and a corrected execution are booked once; a result without its commission stays PENDING and resolves from commissionReport, then the next day's Flex",
+            "Fake-broker tests for the §5.4 rows 'Partial fill, then a disconnect', 'Execution correction' and 'The price gaps through the stop'",
+            "Checked by Juno"
+          ],
+          "depends": [
+            "S13-P04",
+            "S12-P05"
+          ]
+        },
+        {
+          "id": "S13-P11",
+          "title": "F13: every §5.4 failure case and §5.3 class is a fake-broker test before any paper order",
+          "status": "NOT STARTED",
+          "owner": "Vera (tester)",
+          "estimate": "2 sessions",
+          "goal": "Before any paper order, every failure case in ARCHITECTURE §5.4 and every reconciliation class in §5.3 is a passing test against the fake broker (Juno's S04-P04 review, F13).",
+          "tasks": [
+            {
+              "t": "Planning (Atlas, from Juno's S04-P09 review nit 12 and round 2 N4): when S13 is split, order the §5.3 class tests between S13 and S14, and make F13 a real acceptance criterion",
+              "done": true
+            },
+            {
+              "t": "The order (Atlas, 2026-11-15): each S13 build package writes the tests for its own §5.4 rows (named in its acceptance); this package comes after them and after S14's reconciliation code, and writes the remaining §5.4 rows and a test for each §5.3 class (KNOWN, KNOWN_QTY_DIFF, UNEXPLAINED_QTY, ORPHAN_POSITION, FOREIGN_ORDER, DUPLICATE, MISSING_AT_BROKER); S17 waits on S13 and S14, so no paper order comes first",
+              "done": false
+            },
+            {
+              "t": "A coverage test reads ARCHITECTURE §5.4's rows and §5.3's classes and fails when one has no named test",
+              "done": false
+            },
+            {
+              "t": "When S14 is split, Atlas replaces this package's S14 dependency with S14's reconciliation-class and recovery packages",
+              "done": false
+            },
+            {
+              "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Acceptance (S04-P04 review F13): every row of ARCHITECTURE §5.4 and every reconciliation class of §5.3 is a test against the fake broker (velocity/broker/fake.py, extended to crash, drop the link, queue during 1100, partially fill and correct executions) before any paper order",
+            "Checked by Juno"
+          ],
+          "depends": [
+            "S13-P08",
+            "S13-P09",
+            "S13-P10",
+            "S14"
+          ],
+          "notes": [
+            {
+              "date": "2026-11-15",
+              "from": "Claude",
+              "by": "atlas",
+              "needs_reply": false,
+              "text": "Juno's F13 is now this package's acceptance, word for word. Her nit 12 asked me to order the reconciliation-class tests, because S14 builds the classes and S13 came first. My order: each S13 package tests its own failure cases as it is built; this package then tests the rest and every class, after S14's code. Paper (S17) waits for both."
+            }
+          ]
+        },
+        {
+          "id": "S13-P12",
+          "title": "Account-id mask check on the real paper account (local)",
+          "status": "NOT STARTED",
+          "owner": "Vera (tester)",
+          "estimate": "1 session",
+          "where": "local",
+          "goal": "Prove that the board's key masking hides the real paper account id, printing only True or False.",
+          "tasks": [
+            {
+              "t": "Account-id mask check (Juno S00-P20 review F3, local): mask_keys(<real paper account id>) == '[key hidden]', printing only True or False; widen the shape in scripts/trello_sync.py if it fails",
+              "done": false
+            },
+            {
+              "t": "The id is read only in memory, through a read-only connection (readonly=True) to the paper Gateway from this local session (ADR-014); it is never printed, written to a file, note, log or commit",
+              "done": false
+            },
+            {
+              "t": "If it prints False: widen the shape with a test that uses a made-up id of the same shape, never the real one",
+              "done": false
+            },
+            {
+              "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "The check prints True (after any widening), recorded in a signed note that holds no id",
+            "Checked by Juno"
+          ]
+        },
+        {
+          "id": "S13-P13",
+          "title": "Velocity's own IBKR username, the US stock permission and the live read-only check (local)",
+          "status": "NOT STARTED",
+          "owner": "Sage (researcher) + Operator",
+          "estimate": "1 session",
+          "where": "local",
+          "goal": "Velocity gets its own IBKR username with the US stock permission, and a read-only check of the live account passes on the iMac.",
+          "tasks": [
+            {
+              "t": "Velocity's own IBKR username and the US stock permission (moved from S00-P09)",
+              "done": false
+            },
+            {
+              "t": "Live read-only check on the iMac (moved from S00-P09)",
+              "done": false
+            },
+            {
+              "t": "Operator: Velocity's username and its password live only in the operator's own hands and the Gateway's login, never in Velocity, a file, a note or a commit (ADR-002 rule 7)",
+              "done": false
+            },
+            {
+              "t": "The live Gateway on the iMac: port 4001, localhost only (trusted IP 127.0.0.1), IBKR's Read-Only API switch on (ADR-017 rules 1-2; docs/setup/IBKR_CONNECTION.md)",
+              "done": false
+            },
+            {
+              "t": "No Claude session runs on the iMac and remote login stays forbidden (V1 runs there): Sage writes the steps; the operator runs Velocity's LIVE_READ_ONLY reader (S13-P05) on the iMac, which builds no writer, calls no order method and prints only masked ids, and reports pass or fail",
+              "done": false
+            },
+            {
+              "t": "Record which accounts the dedicated-account rule covers (paper DU…, live U…, masked) beside the live allow-list (ARCHITECTURE §5.3; Juno's S04-P09 review, nit 13)",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Velocity's own username has the US stock permission, in the operator's own words on the card",
+            "The live read-only check passes on the iMac: read-only connection, live account kind, masked id only, no writer built",
+            "Checked by Juno"
+          ],
+          "depends": [
+            "S13-P05"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "date": "2026-11-15",
+          "from": "Claude",
+          "by": "atlas",
+          "needs_reply": false,
+          "text": "Atlas split S13 into 12 packages, S13-P02 to S13-P13 (S13-P01 is the broker decision, ADR-017, done in S04). Why now: paper comes first (the operator on 2026-11-12: \"lets test on paper first and than we go live\"), and paper (S17) waits on S13. Order: three cloud packages start now, the design choices (P02), the decision writer (P03) and the split broker (P04); then the connection (P05), contracts (P06), the send-time risk check and the ledger's stop gate (P07), orders (P08), stops (P09) and executions (P10); Juno's F13 test audit (P11) comes last, after S14's reconciliation code. Two are local: the mask check on the real paper id (P12), and Velocity's own username with the live read-only check on the iMac (P13, which needs the operator once P05 is done). All 23 epic items are placed whole, word for word. Nobody sends an order in S13: the writer is tested only against fakes, and the first real order is Velocity's own paper run in S17, after Gates F and G. Twelve rather than ten, so each fits one or two sessions and two cloud cycles can work side by side. The epic's goal stands: \"Live-account broker adapter. Read-only until the gates pass; then orders only inside the test-dollar cap. Stops rest at IBKR; no duplicates.\""
+        }
       ]
     },
     {
@@ -10385,6 +10955,12 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Your Mac is working beside the cloud now: Finch closed the review of the old bot's safety code (Juno is checking it), and Kai is building the loss halts and kill switch. The cloud runs every hour."
+    },
+    {
+      "date": "2026-11-15",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Atlas split the IBKR connection work (the road to paper trading) into 12 packages; three can start now in the cloud. The review of the old bot's safety code is done. Kai is still building the loss halts."
     }
   ],
   "breakthroughs": [
@@ -14573,6 +15149,12 @@
         "by": "nova",
         "item": "S12-P08",
         "did": "Local: closed Juno's round-2 list without a round 3 (S13 task text, S5 note lines, loss-streak routing, S12-P05 wording); S12-P08 DONE; the three S5 rules sent to Kai for S12-P05."
+      },
+      {
+        "date": "2026-11-15",
+        "by": "atlas",
+        "item": "S13",
+        "did": "Split S13 (IBKR adapter) into 12 packages, S13-P02 to S13-P13, every epic item placed once word for word; F13 is S13-P11's acceptance, ordered after the S13 builds and S14's reconciliation code (Juno's nit 12, N4); P02-P04 ready for the cloud, P12 for a local cycle."
       }
     ],
     "last_weekly": "2026-W46"
