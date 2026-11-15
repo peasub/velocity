@@ -86,33 +86,34 @@ def test_importing_the_broker_package_loads_no_ibkr_client() -> None:
     assert done.returncode == 0, done.stdout + done.stderr
 
 
+def order_methods(tree: ast.AST) -> set[str]:
+    """The order methods ``tree`` names, as an attribute, a name or a string."""
+    found = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and node.attr in ORDER_METHODS:
+            found.add(node.attr)
+        elif isinstance(node, ast.Constant) and node.value in ORDER_METHODS:
+            found.add(node.value)
+        elif isinstance(node, ast.Name) and node.id in ORDER_METHODS:
+            found.add(node.id)
+    return found
+
+
+def names_the_writer(tree: ast.AST) -> bool:
+    return any(isinstance(node, ast.Name) and node.id == "IbkrWriter"
+               or isinstance(node, ast.Attribute) and node.attr == "IbkrWriter"
+               or isinstance(node, ast.alias) and node.name == "IbkrWriter"
+               or isinstance(node, ast.Constant) and node.value == "IbkrWriter" for node in ast.walk(tree))
+
+
 def test_only_the_adapter_reaches_an_order_method() -> None:
-    offenders = []
-    for rel, tree in sources():
-        if rel == ADAPTER:
-            continue
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Attribute) and node.attr in ORDER_METHODS:
-                offenders.append(f"{rel}:{node.lineno} .{node.attr}")
-            elif isinstance(node, ast.Constant) and node.value in ORDER_METHODS:
-                offenders.append(f"{rel}:{node.lineno} '{node.value}'")
-            elif isinstance(node, ast.Name) and node.id in ORDER_METHODS:
-                offenders.append(f"{rel}:{node.lineno} {node.id}")
+    offenders = sorted(f"{rel}: {', '.join(sorted(found))}" for rel, tree in sources()
+                       if rel != ADAPTER and (found := order_methods(tree)))
     assert offenders == []
 
 
 def test_only_the_wiring_builds_an_ibkr_writer() -> None:
-    offenders = []
-    for rel, tree in sources():
-        if rel in (ADAPTER, WIRING):
-            continue
-        for node in ast.walk(tree):
-            named = (isinstance(node, ast.Name) and node.id == "IbkrWriter"
-                     or isinstance(node, ast.Attribute) and node.attr == "IbkrWriter"
-                     or isinstance(node, ast.alias) and node.name == "IbkrWriter"
-                     or isinstance(node, ast.Constant) and node.value == "IbkrWriter")
-            if named:
-                offenders.append(f"{rel}:{getattr(node, 'lineno', '?')}")
+    offenders = sorted(rel for rel, tree in sources() if rel not in (ADAPTER, WIRING) and names_the_writer(tree))
     assert offenders == []
 
 
@@ -129,12 +130,15 @@ def test_research_scripts_connect_read_only() -> None:
                 f"{rel}:{call.lineno} connects without readonly=True")
 
 
-def test_the_scan_sees_a_planted_offender(tmp_path: Path) -> None:
-    """The scans are not vacuous: planted code is flagged by each rule."""
+def test_the_scan_sees_a_planted_offender() -> None:
+    """The scans are not vacuous: planted code is flagged by each rule, through the functions the scans use. The
+    order methods are written out here, so dropping one from ``ORDER_METHODS`` fails (Juno's review, P3-1 I1)."""
     planted = ast.parse("import importlib\nfrom ib_async import IB\nm = importlib.import_module('ibapi.client')\n"
-                        "ib.placeOrder(c, o)\nw = IbkrWriter(ib, 21)\ngetattr(ib, 'cancelOrder')\n")
+                        "ib.placeOrder(c, o)\nw = IbkrWriter(ib, 21)\ngetattr(ib, 'cancelOrder')\n"
+                        "ib.reqGlobalCancel()\n")
     assert [n for n, _ in client_imports(planted)] == ["ib_async", "ibapi.client"]
-    attrs = {n.attr for n in ast.walk(planted) if isinstance(n, ast.Attribute)}
-    consts = {n.value for n in ast.walk(planted) if isinstance(n, ast.Constant)}
-    assert "placeOrder" in attrs and "cancelOrder" in consts
-    assert any(isinstance(n, ast.Name) and n.id == "IbkrWriter" for n in ast.walk(planted))
+    assert order_methods(planted) == {"placeOrder", "cancelOrder", "reqGlobalCancel"}
+    for one in ("x.placeOrder", "'cancelOrder'", "reqGlobalCancel"):
+        assert order_methods(ast.parse(one)), one
+    assert names_the_writer(planted) and not names_the_writer(ast.parse("w = IbkrReader(ib)"))
+    assert names_the_writer(ast.parse("from velocity.broker.ibkr import IbkrWriter as W"))
