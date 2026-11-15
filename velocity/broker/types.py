@@ -165,6 +165,8 @@ AMEND_STALE = "AMEND_STALE"  # the working stop matches neither the amend's from
 AMEND_TARGET_UNKNOWN = "AMEND_TARGET_UNKNOWN"
 CLIENT_ID_MISMATCH = "CLIENT_ID_MISMATCH"
 WOULD_LOOSEN = "WOULD_LOOSEN"
+ORDER_ID_IN_USE = "ORDER_ID_IN_USE"  # IBKR reads a known order id as a modify of that order: never sent as new
+UNSUPPORTED_ORDER = "UNSUPPORTED_ORDER"  # an order the adapter cannot build yet (GTD, a price off the float grid)
 
 
 # ---------------------------------------------------------------------------------------------------------------

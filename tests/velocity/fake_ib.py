@@ -1,0 +1,208 @@
+"""A fake ib_async client for the adapter tests (S13-P04). It opens no socket and imports no IBKR library.
+
+It copies the ib_async 2.1.0 behaviour that `velocity/broker/ibkr.py` relies on (read in its source, 2026-11-15):
+- ``placeOrder`` sends and returns at once; a known ``(clientId, orderId)`` is a modify (a ``Modify`` log entry);
+- IBKR's answer arrives during ``sleep``: a working status, ``Modified`` for an accepted modify, ``Cancelled`` for a
+  cancel; an error is a log entry with its ``errorCode`` **and marks the trade Cancelled locally, a modify error
+  included**, while IBKR keeps the order (``live`` below is IBKR's truth, ``orderStatus.status`` ib_async's mark);
+- a warning is a log entry with its ``errorCode`` under status ``ValidationError``;
+- ``reqAllOpenOrders`` refreshes the local status of every order IBKR still works.
+
+Tests script IBKR's next answer with ``FakeIB.answer``: ``ack``, ``reject``, ``warn``, ``silent``, ``raise`` (the
+client raises before anything leaves) or ``raise_after`` (it raises after the request left).
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from dataclasses import dataclass, field
+from types import SimpleNamespace
+from typing import Any
+
+UTC = dt.timezone.utc
+UNSET_DOUBLE = 1.7976931348623157e308
+
+
+@dataclass
+class Contract:  # the ib_async field names the adapter uses
+    conId: int = 0
+    symbol: str = ""
+    secType: str = ""
+    currency: str = ""
+    exchange: str = ""
+    primaryExchange: str = ""
+
+
+@dataclass
+class Order:  # the ib_async field names the adapter uses
+    orderId: int = 0
+    clientId: int = 0
+    permId: int = 0
+    action: str = ""
+    totalQuantity: float = 0.0
+    orderType: str = ""
+    lmtPrice: float = UNSET_DOUBLE
+    auxPrice: float = UNSET_DOUBLE
+    trailStopPrice: float = UNSET_DOUBLE
+    tif: str = ""
+    ocaGroup: str = ""
+    ocaType: int = 0
+    orderRef: str = ""
+    outsideRth: bool = False
+    transmit: bool = True
+
+
+@dataclass
+class OrderStatus:
+    status: str = ""
+    filled: float = 0.0
+    remaining: float = 0.0
+
+
+@dataclass
+class LogEntry:
+    time: dt.datetime
+    status: str = ""
+    message: str = ""
+    errorCode: int = 0
+
+
+@dataclass
+class Trade:
+    contract: Contract
+    order: Order
+    orderStatus: OrderStatus
+    log: list[LogEntry] = field(default_factory=list)
+    live: str = "PendingSubmit"  # IBKR's truth
+
+
+API = SimpleNamespace(Contract=Contract, Order=Order)
+
+
+@dataclass
+class FakeIB:
+    client_id: int = 21
+    accounts: list[str] = field(default_factory=lambda: ["DU0000001"])
+    values: list[Any] = field(default_factory=list)
+    positions_: list[Any] = field(default_factory=list)
+    fills: list[Any] = field(default_factory=list)
+    details: dict[int, list[Any]] = field(default_factory=dict)
+    connected: bool = True
+    answer: str = "ack"
+    book: dict[tuple[int, int], Trade] = field(default_factory=dict)
+    sent: list[tuple[str, int]] = field(default_factory=list)  # ("place" | "modify" | "cancel", orderId)
+    sleeps: int = 0
+    _pending: list[tuple[str, Trade, Any]] = field(default_factory=list)
+    _perm: int = 9000
+
+    def __post_init__(self) -> None:
+        self.client = SimpleNamespace(clientId=self.client_id)
+
+    # -- reads --------------------------------------------------------------------------------------------------
+    def isConnected(self) -> bool:
+        return self.connected
+
+    def managedAccounts(self) -> list[str]:
+        return list(self.accounts)
+
+    def accountValues(self, account: str = "") -> list[Any]:
+        return [v for v in self.values if v.account == account]
+
+    def reqPositions(self) -> list[Any]:
+        return list(self.positions_)
+
+    def trades(self) -> list[Trade]:
+        return list(self.book.values())
+
+    def reqAllOpenOrders(self) -> list[Trade]:
+        out = []
+        for trade in self.book.values():
+            if trade.live in ("PreSubmitted", "Submitted"):
+                trade.orderStatus.status = trade.live  # IBKR's orderStatus refreshes ib_async's mark
+                out.append(trade)
+        return out
+
+    def reqCompletedOrders(self, apiOnly: bool) -> list[Trade]:
+        assert apiOnly is False
+        return [t for t in self.book.values() if t.live in ("Cancelled", "Filled", "Inactive")]
+
+    def reqExecutions(self) -> list[Any]:
+        return list(self.fills)
+
+    def reqContractDetails(self, contract: Contract) -> list[Any]:
+        return list(self.details.get(contract.conId, []))
+
+    # -- sends --------------------------------------------------------------------------------------------------
+    def _now(self) -> dt.datetime:
+        return dt.datetime(2026, 10, 12, 15, 0, tzinfo=UTC)
+
+    def _take(self) -> str:
+        answer, self.answer = self.answer, "ack"
+        return answer
+
+    def placeOrder(self, contract: Contract, order: Order) -> Trade:
+        answer = self._take()
+        if answer == "raise":
+            raise ConnectionError("socket closed")
+        key = (self.client.clientId, order.orderId)
+        trade = self.book.get(key)
+        if trade is not None:
+            self.sent.append(("modify", order.orderId))
+            trade.log.append(LogEntry(self._now(), trade.orderStatus.status, "Modify"))
+            self._pending.append((answer, trade, ("modify", order)))
+        else:
+            self.sent.append(("place", order.orderId))
+            order.clientId = self.client.clientId
+            trade = Trade(contract, order, OrderStatus("PendingSubmit", 0.0, order.totalQuantity),
+                          [LogEntry(self._now(), "PendingSubmit")])
+            self.book[key] = trade
+            self._pending.append((answer, trade, ("new", None)))
+        if answer == "raise_after":
+            raise ConnectionError("socket closed after the send")
+        return trade
+
+    def cancelOrder(self, order: Order, manualCancelOrderTime: str = "") -> Trade | None:
+        answer = self._take()
+        if answer == "raise":
+            raise ConnectionError("socket closed")
+        self.sent.append(("cancel", order.orderId))
+        trade = self.book.get((order.clientId, order.orderId))
+        if trade is None:
+            return None
+        trade.orderStatus.status = "PendingCancel"
+        trade.log.append(LogEntry(self._now(), "PendingCancel"))
+        self._pending.append((answer, trade, ("cancel", None)))
+        return trade
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps += 1
+        pending, self._pending = self._pending, []
+        for answer, trade, (what, sent) in pending:
+            if answer == "silent":
+                continue
+            if answer == "raise_after":  # the request reached IBKR: it works the order
+                answer = "ack"
+            if answer == "warn":
+                trade.orderStatus.status = "ValidationError"
+                trade.log.append(LogEntry(self._now(), "ValidationError", "Warning 399: placed at the open", 399))
+                if what == "new":
+                    trade.live = "PreSubmitted"  # IBKR holds it: it is working
+                continue
+            if answer == "reject":
+                trade.orderStatus.status = "Cancelled"  # ib_async's local mark, also after a modify error
+                trade.log.append(LogEntry(self._now(), "Cancelled", "Error 201, reqId 1: Order rejected", 201))
+                if what == "new":
+                    trade.live = "Cancelled"
+                continue
+            if what == "new":
+                self._perm += 1
+                trade.order.permId = self._perm
+                trade.live = trade.orderStatus.status = "Submitted"
+                trade.log.append(LogEntry(self._now(), "Submitted"))
+            elif what == "modify":
+                trade.order.auxPrice, trade.order.totalQuantity = sent.auxPrice, sent.totalQuantity
+                trade.live = trade.orderStatus.status = "Submitted"
+                trade.log.append(LogEntry(self._now(), "Submitted", "Modified"))
+            else:
+                trade.live = trade.orderStatus.status = "Cancelled"
+                trade.log.append(LogEntry(self._now(), "Cancelled"))
