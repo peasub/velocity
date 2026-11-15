@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-15:** Your Mac is working beside the cloud now: Finch closed the review of the old bot's safety code (Juno is checking it), and Kai is building the loss halts and kill switch. The cloud runs every hour.
 - **2026-11-15:** Pushing till Tuesday as you asked: the limit was reset early, so the cloud team runs every hour (not every 3) until Tue Nov 17, 10 pm your time, then goes back to every 3 hours. A cycle is running now. The price rebuild keeps going on your Mac.
 - **2026-11-15:** The cloud team is paused until Tue Nov 17, 10 pm (your time): the weekly budget ran out on Thursday, partly because of my big run on your Mac on Wednesday. The price rebuild runs on its own: 665 of 5,495 stocks so far; IBKR keeps refusing data at times (question on the S08-P06 card). Gate D still waits for your NO-GO.
-- **2026-11-13:** S11-P07 (ledger follow-ups): Juno's round 9 passed Kai's last fixes, already on main. Two small tasks stay open (outcome records, iMac fsync check). Nothing needs you.
 
 ## Breakthroughs
 

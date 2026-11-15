@@ -10353,6 +10353,12 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Pushing till Tuesday as you asked: the limit was reset early, so the cloud team runs every hour (not every 3) until Tue Nov 17, 10 pm your time, then goes back to every 3 hours. A cycle is running now. The price rebuild keeps going on your Mac."
+    },
+    {
+      "date": "2026-11-15",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Your Mac is working beside the cloud now: Finch closed the review of the old bot's safety code (Juno is checking it), and Kai is building the loss halts and kill switch. The cloud runs every hour."
     }
   ],
   "breakthroughs": [
