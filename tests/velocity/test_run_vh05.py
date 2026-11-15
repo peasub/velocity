@@ -1,13 +1,18 @@
 """S08-P06: the VH-05 runner (``scripts/run_vh05.py``) on a synthetic DuckDB store, a temporary picks file and a fake
-git. No price data, IBKR, network or real git state is read, and the real study is never run here."""
+git (and, for the git guards themselves, throwaway git repositories under ``tmp_path``). No price data, IBKR,
+network or the project's own git state is read, and the real study is never run here."""
 
 from __future__ import annotations
 
 import dataclasses
 import datetime as dt
+import functools
 import hashlib
 import importlib.util
+import io
 import shutil
+import subprocess
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
@@ -28,9 +33,11 @@ CAL = MarketCalendar()
 UTC = dt.timezone.utc
 NOW = dt.datetime(2027, 1, 20, 12, 0, tzinfo=UTC)
 LOADED = dt.datetime(2027, 1, 18, 2, 0, tzinfo=UTC)  # when the synthetic bars were pulled
+STALE_PULL = dt.datetime(2027, 1, 1, 2, 0, tzinfo=UTC)  # a stock pulled early in a rebuild: its bars end 2026-12-31
 N_STOCKS = 300
 RUN_DATES = ["2026-09-06", "2026-09-13", "2026-09-20", "2026-10-04"]
 LATE_RUNS = ["2026-11-29", "2026-12-06", "2026-12-13"]  # exits 2026-12-30, 2027-01-07 and 2027-01-14 (H = 20)
+STALE_END = pd.Timestamp("2026-12-31")  # 10 sessions before the store's last, 2027-01-15
 NINE = "LHX HII RTX LNG VG SRE ETN PWR VRT".split()
 ENGINE = "v2.3 + Validation Gate v1.1"
 
@@ -51,12 +58,14 @@ def synthetic_bars(n: int = N_STOCKS, start: str = "2026-03-02", end: str = "202
 
 
 def build_store(folder: Path, frame: pd.DataFrame) -> Path:
-    """A broad store holding ``frame``'s bars, each known at its ``known_at`` (``LOADED`` when the column is absent)."""
+    """A broad store holding ``frame``'s bars, each known at its ``known_at`` (``LOADED`` when the column is absent),
+    each stock its own IBKR contract (``con_id`` from its number unless the frame states one)."""
     frame = frame.copy()
-    if "known_at" not in frame:
-        frame["known_at"] = pd.Timestamp(LOADED)
+    known = frame["known_at"] if "known_at" in frame else pd.Series(pd.NaT, index=frame.index)
+    frame["known_at"] = pd.to_datetime(known, utc=True).fillna(pd.Timestamp(LOADED))
+    con_id = frame["con_id"] if "con_id" in frame else pd.Series(np.nan, index=frame.index)
+    frame["con_id"] = con_id.fillna(stock_no(frame) + 1000).astype("int64")
     frame["quality"] = "OK"
-    frame["con_id"] = frame["security_id"].str[-3:].astype("int64") + 1000
     db = folder / "broad.duckdb"
     con = duckdb.connect(str(db))
     con.execute("SET TimeZone = 'UTC'")
@@ -71,6 +80,16 @@ def build_store(folder: Path, frame: pd.DataFrame) -> Path:
 
 def stock_no(frame: pd.DataFrame) -> pd.Series:
     return frame["security_id"].str[-3:].astype(int)
+
+
+def stale(frame: pd.DataFrame, stocks: int) -> pd.DataFrame:
+    """The first ``stocks`` stocks pulled early, as an alphabetical rebuild leaves them: their bars end on
+    ``STALE_END`` and are known from ``STALE_PULL``; the others are pulled at ``LOADED``."""
+    early = stock_no(frame) < stocks
+    out = frame[~(early & (frame["session"] > STALE_END))].copy()
+    out["known_at"] = np.where(early[out.index], pd.Timestamp(STALE_PULL), pd.Timestamp(LOADED))
+    out["known_at"] = pd.to_datetime(out["known_at"], utc=True)
+    return out
 
 
 @pytest.fixture(scope="module")
@@ -98,55 +117,85 @@ def studies(tmp_path: Path) -> Path:
     return folder
 
 
-GIT_ARGV = {"status": ("status", "--porcelain"), "log": ("log", "--all", "--name-only", "--format=", "--", "docs"),
-            "rev-parse": ("rev-parse", "HEAD")}  # untracked files count; every branch's history counts (F3)
+def studies_with(tmp_path: Path, name: str, run_dates: list[str]) -> Path:
+    folder = tmp_path / name / "docs" / "studies"
+    folder.mkdir(parents=True)
+    (folder / "VH05_RUNS.csv").write_text(picks_text(run_dates), encoding="utf-8")
+    return folder
+
+
+# The exact questions the guards may ask (F3, R2-3, F4): untracked files count whatever the user's git config says,
+# every branch's history counts, and a shallow clone is asked about first.
+GIT_ARGV = {("rev-parse", "--is-shallow-repository"), ("log", "--all", "--name-only", "--format=", "--", "docs"),
+            ("status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"), ("rev-parse", "HEAD")}
 
 
 class FakeGit:
-    """git's answers for the guards: a clean tree, no verdict report in history, a fixed commit. Only the exact
-    questions the guards must ask are answered."""
+    """git's answers for the guards: a full clone, a clean tree, no verdict report in history, a fixed commit. Only
+    the exact questions the guards must ask are answered."""
 
-    def __init__(self, status: str = "", history: tuple[str, ...] = ()) -> None:
-        self.status, self.history, self.calls = status, history, []
+    def __init__(self, status: str = "", history: tuple[str, ...] = (), shallow: bool = False) -> None:
+        self.status, self.history, self.shallow, self.calls = status, history, shallow, []
 
     def __call__(self, *args: str) -> str:
         self.calls.append(args)
-        assert args == GIT_ARGV.get(args[0]), f"unexpected git call {args}"
+        assert args in GIT_ARGV, f"unexpected git call {args}"
         if args[0] == "status":
             return self.status
         if args[0] == "log":
             return "".join(f"{line}\n" for line in self.history)
+        if args[1] == "--is-shallow-repository":
+            return "true\n" if self.shallow else "false\n"
         return "0123abcd" * 5 + "\n"
 
 
 def report(store: tuple[Path, Path], studies: Path, *, out_dir: Path | None = None, git: FakeGit | None = None,
-           vintage: dt.datetime | None = None, db: Path | None = None, runs: Path | None = None) -> Path:
+           vintage: dt.datetime | None = None, db: Path | None = None, runs: Path | None = None,
+           universe: Path | None = None) -> Path:
     return rv.run_report(db=db or store[0], runs_csv=runs or studies / "VH05_RUNS.csv", out_dir=out_dir or studies,
-                         vintage=vintage, now=NOW, git=git or FakeGit(), studies=studies, universe=store[1])
+                         vintage=vintage, now=NOW, git=git or FakeGit(), studies=studies, universe=universe or store[1])
 
 
 def measured(db: Path, csv: Path, at: dt.datetime = NOW) -> pd.DataFrame:
-    """vh05's own per-run frame on the whole store at ``at`` (no cut: the tests' full store reaches its end)."""
+    """vh05's own per-run frame on the whole store at ``at``, uncut."""
     first = vh05.load_runs(csv)["run"].min() - pd.Timedelta(days=rv.LEAD_DAYS)
     return vh05.measure(rv.load_bars(db, first.date(), at.date(), at), csv)[0]
 
 
-def row_of(text: str, run: str) -> list[str]:
-    """The cells of a run's line in the report's per-run table."""
-    lines = [line for line in text.splitlines() if line.startswith(f"| {run} | v2.3")]
-    assert len(lines) == 1, run
-    return [cell.strip() for cell in lines[0].strip("|").split("|")]
+def run_rows(text: str) -> dict[str, dict[str, str]]:
+    """The report's per-run table: run date -> {column header: cell}."""
+    lines = text.splitlines()
+    top = next(i for i, line in enumerate(lines) if line.startswith("| Run | Engine |"))
+    head = [c.strip() for c in lines[top].strip("|").split("|")]
+    rows = {}
+    for line in lines[top + 2:]:
+        if not line.startswith("|"):
+            break
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        assert len(cells) == len(head), line
+        rows[cells[0]] = dict(zip(head, cells))
+    return rows
+
+
+def block(text: str) -> pd.DataFrame:
+    """The report's machine-readable block."""
+    lines = text.splitlines()
+    top = lines.index(f"```csv {rv.BLOCK}")
+    body = lines[top + 1:lines.index("```", top)]
+    return pd.read_csv(io.StringIO("\n".join(body)), dtype={"status": str}, float_precision="round_trip")
 
 
 def decide_as(monkeypatch: pytest.MonkeyPatch, decision: str, decided_at: int | None) -> None:
     """Make the measurement reach ``decision``: the real runs, with the summary's decision replaced."""
-    real = vh05.measure
+    real = vh05.summarize
 
-    def measure(bars: pd.DataFrame, runs_csv: Path, **kw: object) -> tuple[pd.DataFrame, vh05.Summary]:
-        runs, s = real(bars, runs_csv, **kw)
-        return runs, dataclasses.replace(s, decision=decision, reason="by the test", decided_at=decided_at)
+    def summarize(runs: pd.DataFrame) -> vh05.Summary:
+        return dataclasses.replace(real(runs), decision=decision, reason="by the test", decided_at=decided_at)
 
-    monkeypatch.setattr(rv.vh05, "measure", measure)
+    monkeypatch.setattr(rv.vh05, "summarize", summarize)
+
+
+H20 = "d20"
 
 
 # ------------------------------------------------------------------ the report
@@ -162,18 +211,29 @@ def test_a_progress_report_carries_the_vintage_the_commit_the_counts_and_vh05_s_
     assert s.decision == vh05.NO_VERDICT and s.n_runs == 4 and runs["matured20"].all()
     assert "commit `" + "0123abcd" * 5 + "`." in text and "uncommitted" not in text
     assert f"SHA-256 `{rv.PREREG_SHA256}`" in text
+    for module, pin in rv.RULES_SHA256.items():
+        assert f"`{module}` `{pin}`" in text
     assert f"SHA-256 `{hashlib.sha256((studies / 'VH05_RUNS.csv').read_bytes()).hexdigest()}`" in text
     assert f"bar versions known by {NOW.isoformat()}" in text and f"known at {LOADED.isoformat()}" in text
-    assert f"the store's last session 2027-01-15.\n- **Panel cut at 2027-01-15:** the latest session that 300 of the " \
-           f"universe file's 300 stocks reach (100.0%; at least 99% needed)" in text
+    assert "the store's last session 2027-01-15.\n- **Presence:** 300 of the universe file's 300 stocks have an OK " \
+           "bar known at the vintage (100.0%; at least 99% needed" in text
     assert f"Sessions 2026-03-02 to 2027-01-15; {N_STOCKS} stocks, {N_STOCKS * 222:,} bars." in text
+    assert "Cuts: 2027-01-15 (4 runs)." in text
     assert text.count("| 300 of 300 |") == 4  # every signal session has every stock
     assert "4 in the picks file (4 v2.3+, 0 v2.1). v2.3+ measured at H = 20: 4 (the first look needs 26" in text
     assert f"**{rv.OPEN_LINE}**" in text and rv.DECIDED_LINE not in text
     assert s.verdict_line() in text and vh05.CAVEATS in text
     assert f"| Harm, every run | 4 | {s.monitor['e_harm']} | {s.monitor['threshold']} | no |" in text
-    for _, r in runs.iterrows():  # every run's d is vh05's, to the shown precision
-        assert f"| {r['run']:%Y-%m-%d} | v2.3 | " in text and rv.pct(r["d20"]) in text and rv.pct(r["d20_2x"]) in text
+    rows, exact = run_rows(text), block(text)
+    assert list(exact["run"]) == [f"{r:%Y-%m-%d}" for r in runs["run"]]
+    for i, r in runs.iterrows():  # every run's d is vh05's: to the shown precision, and exactly in the block
+        cells = rows[f"{r['run']:%Y-%m-%d}"]
+        assert cells["Engine"] == "v2.3" and cells["Status"] == "measured"
+        assert cells[H20] == rv.pct(r["d20"]) and cells["d20 at 2x"] == rv.pct(r["d20_2x"])
+        assert cells["Cut (its stocks reaching it)"] == "2027-01-15 (300 of 300)"
+        for col in ("d20", "d20_2x", "d5", "d60"):
+            assert exact[col][i] == r[col] or (np.isnan(exact[col][i]) and np.isnan(r[col]))
+        assert exact["status"][i] == "measured" and exact["cut"][i] == "2027-01-15"
     assert text.count("| measured |") == 4
 
 
@@ -198,7 +258,7 @@ def test_a_decided_study_is_never_recomputed(store, studies, where: str) -> None
         (studies / "VH05_RESULT_PROGRESS_2027-03-01.md").write_text(f"**{rv.DECIDED_LINE}** (FAIL)\n", encoding="utf-8")
     with pytest.raises(SystemExit, match="VH-05 is decided"):
         report(store, studies, git=git, db=studies / "missing.duckdb")
-    assert not any(c[0] == "rev-parse" for c in git.calls)
+    assert ("rev-parse", "HEAD") not in git.calls and git.calls[0] == ("rev-parse", "--is-shallow-repository")
 
 
 def test_a_verdict_is_written_once_and_then_frozen(store, studies, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -210,6 +270,20 @@ def test_a_verdict_is_written_once_and_then_frozen(store, studies, monkeypatch: 
     with pytest.raises(SystemExit, match="never recomputed"):
         report(store, studies)
     assert sorted(p.name for p in studies.iterdir()) == ["VH05_RESULT_VERDICT_2027-01-20.md", "VH05_RUNS.csv"]
+
+
+def test_a_recorded_verdict_prints_its_sha_and_a_must_commit_line(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                    capsys: pytest.CaptureFixture[str]) -> None:
+    """F6: a verdict is frozen only once committed, so ``main`` says so, with the file's SHA-256."""
+    for name, verdict in (("VH05_RESULT_PROGRESS_2027-01-20.md", False), ("VH05_RESULT_VERDICT_2027-01-20.md", True)):
+        path = tmp_path / name
+        path.write_text(f"# {name}\n", encoding="utf-8")
+        monkeypatch.setattr(rv, "run_report", lambda **kw: path)
+        assert rv.main(["report"], now=NOW) == 0
+        out = capsys.readouterr().out
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        assert f"wrote {path} (SHA-256 {digest})" in out
+        assert (f"VERDICT: commit {path} now" in out and out.count(digest) == 2) is verdict
 
 
 def test_a_dry_run_elsewhere_never_records_a_verdict(store, studies, tmp_path: Path,
@@ -240,58 +314,161 @@ def test_the_record_needs_a_clean_tree_and_the_registered_picks_file(store, stud
     assert sorted(p.name for p in studies.iterdir()) == ["VH05_RUNS.csv"]
 
 
+def test_a_shallow_clone_is_refused_before_the_history_is_read(store, studies) -> None:
+    """F4: a verdict report added and deleted before a shallow boundary is invisible to ``git log --all``."""
+    git = FakeGit(shallow=True, history=("docs/studies/VH05_RESULT_VERDICT_2027-03-01.md",))
+    with pytest.raises(SystemExit, match="shallow"):
+        report(store, studies, git=git, db=studies / "missing.duckdb")
+    assert git.calls == [("rev-parse", "--is-shallow-repository")]
+    with pytest.raises(SystemExit, match="shallow"):  # an answer other than a plain "false" is not a full clone
+        rv.check_full_history(lambda *args: "--is-shallow-repository\n")
+
+
+# ------------------------------------------------------------------ the data guards and each run's cut
+
 def test_a_half_loaded_store_is_refused(store, studies, tmp_path: Path) -> None:
     universe = tmp_path / "universe.csv"
     universe.write_text(store[1].read_text(encoding="utf-8") + "S998,NYSE:S998\nS999,NYSE:S999\nT000,NYSE:T000\n"
                         "T001,NYSE:T001\n", encoding="utf-8")  # 300 of 304: 98.7%
     with pytest.raises(SystemExit, match="half-loaded"):
-        rv.run_report(db=store[0], runs_csv=studies / "VH05_RUNS.csv", out_dir=studies, vintage=None, now=NOW,
-                      git=FakeGit(), studies=studies, universe=universe)
+        report(store, studies, universe=universe)
+
+
+def outside(n: int = 10) -> pd.DataFrame:
+    """``n`` stocks that are not in the universe file, each its own contract."""
+    frame = synthetic_bars(n, seed=99)
+    frame["security_id"] = frame["security_id"].str.replace("NYSE:S", "NYSE:X", regex=False)
+    frame["con_id"] = stock_no(frame) + 9000
+    return frame
+
+
+def test_stocks_outside_the_universe_file_count_nowhere(store, tmp_path: Path) -> None:
+    """R2-4, K06: they fill no gap in the presence count, they hold no run's cut back, and they are never a
+    control (the controls come from the broad universe, PREREG)."""
+    frame = synthetic_bars()
+    thin = build_store(tmp_path, pd.concat([frame[stock_no(frame) < 296], outside()], ignore_index=True))
+    folder = studies_with(tmp_path, "thin", LATE_RUNS)
+    with pytest.raises(SystemExit, match="296 of 300 universe stocks"):
+        report(store, folder, db=thin)
+    late = stale(outside(), 10)  # all ten pulled early
+    (tmp_path / "extra").mkdir()
+    extra = build_store(tmp_path / "extra", pd.concat([frame, late], ignore_index=True))
+    text = report(store, studies_with(tmp_path, "extra", LATE_RUNS), db=extra).read_text(encoding="utf-8")
+    full = measured(store[0], folder / "VH05_RUNS.csv")
+    rows = run_rows(text)
+    for _, r in full.iterrows():
+        cells = rows[f"{r['run']:%Y-%m-%d}"]
+        assert cells["Status"] == "measured" and cells[H20] == rv.pct(r["d20"])
+        assert cells["Cut (its stocks reaching it)"] == "2027-01-15 (300 of 300)"
+    assert "**Presence:** 300 of the universe file's 300" in text and "300 stocks," in text
 
 
 def test_runs_whose_exit_lies_beyond_the_freshest_99_percent_stay_pending(store, tmp_path: Path) -> None:
     """Juno's runner review, F1. A reload in alphabetical order leaves each stock ending at its own fetch day: here
-    S000-S149 end 10 sessions early. Uncut, runs exiting in that spread were measured on the late half (one d flipped
-    sign). Cut at the latest session 99% of the universe reaches, they stay pending and the rest is unchanged."""
-    frame = synthetic_bars()
-    stale_end = pd.Timestamp(sorted(frame["session"].unique())[-11])
-    assert stale_end == pd.Timestamp("2026-12-31")
-    stale = build_store(tmp_path, frame[~((stock_no(frame) < 150) & (frame["session"] > stale_end))])
+    S000-S149 were pulled 10 sessions early. Uncut, runs exiting in that spread were measured on the late half (one
+    d flipped sign). Cut at the latest session 99% of each run's stocks reach, they stay pending and the rest is
+    unchanged."""
+    db = build_store(tmp_path, stale(synthetic_bars(), 150))
     texts = {}
-    for name, db in (("full", store[0]), ("stale", stale)):
-        folder = tmp_path / name / "docs" / "studies"
-        folder.mkdir(parents=True)
-        (folder / "VH05_RUNS.csv").write_text(picks_text(LATE_RUNS), encoding="utf-8")
-        texts[name] = report(store, folder, db=db).read_text(encoding="utf-8")
+    for name, store_db in (("full", store[0]), ("stale", db)):
+        texts[name] = report(store, studies_with(tmp_path, name, LATE_RUNS), db=store_db).read_text(encoding="utf-8")
     full = measured(store[0], tmp_path / "full" / "docs" / "studies" / "VH05_RUNS.csv")
     assert full["matured20"].all() and full["exit20"].tolist() == [pd.Timestamp(d) for d in
                                                                    ("2026-12-30", "2027-01-07", "2027-01-14")]
-    assert "**Panel cut at 2026-12-31:** the latest session that 300 of the universe file's 300" in texts["stale"]
+    assert "Cuts: 2026-12-31 (3 runs)." in texts["stale"] and "Cuts: 2027-01-15 (3 runs)." in texts["full"]
     assert "the store's last session 2027-01-15" in texts["stale"] and "pending: 2;" in texts["stale"]
+    whole, cut = run_rows(texts["full"]), run_rows(texts["stale"])
     for _, r in full.iterrows():
         run = f"{r['run']:%Y-%m-%d}"
-        whole, cut = row_of(texts["full"], run), row_of(texts["stale"], run)
-        assert whole[6] == "measured" and whole[8] == rv.pct(r["d20"])
-        if r["exit20"] <= stale_end:  # the run before the spread: the same d, from the same stocks
-            assert cut[6:10] == whole[6:10]
+        assert whole[run]["Status"] == "measured" and whole[run][H20] == rv.pct(r["d20"])
+        assert cut[run]["Cut (its stocks reaching it)"] == "2026-12-31 (300 of 300)"
+        if r["exit20"] <= STALE_END:  # the run before the spread: the same d, from the same stocks
+            assert [cut[run][k] for k in ("Status", "Picks used", H20, "d20 at 2x")] == \
+                   [whole[run][k] for k in ("Status", "Picks used", H20, "d20 at 2x")]
         else:
-            assert cut[6] == "pending" and cut[8] == "n/a"
+            assert cut[run]["Status"] == "pending" and cut[run][H20] == "n/a"
 
 
-@pytest.mark.parametrize("missing, refused", [(3, False), (4, True)])
+@pytest.mark.parametrize("early, moves", [(3, False), (4, True)])
+def test_the_cut_holds_at_three_stale_stocks_in_300_and_moves_at_four(store, tmp_path: Path, early: int,
+                                                                         moves: bool) -> None:
+    """R2-4, K03 and K04: 297 of 300 is 99%. With 3 stocks pulled 10 sessions early the cut stays at the store's
+    last session; with 4 it moves to theirs, and the runs exiting after it wait."""
+    db = build_store(tmp_path, stale(synthetic_bars(), early))
+    text = report(store, studies_with(tmp_path, "s", LATE_RUNS), db=db).read_text(encoding="utf-8")
+    rows = run_rows(text)
+    cell = "2026-12-31 (300 of 300)" if moves else "2027-01-15 (297 of 300)"
+    assert {r["Cut (its stocks reaching it)"] for r in rows.values()} == {cell}
+    assert [r["Status"] for r in rows.values()] == (["measured", "pending", "pending"] if moves else ["measured"] * 3)
+
+
+def test_a_stock_that_stopped_trading_never_holds_a_run_back(store, tmp_path: Path) -> None:
+    """Juno's runner review, R2-1. Four of 300 stocks (1.3%) stop trading on 2026-09-30, and the pull of 2027-01-18
+    shows it: no later bar. Cut against a fixed list, every run waited for good. Each run's own stocks count those
+    four as reaching every later session ("ended"), so every run is measured, with vh05's d on the whole store."""
+    frame = synthetic_bars()
+    db = build_store(tmp_path, frame[~((stock_no(frame) < 4) & (frame["session"] > pd.Timestamp("2026-09-30")))])
+    folder = studies_with(tmp_path, "e", RUN_DATES)
+    text = report(store, folder, db=db).read_text(encoding="utf-8")
+    rows = run_rows(text)
+    for _, r in measured(db, folder / "VH05_RUNS.csv").iterrows():
+        run = f"{r['run']:%Y-%m-%d}"
+        assert rows[run]["Status"] == "measured" and rows[run][H20] == rv.pct(r["d20"])
+        assert rows[run]["Cut (its stocks reaching it)"] == ("2027-01-15 (296 of 296)" if run == "2026-10-04" else
+                                                            "2027-01-15 (300 of 300, 4 ended)")
+    assert rows["2026-10-04"]["Stocks on the signal session"] == "296 of 296"  # they no longer trade on 2026-10-05
+    assert "pending: 0; unmeasured for good: 0." in text
+
+
+@pytest.mark.parametrize("missing, refused", [(3, False), (4, True), (N_STOCKS, True)])
 def test_a_signal_session_missing_bars_for_over_1_percent_of_the_stocks_is_refused(store, studies, tmp_path: Path,
                                                                                     missing: int,
                                                                                     refused: bool) -> None:
     """F1: a hole at a run's signal session thins its control pool. 2026-09-14 is the 2026-09-13 run's signal; 297
-    of 300 is 99%."""
+    of 300 is 99%. R2-2: a session no stock has a bar on is the worst hole, and it is refused too."""
     frame = synthetic_bars()
     db = build_store(tmp_path, frame[~((stock_no(frame) < missing) & (frame["session"] == pd.Timestamp("2026-09-14")))])
     if refused:
-        with pytest.raises(SystemExit, match=r"2026-09-14 \(296 of 300\)"):
+        with pytest.raises(SystemExit, match=rf"2026-09-14 \({N_STOCKS - missing} of 300\)"):
             report(store, studies, db=db)
         assert sorted(p.name for p in studies.iterdir()) == ["VH05_RUNS.csv"]
     else:
-        assert row_of(report(store, studies, db=db).read_text(encoding="utf-8"), "2026-09-13")[-1] == "297 of 300"
+        assert run_rows(report(store, studies, db=db).read_text(encoding="utf-8"))["2026-09-13"][
+            "Stocks on the signal session"] == "297 of 300"
+
+
+def test_a_signal_session_no_stock_trades_on_is_refused(store, studies, tmp_path: Path) -> None:
+    """R2-2's limit: half the stocks stop on 2026-09-11 and the other half start on 2026-09-15, so nothing spans the
+    2026-09-13 run's signal session. With no stock to measure against, the run would be lost for good."""
+    frame = synthetic_bars()
+    n = stock_no(frame)
+    keep = ((n < 150) & (frame["session"] <= pd.Timestamp("2026-09-11"))) | \
+           ((n >= 150) & (frame["session"] >= pd.Timestamp("2026-09-15")))
+    db = build_store(tmp_path, frame[keep])
+    with pytest.raises(SystemExit, match=r"2026-09-14 \(0 of 0\)"):
+        report(store, studies, db=db)
+
+
+def test_the_signal_check_counts_only_the_stocks_trading_then(store, studies, tmp_path: Path) -> None:
+    """R2-4, K11: on 2026-09-14, 10 stocks have not started trading and 5 have stopped; neither group is a hole."""
+    frame = synthetic_bars()
+    n = stock_no(frame)
+    late_start = (n >= 290) & (frame["session"] < pd.Timestamp("2026-09-15"))
+    gone = (n < 5) & (frame["session"] > pd.Timestamp("2026-09-11"))
+    db = build_store(tmp_path, frame[~(late_start | gone)])
+    rows = run_rows(report(store, studies, db=db).read_text(encoding="utf-8"))
+    assert rows["2026-09-13"]["Stocks on the signal session"] == "285 of 285"
+    assert rows["2026-09-06"]["Cut (its stocks reaching it)"] == "2027-01-15 (290 of 290, 5 ended)"
+
+
+def test_each_cut_is_vh05_on_the_panel_up_to_it(store, studies) -> None:
+    """``measure_runs`` builds each run's panel as ``vh05.measure`` builds it: on one cut the frames agree."""
+    picks = vh05.load_runs(studies / "VH05_RUNS.csv")
+    bars = rv.load_bars(store[0], dt.date(2026, 2, 18), NOW.date(), NOW)
+    cut = pd.Timestamp("2026-12-01")
+    ours = rv.measure_runs(bars, picks, {run: cut for run in set(picks["run"])})
+    theirs = vh05.measure(bars[bars["session"] <= cut], studies / "VH05_RUNS.csv")[0]
+    pd.testing.assert_frame_equal(ours, theirs)
 
 
 def test_bars_are_read_at_the_vintage_not_at_now(store, studies, tmp_path: Path) -> None:
@@ -306,9 +483,12 @@ def test_bars_are_read_at_the_vintage_not_at_now(store, studies, tmp_path: Path)
     assert f"the newest bar read was known at {LOADED.isoformat()}" in text
     first, restated = measured(store[0], studies / "VH05_RUNS.csv"), measured(db, studies / "VH05_RUNS.csv")
     assert [rv.pct(d) for d in first["d20"]] != [rv.pct(d) for d in restated["d20"]]  # the restatement matters
+    rows = run_rows(text)
     for _, r in first.iterrows():
-        assert row_of(text, f"{r['run']:%Y-%m-%d}")[8] == rv.pct(r["d20"])
+        assert rows[f"{r['run']:%Y-%m-%d}"][H20] == rv.pct(r["d20"])
 
+
+# ------------------------------------------------------------------ the pins
 
 def test_a_report_under_an_edited_prereg_stops_before_git_or_data(store, studies, tmp_path: Path) -> None:
     """F3, J09: ``run_report`` checks the pin itself, before any git question or store read."""
@@ -327,6 +507,26 @@ def test_the_prereg_must_be_the_reviewed_text(tmp_path: Path) -> None:
     edited.write_bytes(rv.PREREG.read_bytes() + b"\n- a silent edit\n")
     with pytest.raises(SystemExit, match="reviewed"):
         rv.check_prereg(edited)
+
+
+def test_the_rules_as_code_must_be_the_reviewed_files(store, studies, monkeypatch: pytest.MonkeyPatch) -> None:
+    """F6: vh05.py, stats.py, panel.py and the resources' study_stats.py, as imported, are the reviewed files, and
+    the control floor is the registered one. A change stops the report before any git question or store read."""
+    files = {"velocity.studies.vh05": "velocity/studies/vh05.py", "velocity.studies.stats": "velocity/studies/stats.py",
+             "velocity.studies.panel": "velocity/studies/panel.py",
+             "velocity_resources.stats.study_stats": "resources/velocity_resources/stats/study_stats.py"}
+    assert rv.check_rules() == rv.RULES_SHA256 == {m: hashlib.sha256((ROOT / f).read_bytes()).hexdigest()
+                                                   for m, f in files.items()}
+    for pins, message in (({**rv.RULES_SHA256, "velocity.studies.vh05": "0" * 64}, "velocity.studies.vh05"),
+                          ({k: v for k, v in rv.RULES_SHA256.items() if k != "velocity.studies.panel"}, "pins name")):
+        git = FakeGit()
+        with pytest.raises(SystemExit, match=message):
+            rv.run_report(db=studies / "missing.duckdb", runs_csv=studies / "VH05_RUNS.csv", out_dir=studies,
+                          vintage=None, now=NOW, git=git, studies=studies, universe=store[1], rules=pins)
+        assert git.calls == []
+    monkeypatch.setattr(rv.study_panel, "MIN_DOLLAR_VOLUME_20D", Decimal("1000000"))
+    with pytest.raises(SystemExit, match="not the registered 5 and 5000000"):
+        rv.check_rules()
 
 
 def test_the_vintage_states_its_offset_and_is_never_in_the_future_or_before_the_load(store, studies) -> None:
@@ -349,6 +549,66 @@ def test_a_study_is_decided_by_pass_fail_or_the_last_look(decision: str, n_runs:
     s = vh05.summarize(pd.DataFrame(columns=["run", "family", "pending", "entry", "exit20", *[
         f"{k}{h}{x}" for h in vh05.HORIZONS for k, x in (("matured", ""), ("d", ""), ("d", "_2x"))]]))
     assert rv.is_decided(dataclasses.replace(s, decision=decision, n_runs=n_runs)) is decided
+
+
+# ------------------------------------------------------------------ the git guards on real repositories
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+def test_the_git_guards_ignore_the_user_s_git_config_and_see_every_branch(store, tmp_path: Path,
+                                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    """R2-3, F4, J03/J21 on real git. A user config that hides untracked files (status.showUntrackedFiles=no, a
+    global and an XDG ignore file) and a GIT_DIR pointing at another, clean repository do not hide a change from the
+    clean-tree guard; a verdict committed on another branch stops the report; a shallow clone is refused."""
+    def run(*args: str, root: Path) -> str:
+        return rv.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", *args, root=root)
+
+    repo, other, home = tmp_path / "repo", tmp_path / "other", tmp_path / "home"
+    for folder in (repo, other):
+        folder.mkdir()
+        run("init", "-q", root=folder)
+        run("commit", "-q", "--allow-empty", "-m", "start", root=folder)
+    studies = repo / "docs" / "studies"
+    studies.mkdir(parents=True)
+    (studies / "VH05_RUNS.csv").write_text(picks_text(), encoding="utf-8")
+    run("add", "docs", root=repo)
+    run("commit", "-q", "-m", "picks", root=repo)
+    (home / ".config" / "git").mkdir(parents=True)
+    (home / "ignore").write_text("*.md\n", encoding="utf-8")
+    (home / ".config" / "git" / "ignore").write_text("*.md\n", encoding="utf-8")
+    (home / ".gitconfig").write_text(f"[status]\n\tshowUntrackedFiles = no\n[core]\n\texcludesFile = {home / 'ignore'}\n",
+                                     encoding="utf-8")
+    run("config", "status.showUntrackedFiles", "no", root=repo)
+    for key, value in (("HOME", home), ("XDG_CONFIG_HOME", home / ".config"), ("GIT_DIR", other / ".git")):
+        monkeypatch.setenv(key, str(value))
+    (studies / "notes.md").write_text("a draft\n", encoding="utf-8")
+    plain = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, text=True)
+    assert plain.stdout == ""  # the hostile setup hides the change from a plain git status
+    assert rv.git("status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none",
+                  root=repo) == "?? docs/studies/notes.md\n"
+    guard = functools.partial(rv.git, root=repo)
+
+    def record() -> Path:
+        return rv.run_report(db=studies / "missing.duckdb", runs_csv=studies / "VH05_RUNS.csv", out_dir=studies,
+                             vintage=None, now=NOW, git=guard, studies=studies, universe=store[1])
+
+    with pytest.raises(SystemExit, match="clean tree"):
+        record()
+    (studies / "notes.md").unlink()
+    with pytest.raises(SystemExit, match="no price store"):  # clean now: the guards pass, the data step is reached
+        record()
+    run("checkout", "-q", "-b", "elsewhere", root=repo)
+    (studies / "VH05_RESULT_VERDICT_2027-03-01.md").write_text("# VH-05\n", encoding="utf-8")
+    run("add", "docs", root=repo)
+    run("commit", "-q", "-m", "a verdict on another branch", root=repo)
+    run("checkout", "-q", "-", root=repo)
+    assert not (studies / "VH05_RESULT_VERDICT_2027-03-01.md").exists()
+    with pytest.raises(SystemExit, match="VH-05 is decided"):
+        record()
+    run("clone", "-q", "--depth", "1", repo.resolve().as_uri(), str(tmp_path / "shallow"), root=tmp_path)
+    assert rv.git("rev-parse", "--is-shallow-repository", root=tmp_path / "shallow").strip() == "true"
+    with pytest.raises(SystemExit, match="shallow"):
+        rv.check_full_history(functools.partial(rv.git, root=tmp_path / "shallow"))
+    rv.check_full_history(guard)
 
 
 # ------------------------------------------------------------------ appending a weekly run
