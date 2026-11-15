@@ -904,3 +904,308 @@ def test_only_the_entries_ibkrs_order_status_writes_are_statuses() -> None:
     ib = FakeIB()
     answer_in_sleep(ib, lambda: ib.book[(21, 101)], ("Submitted", "Modify", 0), ("PreSubmitted", "local note", 0))
     assert isinstance(writer(ib).place(intent()), t.Unknown)
+
+
+# -- Juno's review, round 2 (S13-P04, 2026-11-15) -----------------------------------------------------------------
+
+
+def reads_of(ib: FakeIB) -> list[int]:
+    """Count the client's fresh reads of the open orders (the amend's guards, its confirmation, its R2-1 read)."""
+    count, fresh = [0], ib.reqAllOpenOrders
+
+    def counted() -> list[object]:
+        count[0] += 1
+        return fresh()
+
+    ib.reqAllOpenOrders = counted  # type: ignore[method-assign]
+    return count
+
+
+@pytest.fixture
+def stop_resting() -> tuple[FakeIB, IbkrWriter]:
+    """A stop IBKR shows as PreSubmitted: an order type it simulates, waiting for its trigger (review R2-1)."""
+    ib = FakeIB(works_as="PreSubmitted")
+    w = writer(ib)
+    assert isinstance(w.place(intent()), t.Acknowledged)
+    assert ib.book[(21, 101)].orderStatus.status == "PreSubmitted"
+    return ib, w
+
+
+def test_the_fake_logs_ibkrs_status_as_ib_async_does(stop_resting: tuple[FakeIB, IbkrWriter]) -> None:
+    """R2-1, the fake's side: ib_async's wrapper.orderStatus logs only a changed status field, or "Modified" for an
+    unchanged Submitted right after the "Modify"; IBKR keeps a modified order's status."""
+    ib, _ = stop_resting
+    trade = ib.book[(21, 101)]
+    before = len(trade.log)
+    ib.reqAllOpenOrders()
+    assert len(trade.log) == before  # an unchanged report logs nothing
+    ib.placeOrder(trade.contract, replace(trade.order, auxPrice=97.0))  # price only, PreSubmitted
+    ib.sleep(0)
+    assert [(e.status, e.message) for e in trade.log[before:]] == [("PreSubmitted", "Modify")]
+    ib.placeOrder(trade.contract, replace(trade.order, totalQuantity=30.0))  # the remaining count changes
+    ib.sleep(0)
+    assert [(e.status, e.message) for e in trade.log[before + 1:]] == [("PreSubmitted", "Modify"), ("PreSubmitted", "")]
+    submitted = FakeIB()
+    assert isinstance(writer(submitted).place(intent()), t.Acknowledged)
+    other = submitted.book[(21, 101)]
+    submitted.placeOrder(other.contract, replace(other.order, auxPrice=97.0))
+    submitted.sleep(0)
+    assert [(e.status, e.message) for e in other.log[-2:]] == [("Submitted", "Modify"), ("Submitted", "Modified")]
+
+
+def test_a_price_only_amend_of_a_resting_stop_is_acknowledged_by_a_fresh_read(
+        stop_resting: tuple[FakeIB, IbkrWriter]) -> None:
+    """R2-1: IBKR applies the ratchet 95 -> 97 on a PreSubmitted stop and ib_async logs nothing after the "Modify". The
+    wait ends with no code, so one fresh read decides: the one working stop, this order id, at the targets."""
+    ib, w = stop_resting
+    reads = reads_of(ib)
+    result = w.amend(amend_of(intent(), stop=Decimal("97")))
+    assert result == t.Acknowledged(t.BrokerRef("velpaper-I001", 101, 21, 9001), NOW)
+    assert reads[0] == 2  # the guards' read and the R2-1 read
+    trade = ib.book[(21, 101)]
+    assert (trade.log[-1].status, trade.log[-1].message) == ("PreSubmitted", "Modify")  # no answer was logged
+    assert trade.order.auxPrice == 97.0 and ib.sent == [("place", 101), ("modify", 101)]
+
+
+def test_a_resting_stop_amended_in_quantity_is_acknowledged_from_its_status() -> None:
+    """R2-1: a quantity amend changes ``remaining``, so ib_async logs IBKR's report and no fresh read is needed."""
+    ib = FakeIB(works_as="PreSubmitted")
+    w = writer(ib)
+    assert isinstance(w.place(intent()), t.Acknowledged)
+    reads = reads_of(ib)
+    assert isinstance(w.amend(amend_of(intent(), stop=Decimal("97"), quantity=30)), t.Acknowledged)
+    assert reads[0] == 1 and ib.sleeps == 2  # the guards' read; answered in the first wait step
+
+
+@pytest.mark.parametrize("after", ["not_applied", "unreadable", "gone", "two_stops", "not_working", "other_id",
+                                   "other_client", "late_code"])
+def test_a_price_only_amend_stays_unknown_unless_the_fresh_read_shows_it_applied(
+        stop_resting: tuple[FakeIB, IbkrWriter], after: str) -> None:
+    """R2-1: the fresh read is `Acknowledged` only for exactly one working stop with this order id and client at the
+    targets, and only if no code came; the old price, a failed read, no stop, two stops, a stop not yet working,
+    another order id or client, or a code during the read keep `Unknown`."""
+    ib, w = stop_resting
+    trade = ib.book[(21, 101)]
+    if after == "not_applied":
+        ib.answer = "silent"  # IBKR never applies it: the read shows 95
+    calls, fresh = [0], ib.reqAllOpenOrders
+
+    def second_read() -> list[object]:
+        calls[0] += 1
+        trades = fresh()
+        if calls[0] == 1 or after == "not_applied":
+            return trades
+        if after == "unreadable":
+            raise TimeoutError("no answer")
+        if after == "gone":
+            return []
+        if after == "two_stops":
+            return [*trades, SimpleNamespace(contract=trade.contract, order=replace(trade.order, orderId=102),
+                                             orderStatus=replace(trade.orderStatus))]
+        if after == "not_working":
+            return [SimpleNamespace(contract=trade.contract, order=trade.order,
+                                    orderStatus=replace(trade.orderStatus, status="PendingSubmit"))]
+        if after in ("other_id", "other_client"):
+            change = dict(orderId=102) if after == "other_id" else dict(clientId=0)
+            return [SimpleNamespace(contract=trade.contract, order=replace(trade.order, **change),
+                                    orderStatus=trade.orderStatus)]
+        trade.log.append(type(trade.log[0])(NOW, "Cancelled", "Error 201, reqId 101: late refusal", 201))
+        return trades  # late_code: the stop reads at its targets, but a code came during the read
+
+    ib.reqAllOpenOrders = second_read  # type: ignore[method-assign]
+    result = w.amend(amend_of(intent(), stop=Decimal("97")))
+    assert isinstance(result, t.Unknown) and calls[0] == 2
+    assert "fresh read" in result.detail
+    assert ("201" in result.detail) is (after == "late_code")
+
+
+def test_a_code_in_the_wait_skips_the_fresh_read(stop_resting: tuple[FakeIB, IbkrWriter]) -> None:
+    """R2-1: Unknown after any code, a warning included, even when the stop would read at its targets."""
+    ib, w = stop_resting
+    trade = ib.book[(21, 101)]
+
+    def applied_with_a_warning() -> object:
+        trade.order.auxPrice = 97.0
+        return trade
+
+    answer_in_sleep(ib, applied_with_a_warning, ("ValidationError", "Warning 399: placed at the open", 399))
+    reads = reads_of(ib)
+    result = w.amend(amend_of(intent(), stop=Decimal("97")))
+    assert isinstance(result, t.Unknown) and "399" in result.detail
+    assert reads[0] == 1  # the guards' read only
+
+
+@pytest.mark.parametrize("status", ["ValidationError", "ApiUpdate"])
+def test_an_order_ib_async_marks_active_still_works_its_shares(status: str) -> None:
+    """R2-2: ib_async marks an order ValidationError after a warning (399 before the open) and the order is still
+    live; read without a fresh status report it must not read as remaining=0 (reconciliation would see no shares
+    under the stop, Invariant S)."""
+    ib = FakeIB()
+    assert isinstance(writer(ib).place(intent()), t.Acknowledged)
+    trade = ib.book[(21, 101)]
+    trade.orderStatus.status = status
+    ib.reqAllOpenOrders = lambda: [trade]  # type: ignore[method-assign]  # no fresh orderStatus
+    [order] = reader(ib).open_orders()
+    assert (order.status, order.remaining) == (status, 50)
+
+
+def test_still_open_holds_ib_async_s_active_states() -> None:
+    """R2-2: ib_async 2.1.0's ``OrderStatus.ActiveStates``, written out (the pinned client checks it below)."""
+    from velocity.broker import ibkr
+
+    active = {"PendingSubmit", "ApiPending", "PreSubmitted", "Submitted", "ValidationError", "ApiUpdate"}
+    assert active <= ibkr.STILL_OPEN
+    assert not {"Filled", "Cancelled", "ApiCancelled", "Inactive"} & ibkr.STILL_OPEN
+
+
+@pytest.mark.parametrize("code", [103, 110, 200, 201, 202, 203])
+def test_each_refusal_code_with_no_working_status_is_rejected(code: int) -> None:
+    """R2-3 (A8-A10): every code in REFUSALS rejects a new order when no working status follows in the wait (ib_async
+    logs a new order's 110 as an error, not a warning, while it is PendingSubmit)."""
+    from velocity.broker import ibkr
+
+    assert ibkr.REFUSALS == {103, 110, 200, 201, 202, 203}  # ARCHITECTURE §4.2's list
+    ib = FakeIB()
+    answer_in_sleep(ib, lambda: ib.book[(21, 101)], ("Cancelled", f"Error {code}, reqId 101: refused", code))
+    result = writer(ib).place(intent())
+    assert isinstance(result, t.Rejected) and result.code == str(code)
+
+
+@pytest.mark.parametrize("code", [161, 10147, 10349])
+def test_a_code_outside_the_refusals_is_unknown(code: int) -> None:
+    ib = FakeIB()
+    answer_in_sleep(ib, lambda: ib.book[(21, 101)], ("Cancelled", f"Error {code}, reqId 101: not a refusal", code))
+    result = writer(ib).place(intent())
+    assert isinstance(result, t.Unknown) and str(code) in result.detail
+
+
+@pytest.mark.parametrize("status", ["Cancelled", "ApiCancelled"])
+def test_ibkr_cancelling_a_new_order_with_no_code_is_rejected(status: str) -> None:
+    """R2-3 (A11): IBKR's own status report says the new order is not worked, with no code before it."""
+    ib = FakeIB()
+    answer_in_sleep(ib, lambda: ib.book[(21, 101)], (status, "", 0))
+    result = writer(ib).place(intent())
+    assert isinstance(result, t.Rejected) and result.code == status
+
+
+@pytest.mark.parametrize("working", ["PreSubmitted", "Submitted"])
+def test_a_warning_then_a_working_status_is_acknowledged(working: str) -> None:
+    """R2-3 (A12): a warning (logged under ValidationError) is not an error; IBKR's working status after it stands."""
+    ib = FakeIB()
+    answer_in_sleep(ib, lambda: ib.book[(21, 101)], ("ValidationError", "Warning 399: placed at the open", 399),
+                    (working, "", 0))
+    assert isinstance(writer(ib).place(intent()), t.Acknowledged)
+
+
+def test_a_working_status_with_the_old_quantity_is_not_the_amend_applied(
+        stop_working: tuple[FakeIB, IbkrWriter]) -> None:
+    """R2-3 (A13): the amend's targets are the stop **and** the quantity. IBKR's echo shows 97 but still 50 shares
+    (the 30 was not applied): not Acknowledged from that status, nor from the fresh read."""
+    ib, w = stop_working
+    trade = ib.book[(21, 101)]
+
+    def price_only() -> object:
+        trade.order.auxPrice = 97.0
+        return trade
+
+    answer_in_sleep(ib, price_only, ("Submitted", "", 0))
+    result = w.amend(amend_of(intent(), stop=Decimal("97"), quantity=30))
+    assert isinstance(result, t.Unknown)
+    assert (trade.order.auxPrice, trade.order.totalQuantity) == (97.0, 50.0)
+
+
+def test_the_writer_cannot_be_changed_after_its_checks() -> None:
+    """R2-7: the checks in __post_init__ (loopback, mode, one writer per client) hold for the writer's life."""
+    ib = FakeIB()
+    w = writer(ib)
+    for name, value in (("ib", FakeIB(host="10.0.0.238")), ("mode", Mode.LIVE), ("client_id", 31),
+                        ("connected", lambda: True), ("contract_of", lambda c: LHX), ("api", None), ("wait_steps", 0),
+                        ("_gateway", ("10.0.0.238", 4002))):
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            setattr(w, name, value)
+    assert isinstance(w.place(intent()), t.Acknowledged) and w.place(intent()).code == t.DUPLICATE_INTENT
+
+
+@pytest.mark.parametrize("moved", [dict(host="10.0.0.238"), dict(host="127.0.0.2"), dict(port=4001),
+                                   dict(host=None, port=None)])
+def test_a_client_on_another_gateway_sends_nothing(stop_working: tuple[FakeIB, IbkrWriter],
+                                                   moved: dict[str, object]) -> None:
+    """R2-7: ib_async's Client.reset() clears host and port on a disconnect and connect() sets them anew; every send
+    checks them against the ones the writer was built (and the wiring checked) with."""
+    ib, w = stop_working
+    seen = (ib.client.host, ib.client.port)
+    for name, value in moved.items():
+        setattr(ib.client, name, value)
+    refused = t.Refused(t.NOT_CONNECTED, NOW)
+    assert w.place(entry()) == refused
+    assert w.cancel(t.BrokerRef("velpaper-I001", 101, 21)) == refused
+    assert w.amend(amend_of(intent(), stop=Decimal("97"))) == refused
+    assert ib.sent == [("place", 101)]
+    ib.client.host, ib.client.port = seen
+    assert isinstance(w.place(entry()), t.Acknowledged)  # back on the checked Gateway
+
+
+# -- ib_async's own wrapper (where installed; CI's last step) -----------------------------------------------------
+
+
+def _ib_async_gateway(ib_async: object, works_as: str, applies: bool) -> object:
+    """ib_async's own ``IB`` with no socket: the client's sends are recorded, and IBKR's answers are scripted as calls
+    into the real ``Wrapper.openOrder`` and ``Wrapper.orderStatus``, so ``Trade.log`` is written by ib_async's code."""
+    import copy
+
+    ib = ib_async.IB()  # type: ignore[attr-defined]
+    ib.client.host, ib.client.port, ib.client.clientId = "127.0.0.1", 4002, 21
+    ib.wrapper.clientId = 21
+    sent: list[object] = []
+    ib.client.placeOrder = lambda order_id, contract, order: sent.append(copy.copy(order))
+    ib.isConnected = lambda: True
+
+    def ibkr_says(trade: object, order: object) -> None:
+        state = ib_async.OrderState(status=works_as)  # type: ignore[attr-defined]
+        ib.wrapper.openOrder(order.orderId, trade.contract, order, state)  # type: ignore[attr-defined]
+        ib.wrapper.orderStatus(order.orderId, works_as, 0.0, order.totalQuantity, 0.0, 9001, 0, 0.0, 21, "")
+
+    def sleep(seconds: float = 0) -> None:
+        while sent:
+            order = sent.pop(0)
+            if applies or not ib.wrapper.trades[(21, order.orderId)].log[-1].message == "Modify":
+                echo = copy.copy(order)
+                echo.permId = 9001
+                ibkr_says(ib.wrapper.trades[(21, order.orderId)], echo)
+
+    def all_open() -> list[object]:
+        trades = list(ib.wrapper.trades.values())
+        for trade in trades:
+            ibkr_says(trade, copy.copy(trade.order))  # IBKR's echo of what it holds
+        return trades
+
+    ib.sleep, ib.reqAllOpenOrders = sleep, all_open
+    return ib
+
+
+@pytest.mark.parametrize("works_as, applies, kind", [
+    ("PreSubmitted", True, t.Acknowledged), ("Submitted", True, t.Acknowledged),
+    ("PreSubmitted", False, t.Unknown), ("Submitted", False, t.Unknown),
+])
+def test_ib_async_s_own_classes_answer_a_price_only_amend(works_as: str, applies: bool, kind: type) -> None:
+    """R2-1 over ib_async 2.1.0's own wrapper: IBKR applies (or ignores) a ratchet 95 -> 97. A PreSubmitted stop gets
+    no log entry for it, so only the fresh read can acknowledge it; a Submitted one gets ib_async's "Modified"."""
+    ib_async = pytest.importorskip("ib_async")
+    ib = _ib_async_gateway(ib_async, works_as, applies)
+    w = writer(ib, api=ib_async)  # type: ignore[arg-type]
+    assert isinstance(w.place(intent()), t.Acknowledged)
+    result = w.amend(amend_of(intent(), stop=Decimal("97")))
+    assert isinstance(result, kind)
+    trade = ib.wrapper.trades[(21, 101)]  # type: ignore[attr-defined]
+    assert trade.order.auxPrice == (97.0 if applies else 95.0)
+    if works_as == "PreSubmitted":
+        assert (trade.log[-1].status, trade.log[-1].message) == ("PreSubmitted", "Modify")  # ib_async logged nothing
+
+
+def test_ib_async_s_own_classes_active_states_are_still_open() -> None:
+    """R2-2 against the pinned client's own list."""
+    ib_async = pytest.importorskip("ib_async")
+    from velocity.broker import ibkr
+
+    assert ib_async.OrderStatus.ActiveStates <= ibkr.STILL_OPEN
+    assert not ib_async.OrderStatus.DoneStates & ibkr.STILL_OPEN

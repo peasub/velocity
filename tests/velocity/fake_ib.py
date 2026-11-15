@@ -2,9 +2,10 @@
 
 It copies the ib_async 2.1.0 behaviour that `velocity/broker/ibkr.py` relies on (read in its source, 2026-11-15):
 - ``placeOrder`` sends and returns at once; a known ``(clientId, orderId)`` is a modify (a ``Modify`` log entry);
-- IBKR's answer arrives during ``sleep``: a working status, ``Modified`` for an accepted modify, ``Cancelled`` for a
-  cancel; an error is a log entry with its ``errorCode`` **and marks the trade Cancelled locally, a modify error
-  included**, while IBKR keeps the order (``live`` below is IBKR's truth, ``orderStatus.status`` ib_async's mark);
+- IBKR's answer arrives during ``sleep``: a working status, ``Modified`` for an accepted modify of a ``Submitted``
+  order (see `FakeIB._report` for the rest), ``Cancelled`` for a cancel; an error is a log entry with its
+  ``errorCode`` **and marks the trade Cancelled locally, a modify error included**, while IBKR keeps the order
+  (``live`` below is IBKR's truth, ``orderStatus.status`` ib_async's mark);
 - a warning is a log entry with its ``errorCode`` under status ``ValidationError``;
 - ``reqAllOpenOrders`` refreshes the local status of every order IBKR still works.
 
@@ -16,7 +17,13 @@ It copies the ib_async 2.1.0 behaviour that `velocity/broker/ibkr.py` relies on 
 - IBKR's open- and completed-order echoes write ``"0"`` in a price field the order type does not use, which
   ib_async's decoder reads as ``0.0`` (only an empty field is unset; INFERRED for IBKR's side, Juno's S13-P04
   review P1-3): ``reqAllOpenOrders`` and ``reqCompletedOrders`` echo an unset price as 0.0;
-- the client keeps the ``host`` and ``port`` it connected to (``IB.client.host``, ``.port``).
+- the client keeps the ``host`` and ``port`` it connected to (``IB.client.host``, ``.port``);
+- IBKR's status report is logged as ``wrapper.orderStatus`` does (`FakeIB._report`; Juno's S13-P04 review, R2-1):
+  only when a status field changes, else as ``"Modified"`` when the status is exactly ``Submitted`` and the last
+  entry is the ``"Modify"``, else not at all. So a price-only modify of a ``PreSubmitted`` stop logs nothing;
+- IBKR keeps a modified order's status (an accepted modify leaves a ``PreSubmitted`` stop ``PreSubmitted``), and
+  ``FakeIB.works_as`` is the status IBKR gives a new order it works: ``Submitted``, or ``PreSubmitted`` for an order
+  type IBKR simulates (a stop waiting for its trigger).
 
 Tests script IBKR's next answer with ``FakeIB.answer``: ``ack``, ``reject``, ``warn``, ``inactive``, ``cancel_202``,
 ``info`` (IBKR sends the informational code ``FakeIB.code``, 10349 by default, then works the order or applies the
@@ -106,6 +113,7 @@ class FakeIB:
     host: str = "127.0.0.1"
     port: int = 4002
     code: int = 10349  # the informational code the "info" answers send (outside ib_async's warning list)
+    works_as: str = "Submitted"  # IBKR's status for a new order it works ("PreSubmitted": a simulated stop)
     accounts: list[str] = field(default_factory=lambda: ["DU0000001"])
     values: list[Any] = field(default_factory=list)
     positions_: list[Any] = field(default_factory=list)
@@ -143,7 +151,7 @@ class FakeIB:
         for trade in self.book.values():
             if trade.live in ("PreSubmitted", "Submitted"):
                 _echo(trade.order)  # ib_async's openOrder copies IBKR's prices onto the trade's order
-                trade.orderStatus.status = trade.live  # IBKR's orderStatus refreshes ib_async's mark
+                self._report(trade, trade.live)  # IBKR's orderStatus refreshes ib_async's mark
                 out.append(trade)
         return out
 
@@ -165,6 +173,19 @@ class FakeIB:
     def _take(self) -> str:
         answer, self.answer = self.answer, "ack"
         return answer
+
+    def _report(self, trade: Trade, status: str) -> None:
+        """IBKR's ``orderStatus`` for ``trade``, logged as ib_async 2.1.0's ``wrapper.orderStatus`` logs it: an entry
+        only when a status field changes, else ``"Modified"`` for an unchanged ``Submitted`` right after the
+        ``"Modify"``, else nothing (Juno's S13-P04 review, R2-1). ib_async compares every ``OrderStatus`` field; the
+        fake models only ``status``, ``filled`` and ``remaining``, and its answers change no other one."""
+        current = trade.orderStatus
+        remaining = max(trade.order.totalQuantity - current.filled, 0.0)
+        if (current.status, current.remaining) != (status, remaining):
+            current.status, current.remaining = status, remaining  # updated in place, as dataclassUpdate does
+            trade.log.append(LogEntry(self._now(), status))
+        elif status == "Submitted" and trade.log and trade.log[-1].message == "Modify":
+            trade.log.append(LogEntry(self._now(), status, "Modified"))
 
     def placeOrder(self, contract: Contract, order: Order) -> Trade:
         answer = self._take()
@@ -217,8 +238,8 @@ class FakeIB:
                     trade.live = "PreSubmitted"  # IBKR holds it: it is working
                 continue
             if answer == "inactive" and what == "new":
-                trade.live = trade.orderStatus.status = "Inactive"  # held by IBKR, no error
-                trade.log.append(LogEntry(self._now(), "Inactive"))
+                trade.live = "Inactive"  # held by IBKR, no error
+                self._report(trade, "Inactive")
                 continue
             if answer in ("info", "info_silent") and what in ("new", "modify"):
                 if trade.orderStatus.status not in ("Cancelled", "ApiCancelled", "Filled", "Inactive"):
@@ -228,12 +249,11 @@ class FakeIB:
                 if what == "new":
                     self._perm += 1
                     trade.order.permId = self._perm
+                    trade.live = self.works_as  # IBKR works the order
                 else:
-                    trade.order.auxPrice, trade.order.totalQuantity = sent.auxPrice, sent.totalQuantity
-                trade.live = "Submitted"  # IBKR works the order (or applies the modify)
+                    trade.order.auxPrice, trade.order.totalQuantity = sent.auxPrice, sent.totalQuantity  # applied
                 if answer == "info":
-                    trade.orderStatus.status = "Submitted"  # IBKR's orderStatus: a change, so ib_async logs it
-                    trade.log.append(LogEntry(self._now(), "Submitted"))
+                    self._report(trade, trade.live)  # a change from ib_async's Cancelled mark, so it is logged
                 continue
             if answer == "cancel_202" and what == "cancel":
                 trade.live = "Cancelled"
@@ -250,14 +270,12 @@ class FakeIB:
             if what == "new":
                 self._perm += 1
                 trade.order.permId = self._perm
-                trade.live = trade.orderStatus.status = "Submitted"
-                trade.log.append(LogEntry(self._now(), "Submitted"))
+                trade.live = self.works_as
+                self._report(trade, trade.live)
             elif what == "modify":
+                # IBKR's openOrder echo carries the new values; its orderStatus keeps the order's status
                 trade.order.auxPrice, trade.order.totalQuantity = sent.auxPrice, sent.totalQuantity
-                trade.live = trade.orderStatus.status = "Submitted"
-                trade.log.append(LogEntry(self._now(), "Submitted", "Modified"))
+                self._report(trade, trade.live)
             else:
                 trade.live = "Cancelled"
-                if trade.orderStatus.status != "Cancelled":  # an unchanged status adds no entry in ib_async
-                    trade.orderStatus.status = "Cancelled"
-                    trade.log.append(LogEntry(self._now(), "Cancelled"))
+                self._report(trade, "Cancelled")  # an unchanged status adds no entry in ib_async

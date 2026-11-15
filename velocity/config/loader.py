@@ -420,8 +420,10 @@ def _sealed(settings: Settings) -> Settings:
 
 
 def is_loaded(settings: object) -> bool:
-    """True only for a `Settings` that `load()` returned in this process, with the very mode and sections it was built
-    with. A copy (``dataclasses.replace``, even with no change) or an object whose fields were overwritten is not."""
+    """True only for a `Settings` that `load()` returned in this process, whose ``mode`` and ``sections`` are still the
+    very objects it was built with. A copy (``dataclasses.replace``, even with no change) is not, nor is an object
+    whose ``mode`` or ``sections`` was overwritten (even with an equal value). Only those two fields are compared: an
+    overwritten other field (a hash, ``entries_allowed``) is not seen here (Juno's S13-P04 review, R2-3)."""
     entry = _LOADED.get(id(settings))
     return (entry is not None and entry[0]() is settings and getattr(settings, "mode", None) is entry[1]
             and getattr(settings, "sections", None) is entry[2])

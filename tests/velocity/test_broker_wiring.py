@@ -196,6 +196,22 @@ def test_only_the_settings_load_returned_wire(cfg: Path, local: Path, built: lis
     assert isinstance(wire(live, gateway(Mode.LIVE)).writer, IbkrWriter)  # the loaded object itself wires
 
 
+@pytest.mark.parametrize("equal", [True, False])
+def test_overwritten_sections_on_loaded_settings_are_refused(equal: bool, cfg: Path, local: Path,
+                                                             built: list[object]) -> None:
+    """Juno's review, R2-3 (G3): is_loaded compares the sections object too, so overwritten sections are refused, an
+    equal copy as well as one that moves broker.host (its docstring: only mode and sections are compared)."""
+    live = settings(Mode.LIVE, cfg, local)
+    sections = dict(live.sections)
+    if not equal:
+        sections["broker"] = MappingProxyType({**live.sections["broker"], "port": 4002})
+    object.__setattr__(live, "sections", MappingProxyType(sections))
+    assert not is_loaded(live)
+    with pytest.raises(wiring.BrokerWiringError, match="load"):
+        wire(live, gateway(Mode.LIVE, port=live.get("broker", "port")))
+    assert built == []
+
+
 @pytest.mark.parametrize("mode, change", [
     (Mode.LIVE, dict(host="10.0.0.238")), (Mode.LIVE, dict(host="127.0.0.2")), (Mode.LIVE, dict(port=4002)),
     (Mode.LIVE_READ_ONLY, dict(host="10.0.0.238")), (Mode.LIVE_READ_ONLY, dict(port=4002)),

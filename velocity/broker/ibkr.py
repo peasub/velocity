@@ -37,8 +37,9 @@ The writer's results (ARCHITECTURE §4.2; ADR-016 rule 5):
   ``IB.sleep``) is not caught: it stops the process, the intent stays ``SUBMISSION_PENDING`` in the ledger, and a
   restart reads it as ``UNKNOWN`` (ARCHITECTURE §5.1 rule 2 a; review P3-7).
 - ``Acknowledged(ref)``: IBKR shows the order working (``PreSubmitted``, ``Submitted`` or already ``Filled``) with no
-  error before it; for a cancel, ``Cancelled``; for an amend, IBKR's ``Modified`` answer or the working stop at the
-  amend's targets.
+  error before it; for a cancel, ``Cancelled``; for an amend, IBKR's ``Modified`` answer, a working status with the
+  stop at the amend's targets, or, when the wait ends with no code at all, a fresh read that shows the one working
+  stop with this order id at the amend's targets (review R2-1).
 
 ib_async facts the writer relies on (read in ib_async 2.1.0's source, 2026-11-15; PROVEN for that version, IBKR's
 side UNVERIFIED until S17 paper):
@@ -67,8 +68,14 @@ side UNVERIFIED until S17 paper):
 - ib_async's decoder reads a price field IBKR sends as ``"0"`` as ``0.0`` (only an empty field is unset), so an
   order echo carries 0 in the prices its type does not use: the reader reads only the prices the type uses, and 0
   there is "no price" (review P1-3; that IBKR sends ``"0"`` is INFERRED until S13-P12).
-- Whether IBKR answers every accepted modify with an order status is UNVERIFIED (V13-06); without one in time the
-  amend is `Unknown`, which is safe (the old or the new stop works, and the compare-and-set accepts a re-send).
+- ``wrapper.orderStatus`` logs IBKR's report only when a status field changes, or as ``"Modified"`` when the status
+  is exactly ``Submitted`` and the last entry is the ``"Modify"``. So a price-only modify of a ``PreSubmitted`` stop
+  (IBKR's status for an order it simulates, waiting for its trigger) logs nothing, even when IBKR applies it (Juno's
+  review, R2-1). When the wait ends with no code, the amend takes one fresh read: IBKR's ``openOrder`` echo is the
+  only writer of ``trade.order``'s prices (the writer sends a copy), so the stop at its targets there is IBKR's word.
+  Whether IBKR reports Velocity's US stops as ``PreSubmitted`` is UNVERIFIED until S17 paper (V13-06); without a clear
+  answer the amend is `Unknown`, which is safe (the old or the new stop works, and the compare-and-set accepts a
+  re-send).
 """
 
 from __future__ import annotations
@@ -124,7 +131,9 @@ from velocity.reporting.redact import redact
 
 WORKING = frozenset({"PreSubmitted", "Submitted"})
 NOT_YET_WORKING = frozenset({"PendingSubmit", "ApiPending"})
-STILL_OPEN = WORKING | NOT_YET_WORKING | {"PendingCancel", "Unreported"}  # an order with shares left to work
+# An order with shares left to work: ib_async's active states (``OrderStatus.ActiveStates``: ``ValidationError`` is
+# its mark after a warning, the order still live; review R2-2), ``PendingCancel``, and a status not yet reported.
+STILL_OPEN = WORKING | NOT_YET_WORKING | {"ValidationError", "ApiUpdate", "PendingCancel", "Unreported"}
 CANCELLED = frozenset({"Cancelled", "ApiCancelled"})
 ORDER_CANCELED = 202  # IBKR's "Order Canceled" (an error code in ib_async's log)
 # IBKR's error codes that mean "this order is refused" (IBKR's API message codes; UNVERIFIED on Velocity's orders
@@ -146,7 +155,11 @@ REFUSALS = frozenset({
 ACCOUNT_TAGS = {"cash": ("TotalCashValue", "CashBalance"), "settled_cash": ("SettledCash",),
                 "net_liquidation": ("NetLiquidationByCurrency", "NetLiquidation")}
 # Which prices an order type uses (IBKR's ``orderType`` text). Any other price field in IBKR's echo is not read.
-# `BrokerOrder.stop` is the order's trigger price: a stop's, a trailing stop's current stop, an if-touched order's.
+# `BrokerOrder.stop` is the order's trigger price: a stop's, an if-touched order's, and a trailing stop's current stop
+# as IBKR's echo of an order this session did not place carries it. ib_async's ``openOrder`` copies only ``permId``,
+# ``totalQuantity``, ``lmtPrice``, ``auxPrice``, ``orderType`` and ``orderRef`` onto a trade it already holds, never
+# ``trailStopPrice``, so a TRAIL order placed in this session reads ``stop=None`` (unset), not IBKR's current trailing
+# stop (review R2-8). Protective stops are STP, so nothing relies on it today.
 LIMIT_PRICED = frozenset({"LMT", "STP LMT", "LIT", "TRAIL LIMIT", "LOC", "LOO"})
 STOP_FIELD = {"STP": "auxPrice", "STP LMT": "auxPrice", "MIT": "auxPrice", "LIT": "auxPrice",
               "TRAIL": "trailStopPrice", "TRAIL LIMIT": "trailStopPrice"}
@@ -270,7 +283,10 @@ class IbkrReader:
     ``session_start()`` is today's regular-session open from the exchange calendar (the wiring's); executions before
     it raise `OutsideApiWindow`. Reads raise `ConnectionError` without the link, raise when IBKR does not answer
     (ib_async's request timeout), and raise `BrokerDataError` for a value Velocity cannot represent: a failed read is
-    never an empty answer."""
+    never an empty answer.
+
+    The reader keeps no ``client`` (review P2-4), so unlike the writer (R2-7) it cannot see the client reconnect to
+    another host or port; the connection's ``connected()`` (S13-P05) must read down after such a reconnect."""
 
     ib: Any
     now: Callable[[], dt.datetime]
@@ -384,7 +400,7 @@ WRITER_MODES = frozenset({Mode.PAPER, Mode.LIVE})  # ARCHITECTURE §2.1: the onl
 _WRITERS: weakref.WeakValueDictionary[int, IbkrWriter] = weakref.WeakValueDictionary()
 
 
-@dataclass
+@dataclass(frozen=True, eq=False)
 class IbkrWriter:
     """`BrokerWriter` over a connected ib_async ``IB`` (ADR-016 rule 5, ADR-017 rules 1, 4, 6, 7). Built only by
     `velocity.broker.wiring` in PAPER and LIVE.
@@ -400,6 +416,11 @@ class IbkrWriter:
       a refused order also waits it out, so that a working status after the refusal code is seen (review P1-2).
     - One writer per client object while it lives (review P3-4): the Gateway connection (S13-P05) keeps its one
       `Broker` across reconnects and never builds a second writer for the same client.
+    - **Frozen** (review R2-7): no field can be reassigned after ``__post_init__`` checked loopback, mode and one
+      writer per client; only the two guard sets change, inside. The client's ``host`` and ``port`` at construction
+      (the ones the wiring checked against the settings) are kept, and every send checks them again: ib_async's
+      ``Client.reset()`` clears them on a disconnect and ``connect()`` sets them anew, so a reconnect to another
+      Gateway is `Refused(NOT_CONNECTED)` and sends nothing.
     """
 
     ib: Any
@@ -413,6 +434,7 @@ class IbkrWriter:
     api: Any = None
     _sent: set[str] = field(default_factory=set, repr=False)
     _order_ids: set[int] = field(default_factory=set, repr=False)
+    _gateway: tuple[Any, Any] = field(default=(None, None), init=False, repr=False)  # the client's (host, port)
 
     def __post_init__(self) -> None:
         if not client_id_ok(self.client_id):
@@ -421,17 +443,32 @@ class IbkrWriter:
             raise ValueError(f"a writer exists only in PAPER and LIVE, not {self.mode!r} (ARCHITECTURE §2.1)")
         if not callable(self.connected):
             raise ValueError("the writer needs the connection's link state (review P1-1)")
-        if not is_loopback(getattr(getattr(self.ib, "client", None), "host", None)):
+        gateway = self._session()
+        if not is_loopback(gateway[0]):
             raise ValueError("a writer sends only through a Gateway on its own machine: the connection's host is not "
                              "a loopback address (ADR-017 rule 1, ADR-014 rule 3; review P2-2)")
         if _WRITERS.get(id(self.ib)) is not None:
             raise ValueError("this connection already has a writer: one per connection in a process, so the "
                              "duplicate-intent guard sees every send (review P3-4)")
+        object.__setattr__(self, "_gateway", gateway)
         if self.api is None:
-            self.api = _api()
+            object.__setattr__(self, "api", _api())
         _WRITERS[id(self.ib)] = self
 
     # -- guards (each sends nothing) --------------------------------------------------------------------------
+    def _session(self) -> tuple[Any, Any]:
+        """The ``host`` and ``port`` the client is connected to now (ib_async keeps them on ``IB.client``)."""
+        session = getattr(self.ib, "client", None)
+        return getattr(session, "host", None), getattr(session, "port", None)
+
+    def _linked(self) -> bool:
+        """The link is up (`_link`) and the client is still on the Gateway this writer was built for (review R2-7)."""
+        try:
+            same = self._session() == self._gateway
+        except Exception:
+            return False
+        return same and _link(self.ib, self.connected)
+
     def _client_matches(self, client_id: int) -> bool:
         session = getattr(getattr(self.ib, "client", None), "clientId", None)
         return client_id == self.client_id and session == self.client_id
@@ -532,7 +569,7 @@ class IbkrWriter:
     def _await(self, trade: Any, mark: int, status: Status, what: str, *,
                on_code: dict[int, Callable[[], PlaceResult]] | None = None, refusals: frozenset[int] = frozenset(),
                confirmed: Callable[[], bool] | None = None, fill: Callable[[], PlaceResult] | None = None,
-               doubt: bool = True) -> PlaceResult:
+               settle: Callable[[], PlaceResult | None] | None = None, doubt: bool = True) -> PlaceResult:
         """Read the entries IBKR's answers add to ``trade.log`` after ``mark``, before each ``IB.sleep`` and once
         after the last (review P3-3).
 
@@ -541,6 +578,8 @@ class IbkrWriter:
         - An error entry (not a warning) never ends the wait by itself (review P1-2), unless ``on_code`` names its
           code. If no status follows it, it is `Rejected` at the end only for a code in ``refusals`` and only when
           ``confirmed()`` (if given) agrees; any other code is `Unknown`.
+        - When the wait ends with no answer and no code at all (no error, no warning), ``settle()`` (if given) may
+          answer from one fresh read (review R2-1); its answer stands only if no code came during that read either.
         """
         error = None
         for step in range(self.wait_steps + 1):
@@ -556,9 +595,19 @@ class IbkrWriter:
                 return Rejected(str(code), redact(error.message), self.now())
             return Unknown(f"IBKR error {code} for the {what} and no status after it in {seconds}; ib_async marks the "
                            "trade cancelled after any error, so reconciliation decides", self.now())
-        warnings = sorted({str(_code(e)) for e in trade.log[mark:] if _code(e)})
-        return Unknown(f"no clear answer from IBKR for the {what} in {seconds}"
-                       + (f" (warnings {', '.join(warnings)})" if warnings else ""), self.now())
+        def codes() -> str:
+            return ", ".join(sorted({str(_code(e)) for e in trade.log[mark:] if _code(e)}))
+
+        detail = f"no clear answer from IBKR for the {what} in {seconds}"
+        if warnings := codes():
+            detail += f" (warnings {warnings})"
+        elif settle is not None:
+            settled = settle()
+            late = codes()
+            if settled is not None and not late:
+                return settled
+            detail += f"; IBKR sent code {late} during the fresh read" if late else "; a fresh read does not show it"
+        return Unknown(detail, self.now())
 
     # -- BrokerWriter -----------------------------------------------------------------------------------------
     def place(self, intent: OrderIntent) -> PlaceResult:
@@ -568,7 +617,7 @@ class IbkrWriter:
             return Refused(DUPLICATE_INTENT, self.now())
         if intent.mode != self.mode.value:
             return Refused(MODE_MISMATCH, self.now())
-        if not _link(self.ib, self.connected):
+        if not self._linked():
             return Refused(NOT_CONNECTED, self.now())
         if not self._client_matches(intent.client_id):
             return Refused(CLIENT_ID_MISMATCH, self.now())
@@ -605,7 +654,7 @@ class IbkrWriter:
         """A cancel's error code alone is never `Rejected` (review P1-2): IBKR's cancel errors (10147 not found, 10148
         or 161 not cancellable) do not say whether the order still works, so they are `Unknown` and the cancel may be
         sent again once reconciliation shows the order working (ARCHITECTURE §4.2)."""
-        if not _link(self.ib, self.connected):
+        if not self._linked():
             return Refused(NOT_CONNECTED, self.now())
         if not self._client_matches(broker_ref.client_id):
             return Refused(CLIENT_ID_MISMATCH, self.now())  # IBKR binds an order id to its client id
@@ -641,12 +690,15 @@ class IbkrWriter:
         (the stop's, ``intent.amends``), never a cancel first. The guards, compare-and-set included, read IBKR's
         open orders fresh, as the fake does its book (``velocity/broker/fake.py``). A refusal code is `Rejected`
         only when a second fresh read shows the old stop still working at the values it had before the send
-        (review P1-2): `Rejected` here means "the old stop keeps working" (ARCHITECTURE §4.2)."""
+        (review P1-2): `Rejected` here means "the old stop keeps working" (ARCHITECTURE §4.2). A wait that ends with
+        no answer and no code at all also takes one fresh read: `Acknowledged` only if it shows exactly one working
+        stop, this order id and client, at the amend's targets (review R2-1: ib_async logs no answer to a price-only
+        modify of a ``PreSubmitted`` stop); otherwise `Unknown`."""
         if intent.amends is None:
             return Refused(NOT_AN_AMEND, self.now())
         if intent.mode != self.mode.value:
             return Refused(MODE_MISMATCH, self.now())
-        if not _link(self.ib, self.connected):
+        if not self._linked():
             return Refused(NOT_CONNECTED, self.now())
         try:
             targets = self._stops(intent)
@@ -681,6 +733,12 @@ class IbkrWriter:
         ref = BrokerRef(intent.amends, intent.order_id, self.client_id,
                         int(getattr(target.order, "permId", 0) or 0) or None)
 
+        def at_targets(trade: Any) -> bool:
+            try:
+                return values(trade) == (intent.stop, intent.quantity)
+            except BrokerDataError:
+                return False
+
         def old_stop_works() -> bool:
             try:
                 found = [tr for tr in self._stops(intent) if int(tr.order.orderId) == intent.order_id]
@@ -688,19 +746,31 @@ class IbkrWriter:
             except Exception:
                 return False
 
+        def applied_now() -> PlaceResult | None:
+            """One fresh read (review R2-1): the one working stop, this order id and client, at the amend's targets.
+            The writer sent a copy, so only IBKR's ``openOrder`` echo writes these prices: this is IBKR's word."""
+            try:
+                found = self._stops(intent)
+                one = found[0] if len(found) == 1 else None
+                if (one is not None and int(one.order.orderId) == intent.order_id
+                        and int(one.order.clientId) == self.client_id and one.orderStatus.status in WORKING
+                        and at_targets(one)):
+                    return Acknowledged(ref, self.now())
+            except Exception:
+                pass
+            return None
+
         try:
             trade = self.ib.placeOrder(target.contract, modified)  # ib_async returns the same trade for a modify
             mark = len(trade.log)  # after placeOrder's own Modify entry: IBKR answers only while IB.sleep runs
 
             def modified_ok(entry: Any) -> PlaceResult | None:
-                at_targets = (opt_decimal(trade.order.auxPrice, "auxPrice") == intent.stop
-                              and opt_decimal(trade.order.totalQuantity, "totalQuantity") == intent.quantity)
-                if entry.message == "Modified" or (at_targets and entry.status in WORKING):
+                if entry.message == "Modified" or (entry.status in WORKING and at_targets(trade)):
                     return Acknowledged(ref, self.now())
                 return None
 
             return self._await(trade, mark, modified_ok, "modify", refusals=REFUSALS, confirmed=old_stop_works,
-                               on_code={ORDER_CANCELED: lambda: Unknown(
+                               settle=applied_now, on_code={ORDER_CANCELED: lambda: Unknown(
                                    "IBKR reported the stop cancelled (202) after the modify; reconciliation decides",
                                    self.now())})
         except Exception as exc:
