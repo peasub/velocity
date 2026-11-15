@@ -27,7 +27,7 @@
 | `velocity.orchestrator` | S11 | Per-candidate decisions (NO TRADE, WATCH, BUY, HOLD, TRIM, EXIT); levels re-derived from data; exit plans; a reason for every decision; returns `Proposal`s only | OR-1 to OR-8, RI-3 | call the broker or execution; build an approval; read data except through the views (§4.4) |
 | `velocity.risk` | S12 (review spine built in S12-P02: `engine.py`, `limits.py`, `account.py`, `sources.py`, `record.py`; `confirm`, halts and the kill switch to come) | Independent review: approve, shrink or veto; its own view of exposure (§4.3); limits and halts; the kill switch (§3.2); the send-time checks (§3.1); the account and mode guard, including the startup agreement check (§2.1); its own `risk` section, which only it receives from `velocity.config` (loaded, validated and hashed there, never parsed again; ADR-002 rule 3), read once and frozen with no hot reload (a halt may only tighten); the **D18 test-dollar ceiling** (a code constant, ADR-002); vetoes any short sale and any contract that is not a USD stock on a US venue | RK-1 to RK-5, SC-1, SC-2, SC-6, SC-9 (the test cap) | import the Orchestrator's internals; trust a caller's portfolio |
 | `velocity.execution` | S13 | `LiveExecutor`: the order manager and state machine (§5); intent ids; the intent record written before every send; resting stops; accepts only risk-issued approvals (§2.2) | EX-1 to EX-3, RK-4 | decide what to trade; retry `place` |
-| `velocity.broker` | S13 (read-only checks built in `scripts/ibkr_check.py`) | `BrokerReader` and `BrokerWriter` (§4.2); `IbkrReader`, `IbkrWriter`; the Flex history read; the IBKR Canada account through IB Gateway | SC-3, EX-2 (history), EX-5 | hold state Velocity relies on |
+| `velocity.broker` | S13 (S13-P04 built: the `BrokerReader` Protocol and read records, `IbkrReader` and `IbkrWriter` over ib_async in `ibkr.py`, the Flex history in `flex.py`, the per-mode wiring in `wiring.py`, `FakeReader`; PROPOSED until Juno's review. Read-only checks in `scripts/ibkr_check.py`) | `BrokerReader` and `BrokerWriter` (§4.2); `IbkrReader`, `IbkrWriter`; the Flex history read; the IBKR Canada account through IB Gateway | SC-3, EX-2 (history), EX-5 | hold state Velocity relies on |
 | `velocity.ledger` | S11 (journal in memory today, `runner.py`) | The append-only decision ledger and order/fill journal; state snapshots | OR-6, DE-3 | change past records |
 | `velocity.reconcile` | S14 | Reconciliation at startup and daily: IBKR is the truth for holdings, the ledger for intent; Flex for days before today | EX-1, EX-3 | fix a mismatch silently |
 | `velocity.reporting` | S15 (`redact` and the Telegram notifier built) | Daily summary, dashboard data, health states, Telegram (D19); notifier calls are fire-and-forget, except that a failed Gateway-down alert is itself a health state | DE-3, EX-4 | influence decisions (telemetry has no side effects) |
@@ -190,8 +190,8 @@ Python `Protocol`s, type-checked in CI (S11 adds the check; P03-11). Value types
 
 **Planned** (names in brackets are the master prompt's, §31):
 - `RiskEngine` ("RiskManager"): `confirm(approval) -> Approved | Shrunk | Vetoed` (send time, §3.1); `halt_state() -> HaltState` (S12-P05). Exposure comes from risk's own `ExposureSource` (§4.3), never from the caller.
-- `BrokerReader` and `BrokerWriter` (§4.2).
-- `ExecutionHistory`: `executions(start: date, end: date) -> list[Execution]`, Flex-backed (§4.2).
+- `BrokerReader` and `BrokerWriter` (§4.2): built in S13-P04 (below).
+- `ExecutionHistory`: `executions(start: date, end: date) -> list[Execution]`, Flex-backed (§4.2): built in S13-P04.
 - `Ledger` = `velocity.ledger.AppendLog` (S11-P02, S11-P07):
   - `AppendLog.open(path, mode=None, adopt=None)` locks the file, then verifies the chain and the head anchor; `mode` refuses a file that holds another mode's records; `adopt=Adoption(reason, operator_words)` is the runbook's operator step for a log that never had an anchor (`docs/runbooks/LEDGER_REPAIR.md`);
   - `append(kind, record, now=)` returns the stored record with `seq`, `prev_hash`, `hash` and `written_at`;
@@ -236,7 +236,7 @@ The ledger shapes of these records are in `docs/DATA_CONTRACTS.md` §§3-4.
 `BrokerWriter` (exists only in PAPER and LIVE, §2.1):
 - `place(intent: OrderIntent) -> PlaceResult`:
   - **never raises for transport errors.** A timeout or disconnect after the request may have left returns `Unknown`, which puts the order in `UNKNOWN` (§5); only reconciliation resolves it;
-  - `Rejected` only when IBKR refused the order. When Velocity refuses before sending, `place` returns `Refused(code, at)` (`DUPLICATE_INTENT`, `CONTRACT_MISMATCH`, `NOT_CONNECTED`, `CLIENT_ID_MISMATCH`, `IS_AN_AMEND`): this call sent nothing. A `Refused(DUPLICATE_INTENT)` never changes the state of the intent it names, which may be live at IBKR. Any other `Refused` on an intent's first send ends it as `REJECTED` (provably never sent);
+  - `Rejected` only when IBKR refused the order. When Velocity refuses before sending, `place` returns `Refused(code, at)` (`DUPLICATE_INTENT`, `CONTRACT_MISMATCH`, `NOT_CONNECTED`, `CLIENT_ID_MISMATCH`, `IS_AN_AMEND`; S13-P04 adds `ORDER_ID_IN_USE`, since IBKR and ib_async read a known order id as a modify of that order, and `UNSUPPORTED_ORDER`, for a GTD order or a price that does not survive the float edge): this call sent nothing. A `Refused(DUPLICATE_INTENT)` never changes the state of the intent it names, which may be live at IBKR. Any other `Refused` on an intent's first send ends it as `REJECTED` (provably never sent);
   - **never retried by its caller.** A new attempt is a new intent under a new id, and only after the old one is proven absent (S04-P09 F1);
   - refuses a second `place` for an `intent_id` it already sent in this process (defense beside the ledger check).
 - `cancel(broker_ref) -> PlaceResult`, with the same rules, except one: a cancel that returned `Unknown` may be sent again once reconciliation shows the order still working, so CANCEL_PENDING_ENTRIES can always finish.
@@ -246,6 +246,13 @@ The ledger shapes of these records are in `docs/DATA_CONTRACTS.md` §§3-4.
   - A failed or `Unknown` amend leaves the old stop working.
   - **Re-send after `Unknown`** is the one exception to §5.1 rule 2 (b): the same amend may be sent again under its own id only while it is the latest amend for that stop and `held` is unchanged since it was computed. Otherwise execution reads the stop and `held` again and computes a new amend (a new intent id). The compare-and-set is the writer's own guard if that rule is missed: a re-send after the stop changed is `AMEND_STALE`, never applied (`test_a_stale_amend_is_refused_not_applied`, Juno's reproduction), unless the stop changed back (ABA): only the executor rule catches that (§5.4; review S04-P09 round 3, R5).
   - `place` refuses an amend intent (`IS_AN_AMEND`) and `amend` refuses a new one (`NOT_AN_AMEND`).
+**Built in S13-P04** (PROPOSED until Juno's review; `velocity/broker/`):
+- `reader.py` (`BrokerReader`) and the read records in `types.py` (`AccountSnapshot`, `BrokerPosition`, `BrokerOrder`, `Execution`, `ContractDetails`, `OutsideApiWindow`, `BrokerDataError`): Decimal money, whole shares, UTC-aware times; a value Velocity cannot represent exactly fails the read, never rounded. A `BrokerOrder` keeps IBKR's own side and type text, so a foreign order outside Velocity's set is still seen as it is. `contract(con_id)` is None when IBKR knows none.
+- `ibkr.py`: `IbkrReader` and `IbkrWriter` over a connected ib_async client (S13-P05 owns the connection). ib_async is imported lazily, there only (ADR-015). The writer checks the conId is a USD stock on a US venue before a new order (`CONTRACT_MISMATCH`), waits a bounded time for IBKR's answer and is otherwise `Unknown`. ib_async marks a trade `Cancelled` locally after any order error, a modify error included, while IBKR keeps the order, and logs warnings with an error code under `ValidationError` while the order may be live: the writer reads the error entry, never the local status, and a warning is never `Rejected` (PROVEN in ib_async 2.1.0's source; IBKR's side UNVERIFIED until S17).
+- `wiring.py` (`broker_for(settings, client=…)`): the table in §2.1, built from loaded `Settings` only; the one place an `IbkrWriter` is constructed (an AST test, `tests/velocity/test_broker_imports.py`).
+- `flex.py` (`ExecutionHistory`): the Flex statement for earlier days, token from the Keychain only; the Flex facts it uses are UNVERIFIED until S13-P10.
+- `fake.py`: `FakeReader` over the same `FakeAccount` as `FakeWriter`.
+
 - **`orderRef` is unique by Velocity's own rule:** IBKR does not enforce it (research 10, [NT-IB]). The `intent_id` comes from `identity.SequenceAllocator`, keyed by `(decision_id, leg)`, with a persisted high-water mark, and the ledger confirms it unused before the send (DATA_CONTRACTS §4).
 
 ### 4.3 What risk sees (RK-1, RK-2)
@@ -299,7 +306,7 @@ Closes Juno's S04-P04 review (`docs/reviews/S04-P04_REVIEW_2026-10-12.md`; map i
 | `ORDER_INTENT` | about to call the broker | link state `CONNECTED` (rule 5); before the session's send cutoff | `SUBMISSION_PENDING` | `order_event`, fsynced **immediately before** `place()`; then `place()` once |
 | `ORDER_INTENT` | session cutoff passes, or a re-run check fails | none | `EXPIRED` | never sent (review F8) |
 | `SUBMISSION_PENDING` | `Acknowledged` | none | `SUBMITTED` | `broker_ref` (order id, client id) |
-| `SUBMISSION_PENDING` | `Rejected`, or `Refused` on first send (`CONTRACT_MISMATCH`, `NOT_CONNECTED`, `CLIENT_ID_MISMATCH`, `IS_AN_AMEND`) | none | `REJECTED` | code and text; nothing is working |
+| `SUBMISSION_PENDING` | `Rejected`, or `Refused` on first send (`CONTRACT_MISMATCH`, `NOT_CONNECTED`, `CLIENT_ID_MISMATCH`, `IS_AN_AMEND`, `ORDER_ID_IN_USE`, `UNSUPPORTED_ORDER`) | none | `REJECTED` | code and text; nothing is working |
 | `SUBMISSION_PENDING` | `Unknown`, or found at restart without a broker acknowledgement | none | `UNKNOWN` | detail |
 | `SUBMITTED` | IBKR `PreSubmitted`/`Submitted` with a `permId` | none | `ACKNOWLEDGED` | `perm_id` |
 | `SUBMITTED`, `ACKNOWLEDGED`, `PARTIALLY_FILLED` | execution | remaining > 0 / = 0 | `PARTIALLY_FILLED` / `FILLED` | `fill` (keyed on the exec-id base, DATA_CONTRACTS §4) |
