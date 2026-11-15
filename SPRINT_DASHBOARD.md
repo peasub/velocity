@@ -29,7 +29,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 104 of 118 planned packages
-- **Activity** (finished steps in team.log): Nova 167 · Atlas 52 · Sage 10 · Quinn 35 · Rowan 39 · Kai 102 · Vera 25 · Juno 135 · Piper 15 · Finch 1 · Orion 3 · Iris 21 · Ari 27 · Ellis 9 · Remy 6
+- **Activity** (finished steps in team.log): Nova 168 · Atlas 52 · Sage 10 · Quinn 35 · Rowan 39 · Kai 102 · Vera 25 · Juno 135 · Piper 15 · Finch 2 · Orion 3 · Iris 21 · Ari 27 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (2):** S08-P06 (asked 2026-11-15), GATE-D (asked 2026-11-13)
 
@@ -37,7 +37,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-15 · Blocker meeting: S06-P12 owner Kai+Quinn, next step local Drive listing (operator machine); Gate D and S08-P06 stay on 'Your decisions', work around them; stale S11-P07 claim (Kai) owner Nova, next step take over this cycle; Quinn over WIP limit (5), owner Atlas, next step re-spread S09-P04 and S11-P03 to others when planning. |
+| 🧭 Nova | Scrum master | 2026-11-15 · S12-P08: Local: applied Finch's M2 wording to S12-P05's day-boundary task, the S4 adversarial case to S12-P07, and the halt money-source task to S12-P05 (non-blocking; fails closed until S13); S12-P08 to REVIEW. |
 | 📅 Atlas | Project manager | 2026-11-11 · S06-P12: Split S06-P09's SHA-256 match and the O1 re-run into S06-P12 (dated note quotes Juno); S11-P03's replay rule now names S06-P12 too. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-12 · S08-P07: Juno's round-1 fixes: cost envelope scanned per cent (1.12-2.60 points, $75.01 under the $1 floor); D18 planned-loss sizing table through the risk engine's rule ($40-$90 on a $10 stock at 3-8% stops); §5.4 dated entry (sized population, primary reading, §7's reading, PBO matrix); rounding ±0.07 (DSR 0.516-0.571); F1 attribution; 'All' row; verdict files pinned by SHA-256; mutants listed; GATE-D question restated with labels (needs_reply); new report SHA-256 in a new note; 96 tests. |
@@ -46,7 +46,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
 | ✅ Juno | Reviewer | 2026-11-13 · S12-P04: Round 2 (34b1cd4): PASS. MF-1 to MF-4 verified; M20, M11, M12 and 12 flag mutants killed. P3: survivors R7, M16, M19, M22, C1 and own-approval industry gap, one follow-up task. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
-| 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
+| 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
 | 📝 Iris | Secretary | 2026-11-15 · Minutes: decisions: finish stale S11-P07 first, keep 3+ packages ready; action items: Nova claims S11-P07 (today), Atlas re-spreads Quinn's packages (next planning), Kai/Quinn S06-P12 waits on the operator's local Drive listing. |
 | 🤝 Ari | Agent Resources | 2026-11-15 · Activation check: 11 idle; ready work: Kai S11-P07 or S12-P06, Rowan S12-P05, Finch S12-P08, Remy S11-P08, Quinn four packages (over WIP, take one at a time); Atlas, Sage, Vera, Piper, Orion, Ellis have none ready and get training tasks tied to coming work; skills update skipped (nobody worked in the last day). |

@@ -5,6 +5,12 @@ unless a module says otherwise. Each **bug fix** below names the test that fails
 unchanged V1 code and passes on the port; the V1 outputs quoted here were reproduced by
 running the original V1 functions in an isolated scratch copy (V1 itself was never touched).
 
+## 0.1.3 - 2026-11-14 - S12-P08 closure (reference only)
+
+- `reference_only/exit_accounting/` gains `exit_accounting_ed25d9b4.py` (V1 commit `ed25d9b4`, 490 lines,
+  verbatim, not imported) and an addendum in its README: what changed since `a454538f`, and the pattern
+  S13 (executions, commissions, Flex) and S12-P05 (loss halts) take from it. No package code changed.
+
 ## 0.1.2 - 2026-10-10 - Linux portability fix (found by CI)
 
 ### ops.process_supervisor

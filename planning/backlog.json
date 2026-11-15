@@ -8276,12 +8276,16 @@
               "done": false
             },
             {
-              "t": "The daily halt's day is the exchange session (America/New_York), not a local calendar day; no in-day 'recovery' at reduced size (D18 halts for the day)",
+              "t": "Count losses per exchange session (America/New_York), net of costs, on the same basis in the backtest and live (DE-4). A daily halt set by session T's losses blocks every entry sent for session T+1 at least; a counter that resets when T+1 starts must not clear it before those entries are sent. Test: a loss on session T vetoes the entry sent before T+1's open, on the SimExecutor (backtest) path and on the live path. 'No in-day recovery at reduced size' and 'a halt lasts the day' are a PROPOSED team rule inside D18, which names no duration ('stops opening new trades ... if test losses reach ... $15 in one day'); they are not D18's text (Juno S12-P08 M2, Finch's wording)",
               "done": false
             },
             "Juno S12-P02 review N2: an exit that risk vetoes on a held position (contract unknown or unreadable, exposure unreadable) sends a Telegram alert (D19), so a held stock whose contract stops resolving is never stuck silently (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
             "Juno S11-P04 round 1, P2-3: in PAPER and LIVE, an exit.v1 HOLD with EARNINGS_NO_DATA_HELD (earnings data unreadable) or NO_EXIT_PLAN (no plan recorded) alerts the operator (Telegram), beside the vetoed-exit alert of S12-P02 review N2, so neither is only a reason code",
-            "Routed from Juno S11-P08 M2 (docs/reviews/S11-P08_REVIEW_2026-10-15.md finding 6): no entry in a halted stock (S13 execution), and check whether free delayed data shows a halt at all. Owner: Rowan; carried here until S13 has packages"
+            "Routed from Juno S11-P08 M2 (docs/reviews/S11-P08_REVIEW_2026-10-15.md finding 6): no entry in a halted stock (S13 execution), and check whether free delayed data shows a halt at all. Owner: Rowan; carried here until S13 has packages",
+            {
+              "t": "The halt's money source in each mode, named and tested: BACKTEST from SimExecutor fills and costs; PAPER and LIVE from IBKR executions and commission reports (S13 builds that reader; until then PAPER/LIVE halts fail closed on an unknown result). Unknown results follow Finch's S5 design note (KNOWN, PENDING, UNRESOLVED; commissionReport then Flex; worst case while pending; a timeout with one Telegram alert) in docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md",
+              "done": false
+            }
           ],
           "acceptance": [
             "Every row of the trigger-to-policy table has a test"
@@ -8296,6 +8300,13 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "Added three tasks from Finch's scan of the old bot's safety code (S12-P08): count losses after fees, block new entries when a result is unknown, and use the exchange's trading day."
+            },
+            {
+              "date": "2026-11-15",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Atlas's item from Finch: S12-P05's live money source is S13's executions and commissions reader. Recorded as a task (fail closed until S13), not a blocking dependency, so the halts are built and tested now."
             }
           ]
         },
@@ -8331,7 +8342,11 @@
           "tasks": [
             "Map master prompt §53 to tests; fill every gap",
             "Adversarial cases: typo in a risk key, D18 +$0.01, halt then restart, duplicate approval, short sale, Canadian contract",
-            "docs/reviews/GATE_F_EVIDENCE.md listing each requirement and its test"
+            "docs/reviews/GATE_F_EVIDENCE.md listing each requirement and its test",
+            {
+              "t": "Adversarial (Juno S12-P08 S4, Finch's wording): a risk check that raises, returns anything but a verdict, or cannot read its inputs, and a halt state that cannot be read or is malformed, are each a veto of every entry (never an approval); protective stops stay allowed (ARCHITECTURE §3.2). V1's RNA-B01 test is the model",
+              "done": false
+            }
           ],
           "acceptance": [
             "Every §53 item maps to a passing test",
@@ -8347,7 +8362,7 @@
         {
           "id": "S12-P08",
           "title": "Scout the old bot for proven halt, kill-switch and reconciliation code",
-          "status": "IN PROGRESS",
+          "status": "REVIEW",
           "owner": "Finch (code curator)",
           "estimate": "1 session",
           "goal": "Before S12-P05 (loss halts, kill switch) and S14 (reconciliation), know which proven V1 code can be reused through resources/, so nothing V1 already proved is rebuilt.",
@@ -8366,15 +8381,15 @@
             },
             {
               "t": "Juno review M1: add exit_accounting.py (V1 settlement outbox, copy in resources/reference_only/) as a candidate row; Atlas routes the pattern to S13 executions/Flex and S12-P05 with the dependency",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno review M2: S12-P05 day-boundary task states that a halt from session T's losses blocks T+1's entries, tested on backtest and live paths; 'no in-day recovery' labelled a PROPOSED team rule, not D18",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno review should-fixes S1-S6: V1 commit read, RNA-M06/M02 citations, S190 halt history, RNA-B01 test in S12-P07 and HALT row, a way out of the unknown-result block, note nits; local spot-check of UNVERIFIED claims (review file)",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -8403,8 +8418,16 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Reviewed Finch's scout of the old bot's safety code: PASS WITH FIXES. It misses the old bot's proven settlement module, and the daily-halt task could block nothing as worded. Details in docs/reviews/S12-P08_REVIEW_2026-10-21.md."
+            },
+            {
+              "date": "2026-11-15",
+              "from": "Claude",
+              "by": "finch",
+              "needs_reply": false,
+              "text": "Juno's review closed (local, with V1 read-only on the Mac): exit_accounting.py added as a candidate (reference copy at V1 commit ed25d9b4); every V1 citation checked at that commit; two of the review's readings corrected (RNA-M02 names two rules; V1's HALT is an error-budget halt, not a loss halt); a design note for Kai on unknown results. For Juno."
             }
-          ]
+          ],
+          "review_since": "2026-11-15"
         }
       ]
     },
@@ -14494,6 +14517,18 @@
         "by": "iris",
         "item": null,
         "did": "Minutes: decisions: finish stale S11-P07 first, keep 3+ packages ready; action items: Nova claims S11-P07 (today), Atlas re-spreads Quinn's packages (next planning), Kai/Quinn S06-P12 waits on the operator's local Drive listing."
+      },
+      {
+        "date": "2026-11-14",
+        "by": "finch",
+        "item": "S12-P08",
+        "did": "closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4"
+      },
+      {
+        "date": "2026-11-15",
+        "by": "nova",
+        "item": "S12-P08",
+        "did": "Local: applied Finch's M2 wording to S12-P05's day-boundary task, the S4 adversarial case to S12-P07, and the halt money-source task to S12-P05 (non-blocking; fails closed until S13); S12-P08 to REVIEW."
       }
     ],
     "last_weekly": "2026-W46"
