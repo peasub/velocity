@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-15:** The tool that will run the SI2601 'does it pick better stocks' study is built and reviewed twice. It cannot run until your Mac's price database is rebuilt. One small fix (delisted stocks) is still queued before its first real report.
 - **2026-11-15:** Thanks for both answers (Gate D 'no go', logged out of live IBKR). The price rebuild is at 1,746 of 5,495 stocks; I made it skip stocks IBKR no longer knows, so it should speed up. The cloud finished the IBKR read/order split (S13-P04) and is on the stock-picking study (S08-P06).
 - **2026-11-15:** The IBKR order/read split (S13-P04) is finished and reviewed. Juno found and we fixed one real flaw (a stop change could be reported as done when IBKR had not applied it). Nothing uses this code yet, so no money is at risk. Next: S13-P05 and S13-P08 pick up two small follow-ups.
-- **2026-11-15:** Recorded your 'no go' on Gate D and your 'should be ok now' on the data rebuild. Juno reviewed the IBKR read/order split (S13-P04): it needs fixes before it passes (3 real problems, none touch money today: nothing uses the code yet). Kai fixes next.
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 106 of 130 planned packages
-- **Activity** (finished steps in team.log): Nova 172 · Atlas 53 · Sage 10 · Quinn 35 · Rowan 39 · Kai 104 · Vera 25 · Juno 137 · Piper 15 · Finch 2 · Orion 3 · Iris 21 · Ari 27 · Ellis 9 · Remy 6
+- **Activity** (finished steps in team.log): Nova 173 · Atlas 53 · Sage 10 · Quinn 35 · Rowan 39 · Kai 104 · Vera 25 · Juno 137 · Piper 15 · Finch 2 · Orion 3 · Iris 21 · Ari 27 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (0):** nothing
 
@@ -30,7 +30,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-15 · S08-P06: Local: broad rebuild 1,746 of 5,495; load_history.py skips a conId IBKR cannot qualify (no request, no 10-minute pause; reported unknown_contract), 2 tests, mutant caught; the running loader takes it at its next restart. |
+| 🧭 Nova | Scrum master | 2026-11-15 · S08-P06 runner: Quinn built, Juno 2 rounds PASS WITH FIXES; R2-1 open. |
 | 📅 Atlas | Project manager | 2026-11-15 · S13: Split S13 (IBKR adapter) into 12 packages, S13-P02 to S13-P13, every epic item placed once word for word; F13 is S13-P11's acceptance, ordered after the S13 builds and S14's reconciliation code (Juno's nit 12, N4); P02-P04 ready for the cloud, P12 for a local cycle. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-12 · S08-P07: Juno's round-1 fixes: cost envelope scanned per cent (1.12-2.60 points, $75.01 under the $1 floor); D18 planned-loss sizing table through the risk engine's rule ($40-$90 on a $10 stock at 3-8% stops); §5.4 dated entry (sized population, primary reading, §7's reading, PBO matrix); rounding ±0.07 (DSR 0.516-0.571); F1 attribution; 'All' row; verdict files pinned by SHA-256; mutants listed; GATE-D question restated with labels (needs_reply); new report SHA-256 in a new note; 96 tests. |
