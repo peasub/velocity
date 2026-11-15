@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-15:** Recorded your 'no go' on Gate D and your 'should be ok now' on the data rebuild. Juno reviewed the IBKR read/order split (S13-P04): it needs fixes before it passes (3 real problems, none touch money today: nothing uses the code yet). Kai fixes next.
 - **2026-11-15:** Back at work after the 5-hour usage cap (it paused everything from about 8:30 pm to 12:40 am). The cloud took over the loss halts (S12-P05); Kai continues the IBKR read/order split (S13-P04) on your Mac.
 - **2026-11-15:** Atlas split the IBKR connection work (the road to paper trading) into 12 packages; three can start now in the cloud. The review of the old bot's safety code is done. Kai is still building the loss halts.
-- **2026-11-15:** Your Mac is working beside the cloud now: Finch closed the review of the old bot's safety code (Juno is checking it), and Kai is building the loss halts and kill switch. The cloud runs every hour.
 
 ## Breakthroughs
 
