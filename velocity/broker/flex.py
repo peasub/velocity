@@ -1,10 +1,14 @@
 """Execution history for the days before today, from IBKR's Flex Web Service (S13-P04; ARCHITECTURE §4.2, EX-2;
 ADR-016 rule 6, ADR-002 rule 7). Read by `velocity.reconcile` (S14); S13-P10 builds the counting on top.
 
-- ``ExecutionHistory.executions(start, end)`` fetches the account's Flex statement and returns its executions on
-  those trade dates as the same `Execution` records the API reader gives (``source="FLEX"``). It never answers
+- ``ExecutionHistory.executions(start, end)`` fetches the account's Flex statement and returns its stock executions
+  on those trade dates as the same `Execution` records the API reader gives (``source="FLEX"``). It never answers
   "none" for days the statement does not cover (`OutsideStatement`), and a row it cannot read makes the whole answer
-  fail (`BrokerDataError`): reconciliation must never count from a partial history.
+  fail (`BrokerDataError`): reconciliation must never count from a partial history. A row without
+  ``levelOfDetail`` is unreadable (the query lacks the field, so no row could be told from an aggregate; Juno's
+  review, P2-5). A row of a known non-stock asset category (`NON_STOCK`: a currency conversion is ``CASH``, SC-6) is
+  counted apart and does not block the stock history (P2-6); a stock row, or a category Velocity does not know, that
+  cannot be read still does.
 - **The Flex token** is read only from the macOS Keychain (``velocity-flex-token``, through
   `velocity.config.keychain.read_secret`, which registers it with `velocity.reporting.redact`). It is never stored on
   the object, never logged, and no error text carries it (every error text passes through ``redact``). A missing
@@ -41,6 +45,9 @@ SEND_URL = "https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebServi
 FLEX_VERSION = "3"
 FLEX_ZONE = ZoneInfo("America/New_York")  # UNVERIFIED: Flex's default time zone (S13-P10)
 SIDES = {"BUY": "BOT", "SELL": "SLD"}  # as the API's Execution.side, so both sources read alike
+# Flex asset categories that are not stocks (UNVERIFIED names until S13-P10 reads IBKR's Flex guide): never Velocity's
+# trades (equities only, SC-1, SC-6), so their rows are counted, never read as stock and never a block.
+NON_STOCK = frozenset({"CASH", "OPT", "FUT", "FOP", "WAR", "IOPT", "BOND", "BILL", "CFD", "FUND", "CMDTY"})
 
 
 class FlexUnavailable(RuntimeError):
@@ -58,6 +65,7 @@ class FlexStatement:
     executions: tuple[Execution, ...]
     unreadable: tuple[str, ...] = ()  # one reason per Trade row that could not be read (never silently dropped)
     other_rows: int = 0  # Trade rows of another level of detail (ORDER, SUMMARY): aggregates, not counted
+    non_stock_rows: int = 0  # Trade rows of a `NON_STOCK` category (a CASH conversion …): not Velocity's trades
 
 
 def _date(text: str | None, name: str) -> dt.date:
@@ -73,7 +81,7 @@ def _execution(row: ET.Element, known_at: dt.datetime) -> Execution:
     if side is None:
         raise BrokerDataError(f"buySell {a.get('buySell')!r} (a cancellation or correction row: S13-P10)")
     if a.get("assetCategory") != "STK":
-        raise BrokerDataError(f"assetCategory {a.get('assetCategory')!r}: Velocity trades stocks only")
+        raise BrokerDataError(f"assetCategory {a.get('assetCategory')!r}: not a stock, nor a known other category")
     quantity = abs(whole_shares(a.get("quantity"), "quantity"))  # Flex writes a sale as a negative quantity
     try:
         local = dt.datetime.strptime(a.get("dateTime", ""), "%Y%m%d;%H%M%S")
@@ -104,17 +112,23 @@ def parse_statement(xml_text: str, *, known_at: dt.datetime, account_id: str | N
     st = statements[0]
     if account_id is not None and st.get("accountId") != account_id:
         raise BrokerDataError("the Flex statement is for another account than the connected one")
-    executions, unreadable, other = [], [], 0
+    executions, unreadable, other, non_stock = [], [], 0, 0
     for row in st.findall("./Trades/Trade"):
-        if row.get("levelOfDetail") != "EXECUTION":
-            other += 1
-            continue
+        detail = row.get("levelOfDetail")
         try:
+            if not detail:  # fail closed: without the field every row would read as an aggregate, so "none"
+                raise BrokerDataError("no levelOfDetail: the Flex query must include Level of Detail")
+            if detail != "EXECUTION":
+                other += 1
+                continue
+            if row.get("assetCategory") in NON_STOCK:
+                non_stock += 1
+                continue
             executions.append(_execution(row, known_at))
         except (BrokerDataError, ValueError) as exc:
             unreadable.append(f"{row.get('ibExecID') or 'a row without ibExecID'}: {redact(exc)}")
     return FlexStatement(_date(st.get("fromDate"), "fromDate"), _date(st.get("toDate"), "toDate"),
-                         tuple(executions), tuple(unreadable), other)
+                         tuple(executions), tuple(unreadable), other, non_stock)
 
 
 def _xml(text: str, broken: type[Exception]) -> ET.Element:

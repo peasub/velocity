@@ -150,3 +150,52 @@ def test_only_ibkr_over_https_is_fetched() -> None:
 def test_a_statement_never_ready_is_unavailable() -> None:
     with pytest.raises(FlexUnavailable, match="not ready"):
         history(Opener(SENT, *[NOT_READY] * 3), polls=3).statement()
+
+
+# -- Juno's review, round 1 (S13-P04, 2026-11-15) -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("rows", [1, 4])
+def test_a_row_without_its_level_of_detail_is_unreadable(rows: int) -> None:
+    """P2-5: a query set up without Level of Detail would otherwise read every row as an aggregate and answer
+    "none" for covered days (ADR-016 rule 6)."""
+    text = FIXTURE.read_text().replace(' levelOfDetail="EXECUTION"', "", rows).replace(' levelOfDetail="ORDER"', "",
+                                                                                         rows // 4)
+    st = parse_statement(text, known_at=NOW)
+    assert len(st.unreadable) == rows and all("levelOfDetail" in u for u in st.unreadable)
+    with pytest.raises(BrokerDataError, match="could not be read"):
+        history(Opener(SENT, text)).executions(dt.date(2026, 10, 12), dt.date(2026, 10, 13))
+
+
+CONVERSION = ('<Trade accountId="DU0000001" assetCategory="CASH" symbol="USD.CAD" conid="15016062" currency="CAD" '
+              'buySell="BUY" quantity="1000" tradePrice="1.3801" ibCommission="-2.00" ibCommissionCurrency="USD" '
+              'ibExecID="0000f1a1.0004.01.01" ibOrderID="1000004" orderReference="" dateTime="20261008;101500" '
+              'tradeDate="20261008" levelOfDetail="EXECUTION" />')
+
+
+def test_a_currency_conversion_is_counted_apart_and_blocks_nothing() -> None:
+    """P2-6: the operator's own CAD-USD conversion (SC-6) is a CASH Trade row; it never blocks the stock history."""
+    text = FIXTURE.read_text().replace("      </Trades>", f"        {CONVERSION}\n      </Trades>")
+    st = parse_statement(text, known_at=NOW)
+    assert (st.non_stock_rows, st.unreadable, len(st.executions)) == (1, (), 3)
+    got = history(Opener(SENT, text)).executions(dt.date(2026, 10, 12), dt.date(2026, 10, 13))
+    assert [e.exec_id for e in got] == ["0000f1a1.0002.01.01", "0000f1a1.0003.01.01"]
+
+
+@pytest.mark.parametrize("category", ['assetCategory="XYZ"', ""])
+def test_an_unknown_asset_category_still_blocks(category: str) -> None:
+    """Only a known non-stock category is set apart; an unknown one, or none, fails closed as before."""
+    text = FIXTURE.read_text().replace(
+        'assetCategory="STK" symbol="QQQ"', f'{category} symbol="QQQ"'.strip(), 1)
+    st = parse_statement(text, known_at=NOW)
+    assert len(st.unreadable) == 1 and st.unreadable[0].startswith("0000f1a1.0003.01.01")
+    assert st.non_stock_rows == 0
+
+
+def test_a_doctype_is_refused_even_in_a_well_formed_statement() -> None:
+    """P3-1 (mutant F4): the guard, not a parse failure, refuses it: this document is otherwise a valid statement."""
+    text = FIXTURE.read_text().replace("<FlexQueryResponse", "<!DOCTYPE FlexQueryResponse>\n<FlexQueryResponse", 1)
+    with pytest.raises(BrokerDataError, match="DOCTYPE"):
+        parse_statement(text, known_at=NOW)
+    with pytest.raises(BrokerDataError, match="DOCTYPE"):
+        history(Opener(SENT, text)).statement()
