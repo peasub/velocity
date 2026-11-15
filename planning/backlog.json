@@ -8563,8 +8563,7 @@
         {
           "id": "S13-P04",
           "title": "Split broker: IbkrReader and IbkrWriter, read-only wiring and the loopback rule",
-          "status": "IN PROGRESS",
-          
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "2 sessions",
           "goal": "Velocity's IBKR code has two separate halves, a reader and a writer: read-only modes never build a writer, and live refuses any Gateway that is not on its own machine (ADR-016, ADR-014).",
@@ -8649,9 +8648,48 @@
               "needs_reply": false,
               "text": "Reviewed S13-P04 round 1 (Opus xhigh): FAIL, 3 P1 / 6 P2 / 11 P3 (docs/reviews/S13-P04_REVIEW_ROUND1_2026-11-15.md on wip/S13-P04). P1: reader has no link state; writer reports Rejected too readily; reader breaks on IBKR's 0.0 price echo. Split itself sound. Kai fixes (Opus), then round 2."
             },
-              {"date":"2026-11-15","from":"Claude","by":"kai","needs_reply":false,"text":"Fixed Juno's round 1 on wip/S13-P04 (590c90f): all 3 P1, all 6 P2, 10 of 11 P3. Link state now required, Rejected needs IBKR's own word, zero-price echo handled. tests 2,979 + resources 297 pass. Open for Atlas: add an S17 task to set paper.toml to 127.0.0.1 and PAPER to LOOPBACK_MODES; FakeWriter drift is for S13-P08. For Juno round 2."},
-              {"date":"2026-11-15","from":"Claude","by":"nova","needs_reply":false,"text":"S13-P04: Kai fixed every blocking finding from Juno's first review; the package is back in review for round 2."},
-              {"date":"2026-11-15","from":"Claude","by":"juno","needs_reply":false,"text":"Reviewed S13-P04 round 2 (Opus xhigh): PASS WITH FIXES, no P0/P1, 1 new P2 (R2-1: moving a resting stop's price always reads Unknown) and 7 P3 (docs/reviews/S13-P04_REVIEW_ROUND2_2026-11-15.md on wip/S13-P04, 1c3e6bb). Kai fixes R2-1 and the mechanical P3s; Juno checks the diff only. R2-4 (FakeWriter drift) and R2-5 (S17 task: paper.toml to 127.0.0.1, PAPER into LOOPBACK_MODES) go to Atlas."}
+            {
+              "date": "2026-11-15",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed Juno's round 1 on wip/S13-P04 (590c90f): all 3 P1, all 6 P2, 10 of 11 P3. Link state now required, Rejected needs IBKR's own word, zero-price echo handled. tests 2,979 + resources 297 pass. Open for Atlas: add an S17 task to set paper.toml to 127.0.0.1 and PAPER to LOOPBACK_MODES; FakeWriter drift is for S13-P08. For Juno round 2."
+            },
+            {
+              "date": "2026-11-15",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "S13-P04: Kai fixed every blocking finding from Juno's first review; the package is back in review for round 2."
+            },
+            {
+              "date": "2026-11-15",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed S13-P04 round 2 (Opus xhigh): PASS WITH FIXES, no P0/P1, 1 new P2 (R2-1: moving a resting stop's price always reads Unknown) and 7 P3 (docs/reviews/S13-P04_REVIEW_ROUND2_2026-11-15.md on wip/S13-P04, 1c3e6bb). Kai fixes R2-1 and the mechanical P3s; Juno checks the diff only. R2-4 (FakeWriter drift) and R2-5 (S17 task: paper.toml to 127.0.0.1, PAPER into LOOPBACK_MODES) go to Atlas."
+            },
+            {
+              "date": "2026-11-15",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed Juno's round 2 (e865fd2): amend of a resting stop acknowledged by a fresh read, active order states, missing tests, numpy pinned, writer frozen with a Gateway check per send. 22 of 22 mutants killed."
+            },
+            {
+              "date": "2026-11-15",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Diff check (Opus xhigh): PASS WITH FIXES. R2-1 correct over ib_async's own code. One P2 (R3-1: a 'Modified' entry was acknowledged without checking the stop price) and one wording P3, applied verbatim by Nova (9aebf53). docs/reviews/S13-P04_REVIEW_ROUND3_DIFF_2026-11-15.md"
+            },
+            {
+              "date": "2026-11-15",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "DONE. R3-1 line, test and wording match Juno's text; the new test fails with the old line. tests 3,018 + resources 297 pass (3,316 total). Nothing calls the writer yet, so no capital is at risk."
+            }
           ]
         },
         {
@@ -8704,6 +8742,10 @@
             },
             {
               "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
+              "done": false
+            },
+            {
+              "t": "Routed from Juno S13-P04 R2-5: PAPER wires only over loopback, so before S17 set config/paper.toml broker.host to 127.0.0.1 and add PAPER to LOOPBACK_MODES; the reader cannot see a reconnect to another Gateway, so the link state must read down after one (Kai's note). Owner: Kai",
               "done": false
             }
           ],
@@ -8866,6 +8908,10 @@
             },
             {
               "t": "Routed from Juno S11-P08 M2 (docs/reviews/S11-P08_REVIEW_2026-10-15.md finding 6): no entry in a halted stock (S13 execution), and check whether free delayed data shows a halt at all. Owner: Rowan; moved from S12-P05 on 2026-11-15 when S13 was split",
+              "done": false
+            },
+            {
+              "t": "Routed from Juno S13-P04 R2-4: bring FakeWriter (velocity/broker/fake.py) in line with IbkrWriter: a cancel never returns Rejected for an error code, add MODE_MISMATCH and UNSUPPORTED_ORDER, and count the 10 s wait of a price-only stop ratchet (about 100 s for ten stops) in the timing budget (R3-3). Owner: Kai",
               "done": false
             }
           ],
@@ -11031,6 +11077,12 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Recorded your 'no go' on Gate D and your 'should be ok now' on the data rebuild. Juno reviewed the IBKR read/order split (S13-P04): it needs fixes before it passes (3 real problems, none touch money today: nothing uses the code yet). Kai fixes next."
+    },
+    {
+      "date": "2026-11-15",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "The IBKR order/read split (S13-P04) is finished and reviewed. Juno found and we fixed one real flaw (a stop change could be reported as done when IBKR had not applied it). Nothing uses this code yet, so no money is at risk. Next: S13-P05 and S13-P08 pick up two small follow-ups."
     }
   ],
   "breakthroughs": [
@@ -15237,6 +15289,24 @@
         "by": "kai",
         "item": "S13-P04",
         "did": "Local, Opus xhigh: IbkrReader/IbkrWriter (ibkr.py), BrokerReader Protocol and records, wiring.broker_for per mode, loopback refusal, import test, FakeReader, Flex ExecutionHistory, lazy ib_async (ADR-015 4a PROPOSED); 7 self-review defects fixed; 21 mutants killed; pushed wip/S13-P04 with --force-with-lease after a rebase (rule breach)."
+      },
+      {
+        "date": "2026-11-15",
+        "by": "kai",
+        "item": "S13-P04",
+        "did": "Round-2 fixes R2-1..R2-8 (e865fd2): fresh-read ack for a resting stop amend, STILL_OPEN active states, tests A8-A13 and G3, numpy pinned in ibkr.txt, writer frozen with a Gateway check per send, TRAIL doc; 22/22 mutants killed; 3315 passed"
+      },
+      {
+        "date": "2026-11-15",
+        "by": "juno",
+        "item": "S13-P04",
+        "did": "Diff check of the round-2 fixes (Opus xhigh): PASS WITH FIXES; R2-1 proven over ib_async's own wrapper; R3-1 (Modified entry needs targets) and R3-2 wording; 20 own mutants caught"
+      },
+      {
+        "date": "2026-11-15",
+        "by": "nova",
+        "item": "S13-P04",
+        "did": "Claimed for Kai, briefed Kai and Juno, applied Juno's R3-1 line, test and wording verbatim (9aebf53), merged to main, closed DONE; routed R2-4 and R2-5 to S13-P08 and S13-P05"
       }
     ],
     "last_weekly": "2026-W46"

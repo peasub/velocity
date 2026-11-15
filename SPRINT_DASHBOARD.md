@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-15:** The IBKR order/read split (S13-P04) is finished and reviewed. Juno found and we fixed one real flaw (a stop change could be reported as done when IBKR had not applied it). Nothing uses this code yet, so no money is at risk. Next: S13-P05 and S13-P08 pick up two small follow-ups.
 - **2026-11-15:** Recorded your 'no go' on Gate D and your 'should be ok now' on the data rebuild. Juno reviewed the IBKR read/order split (S13-P04): it needs fixes before it passes (3 real problems, none touch money today: nothing uses the code yet). Kai fixes next.
 - **2026-11-15:** Back at work after the 5-hour usage cap (it paused everything from about 8:30 pm to 12:40 am). The cloud took over the loss halts (S12-P05); Kai continues the IBKR read/order split (S13-P04) on your Mac.
-- **2026-11-15:** Atlas split the IBKR connection work (the road to paper trading) into 12 packages; three can start now in the cloud. The review of the old bot's safety code is done. Kai is still building the loss halts.
 
 ## Breakthroughs
 
@@ -21,8 +21,8 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 ## Project manager's report
 
-- **Done:** 7 of 21 sprints · 105 of 130 planned packages
-- **Activity** (finished steps in team.log): Nova 170 · Atlas 53 · Sage 10 · Quinn 35 · Rowan 39 · Kai 103 · Vera 25 · Juno 136 · Piper 15 · Finch 2 · Orion 3 · Iris 21 · Ari 27 · Ellis 9 · Remy 6
+- **Done:** 7 of 21 sprints · 106 of 130 planned packages
+- **Activity** (finished steps in team.log): Nova 171 · Atlas 53 · Sage 10 · Quinn 35 · Rowan 39 · Kai 104 · Vera 25 · Juno 137 · Piper 15 · Finch 2 · Orion 3 · Iris 21 · Ari 27 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (0):** nothing
 
@@ -30,14 +30,14 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-15 · S12-P05: Local: both local Kai runs stopped at the 5-hour limit; the stale S12-P05 claim was taken by the cloud at 07:42Z; the local draft saved as wip/S12-P05-local (the commit hook also pushed it to wip/S12-P05; deleting that ref was refused by the permission check); S13-P04 re-claimed and Kai resumed. |
+| 🧭 Nova | Scrum master | 2026-11-15 · S13-P04: Claimed for Kai, briefed Kai and Juno, applied Juno's R3-1 line, test and wording verbatim (9aebf53), merged to main, closed DONE; routed R2-4 and R2-5 to S13-P08 and S13-P05 |
 | 📅 Atlas | Project manager | 2026-11-15 · S13: Split S13 (IBKR adapter) into 12 packages, S13-P02 to S13-P13, every epic item placed once word for word; F13 is S13-P11's acceptance, ordered after the S13 builds and S14's reconciliation code (Juno's nit 12, N4); P02-P04 ready for the cloud, P12 for a local cycle. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-12 · S08-P07: Juno's round-1 fixes: cost envelope scanned per cent (1.12-2.60 points, $75.01 under the $1 floor); D18 planned-loss sizing table through the risk engine's rule ($40-$90 on a $10 stock at 3-8% stops); §5.4 dated entry (sized population, primary reading, §7's reading, PBO matrix); rounding ±0.07 (DSR 0.516-0.571); F1 attribution; 'All' row; verdict files pinned by SHA-256; mutants listed; GATE-D question restated with labels (needs_reply); new report SHA-256 in a new note; 96 tests. |
 | 📐 Rowan | Architect | 2026-11-12 · S11-P09: Juno round 2 P3s: K1 approval mode = run mode, K2 EventMistimed (CLOSE before close, OPEN before open), K3 two S13 tasks (decision writer + J7 scan; MOO after the auction); 2 of 2 mutants killed; still in REVIEW. |
-| 🔧 Kai | Senior developer | 2026-11-15 · S13-P04: Local, Opus xhigh: IbkrReader/IbkrWriter (ibkr.py), BrokerReader Protocol and records, wiring.broker_for per mode, loopback refusal, import test, FakeReader, Flex ExecutionHistory, lazy ib_async (ADR-015 4a PROPOSED); 7 self-review defects fixed; 21 mutants killed; pushed wip/S13-P04 with --force-with-lease after a rebase (rule breach). |
+| 🔧 Kai | Senior developer | 2026-11-15 · S13-P04: Round-2 fixes R2-1..R2-8 (e865fd2): fresh-read ack for a resting stop amend, STILL_OPEN active states, tests A8-A13 and G3, numpy pinned in ibkr.txt, writer frozen with a Gateway check per send, TRAIL doc; 22/22 mutants killed; 3315 passed |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-15 · S12-P08: Local round 2 (Sonnet high), V1 read only at ed25d9b4: both Finch corrections verified; reference copy byte-identical (cmp), no secrets; resources 293; PASS WITH FIXES (P2-1 S13 routing, P2-2 S5 three lines, P3 loss-streak, nits). |
+| ✅ Juno | Reviewer | 2026-11-15 · S13-P04: Diff check of the round-2 fixes (Opus xhigh): PASS WITH FIXES; R2-1 proven over ib_async's own wrapper; R3-1 (Modified entry needs targets) and R3-2 wording; 20 own mutants caught |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
@@ -102,7 +102,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 7/11 done |
 | S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 4/8 done |
-| S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | IN PROGRESS | 0/12 done |
+| S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | IN PROGRESS | 1/12 done |
 | S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | NOT STARTED | epic |
 | S15 Operator dashboard | 2027-03-15 → 2027-03-28 | 5 Prove it runs safely | NOT STARTED | epic |
 | S17 Paper trading on IBKR's paper account | 2027-03-22 → 2027-04-18 | 5 Prove it runs safely | NOT STARTED | epic |
