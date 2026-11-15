@@ -1,9 +1,8 @@
 <!-- Written by .github/workflows/board-report.yml from the live board. Do not edit. -->
 # Trello board report (https://trello.com/b/tDdOy0Ng/velocity-bot)
 
-## Waiting on you (2; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
-- Gate D: GO / NO-GO, does the logic beat simple controls? (asked 2026-11-13)
-- S08-P06 · Study VH-05: does SI2601 pick better stocks? (start) (asked 2026-11-15)
+## Waiting on you (0; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
+- none
 
 ## Inbox ideas (0)
 - none
@@ -24,6 +23,5 @@
 ## Cards where the board and the backlog differ (0; you moved them, or plan changes are not pushed yet. The next sync applies the backlog)
 - none
 
-## New comments (2 after 2026-11-12T22:45:09.656Z)
-- 2026-11-15T02:43:32.239Z Pouria Saheb on 'S08-P06 · Study VH-05: does SI2601 pick better stocks? (start)': should be ok now
-- 2026-11-15T02:42:32.441Z Pouria Saheb on 'Gate D: GO / NO-GO, does the logic beat simple controls?': no go
+## New comments (0 after 2026-11-15T02:43:32.239Z)
+- none
