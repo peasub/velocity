@@ -12725,6 +12725,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "The scheduled cloud runs have no Trello access, so they cannot download card attachments, even a plain JPG. A local session on your Mac can; it will read hedge fund.JPG and answer."
+    },
+    {
+      "card": "yZBBFgtD",
+      "date": "2026-11-15",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Noted: 'keep pushing' and a walk-through of the new SI2601 development. Work continues (S08-P06 fixes now). The SI2601 review waits for a local session with you; no order or decision is affected."
     }
   ],
   "team": {
