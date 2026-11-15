@@ -20,6 +20,7 @@ import pytest
 
 from test_botdata import arrive
 from test_research_s06_p02 import AIRO_ID, SEEN, put, report, snapshot
+from test_risk_engine import halt_wiring
 from test_risk_engine import (CAL, HASH, LIVE_ACCOUNT, LIVE_LIMITS, LOADED, PAPER_ACCOUNT, PAPER_LIMITS, SESSIONS, SID, US,
                               WHY, Account, Fixed, Runs, candidate, flat)
 from test_risk_seam import BuyOnceThenHold, wired
@@ -327,9 +328,10 @@ def test_a_paper_run_takes_no_vintage_on_any_view(monkeypatch: pytest.MonkeyPatc
             with pytest.raises(ValueError, match="its market view takes no vintage"):
                 Risk(mode=mode, limits=limits, risk_hash=HASH, exposure=Fixed(flat()),
                      market=MarketView(bars, real, vintage=wall), contracts=US, ledger=ledger,
-                     account=Account(account))
+                     account=Account(account), **halt_wiring(tmp_path, mode))
             assert Risk(mode=mode, limits=limits, risk_hash=HASH, exposure=Fixed(flat()), market=MarketView(bars, real),
-                        contracts=US, ledger=ledger, account=Account(account)).mode == mode
+                        contracts=US, ledger=ledger, account=Account(account),
+                        **halt_wiring(tmp_path, mode)).mode == mode
     journal = run(iter([close_of(DAYS[0])]), real, MarketView(bars, real), SeesClose(), Desk(), Counting("PAPER"),
                   **PAPER)
     assert D(journal[0]["inputs"]["close"]) == D("100")  # type: ignore[index]  # the bar as it was at the event

@@ -28,6 +28,9 @@ ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines i
     "velocity.risk": None, "velocity.risk.approval": None, "velocity.risk.stub": None, "velocity.risk.ceiling": None,
     "velocity.risk.account": None, "velocity.risk.engine": None, "velocity.risk.limits": None,
     "velocity.risk.record": None, "velocity.risk.sources": None,
+    # the loss halts and the kill switch (S12-P05): pure rules over a store given to it (no file, no clock of its own;
+    # the persisted store, velocity.ledger.halt_file, lives outside decision code)
+    "velocity.risk.halts": None,
     "velocity.features": None, "velocity.features.trend": None, "velocity.features.volatility": None,
     "velocity.features.strength": None, "velocity.features.registry": None, "velocity.features.research": None,
     "velocity.features.regime": None,

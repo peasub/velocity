@@ -618,7 +618,8 @@ def risk_engine(tmp_path: Path, clock: SimClock, research: ResearchView, bars: B
         def exposure(self) -> Exposure:
             return self.value
 
-    return Risk(mode=mode, limits=limits, risk_hash="a" * 64,
+    from test_risk_engine import halt_wiring
+    return Risk(mode=mode, limits=limits, risk_hash="a" * 64, **halt_wiring(tmp_path, mode),
                 exposure=exposure or Fixed(Exposure(DAY, {}, {}, Decimal("100000"), ())),
                 market=MarketView(bars, clock, vintage=LOADED if mode in ("DEV", "BACKTEST") else None),
                 research=research,

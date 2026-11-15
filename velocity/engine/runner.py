@@ -5,6 +5,12 @@ The loop is the only coordinator (ARCHITECTURE §2.2):
 - at each **CLOSE**: ``orchestrator.decide(ctx)`` -> ``risk.review(proposal)`` for every proposal with legs ->
   the journal records the decision and the review -> ``executor.submit(approvals)`` -> report requests (telemetry,
   last, and never able to stop the run).
+- **the kill switch** (S12-P05, ARCHITECTURE §3.2), with a risk engine that has halts (``Risk``; the stub has none):
+  at every event the working entries a halt cancels are cancelled first (``risk.cancels()``, never a stop); at each
+  close risk records the account in its halt book before anything is decided (``risk.observe_close``), and the sales
+  REDUCE and FLATTEN ask for (``risk.kill_sales``) are proposed before the Orchestrator's, journaled and reviewed by
+  risk like any proposal. In PAPER and LIVE a HOLD whose reasons carry an ``ALERT_CODES`` code goes to the alert
+  outbox after the orders (telemetry, like the report requests).
 
 The clock is ``SimClock`` or ``RealClock``: on both, now is the current event's time, so every view reads what was
 known at the decision event (Juno's S11-P01 review, F11). The journal's lines are the ledger's records in its stored
@@ -49,7 +55,8 @@ from velocity.engine.portfolio import Portfolio
 from velocity.engine.view import EventsView, MarketView, ResearchView
 from velocity.engine.wiring import ask_for_reports
 from velocity.ledger.log import stored
-from velocity.orchestrator.types import DecisionContext, ExitPlan, Held, Orchestrator, Proposal, WorkingOrder
+from velocity.orchestrator.types import (ALERT_CODES, Action, DecisionContext, ExitPlan, Held, Orchestrator, Proposal,
+                                         WorkingOrder)
 from velocity.research.requests import NoRequests, ReportRequester
 from velocity.risk.approval import MODES, Approval, RiskEngine, Vetoed, verify
 from velocity.risk.record import review_line
@@ -713,10 +720,33 @@ def _stamp(orchestrator: Orchestrator, executor: Executor, risk: RiskEngine, clo
         raise SeamError(str(exc)) from None
 
 
+def _cancel_halted_entries(risk: RiskEngine, executor: Executor) -> None:
+    """The kill switch's cancels (S12-P05): the working entries a CANCEL_PENDING_ENTRIES or FLATTEN halt names, read
+    by risk from its own exposure; a risk engine without halts names none."""
+    cancels = getattr(risk, "cancels", None)
+    for order_id in (cancels() if callable(cancels) else ()):
+        if executor.cancel(order_id):
+            log.warning("cancelled working entry %s: a halt cancels pending entries (ARCHITECTURE §3.2)", order_id)
+
+
+def _alert_holds(proposals: list[Proposal], alerts: object, at: dt.datetime) -> None:
+    """Juno's S11-P04 review, P2-3: in PAPER and LIVE a HOLD kept for unreadable earnings data or a missing exit plan
+    tells the operator (D19), so neither is only a reason code. Telemetry: it never stops the run."""
+    for p in proposals:
+        if p.action is not Action.HOLD:
+            continue
+        for reason in p.reasons:
+            if reason.code in ALERT_CODES:
+                alerts.add(f"hold:{p.decision_id}:{reason.code}",  # type: ignore[attr-defined]
+                           f"{p.security_id} is held without a full plan on {p.session.isoformat()}: {reason.text} "
+                           f"({reason.code})", urgent=False, at=at)
+
+
 def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrator: Orchestrator,
         executor: Executor, risk: RiskEngine, research: ResearchView | None = None,
         earnings: EventsView | None = None, requests: ReportRequester | None = None, *,
-        engine_version: str | None = None, config_hash: str | None = None) -> list[dict[str, object]]:
+        engine_version: str | None = None, config_hash: str | None = None,
+        alerts: object | None = None) -> list[dict[str, object]]:
     """Drive one Orchestrator through the events, every proposal through risk, and only approvals to the executor.
     Returns the journal: one ``decision`` line per proposal (NO_TRADE included) and one ``risk_review`` line per
     proposal with legs, in the order they happened, each in the ledger's stored form (``velocity.engine.journal``):
@@ -742,7 +772,12 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
     slippage than risk plans for (Juno's S12-P03 review, P2-1). An executor without a schedule (paper and live: IBKR
     books the real costs) is not compared. Against one with a schedule, every risk engine but the approve-all stub
     must have ``fees``, as it must have ``bound_to``, so a wrapper cannot hide the check; ``None`` says it plans no
-    costs (a test fake)."""
+    costs (a test fake).
+
+    ``alerts`` (S12-P05): the operator's alert outbox of the run's own mode (``velocity.reporting.alerts.Alerts``); in
+    PAPER and LIVE the loop records there each HOLD the operator must hear about (``ALERT_CODES``)."""
+    if alerts is not None and getattr(alerts, "mode", None) != getattr(executor, "mode", None):
+        raise SeamError("the alert outbox is the run's own mode's: a replay never writes the live outbox")
     if requests is not None and type(requests) is not NoRequests and getattr(executor, "mode", None) not in ("PAPER",
                                                                                                              "LIVE"):
         raise SeamError("only a PAPER or LIVE run may write the report request list; give any other NoRequests")
@@ -778,18 +813,24 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
     journal: list[dict[str, object]] = []
     seen: set[str] = set()
     plans: dict[str, ExitPlan] = {}  # decision_id -> the exit plan of a BUY risk approved (S11-P04)
+    observe = getattr(risk, "observe_close", None)  # the halt book's close (S12-P05); the stub has none
+    kill_sales = getattr(risk, "kill_sales", None)
     for event in events:
         clock.advance(event)
+        _cancel_halted_entries(risk, executor)  # before anything works or is decided (ARCHITECTURE §3.2)
         if event.phase is Phase.OPEN:
             executor.on_open(event.session)
             continue
+        if callable(observe):
+            observe(event.session)  # every close, so the daily halt counts a close with no proposal too
         holdings = executor.holdings()
         positions = _positions(executor, holdings, plans, clock, event.session) \
             if any(q > 0 for q in holdings.values()) else {}
         ctx = DecisionContext(event.session, event.at, view, research, holdings, executor.cash(),
                               executor.working_orders(), earnings, positions=positions)
         state = portfolio_state_ref(ctx)  # what this close's decisions saw of the portfolio
-        proposals = list(orchestrator.decide(ctx))  # every proposal fixed before any review (finding 3)
+        # every proposal fixed before any review (finding 3); the kill switch's sales first, so risk reviews them first
+        proposals = list(kill_sales(event.session) if callable(kill_sales) else []) + list(orchestrator.decide(ctx))
         approvals: list[Approval] = []
         for proposal in proposals:
             if type(proposal) is not Proposal:
@@ -814,6 +855,12 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
                     plans[proposal.decision_id] = proposal.plan
         executor.submit(approvals, event.session)
         executor.on_close(event.session)
+        if alerts is not None and stamp.mode in ("PAPER", "LIVE"):
+            try:
+                _alert_holds(proposals, alerts, ctx.now)
+            except Exception as exc:  # telemetry never stops the run
+                log.error("hold alerts after the %s close failed, the run goes on: %s: %s", event.session,
+                          type(exc).__name__, exc, exc_info=True)
         if requests is not None:  # telemetry, after the orders: it reads the proposals and changes none of them
             try:
                 ask_for_reports(proposals, requests)
