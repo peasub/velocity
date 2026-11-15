@@ -16,6 +16,7 @@
 5. Python is set up in `.venv`. VS Code picks it up from `.vscode/settings.json`, and the Testing panel runs both test suites.
 
 ## Where things stand
+- **2026-11-15 (cloud, Nova, latest):** S13-P04: Kai (Opus xhigh) fixed all 3 P1, 6 P2 and 10 of 11 P3 from Juno's round 1 on `wip/S13-P04` (590c90f; tests 2,979 + resources 297 pass). Back in REVIEW for Juno round 2. Open: Atlas adds an S17 task (paper.toml to 127.0.0.1, PAPER into LOOPBACK_MODES); FakeWriter drift goes to S13-P08.
 - **2026-11-15 (cloud, Nova, 12:40 UTC):** Recorded operator's 'no go' (Gate D) and 'should be ok now' (S08-P06). S13-P04 Juno round 1 (Opus xhigh): FAIL, 3 P1 (reader link state, Rejected too readily, 0.0 price echo), 6 P2, 11 P3; review on `wip/S13-P04` (0dd6d2c). Next: Kai (Opus) fixes by merging, never rebasing, then round 2. Stale claims S11-P07, S12-P05, S12-P06 untouched.
 - **2026-11-13 (cloud, Nova, latest):** S11-P07: Juno round 9 (Opus xhigh, diff only) PASS; R8-1 and R8-2 closed, fixes already on main. Still open: outcome records (DE-3), Atlas's iMac F_FULLFSYNC task and ADR-016 rule 3 wording, R8-3 handoff wording. tests+resources 2,780 pass. Gate D still waits on the operator.
 - **2026-11-13 (cloud, Nova):** S12-P04 DONE: Kai (Opus xhigh) built settled cash (T+1), total-invested and PAPER industry caps; Juno round 1 PASS WITH FIXES, round 2 PASS; ADR-007 rule 2 may be ACCEPTED. P3 test follow-ups (R7, M16, M19, M22, C1, own-approval in industry) are a task on S12-P04. tests 3,056 pass.
