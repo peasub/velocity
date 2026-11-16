@@ -6052,6 +6052,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "VH-05 runner: fixed Juno's round-5 items, PROPOSED until Juno reviews. An IBKR fault that refuses live stocks on two pulls a day apart can no longer slip through: the runner writes no report while the stocks IBKR refused look like a fault rather than delistings, that is more than 1% of the stock list for each 30 days since 2026-10-12, or 10 neighbours in the list in a row (R5-1). A later answer showing IBKR still knows a stock cancels its earlier refusals (R5-3), each run's row shows how many stocks a refusal took out of it, and a pull stamped exactly at the closing bell is now tested (R5-2). All of it is in a fifth dated Changes entry of the VH-05 pre-registration (docs/studies/VH05_PREREG.md, SHA-256 now a5173429df3be38631a7375e8d46bd5ce417d3eb4f15b668799f7df6a2c3048e, previous 443eadb1...), pinned in the runner; Juno's review is due before any real report. A stop in the price loader after 10 refusals in a row was not added: a resumed rebuild meets dead stocks one after another and would stop at every restart. Still not run on real prices."
+            },
+            {
+              "date": "2026-11-16",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Juno's round-6 check of the VH-05 runner fix (docs/reviews/S08-P06_RUNNER_REVIEW_ROUND6_2026-11-16.md): PASS WITH FIXES. Quinn's round-5 fixes work: the pre-registration change is append-only and its new hash checks out, both fault demos now stop the report, and the tests catch 19 of my 22 planted bugs (2 of the other 3 are harmless). One new P2 (R6-1), not blocking the first report: the '10 in a row' check cannot see a fault limited to AMEX stocks, ADRs or REITs, because the stock list is not sorted by exchange (my round-5 review wrongly said it was). It needs a sixth dated entry before any report dated 2027-01-20 or later. P3: one missing test (R6-2); before the first report, the loader must pass again a day after the rebuild, and the cap should be checked against the rebuild's count of refused stocks (R6-3). Not run on real prices."
             }
           ]
         },
@@ -16951,6 +16958,12 @@
         "by": "quinn",
         "item": "S08-P06",
         "did": "VH-05 runner R5-1..R5-4: refusal-fault stop (cap 1% of the universe per 30 days since 2026-10-12, or 10 in a row of the file), an empty answer supersedes earlier refusals, 'taken out by refusal' per cut cell, close-boundary tests; prereg Changes #5, SHA-256 a5173429; tests: runner 93, store 8, loader 2; 14 of 15 mutants killed (1 equivalent)"
+      },
+      {
+        "date": "2026-11-16",
+        "by": "juno",
+        "item": "S08-P06",
+        "did": "Round 6 diff check of 3fece3e/3ce7e71: PASS WITH FIXES; R5-1..R5-4 closed (prereg a5173429 append-only PROVEN, cap arithmetic PROVEN, probe 0 mismatches in 11,000 trials, 19 of 22 mutants killed, 2 equivalent); P2 R6-1 (10-in-a-row misses an AMEX, ADR or REIT fault: the file is not sorted by exchange; fix before any report with a vintage on or after 2027-01-20); P3 R6-2 (M11 test gap), R6-3 (second loader pass, cap vs the rebuild's refusals)"
       }
     ],
     "last_weekly": "2026-W47"
