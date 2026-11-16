@@ -40,6 +40,17 @@ Key: (security_id, session, known_at); `con_id` (IBKR) is stored with bars loade
 Key: (security_id, con_id, known_at). Written only by `BarStore.add_mapping` (`velocity/data/store.py`), which inserts and never updates or deletes; a mapping that is already current is not written again, so a re-run of `scripts/backfill_con_ids.py` adds nothing. `BarStore.con_id(security_id, as_of)` returns the newest conId known at `as_of` from `daily_bar` or this table. Because a backfill is stamped with the time it ran, historical replays before that time get no conId from the map.
 - Sources: `docs/research/UNIVERSE_CHECK_2026-10-12.csv` (the read-only paper-account check of 2026-10-12, ADR-009). The conIds in `docs/research/ETF_UNIVERSE_2026-10-12.csv` are **UNVERIFIED**: the repo records no IBKR qualify run or date for them.
 
+### `pull_log` · append-only pulls that stored no bar (S08-P06, Juno's R4-1)
+| Field | Type | Notes |
+|---|---|---|
+| security_id | text, not null | the universe row the loader asked about |
+| con_id | bigint, nullable | the conId it asked for |
+| answer | text, not null | `unknown_contract` (IBKR could not qualify the conId) or `empty` (no bars, after the loader's one retry); anything else is refused |
+| known_at | TIMESTAMPTZ (UTC), not null | when the answer came back; never visible to an earlier `as_of` |
+
+Key: (security_id, known_at). Written only by `BarStore.add_answer` (`velocity/data/store.py`), called by `scripts/load_history.py`; it inserts and never updates or deletes. Bars record their own pulls (`daily_bar.known_at`), so without this table a refused or empty pull leaves no trace. `BarStore.answers(security_id, as_of)` reads it point-in-time. A store opened by `BarStore` gets the table; one made before it has none, which readers treat as no answers.
+- Reader: the VH-05 runner (`scripts/run_vh05.py`, VH05_PREREG Changes 2026-11-16 #4) counts a stock refused on two pulls at least a day apart, after its newest pull with bars, as having ended at its last bar. It never counts an empty answer so: live contracts give empty answers too (pacing; Error 162 bursts in the 2026-11-13 rebuild). IBKR's answer for a dead conId is **UNVERIFIED**.
+
 Split handling depends on the source: `IBKR:TRADES` is already split-adjusted, so only dividends are applied on read (ADR-001). Adjustment factors and adjusted prices are computed on read (`velocity/data/corporate.py`, `adjustment_factors`), never stored.
 
 ### `corporate_action` · `velocity.corpaction.v1`

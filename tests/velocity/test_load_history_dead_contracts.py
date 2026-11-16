@@ -1,8 +1,10 @@
 """scripts/load_history.py skips a conId IBKR no longer knows (2026-11-15 broad rebuild): no history request and no
-10-minute pacing pause for it, while a live contract's empty answers still count toward the pause."""
+10-minute pacing pause for it, while a live contract's empty answers still count toward the pause. Both answers are
+kept in the store with their times (``pull_log``; S08-P06, Juno's R4-1)."""
 from __future__ import annotations
 
 import csv
+import datetime as dt
 import importlib.util
 import sys
 import types
@@ -47,7 +49,11 @@ class FakeContract:
         self.conId, self.exchange = conId, exchange
 
 
-def run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, con_ids: list[int]) -> tuple[list[int], str]:
+FETCHED_AT = dt.datetime(2027, 1, 18, 2, 0, tzinfo=dt.timezone.utc)  # when the fake IBKR answers a history request
+
+
+def run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, con_ids: list[int],
+        answers: list[tuple] | None = None) -> tuple[list[int], str]:
     universe = tmp_path / "universe.csv"
     with universe.open("w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=["security_id", "con_id", "status"])
@@ -56,11 +62,13 @@ def run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, con_ids: list[int]) -> 
     fetched: list[int] = []
     monkeypatch.setitem(sys.modules, "ib_async", types.SimpleNamespace(IB=FakeIB, Contract=FakeContract))
     monkeypatch.setattr(lh, "fetch", lambda ib, contract, *a, **k: fetched.append(contract.conId)
-                        or types.SimpleNamespace(bars=(), sha256=""))
+                        or types.SimpleNamespace(bars=(), sha256="", fetched_at=FETCHED_AT))
     FakeIB.sleeps = []
     db = tmp_path / "data" / "bars.duckdb"  # outside the repo; the store itself is replaced below
+    log = answers if answers is not None else []
     monkeypatch.setattr(lh, "BarStore", lambda path: types.SimpleNamespace(
-        loaded_ids=lambda: set(), add=lambda bars: 0, duplicates_dropped=(), close=lambda: None))
+        loaded_ids=lambda: set(), add=lambda bars: 0, duplicates_dropped=(), close=lambda: None,
+        add_answer=lambda *row: log.append(row)))
     report = tmp_path / "report.csv"
     rc = lh.main(["--universe", str(universe), "--db", str(db), "--report", str(report)])
     assert rc in (0, None)
@@ -69,14 +77,23 @@ def run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, con_ids: list[int]) -> 
 
 def test_dead_contracts_get_no_request_and_no_pause(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                                                     capsys: pytest.CaptureFixture[str]) -> None:
-    fetched, report = run(tmp_path, monkeypatch, [101, 102, 103, 104, 500])
+    before = dt.datetime.now(dt.timezone.utc)
+    answers: list[tuple] = []
+    fetched, report = run(tmp_path, monkeypatch, [101, 102, 103, 104, 500], answers)
     assert fetched == [500, 500]  # only the live contract is requested (an empty answer is retried once)
     assert FakeIB.sleeps == []  # four dead conIds in a row never trigger the 10-minute pause
     assert report.count("unknown_contract") == 4
     assert "unknown contract (skipped)" in capsys.readouterr().out
+    # S08-P06, Juno's R4-1: the store keeps each answer without bars and its time, the refusals at the time asked
+    assert [row[:3] for row in answers] == [*((f"NASDAQ:T{c}", c, "unknown_contract") for c in sorted(DEAD)),
+                                            ("NASDAQ:T500", 500, "empty")]
+    assert all(before <= row[3] <= dt.datetime.now(dt.timezone.utc) for row in answers[:4])
+    assert answers[4][3] == FETCHED_AT  # an empty answer at the time its (retried) request came back
 
 
 def test_empty_answers_for_live_contracts_still_pause(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    fetched, _ = run(tmp_path, monkeypatch, [500, 501, 502])
+    answers: list[tuple] = []
+    fetched, _ = run(tmp_path, monkeypatch, [500, 501, 502], answers)
     assert fetched == [500, 500, 501, 501, 502, 502]
     assert FakeIB.sleeps == [600]  # three empty answers for real contracts still look like pacing
+    assert answers == [(f"NASDAQ:T{c}", c, "empty", FETCHED_AT) for c in (500, 501, 502)]  # one each, after the retry

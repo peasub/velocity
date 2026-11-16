@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 106 of 163 planned packages
-- **Activity** (finished steps in team.log): Nova 178 · Atlas 55 · Sage 10 · Quinn 37 · Rowan 39 · Kai 104 · Vera 25 · Juno 139 · Piper 15 · Finch 2 · Orion 3 · Iris 22 · Ari 28 · Ellis 9 · Remy 6
+- **Activity** (finished steps in team.log): Nova 178 · Atlas 55 · Sage 10 · Quinn 38 · Rowan 39 · Kai 104 · Vera 25 · Juno 139 · Piper 15 · Finch 2 · Orion 3 · Iris 22 · Ari 28 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (0):** nothing
 
@@ -33,7 +33,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 🧭 Nova | Scrum master | 2026-11-16 · S08-P06: Cycle: took stale claim, merged Quinn's R3-1 fix, tests 3,089 + resources 297 pass, Juno round 4 (Opus xhigh); R4-1 left for Quinn; claim released |
 | 📅 Atlas | Project manager | 2026-11-16 · S00-P11: 19 packages ready for cloud, 2 for local; at least 3 have owners. No PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
-| 📊 Quinn | Quant | 2026-11-16 · S08-P06: VH-05 runner: R3-1 fixed (stale stocks hold a run's cut; stale count shown), run-order hold, second record refused until F2's freeze is built; prereg Changes #3 (R3-2 + F2), SHA-256 3fb388dc; 68 tests, 15 of 15 mutants killed |
+| 📊 Quinn | Quant | 2026-11-16 · S08-P06: VH-05 runner R4-1..R4-3: pull_log in the store (loader records refused/empty answers); a refusal confirmed a day apart counts as ended, presence drops refused stocks with no bar; empty answers never credited; held runs blank exit20 and n_used; prereg Changes #4, SHA-256 443eadb1; S08-P06 tasks added; tests: runner 77, loader 2, store 8; 19 of 19 mutants killed |
 | 📐 Rowan | Architect | 2026-11-12 · S11-P09: Juno round 2 P3s: K1 approval mode = run mode, K2 EventMistimed (CLOSE before close, OPEN before open), K3 two S13 tasks (decision writer + J7 scan; MOO after the auction); 2 of 2 mutants killed; still in REVIEW. |
 | 🔧 Kai | Senior developer | 2026-11-15 · S13-P04: Round-2 fixes R2-1..R2-8 (e865fd2): fresh-read ack for a resting stop amend, STILL_OPEN active states, tests A8-A13 and G3, numpy pinned in ibkr.txt, writer frozen with a Gateway check per send, TRAIL doc; 22/22 mutants killed; 3315 passed |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |

@@ -5878,6 +5878,18 @@
             {
               "t": "Rebuild ~/velocity-data/broad.duckdb (deleted 2026-11-11 while the Mac was cleaned; operator 2026-11-12: \"we need to do it again\"): scripts/broad_rebuild_when_ready.sh reloads the same BROAD_UNIVERSE_2026-10-12.csv, read-only and paper-only; the operator starts it from the Desktop shortcut 'Velocity Rebuild Prices' with IB Gateway (Paper) logged in; then check coverage against BROAD_COVERAGE_2026-10-14.md (5,476 of 5,495 stocks, 15.3 M bars) and the studies' vintage cutoff",
               "done": false
+            },
+            {
+              "t": "Juno's R4-1 with R3-3 and R4-2 (2026-11-16): the loader records refused and empty answers in the store (pull_log); the VH-05 runner counts a stock IBKR refused on two pulls a day apart as ended at its last bar, and presence leaves out refused stocks with no bar; a held run shows no H = 20 exit or picks used; fourth dated Changes entry, pinned. Built by Quinn; Juno's review due before the first real report",
+              "done": false
+            },
+            {
+              "t": "Build the F2 freeze (later reports carry each measured run's first recorded numbers forward), reviewed and with a new pin, before a second recorded VH-05 report",
+              "done": false
+            },
+            {
+              "t": "Juno's round-3 P3 items still open: R3-4 (a pull just after a close credits that session), R3-5 (the clean-tree guard trusts repo-local git state), R3-6 (pin the other rule-bearing modules)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -6011,6 +6023,13 @@
               "needs_reply": false,
               "text": "VH-05 runner: Juno's round 4 says the stale-stock bug (R3-1) is fixed and the study rules are unchanged. One item to settle before the first real report: stocks that delisted could stall the 26-run look by about January (R4-1). Quinn writes a dated fix entry next. Not run on real prices yet.",
               "from": "Claude"
+            },
+            {
+              "date": "2026-11-16",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "VH-05 runner: fixed Juno's round-4 items. A stock that stops trading and is then refused by IBKR no longer stalls the study: the price loader now records each refused or empty answer in the price database, and once IBKR has refused a stock on two pulls at least a day apart, the runner counts it as having stopped at its last price. One refusal is not enough, and an empty answer never counts, because both also happen to live stocks. The same record lets a freshly rebuilt database pass the 99% coverage check without the stocks IBKR no longer knows. A run held behind an earlier one now also hides its exit date and pick count (R4-2), and the open items are tasks here (R4-3). All of it is in a fourth dated Changes entry of the VH-05 pre-registration (docs/studies/VH05_PREREG.md, SHA-256 now 443eadb12651b99dbd03366030dfa03cb62bea09e412d6ab79cf063b7ccdce65, previous 3fb388dc...), pinned in the runner; Juno's review is due before any real report. Still not run on real prices."
             }
           ]
         },
@@ -16891,6 +16910,12 @@
         "by": "nova",
         "item": "S08-P06",
         "did": "Cycle: took stale claim, merged Quinn's R3-1 fix, tests 3,089 + resources 297 pass, Juno round 4 (Opus xhigh); R4-1 left for Quinn; claim released"
+      },
+      {
+        "date": "2026-11-16",
+        "by": "quinn",
+        "item": "S08-P06",
+        "did": "VH-05 runner R4-1..R4-3: pull_log in the store (loader records refused/empty answers); a refusal confirmed a day apart counts as ended, presence drops refused stocks with no bar; empty answers never credited; held runs blank exit20 and n_used; prereg Changes #4, SHA-256 443eadb1; S08-P06 tasks added; tests: runner 77, loader 2, store 8; 19 of 19 mutants killed"
       }
     ],
     "last_weekly": "2026-W47"

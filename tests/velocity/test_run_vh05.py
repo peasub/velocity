@@ -504,6 +504,101 @@ def test_up_to_1_percent_of_a_run_s_stocks_stale_is_shown_and_more_holds_the_run
     assert rows["2026-11-29"]["Status"] == ("pending" if waits else "measured")
 
 
+def log_answers(db: Path, stocks: range | list[str], *answers: tuple[str, str]) -> None:
+    """The loader's answers without bars, as ``BarStore.add_answer`` stores them: each of ``stocks`` (numbers, or
+    ids) gets each (answer, ISO time)."""
+    from velocity.data.store import BarStore
+
+    bar_store = BarStore(str(db))
+    for stock in stocks:
+        for answer, at in answers:
+            sid = f"NYSE:S{stock:03d}" if isinstance(stock, int) else stock
+            bar_store.add_answer(sid, None, answer, pd.Timestamp(at).to_pydatetime())
+    bar_store.close()
+
+
+REFUSED, EMPTY = "unknown_contract", "empty"
+WAITS = {"2026-11-29": ("pending", "2026-11-30 (300 of 300)"), "2026-12-06": ("pending", "2026-11-30 (300 of 300, 4 stale)")}
+
+
+@pytest.mark.parametrize("answers, vintage, credited, counts", [
+    # refused on two pulls more than a day apart, after the signal: a pull that returned no later bar
+    (((REFUSED, "2027-01-14T02:00Z"), (REFUSED, "2027-01-18T02:00Z")), None, True, (4, 0, 0)),
+    (((REFUSED, "2027-01-17T02:00Z"), (REFUSED, "2027-01-18T02:00Z")), None, True, (4, 0, 0)),  # a day apart exactly
+    (((REFUSED, "2027-01-17T02:01Z"), (REFUSED, "2027-01-18T02:00Z")), None, False, (0, 4, 0)),  # under a day
+    (((REFUSED, "2027-01-18T02:00Z"),), None, False, (0, 4, 0)),  # once: one request error looks the same
+    (((EMPTY, "2027-01-14T02:00Z"), (EMPTY, "2027-01-18T02:00Z")), None, False, (0, 0, 4)),  # empty: never credited
+    (((REFUSED, "2026-11-30T23:00Z"), (REFUSED, "2027-01-18T02:00Z")), None, False, (0, 4, 0)),  # one before the pull
+    (((REFUSED, "2027-01-18T03:00Z"), (REFUSED, "2027-01-19T04:00Z")), "2027-01-19T00:00Z", False, (0, 4, 0)),
+    (((REFUSED, "2027-01-18T03:00Z"), (REFUSED, "2027-01-19T04:00Z")), None, True, (4, 0, 0)),  # known by now
+], ids=["twice-4-days-apart", "a-day-apart-exactly", "under-a-day", "once", "empty-twice", "one-before-the-bars",
+        "second-after-the-vintage", "both-known-by-now"])
+def test_stocks_ibkr_refused_after_the_signal_count_as_ended_and_stocks_not_pulled_wait(
+        store, tmp_path: Path, answers: tuple, vintage: str | None, credited: bool, counts: tuple[int, int, int]) -> None:
+    """Juno's round 4, R4-1 (VH05_PREREG Changes, 2026-11-16 #4). On R3-1's boundary store, 4 stocks (S000-S003) have
+    no pull with bars since 2026-12-01, before run 2026-12-06's signal (2026-12-07): stale, so the run waits. When the
+    store shows IBKR refused them on two pulls at least a day apart, after that pull and known at the vintage, they
+    count as a pull with no later bar: run 2026-11-29 (signal 2026-11-30, their last bar) counts them as ended, by
+    refusal, and run 2026-12-06 leaves them out (they stopped before its signal). Both runs then have vh05's d on the
+    whole store. A single refusal, two within a day, one before their newest pull with bars, one known only after the
+    vintage, or empty answers (live contracts give those too) leave them stale, and both runs wait, as they do with no
+    answer at all (``test_up_to_1_percent_of_a_run_s_stocks_stale_is_shown_and_more_holds_the_run``, 4 stale)."""
+    frame = synthetic_bars()
+    db = build_store(tmp_path, repulled(frame, stock_no(frame) >= 4))
+    log_answers(db, range(4), *answers)
+    folder = studies_picking(tmp_path, "r", {"2026-11-29": range(280, 289), "2026-12-06": range(270, 279)})
+    at = pd.Timestamp(vintage).to_pydatetime() if vintage else None
+    text = report(store, folder, db=db, vintage=at).read_text(encoding="utf-8")
+    rows = run_rows(text)
+    got = {run: (r["Status"], r["Cut (its stocks reaching it)"]) for run, r in rows.items()}
+    if not credited:
+        assert got == WAITS
+        assert [rows[run][H20] for run in WAITS] == ["n/a", "n/a"]
+    else:
+        assert got == {"2026-11-29": ("measured", "2027-01-15 (300 of 300, 4 ended, 4 of them refused)"),
+                       "2026-12-06": ("measured", "2027-01-15 (296 of 296)")}
+        for _, r in measured(db, folder / "VH05_RUNS.csv").iterrows():
+            run = f"{r['run']:%Y-%m-%d}"
+            assert [rows[run][k] for k in ("Picks used", H20, "d20 at 2x")] == \
+                   [f"{r['n_used']} of 9", rv.pct(r["d20"]), rv.pct(r["d20_2x"])]
+    refused, once, empty = counts
+    assert (f"since its newest pull with bars: {refused} stocks with bars refused on two pulls at least 1 day apart, "
+            f"counted as having ended at their last bar; {once} refused but not yet confirmed (stale, or missing from "
+            f"presence, until a later refusal confirms); {empty} with an empty answer, never counted as ended.") in text
+    assert "**Presence:** 300 of the universe file's 300 stocks have an OK bar known at the vintage (100.0%;" in text
+
+
+def test_a_rebuilt_store_leaves_out_of_presence_only_the_stocks_ibkr_refused_twice(store, studies, tmp_path: Path) -> None:
+    """R3-3 and R4-1 (Changes, 2026-11-16 #4): a fresh rebuild loads no bar for a stock IBKR no longer knows, so 296 of
+    300 fall below 99% and no report is written. Refused on two pulls a day apart, the 4 leave the denominator;
+    refused once, or answered empty, they stay in it. Refusals of stocks outside the universe file count nowhere; a
+    stock with bars and a confirmed refusal stays in the count."""
+    frame = synthetic_bars()
+    db = build_store(tmp_path, frame[stock_no(frame) >= 4])
+    twice = ((REFUSED, "2027-01-14T02:00Z"), (REFUSED, "2027-01-18T03:00Z"))
+    for answers in (((REFUSED, "2027-01-18T03:00Z"),), ((EMPTY, "2027-01-14T02:00Z"), (EMPTY, "2027-01-18T03:00Z"))):
+        (tmp_path / "x").mkdir(exist_ok=True)
+        shutil.copy(db, tmp_path / "x" / "broad.duckdb")
+        log_answers(tmp_path / "x" / "broad.duckdb", range(4), *answers)
+        with pytest.raises(SystemExit, match="bars for 296 of 300 universe stocks"):
+            report(store, studies, db=tmp_path / "x" / "broad.duckdb")
+    log_answers(db, range(4), *twice)
+    log_answers(db, ["NYSE:X000", "NYSE:X001", "NYSE:X002"], *twice)
+    # with bars (pulled at LOADED, 2027-01-18T02:00Z) and refused twice since: still in the count
+    log_answers(db, range(4, 6), (REFUSED, "2027-01-18T03:00Z"), (REFUSED, "2027-01-19T04:00Z"))
+    log_answers(db, [6], (REFUSED, "2027-01-18T03:00Z"))
+    log_answers(db, [7], (EMPTY, "2027-01-18T03:00Z"))
+    text = report(store, studies, db=db).read_text(encoding="utf-8")
+    assert ("**Presence:** 296 of the universe file's 300 stocks have an OK bar known at the vintage; 4 more have none "
+            "and IBKR refused them on two pulls at least 1 day apart, so they leave the count (100.0% of 296; at least "
+            "99% needed") in text
+    assert ("since its newest pull with bars: 2 stocks with bars refused on two pulls at least 1 day apart, counted as "
+            "having ended at their last bar; 1 refused but not yet confirmed (stale, or missing from presence, until a "
+            "later refusal confirms); 1 with an empty answer, never counted as ended.") in text
+    assert {r["Status"] for r in run_rows(text).values()} == {"measured"}
+    assert {r["Cut (its stocks reaching it)"] for r in run_rows(text).values()} == {"2027-01-15 (296 of 296)"}
+
+
 def test_a_run_measured_on_its_own_cut_is_held_behind_an_earlier_pending_run(store, tmp_path: Path) -> None:
     """The order rule (VH05_PREREG Changes, 2026-11-16), on a store with two cuts and two pulls per stock (Juno's
     round 3, R3-7). S000-S003 stop trading on 2026-09-30. They were pulled on 2026-10-02, and again on 2026-10-20 (02:00
@@ -537,25 +632,44 @@ def test_a_run_measured_on_its_own_cut_is_held_behind_an_earlier_pending_run(sto
             assert rows[run][H20] == "n/a" and rows[run]["d20 at 2x"] == "n/a"
     assert "measured at H = 20: 2 (" in text
     assert "pending: 2 (1 of them held behind run 2026-09-20, the first still pending); unmeasured for good: 0." in text
-    assert list(block(text)["status"]) == ["measured", "measured", "pending", "held"]
+    exact = block(text).set_index("run")
+    assert list(exact["status"]) == ["measured", "measured", "pending", "held"]
+    # R4-2: a held run shows no H = 20 exit and no picks used, as it shows no d; they freeze together with its status
+    assert (rows["2026-10-04"]["Exit, H = 20"], rows["2026-10-04"]["Picks used"]) == ("", "n/a")
+    assert exact.loc["2026-10-04", ["exit20", "n_used", "d20"]].isna().all()
+    assert exact.loc["2026-10-04", "entry"] == rows["2026-10-04"]["Entry"] != ""
+    for _, r in whole[whole["run"] < pd.Timestamp("2026-09-20")].iterrows():  # the measured runs keep theirs
+        run = f"{r['run']:%Y-%m-%d}"
+        assert (exact.loc[run, "exit20"], exact.loc[run, "n_used"]) == (f"{r['exit20']:%Y-%m-%d}", r["n_used"])
+        assert rows[run]["Picks used"] == f"{r['n_used']} of 9"
 
 
 def test_only_v2_3_runs_measured_after_the_first_pending_v2_3_run_are_held() -> None:
     """The order rule reads the decision's runs only: a pending v2.1 run holds nothing, a run before the first
-    pending v2.3+ run is not held, and a run with no d at H = 20 (unmeasured for good) stays unmeasured."""
+    pending v2.3+ run is not held, and a run with no d at H = 20 (unmeasured for good) stays unmeasured. A held run's
+    H = 20 exit and picks used are set aside with its d (Juno's R4-2), so they freeze together; its entry stays."""
     old, new = vh05.FAMILY_OLD, vh05.FAMILY_PRIMARY
     runs = pd.DataFrame({
         "run": pd.to_datetime(["2026-08-30", "2026-09-06", "2026-09-13", "2026-09-20", "2026-09-27", "2026-10-04"]),
         "family": [old, new, new, new, new, new], "pending": [True, False, True, False, False, True],
         "matured20": [False, True, False, True, True, False], "d20": [np.nan, 0.01, np.nan, 0.02, np.nan, np.nan],
-        "d20_2x": [np.nan, 0.008, np.nan, 0.018, np.nan, np.nan], "d5": [0.0, 0.001, 0.002, 0.003, 0.004, 0.005]})
+        "d20_2x": [np.nan, 0.008, np.nan, 0.018, np.nan, np.nan], "d5": [0.0, 0.001, 0.002, 0.003, 0.004, 0.005],
+        "entry": pd.to_datetime(["2026-09-02", "2026-09-09", "2026-09-16", "2026-09-23", "2026-09-30", "2026-10-07"]),
+        "exit20": pd.to_datetime([None, "2026-10-07", None, "2026-10-21", "2026-10-28", None]),
+        "n_used": [0, 9, 0, 8, 0, 0]})
     out = rv.hold_after_pending(runs)
     assert out["held"].tolist() == [False, False, False, True, False, False]
     assert out["pending"].tolist() == [True, False, True, True, False, True]
     assert not out.loc[3, "matured20"] and out.loc[[0, 1, 2, 4, 5], "matured20"].tolist() == runs.loc[
         [0, 1, 2, 4, 5], "matured20"].tolist()
     assert np.isnan(out.loc[3, "d20"]) and np.isnan(out.loc[3, "d20_2x"]) and out.loc[3, "d5"] == 0.003
+    assert pd.isna(out.loc[3, "exit20"]) and pd.isna(out.loc[3, "n_used"])  # R4-2
+    assert out.loc[3, "entry"] == pd.Timestamp("2026-09-23")
+    assert out.loc[[1, 4], "exit20"].tolist() == [pd.Timestamp("2026-10-07"), pd.Timestamp("2026-10-28")]
+    assert out.loc[[0, 1, 2, 4, 5], "n_used"].tolist() == [0, 9, 0, 0, 0]
+    assert [rv.used_cell(pd.Series({"n_used": out.loc[i, "n_used"], "n_picks": 9})) for i in (1, 3)] == ["9 of 9", "n/a"]
     assert out.loc[1, "d20"] == 0.01 and runs.loc[3, "d20"] == 0.02  # the input frame is left as it was
+    assert runs.loc[3, "n_used"] == 8 and runs.loc[3, "exit20"] == pd.Timestamp("2026-10-21")
     assert rv.first_pending(out) == pd.Timestamp("2026-09-13")
     assert rv.first_pending(rv.hold_after_pending(runs.assign(pending=False))) is None
 
@@ -642,8 +756,8 @@ def test_a_report_under_an_edited_prereg_stops_before_git_or_data(store, studies
 
 
 def test_the_prereg_must_be_the_reviewed_text(tmp_path: Path) -> None:
-    # the committed text is the pinned one: the third Changes entry (2026-11-16), the hash in the S08-P06 note
-    assert rv.check_prereg() == rv.PREREG_SHA256 == "3fb388dcfa67e64610e5d92bbf5530e8fa8c381992a06aea1185babc89e19eb0"
+    # the committed text is the pinned one: the fourth Changes entry (2026-11-16 #4), the hash in the S08-P06 note
+    assert rv.check_prereg() == rv.PREREG_SHA256 == "443eadb12651b99dbd03366030dfa03cb62bea09e412d6ab79cf063b7ccdce65"
     edited = tmp_path / "VH05_PREREG.md"
     edited.write_bytes(rv.PREREG.read_bytes() + b"\n- a silent edit\n")
     with pytest.raises(SystemExit, match="reviewed"):

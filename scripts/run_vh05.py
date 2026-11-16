@@ -22,7 +22,10 @@ and the run waits, and each report prints the stale count. So a run is never mea
 after its signal (Juno's round 3, R3-1) or on those that happened to load late (F1), and a stock that stopped trading
 never holds a run back (R2-1). The decision reads the v2.3+ runs in order up to the first one still pending: a later
 run measured on its own cut is held until every run before it is measured or unmeasured for good. These are the
-sample-timing rules of VH05_PREREG Changes, 2026-11-16. The rules registered before them are unchanged: a pick or
+sample-timing rules of VH05_PREREG Changes, 2026-11-16. A stock IBKR refused on two pulls at least a day apart, after
+its newest pull with bars (the store's ``pull_log``), counts as such a pull: it ended at its last bar, so it never
+holds a run back for good, and with no bar at all it leaves the presence count (Changes, 2026-11-16 #4, Juno's R4-1
+and R3-3). An empty answer is never counted so. The rules registered before them are unchanged: a pick or
 control with no exit bar is left out as the registered sample rules say (Changes #2, F5), and vh05 decides "pending"
 against the panel it is given (Changes #2, F6). From the second recorded report on, every measured run's numbers are
 frozen at the first recorded report that showed them (Changes, 2026-11-16, F2); the runner does not carry them
@@ -61,6 +64,7 @@ from velocity_resources.stats import study_stats  # noqa: E402
 
 from velocity.data.bars import as_utc  # noqa: E402
 from velocity.data.calendar import MarketCalendar  # noqa: E402
+from velocity.data.store import EMPTY, UNKNOWN_CONTRACT  # noqa: E402
 from velocity.studies import panel as study_panel  # noqa: E402
 from velocity.studies import stats as study_tests  # noqa: E402
 from velocity.studies import vh05  # noqa: E402
@@ -72,11 +76,14 @@ RUNS_CSV = STUDIES / "VH05_RUNS.csv"
 PREREG = STUDIES / "VH05_PREREG.md"
 UNIVERSE = ROOT / "docs" / "research" / "BROAD_UNIVERSE_2026-10-12.csv"  # the broad store's universe (S08-P08)
 DB = Path.home() / "velocity-data" / "broad.duckdb"
-# The pre-registration with its third Changes entry (2026-11-16, the sample-timing rules and the freeze; backlog
-# S08-P06 note). Pinned by Quinn with the entry; Juno's diff-check of it is due before any real report. The second
-# entry's text, reviewed in Juno's round 2 (R2-1), was 9a8ae1829f83d3a89a9646782a34e7acb9ca4cb0c6b3eda2a8cba201d53748c4.
+# The pre-registration with its fourth Changes entry (2026-11-16 #4: IBKR's refusals and held runs' H = 20 numbers;
+# backlog S08-P06 note). Pinned by Quinn with the entry; Juno's review of it is due before any real report. The third
+# entry's text (the sample-timing rules and the freeze), reviewed in Juno's round 4
+# (docs/reviews/S08-P06_RUNNER_REVIEW_ROUND4_2026-11-16.md: R3-1 fixed, R3-2 and F2 handled), was
+# 3fb388dcfa67e64610e5d92bbf5530e8fa8c381992a06aea1185babc89e19eb0; the second's (round 2, R2-1)
+# 9a8ae1829f83d3a89a9646782a34e7acb9ca4cb0c6b3eda2a8cba201d53748c4.
 # A run under any other text stops: a new dated entry needs a new review and a new pin here.
-PREREG_SHA256 = "3fb388dcfa67e64610e5d92bbf5530e8fa8c381992a06aea1185babc89e19eb0"
+PREREG_SHA256 = "443eadb12651b99dbd03366030dfa03cb62bea09e412d6ab79cf063b7ccdce65"
 # The rules as code: the files in place when Juno reviewed VH-05's code (rounds 1 to 3, 2026-11-04 to 2026-11-07); no
 # commit has touched any of them since (git log on a full clone, 2026-11-15). The SHA-256 of each module's file as
 # imported, so a copy elsewhere on the path is checked too. A change to any of them stops the runner until it is
@@ -102,11 +109,18 @@ BATCH = 500  # stocks per store read
 # it. The 2026-10-14 store held 5,476 of 5,495 (99.7%, BROAD_COVERAGE_2026-10-14.md). The rebuild loads stocks one by
 # one, each up to its own fetch day, and a verdict is frozen, so it must never come from a half-loaded or unevenly
 # fresh store (Juno's runner review, F1). Owner Quinn; rollback: delete the checks.
-# Known limit (R2-1, INFERRED): a full rebuild loads no bars for a stock IBKR no longer knows (delisted since the
-# universe file), so presence falls with each month between 2026-10-12 and the rebuild. The floor then refuses every
-# report (fail closed) until the loader records the contracts IBKR no longer knows, so the denominator can leave them
-# out (PROPOSED). A store that is kept and reloaded never loses a stock's bars, so it is not affected.
+# A full rebuild loads no bars for a stock IBKR no longer knows (delisted since the universe file), so presence fell
+# with each month between 2026-10-12 and the rebuild (R2-1, R3-3). The loader now records each refusal in the store
+# (``pull_log``), and a stock with no bar that IBKR refused on two pulls ``CONFIRM`` apart leaves the denominator
+# (VH05_PREREG Changes, 2026-11-16 #4).
 MIN_COVERAGE = 0.99
+# A refusal is confirmed by a second one at least this much later, both after the stock's newest pull with bars. One
+# is not enough: ib_async ends a request with an empty answer on any request error, so a single refusal need not mean
+# that IBKR no longer knows the contract (INFERRED from ib_async's error handling; IBKR's answer for a dead conId is
+# UNVERIFIED, Juno's R4-1). Owner Quinn; evidence INFERRED (a request error belongs to one pass; a fault lasting
+# through two passes a day apart would refuse most stocks, which each report's counts show); rollback: a later dated
+# Changes entry (it is a sample rule, PROTOCOL §1).
+CONFIRM = pd.Timedelta(days=1)
 PROGRESS, VERDICT = "VH05_RESULT_PROGRESS_", "VH05_RESULT_VERDICT_"
 DECIDED_LINE, OPEN_LINE = "Study status: DECIDED", "Study status: OPEN"
 BLOCK = "vh05-runs v1"  # the machine-readable block of each report: every run's numbers at full precision
@@ -288,14 +302,58 @@ def need(n: int) -> int:
     return math.ceil(MIN_COVERAGE * n - 1e-9)
 
 
-def presence(bars: pd.DataFrame, listed: set[str]) -> int:
-    """How many ``listed`` stocks have an OK bar read. Refused below ``MIN_COVERAGE`` of the universe file, a
-    denominator no later run can shrink: a half-loaded store (the rebuild loads stocks one by one)."""
-    have = int(bars.loc[bars["security_id"].isin(listed), "security_id"].nunique())
-    if not listed or have < need(len(listed)):
-        raise SystemExit(f"the store holds bars for {have:,} of {len(listed):,} universe stocks, below "
-                         f"{MIN_COVERAGE:.0%}: a report never comes from a half-loaded store")
+def presence(bars: pd.DataFrame, listed: set[str], gone: Iterable[str] = ()) -> int:
+    """How many ``listed`` stocks have an OK bar read. Refused below ``MIN_COVERAGE`` of the universe file less
+    ``gone`` (stocks with no bar that IBKR refused, confirmed: no pull can add them; Changes, 2026-11-16 #4), a
+    denominator no later run can shrink otherwise: a half-loaded store (the rebuild loads stocks one by one)."""
+    have_ids = set(bars.loc[bars["security_id"].isin(listed), "security_id"].unique())
+    base = len(listed - (set(gone) - have_ids))
+    have = len(have_ids)
+    if not base or have < need(base):
+        raise SystemExit(f"the store holds bars for {have:,} of {base:,} universe stocks, below {MIN_COVERAGE:.0%}: a "
+                         f"report never comes from a half-loaded store")
     return have
+
+
+def load_answers(db: Path, vintage: dt.datetime) -> pd.DataFrame:
+    """The store's answers without bars known at ``vintage`` (``pull_log``: the loader's refused and empty answers,
+    Juno's R4-1): ``security_id``, ``answer``, ``known_at``. None in a store made before the log."""
+    import duckdb
+
+    con = duckdb.connect(str(db), read_only=True)
+    try:
+        con.execute("SET TimeZone = 'UTC'")
+        if not con.execute("SELECT count(*) FROM information_schema.tables WHERE table_name = 'pull_log'").fetchone()[0]:
+            return pd.DataFrame({"security_id": pd.Series(dtype=object), "answer": pd.Series(dtype=object),
+                                 "known_at": pd.Series(dtype="datetime64[ns, UTC]")})
+        df = con.execute("""SELECT security_id, answer, epoch_us(known_at) AS known_us FROM pull_log WHERE known_at <= ?
+                            ORDER BY security_id, known_at""", [as_utc(vintage, "vintage")]).df()
+    finally:
+        con.close()
+    df["known_at"] = pd.to_datetime(df.pop("known_us"), unit="us", utc=True)
+    return df
+
+
+class Answers(NamedTuple):
+    """What the store's answers without bars say, per universe stock, after its newest pull with bars (every answer,
+    for a stock with no bar). ``credit``: the newest refusal of each stock refused on two pulls ``CONFIRM`` apart,
+    which counts as a pull that returned no later bar (Changes, 2026-11-16 #4). ``once``: stocks refused, not yet
+    confirmed (stale until a later pull confirms). ``empty``: stocks with an empty answer, never counted as ended."""
+    credit: pd.Series
+    once: frozenset[str]
+    empty: frozenset[str]
+
+
+def read_answers(answers: pd.DataFrame, pulled: pd.Series, listed: set[str]) -> Answers:
+    """``answers`` (``load_answers``) of the ``listed`` stocks, read against ``pulled``, each stock's newest pull with
+    bars (a stock missing from it has no bar)."""
+    mine = answers[answers["security_id"].isin(listed)]
+    since = mine["security_id"].map(pulled)
+    mine = mine[since.isna() | (mine["known_at"] > since)]
+    refused = mine[mine["answer"] == UNKNOWN_CONTRACT].groupby("security_id")["known_at"].agg(["min", "max"])
+    sure = refused["max"] - refused["min"] >= CONFIRM
+    return Answers(credit=refused.loc[sure, "max"], once=frozenset(refused.index[~sure]),
+                   empty=frozenset(mine.loc[mine["answer"] == EMPTY, "security_id"]))
 
 
 def signal_coverage(bars: pd.DataFrame, listed: set[str], signals: Iterable[pd.Timestamp]) -> dict[pd.Timestamp,
@@ -315,19 +373,29 @@ def thin_signals(signals: Mapping[pd.Timestamp, tuple[int, int]]) -> list[str]:
             if not trading or on < need(trading)]
 
 
-def stock_reach(bars: pd.DataFrame, calendar: MarketCalendar) -> pd.DataFrame:
+def stock_reach(bars: pd.DataFrame, calendar: MarketCalendar, refused: pd.Series | None = None) -> pd.DataFrame:
     """Per stock (the index): ``first`` and ``last``, its first and last bar read; ``pulled``, its newest pull read
-    (the newest ``known_at``: each pull stores every bar again, velocity/data/store.py); and ``reach``, the latest
-    panel session it reaches, which is the later of its last bar and the last panel session that closed before its
-    newest pull. A stock pulled after a session closed, with no bar on or after it, stopped trading before it; a stock
-    with neither has not been pulled since (stale): it is unknown there, not ended, and it holds the cut back."""
+    (the newest ``known_at``: each pull stores every bar again, velocity/data/store.py); ``reach_pull``, the later of
+    its last bar and the last panel session that closed before its newest pull; and ``reach``, the latest panel
+    session it reaches: ``reach_pull``, or the last session that closed before its confirmed refusal (``refused``:
+    ``Answers.credit``) if later, because a confirmed refusal counts as a pull that returned no later bar (Changes,
+    2026-11-16 #4). A stock pulled (or refused) after a session closed, with no bar on or after it, stopped trading
+    before it; a stock with neither has not been pulled since (stale): it is unknown there, not ended, and it holds
+    the cut back."""
     sessions = sorted(pd.Timestamp(s) for s in bars["session"].unique())
     closes = [calendar.close_utc(s.date()) for s in sessions]
+
+    def closed_before(times: Iterable[object]) -> list[pd.Timestamp]:  # the last panel session closed before each
+        ks = [bisect.bisect_left(closes, pd.Timestamp(t).to_pydatetime()) if pd.notna(t) else 0 for t in times]
+        return [sessions[k - 1] if k else pd.NaT for k in ks]
+
     g = bars.groupby("security_id")
     out = pd.DataFrame({"first": g["session"].min(), "last": g["session"].max(), "pulled": g["known_at"].max()})
-    closed = [bisect.bisect_left(closes, pd.Timestamp(p).to_pydatetime()) for p in out["pulled"]]  # closes < pull
-    by_pull = [sessions[k - 1] if k else pd.NaT for k in closed]
-    out["reach"] = [max(last, p) if pd.notna(p) else last for last, p in zip(out["last"], by_pull)]
+    credit = refused if refused is not None else pd.Series(dtype="datetime64[ns, UTC]")
+    out["refused"] = credit.reindex(out.index)
+    out["reach_pull"] = [max(last, p) if pd.notna(p) else last
+                         for last, p in zip(out["last"], closed_before(out["pulled"]))]
+    out["reach"] = [max(r, c) if pd.notna(c) else r for r, c in zip(out["reach_pull"], closed_before(out["refused"]))]
     return out
 
 
@@ -337,12 +405,14 @@ class RunCut(NamedTuple):
     had stopped trading before it (last bar before the signal, reach on or after it). ``ended``: the stocks counted as
     reaching the cut only by a pull after its close (they stopped trading). ``stale``: the stocks last pulled before
     the signal session closed, unknown since; over ``1 - MIN_COVERAGE`` of them put the cut before the signal, so the
-    run waits (Juno's round 3, R3-1). ``cut`` is None only when the run has no stocks."""
+    run waits (Juno's round 3, R3-1). ``refused``: the ``ended`` stocks that reach the cut only by a confirmed refusal
+    (Changes, 2026-11-16 #4). ``cut`` is None only when the run has no stocks."""
     cut: pd.Timestamp | None
     members: int
     reached: int
     ended: int
     stale: int
+    refused: int = 0
 
 
 def run_cut(reach: pd.DataFrame, listed: set[str], signal: pd.Timestamp) -> RunCut:
@@ -354,7 +424,7 @@ def run_cut(reach: pd.DataFrame, listed: set[str], signal: pd.Timestamp) -> RunC
     cut = pd.Timestamp(mine["reach"].sort_values(ascending=False).iloc[need(len(mine)) - 1])
     ok = mine["reach"] >= cut
     return RunCut(cut, len(mine), int(ok.sum()), int((ok & (mine["last"] < cut)).sum()),
-                  int((mine["reach"] < signal).sum()))
+                  int((mine["reach"] < signal).sum()), int((ok & (mine["reach_pull"] < cut)).sum()))
 
 
 def hold_after_pending(runs: pd.DataFrame) -> pd.DataFrame:
@@ -362,7 +432,9 @@ def hold_after_pending(runs: pd.DataFrame) -> pd.DataFrame:
     2026-11-16): a later run measured at H = 20 on its own cut is held (``held``; pending, its H = 20 numbers set
     aside) until every run before it is measured or unmeasured for good. Each run has its own cut, so without this a
     run measured late would enter the decision's sequence ahead of runs already read; with one panel end that could not
-    happen. The other horizons, descriptive, are left as measured."""
+    happen. The other horizons, descriptive, are left as measured. A held run's H = 20 exit and picks used are set
+    aside with its d, so its H = 20 numbers are frozen together, at the first recorded report that shows it measured
+    (Juno's R4-2; Changes, 2026-11-16 #4)."""
     h = vh05.H_PRIMARY
     out = runs.copy()
     ours = out["family"] == vh05.FAMILY_PRIMARY
@@ -371,6 +443,8 @@ def hold_after_pending(runs: pd.DataFrame) -> pd.DataFrame:
     held = ours & ~out["pending"] & out[f"matured{h}"] & out[f"d{h}"].notna() & after
     out["held"] = held
     out.loc[held, [f"d{h}", f"d{h}_2x"]] = np.nan
+    out[f"exit{h}"] = out[f"exit{h}"].mask(held)
+    out["n_used"] = out["n_used"].astype("Int64").mask(held)
     out.loc[held, f"matured{h}"] = False
     out.loc[held, "pending"] = True
     return out
@@ -423,6 +497,10 @@ class Provenance(NamedTuple):
     universe: int
     stocks: int
     bars: int
+    gone: int = 0  # universe stocks with no bar that IBKR refused, confirmed: out of the presence count
+    refused: int = 0  # universe stocks with bars and a confirmed refusal since their newest pull with bars
+    once: int = 0  # refused since, not yet confirmed
+    empty: int = 0  # with an empty answer since
 
 
 def pct(x: float | None) -> str:
@@ -454,7 +532,16 @@ def cut_cell(c: RunCut | None) -> str:
     if c is None or c.cut is None:
         return ""
     return (f"{day(c.cut)} ({c.reached:,} of {c.members:,}{f', {c.ended:,} ended' if c.ended else ''}"
-            f"{f', {c.stale:,} stale' if c.stale else ''})")
+            f"{f', {c.refused:,} of them refused' if c.refused else ''}{f', {c.stale:,} stale' if c.stale else ''})")
+
+
+def apart() -> str:
+    """The confirmation gap in words, as reports print it."""
+    return f"at least {CONFIRM.days} day{'' if CONFIRM.days == 1 else 's'} apart"
+
+
+def used_cell(row: pd.Series) -> str:
+    return "n/a" if pd.isna(row["n_used"]) else f"{int(row['n_used'])} of {row['n_picks']}"
 
 
 def status_line(s: vh05.Summary) -> str:
@@ -484,14 +571,24 @@ def render(runs: pd.DataFrame, s: vh05.Summary, prov: Provenance, now: dt.dateti
         f"- **Data vintage:** `{prov.db_name}` read-only, bar versions known by {prov.vintage.isoformat()}; the newest "
         f"bar read was known at {prov.newest.isoformat()}; the store's last session {day(prov.store_last)}.",
         f"- **Presence:** {prov.present:,} of the universe file's {prov.universe:,} stocks have an OK bar known at "
-        f"the vintage ({prov.present / prov.universe:.1%}; at least {MIN_COVERAGE:.0%} needed, else the store is "
-        f"half-loaded and no report is written). Sessions {day(prov.first)} to {day(prov.store_last)}; "
+        f"the vintage" + (f"; {prov.gone:,} more have none and IBKR refused them on two pulls {apart()}, so they "
+                          f"leave the count" if prov.gone else "") +
+        f" ({prov.present / (prov.universe - prov.gone):.1%}"
+        f"{f' of {prov.universe - prov.gone:,}' if prov.gone else ''}; at least {MIN_COVERAGE:.0%} needed, else the "
+        f"store is half-loaded and no report is written). Sessions {day(prov.first)} to {day(prov.store_last)}; "
         f"{prov.stocks:,} stocks, {prov.bars:,} bars.",
+        f"- **IBKR's answers without bars** (the store's `pull_log`, known at the vintage; VH05_PREREG Changes, "
+        f"2026-11-16 #4), counted for each universe stock since its newest pull with bars: {prov.refused:,} stocks "
+        f"with bars refused on two pulls {apart()}, counted as having ended at their last bar; {prov.once:,} refused "
+        f"but not yet confirmed (stale, or missing from presence, until a later refusal confirms); {prov.empty:,} "
+        f"with an empty answer, never counted as ended.",
         f"- **Each run's cut** (VH05_PREREG Changes, 2026-11-16): a run is measured on the panel up to its cut, the "
         f"latest session that at least {MIN_COVERAGE:.0%} of its stocks reach. Its stocks are the universe stocks "
-        f"with a bar on or before its signal session, less those that a pull after the signal's close shows had "
-        f"stopped trading before it. A stock reaches its last bar, or the last session closed before its newest pull "
-        f"if later (\"ended\": a stock that reaches the cut only so, having stopped trading); one last pulled before "
+        f"with a bar on or before its signal session, less those that a pull (or a confirmed refusal) after the "
+        f"signal's close shows had stopped trading before it. A stock reaches its last bar, or the last session "
+        f"closed before its newest pull "
+        f"or its confirmed refusal if later (\"ended\": a stock that reaches the cut only so, having stopped trading; "
+        f"\"refused\", those of them that reach it only by a refusal); one last pulled before "
         f"the signal session closed is \"stale\", unknown since, and reaches no session at or after the signal, so "
         f"over {1 - MIN_COVERAGE:.0%} stale puts the cut before the signal. A run whose signal or exit lies after its "
         f"cut stays pending; a later v2.3+ run measured on its own cut is held until every run before it is measured "
@@ -535,7 +632,7 @@ def render(runs: pd.DataFrame, s: vh05.Summary, prov: Provenance, now: dt.dateti
         on, trading = signals.get(r["signal"], (None, None))
         lines.append(f"| {day(r['run'])} | {r['engine']} | {pd.Timestamp(r['known_at']):%Y-%m-%d %H:%M} | "
                      f"{day(r['signal'])} | {day(r['entry'])} | {day(r[f'exit{h}'])} | {run_status(r)} | "
-                     f"{r['n_used']} of {r['n_picks']} | {pct(r[f'd{h}'])} | {pct(r[f'd{h}_2x'])} | {pct(r['d5'])} | "
+                     f"{used_cell(r)} | {pct(r[f'd{h}'])} | {pct(r[f'd{h}_2x'])} | {pct(r['d5'])} | "
                      f"{pct(r['d60'])} | {r['n_widened']} | {r['n_ineligible']} | "
                      f"{'' if on is None else f'{on:,} of {trading:,}'} | {cut_cell(cuts.get(r['run']))} |")
     left = [f"- {day(r['run'])}: " + "; ".join([*r["unmatched"], *r["no_result"]])
@@ -551,7 +648,8 @@ def render(runs: pd.DataFrame, s: vh05.Summary, prov: Provenance, now: dt.dateti
     for _, r in ordered.iterrows():
         c = cuts.get(r["run"])
         lines.append(",".join([day(r["run"]), run_status(r), day(r["signal"]), day(r["entry"]), day(r[f"exit{h}"]),
-                               day(c.cut if c else None), str(r["n_used"]), exact(r[f"d{h}"]), exact(r[f"d{h}_2x"]),
+                               day(c.cut if c else None), "" if pd.isna(r["n_used"]) else str(int(r["n_used"])),
+                               exact(r[f"d{h}"]), exact(r[f"d{h}_2x"]),
                                exact(r["d5"]), exact(r["d60"])]))
     lines += ["```", "", "## Caveats", "", f"Every number here carries these caveats: {vh05.CAVEATS}."]
     return lines
@@ -612,7 +710,9 @@ def run_report(*, db: Path, runs_csv: Path, out_dir: Path, vintage: dt.datetime 
     listed = universe_ids(universe)
     read = load_bars(db, start, at.date(), at)
     bars = read[read["security_id"].isin(listed)]  # the broad universe only (PREREG, "Matched controls")
-    present = presence(bars, listed)
+    told = read_answers(load_answers(db, at), bars.groupby("security_id")["known_at"].max(), listed)
+    gone = set(told.credit.index) - set(bars["security_id"])
+    present = presence(bars, listed, gone)
     cal = MarketCalendar()
     first, store_last = bars["session"].min(), bars["session"].max()
     signal_of = {run: vh05.calendar_signal(known.to_pydatetime(), cal)
@@ -622,7 +722,7 @@ def run_report(*, db: Path, runs_csv: Path, out_dir: Path, vintage: dt.datetime 
     if thin:
         raise SystemExit(f"signal sessions missing bars for over {1 - MIN_COVERAGE:.0%} of the stocks trading then: "
                          f"{', '.join(thin)}; a hole there thins the control pool: re-pull, then report")
-    reach = stock_reach(bars, cal)
+    reach = stock_reach(bars, cal, told.credit)
     cuts = {run: run_cut(reach, listed, s) for run, s in signal_of.items()}
     runs = hold_after_pending(measure_runs(bars, picks, {run: c.cut if c.cut is not None else store_last
                                                          for run, c in cuts.items()}))
@@ -634,7 +734,8 @@ def run_report(*, db: Path, runs_csv: Path, out_dir: Path, vintage: dt.datetime 
     prov = Provenance(commit=commit, dirty=dirty, prereg_sha=prereg_sha, rules=code, runs_name=runs_csv.name,
                       runs_sha=sha256(runs_csv), db_name=db.name, vintage=at, newest=bars["known_at"].max(),
                       store_last=store_last, first=first, present=present, universe=len(listed),
-                      stocks=bars["security_id"].nunique(), bars=len(bars))
+                      stocks=bars["security_id"].nunique(), bars=len(bars), gone=len(gone),
+                      refused=len(told.credit) - len(gone), once=len(told.once), empty=len(told.empty))
     return write_report(out_dir, render(runs, summary, prov, now, signals, cuts), decided, now.date())
 
 

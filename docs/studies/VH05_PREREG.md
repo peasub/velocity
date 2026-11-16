@@ -157,3 +157,35 @@ The stocks in SI2601's weekly picks earn a higher net return over the following 
     - A pull made minutes after a close, answered before IBKR had that session's bar, credits the session to a stock that traded on it (R3-4). The effect lies within the 1% margin, and the next pull corrects it.
     - A stock IBKR no longer knows (R3-3) gets no bar in a fresh rebuild, which lowers presence. In a kept store it gets no new pull, so it looks stale for good: it counts against the 1% margin of every run whose exit lies after its last successful pull. Enough such stocks hold those runs back and, by the order rule, every run after them. Each report shows those runs as pending, with their cut cells, so the study stops visibly. A remedy that changes which stocks count needs its own dated entry before any d.
   - Previous SHA-256 `9a8ae1829f83d3a89a9646782a34e7acb9ca4cb0c6b3eda2a8cba201d53748c4`.
+- **2026-11-16 (fourth entry), before any VH-05 outcome was computed (IBKR's refusals and held runs, after Juno's round 4, `docs/reviews/S08-P06_RUNNER_REVIEW_ROUND4_2026-11-16.md` R4-1 and R4-2, and round 3's R3-3; by 📊 Quinn):** no d has been computed on real bars. `scripts/run_vh05.py` has run only on synthetic stores; the only real inputs seen are the picks and known times in `VH05_RUNS.csv`. The hypothesis, the matched controls, the costs, the unit, the EWC test, the looks and their levels, the monitors, the kill bar, the 52-run end, the trial budget, `velocity/studies/vh05.py` and every rule of the entry above that this entry does not name are unchanged.
+  - **Why this entry.** The entry above names a known limit: a stock IBKR no longer knows gets no new pull, so in a kept store it is stale for good.
+    - Juno's round 4 (R4-1) estimates when it binds (INFERRED): at about 0.4% of listings a month, such stocks fill a run's 1% margin (54 of 5,495) about 2.5 months after the rebuild that started on 2026-11-13. Run 26 (2027-02-28) would then wait for good, and by the order rule so would every run after it, so the first look would never be read.
+    - In a fresh rebuild the same stocks get no bar at all and lower presence (R3-3).
+    - The entry above says that a remedy that changes which stocks count needs its own dated entry before any d. This is that entry.
+  - **The record.** `scripts/load_history.py` stores each pull that stored no bar in the price store's append-only `pull_log` table (`velocity/data/store.py`), with the time its answer came back:
+    - `unknown_contract`: IBKR could not qualify the conId;
+    - `empty`: the history request returned no bars, after the loader's one retry.
+    - The runner reads only the answers known at the vintage. A store made before the table holds no answers, and every rule then reads as in the entry above.
+  - **A confirmed refusal.** IBKR refused the stock on two pulls at least one day apart, both after its newest pull with bars (any two, for a stock with no bar read). A pull with bars after a refusal supersedes it.
+    - One refusal is not enough. ib_async ends a request with an empty answer on any request error, so a single refusal need not mean that IBKR no longer knows the contract (INFERRED from ib_async's error handling; what IBKR answers for a dead conId is UNVERIFIED).
+  - **Reach.** A confirmed refusal counts as a pull that returned no later bar, made at the time of the stock's newest refusal. The stock reaches the later of its reach under the entry above and the last session that closed before that refusal.
+    - So a confirmed refusal made after a run's signal session closed shows what such a pull shows. A stock with no bar on or after the signal had stopped trading before it, so it is not one of the run's stocks. A stock with later bars ended at its last bar, so it counts as reaching the run's cut ("ended").
+    - A confirmed refusal made before the signal's close says nothing about that run. The stock stays stale for it until a later pull or refusal.
+  - **Empty answers are recorded, never counted.** An empty answer, even repeated, never counts as a pull.
+    - Live contracts give empty answers too. The loader retries each once and pauses after three in a row, for pacing, and the 2026-11-13 rebuild met IBKR's Error 162 in bursts (`SESSION_HANDOFF.md`, 2026-11-15).
+    - So a stock with only empty answers since its newest pull with bars stays stale.
+    - This is narrower than the fix R4-1 proposed, which counted empty answers too. It fails closed.
+  - **Presence.** The denominator leaves out the universe stocks that have no OK bar known at the vintage and a confirmed refusal: no pull can add them. A stock with bars stays in it.
+  - **What each report shows.**
+    - Each cut cell adds how many of its ended stocks reach the cut only by a refusal ("N of them refused").
+    - The data lines give the stocks left out of presence, the confirmed refusals among stocks with bars, the stocks refused but not yet confirmed, and the stocks with an empty answer.
+  - **Held runs (R4-2).** A held run shows no H = 20 exit and no picks used, as it already shows no d at H = 20.
+    - They are set aside together, so they are frozen together, at the first recorded report that shows the run measured.
+    - Its entry, and its d at H = 5 and at H = 60, stay as the entry above says.
+  - **Known limits (INFERRED unless marked).**
+    - A stock that traded after its newest pull with bars and then became unknown to IBKR loses those sessions for good: it counts as having ended at its last stored bar. A pick or a control with no exit bar is then left out, under the sample rules of the second entry (F5), for picks and controls alike: the survivorship caveat at work. Re-pulling the store at least weekly keeps the lost span under a week.
+    - A conId that IBKR retires while the company trades on under another one (a new listing after a merger, a re-domicile) counts as ended in the same way.
+    - A fault that refuses live contracts on two pulls a day apart would count them as ended. The report's refusal counts would show it, as a jump.
+    - A delisted stock that IBKR still qualifies but answers with no bars stays stale for good, as in the entry above (UNVERIFIED: how often IBKR answers so). The report counts it among the empty answers.
+  - **Knob:** the confirmation gap is 1 day (`CONFIRM` in `scripts/run_vh05.py`; owner Quinn; changed only by a later dated entry).
+  - Previous SHA-256 `3fb388dcfa67e64610e5d92bbf5530e8fa8c381992a06aea1185babc89e19eb0`.

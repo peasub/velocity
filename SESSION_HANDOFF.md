@@ -16,7 +16,9 @@
 5. Python is set up in `.venv`. VS Code picks it up from `.vscode/settings.json`, and the Testing panel runs both test suites.
 
 ## Where things stand
-- **2026-11-16 (cloud, Nova, latest):** Daily loop and W47 weekly review done. S08-P06: Quinn's R3-1 fix merged; Juno round 4 (Opus xhigh) PASS WITH FIXES: P2 R4-1 (delisted stocks stall the 26-run look; needs a 4th dated Changes entry before the first real report), P3 R4-2, R4-3. Next: Quinn does R4-1. Inbox idea yZBBFgtD recorded (SI2601 news waits for a local session). Tests 3,089 + resources 297 pass.
+- **2026-11-16 (cloud, Quinn, latest):** S08-P06: Juno's R4-1..R4-3 fixed, PROPOSED until Juno reviews. `scripts/load_history.py` now stores each refused or empty answer in the price store (`pull_log`, `velocity/data/store.py`, DATA_CONTRACTS §1). The VH-05 runner counts a stock IBKR refused on two pulls a day apart as ended at its last bar; presence leaves out such stocks when they have no bar; empty answers never count. Held runs blank their H = 20 exit and picks used (R4-2). Prereg Changes #4 is pinned at `443eadb1…`. Open tasks now on S08-P06: the F2 freeze, R3-4..R3-6. Not run on real prices. The Mac's running rebuild picks up the loader change only after a `git pull` and a restart.
+
+- **2026-11-16 (cloud, Nova):** Daily loop and W47 weekly review done. S08-P06: Quinn's R3-1 fix merged; Juno round 4 (Opus xhigh) PASS WITH FIXES: P2 R4-1 (delisted stocks stall the 26-run look; needs a 4th dated Changes entry before the first real report), P3 R4-2, R4-3. Next: Quinn does R4-1. Inbox idea yZBBFgtD recorded (SI2601 news waits for a local session). Tests 3,089 + resources 297 pass.
 
 - **2026-11-15 (cloud, Nova, latest):** S08-P06: Quinn (Opus xhigh) fixed R2-1..R2-4, F4, F6 (9fcffa95, 62 tests). Juno round 3: PASS WITH FIXES, 1 P1 (R3-1: stock last pulled before a run's signal session is dropped silently; fix proposed in the review), P2 R3-2 (one dated Changes entry for run-cut rules plus F2, before the first real report). Next: Quinn fixes R3-1 with a test, Juno diff-checks. Not run on real prices.
 

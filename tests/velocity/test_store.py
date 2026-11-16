@@ -102,3 +102,30 @@ def test_a_price_beyond_decimal_18_6_is_refused_with_a_clear_error() -> None:
         store.add([bar("1000000000000", t)])
     assert store.loaded_ids() == set()  # nothing stored
     assert store.add([bar("999999999999.999999", t)]) == 1  # the largest price that fits
+
+
+def test_a_pull_without_bars_is_logged_append_only_and_read_point_in_time(tmp_path) -> None:
+    """S08-P06, Juno's R4-1: a refused or empty answer leaves a dated row (``pull_log``); a stock not pulled leaves
+    none. A store made before the table gets it when opened; bars and answers never touch each other."""
+    import duckdb
+
+    old = tmp_path / "old.duckdb"
+    con = duckdb.connect(str(old))
+    con.execute("CREATE TABLE daily_bar (security_id TEXT, session DATE, known_at TIMESTAMPTZ)")
+    con.close()
+    store = BarStore(str(old))
+    store.add_answer("NYSE:GONE", 101, "unknown_contract", FIRST)
+    store.add_answer("NYSE:GONE", 101, "unknown_contract", FIX)
+    store.add_answer("NYSE:LHX", None, "empty", FIX)
+    assert store.answers("NYSE:GONE", FIX) == [("unknown_contract", FIRST), ("unknown_contract", FIX)]
+    assert store.answers("NYSE:GONE", FIX - dt.timedelta(microseconds=1)) == [("unknown_contract", FIRST)]
+    assert store.answers("NYSE:LHX", FIX) == [("empty", FIX)] and store.answers("NYSE:NONE", FIX) == []
+    assert store.loaded_ids() == set()  # an answer without bars is not a loaded stock
+    with pytest.raises(Exception):  # the same security and time twice: refused, never overwritten
+        store.add_answer("NYSE:GONE", 101, "empty", FIX)
+    with pytest.raises(ValueError, match="pull log answer"):
+        store.add_answer("NYSE:GONE", 101, "timeout", FIX + dt.timedelta(hours=1))
+    with pytest.raises(ValueError):
+        store.add_answer("NYSE:GONE", 101, "unknown_contract", dt.datetime(2026, 10, 11))
+    assert store.answers("NYSE:GONE", FIX + dt.timedelta(days=1)) == [("unknown_contract", FIRST),
+                                                                      ("unknown_contract", FIX)]
