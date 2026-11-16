@@ -12620,6 +12620,13 @@
       "needs_reply": false,
       "text": "Today: Quinn fixed the VH-05 runner's delisted-stock problem; Juno's check passed with one item left (a cap on refusals) for Quinn next. Tests pass. No orders, no decisions needed.",
       "from": "Claude"
+    },
+    {
+      "date": "2026-11-16",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Today: Quinn added a cap on delisted-stock refusals to the VH-05 runner; Juno's check passed with one open item (R6-1: the 10-in-a-row check misses faults limited to AMEX, ADRs or REITs) for Quinn next, due before any report dated 2027-01-20 or later. Tests pass. No orders, no decisions needed.",
+      "from": "Claude"
     }
   ],
   "breakthroughs": [
