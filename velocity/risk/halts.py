@@ -2,7 +2,7 @@
 
 **The table** (``TABLE``) is the single source for ``velocity.risk`` and ARCHITECTURE §3.2: each trigger names its
 policy, its scope, how it ends, whether its alert is urgent, and who trips it. RK-3's four policies:
-- ``STOP_ENTRIES``: no new entry in its scope;
+- ``STOP_ENTRIES``: no new entry in its scope (the two loss halts also cancel working entries: ``Row``);
 - ``CANCEL_PENDING_ENTRIES``: that, and the engine cancels the scope's working **entry** orders (never a stop);
 - ``REDUCE``: no new entry in the name, and the engine proposes one sale of the excess Velocity's own executions
   explain, at the open, which risk reviews like any proposal (never shares nothing explains: ARCHITECTURE §5.3);
@@ -14,8 +14,10 @@ reviewed as before, and only FLATTEN's own exit takes a stop's place (its OCA gr
 **The loss halts** (``HaltBook.observe``, once per close, before any review):
 - **The money is the account's, net** (V1 lesson 1: a gross counter read -116 bps while the account was at -236;
   docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md). The figure at a close is the account's equity, its cash net of
-  every commission and fee plus every holding at that close (``Risk`` values it with the same closes its limits
-  use). No trade's gross P&L is ever summed.
+  every commission and fee plus every holding at that close. In PAPER, LIVE_READ_ONLY and LIVE ``Risk`` values a
+  holding only at that session's own close: a bar not yet known at the decision event leaves the figure unknown, a
+  halt, so a loss never halts a session late (Juno's S12-P05 review P1-2); a replay uses the closes its limits use.
+  No trade's gross P&L is ever summed.
 - **The money source is named per mode** (``HaltMoney``; every ``risk_review`` record names it): DEV and BACKTEST
   take the cash from the ``SimExecutor``'s fills and costs (``SimMoney``: risk's own exposure is the simulated
   portfolio, which ``Portfolio.apply`` charges every commission and fee from ``velocity.engine.costs``). PAPER,
@@ -23,14 +25,16 @@ reviewed as before, and only FLATTEN's own exit takes a stop's place (its OCA gr
   interface. Until it exists, those modes get ``AwaitingExecutions``, whose cash is unknown, so every close is a
   daily halt that cannot be measured: entries **fail closed** there until S13-P10 (the account snapshot's cash is
   not used: it does not say whether a commission is still to come).
-- **Pending results** (V1 lesson 2; Finch's S5 design note and Juno's S12-P08 round 2): an execution whose result is
-  not known net (no commission report yet), or an accounting error, is registered with ``pending``. Its state is
+- **Pending results** (V1 lesson 2; Finch's S5 design note and Juno's S12-P08 round 2): an execution whose commission
+  and fees are not known yet (no commission report), or an accounting error, is registered with ``pending``: on the
+  equity basis that unbooked cost is the only unknown part (Juno's S12-P05 review P2-4). Its halt starts on the
+  decision session in progress, so a report seconds after a fill never blocks that day's close (P1-1). Its state is
   ``PENDING``, ``UNRESOLVED`` past its deadline (``PENDING_ALERT_MINUTES``, a knob), and ``KNOWN`` once resolved
   (``result``). It trips ``UNKNOWN_RESULT``: no new entries until ``resolve`` records its real result from one of
   ``RESOLVERS`` (``commissionReport``, then the next day's ``flex``; never a guess, and a manual release is not a
   code path), open positions and their stops still managed. While it is pending, every figure observed counts its
-  **worst case** in place of what the equity counts for it (``counted``), and a result that would be a win counts as
-  0 gain (the estimate is at most 0): it is never credited early. When the real result arrives it **replaces** the
+  **worst case** in place of what the money source has booked of it (``counted``), and a rebate counts as 0 (the
+  estimate is at most 0): it is never credited early. When the real result arrives it **replaces** the
   estimate in those figures, never added on top, and a result worse than its estimate is checked against the halts
   at once. The registration, with its deadline, is persisted: a restart neither restarts the timer nor forgets the
   result. Past the deadline the operator gets one urgent alert with its key and age.
@@ -61,6 +65,8 @@ reviewed as before, and only FLATTEN's own exit takes a stop's place (its OCA gr
   the operator repairs the file;
 - a release (or a resolve) applies only from the decision session after the one in progress when it was recorded,
   so every check of that session, the review at the close and the send-time check before the next open, sees it;
+- every release is checked against the table at every read, whoever wrote it, and one another writer backdated
+  before the newest close this process knows is never adopted: either is a problem (Juno's S12-P05 review P2-1);
 - a daily halt is never released; a re-observed close keeps the worse figure (unknown is worst) and the lower limits;
 - the limits are frozen at start (ADR-002 rule 3), and the store is read fresh at every check (``state``), so a halt
   recorded by another writer (the operator's command) binds the next check.
@@ -184,13 +190,18 @@ class Row:
     urgent: bool
     owner: str  # who trips it
     source: str  # where the row comes from
+    # a STOP_ENTRIES row that also cancels the working entries in its scope: the loss halts, so no GTC entry approved
+    # before the halt opens a trade after it (D18 rule 4: it "stops opening new trades"; Juno's S12-P05 review P2-5)
+    entries_cancelled: bool = False
 
 
 TABLE: Mapping[Trigger, Row] = MappingProxyType({
     Trigger.DAILY_LOSS: Row(Policy.STOP_ENTRIES, ACCOUNT, Ends.SESSION, False, "velocity.risk at each close (S12-P05)",
-                            "requirements §7: -2% of equity in PAPER; D18: $15 in a day in LIVE"),
+                            "requirements §7: -2% of equity in PAPER; D18: $15 in a day in LIVE",
+                            entries_cancelled=True),
     Trigger.TOTAL_LOSS: Row(Policy.STOP_ENTRIES, ACCOUNT, Ends.OPERATOR, False, "velocity.risk at each close (S12-P05)",
-                            "requirements §7: -10% from the peak in PAPER, the operator reviews; D18: $50 in LIVE"),
+                            "requirements §7: -10% from the peak in PAPER, the operator reviews; D18: $50 in LIVE",
+                            entries_cancelled=True),
     Trigger.UNKNOWN_RESULT: Row(Policy.STOP_ENTRIES, ACCOUNT, Ends.RESOLVED, False,
                                 "execution (S13: an execution with no commission report) and reconciliation (S14: an "
                                 "accounting error), through HaltBook.pending",
@@ -303,11 +314,15 @@ class Release:
 
 @dataclass(frozen=True)
 class Pending:
-    """A result not yet known net (Juno's S12-P08 review S5, round 2). ``estimate`` is the worst case the halts count
-    while it is pending, at most 0 (a win counts as 0 until known), None when no worst case can be bounded (an
-    accounting error: the figure is then unknown). ``counted`` is what the account's equity counts for the result
-    meanwhile, from the same reference (S13 computes both from the execution). ``deadline``: after it, an urgent
-    alert; persisted with ``set_at``, so a restart never restarts it."""
+    """A result not yet known net (Juno's S12-P08 review S5, round 2; S12-P05 review P2-4). On the equity basis the
+    only unknown part of a booked execution is its **commission and fees**: the money source has booked the trade's
+    price, so nothing the equity already holds is taken out. ``estimate`` is the worst case of that unbooked part the
+    halts count while it is pending, at most 0 (the planned costs, at the $1 minimum each side: Finch's S5 rule 4; a
+    rebate is never credited early), None when no worst case can be bounded (an accounting error: the figure is then
+    unknown). ``counted`` is what the money source has booked of that part meanwhile, at most 0 (normally 0); the
+    real result replaces it, so a mark never counts a commission twice (S13-P10 books a commission exactly when it
+    calls ``resolve``). ``session`` is the first close whose figure counts it, the execution's own trading session.
+    ``deadline``: after it, an urgent alert; persisted with ``set_at``, so a restart never restarts it."""
 
     key: str
     security_id: str
@@ -325,6 +340,9 @@ class Pending:
         _money(self.counted, "counted")
         if self.estimate is not None and self.estimate > 0:
             raise ValueError("a pending result is never credited early: its estimate is at most 0")
+        if self.counted > 0:
+            raise ValueError("a pending result is the unbooked commission and fees: what is booked of them is at most "
+                             "0, never a trade's gain (S12-P05 review P2-4)")
         if _utc(self.deadline, "deadline") < _utc(self.set_at, "set_at"):
             raise ValueError("a pending result's deadline is after it was registered")
 
@@ -404,8 +422,10 @@ class HaltState:
         return out
 
     def cancels(self, security_id: str) -> bool:
-        """Whether a halt cancels the working entries in ``security_id`` (CANCEL_PENDING_ENTRIES, FLATTEN)."""
-        return any(h.policy in CANCELS and h.applies(self.session, security_id) for h in self.halts)
+        """Whether a halt cancels the working entries in ``security_id``: CANCEL_PENDING_ENTRIES, FLATTEN, and the
+        loss halts (``Row.entries_cancelled``)."""
+        return any((h.policy in CANCELS or TABLE[h.trigger].entries_cancelled) and h.applies(self.session, security_id)
+                   for h in self.halts)
 
     def flattens(self, security_id: str) -> bool:
         """Whether the operator's FLATTEN covers ``security_id``: then a working exit that is not market-on-open is
@@ -558,7 +578,31 @@ def _decode(doc: Mapping[str, Any] | None, mode: str) -> _Book:
         raise HaltStateError(f"the stored halt state is not readable ({type(exc).__name__}: {exc})") from None
     if any(len({getattr(r, key) for r in getattr(book, name)}) != len(getattr(book, name)) for name, key in FIELDS):
         raise HaltStateError("the stored halt state repeats a record")
+    _check_releases(book)
     return book
+
+
+def _check_releases(book: _Book) -> None:
+    """Every release the table allows, whoever wrote it (Juno's S12-P05 review P2-1): it names a halt; a daily halt
+    is never released; a total halt and a kill command only by the operator; a pending result only with its
+    resolution, by the same source; and it never ends before its halt began. HaltStateError otherwise."""
+    halts = {h.halt_id: h for h in book.halts}
+    resolved = {f"UNKNOWN_RESULT-{r.key}": r.by for r in book.resolutions}
+    for r in book.releases:
+        halt = halts.get(r.halt_id)
+        if halt is None:
+            why = "it names no halt"
+        elif TABLE[halt.trigger].ends is Ends.SESSION:
+            why = "a daily halt is never released"
+        elif TABLE[halt.trigger].ends is Ends.OPERATOR and r.by != OPERATOR:
+            why = f"only the operator releases {halt.trigger.value}"
+        elif halt.trigger is Trigger.UNKNOWN_RESULT and resolved.get(r.halt_id) != r.by:
+            why = "a pending result is released only with its resolution"
+        elif r.after < halt.session:
+            why = "it ends before its halt began"
+        else:
+            continue
+        raise HaltStateError(f"the stored halt state holds a release the table does not allow ({r.halt_id}: {why})")
 
 
 def _records(book: _Book) -> dict[_Key, Any]:
@@ -624,7 +668,9 @@ class HaltBook:
         self._book = _Book()  # every record this process knows; each binds it, whatever the store says
         self._ours: set[_Key] = set()  # records this process made whose write failed: put back at the next read
         self._problem: str | None = None
+        self._loaded = False  # releases on the first read are history; after it, a new one may not be backdated
         self._refresh()
+        self._loaded = True
 
     @property
     def mode(self) -> str:
@@ -654,16 +700,31 @@ class HaltBook:
         except Exception as exc:  # unreadable: every entry waits, and what this process knows still binds
             self._problem = f"{type(exc).__name__}: {exc}"
             return
+        backdated = self._backdated(stored)
+        if backdated:  # never adopted: it would loosen a check of the session in progress
+            stored = replace(stored, releases=tuple(r for r in stored.releases if r not in backdated))
         lost = _lost(stored, self._book, self._ours)
-        if lost:
-            self._problem = (f"HaltStateError: the stored halt state lost or changed {lost} of its records: a halt "
-                             "may only tighten; the operator repairs the file (S12-P05)")
+        if lost or backdated:
+            self._problem = (f"HaltStateError: the stored halt state lost or changed {lost} of its records, and holds "
+                             f"{len(backdated)} backdated releases: a halt may only tighten; the operator repairs the "
+                             "file (S12-P05)")
             self._book = _union(stored, self._book)
             return
         if self._ours:
             self._write(lambda book: book)  # put this process's unsaved records back; the write sets the problem
             return
         self._book, self._problem = stored, None
+
+    def _backdated(self, stored: _Book) -> list[Release]:
+        """Releases another writer recorded since this process last read the store whose ``after`` is before the
+        newest close this process knows (Juno's S12-P05 review P2-1). A release written through ``HaltBook`` ends
+        after the session in progress, never before the newest close in the file, so only a hand edit or a tool
+        that skips the table can make one; adopting it would loosen a check of the session in progress."""
+        if not self._loaded:
+            return []
+        known = {r.halt_id for r in self._book.releases}
+        floor = max((m.session for m in self._book.marks if ("marks", m.session) not in self._ours), default=None)
+        return [r for r in stored.releases if r.halt_id not in known and floor is not None and r.after < floor]
 
     def state(self, session: dt.date) -> HaltState:
         """The halts binding decision ``session``, from a fresh read of the store (ARCHITECTURE §3.1 check 2)."""
@@ -739,9 +800,9 @@ class HaltBook:
         def change(doc: Mapping[str, Any] | None) -> Mapping[str, Any]:
             current = _decode(doc, self._mode)
             lost = _lost(current, self._book, self._ours)
-            if lost:
-                raise HaltStateError(f"the stored halt state lost or changed {lost} of its records: it is not "
-                                     "written over (S12-P05)")
+            if lost or self._backdated(current):
+                raise HaltStateError(f"the stored halt state lost or changed {lost} of its records, or holds a "
+                                     "backdated release: it is not written over (S12-P05)")
             changed.append(apply(_union(current, self._book)))
             return _encode(changed[-1], self._mode)
 
@@ -770,6 +831,7 @@ class HaltBook:
             raise ValueError("observe takes the session, the risk limits and two flags")
         _money(equity, "equity", optional=True)
         at = _utc(at, "at")
+        self._closed_by(session, at)
         tripped: list[Halt] = []
 
         def apply(book: _Book) -> _Book:
@@ -794,6 +856,16 @@ class HaltBook:
 
         self._write(apply)
         return tuple(tripped)
+
+    def _closed_by(self, session: dt.date, at: dt.datetime) -> None:
+        """Refuse a figure for a session that has not closed at ``at`` (Juno's S12-P05 review P3-2): its mark would
+        move the session in progress forward, and a halt tripped later with no session would skip the real one."""
+        if self._sessions is None:
+            return
+        closed = self._sessions.last_closed_session(at)
+        if closed is None or closed < session:
+            raise ValueError(f"the {session.isoformat()} session has not closed at {at.isoformat()}: a close is "
+                             "recorded only after it happened")
 
     def _before(self, book: _Book, session: dt.date) -> tuple[Mark | None, Mark | None]:
         """The newest mark before ``session``, and that mark again when it is the previous exchange session's (the
@@ -863,6 +935,7 @@ class HaltBook:
         if not _text(source) or type(limits) is not Limits:
             raise ValueError("an opening figure names its source and the risk limits")
         at = _utc(at, "at")
+        self._closed_by(session, at)
         daily, total = halt_limits(limits, section_7, None, None)
         mark = Mark(session, equity, (), daily, total, at, source)
 
@@ -952,13 +1025,22 @@ class HaltBook:
 
     def pending(self, key: str, *, security_id: str, session: dt.date, worst: Decimal | None, counted: Decimal,
                 why: str, at: dt.datetime, alert_after: dt.timedelta = PENDING_ALERT_AFTER) -> Halt:
-        """Register a result not yet known net, and trip its UNKNOWN_RESULT halt (no new entries until resolved).
-        ``worst``: its worst-case net result (None when it cannot be bounded); the halts count ``min(worst, 0)``.
+        """Register an execution whose commission and fees are not known yet (``Pending``), and trip its
+        UNKNOWN_RESULT halt: no new entries until ``resolve``. ``worst``: the worst case of those costs (None when it
+        cannot be bounded); the halts count ``min(worst, 0)``, so a rebate is never credited early. ``counted``: what
+        the money source has booked of them (normally 0).
+
+        Two sessions, two meanings (S12-P05 review P1-1): ``session`` is the execution's own trading session, the first
+        close whose figure counts the result; the halt starts on the **decision session in progress** at ``at``, the
+        one whose entries are being sent. So a fill at T+1's open whose commission report comes seconds later is
+        resolved, and released, within decision session T: the BUYs decided at T+1's close never see it. A report that
+        comes after T+1's close blocks them, and the send-time check before T+2's open.
+
         Registering the same key again with the same facts changes nothing, so a restart that replays the execution
         keeps the first registration's time and deadline (Juno's S12-P08 round 2, rule 3)."""
         _money(worst, "worst", optional=True)
         at = _utc(at, "at")
-        estimate = None if worst is None else min(worst, ZERO)  # a win counts as 0 until known (round 2, rule 2)
+        estimate = None if worst is None else min(worst, ZERO)  # a rebate counts as 0 until known (round 2, rule 2)
         halt_id = f"UNKNOWN_RESULT-{key}"
         self._refresh()
         known = next((p for p in self._book.pending if p.key == key), None)
@@ -968,17 +1050,20 @@ class HaltBook:
                 raise ValueError(f"result {key!r} is already pending with other facts")
             return next(h for h in self._book.halts if h.halt_id == halt_id)
         record = Pending(key, security_id, session, estimate, counted, why, at, at + alert_after)
-        halt = Halt(halt_id, Trigger.UNKNOWN_RESULT, Policy.STOP_ENTRIES, session,
-                    f"the result of {security_id} ({key}) is not known net: {why}; it counts at its worst case "
-                    f"({'unbounded' if estimate is None else estimate} USD) until resolved", at)
+        made: list[Halt] = []
 
         def apply(book: _Book) -> _Book:
             if any(p.key == key for p in book.pending):
                 raise ValueError(f"result {key!r} is already pending")
-            return replace(book, pending=book.pending + (record,), halts=book.halts + (halt,))
+            start = self._in_progress(at, book) or session  # the decision session whose entries are being sent
+            made[:] = [Halt(halt_id, Trigger.UNKNOWN_RESULT, Policy.STOP_ENTRIES, start,
+                            f"the costs of {security_id}'s execution ({key}) are not known yet: {why}; they count at "
+                            f"their worst case ({'unbounded' if estimate is None else estimate} USD) until resolved",
+                            at)]
+            return replace(book, pending=book.pending + (record,), halts=book.halts + tuple(made))
 
         self._write(apply)
-        return halt
+        return made[0]
 
     def result(self, key: str, now: dt.datetime) -> ResultState:
         """A registered result's state at ``now`` (Finch's S5 note): KNOWN once resolved, UNRESOLVED when still
@@ -1030,8 +1115,11 @@ class HaltBook:
                 for mark in counted:  # the loss's own session's daily halt, and the total halt from each close on
                     tripped.extend(self._check(replace(book, halts=book.halts + tuple(tripped)), mark, at,
                                                first_close_halts=False))
-                late = [h for h in tripped if h.trigger is Trigger.DAILY_LOSS and h.session < book.marks[-1].session]
-                now = book.marks[-1].session  # the newest close: its decision session's entries are still to be sent
+                # the decision session in progress at ``at``, whose entries are still to be sent (review P3-1). When
+                # the loss's own session already had a daily halt, none is added here: the UNKNOWN_RESULT release
+                # below binds the session in progress anyway, so its sends wait either way
+                now = self._in_progress(at, book) or book.marks[-1].session
+                late = [h for h in tripped if h.trigger is Trigger.DAILY_LOSS and h.session < now]
                 late_id = f"DAILY_LOSS-{now.isoformat()}"
                 if late and all(h.halt_id != late_id for h in book.halts + tuple(tripped)):
                     tripped.append(Halt(late_id, Trigger.DAILY_LOSS, Policy.STOP_ENTRIES, now,

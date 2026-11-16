@@ -162,8 +162,9 @@ def opened(r: Risk) -> Risk:
     except Exception:
         return r
     if equity is not None and not r.halts.marks():
-        r.halts.opening(CAL.previous_session(e.session), equity, limits=r.limits, section_7=r.mode == "PAPER",
-                        source="test: the account as it stands", at=LOADED)
+        before = CAL.previous_session(e.session)
+        r.halts.opening(before, equity, limits=r.limits, section_7=r.mode == "PAPER",
+                        source="test: the account as it stands", at=CAL.close_utc(before))
     return r
 
 
