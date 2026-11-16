@@ -136,7 +136,7 @@ from velocity.risk.account import account_mismatch
 from velocity.risk.approval import MODES, SIM_MODES, Approval, Vetoed, issue, new_approval_id
 from velocity.risk.ceiling import SECTION_7_INDUSTRY_SHARE, SECTION_7_SHARES
 from velocity.risk.halts import (TABLE, Halt, HaltBook, HaltMoney, HaltState, Policy, Trigger, money_for,
-                                  sale_ids)
+                                  sale_id)
 from velocity.risk.limits import Limits, check_limits, paper_shaped
 from velocity.risk.record import KIND, REVIEW, review_record
 from velocity.risk.sources import AccountSource, Contract, ContractSource, Exposure, ExposureSource, ReviewLedger
@@ -317,7 +317,7 @@ class Risk:
             raise ValueError(f"{proposal.decision_id}: only a proposal with order legs is reviewed")
         created_at = self._market.now()
         self._begin(proposal.session)
-        exposure, vetoes = self._exposure_for(proposal)
+        exposure, vetoes = self._exposure_at(proposal.session)
         halt = self._halt_state(proposal.session, exposure)  # observed once per close, then read fresh (S12-P05)
         vetoes += self._account_vetoes()
         vetoes += self._contract_vetoes(proposal)
@@ -452,14 +452,11 @@ class Risk:
         if exposure is None or why:
             return []
         state = self.halt_state(session)
-        ids = sale_ids(state.selling(), session)
         out: list[Proposal] = []
         for halt in state.selling():
-            decision_id = ids[halt.halt_id]
-            names = [halt.security_id] if halt.security_id is not None else sorted(exposure.holdings)
+            decision_id = sale_id(halt, session)
+            names = sorted(exposure.holdings) if halt.security_id is None else [halt.security_id]
             for security in names:
-                if security is None:
-                    continue
                 free = exposure.held(security) - sum(o.quantity for o in exposure.orders(security, "exit"))
                 quantity = min(free, halt.quantity) if halt.policy is Policy.REDUCE else free
                 one = decision_id if halt.security_id is not None else f"{decision_id}/{security}"
@@ -554,9 +551,6 @@ class Risk:
         return _Pending(approval.security_id, value, exits, outlay)
 
     # ------------------------------------------------------------------ vetoes for every proposal
-
-    def _exposure_for(self, p: Proposal) -> tuple[Exposure | None, list[Reason]]:
-        return self._exposure_at(p.session)
 
     def _exposure_at(self, session: dt.date) -> tuple[Exposure | None, list[Reason]]:
         try:

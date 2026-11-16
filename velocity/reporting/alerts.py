@@ -27,11 +27,10 @@ from typing import Iterable
 from velocity.data.bars import as_utc
 from velocity.reporting.notify import Notifier, NotifyError
 from velocity.research.jsonl import LockBusy, append_lines, iso_z, locked, read_lines
+from velocity.risk.approval import MODES, SIM_MODES
 
 log = logging.getLogger(__name__)
 
-MODES = ("DEV", "BACKTEST", "PAPER", "LIVE_READ_ONLY", "LIVE")
-SIM_MODES = ("DEV", "BACKTEST")
 MESSAGE_BATCH = 5  # alerts per message, far below Telegram's 4,096 characters
 TEXT_CHARS = 600
 

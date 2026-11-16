@@ -77,7 +77,7 @@ from dataclasses import dataclass, replace
 from decimal import ROUND_FLOOR, Decimal
 from enum import Enum
 from types import MappingProxyType
-from typing import Any, Callable, Iterable, Mapping, Protocol
+from typing import Any, Callable, Mapping, Protocol
 
 from velocity.data.bars import as_utc
 from velocity.orchestrator.types import Reason
@@ -474,6 +474,12 @@ class _Book:
     resolutions: tuple[Resolution, ...] = ()
 
 
+# each collection of the book and the field that names its records, once each
+FIELDS = (("marks", "session"), ("halts", "halt_id"), ("releases", "halt_id"), ("pending", "key"),
+          ("resolutions", "key"))
+_Key = tuple[str, Any]
+
+
 def _day(value: Any) -> dt.date:
     if not isinstance(value, str):
         raise ValueError("a session is an ISO date")
@@ -550,17 +556,9 @@ def _decode(doc: Mapping[str, Any] | None, mode: str) -> _Book:
                               for r in doc["resolutions"]))
     except (KeyError, TypeError, ValueError, ArithmeticError, AttributeError) as exc:
         raise HaltStateError(f"the stored halt state is not readable ({type(exc).__name__}: {exc})") from None
-    if len({h.halt_id for h in book.halts}) != len(book.halts) or len({m.session for m in book.marks}) != \
-            len(book.marks) or len({r.halt_id for r in book.releases}) != len(book.releases) \
-            or len({p.key for p in book.pending}) != len(book.pending) \
-            or len({r.key for r in book.resolutions}) != len(book.resolutions):
+    if any(len({getattr(r, key) for r in getattr(book, name)}) != len(getattr(book, name)) for name, key in FIELDS):
         raise HaltStateError("the stored halt state repeats a record")
     return book
-
-
-FIELDS = (("marks", "session"), ("halts", "halt_id"), ("releases", "halt_id"), ("pending", "key"),
-          ("resolutions", "key"))
-_Key = tuple[str, Any]
 
 
 def _records(book: _Book) -> dict[_Key, Any]:
@@ -1046,8 +1044,7 @@ class HaltBook:
         return made[0]
 
 
-def sale_ids(halts: Iterable[Halt], session: dt.date) -> dict[str, str]:
-    """The decision id of each selling halt's proposal: a REDUCE once (its excess is sold once; reconciliation trips
-    a new one if any is left), a FLATTEN once per close until flat."""
-    return {h.halt_id: (f"kill/{h.halt_id}" if h.policy is Policy.REDUCE else f"kill/{h.halt_id}/{session.isoformat()}")
-            for h in halts if h.policy in (Policy.REDUCE, Policy.FLATTEN)}
+def sale_id(halt: Halt, session: dt.date) -> str:
+    """The decision id of a selling halt's proposal: a REDUCE once (its excess is sold once; reconciliation trips a
+    new one if any is left), a FLATTEN once per close until flat."""
+    return f"kill/{halt.halt_id}" if halt.policy is Policy.REDUCE else f"kill/{halt.halt_id}/{session.isoformat()}"
