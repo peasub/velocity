@@ -23,13 +23,16 @@ from velocity.engine.costs import Schedule, cost, minimum_always
 from velocity.engine.fills import Kind, Side
 from velocity.engine.view import MarketView, ResearchView
 from velocity.ledger import AppendLog, LedgerRefused
+from velocity.ledger.halt_file import HaltFile
 from velocity.orchestrator import Action, Leg, Proposal, Reason, WorkingOrder
+from velocity.reporting.alerts import Alerts
 from velocity.research.provider import Candidate
 from velocity.risk import approval as approval_module
 from velocity.risk.account import account_kind, account_mismatch
 from velocity.risk.approval import Approval, Vetoed, verify
 from velocity.risk.ceiling import D18, SECTION_7_SHARES
 from velocity.risk.engine import Risk
+from velocity.risk.halts import HaltBook
 from velocity.risk.limits import Limits, check_limits
 from velocity.risk.sources import Contract, Exposure, KnownContracts, Sale
 
@@ -114,17 +117,71 @@ US = KnownContracts.of(Contract(sid, "STK", "USD", sid.split(":")[0], n, industr
                        for n, sid in enumerate(CLOSES, 1))
 
 
+class ExposureCash:
+    """A test stand-in for S13-P10's money source (``velocity.risk.halts.HaltMoney``): the exposure's cash, taken as
+    net of every commission and fee. Production PAPER and LIVE get ``AwaitingExecutions`` (fail closed) until S13-P10."""
+
+    source = "test: the exposure's cash, standing in for S13-P10's executions and commission reports"
+    modes = frozenset({"PAPER", "LIVE_READ_ONLY", "LIVE"})
+
+    def cash(self, session: dt.date, exposure: Exposure) -> D:
+        return exposure.cash
+
+
+class MemoryOutbox:
+    """An in-memory alert outbox for a PAPER or LIVE run driven by a test double of risk (``velocity.reporting.alerts
+    .Alerts`` keeps a file in those modes); a PAPER or LIVE run needs one (S12-P05). It records, never sends."""
+
+    def __init__(self, mode: str = "PAPER") -> None:
+        self.mode, self.added = mode, []  # type: ignore[var-annotated]
+
+    def add(self, alert_id: str, text: str, *, urgent: bool = False, at: dt.datetime) -> bool:
+        self.added.append(alert_id)
+        return True
+
+
+def halt_wiring(tmp_path: Path, mode: str) -> dict[str, Any]:
+    """A connected mode's persisted halt book, money source stand-in and (PAPER, LIVE) alert outbox (S12-P05);
+    nothing for DEV or BACKTEST."""
+    if mode in ("DEV", "BACKTEST"):
+        return {}
+    n = next(_n)
+    out: dict[str, Any] = {"halts": HaltBook(mode, HaltFile(tmp_path / f"halts-{n}.json"), sessions=CAL),
+                           "money": ExposureCash()}
+    if mode in ("PAPER", "LIVE"):
+        out["alerts"] = Alerts(mode, tmp_path / f"alerts-{n}.jsonl")
+    return out
+
+
+def opened(r: Risk) -> Risk:
+    """Give a new connected book its opening figure at the close before the exposure's, equal to the account now, so
+    a test of another rule reviews on a known daily result of 0 (``HaltBook.opening``; S13 seeds it from IBKR)."""
+    try:
+        e = r._exposure_source.exposure()  # type: ignore[attr-defined]
+        equity = r._equity(e, e.session) if type(e) is Exposure else None  # type: ignore[attr-defined]
+    except Exception:
+        return r
+    if equity is not None and not r.halts.marks():
+        before = CAL.previous_session(e.session)
+        r.halts.opening(before, equity, limits=r.limits, section_7=r.mode == "PAPER",
+                        source="test: the account as it stands", at=CAL.close_utc(before))
+    return r
+
+
 def risk(tmp_path: Path, *, mode: str = "BACKTEST", limits: Limits = BIG, exposure: Any = None,
          research: Any = "all", contracts: Any = US, account: Any = None, allow_list: tuple[str, ...] = (),
          ledger: Any = None, clock: SimClock | None = None, bars: Any = None, **kw: Any) -> Risk:
     clock = clock or clock_at()
     if research == "all":
         research = ResearchView(Runs(*(candidate(s) for s in CLOSES)), clock)
-    return Risk(mode=mode, limits=limits, risk_hash=HASH, exposure=exposure or Fixed(flat()),
-                market=MarketView(bars or store(), clock, vintage=LOADED if mode in ("DEV", "BACKTEST") else None),
-                research=research, contracts=contracts,
-                ledger=ledger or AppendLog.open(tmp_path / f"ledger-{next(_n)}.jsonl"), account=account,
-                allow_list=allow_list, **kw)
+    for key, value in halt_wiring(tmp_path, mode).items():
+        kw.setdefault(key, value)
+    r = Risk(mode=mode, limits=limits, risk_hash=HASH, exposure=exposure or Fixed(flat()),
+             market=MarketView(bars or store(), clock, vintage=LOADED if mode in ("DEV", "BACKTEST") else None),
+             research=research, contracts=contracts,
+             ledger=ledger or AppendLog.open(tmp_path / f"ledger-{next(_n)}.jsonl"), account=account,
+             allow_list=allow_list, **kw)
+    return opened(r) if mode not in ("DEV", "BACKTEST") else r
 
 
 _n = itertools.count(1)
@@ -522,7 +579,8 @@ def test_risk_takes_its_limits_from_the_settings_risk_contract(tmp_path: Path) -
     clock = clock_at()
     r = Risk.from_settings(settings, exposure=Fixed(flat("300")), market=MarketView(store(), clock),  # no vintage (J1)
                            research=ResearchView(Runs(candidate(AAA)), clock), contracts=US,
-                           ledger=AppendLog.open(tmp_path / "live.jsonl"), account=Account(LIVE_ACCOUNT))
+                           ledger=AppendLog.open(tmp_path / "live.jsonl"), account=Account(LIVE_ACCOUNT),
+                           **halt_wiring(tmp_path, "LIVE"))
     assert r.mode == "LIVE" and r.limits == LIVE_LIMITS
     verdict = r.review(buy(AAA, qty=1, limit="20", stop="19.50"))
     assert type(verdict) is Approval and verdict.risk_hash == settings.risk_hash == last_review(r)["risk_hash"]
@@ -657,7 +715,8 @@ def test_a_holding_is_valued_at_its_newest_close_within_the_simulators_31_days(t
     held_old = risk(tmp_path, bars=bars, exposure=Fixed(flat(holdings={"NYSE:OLD": 10})))
     assert type(held_old.review(buy(AAA, limit="20", stop="19"))) is Approval
     held_gone = risk(tmp_path, bars=bars, exposure=Fixed(flat(holdings={"NYSE:GONE": 10})))
-    assert codes(held_gone.review(buy(AAA, limit="20", stop="19"))) == {"NO_MARK"}
+    # the account cannot be valued at the close either, so it is a daily halt too (S12-P05: unknown fails closed)
+    assert codes(held_gone.review(buy(AAA, limit="20", stop="19"))) == {"NO_MARK", "HALT_DAILY_LOSS"}
 
 
 def test_a_market_that_cannot_be_read_is_a_veto_not_a_crash(tmp_path: Path) -> None:
@@ -666,8 +725,9 @@ def test_a_market_that_cannot_be_read_is_a_veto_not_a_crash(tmp_path: Path) -> N
             raise OSError("the bar store is unreadable")
 
     r = risk(tmp_path, bars=Down(), exposure=Fixed(flat(holdings={SID: 10})))
-    assert codes(r.review(buy(AAA, limit=None, stop="19"))) == {"ENTRY_UNPRICED"}  # a MOO needs the close
-    assert codes(r.review(buy(AAA, limit="20", stop="19"))) == {"NO_MARK"}  # the LHX holding needs its close
+    unvalued = {"HALT_DAILY_LOSS"}  # the LHX holding has no close, so the account has no figure (S12-P05, fail closed)
+    assert codes(r.review(buy(AAA, limit=None, stop="19"))) == {"ENTRY_UNPRICED"} | unvalued  # a MOO needs the close
+    assert codes(r.review(buy(AAA, limit="20", stop="19"))) == {"NO_MARK"} | unvalued  # the holding needs its close
     assert type(r.review(sell(SID, qty=10))) is Approval  # an exit reads no price
     assert [rec["verdict"] for rec in r._ledger.records("risk_review")] == ["VETOED", "VETOED", "APPROVED"]
 

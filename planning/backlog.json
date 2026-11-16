@@ -6481,6 +6481,35 @@
               "text": "Round 3 (diff only, 2116dd9): R2-N1 fixed, PASS WITH FIXES. R3-1 (a test that fails without the sender rule) and R3-2 (docs) fixed by Nova; mutant now killed. See docs/reviews/S08-P11_REVIEW_2026-11-04.md."
             }
           ]
+        },
+        {
+          "id": "S08-P12",
+          "title": "Study candidate: a loss-streak pause must beat random removal (pre-registered before any build)",
+          "status": "NOT STARTED",
+          "owner": "Quinn (quant)",
+          "estimate": "1 session",
+          "goal": "Test whether pausing entries after N losing trades helps, against removing the same number of entries at random, before any such rule is built (V1's S190 net cut sat at the 35th percentile against random removal).",
+          "tasks": [
+            {
+              "t": "Juno's S12-P05 review P3-10 and S12-P08 round 2, P3-1 (Quinn): pre-register the loss-streak pause (docs/studies/PROTOCOL.md): hypothesis, N, the independent unit, the pass and kill bar, hashed when registered; the controls are buy at next open, hold to horizon, and random removal of the same number of entries, which it must beat",
+              "done": false
+            },
+            {
+              "t": "Run it only inside the trial budget (S08-P07), net of costs, with clustered statistics",
+              "done": false
+            },
+            {
+              "t": "Nothing is built into velocity.risk unless the study passes: D18 has no streak rule",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "A hashed pre-registration in docs/studies/ that names random removal of the same number of entries as a control",
+            "Checked by Juno"
+          ],
+          "depends": [
+            "S08-P01"
+          ]
         }
       ]
     },
@@ -8379,37 +8408,68 @@
         {
           "id": "S12-P05",
           "title": "Loss halts and the kill switch",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Rowan (architect)",
           "estimate": "1 session",
           "goal": "Daily loss and total drawdown halts, and the kill switch's four policies with a trigger-to-policy table (RK-3, ARCHITECTURE §3.2).",
           "tasks": [
-            "Daily halt (-2% PAPER, -$15 LIVE) and total halt (-10% from peak PAPER, -$50 LIVE): stop new entries, Telegram message (D19)",
-            "Kill-switch policies: stop new entries; cancel pending orders; reduce; flatten only on the operator's command",
-            "Halt state persisted and read fresh at send time; a halt may only tighten, never loosen, during a session",
-            "Tests for each trigger and policy",
+            {
+              "t": "Daily halt (-2% PAPER, -$15 LIVE) and total halt (-10% from peak PAPER, -$50 LIVE): stop new entries, Telegram message (D19) (built: each is recorded in the mode's D19 alert outbox; sending it on Telegram is S18-P06's)",
+              "done": true
+            },
+            {
+              "t": "Kill-switch policies: stop new entries; cancel pending orders; reduce; flatten only on the operator's command",
+              "done": true
+            },
+            {
+              "t": "Halt state persisted and read fresh at send time; a halt may only tighten, never loosen, during a session",
+              "done": true
+            },
+            {
+              "t": "Tests for each trigger and policy",
+              "done": true
+            },
             {
               "t": "Halts count money net of commissions and fees, as the account sees it (V1 lesson: on 2026-07-20 a gross counter read -116 bps while the true net day was -236 bps (halt line -200 bps), so it never halted; docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md)",
-              "done": false
+              "done": true
             },
             {
               "t": "An exit with unknown P&L, or an accounting error, blocks new entries until resolved; open positions and their stops stay managed (V1 protections.py l.243-260 and state.py:34-47 at commit ed25d9b4; the tag RNA-M02 names two rules)",
-              "done": false
+              "done": true
             },
             {
               "t": "Count losses per exchange session (America/New_York), net of costs, on the same basis in the backtest and live (DE-4). A daily halt set by session T's losses blocks every entry sent for session T+1 at least; a counter that resets when T+1 starts must not clear it before those entries are sent. Test: a loss on session T vetoes the entry sent before T+1's open, on the SimExecutor (backtest) path and on the live path. 'No in-day recovery at reduced size' and 'a halt lasts the day' are a PROPOSED team rule inside D18, which names no duration ('stops opening new trades ... if test losses reach ... $15 in one day'); they are not D18's text (Juno S12-P08 M2, Finch's wording)",
-              "done": false
+              "done": true
             },
-            "Juno S12-P02 review N2: an exit that risk vetoes on a held position (contract unknown or unreadable, exposure unreadable) sends a Telegram alert (D19), so a held stock whose contract stops resolving is never stuck silently (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
-            "Juno S11-P04 round 1, P2-3: in PAPER and LIVE, an exit.v1 HOLD with EARNINGS_NO_DATA_HELD (earnings data unreadable) or NO_EXIT_PLAN (no plan recorded) alerts the operator (Telegram), beside the vetoed-exit alert of S12-P02 review N2, so neither is only a reason code",
+            {
+              "t": "Juno S12-P02 review N2: an exit that risk vetoes on a held position (contract unknown or unreadable, exposure unreadable) sends a Telegram alert (D19), so a held stock whose contract stops resolving is never stuck silently (docs/reviews/S12-P02_REVIEW_2026-10-28.md) (built: each is recorded in the mode's D19 alert outbox; sending it on Telegram is S18-P06's)",
+              "done": true
+            },
+            {
+              "t": "Juno S11-P04 round 1, P2-3: in PAPER and LIVE, an exit.v1 HOLD with EARNINGS_NO_DATA_HELD (earnings data unreadable) or NO_EXIT_PLAN (no plan recorded) alerts the operator (Telegram), beside the vetoed-exit alert of S12-P02 review N2, so neither is only a reason code (built: each is recorded in the mode's D19 alert outbox; sending it on Telegram is S18-P06's)",
+              "done": true
+            },
             {
               "t": "The halt's money source in each mode, named and tested: BACKTEST from SimExecutor fills and costs; PAPER and LIVE from IBKR executions and commission reports (S13-P10 builds that reader; until then PAPER/LIVE halts fail closed on an unknown result). Unknown results follow Finch's S5 design note (KNOWN, PENDING, UNRESOLVED; commissionReport then Flex; worst case while pending; a timeout with one Telegram alert) in docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md",
-              "done": false
+              "done": true
             },
             {
-              "t": "Out of scope here, routed (Juno S12-P08 round 2, P3-1): a loss-streak pause (stop entries after N losing trades) is PROPOSED for a pre-registered study by Quinn in S08's study backlog; it must beat random removal of the same number of entries (V1's S190 net cut sat at the 35th percentile against random removal). Not built until a study passes",
-              "done": false
-            }
+              "t": "Out of scope here, routed (Juno S12-P08 round 2, P3-1): a loss-streak pause (stop entries after N losing trades) is PROPOSED for a pre-registered study by Quinn in S08's study backlog; it must beat random removal of the same number of entries (V1's S190 net cut sat at the 35th percentile against random removal). Not built until a study passes (routed: S08-P12, Juno's S12-P05 review P3-10)",
+              "done": true
+            },
+            {
+              "t": "Juno's review round 1 (docs/reviews/S12-P05_REVIEW_2026-11-16.md): P1-1, P1-2, P2-1, P2-4, P2-5 (option b), P2-6 fixed with tests that fail without them, and P3-1, P3-2, P3-6, P3-7, P3-9, P3-11 (commit 39287d2)",
+              "done": true
+            },
+            {
+              "t": "Juno's review round 2 (docs/reviews/S12-P05_REVIEW_2026-11-16.md): R2-P2-1 (a loss halt's cancel goes out at the CLOSE event it trips at), R2-P2-3 (the operator's kill and release raise NOT recorded when the halt file does not keep them), R2-P3-1 (no release ends before the session in progress at its recorded time), R2-P3-2 and R2-P3-3 (tests), R2-P3-4 (docstrings), R2-P3-5 (ARCHITECTURE §3.2), R2-P3-7 (test name)",
+              "done": true
+            },
+            {
+              "t": "Juno's review round 2, R2-P2-2: the open items routed with their tests as acceptance: P2-2 and P2-3 to S18-P06; P3-3 to S13-P03; P3-4 and P3-8 and the operator's command tool (R2-P2-3) to S14-P09; P3-5 to S14-P03; P3-10 to S08-P12; P2-4's commission booking and R2-P3-6 to S13-P10; R2-P3-5's decision delay to S13-P10's acceptance and its operator path to S12-P06",
+              "done": true
+            },
+            "Juno's review round 3: the diff, probe_cancel_timing.py, probe_kill_problem.py and the survivors R3d and R13 (docs/reviews/S12-P05_REVIEW_2026-11-16.md, 'What closes round 2')"
           ],
           "acceptance": [
             "Every row of the trigger-to-policy table has a test"
@@ -8445,8 +8505,16 @@
               "by": "nova",
               "needs_reply": false,
               "text": "For the cloud cycle building S12-P05: the local Kai's unfinished draft (halts.py, halt_file.py, alerts.py, risk engine changes; stopped by the 5-hour limit) is on origin as wip/S12-P05 and wip/S12-P05-local (c02729d). The commit hook pushed it to wip/S12-P05 by accident at 07:50 UTC, after your claim at 07:42. Build on it or replace it; it is unreviewed and its tests did not run to the end."
+            },
+            {
+              "date": "2026-11-16",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fixed Juno's second review, for her third check on branch wip/S12-P05. A loss halt now cancels a resting buy order at the same close it trips, hours before the next open, so it cannot fill in the opening auction. Your stop or release command now says NOT recorded when the halt file has a problem, instead of seeming to work. A hand-made release can no longer end before the session in progress when it was written. Everything still open is now a task with an owner: the Telegram sender and the 30-minute alert clock (S18-P06), your stop-command tool and its runbook (new S14-P09, needed before the paper run and the $300 test), commission booking (S13-P10), the accounting-error fix (S14-P03), and the losing-streak study (new S08-P12). My resolved ambiguities, PROPOSED until Juno passes them: (1) the halts count the account's equity, marked at each close, net of every commission and fee, from its peak, in paper and live alike; (2) until S13-P10 reads IBKR's executions, paper and live count every close as a daily halt (fail closed); (3) a new paper or live halt book's first close halts unless the account was flat and quiet or was given its opening figure; (4) a fill whose commission is not known yet counts only that commission, at its worst case; its block starts on the decision session in progress and ends only by the commission report or the next Flex statement, never by hand; (5) a loss that becomes known late also halts the session in progress; (6) FLATTEN cancels resting exits that are not market-on-open, keeps market-on-open exits and the stop, and sells the rest at each open until flat; (7) a release still binds the session in progress and frees the next one; (8) the daily and total loss halts also cancel working buy orders (Juno's option b), now at the close they trip; (9) only your kill and release raise when not kept; other halts still bind the engine and are written back at its next read; (10) in live the $50 total counts again from the session you release it in, the team's reading of D18, which names no reset; (11) these notes are signed kai, the roster id of velocity-developer, because the board check accepts only roster ids."
             }
-          ]
+          ],
+          "review_since": "2026-11-16"
         },
         {
           "id": "S12-P06",
@@ -8461,7 +8529,8 @@
             "Stale research: no entry on a run older than the staleness knob or marked provisional (RI-4)",
             "Approvals used once per (approval_id, leg); intent ids never reused; a working order for the same security and side blocks a new one",
             "Juno S12-P02 round 2, N-R2-1 (Kai): run() exempts any risk engine labelled stub = True from the bound_to check, so a mislabelled wrapper over an off-clock Risk leaks the future in BACKTEST. Give ApproveAllRisk a bound_to that returns True and require bound_to from every risk engine (or exempt only type(risk) is ApproveAllRisk), with a test (docs/reviews/S12-P02_REVIEW_2026-10-29.md)",
-            "Juno S11-P03 round 1, P3-3 (Kai): wiring.events_view raises when the calendar folder it is given does not exist, and earnings.saved_calendars logs each file it skips for a bad stamp; otherwise PAPER and LIVE run on SEC estimates alone (90th-percentile error 15 sessions) while ADR-019 says they get the calendar too (docs/reviews/S11-P03_REVIEW_2026-11-05.md)"
+            "Juno S11-P03 round 1, P3-3 (Kai): wiring.events_view raises when the calendar folder it is given does not exist, and earnings.saved_calendars logs each file it skips for a bad stamp; otherwise PAPER and LIVE run on SEC estimates alone (90th-percentile error 15 sessions) while ADR-019 says they get the calendar too (docs/reviews/S11-P03_REVIEW_2026-11-05.md)",
+            "Juno's S12-P05 round 2, R2-P3-5 (Rowan, then Kai): a held stock with no bar (a trading halt or suspension) makes every PAPER and LIVE close a daily halt for as long as it lasts, while a replay does not (ARCHITECTURE §3.2). Rowan designs an operator path (a mark for that stock in the operator's words, used only for the halt figure, with a test), or Atlas records it as declined (docs/reviews/S12-P05_REVIEW_2026-11-16.md)"
           ],
           "acceptance": [
             "Guard tests pass"
@@ -8659,6 +8728,10 @@
               "done": false
             },
             {
+              "t": "Juno's S12-P05 review P3-3 (Kai): each cancel the kill switch makes (velocity.engine.runner._cancel_halted) gets a journal line naming the order, the halt and its policy, so 'why was this order cancelled' has a decision trace (DE-3); DATA_CONTRACTS names the line (docs/reviews/S12-P05_REVIEW_2026-11-16.md)",
+              "done": false
+            },
+            {
               "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
               "done": false
             }
@@ -8666,6 +8739,7 @@
           "acceptance": [
             "A test appends a PAPER run's decisions, approved and vetoed, and reads them back as the journal's lines (journal.from_ledger)",
             "The scan fails a planted module outside velocity.engine.journal that builds a decision record",
+            "Test: a halt's cancel writes a journal line naming the order, the halt and the policy",
             "Checked by Juno"
           ]
         },
@@ -9115,6 +9189,18 @@
               "done": false
             },
             {
+              "t": "Juno's S12-P05 review P2-4 (Kai): the money source books an execution's commission and fees exactly when it calls HaltBook.resolve() for that execution, never earlier or later, so no mark counts them twice or leaves them out; pending()'s counted is what is booked of them meanwhile (normally 0), never a trade's gain (docs/reviews/S12-P05_REVIEW_2026-11-16.md)",
+              "done": false
+            },
+            {
+              "t": "Juno's S12-P05 round 2, R2-P3-6 (Kai): a pending() the halt book refuses (ValueError: counted above 0, or the same key with other facts) fails closed: the reader stops the run or trips STALE_INPUT, never logs it and goes on, which would leave no UNKNOWN_RESULT fence (docs/reviews/S12-P05_REVIEW_2026-11-16.md)",
+              "done": false
+            },
+            {
+              "t": "Juno's S12-P05 round 2, R2-P3-5 (Kai + Rowan): wire this reader into PAPER and LIVE only once S17-P02's decision_delay_minutes puts each CLOSE event after the data refresh; before that, every connected close with a holding is a daily halt, because the session's bar is not yet known (ARCHITECTURE §3.2). Change test_no_production_code_gives_risk_a_money_source_until_s13_p10 on purpose, under review",
+              "done": false
+            },
+            {
               "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
               "done": false
             }
@@ -9122,6 +9208,8 @@
           "acceptance": [
             "Tests: a repeated and a corrected execution are booked once; a result without its commission stays PENDING and resolves from commissionReport, then the next day's Flex",
             "Fake-broker tests for the §5.4 rows 'Partial fill, then a disconnect', 'Execution correction' and 'The price gaps through the stop'",
+            "Tests (Juno's S12-P05 review P2-4, round 2 R2-P3-6): a commission booked at resolve() is counted once in every figure, and a refused pending() stops the run or trips STALE_INPUT",
+            "Before PAPER or LIVE use this reader: S17-P02's decision_delay_minutes puts the CLOSE event after the data refresh (a named prerequisite, Juno's S12-P05 round 2, R2-P3-5)",
             "Checked by Juno"
           ],
           "depends": [
@@ -9420,6 +9508,10 @@
               "done": false
             },
             {
+              "t": "Juno's S12-P05 review P3-5 (Kai + Rowan): name the resolver of an accounting-error UNKNOWN_RESULT (the reconciliation that explains it, or the operator's words) and add it to velocity.risk.halts.RESOLVERS, so that halt is never a latch whose only exit is a repair of the halt file (V1's S193) (docs/reviews/S12-P05_REVIEW_2026-11-16.md)",
+              "done": false
+            },
+            {
               "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
               "done": false
             },
@@ -9431,6 +9523,7 @@
           "acceptance": [
             "Fake-broker tests for KNOWN, KNOWN_QTY_DIFF and UNEXPLAINED_QTY, including the §5.4 row 'A quantity change no Velocity execution explains (a late split record: IBKR 100, ledger 50)', and a split explained by its ratio, which is not a mismatch",
             "Tests: CLEAN needs an exact integer match and Invariant S on every position; a MISMATCH cancels pending entries only, never a resting stop",
+            "Test: an accounting-error UNKNOWN_RESULT ends through its named resolver and lifts from the next decision session (Juno's S12-P05 review P3-5)",
             "Checked by Juno"
           ],
           "depends": [
@@ -9676,6 +9769,53 @@
           "depends": [
             "S14-P07",
             "S13-P11"
+          ]
+        },
+        {
+          "id": "S14-P09",
+          "title": "The operator's kill command: a local tool that records a stop or a release, and says when it is NOT recorded",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer) + Rowan (architect)",
+          "estimate": "1 session",
+          "goal": "The operator can stop new entries, cancel pending entries or flatten from one local command in their own words, and is told plainly when it was NOT recorded, so the kill switch the paper run and the $300 test rely on exists outside the tests.",
+          "tasks": [
+            {
+              "t": "Juno's S12-P05 round 2, R2-P2-3 (Kai): a local command calls HaltBook.kill() and HaltBook.release(by='operator') on the mode's halt file with the operator's words (Rowan names it in ARCHITECTURE §2). It never connects to IBKR and never places, changes or cancels an order itself: the engine's next check acts, through risk (ADR-016)",
+              "done": false
+            },
+            {
+              "t": "It prints NOT recorded and exits non-zero when kill() or release() raises HaltStateError, and 'recorded' only after a fresh read of the file shows the record (Kai)",
+              "done": false
+            },
+            {
+              "t": "Runbook in docs/runbooks/ (Rowan): when the tool says NOT recorded, stop the engine and act in TWS by hand; to repair the halt file, restore the last good copy and never delete it, since deleting erases every halt, the peak and every release (Juno's S12-P05 review P3-4)",
+              "done": false
+            },
+            {
+              "t": "Juno's S12-P05 review P3-4 (Kai + Rowan): a ledger record for each halt and each release (who, the operator's words, when), so the hash-chained ledger keeps the halt history the file can lose; DATA_CONTRACTS names the record",
+              "done": false
+            },
+            {
+              "t": "Juno's S12-P05 review P3-8 (Kai): a FLATTEN written between the engine's cancels and kill_sales at one close can leave a resting limit exit beside the sale; read one halt state per close for both steps, or skip a name whose FLATTEN cancel is still pending",
+              "done": false
+            },
+            {
+              "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
+              "done": false
+            },
+            {
+              "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Tests: the tool reports NOT recorded and exits non-zero on Juno's probe file (a release the table refuses) and on a failed write; it reports recorded only when a fresh read shows the record; the engine's next check binds a recorded FLATTEN",
+            "Test for the FLATTEN race (P3-8): a FLATTEN written between the cancels and the sales at one close never leaves a second exit beside a resting one",
+            "The runbook's NOT recorded and repair steps exist, and S17-P06 and S16 point to them",
+            "Checked by Juno"
+          ],
+          "depends": [
+            "S12-P05"
           ]
         }
       ]
@@ -10258,7 +10398,7 @@
               "done": false
             },
             {
-              "t": "Operator: the weekly Gateway login (D3; docs/runbooks/IBKR_WEEKLY_LOGIN.md) and keeping the iMac on; the operator can stop the run at any time with the kill switch (S12-P05)",
+              "t": "Operator: the weekly Gateway login (D3; docs/runbooks/IBKR_WEEKLY_LOGIN.md) and keeping the iMac on; the operator can stop the run at any time with the kill switch (S12-P05; the command tool and its NOT recorded runbook: S14-P09)",
               "done": false
             },
             {
@@ -10282,7 +10422,8 @@
             "GATE-G",
             "S17-P04",
             "S17-P05",
-            "S18-P09"
+            "S18-P09",
+            "S14-P09"
           ]
         },
         {
@@ -10378,7 +10519,7 @@
       "status": "NOT STARTED",
       "goal": "Real orders with test dollars after the paper stage (S17, Gate I); there is no shadow stage (operator: D12). Rules (D18): $300 total, at most 2 positions of at most $150, planned loss at most $5 per trade, halt at $50 total or $15 in a day. Proves the full order lifecycle and measures real fills and costs against the backtest.",
       "packages": [
-        "Hard dollar cap and kill switch in place before the first order",
+        "Hard dollar cap and kill switch in place before the first order (the operator's command tool and its NOT recorded runbook: S14-P09)",
         "Pre-test readiness report: the first version of docs/LIVE_READINESS_REPORT.md for the $300 test (ADR-012); Juno reviews it; sent to the operator, no reply awaited",
         "Read-only connection checks pass first",
         "Smallest real orders: lifecycle, restart and disconnect drills",
@@ -10655,12 +10796,21 @@
               "done": false
             },
             {
+              "t": "Juno's S12-P05 review P2-3 (Kai): the PAPER and LIVE process calls velocity.reporting.alerts.deliver() after each engine event and on a timer, retrying a failed send; today nothing calls it, so halts, releases, overdue results, vetoed exits and HOLD alerts are only recorded in the outbox (docs/reviews/S12-P05_REVIEW_2026-11-16.md)",
+              "done": false
+            },
+            {
+              "t": "Juno's S12-P05 review P2-2 (Kai): a monitor checks HaltBook.overdue() against the wall clock (RealClock.wall()) between engine events and fires the urgent overdue alert soon after pending_result_alert_minutes; decision state stays on the event clock (docs/reviews/S12-P05_REVIEW_2026-11-16.md)",
+              "done": false
+            },
+            {
               "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
               "done": false
             }
           ],
           "acceptance": [
             "Tests with a fake notifier: each check's alert fires once on its trigger and repeats only on its schedule; a full disk blocks sends; a failed send changes no decision",
+            "Tests with a fake notifier (Juno's S12-P05 review P2-2, P2-3): a halt reaches the operator once through deliver(), a failed send is retried, and the overdue alert fires between an OPEN and a CLOSE event on the wall clock",
             "Checked by Juno"
           ],
           "depends": [
@@ -17016,6 +17166,18 @@
         "by": "juno",
         "item": "S08-P06",
         "did": "Round 7 diff check of a07363b: PASS; R6-1..R6-3 closed (prereg a760e7c3 append-only and dated PROVEN, every Changes #6 number recomputed from the CSV, probe 0 mismatches in 5,000 trials, 15 of 16 mutants killed, R6-1 stop off fails 6 tests); P3 R7-1 (skip-loaded pass is not 'a run of the file'; check the second pass), R7-2 (tie-break untested), R7-3 (handoff names wip branch)"
+      },
+      {
+        "date": "2026-11-16",
+        "by": "kai",
+        "item": "S12-P05",
+        "did": "Juno round 2 fixes: R2-P2-1 (the loss halt's cancel at its own CLOSE event, live-path test), R2-P2-3 (kill and the operator's release raise NOT recorded), R2-P3-1 (no release before the session in progress at its time), R2-P3-2/3 tests, R2-P3-4 docstrings, R2-P3-5 ARCHITECTURE §3.2, R2-P3-7; 8 of 8 mutants caught; R2-P2-2 routed to S13-P03, S13-P10, S12-P06, S14-P03, S18-P06, new S14-P09 and S08-P12"
+      },
+      {
+        "date": "2026-11-16",
+        "by": "juno",
+        "item": "S12-P05",
+        "did": "Review round 3 (diff check of f6b4290): PASS. R2-P2-1, R2-P2-3, R2-P3-1..R2-P3-7 fixed and pinned (10 of 11 mutants caught; probes re-run); R2-P2-2 routing in the backlog with owners. 5 new P3s for S14-P09 and the backlog (restart drops a file with one refused release; trip(OPERATOR_KILL) skips NOT recorded; a raised release's advice and later write; one untested branch; S13-P03 depends). tests 3,222 passed, 12 skipped; resources 292 passed, 1 skipped; --check OK"
       }
     ],
     "last_weekly": "2026-W47"

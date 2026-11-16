@@ -37,6 +37,10 @@ TRADING = frozenset({Action.BUY, Action.TRIM, Action.EXIT})  # the only actions 
 # report for any decision that carries one (``velocity.engine.wiring.ask_for_reports``), and imports no rule module
 # (Juno's S11-P03 review, P3-7). ``velocity.orchestrator.entry`` gives all three.
 REQUEST_CODES = frozenset({"RESEARCH_PROVISIONAL", "RESEARCH_AMBIGUOUS", "NEWER_RUN_REJECTED"})
+# Reason codes of a HOLD the operator must hear about in PAPER and LIVE (Juno's S11-P04 review, P2-3; S12-P05): the
+# earnings data of a held name could not be read, or a position has no exit plan. The engine alerts on them (D19); the
+# codes are exit.v1's (``velocity.orchestrator.exits``), kept here so the engine imports no rule module.
+ALERT_CODES = frozenset({"EARNINGS_NO_DATA_HELD", "NO_EXIT_PLAN"})
 
 
 def _text(value: object) -> bool:

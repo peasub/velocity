@@ -20,6 +20,7 @@ import pytest
 
 from test_botdata import arrive
 from test_research_s06_p02 import AIRO_ID, SEEN, put, report, snapshot
+from test_risk_engine import MemoryOutbox, halt_wiring
 from test_risk_engine import (CAL, HASH, LIVE_ACCOUNT, LIVE_LIMITS, LOADED, PAPER_ACCOUNT, PAPER_LIMITS, SESSIONS, SID, US,
                               WHY, Account, Fixed, Runs, candidate, flat)
 from test_risk_seam import BuyOnceThenHold, wired
@@ -164,6 +165,7 @@ class Counting:
 
     name = "Counting"
     fees = None  # plans no costs (run() asks every risk engine; Juno's S12-P03 review, P2-1)
+    halts = None  # keeps no halt book (a test double): run() drives no kill switch for it (S12-P05)
 
     def __init__(self, mode: str | None = "BACKTEST", risk_hash: object = "a" * 64) -> None:
         self.mode, self.risk_hash, self.reviews = mode, risk_hash, 0
@@ -221,7 +223,8 @@ class Desk:
         return {}
 
 
-PAPER = {"engine_version": "v0.9-paper", "config_hash": "c" * 64}
+# a PAPER run's code and settings (S11-P09) and its alert outbox (S12-P05: the risk doubles here have none)
+PAPER: dict[str, Any] = {"engine_version": "v0.9-paper", "config_hash": "c" * 64, "alerts": MemoryOutbox("PAPER")}
 
 
 def close_of(day: dt.date, after: dt.timedelta = dt.timedelta(0)) -> Event:
@@ -327,9 +330,10 @@ def test_a_paper_run_takes_no_vintage_on_any_view(monkeypatch: pytest.MonkeyPatc
             with pytest.raises(ValueError, match="its market view takes no vintage"):
                 Risk(mode=mode, limits=limits, risk_hash=HASH, exposure=Fixed(flat()),
                      market=MarketView(bars, real, vintage=wall), contracts=US, ledger=ledger,
-                     account=Account(account))
+                     account=Account(account), **halt_wiring(tmp_path, mode))
             assert Risk(mode=mode, limits=limits, risk_hash=HASH, exposure=Fixed(flat()), market=MarketView(bars, real),
-                        contracts=US, ledger=ledger, account=Account(account)).mode == mode
+                        contracts=US, ledger=ledger, account=Account(account),
+                        **halt_wiring(tmp_path, mode)).mode == mode
     journal = run(iter([close_of(DAYS[0])]), real, MarketView(bars, real), SeesClose(), Desk(), Counting("PAPER"),
                   **PAPER)
     assert D(journal[0]["inputs"]["close"]) == D("100")  # type: ignore[index]  # the bar as it was at the event
@@ -536,6 +540,7 @@ class OtherModeApprover:
     ``Risk`` issues in its own mode; only a double can do this, since only ``velocity.risk`` may call ``issue``."""
 
     name, mode, risk_hash = "OtherModeApprover", "PAPER", "a" * 64
+    halts = None  # keeps no halt book (a test double): run() drives no kill switch for it (S12-P05)
 
     def __init__(self, approval_mode: str) -> None:
         self.approval_mode = approval_mode

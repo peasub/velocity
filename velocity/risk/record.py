@@ -5,8 +5,9 @@ the verdict, and the engine loop's in-memory journal takes ``review_line(...)`` 
 itself. An AST test (``tests/velocity/seam_scan.py``, ``scan_approvals``) fails any module outside ``velocity/risk``
 that builds or writes a ``risk_review`` record.
 
-One shape (S11-P09; Juno's S11-P01 review, F9): ``review_line`` is ``review_record`` with ``kind`` and without the two
-fields only risk knows (``RISK_ONLY``: the limits it checked and the exposure's session), so a journal line, once
+One shape (S11-P09; Juno's S11-P01 review, F9): ``review_line`` is ``review_record`` with ``kind`` and without the
+fields only risk knows (``RISK_ONLY``: the limits it checked, the exposure's session and the halt state it read,
+S12-P05), so a journal line, once
 serialized as the ledger stores it (``velocity.ledger.stored``), equals the ledger's record of the same review less
 those two fields and the ledger's own (``seq``, ``prev_hash``, ``hash``, ``written_at``).
 """
@@ -22,7 +23,7 @@ from velocity.risk.approval import Approval, Vetoed
 SCHEMA = "velocity.risk_review.v1"
 KIND = "risk_review"
 REVIEW = "REVIEW"  # the stage at the close; CONFIRM, at send time, comes with S13
-RISK_ONLY = ("checks", "exposure_session")  # in risk's ledger record only: the engine loop does not see them
+RISK_ONLY = ("checks", "exposure_session", "halt_state")  # in risk's ledger record only: the loop does not see them
 
 
 def _reasons(verdict: Approval | Vetoed) -> list[dict[str, str]]:
@@ -35,16 +36,16 @@ def review_line(proposal: Proposal, verdict: Approval | Vetoed, *, engine: str, 
     less ``RISK_ONLY``. ``mode`` and ``risk_hash`` are the reviewing engine's (an approval's own for an approval),
     ``created_at`` the decision time (the risk engine stamps its record with ``MarketView.now()``, the same time)."""
     record = review_record(proposal, verdict, engine=engine, stage=stage, mode=mode, risk_hash=risk_hash, checks=[],
-                           exposure_session=None, created_at=created_at)
+                           exposure_session=None, created_at=created_at, halt_state=None)
     return {"kind": KIND, **{k: v for k, v in record.items() if k not in RISK_ONLY}}
 
 
 def review_record(proposal: Proposal, verdict: Approval | Vetoed, *, engine: str, stage: str, mode: str,
                   risk_hash: str | None, checks: list[Mapping[str, object]], exposure_session: dt.date | None,
-                  created_at: dt.datetime) -> dict[str, object]:
+                  created_at: dt.datetime, halt_state: Mapping[str, object] | None) -> dict[str, object]:
     """The ledger record (DATA_CONTRACTS §3): every proposed leg with its approved quantity (0 when vetoed) and its
-    prices, the limits checked with their values, the exposure's session, the mode and ``risk_hash``. ``halt_state``
-    stays None until the loss halts exist (S12-P05)."""
+    prices, the limits checked with their values, the exposure's session, the halt state the review read
+    (``velocity.risk.halts.HaltState.as_record``, S12-P05), the mode and ``risk_hash``."""
     approved = list(verdict.legs) if isinstance(verdict, Approval) else []
     legs = []
     for index, leg in enumerate(proposal.legs):
@@ -58,5 +59,6 @@ def review_record(proposal: Proposal, verdict: Approval | Vetoed, *, engine: str
         "approval_id": verdict.approval_id if isinstance(verdict, Approval) else None,
         "valid_for_session": proposal.session, "mode": mode, "risk_hash": risk_hash, "risk_engine": engine,
         "reasons": _reasons(verdict), "legs": legs, "checks": [dict(c) for c in checks],
-        "exposure_session": exposure_session, "halt_state": None, "created_at": created_at,
+        "exposure_session": exposure_session, "halt_state": dict(halt_state) if halt_state is not None else None,
+        "created_at": created_at,
     }

@@ -412,7 +412,8 @@ def test_an_exposure_names_its_sales_and_none_after_its_session(tmp_path: Path) 
             return Exposure(DAY, {}, {}, D("300"), (Sale(SID, TUESDAY, 1, D("1")),))
 
     verdict = risk(tmp_path, exposure=Later()).review(buy())
-    assert type(verdict) is Vetoed and codes(verdict) == {"EXPOSURE_UNREADABLE"}
+    # an unreadable exposure leaves the account unvalued at the close: a daily halt too (S12-P05, fail closed)
+    assert type(verdict) is Vetoed and codes(verdict) == {"EXPOSURE_UNREADABLE", "HALT_DAILY_LOSS"}
 
 
 # --------------------------------------------------------------------------- one SI2601 industry at most 30% (PAPER)

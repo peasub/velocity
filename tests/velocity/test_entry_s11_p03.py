@@ -20,6 +20,7 @@ from unittest import mock
 
 import pytest
 
+from test_risk_engine import MemoryOutbox
 from velocity.data import earnings as er
 from velocity.data.bars import make_bar
 from velocity.data.calendar import MarketCalendar
@@ -618,7 +619,8 @@ def risk_engine(tmp_path: Path, clock: SimClock, research: ResearchView, bars: B
         def exposure(self) -> Exposure:
             return self.value
 
-    return Risk(mode=mode, limits=limits, risk_hash="a" * 64,
+    from test_risk_engine import halt_wiring
+    return Risk(mode=mode, limits=limits, risk_hash="a" * 64, **halt_wiring(tmp_path, mode),
                 exposure=exposure or Fixed(Exposure(DAY, {}, {}, Decimal("100000"), ())),
                 market=MarketView(bars, clock, vintage=LOADED if mode in ("DEV", "BACKTEST") else None),
                 research=research,
@@ -752,7 +754,8 @@ def test_a_replay_never_gets_a_requester_that_writes() -> None:
             ApproveAllRisk("BACKTEST"), research=ResearchView(Runs(run_of()), clock), requests=Asker())
 
 
-PAPER_RUN = {"engine_version": "test", "config_hash": "c" * 64}  # a PAPER run names its code and settings (S11-P09)
+# a PAPER run names its code and settings (S11-P09), and has an alert outbox (S12-P05; these risk doubles have none)
+PAPER_RUN: dict[str, Any] = {"engine_version": "test", "config_hash": "c" * 64, "alerts": MemoryOutbox("PAPER")}
 
 
 @contextlib.contextmanager
@@ -803,6 +806,7 @@ class PaperDesk:
 
 class VetoAll:
     name, mode, risk_hash = "VetoAll", "PAPER", "a" * 64  # a PAPER run's risk names its mode and hash (J3, J5)
+    halts = None  # keeps no halt book (a test double): run() drives no kill switch for it (S12-P05)
 
     @staticmethod
     def bound_to(clock: object) -> bool:
@@ -832,6 +836,7 @@ class ApproveForPaperDesk:
     risk engine, which vetoes entry.v1's market-on-open BUY in PAPER (ENTRY_UNBOUNDED)."""
 
     name, mode, risk_hash = "ApproveForPaperDesk", "PAPER", "a" * 64
+    halts = None  # keeps no halt book (a test double): run() drives no kill switch for it (S12-P05)
 
     @staticmethod
     def bound_to(clock: object) -> bool:
