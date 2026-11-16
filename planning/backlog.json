@@ -17172,6 +17172,12 @@
         "by": "kai",
         "item": "S12-P05",
         "did": "Juno round 2 fixes: R2-P2-1 (the loss halt's cancel at its own CLOSE event, live-path test), R2-P2-3 (kill and the operator's release raise NOT recorded), R2-P3-1 (no release before the session in progress at its time), R2-P3-2/3 tests, R2-P3-4 docstrings, R2-P3-5 ARCHITECTURE §3.2, R2-P3-7; 8 of 8 mutants caught; R2-P2-2 routed to S13-P03, S13-P10, S12-P06, S14-P03, S18-P06, new S14-P09 and S08-P12"
+      },
+      {
+        "date": "2026-11-16",
+        "by": "juno",
+        "item": "S12-P05",
+        "did": "Review round 3 (diff check of f6b4290): PASS. R2-P2-1, R2-P2-3, R2-P3-1..R2-P3-7 fixed and pinned (10 of 11 mutants caught; probes re-run); R2-P2-2 routing in the backlog with owners. 5 new P3s for S14-P09 and the backlog (restart drops a file with one refused release; trip(OPERATOR_KILL) skips NOT recorded; a raised release's advice and later write; one untested branch; S13-P03 depends). tests 3,222 passed, 12 skipped; resources 292 passed, 1 skipped; --check OK"
       }
     ],
     "last_weekly": "2026-W47"
