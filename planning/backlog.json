@@ -1,7 +1,7 @@
 {
   "schema": "velocity.backlog.v1",
   "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
-  "updated": "2026-11-15",
+  "updated": "2026-11-16",
   "kickoff": "2026-10-12",
   "current_sprints": [
     "S00"
@@ -5888,11 +5888,15 @@
               "done": false
             },
             {
-              "t": "Juno's round-3 P3 items still open: R3-4 (a pull just after a close credits that session), R3-5 (the clean-tree guard trusts repo-local git state), R3-6 (pin the other rule-bearing modules)",
+              "t": "Juno's round-3 P3 items still open: R3-4 (a pull just after a close credits that session), R3-5 (the clean-tree guard trusts repo-local git state), R3-6 (pin the other rule-bearing modules); R3-6 also covers scripts/load_history.py (its refusal test decides what becomes unknown_contract) and velocity/data/store.py (Juno's R5-4)",
               "done": false
             },
             {
               "t": "Juno's round-5 items: R5-1 (P2, before the first real report: cap on confirmed refusals that grows with time, shown per cut cell, in a fifth dated Changes entry that is reviewed and pinned, with Juno's two demo cases as tests), R5-2 (tests for a pull or refusal at exactly a session close), R5-3 (a later answer from a recognised contract cancels earlier refusals), R5-4 (pin loader refusal test and store.py in R3-6)",
+              "done": false
+            },
+            {
+              "t": "Local session (Juno's R5-4): in the 2026-11-13 rebuild's coverage CSV, count the unknown_contract rows against the rows with 0 bars and no refusal, to learn how IBKR answers a dead conId (UNVERIFIED) and whether delisted stocks that answer empty would stall the study",
               "done": false
             }
           ],
@@ -6041,6 +6045,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Juno's round-5 diff check of the VH-05 runner fix (docs/reviews/S08-P06_RUNNER_REVIEW_ROUND5_2026-11-16.md): PASS WITH FIXES. The pre-registration change is append-only and the hashes match; no leakage; Quinn's narrower rule (empty answers never count) is confirmed. One P2 left (R5-1): a refusal fault hitting the same stocks twice a day apart could turn off both stale-data guards, so a half-loaded store could still be measured; fix = a cap on refusals plus a fifth dated entry. P3: R5-2 boundary tests, R5-3 later answers cancel earlier refusals, R5-4 pin the loader. Not run on real prices."
+            },
+            {
+              "date": "2026-11-16",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "VH-05 runner: fixed Juno's round-5 items, PROPOSED until Juno reviews. An IBKR fault that refuses live stocks on two pulls a day apart can no longer slip through: the runner writes no report while the stocks IBKR refused look like a fault rather than delistings, that is more than 1% of the stock list for each 30 days since 2026-10-12, or 10 neighbours in the list in a row (R5-1). A later answer showing IBKR still knows a stock cancels its earlier refusals (R5-3), each run's row shows how many stocks a refusal took out of it, and a pull stamped exactly at the closing bell is now tested (R5-2). All of it is in a fifth dated Changes entry of the VH-05 pre-registration (docs/studies/VH05_PREREG.md, SHA-256 now a5173429df3be38631a7375e8d46bd5ce417d3eb4f15b668799f7df6a2c3048e, previous 443eadb1...), pinned in the runner; Juno's review is due before any real report. A stop in the price loader after 10 refusals in a row was not added: a resumed rebuild meets dead stocks one after another and would stop at every restart. Still not run on real prices."
             }
           ]
         },
@@ -16934,6 +16945,12 @@
         "by": "quinn",
         "item": "S08-P06",
         "did": "VH-05 runner R4-1..R4-3: pull_log in the store (loader records refused/empty answers); a refusal confirmed a day apart counts as ended, presence drops refused stocks with no bar; empty answers never credited; held runs blank exit20 and n_used; prereg Changes #4, SHA-256 443eadb1; S08-P06 tasks added; tests: runner 77, loader 2, store 8; 19 of 19 mutants killed"
+      },
+      {
+        "date": "2026-11-16",
+        "by": "quinn",
+        "item": "S08-P06",
+        "did": "VH-05 runner R5-1..R5-4: refusal-fault stop (cap 1% of the universe per 30 days since 2026-10-12, or 10 in a row of the file), an empty answer supersedes earlier refusals, 'taken out by refusal' per cut cell, close-boundary tests; prereg Changes #5, SHA-256 a5173429; tests: runner 93, store 8, loader 2; 14 of 15 mutants killed (1 equivalent)"
       }
     ],
     "last_weekly": "2026-W47"
