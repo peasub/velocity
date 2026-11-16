@@ -189,3 +189,29 @@ The stocks in SI2601's weekly picks earn a higher net return over the following 
     - A delisted stock that IBKR still qualifies but answers with no bars stays stale for good, as in the entry above (UNVERIFIED: how often IBKR answers so). The report counts it among the empty answers.
   - **Knob:** the confirmation gap is 1 day (`CONFIRM` in `scripts/run_vh05.py`; owner Quinn; changed only by a later dated entry).
   - Previous SHA-256 `3fb388dcfa67e64610e5d92bbf5530e8fa8c381992a06aea1185babc89e19eb0`.
+- **2026-11-16 (fifth entry), before any VH-05 outcome was computed (a refusal fault that repeats, and later answers, after Juno's round 5, `docs/reviews/S08-P06_RUNNER_REVIEW_ROUND5_2026-11-16.md` R5-1 to R5-3; by 📊 Quinn):** no d has been computed on real bars. `scripts/run_vh05.py` has run only on synthetic stores; the only real inputs seen are the picks and known times in `VH05_RUNS.csv`. The hypothesis, the matched controls, the costs, the unit, the EWC test, the looks and their levels, the monitors, the kill bar, the 52-run end, the trial budget, `velocity/studies/vh05.py` and every rule of the entries above that this entry does not name are unchanged.
+  - **Why this entry.** The entry above counts a stock IBKR refused on two pulls a day apart as ended, and nothing bounds how many such stocks there may be.
+    - ib_async ends a failed request with an empty answer, so a fault in qualifying contracts is stored as a refusal (INFERRED). A fault that hits the same stocks on two passes a day apart, with no pull with bars between, is then credited for every one of them.
+    - In Juno's two demo cases that turned off both guards that keep a run off a thin panel. The half-loaded-store guard passed at "30 of … 300 … (100.0% of 30)", and the stale guard let run 2026-12-06 be measured on "2027-01-15 (30 of 30)", every check reading complete (R3-1's failure).
+    - The entry above said the report "would show it, as a jump". One report shows a level, not a jump, and nothing stopped the run.
+  - **A refusal fault stops the report.** No report is written while the universe stocks' confirmed refusals known at the vintage, with bars or without, look like a fault rather than delistings:
+    - **More than the cap:** 1% of the universe file's stocks for each 30 days from 2026-10-12, the file's date, to the vintage's UTC date, in whole days, rounded down. For 5,495 stocks: 54 at 30 days, 254 on 2027-02-28 (about run 26), 668 at a year.
+      - Why that size (INFERRED): S05-P08's population of US common stocks delisted from 2019-01-01 to 2026-09-30 is 2,204 (`SURVIVORSHIP_PREREG.md`), about 24 a month, 0.43% of 5,495. It is a lower bound, since it holds only stocks Tiingo prices; and a stock that moved over the counter may still be qualified. The cap is 2.3 times that rate (round 3 estimated 0.4%).
+    - **Or 10 in a row** of the universe file. Its order is the order the loader pulls it (`scripts/broad_rebuild_when_ready.sh`).
+      - Delistings are scattered: even at the cap's 12% after a year, 10 in a row by chance has a probability of about 5,495 × 0.12^10 ≈ 3 × 10^-6.
+      - A fault that hits an exchange, or a lost connection, comes in a run.
+    - A pull with bars or an empty answer supersedes the refusals before it (below), so a re-pull after a fault clears the stop.
+    - A cap too low for real delistings stops the study visibly. It never measures a run on the wrong stocks.
+  - **A later answer from a qualified contract supersedes earlier refusals (R5-3).**
+    - An empty answer means IBKR qualified the conId. Like a pull with bars, it supersedes the refusals before it.
+    - So a confirmed refusal needs two refusals at least a day apart, both after the stock's newest pull with bars and after its newest empty answer.
+    - An empty answer still never counts as a pull. This can only leave more stocks stale: it fails closed.
+  - **Each cut cell shows the stocks a refusal took out of the run's stocks** ("N taken out by refusal"). These are the stocks with a bar on or before the run's signal session that the entry above leaves out because a confirmed refusal after the signal's close shows they had stopped trading before it, and that their pulls alone would leave stale.
+  - **"Closed before" is strict (R5-2, a clarification).** A pull or a refusal stamped exactly at a session's close does not count that session, as the code has done since the third entry.
+  - **Not done: a loader stop after 10 refusals in a row** (Juno's optional fix). The rebuild resumes with `--skip-loaded`, which pulls only stocks without bars. Once a full pass is done, those are mostly delisted conIds, so they come one after another, and such a stop would halt every restart. The runner reads the universe file's order instead.
+  - **Known limits (INFERRED).**
+    - A fault that refuses fewer stocks than the cap allows, scattered rather than 10 in a row, on two passes a day apart, is still credited. Each report prints the count of confirmed refusals beside the cap, and each cut cell shows what refusals took out of its run.
+    - A restart with `--skip-loaded` pulls only stocks without bars, so a fault during one can only shrink presence's denominator, by at most the cap less the real delistings.
+    - Ten adjacent real delistings (a family of related listings) would stop the report until a later dated entry deals with them.
+  - **Knobs** (owner Quinn; changed only by a later dated entry): the cap's rate, 1% for each 30 days (`REFUSAL_RATE`, `REFUSAL_DAYS` in `scripts/run_vh05.py`), counted from 2026-10-12 (`REFUSAL_FROM`), and the run of 10 (`REFUSAL_RUN`).
+  - Previous SHA-256 `443eadb12651b99dbd03366030dfa03cb62bea09e412d6ab79cf063b7ccdce65`.
