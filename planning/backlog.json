@@ -16820,37 +16820,37 @@
       {
         "date": "2026-11-16",
         "by": "nova",
-        "item": "daily",
+        "item": "S00-P11",
         "did": "Stand-up. Yesterday: S08-P06 runner fixes (Quinn, Juno round 3), S13-P04 merged. Today: S08-P06 R3-1 fix and Juno diff check. Blockers: S06-P12 (needs a Mac Drive listing and prices after 2026-10-09)"
       },
       {
         "date": "2026-11-16",
         "by": "nova",
-        "item": "blockers",
+        "item": "S00-P11",
         "did": "S06-P12 owner Kai+Quinn, next step: local Mac session. Stale claims S11-P07, S12-P05, S12-P06 (Kai) and S08-P06 (Quinn): S08-P06 taken over this cycle, the rest go back to the queue. Quinn over WIP limit (5): S08-P06 first, then S08-P07"
       },
       {
         "date": "2026-11-16",
         "by": "ari",
-        "item": "idle",
+        "item": "S00-P12",
         "did": "Idle 7. Jobs: Sage S13-P05, Rowan S13-P02, Vera S15-P01, Remy S11-P08, Orion weekly review, Piper board check, Ellis training on VH-05 fundamentals. Cloud cycles take them hour by hour (budget: two packages a cycle)"
       },
       {
         "date": "2026-11-16",
         "by": "nova",
-        "item": "skills",
+        "item": "S00-P12",
         "did": "No role-file lessons added today (budget); roster pins unchanged"
       },
       {
         "date": "2026-11-16",
         "by": "atlas",
-        "item": "status",
+        "item": "S00-P11",
         "did": "19 packages ready for cloud, 2 for local; at least 3 have owners. No PLAN NEEDED"
       },
       {
         "date": "2026-11-16",
         "by": "iris",
-        "item": "daily",
+        "item": "S00-P11",
         "did": "Minutes: Inbox idea yZBBFgtD recorded (needs a local session for the SI2601 news); push-until-Tuesday pacing stays; no operator decision taken"
       }
     ],
