@@ -25,7 +25,10 @@ run measured on its own cut is held until every run before it is measured or unm
 sample-timing rules of VH05_PREREG Changes, 2026-11-16. A stock IBKR refused on two pulls at least a day apart, after
 its newest pull with bars (the store's ``pull_log``), counts as such a pull: it ended at its last bar, so it never
 holds a run back for good, and with no bar at all it leaves the presence count (Changes, 2026-11-16 #4, Juno's R4-1
-and R3-3). An empty answer is never counted so. The rules registered before them are unchanged: a pick or
+and R3-3). An empty answer is never counted so, and a later answer from a contract IBKR qualified (bars, or an empty
+answer) supersedes earlier refusals. Confirmed refusals that look like a fault, not like delistings, stop the report:
+more than 1% of the universe file for each 30 days since 2026-10-12, or 10 stocks in a row of the file (Changes,
+2026-11-16 #5, Juno's R5-1 and R5-3). The rules registered before them are unchanged: a pick or
 control with no exit bar is left out as the registered sample rules say (Changes #2, F5), and vh05 decides "pending"
 against the panel it is given (Changes #2, F6). From the second recorded report on, every measured run's numbers are
 frozen at the first recorded report that showed them (Changes, 2026-11-16, F2); the runner does not carry them
@@ -51,6 +54,7 @@ import subprocess
 import sys
 import tempfile
 from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 from types import ModuleType
 from typing import Callable, Iterable, Mapping, NamedTuple, Sequence
@@ -76,14 +80,15 @@ RUNS_CSV = STUDIES / "VH05_RUNS.csv"
 PREREG = STUDIES / "VH05_PREREG.md"
 UNIVERSE = ROOT / "docs" / "research" / "BROAD_UNIVERSE_2026-10-12.csv"  # the broad store's universe (S08-P08)
 DB = Path.home() / "velocity-data" / "broad.duckdb"
-# The pre-registration with its fourth Changes entry (2026-11-16 #4: IBKR's refusals and held runs' H = 20 numbers;
-# backlog S08-P06 note). Pinned by Quinn with the entry; Juno's review of it is due before any real report. The third
-# entry's text (the sample-timing rules and the freeze), reviewed in Juno's round 4
-# (docs/reviews/S08-P06_RUNNER_REVIEW_ROUND4_2026-11-16.md: R3-1 fixed, R3-2 and F2 handled), was
+# The pre-registration with its fifth Changes entry (2026-11-16 #5: the refusal-fault stop, later answers supersede
+# refusals, refusals shown per cut cell; Juno's round 5, R5-1 to R5-3; backlog S08-P06 note). Pinned by Quinn with the
+# entry; Juno's review of it is due before any real report. The fourth entry's text (IBKR's refusals and held runs),
+# reviewed in Juno's round 5 (docs/reviews/S08-P06_RUNNER_REVIEW_ROUND5_2026-11-16.md: append-only, PASS WITH FIXES),
+# was 443eadb12651b99dbd03366030dfa03cb62bea09e412d6ab79cf063b7ccdce65; the third's (round 4)
 # 3fb388dcfa67e64610e5d92bbf5530e8fa8c381992a06aea1185babc89e19eb0; the second's (round 2, R2-1)
 # 9a8ae1829f83d3a89a9646782a34e7acb9ca4cb0c6b3eda2a8cba201d53748c4.
 # A run under any other text stops: a new dated entry needs a new review and a new pin here.
-PREREG_SHA256 = "443eadb12651b99dbd03366030dfa03cb62bea09e412d6ab79cf063b7ccdce65"
+PREREG_SHA256 = "a5173429df3be38631a7375e8d46bd5ce417d3eb4f15b668799f7df6a2c3048e"
 # The rules as code: the files in place when Juno reviewed VH-05's code (rounds 1 to 3, 2026-11-04 to 2026-11-07); no
 # commit has touched any of them since (git log on a full clone, 2026-11-15). The SHA-256 of each module's file as
 # imported, so a copy elsewhere on the path is checked too. A change to any of them stops the runner until it is
@@ -118,9 +123,26 @@ MIN_COVERAGE = 0.99
 # is not enough: ib_async ends a request with an empty answer on any request error, so a single refusal need not mean
 # that IBKR no longer knows the contract (INFERRED from ib_async's error handling; IBKR's answer for a dead conId is
 # UNVERIFIED, Juno's R4-1). Owner Quinn; evidence INFERRED (a request error belongs to one pass; a fault lasting
-# through two passes a day apart would refuse most stocks, which each report's counts show); rollback: a later dated
-# Changes entry (it is a sample rule, PROTOCOL §1).
+# through two passes a day apart is what the stop below catches, Juno's R5-1); rollback: a later dated Changes entry
+# (it is a sample rule, PROTOCOL §1).
 CONFIRM = pd.Timedelta(days=1)
+# A fault that refuses live contracts on two passes a day apart is credited like delistings, and turns off the
+# half-loaded-store guard (F1) and the stale guard (R3-1) for the stocks it hits (Juno's round 5, R5-1). So the report
+# stops when the universe stocks' confirmed refusals look like a fault, not like delistings (VH05_PREREG Changes,
+# 2026-11-16 #5):
+# - more of them than REFUSAL_RATE of the universe file for each REFUSAL_DAYS since REFUSAL_FROM, the file's date (IBKR
+#   qualified every stock in it then). Evidence, INFERRED: S05-P08's population, 2,204 US common stocks delisted from
+#   2019-01-01 to 2026-09-30 (SURVIVORSHIP_PREREG), is about 24 a month, 0.43% of 5,495; a lower bound, as it holds
+#   only stocks Tiingo prices. The cap is 2.3 times that, and a stock that moved to OTC may still be qualified;
+# - or REFUSAL_RUN stocks in a row of the universe file, the order the loader pulls it. Delistings are scattered: at
+#   the cap's 12% a year, 10 in a row by chance is about 5,495 x 0.12^10 = 3e-6. A fault that hits an exchange or a
+#   lost connection comes in a run.
+# Too low a cap stops the study visibly, never measures it on the wrong stocks. Owner Quinn; rollback: a later dated
+# Changes entry (a sample rule, PROTOCOL §1).
+REFUSAL_FROM = dt.date(2026, 10, 12)
+REFUSAL_RATE = Fraction(1, 100)
+REFUSAL_DAYS = 30
+REFUSAL_RUN = 10
 PROGRESS, VERDICT = "VH05_RESULT_PROGRESS_", "VH05_RESULT_VERDICT_"
 DECIDED_LINE, OPEN_LINE = "Study status: DECIDED", "Study status: OPEN"
 BLOCK = "vh05-runs v1"  # the machine-readable block of each report: every run's numbers at full precision
@@ -292,9 +314,14 @@ def under(path: Path, root: Path) -> bool:
     return root.resolve() in (resolved, *resolved.parents)
 
 
-def universe_ids(universe: Path = UNIVERSE) -> set[str]:
+def universe_order(universe: Path = UNIVERSE) -> list[str]:
+    """The universe file's stocks in the file's order, the order ``scripts/load_history.py`` pulls them."""
     with universe.open(encoding="utf-8") as f:
-        return {row["security_id"] for row in csv.DictReader(f)}
+        return [row["security_id"] for row in csv.DictReader(f)]
+
+
+def universe_ids(universe: Path = UNIVERSE) -> set[str]:
+    return set(universe_order(universe))
 
 
 def need(n: int) -> int:
@@ -336,9 +363,10 @@ def load_answers(db: Path, vintage: dt.datetime) -> pd.DataFrame:
 
 class Answers(NamedTuple):
     """What the store's answers without bars say, per universe stock, after its newest pull with bars (every answer,
-    for a stock with no bar). ``credit``: the newest refusal of each stock refused on two pulls ``CONFIRM`` apart,
-    which counts as a pull that returned no later bar (Changes, 2026-11-16 #4). ``once``: stocks refused, not yet
-    confirmed (stale until a later pull confirms). ``empty``: stocks with an empty answer, never counted as ended."""
+    for a stock with no bar). ``credit``: the newest refusal of each stock refused on two pulls ``CONFIRM`` apart, both
+    after its newest empty answer too (R5-3), which counts as a pull that returned no later bar (Changes, 2026-11-16 #4
+    and #5). ``once``: stocks refused so, not yet confirmed (stale until a later pull confirms). ``empty``: stocks with
+    an empty answer, never counted as ended."""
     credit: pd.Series
     once: frozenset[str]
     empty: frozenset[str]
@@ -346,14 +374,62 @@ class Answers(NamedTuple):
 
 def read_answers(answers: pd.DataFrame, pulled: pd.Series, listed: set[str]) -> Answers:
     """``answers`` (``load_answers``) of the ``listed`` stocks, read against ``pulled``, each stock's newest pull with
-    bars (a stock missing from it has no bar)."""
+    bars (a stock missing from it has no bar). A refusal counts only after the stock's newest answer from a contract
+    IBKR qualified, a pull with bars or an empty answer: either supersedes the refusals before it (Juno's R5-3;
+    Changes, 2026-11-16 #5)."""
     mine = answers[answers["security_id"].isin(listed)]
     since = mine["security_id"].map(pulled)
     mine = mine[since.isna() | (mine["known_at"] > since)]
-    refused = mine[mine["answer"] == UNKNOWN_CONTRACT].groupby("security_id")["known_at"].agg(["min", "max"])
+    empty, refusals = mine[mine["answer"] == EMPTY], mine[mine["answer"] == UNKNOWN_CONTRACT]
+    qualified: dict[str, pd.Timestamp] = {}  # each stock's newest empty answer
+    for sid, at in zip(empty["security_id"], empty["known_at"]):
+        qualified[sid] = max(at, qualified.get(sid, at))
+    after = [sid not in qualified or at > qualified[sid]
+             for sid, at in zip(refusals["security_id"], refusals["known_at"])]
+    refusals = refusals.loc[pd.Series(after, index=refusals.index, dtype=bool)]
+    refused = refusals.groupby("security_id")["known_at"].agg(["min", "max"])
     sure = refused["max"] - refused["min"] >= CONFIRM
     return Answers(credit=refused.loc[sure, "max"], once=frozenset(refused.index[~sure]),
-                   empty=frozenset(mine.loc[mine["answer"] == EMPTY, "security_id"]))
+                   empty=frozenset(empty["security_id"]))
+
+
+def refusal_cap(n: int, at: dt.datetime) -> int:
+    """How many of the universe file's ``n`` stocks may carry a confirmed refusal known at ``at``: ``REFUSAL_RATE`` of
+    them for each ``REFUSAL_DAYS`` since ``REFUSAL_FROM`` (whole days to ``at``'s UTC date), rounded down."""
+    days = max((as_utc(at, "vintage").date() - REFUSAL_FROM).days, 0)
+    return math.floor(n * REFUSAL_RATE * Fraction(days, REFUSAL_DAYS))
+
+
+def refused_in_a_row(order: Sequence[str], refused: Iterable[str]) -> list[str]:
+    """The longest stretch of consecutive stocks in ``order`` (the universe file) that all carry a confirmed refusal;
+    the first such stretch when several are as long."""
+    marked, length, start, n = set(refused), 0, 0, 0
+    for i, sid in enumerate(order):
+        n = n + 1 if sid in marked else 0
+        if n > length:
+            length, start = n, i - n + 1
+    return list(order[start:start + length])
+
+
+def check_refusals(credit: pd.Series, order: Sequence[str], at: dt.datetime) -> int:
+    """Stop when the confirmed refusals of the universe file's stocks (``Answers.credit``) look like a fault refusing
+    live contracts, not like delistings: more than ``refusal_cap`` of them, or ``REFUSAL_RUN`` or more in a row of the
+    file (Juno's round 5, R5-1; VH05_PREREG Changes, 2026-11-16 #5). Counted, they would turn off the half-loaded-store
+    guard (F1) and the stale guard (R3-1) for the stocks they hit. Return the cap, for the report."""
+    n = len(set(order))
+    cap = refusal_cap(n, at)
+    fix = ("re-pull them (a later pull with bars, or an empty answer, supersedes a refusal), then report; if they are "
+           "real delistings, the cap changes only by a dated Changes entry")
+    if len(credit) > cap:
+        raise SystemExit(f"IBKR refused {len(credit):,} of the universe file's {n:,} stocks on two pulls {apart()}, "
+                         f"more than the cap of {cap:,} ({float(REFUSAL_RATE):.0%} of them for each {REFUSAL_DAYS} "
+                         f"days since {REFUSAL_FROM}): that looks like a fault, not like delistings; {fix}")
+    row = refused_in_a_row(order, credit.index)
+    if len(row) >= REFUSAL_RUN:
+        raise SystemExit(f"IBKR refused {len(row):,} stocks in a row of the universe file ({row[0]} to {row[-1]}) on "
+                         f"two pulls {apart()}: delistings are scattered, a fault (an exchange, a lost connection) is "
+                         f"not; {fix}")
+    return cap
 
 
 def signal_coverage(bars: pd.DataFrame, listed: set[str], signals: Iterable[pd.Timestamp]) -> dict[pd.Timestamp,
@@ -385,7 +461,9 @@ def stock_reach(bars: pd.DataFrame, calendar: MarketCalendar, refused: pd.Series
     sessions = sorted(pd.Timestamp(s) for s in bars["session"].unique())
     closes = [calendar.close_utc(s.date()) for s in sessions]
 
-    def closed_before(times: Iterable[object]) -> list[pd.Timestamp]:  # the last panel session closed before each
+    # The last panel session closed before each time, strictly: a pull or refusal stamped at a close does not count
+    # that session (round 4's rule; Juno's R5-2 tests it, Changes, 2026-11-16 #5).
+    def closed_before(times: Iterable[object]) -> list[pd.Timestamp]:
         ks = [bisect.bisect_left(closes, pd.Timestamp(t).to_pydatetime()) if pd.notna(t) else 0 for t in times]
         return [sessions[k - 1] if k else pd.NaT for k in ks]
 
@@ -406,25 +484,30 @@ class RunCut(NamedTuple):
     reaching the cut only by a pull after its close (they stopped trading). ``stale``: the stocks last pulled before
     the signal session closed, unknown since; over ``1 - MIN_COVERAGE`` of them put the cut before the signal, so the
     run waits (Juno's round 3, R3-1). ``refused``: the ``ended`` stocks that reach the cut only by a confirmed refusal
-    (Changes, 2026-11-16 #4). ``cut`` is None only when the run has no stocks."""
+    (Changes, 2026-11-16 #4). ``taken_out``: the stocks with a bar on or before the signal that are not ``members``
+    only by a confirmed refusal: by their pulls alone they would be stale (Juno's R5-1; Changes, 2026-11-16 #5).
+    ``cut`` is None only when the run has no stocks."""
     cut: pd.Timestamp | None
     members: int
     reached: int
     ended: int
     stale: int
     refused: int = 0
+    taken_out: int = 0
 
 
 def run_cut(reach: pd.DataFrame, listed: set[str], signal: pd.Timestamp) -> RunCut:
     """The cut of the run whose signal session is ``signal``, from ``stock_reach`` of the universe stocks."""
-    mine = reach[reach.index.isin(listed) & (reach["first"] <= signal)]
-    mine = mine[~((mine["last"] < signal) & (mine["reach"] >= signal))]  # stopped before the signal: not its stocks
+    before = reach[reach.index.isin(listed) & (reach["first"] <= signal)]
+    stopped = (before["last"] < signal) & (before["reach"] >= signal)  # stopped before the signal: not its stocks
+    taken_out = int((stopped & (before["reach_pull"] < signal)).sum())  # so only by a confirmed refusal
+    mine = before[~stopped]
     if mine.empty:
-        return RunCut(None, 0, 0, 0, 0)
+        return RunCut(None, 0, 0, 0, 0, 0, taken_out)
     cut = pd.Timestamp(mine["reach"].sort_values(ascending=False).iloc[need(len(mine)) - 1])
     ok = mine["reach"] >= cut
     return RunCut(cut, len(mine), int(ok.sum()), int((ok & (mine["last"] < cut)).sum()),
-                  int((mine["reach"] < signal).sum()), int((ok & (mine["reach_pull"] < cut)).sum()))
+                  int((mine["reach"] < signal).sum()), int((ok & (mine["reach_pull"] < cut)).sum()), taken_out)
 
 
 def hold_after_pending(runs: pd.DataFrame) -> pd.DataFrame:
@@ -501,6 +584,7 @@ class Provenance(NamedTuple):
     refused: int = 0  # universe stocks with bars and a confirmed refusal since their newest pull with bars
     once: int = 0  # refused since, not yet confirmed
     empty: int = 0  # with an empty answer since
+    cap: int = 0  # the most confirmed refusals the report allows (``refusal_cap``)
 
 
 def pct(x: float | None) -> str:
@@ -532,7 +616,8 @@ def cut_cell(c: RunCut | None) -> str:
     if c is None or c.cut is None:
         return ""
     return (f"{day(c.cut)} ({c.reached:,} of {c.members:,}{f', {c.ended:,} ended' if c.ended else ''}"
-            f"{f', {c.refused:,} of them refused' if c.refused else ''}{f', {c.stale:,} stale' if c.stale else ''})")
+            f"{f', {c.refused:,} of them refused' if c.refused else ''}{f', {c.stale:,} stale' if c.stale else ''}"
+            f"{f', {c.taken_out:,} taken out by refusal' if c.taken_out else ''})")
 
 
 def apart() -> str:
@@ -581,13 +666,16 @@ def render(runs: pd.DataFrame, s: vh05.Summary, prov: Provenance, now: dt.dateti
         f"2026-11-16 #4), counted for each universe stock since its newest pull with bars: {prov.refused:,} stocks "
         f"with bars refused on two pulls {apart()}, counted as having ended at their last bar; {prov.once:,} refused "
         f"but not yet confirmed (stale, or missing from presence, until a later refusal confirms); {prov.empty:,} "
-        f"with an empty answer, never counted as ended.",
+        f"with an empty answer, never counted as ended. A refusal counts only after the stock's newest pull with bars "
+        f"and its newest empty answer. Confirmed refusals in all: {prov.gone + prov.refused:,}, within the cap of "
+        f"{prov.cap:,} ({float(REFUSAL_RATE):.0%} of the universe file for each {REFUSAL_DAYS} days since "
+        f"{REFUSAL_FROM}) and fewer than {REFUSAL_RUN} in a row of the file; more stops the report, as a fault "
+        f"(VH05_PREREG Changes, 2026-11-16 #5).",
         f"- **Each run's cut** (VH05_PREREG Changes, 2026-11-16): a run is measured on the panel up to its cut, the "
         f"latest session that at least {MIN_COVERAGE:.0%} of its stocks reach. Its stocks are the universe stocks "
-        f"with a bar on or before its signal session, less those that a pull (or a confirmed refusal) after the "
-        f"signal's close shows had stopped trading before it. A stock reaches its last bar, or the last session "
-        f"closed before its newest pull "
-        f"or its confirmed refusal if later (\"ended\": a stock that reaches the cut only so, having stopped trading; "
+        f"with a bar on or before its signal session, less those that a pull (or a confirmed refusal: \"taken out by "
+        f"refusal\") after the signal's close shows had stopped trading before it. A stock reaches its last bar, or "
+        f"the last session closed before its newest pull or its confirmed refusal if later (\"ended\": a stock that reaches the cut only so, having stopped trading; "
         f"\"refused\", those of them that reach it only by a refusal); one last pulled before "
         f"the signal session closed is \"stale\", unknown since, and reaches no session at or after the signal, so "
         f"over {1 - MIN_COVERAGE:.0%} stale puts the cut before the signal. A run whose signal or exit lies after its "
@@ -676,8 +764,8 @@ def run_report(*, db: Path, runs_csv: Path, out_dir: Path, vintage: dt.datetime 
     """Measure VH-05 and write a new dated report. The guards run before any data is read: the reviewed
     pre-registration and rules as code; a full clone; no verdict report on disk or in the repo's history; for the
     record (under ``studies``) a clean tree, the registered picks file and no report recorded before (the freeze of
-    measured runs is not built yet). Then the data guards: no half-loaded store and no hole at a signal session. A
-    verdict reached by a dry run elsewhere is not written."""
+    measured runs is not built yet). Then the data guards: no confirmed refusals that look like a fault, no
+    half-loaded store and no hole at a signal session. A verdict reached by a dry run elsewhere is not written."""
     now = as_utc(now, "now")
     prereg_sha = check_prereg(prereg)
     code = check_rules(rules)
@@ -707,10 +795,12 @@ def run_report(*, db: Path, runs_csv: Path, out_dir: Path, vintage: dt.datetime 
         raise SystemExit(f"no price store at {db}")
     picks = vh05.load_runs(runs_csv)
     start = (picks["run"].min() - pd.Timedelta(days=LEAD_DAYS)).date()
-    listed = universe_ids(universe)
+    order = universe_order(universe)
+    listed = set(order)
     read = load_bars(db, start, at.date(), at)
     bars = read[read["security_id"].isin(listed)]  # the broad universe only (PREREG, "Matched controls")
     told = read_answers(load_answers(db, at), bars.groupby("security_id")["known_at"].max(), listed)
+    cap = check_refusals(told.credit, order, at)  # before any guard that reads them (R5-1)
     gone = set(told.credit.index) - set(bars["security_id"])
     present = presence(bars, listed, gone)
     cal = MarketCalendar()
@@ -735,7 +825,7 @@ def run_report(*, db: Path, runs_csv: Path, out_dir: Path, vintage: dt.datetime 
                       runs_sha=sha256(runs_csv), db_name=db.name, vintage=at, newest=bars["known_at"].max(),
                       store_last=store_last, first=first, present=present, universe=len(listed),
                       stocks=bars["security_id"].nunique(), bars=len(bars), gone=len(gone),
-                      refused=len(told.credit) - len(gone), once=len(told.once), empty=len(told.empty))
+                      refused=len(told.credit) - len(gone), once=len(told.once), empty=len(told.empty), cap=cap)
     return write_report(out_dir, render(runs, summary, prov, now, signals, cuts), decided, now.date())
 
 

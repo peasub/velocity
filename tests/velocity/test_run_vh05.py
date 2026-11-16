@@ -531,8 +531,16 @@ WAITS = {"2026-11-29": ("pending", "2026-11-30 (300 of 300)"), "2026-12-06": ("p
     (((REFUSED, "2026-11-30T23:00Z"), (REFUSED, "2027-01-18T02:00Z")), None, False, (0, 4, 0)),  # one before the pull
     (((REFUSED, "2027-01-18T03:00Z"), (REFUSED, "2027-01-19T04:00Z")), "2027-01-19T00:00Z", False, (0, 4, 0)),
     (((REFUSED, "2027-01-18T03:00Z"), (REFUSED, "2027-01-19T04:00Z")), None, True, (4, 0, 0)),  # known by now
+    # R5-3: an empty answer means IBKR qualified the conId, so it supersedes the refusals before it
+    (((REFUSED, "2027-01-14T02:00Z"), (REFUSED, "2027-01-16T02:00Z"), (EMPTY, "2027-01-18T02:00Z")), None, False,
+     (0, 0, 4)),
+    (((REFUSED, "2027-01-14T02:00Z"), (EMPTY, "2027-01-16T02:00Z"), (REFUSED, "2027-01-18T02:00Z")), None, False,
+     (0, 4, 4)),
+    (((EMPTY, "2027-01-14T02:00Z"), (REFUSED, "2027-01-16T02:00Z"), (REFUSED, "2027-01-18T02:00Z")), None, True,
+     (4, 0, 4)),
 ], ids=["twice-4-days-apart", "a-day-apart-exactly", "under-a-day", "once", "empty-twice", "one-before-the-bars",
-        "second-after-the-vintage", "both-known-by-now"])
+        "second-after-the-vintage", "both-known-by-now", "refused-twice-then-empty", "refused-empty-refused",
+        "empty-then-refused-twice"])
 def test_stocks_ibkr_refused_after_the_signal_count_as_ended_and_stocks_not_pulled_wait(
         store, tmp_path: Path, answers: tuple, vintage: str | None, credited: bool, counts: tuple[int, int, int]) -> None:
     """Juno's round 4, R4-1 (VH05_PREREG Changes, 2026-11-16 #4). On R3-1's boundary store, 4 stocks (S000-S003) have
@@ -540,9 +548,11 @@ def test_stocks_ibkr_refused_after_the_signal_count_as_ended_and_stocks_not_pull
     store shows IBKR refused them on two pulls at least a day apart, after that pull and known at the vintage, they
     count as a pull with no later bar: run 2026-11-29 (signal 2026-11-30, their last bar) counts them as ended, by
     refusal, and run 2026-12-06 leaves them out (they stopped before its signal). Both runs then have vh05's d on the
-    whole store. A single refusal, two within a day, one before their newest pull with bars, one known only after the
-    vintage, or empty answers (live contracts give those too) leave them stale, and both runs wait, as they do with no
-    answer at all (``test_up_to_1_percent_of_a_run_s_stocks_stale_is_shown_and_more_holds_the_run``, 4 stale)."""
+    whole store; run 2026-12-06's cell shows the 4 a refusal took out of its stocks (Juno's R5-1). A single refusal,
+    two within a day, one before their newest pull with bars, one known only after the vintage, empty answers (live
+    contracts give those too), or two refusals with an empty answer after either (R5-3: IBKR qualified the conId then)
+    leave them stale, and both runs wait, as they do with no answer at all
+    (``test_up_to_1_percent_of_a_run_s_stocks_stale_is_shown_and_more_holds_the_run``, 4 stale)."""
     frame = synthetic_bars()
     db = build_store(tmp_path, repulled(frame, stock_no(frame) >= 4))
     log_answers(db, range(4), *answers)
@@ -556,7 +566,7 @@ def test_stocks_ibkr_refused_after_the_signal_count_as_ended_and_stocks_not_pull
         assert [rows[run][H20] for run in WAITS] == ["n/a", "n/a"]
     else:
         assert got == {"2026-11-29": ("measured", "2027-01-15 (300 of 300, 4 ended, 4 of them refused)"),
-                       "2026-12-06": ("measured", "2027-01-15 (296 of 296)")}
+                       "2026-12-06": ("measured", "2027-01-15 (296 of 296, 4 taken out by refusal)")}
         for _, r in measured(db, folder / "VH05_RUNS.csv").iterrows():
             run = f"{r['run']:%Y-%m-%d}"
             assert [rows[run][k] for k in ("Picks used", H20, "d20 at 2x")] == \
@@ -565,18 +575,22 @@ def test_stocks_ibkr_refused_after_the_signal_count_as_ended_and_stocks_not_pull
     assert (f"since its newest pull with bars: {refused} stocks with bars refused on two pulls at least 1 day apart, "
             f"counted as having ended at their last bar; {once} refused but not yet confirmed (stale, or missing from "
             f"presence, until a later refusal confirms); {empty} with an empty answer, never counted as ended.") in text
+    cap = 9 if vintage else 10  # 1% of 300 for each 30 days since 2026-10-12: 99 days to 2027-01-19, 100 to NOW
+    assert (f"Confirmed refusals in all: {refused}, within the cap of {cap} (1% of the universe file for each 30 days "
+            f"since 2026-10-12) and fewer than 10 in a row of the file; more stops the report") in text
     assert "**Presence:** 300 of the universe file's 300 stocks have an OK bar known at the vintage (100.0%;" in text
 
 
 def test_a_rebuilt_store_leaves_out_of_presence_only_the_stocks_ibkr_refused_twice(store, studies, tmp_path: Path) -> None:
     """R3-3 and R4-1 (Changes, 2026-11-16 #4): a fresh rebuild loads no bar for a stock IBKR no longer knows, so 296 of
     300 fall below 99% and no report is written. Refused on two pulls a day apart, the 4 leave the denominator;
-    refused once, or answered empty, they stay in it. Refusals of stocks outside the universe file count nowhere; a
-    stock with bars and a confirmed refusal stays in the count."""
+    refused once, answered empty, or refused twice and then answered empty (R5-3), they stay in it. Refusals of stocks
+    outside the universe file count nowhere; a stock with bars and a confirmed refusal stays in the count."""
     frame = synthetic_bars()
     db = build_store(tmp_path, frame[stock_no(frame) >= 4])
     twice = ((REFUSED, "2027-01-14T02:00Z"), (REFUSED, "2027-01-18T03:00Z"))
-    for answers in (((REFUSED, "2027-01-18T03:00Z"),), ((EMPTY, "2027-01-14T02:00Z"), (EMPTY, "2027-01-18T03:00Z"))):
+    for answers in (((REFUSED, "2027-01-18T03:00Z"),), ((EMPTY, "2027-01-14T02:00Z"), (EMPTY, "2027-01-18T03:00Z")),
+                    (*twice, (EMPTY, "2027-01-19T04:00Z"))):
         (tmp_path / "x").mkdir(exist_ok=True)
         shutil.copy(db, tmp_path / "x" / "broad.duckdb")
         log_answers(tmp_path / "x" / "broad.duckdb", range(4), *answers)
@@ -597,6 +611,109 @@ def test_a_rebuilt_store_leaves_out_of_presence_only_the_stocks_ibkr_refused_twi
             "later refusal confirms); 1 with an empty answer, never counted as ended.") in text
     assert {r["Status"] for r in run_rows(text).values()} == {"measured"}
     assert {r["Cut (its stocks reaching it)"] for r in run_rows(text).values()} == {"2027-01-15 (296 of 296)"}
+    assert "Confirmed refusals in all: 6, within the cap of 10 (" in text  # S000-S005: 6 in a row, under 10
+
+
+FAULT = ((REFUSED, "2027-01-14T02:00Z"), (REFUSED, "2027-01-15T02:00Z"))  # a fault, again a day later
+
+
+@pytest.mark.parametrize("kept", [False, True], ids=["half-loaded-rebuild", "kept-store"])
+def test_a_refusal_fault_that_repeats_a_day_later_stops_the_report(store, tmp_path: Path, kept: bool) -> None:
+    """Juno's round 5, R5-1, her two demo cases (VH05_PREREG Changes, 2026-11-16 #5). A fault refuses S000-S269,
+    live stocks, on 2027-01-14 and again on 2027-01-15. In a half-loaded rebuild (only S270-S299 have bars) round 4
+    took the 270 out of presence and measured both runs on "2027-01-15 (30 of 30)". In a kept store (all 300 pulled on
+    2026-12-01, S270-S299 again on 2027-01-18) it took them out of run 2026-12-06's stocks and measured it on the 30,
+    every check reading complete: R3-1's failure. Now 270 confirmed refusals pass the cap (10 of 300 by 2027-01-20) and
+    run 10 in a row, so the report stops and nothing is written."""
+    frame = synthetic_bars()
+    later = stock_no(frame) >= 270
+    db = build_store(tmp_path, repulled(frame, later) if kept else frame[later])
+    log_answers(db, range(270), *FAULT)
+    folder = studies_picking(tmp_path, "f", {"2026-11-29": range(280, 289), "2026-12-06": range(270, 279)})
+    with pytest.raises(SystemExit, match=r"IBKR refused 270 of the universe file's 300 stocks on two pulls at least 1 "
+                                         r"day apart, more than the cap of 10 \(1% of them for each 30 days since "
+                                         r"2026-10-12\): that looks like a fault"):
+        report(store, folder, db=db)
+    assert sorted(p.name for p in folder.iterdir()) == ["VH05_RUNS.csv"]
+
+
+@pytest.mark.parametrize("stocks, vintage, stop", [
+    (range(0, 200, 20), None, None),  # 10 scattered: the cap of 10 by 2027-01-20 (100 days)
+    (range(0, 220, 20), None, "more than the cap of 10"),  # 11
+    (range(0, 200, 20), "2027-01-19T05:00Z", "more than the cap of 9"),  # a day earlier, 99 days: the cap is 9
+    (range(100, 109), None, None),  # 9 in a row
+    (range(100, 110), None, r"10 stocks in a row of the universe file \(NYSE:S100 to NYSE:S109\)"),  # 10 in a row
+], ids=["10-scattered", "11-scattered", "10-scattered-a-day-earlier", "9-in-a-row", "10-in-a-row"])
+def test_confirmed_refusals_over_the_cap_or_10_in_a_row_stop_the_report(store, studies, tmp_path: Path, stocks: range,
+                                                                        vintage: str | None, stop: str | None) -> None:
+    """R5-1's two limits on stocks with bars, refused twice after their pull: at most 1% of the universe file for each
+    30 days since 2026-10-12 (whole days to the vintage, rounded down), and fewer than 10 in a row of the file, the
+    order the loader pulls it. Delistings are scattered; a fault hitting an exchange or a lost connection is not. The
+    store is the fixture's complete one (all 300 pulled at ``LOADED``), with ``stocks`` refused after that pull."""
+    db = tmp_path / "broad.duckdb"
+    shutil.copy(store[0], db)
+    log_answers(db, stocks, (REFUSED, "2027-01-18T03:00Z"), (REFUSED, "2027-01-19T04:00Z"))
+    at = pd.Timestamp(vintage).to_pydatetime() if vintage else None
+    if stop:
+        with pytest.raises(SystemExit, match=stop):
+            report(store, studies, db=db, vintage=at)
+        assert sorted(p.name for p in studies.iterdir()) == ["VH05_RUNS.csv"]
+    else:
+        text = report(store, studies, db=db, vintage=at).read_text(encoding="utf-8")
+        assert (f"{len(stocks)} stocks with bars refused on two pulls at least 1 day apart" in text and
+                f"Confirmed refusals in all: {len(stocks)}, within the cap of 10 (" in text)
+        assert {r["Status"] for r in run_rows(text).values()} == {"measured"}
+
+
+def test_the_refusal_cap_grows_with_time_from_the_universe_file_s_date() -> None:
+    """1% of the universe file for each 30 days since 2026-10-12, whole UTC days, rounded down; none before it."""
+    at = [dt.datetime(*d, tzinfo=UTC) for d in ((2026, 10, 1), (2026, 10, 12, 23), (2026, 11, 11), (2027, 1, 20, 12),
+                                                 (2027, 2, 28), (2027, 10, 12))]
+    assert [rv.refusal_cap(5495, t) for t in at] == [0, 0, 54, 183, 254, 668]
+    assert [rv.refusal_cap(300, t) for t in at] == [0, 0, 3, 10, 13, 36]
+    vancouver = dt.timezone(dt.timedelta(hours=-8))  # 20:00 there on 2026-11-10 is 2026-11-11 in UTC: 30 days, not 29
+    assert rv.refusal_cap(5495, dt.datetime(2026, 11, 10, 20, tzinfo=vancouver)) == 54
+    with pytest.raises(ValueError, match="timezone-aware"):
+        rv.refusal_cap(300, dt.datetime(2027, 1, 20))
+
+
+def test_the_longest_refused_stretch_is_read_in_the_universe_file_s_order() -> None:
+    order = [f"S{i}" for i in range(12)]
+    assert rv.refused_in_a_row(order, {"S1", "S2", "S4", "S5", "S6", "S8", "S9", "S10"}) == ["S4", "S5", "S6"]
+    assert rv.refused_in_a_row(order, {"S0", "S1", "S11"}) == ["S0", "S1"] and rv.refused_in_a_row(order, ()) == []
+    assert rv.refused_in_a_row(order, set(order)) == order and rv.refused_in_a_row([], {"S0"}) == []
+
+
+SIGNAL_CLOSE = pd.Timestamp(CAL.close_utc(dt.date(2026, 12, 7)))  # run 2026-12-06's signal session, a Monday
+
+
+@pytest.mark.parametrize("by", ["pull", "refusal"])
+@pytest.mark.parametrize("after, waits", [(pd.Timedelta(0), True), (pd.Timedelta(microseconds=1), False)],
+                         ids=["at-the-close", "a-microsecond-later"])
+def test_a_pull_or_refusal_stamped_at_a_close_does_not_count_that_session(store, tmp_path: Path, by: str,
+                                                                          after: pd.Timedelta, waits: bool) -> None:
+    """Juno's round 5, R5-2: a session counts as closed before a pull or a refusal only when its close is strictly
+    earlier (round 4's rule). Run 2026-12-06 signals on 2026-12-07, which closes at 21:00 UTC. S000-S003 are either
+    pulled at that close (their bars end on Friday 2026-12-04) or, last pulled on 2026-12-01, refused a day before it
+    and at it. Stamped at the close, neither covers the signal session: the 4 stay stale and the run waits. A
+    microsecond later, both show the 4 had stopped trading before the signal: the run is measured without them."""
+    frame = synthetic_bars()
+    four = stock_no(frame) < 4
+    at = SIGNAL_CLOSE + after
+    if by == "pull":
+        early = frame[four & (frame["session"] <= pd.Timestamp("2026-12-04"))].assign(known_at=at)
+        db = build_store(tmp_path, pd.concat([frame[~four], early], ignore_index=True))
+    else:
+        db = build_store(tmp_path, repulled(frame, ~four))
+        log_answers(db, range(4), (REFUSED, (at - pd.Timedelta(days=1)).isoformat()), (REFUSED, at.isoformat()))
+    folder = studies_picking(tmp_path, "c", {"2026-12-06": range(270, 279)})
+    row = run_rows(report(store, folder, db=db).read_text(encoding="utf-8"))["2026-12-06"]
+    if waits:
+        cell = ("2026-12-04 (300 of 300, 4 stale)" if by == "pull" else
+                "2026-12-04 (300 of 300, 4 ended, 4 of them refused, 4 stale)")
+    else:
+        cell = "2027-01-15 (296 of 296)" if by == "pull" else "2027-01-15 (296 of 296, 4 taken out by refusal)"
+    assert (row["Status"], row["Cut (its stocks reaching it)"]) == (("pending" if waits else "measured"), cell)
 
 
 def test_a_run_measured_on_its_own_cut_is_held_behind_an_earlier_pending_run(store, tmp_path: Path) -> None:
@@ -756,8 +873,14 @@ def test_a_report_under_an_edited_prereg_stops_before_git_or_data(store, studies
 
 
 def test_the_prereg_must_be_the_reviewed_text(tmp_path: Path) -> None:
-    # the committed text is the pinned one: the fourth Changes entry (2026-11-16 #4), the hash in the S08-P06 note
-    assert rv.check_prereg() == rv.PREREG_SHA256 == "443eadb12651b99dbd03366030dfa03cb62bea09e412d6ab79cf063b7ccdce65"
+    # the committed text is the pinned one: the fifth Changes entry (2026-11-16 #5), the hash in the S08-P06 note
+    assert rv.check_prereg() == rv.PREREG_SHA256 == "a5173429df3be38631a7375e8d46bd5ce417d3eb4f15b668799f7df6a2c3048e"
+    # appended only: the fourth entry's reviewed text is a byte prefix of the pinned one, which names its hash last
+    text = rv.PREREG.read_bytes()
+    fourth = text[:text.index(b"- **2026-11-16 (fifth entry)")]
+    assert hashlib.sha256(fourth).hexdigest() == "443eadb12651b99dbd03366030dfa03cb62bea09e412d6ab79cf063b7ccdce65"
+    assert text.rstrip().endswith(
+        b"Previous SHA-256 `443eadb12651b99dbd03366030dfa03cb62bea09e412d6ab79cf063b7ccdce65`.")
     edited = tmp_path / "VH05_PREREG.md"
     edited.write_bytes(rv.PREREG.read_bytes() + b"\n- a silent edit\n")
     with pytest.raises(SystemExit, match="reviewed"):
