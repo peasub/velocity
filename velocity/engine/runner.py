@@ -774,8 +774,12 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
     must have ``fees``, as it must have ``bound_to``, so a wrapper cannot hide the check; ``None`` says it plans no
     costs (a test fake).
 
-    ``alerts`` (S12-P05): the operator's alert outbox of the run's own mode (``velocity.reporting.alerts.Alerts``); in
-    PAPER and LIVE the loop records there each HOLD the operator must hear about (``ALERT_CODES``)."""
+    ``alerts`` (S12-P05): the operator's alert outbox of the run's own mode (``velocity.reporting.alerts.Alerts``),
+    by default the risk engine's (``Risk.alerts``); in PAPER and LIVE the loop records there each HOLD the operator
+    must hear about (``ALERT_CODES``; Juno's S11-P04 review, P2-3), and a PAPER or LIVE run without one stops before
+    its first event, so such a HOLD is never only a reason code."""
+    if alerts is None:
+        alerts = getattr(risk, "alerts", None)
     if alerts is not None and getattr(alerts, "mode", None) != getattr(executor, "mode", None):
         raise SeamError("the alert outbox is the run's own mode's: a replay never writes the live outbox")
     if requests is not None and type(requests) is not NoRequests and getattr(executor, "mode", None) not in ("PAPER",
@@ -809,6 +813,9 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
                         f"{booked}: a stop-out would lose more than risk planned. Build both from one settings call "
                         "(Risk.from_settings, Schedule.from_settings)")
     stamp = _stamp(orchestrator, executor, risk, clock, view, engine_version, config_hash)
+    if alerts is None and stamp.mode in ("PAPER", "LIVE"):
+        raise SeamError(f"a {stamp.mode} run tells the operator about a HOLD without earnings data or an exit plan "
+                        "(D19; Juno's S11-P04 review, P2-3): give it the alert outbox, or a risk engine that has one")
     risk_hash_of_run = getattr(risk, "risk_hash", None)  # 64 hex outside DEV and BACKTEST (_stamp); a veto names it
     journal: list[dict[str, object]] = []
     seen: set[str] = set()
@@ -855,7 +862,7 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
                     plans[proposal.decision_id] = proposal.plan
         executor.submit(approvals, event.session)
         executor.on_close(event.session)
-        if alerts is not None and stamp.mode in ("PAPER", "LIVE"):
+        if stamp.mode in ("PAPER", "LIVE"):
             try:
                 _alert_holds(proposals, alerts, ctx.now)
             except Exception as exc:  # telemetry never stops the run

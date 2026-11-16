@@ -110,25 +110,32 @@ Protective stops (a place, a re-place or an amend) and a stop that fires as a sa
 
 ### 3.2 Halts and the kill switch (RK-3, requirements §7)
 
-RK-3's four policies are **STOP_ENTRIES**, **CANCEL_PENDING_ENTRIES**, **REDUCE** and **FLATTEN**. Every trigger names one; the table below is the single source for §5 and for `velocity.risk`.
+RK-3's four policies are **STOP_ENTRIES**, **CANCEL_PENDING_ENTRIES**, **REDUCE** and **FLATTEN**. Every trigger names one; the table below is the single source for §5 and for `velocity.risk`. Built in S12-P05 as `velocity.risk.halts.TABLE` (each trigger's code in the first column; a test holds this table and the code to the same policies; PROPOSED until Juno's review).
 
 | Trigger | Policy | Entry orders | Protective stops (RK-4) |
 |---|---|---|---|
-| Daily loss halt (requirements §7) | STOP_ENTRIES; Telegram | no new ones | always allowed |
-| Total loss halt (requirements §7) | STOP_ENTRIES; the operator reviews; Telegram | no new ones | always allowed |
-| Reconciliation mismatch (§5.3; quantities split-adjusted) | CANCEL_PENDING_ENTRIES | none sent; working entries cancelled | always allowed, for the quantity Invariant S protects (§5.2) |
+| Daily loss halt (`DAILY_LOSS`; requirements §7) | STOP_ENTRIES; Telegram | no new ones | always allowed |
+| Total loss halt (`TOTAL_LOSS`; requirements §7) | STOP_ENTRIES; the operator reviews; Telegram | no new ones | always allowed |
+| A result not known net, or an accounting error (`UNKNOWN_RESULT`; V1 lesson 2, Finch's S5 note) | STOP_ENTRIES until its commission report or Flex statement resolves it; Telegram, urgent once past its deadline | no new ones | always allowed; open positions stay managed |
+| Reconciliation mismatch (`RECONCILIATION_MISMATCH`; §5.3; quantities split-adjusted) | CANCEL_PENDING_ENTRIES | none sent; working entries cancelled | always allowed, for the quantity Invariant S protects (§5.2) |
 | Unexplained quantity (`UNEXPLAINED_QTY`, §5.3: no Velocity execution explains `held` ≠ `expected`) | CANCEL_PENDING_ENTRIES (a MISMATCH); never REDUCE; Telegram, urgent | none; none in that name until it is explained (§5.3 security block) | always allowed, for `min(held, expected)` at a rule-P price |
-| Lost connection / Gateway down / weekly logout (EX-4) | CANCEL_PENDING_ENTRIES once connected again; no sends meanwhile | as left | resting stops stay at IBKR |
-| Stale data, broken ledger chain, missing Telegram or Flex secret (ADR-002) | STOP_ENTRIES | no new ones | always allowed |
+| Lost connection / Gateway down / weekly logout (`CONNECTION_LOST`; EX-4) | CANCEL_PENDING_ENTRIES once connected again; no sends meanwhile | as left | resting stops stay at IBKR |
+| Stale data, broken ledger chain, missing Telegram or Flex secret (`STALE_INPUT`; ADR-002) | STOP_ENTRIES | no new ones | always allowed |
 | A position's quantity above what risk approved, the excess **explained by Velocity's own executions** (a duplicate or over-fill, `KNOWN_QTY_DIFF`; RK-2, EX-2) | REDUCE: the engine turns the halt into an EXIT proposal for the explained excess only, reviewed by risk and sent through §3.1 as a MOO before the open, like a TRIM (§5.2 rule c); Telegram | no new ones in that name | always allowed, sized to the shares held |
-| A limit breached by price movement (RK-2: a position, industry or total value grows, or equity falls) | STOP_ENTRIES in that name (no adds); notify. The Orchestrator may propose a TRIM, which risk reviews as usual | no new ones in that name | always allowed |
-| Operator's kill command | the policy the operator names; FLATTEN only on the operator's command | as named | removed only by FLATTEN |
+| A limit breached by price movement (`PRICE_BREACH`; RK-2: a position, industry or total value grows, or equity falls) | STOP_ENTRIES in that name (no adds); notify. The Orchestrator may propose a TRIM, which risk reviews as usual | no new ones in that name | always allowed |
+| Operator's kill command (`OPERATOR_KILL`) | the policy the operator names, recorded in the operator's words; FLATTEN only on the operator's command | as named | removed only by FLATTEN |
 
 - Velocity never REDUCEs or sells shares its own executions do not explain (§5.3 `UNEXPLAINED_QTY`, review S04-P09 M1).
 - A stop the price has already gone through (rule P, §5.2) is sold as the stop firing: that is the approved protective leg, not a sale started by risk (review S04-P09 round 2, N1).
 - Risk never starts a sale on its own for a market-driven breach: that would be an exit rule no study has priced (OR-3, OR-4). The backtest's risk step applies the same table (DE-4).
 - "Pending" means **entry** orders only (requirements §7 says the same since S04-P08); a resting stop is never cancelled by a halt, a mismatch or a disconnect. Placing, re-placing or ratcheting a stop is always allowed and still passes risk, which may only tighten it and checks its price against a fresh reference (§5.2 rule P).
 - The order-level detail is §5: split-aware expected quantities (§5.2), one seller per position (Invariant S), `CANCEL_PENDING`, and the reconciliation classes (§5.3).
+- **How the loss halts count** (S12-P05, `velocity.risk.halts`; PROPOSED until Juno's review):
+  - **Net money, as the account sees it** (V1 lesson 1, `docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md`): the figure at each close is the account's cash net of every commission and fee, plus each holding at the close risk's limits use. No trade's gross P&L is summed.
+  - **The money source is named per mode** (`HaltMoney`, named in every `risk_review` record's `halt_state`): DEV and BACKTEST from the `SimExecutor`'s fills and costs (`SimMoney`); PAPER, LIVE_READ_ONLY and LIVE from IBKR's executions and commission reports, a reader S13-P10 builds to that interface. Until it exists their figure is unknown, so every close there is a daily halt and entries fail closed (`AwaitingExecutions`).
+  - **The day is the exchange session** (America/New_York, XNYS), on the same basis in the backtest and live (DE-4). A daily halt set by session T's losses binds decision session T, whose entries are sent before T+1's open, so it blocks them; it ends by itself after T. The send-time check reads the halt state fresh for the decision session in progress, so nothing that starts T+1 clears it. No in-day recovery at reduced size: a PROPOSED team rule inside D18, which names no duration.
+  - **Unknown is a halt:** a close that cannot be valued, a gap in the observed closes, or a result with no bounded worst case. A result pending its commission counts its worst case (a win counts as 0) until its commission report, or the next day's Flex statement, gives the real result, which then replaces the estimate; past `pending_result_alert_minutes` (a knob) the operator gets one urgent alert.
+  - **A halt only tightens during a session:** halts, releases and results are kept in a persisted file (`velocity.ledger.halt_file`, PAPER, LIVE_READ_ONLY and LIVE) and read fresh at every check; a release applies from the next decision session; a store that lost or changed a record, or cannot be read, blocks every entry until the operator repairs it.
 
 ## 4. Interfaces (S04-P03)
 
@@ -210,7 +217,7 @@ Python `Protocol`s, type-checked in CI (S11 adds the check; P03-11). Value types
 | `Vetoed` | built: decision_id, reasons. The limits checked are in the `risk_review` record | risk |
 | `ResearchView` | `candidates() -> list[Candidate]`, bound to the engine clock: the decision event's time (§4.4). It has no vintage: what was known when is each run's `known_at` (DATA_CONTRACTS §2) | engine |
 | `ExposureSource` | `exposure() -> Exposure`; wired into risk, never passed by a caller (§4.3) | engine wiring |
-| `HaltState` | policy in force (§3.2), triggers, since, as_of | risk |
+| `HaltState` | built (S12-P05, `velocity.risk.halts`): the decision session, the halts binding it (each with its trigger, policy, scope and the sessions it binds; §3.2) and a store problem, read fresh from the halt book at every check | risk |
 | `Exposure` | built: session, holdings, working orders, cash (total), the sale executions risk counts settled cash from (`Sale`: security, session, shares, proceeds after fees; required, and none after the session; S12-P04). Planned: approved-but-not-terminal intents (S13) | risk (§4.3) |
 | `OrderIntent` | intent_id (= IBKR `orderRef`), approval_id, decision_id, leg, purpose (`ENTRY`, `PROTECTIVE`, `EXIT`), con_id, security_id, `sec_type="STK"`, `currency="USD"`, primary_exchange, route (`SMART` or a US venue), side (BUY/SELL only), quantity, type (`MOO`, `LMT`, `STP`, `TRAIL`: the engine's set), limit/stop/trail, TIF (`DAY`, `GTC`, `GTD`), `valid_for_session`, mode, `client_id`, planned `order_id`, `oca_group`, `amends` (an amend's target stop order, never an amend), `replaces` (S13: the stop order a re-place replaces, once it is terminal, §2.2), `from_stop` and `from_quantity` (an amend's starting values, for the compare-and-set in §4.2), send-check results. Built in part: `velocity/broker/types.py` (S04-P09) | execution |
 | `BrokerRef` | order_ref, order_id, client_id, perm_id (when known); match keys in that order (§5.1 rule 4). Built: `velocity/broker/types.py` | broker |

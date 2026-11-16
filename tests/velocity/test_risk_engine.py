@@ -117,12 +117,37 @@ US = KnownContracts.of(Contract(sid, "STK", "USD", sid.split(":")[0], n, industr
                        for n, sid in enumerate(CLOSES, 1))
 
 
+class ExposureCash:
+    """A test stand-in for S13-P10's money source (``velocity.risk.halts.HaltMoney``): the exposure's cash, taken as
+    net of every commission and fee. Production PAPER and LIVE get ``AwaitingExecutions`` (fail closed) until S13-P10."""
+
+    source = "test: the exposure's cash, standing in for S13-P10's executions and commission reports"
+    modes = frozenset({"PAPER", "LIVE_READ_ONLY", "LIVE"})
+
+    def cash(self, session: dt.date, exposure: Exposure) -> D:
+        return exposure.cash
+
+
+class MemoryOutbox:
+    """An in-memory alert outbox for a PAPER or LIVE run driven by a test double of risk (``velocity.reporting.alerts
+    .Alerts`` keeps a file in those modes); a PAPER or LIVE run needs one (S12-P05). It records, never sends."""
+
+    def __init__(self, mode: str = "PAPER") -> None:
+        self.mode, self.added = mode, []  # type: ignore[var-annotated]
+
+    def add(self, alert_id: str, text: str, *, urgent: bool = False, at: dt.datetime) -> bool:
+        self.added.append(alert_id)
+        return True
+
+
 def halt_wiring(tmp_path: Path, mode: str) -> dict[str, Any]:
-    """A connected mode's persisted halt book and (PAPER, LIVE) alert outbox (S12-P05); nothing for DEV or BACKTEST."""
+    """A connected mode's persisted halt book, money source stand-in and (PAPER, LIVE) alert outbox (S12-P05);
+    nothing for DEV or BACKTEST."""
     if mode in ("DEV", "BACKTEST"):
         return {}
     n = next(_n)
-    out: dict[str, Any] = {"halts": HaltBook(mode, HaltFile(tmp_path / f"halts-{n}.json"), sessions=CAL)}
+    out: dict[str, Any] = {"halts": HaltBook(mode, HaltFile(tmp_path / f"halts-{n}.json"), sessions=CAL),
+                           "money": ExposureCash()}
     if mode in ("PAPER", "LIVE"):
         out["alerts"] = Alerts(mode, tmp_path / f"alerts-{n}.jsonl")
     return out
@@ -689,7 +714,8 @@ def test_a_holding_is_valued_at_its_newest_close_within_the_simulators_31_days(t
     held_old = risk(tmp_path, bars=bars, exposure=Fixed(flat(holdings={"NYSE:OLD": 10})))
     assert type(held_old.review(buy(AAA, limit="20", stop="19"))) is Approval
     held_gone = risk(tmp_path, bars=bars, exposure=Fixed(flat(holdings={"NYSE:GONE": 10})))
-    assert codes(held_gone.review(buy(AAA, limit="20", stop="19"))) == {"NO_MARK"}
+    # the account cannot be valued at the close either, so it is a daily halt too (S12-P05: unknown fails closed)
+    assert codes(held_gone.review(buy(AAA, limit="20", stop="19"))) == {"NO_MARK", "HALT_DAILY_LOSS"}
 
 
 def test_a_market_that_cannot_be_read_is_a_veto_not_a_crash(tmp_path: Path) -> None:
@@ -698,8 +724,9 @@ def test_a_market_that_cannot_be_read_is_a_veto_not_a_crash(tmp_path: Path) -> N
             raise OSError("the bar store is unreadable")
 
     r = risk(tmp_path, bars=Down(), exposure=Fixed(flat(holdings={SID: 10})))
-    assert codes(r.review(buy(AAA, limit=None, stop="19"))) == {"ENTRY_UNPRICED"}  # a MOO needs the close
-    assert codes(r.review(buy(AAA, limit="20", stop="19"))) == {"NO_MARK"}  # the LHX holding needs its close
+    unvalued = {"HALT_DAILY_LOSS"}  # the LHX holding has no close, so the account has no figure (S12-P05, fail closed)
+    assert codes(r.review(buy(AAA, limit=None, stop="19"))) == {"ENTRY_UNPRICED"} | unvalued  # a MOO needs the close
+    assert codes(r.review(buy(AAA, limit="20", stop="19"))) == {"NO_MARK"} | unvalued  # the holding needs its close
     assert type(r.review(sell(SID, qty=10))) is Approval  # an exit reads no price
     assert [rec["verdict"] for rec in r._ledger.records("risk_review")] == ["VETOED", "VETOED", "APPROVED"]
 

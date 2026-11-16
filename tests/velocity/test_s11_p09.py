@@ -20,7 +20,7 @@ import pytest
 
 from test_botdata import arrive
 from test_research_s06_p02 import AIRO_ID, SEEN, put, report, snapshot
-from test_risk_engine import halt_wiring
+from test_risk_engine import MemoryOutbox, halt_wiring
 from test_risk_engine import (CAL, HASH, LIVE_ACCOUNT, LIVE_LIMITS, LOADED, PAPER_ACCOUNT, PAPER_LIMITS, SESSIONS, SID, US,
                               WHY, Account, Fixed, Runs, candidate, flat)
 from test_risk_seam import BuyOnceThenHold, wired
@@ -222,7 +222,8 @@ class Desk:
         return {}
 
 
-PAPER = {"engine_version": "v0.9-paper", "config_hash": "c" * 64}
+# a PAPER run's code and settings (S11-P09) and its alert outbox (S12-P05: the risk doubles here have none)
+PAPER: dict[str, Any] = {"engine_version": "v0.9-paper", "config_hash": "c" * 64, "alerts": MemoryOutbox("PAPER")}
 
 
 def close_of(day: dt.date, after: dt.timedelta = dt.timedelta(0)) -> Event:

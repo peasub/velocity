@@ -1,4 +1,4 @@
-"""Loss halts and the kill switch (S12-P05; RK-2, RK-3, requirements §7, ARCHITECTURE §3.2, D18, D19; ADR-020).
+"""Loss halts and the kill switch (S12-P05; RK-2, RK-3, DE-4, requirements §7, ARCHITECTURE §3.2, D18, D19).
 
 **The table** (``TABLE``) is the single source for ``velocity.risk`` and ARCHITECTURE §3.2: each trigger names its
 policy, its scope, how it ends, whether its alert is urgent, and who trips it. RK-3's four policies:
@@ -13,18 +13,27 @@ reviewed as before, and only FLATTEN's own exit takes a stop's place (its OCA gr
 
 **The loss halts** (``HaltBook.observe``, once per close, before any review):
 - **The money is the account's, net** (V1 lesson 1: a gross counter read -116 bps while the account was at -236;
-  docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md). The figure at a close is the account's equity, cash plus every
-  holding at that close (``Risk`` values it with the same closes its limits use), and cash has already paid every
-  commission and fee: ``Portfolio.apply`` books them in the backtest, IBKR in paper and live. No trade's gross P&L
-  is ever summed.
-- **Pending results** (V1 lesson 2; Juno's S12-P08 review S5 and round 2): an execution whose result is not known
-  net (no commission report yet), or an accounting error, is registered with ``pending``. It trips
-  ``UNKNOWN_RESULT``: no new entries until an explicit, recorded ``resolve`` (its source, ``commissionReport`` or
-  ``flex``, or the operator), open positions and their stops still managed. While it is pending, every figure
-  observed counts its **worst case** in place of what the equity counts for it (``counted``), and a result that
-  would be a win counts as 0 gain (the estimate is at most 0): it is never credited early. When the real result
-  arrives it **replaces** the estimate in those figures, never added on top. The registration, with its deadline,
-  is persisted: a restart neither restarts the timer nor forgets the result. Past the deadline its alert is urgent.
+  docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md). The figure at a close is the account's equity, its cash net of
+  every commission and fee plus every holding at that close (``Risk`` values it with the same closes its limits
+  use). No trade's gross P&L is ever summed.
+- **The money source is named per mode** (``HaltMoney``; every ``risk_review`` record names it): DEV and BACKTEST
+  take the cash from the ``SimExecutor``'s fills and costs (``SimMoney``: risk's own exposure is the simulated
+  portfolio, which ``Portfolio.apply`` charges every commission and fee from ``velocity.engine.costs``). PAPER,
+  LIVE_READ_ONLY and LIVE take it from IBKR's executions and commission reports, a reader S13-P10 builds to this
+  interface. Until it exists, those modes get ``AwaitingExecutions``, whose cash is unknown, so every close is a
+  daily halt that cannot be measured: entries **fail closed** there until S13-P10 (the account snapshot's cash is
+  not used: it does not say whether a commission is still to come).
+- **Pending results** (V1 lesson 2; Finch's S5 design note and Juno's S12-P08 round 2): an execution whose result is
+  not known net (no commission report yet), or an accounting error, is registered with ``pending``. Its state is
+  ``PENDING``, ``UNRESOLVED`` past its deadline (``PENDING_ALERT_MINUTES``, a knob), and ``KNOWN`` once resolved
+  (``result``). It trips ``UNKNOWN_RESULT``: no new entries until ``resolve`` records its real result from one of
+  ``RESOLVERS`` (``commissionReport``, then the next day's ``flex``; never a guess, and a manual release is not a
+  code path), open positions and their stops still managed. While it is pending, every figure observed counts its
+  **worst case** in place of what the equity counts for it (``counted``), and a result that would be a win counts as
+  0 gain (the estimate is at most 0): it is never credited early. When the real result arrives it **replaces** the
+  estimate in those figures, never added on top, and a result worse than its estimate is checked against the halts
+  at once. The registration, with its deadline, is persisted: a restart neither restarts the timer nor forgets the
+  result. Past the deadline the operator gets one urgent alert with its key and age.
 - **The day is the exchange session** (America/New_York, the XNYS calendar), never a local day. The daily figure of
   session T is the figure at T's close less the figure at the previous session's close. A loss of
   ``daily_halt_usd`` or more (in PAPER also at most 2% of the equity at the previous close: the smaller wins) trips
@@ -32,10 +41,11 @@ reviewed as before, and only FLATTEN's own exit takes a stop's place (its OCA gr
   entries sent for T+1** (Juno's S12-P08 review, M2). It ends by itself after T. So no entry is made on T+1 at any
   size: "no in-day recovery at reduced size" is a PROPOSED team rule inside D18, not D18's words (D18 names no
   duration).
-- **A daily figure that cannot be measured is a halt too** (fail closed): an unvalued close, a gap (the previous
-  session's close was never observed), a pending result with no bounded worst case, or, in PAPER, LIVE_READ_ONLY and
-  LIVE, a new book's first close on an account that holds shares or sold that session. A new book's first close on
-  a flat, quiet account (or in DEV and BACKTEST) is its baseline.
+- **A daily figure that cannot be measured is a halt too** (fail closed): an unvalued close (the money source or a
+  holding's close unknown), a gap (the previous session's close was never observed), a pending result with no
+  bounded worst case, or, in PAPER, LIVE_READ_ONLY and LIVE, a new book's first close on an account that holds shares
+  or sold that session. A new book's first known close on a flat, quiet account (or in DEV and BACKTEST) is its
+  baseline.
 - **The total halt** trips when the figure is ``total_halt_usd`` or more below its peak (in PAPER also at most 10%
   of the peak: the smaller wins). LIVE counts from the peak too, which is never below the start, so D18's "$50
   total" fires no later than a loss of $50 from the start would. It stops entries until the operator releases it;
@@ -69,15 +79,67 @@ from velocity.orchestrator.types import Reason
 from velocity.risk.approval import MODES, SIM_MODES
 from velocity.risk.ceiling import SECTION_7_SHARES
 from velocity.risk.limits import Limits
+from velocity.risk.sources import Exposure
 
 SCHEMA = "velocity.halts.v1"
 ZERO = Decimal("0")
 CENT = Decimal("0.01")
-# PROPOSED (S12-P05; Juno's S12-P08 review S5): a result still pending this long after its execution alerts the
-# operator as urgent. IBKR sends the commission report within seconds of the execution (INFERRED, S17 measures it),
-# so an hour means it is lost, and the next source is the Flex report the next day.
-PENDING_ALERT_AFTER = dt.timedelta(hours=1)
+PENDING_ALERT_MINUTES = 30  # knob pending_result_alert_minutes (S12-P05; Finch's S5 note: PROPOSED, S17 measures it)
+PENDING_ALERT_AFTER = dt.timedelta(minutes=PENDING_ALERT_MINUTES)
 OPERATOR = "operator"
+# The only sources of a pending result's real result, in order (Finch's S5 note, rule 2): the commission report for
+# the execution, else the next day's Flex statement. Nothing else, never a guess, and never a manual release.
+RESOLVERS = ("commissionReport", "flex")
+CONNECTED_MODES = frozenset(MODES) - frozenset(SIM_MODES)
+
+
+class HaltMoney(Protocol):
+    """The halts' money source in one mode (S12-P05; S13-P10 builds the PAPER and LIVE one to this interface).
+    ``cash`` is the account's cash at ``session``'s close, net of every commission and fee, or None when it is not
+    known (the daily result is then unknown: a halt, fail closed); it may raise, which counts as None. ``source``
+    names it in every ``risk_review`` record; ``modes`` are the modes it may serve."""
+
+    source: str
+    modes: frozenset[str]
+
+    def cash(self, session: dt.date, exposure: Exposure) -> Decimal | None: ...
+
+
+class SimMoney:
+    """DEV and BACKTEST: the ``SimExecutor``'s fills and costs. Risk's exposure there is the simulated portfolio
+    (``SimExposure``), whose cash ``Portfolio.apply`` has charged every commission, fee and slippage of
+    ``velocity.engine.costs``, so it is the account's net cash at the close (DE-4: the same basis as live)."""
+
+    source = "SimExecutor fills and costs (velocity.engine.portfolio, velocity.engine.costs)"
+    modes = frozenset(SIM_MODES)
+
+    def cash(self, session: dt.date, exposure: Exposure) -> Decimal | None:
+        return exposure.cash if exposure.session == session else None
+
+
+class AwaitingExecutions:
+    """PAPER, LIVE_READ_ONLY and LIVE until S13-P10: IBKR's executions and commission reports are their money source,
+    and that reader is not built, so the cash is unknown and every close is a daily halt (fail closed)."""
+
+    source = "IBKR executions and commission reports (S13-P10): not built, so unknown and fail closed"
+    modes = CONNECTED_MODES
+
+    def cash(self, session: dt.date, exposure: Exposure) -> Decimal | None:
+        return None
+
+
+def money_for(mode: str) -> HaltMoney:
+    """The mode's money source when the wiring names none: the simulator's in DEV and BACKTEST, else the fail-closed
+    stand-in until S13-P10's reader exists."""
+    return SimMoney() if mode in SIM_MODES else AwaitingExecutions()
+
+
+class ResultState(str, Enum):
+    """A registered result's state (Finch's S5 note, rule 1)."""
+
+    KNOWN = "KNOWN"  # resolved: its real result counts
+    PENDING = "PENDING"  # no real result yet: its worst case counts, entries are fenced
+    UNRESOLVED = "UNRESOLVED"  # still pending past its deadline: one urgent alert; Flex is its next source
 
 
 class Policy(str, Enum):
@@ -262,7 +324,8 @@ class Pending:
 
 @dataclass(frozen=True)
 class Resolution:
-    """The real result of a pending one, replacing its estimate in every figure it was in (never added on top)."""
+    """The real result of a pending one, replacing its estimate in every figure it was in (never added on top), from
+    one of ``RESOLVERS``."""
 
     key: str
     real: Decimal
@@ -271,8 +334,8 @@ class Resolution:
     at: dt.datetime
 
     def __post_init__(self) -> None:
-        if not (_text(self.key) and _text(self.by) and _text(self.words)):
-            raise ValueError("a resolution names its result, its source and its evidence")
+        if not (_text(self.key) and self.by in RESOLVERS and _text(self.words)):
+            raise ValueError(f"a resolution names its result, its source ({' or '.join(RESOLVERS)}) and its evidence")
         _money(self.real, "real")
         _utc(self.at, "at")
 
@@ -635,20 +698,11 @@ class HaltBook:
         tripped: list[Halt] = []
 
         def apply(book: _Book) -> _Book:
-            tripped.clear()
             done = {r.key for r in book.resolutions}
             open_keys = {p.key for p in book.pending if p.session <= session and p.key not in done}
-            earlier = [m for m in book.marks if m.session < session]
-            before = max(earlier, key=lambda m: m.session) if earlier else None
-            previous = self._sessions.previous_session(session) if self._sessions is not None else \
-                (before.session if before is not None else None)
-            start_mark = before if before is not None and before.session == previous else None
+            before, start_mark = self._before(book, session)
             start = self._figure(start_mark, book) if start_mark is not None else None
-            reset = max((r.after for r in book.releases if self._trigger_of(r.halt_id, book) is Trigger.TOTAL_LOSS),
-                        default=None)
-            peak = max((f for m in earlier if reset is None or m.session >= reset
-                        for f in [self._figure(m, book)] if f is not None), default=None)
-            daily, total = halt_limits(limits, section_7, start, peak)
+            daily, total = halt_limits(limits, section_7, start, self._peak(book, session))
             mark = Mark(session, equity, tuple(sorted(open_keys)), daily, total, at)
             old = next((m for m in book.marks if m.session == session), None)
             if old is not None:  # a close observed again: the worse figure, the lower limits (tighten only)
@@ -656,43 +710,74 @@ class HaltBook:
                 mark = Mark(session, worse, tuple(sorted(set(old.pending) | open_keys)), min(old.daily_limit, daily),
                             min(old.total_limit, total), old.at, old.source)
                 if mark == old:
+                    tripped[:] = []
                     return book
             marks = tuple(m for m in book.marks if m.session != session) + (mark,)
             book = replace(book, marks=tuple(sorted(marks, key=lambda m: m.session)))
-            now = self._figure(mark, book)
-            loss, why = None, None
-            if before is None:  # a new book's first close: its baseline, when nothing can have been lost unseen
-                if not (quiet or self._mode in SIM_MODES):
-                    why = ("a new halt book's first close, on an account that holds shares or sold today (give a new "
-                           "book its opening figure: HaltBook.opening)")
-            elif now is None:
-                why = "the account could not be valued at this close, or a pending result has no bounded worst case"
-            elif start_mark is None:
-                why = f"the previous close ({previous}) was never observed: this session's own result is unknown"
-            elif start is None:
-                why = f"the previous close's figure ({previous}) is unknown"
-            else:
-                loss = start - now
-            if why is not None or (loss is not None and loss >= daily):
-                text = (f"the daily result cannot be measured ({why}): fail closed" if why is not None else
-                        f"lost {loss} USD net on the {session.isoformat()} session (from {start} to {now}), the daily "
-                        f"halt is {daily}")
-                halt_id = f"DAILY_LOSS-{session.isoformat()}"
-                if all(h.halt_id != halt_id for h in book.halts):
-                    tripped.append(Halt(halt_id, Trigger.DAILY_LOSS, Policy.STOP_ENTRIES, session,
-                                        text + ": no new entry is sent for the next session's open (S12-P05)", at,
-                                        through=session))
-            high = max((x for x in (peak, now) if x is not None), default=None)
-            active = any(h.trigger is Trigger.TOTAL_LOSS and self._binds_in(h, session, book) for h in book.halts)
-            if now is not None and high is not None and high - now >= total and not active:
-                tripped.append(Halt(f"TOTAL_LOSS-{session.isoformat()}", Trigger.TOTAL_LOSS, Policy.STOP_ENTRIES,
-                                    session, f"{high - now} USD net below the peak of {high} (now {now}), the total "
-                                             f"halt is {total}: no new entry until the operator reviews and releases "
-                                             "it (requirements §7)", at))
+            tripped[:] = self._check(book, mark, at, first_close_halts=not (quiet or self._mode in SIM_MODES))
             return replace(book, halts=book.halts + tuple(tripped))
 
         self._write(apply)
         return tuple(tripped)
+
+    def _before(self, book: _Book, session: dt.date) -> tuple[Mark | None, Mark | None]:
+        """The newest mark before ``session``, and that mark again when it is the previous exchange session's (the
+        daily result's start; None for a gap)."""
+        earlier = [m for m in book.marks if m.session < session]
+        before = max(earlier, key=lambda m: m.session) if earlier else None
+        if before is None:
+            return None, None
+        previous = self._sessions.previous_session(session) if self._sessions is not None else before.session
+        return before, before if before.session == previous else None
+
+    def _peak(self, book: _Book, session: dt.date) -> Decimal | None:
+        """The highest known figure before ``session``, counted from the session the operator last released a total
+        halt in (requirements §7: the operator reviews, and the peak then counts again)."""
+        reset = max((r.after for r in book.releases if self._trigger_of(r.halt_id, book) is Trigger.TOTAL_LOSS),
+                    default=None)
+        return max((f for m in book.marks if m.session < session and (reset is None or m.session >= reset)
+                    for f in [self._figure(m, book)] if f is not None), default=None)
+
+    def _check(self, book: _Book, mark: Mark, at: dt.datetime, *, first_close_halts: bool) -> list[Halt]:
+        """The loss halts ``mark`` reaches, measured against its own limits (the lower ones kept when a close is
+        observed again); a halt already recorded is not tripped twice. ``first_close_halts``: a new book's first close
+        is a halt (an account that may have lost unseen), not a baseline."""
+        session, daily, total = mark.session, mark.daily_limit, mark.total_limit
+        before, start_mark = self._before(book, session)
+        start = self._figure(start_mark, book) if start_mark is not None else None
+        peak = self._peak(book, session)
+        now = self._figure(mark, book)
+        loss, why = None, None
+        if now is None:  # unknown is the worst: never a baseline either
+            why = ("the account could not be valued at this close (its money source or a holding's close is unknown), "
+                   "or a pending result has no bounded worst case")
+        elif before is None:  # a new book's first close: its baseline, when nothing can have been lost unseen
+            if first_close_halts:
+                why = ("a new halt book's first close, on an account that holds shares or sold today (give a new book "
+                       "its opening figure: HaltBook.opening)")
+        elif start_mark is None:
+            why = f"the previous close was never observed (newest: {before.session}): this session's result is unknown"
+        elif start is None:
+            why = f"the previous close's figure ({before.session}) is unknown"
+        else:
+            loss = start - now
+        out: list[Halt] = []
+        if why is not None or (loss is not None and loss >= daily):
+            text = (f"the daily result cannot be measured ({why}): fail closed" if why is not None else
+                    f"lost {loss} USD net on the {session.isoformat()} session (from {start} to {now}), the daily halt "
+                    f"is {daily}")
+            halt_id = f"DAILY_LOSS-{session.isoformat()}"
+            if all(h.halt_id != halt_id for h in book.halts):
+                out.append(Halt(halt_id, Trigger.DAILY_LOSS, Policy.STOP_ENTRIES, session,
+                                text + ": no new entry is sent for the next session's open (S12-P05)", at,
+                                through=session))
+        high = max((x for x in (peak, now) if x is not None), default=None)
+        active = any(h.trigger is Trigger.TOTAL_LOSS and self._binds_in(h, session, book) for h in book.halts)
+        if now is not None and high is not None and high - now >= total and not active:
+            out.append(Halt(f"TOTAL_LOSS-{session.isoformat()}", Trigger.TOTAL_LOSS, Policy.STOP_ENTRIES, session,
+                            f"{high - now} USD net below the peak of {high} (now {now}), the total halt is {total}: no "
+                            "new entry until the operator reviews and releases it (requirements §7)", at))
+        return out
 
     def opening(self, session: dt.date, equity: Decimal, *, limits: Limits, section_7: bool, source: str,
                 at: dt.datetime) -> Mark:
@@ -823,26 +908,55 @@ class HaltBook:
         self._write(apply)
         return halt
 
+    def result(self, key: str, now: dt.datetime) -> ResultState:
+        """A registered result's state at ``now`` (Finch's S5 note): KNOWN once resolved, UNRESOLVED when still
+        pending at or after its deadline, else PENDING. KeyError for a key never registered."""
+        now = _utc(now, "now")
+        self._refresh()
+        pending = next((p for p in self._book.pending if p.key == key), None)
+        if pending is None:
+            raise KeyError(f"no result {key!r} was registered")
+        if any(r.key == key for r in self._book.resolutions):
+            return ResultState.KNOWN
+        return ResultState.UNRESOLVED if pending.deadline <= now else ResultState.PENDING
+
     def resolve(self, key: str, *, real: Decimal, by: str, words: str, at: dt.datetime) -> Release:
-        """The real result of a pending one (``by``: ``commissionReport``, ``flex`` or the operator; ``words``: the
-        evidence). It replaces the estimate in every figure that counted it, and releases the UNKNOWN_RESULT halt from
-        the next decision session on (tighten only)."""
+        """The real result of a pending one, from one of ``RESOLVERS`` (``words``: the evidence). It replaces the
+        estimate in every figure that counted it, never adds to it, and releases the UNKNOWN_RESULT halt from the next
+        decision session on (tighten only). A result worse than its estimate is checked against the loss halts at
+        once, on the newest close that counted it. Resolving again with the same result returns the first release (a
+        replayed commission report counts once); with another result it raises (S13-P10's corrections supersede before
+        they reach the book)."""
+        if by not in RESOLVERS:
+            raise ValueError(f"a pending result is resolved only by {' or '.join(RESOLVERS)} (Finch's S5 note), not "
+                             f"{by!r}: never a guess or a manual release")
         at = _utc(at, "at")
         resolution = Resolution(key, real, by, words, at)
         halt_id = f"UNKNOWN_RESULT-{key}"
+        self._refresh()
+        known = next((r for r in self._book.resolutions if r.key == key), None)
+        if known is not None:
+            if known.real != real:
+                raise ValueError(f"result {key!r} is already resolved at {known.real} USD, not {real}")
+            return next(r for r in self._book.releases if r.halt_id == halt_id)
         made: list[Release] = []
+        tripped: list[Halt] = []
 
         def apply(book: _Book) -> _Book:
-            if not any(p.key == key for p in book.pending):
+            pending = next((p for p in book.pending if p.key == key), None)
+            if pending is None:
                 raise ValueError(f"no pending result {key!r}")
             if any(r.key == key for r in book.resolutions):
                 raise ValueError(f"result {key!r} is already resolved")
             halt = next(h for h in book.halts if h.halt_id == halt_id)
             in_progress = self._in_progress(at, book) or halt.session
             made[:] = [Release(halt_id, max(in_progress, halt.session), by, words, at)]
-            return replace(book, resolutions=book.resolutions + (resolution,), releases=book.releases + tuple(made))
+            book = replace(book, resolutions=book.resolutions + (resolution,), releases=book.releases + tuple(made))
+            counted = [m for m in book.marks if key in m.pending]
+            worse = pending.estimate is None or real < pending.estimate  # an unbounded figure is now known too
+            tripped[:] = self._check(book, counted[-1], at, first_close_halts=False) if worse and counted else []
+            return replace(book, halts=book.halts + tuple(tripped))
 
-        self._refresh()
         apply(self._book)
         self._write(apply)
         return made[0]

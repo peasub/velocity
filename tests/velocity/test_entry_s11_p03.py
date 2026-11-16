@@ -20,6 +20,7 @@ from unittest import mock
 
 import pytest
 
+from test_risk_engine import MemoryOutbox
 from velocity.data import earnings as er
 from velocity.data.bars import make_bar
 from velocity.data.calendar import MarketCalendar
@@ -753,7 +754,8 @@ def test_a_replay_never_gets_a_requester_that_writes() -> None:
             ApproveAllRisk("BACKTEST"), research=ResearchView(Runs(run_of()), clock), requests=Asker())
 
 
-PAPER_RUN = {"engine_version": "test", "config_hash": "c" * 64}  # a PAPER run names its code and settings (S11-P09)
+# a PAPER run names its code and settings (S11-P09), and has an alert outbox (S12-P05; these risk doubles have none)
+PAPER_RUN: dict[str, Any] = {"engine_version": "test", "config_hash": "c" * 64, "alerts": MemoryOutbox("PAPER")}
 
 
 @contextlib.contextmanager

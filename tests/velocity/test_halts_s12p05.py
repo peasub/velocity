@@ -1,4 +1,4 @@
-"""S12-P05: loss halts and the kill switch (RK-3, RK-2, ARCHITECTURE §3.2, requirements §7, D18, D19; ADR-020).
+"""S12-P05: loss halts and the kill switch (RK-3, RK-2, DE-4, ARCHITECTURE §3.2, requirements §7, D18, D19).
 
 Acceptance: every row of the trigger-to-policy table has a test (``test_every_row_of_the_table_does_what_it_names``,
 one case per trigger and per policy the operator can name). Then: the thresholds (D18's $15 and $50 in LIVE, 2% and
@@ -20,9 +20,9 @@ from typing import Any, Callable, Iterator
 import pytest
 
 from seam_scan import ROOT
-from test_risk_engine import (AAA, BBB, BIG, CAL, DAY, HASH, LIVE_LIMITS, LOADED, PAPER_ACCOUNT, PAPER_LIMITS, SESSIONS,
-                              SID, US, WHY, Account, Fixed, Runs, buy, candidate, codes, entry_order, flat, last_review,
-                              risk, sell)
+from test_risk_engine import (AAA, BBB, BIG, CAL, DAY, HASH, LIVE_ACCOUNT, LIVE_LIMITS, LOADED, PAPER_ACCOUNT,
+                              PAPER_LIMITS, SESSIONS, SID, US, WHY, Account, ExposureCash, Fixed, Runs, buy, candidate,
+                              codes, entry_order, flat, last_review, risk, sell)
 from velocity.data.bars import make_bar
 from velocity.data.store import BarStore
 from velocity.engine import clock as clock_module
@@ -39,7 +39,9 @@ from velocity.reporting.alerts import Alerts, deliver
 from velocity.reporting.notify import NotifyError
 from velocity.risk.approval import Approval, Vetoed
 from velocity.risk.engine import Risk
-from velocity.risk.halts import (NAME, TABLE, Ends, Halt, HaltBook, MemoryStore, Policy, Trigger, halt_limits)
+from velocity.risk.halts import (NAME, PENDING_ALERT_AFTER, PENDING_ALERT_MINUTES, RESOLVERS, TABLE, AwaitingExecutions,
+                                  Ends, Halt, HaltBook, MemoryStore, Pending, Policy, ResultState, SimMoney, Trigger,
+                                  halt_limits)
 from velocity.risk.limits import Limits
 from velocity.risk.sources import Exposure
 
@@ -150,6 +152,7 @@ def test_every_row_of_the_table_does_what_it_names(tmp_path: Path, case: str) ->
     book = sim_book()
     r = risk(tmp_path, exposure=Fixed(EXPOSED), halts=book)
     trigger, policy, named = _trip(book, case)
+    r.observe_close(DAY)  # as the engine loop does at every close, before anything is decided
     assert triggers(r) == [trigger]
     sales = [(p.action, p.security_id, p.legs[0].quantity, p.legs[0].kind) for p in r.kill_sales(DAY)]
     assert sales == {Policy.REDUCE: [(Action.TRIM, AAA, 2, Kind.MARKET_ON_OPEN)],
@@ -347,12 +350,12 @@ def test_a_close_with_no_proposal_is_still_counted(tmp_path: Path) -> None:
 
 
 class PaperDesk:
-    """A PAPER executor that records what it is given and holds nothing (no broker, no order)."""
+    """A PAPER (or LIVE) executor that records what it is given and holds nothing (no broker, no order)."""
 
-    mode = "PAPER"
     view = None
 
-    def __init__(self) -> None:
+    def __init__(self, mode: str = "PAPER") -> None:
+        self.mode = mode
         self.submitted: dict[dt.date, list[Approval]] = {}
 
     def on_open(self, session: dt.date) -> list[Any]:
@@ -395,42 +398,52 @@ def bars_at_close() -> BarStore:
     return s
 
 
-def test_a_loss_on_session_t_blocks_the_entries_sent_for_t_plus_1_on_the_paper_path(
-        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Juno's S12-P08 review M2, the live path: PAPER, the real clock, a persisted book. The account lost 7,000 on T
-    (2% of 300,000 is 6,000), so the BUY decided at T's close, sent before T+1's open, is vetoed; the send-time check,
-    a fresh read of the book's file by another reader before T+1's open, still sees the halt; at T+1's close, with no
+# (mode, limits, account, the account's cash at T-1, T and T+1, the BUY's shares and stop): PAPER loses 7,000 on T
+# (2% of 300,000 is 6,000); LIVE loses $16 (D18's halt is $15 in a day)
+LIVE_PATHS = {"PAPER": (PAPER_LIMITS, PAPER_ACCOUNT, ("300000", "293000", "293000"), 10, "95"),
+              "LIVE": (LIVE_LIMITS, LIVE_ACCOUNT, ("300", "284", "284"), 1, "98")}
+
+
+@pytest.mark.parametrize("mode", sorted(LIVE_PATHS))
+def test_a_loss_on_session_t_blocks_the_entries_sent_for_t_plus_1_on_the_live_path(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mode: str) -> None:
+    """Juno's S12-P08 review M2, the live path: PAPER and LIVE, the real clock, a persisted book. The account lost
+    more than its daily halt on T, so the BUY decided at T's close, sent before T+1's open, is vetoed. Before T+1's
+    open, the send-time check (``Risk.halt_state()``, the session it reads chosen by the clock) and a fresh read of the
+    book's file by another reader both still see the halt: nothing that starts T+1 clears it. At T+1's close, with no
     loss on T+1, the BUY is approved."""
+    limits, account, cash, shares, stop = LIVE_PATHS[mode]
     t, t1 = S[2], S[3]
     wall = [close(t)]
     monkeypatch.setattr(clock_module, "utc_now", lambda: wall[0])
     real = RealClock(CAL)
-    book = file_book(tmp_path, "PAPER")
-    opening(book, S[1], "300000", PAPER_LIMITS)
-    alerts = Alerts("PAPER", tmp_path / "alerts.jsonl")
-    r = Risk(mode="PAPER", limits=PAPER_LIMITS, risk_hash=HASH,
-             exposure=AccountAtClose(real, {t: "293000", t1: "293000"}), market=MarketView(bars_at_close(), real),
-             research=ResearchView(Runs(candidate(SID)), real), contracts=US,
-             ledger=AppendLog.open(tmp_path / "paper.jsonl"), account=Account(PAPER_ACCOUNT), halts=book,
-             alerts=alerts)
-    at_send: list[list[Trigger]] = []
+    book = file_book(tmp_path, mode)
+    opening(book, S[1], cash[0], limits)
+    alerts = Alerts(mode, tmp_path / "alerts.jsonl")
+    r = Risk(mode=mode, limits=limits, risk_hash=HASH, exposure=AccountAtClose(real, {t: cash[1], t1: cash[2]}),
+             market=MarketView(bars_at_close(), real), research=ResearchView(Runs(candidate(SID)), real), contracts=US,
+             ledger=AppendLog.open(tmp_path / f"{mode}.jsonl"), account=Account(account),
+             allow_list=(account,) if mode == "LIVE" else (), halts=book, alerts=alerts, money=ExposureCash())
+    at_send: list[tuple[list[Trigger], list[Trigger]]] = []
 
     def events() -> Iterator[Event]:
         for day in (t, t1):
             if day == t1:  # T+1 before the open: the send-time check reads the file fresh (ARCHITECTURE §3.1 check 2)
                 wall[0] = CAL.open_utc(t1) - dt.timedelta(minutes=30)
-                at_send.append([h.trigger for h in file_book(tmp_path, "PAPER").state(t).halts])
+                at_send.append(([h.trigger for h in r.halt_state().halts],
+                                [h.trigger for h in file_book(tmp_path, mode).state(t).halts]))
             wall[0] = close(day) + dt.timedelta(hours=1)
             yield Event(close(day) + dt.timedelta(minutes=5), Phase.CLOSE, day)
 
-    desk = PaperDesk()
-    every_close = Script({d: (lambda c: [bracket(c.session, SID, 10, "100", "95")]) for d in (t, t1)})
+    desk = PaperDesk(mode)
+    every_close = Script({d: (lambda c: [bracket(c.session, SID, shares, "100", stop)]) for d in (t, t1)})
     journal = run(events(), real, MarketView(bars_at_close(), real), every_close, desk, r,
-                  engine_version="v0.9-paper", config_hash="c" * 64, alerts=alerts)
-    assert desk.submitted[t] == [] and [a.decision_id for a in desk.submitted[t1]] == [f"{t1}:{SID}:buy"]
-    assert at_send == [[Trigger.DAILY_LOSS]]
+                  engine_version=f"v0.9-{mode.lower()}", config_hash="c" * 64)  # the outbox: risk's own
+    assert at_send == [([Trigger.DAILY_LOSS], [Trigger.DAILY_LOSS])]
     assert verdicts(journal)[f"{t}:{SID}:buy"] == ("VETOED", {"HALT_DAILY_LOSS"})
+    assert desk.submitted[t] == [] and [a.decision_id for a in desk.submitted[t1]] == [f"{t1}:{SID}:buy"]
     assert f"halt:DAILY_LOSS-{t}" in {a.alert_id for a in alerts.pending()}  # D19: the operator hears of it
+    assert last_review(r)["halt_state"]["money"] == ExposureCash.source  # the money source is named
 
 
 def test_the_day_is_the_exchange_session_not_the_utc_or_local_day(tmp_path: Path) -> None:
@@ -450,7 +463,7 @@ def test_the_day_is_the_exchange_session_not_the_utc_or_local_day(tmp_path: Path
 def test_a_release_binds_the_session_in_progress_and_ends_from_the_next(tmp_path: Path) -> None:
     book = file_book(tmp_path)
     opening(book, S[0], "300")
-    for day, equity in zip(S[1:6], ("290", "280", "270", "260", "250")):
+    for day, equity in zip(S[1:6], ("290", "280", "270", "260", "245")):  # S5 loses 15: a daily and a total halt
         observe(book, day, equity)
     total = next(h for h in book.halts() if h.trigger is Trigger.TOTAL_LOSS)
     assert total.session == S[5] and book.state(S[5]).halts and book.state(S[6]).halts
@@ -648,18 +661,19 @@ def test_a_pending_result_and_its_deadline_survive_a_restart(tmp_path: Path) -> 
                                          why="no commission report", at=at)
     restarted = file_book(tmp_path, "PAPER")
     [p] = restarted.pending_results()
-    assert (p.set_at, p.deadline) == (at, at + dt.timedelta(hours=1))
+    assert (p.set_at, p.deadline) == (at, at + PENDING_ALERT_AFTER) and PENDING_ALERT_AFTER == dt.timedelta(minutes=30)
     again = restarted.pending("x9", security_id=AAA, session=DAY, worst=D("-5"), counted=D("0"),
-                              why="replayed after the restart", at=at + dt.timedelta(minutes=50))
-    assert again.set_at == at and restarted.pending_results()[0].deadline == at + dt.timedelta(hours=1)
+                              why="replayed after the restart", at=at + dt.timedelta(minutes=20))
+    assert again.set_at == at and restarted.pending_results()[0].deadline == at + PENDING_ALERT_AFTER
     with pytest.raises(ValueError, match="other facts"):
         restarted.pending("x9", security_id=AAA, session=DAY, worst=D("-9"), counted=D("0"), why="x", at=at)
-    assert restarted.overdue(at + dt.timedelta(minutes=59)) == () and restarted.overdue(at + dt.timedelta(hours=1))
+    assert restarted.overdue(at + dt.timedelta(minutes=29)) == () and restarted.overdue(at + dt.timedelta(minutes=30))
     r = risk(tmp_path, mode="PAPER", limits=PAPER_LIMITS, account=Account(PAPER_ACCOUNT), halts=restarted,
              exposure=Fixed(flat("300000")))
-    r.halt_state(DAY)  # the clock stands at DAY's close, two hours past the deadline
-    urgent = {a.alert_id for a in r._alerts.pending() if a.urgent}  # type: ignore[union-attr]
-    assert "overdue:x9" in urgent
+    r.halt_state(DAY)  # the clock stands at DAY's close, two and a half hours past the deadline
+    r.halt_state(DAY)
+    overdue = [a for a in r._alerts.pending() if a.alert_id == "overdue:x9"]  # type: ignore[union-attr]
+    assert len(overdue) == 1 and overdue[0].urgent and "x9" in overdue[0].text and "180 minutes" in overdue[0].text
 
 
 # --------------------------------------------------------------------------- the kill switch through the engine loop
@@ -824,5 +838,137 @@ def test_halt_records_are_typed_and_refuse_what_the_table_does_not_allow() -> No
     with pytest.raises(ValueError, match="stops the whole account"):
         Halt("h", Trigger.STALE_INPUT, Policy.STOP_ENTRIES, DAY, "t", at, security_id=SID)
     with pytest.raises(ValueError, match="never credited early"):
+        Pending("k", SID, DAY, D("1"), D("0"), "x", at, at + PENDING_ALERT_AFTER)
+    with pytest.raises(ValueError, match="deadline is after"):
         HaltBook("BACKTEST").pending("k", security_id=SID, session=DAY, worst=D("1"), counted=D("0"), why="x",
                                      at=at, alert_after=dt.timedelta(hours=-2))
+
+
+# --------------------------------------------------------------------------- the money source, per mode (S13-P10's interface)
+
+
+def test_the_backtest_counts_the_simulators_fills_and_costs_and_names_it(tmp_path: Path) -> None:
+    """BACKTEST's money source is the SimExecutor's fills and costs: risk's figure at a close is the simulated
+    portfolio's cash, which paid every commission and fee, plus its holdings at the close; every review names it."""
+    prices = {S[0]: "100", S[1]: "100", S[2]: "100"}
+    clock, view, executor, r = backtest(tmp_path, bars_of(prices), BIG)
+    assert type(r.money) is SimMoney and r.money.modes == {"DEV", "BACKTEST"}
+    script = Script({S[0]: lambda c: [bracket(S[0], SID, 10, "100.50", "90")]})
+    run(timeline(CAL, S[0], S[2]), clock, view, script, executor, r)
+    cash, held = script.seen[S[2]]
+    assert cash < D("100000") - 10 * D("100")  # the BUY's commission and fees were charged
+    assert r.halts.figure(S[2]) == cash + held[SID] * D("100") == r.halts.figure(S[1])  # the price did not move
+    assert last_review(r)["halt_state"]["money"] == SimMoney.source
+
+
+@pytest.mark.parametrize("mode", ["PAPER", "LIVE"])
+def test_paper_and_live_fail_closed_until_s13_p10s_reader_gives_their_money(tmp_path: Path, mode: str) -> None:
+    """PAPER and LIVE count IBKR's executions and commission reports (S13-P10). Until that reader exists the figure is
+    unknown, so every entry is vetoed by a daily halt that cannot be measured; exits are still reviewed as before."""
+    limits, account, cash = (PAPER_LIMITS, PAPER_ACCOUNT, "300000") if mode == "PAPER" else \
+        (LIVE_LIMITS, LIVE_ACCOUNT, "300")
+    r = risk(tmp_path, mode=mode, limits=limits, account=Account(account), allow_list=(account,) * (mode == "LIVE"),
+             exposure=Fixed(flat(cash, holdings={AAA: 2})), money=None)
+    assert type(r.money) is AwaitingExecutions
+    vetoed = r.review(buy(BBB, qty=1, limit="50", stop="48"))
+    assert type(vetoed) is Vetoed and codes(vetoed) == {"HALT_DAILY_LOSS"}
+    assert "cannot be measured" in vetoed.reasons[0].text
+    assert type(r.review(sell(AAA, 2))) is Approval  # exits never wait for the money source
+    assert last_review(r)["halt_state"]["money"] == AwaitingExecutions.source
+    with pytest.raises(ValueError, match="its own money source"):
+        risk(tmp_path, mode=mode, limits=limits, account=Account(account), allow_list=(account,) * (mode == "LIVE"),
+             money=SimMoney())  # the simulator's money is never a connected account's
+    with pytest.raises(ValueError, match="its own money source"):
+        risk(tmp_path, money=ExposureCash())  # nor is a connected source a replay's
+
+
+def test_a_money_source_that_raises_or_answers_nonsense_is_unknown(tmp_path: Path) -> None:
+    class Broken:
+        source, modes = "test: broken", frozenset({"BACKTEST"})
+
+        def __init__(self, answer: Any) -> None:
+            self.answer = answer
+
+        def cash(self, session: dt.date, exposure: Exposure) -> Any:
+            if isinstance(self.answer, Exception):
+                raise self.answer
+            return self.answer
+
+    for answer in (OSError("the reader is down"), 300.0, D("NaN"), None):
+        r = risk(tmp_path, money=Broken(answer))
+        assert "HALT_DAILY_LOSS" in codes(r.review(buy(BBB, qty=5, limit="50", stop="48"))), answer
+
+
+# --------------------------------------------------------------------------- Finch's S5 note: KNOWN, PENDING, UNRESOLVED
+
+
+def test_a_results_state_is_pending_then_unresolved_then_known(tmp_path: Path) -> None:
+    book = file_book(tmp_path, "PAPER")
+    at = close(DAY) - dt.timedelta(hours=2)
+    book.pending("x1", security_id=AAA, session=DAY, worst=D("-2"), counted=D("0"), why="no report", at=at)
+    assert book.result("x1", at + dt.timedelta(minutes=PENDING_ALERT_MINUTES - 1)) is ResultState.PENDING
+    assert book.result("x1", at + PENDING_ALERT_AFTER) is ResultState.UNRESOLVED
+    book.resolve("x1", real=D("-1.05"), by="flex", words="the Flex statement: commission 1.05 USD", at=close(DAY))
+    assert book.result("x1", close(DAY)) is ResultState.KNOWN
+    with pytest.raises(KeyError):
+        book.result("never", close(DAY))
+
+
+def test_a_result_is_resolved_only_from_its_commission_report_or_flex_and_counted_once(tmp_path: Path) -> None:
+    """Finch's S5 note, rules 2 and 3: commissionReport, then Flex; never a guess, never a manual release. A replayed
+    commission report with the same result changes nothing; another result for a known one is refused."""
+    assert RESOLVERS == ("commissionReport", "flex")
+    book = file_book(tmp_path, "PAPER")
+    opening(book, PREV, "300000", PAPER_LIMITS)
+    book.pending("x1", security_id=AAA, session=DAY, worst=D("-3"), counted=D("0"), why="no report",
+                 at=close(DAY) - dt.timedelta(hours=1))
+    for who in ("operator", "reconciliation", "guess"):
+        with pytest.raises(ValueError, match="resolved only by commissionReport or flex"):
+            book.resolve("x1", real=D("-1"), by=who, words="looks fine", at=close(DAY))
+    observe(book, DAY, "300000", limits=PAPER_LIMITS, section_7=True)
+    first = book.resolve("x1", real=D("-1.10"), by="commissionReport", words="commission 1.10 USD", at=close(DAY))
+    again = book.resolve("x1", real=D("-1.10"), by="commissionReport", words="replayed", at=close(DAY))
+    assert again == first and len(book.releases()) == 1 and book.figure(DAY) == D("299998.90")
+    with pytest.raises(ValueError, match="already resolved at -1.10"):
+        book.resolve("x1", real=D("-9"), by="flex", words="another figure", at=close(DAY))
+
+
+def test_a_real_result_worse_than_its_estimate_is_checked_against_the_halts_at_once(tmp_path: Path) -> None:
+    """The estimate should be the worst case; if the real result is worse, the halt does not wait for the next close:
+    resolving it trips the daily halt of the session that counted it (tighten only)."""
+    book = file_book(tmp_path)
+    opening(book, PREV, "300")
+    book.pending("x1", security_id=AAA, session=DAY, worst=D("-2"), counted=D("0"), why="no report",
+                 at=close(DAY) - dt.timedelta(hours=1))
+    assert observe(book, DAY, "300") == []  # 2 at worst: under the $15 halt
+    book.resolve("x1", real=D("-16"), by="flex", words="the Flex statement: -16.00 USD", at=close(DAY))
+    assert [h.halt_id for h in book.halts() if h.trigger is Trigger.DAILY_LOSS] == [f"DAILY_LOSS-{DAY}"]
+    assert Trigger.DAILY_LOSS in [h.trigger for h in book.state(DAY).halts]
+
+
+def test_an_unbounded_result_once_known_is_checked_against_the_total_halt(tmp_path: Path) -> None:
+    book = file_book(tmp_path)
+    opening(book, PREV, "300")
+    book.pending("e1", security_id=AAA, session=DAY, worst=None, counted=D("0"), why="an accounting error",
+                 at=close(DAY) - dt.timedelta(hours=1))
+    assert observe(book, DAY, "300") == [Trigger.DAILY_LOSS]  # unknown: fail closed
+    book.resolve("e1", real=D("-60"), by="flex", words="the Flex statement: -60.00 USD", at=close(DAY))
+    assert book.figure(DAY) == D("240") and Trigger.TOTAL_LOSS in [h.trigger for h in book.halts()]
+
+
+def test_a_paper_or_live_run_without_an_alert_outbox_stops_before_its_first_event(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Juno's S11-P04 review P2-3: a HOLD for missing earnings data or a missing exit plan is never only a reason code
+    in PAPER and LIVE. The loop takes the risk engine's outbox when it is given none; with neither it does not start."""
+    monkeypatch.setattr(clock_module, "utc_now", lambda: close(DAY) + dt.timedelta(hours=1))
+    real = RealClock(CAL)
+    with pytest.raises(SeamError, match="give it the alert outbox"):
+        run(iter([Event(close(DAY) + dt.timedelta(minutes=5), Phase.CLOSE, DAY)]), real,
+            MarketView(bars_at_close(), real), Holds(), PaperDesk(), NoReviews("PAPER"),
+            engine_version="v0.9-paper", config_hash="c" * 64)
+    with_outbox = NoReviews("PAPER")
+    with_outbox.alerts = Alerts("PAPER", tmp_path / "risk-alerts.jsonl")  # type: ignore[attr-defined]
+    run(iter([Event(close(DAY) + dt.timedelta(minutes=5), Phase.CLOSE, DAY)]), real,
+        MarketView(bars_at_close(), real), Holds(), PaperDesk(), with_outbox,
+        engine_version="v0.9-paper", config_hash="c" * 64)
+    assert len(with_outbox.alerts.pending()) == 2  # type: ignore[attr-defined]
