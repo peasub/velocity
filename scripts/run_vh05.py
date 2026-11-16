@@ -13,12 +13,20 @@ dated report, never over an old one: ``VH05_RESULT_PROGRESS_<date>.md`` while th
 is frozen: once a verdict report exists on disk or in the repo's history, ``report`` refuses to run (Juno's S08-P06
 review, R2-5; VH05_PREREG Changes, 2026-11-04 #2, "Reports"). A later vintage never re-decides it.
 
-Each run is measured on the panel up to its own cut: the latest session that 99% of the universe stocks with a bar on
-its signal session reach, by a bar on or after it, or by a pull made after its close (such a stock stopped trading:
-a takeover or a delisting). A run whose exit lies beyond its cut stays pending, so it is never measured on the stocks
-that happened to load late (Juno's runner review, F1), and a stock that stopped trading never holds a run back
-(R2-1). The pre-registered rules are unchanged: a pick or control with no exit bar is left out as the registered
-sample rules say (Changes #2, F5), and vh05 decides "pending" against the panel it is given (Changes #2, F6).
+Each run is measured on the panel up to its own cut: the latest session that 99% of its stocks reach. Its stocks are
+the universe stocks with a bar on or before its signal session, less those that a pull made after the signal's close
+shows had stopped trading before it (a takeover or a delisting). A stock reaches the later of its last bar and the
+last session that closed before its newest pull. One last pulled before its run's signal session closed is stale: it
+reaches no session at or after the signal, so with over 1% of a run's stocks stale the cut falls before the signal
+and the run waits, and each report prints the stale count. So a run is never measured on the few stocks re-pulled
+after its signal (Juno's round 3, R3-1) or on those that happened to load late (F1), and a stock that stopped trading
+never holds a run back (R2-1). The decision reads the v2.3+ runs in order up to the first one still pending: a later
+run measured on its own cut is held until every run before it is measured or unmeasured for good. These are the
+sample-timing rules of VH05_PREREG Changes, 2026-11-16. The rules registered before them are unchanged: a pick or
+control with no exit bar is left out as the registered sample rules say (Changes #2, F5), and vh05 decides "pending"
+against the panel it is given (Changes #2, F6). From the second recorded report on, every measured run's numbers are
+frozen at the first recorded report that showed them (Changes, 2026-11-16, F2); the runner does not carry them
+forward yet, so it refuses a second recorded report.
 
 ``append`` adds one weekly run (its 9 GEM picks, each in the broad universe file unless ``--allow-outside-universe``)
 with its known time stated with a UTC offset (Changes, F8). Commit the file before the next ``report`` run: the record
@@ -64,9 +72,11 @@ RUNS_CSV = STUDIES / "VH05_RUNS.csv"
 PREREG = STUDIES / "VH05_PREREG.md"
 UNIVERSE = ROOT / "docs" / "research" / "BROAD_UNIVERSE_2026-10-12.csv"  # the broad store's universe (S08-P08)
 DB = Path.home() / "velocity-data" / "broad.duckdb"
-# The reviewed pre-registration with its second Changes entry (backlog S08-P06 note; Juno's round 2, R2-1). A run
-# under any other text stops: a new dated entry needs a new review and a new pin here.
-PREREG_SHA256 = "9a8ae1829f83d3a89a9646782a34e7acb9ca4cb0c6b3eda2a8cba201d53748c4"
+# The pre-registration with its third Changes entry (2026-11-16, the sample-timing rules and the freeze; backlog
+# S08-P06 note). Pinned by Quinn with the entry; Juno's diff-check of it is due before any real report. The second
+# entry's text, reviewed in Juno's round 2 (R2-1), was 9a8ae1829f83d3a89a9646782a34e7acb9ca4cb0c6b3eda2a8cba201d53748c4.
+# A run under any other text stops: a new dated entry needs a new review and a new pin here.
+PREREG_SHA256 = "3fb388dcfa67e64610e5d92bbf5530e8fa8c381992a06aea1185babc89e19eb0"
 # The rules as code: the files in place when Juno reviewed VH-05's code (rounds 1 to 3, 2026-11-04 to 2026-11-07); no
 # commit has touched any of them since (git log on a full clone, 2026-11-15). The SHA-256 of each module's file as
 # imported, so a copy elsewhere on the path is checked too. A change to any of them stops the runner until it is
@@ -251,6 +261,12 @@ def decided_reports(studies: Path, history: Iterable[str]) -> list[str]:
     return found + [line for line in history if Path(line).name.startswith(VERDICT)]
 
 
+def recorded_reports(studies: Path, history: Iterable[str]) -> list[str]:
+    """Every VH-05 report recorded before, progress or verdict: on disk under ``studies`` or in ``history``."""
+    found = [str(p) for p in sorted(studies.rglob("VH05_RESULT_*.md"))]
+    return found + [line for line in history if Path(line).name.startswith("VH05_RESULT_")]
+
+
 def is_decided(summary: vh05.Summary) -> bool:
     """PASS or FAIL, or any decision once the study has reached its last look (52 runs): INCONCLUSIVE there is final.
     INCONCLUSIVE at 26 runs is not: the study continues."""
@@ -300,15 +316,15 @@ def thin_signals(signals: Mapping[pd.Timestamp, tuple[int, int]]) -> list[str]:
 
 
 def stock_reach(bars: pd.DataFrame, calendar: MarketCalendar) -> pd.DataFrame:
-    """Per stock (the index): ``last``, its last bar read; ``pulled``, its newest pull read (the newest ``known_at``:
-    each pull stores every bar again, velocity/data/store.py); and ``reach``, the latest panel session it reaches,
-    which is the later of its last bar and the last panel session that closed before its newest pull. A stock pulled
-    after a session closed, with no bar on or after it, stopped trading before it; a stock with neither has not been
-    pulled since (stale), and it holds the cut back."""
+    """Per stock (the index): ``first`` and ``last``, its first and last bar read; ``pulled``, its newest pull read
+    (the newest ``known_at``: each pull stores every bar again, velocity/data/store.py); and ``reach``, the latest
+    panel session it reaches, which is the later of its last bar and the last panel session that closed before its
+    newest pull. A stock pulled after a session closed, with no bar on or after it, stopped trading before it; a stock
+    with neither has not been pulled since (stale): it is unknown there, not ended, and it holds the cut back."""
     sessions = sorted(pd.Timestamp(s) for s in bars["session"].unique())
     closes = [calendar.close_utc(s.date()) for s in sessions]
     g = bars.groupby("security_id")
-    out = pd.DataFrame({"last": g["session"].max(), "pulled": g["known_at"].max()})
+    out = pd.DataFrame({"first": g["session"].min(), "last": g["session"].max(), "pulled": g["known_at"].max()})
     closed = [bisect.bisect_left(closes, pd.Timestamp(p).to_pydatetime()) for p in out["pulled"]]  # closes < pull
     by_pull = [sessions[k - 1] if k else pd.NaT for k in closed]
     out["reach"] = [max(last, p) if pd.notna(p) else last for last, p in zip(out["last"], by_pull)]
@@ -316,23 +332,54 @@ def stock_reach(bars: pd.DataFrame, calendar: MarketCalendar) -> pd.DataFrame:
 
 
 class RunCut(NamedTuple):
-    """A run's cut: the latest session that ``MIN_COVERAGE`` of its stocks (the universe stocks with a bar on its
-    signal session) reach. ``cut`` is None when the signal session lies beyond the store, or no stock has a bar on
-    it. ``ended``: the stocks counted as reaching it only by a pull after its close (they stopped trading)."""
+    """A run's cut: the latest session that ``MIN_COVERAGE`` of its stocks reach. ``members``: its stocks, the
+    universe stocks with a bar on or before its signal session, less those that a pull after the signal's close shows
+    had stopped trading before it (last bar before the signal, reach on or after it). ``ended``: the stocks counted as
+    reaching the cut only by a pull after its close (they stopped trading). ``stale``: the stocks last pulled before
+    the signal session closed, unknown since; over ``1 - MIN_COVERAGE`` of them put the cut before the signal, so the
+    run waits (Juno's round 3, R3-1). ``cut`` is None only when the run has no stocks."""
     cut: pd.Timestamp | None
     members: int
     reached: int
     ended: int
+    stale: int
 
 
-def run_cut(bars: pd.DataFrame, reach: pd.DataFrame, listed: set[str], signal: pd.Timestamp) -> RunCut:
-    members = sorted(set(bars.loc[bars["session"] == signal, "security_id"]) & listed)
-    if not members:
-        return RunCut(None, 0, 0, 0)
-    mine = reach.loc[members]
+def run_cut(reach: pd.DataFrame, listed: set[str], signal: pd.Timestamp) -> RunCut:
+    """The cut of the run whose signal session is ``signal``, from ``stock_reach`` of the universe stocks."""
+    mine = reach[reach.index.isin(listed) & (reach["first"] <= signal)]
+    mine = mine[~((mine["last"] < signal) & (mine["reach"] >= signal))]  # stopped before the signal: not its stocks
+    if mine.empty:
+        return RunCut(None, 0, 0, 0, 0)
     cut = pd.Timestamp(mine["reach"].sort_values(ascending=False).iloc[need(len(mine)) - 1])
     ok = mine["reach"] >= cut
-    return RunCut(cut, len(mine), int(ok.sum()), int((ok & (mine["last"] < cut)).sum()))
+    return RunCut(cut, len(mine), int(ok.sum()), int((ok & (mine["last"] < cut)).sum()),
+                  int((mine["reach"] < signal).sum()))
+
+
+def hold_after_pending(runs: pd.DataFrame) -> pd.DataFrame:
+    """The decision reads the v2.3+ runs in order, up to the first one still pending (VH05_PREREG Changes,
+    2026-11-16): a later run measured at H = 20 on its own cut is held (``held``; pending, its H = 20 numbers set
+    aside) until every run before it is measured or unmeasured for good. Each run has its own cut, so without this a
+    run measured late would enter the decision's sequence ahead of runs already read; with one panel end that could not
+    happen. The other horizons, descriptive, are left as measured."""
+    h = vh05.H_PRIMARY
+    out = runs.copy()
+    ours = out["family"] == vh05.FAMILY_PRIMARY
+    waiting = out.loc[ours & out["pending"], "run"]
+    after = out["run"] > waiting.min() if len(waiting) else pd.Series(False, index=out.index)
+    held = ours & ~out["pending"] & out[f"matured{h}"] & out[f"d{h}"].notna() & after
+    out["held"] = held
+    out.loc[held, [f"d{h}", f"d{h}_2x"]] = np.nan
+    out.loc[held, f"matured{h}"] = False
+    out.loc[held, "pending"] = True
+    return out
+
+
+def first_pending(runs: pd.DataFrame) -> pd.Timestamp | None:
+    """The first v2.3+ run still pending on its own cut (not held), the one the held runs wait behind."""
+    waiting = runs.loc[(runs["family"] == vh05.FAMILY_PRIMARY) & runs["pending"] & ~runs["held"], "run"]
+    return waiting.min() if len(waiting) else None
 
 
 def measure_runs(bars: pd.DataFrame, picks: pd.DataFrame, cut_of: Mapping[pd.Timestamp, pd.Timestamp]) -> pd.DataFrame:
@@ -396,6 +443,8 @@ def exact(x: object) -> str:
 
 
 def run_status(row: pd.Series) -> str:
+    if row["held"]:
+        return "held"
     if row[f"matured{vh05.H_PRIMARY}"] and pd.notna(row[f"d{vh05.H_PRIMARY}"]):
         return "measured"
     return "pending" if row["pending"] else "unmeasured"
@@ -404,7 +453,8 @@ def run_status(row: pd.Series) -> str:
 def cut_cell(c: RunCut | None) -> str:
     if c is None or c.cut is None:
         return ""
-    return f"{day(c.cut)} ({c.reached:,} of {c.members:,}{f', {c.ended:,} ended' if c.ended else ''})"
+    return (f"{day(c.cut)} ({c.reached:,} of {c.members:,}{f', {c.ended:,} ended' if c.ended else ''}"
+            f"{f', {c.stale:,} stale' if c.stale else ''})")
 
 
 def status_line(s: vh05.Summary) -> str:
@@ -422,6 +472,8 @@ def render(runs: pd.DataFrame, s: vh05.Summary, prov: Provenance, now: dt.dateti
     h = vh05.H_PRIMARY
     cut_runs = pd.Series([c.cut for c in cuts.values() if c.cut is not None], dtype="datetime64[ns]").value_counts()
     cut_list = ", ".join(f"{day(c)} ({n} run{'s' if n > 1 else ''})" for c, n in sorted(cut_runs.items())) or "none"
+    n_held, behind = int(runs["held"].sum()), first_pending(runs)
+    held_note = f" ({n_held} of them held behind run {day(behind)}, the first still pending)" if n_held else ""
     lines = [
         f"# VH-05, does SI2601 pick better stocks? {kind} report, {now:%Y-%m-%d}", "",
         f"Run {now:%Y-%m-%d %H:%M} UTC by `scripts/run_vh05.py` (`velocity/studies/vh05.py`). Pre-registration "
@@ -435,14 +487,19 @@ def render(runs: pd.DataFrame, s: vh05.Summary, prov: Provenance, now: dt.dateti
         f"the vintage ({prov.present / prov.universe:.1%}; at least {MIN_COVERAGE:.0%} needed, else the store is "
         f"half-loaded and no report is written). Sessions {day(prov.first)} to {day(prov.store_last)}; "
         f"{prov.stocks:,} stocks, {prov.bars:,} bars.",
-        f"- **Each run's cut:** a run is measured on the panel up to its cut, the latest session that at least "
-        f"{MIN_COVERAGE:.0%} of the universe stocks with a bar on its signal session reach, by a bar on or after it "
-        f"or by a pull after its close (a stock that stopped trading: \"ended\"); a run whose exit lies after its cut "
-        f"stays pending. Cuts: {cut_list}.",
+        f"- **Each run's cut** (VH05_PREREG Changes, 2026-11-16): a run is measured on the panel up to its cut, the "
+        f"latest session that at least {MIN_COVERAGE:.0%} of its stocks reach. Its stocks are the universe stocks "
+        f"with a bar on or before its signal session, less those that a pull after the signal's close shows had "
+        f"stopped trading before it. A stock reaches its last bar, or the last session closed before its newest pull "
+        f"if later (\"ended\": a stock that reaches the cut only so, having stopped trading); one last pulled before "
+        f"the signal session closed is \"stale\", unknown since, and reaches no session at or after the signal, so "
+        f"over {1 - MIN_COVERAGE:.0%} stale puts the cut before the signal. A run whose signal or exit lies after its "
+        f"cut stays pending; a later v2.3+ run measured on its own cut is held until every run before it is measured "
+        f"or unmeasured for good. Cuts: {cut_list}.",
         f"- **Weekly runs:** {len(runs)} in the picks file ({families.get(vh05.FAMILY_PRIMARY, 0)} v2.3+, "
         f"{families.get(vh05.FAMILY_OLD, 0)} v2.1). v2.3+ measured at H = {h}: {s.n_runs} (the first look needs "
-        f"{s.n_required}; the study ends at {vh05.LOOKS[-1]}); pending: {s.n_pending}; unmeasured for good: "
-        f"{s.n_unmeasured}.", "",
+        f"{s.n_required}; the study ends at {vh05.LOOKS[-1]}); pending: {s.n_pending}{held_note}; unmeasured for "
+        f"good: {s.n_unmeasured}.", "",
         status_line(s), "",
         s.verdict_line(), "",
         f"## Primary: H = {h}, v2.3+ runs ({s.primary.weeks} behind the decision)", "",
@@ -520,13 +577,15 @@ def run_report(*, db: Path, runs_csv: Path, out_dir: Path, vintage: dt.datetime 
                rules: Mapping[str, str] = RULES_SHA256) -> Path:
     """Measure VH-05 and write a new dated report. The guards run before any data is read: the reviewed
     pre-registration and rules as code; a full clone; no verdict report on disk or in the repo's history; for the
-    record (under ``studies``) a clean tree and the registered picks file. Then the data guards: no half-loaded store
-    and no hole at a signal session. A verdict reached by a dry run elsewhere is not written."""
+    record (under ``studies``) a clean tree, the registered picks file and no report recorded before (the freeze of
+    measured runs is not built yet). Then the data guards: no half-loaded store and no hole at a signal session. A
+    verdict reached by a dry run elsewhere is not written."""
     now = as_utc(now, "now")
     prereg_sha = check_prereg(prereg)
     code = check_rules(rules)
     check_full_history(git)
-    done = decided_reports(studies, git(*HISTORY_ARGV).splitlines())
+    history = git(*HISTORY_ARGV).splitlines()
+    done = decided_reports(studies, history)
     if done:
         raise SystemExit(f"VH-05 is decided ({done[0]}): a decided study is never recomputed (R2-5)")
     record = under(out_dir, studies)
@@ -536,6 +595,12 @@ def run_report(*, db: Path, runs_csv: Path, out_dir: Path, vintage: dt.datetime 
                          "files included)")
     if record and runs_csv.resolve() != (studies / RUNS_CSV.name).resolve():
         raise SystemExit(f"a report under docs/studies reads the registered {RUNS_CSV.name}, not {runs_csv}")
+    earlier = recorded_reports(studies, history) if record else []
+    if earlier:
+        raise SystemExit(f"a VH-05 report is already recorded ({earlier[0]}): from the second recorded report on, "
+                         f"every measured run's numbers are frozen at the first recorded report that showed them "
+                         f"(VH05_PREREG Changes, 2026-11-16, F2), and the runner does not carry them forward yet; a "
+                         f"dry run elsewhere (--out-dir) records nothing and still runs")
     commit = git(*HEAD_ARGV).strip()  # recorded before any data is read
     at = as_utc(vintage, "vintage") if vintage is not None else now
     if at > now:
@@ -558,8 +623,9 @@ def run_report(*, db: Path, runs_csv: Path, out_dir: Path, vintage: dt.datetime 
         raise SystemExit(f"signal sessions missing bars for over {1 - MIN_COVERAGE:.0%} of the stocks trading then: "
                          f"{', '.join(thin)}; a hole there thins the control pool: re-pull, then report")
     reach = stock_reach(bars, cal)
-    cuts = {run: run_cut(bars, reach, listed, s) for run, s in signal_of.items()}
-    runs = measure_runs(bars, picks, {run: c.cut if c.cut is not None else store_last for run, c in cuts.items()})
+    cuts = {run: run_cut(reach, listed, s) for run, s in signal_of.items()}
+    runs = hold_after_pending(measure_runs(bars, picks, {run: c.cut if c.cut is not None else store_last
+                                                         for run, c in cuts.items()}))
     summary = vh05.summarize(runs)
     decided = is_decided(summary)
     if decided and not record:

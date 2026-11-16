@@ -128,3 +128,32 @@ The stocks in SI2601's weekly picks earn a higher net return over the following 
 
     So at 52 runs VH-05 can find only a large selection edge. A real edge of 0.01 per hold passes in 7 to 13% of paths and is killed in 23 to 37%, mostly by the mean d ≤ 0 rule at 26 runs. Unless the edge is large, the likely results are FAIL or INCONCLUSIVE.
   - Previous SHA-256 `cda6fa4ed14002b31fae2a93f6b24ea074d5e7f77f190f929cc47b9044c3c6e4`.
+- **2026-11-16 (third entry), before any VH-05 outcome was computed (the runner's sample-timing rules and the freeze of measured runs, after Juno's runner reviews: `docs/reviews/S08-P06_RUNNER_REVIEW_2026-11-15.md` F1, F2 and R2-1, and `docs/reviews/S08-P06_RUNNER_REVIEW_ROUND3_2026-11-15.md` R3-1 and R3-2; by 📊 Quinn):** no d has been computed on real bars. `scripts/run_vh05.py` has run only on synthetic stores; the only real inputs seen are the picks and known times in `VH05_RUNS.csv`. The hypothesis, the matched controls, the costs, the unit, the EWC test, the looks and their levels, the monitors, the kill bar, the 52-run end, the trial budget and `velocity/studies/vh05.py` are unchanged.
+  - **Why this entry.** The entry above makes a run pending while its signal or exit "lies beyond the panel's last session". The broad store is loaded one stock at a time, each up to its own fetch time (`scripts/load_history.py`), so the panel has no single last session, and the runner chooses each run's panel. Those choices decide which runs enter the first 26 and when: they are sample rules (PROTOCOL §1). Without them a run could be measured on the stocks that happened to load late (F1), wait for good behind stocks that stopped trading (R2-1), or be measured on the few stocks re-pulled after its signal (R3-1).
+  - **The panel is the broad universe file.**
+    - The runner reads only the stocks of `docs/research/BROAD_UNIVERSE_2026-10-12.csv` (S08-P08), one id per IBKR contract (`vh._ids`), at a stated vintage. Any other id in the store is never a control, fills no gap in a count and holds no run back.
+    - A pick that is not in the file is recorded only with an explicit flag, and is then listed as left out. On 2026-11-16 all 63 picks are in the file.
+  - **Presence.** No report is written unless at least 99% of the universe file's stocks have an OK bar known at the vintage; below that the store is half-loaded.
+  - **Each run's stocks.** The universe stocks with a bar on or before its signal session, less those that stopped trading before it: their last bar is before the signal session, and a pull made after that session's close returned no later bar.
+  - **Reach.** A stock reaches the later of its last bar and the last session that closed before its newest pull.
+    - A pull stores every bar again, so a pull that returned no later bar shows that the stock had not traded since. It counts as reaching those sessions ("ended").
+    - A stock last pulled before its run's signal session closed is "stale". It is unknown from then on, not ended, and it reaches no session at or after the signal.
+  - **Each run's cut.** The latest session that at least 99% of the run's stocks reach (the ceil(0.99 n)-th latest reach).
+    - `vh05` measures the run on the panel up to its cut, so the run is pending while its signal or its H = 20 exit lies after the cut (the entry above, "Counts").
+    - With over 1% of its stocks stale, the cut falls before the signal, and the run waits.
+    - Every report prints each run's cut with the count of its stocks reaching it, and its ended and stale counts.
+  - **Signal-session holes.** No report is written while a signal session, from the panel's first session to the store's last, has a bar for fewer than 99% of the stocks trading then (a bar on or before it and one on or after it), or no stock trades then. Re-pull, then report. A smaller hole is measured as `vh05` measures it.
+  - **Runs in order.** The decision (the monitors and the looks) reads the v2.3+ runs in run order, only up to the first one still pending.
+    - A later run measured on its own cut is "held": it counts as pending, and its H = 20 numbers are set aside until every run before it is measured or unmeasured for good.
+    - Why: with one panel end, a later run could never mature before an earlier one. With a cut per run it can, and it would then enter the sequence ahead of runs already read.
+    - A held run keeps its H = 5 and H = 60 numbers for the secondaries, which are descriptive.
+  - **Measured runs are frozen (F2).**
+    - A recorded report is one written under `docs/studies` from a clean tree, then committed.
+    - A run's status, once it is measured or unmeasured for good, and each of its numbers (entry, exit, picks used, d and d at 2x at H = 20, d at H = 5 and at H = 60), once it exists, are frozen at the first recorded report that shows them. That report's `vh05-runs v1` block holds them at full precision.
+    - Every later report reads the decision and the secondaries from the frozen numbers, and adds runs only at the end of the sequence. It may show a later vintage's numbers beside them, with the change, descriptive only.
+    - So each look and each monitor value is read once, on numbers that no later vintage moves. A verdict reached on them stands (the entry above, "Reports").
+    - **Not built yet.** The runner does not carry frozen numbers forward. Until it does, reviewed and with a new pin, it refuses a second recorded report. A dry run elsewhere records nothing and is not affected.
+  - **Known limits, still open (Juno's round 3):**
+    - A pull made minutes after a close, answered before IBKR had that session's bar, credits the session to a stock that traded on it (R3-4). The effect lies within the 1% margin, and the next pull corrects it.
+    - A stock IBKR no longer knows (R3-3) gets no bar in a fresh rebuild, which lowers presence. In a kept store it gets no new pull, so it looks stale for good: it counts against the 1% margin of every run whose exit lies after its last successful pull. Enough such stocks hold those runs back and, by the order rule, every run after them. Each report shows those runs as pending, with their cut cells, so the study stops visibly. A remedy that changes which stocks count needs its own dated entry before any d.
+  - Previous SHA-256 `9a8ae1829f83d3a89a9646782a34e7acb9ca4cb0c6b3eda2a8cba201d53748c4`.

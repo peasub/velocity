@@ -5997,6 +5997,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "VH-05 runner: Quinn fixed Juno's R2-1..R2-4, F4, F6 (9fcffa95, 62 tests). Juno round 3 (Opus xhigh): PASS WITH FIXES, one P1 (R3-1: a stock last pulled before a run's signal session is dropped silently, so a run can be measured on too few stocks; 5-line fix proposed), P2 R3-2 (record the run-cut rules and F2 in one dated Changes entry before the first real report), P3 R3-3..R3-8. Review: docs/reviews/S08-P06_RUNNER_REVIEW_ROUND3_2026-11-15.md. Next: Quinn fixes R3-1 with a test, Juno diff-checks. Still not run on real prices."
+            },
+            {
+              "date": "2026-11-16",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "VH-05 runner: fixed Juno's R3-1. A stock not pulled again since a run's signal day now counts as unknown ('stale'), not as missing: when over 1% of a run's stocks are stale, the run waits, and the report says how many. Before, such a run could be measured on only the few stocks re-pulled. Two more rules make results read in order: a run measured early waits ('held') behind an earlier pending run, and a second recorded report is refused until the runner carries each run's first recorded numbers forward (Juno's F2). All of it is in a third dated Changes entry of the VH-05 pre-registration (docs/studies/VH05_PREREG.md, SHA-256 now 3fb388dcfa67e64610e5d92bbf5530e8fa8c381992a06aea1185babc89e19eb0, previous 9a8ae182...), pinned in the runner; Juno's diff-check is due before any real report. 68 runner tests. Still not run on real prices."
             }
           ]
         },
@@ -16810,6 +16817,12 @@
         "by": "nova",
         "item": "S08-P06",
         "did": "Cycle: claimed, ran Quinn then Juno (Opus xhigh); R3-1 fix left for next cycle; claim released"
+      },
+      {
+        "date": "2026-11-16",
+        "by": "quinn",
+        "item": "S08-P06",
+        "did": "VH-05 runner: R3-1 fixed (stale stocks hold a run's cut; stale count shown), run-order hold, second record refused until F2's freeze is built; prereg Changes #3 (R3-2 + F2), SHA-256 3fb388dc; 68 tests, 15 of 15 mutants killed"
       }
     ],
     "last_weekly": "2026-W46"

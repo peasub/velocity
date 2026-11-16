@@ -237,12 +237,31 @@ def test_a_progress_report_carries_the_vintage_the_commit_the_counts_and_vh05_s_
     assert text.count("| measured |") == 4
 
 
-def test_a_report_is_never_overwritten(store, studies) -> None:
-    first = report(store, studies)
+def test_a_report_is_never_overwritten(store, studies, tmp_path: Path) -> None:
+    scratch = tmp_path / "scratch"  # dry runs: a second record waits for the freeze of measured runs (below)
+    first = report(store, studies, out_dir=scratch)
     kept = first.read_bytes()
-    second = report(store, studies)
+    second = report(store, studies, out_dir=scratch)
     assert second.name == f"VH05_RESULT_PROGRESS_{NOW.date().isoformat()}_2.md"
     assert first.read_bytes() == kept
+
+
+def test_a_second_recorded_report_waits_for_the_freeze_of_measured_runs(store, studies, tmp_path: Path) -> None:
+    """VH05_PREREG Changes, 2026-11-16 (F2): from the second recorded report on, every measured run's numbers are
+    frozen at the first recorded report that showed them. The runner does not carry them forward yet, so it refuses a
+    second record, whether the first is on disk or only in the repo's history, before any data is read. A dry run
+    elsewhere records nothing and still runs."""
+    first = report(store, studies)
+    with pytest.raises(SystemExit, match="already recorded"):
+        report(store, studies, db=studies / "missing.duckdb")
+    assert sorted(p.name for p in studies.iterdir()) == [first.name, "VH05_RUNS.csv"]
+    first.unlink()  # deleted from disk, still in the history
+    git = FakeGit(history=(f"docs/studies/{first.name}",))
+    with pytest.raises(SystemExit, match="already recorded"):
+        report(store, studies, git=git, db=studies / "missing.duckdb")
+    assert ("rev-parse", "HEAD") not in git.calls
+    assert report(store, studies, out_dir=tmp_path / "scratch", git=git).parent == tmp_path / "scratch"
+    assert sorted(p.name for p in studies.iterdir()) == ["VH05_RUNS.csv"]
 
 
 @pytest.mark.parametrize("where", ["disk", "history", "renamed"])
@@ -420,6 +439,127 @@ def test_a_stock_that_stopped_trading_never_holds_a_run_back(store, tmp_path: Pa
     assert "pending: 0; unmeasured for good: 0." in text
 
 
+FIRST_PULL = dt.datetime(2026, 12, 1, 2, 0, tzinfo=UTC)  # a reload's first pass: its bars end on 2026-11-30
+FIRST_END = pd.Timestamp("2026-11-30")
+
+
+def repulled(frame: pd.DataFrame, again: pd.Series) -> pd.DataFrame:
+    """Every stock pulled at ``FIRST_PULL``, its bars ending on ``FIRST_END``; the ``again`` stocks pulled once more at
+    ``LOADED``, which stores every bar again (velocity/data/store.py), as a reload's partial second pass leaves them."""
+    first = frame[frame["session"] <= FIRST_END].assign(known_at=pd.Timestamp(FIRST_PULL))
+    return pd.concat([first, frame[again].assign(known_at=pd.Timestamp(LOADED))], ignore_index=True)
+
+
+def studies_picking(tmp_path: Path, name: str, picks: dict[str, range]) -> Path:
+    """A picks file whose runs pick the stated stock numbers."""
+    folder = tmp_path / name / "docs" / "studies"
+    folder.mkdir(parents=True)
+    rows = "".join(f"{run},v2.3,{run}T23:59-07:00,S{i:03d}\n" for run, ids in picks.items() for i in ids)
+    (folder / "VH05_RUNS.csv").write_text("run,engine,known_at_local,ticker\n" + rows, encoding="utf-8")
+    return folder
+
+
+def test_a_run_whose_stocks_were_not_pulled_since_its_signal_waits_and_says_why(store, tmp_path: Path) -> None:
+    """Juno's round 3, R3-1 (probe A). A reload's first pass pulled all 300 stocks on 2026-12-01 (bars to 2026-11-30);
+    its second pass re-pulled only S270-S299, on 2027-01-18. Run 2026-12-06 signals on 2026-12-07 and exits on
+    2027-01-07, with its 9 picks among the 30. Round 3 took as its stocks those with a bar on the signal session, so it
+    measured the run on the 30 with every check reading complete. The other 270 are unknown since 2026-11-30, not
+    ended: they are its stocks, stale, so the run waits, and its cut cell shows the 270. The run before the first
+    pass's end keeps vh05's d on the complete store."""
+    frame = synthetic_bars()
+    db = build_store(tmp_path, repulled(frame, stock_no(frame) >= 270))
+    folder = studies_picking(tmp_path, "a", {"2026-10-04": range(100, 109), "2026-12-06": range(270, 279)})
+    text = report(store, folder, db=db).read_text(encoding="utf-8")
+    rows = run_rows(text)
+    late = rows["2026-12-06"]
+    assert [late[k] for k in ("Status", "Picks used", H20, "d20 at 2x")] == ["pending", "0 of 9", "n/a", "n/a"]
+    assert late["Cut (its stocks reaching it)"] == "2026-11-30 (300 of 300, 270 stale)"
+    assert late["Stocks on the signal session"] == "30 of 30"  # no hole there: its check is for stocks pulled after it
+    full = measured(store[0], folder / "VH05_RUNS.csv").set_index("run").loc[pd.Timestamp("2026-10-04")]
+    early = rows["2026-10-04"]
+    assert [early[k] for k in ("Status", "Picks used", H20, "d20 at 2x")] == \
+           ["measured", f"{full['n_used']} of 9", rv.pct(full["d20"]), rv.pct(full["d20_2x"])]
+    assert early["Cut (its stocks reaching it)"] == "2026-11-30 (300 of 300)"
+    assert "Cuts: 2026-11-30 (2 runs)." in text and "pending: 1; unmeasured for good: 0." in text
+    assert list(block(text)["status"]) == ["measured", "pending"]
+
+
+@pytest.mark.parametrize("stale_n, waits", [(3, False), (4, True)])
+def test_up_to_1_percent_of_a_run_s_stocks_stale_is_shown_and_more_holds_the_run(store, tmp_path: Path, stale_n: int,
+                                                                                  waits: bool) -> None:
+    """R3-1's boundary: 297 of 300 is 99%. With 3 stocks last pulled before run 2026-12-06's signal the run is
+    measured, its cell showing the 3; with 4 its cut falls before the signal and it waits. For run 2026-11-29, whose
+    signal is 2026-11-30, the same stocks have a bar on its signal session: they are known there, not stale."""
+    frame = synthetic_bars()
+    db = build_store(tmp_path, repulled(frame, stock_no(frame) >= stale_n))
+    folder = studies_picking(tmp_path, "b", {"2026-11-29": range(280, 289), "2026-12-06": range(270, 279)})
+    rows = run_rows(report(store, folder, db=db).read_text(encoding="utf-8"))
+    row = rows["2026-12-06"]
+    assert row["Cut (its stocks reaching it)"] == ("2026-11-30 (300 of 300, 4 stale)" if waits else
+                                                   "2027-01-15 (297 of 300, 3 stale)")
+    assert row["Status"] == ("pending" if waits else "measured")
+    assert row["Stocks on the signal session"] == f"{N_STOCKS - stale_n} of {N_STOCKS - stale_n}"
+    assert rows["2026-11-29"]["Cut (its stocks reaching it)"] == ("2026-11-30 (300 of 300)" if waits else
+                                                                  "2027-01-15 (297 of 300)")
+    assert rows["2026-11-29"]["Status"] == ("pending" if waits else "measured")
+
+
+def test_a_run_measured_on_its_own_cut_is_held_behind_an_earlier_pending_run(store, tmp_path: Path) -> None:
+    """The order rule (VH05_PREREG Changes, 2026-11-16), on a store with two cuts and two pulls per stock (Juno's
+    round 3, R3-7). S000-S003 stop trading on 2026-09-30. They were pulled on 2026-10-02, and again on 2026-10-20 (02:00
+    UTC) for the sessions from 2026-09-01 only, so their older bars keep the first pull's time; the 296 others were
+    pulled on 2027-01-18. The newest pull shows the four ended only up to 2026-10-19 (their oldest, only up to
+    2026-10-01), so run 2026-09-20 (exit 2026-10-20) waits on its cut, 2026-10-19. Run 2026-10-04 leaves them out (they
+    stopped before its signal), so its own cut is 2027-01-15; it is held behind run 2026-09-20 and never enters the
+    decision ahead of it. The runs before keep vh05's d on the whole store."""
+    frame = synthetic_bars()
+    kept = frame[~((stock_no(frame) < 4) & (frame["session"] > pd.Timestamp("2026-09-30")))]
+    four = kept[stock_no(kept) < 4]
+    top_up = four[four["session"] >= pd.Timestamp("2026-09-01")]
+    pulls = [kept[stock_no(kept) >= 4].assign(known_at=pd.Timestamp(LOADED)),
+             four.assign(known_at=pd.Timestamp("2026-10-02T02:00Z")),
+             top_up.assign(known_at=pd.Timestamp("2026-10-20T02:00Z"))]
+    db = build_store(tmp_path, pd.concat(pulls, ignore_index=True))
+    folder = studies_with(tmp_path, "o", RUN_DATES)
+    text = report(store, folder, db=db).read_text(encoding="utf-8")
+    rows = run_rows(text)
+    cut = "2026-10-19 (300 of 300, 4 ended)"
+    assert {run: (r["Status"], r["Cut (its stocks reaching it)"]) for run, r in rows.items()} == {
+        "2026-09-06": ("measured", cut), "2026-09-13": ("measured", cut), "2026-09-20": ("pending", cut),
+        "2026-10-04": ("held", "2027-01-15 (296 of 296)")}
+    whole = measured(db, folder / "VH05_RUNS.csv")
+    assert whole["matured20"].all()  # uncut, all four runs would be read
+    for _, r in whole.iterrows():
+        run = f"{r['run']:%Y-%m-%d}"
+        if run < "2026-09-20":
+            assert rows[run][H20] == rv.pct(r["d20"]) and rows[run]["d20 at 2x"] == rv.pct(r["d20_2x"])
+        else:
+            assert rows[run][H20] == "n/a" and rows[run]["d20 at 2x"] == "n/a"
+    assert "measured at H = 20: 2 (" in text
+    assert "pending: 2 (1 of them held behind run 2026-09-20, the first still pending); unmeasured for good: 0." in text
+    assert list(block(text)["status"]) == ["measured", "measured", "pending", "held"]
+
+
+def test_only_v2_3_runs_measured_after_the_first_pending_v2_3_run_are_held() -> None:
+    """The order rule reads the decision's runs only: a pending v2.1 run holds nothing, a run before the first
+    pending v2.3+ run is not held, and a run with no d at H = 20 (unmeasured for good) stays unmeasured."""
+    old, new = vh05.FAMILY_OLD, vh05.FAMILY_PRIMARY
+    runs = pd.DataFrame({
+        "run": pd.to_datetime(["2026-08-30", "2026-09-06", "2026-09-13", "2026-09-20", "2026-09-27", "2026-10-04"]),
+        "family": [old, new, new, new, new, new], "pending": [True, False, True, False, False, True],
+        "matured20": [False, True, False, True, True, False], "d20": [np.nan, 0.01, np.nan, 0.02, np.nan, np.nan],
+        "d20_2x": [np.nan, 0.008, np.nan, 0.018, np.nan, np.nan], "d5": [0.0, 0.001, 0.002, 0.003, 0.004, 0.005]})
+    out = rv.hold_after_pending(runs)
+    assert out["held"].tolist() == [False, False, False, True, False, False]
+    assert out["pending"].tolist() == [True, False, True, True, False, True]
+    assert not out.loc[3, "matured20"] and out.loc[[0, 1, 2, 4, 5], "matured20"].tolist() == runs.loc[
+        [0, 1, 2, 4, 5], "matured20"].tolist()
+    assert np.isnan(out.loc[3, "d20"]) and np.isnan(out.loc[3, "d20_2x"]) and out.loc[3, "d5"] == 0.003
+    assert out.loc[1, "d20"] == 0.01 and runs.loc[3, "d20"] == 0.02  # the input frame is left as it was
+    assert rv.first_pending(out) == pd.Timestamp("2026-09-13")
+    assert rv.first_pending(rv.hold_after_pending(runs.assign(pending=False))) is None
+
+
 @pytest.mark.parametrize("missing, refused", [(3, False), (4, True), (N_STOCKS, True)])
 def test_a_signal_session_missing_bars_for_over_1_percent_of_the_stocks_is_refused(store, studies, tmp_path: Path,
                                                                                     missing: int,
@@ -502,7 +642,8 @@ def test_a_report_under_an_edited_prereg_stops_before_git_or_data(store, studies
 
 
 def test_the_prereg_must_be_the_reviewed_text(tmp_path: Path) -> None:
-    assert rv.check_prereg() == rv.PREREG_SHA256  # the committed text is the reviewed one (R2-1's hash)
+    # the committed text is the pinned one: the third Changes entry (2026-11-16), the hash in the S08-P06 note
+    assert rv.check_prereg() == rv.PREREG_SHA256 == "3fb388dcfa67e64610e5d92bbf5530e8fa8c381992a06aea1185babc89e19eb0"
     edited = tmp_path / "VH05_PREREG.md"
     edited.write_bytes(rv.PREREG.read_bytes() + b"\n- a silent edit\n")
     with pytest.raises(SystemExit, match="reviewed"):
