@@ -5,7 +5,7 @@
 - none
 
 ## Inbox ideas (1)
-- keep pushing. we also have new developement on si2601 to go over (https://trello.com/c/yZBBFgtD) [NEW]
+- keep pushing. we also have new developement on si2601 to go over (https://trello.com/c/yZBBFgtD) [answered]
 
 ## Cards you added outside the Inbox (11)
 - Pouria Notes in 'Notes from Claude' (https://trello.com/c/G0S7ZdVF)
