@@ -255,6 +255,7 @@ def test_a_stock_can_be_bought_with_a_stop_again_after_a_stop_out() -> None:
 class ShrinkBoth:
     name, mode = "ShrinkBoth", "BACKTEST"  # risk reviews in the run's mode (S11-P09 review, J3)
     fees = None  # plans no costs (run() asks every risk engine; Juno's S12-P03 review, P2-1)
+    halts = None  # keeps no halt book (a test double): run() drives no kill switch for it (S12-P05)
 
     @staticmethod
     def bound_to(clock: object) -> bool:  # reads no view (run() asks every risk engine; S12-P02 review S1)
@@ -435,6 +436,7 @@ def test_shrinking_the_entry_but_not_its_stop_is_refused() -> None:
     class EntryOnly:
         name, mode = "EntryOnly", "BACKTEST"
         fees = None  # plans no costs (run() asks every risk engine; Juno's S12-P03 review, P2-1)
+        halts = None  # keeps no halt book (a test double): run() drives no kill switch for it (S12-P05)
 
         @staticmethod
         def bound_to(clock: object) -> bool:  # reads no view

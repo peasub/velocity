@@ -52,16 +52,21 @@ reviewed as before, and only FLATTEN's own exit takes a stop's place (its OCA gr
   the peak then counts again from the session the operator released it in.
 
 **A halt may only tighten, never loosen, during a session** (S12-P05 task 3):
-- a halt, a release, a pending result and a resolution are never changed or removed; a store that lost or changed
-  one is a problem, and a problem blocks every entry until the operator repairs the file (``HALT_STATE_UNREADABLE``);
+- a halt, a release, a pending result and a resolution are never changed or removed, and a close's mark only
+  tightens (a worse figure, lower limits). Every record the process knows binds it, whatever the store says;
+- a store that cannot be read or kept is a problem, and while it lasts every entry waits (``HALT_STATE_UNREADABLE``).
+  It is not latched: the store is still read at every check, so another writer's halt binds, and the process's own
+  record whose write failed (a busy lock, a failed fsync) is written back at the next read, which lifts it. A record
+  someone else removed or changed (a mark made to look better included) is never written over: entries wait until
+  the operator repairs the file;
 - a release (or a resolve) applies only from the decision session after the one in progress when it was recorded,
   so every check of that session, the review at the close and the send-time check before the next open, sees it;
 - a daily halt is never released; a re-observed close keeps the worse figure (unknown is worst) and the lower limits;
 - the limits are frozen at start (ADR-002 rule 3), and the store is read fresh at every check (``state``), so a halt
   recorded by another writer (the operator's command) binds the next check.
 
-**Persistence** is the store's: ``MemoryStore`` here, for DEV and BACKTEST; PAPER, LIVE_READ_ONLY and LIVE need a
-persisted one (``velocity.ledger.halt_file.HaltFile``: an atomic, fsynced file with an entry fence, from
+**Persistence** is the store's: ``MemoryStore`` for DEV and BACKTEST (the book itself is the memory: nothing is
+encoded or read back); PAPER, LIVE_READ_ONLY and LIVE need a persisted one (``velocity.ledger.halt_file.HaltFile``: an atomic, fsynced file with an entry fence, from
 ``resources/``). This module reads no file and no clock: every time is given to it.
 """
 
@@ -264,6 +269,8 @@ class Halt:
             raise ValueError(f"{self.trigger.value} names its security")
         if (policy is Policy.REDUCE) != (self.quantity is not None):
             raise ValueError("a REDUCE names the excess its sale sells, and only a REDUCE does")
+        if policy is Policy.REDUCE and not _text(self.security_id):
+            raise ValueError("a REDUCE sells one security's excess: it names that security, never the whole account")
         if self.quantity is not None and (type(self.quantity) is not int or self.quantity < 1):
             raise ValueError("a REDUCE sells a whole number of shares, at least one")
         if (row.ends is Ends.SESSION) != (self.through is not None) or (self.through is not None
@@ -400,6 +407,11 @@ class HaltState:
         """Whether a halt cancels the working entries in ``security_id`` (CANCEL_PENDING_ENTRIES, FLATTEN)."""
         return any(h.policy in CANCELS and h.applies(self.session, security_id) for h in self.halts)
 
+    def flattens(self, security_id: str) -> bool:
+        """Whether the operator's FLATTEN covers ``security_id``: then a working exit that is not market-on-open is
+        cancelled too, so no resting exit that may never fill can hold back the shares FLATTEN sells."""
+        return any(h.policy is Policy.FLATTEN and h.applies(self.session, security_id) for h in self.halts)
+
     def selling(self) -> tuple[Halt, ...]:
         """The halts that ask for a sale: REDUCE (the explained excess, once) and FLATTEN (everything in scope)."""
         return tuple(h for h in self.halts if h.policy in (Policy.REDUCE, Policy.FLATTEN))
@@ -433,7 +445,8 @@ class HaltStore(Protocol):
 
 
 class MemoryStore:
-    """The DEV and BACKTEST store: the document in memory only (a replay's halts end with it)."""
+    """The DEV and BACKTEST store: in memory only (a replay's halts end with it). A ``HaltBook`` given one keeps its
+    records itself and never calls it; it stays a complete ``HaltStore`` for anything else."""
 
     persisted = False
 
@@ -539,20 +552,61 @@ def _decode(doc: Mapping[str, Any] | None, mode: str) -> _Book:
         raise HaltStateError(f"the stored halt state is not readable ({type(exc).__name__}: {exc})") from None
     if len({h.halt_id for h in book.halts}) != len(book.halts) or len({m.session for m in book.marks}) != \
             len(book.marks) or len({r.halt_id for r in book.releases}) != len(book.releases) \
-            or len({p.key for p in book.pending}) != len(book.pending):
+            or len({p.key for p in book.pending}) != len(book.pending) \
+            or len({r.key for r in book.resolutions}) != len(book.resolutions):
         raise HaltStateError("the stored halt state repeats a record")
     return book
 
 
-def _keeps(stored: _Book, known: _Book) -> None:
-    """Tighten only: the stored book holds every record this process knows, unchanged."""
-    for name, key in (("marks", "session"), ("halts", "halt_id"), ("releases", "halt_id"), ("pending", "key"),
-                      ("resolutions", "key")):
-        have = {getattr(r, key): r for r in getattr(stored, name)}
-        lost = [r for r in getattr(known, name) if have.get(getattr(r, key)) != r]
-        if lost:
-            raise HaltStateError(f"the stored halt state lost or changed {len(lost)} of its {name}: a halt may only "
-                                 "tighten (S12-P05)")
+FIELDS = (("marks", "session"), ("halts", "halt_id"), ("releases", "halt_id"), ("pending", "key"),
+          ("resolutions", "key"))
+_Key = tuple[str, Any]
+
+
+def _records(book: _Book) -> dict[_Key, Any]:
+    return {(name, getattr(r, key)): r for name, key in FIELDS for r in getattr(book, name)}
+
+
+def _tighter(mark: Mark, than: Mark) -> bool:
+    """Whether ``mark`` is ``than`` observed again elsewhere, tightened only: a figure no better (unknown is the
+    worst), limits no looser, no pending key dropped."""
+    return (mark.equity is None or (than.equity is not None and mark.equity <= than.equity)) \
+        and mark.daily_limit <= than.daily_limit and mark.total_limit <= than.total_limit \
+        and set(than.pending) <= set(mark.pending)
+
+
+def _lost(stored: _Book, known: _Book, ours: set[_Key]) -> int:
+    """How many records this process knows the store has lost or changed, leaving out ``ours`` (records this process
+    made whose write failed). A mark may come back tightened, by another writer observing the close again."""
+    have = _records(stored)
+    count = 0
+    for k, record in _records(known).items():
+        other = have.get(k)
+        if other == record or (k[0] == "marks" and other is not None and _tighter(other, record)):
+            continue
+        if k in ours and (other is None or k[0] == "marks"):  # not written yet (a mark of ours may be the tighter)
+            continue
+        count += 1  # lost, changed, or another writer's record under the id of one of ours
+    return count
+
+
+def _union(stored: _Book, known: _Book) -> _Book:
+    """Every record of both: the store's, and the ones only this process holds. Two versions of one mark give the
+    tighter of both; of any other record, this process's own (what it saw first binds)."""
+    merged = _records(stored)
+    for k, record in _records(known).items():
+        other = merged.get(k)
+        if other is None or k[0] != "marks":
+            merged[k] = record
+        elif not _tighter(other, record):
+            worse = None if other.equity is None or record.equity is None else min(other.equity, record.equity)
+            merged[k] = Mark(other.session, worse, tuple(sorted(set(other.pending) | set(record.pending))),
+                             min(other.daily_limit, record.daily_limit), min(other.total_limit, record.total_limit),
+                             other.at, other.source)
+    out = {name: [r for (n, _), r in merged.items() if n == name] for name, _ in FIELDS}
+    return _Book(marks=tuple(sorted(out["marks"], key=lambda m: m.session)), halts=tuple(out["halts"]),
+                 releases=tuple(out["releases"]), pending=tuple(out["pending"]),
+                 resolutions=tuple(out["resolutions"]))
 
 
 class HaltBook:
@@ -568,7 +622,9 @@ class HaltBook:
         self._mode = mode
         self._keeper = keeper
         self._sessions = sessions  # None only in DEV and BACKTEST: then the newest earlier mark is the previous close
-        self._book = _Book()
+        self._memory = type(keeper) is MemoryStore  # the book is the memory: no document to read back or write
+        self._book = _Book()  # every record this process knows; each binds it, whatever the store says
+        self._ours: set[_Key] = set()  # records this process made whose write failed: put back at the next read
         self._problem: str | None = None
         self._refresh()
 
@@ -582,21 +638,34 @@ class HaltBook:
 
     @property
     def problem(self) -> str | None:
-        """Why the store cannot be trusted (latched for the process: repair, then restart), or None."""
+        """Why the store cannot be trusted at the last read or write, or None. While it lasts every entry waits; it
+        ends when the store reads back whole: a failed write of this process's own is put back at the next read, and
+        a record someone else removed or changed only by the operator's repair of the file."""
         return self._problem
 
     # ------------------------------------------------------------------ reading
 
     def _refresh(self) -> None:
-        if self._problem is not None:
+        """Read the store fresh. What it holds that this process did not know (another writer's halt) binds from now
+        on; a record this process knows binds whatever the store says. A record the store lost or changed is a
+        problem; one of this process's own whose write failed is written back."""
+        if self._memory:
             return
         try:
             stored = _decode(self._keeper.load(), self._mode)
-            _keeps(stored, self._book)
-        except Exception as exc:  # unreadable, or it lost a record: no entry until the operator repairs it
+        except Exception as exc:  # unreadable: every entry waits, and what this process knows still binds
             self._problem = f"{type(exc).__name__}: {exc}"
             return
-        self._book = stored
+        lost = _lost(stored, self._book, self._ours)
+        if lost:
+            self._problem = (f"HaltStateError: the stored halt state lost or changed {lost} of its records: a halt "
+                             "may only tighten; the operator repairs the file (S12-P05)")
+            self._book = _union(stored, self._book)
+            return
+        if self._ours:
+            self._write(lambda book: book)  # put this process's unsaved records back; the write sets the problem
+            return
+        self._book, self._problem = stored, None
 
     def state(self, session: dt.date) -> HaltState:
         """The halts binding decision ``session``, from a fresh read of the store (ARCHITECTURE §3.1 check 2)."""
@@ -633,8 +702,8 @@ class HaltBook:
 
     @staticmethod
     def _figure(mark: Mark, book: _Book) -> Decimal | None:
-        if mark.equity is None:
-            return None
+        if mark.equity is None or not mark.pending:
+            return mark.equity
         pending = {p.key: p for p in book.pending}
         real = {r.key: r.real for r in book.resolutions}
         total = mark.equity
@@ -660,30 +729,38 @@ class HaltBook:
     # ------------------------------------------------------------------ writing
 
     def _write(self, apply: Callable[[_Book], _Book]) -> None:
-        """Apply a change to the stored book under the writer's lock. A change the book refuses raises ValueError and
-        nothing is written. When the store fails, the change still binds this process (it only tightens) and the
-        problem blocks every entry."""
-        if self._problem is None:
-            changed: list[_Book] = []
+        """Apply a change to the stored book under the writer's lock, with any record of this process's own whose
+        write failed. A change the book refuses raises ValueError and nothing is written. When the store cannot be
+        read whole or kept, the change still binds this process (it only tightens), is put back at the next read, and
+        the problem blocks every entry meanwhile."""
+        if self._memory:
+            self._book = apply(self._book)
+            return
+        changed: list[_Book] = []
 
-            def change(doc: Mapping[str, Any] | None) -> Mapping[str, Any]:
-                current = _decode(doc, self._mode)
-                _keeps(current, self._book)
-                changed.append(apply(current))
-                return _encode(changed[-1], self._mode)
+        def change(doc: Mapping[str, Any] | None) -> Mapping[str, Any]:
+            current = _decode(doc, self._mode)
+            lost = _lost(current, self._book, self._ours)
+            if lost:
+                raise HaltStateError(f"the stored halt state lost or changed {lost} of its records: it is not "
+                                     "written over (S12-P05)")
+            changed.append(apply(_union(current, self._book)))
+            return _encode(changed[-1], self._mode)
 
-            try:
-                self._keeper.update(change)
-            except ValueError:
-                if not changed:  # refused by the change itself, before anything was written
-                    raise
-                self._problem = "the halt store refused the write"
-            except Exception as exc:
-                self._problem = f"{type(exc).__name__}: {exc}"
-            else:
-                self._book = changed[-1]
-                return
+        try:
+            self._keeper.update(change)
+        except ValueError:
+            if not changed:  # refused by the change itself, before anything was written
+                raise
+            self._problem = "the halt store refused the write"
+        except Exception as exc:
+            self._problem = f"{type(exc).__name__}: {exc}"
+        else:
+            self._book, self._ours, self._problem = changed[-1], set(), None
+            return
+        before = _records(self._book)
         self._book = apply(self._book)
+        self._ours |= {k for k, r in _records(self._book).items() if before.get(k) != r}
 
     def observe(self, session: dt.date, equity: Decimal | None, *, limits: Limits, section_7: bool, quiet: bool,
                 at: dt.datetime) -> tuple[Halt, ...]:
@@ -797,8 +874,7 @@ class HaltBook:
             return replace(book, marks=(mark,))
 
         self._refresh()
-        apply(self._book)
-        self._write(apply)
+        self._write(apply)  # a refused change raises here, before anything is written
         return mark
 
     @staticmethod
@@ -836,8 +912,7 @@ class HaltBook:
             return replace(book, halts=book.halts + tuple(made))
 
         self._refresh()
-        apply(self._book)  # validate before anything is written: a refused halt raises here
-        self._write(apply)
+        self._write(apply)  # a refused halt raises here, before anything is written
         return made[0]
 
     def kill(self, policy: Policy, *, words: str, at: dt.datetime, security_id: str | None = None,
@@ -874,8 +949,7 @@ class HaltBook:
             return replace(book, releases=book.releases + tuple(made))
 
         self._refresh()
-        apply(self._book)
-        self._write(apply)
+        self._write(apply)  # a refused change raises here, before anything is written
         return made[0]
 
     def pending(self, key: str, *, security_id: str, session: dt.date, worst: Decimal | None, counted: Decimal,
@@ -953,12 +1027,22 @@ class HaltBook:
             made[:] = [Release(halt_id, max(in_progress, halt.session), by, words, at)]
             book = replace(book, resolutions=book.resolutions + (resolution,), releases=book.releases + tuple(made))
             counted = [m for m in book.marks if key in m.pending]
-            worse = pending.estimate is None or real < pending.estimate  # an unbounded figure is now known too
-            tripped[:] = self._check(book, counted[-1], at, first_close_halts=False) if worse and counted else []
+            tripped[:] = []
+            if counted and (pending.estimate is None or real < pending.estimate):  # worse, or unbounded and now known
+                for mark in counted:  # the loss's own session's daily halt, and the total halt from each close on
+                    tripped.extend(self._check(replace(book, halts=book.halts + tuple(tripped)), mark, at,
+                                               first_close_halts=False))
+                late = [h for h in tripped if h.trigger is Trigger.DAILY_LOSS and h.session < book.marks[-1].session]
+                now = book.marks[-1].session  # the newest close: its decision session's entries are still to be sent
+                late_id = f"DAILY_LOSS-{now.isoformat()}"
+                if late and all(h.halt_id != late_id for h in book.halts + tuple(tripped)):
+                    tripped.append(Halt(late_id, Trigger.DAILY_LOSS, Policy.STOP_ENTRIES, now,
+                                        f"a loss of the {late[0].session.isoformat()} session became known only now "
+                                        f"({key}: {real} USD, its estimate was {pending.estimate}): no new entry is "
+                                        "sent for the next session's open (S12-P05)", at, through=now))
             return replace(book, halts=book.halts + tuple(tripped))
 
-        apply(self._book)
-        self._write(apply)
+        self._write(apply)  # a refused resolution raises here, before anything is written
         return made[0]
 
 

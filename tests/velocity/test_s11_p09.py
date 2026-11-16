@@ -165,6 +165,7 @@ class Counting:
 
     name = "Counting"
     fees = None  # plans no costs (run() asks every risk engine; Juno's S12-P03 review, P2-1)
+    halts = None  # keeps no halt book (a test double): run() drives no kill switch for it (S12-P05)
 
     def __init__(self, mode: str | None = "BACKTEST", risk_hash: object = "a" * 64) -> None:
         self.mode, self.risk_hash, self.reviews = mode, risk_hash, 0
@@ -539,6 +540,7 @@ class OtherModeApprover:
     ``Risk`` issues in its own mode; only a double can do this, since only ``velocity.risk`` may call ``issue``."""
 
     name, mode, risk_hash = "OtherModeApprover", "PAPER", "a" * 64
+    halts = None  # keeps no halt book (a test double): run() drives no kill switch for it (S12-P05)
 
     def __init__(self, approval_mode: str) -> None:
         self.approval_mode = approval_mode

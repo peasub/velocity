@@ -5,8 +5,9 @@ The loop is the only coordinator (ARCHITECTURE §2.2):
 - at each **CLOSE**: ``orchestrator.decide(ctx)`` -> ``risk.review(proposal)`` for every proposal with legs ->
   the journal records the decision and the review -> ``executor.submit(approvals)`` -> report requests (telemetry,
   last, and never able to stop the run).
-- **the kill switch** (S12-P05, ARCHITECTURE §3.2), with a risk engine that has halts (``Risk``; the stub has none):
-  at every event the working entries a halt cancels are cancelled first (``risk.cancels()``, never a stop); at each
+- **the kill switch** (S12-P05, ARCHITECTURE §3.2), with a risk engine that has a halt book (``Risk.halts``; the stub
+  and a test double that says ``halts = None`` have none, and any other engine without all three hooks is refused):
+  at every event the working orders a halt cancels are cancelled first (``risk.cancels()``, never a stop); at each
   close risk records the account in its halt book before anything is decided (``risk.observe_close``), and the sales
   REDUCE and FLATTEN ask for (``risk.kill_sales``) are proposed before the Orchestrator's, journaled and reviewed by
   risk like any proposal. In PAPER and LIVE a HOLD whose reasons carry an ``ALERT_CODES`` code goes to the alert
@@ -720,13 +721,15 @@ def _stamp(orchestrator: Orchestrator, executor: Executor, risk: RiskEngine, clo
         raise SeamError(str(exc)) from None
 
 
-def _cancel_halted_entries(risk: RiskEngine, executor: Executor) -> None:
-    """The kill switch's cancels (S12-P05): the working entries a CANCEL_PENDING_ENTRIES or FLATTEN halt names, read
-    by risk from its own exposure; a risk engine without halts names none."""
-    cancels = getattr(risk, "cancels", None)
-    for order_id in (cancels() if callable(cancels) else ()):
+KILL_SWITCH = ("observe_close", "kill_sales", "cancels")  # what a risk engine with a halt book drives (S12-P05)
+
+
+def _cancel_halted(risk: RiskEngine, executor: Executor) -> None:
+    """The kill switch's cancels (S12-P05): the working orders risk names from its own exposure, the entries under a
+    CANCEL_PENDING_ENTRIES or FLATTEN halt and the exits a FLATTEN replaces; never a protective stop."""
+    for order_id in risk.cancels():  # type: ignore[attr-defined]
         if executor.cancel(order_id):
-            log.warning("cancelled working entry %s: a halt cancels pending entries (ARCHITECTURE §3.2)", order_id)
+            log.warning("cancelled working order %s: a halt cancels it (ARCHITECTURE §3.2)", order_id)
 
 
 def _alert_holds(proposals: list[Proposal], alerts: object, at: dt.datetime) -> None:
@@ -813,6 +816,13 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
                         f"{booked}: a stop-out would lose more than risk planned. Build both from one settings call "
                         "(Risk.from_settings, Schedule.from_settings)")
     stamp = _stamp(orchestrator, executor, risk, clock, view, engine_version, config_hash)
+    if not stub and not hasattr(risk, "halts"):  # fail closed: a wrapper must forward the kill switch (S12-P05)
+        raise SeamError("a risk engine must name its halt book (halts; None for one that keeps none, such as a test "
+                        "double); only the approve-all stub is exempt")
+    kill_switch = getattr(risk, "halts", None) is not None
+    if kill_switch and not all(callable(getattr(risk, hook, None)) for hook in KILL_SWITCH):
+        raise SeamError(f"a risk engine with a halt book drives the kill switch ({', '.join(KILL_SWITCH)}): a wrapper "
+                        "must forward all three, or the halts' cancels and sales would never happen")
     if alerts is None and stamp.mode in ("PAPER", "LIVE"):
         raise SeamError(f"a {stamp.mode} run tells the operator about a HOLD without earnings data or an exit plan "
                         "(D19; Juno's S11-P04 review, P2-3): give it the alert outbox, or a risk engine that has one")
@@ -820,16 +830,15 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
     journal: list[dict[str, object]] = []
     seen: set[str] = set()
     plans: dict[str, ExitPlan] = {}  # decision_id -> the exit plan of a BUY risk approved (S11-P04)
-    observe = getattr(risk, "observe_close", None)  # the halt book's close (S12-P05); the stub has none
-    kill_sales = getattr(risk, "kill_sales", None)
     for event in events:
         clock.advance(event)
-        _cancel_halted_entries(risk, executor)  # before anything works or is decided (ARCHITECTURE §3.2)
+        if kill_switch:  # before anything works or is decided (ARCHITECTURE §3.2)
+            _cancel_halted(risk, executor)
         if event.phase is Phase.OPEN:
             executor.on_open(event.session)
             continue
-        if callable(observe):
-            observe(event.session)  # every close, so the daily halt counts a close with no proposal too
+        if kill_switch:
+            risk.observe_close(event.session)  # type: ignore[attr-defined]  # every close, a quiet one included
         holdings = executor.holdings()
         positions = _positions(executor, holdings, plans, clock, event.session) \
             if any(q > 0 for q in holdings.values()) else {}
@@ -837,7 +846,8 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
                               executor.working_orders(), earnings, positions=positions)
         state = portfolio_state_ref(ctx)  # what this close's decisions saw of the portfolio
         # every proposal fixed before any review (finding 3); the kill switch's sales first, so risk reviews them first
-        proposals = list(kill_sales(event.session) if callable(kill_sales) else []) + list(orchestrator.decide(ctx))
+        sales = risk.kill_sales(event.session) if kill_switch else []  # type: ignore[attr-defined]
+        proposals = list(sales) + list(orchestrator.decide(ctx))
         approvals: list[Approval] = []
         for proposal in proposals:
             if type(proposal) is not Proposal:

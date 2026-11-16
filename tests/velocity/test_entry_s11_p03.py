@@ -806,6 +806,7 @@ class PaperDesk:
 
 class VetoAll:
     name, mode, risk_hash = "VetoAll", "PAPER", "a" * 64  # a PAPER run's risk names its mode and hash (J3, J5)
+    halts = None  # keeps no halt book (a test double): run() drives no kill switch for it (S12-P05)
 
     @staticmethod
     def bound_to(clock: object) -> bool:
@@ -835,6 +836,7 @@ class ApproveForPaperDesk:
     risk engine, which vetoes entry.v1's market-on-open BUY in PAPER (ENTRY_UNBOUNDED)."""
 
     name, mode, risk_hash = "ApproveForPaperDesk", "PAPER", "a" * 64
+    halts = None  # keeps no halt book (a test double): run() drives no kill switch for it (S12-P05)
 
     @staticmethod
     def bound_to(clock: object) -> bool:

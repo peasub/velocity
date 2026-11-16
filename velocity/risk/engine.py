@@ -398,12 +398,12 @@ class Risk:
 
     def _halt_state(self, session: dt.date, exposure: Exposure | None) -> HaltState:
         if session not in self._observed:
-            self._observed.add(session)
             equity = self._equity(exposure, session)
             quiet = exposure is not None and not exposure.holdings and \
                 not any(s.session == session for s in exposure.sales)
             self._halts.observe(session, equity, limits=self._limits, section_7=self._section_7, quiet=quiet,
                                 at=self._market.now())
+            self._observed.add(session)  # only once recorded: a close whose observe raised is observed again
         return self.halt_state(session)
 
     def _equity(self, exposure: Exposure | None, session: dt.date) -> Decimal | None:
@@ -427,9 +427,11 @@ class Risk:
         return total
 
     def cancels(self) -> tuple[str, ...]:
-        """The working entry orders a CANCEL_PENDING_ENTRIES or FLATTEN halt cancels now, from risk's own exposure, for
-        the decision session in progress; never a protective stop or an exit. None when the exposure cannot be read:
-        then no new entry is approved anyway."""
+        """The working orders the halts cancel now, from risk's own exposure, for the decision session in progress:
+        each entry under CANCEL_PENDING_ENTRIES or FLATTEN, and under FLATTEN each exit that is not market-on-open
+        (one that may never fill would hold back the shares FLATTEN sells; a market-on-open exit sells them at the
+        next open anyway). Never a protective stop. None when the exposure cannot be read: then no new entry is
+        approved anyway."""
         session = self._market.last_closed_session()
         if session is None:
             return ()
@@ -437,8 +439,9 @@ class Risk:
         if exposure is None or why:
             return ()
         state = self.halt_state(session)
-        return tuple(o.order_id for security, orders in sorted(exposure.working.items()) if state.cancels(security)
-                     for o in orders if o.leg == "entry")
+        return tuple(o.order_id for security, orders in sorted(exposure.working.items()) for o in orders
+                     if (o.leg == "entry" and state.cancels(security))
+                     or (o.leg == "exit" and o.kind is not Kind.MARKET_ON_OPEN and state.flattens(security)))
 
     def kill_sales(self, session: dt.date) -> list[Proposal]:
         """The sales the halts ask for at ``session``'s close, as proposals the engine reviews like any other: REDUCE

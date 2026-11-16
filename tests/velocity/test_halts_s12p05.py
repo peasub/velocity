@@ -517,7 +517,7 @@ def test_a_store_that_lost_a_halt_blocks_every_entry_and_never_loosens(tmp_path:
     doc["halts"] = []  # someone deletes the halt from the file
     path.write_text(json.dumps(doc), encoding="utf-8")
     state = r.halt_state(DAY)
-    assert state.problem and "lost or changed 1 of its halts" in state.problem
+    assert state.problem and "lost or changed 1 of its records" in state.problem
     vetoed = r.review(buy(BBB, qty=5, limit="50", stop="48"))
     assert type(vetoed) is Vetoed and "HALT_STATE_UNREADABLE" in codes(vetoed)
     assert type(r.review(sell(AAA, 5))) is Approval  # exits are never blocked
@@ -793,6 +793,7 @@ class Holds:
 class NoReviews:
     name = "NoReviews"
     fees = None
+    halts = None  # keeps no halt book (a test double): run() drives no kill switch for it (S12-P05)
     risk_hash = HASH
 
     def __init__(self, mode: str) -> None:
@@ -972,3 +973,157 @@ def test_a_paper_or_live_run_without_an_alert_outbox_stops_before_its_first_even
         MarketView(bars_at_close(), real), Holds(), PaperDesk(), with_outbox,
         engine_version="v0.9-paper", config_hash="c" * 64)
     assert len(with_outbox.alerts.pending()) == 2  # type: ignore[attr-defined]
+
+
+# --------------------------------------------------------------------------- self-review fixes (Kai, before Juno's review)
+
+
+class FlakyFile(HaltFile):
+    """A halt file whose next ``fails`` writes fail before writing anything (a busy lock, a failed fsync)."""
+
+    def __init__(self, path: Path, fails: int) -> None:
+        super().__init__(path)
+        self.fails = fails
+
+    def update(self, change: Any) -> Any:
+        if self.fails:
+            self.fails -= 1
+            raise RuntimeError("the lock stayed busy (LockBusy)")
+        return super().update(change)
+
+
+def test_a_failed_write_blocks_entries_only_until_it_is_written_back(tmp_path: Path) -> None:
+    """A store error is not latched for the process: the halt binds meanwhile, every entry waits, and the next read
+    writes the halt back and lifts the problem."""
+    store = FlakyFile(tmp_path / "halts.json", fails=1)
+    book = HaltBook("PAPER", store, sessions=CAL)
+    halt = book.trip(Trigger.STALE_INPUT, text="stale bars", at=close(DAY))
+    assert book.problem and "LockBusy" in book.problem and halt in book.halts()
+    state = book.state(DAY)  # the next check: the write goes through
+    assert state.problem is None and state.halts == (halt,)
+    assert file_book(tmp_path, "PAPER", "halts.json").halts() == (halt,)  # durable now
+
+
+def test_a_book_with_a_problem_still_reads_what_other_writers_record(tmp_path: Path) -> None:
+    """While the file cannot be read, the book's own halts bind; once the operator repairs it, a kill command written
+    there by another process binds the next check, and the problem lifts."""
+    path = tmp_path / "halts.json"
+    path.write_text("{not json", encoding="utf-8")
+    book = file_book(tmp_path, "LIVE")
+    assert book.state(DAY).problem
+    path.unlink()  # the operator's repair: a new book
+    kill = file_book(tmp_path, "LIVE").kill(Policy.FLATTEN, words="the operator: flatten", at=close(DAY))
+    state = book.state(DAY)
+    assert state.problem is None and state.halts == (kill,)
+
+
+def test_a_close_observed_again_by_another_book_is_not_a_lost_record(tmp_path: Path) -> None:
+    """A tighter mark (a worse figure, lower limits) written by another book on the same file is tightening, not a
+    change that blocks every entry; a looser one is."""
+    a, b = file_book(tmp_path), file_book(tmp_path)
+    opening(a, PREV, "300")
+    observe(a, DAY, "300")
+    assert b.state(DAY).problem is None
+    observe(file_book(tmp_path), DAY, "290")  # a restarted engine sees the close again, worse
+    assert b.state(DAY).problem is None and b.figure(DAY) == D("290")
+    path = tmp_path / "halts.json"
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["marks"][-1]["equity"] = "310"  # someone makes the close look better
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    assert "lost or changed 1 of its records" in str(b.state(DAY).problem) and b.figure(DAY) == D("290")
+
+
+def test_a_file_that_resolves_one_result_twice_is_unreadable(tmp_path: Path) -> None:
+    book = file_book(tmp_path)
+    book.pending("x1", security_id=AAA, session=DAY, worst=D("-5"), counted=D("0"), why="no report",
+                 at=close(DAY) - dt.timedelta(hours=1))
+    book.resolve("x1", real=D("-1"), by="commissionReport", words="commission 1.00 USD", at=close(DAY))
+    path = tmp_path / "halts.json"
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["resolutions"].append(dict(doc["resolutions"][0], real="5"))  # a second, better result for the same trade
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    assert "repeats a record" in str(file_book(tmp_path).problem)
+
+
+def test_a_reduce_names_one_security_even_on_the_operators_command(tmp_path: Path) -> None:
+    book = sim_book()
+    with pytest.raises(ValueError, match="names that security"):
+        book.kill(Policy.REDUCE, words="the operator: sell 5", quantity=5, at=close(DAY))
+    assert book.halts() == ()
+
+
+def test_flatten_cancels_a_resting_exit_that_would_hold_its_shares_back(tmp_path: Path) -> None:
+    """A working exit that may never fill (a limit far above the market) is cancelled under FLATTEN, never the stop
+    and never a market-on-open exit, which sells at the next open anyway; then FLATTEN sells every share."""
+    far = WorkingOrder("X-far", "d1", AAA, "exit", Side.SELL, Kind.LIMIT, 12, D("40"), None, None, TimeInForce.GTC)
+    moo = WorkingOrder("X-moo", "d2", BBB, "exit", Side.SELL, Kind.MARKET_ON_OPEN, 3, None, None, None,
+                       TimeInForce.DAY)
+    exposure = flat(holdings={AAA: 12, BBB: 3}, working={AAA: (stop_order(AAA, 12, "18"), far), BBB: (moo,)})
+    book = sim_book()
+    r = risk(tmp_path, exposure=Fixed(exposure), halts=book)
+    assert r.cancels() == ()
+    book.kill(Policy.FLATTEN, words="the operator: flatten", at=close(DAY))
+    assert r.cancels() == ("X-far",)
+    r2 = risk(tmp_path, exposure=Fixed(flat(holdings={AAA: 12, BBB: 3}, working={AAA: (stop_order(AAA, 12, "18"),),
+                                                                             BBB: (moo,)})), halts=book)
+    assert [(p.security_id, p.legs[0].quantity) for p in r2.kill_sales(DAY)] == [(AAA, 12)]  # BBB is being sold
+
+
+def test_a_wrapper_that_hides_the_kill_switch_is_refused(tmp_path: Path) -> None:
+    """A risk engine wrapped so that only review is forwarded would silently drop the cancels and the sales: the loop
+    refuses it, as it refuses one that hides its fees or its clock."""
+    prices = {d: "100" for d in S[:3]}
+    clock, view, executor, r = backtest(tmp_path, bars_of(prices), BIG)
+
+    class Wrapper:
+        name, mode, risk_hash, fees = "Wrapper", "BACKTEST", HASH, None
+        halts = r.halts
+
+        def __init__(self, inner: Risk) -> None:
+            self.inner = inner
+
+        def bound_to(self, c: object) -> bool:
+            return self.inner.bound_to(c)
+
+        def review(self, proposal: Proposal) -> Any:
+            return self.inner.review(proposal)
+
+    with pytest.raises(SeamError, match="drives the kill switch"):
+        run(timeline(CAL, S[0], S[2]), clock, view, Script({}), executor, Wrapper(r))
+    del Wrapper.halts
+    with pytest.raises(SeamError, match="must name its halt book"):
+        run(timeline(CAL, S[0], S[2]), clock, view, Script({}), executor, Wrapper(r))
+
+
+def test_a_loss_known_only_after_the_next_close_halts_the_session_in_progress(tmp_path: Path) -> None:
+    """The estimate was not the worst case: a result pending since T is resolved after T+1's close at -60 against a
+    -2 estimate. T's own daily halt is recorded, and since T's entries are already sent, the session in progress gets
+    a daily halt too, so the next entries wait."""
+    book = file_book(tmp_path)
+    opening(book, PREV, "300")
+    book.pending("x1", security_id=AAA, session=DAY, worst=D("-2"), counted=D("0"), why="no report",
+                 at=close(DAY) - dt.timedelta(hours=1))
+    assert observe(book, DAY, "300") == [] and observe(book, NEXT, "300") == []
+    book.resolve("x1", real=D("-60"), by="flex", words="the Flex statement: -60.00 USD", at=close(NEXT))
+    ids = {h.halt_id for h in book.halts()}
+    assert {f"DAILY_LOSS-{DAY}", f"DAILY_LOSS-{NEXT}", f"TOTAL_LOSS-{DAY}"} <= ids
+    assert "known only now" in next(h.text for h in book.halts() if h.halt_id == f"DAILY_LOSS-{NEXT}")
+    assert Trigger.DAILY_LOSS in [h.trigger for h in book.state(NEXT).halts]
+
+
+def test_a_close_whose_observation_failed_is_observed_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    book = sim_book()
+    r = risk(tmp_path, halts=book)
+    real_observe, calls = book.observe, []
+
+    def once_broken(*args: Any, **kwargs: Any) -> Any:
+        calls.append(1)
+        if len(calls) == 1:
+            raise ValueError("the calendar could not answer")
+        return real_observe(*args, **kwargs)
+
+    monkeypatch.setattr(book, "observe", once_broken)
+    with pytest.raises(ValueError):
+        r.observe_close(DAY)
+    r.observe_close(DAY)
+    assert [m.session for m in book.marks()] == [DAY] and len(calls) == 2
