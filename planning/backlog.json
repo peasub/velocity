@@ -5906,6 +5906,10 @@
             {
               "t": "Local session (Juno's R6-3 b), before the first recorded VH-05 report: after the rebuild finishes, run the loader again with --skip-loaded (start scripts/broad_rebuild_when_ready.sh again) at least a day after the rebuild's refusals, so each dead conId is refused twice a day apart and leaves the presence count. After a single pass such stocks are 'refused once' and stay in presence's denominator; over about 55 of them (1% of 5,495) presence refuses the report",
               "done": false
+            },
+            {
+              "t": "Juno round 7 P3s (local/Quinn): R7-1 add to the second loader pass a check that stocks answered empty in the rebuild get bars or an empty answer again, not a refusal (else Gateway faulty, record no report) and qualify the 'run of the file' sentence in the next dated Changes entry; R7-2 optional tie test for the longest-stretch group; R7-3 name a07363b on main (not wip/S08-P06-r7) and delete origin wip/S08-P06 and wip/S08-P06-r7",
+              "done": false
             }
           ],
           "acceptance": [
@@ -6074,6 +6078,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "VH-05 runner: fixed Juno's round-6 items, PROPOSED until Juno reviews (round 7). R6-1: the 'refused stocks in a row' check now also looks inside each exchange's stocks and each type's stocks (common, ADR, REIT), in the stock list's order, because after NASDAQ the list mixes NYSE, AMEX and BATS by symbol: a fault hitting only AMEX stocks, ADRs or REITs now stops the report (tested on the real list's order, and with an AMEX-wide fault at a 2027-03-01 date). Each report now prints the confirmed refusals by exchange and by type and the longest stretch found. Round 5's wrong sentence is corrected in a sixth dated Changes entry of the VH-05 pre-registration (docs/studies/VH05_PREREG.md, SHA-256 now a760e7c37add2d9429ac32d2f86e3f05f2eecd1cd5de6eae30f010c41fdfeacc, previous a5173429...), pinned in the runner. R6-2: the missing test (refused, empty, refused, empty, refused) is added and kills Juno's surviving mutant. R6-3: a clear 'half-loaded' message when no listed stock has prices; two local tasks: compare the rebuild's refusals with the cap before the first report, and run the loader once more at least a day after the rebuild so dead stocks are confirmed. Branch wip/S08-P06-r7. Still not run on real prices."
+            },
+            {
+              "date": "2026-11-16",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Juno's round-7 check of the VH-05 runner fix (docs/reviews/S08-P06_RUNNER_REVIEW_ROUND7_2026-11-16.md): PASS. Quinn's round-6 fixes work: the 'refused stocks in a row' check now also reads each exchange's and each type's stocks in the stock list's order, every number in the sixth dated entry matches the stock list, the entry is append-only and its hash (a760e7c3...) checks out, my own check found 0 differences in 5,000 random cases, and the tests catch 15 of my 16 planted bugs. Three small notes, none blocking: the second loader pass before the first report should also confirm the Gateway was answering normally (R7-1); one optional test for which group the report names on a tie (R7-2); the handoff names a work branch although the fix is on main (R7-3). The two local tasks (cap margin, second loader pass) stay open for a Mac session. Still not run on real prices."
             }
           ]
         },
@@ -12642,6 +12653,13 @@
       "needs_reply": false,
       "text": "Today: Quinn added a cap on delisted-stock refusals to the VH-05 runner; Juno's check passed with one open item (R6-1: the 10-in-a-row check misses faults limited to AMEX, ADRs or REITs) for Quinn next, due before any report dated 2027-01-20 or later. Tests pass. No orders, no decisions needed.",
       "from": "Claude"
+    },
+    {
+      "date": "2026-11-16",
+      "by": "nova",
+      "needs_reply": false,
+      "from": "Claude",
+      "text": "Today: Juno's last check of the VH-05 runner fix passed (no must-fix items). Three small notes were added as tasks for a Mac session. The study still has not run on real prices. No orders, no decisions needed."
     }
   ],
   "breakthroughs": [
@@ -16992,6 +17010,12 @@
         "by": "quinn",
         "item": "S08-P06",
         "did": "VH-05 runner R6-1..R6-3: 10-in-a-row stop also inside each exchange's and each type's stocks (file order), refusals by exchange/type and longest stretch in the report, clear half-loaded message with no universe bar; prereg Changes #6, SHA-256 a760e7c3 (previous a5173429); R6-2 test added; two local tasks (cap margin, second loader pass); runner tests 103; 9 of 9 targeted mutants killed; PROPOSED until Juno round 7"
+      },
+      {
+        "date": "2026-11-16",
+        "by": "juno",
+        "item": "S08-P06",
+        "did": "Round 7 diff check of a07363b: PASS; R6-1..R6-3 closed (prereg a760e7c3 append-only and dated PROVEN, every Changes #6 number recomputed from the CSV, probe 0 mismatches in 5,000 trials, 15 of 16 mutants killed, R6-1 stop off fails 6 tests); P3 R7-1 (skip-loaded pass is not 'a run of the file'; check the second pass), R7-2 (tie-break untested), R7-3 (handoff names wip branch)"
       }
     ],
     "last_weekly": "2026-W47"

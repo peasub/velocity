@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-16:** Today: Juno's last check of the VH-05 runner fix passed (no must-fix items). Three small notes were added as tasks for a Mac session. The study still has not run on real prices. No orders, no decisions needed.
 - **2026-11-16:** Today: Quinn added a cap on delisted-stock refusals to the VH-05 runner; Juno's check passed with one open item (R6-1: the 10-in-a-row check misses faults limited to AMEX, ADRs or REITs) for Quinn next, due before any report dated 2027-01-20 or later. Tests pass. No orders, no decisions needed.
 - **2026-11-16:** Today: Quinn fixed the VH-05 runner's delisted-stock problem; Juno's check passed with one item left (a cap on refusals) for Quinn next. Tests pass. No orders, no decisions needed.
-- **2026-11-16:** Today: recorded your Inbox idea, ran the daily loop and the week-47 review, and closed VH-05 runner round 4 (fixed, one item left for Quinn). The SI2601 walk-through waits for a local session with you. No orders, no decisions needed.
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 106 of 163 planned packages
-- **Activity** (finished steps in team.log): Nova 178 · Atlas 55 · Sage 10 · Quinn 40 · Rowan 39 · Kai 104 · Vera 25 · Juno 140 · Piper 15 · Finch 2 · Orion 3 · Iris 22 · Ari 28 · Ellis 9 · Remy 6
+- **Activity** (finished steps in team.log): Nova 178 · Atlas 55 · Sage 10 · Quinn 40 · Rowan 39 · Kai 104 · Vera 25 · Juno 141 · Piper 15 · Finch 2 · Orion 3 · Iris 22 · Ari 28 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (0):** nothing
 
@@ -37,7 +37,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 📐 Rowan | Architect | 2026-11-12 · S11-P09: Juno round 2 P3s: K1 approval mode = run mode, K2 EventMistimed (CLOSE before close, OPEN before open), K3 two S13 tasks (decision writer + J7 scan; MOO after the auction); 2 of 2 mutants killed; still in REVIEW. |
 | 🔧 Kai | Senior developer | 2026-11-15 · S13-P04: Round-2 fixes R2-1..R2-8 (e865fd2): fresh-read ack for a resting stop amend, STILL_OPEN active states, tests A8-A13 and G3, numpy pinned in ibkr.txt, writer frozen with a Gateway check per send, TRAIL doc; 22/22 mutants killed; 3315 passed |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-16 · S08-P06: Round 6 diff check of 3fece3e/3ce7e71: PASS WITH FIXES; R5-1..R5-4 closed (prereg a5173429 append-only PROVEN, cap arithmetic PROVEN, probe 0 mismatches in 11,000 trials, 19 of 22 mutants killed, 2 equivalent); P2 R6-1 (10-in-a-row misses an AMEX, ADR or REIT fault: the file is not sorted by exchange; fix before any report with a vintage on or after 2027-01-20); P3 R6-2 (M11 test gap), R6-3 (second loader pass, cap vs the rebuild's refusals) |
+| ✅ Juno | Reviewer | 2026-11-16 · S08-P06: Round 7 diff check of a07363b: PASS; R6-1..R6-3 closed (prereg a760e7c3 append-only and dated PROVEN, every Changes #6 number recomputed from the CSV, probe 0 mismatches in 5,000 trials, 15 of 16 mutants killed, R6-1 stop off fails 6 tests); P3 R7-1 (skip-loaded pass is not 'a run of the file'; check the second pass), R7-2 (tie-break untested), R7-3 (handoff names wip branch) |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
