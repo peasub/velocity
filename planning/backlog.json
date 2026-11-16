@@ -5890,6 +5890,10 @@
             {
               "t": "Juno's round-3 P3 items still open: R3-4 (a pull just after a close credits that session), R3-5 (the clean-tree guard trusts repo-local git state), R3-6 (pin the other rule-bearing modules)",
               "done": false
+            },
+            {
+              "t": "Juno's round-5 items: R5-1 (P2, before the first real report: cap on confirmed refusals that grows with time, shown per cut cell, in a fifth dated Changes entry that is reviewed and pinned, with Juno's two demo cases as tests), R5-2 (tests for a pull or refusal at exactly a session close), R5-3 (a later answer from a recognised contract cancels earlier refusals), R5-4 (pin loader refusal test and store.py in R3-6)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -6030,6 +6034,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "VH-05 runner: fixed Juno's round-4 items. A stock that stops trading and is then refused by IBKR no longer stalls the study: the price loader now records each refused or empty answer in the price database, and once IBKR has refused a stock on two pulls at least a day apart, the runner counts it as having stopped at its last price. One refusal is not enough, and an empty answer never counts, because both also happen to live stocks. The same record lets a freshly rebuilt database pass the 99% coverage check without the stocks IBKR no longer knows. A run held behind an earlier one now also hides its exit date and pick count (R4-2), and the open items are tasks here (R4-3). All of it is in a fourth dated Changes entry of the VH-05 pre-registration (docs/studies/VH05_PREREG.md, SHA-256 now 443eadb12651b99dbd03366030dfa03cb62bea09e412d6ab79cf063b7ccdce65, previous 3fb388dc...), pinned in the runner; Juno's review is due before any real report. Still not run on real prices."
+            },
+            {
+              "date": "2026-11-16",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Juno's round-5 diff check of the VH-05 runner fix (docs/reviews/S08-P06_RUNNER_REVIEW_ROUND5_2026-11-16.md): PASS WITH FIXES. The pre-registration change is append-only and the hashes match; no leakage; Quinn's narrower rule (empty answers never count) is confirmed. One P2 left (R5-1): a refusal fault hitting the same stocks twice a day apart could turn off both stale-data guards, so a half-loaded store could still be measured; fix = a cap on refusals plus a fifth dated entry. P3: R5-2 boundary tests, R5-3 later answers cancel earlier refusals, R5-4 pin the loader. Not run on real prices."
             }
           ]
         },
@@ -12583,6 +12594,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Today: recorded your Inbox idea, ran the daily loop and the week-47 review, and closed VH-05 runner round 4 (fixed, one item left for Quinn). The SI2601 walk-through waits for a local session with you. No orders, no decisions needed.",
+      "from": "Claude"
+    },
+    {
+      "date": "2026-11-16",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Today: Quinn fixed the VH-05 runner's delisted-stock problem; Juno's check passed with one item left (a cap on refusals) for Quinn next. Tests pass. No orders, no decisions needed.",
       "from": "Claude"
     }
   ],

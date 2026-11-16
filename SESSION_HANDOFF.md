@@ -16,6 +16,8 @@
 5. Python is set up in `.venv`. VS Code picks it up from `.vscode/settings.json`, and the Testing panel runs both test suites.
 
 ## Where things stand
+- **2026-11-16 (cloud, Nova, latest):** S08-P06: Quinn fixed R4-1..R4-3 (511316f, pull_log + Changes #4). Juno round 5 (Opus xhigh): PASS WITH FIXES, P2 R5-1 (cap on confirmed refusals, a 5th dated entry; before the first real report), P3 R5-2..R5-4. Next: Quinn does R5-1. Tests 3,396 pass.
+
 - **2026-11-16 (cloud, Quinn, latest):** S08-P06: Juno's R4-1..R4-3 fixed, PROPOSED until Juno reviews. `scripts/load_history.py` now stores each refused or empty answer in the price store (`pull_log`, `velocity/data/store.py`, DATA_CONTRACTS §1). The VH-05 runner counts a stock IBKR refused on two pulls a day apart as ended at its last bar; presence leaves out such stocks when they have no bar; empty answers never count. Held runs blank their H = 20 exit and picks used (R4-2). Prereg Changes #4 is pinned at `443eadb1…`. Open tasks now on S08-P06: the F2 freeze, R3-4..R3-6. Not run on real prices. The Mac's running rebuild picks up the loader change only after a `git pull` and a restart.
 
 - **2026-11-16 (cloud, Nova):** Daily loop and W47 weekly review done. S08-P06: Quinn's R3-1 fix merged; Juno round 4 (Opus xhigh) PASS WITH FIXES: P2 R4-1 (delisted stocks stall the 26-run look; needs a 4th dated Changes entry before the first real report), P3 R4-2, R4-3. Next: Quinn does R4-1. Inbox idea yZBBFgtD recorded (SI2601 news waits for a local session). Tests 3,089 + resources 297 pass.

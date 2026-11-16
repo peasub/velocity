@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-16:** Today: Quinn fixed the VH-05 runner's delisted-stock problem; Juno's check passed with one item left (a cap on refusals) for Quinn next. Tests pass. No orders, no decisions needed.
 - **2026-11-16:** Today: recorded your Inbox idea, ran the daily loop and the week-47 review, and closed VH-05 runner round 4 (fixed, one item left for Quinn). The SI2601 walk-through waits for a local session with you. No orders, no decisions needed.
 - **2026-11-15:** Pushing other sprints as you asked: Atlas split four more (record matching with IBKR after a restart, your dashboard, paper trading, hardening) into 31 packages; 18 jobs are ready for the cloud now. Later the team will need you for a few hands-on steps on the iMac (paper set-up), nothing today.
-- **2026-11-15:** The tool that will run the SI2601 'does it pick better stocks' study is built and reviewed twice. It cannot run until your Mac's price database is rebuilt. One small fix (delisted stocks) is still queued before its first real report.
 
 ## Breakthroughs
 
