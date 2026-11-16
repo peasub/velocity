@@ -6004,6 +6004,12 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "VH-05 runner: fixed Juno's R3-1. A stock not pulled again since a run's signal day now counts as unknown ('stale'), not as missing: when over 1% of a run's stocks are stale, the run waits, and the report says how many. Before, such a run could be measured on only the few stocks re-pulled. Two more rules make results read in order: a run measured early waits ('held') behind an earlier pending run, and a second recorded report is refused until the runner carries each run's first recorded numbers forward (Juno's F2). All of it is in a third dated Changes entry of the VH-05 pre-registration (docs/studies/VH05_PREREG.md, SHA-256 now 3fb388dcfa67e64610e5d92bbf5530e8fa8c381992a06aea1185babc89e19eb0, previous 9a8ae182...), pinned in the runner; Juno's diff-check is due before any real report. 68 runner tests. Still not run on real prices."
+            },
+            {
+              "date": "2026-11-16",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "VH-05 runner: Juno's round 4 says the stale-stock bug (R3-1) is fixed and the study rules are unchanged. One item to settle before the first real report: stocks that delisted could stall the 26-run look by about January (R4-1). Quinn writes a dated fix entry next. Not run on real prices yet."
             }
           ]
         },
@@ -12551,6 +12557,12 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Pushing other sprints as you asked: Atlas split four more (record matching with IBKR after a restart, your dashboard, paper trading, hardening) into 31 packages; 18 jobs are ready for the cloud now. Later the team will need you for a few hands-on steps on the iMac (paper set-up), nothing today."
+    },
+    {
+      "date": "2026-11-16",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Today: recorded your Inbox idea, ran the daily loop and the week-47 review, and closed VH-05 runner round 4 (fixed, one item left for Quinn). The SI2601 walk-through waits for a local session with you. No orders, no decisions needed."
     }
   ],
   "breakthroughs": [
@@ -16865,6 +16877,18 @@
         "by": "quinn",
         "item": "S08-P06",
         "did": "VH-05 runner: R3-1 fixed (stale stocks hold a run's cut; stale count shown), run-order hold, second record refused until F2's freeze is built; prereg Changes #3 (R3-2 + F2), SHA-256 3fb388dc; 68 tests, 15 of 15 mutants killed"
+      },
+      {
+        "date": "2026-11-16",
+        "by": "juno",
+        "item": "S08-P06",
+        "did": "Round 4 diff check of 39c198d: PASS WITH FIXES; R3-1 fixed (probe 384/384 cuts, 160/160 d, 9/9 mutants); Changes #3 append-only, hash chain OK; P2 R4-1 (dead conIds stale for good stall the 26-run look; remedy entry before first real report), P3 R4-2, R4-3"
+      },
+      {
+        "date": "2026-11-16",
+        "by": "nova",
+        "item": "S08-P06",
+        "did": "Cycle: took stale claim, merged Quinn's R3-1 fix, tests 3,089 + resources 297 pass, Juno round 4 (Opus xhigh); R4-1 left for Quinn; claim released"
       }
     ],
     "last_weekly": "2026-W47"
