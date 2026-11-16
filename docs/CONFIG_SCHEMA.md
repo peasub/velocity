@@ -21,7 +21,7 @@
 |---|---|---|---|---|---|---|---|
 | environment | mode | DEV, BACKTEST, PAPER, LIVE_READ_ONLY, LIVE | must equal the file and the command line | OPERATOR | none | all | yes, it is the mode |
 | environment | data_dir | path | outside the repo; the shared market-data and research stores (`DATA_CONTRACTS.md` §1) | OPERATOR | none | all | no: one value, equal in all five mode files (loader check) |
-| broker | host | text | — | OPERATOR | none | PAPER, LIVE_READ_ONLY, LIVE | yes |
+| broker | host | text | a loopback IP literal (127.0.0.0/8 or `::1`, such as `127.0.0.1`; not a name such as `localhost`) in LIVE_READ_ONLY and LIVE (loader check, S13-P04; ADR-014 rule 3). PAPER may name the iMac's LAN address for the read-only research scripts until S17, then loopback too; a PAPER process cannot build its writer over it (`velocity.broker.wiring`: every writer needs a loopback host, ADR-017 rule 1) | OPERATOR | none | PAPER, LIVE_READ_ONLY, LIVE | yes |
 | broker | port | integer | 4002 in PAPER; 4001 in LIVE_READ_ONLY and LIVE | OPERATOR | none | PAPER, LIVE_READ_ONLY, LIVE | yes |
 | broker | client_id | integer | 1–999, never 17 (read-only checks) | OPERATOR | none | PAPER, LIVE_READ_ONLY, LIVE | yes |
 | market_data | delayed_ok | boolean | — | RESEARCH | default true | all | yes |

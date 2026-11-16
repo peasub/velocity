@@ -1,13 +1,13 @@
 # Velocity sprint dashboard
 
-Generated from `planning/backlog.json` (updated 2026-11-12) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
+Generated from `planning/backlog.json` (updated 2026-11-16) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
 Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
-- **2026-11-15:** Pushing till Tuesday as you asked: the limit was reset early, so the cloud team runs every hour (not every 3) until Tue Nov 17, 10 pm your time, then goes back to every 3 hours. A cycle is running now. The price rebuild keeps going on your Mac.
-- **2026-11-15:** The cloud team is paused until Tue Nov 17, 10 pm (your time): the weekly budget ran out on Thursday, partly because of my big run on your Mac on Wednesday. The price rebuild runs on its own: 665 of 5,495 stocks so far; IBKR keeps refusing data at times (question on the S08-P06 card). Gate D still waits for your NO-GO.
-- **2026-11-13:** S11-P07 (ledger follow-ups): Juno's round 9 passed Kai's last fixes, already on main. Two small tasks stay open (outcome records, iMac fsync check). Nothing needs you.
+- **2026-11-16:** Today: Juno's last check of the VH-05 runner fix passed (no must-fix items). Three small notes were added as tasks for a Mac session. The study still has not run on real prices. No orders, no decisions needed.
+- **2026-11-16:** Today: Quinn added a cap on delisted-stock refusals to the VH-05 runner; Juno's check passed with one open item (R6-1: the 10-in-a-row check misses faults limited to AMEX, ADRs or REITs) for Quinn next, due before any report dated 2027-01-20 or later. Tests pass. No orders, no decisions needed.
+- **2026-11-16:** Today: Quinn fixed the VH-05 runner's delisted-stock problem; Juno's check passed with one item left (a cap on refusals) for Quinn next. Tests pass. No orders, no decisions needed.
 
 ## Breakthroughs
 
@@ -19,37 +19,30 @@ Special findings, newest first, each with its evidence label and plain meaning f
 - **2026-10-14** · Quinn · INFERRED: IBKR seems to count volume in round lots whose size changed in 2025; we convert it, and the liquidity filter now errs on the safe side. (Since November 2025 a round lot depends on the stock's price (100, 40, 10 or 1 shares). Converted with the lot in force at each pull, IBKR's stored volume ran 1.04 to 2.69 times below Nasdaq's share count (each stock's median day, 48 stocks, 2026-09-14 to 10-12). That IBKR counts in these lots is inferred. Source: `docs/research/VOLUME_UNITS_2026-10-14.md:109`)
 - **2026-10-12** · Rowan · PROVEN: Our own small backtest engine matched a big professional one to the cent on a 4-stock test, and the comparison exposed a hidden double fee in its setup. (A 38-line home-built daily engine and NautilusTrader 1.231.0 gave identical results on a year of real bars for 4 stocks (159 fills, same commissions, same final cash). NautilusTrader's first run silently doubled the minimum commission on every trade: a thin opening tick split each order in two. Source: `docs/research/engine_spike/README.md:21-23,32`)
 
-## Waiting on you
-
-Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
-
-- Gate D: GO / NO-GO, does the logic beat simple controls? (asked 2026-11-13)
-- S08-P06 · Study VH-05: does SI2601 pick better stocks? (start) (asked 2026-11-15)
-
 ## Project manager's report
 
-- **Done:** 7 of 21 sprints · 104 of 118 planned packages
-- **Activity** (finished steps in team.log): Nova 167 · Atlas 52 · Sage 10 · Quinn 35 · Rowan 39 · Kai 102 · Vera 25 · Juno 135 · Piper 15 · Finch 1 · Orion 3 · Iris 21 · Ari 27 · Ellis 9 · Remy 6
+- **Done:** 7 of 21 sprints · 106 of 163 planned packages
+- **Activity** (finished steps in team.log): Nova 178 · Atlas 55 · Sage 10 · Quinn 40 · Rowan 39 · Kai 104 · Vera 25 · Juno 141 · Piper 15 · Finch 2 · Orion 3 · Iris 22 · Ari 28 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
-- **Waiting on you (2):** S08-P06 (asked 2026-11-15), GATE-D (asked 2026-11-13)
+- **Waiting on you (0):** nothing
 
 ## Dream Team
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-15 · Blocker meeting: S06-P12 owner Kai+Quinn, next step local Drive listing (operator machine); Gate D and S08-P06 stay on 'Your decisions', work around them; stale S11-P07 claim (Kai) owner Nova, next step take over this cycle; Quinn over WIP limit (5), owner Atlas, next step re-spread S09-P04 and S11-P03 to others when planning. |
-| 📅 Atlas | Project manager | 2026-11-11 · S06-P12: Split S06-P09's SHA-256 match and the O1 re-run into S06-P12 (dated note quotes Juno); S11-P03's replay rule now names S06-P12 too. |
+| 🧭 Nova | Scrum master | 2026-11-16 · S08-P06: Cycle: took stale claim, merged Quinn's R3-1 fix, tests 3,089 + resources 297 pass, Juno round 4 (Opus xhigh); R4-1 left for Quinn; claim released |
+| 📅 Atlas | Project manager | 2026-11-16 · S00-P11: 19 packages ready for cloud, 2 for local; at least 3 have owners. No PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
-| 📊 Quinn | Quant | 2026-11-12 · S08-P07: Juno's round-1 fixes: cost envelope scanned per cent (1.12-2.60 points, $75.01 under the $1 floor); D18 planned-loss sizing table through the risk engine's rule ($40-$90 on a $10 stock at 3-8% stops); §5.4 dated entry (sized population, primary reading, §7's reading, PBO matrix); rounding ±0.07 (DSR 0.516-0.571); F1 attribution; 'All' row; verdict files pinned by SHA-256; mutants listed; GATE-D question restated with labels (needs_reply); new report SHA-256 in a new note; 96 tests. |
+| 📊 Quinn | Quant | 2026-11-16 · S08-P06: VH-05 runner R6-1..R6-3: 10-in-a-row stop also inside each exchange's and each type's stocks (file order), refusals by exchange/type and longest stretch in the report, clear half-loaded message with no universe bar; prereg Changes #6, SHA-256 a760e7c3 (previous a5173429); R6-2 test added; two local tasks (cap margin, second loader pass); runner tests 103; 9 of 9 targeted mutants killed; PROPOSED until Juno round 7 |
 | 📐 Rowan | Architect | 2026-11-12 · S11-P09: Juno round 2 P3s: K1 approval mode = run mode, K2 EventMistimed (CLOSE before close, OPEN before open), K3 two S13 tasks (decision writer + J7 scan; MOO after the auction); 2 of 2 mutants killed; still in REVIEW. |
-| 🔧 Kai | Senior developer | 2026-11-12 · S12-P03: S12-P03: gap loss, cost share, N4 equity cap, half-tick floor, stop slippage, minimum_floor, 36+ known-answer tests (f850890..bf11c41) |
+| 🔧 Kai | Senior developer | 2026-11-15 · S13-P04: Round-2 fixes R2-1..R2-8 (e865fd2): fresh-read ack for a resting stop amend, STILL_OPEN active states, tests A8-A13 and G3, numpy pinned in ibkr.txt, writer frozen with a Gateway check per send, TRAIL doc; 22/22 mutants killed; 3315 passed |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-13 · S12-P04: Round 2 (34b1cd4): PASS. MF-1 to MF-4 verified; M20, M11, M12 and 12 flag mutants killed. P3: survivors R7, M16, M19, M22, C1 and own-approval industry gap, one follow-up task. |
+| ✅ Juno | Reviewer | 2026-11-16 · S08-P06: Round 7 diff check of a07363b: PASS; R6-1..R6-3 closed (prereg a760e7c3 append-only and dated PROVEN, every Changes #6 number recomputed from the CSV, probe 0 mismatches in 5,000 trials, 15 of 16 mutants killed, R6-1 stop off fails 6 tests); P3 R7-1 (skip-loaded pass is not 'a run of the file'; check the second pass), R7-2 (tie-break untested), R7-3 (handoff names wip branch) |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
-| 📦 Finch | Code curator | 2026-10-12 · S12-P08: First job: read-only scout of V1 safety code (risk_engine, protections, release_startup_guard, order_manager, execution reconciliation, state fence, margin cleanup): no extraction (all coupled to BotState/CFG/KuCoin; Velocity's design covers it); 6 lessons, 3 new ones added to S12-P05. |
+| 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
-| 📝 Iris | Secretary | 2026-11-15 · Minutes: decisions: finish stale S11-P07 first, keep 3+ packages ready; action items: Nova claims S11-P07 (today), Atlas re-spreads Quinn's packages (next planning), Kai/Quinn S06-P12 waits on the operator's local Drive listing. |
-| 🤝 Ari | Agent Resources | 2026-11-15 · Activation check: 11 idle; ready work: Kai S11-P07 or S12-P06, Rowan S12-P05, Finch S12-P08, Remy S11-P08, Quinn four packages (over WIP, take one at a time); Atlas, Sage, Vera, Piper, Orion, Ellis have none ready and get training tasks tied to coming work; skills update skipped (nobody worked in the last day). |
+| 📝 Iris | Secretary | 2026-11-16 · S00-P11: Minutes: Inbox idea yZBBFgtD recorded (needs a local session for the SI2601 news); push-until-Tuesday pacing stays; no operator decision taken |
+| 🤝 Ari | Agent Resources | 2026-11-16 · S00-P12: Idle 7. Jobs: Sage S13-P05, Rowan S13-P02, Vera S15-P01, Remy S11-P08, Orion weekly review, Piper board check, Ellis training on VH-05 fundamentals. Cloud cycles take them hour by hour (budget: two packages a cycle) |
 | 💹 Ellis | Financial analyst | 2026-11-12 · S06-P08: Local Mac run of check_report_numbers.py (--runs, then without): 11 reports, numbers unchanged since 10-12; 36 language rows classified by hand; 3 store queries (0 two-class rows; PACB full-year revenue under a third tag; UMAC equity tag and accession); METX/RKV Canadian-only; 3 PROPOSED hypotheses to Quinn. New dated note; no code changed. |
 | 🎯 Remy | Senior trader | 2026-11-12 · S11-P08: Re-checked my should-fix parts (S1, S2, S5, S6, S7): already in the trader review's 2026-11-10 addenda, no new edit; S3, S4, S8 stay with Rowan, Kai, Vera and Atlas. |
 
@@ -108,13 +101,13 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 7/11 done |
-| S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 3/8 done |
-| S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | NOT STARTED | epic |
-| S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | NOT STARTED | epic |
-| S15 Operator dashboard | 2027-03-15 → 2027-03-28 | 5 Prove it runs safely | NOT STARTED | epic |
-| S17 Paper trading on IBKR's paper account | 2027-03-22 → 2027-04-18 | 5 Prove it runs safely | NOT STARTED | epic |
+| S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 4/8 done |
+| S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | IN PROGRESS | 1/12 done |
+| S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | NOT STARTED | 0/8 done |
+| S15 Operator dashboard | 2027-03-15 → 2027-03-28 | 5 Prove it runs safely | NOT STARTED | 0/8 done |
+| S17 Paper trading on IBKR's paper account | 2027-03-22 → 2027-04-18 | 5 Prove it runs safely | NOT STARTED | 0/8 done |
 | S16 Small-dollar live test (replaces shadow) | 2027-04-19 → 2027-06-27 | 5 Prove it runs safely | NOT STARTED | epic |
-| S18 Hardening and operations | 2027-03-29 → 2027-05-09 | 5 Prove it runs safely | NOT STARTED | epic |
+| S18 Hardening and operations | 2027-03-29 → 2027-05-09 | 5 Prove it runs safely | NOT STARTED | 0/9 done |
 | S19 Live-readiness review | 2027-06-28 → 2027-07-04 | 6 Readiness & pilot | NOT STARTED | epic |
 | S20 Scale up beyond test dollars | 2027-07-05 → 2027-07-28 | 6 Readiness & pilot | NOT STARTED | epic |
 

@@ -172,6 +172,9 @@ because CPython's reference counting closes the abandoned handle; V1 only emits 
 6. **Release/evidence core** from `release_manager.py` and `runtime_evidence_sync.py`: SHA-256
    manifests, sealed bundle extraction with path checks, snapshot verification, retention.
 7. **Exit-accounting outbox** rewritten for IBKR `execDetails` + `commissionReport`.
+   (2026-11-14, S12-P08: now `reference_only/exit_accounting/` holds V1's `a454538f` copy and the
+   `ed25d9b4` revision with the S195 one-owner-per-fill fix; the pattern for S13 and S12-P05 is in
+   its README and in `docs/research/V1_SAFETY_CODE_SCOUT_2026-10-12.md`. Not yet rewritten.)
 8. Remaining dashboard components (gauge SVGs, node-flow cards, warning banners, filterable
    event log) into `ui`.
 
@@ -180,3 +183,14 @@ because CPython's reference counting closes the abandoned handle; V1 only emits 
 Python 3.14.2, numpy 2.5.3, pandas 3.0.6, pytest 9.1.1, altair 6.3.0, streamlit 1.65.0.
 Altair 5.5.0 on Python 3.9.6 was used only to reproduce defect 13 under V1-era Altair.
 `pip install` of this folder into a clean virtualenv was verified (no required dependencies).
+
+## 2026-11-14 - S12-P08 closure (reference copy, no new module)
+
+- **Added** `reference_only/exit_accounting/exit_accounting_ed25d9b4.py`: V1's `exit_accounting.py` at commit
+  `ed25d9b4` (2026-10-10), 490 lines, read with `git show` from committed bytes; verbatim; `py_compile`
+  clean (not imported, not run). V1 was not run, edited or staged. No secrets (grepped).
+- **Why:** Juno's S12-P08 review (M1) found the scout omitted V1's proven settlement outbox. The older copy
+  (`a454538f`) lacks V1's later S195/FX-24 fix (one accounting owner per fill), which is the "applied twice" defect.
+- **Spot-check of the scout's V1 citations** at `ed25d9b4`: every cited line, line count and test file confirmed;
+  the HALT row's lines differ between V1 commits (see the scout note, S4).
+- No code in `velocity_resources/` changed; no test added or removed (nothing was admitted).

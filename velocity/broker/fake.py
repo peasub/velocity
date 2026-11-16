@@ -1,8 +1,10 @@
 """In-memory fake broker for tests (ARCHITECTURE §5.4, review P04-13). It never opens a socket.
 
 `FakeAccount` plays IBKR's side: one order book for the account, order ids bound to the client id that placed
-them, `permId`s, and no `orderRef` uniqueness (IBKR does not enforce it). `FakeWriter` is one API client
-session implementing `BrokerWriter`. Tests script a failure for the next call with `FakeWriter.next_outcome`:
+them, `permId`s, and no `orderRef` uniqueness (IBKR does not enforce it); and (S13-P04) the account's cash, its
+positions, today's executions and the contracts IBKR knows. `FakeWriter` is one API client session implementing
+`BrokerWriter`; `FakeReader` implements `BrokerReader` over the same `FakeAccount`, so later packages test reads and
+writes against one fake broker. Tests script a failure for the next call with `FakeWriter.next_outcome`:
 
 - `"ok"` (default): the order reaches IBKR and is acknowledged;
 - `"lost_before_send"`: nothing reaches IBKR, the call returns `Unknown`;
@@ -22,6 +24,13 @@ from typing import Literal
 
 from velocity.broker.types import (
     AMEND_STALE,
+    IBKR_ORDER_TYPES,
+    AccountSnapshot,
+    BrokerOrder,
+    BrokerPosition,
+    ContractDetails,
+    Execution,
+    OutsideApiWindow,
     AMEND_TARGET_UNKNOWN,
     CLIENT_ID_MISMATCH,
     DUPLICATE_INTENT,
@@ -38,10 +47,14 @@ from velocity.broker.types import (
     Rejected,
     Side,
     Unknown,
+    utc,
 )
 
 Outcome = Literal["ok", "lost_before_send", "lost_after_send", "reject"]
 _EPOCH = dt.datetime(2026, 10, 12, 13, 0, tzinfo=dt.timezone.utc)
+_SESSION_START = dt.datetime(2026, 10, 12, 13, 30, tzinfo=dt.timezone.utc)  # 09:30 New York on _EPOCH's day
+FAKE_PAPER_ACCOUNT = "DU0000001"  # made up: never a real account (ADR-002 rule 7)
+OPEN_STATUSES = frozenset({"PendingSubmit", "PreSubmitted", "Submitted"})
 
 
 @dataclass(frozen=True)
@@ -68,6 +81,14 @@ class FakeAccount:
     """IBKR's side of one account. `link_up=False` stands for Gateway code 1100 (no link to IBKR)."""
 
     link_up: bool = True
+    account_id: str = FAKE_PAPER_ACCOUNT
+    currency: str = "USD"
+    cash: Decimal = Decimal("1000.00")
+    settled_cash: Decimal = Decimal("1000.00")
+    net_liquidation: Decimal = Decimal("1000.00")
+    positions: dict[int, tuple[str, int, Decimal]] = field(default_factory=dict)  # con_id -> (symbol, shares, cost)
+    executions: list[Execution] = field(default_factory=list)
+    contracts: dict[int, ContractDetails] = field(default_factory=dict)
     orders: dict[int, FakeOrder] = field(default_factory=dict)  # by perm_id
     events: list[tuple[str, int]] = field(default_factory=list)  # ("place" | "modify" | "cancel", perm_id)
     _last_order_id: dict[int, int] = field(default_factory=dict)
@@ -75,7 +96,7 @@ class FakeAccount:
 
     def working(self, con_id: int | None = None) -> list[FakeOrder]:
         return [o for o in self.orders.values()
-                if o.status == "Submitted" and (con_id is None or o.con_id == con_id)]
+                if o.status in OPEN_STATUSES and (con_id is None or o.con_id == con_id)]
 
     def _accept(self, intent: OrderIntent) -> FakeOrder | str:
         if intent.order_id <= self._last_order_id.get(intent.client_id, 0):
@@ -132,7 +153,7 @@ class FakeWriter:
         matches = [o for o in self.account.orders.values()
                    if o.order_id == broker_ref.order_id and o.client_id == broker_ref.client_id]
         order = matches[0] if len(matches) == 1 else None
-        if order is None or order.status != "Submitted":
+        if order is None or order.status not in OPEN_STATUSES:
             return Rejected("10147", "order to cancel not found", self.now())
         if order.client_id != self.client_id:
             return Refused(CLIENT_ID_MISMATCH, self.now())
@@ -175,3 +196,54 @@ class FakeWriter:
         if outcome == "lost_after_send":
             return Unknown("connection lost after IBKR received the modify", self.now())
         return Acknowledged(target.ref, self.now())
+
+
+@dataclass
+class FakeReader:
+    """`BrokerReader` over a `FakeAccount` (S13-P04). It only reads: it has no place, cancel or amend.
+
+    ``session_start`` is today's regular-session open; ``executions(since)`` before it raises `OutsideApiWindow`, as
+    the IBKR reader does. Without the link (``link_up=False``) every read raises `ConnectionError`: a read never
+    answers from a stale copy. Order types read as IBKR writes them (``MKT`` for a market-on-open), as `IbkrReader`
+    does. The fake has no fills yet, so ``filled`` is 0 (S13-P10 adds fills)."""
+
+    book: FakeAccount
+    now: Callable[[], dt.datetime] = lambda: _EPOCH
+    session_start: Callable[[], dt.datetime] = lambda: _SESSION_START
+
+    def _up(self) -> dt.datetime:
+        if not self.book.link_up:
+            raise ConnectionError("no link to IBKR (1100)")
+        return self.now()
+
+    def account(self) -> AccountSnapshot:
+        a, at = self.book, self._up()
+        return AccountSnapshot(a.account_id, a.currency, a.cash, a.settled_cash, a.net_liquidation, at)
+
+    def positions(self) -> list[BrokerPosition]:
+        at = self._up()
+        return [BrokerPosition(con_id, symbol, shares, cost, at)
+                for con_id, (symbol, shares, cost) in sorted(self.book.positions.items()) if shares != 0]
+
+    def _orders(self, open_: bool) -> list[BrokerOrder]:
+        at = self._up()
+        return [BrokerOrder(o.order_ref, o.ref, o.con_id, o.side.value, IBKR_ORDER_TYPES[o.order_type], o.quantity, 0,
+                            o.quantity if o.status in OPEN_STATUSES else 0, o.status, at, o.limit, o.stop)
+                for o in self.book.orders.values() if (o.status in OPEN_STATUSES) is open_]
+
+    def open_orders(self) -> list[BrokerOrder]:
+        return self._orders(True)  # every client's: the account holds one book
+
+    def completed_orders(self) -> list[BrokerOrder]:
+        return self._orders(False)
+
+    def executions(self, since: dt.datetime) -> list[Execution]:
+        self._up()
+        since = utc(since, "since")
+        if since < self.session_start():
+            raise OutsideApiWindow(f"{since.isoformat()} is before today's session start; ask Flex")
+        return [e for e in self.book.executions if e.executed_at >= since]
+
+    def contract(self, con_id: int) -> ContractDetails | None:
+        self._up()
+        return self.book.contracts.get(con_id)

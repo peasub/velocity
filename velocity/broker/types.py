@@ -1,16 +1,26 @@
 """Order-path value types shared by execution and the broker (ARCHITECTURE §4.1, §5; DATA_CONTRACTS §4).
 
-Pure data: nothing here connects to anything. Money is Decimal, quantities are int shares (ADR-007).
+Pure data: nothing here connects to anything. Money is Decimal, quantities are int shares (ADR-007), and every time
+is timezone-aware UTC (ADR-008): a naive time raises. The read records (S13-P04: ``AccountSnapshot``,
+``BrokerPosition``, ``BrokerOrder``, ``Execution``, ``ContractDetails``) carry the time Velocity learned them
+(``as_of``, or ``known_at`` for an execution), so reconciliation and risk know how fresh each read is.
 """
 
 from __future__ import annotations
 
 import datetime as dt
-from dataclasses import dataclass
-from decimal import Decimal
+import math
+import re
+from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
 from enum import Enum
+from typing import Any
+
+from velocity.data.bars import as_utc
+from velocity.reporting.redact import mask_account
 
 US_ROUTES = frozenset({"SMART", "NYSE", "NASDAQ", "AMEX", "ARCA", "BATS"})  # D1: never a Canadian venue
+ACCOUNT_ID = re.compile(r"(DU|U)\d+")  # risk's and the loader's pattern (a test keeps the three equal); fullmatch
 
 
 class Side(str, Enum):
@@ -25,6 +35,18 @@ class OrderType(str, Enum):
     LIMIT = "LMT"
     STOP = "STP"
     TRAILING_STOP = "TRAIL"
+
+
+# How IBKR writes each type (its ``orderType`` text); a market-on-open is a MKT order with time in force OPG. The
+# IBKR adapter sends these and the fake reports them, so a reader shows the same text for the same order (S13-P04).
+IBKR_ORDER_TYPES = {OrderType.MARKET_ON_OPEN: "MKT", OrderType.LIMIT: "LMT", OrderType.STOP: "STP",
+                    OrderType.TRAILING_STOP: "TRAIL"}
+
+
+def client_id_ok(value: object) -> bool:
+    """The mode's fixed API client id: 1-999 and never 17, which the read-only checks use (ADR-017 rule 7,
+    docs/CONFIG_SCHEMA.md). Shared by `OrderIntent` and `velocity.broker.ibkr.IbkrWriter`."""
+    return not isinstance(value, bool) and isinstance(value, int) and 1 <= value <= 999 and value != 17
 
 
 class Purpose(str, Enum):
@@ -84,7 +106,7 @@ class OrderIntent:
             raise ValueError("quantity must be a positive int")
         if self.sec_type != "STK" or self.currency != "USD" or self.route not in US_ROUTES:
             raise ValueError("only USD stocks on a US route (D1, SC-6)")
-        if not (1 <= self.client_id <= 999) or self.client_id == 17:
+        if not client_id_ok(self.client_id):
             raise ValueError("client_id must be 1-999 and never 17 (docs/CONFIG_SCHEMA.md)")
         if self.order_id <= 0:
             raise ValueError("order_id must be positive")
@@ -160,3 +182,243 @@ AMEND_STALE = "AMEND_STALE"  # the working stop matches neither the amend's from
 AMEND_TARGET_UNKNOWN = "AMEND_TARGET_UNKNOWN"
 CLIENT_ID_MISMATCH = "CLIENT_ID_MISMATCH"
 WOULD_LOOSEN = "WOULD_LOOSEN"
+ORDER_ID_IN_USE = "ORDER_ID_IN_USE"  # IBKR reads a known order id as a modify of that order: never sent as new
+UNSUPPORTED_ORDER = "UNSUPPORTED_ORDER"  # an order the adapter cannot build (GTD, a price off the float grid, or a
+# price the order type does not use)
+MODE_MISMATCH = "MODE_MISMATCH"  # the intent was made in another mode than the writer's (S13-P04 review P3-8)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Read records (S13-P04; ARCHITECTURE §4.1, §4.2; ADR-016 rule 6)
+
+
+class OutsideApiWindow(LookupError):
+    """``executions(since)`` was asked for a time before today's session start. IBKR's API returns only the current
+    day (research 10 §2.6), so the reader never answers "none" for a window it cannot see; earlier days come from
+    Flex (``velocity.broker.flex``)."""
+
+
+class BrokerDataError(ValueError):
+    """IBKR sent a value Velocity cannot represent exactly (a fractional share count, a non-finite price, a naive
+    time). The read fails closed rather than round or guess (ADR-007, ADR-008)."""
+
+
+def utc(t: dt.datetime, name: str) -> dt.datetime:
+    """``t`` in UTC; a naive or non-datetime value raises ValueError (ADR-008, ``velocity.data.bars.as_utc``)."""
+    if not isinstance(t, dt.datetime):
+        raise ValueError(f"{name} must be a timezone-aware datetime (ADR-008)")
+    return as_utc(t, name)
+
+
+UNSET = 1e300  # ib_async's UNSET_DOUBLE is sys.float_info.max: anything this large is "no value"
+
+
+def opt_decimal(value: Any, name: str) -> Decimal | None:
+    """IBKR's float or text as a Decimal, through ``str`` (the float edge, ADR-007); None for an unset, empty or
+    non-finite value; text that is not a number raises `BrokerDataError`. Shared by the IBKR and Flex adapters."""
+    if isinstance(value, Decimal):
+        return value if value.is_finite() else None
+    if isinstance(value, bool) or value is None or value == "":
+        return None
+    if isinstance(value, float) and (not math.isfinite(value) or abs(value) >= UNSET):
+        return None
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        raise BrokerDataError(f"{name}: not a number") from None
+    return number if number.is_finite() else None
+
+
+def decimal_of(value: Any, name: str) -> Decimal:
+    """As `opt_decimal`, but a missing value raises `BrokerDataError` (fail closed)."""
+    number = opt_decimal(value, name)
+    if number is None:
+        raise BrokerDataError(f"{name}: IBKR sent no value")
+    return number
+
+
+def whole_shares(value: Any, name: str) -> int:
+    """A share count as an int; a fractional one raises `BrokerDataError` (whole shares; never rounded)."""
+    number = decimal_of(value, name)
+    if number != number.to_integral_value():
+        raise BrokerDataError(f"{name}: {number} is not a whole number of shares")
+    return int(number)
+
+
+def account_kind(account_id: object) -> str | None:
+    """PAPER for a full ``DU…`` id, LIVE for a full ``U…`` id, None for anything else: unknown fails closed, as
+    ``velocity.risk.account.account_kind`` (which risk uses; this copy lets the broker label a snapshot without
+    importing risk, ARCHITECTURE §2.2's dependency direction)."""
+    if not isinstance(account_id, str) or not ACCOUNT_ID.fullmatch(account_id):
+        return None
+    return "PAPER" if account_id.startswith("DU") else "LIVE"
+
+
+def _money(value: object, name: str, *, positive: bool = False, optional: bool = False) -> None:
+    if value is None and optional:
+        return
+    if not isinstance(value, Decimal) or not value.is_finite():
+        raise ValueError(f"{name} must be a finite Decimal")
+    if positive and value <= 0:
+        raise ValueError(f"{name} must be > 0")
+
+
+def _int(value: object, name: str, *, minimum: int | None = None) -> None:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"{name} must be an int")
+    if minimum is not None and value < minimum:
+        raise ValueError(f"{name} must be >= {minimum}")
+
+
+def _text(value: object, name: str, *, empty: bool = False) -> None:
+    if not isinstance(value, str) or (not empty and not value):
+        raise ValueError(f"{name} must be {'a' if empty else 'a non-empty'} string")
+
+
+@dataclass(frozen=True)
+class AccountSnapshot:
+    """One read of the connected account. ``account_id`` is the full id, which only risk compares with the
+    allow-list (ADR-002 rule 4); it is kept out of ``repr`` and every other module shows ``masked`` (ADR-002 rule 7).
+    ``kind`` is PAPER, LIVE or None (unknown: risk refuses, RK-5). ``tags`` names the broker field each amount came
+    from, as ``(("cash", "TotalCashValue"), …)``, since IBKR's tags measure different things (the USD balance or the
+    whole account) and which one IBKR reports is UNVERIFIED until S13-P12 (Juno's S13-P04 review, P3-9); empty for a
+    fake."""
+
+    account_id: str = field(repr=False)
+    currency: str
+    cash: Decimal
+    settled_cash: Decimal
+    net_liquidation: Decimal
+    as_of: dt.datetime
+    tags: tuple[tuple[str, str], ...] = ()
+
+    def __post_init__(self) -> None:
+        _text(self.account_id, "account_id")
+        _text(self.currency, "currency")
+        for name in ("cash", "settled_cash", "net_liquidation"):
+            _money(getattr(self, name), name)
+        if not isinstance(self.tags, tuple) or not all(
+                isinstance(p, tuple) and len(p) == 2 and all(isinstance(s, str) and s for s in p) for p in self.tags):
+            raise ValueError("tags must be (amount, broker tag) pairs of text")
+        object.__setattr__(self, "as_of", utc(self.as_of, "as_of"))
+
+    @property
+    def kind(self) -> str | None:
+        return account_kind(self.account_id)
+
+    @property
+    def masked(self) -> str:
+        return mask_account(self.account_id)
+
+
+@dataclass(frozen=True)
+class BrokerPosition:
+    """A position IBKR reports (IBKR is the truth for holdings). ``quantity`` is whole shares, and may be negative:
+    a short the account should never hold is still reported, never hidden (SC-1; reconciliation, §5.3)."""
+
+    con_id: int
+    symbol: str
+    quantity: int
+    average_cost: Decimal
+    as_of: dt.datetime
+
+    def __post_init__(self) -> None:
+        _int(self.con_id, "con_id", minimum=1)
+        _text(self.symbol, "symbol")
+        _int(self.quantity, "quantity")
+        _money(self.average_cost, "average_cost")
+        object.__setattr__(self, "as_of", utc(self.as_of, "as_of"))
+
+
+@dataclass(frozen=True)
+class BrokerOrder:
+    """An order IBKR shows, Velocity's or not. ``order_ref`` is empty for an order without one (a FOREIGN_ORDER,
+    §5.3). ``side`` and ``order_type`` are IBKR's own text (``BUY``, ``SELL``, ``SSHORT``; ``STP``, ``LMT``,
+    ``STP LMT`` …), so an order outside Velocity's set is still seen as it is. ``status`` is IBKR's status text."""
+
+    order_ref: str
+    broker_ref: BrokerRef
+    con_id: int
+    side: str
+    order_type: str
+    quantity: int
+    filled: int
+    remaining: int
+    status: str
+    as_of: dt.datetime
+    limit: Decimal | None = None
+    stop: Decimal | None = None
+
+    def __post_init__(self) -> None:
+        _text(self.order_ref, "order_ref", empty=True)
+        _int(self.con_id, "con_id", minimum=1)
+        _text(self.side, "side")
+        _text(self.order_type, "order_type")
+        for name in ("quantity", "filled", "remaining"):
+            _int(getattr(self, name), name, minimum=0)
+        _text(self.status, "status")
+        _money(self.limit, "limit", positive=True, optional=True)
+        _money(self.stop, "stop", positive=True, optional=True)
+        object.__setattr__(self, "as_of", utc(self.as_of, "as_of"))
+
+
+@dataclass(frozen=True)
+class Execution:
+    """One execution (DATA_CONTRACTS §4, ``velocity.fill.v1``'s source fields). ``currency`` is the trade's (the
+    contract's); ``commission`` is None until IBKR's commission report arrives, never booked as zero (S13-P10), and
+    then comes with its own ``commission_currency``, which on a CAD-base account may differ from the trade's
+    (UNVERIFIED until S17 paper executions). ``source`` is ``API`` (today) or ``FLEX``."""
+
+    exec_id: str
+    order_ref: str
+    broker_ref: BrokerRef
+    con_id: int
+    side: str
+    quantity: int
+    price: Decimal
+    currency: str
+    executed_at: dt.datetime
+    known_at: dt.datetime
+    source: str
+    commission: Decimal | None = None
+    commission_currency: str | None = None
+
+    def __post_init__(self) -> None:
+        _text(self.exec_id, "exec_id")
+        _text(self.order_ref, "order_ref", empty=True)
+        _int(self.con_id, "con_id", minimum=1)
+        _text(self.side, "side")
+        _int(self.quantity, "quantity", minimum=1)
+        _money(self.price, "price", positive=True)
+        _money(self.commission, "commission", optional=True)
+        if (self.commission is None) != (self.commission_currency is None):
+            raise ValueError("commission and commission_currency come together")
+        if self.commission_currency is not None:
+            _text(self.commission_currency, "commission_currency")
+        _text(self.currency, "currency")
+        if self.source not in ("API", "FLEX"):
+            raise ValueError("source must be API or FLEX")
+        object.__setattr__(self, "executed_at", utc(self.executed_at, "executed_at"))
+        object.__setattr__(self, "known_at", utc(self.known_at, "known_at"))
+
+
+@dataclass(frozen=True)
+class ContractDetails:
+    """The contract behind a conId (§3.1 check 3: STK, USD, a US venue). Qualified by conId, never by symbol alone
+    (master prompt l.2608)."""
+
+    con_id: int
+    symbol: str
+    sec_type: str
+    currency: str
+    primary_exchange: str
+    min_tick: Decimal
+    as_of: dt.datetime
+
+    def __post_init__(self) -> None:
+        _int(self.con_id, "con_id", minimum=1)
+        for name in ("symbol", "sec_type", "currency"):
+            _text(getattr(self, name), name)
+        _text(self.primary_exchange, "primary_exchange", empty=True)
+        _money(self.min_tick, "min_tick", positive=True)
+        object.__setattr__(self, "as_of", utc(self.as_of, "as_of"))

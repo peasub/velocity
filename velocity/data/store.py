@@ -22,6 +22,14 @@ CREATE TABLE IF NOT EXISTS daily_bar (
     con_id BIGINT,
     PRIMARY KEY (security_id, session, known_at)
 )"""
+# A pull that stored no bar: IBKR could not qualify the conId, or answered with no bars (S08-P06, Juno's R4-1). Bars
+# record their own pulls (``known_at``); without this table such a pull leaves no trace in the store.
+UNKNOWN_CONTRACT, EMPTY = "unknown_contract", "empty"
+_PULL_LOG = """
+CREATE TABLE IF NOT EXISTS pull_log (
+    security_id TEXT NOT NULL, con_id BIGINT, answer TEXT NOT NULL, known_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (security_id, known_at)
+)"""
 
 
 class BarStore:
@@ -34,6 +42,7 @@ class BarStore:
         self.duplicates_dropped: list[tuple[str, dt.date]] = []
         self._db.execute("""CREATE TABLE IF NOT EXISTS security_map (security_id TEXT NOT NULL, con_id BIGINT NOT NULL,
             source TEXT NOT NULL, known_at TIMESTAMPTZ NOT NULL, PRIMARY KEY (security_id, con_id, known_at))""")
+        self._db.execute(_PULL_LOG)
 
     def add(self, bars: Iterable[Bar]) -> int:
         """Appends one batch atomically: all of it or none of it. A row with the same security, session and known_at
@@ -93,6 +102,22 @@ class BarStore:
         self._db.execute("INSERT INTO security_map VALUES (?,?,?,?)",
                          [security_id, con_id, source, as_utc(known_at, "known_at")])
         return True
+
+    def add_answer(self, security_id: str, con_id: int | None, answer: str, known_at: dt.datetime) -> None:
+        """Record a pull that stored no bar, at the time its answer came back: ``UNKNOWN_CONTRACT`` (IBKR could not
+        qualify the conId) or ``EMPTY`` (no bars, after the loader's retry). Append-only, as the bars are: a row with the
+        same security and time fails; nothing is updated or deleted."""
+        if answer not in (UNKNOWN_CONTRACT, EMPTY):
+            raise ValueError(f"a pull log answer is {UNKNOWN_CONTRACT!r} or {EMPTY!r}, not {answer!r}")
+        self._db.execute("INSERT INTO pull_log VALUES (?,?,?,?)",
+                         [security_id, con_id, answer, as_utc(known_at, "known_at")])
+
+    def answers(self, security_id: str, as_of: dt.datetime) -> list[tuple[str, dt.datetime]]:
+        """The answers without bars recorded for ``security_id`` and known at ``as_of``, oldest first."""
+        rows = self._db.execute(
+            "SELECT answer, epoch_us(known_at) FROM pull_log WHERE security_id = ? AND known_at <= ? ORDER BY known_at",
+            [security_id, as_utc(as_of, "as_of")]).fetchall()
+        return [(r[0], _EPOCH + dt.timedelta(microseconds=r[1])) for r in rows]
 
     def con_id(self, security_id: str, as_of: dt.datetime) -> int | None:
         """The IBKR contract id known for ``security_id`` at ``as_of``: the newest from the bars or the map."""
