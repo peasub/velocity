@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-16:** Today: recorded your Inbox idea, ran the daily loop and the week-47 review, and closed VH-05 runner round 4 (fixed, one item left for Quinn). The SI2601 walk-through waits for a local session with you. No orders, no decisions needed.
 - **2026-11-15:** Pushing other sprints as you asked: Atlas split four more (record matching with IBKR after a restart, your dashboard, paper trading, hardening) into 31 packages; 18 jobs are ready for the cloud now. Later the team will need you for a few hands-on steps on the iMac (paper set-up), nothing today.
 - **2026-11-15:** The tool that will run the SI2601 'does it pick better stocks' study is built and reviewed twice. It cannot run until your Mac's price database is rebuilt. One small fix (delisted stocks) is still queued before its first real report.
-- **2026-11-15:** Thanks for both answers (Gate D 'no go', logged out of live IBKR). The price rebuild is at 1,746 of 5,495 stocks; I made it skip stocks IBKR no longer knows, so it should speed up. The cloud finished the IBKR read/order split (S13-P04) and is on the stock-picking study (S08-P06).
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 106 of 163 planned packages
-- **Activity** (finished steps in team.log): Nova 177 · Atlas 55 · Sage 10 · Quinn 37 · Rowan 39 · Kai 104 · Vera 25 · Juno 138 · Piper 15 · Finch 2 · Orion 3 · Iris 22 · Ari 28 · Ellis 9 · Remy 6
+- **Activity** (finished steps in team.log): Nova 178 · Atlas 55 · Sage 10 · Quinn 37 · Rowan 39 · Kai 104 · Vera 25 · Juno 139 · Piper 15 · Finch 2 · Orion 3 · Iris 22 · Ari 28 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (0):** nothing
 
@@ -30,14 +30,14 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-16 · S00-P12: No role-file lessons added today (budget); roster pins unchanged |
+| 🧭 Nova | Scrum master | 2026-11-16 · S08-P06: Cycle: took stale claim, merged Quinn's R3-1 fix, tests 3,089 + resources 297 pass, Juno round 4 (Opus xhigh); R4-1 left for Quinn; claim released |
 | 📅 Atlas | Project manager | 2026-11-16 · S00-P11: 19 packages ready for cloud, 2 for local; at least 3 have owners. No PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-16 · S08-P06: VH-05 runner: R3-1 fixed (stale stocks hold a run's cut; stale count shown), run-order hold, second record refused until F2's freeze is built; prereg Changes #3 (R3-2 + F2), SHA-256 3fb388dc; 68 tests, 15 of 15 mutants killed |
 | 📐 Rowan | Architect | 2026-11-12 · S11-P09: Juno round 2 P3s: K1 approval mode = run mode, K2 EventMistimed (CLOSE before close, OPEN before open), K3 two S13 tasks (decision writer + J7 scan; MOO after the auction); 2 of 2 mutants killed; still in REVIEW. |
 | 🔧 Kai | Senior developer | 2026-11-15 · S13-P04: Round-2 fixes R2-1..R2-8 (e865fd2): fresh-read ack for a resting stop amend, STILL_OPEN active states, tests A8-A13 and G3, numpy pinned in ibkr.txt, writer frozen with a Gateway check per send, TRAIL doc; 22/22 mutants killed; 3315 passed |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-15 · S08-P06: Round 3 review of the runner fixes: PASS WITH FIXES, 1 P1 (R3-1), 1 P2, 6 P3; 9fb7234b |
+| ✅ Juno | Reviewer | 2026-11-16 · S08-P06: Round 4 diff check of 39c198d: PASS WITH FIXES; R3-1 fixed (probe 384/384 cuts, 160/160 d, 9/9 mutants); Changes #3 append-only, hash chain OK; P2 R4-1 (dead conIds stale for good stall the 26-run look; remedy entry before first real report), P3 R4-2, R4-3 |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |

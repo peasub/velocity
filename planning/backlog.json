@@ -6009,7 +6009,8 @@
               "date": "2026-11-16",
               "by": "nova",
               "needs_reply": false,
-              "text": "VH-05 runner: Juno's round 4 says the stale-stock bug (R3-1) is fixed and the study rules are unchanged. One item to settle before the first real report: stocks that delisted could stall the 26-run look by about January (R4-1). Quinn writes a dated fix entry next. Not run on real prices yet."
+              "text": "VH-05 runner: Juno's round 4 says the stale-stock bug (R3-1) is fixed and the study rules are unchanged. One item to settle before the first real report: stocks that delisted could stall the 26-run look by about January (R4-1). Quinn writes a dated fix entry next. Not run on real prices yet.",
+              "from": "Claude"
             }
           ]
         },
@@ -12562,7 +12563,8 @@
       "date": "2026-11-16",
       "by": "nova",
       "needs_reply": false,
-      "text": "Today: recorded your Inbox idea, ran the daily loop and the week-47 review, and closed VH-05 runner round 4 (fixed, one item left for Quinn). The SI2601 walk-through waits for a local session with you. No orders, no decisions needed."
+      "text": "Today: recorded your Inbox idea, ran the daily loop and the week-47 review, and closed VH-05 runner round 4 (fixed, one item left for Quinn). The SI2601 walk-through waits for a local session with you. No orders, no decisions needed.",
+      "from": "Claude"
     }
   ],
   "breakthroughs": [
