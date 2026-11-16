@@ -10,6 +10,7 @@ import functools
 import hashlib
 import importlib.util
 import io
+import re
 import shutil
 import subprocess
 from decimal import Decimal
@@ -97,8 +98,8 @@ def store(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
     """(the broad store, its universe file): read-only for every test."""
     folder = tmp_path_factory.mktemp("store")
     universe = folder / "universe.csv"
-    universe.write_text("symbol,security_id\n" + "".join(f"S{i:03d},NYSE:S{i:03d}\n" for i in range(N_STOCKS)),
-                        encoding="utf-8")
+    universe.write_text("symbol,security_id,type\n" + "".join(f"S{i:03d},NYSE:S{i:03d},COMMON\n"
+                                                               for i in range(N_STOCKS)), encoding="utf-8")
     return build_store(folder, synthetic_bars()), universe
 
 
@@ -347,8 +348,8 @@ def test_a_shallow_clone_is_refused_before_the_history_is_read(store, studies) -
 
 def test_a_half_loaded_store_is_refused(store, studies, tmp_path: Path) -> None:
     universe = tmp_path / "universe.csv"
-    universe.write_text(store[1].read_text(encoding="utf-8") + "S998,NYSE:S998\nS999,NYSE:S999\nT000,NYSE:T000\n"
-                        "T001,NYSE:T001\n", encoding="utf-8")  # 300 of 304: 98.7%
+    universe.write_text(store[1].read_text(encoding="utf-8") + "S998,NYSE:S998,COMMON\nS999,NYSE:S999,COMMON\n"
+                        "T000,NYSE:T000,COMMON\nT001,NYSE:T001,COMMON\n", encoding="utf-8")  # 300 of 304: 98.7%
     with pytest.raises(SystemExit, match="half-loaded"):
         report(store, studies, universe=universe)
 
@@ -538,9 +539,13 @@ WAITS = {"2026-11-29": ("pending", "2026-11-30 (300 of 300)"), "2026-12-06": ("p
      (0, 4, 4)),
     (((EMPTY, "2027-01-14T02:00Z"), (REFUSED, "2027-01-16T02:00Z"), (REFUSED, "2027-01-18T02:00Z")), None, True,
      (4, 0, 4)),
+    # R6-2: the newest empty answer counts, not the oldest: after it only one refusal, so "once" (the oldest would
+    # leave the refusals of 2027-01-14 and 2027-01-18, four days apart, and credit them: fail open, Juno's M11)
+    (((REFUSED, "2027-01-12T02:00Z"), (EMPTY, "2027-01-13T02:00Z"), (REFUSED, "2027-01-14T02:00Z"),
+      (EMPTY, "2027-01-15T02:00Z"), (REFUSED, "2027-01-18T02:00Z")), None, False, (0, 4, 4)),
 ], ids=["twice-4-days-apart", "a-day-apart-exactly", "under-a-day", "once", "empty-twice", "one-before-the-bars",
         "second-after-the-vintage", "both-known-by-now", "refused-twice-then-empty", "refused-empty-refused",
-        "empty-then-refused-twice"])
+        "empty-then-refused-twice", "refused-empty-refused-empty-refused"])
 def test_stocks_ibkr_refused_after_the_signal_count_as_ended_and_stocks_not_pulled_wait(
         store, tmp_path: Path, answers: tuple, vintage: str | None, credited: bool, counts: tuple[int, int, int]) -> None:
     """Juno's round 4, R4-1 (VH05_PREREG Changes, 2026-11-16 #4). On R3-1's boundary store, 4 stocks (S000-S003) have
@@ -576,8 +581,14 @@ def test_stocks_ibkr_refused_after_the_signal_count_as_ended_and_stocks_not_pull
             f"counted as having ended at their last bar; {once} refused but not yet confirmed (stale, or missing from "
             f"presence, until a later refusal confirms); {empty} with an empty answer, never counted as ended.") in text
     cap = 9 if vintage else 10  # 1% of 300 for each 30 days since 2026-10-12: 99 days to 2027-01-19, 100 to NOW
+    four = "4 of the file (NYSE:S000 to NYSE:S003); 4 of one exchange's stocks (NYSE: NYSE:S000 to NYSE:S003); " \
+           "4 of one type's stocks (COMMON: NYSE:S000 to NYSE:S003)"
+    longest = four if refused else "0 of the file; 0 of one exchange's stocks; 0 of one type's stocks"
     assert (f"Confirmed refusals in all: {refused}, within the cap of {cap} (1% of the universe file for each 30 days "
-            f"since 2026-10-12) and fewer than 10 in a row of the file; more stops the report") in text
+            f"since 2026-10-12); by exchange: NYSE {refused} of 300; by type: COMMON {refused} of 300. The longest "
+            f"stretch of them in a row, read in the file's order: {longest}. More than the cap, or 10 in a row of the "
+            f"file or of one exchange's or one type's stocks, stops the report, as a fault (VH05_PREREG Changes, "
+            f"2026-11-16 #5 and #6).") in text
     assert "**Presence:** 300 of the universe file's 300 stocks have an OK bar known at the vintage (100.0%;" in text
 
 
@@ -612,6 +623,8 @@ def test_a_rebuilt_store_leaves_out_of_presence_only_the_stocks_ibkr_refused_twi
     assert {r["Status"] for r in run_rows(text).values()} == {"measured"}
     assert {r["Cut (its stocks reaching it)"] for r in run_rows(text).values()} == {"2027-01-15 (296 of 296)"}
     assert "Confirmed refusals in all: 6, within the cap of 10 (" in text  # S000-S005: 6 in a row, under 10
+    assert "by exchange: NYSE 6 of 300; by type: COMMON 6 of 300. The longest stretch of them in a row, read in " \
+           "the file's order: 6 of the file (NYSE:S000 to NYSE:S005);" in text
 
 
 FAULT = ((REFUSED, "2027-01-14T02:00Z"), (REFUSED, "2027-01-15T02:00Z"))  # a fault, again a day later
@@ -682,6 +695,133 @@ def test_the_longest_refused_stretch_is_read_in_the_universe_file_s_order() -> N
     assert rv.refused_in_a_row(order, {"S1", "S2", "S4", "S5", "S6", "S8", "S9", "S10"}) == ["S4", "S5", "S6"]
     assert rv.refused_in_a_row(order, {"S0", "S1", "S11"}) == ["S0", "S1"] and rv.refused_in_a_row(order, ()) == []
     assert rv.refused_in_a_row(order, set(order)) == order and rv.refused_in_a_row([], {"S0"}) == []
+
+
+REAL_UNIVERSE = ROOT / "docs" / "research" / "BROAD_UNIVERSE_2026-10-12.csv"  # its order and groups, no prices
+MARCH = dt.datetime(2027, 3, 1, 12, 0, tzinfo=UTC)  # 140 days after 2026-10-12
+
+
+@pytest.mark.parametrize("part, group, size, at, cap", [
+    ("exchange", "AMEX", 239, MARCH, 256),
+    ("type", "REIT", 183, MARCH, 256),
+    ("type", "ADR", 364, dt.datetime(2027, 5, 1, tzinfo=UTC), 368),  # 201 days: the first month the cap allows them
+])
+def test_a_fault_confined_to_one_exchange_or_one_type_of_the_real_file_stops(part: str, group: str, size: int,
+                                                                             at: dt.datetime, cap: int) -> None:
+    """Juno's round 6, R6-1 (VH05_PREREG Changes, 2026-11-16 #6), on the real universe file's order: after NASDAQ the
+    file mixes the exchanges by symbol, so a fault refusing every AMEX stock, every REIT or every ADR makes at most 4
+    in a row of the file, and the cap allows it once it reaches the group's size. Round 5's check passed it. Read
+    inside its exchange's or its type's stocks, in the file's order, it is one run, and the report stops."""
+    order, parts = rv.universe_order(REAL_UNIVERSE), rv.universe_parts(REAL_UNIVERSE)
+    hit = parts[part][group]
+    assert len(order) == len(set(order)) == 5495 and len(hit) == size
+    assert rv.refusal_cap(len(order), at) == cap >= size  # within the cap
+    assert 1 < len(rv.refused_in_a_row(order, hit)) <= 4  # no run of the file
+    credit = pd.Series(pd.Timestamp("2027-02-27T02:00Z"), index=hit)
+    with pytest.raises(SystemExit, match=rf"IBKR refused {size} stocks in a row of the universe file's {group} stocks "
+                                         rf"\(one {part}'s, read in the file's order\) "
+                                         rf"\({re.escape(hit[0])} to {re.escape(hit[-1])}\) on "
+                                         r"two pulls at least 1 day apart: delistings are scattered"):
+        rv.check_refusals(credit, order, at, parts)
+
+
+def test_every_exchange_and_type_group_of_10_or_more_refused_whole_stops() -> None:
+    """Changes #6's claim, PROVEN on the real file: each exchange-and-type group of 10 stocks or more, every one of
+    them refused, makes 10 in a row of the file, of its exchange's stocks or of its type's (the cap set aside: a
+    vintage in 2032 allows them all); the groups under 10 cannot."""
+    order, parts = rv.universe_order(REAL_UNIVERSE), rv.universe_parts(REAL_UNIVERSE)
+    kinds = {sid: kind for kind, ids in parts["type"].items() for sid in ids}
+    groups: dict[tuple[str, str], list[str]] = {}
+    for sid in order:
+        groups.setdefault((rv.exchange_of(sid), kinds[sid]), []).append(sid)
+    late = dt.datetime(2032, 1, 1, tzinfo=UTC)
+    small = {key: len(ids) for key, ids in groups.items() if len(ids) < rv.REFUSAL_RUN}
+    assert small == {("AMEX", "ADR"): 7, ("AMEX", "REIT"): 6, ("BATS", "COMMON"): 1}
+    for key, ids in groups.items():
+        credit = pd.Series(pd.Timestamp("2031-12-30T02:00Z"), index=ids)
+        if key in small:
+            assert rv.check_refusals(credit, order, late, parts).cap >= len(ids)
+        else:
+            with pytest.raises(SystemExit, match="stocks in a row of the universe file"):
+                rv.check_refusals(credit, order, late, parts)
+
+
+AMEX_NOS, REIT_NOS = range(0, N_STOCKS, 25), range(10, N_STOCKS, 25)  # 12 each, scattered through the file
+
+
+def mixed_store(folder: Path) -> tuple[Path, Path]:
+    """(a store, its universe file): the fixture's 300 stocks, with S000, S025, ..., S275 on AMEX and S010, S035, ...,
+    S285 REITs on NYSE, mixed into the file by symbol as the real file mixes NYSE, AMEX and BATS (R6-1)."""
+    frame = synthetic_bars()
+    amex = stock_no(frame).isin(AMEX_NOS)
+    frame.loc[amex, "security_id"] = "AMEX:" + frame.loc[amex, "security_id"].str[5:]
+    rows = "".join(f"S{i:03d},{'AMEX' if i in AMEX_NOS else 'NYSE'}:S{i:03d},{'REIT' if i in REIT_NOS else 'COMMON'}\n"
+                   for i in range(N_STOCKS))
+    universe = folder / "universe.csv"
+    universe.write_text("symbol,security_id,type\n" + rows, encoding="utf-8")
+    return build_store(folder, frame), universe
+
+
+@pytest.mark.parametrize("hit, stop", [
+    ([f"AMEX:S{i:03d}" for i in AMEX_NOS],
+     r"IBKR refused 12 stocks in a row of the universe file's AMEX stocks \(one exchange's, read in the file's order\) "
+     r"\(AMEX:S000 to AMEX:S275\)"),
+    ([f"NYSE:S{i:03d}" for i in REIT_NOS],
+     r"IBKR refused 12 stocks in a row of the universe file's REIT stocks \(one type's, read in the file's order\) "
+     r"\(NYSE:S010 to NYSE:S285\)"),
+    ([f"AMEX:S{i:03d}" for i in AMEX_NOS[:9]], None),
+], ids=["amex-wide", "reit-wide", "9-of-amex"])
+def test_an_amex_wide_fault_at_a_2027_03_01_vintage_stops_the_report(tmp_path: Path, hit: list[str],
+                                                                     stop: str | None) -> None:
+    """Juno's round 6, R6-1 (Changes, 2026-11-16 #6). The 12 AMEX stocks, or the 12 REITs, lie 25 apart in the file:
+    refused on two pulls a day apart, they make 1 in a row of the file, and at a 2027-03-01 vintage the cap (14 of 300,
+    140 days) allows them, so round 5's checks wrote the report. Read inside AMEX's stocks, or the REITs, they are 12
+    in a row: the report stops and nothing is written. Nine of AMEX's pass, and the report prints the refusals by
+    exchange and by type and the longest stretch of each kind."""
+    db, universe = mixed_store(tmp_path)
+    log_answers(db, hit, (REFUSED, "2027-01-18T03:00Z"), (REFUSED, "2027-01-19T04:00Z"))
+    folder = studies_with(tmp_path, "m", RUN_DATES)
+
+    def run() -> Path:
+        return rv.run_report(db=db, runs_csv=folder / "VH05_RUNS.csv", out_dir=folder, vintage=None, now=MARCH,
+                             git=FakeGit(), studies=folder, universe=universe)
+
+    assert rv.refusal_cap(N_STOCKS, MARCH) == 14 and len(rv.refused_in_a_row(rv.universe_order(universe), hit)) == 1
+    if stop:
+        with pytest.raises(SystemExit, match=stop):
+            run()
+        assert sorted(p.name for p in folder.iterdir()) == ["VH05_RUNS.csv"]
+        return
+    text = run().read_text(encoding="utf-8")
+    assert ("Confirmed refusals in all: 9, within the cap of 14 (1% of the universe file for each 30 days since "
+            "2026-10-12); by exchange: AMEX 9 of 12, NYSE 0 of 288; by type: COMMON 9 of 288, REIT 0 of 12. The "
+            "longest stretch of them in a row, read in the file's order: 1 of the file (AMEX:S000); 9 of one "
+            "exchange's stocks (AMEX: AMEX:S000 to AMEX:S200); 1 of one type's stocks (COMMON: AMEX:S000).") in text
+    assert {r["Status"] for r in run_rows(text).values()} == {"measured"}
+
+
+def test_a_universe_file_without_a_type_for_each_stock_stops_the_report(store, studies, tmp_path: Path) -> None:
+    """Changes #6: the refusal check reads each type's stocks, so the file must say each stock's type."""
+    bare = tmp_path / "bare.csv"
+    bare.write_text("symbol,security_id\n" + "".join(f"S{i:03d},NYSE:S{i:03d}\n" for i in range(N_STOCKS)),
+                    encoding="utf-8")
+    with pytest.raises(SystemExit, match="bare.csv has no type column"):
+        report(store, studies, universe=bare)
+    blank = tmp_path / "blank.csv"
+    blank.write_text(store[1].read_text(encoding="utf-8").replace("S007,NYSE:S007,COMMON", "S007,NYSE:S007,"),
+                     encoding="utf-8")
+    with pytest.raises(SystemExit, match="blank.csv: NYSE:S007 has no type"):
+        report(store, studies, universe=blank)
+    assert sorted(p.name for p in studies.iterdir()) == ["VH05_RUNS.csv"]
+
+
+def test_a_store_with_no_universe_bar_and_answers_says_it_is_half_loaded(store, studies, tmp_path: Path) -> None:
+    """Juno's R6-3 c: with answers for universe stocks and no universe stock with a bar, the report stops on
+    presence's message, not on a pandas error."""
+    db = build_store(tmp_path, outside())
+    log_answers(db, range(4), (REFUSED, "2027-01-18T03:00Z"))
+    with pytest.raises(SystemExit, match="the store holds bars for 0 of 300 universe stocks, below 99%"):
+        report(store, studies, db=db)
 
 
 SIGNAL_CLOSE = pd.Timestamp(CAL.close_utc(dt.date(2026, 12, 7)))  # run 2026-12-06's signal session, a Monday
@@ -873,14 +1013,18 @@ def test_a_report_under_an_edited_prereg_stops_before_git_or_data(store, studies
 
 
 def test_the_prereg_must_be_the_reviewed_text(tmp_path: Path) -> None:
-    # the committed text is the pinned one: the fifth Changes entry (2026-11-16 #5), the hash in the S08-P06 note
-    assert rv.check_prereg() == rv.PREREG_SHA256 == "a5173429df3be38631a7375e8d46bd5ce417d3eb4f15b668799f7df6a2c3048e"
-    # appended only: the fourth entry's reviewed text is a byte prefix of the pinned one, which names its hash last
+    # the committed text is the pinned one: the sixth Changes entry (2026-11-16 #6), the hash in the S08-P06 note
+    assert rv.check_prereg() == rv.PREREG_SHA256 == "a760e7c37add2d9429ac32d2f86e3f05f2eecd1cd5de6eae30f010c41fdfeacc"
+    # appended only: each earlier entry's reviewed text is a byte prefix of the pinned one, which names the last hash
     text = rv.PREREG.read_bytes()
+    fifth = text[:text.index(b"- **2026-11-16 (sixth entry)")]
+    assert hashlib.sha256(fifth).hexdigest() == "a5173429df3be38631a7375e8d46bd5ce417d3eb4f15b668799f7df6a2c3048e"
     fourth = text[:text.index(b"- **2026-11-16 (fifth entry)")]
     assert hashlib.sha256(fourth).hexdigest() == "443eadb12651b99dbd03366030dfa03cb62bea09e412d6ab79cf063b7ccdce65"
-    assert text.rstrip().endswith(
+    assert fifth.rstrip().endswith(
         b"Previous SHA-256 `443eadb12651b99dbd03366030dfa03cb62bea09e412d6ab79cf063b7ccdce65`.")
+    assert text.rstrip().endswith(
+        b"Previous SHA-256 `a5173429df3be38631a7375e8d46bd5ce417d3eb4f15b668799f7df6a2c3048e`.")
     edited = tmp_path / "VH05_PREREG.md"
     edited.write_bytes(rv.PREREG.read_bytes() + b"\n- a silent edit\n")
     with pytest.raises(SystemExit, match="reviewed"):

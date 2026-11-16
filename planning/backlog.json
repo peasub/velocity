@@ -5896,7 +5896,15 @@
               "done": false
             },
             {
-              "t": "Local session (Juno's R5-4): in the 2026-11-13 rebuild's coverage CSV, count the unknown_contract rows against the rows with 0 bars and no refusal, to learn how IBKR answers a dead conId (UNVERIFIED) and whether delisted stocks that answer empty would stall the study",
+              "t": "Juno's round-6 items: R6-1 (P2, before any report with a vintage on or after 2027-01-20 or the F2 freeze, whichever comes first: the 10-in-a-row stop also inside each exchange's and each type's stocks in file order, the refusals by exchange and type and the longest stretch in the report, the round-5 sentence corrected, in a sixth dated Changes entry that is reviewed and pinned; test: an AMEX-wide fault at a 2027-03-01 vintage stops), R6-2 (test: refused, empty, refused, empty, refused gives counts 0, 4, 4), R6-3 (a: the local task below; b: a second loader pass a day after the rebuild's refusals, the local task below; c: a clear error when no universe stock has a bar; d: print the longest stretch) [fixed by Quinn on wip/S08-P06-r7, prereg Changes #6 a760e7c3; PROPOSED until Juno's round 7]",
+              "done": false
+            },
+            {
+              "t": "Local session (Juno's R5-4 and R6-3 a): in the 2026-11-13 rebuild's coverage CSV, count the unknown_contract rows against the rows with 0 bars and no refusal, to learn how IBKR answers a dead conId (UNVERIFIED) and whether delisted stocks that answer empty would stall the study. Then count the rebuild's unknown_contract stocks against refusal_cap on their dates (1% of the universe file for each 30 days since 2026-10-12: 58 of 5,495 on 2026-11-13), and by exchange and by type against the 10-in-a-row stop, and record the margin before the first recorded VH-05 report: ADRs, REITs and the ~240 SPAC-like names may be refused above the delisting rate (a new conId after a de-SPAC or a CUSIP change, UNVERIFIED), which stops the report (fails closed)",
+              "done": false
+            },
+            {
+              "t": "Local session (Juno's R6-3 b), before the first recorded VH-05 report: after the rebuild finishes, run the loader again with --skip-loaded (start scripts/broad_rebuild_when_ready.sh again) at least a day after the rebuild's refusals, so each dead conId is refused twice a day apart and leaves the presence count. After a single pass such stocks are 'refused once' and stay in presence's denominator; over about 55 of them (1% of 5,495) presence refuses the report",
               "done": false
             }
           ],
@@ -6059,6 +6067,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Juno's round-6 check of the VH-05 runner fix (docs/reviews/S08-P06_RUNNER_REVIEW_ROUND6_2026-11-16.md): PASS WITH FIXES. Quinn's round-5 fixes work: the pre-registration change is append-only and its new hash checks out, both fault demos now stop the report, and the tests catch 19 of my 22 planted bugs (2 of the other 3 are harmless). One new P2 (R6-1), not blocking the first report: the '10 in a row' check cannot see a fault limited to AMEX stocks, ADRs or REITs, because the stock list is not sorted by exchange (my round-5 review wrongly said it was). It needs a sixth dated entry before any report dated 2027-01-20 or later. P3: one missing test (R6-2); before the first report, the loader must pass again a day after the rebuild, and the cap should be checked against the rebuild's count of refused stocks (R6-3). Not run on real prices."
+            },
+            {
+              "date": "2026-11-16",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "VH-05 runner: fixed Juno's round-6 items, PROPOSED until Juno reviews (round 7). R6-1: the 'refused stocks in a row' check now also looks inside each exchange's stocks and each type's stocks (common, ADR, REIT), in the stock list's order, because after NASDAQ the list mixes NYSE, AMEX and BATS by symbol: a fault hitting only AMEX stocks, ADRs or REITs now stops the report (tested on the real list's order, and with an AMEX-wide fault at a 2027-03-01 date). Each report now prints the confirmed refusals by exchange and by type and the longest stretch found. Round 5's wrong sentence is corrected in a sixth dated Changes entry of the VH-05 pre-registration (docs/studies/VH05_PREREG.md, SHA-256 now a760e7c37add2d9429ac32d2f86e3f05f2eecd1cd5de6eae30f010c41fdfeacc, previous a5173429...), pinned in the runner. R6-2: the missing test (refused, empty, refused, empty, refused) is added and kills Juno's surviving mutant. R6-3: a clear 'half-loaded' message when no listed stock has prices; two local tasks: compare the rebuild's refusals with the cap before the first report, and run the loader once more at least a day after the rebuild so dead stocks are confirmed. Branch wip/S08-P06-r7. Still not run on real prices."
             }
           ]
         },
@@ -16971,6 +16986,12 @@
         "by": "juno",
         "item": "S08-P06",
         "did": "Round 6 diff check of 3fece3e/3ce7e71: PASS WITH FIXES; R5-1..R5-4 closed (prereg a5173429 append-only PROVEN, cap arithmetic PROVEN, probe 0 mismatches in 11,000 trials, 19 of 22 mutants killed, 2 equivalent); P2 R6-1 (10-in-a-row misses an AMEX, ADR or REIT fault: the file is not sorted by exchange; fix before any report with a vintage on or after 2027-01-20); P3 R6-2 (M11 test gap), R6-3 (second loader pass, cap vs the rebuild's refusals)"
+      },
+      {
+        "date": "2026-11-16",
+        "by": "quinn",
+        "item": "S08-P06",
+        "did": "VH-05 runner R6-1..R6-3: 10-in-a-row stop also inside each exchange's and each type's stocks (file order), refusals by exchange/type and longest stretch in the report, clear half-loaded message with no universe bar; prereg Changes #6, SHA-256 a760e7c3 (previous a5173429); R6-2 test added; two local tasks (cap margin, second loader pass); runner tests 103; 9 of 9 targeted mutants killed; PROPOSED until Juno round 7"
       }
     ],
     "last_weekly": "2026-W47"
