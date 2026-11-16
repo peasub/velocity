@@ -62,11 +62,14 @@ reviewed as before, and only FLATTEN's own exit takes a stop's place (its OCA gr
   It is not latched: the store is still read at every check, so another writer's halt binds, and the process's own
   record whose write failed (a busy lock, a failed fsync) is written back at the next read, which lifts it. A record
   someone else removed or changed (a mark made to look better included) is never written over: entries wait until
-  the operator repairs the file;
+  the operator repairs the file. The operator's kill command and release come from a tool in another process, which
+  exits, so they raise ``HaltStateError`` when the store did not keep them: the tool says NOT recorded (Juno's
+  S12-P05 round 2, R2-P2-3);
 - a release (or a resolve) applies only from the decision session after the one in progress when it was recorded,
   so every check of that session, the review at the close and the send-time check before the next open, sees it;
-- every release is checked against the table at every read, whoever wrote it, and one another writer backdated
-  before the newest close this process knows is never adopted: either is a problem (Juno's S12-P05 review P2-1);
+- every release is checked against the table at every read, whoever wrote it: it may not end before its halt began,
+  nor before the decision session in progress at its own recorded time (round 2, R2-P3-1); and one another writer
+  backdated before the newest close this process knows is never adopted: each is a problem (review P2-1);
 - a daily halt is never released; a re-observed close keeps the worse figure (unknown is worst) and the lower limits;
 - the limits are frozen at start (ADR-002 rule 3), and the store is read fresh at every check (``state``), so a halt
   recorded by another writer (the operator's command) binds the next check.
@@ -553,7 +556,7 @@ def _encode(book: _Book, mode: str) -> dict[str, Any]:
     }
 
 
-def _decode(doc: Mapping[str, Any] | None, mode: str) -> _Book:
+def _decode(doc: Mapping[str, Any] | None, mode: str, sessions: Sessions | None) -> _Book:
     """The book in a stored document; HaltStateError for anything but a complete document of this mode."""
     if doc is None:
         return _Book()
@@ -578,14 +581,17 @@ def _decode(doc: Mapping[str, Any] | None, mode: str) -> _Book:
         raise HaltStateError(f"the stored halt state is not readable ({type(exc).__name__}: {exc})") from None
     if any(len({getattr(r, key) for r in getattr(book, name)}) != len(getattr(book, name)) for name, key in FIELDS):
         raise HaltStateError("the stored halt state repeats a record")
-    _check_releases(book)
+    _check_releases(book, sessions)
     return book
 
 
-def _check_releases(book: _Book) -> None:
+def _check_releases(book: _Book, sessions: Sessions | None) -> None:
     """Every release the table allows, whoever wrote it (Juno's S12-P05 review P2-1): it names a halt; a daily halt
     is never released; a total halt and a kill command only by the operator; a pending result only with its
-    resolution, by the same source; and it never ends before its halt began. HaltStateError otherwise."""
+    resolution, by the same source; it never ends before its halt began; and, with a calendar, never before the
+    decision session in progress at its own recorded time (round 2, R2-P3-1: a release ``HaltBook`` writes never
+    does, so only a writer that skips it can, and it would loosen a check of that session, after a restart or before
+    the engine observes the close). HaltStateError otherwise."""
     halts = {h.halt_id: h for h in book.halts}
     resolved = {f"UNKNOWN_RESULT-{r.key}": r.by for r in book.resolutions}
     for r in book.releases:
@@ -600,9 +606,23 @@ def _check_releases(book: _Book) -> None:
             why = "a pending result is released only with its resolution"
         elif r.after < halt.session:
             why = "it ends before its halt began"
+        elif (made_in := _recorded_in(r, sessions)) is not None and r.after < made_in:
+            why = f"it ends before {made_in.isoformat()}, the decision session in progress when it was recorded"
         else:
             continue
         raise HaltStateError(f"the stored halt state holds a release the table does not allow ({r.halt_id}: {why})")
+
+
+def _recorded_in(release: Release, sessions: Sessions | None) -> dt.date | None:
+    """The decision session in progress at a release's recorded time, or None without a calendar (DEV, BACKTEST).
+    HaltStateError for a time the calendar cannot place: never a release the table can check."""
+    if sessions is None:
+        return None
+    try:
+        return sessions.last_closed_session(release.at)
+    except Exception as exc:
+        raise HaltStateError(f"the stored halt state holds a release at a time the calendar cannot place "
+                             f"({release.halt_id}: {type(exc).__name__})") from None
 
 
 def _records(book: _Book) -> dict[_Key, Any]:
@@ -696,7 +716,7 @@ class HaltBook:
         if self._memory:
             return
         try:
-            stored = _decode(self._keeper.load(), self._mode)
+            stored = _decode(self._keeper.load(), self._mode, self._sessions)
         except Exception as exc:  # unreadable: every entry waits, and what this process knows still binds
             self._problem = f"{type(exc).__name__}: {exc}"
             return
@@ -798,7 +818,7 @@ class HaltBook:
         changed: list[_Book] = []
 
         def change(doc: Mapping[str, Any] | None) -> Mapping[str, Any]:
-            current = _decode(doc, self._mode)
+            current = _decode(doc, self._mode, self._sessions)
             lost = _lost(current, self._book, self._ours)
             if lost or self._backdated(current):
                 raise HaltStateError(f"the stored halt state lost or changed {lost} of its records, or holds a "
@@ -989,16 +1009,31 @@ class HaltBook:
     def kill(self, policy: Policy, *, words: str, at: dt.datetime, security_id: str | None = None,
              quantity: int | None = None) -> Halt:
         """The operator's kill command (RK-3): the policy the operator names, recorded in the operator's own words.
-        FLATTEN only this way; it ends only by the operator's release."""
+        FLATTEN only this way; it ends only by the operator's release. HaltStateError when the store did not keep it
+        (``_kept``): the command comes from another process, so the tool must say it is NOT recorded."""
         what = "the whole account" if security_id is None else security_id
-        return self.trip(Trigger.OPERATOR_KILL, policy=Policy(policy), words=words, at=at, security_id=security_id,
+        halt = self.trip(Trigger.OPERATOR_KILL, policy=Policy(policy), words=words, at=at, security_id=security_id,
                          quantity=quantity, text=f"the operator's kill command: {Policy(policy).value} on {what}")
+        self._kept(("halts", halt.halt_id), f"the operator's kill command ({halt.policy.value}, {halt.halt_id})")
+        return halt
+
+    def _kept(self, key: _Key, what: str) -> None:
+        """Raise HaltStateError when this process's record ``key`` is not in the store (its write failed: a store
+        problem, or a file holding a record the table refuses). In the engine's own process such a record still binds
+        and is written back at the next read; the operator's command comes from a tool that then exits, so it would be
+        lost unseen (Juno's S12-P05 round 2, R2-P2-3). The tool reports NOT recorded; the runbook says what next."""
+        if key in self._ours:
+            raise HaltStateError(f"{what} is NOT recorded: the halt store did not keep it ({self._problem}). Only this "
+                                 "process holds it (it writes it back if it is still running when the store reads "
+                                 "whole), so an engine in another process does not see it. Stop the engine and act "
+                                 "in TWS by hand, then have the halt file repaired")
 
     def release(self, halt_id: str, *, by: str, words: str, at: dt.datetime) -> Release:
         """End a halt by an explicit, recorded step. It still binds the decision session in progress, so the review
         and the send-time check of that session never loosen (tighten only); it ends from the next session on. A daily
         halt is never released (it ends after its session); a total halt and a kill command only by the operator; a
-        pending result through ``resolve``, so its real result replaces its estimate."""
+        pending result through ``resolve``, so its real result replaces its estimate. The operator's release raises
+        HaltStateError when the store did not keep it, as the kill command does (``_kept``)."""
         at = _utc(at, "at")
         made: list[Release] = []
 
@@ -1021,6 +1056,8 @@ class HaltBook:
 
         self._refresh()
         self._write(apply)  # a refused change raises here, before anything is written
+        if by == OPERATOR:
+            self._kept(("releases", halt_id), f"the operator's release of {halt_id}")
         return made[0]
 
     def pending(self, key: str, *, security_id: str, session: dt.date, worst: Decimal | None, counted: Decimal,

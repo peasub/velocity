@@ -726,7 +726,9 @@ KILL_SWITCH = ("observe_close", "kill_sales", "cancels")  # what a risk engine w
 
 def _cancel_halted(risk: RiskEngine, executor: Executor) -> None:
     """The kill switch's cancels (S12-P05): the working orders risk names from its own exposure, the entries under a
-    CANCEL_PENDING_ENTRIES or FLATTEN halt and the exits a FLATTEN replaces; never a protective stop."""
+    CANCEL_PENDING_ENTRIES or FLATTEN halt or a daily or total loss halt (``Row.entries_cancelled``), and the exits a
+    FLATTEN replaces; never a protective stop. The loop calls it at every event, and again at a close right after the
+    figure is recorded, so a loss halt's cancel leaves before the next open (Juno's S12-P05 round 2, R2-P2-1)."""
     for order_id in risk.cancels():  # type: ignore[attr-defined]
         if executor.cancel(order_id):
             log.warning("cancelled working order %s: a halt cancels it (ARCHITECTURE §3.2)", order_id)
@@ -832,13 +834,17 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
     plans: dict[str, ExitPlan] = {}  # decision_id -> the exit plan of a BUY risk approved (S11-P04)
     for event in events:
         clock.advance(event)
-        if kill_switch:  # before anything works or is decided (ARCHITECTURE §3.2)
-            _cancel_halted(risk, executor)
+        if kill_switch:  # before anything works or is decided (ARCHITECTURE §3.2); at a close also before the figure,
+            _cancel_halted(risk, executor)  # so a halt already set cancels even if recording the figure fails
         if event.phase is Phase.OPEN:
             executor.on_open(event.session)
             continue
         if kill_switch:
             risk.observe_close(event.session)  # type: ignore[attr-defined]  # every close, a quiet one included
+            # a loss halt this close just tripped cancels the working entries now, hours before the next open: on the
+            # live path the OPEN event comes only at 09:30, after a resting GTC entry has met the opening auction
+            # (Juno's S12-P05 round 2, R2-P2-1)
+            _cancel_halted(risk, executor)
         holdings = executor.holdings()
         positions = _positions(executor, holdings, plans, clock, event.session) \
             if any(q > 0 for q in holdings.values()) else {}

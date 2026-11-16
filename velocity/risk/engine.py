@@ -95,16 +95,18 @@ cheaper than the simulator's in any field (Juno's S12-P03 review, P2-1).
 **Loss halts and the kill switch** (S12-P05; RK-3, ARCHITECTURE §3.2, ``velocity.risk.halts``). At each close, before
 any review (the engine loop calls ``observe_close``; the first review of a close does it too), risk records the
 account's figure in its halt book: the cash its mode's money source (``money``) gives, net of every commission and
-fee, plus each holding at the close the limits use, so the halts count net money as the account sees it (V1 lesson
-1). DEV and BACKTEST take the cash from the simulator's fills and costs; PAPER, LIVE_READ_ONLY and LIVE from IBKR's
-executions and commission reports, whose reader S13-P10 builds: until then their figure is unknown and every entry
-there is vetoed (fail closed). The book trips the
+fee, plus each holding at a close (in DEV and BACKTEST the close the limits use; in PAPER, LIVE_READ_ONLY and LIVE
+only the session's own close, else the figure is unknown: Juno's S12-P05 review P1-2), so the halts count net money
+as the account sees it (V1 lesson 1). DEV and BACKTEST take the cash from the simulator's fills and costs; PAPER,
+LIVE_READ_ONLY and LIVE from IBKR's executions and commission reports, whose reader S13-P10 builds: until then their
+figure is unknown and every entry there is vetoed (fail closed). The book trips the
 daily and total loss halts, and every review reads it fresh: each halt binding the session vetoes a BUY in its scope
 (``HALT_<TRIGGER>``; a store that cannot be read or kept, ``HALT_STATE_UNREADABLE``, vetoes every BUY). No halt ever
 vetoes an exit. ``halt_state()`` is the same fresh read for S13's send-time check. ``cancels()`` names the working
-entries a CANCEL_PENDING_ENTRIES or FLATTEN halt cancels, and ``kill_sales()`` the sales REDUCE and FLATTEN ask for, as
-proposals that risk then reviews like any other. In PAPER and LIVE every halt, release and overdue pending result, and
-every exit vetoed on a held position, goes to the operator's alert outbox (D19; Juno's S12-P02 review, N2).
+entries a CANCEL_PENDING_ENTRIES or FLATTEN halt, or a daily or total loss halt, cancels (review P2-5), and
+``kill_sales()`` the sales REDUCE and FLATTEN ask for, as proposals that risk then reviews like any other. In PAPER
+and LIVE every halt, release and overdue pending result, and every exit vetoed on a held position, goes to the
+operator's alert outbox (D19; Juno's S12-P02 review, N2).
 
 Not here yet: stale data and working-order duplicates (S12-P06), a cap for opening orders
 (S11-P08 finding 5: ``velocity.data.volume`` has no per-bar reader for the engine yet), IBKR's own settled-cash figure
@@ -436,7 +438,8 @@ class Risk:
 
     def cancels(self) -> tuple[str, ...]:
         """The working orders the halts cancel now, from risk's own exposure, for the decision session in progress:
-        each entry under CANCEL_PENDING_ENTRIES or FLATTEN, and under FLATTEN each exit that is not market-on-open
+        each entry under CANCEL_PENDING_ENTRIES, FLATTEN or a daily or total loss halt (``Row.entries_cancelled``;
+        Juno's S12-P05 review P2-5), and under FLATTEN each exit that is not market-on-open
         (one that may never fill would hold back the shares FLATTEN sells; a market-on-open exit sells them at the
         next open anyway). Never a protective stop. None when the exposure cannot be read: then no new entry is
         approved anyway."""

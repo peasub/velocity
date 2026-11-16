@@ -40,8 +40,8 @@ from velocity.reporting.notify import NotifyError
 from velocity.risk.approval import Approval, Vetoed
 from velocity.risk.engine import Risk
 from velocity.risk.halts import (NAME, PENDING_ALERT_AFTER, PENDING_ALERT_MINUTES, RESOLVERS, TABLE, AwaitingExecutions,
-                                  Ends, Halt, HaltBook, MemoryStore, Pending, Policy, ResultState, SimMoney, Trigger,
-                                  halt_limits)
+                                  Ends, Halt, HaltBook, HaltStateError, MemoryStore, Pending, Policy, ResultState,
+                                  SimMoney, Trigger, halt_limits)
 from velocity.risk.limits import Limits
 from velocity.risk.sources import Exposure
 
@@ -532,9 +532,10 @@ def test_an_unreadable_halt_file_blocks_entries_and_is_never_written_over(tmp_pa
     path.write_text("{not json", encoding="utf-8")
     book = HaltBook("LIVE", HaltFile(path), sessions=CAL)
     assert book.problem and "cannot be read" in book.problem
-    kill = book.kill(Policy.STOP_ENTRIES, words="the operator: stop", at=close(DAY))
+    with pytest.raises(HaltStateError, match="NOT recorded"):  # the tool must say so (round 2, R2-P2-3)
+        book.kill(Policy.STOP_ENTRIES, words="the operator: stop", at=close(DAY))
     state = book.state(DAY)
-    assert state.problem and kill in state.halts  # it still binds this process
+    assert state.problem and [h.trigger for h in state.halts] == [Trigger.OPERATOR_KILL]  # it still binds this process
     assert path.read_text(encoding="utf-8") == "{not json"  # the evidence is kept
 
 
@@ -1207,13 +1208,25 @@ def _losing_book(tmp_path: Path) -> HaltBook:
     return book
 
 
-RELEASES = {  # what another writer appends, and the rule it breaks (Juno's S12-P05 review P2-1)
-    "no halt": lambda d: {"halt_id": "TOTAL_LOSS-1999-01-04", "after": str(S[7]), "by": "operator"},
-    "daily": lambda d: {"halt_id": f"DAILY_LOSS-{S[5]}", "after": str(S[7]), "by": "operator"},
-    "total without the operator": lambda d: {"halt_id": f"TOTAL_LOSS-{S[5]}", "after": str(S[7]), "by": "script"},
-    "pending without its resolution": lambda d: {"halt_id": "UNKNOWN_RESULT-x1", "after": str(S[7]), "by": "flex"},
-    "before its halt": lambda d: {"halt_id": f"TOTAL_LOSS-{S[5]}", "after": str(S[4]), "by": "operator"},
-    "backdated": lambda d: {"halt_id": f"TOTAL_LOSS-{S[5]}", "after": str(S[5]), "by": "operator"},
+def _append_release(tmp_path: Path, **release: str) -> None:
+    """Append a release to the halt file by hand, as a writer that skips HaltBook would: its words "by hand" and its
+    time S7's close unless given."""
+    path = tmp_path / "halts.json"
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["releases"].append({"words": "by hand", "at": close(S[7]).isoformat(), **release})
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+
+RELEASES = {  # what another writer appends, and the rule it breaks (Juno's S12-P05 review P2-1); recorded at S7's close
+    "no halt": {"halt_id": "TOTAL_LOSS-1999-01-04", "after": str(S[7]), "by": "operator"},
+    "daily": {"halt_id": f"DAILY_LOSS-{S[5]}", "after": str(S[7]), "by": "operator"},
+    "total without the operator": {"halt_id": f"TOTAL_LOSS-{S[5]}", "after": str(S[7]), "by": "script"},
+    "pending without its resolution": {"halt_id": "UNKNOWN_RESULT-x1", "after": str(S[7]), "by": "flex"},
+    "before its halt": {"halt_id": f"TOTAL_LOSS-{S[5]}", "after": str(S[4]), "by": "operator"},
+    # its time faked to S5's close as well, so only the backdating check (the newest close the engine knows) catches
+    # it, not the session in progress at its recorded time (round 2, R2-P3-1)
+    "backdated": {"halt_id": f"TOTAL_LOSS-{S[5]}", "after": str(S[5]), "by": "operator",
+                  "at": (close(S[5]) + dt.timedelta(minutes=5)).isoformat()},
 }
 
 
@@ -1226,10 +1239,7 @@ def test_a_release_written_by_another_hand_is_checked_against_the_table(tmp_path
                  at=close(S[7]) - dt.timedelta(hours=1))
     binding = {h.trigger for h in book.state(S[7]).halts}
     assert binding == {Trigger.TOTAL_LOSS, Trigger.UNKNOWN_RESULT}
-    path = tmp_path / "halts.json"
-    doc = json.loads(path.read_text(encoding="utf-8"))
-    doc["releases"].append(dict(RELEASES[case](doc), words="by hand", at=close(S[7]).isoformat()))
-    path.write_text(json.dumps(doc), encoding="utf-8")
+    _append_release(tmp_path, **RELEASES[case])
     state = book.state(S[7])
     assert state.problem and ("does not allow" in state.problem or "backdated" in state.problem)
     assert {h.trigger for h in state.halts} == binding
@@ -1245,10 +1255,12 @@ def test_the_operators_release_by_another_process_is_adopted(tmp_path: Path) -> 
     assert book.state(S[7]).problem is None and total in book.state(S[7]).halts and book.state(S[8]).halts == ()
 
 
-def test_a_loss_halt_cancels_a_working_gtc_entry_before_it_can_open_a_trade(tmp_path: Path) -> None:
+@pytest.mark.parametrize("last", [2, 4])
+def test_a_loss_halt_cancels_a_working_gtc_entry_before_it_can_open_a_trade(tmp_path: Path, last: int) -> None:
     """P2-5, option (b): a GTC BBB entry (limit 40) approved at S1 keeps working; S2 loses $30, a daily halt. BBB opens
-    at 39 on S3, which would fill it: the halt cancels it at S3's open first, so no trade is opened after the halt.
-    The SID position's stop keeps working."""
+    at 39 on S3, which would fill it: the halt cancels it first, so no trade is opened after the halt. The SID
+    position's stop keeps working. Round 2, R2-P2-1 (Juno's probe): the cancel goes out at S2's own CLOSE event, right
+    after the halt trips, so a run stopped there already shows the entry gone, not only one that reaches S3's open."""
     sid = {S[0]: "100", S[1]: "100", S[2]: "97", S[3]: "97", S[4]: "97"}
     bars = bars_of(sid)
     bars.add(make_bar(BBB, "BBB", d, p, p, p, p, 10**6, "test", LOADED)
@@ -1256,7 +1268,7 @@ def test_a_loss_halt_cancels_a_working_gtc_entry_before_it_can_open_a_trade(tmp_
     clock, view, executor, r = backtest(tmp_path, bars, DAILY_15, (SID, BBB))
     script = Script({S[0]: lambda c: [bracket(S[0], SID, 10, "100.50", "90")],
                      S[1]: lambda c: [bracket(S[1], BBB, 10, "40", "35", tif=TimeInForce.GTC)]})
-    journal = run(timeline(CAL, S[0], S[4]), clock, view, script, executor, r)
+    journal = run(timeline(CAL, S[0], S[last]), clock, view, script, executor, r)
     assert verdicts(journal)[f"{S[1]}:{BBB}:buy"][0] in ("APPROVED", "SHRUNK")
     assert [h.halt_id for h in r.halts.halts()] == [f"DAILY_LOSS-{S[2]}"]
     assert executor.portfolio.held(BBB) == 0 and BBB not in executor.working_orders()
@@ -1301,14 +1313,18 @@ def test_a_session_that_has_not_closed_is_never_recorded(tmp_path: Path) -> None
 
 def test_flatten_and_an_unexplained_quantity_alert_the_operator_as_urgent(tmp_path: Path) -> None:
     """P3-11: the urgency of the alerts is part of the table (an unexplained quantity, the operator's kill command)
-    and of FLATTEN, whichever trigger names it."""
+    and of FLATTEN, whichever trigger names it; stale data is not urgent (the baseline). Round 2, R2-P3-7: the
+    unexplained quantity is tripped too, so the name says what the test does."""
     r = risk(tmp_path, mode="PAPER", limits=PAPER_LIMITS, account=Account(PAPER_ACCOUNT),
              exposure=Fixed(flat("300000")))
     kill = r.halts.kill(Policy.FLATTEN, words="the operator: flatten", at=close(DAY))
+    unexplained = r.halts.trip(Trigger.UNEXPLAINED_QTY, text="held 12, expected 10, no execution explains it",
+                               at=close(DAY))
     stale = r.halts.trip(Trigger.STALE_INPUT, text="stale bars", at=close(DAY))
     r.halt_state(DAY)
     urgency = {a.alert_id: a.urgent for a in r._alerts.pending()}  # type: ignore[union-attr]
-    assert urgency[f"halt:{kill.halt_id}"] is True and urgency[f"halt:{stale.halt_id}"] is False
+    assert urgency[f"halt:{kill.halt_id}"] is True and urgency[f"halt:{unexplained.halt_id}"] is True
+    assert urgency[f"halt:{stale.halt_id}"] is False
 
 
 def test_no_production_code_gives_risk_a_money_source_until_s13_p10() -> None:
@@ -1323,3 +1339,137 @@ def test_no_production_code_gives_risk_a_money_source_until_s13_p10() -> None:
                 if isinstance(node, ast.Call) and any(k.arg == "money" for k in node.keywords):
                     found.append(f"{path.relative_to(ROOT)}:{node.lineno}")
     assert found == []
+
+
+# --------------------------------------------------------------------------- Juno's review, round 2 (2026-11-16)
+
+
+class RestingDesk(PaperDesk):
+    """A LIVE desk whose orders rest at the broker overnight; it records each cancel risk names (no broker)."""
+
+    def __init__(self, mode: str, resting: tuple[WorkingOrder, ...]) -> None:
+        super().__init__(mode)
+        self.resting, self.cancelled = list(resting), []  # type: ignore[var-annotated]
+
+    def working_orders(self) -> dict[str, Any]:
+        out: dict[str, list[WorkingOrder]] = {}
+        for o in self.resting:
+            out.setdefault(o.security_id, []).append(o)
+        return {s: tuple(orders) for s, orders in out.items()}
+
+    def cancel(self, order_id: str) -> bool:
+        self.cancelled.append(order_id)
+        found = any(o.order_id == order_id for o in self.resting)
+        self.resting = [o for o in self.resting if o.order_id != order_id]
+        return found
+
+
+class DeskAccount:
+    """The account as risk's exposure source reads it at the clock's last close: one SID share, the desk's resting
+    orders, and the cash the test gives for that session."""
+
+    def __init__(self, clock: RealClock, desk: RestingDesk, cash: dict[dt.date, str]) -> None:
+        self.clock, self.desk, self.cash = clock, desk, cash
+
+    def exposure(self) -> Exposure:
+        session = self.clock.last_closed_session()
+        assert session is not None
+        return Exposure(session, {SID: 1}, self.desk.working_orders(), D(self.cash[session]), ())
+
+
+def test_a_loss_halt_cancels_a_resting_gtc_entry_at_the_close_on_the_live_path(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """R2-P2-1: LIVE, one SID share with its stop, and a GTC BBB entry resting at IBKR overnight. T loses $16 (D18's
+    halt is $15), so the daily halt trips at T's CLOSE event, and its cancel goes out at that same event, hours before
+    T+1's opening auction: the next OPEN event comes only at 09:30, when the entry may already have filled. The
+    protective stop keeps resting."""
+    t = S[2]
+    monkeypatch.setattr(clock_module, "utc_now", lambda: close(t) + dt.timedelta(hours=1))
+    real = RealClock(CAL)
+    book = file_book(tmp_path, "LIVE")
+    opening(book, S[1], "300")  # 200 cash and one SID share at 100
+    gtc = WorkingOrder("S-BBB", "d-gtc", BBB, "entry", Side.BUY, Kind.LIMIT, 1, D("40"), None, None, TimeInForce.GTC)
+    desk = RestingDesk("LIVE", (gtc, stop_order(SID, 1, "90")))
+    r = Risk(mode="LIVE", limits=LIVE_LIMITS, risk_hash=HASH, exposure=DeskAccount(real, desk, {t: "184"}),
+             market=MarketView(bars_at_close(), real), research=ResearchView(Runs(candidate(SID)), real), contracts=US,
+             ledger=AppendLog.open(tmp_path / "live.jsonl"), account=Account(LIVE_ACCOUNT), allow_list=(LIVE_ACCOUNT,),
+             halts=book, alerts=Alerts("LIVE", tmp_path / "alerts.jsonl"), money=ExposureCash())
+    run([Event(close(t) + dt.timedelta(minutes=5), Phase.CLOSE, t)], real, MarketView(bars_at_close(), real),
+        Script({}), desk, r, engine_version="v0.95-live", config_hash="c" * 64)
+    assert [h.halt_id for h in book.halts()] == [f"DAILY_LOSS-{t}"] and book.figure(t) == D("284")
+    assert desk.cancelled == ["S-BBB"] and [o.order_id for o in desk.resting] == [f"P-{SID}"]
+
+
+def test_the_operators_kill_and_release_raise_when_the_halt_file_does_not_keep_them(tmp_path: Path) -> None:
+    """R2-P2-3, Juno's probe file: an older tool appended a release the table refuses (a daily halt's), so the file
+    no longer reads back whole. The operator's FLATTEN, sent through the command tool (another process, which exits),
+    raises NOT recorded instead of returning as if it had worked: the file is unchanged and the engine's book shows
+    no kill, only its problem. After the repair, an operator's release whose write fails (a busy lock) raises too."""
+    engine = _losing_book(tmp_path)
+    total = next(h for h in engine.halts() if h.trigger is Trigger.TOTAL_LOSS)
+    path = tmp_path / "halts.json"
+    good = path.read_text(encoding="utf-8")
+    _append_release(tmp_path, halt_id=f"DAILY_LOSS-{S[5]}", after=str(S[7]), by="operator", words="an older tool")
+    stray = path.read_text(encoding="utf-8")
+    tool = file_book(tmp_path)  # the operator's command tool, on the same file
+    with pytest.raises(HaltStateError, match="NOT recorded"):
+        tool.kill(Policy.FLATTEN, words="the operator: flatten everything", at=close(S[7]) + dt.timedelta(minutes=5))
+    assert path.read_text(encoding="utf-8") == stray
+    state = engine.state(S[7])
+    assert state.problem and Trigger.OPERATOR_KILL not in {h.trigger for h in state.halts}
+    path.write_text(good, encoding="utf-8")  # the operator's repair: the last good copy
+    busy = HaltBook("LIVE", FlakyFile(path, fails=1), sessions=CAL)
+    with pytest.raises(HaltStateError, match="NOT recorded"):
+        busy.release(total.halt_id, by="operator", words="the operator: reviewed, resume",
+                     at=close(S[7]) + dt.timedelta(minutes=10))
+    assert path.read_text(encoding="utf-8") == good
+    assert engine.state(S[8]).problem is None and total in engine.state(S[8]).halts  # the release never reached it
+
+
+@pytest.mark.parametrize("when", ["after a restart", "before the close is observed"])
+def test_a_release_may_not_end_before_the_session_in_progress_when_it_was_recorded(tmp_path: Path, when: str) -> None:
+    """R2-P3-1, Juno's probe: an operator's release of the total halt written by a tool that skips HaltBook. After a
+    restart, one ending after S5 but recorded after S7's close would free S7, whose checks already saw the halt bind;
+    before the engine observes S8, one ending after S7 but recorded after S8's close would free S8. Both are refused:
+    a problem that blocks every entry, and the running book's halt still binds."""
+    book = _losing_book(tmp_path)  # the newest close is S7
+    total = next(h for h in book.halts() if h.trigger is Trigger.TOTAL_LOSS)
+    after, made, session = (S[5], S[7], S[7]) if when == "after a restart" else (S[7], S[8], S[8])
+    _append_release(tmp_path, halt_id=total.halt_id, after=str(after), by="operator",
+                    at=(close(made) + dt.timedelta(minutes=5)).isoformat())
+    reader = file_book(tmp_path) if when == "after a restart" else book
+    state = reader.state(session)
+    assert state.problem and "the decision session in progress when it was recorded" in state.problem
+    assert "HALT_STATE_UNREADABLE" in {r.code for r in state.entry_vetoes(BBB)}
+    assert reader is not book or total in state.halts
+
+
+def test_a_release_that_ends_before_its_halt_began_is_refused_on_a_restarts_first_read(tmp_path: Path) -> None:
+    """R2-P3-2 (mutant R3d): a restart's first read checks nothing for backdating, and a hand-written release recorded
+    at S4's close, ending after S4, passes the session-in-progress rule; only "never before its halt began" keeps it
+    from voiding the S5 total halt for good."""
+    book = _losing_book(tmp_path)
+    total = next(h for h in book.halts() if h.trigger is Trigger.TOTAL_LOSS)
+    assert total.session == S[5]
+    _append_release(tmp_path, halt_id=total.halt_id, after=str(S[4]), by="operator",
+                    at=(close(S[4]) + dt.timedelta(minutes=5)).isoformat())
+    restarted = file_book(tmp_path)
+    assert restarted.problem and "it ends before its halt began" in restarted.problem
+    assert "HALT_STATE_UNREADABLE" in {r.code for r in restarted.state(S[7]).entry_vetoes(BBB)}
+
+
+def test_a_registration_older_than_the_newest_close_still_binds_the_session_in_progress(tmp_path: Path) -> None:
+    """R2-P3-3 (mutant R13): after DAY's close is observed, S13-P10 replays an execution after a restart with the
+    execution's own time, two hours before that close. Its halt still starts on DAY, the decision session in progress,
+    and its resolve releases it only after DAY, so DAY's send-time check still waits; without the floor at the
+    newest close both would land on the session before, and DAY's check would loosen."""
+    book = file_book(tmp_path)
+    opening(book, PREV, "300")
+    observe(book, DAY, "300")
+    replayed = close(DAY) - dt.timedelta(hours=2)
+    halt = book.pending("x1", security_id=AAA, session=DAY, worst=D("-1"), counted=D("0"), why="replayed after a "
+                        "restart", at=replayed)
+    release = book.resolve("x1", real=D("-1.00"), by="commissionReport", words="commission 1.00 USD",
+                           at=replayed + dt.timedelta(minutes=1))
+    assert (halt.session, release.after) == (DAY, DAY)
+    assert [h.trigger for h in book.state(DAY).halts] == [Trigger.UNKNOWN_RESULT] and book.state(NEXT).halts == ()
