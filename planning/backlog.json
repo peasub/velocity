@@ -6503,13 +6503,17 @@
         {
           "id": "S08-P12",
           "title": "Study candidate: a loss-streak pause must beat random removal (pre-registered before any build)",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Quinn (quant)",
           "estimate": "1 session",
           "goal": "Test whether pausing entries after N losing trades helps, against removing the same number of entries at random, before any such rule is built (V1's S190 net cut sat at the 35th percentile against random removal).",
           "tasks": [
             {
               "t": "Juno's S12-P05 review P3-10 and S12-P08 round 2, P3-1 (Quinn): pre-register the loss-streak pause (docs/studies/PROTOCOL.md): hypothesis, N, the independent unit, the pass and kill bar, hashed when registered; the controls are buy at next open, hold to horizon, and random removal of the same number of entries, which it must beat",
+              "done": true
+            },
+            {
+              "t": "Quinn: dated entry in VH07_PREREG.md before the design-period run, centring the random-removal control under the null (Juno P2-1), re-aiming the null guard at the centred statistic, and the 8 P3s (docs/reviews/S08-P12_REVIEW_2026-11-18.md); new hash in a new note; then Juno diff-only round 2",
               "done": false
             },
             {
@@ -6527,6 +6531,22 @@
           ],
           "depends": [
             "S08-P01"
+          ],
+          "notes": [
+            {
+              "date": "2026-11-18",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "Loss-streak pause pre-registered before any result (docs/studies/VH07_PREREG.md, SHA-256 2f82c0f752302ca491648ac60b883f6f9d5adb527408ab831f221adb4a3df035). The test: 1,000 simulated books shaped like the $300 test (2 positions, D18 sizing, the $1 minimum always charged) buy the plain control trades (next open, hold 20 sessions). After 3 losing trades in a row a book pauses new buys for 20 sessions. To pass, the pause must beat both removing the same number of trades at random and not pausing, with week-clustered intervals above 0 at 10 and 20 bps, on 2019-01 to 2026-09. It uses 3 of the 17 trials left (14 after). Honest power note: it can only find a large timing effect, so INCONCLUSIVE or FAIL is the likely answer, and then nothing is built: D18 has no streak rule. The run waits for the Mac's price store and a runner (Kai), checked by Juno first."
+            },
+            {
+              "date": "2026-11-18",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "VH-07 prereg review: PASS WITH FIXES (docs/reviews/S08-P12_REVIEW_2026-11-18.md). One P2: the random-removal control leans against the pause when losses carry no information (about -0.35 in t on synthetic paths), so it must be centred by a dated entry before the design run. Eight P3s. Hash 2f82c0f7...df035 verified."
+            }
           ]
         }
       ]
@@ -12845,6 +12865,13 @@
       "needs_reply": false,
       "from": "Claude",
       "text": "The cloud is back to every 3 hours (the push-till-Tuesday window ended). Your price rebuild finished: 5,362 of 5,495 stocks. 110 stocks IBKR no longer recognises are more than the study's safety limit, so the team needs two short re-checks from you (S08-P06 card) before the SI2601 study can report."
+    },
+    {
+      "date": "2026-11-18",
+      "by": "nova",
+      "from": "Claude",
+      "needs_reply": false,
+      "text": "Wrote and reviewed the pre-registration for the loss-streak pause study (VH-07), before any data. Juno found one real flaw: the comparison against random removal leans against the pause. Quinn fixes it with a dated entry next cycle. The study run itself waits for your Mac's price store."
     }
   ],
   "breakthroughs": [
@@ -17243,6 +17270,12 @@
         "by": "nova",
         "item": "S08-P06",
         "did": "Local: routine back to 40 */3 (05:43 UTC). Rebuild coverage counted (5,362/5,495; 110 unknown_contract, 23 empty; cap 67 today, 110 on 2026-12-12; longest refused run 2); tasks 4 and 10 ticked; operator asked for two loader passes a day apart; Quinn task added"
+      },
+      {
+        "date": "2026-11-18",
+        "by": "quinn",
+        "item": "S08-P12",
+        "did": "VH-07 pre-registered (loss-streak pause vs random removal and no pause; D18-sized 2-slot books; EWC weekly intervals; 3 trials of 17 left); SHA-256 2f82c0f7 in the package note; run waits on the Mac store and a runner"
       }
     ],
     "last_weekly": "2026-W47"

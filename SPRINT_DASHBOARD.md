@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-18:** Wrote and reviewed the pre-registration for the loss-streak pause study (VH-07), before any data. Juno found one real flaw: the comparison against random removal leans against the pause. Quinn fixes it with a dated entry next cycle. The study run itself waits for your Mac's price store.
 - **2026-11-18:** The cloud is back to every 3 hours (the push-till-Tuesday window ended). Your price rebuild finished: 5,362 of 5,495 stocks. 110 stocks IBKR no longer recognises are more than the study's safety limit, so the team needs two short re-checks from you (S08-P06 card) before the SI2601 study can report.
 - **2026-11-16:** Today: the loss halts and kill switch (S12-P05) passed Juno's third check and are merged to main. Five small follow-ups went to the kill-command package. Not run on real money or the broker. No decisions needed.
-- **2026-11-16:** Today: Juno's last check of the VH-05 runner fix passed (no must-fix items). Three small notes were added as tasks for a Mac session. The study still has not run on real prices. No orders, no decisions needed.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 107 of 165 planned packages
-- **Activity** (finished steps in team.log): Nova 181 · Atlas 55 · Sage 10 · Quinn 40 · Rowan 39 · Kai 105 · Vera 25 · Juno 142 · Piper 15 · Finch 2 · Orion 3 · Iris 23 · Ari 29 · Ellis 9 · Remy 6
+- **Activity** (finished steps in team.log): Nova 181 · Atlas 55 · Sage 10 · Quinn 41 · Rowan 39 · Kai 105 · Vera 25 · Juno 142 · Piper 15 · Finch 2 · Orion 3 · Iris 23 · Ari 29 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-18)
 
@@ -39,7 +39,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🧭 Nova | Scrum master | 2026-11-18 · S08-P06: Local: routine back to 40 */3 (05:43 UTC). Rebuild coverage counted (5,362/5,495; 110 unknown_contract, 23 empty; cap 67 today, 110 on 2026-12-12; longest refused run 2); tasks 4 and 10 ticked; operator asked for two loader passes a day apart; Quinn task added |
 | 📅 Atlas | Project manager | 2026-11-16 · S00-P11: 19 packages ready for cloud, 2 for local; at least 3 have owners. No PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
-| 📊 Quinn | Quant | 2026-11-16 · S08-P06: VH-05 runner R6-1..R6-3: 10-in-a-row stop also inside each exchange's and each type's stocks (file order), refusals by exchange/type and longest stretch in the report, clear half-loaded message with no universe bar; prereg Changes #6, SHA-256 a760e7c3 (previous a5173429); R6-2 test added; two local tasks (cap margin, second loader pass); runner tests 103; 9 of 9 targeted mutants killed; PROPOSED until Juno round 7 |
+| 📊 Quinn | Quant | 2026-11-18 · S08-P12: VH-07 pre-registered (loss-streak pause vs random removal and no pause; D18-sized 2-slot books; EWC weekly intervals; 3 trials of 17 left); SHA-256 2f82c0f7 in the package note; run waits on the Mac store and a runner |
 | 📐 Rowan | Architect | 2026-11-12 · S11-P09: Juno round 2 P3s: K1 approval mode = run mode, K2 EventMistimed (CLOSE before close, OPEN before open), K3 two S13 tasks (decision writer + J7 scan; MOO after the auction); 2 of 2 mutants killed; still in REVIEW. |
 | 🔧 Kai | Senior developer | 2026-11-16 · S12-P05: Juno round 2 fixes: R2-P2-1 (the loss halt's cancel at its own CLOSE event, live-path test), R2-P2-3 (kill and the operator's release raise NOT recorded), R2-P3-1 (no release before the session in progress at its time), R2-P3-2/3 tests, R2-P3-4 docstrings, R2-P3-5 ARCHITECTURE §3.2, R2-P3-7; 8 of 8 mutants caught; R2-P2-2 routed to S13-P03, S13-P10, S12-P06, S14-P03, S18-P06, new S14-P09 and S08-P12 |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
