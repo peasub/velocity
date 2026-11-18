@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-18:** VH-07 pre-registration (loss-streak pause): Quinn's second dated entry (hash 9daef03e…) fixed the null-check rule. Juno's round 3: PASS, no P0-P2. The study is now fully pre-registered; no run yet. Next: Kai builds the runner and null code, Juno checks it, then the design-period run on the Mac data. No orders.
 - **2026-11-18:** VH-07 pre-registration (loss-streak pause): Quinn fixed Juno's round-1 findings in a dated entry (new hash 793be1d4…). Juno's round 2: PASS WITH FIXES, one new P2 in the null-check rule (check 1 should be one-sided, or the study would often be capped at INCONCLUSIVE before any data). Next: Quinn writes a second dated entry, then Juno checks the diff only (round 3, outside the 2-round pacing, so the next cycle decides). No run, no orders.
 - **2026-11-18:** Wrote and reviewed the pre-registration for the loss-streak pause study (VH-07), before any data. Juno found one real flaw: the comparison against random removal leans against the pause. Quinn fixes it with a dated entry next cycle. The study run itself waits for your Mac's price store.
-- **2026-11-18:** The cloud is back to every 3 hours (the push-till-Tuesday window ended). Your price rebuild finished: 5,362 of 5,495 stocks. 110 stocks IBKR no longer recognises are more than the study's safety limit, so the team needs two short re-checks from you (S08-P06 card) before the SI2601 study can report.
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 107 of 165 planned packages
-- **Activity** (finished steps in team.log): Nova 181 · Atlas 55 · Sage 10 · Quinn 43 · Rowan 39 · Kai 105 · Vera 25 · Juno 143 · Piper 15 · Finch 2 · Orion 3 · Iris 23 · Ari 29 · Ellis 9 · Remy 6
+- **Activity** (finished steps in team.log): Nova 181 · Atlas 55 · Sage 10 · Quinn 43 · Rowan 39 · Kai 105 · Vera 25 · Juno 144 · Piper 15 · Finch 2 · Orion 3 · Iris 23 · Ari 29 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (0):** nothing
 
@@ -37,7 +37,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 📐 Rowan | Architect | 2026-11-12 · S11-P09: Juno round 2 P3s: K1 approval mode = run mode, K2 EventMistimed (CLOSE before close, OPEN before open), K3 two S13 tasks (decision writer + J7 scan; MOO after the auction); 2 of 2 mutants killed; still in REVIEW. |
 | 🔧 Kai | Senior developer | 2026-11-16 · S12-P05: Juno round 2 fixes: R2-P2-1 (the loss halt's cancel at its own CLOSE event, live-path test), R2-P2-3 (kill and the operator's release raise NOT recorded), R2-P3-1 (no release before the session in progress at its time), R2-P3-2/3 tests, R2-P3-4 docstrings, R2-P3-5 ARCHITECTURE §3.2, R2-P3-7; 8 of 8 mutants caught; R2-P2-2 routed to S13-P03, S13-P10, S12-P06, S14-P03, S18-P06, new S14-P09 and S08-P12 |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-18 · S08-P12: VH-07 round 2 review: PASS WITH FIXES; P2-1 and 8 P3s fixed; independent block-centring rerun; new P2 (null-guard check 1 can cap at INCONCLUSIVE, about 20%); hash 793be1d4 verified |
+| ✅ Juno | Reviewer | 2026-11-18 · S08-P12: VH-07 round 3 review (diff only): PASS; R2-P2-1 fixed; hash 9daef03e verified; independent null re-run: new cascade caps 0 of 20,000 path sets; my round-2 20% corrected to about 1 in 8; two P3s, no new entry |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |

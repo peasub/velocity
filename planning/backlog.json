@@ -6519,7 +6519,7 @@
             },
             {
               "t": "Quinn: dated entry in VH07_PREREG.md before the design-period run, centring the random-removal control under the null (Juno P2-1), re-aiming the null guard at the centred statistic, and the 8 P3s (docs/reviews/S08-P12_REVIEW_2026-11-18.md); new hash in a new note; then Juno diff-only round 2",
-              "done": false
+              "done": true
             },
             {
               "t": "Run it only inside the trial budget (S08-P07), net of costs, with clustered statistics",
@@ -6572,6 +6572,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "VH-07 pre-registration amended a second time before any data, by a second dated entry under Changes in docs/studies/VH07_PREREG.md. New SHA-256 9daef03e854638ec2eb8b035c54b2547533d6079693e1b435f694f8187adc71c (previous 793be1d4...251e; the registered hash 2f82c0f7...df035 stays in the first note). Juno's round-2 P2 fixed: the null check on the centring is now one-sided, so it fails only when the synthetic nulls lean toward the pause; a lean against it is reported as lost power. Its fallback subtracts only a lean toward the pause, so it can never push the result the unsafe way. This takes the chance of the study being capped at INCONCLUSIVE before any data from about 1 in 5 to well under 1 in 100 (INFERRED). Both optional P3s taken: overlapping trades are now paired most-shared-sessions first, and one wording slip in the first entry is corrected. Next: Juno's round 3 on this diff. The run still waits on the Mac store and a runner."
+            },
+            {
+              "date": "2026-11-18",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "VH-07 second Changes entry, round 3 (diff only): PASS (docs/reviews/S08-P12_REVIEW_ROUND3_2026-11-18.md). R2-P2-1 fixed: null-guard check 1 is one-sided and its fallback can no longer move d^c toward the pause; the false-PASS bound (check 3) is unchanged. Append-only; hash 9daef03e...c71c verified. My own re-run of both null models (I 2,000 and G 4,000 paths): the cascade as now pinned capped VH-07 in 0 of 20,000 resampled path sets, against 7.5% to 12.9% as pinned before (INFERRED). Correction to my round 2: the old cap was about 1 in 8, not 1 in 5 (I had carried the lean over in t; the text pins dollars). Both round-2 P3s fixed. Two P3s, neither needs a new entry: a lean below -2 Monte Carlo SE gets a null-code bug check at my runner check; '0.1% at most' is about 0.2% as a strict bound. Next: Kai's runner and null code, then my runner check before the verdict run."
             }
           ]
         }
@@ -12905,6 +12912,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "VH-07 pre-registration (loss-streak pause): Quinn fixed Juno's round-1 findings in a dated entry (new hash 793be1d4…). Juno's round 2: PASS WITH FIXES, one new P2 in the null-check rule (check 1 should be one-sided, or the study would often be capped at INCONCLUSIVE before any data). Next: Quinn writes a second dated entry, then Juno checks the diff only (round 3, outside the 2-round pacing, so the next cycle decides). No run, no orders."
+    },
+    {
+      "date": "2026-11-18",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "VH-07 pre-registration (loss-streak pause): Quinn's second dated entry (hash 9daef03e…) fixed the null-check rule. Juno's round 3: PASS, no P0-P2. The study is now fully pre-registered; no run yet. Next: Kai builds the runner and null code, Juno checks it, then the design-period run on the Mac data. No orders."
     }
   ],
   "breakthroughs": [
@@ -17327,6 +17341,12 @@
         "by": "quinn",
         "item": "S08-P12",
         "did": "VH-07 second Changes entry for Juno's R2-P2-1 (null-guard check 1 one-sided; fallback subtracts only a lean toward the pause) and both R2 P3s (most-shared-first pairing; wording); new SHA-256 9daef03e in a new note; for Juno's round 3"
+      },
+      {
+        "date": "2026-11-18",
+        "by": "juno",
+        "item": "S08-P12",
+        "did": "VH-07 round 3 review (diff only): PASS; R2-P2-1 fixed; hash 9daef03e verified; independent null re-run: new cascade caps 0 of 20,000 path sets; my round-2 20% corrected to about 1 in 8; two P3s, no new entry"
       }
     ],
     "last_weekly": "2026-W47"
