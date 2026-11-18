@@ -23,5 +23,5 @@
 ## Cards where the board and the backlog differ (0; you moved them, or plan changes are not pushed yet. The next sync applies the backlog)
 - none
 
-## New comments (0 after 2026-11-15T02:43:32.239Z)
-- none
+## New comments (1 after 2026-11-15T02:43:32.239Z)
+- 2026-11-18T16:38:47.234Z Pouria Saheb on 'S08-P06 · Study VH-05: does SI2601 pick better stocks? (start)': done
