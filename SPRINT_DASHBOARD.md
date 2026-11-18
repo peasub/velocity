@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 107 of 165 planned packages
-- **Activity** (finished steps in team.log): Nova 181 · Atlas 55 · Sage 10 · Quinn 42 · Rowan 39 · Kai 105 · Vera 25 · Juno 143 · Piper 15 · Finch 2 · Orion 3 · Iris 23 · Ari 29 · Ellis 9 · Remy 6
+- **Activity** (finished steps in team.log): Nova 181 · Atlas 55 · Sage 10 · Quinn 43 · Rowan 39 · Kai 105 · Vera 25 · Juno 143 · Piper 15 · Finch 2 · Orion 3 · Iris 23 · Ari 29 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (0):** nothing
 
@@ -33,7 +33,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 🧭 Nova | Scrum master | 2026-11-18 · S08-P06: Local: routine back to 40 */3 (05:43 UTC). Rebuild coverage counted (5,362/5,495; 110 unknown_contract, 23 empty; cap 67 today, 110 on 2026-12-12; longest refused run 2); tasks 4 and 10 ticked; operator asked for two loader passes a day apart; Quinn task added |
 | 📅 Atlas | Project manager | 2026-11-16 · S00-P11: 19 packages ready for cloud, 2 for local; at least 3 have owners. No PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
-| 📊 Quinn | Quant | 2026-11-18 · S08-P12: VH-07 Changes entry for Juno's P2-1 (pair-block shuffle centring of d; null guard pinned on 2 synthetic models, 1,000 paths each, fallbacks named) and all 8 P3s; new SHA-256 793be1d4 in a new note; on wip/S08-P12 for Juno's round 2 |
+| 📊 Quinn | Quant | 2026-11-18 · S08-P12: VH-07 second Changes entry for Juno's R2-P2-1 (null-guard check 1 one-sided; fallback subtracts only a lean toward the pause) and both R2 P3s (most-shared-first pairing; wording); new SHA-256 9daef03e in a new note; for Juno's round 3 |
 | 📐 Rowan | Architect | 2026-11-12 · S11-P09: Juno round 2 P3s: K1 approval mode = run mode, K2 EventMistimed (CLOSE before close, OPEN before open), K3 two S13 tasks (decision writer + J7 scan; MOO after the auction); 2 of 2 mutants killed; still in REVIEW. |
 | 🔧 Kai | Senior developer | 2026-11-16 · S12-P05: Juno round 2 fixes: R2-P2-1 (the loss halt's cancel at its own CLOSE event, live-path test), R2-P2-3 (kill and the operator's release raise NOT recorded), R2-P3-1 (no release before the session in progress at its time), R2-P3-2/3 tests, R2-P3-4 docstrings, R2-P3-5 ARCHITECTURE §3.2, R2-P3-7; 8 of 8 mutants caught; R2-P2-2 routed to S13-P03, S13-P10, S12-P06, S14-P03, S18-P06, new S14-P09 and S08-P12 |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |

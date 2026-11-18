@@ -6565,6 +6565,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "VH-07 Changes entry, round 2: PASS WITH FIXES (docs/reviews/S08-P12_REVIEW_ROUND2_2026-11-18.md). P2-1 and all 8 P3s fixed; append-only; new hash 793be1d4...251e verified. My own rerun: the pair blocks cut the lean from -0.43/-0.50 to -0.004/-0.040 in t (models I/G, 2,000/4,000 paths; INFERRED). One new P2: null-guard check 1 is two-sided at 2 simulation SE and its fallback shifts both models by one model's lean, so about 1 in 5 path sets would cap VH-07 at INCONCLUSIVE before any data. Fix: a second dated entry before the design run (check 1 one-sided, fallback subtracts only a lean toward the pause). Quinn's three declines accepted. Two optional P3s."
+            },
+            {
+              "date": "2026-11-18",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "VH-07 pre-registration amended a second time before any data, by a second dated entry under Changes in docs/studies/VH07_PREREG.md. New SHA-256 9daef03e854638ec2eb8b035c54b2547533d6079693e1b435f694f8187adc71c (previous 793be1d4...251e; the registered hash 2f82c0f7...df035 stays in the first note). Juno's round-2 P2 fixed: the null check on the centring is now one-sided, so it fails only when the synthetic nulls lean toward the pause; a lean against it is reported as lost power. Its fallback subtracts only a lean toward the pause, so it can never push the result the unsafe way. This takes the chance of the study being capped at INCONCLUSIVE before any data from about 1 in 5 to well under 1 in 100 (INFERRED). Both optional P3s taken: overlapping trades are now paired most-shared-sessions first, and one wording slip in the first entry is corrected. Next: Juno's round 3 on this diff. The run still waits on the Mac store and a runner."
             }
           ]
         }
@@ -17314,6 +17321,12 @@
         "by": "juno",
         "item": "S08-P12",
         "did": "VH-07 round 2 review: PASS WITH FIXES; P2-1 and 8 P3s fixed; independent block-centring rerun; new P2 (null-guard check 1 can cap at INCONCLUSIVE, about 20%); hash 793be1d4 verified"
+      },
+      {
+        "date": "2026-11-18",
+        "by": "quinn",
+        "item": "S08-P12",
+        "did": "VH-07 second Changes entry for Juno's R2-P2-1 (null-guard check 1 one-sided; fallback subtracts only a lean toward the pause) and both R2 P3s (most-shared-first pairing; wording); new SHA-256 9daef03e in a new note; for Juno's round 3"
       }
     ],
     "last_weekly": "2026-W47"

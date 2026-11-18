@@ -248,3 +248,41 @@ Dated entries go below this line. The text above stays as registered.
   - **9. Holm gates a secondary (P3-7):** a secondary's PASS also needs its Holm-adjusted two-sided EWC p of d^c at 10 bps below 0.05. A secondary still never passes alone.
   - **10. Commit (P3-8):** the registered text and its first note were committed together in VEL-S08-P12's first commit, before any run. This entry and its new hash are committed together. After the commit, the committed file's SHA-256 is checked against the newest S08-P12 note.
   - Previous SHA-256 `2f82c0f752302ca491648ac60b883f6f9d5adb527408ab831f221adb4a3df035`.
+- **2026-11-18, second entry, before any VH-07 outcome, design or verdict (after Juno's round 2, `docs/reviews/S08-P12_REVIEW_ROUND2_2026-11-18.md`: R2-P2-1, R2-P3-1 and R2-P3-2; by 📊 Quinn):** still no loss sequence, book or pause has been computed on market data, and no runner or null code exists. This entry is made over the file as amended by the first entry, SHA-256 `793be1d4a8ded6f92b95447fdccba1b68f96a61b79f677adb7d93c423282251e`.
+  - **What changes:** check 1 of the null guard and its fallback (first entry, item 2: :217 and :221); the pairing rule (item 1: :188); one sentence of the first entry's opening line (:184), corrected here.
+  - **Unchanged:** everything else as amended, including checks 2 and 3 and the B step-down, the PASS and kill bars, M = 200, the null models and their seeds, and the trial budget (3 trials, 14 left).
+  - **Why a change is allowed now.** The first entry put the rule at :86 in force: only a bug fix or a change in the stricter direction. The two rule changes are bug fixes found in review, made before any design or verdict number exists:
+    - check 1 as pinned fails on a residual that points the safe way, and its fallback can move d^c toward the pause;
+    - the pairing order misses its own aim (the most shared sessions) for 2 of the 25 phase pairs.
+
+    Making check 1 one-sided removes a cap. It loosens no bound on a false PASS: check 3 bounds that directly, and the fallback can now only move d^c against the pause.
+  - **1. Check 1 is one-sided (R2-P2-1).**
+    - **Why.** Juno resampled the cascade as pinned (INFERRED):
+      - check 1 failed in 29% of path sets, mostly on G's residual of −0.040 in t, which points against the pause;
+      - the fallback then subtracted that negative lean from every d^c, so model I's d^c and the real one moved toward the pause by about 0.1 in t;
+      - about 1 path set in 5 capped VH-07 at INCONCLUSIVE before any data.
+    - **Check 1 now reads** (replaces :217): **centring:** on each model, the mean EWC t of d^c over its 1,000 paths is at most +2 Monte Carlo SE (SE = that model's sd of t / √1,000). It fails only on a lean toward the pause.
+    - **A mean below −2 Monte Carlo SE** is a residual lean against the pause: lost power, not a failure, as item 2 already treats a size below 3.6%. Nothing is loosened for it; it is reported.
+    - On Juno's pooled paths the one-sided check fails in 1.7% of path sets (Juno's figure, INFERRED).
+  - **2. The fallback subtracts only a lean toward the pause (R2-P2-1).** It replaces "Check 1 fails" (:221).
+    - **The lean of a model:** the mean over its 1,000 paths of each path's mean weekly d^c, primary, 10 bps, in dollars per book per week.
+    - **L** is the largest of 0 and the leans of the models that failed check 1. When both fail, it is the larger lean, so neither model is left leaning toward the pause.
+    - **L is subtracted from every d^c_w,** real and null, as at :221. Every d^c moves against the pause or stays put; none moves toward it.
+    - **Then checks 1 to 3 run again** on 1,000 fresh paths per model, seeded from SHA-256("VH07|null2|G|p") and ("VH07|null2|I|p"), with L subtracted on those paths too and check 1 as in item 1. If they still fail, VH-07 can at most be INCONCLUSIVE, as before. There is no second subtraction.
+    - **Expected effect (INFERRED, normal approximation to the mean t):** a cap through check 1 now needs two things:
+      - a round-1 failure: at most about 4.5% over two centred models, and 1.7% on Juno's paths;
+      - then a fresh mean t above +2 Monte Carlo SE after L is removed: about 4 SE above its true mean for the model that set L, and at most its own 2.3% for the other.
+
+      That is well under 1% of path sets (about 0.1% at most), against about 20% as pinned. Juno's round 3 can check it on the pooled paths.
+  - **3. Reported (R2-P2-1, Juno's fix 4),** whatever check 1 gives:
+    - both models' mean t of d^c, with its Monte Carlo SE;
+    - L, if the fallback ran, in dollars per book per week and in t on each model;
+    - a residual lean against the pause, beside the verdict, in t, as lost power.
+  - **4. The pairing rule (R2-P3-1).** It replaces the pairing sentence of item 1 (:188), from "Going through slot 1's trades" to "(… ties go to the earlier entry)".
+    - **The rule:** list every pair of a slot-1 trade and a slot-2 trade whose holds share at least one session (a hold runs from the entry session to the session before the exit, as before). Take them in order of shared sessions, most first; ties go to the earlier slot-1 entry, then the earlier slot-2 entry. A listed pair is formed when neither of its trades is already in a pair. Trades left over stay single.
+    - **Why.** Going through slot 1 in entry order locks every pair at 5 shared sessions when slot 2 first enters 3 weeks after slot 1 ((u1, u2) = (0, 3) or (1, 4), about 8% of books). Pairing each slot-1 trade with the slot-2 trade before it shares 10. Juno measured no effect (+$0.03 ± $0.47 per locked book, against a raw −$2.60), so this serves the blocks' stated aim, not a measured lean.
+    - **Unchanged:** the blocks depend only on the schedule, never on results, so item 1's argument (E[d^c] = 0 with exchangeable blocks) still holds; the shuffle's list order stays pairs in order of their slot-1 entry, then single slot-1 trades, then single slot-2 trades.
+    - The runner's tests include the (0, 3) schedule (Juno's runner-check list).
+  - **5. One sentence corrected (R2-P3-2).** In the first entry's opening line (:184), "the kill bar changes only as item 3 says" should read "as items 1 and 3 say": item 1 also puts d^c in place of d in the kill line. That line stays as written; this note is the correction.
+  - **6. Commit:** this entry and its new hash, in a new S08-P12 note, are committed together. After the commit, the committed file's SHA-256 is checked against the newest S08-P12 note (the first entry's item 10). Juno checks this diff in a round 3 before the design run.
+  - Previous SHA-256 `793be1d4a8ded6f92b95447fdccba1b68f96a61b79f677adb7d93c423282251e`.
