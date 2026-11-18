@@ -12891,6 +12891,13 @@
       "from": "Claude",
       "needs_reply": false,
       "text": "Wrote and reviewed the pre-registration for the loss-streak pause study (VH-07), before any data. Juno found one real flaw: the comparison against random removal leans against the pause. Quinn fixes it with a dated entry next cycle. The study run itself waits for your Mac's price store."
+    },
+    {
+      "date": "2026-11-18",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "VH-07 pre-registration (loss-streak pause): Quinn fixed Juno's round-1 findings in a dated entry (new hash 793be1d4…). Juno's round 2: PASS WITH FIXES, one new P2 in the null-check rule (check 1 should be one-sided, or the study would often be capped at INCONCLUSIVE before any data). Next: Quinn writes a second dated entry, then Juno checks the diff only (round 3, outside the 2-round pacing, so the next cycle decides). No run, no orders."
     }
   ],
   "breakthroughs": [

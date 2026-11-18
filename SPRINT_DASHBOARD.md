@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-18:** VH-07 pre-registration (loss-streak pause): Quinn fixed Juno's round-1 findings in a dated entry (new hash 793be1d4…). Juno's round 2: PASS WITH FIXES, one new P2 in the null-check rule (check 1 should be one-sided, or the study would often be capped at INCONCLUSIVE before any data). Next: Quinn writes a second dated entry, then Juno checks the diff only (round 3, outside the 2-round pacing, so the next cycle decides). No run, no orders.
 - **2026-11-18:** Wrote and reviewed the pre-registration for the loss-streak pause study (VH-07), before any data. Juno found one real flaw: the comparison against random removal leans against the pause. Quinn fixes it with a dated entry next cycle. The study run itself waits for your Mac's price store.
 - **2026-11-18:** The cloud is back to every 3 hours (the push-till-Tuesday window ended). Your price rebuild finished: 5,362 of 5,495 stocks. 110 stocks IBKR no longer recognises are more than the study's safety limit, so the team needs two short re-checks from you (S08-P06 card) before the SI2601 study can report.
-- **2026-11-16:** Today: the loss halts and kill switch (S12-P05) passed Juno's third check and are merged to main. Five small follow-ups went to the kill-command package. Not run on real money or the broker. No decisions needed.
 
 ## Breakthroughs
 
