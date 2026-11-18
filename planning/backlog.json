@@ -13141,7 +13141,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-16",
+    "last_daily": "2026-11-18",
     "log": [
       {
         "date": "2026-10-12",
@@ -17188,6 +17188,30 @@
         "by": "juno",
         "item": "S12-P05",
         "did": "Review round 3 (diff check of f6b4290): PASS. R2-P2-1, R2-P2-3, R2-P3-1..R2-P3-7 fixed and pinned (10 of 11 mutants caught; probes re-run); R2-P2-2 routing in the backlog with owners. 5 new P3s for S14-P09 and the backlog (restart drops a file with one refused release; trip(OPERATOR_KILL) skips NOT recorded; a raised release's advice and later write; one untested branch; S13-P03 depends). tests 3,222 passed, 12 skipped; resources 292 passed, 1 skipped; --check OK"
+      },
+      {
+        "date": "2026-11-18",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Stand-up: yesterday no cloud work landed (S12-P05 closed 11-16); today S11-P07 stale claim takeover; blockers none new (S06-P12 needs local Drive checksums + IBKR prices)"
+      },
+      {
+        "date": "2026-11-18",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "S06-P12 owner Kai+Quinn+operator, next step local Drive checksum listing; stale S11-P07 and S12-P06 claims: Kai resumes S11-P07 this cycle, S12-P06 left for next; Quinn over WIP (5): next step S08-P06 finish R7 P3s then release S08-P07/S09-P04 claims if not started"
+      },
+      {
+        "date": "2026-11-18",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Assignments: Sage S13-P05, Rowan S13-P02, Vera S15-P01, Remy S11-P08 as next cloud packages; Piper, Finch, Orion, Ellis no ready package: training tasks (read ADR-016..018, DATA_CONTRACTS) until Atlas plans more"
+      },
+      {
+        "date": "2026-11-18",
+        "by": "iris",
+        "item": "S00-P11",
+        "did": "Decisions: take S11-P07 over from stale claim; keep at least 3 packages ready (21 ready now). Actions: Kai S11-P07 (today); Quinn trim WIP (next cycle); Ari re-check idle list tomorrow. Skills update skipped: no new evidence-based lessons today"
       }
     ],
     "last_weekly": "2026-W47"
