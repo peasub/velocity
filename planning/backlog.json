@@ -6103,6 +6103,11 @@
               "by": "nova",
               "needs_reply": true,
               "text": "Two quick steps for you: double-click 'Velocity Rebuild Prices' on the Desktop today, and once more tomorrow (at least 24 hours later), with IB Gateway (Paper) logged in. Each takes under an hour and only re-checks the 133 missing stocks. Reply 'done' after each."
+            },
+            {
+              "date": "2026-11-18",
+              "from": "You",
+              "text": "done"
             }
           ]
         },
@@ -11773,7 +11778,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-11-15T02:43:32.239Z",
+  "comments_read_through": "2026-11-18T16:38:47.234Z",
   "session_notes": [
     {
       "date": "2026-10-11",
