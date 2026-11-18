@@ -6551,6 +6551,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "VH-07 prereg review: PASS WITH FIXES (docs/reviews/S08-P12_REVIEW_2026-11-18.md). One P2: the random-removal control leans against the pause when losses carry no information (about -0.35 in t on synthetic paths), so it must be centred by a dated entry before the design run. Eight P3s. Hash 2f82c0f7...df035 verified."
+            },
+            {
+              "date": "2026-11-18",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "VH-07 pre-registration amended before any data, by one dated entry under Changes in docs/studies/VH07_PREREG.md. New SHA-256 793be1d4a8ded6f92b95447fdccba1b68f96a61b79f677adb7d93c423282251e; the registered hash 2f82c0f7...df035 stays in the first note. Juno's P2-1 fixed: the random-removal comparison leaned against the pause even when losses predict nothing. It is now centred on each book's own trades put in random order, with overlapping trades kept in pairs. On synthetic markets this cut the lean from about -0.45 to -0.03 in t, within simulation error (scratch check, INFERRED). The null check before the verdict run is pinned: two synthetic market models, 1,000 paths each, with fallbacks named now. All 8 P3s taken: the kill on e follows PROTOCOL, the deflated Sharpe rule is pinned, power restated (about 0.30), picks and hash encodings pinned, wording fixed, and Holm gates a secondary. Next: Juno's round 2 on the diff (branch wip/S08-P12). The run still waits on the Mac store and a runner."
             }
           ]
         }
@@ -17281,6 +17288,12 @@
         "by": "quinn",
         "item": "S08-P12",
         "did": "VH-07 pre-registered (loss-streak pause vs random removal and no pause; D18-sized 2-slot books; EWC weekly intervals; 3 trials of 17 left); SHA-256 2f82c0f7 in the package note; run waits on the Mac store and a runner"
+      },
+      {
+        "date": "2026-11-18",
+        "by": "quinn",
+        "item": "S08-P12",
+        "did": "VH-07 Changes entry for Juno's P2-1 (pair-block shuffle centring of d; null guard pinned on 2 synthetic models, 1,000 paths each, fallbacks named) and all 8 P3s; new SHA-256 793be1d4 in a new note; on wip/S08-P12 for Juno's round 2"
       }
     ],
     "last_weekly": "2026-W47"
