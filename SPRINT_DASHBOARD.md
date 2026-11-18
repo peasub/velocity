@@ -1,13 +1,13 @@
 # Velocity sprint dashboard
 
-Generated from `planning/backlog.json` (updated 2026-11-16) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
+Generated from `planning/backlog.json` (updated 2026-11-18) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
 Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-18:** The cloud is back to every 3 hours (the push-till-Tuesday window ended). Your price rebuild finished: 5,362 of 5,495 stocks. 110 stocks IBKR no longer recognises are more than the study's safety limit, so the team needs two short re-checks from you (S08-P06 card) before the SI2601 study can report.
 - **2026-11-16:** Today: the loss halts and kill switch (S12-P05) passed Juno's third check and are merged to main. Five small follow-ups went to the kill-command package. Not run on real money or the broker. No decisions needed.
 - **2026-11-16:** Today: Juno's last check of the VH-05 runner fix passed (no must-fix items). Three small notes were added as tasks for a Mac session. The study still has not run on real prices. No orders, no decisions needed.
-- **2026-11-16:** Today: Quinn added a cap on delisted-stock refusals to the VH-05 runner; Juno's check passed with one open item (R6-1: the 10-in-a-row check misses faults limited to AMEX, ADRs or REITs) for Quinn next, due before any report dated 2027-01-20 or later. Tests pass. No orders, no decisions needed.
 
 ## Breakthroughs
 
@@ -19,18 +19,24 @@ Special findings, newest first, each with its evidence label and plain meaning f
 - **2026-10-14** · Quinn · INFERRED: IBKR seems to count volume in round lots whose size changed in 2025; we convert it, and the liquidity filter now errs on the safe side. (Since November 2025 a round lot depends on the stock's price (100, 40, 10 or 1 shares). Converted with the lot in force at each pull, IBKR's stored volume ran 1.04 to 2.69 times below Nasdaq's share count (each stock's median day, 48 stocks, 2026-09-14 to 10-12). That IBKR counts in these lots is inferred. Source: `docs/research/VOLUME_UNITS_2026-10-14.md:109`)
 - **2026-10-12** · Rowan · PROVEN: Our own small backtest engine matched a big professional one to the cent on a 4-stock test, and the comparison exposed a hidden double fee in its setup. (A 38-line home-built daily engine and NautilusTrader 1.231.0 gave identical results on a year of real bars for 4 stocks (159 fills, same commissions, same final cash). NautilusTrader's first run silently doubled the minimum commission on every trade: a thin opening tick split each order in two. Source: `docs/research/engine_spike/README.md:21-23,32`)
 
+## Waiting on you
+
+Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
+
+- S08-P06 · Study VH-05: does SI2601 pick better stocks? (start) (asked 2026-11-18)
+
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 107 of 165 planned packages
-- **Activity** (finished steps in team.log): Nova 180 · Atlas 55 · Sage 10 · Quinn 40 · Rowan 39 · Kai 105 · Vera 25 · Juno 142 · Piper 15 · Finch 2 · Orion 3 · Iris 23 · Ari 29 · Ellis 9 · Remy 6
+- **Activity** (finished steps in team.log): Nova 181 · Atlas 55 · Sage 10 · Quinn 40 · Rowan 39 · Kai 105 · Vera 25 · Juno 142 · Piper 15 · Finch 2 · Orion 3 · Iris 23 · Ari 29 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
-- **Waiting on you (0):** nothing
+- **Waiting on you (1):** S08-P06 (asked 2026-11-18)
 
 ## Dream Team
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-18 · S00-P11: S06-P12 owner Kai+Quinn+operator, next step local Drive checksum listing; stale S11-P07 and S12-P06 claims: Kai resumes S11-P07 this cycle, S12-P06 left for next; Quinn over WIP (5): next step S08-P06 finish R7 P3s then release S08-P07/S09-P04 claims if not started |
+| 🧭 Nova | Scrum master | 2026-11-18 · S08-P06: Local: routine back to 40 */3 (05:43 UTC). Rebuild coverage counted (5,362/5,495; 110 unknown_contract, 23 empty; cap 67 today, 110 on 2026-12-12; longest refused run 2); tasks 4 and 10 ticked; operator asked for two loader passes a day apart; Quinn task added |
 | 📅 Atlas | Project manager | 2026-11-16 · S00-P11: 19 packages ready for cloud, 2 for local; at least 3 have owners. No PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-16 · S08-P06: VH-05 runner R6-1..R6-3: 10-in-a-row stop also inside each exchange's and each type's stocks (file order), refusals by exchange/type and longest stretch in the report, clear half-loaded message with no universe bar; prereg Changes #6, SHA-256 a760e7c3 (previous a5173429); R6-2 test added; two local tasks (cap margin, second loader pass); runner tests 103; 9 of 9 targeted mutants killed; PROPOSED until Juno round 7 |

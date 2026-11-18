@@ -1,7 +1,7 @@
 {
   "schema": "velocity.backlog.v1",
   "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
-  "updated": "2026-11-16",
+  "updated": "2026-11-18",
   "kickoff": "2026-10-12",
   "current_sprints": [
     "S00"
@@ -5877,7 +5877,7 @@
             },
             {
               "t": "Rebuild ~/velocity-data/broad.duckdb (deleted 2026-11-11 while the Mac was cleaned; operator 2026-11-12: \"we need to do it again\"): scripts/broad_rebuild_when_ready.sh reloads the same BROAD_UNIVERSE_2026-10-12.csv, read-only and paper-only; the operator starts it from the Desktop shortcut 'Velocity Rebuild Prices' with IB Gateway (Paper) logged in; then check coverage against BROAD_COVERAGE_2026-10-14.md (5,476 of 5,495 stocks, 15.3 M bars) and the studies' vintage cutoff",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's R4-1 with R3-3 and R4-2 (2026-11-16): the loader records refused and empty answers in the store (pull_log); the VH-05 runner counts a stock IBKR refused on two pulls a day apart as ended at its last bar, and presence leaves out refused stocks with no bar; a held run shows no H = 20 exit or picks used; fourth dated Changes entry, pinned. Built by Quinn; Juno's review due before the first real report",
@@ -5901,7 +5901,7 @@
             },
             {
               "t": "Local session (Juno's R5-4 and R6-3 a): in the 2026-11-13 rebuild's coverage CSV, count the unknown_contract rows against the rows with 0 bars and no refusal, to learn how IBKR answers a dead conId (UNVERIFIED) and whether delisted stocks that answer empty would stall the study. Then count the rebuild's unknown_contract stocks against refusal_cap on their dates (1% of the universe file for each 30 days since 2026-10-12: 58 of 5,495 on 2026-11-13), and by exchange and by type against the 10-in-a-row stop, and record the margin before the first recorded VH-05 report: ADRs, REITs and the ~240 SPAC-like names may be refused above the delisting rate (a new conId after a de-SPAC or a CUSIP change, UNVERIFIED), which stops the report (fails closed)",
-              "done": false
+              "done": true
             },
             {
               "t": "Local session (Juno's R6-3 b), before the first recorded VH-05 report: after the rebuild finishes, run the loader again with --skip-loaded (start scripts/broad_rebuild_when_ready.sh again) at least a day after the rebuild's refusals, so each dead conId is refused twice a day apart and leaves the presence count. After a single pass such stocks are 'refused once' and stay in presence's denominator; over about 55 of them (1% of 5,495) presence refuses the report",
@@ -5909,6 +5909,10 @@
             },
             {
               "t": "Juno round 7 P3s (local/Quinn): R7-1 add to the second loader pass a check that stocks answered empty in the rebuild get bars or an empty answer again, not a refusal (else Gateway faulty, record no report) and qualify the 'run of the file' sentence in the next dated Changes entry; R7-2 optional tie test for the longest-stretch group; R7-3 name a07363b on main (not wip/S08-P06-r7) and delete origin wip/S08-P06 and wip/S08-P06-r7",
+              "done": false
+            },
+            {
+              "t": "Quinn, after the two loader passes (task above, R6-3 b): if the confirmed refusals still exceed refusal_cap (110 refused vs a cap of 67 on 2026-11-18; the cap reaches 110 only on 2026-12-12), choose in a dated Changes entry reviewed by Juno: wait for the cap, map the refused symbols to their current conIds (a new universe vintage), or change the rule (docs/research/BROAD_REBUILD_COVERAGE_2026-11-18.md)",
               "done": false
             }
           ],
@@ -6085,6 +6089,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Juno's round-7 check of the VH-05 runner fix (docs/reviews/S08-P06_RUNNER_REVIEW_ROUND7_2026-11-16.md): PASS. Quinn's round-6 fixes work: the 'refused stocks in a row' check now also reads each exchange's and each type's stocks in the stock list's order, every number in the sixth dated entry matches the stock list, the entry is append-only and its hash (a760e7c3...) checks out, my own check found 0 differences in 5,000 random cases, and the tests catch 15 of my 16 planted bugs. Three small notes, none blocking: the second loader pass before the first report should also confirm the Gateway was answering normally (R7-1); one optional test for which group the report names on a tie (R7-2); the handoff names a work branch although the fix is on main (R7-3). The two local tasks (cap margin, second loader pass) stay open for a Mac session. Still not run on real prices."
+            },
+            {
+              "date": "2026-11-18",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Local check of the rebuilt prices (docs/research/BROAD_REBUILD_COVERAGE_2026-11-18.md): the rebuild finished 2026-11-16 with 5,362 of 5,495 stocks and 15.2 M bars to 2026-11-13. IBKR refused 110 stocks as unknown and 23 came back empty. 110 is above VH-05's safety cap (67 today; 110 only on 2026-12-12), so the first report would stop itself (fails closed); no group reaches the 10-in-a-row stop (longest 2). The store has no refusal log yet, so two more loader passes a day apart are needed. Quinn decides afterwards if refusals stay above the cap."
+            },
+            {
+              "date": "2026-11-18",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": true,
+              "text": "Two quick steps for you: double-click 'Velocity Rebuild Prices' on the Desktop today, and once more tomorrow (at least 24 hours later), with IB Gateway (Paper) logged in. Each takes under an hour and only re-checks the 133 missing stocks. Reply 'done' after each."
             }
           ]
         },
@@ -12820,6 +12838,13 @@
       "needs_reply": false,
       "from": "Claude",
       "text": "Today: the loss halts and kill switch (S12-P05) passed Juno's third check and are merged to main. Five small follow-ups went to the kill-command package. Not run on real money or the broker. No decisions needed."
+    },
+    {
+      "date": "2026-11-18",
+      "by": "nova",
+      "needs_reply": false,
+      "from": "Claude",
+      "text": "The cloud is back to every 3 hours (the push-till-Tuesday window ended). Your price rebuild finished: 5,362 of 5,495 stocks. 110 stocks IBKR no longer recognises are more than the study's safety limit, so the team needs two short re-checks from you (S08-P06 card) before the SI2601 study can report."
     }
   ],
   "breakthroughs": [
@@ -17212,6 +17237,12 @@
         "by": "iris",
         "item": "S00-P11",
         "did": "Decisions: take S11-P07 over from stale claim; keep at least 3 packages ready (21 ready now). Actions: Kai S11-P07 (today); Quinn trim WIP (next cycle); Ari re-check idle list tomorrow. Skills update skipped: no new evidence-based lessons today"
+      },
+      {
+        "date": "2026-11-18",
+        "by": "nova",
+        "item": "S08-P06",
+        "did": "Local: routine back to 40 */3 (05:43 UTC). Rebuild coverage counted (5,362/5,495; 110 unknown_contract, 23 empty; cap 67 today, 110 on 2026-12-12; longest refused run 2); tasks 4 and 10 ticked; operator asked for two loader passes a day apart; Quinn task added"
       }
     ],
     "last_weekly": "2026-W47"
