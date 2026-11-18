@@ -50,7 +50,9 @@ ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines i
     # shares the way the study panel does (S11-P03; S08-P10). Not lot_factors, which reads a store
     "velocity.data.volume": {"round_lot", "TIER_START", "STORED_LOT"},
     "velocity.data.earnings": {"NextRelease", "Blackout"},
-    "velocity.research.botdata": {"normalize_isin"},
+    # STALE_DAYS, stale_after: risk's own research window (S12-P06), the provider's boundary (a constant and a pure
+    # function of a time and a number of days: no file, no clock)
+    "velocity.research.botdata": {"normalize_isin", "STALE_DAYS", "stale_after"},
     # possible_replacements: the one pure rule for a run another run may have replaced, read by the research features
     # and the risk engine's research gate (S06-P11; it reads only its arguments, no file and no clock).
     # NEWER_RUN_REJECTED: the warning code the entry rules hold a BUY back on (S11-P03; a string constant).

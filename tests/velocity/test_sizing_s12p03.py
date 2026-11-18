@@ -331,13 +331,19 @@ def test_a_veto_still_records_the_gap_and_no_history_reports_none(tmp_path: Path
 
 
 def test_a_market_that_cannot_be_read_for_the_gap_changes_no_verdict(tmp_path: Path) -> None:
-    """A LIMIT entry with its stop needs no close, so an unreadable market still sizes it (5 shares); the gap report
-    then says it has nothing, rather than failing the review."""
-    class Down:
-        def bars(self, *args: Any, **kwargs: Any) -> list[Any]:
-            raise OSError("the bar store is unreadable")
+    """A LIMIT entry with its stop is sized (5 shares) when the year of bars the gap report reads cannot be read; the
+    report then says it has nothing, rather than failing the review. 2026-11-18 (S12-P06): the entry's own newest
+    bar must be read (a market that cannot be read at all is ``STALE_BARS``), so only the long read fails here."""
+    class LongReadsDown:
+        def __init__(self) -> None:
+            self.inner = store()
 
-    r = live(tmp_path, bars=Down())
+        def bars(self, security_id: str, start: dt.date, end: dt.date, as_of: Any) -> list[Any]:
+            if (end - start).days > 31:  # the gap report's year; the 31-day newest close still reads
+                raise OSError("the bar store is unreadable")
+            return self.inner.bars(security_id, start, end, as_of)
+
+    r = live(tmp_path, bars=LongReadsDown())
     verdict = r.review(limit_buy(AAA, "20", "19.50"))
     assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [5, 5]
     loss = checked(r)["planned_loss_per_trade_usd"]

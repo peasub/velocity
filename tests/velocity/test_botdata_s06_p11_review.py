@@ -29,7 +29,7 @@ from test_botdata import airo, codes, read
 from test_botdata_s06_p07_review import IBKR_PACB, LONG, NOW, PACB_ISIN, SHORT, pacb, run_id
 from test_botdata_s06_p11 import (AMBIGUOUS, BAD_PACB_ISIN, NONE, TALANX, TALANX_ISIN, TELIX, TELIX_IBKR, TELIX_ISIN,
                                   feed, lookups, report, run, tlx)
-from test_risk_engine import AAA, LOADED, SESSIONS, US, WHY, Fixed, Runs, buy, clock_at, flat, risk, store
+from test_risk_engine import AAA, CAL, LOADED, SESSIONS, US, WHY, Fixed, Runs, buy, clock_at, flat, risk, store
 from test_risk_engine import codes as verdict_codes
 from velocity.data.bars import make_bar
 from velocity.data.universe import name_key
@@ -68,7 +68,9 @@ def real_gate(tmp_path: Path, runs: list[dict[str, Any]], listing: tuple[str, st
                                                                                FileResearchProvider(folder).scan()))
     clock = clock_at(day)
     bars = store()
-    bars.add(make_bar(sid, ticker, d, "20", "20", "20", "20", 10**6, "test", LOADED) for d in SESSIONS)
+    # bars to the decision session itself: an entry on a stale newest bar is vetoed (STALE_BARS, S12-P06)
+    bars.add(make_bar(sid, ticker, d, "20", "20", "20", "20", 10**6, "test", LOADED) for d in CAL.sessions(SESSIONS[0],
+                                                                                                          day))
     contracts = KnownContracts.of([*US.contracts.values(), Contract(sid, "STK", "USD", "NASDAQ", 99,
                                                                     industry="Test industry")])
     return risk(tmp_path, research=ResearchView(provider, clock), clock=clock, bars=bars, contracts=contracts,

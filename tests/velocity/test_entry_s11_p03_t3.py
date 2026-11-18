@@ -237,14 +237,16 @@ def test_the_risk_veto_names_the_competing_run_and_still_vetoes(tmp_path: Path) 
 
 
 def test_the_risk_veto_names_each_competing_run_once_oldest_first(tmp_path: Path) -> None:
-    isinless = run_of(company="Telix Pharmaceuticals", generated=dt.datetime(2026, 9, 1, tzinfo=UTC))
-    with_isin = run_of(**TELIX, generated=dt.datetime(2026, 9, 2, tzinfo=UTC))
+    # both of the security's runs fresh at the 09-15 close: risk counts a run only within its own 14 days (S12-P06),
+    # so a run of 09-01 would be stale there, as the real provider leaves it out
+    isinless = run_of(company="Telix Pharmaceuticals", generated=dt.datetime(2026, 9, 2, tzinfo=UTC))
+    with_isin = run_of(**TELIX, generated=dt.datetime(2026, 9, 3, tzinfo=UTC))
     clock = clock_at()
     research = ResearchView(Runs(talanx(), with_isin, isinless), clock)
     text = risk_engine(tmp_path, clock, research, market_for_run()).review(a_buy()).reasons[0].text
     clause = text.split("; competing run(s): ", 1)[1]
     assert clause.count(MSFT) == 2 and clause.count(f"{APPLE} (") == 1  # Talanx's key and ISIN, Telix's ISIN run
-    assert clause.index(APPLE) < clause.index(MSFT)  # 2026-09-02 before 2026-09-12
+    assert clause.index(APPLE) < clause.index(MSFT)  # 2026-09-03 before 2026-09-12
 
 
 ACCOUNT_SHAPED = "F1234567 Holdings"  # a report's free text that has the shape of an IBKR account number

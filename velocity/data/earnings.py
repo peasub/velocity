@@ -27,11 +27,14 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import io
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Protocol
 
 from velocity.data.bars import as_utc
+
+log = logging.getLogger(__name__)
 
 EARNINGS_BLACKOUT_SESSIONS = 21  # PROPOSED knob (ADR-019, VH-06): no new entry this many sessions before a release reacts
 EARNINGS_OVERDUE_CAP_SESSIONS = 20  # PROPOSED knob: an overdue release keeps the blackout on this long (S11-P05 F2)
@@ -132,7 +135,9 @@ CALENDAR_PREFIX = "av_calendar_"  # scripts/earnings_calendar.py saves each fetc
 def saved_calendars(folder: Path) -> list[Scheduled]:
     """Every saved calendar in ``folder``, each row known from its file's fetch stamp (the name says when Velocity
     received it; the file is never changed). A missing folder gives no rows: with no calendar every date is the SEC
-    estimate, or unknown, and unknown blocks (ADR-019). A file whose name carries no valid stamp is skipped."""
+    estimate, or unknown, and unknown blocks (ADR-019); the engine's ``wiring.events_view`` refuses a folder it is
+    given that does not exist (Juno's S11-P03 review, P3-3). A file whose name carries no valid stamp is skipped, and
+    each one is logged, so a calendar never drops out of a PAPER or LIVE run unseen."""
     rows: list[Scheduled] = []
     if not Path(folder).is_dir():
         return rows
@@ -140,6 +145,8 @@ def saved_calendars(folder: Path) -> list[Scheduled]:
         try:
             stamp = dt.datetime.strptime(path.stem.removeprefix(CALENDAR_PREFIX), "%Y%m%dT%H%M%SZ")
         except ValueError:
+            log.warning("earnings calendar %s skipped: its name carries no fetch stamp (%s<YYYYMMDDTHHMMSSZ>.csv), so "
+                        "when Velocity learned its dates is unknown", path.name, CALENDAR_PREFIX)
             continue
         rows += parse_calendar(path.read_text(encoding="utf-8"), stamp.replace(tzinfo=dt.timezone.utc))
     return rows
