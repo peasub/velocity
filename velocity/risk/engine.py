@@ -471,9 +471,10 @@ class Risk:
     def _own_close(self, security_id: str, session: dt.date) -> Decimal | None:
         """PAPER, LIVE_READ_ONLY and LIVE value a holding for the halts only at ``session``'s own close (Juno's S12-P05
         review P1-2): a bar not yet known at the decision event leaves the figure unknown, a daily halt, so the day's
-        loss can never halt a session late. A replay keeps the limits' 31-day mark (a halted stock has no bar)."""
-        bars = self._bars(security_id, session, 0)
-        return bars[-1].close if bars and bars[-1].session == session else None
+        loss can never halt a session late. A replay keeps the limits' 31-day mark (a halted stock has no bar). The
+        same test as the stale-bar veto (``_stale_bars``), on the same cached read."""
+        bar = self._newest_bar(security_id, session)
+        return bar.close if bar is not None and bar.session == session else None
 
     def cancels(self) -> tuple[str, ...]:
         """The working orders the halts cancel now, from risk's own exposure, for the decision session in progress:

@@ -30,7 +30,7 @@ from typing import Any
 import pytest
 
 from test_risk_engine import (AAA, BBB, CAL, CLOSES, DAY, HASH, LOADED, PAPER_ACCOUNT, PAPER_LIMITS, SESSIONS, SID, US,
-                              WHY, Account, Fixed, Runs, buy, candidate, checked, clock_at, codes, entry_order, flat,
+                              Account, Fixed, Runs, buy, candidate, checked, clock_at, codes, entry_order, flat,
                               last_review, risk, sell, store)
 from velocity.data.bars import make_bar
 from velocity.data.store import BarStore
@@ -41,7 +41,7 @@ from velocity.engine.runner import SeamError, SimExecutor, SimExposure, run
 from velocity.engine.view import LookAheadError, MarketView, ResearchView
 from velocity.engine.wiring import events_view
 from velocity.ledger import AppendLog
-from velocity.orchestrator import Action, DecisionContext, Leg, Proposal, WorkingOrder
+from velocity.orchestrator import DecisionContext, Proposal, WorkingOrder
 from velocity.research.botdata import STALE_DAYS
 from velocity.risk.approval import Approval, Vetoed
 from velocity.risk.engine import Risk
@@ -53,12 +53,12 @@ BEFORE = SESSIONS[2]  # the session before DAY (2026-09-03)
 _n = itertools.count(1)
 
 
-def bars_without(sid: str, day: dt.date) -> BarStore:
-    """The test market with ``sid``'s bar of ``day`` left out (a missed refresh, a halt or a suspension)."""
+def bars_without(sid: str, *days: dt.date) -> BarStore:
+    """The test market with ``sid``'s bars of ``days`` left out (a missed refresh, a halt or a suspension)."""
     s = BarStore()
     for security, close in CLOSES.items():
         s.add(make_bar(security, security.split(":")[1], d, close, close, close, close, 10**6, "test", LOADED)
-              for d in SESSIONS if (security, d) != (sid, day))
+              for d in SESSIONS if security != sid or d not in days)
     return s
 
 
@@ -91,12 +91,7 @@ def test_an_entry_on_the_sessions_own_bar_passes_and_a_stale_one_is_vetoed(tmp_p
 
 
 def test_an_entry_with_no_bar_in_31_days_is_stale_too(tmp_path: Path) -> None:
-    empty = BarStore()
-    for security, close in CLOSES.items():
-        if security != AAA:
-            empty.add(make_bar(security, security.split(":")[1], d, close, close, close, close, 10**6, "test", LOADED)
-                      for d in SESSIONS)
-    verdict = risk(tmp_path, bars=empty).review(buy(AAA, limit="20", stop="19"))
+    verdict = risk(tmp_path, bars=bars_without(AAA, *SESSIONS)).review(buy(AAA, limit="20", stop="19"))
     assert codes(verdict) == {"STALE_BARS"} and "none in 31 days" in verdict.reasons[0].text
 
 
@@ -315,7 +310,7 @@ def test_a_backtest_never_stacks_a_second_buy_through_run(tmp_path: Path) -> Non
     vetoes both stacked ones, so the simulator's own refusal (a SeamError that stops the run) is never reached."""
     first = SESSIONS[3]
     gtc = dict(qty=5, stop="9", session=first)
-    a = dataclasses.replace(buy(AAA, limit="10", decision="a", **gtc))  # far below the $20 close: it works on
+    a = buy(AAA, limit="10", decision="a", **gtc)  # far below the $20 close, and GTC: it works on
     a = dataclasses.replace(a, legs=(dataclasses.replace(a.legs[0], tif=TimeInForce.GTC), a.legs[1]))
     b = buy(AAA, limit="10", decision="b", **gtc)
     c = buy(AAA, qty=5, limit="10", stop="9", decision="c", session=SESSIONS[4])
