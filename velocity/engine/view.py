@@ -114,10 +114,20 @@ class ResearchView:
         decision's read and a lookup then fails closed (``RESEARCH_RUN_MISMATCH``, or a BUY that the risk gate's
         ``RESEARCH_AMBIGUOUS`` veto stops; Juno's round 5, R5-1). What is known when is unchanged: a new time reads
         again, and the provider answers at that time as before. A read that raises is not kept, so the next read tries
-        again. Each caller gets its own list."""
+        again. Each caller gets its own list.
+
+        What the provider returns is checked again, as ``MarketView.bars_between`` re-checks the store: a run first seen
+        after now (``known_at > now``; one seen exactly at now is known) raises ``LookAheadError``, so a broken provider
+        never reaches a decision or a feature (master prompt §19; Juno's S12-P06 review, P3-2). Risk keeps its own
+        check of the same rule (independence)."""
         now = self._clock.now()
         if self._snapshot is None or self._snapshot[0] != now:
-            self._snapshot = (now, tuple(self._provider.candidates(now)))
+            runs = tuple(self._provider.candidates(now))
+            late = sorted(c.run_id for c in runs if c.known_at > now)
+            if late:  # the provider must never return these; a leak here is silent
+                raise LookAheadError(f"the research provider gave {len(late)} run(s) known only after "
+                                     f"{now.isoformat()} ({', '.join(late[:3])}): a leak, the provider is broken")
+            self._snapshot = (now, runs)
         return list(self._snapshot[1])
 
     def listing_name(self, security_id: str) -> str | None:

@@ -497,11 +497,12 @@ def test_the_entrys_own_holding_counts_in_its_industry(tmp_path: Path) -> None:
     """Juno's S12-P04 review, MF-4 (M12). PAPER, $300,000 of equity: $215,000 of cash, 150 LHX ($15,000) and $70,000
     more in its industry (600 BBB, 4,000 CCC). A BUY of 300 more LHX at $100 has $5,000 of the $90,000 left: 50
     shares, the industry cap binding. The position cap allows 150 ($15,000 of LHX's $30,000 left); leaving LHX's own
-    holding out of its industry would have approved those and ended the industry at $100,000."""
+    holding out of its industry would have approved those and ended the industry at $100,000.
+    2026-11-18 (Juno's S12-P06 review, P1-1): a BUY of a held security is now ALREADY_HELD (no adds), added after
+    sizing, so the record still shows the industry check counting LHX's own holding."""
     r = paper(tmp_path, flat("215000", holdings={SID: 150, BBB: 600, CCC: 4000}), DEFENSE)
     verdict = r.review(buy(SID, qty=300, limit="100", stop="99"))
-    assert type(verdict) is Approval and [g.quantity for g in verdict.legs] == [50, 50]
-    assert codes(verdict) == {"INDUSTRY_CAP"}
+    assert type(verdict) is Vetoed and codes(verdict) == {"ALREADY_HELD"}
     cap = checked(r)["industry_share"]
     assert (D(cap["limit"]), D(cap["in_industry"]), cap["allows"]) == (D("90000"), D("85000"), 50)
     assert checked(r)["max_position_usd"]["allows"] == 150
@@ -579,7 +580,9 @@ def test_one_close_groups_a_security_one_way(tmp_path: Path) -> None:
     """A label that changes between two reads at one close (a source that answers differently) never groups the
     security two ways at that close: the first read wins until the next close. BBB is held ($15,000) and read as
     Aerospace/Defense for AAA's review; a BUY of BBB itself reads it as Semiconductors, and CCC's review still counts
-    BBB, with this close's approvals of 10 AAA ($200) and 10 BBB ($500), in Aerospace/Defense."""
+    BBB, with this close's approval of 10 AAA ($200), in Aerospace/Defense. 2026-11-18 (Juno's S12-P06 review, P1-1):
+    the BUY of the held BBB is ALREADY_HELD (no adds), after its review read the label and sized it, so it adds no
+    approval of its own ($500 before)."""
     answers = {BBB: iter(["Aerospace/Defense", "Semiconductors", "Semiconductors"])}
 
     class Shifting:
@@ -591,7 +594,7 @@ def test_one_close_groups_a_security_one_way(tmp_path: Path) -> None:
              exposure=Fixed(flat("285000", holdings={BBB: 300})))
     assert type(r.review(buy(AAA, qty=10, limit="20", stop="19.50"))) is Approval
     assert D(checked(r)["industry_share"]["in_industry"]) == D("15000")
-    assert type(r.review(buy(BBB, qty=10, limit="50", stop="49.50"))) is Approval
+    assert codes(r.review(buy(BBB, qty=10, limit="50", stop="49.50"))) == {"ALREADY_HELD"}
     assert checked(r)["industry_share"]["industry"] == "Aerospace/Defense"
     r.review(buy(CCC, qty=10, limit="10", stop="9.50"))
-    assert D(checked(r)["industry_share"]["in_industry"]) == D("15000") + 10 * D("20") + 10 * D("50")
+    assert D(checked(r)["industry_share"]["in_industry"]) == D("15000") + 10 * D("20")

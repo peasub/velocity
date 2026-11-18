@@ -29,7 +29,8 @@ from test_botdata import airo, codes, read
 from test_botdata_s06_p07_review import IBKR_PACB, LONG, NOW, PACB_ISIN, SHORT, pacb, run_id
 from test_botdata_s06_p11 import (AMBIGUOUS, BAD_PACB_ISIN, NONE, TALANX, TALANX_ISIN, TELIX, TELIX_IBKR, TELIX_ISIN,
                                   feed, lookups, report, run, tlx)
-from test_risk_engine import AAA, CAL, LOADED, SESSIONS, US, WHY, Fixed, Runs, buy, clock_at, flat, risk, store
+from test_risk_engine import (AAA, CAL, LOADED, SESSIONS, US, WHY, Fixed, Gate, Runs, buy, clock_at, flat, risk,
+                              store)
 from test_risk_engine import codes as verdict_codes
 from velocity.data.bars import make_bar
 from velocity.data.universe import name_key
@@ -40,7 +41,6 @@ from velocity.orchestrator import Action, Leg, Proposal
 from velocity.research import botdata as bd
 from velocity.research.provider import FileResearchProvider, possible_replacements, securities_from_universe
 from velocity.risk.approval import Approval, Vetoed
-from velocity.risk.engine import Risk
 from velocity.risk.sources import Contract, KnownContracts
 
 UTC = dt.timezone.utc
@@ -56,10 +56,10 @@ _n = itertools.count(1)
 
 
 def real_gate(tmp_path: Path, runs: list[dict[str, Any]], listing: tuple[str, str, str] = PACB_LISTING,
-              day: dt.date = OCT7) -> tuple[Risk, FileResearchProvider]:
+              day: dt.date = OCT7) -> tuple[Gate, FileResearchProvider]:
     """The risk engine with a real research provider: the runs are archived (first seen 10-06), mapped to the listing
-    by ``securities_from_universe`` (by ticker and company name, ADR-009), and read at the close of ``day``. The
-    account holds 10 shares, so an exit can be reviewed too."""
+    by ``securities_from_universe`` (by ticker and company name, ADR-009), and read at the close of ``day``. An exit
+    is reviewed on an account that holds 10 shares, an entry on a flat one (``Gate``; S12-P06, P1-1)."""
     sid, ticker, ibkr_name = listing
     folder = tmp_path / f"archive-{next(_n)}"
     feed(folder, runs)
@@ -73,8 +73,9 @@ def real_gate(tmp_path: Path, runs: list[dict[str, Any]], listing: tuple[str, st
                                                                                                           day))
     contracts = KnownContracts.of([*US.contracts.values(), Contract(sid, "STK", "USD", "NASDAQ", 99,
                                                                     industry="Test industry")])
-    return risk(tmp_path, research=ResearchView(provider, clock), clock=clock, bars=bars, contracts=contracts,
-                exposure=Fixed(flat(day=day, holdings={sid: 10}))), provider
+    view = ResearchView(provider, clock)
+    return Gate(*(risk(tmp_path, research=view, clock=clock, bars=bars, contracts=contracts,
+                       exposure=Fixed(flat(day=day, holdings=held))) for held in ({}, {sid: 10}))), provider
 
 
 def entry(sid: str = PACB_SID, day: dt.date = OCT7) -> Proposal:
@@ -123,7 +124,7 @@ def test_the_gate_reads_every_run_of_the_security_in_either_order(tmp_path: Path
     old = run(1, key="", isin=PACB_ISIN, name=LONG, sid=AAA)
     rerun = run(2, key="TICKER:AAA:PACIFIC BIOSCIENCES CALIFORNIA", name=LONG, sid=AAA)  # the ISIN dropped
     for order in ((old, rerun), (rerun, old)):
-        gate = risk(tmp_path, research=ResearchView(Runs(*order), clock_at()), exposure=Fixed(flat(holdings={AAA: 10})))
+        gate = risk(tmp_path, research=ResearchView(Runs(*order), clock_at()))  # flat: a held AAA is ALREADY_HELD
         assert old.run_id in vetoed_for(gate.review(buy(AAA, limit="20", stop="19")))
 
 
