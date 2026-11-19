@@ -275,6 +275,7 @@ class Script:
     owner tripping a halt during the close); it records what it saw."""
 
     name = "script"
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
 
     def __init__(self, steps: dict[dt.date, Callable[[DecisionContext], list[Proposal]]],
                  hooks: dict[dt.date, Callable[[DecisionContext], None]] | None = None) -> None:
@@ -805,6 +806,7 @@ class Holds:
     """exit.v1's HOLDs as the engine loop gets them."""
 
     name = "holds"
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
 
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
         def hold(sid: str, code: str) -> Proposal:

@@ -6,6 +6,9 @@ docs/reviews/S11-P03_REVIEW_ROUND2_2026-11-05.md; ADR-010 point 8, cost T3).
 - Ask 2: a second other-company run that arrives while the first still blocks the same name is reported as a ticker
   collision (``velocity.reporting.collisions``); the gate is never loosened.
 - R2-1: ``run()`` stops with a SeamError when the rules' fee schedule is not the simulator's.
+- Round 3, R3-3 and R3-4 (docs/reviews/S11-P03_REVIEW_ROUND3_2026-11-05.md): risk's own schedule is compared too, and
+  an orchestrator or wrapper that names no schedule stops the run instead of skipping the check (fails closed). Each
+  check is also run as a mutant (the check deleted) beside the real ``run``, to show it is what stops the run.
 
 Hand-built cases only; nothing connects to anything. The decision is the 2026-09-15 close (20:00 UTC), so a run
 generated 2026-09-12 00:00 UTC is stale after 2026-09-26 00:00 UTC: 10 days and 4 hours later, 10.16 days rounded down.
@@ -13,7 +16,10 @@ generated 2026-09-12 00:00 UTC is stale after 2026-09-26 00:00 UTC: 10 days and 
 
 from __future__ import annotations
 
+import __future__
+import ast
 import datetime as dt
+import inspect
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -24,13 +30,14 @@ from test_entry_s11_p03 import (APPLE, CAL, DAY, LOADED, MSFT, OTHER, PAPER_RUN,
                                 Runs, clock_at, codes, context, decide, events, journal_line, market_for_run,
                                 paper_run, risk_engine, run_of)
 from velocity.engine.clock import Phase, SimClock, timeline
-from velocity.engine.costs import Schedule
+from velocity.engine.costs import Schedule, cost, minimum_always, outlay
 from velocity.engine.fills import Kind, Side
 from velocity.engine.portfolio import Portfolio
 from velocity.engine.runner import SeamError, SimExecutor, run
 from velocity.engine.view import MarketView, ResearchView
 from velocity.ledger.log import ACCOUNT_IN_CLEAR, canonical
 from velocity.orchestrator.entry import EntryRules
+from velocity.orchestrator.exits import ExitRules, TradePlan
 from velocity.orchestrator.types import Action, DecisionContext, Leg, Proposal, Reason
 from velocity.reporting.collisions import CollisionReport, ticker_collisions
 from velocity.research import botdata as bd
@@ -492,16 +499,17 @@ def sim(schedule: Schedule) -> SimExecutor:
     return SimExecutor(Portfolio(cash=Decimal("10040")), schedule, store=BARS, mode="BACKTEST")
 
 
-def loop(rules: Any, ex: Any, risk: Any = None, events_: Any = None) -> list[dict[str, object]]:
-    """Two closes, 2026-09-15 and 09-16, of one fresh BUY candidate; a PAPER desk on the real clock (S11-P09)."""
+def loop(rules: Any, ex: Any, risk: Any = None, events_: Any = None, run_: Any = run) -> list[dict[str, object]]:
+    """Two closes, 2026-09-15 and 09-16, of one fresh BUY candidate; a PAPER desk on the real clock (S11-P09).
+    ``run_`` is the engine loop, or a mutant of it (``mutant_run``)."""
     if getattr(ex, "mode", None) == "PAPER":  # bars fetched after each close, decided after them (J1, J2)
         with paper_run(DAY, dt.date(2026, 9, 16)) as (clock, paper_events):
-            return run(paper_events, clock, MarketView(market_for_run(paper=True), clock), rules, ex, risk,
-                       research=ResearchView(Runs(run_of()), clock), earnings=events(clock), **PAPER_RUN)
+            return run_(paper_events, clock, MarketView(market_for_run(paper=True), clock), rules, ex, risk,
+                        research=ResearchView(Runs(run_of()), clock), earnings=events(clock), **PAPER_RUN)
     clock = SimClock(CAL)
-    return run(events_ or timeline(CAL, DAY, dt.date(2026, 9, 16)), clock, MarketView(BARS, clock, vintage=LOADED),
-               rules, ex, risk or ApproveAllRisk("BACKTEST"), research=ResearchView(Runs(run_of()), clock),
-               earnings=events(clock))
+    return run_(events_ or timeline(CAL, DAY, dt.date(2026, 9, 16)), clock, MarketView(BARS, clock, vintage=LOADED),
+                rules, ex, risk or ApproveAllRisk("BACKTEST"), research=ResearchView(Runs(run_of()), clock),
+                earnings=events(clock))
 
 
 @pytest.mark.parametrize("schedule", [WIDE, Schedule(minimum=Decimal("0.35"))])
@@ -524,13 +532,131 @@ def test_one_schedule_for_the_rules_and_the_simulator_fills_the_bound() -> None:
     assert journal[0]["action"] == "BUY"
 
 
-def test_rules_without_a_schedule_or_an_executor_without_one_are_not_compared() -> None:
-    class Plain:  # an orchestrator that prices nothing
-        def decide(self, ctx: DecisionContext) -> list[Proposal]:
-            return []
+class Plain:
+    """An orchestrator that prices nothing, and says so."""
 
+    fees = None
+
+    def decide(self, ctx: DecisionContext) -> list[Proposal]:
+        return []
+
+
+class Hiding:
+    """A wrapper that forwards ``decide`` and ``name`` but not ``fees``: the shape R3-4 names (S11-P04, S11-P06)."""
+
+    def __init__(self, inner: Any) -> None:
+        self.inner, self.name = inner, getattr(inner, "name", "hiding")
+
+    def decide(self, ctx: DecisionContext) -> list[Proposal]:
+        return self.inner.decide(ctx)
+
+
+class Forwarding(Hiding):
+    """The same wrapper, forwarding the inner rules' schedule."""
+
+    @property
+    def fees(self) -> Any:
+        return self.inner.fees
+
+
+def test_rules_that_price_none_or_an_executor_without_a_schedule_are_not_compared() -> None:
+    """``fees = None`` says the rules price nothing (exit.v1 alone included), so nothing is compared. Paper and live:
+    IBKR books the real costs, so there is no simulator schedule to compare, and rules naming none run there too."""
     ex = sim(WIDE)
-    assert loop(Plain(), ex) == [] and ex.cash() == Decimal("10040")
-    desk = PaperDesk()  # paper and live: IBKR books the real costs, so there is no simulator schedule to compare
+    assert loop(Plain(), ex) == [] and loop(ExitRules(), sim(WIDE)) == [] and ex.cash() == Decimal("10040")
+    desk = PaperDesk()
     loop(EntryRules(fees=WIDE), desk, ApproveForPaperDesk())
     assert [[a.security_id for a in close] for close in desk.submitted] == [[SID], [SID]]
+    assert loop(Hiding(Plain()), PaperDesk(), ApproveForPaperDesk()) == []
+
+
+# --------------------------------------------------------------------------- round 3, R3-3 and R3-4: none unchecked
+
+
+R3_3 = "cheaper"  # run()'s condition for risk's schedule (Juno's S12-P03 review, P2-1)
+R3_4 = "booked is not None and (not hasattr(orchestrator, 'fees'))"  # its condition for an orchestrator naming none
+
+
+def mutant_run(condition: str) -> Any:
+    """``run`` with the one check at the top of its body whose condition reads ``condition`` deleted: the mutant a
+    reviewer makes by removing the check. Run beside the real ``run`` on the same input, it shows that this check,
+    and no other, is what stops the run. It also fails when no check reads ``condition``, so a rewrite of the
+    condition updates ``R3_3`` or ``R3_4`` here, and a deleted check fails the test."""
+    from velocity.engine import runner
+
+    tree = ast.parse(inspect.getsource(runner))
+    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "run")
+    kept = [s for s in fn.body if not (isinstance(s, ast.If) and ast.unparse(s.test) == condition)]
+    assert len(kept) == len(fn.body) - 1, f"no single check reads {condition!r}"  # never a vacuous mutant
+    fn.body = kept
+    namespace = dict(vars(runner))
+    exec(compile(ast.Module(body=[fn], type_ignores=[]), runner.__file__, "exec",
+                 flags=__future__.annotations.compiler_flag, dont_inherit=True), namespace)
+    return namespace["run"]
+
+
+def test_rules_that_hide_their_schedule_stop_the_run_before_its_first_event() -> None:
+    """Juno's S11-P03 round 3, R3-4: run() compared the rules' schedule only when the orchestrator had ``fees``, so a
+    wrapper that did not forward it skipped the check. Now, against a simulator's schedule, every orchestrator names
+    one (None when it prices none): rules at 10 bps hidden beside a simulator at 50 stop the run before anything is
+    decided or worked. Forwarded, R2-1 compares them, and one schedule fills the bound."""
+    ex, events_ = sim(WIDE), timeline(CAL, DAY, dt.date(2026, 9, 16))
+    with pytest.raises(SeamError, match="must name the cost schedule they price a BUY's bound with"):
+        loop(Hiding(EntryRules()), ex, events_=events_)
+    first = next(events_)
+    assert (first.session, first.phase) == (DAY, Phase.OPEN) and not ex.fills  # no event was consumed
+    with pytest.raises(SeamError, match="one settings call"):
+        loop(Forwarding(EntryRules()), sim(WIDE))
+    ex = sim(WIDE)
+    assert loop(Forwarding(EntryRules(fees=WIDE)), ex)[0]["action"] == "BUY" and ex.cash() == Decimal("89.50")
+
+
+def test_without_the_r3_4_check_the_hidden_schedule_leaves_the_buy_unfilled() -> None:
+    """The R3-4 mutant: the hidden rules size the BUY for 10 bps (100 shares at $100.10 plus $1 is $10,011 of the
+    $10,040), and the simulator, booking $100.50 a share ($10,051), leaves it unfilled at both opens: the cash-bound
+    BUY R2-1 exists to fill."""
+    ex = sim(WIDE)
+    journal = loop(Hiding(EntryRules()), ex, run_=mutant_run(R3_4))
+    decided = [(j["action"], j["legs"][0]["quantity"])  # type: ignore[index]
+               for j in journal if j["kind"] == "decision"]
+    assert decided == [("BUY", 100), ("BUY", 100)] and not ex.fills and ex.cash() == Decimal("10040")
+
+
+def test_the_trade_plan_forwards_the_rules_schedule_and_refuses_rules_that_name_none() -> None:
+    """R3-4's wrapper (S11-P04): ``TradePlan.fees`` was ``getattr(entries, "fees", None)``, so rules naming no
+    schedule read as rules that price none, and run() compared nothing. Now the plan is refused when it is built."""
+    with pytest.raises(ValueError, match="must name the cost schedule"):
+        TradePlan(Hiding(EntryRules()))
+    assert TradePlan(Forwarding(EntryRules(fees=WIDE))).fees == WIDE and TradePlan(Plain()).fees is None
+    with pytest.raises(SeamError, match="one settings call"):
+        loop(TradePlan(Forwarding(EntryRules())), sim(WIDE))
+
+
+def test_risk_priced_cheaper_than_the_simulator_stops_the_run_and_without_the_check_buys_past_the_cap(
+        tmp_path: Path) -> None:
+    """Juno's S11-P03 round 3, R3-3, at her case: rules and simulator at 50 bps, a Risk built by hand at the default
+    10. S12-P03 closed it (Juno's S12-P03 review, P2-1): ``Risk.fees`` is public (the schedule under
+    ``minimum_always``), and run() refuses one cheaper than the simulator's in any field, before the first event.
+    The mutant (that check deleted) shows the cost. At the $500 planned-loss cap, with a $6 trail under a $100 close,
+    risk at 10 bps plans $6.194 a share and approves 80 shares, which the simulator books at $559.77 at the stop
+    ($59.77 over the cap). Priced like the simulator, risk approves 71 ($497.02)."""
+    def go(name: str, fees: Schedule, run_: Any = run) -> SimExecutor:
+        clock, ex, folder = SimClock(CAL), sim(WIDE), tmp_path / name
+        research = ResearchView(Runs(run_of()), clock)
+        folder.mkdir()
+        risk = risk_engine(folder, clock, research, BARS, fees=fees)
+        assert risk.fees == minimum_always(fees)
+        run_(timeline(CAL, DAY, dt.date(2026, 9, 16)), clock, MarketView(BARS, clock, vintage=LOADED),
+             EntryRules(fees=WIDE), ex, risk, research=research, earnings=events(clock))
+        return ex
+
+    def at_stop(quantity: int) -> Decimal:  # the loss the simulator books for a stop-out at 94
+        bought = cost(Side.BUY, quantity, Decimal("100"), DAY, WIDE)
+        sold = cost(Side.SELL, quantity, Decimal("94"), DAY, WIDE, stop=True)
+        return outlay(quantity, bought) - (quantity * sold.price - sold.fees)  # paid in, less the sale's proceeds
+
+    with pytest.raises(SeamError, match="cheaper in slippage_bps than the simulator books"):
+        go("refused", Schedule())
+    assert [f.quantity for f in go("mutant", Schedule(), mutant_run(R3_3)).fills] == [80]
+    assert [f.quantity for f in go("one-schedule", WIDE).fills] == [71]
+    assert (at_stop(80), at_stop(71)) == (Decimal("559.77"), Decimal("497.02"))

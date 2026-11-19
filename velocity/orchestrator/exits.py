@@ -122,6 +122,7 @@ class ExitRules:
     entry: HOLD, or EXIT at the next open. ``plan`` is the plan new BUYs carry (``TradePlan``)."""
 
     name = VERSION
+    fees = None  # prices no BUY: run()'s fee check needs every orchestrator to say so (R3-4)
 
     def __init__(self, plan: ExitPlan = PLAN) -> None:
         if type(plan) is not ExitPlan:
@@ -199,12 +200,17 @@ class TradePlan:
       gives them HOLD, "no adds"), so each security gets one decision per close.
     - Every BUY carries the exit plan (``Proposal.plan``, OR-1) and says so in its reasons.
     - Exits come first in the list, so risk reviews them before any BUY.
-    - ``fees`` is the entry rules' cost schedule, which ``run()`` checks against the simulator's.
+    - ``fees`` is the entry rules' cost schedule, which ``run()`` checks against the simulator's. The entry rules must
+      name it (``None`` for rules that price no BUY), or the plan is not built: a default here would hide a schedule
+      from that check (Juno's S11-P03 round 3, R3-4; ambiguity fails closed).
 
     Entry rules run alone set no plan: their positions hold until the trail fires, through any earnings release more
     than ADR-019's window after entry (Juno's S11-P03 review, P2-3)."""
 
     def __init__(self, entries: Orchestrator, exits: ExitRules | None = None) -> None:
+        if not hasattr(entries, "fees"):
+            raise ValueError("the entry rules must name the cost schedule they price a BUY's bound with (fees; None "
+                             "for rules that price none), so run() can check it against the simulator's (R3-4)")
         self._entries = entries
         self._exits = exits if exits is not None else ExitRules()
         self.name = f"{getattr(entries, 'name', type(entries).__name__)}+{self._exits.name}"
@@ -212,7 +218,7 @@ class TradePlan:
     @property
     def fees(self) -> Any:
         """The entry rules' cost schedule (None when they price nothing)."""
-        return getattr(self._entries, "fees", None)
+        return self._entries.fees  # type: ignore[attr-defined]  # named, checked when the plan was built
 
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
         exits = self._exits.decide(ctx)

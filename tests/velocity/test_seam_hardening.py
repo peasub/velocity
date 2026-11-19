@@ -108,6 +108,8 @@ def test_an_approval_of_another_mode_is_refused_and_the_stub_mode_is_fixed() -> 
 
 
 class Twice:
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
+
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
         p = buy(decision_id=f"{ctx.session}:{SID}", session=ctx.session)
         return [p, p]
@@ -135,6 +137,8 @@ def test_run_refuses_a_repeated_decision_and_the_stub_with_an_account_executor()
 
 class Interleaved:
     """Juno's generator: one share proposed, then the list changed after the review."""
+
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
 
     def decide(self, ctx: DecisionContext):  # type: ignore[no-untyped-def]
         legs = [Leg("entry", Side.BUY, Kind.MARKET_ON_OPEN, 1)]
@@ -182,6 +186,8 @@ def approve(proposal: Proposal, **change: object) -> Approval:
 
 
 class ExitFive:
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
+
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
         return [exit_five(ctx.session)]
 
@@ -204,6 +210,8 @@ def test_a_verdict_must_answer_its_own_proposal(make, words: str) -> None:  # ty
 
 
 class DuckTyped:
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
+
     def decide(self, ctx: DecisionContext) -> list[object]:
         real = buy(decision_id=f"{ctx.session}:{SID}", session=ctx.session)
         return [type("Proposalish", (), {k: getattr(real, k) for k in ("decision_id", "session", "security_id",
@@ -276,6 +284,8 @@ def test_blank_reasons_and_datetime_sessions_are_refused_and_enums_are_coerced()
 
 class PullbackEntry:
     """Juno's row 13: the same limit entry re-proposed at every close while the price stays above it."""
+
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
 
     def __init__(self, tif: TimeInForce | None = None) -> None:
         self.tif = tif

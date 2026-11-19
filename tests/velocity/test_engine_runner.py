@@ -39,6 +39,8 @@ def market() -> tuple[BarStore, list[dt.date]]:
 class SmaRule:
     """Long when the close is above its 5-day average, flat otherwise; trade at the next open (an Orchestrator)."""
 
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
+
     def __init__(self) -> None:
         self.seen: list[tuple[dt.datetime, dt.date]] = []
 

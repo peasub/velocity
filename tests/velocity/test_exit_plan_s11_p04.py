@@ -186,6 +186,7 @@ class BuyOnce:
     """An entry rule set for the trade plan: buy 10 at the next open with a trailing stop on ``day``'s close."""
 
     name = "buy-once"
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
 
     def __init__(self, day: dt.date, protective: Leg = FAR_TRAIL) -> None:
         self.day, self.protective = day, protective
@@ -466,6 +467,7 @@ class Recorder:
 
     def __init__(self, inner: Any) -> None:
         self.inner, self.seen = inner, {}
+        self.fees = inner.fees  # a wrapper forwards the inner rules' schedule (R3-4)
 
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
         self.seen[ctx.session] = dict(ctx.positions)
@@ -490,6 +492,8 @@ def test_the_engine_hands_back_each_position_with_its_age_and_the_plan_risk_appr
 
 def test_a_buy_without_a_plan_is_held_under_its_stop_and_flagged() -> None:
     class Bare:
+        fees = None  # no cost schedule, named for run()'s fee check (R3-4)
+
         def decide(self, ctx: DecisionContext) -> list[Proposal]:
             out = ExitRules().decide(ctx)
             return out + BuyOnce(DAYS[0]).decide(ctx)  # a BUY with no plan
@@ -614,6 +618,8 @@ def test_a_trim_that_is_not_market_on_open_is_refused() -> None:
 
 class BlindMooTrim:
     """A TRIM of 10 re-proposed at every close while shares are held (the round-2 probe, market-on-open)."""
+
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
 
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
         if ctx.session == DAYS[0]:

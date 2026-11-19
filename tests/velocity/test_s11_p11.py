@@ -55,6 +55,8 @@ def test_decision_code_sees_earnings_only_as_of_the_engine_clock() -> None:
 class EarningsAware:
     """A rule that buys only outside the blackout, reading earnings through its context."""
 
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
+
     def __init__(self) -> None:
         self.seen: list[bool] = []
 
@@ -157,6 +159,8 @@ class CountingRisk:
 
 class Peeks:
     """Proposes, then looks at what risk has done meanwhile."""
+
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
 
     def __init__(self, risk: CountingRisk) -> None:
         self.risk, self.seen = risk, []  # type: ignore[var-annotated]

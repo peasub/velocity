@@ -773,12 +773,17 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
 
     An orchestrator that prices its BUYs with a cost schedule (``fees``, as ``EntryRules``) must use the one the
     executor books (``schedule``, as ``SimExecutor``), or the run stops before its first event (Juno's S11-P03 round-2
-    review, R2-1). Risk's schedule (``fees``, as ``Risk``) must be no cheaper than the executor's in any field (it may
-    be costlier: ``costs.minimum_always``), or the run stops there too, so a sensitivity run cannot book wider
-    slippage than risk plans for (Juno's S12-P03 review, P2-1). An executor without a schedule (paper and live: IBKR
-    books the real costs) is not compared. Against one with a schedule, every risk engine must have ``fees``, as it
-    must have ``bound_to`` and ``halts``, so a wrapper cannot hide the check; ``None`` says it plans no costs (the
-    approve-all stub, a test fake). No risk engine is exempt from these by its ``stub`` label, the stub included: it
+    review, R2-1). Against an executor with a schedule, every orchestrator must have ``fees`` (``None`` for rules that
+    price no BUY, such as ``ExitRules`` alone or a test fake), so a wrapper that does not forward it stops the run
+    instead of skipping the check (Juno's S11-P03 round 3, R3-4). The check sees that ``fees`` is named, not that it
+    is true: a wrapper that says ``None`` around rules that price one is not caught, so a wrapper forwards the inner
+    rules' ``fees`` (as ``TradePlan`` does, refusing rules that name none when it is built). Risk's schedule (``fees``, as ``Risk``) must be no
+    cheaper than the executor's in any field (it may be costlier: ``costs.minimum_always``), or the run stops there
+    too, so a sensitivity run cannot book wider slippage than risk plans for (Juno's S12-P03 review, P2-1; this
+    closes Juno's S11-P03 round 3, R3-3). An executor without a schedule (paper and live: IBKR books the real costs)
+    is not compared. Against one with a schedule, every risk engine must have ``fees``, as it must have ``bound_to``
+    and ``halts``, so a wrapper cannot hide the check; ``None`` says it plans no costs (the approve-all stub, a test
+    fake). No risk engine is exempt from these by its ``stub`` label, the stub included: it
     answers ``bound_to`` True (it reads nothing), and the label only refuses a non-simulated executor (Juno's S12-P02
     round 2, N-R2-1).
 
@@ -808,7 +813,12 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
         raise SeamError("the views must read on the run's own clock, or the backtest would see the future")
     if stub and getattr(executor, "mode", None) not in SIM_MODES:
         raise SeamError("the approve-all stub may drive only a DEV or BACKTEST executor")
-    fees, booked = getattr(orchestrator, "fees", None), getattr(executor, "schedule", None)
+    booked = getattr(executor, "schedule", None)
+    if booked is not None and not hasattr(orchestrator, "fees"):  # fail closed: a wrapper must forward it (R3-4)
+        raise SeamError("the rules must name the cost schedule they price a BUY's bound with (fees; None for rules "
+                        "that price none, such as exit rules alone or a test fake): a wrapper that does not forward "
+                        "it would skip the check against the simulator's (Juno's S11-P03 round 3, R3-4)")
+    fees = getattr(orchestrator, "fees", None)
     if fees is not None and booked is not None and fees != booked:  # Juno's S11-P03 round-2 review, R2-1
         raise SeamError(f"the rules price a BUY's bound with {fees}, the simulator books {booked}: a cash-bound BUY "
                         "would cost more than the cash. Build both from one settings call (EntryRules.from_settings, "

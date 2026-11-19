@@ -65,6 +65,7 @@ class Capture:
 
     def __init__(self, inner: Any) -> None:
         self.inner, self.closes = inner, []  # type: ignore[var-annotated]
+        self.fees = inner.fees  # a wrapper forwards the inner rules' schedule (R3-4)
 
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
         proposals = list(self.inner.decide(ctx))
@@ -180,6 +181,8 @@ class Counting:
 
 
 class FloatInput:
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
+
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
         return [Proposal(f"{ctx.session}:f", ctx.session, SID, Action.BUY, WHY,
                          legs=(Leg("entry", Side.BUY, Kind.MARKET_ON_OPEN, 1),), inputs={"close": 101.25})]
@@ -300,6 +303,7 @@ class SeesClose:
     """Records the newest close it can see."""
 
     name = "sees-close.v1"
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
 
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
         return [Proposal(f"{ctx.session}:{SID}", ctx.session, SID, Action.NO_TRADE, WHY,
@@ -346,6 +350,7 @@ class SeesResearch:
     """Reads research the way decision code does (``research_features`` through the view) and records what it saw."""
 
     name = "sees.v1"
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
 
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
         assert ctx.research is not None
@@ -404,6 +409,7 @@ class Sees:
     """Records the newest close and the research runs it can see, at each close."""
 
     name = "sees-market.v1"
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
 
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
         assert ctx.research is not None

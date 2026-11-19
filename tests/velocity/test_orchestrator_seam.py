@@ -42,6 +42,8 @@ def market(days: int = 6) -> tuple[BarStore, list[dt.date]]:
 
 
 class AlwaysBuy:
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
+
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
         return [Proposal(f"{ctx.session}:{SID}", ctx.session, SID, Action.BUY, WHY,
                          legs=(Leg("entry", Side.BUY, Kind.MARKET_ON_OPEN, 10),))]

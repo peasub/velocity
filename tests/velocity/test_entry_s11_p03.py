@@ -608,7 +608,8 @@ LOOSE = Limits(Decimal("100000"), Decimal("20000"), Decimal("1"), Decimal("20000
 
 
 def risk_engine(tmp_path: Path, clock: SimClock, research: ResearchView, bars: BarStore, mode: str = "BACKTEST",
-                exposure: Any = None, account: Any = None, limits: Limits | None = None) -> Risk:
+                exposure: Any = None, account: Any = None, limits: Limits | None = None,
+                fees: Schedule = Schedule()) -> Risk:
     limits = limits or Limits(Decimal("100000"), Decimal("10000"), Decimal("0.10"), Decimal("500"), Decimal("2000"),
                               Decimal("10000"), 8)
 
@@ -625,7 +626,7 @@ def risk_engine(tmp_path: Path, clock: SimClock, research: ResearchView, bars: B
                 market=MarketView(bars, clock, vintage=LOADED if mode in ("DEV", "BACKTEST") else None),
                 research=research,
                 contracts=KnownContracts.of([Contract(SID, "STK", "USD", "NYSE", 1, industry="Aerospace/Defense")]),
-                ledger=AppendLog.open(tmp_path / f"ledger-{mode}.jsonl"), account=account)
+                ledger=AppendLog.open(tmp_path / f"ledger-{mode}.jsonl"), account=account, fees=fees)
 
 
 def test_the_independent_risk_engine_reviews_the_buy_and_sizes_it(tmp_path: Path) -> None:

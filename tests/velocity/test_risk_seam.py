@@ -30,6 +30,8 @@ DAYS = SESSIONS[:6]
 class BuyOnceThenHold:
     """Proposes one bracket (1,000 shares at the open, stop at 90) while flat and idle; otherwise NO_TRADE."""
 
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
+
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
         if ctx.holdings.get(SID) or ctx.working.get(SID):
             return [Proposal(f"{ctx.session}:hold", ctx.session, SID, Action.NO_TRADE, WHY)]

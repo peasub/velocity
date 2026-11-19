@@ -189,6 +189,7 @@ class Scripted:
     """Proposes what its script names for each session, and nothing otherwise."""
 
     name = "scripted"
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
 
     def __init__(self, script: dict[dt.date, list[Proposal]]) -> None:
         self.script = script

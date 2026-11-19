@@ -521,6 +521,7 @@ class _Hold:
     """Proposes nothing: the run's checks before its first event are under test."""
 
     name = "hold"
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
 
     def decide(self, ctx: Any) -> list[Proposal]:
         return []

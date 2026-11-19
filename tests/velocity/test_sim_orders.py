@@ -132,6 +132,8 @@ class BlindTrim:
     of 10; since S11-P04 a TRIM is market-on-open only (ADR-018 rule 3), so the working sale is a full EXIT at a limit
     (a blind market-on-open TRIM is in test_exit_plan_s11_p04.py)."""
 
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
+
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
         if not ctx.holdings.get(SID):
             return [Proposal(f"{ctx.session}:buy", ctx.session, SID, Action.BUY, WHY,
@@ -232,6 +234,8 @@ def test_the_vintage_is_read_only() -> None:
 class StopOutAndReenter:
     """Juno's round-2 probe C: buy with a stop when flat and nothing works; get stopped out; buy again."""
 
+    fees = None  # no cost schedule, named for run()'s fee check (R3-4)
+
     def decide(self, ctx: DecisionContext) -> list[Proposal]:
         if ctx.holdings.get(SID) or ctx.working.get(SID):
             return [Proposal(f"{ctx.session}:hold", ctx.session, SID, Action.HOLD, WHY)]
@@ -277,6 +281,8 @@ class ShrinkBoth:
 def test_the_stop_sells_what_risk_approved() -> None:
     """R2: a stop shrunk by risk sold the whole fill. Now a shrunk stop must shrink with its entry, and it sells that."""
     class Once:
+        fees = None  # no cost schedule, named for run()'s fee check (R3-4)
+
         def decide(self, ctx: DecisionContext) -> list[Proposal]:
             if ctx.session != DAYS[0]:
                 return []
@@ -450,6 +456,8 @@ def test_shrinking_the_entry_but_not_its_stop_is_refused() -> None:
                          reasons=WHY, risk_hash="h", valid_for_session=proposal.session)
 
     class Once:
+        fees = None  # no cost schedule, named for run()'s fee check (R3-4)
+
         def decide(self, ctx: DecisionContext) -> list[Proposal]:
             return [buy(ctx.session, ENTRY, STOP95)] if ctx.session == DAYS[0] else []
 
