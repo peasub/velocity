@@ -468,6 +468,7 @@ class AppendLog:
         self._replaced: set[str] = set()  # stop intents a re-place named in ``replaces`` (R3-1)
         self._execs: set[str] = set()
         self._outcomes: dict[tuple[str, int], Mapping[str, Any]] = {}  # (decision_id, horizon) -> its current outcome
+        self._measured: set[tuple[str, int]] = set()  # (decision_id, horizon) with a MEASURED outcome in its chain
         self._configs: dict[str, list[Mapping[str, Any]]] = {}  # config_hash -> its config_loaded records (DE3-5)
         for rec in records:  # the same indexing as after an append, so a reopen sees exactly what was written
             if mode is not None and isinstance(rec.get("mode"), str) and rec["mode"] != mode:
@@ -508,6 +509,8 @@ class AppendLog:
         elif kind == "outcome":  # the newest of a decision and horizon is its current one (it superseded the others)
             if type(rec.get("decision_id")) is str and type(rec.get("horizon")) is int:
                 self._outcomes[(rec["decision_id"], rec["horizon"])] = rec
+                if rec.get("status") == "MEASURED":
+                    self._measured.add((rec["decision_id"], rec["horizon"]))
         elif kind == "config_loaded":
             if type(rec.get("config_hash")) is str:
                 self._configs.setdefault(rec["config_hash"], []).append(rec)
@@ -632,19 +635,25 @@ class AppendLog:
     def _check_outcome(self, record: Mapping[str, Any], plain: Mapping[str, Any], written_at: dt.datetime) -> None:
         """An outcome needs its recorded decision (review note 13), holds together with it
         (``velocity.ledger.outcome.check_outcome``; DE-3) and is written no earlier than it was measured, so never
-        before its horizon's close. Outside DEV and BACKTEST a measured outcome's costs are no cheaper than its run's
-        schedule, read from the ``config_loaded`` records of the decision's ``config_hash``; with none, or records
-        that disagree, it is refused (fail closed; Juno's S11-P07 outcomes review, DE3-5). One per decision and
-        horizon, measured or censored: a re-measure (a bar corrected or repaired later) names the current outcome's
-        ``hash`` in ``supersedes`` and is measured later; nothing is overwritten (DATA_CONTRACTS, rules for every
-        record)."""
+        before its horizon's close. Outside DEV and BACKTEST the costs of a measured outcome, or of a censoring that
+        keeps its decision's path (round 2, R2-1), are no cheaper than its run's schedule, read from the
+        ``config_loaded`` records of the decision's ``config_hash``; with none, or records that disagree, it is refused
+        (fail closed; Juno's S11-P07 outcomes review, DE3-5). One per decision and horizon, measured or censored: a
+        re-measure (a bar corrected or repaired later) names the current outcome's ``hash`` in ``supersedes`` and is
+        measured later; nothing is overwritten (DATA_CONTRACTS, rules for every record). Outside DEV and BACKTEST a
+        ``MISSING_BAR`` censoring never follows a measured outcome of its decision and horizon, directly or after
+        another censoring: the bars that measure read are still in the append-only store (round 2, R2-4)."""
         decision_id = plain["decision_id"]
         decision = self._decisions.get(decision_id) if type(decision_id) is str else None
         if decision is None:
             raise LedgerRefused(f"outcome for unknown decision {decision_id} (review note 13)")
+        sim = decision.get("mode") in SIM_MODES
         try:
             floor = None
-            if decision.get("mode") not in SIM_MODES and plain["status"] == "MEASURED":  # a censoring has no costs
+            censored = plain["censored"]
+            # every outcome that prices a path: a measured one, or a censoring that keeps its decision's (R2-1)
+            if not sim and (plain["status"] == "MEASURED"
+                            or isinstance(censored, Mapping) and censored.get("decision") is not None):
                 config_hash = decision.get("config_hash")
                 floor = run_schedule(self._configs.get(config_hash, ()) if type(config_hash) is str else ())
             check_outcome(record, decision, floor=floor)
@@ -673,6 +682,14 @@ class AppendLog:
         if not later:
             raise LedgerRefused(f"a re-measure of {decision_id} at {horizon} sessions is measured after the outcome it "
                                 f"supersedes ({current.get('measured_at')})")
+        if (not sim and (decision_id, horizon) in self._measured and plain["status"] == "CENSORED"
+                and plain["censored"]["reason"] == "MISSING_BAR"):
+            raise LedgerRefused(f"a MISSING_BAR censoring of {decision_id} at {horizon} sessions cannot follow its "
+                                f"measured outcome in {decision.get('mode')}: the bar store is append-only and only "
+                                "DEV and BACKTEST read with a vintage, so every bar that measure read is still there "
+                                "(another data folder, or a hand-built record). A bar flagged later (BAR_NOT_OK) or a "
+                                "corrected decision close (BRACKET_REFUSED) may (Juno's S11-P07 outcomes review round "
+                                "2, R2-4)")
 
     def _ended_by_veto(self, review: Mapping[str, Any]) -> bool:
         """Whether a VETOED review of its decision stops this approval: a veto is final for entries and exits, so

@@ -51,7 +51,7 @@ def test_a_halted_session_is_censored_known_answer(tmp_path: Path) -> None:
     """No bar on 10-19: measure refuses (MISSING_BAR), censor records it: no returns, the refusal's words, and the
     newest session with a bar, END. The ledger takes it after its decision, and a reopen keeps it."""
     record = decision()
-    out = censor(record, view_at(store_with(NO_S2)), CAL, H)
+    out = censor(record, view_at(store_with(NO_S2)), CAL, H, NO_SLIP)
     assert out["status"] == "CENSORED" and out["censored"]["reason"] == "MISSING_BAR"
     assert "no bar on 2026-10-19" in out["censored"]["detail"] and out["censored"]["last_bar_session"] == END
     assert all(out[k] is None for k in ("quantity", "quantity_basis", "notional", "returns", "paths", "costs"))
@@ -69,7 +69,7 @@ def test_a_delisted_stock_is_censored_where_its_data_stops(tmp_path: Path, actio
     """The bars stop after 10-16 (a buyout or a bankruptcy): never repaired, so the writer gives up and censors it. The
     record says where the data stops; a NO TRADE is censored too (its controls cannot be priced either)."""
     record = decision(action, legs=legs)
-    out = censor(record, view_at(store_with(DELISTED)), CAL, H)
+    out = censor(record, view_at(store_with(DELISTED)), CAL, H, NO_SLIP)
     assert out["censored"]["reason"] == "MISSING_BAR" and out["censored"]["last_bar_session"] == S1
     assert out["bars_known_at"] == CAL.close_utc(S1)
     with ledger(tmp_path, record) as log:
@@ -78,7 +78,7 @@ def test_a_delisted_stock_is_censored_where_its_data_stops(tmp_path: Path, actio
 
 def test_no_bar_at_all_is_censored_with_no_last_session(tmp_path: Path) -> None:
     record = decision(Action.NO_TRADE, legs=())
-    out = censor(record, view_at(BarStore()), CAL, H)
+    out = censor(record, view_at(BarStore()), CAL, H, NO_SLIP)
     assert out["censored"]["last_bar_session"] is None and out["bars_known_at"] is None
     with ledger(tmp_path, record) as log:
         log.append("outcome", out, now=CAL.close_utc(END))
@@ -89,7 +89,8 @@ def test_a_suspect_bar_and_a_refused_bracket_are_censored(tmp_path: Path) -> Non
     suspect.add([bar(S3, *PRICES[S3]).with_quality("SUSPECT")])
     bracket = decision(legs=LIMIT_UNDER_TRAIL, decision_id="bracket")
     plain = decision(decision_id="plain")
-    not_ok, refused = censor(plain, view_at(suspect), CAL, H), censor(bracket, view_at(store_with()), CAL, H)
+    not_ok = censor(plain, view_at(suspect), CAL, H, NO_SLIP)
+    refused = censor(bracket, view_at(store_with()), CAL, H, NO_SLIP)
     assert not_ok["censored"]["reason"] == "BAR_NOT_OK" and refused["censored"]["reason"] == "BRACKET_REFUSED"
     with ledger(tmp_path, plain, bracket) as log:
         log.append("outcome", not_ok, now=CAL.close_utc(END))
@@ -100,12 +101,12 @@ def test_censor_censors_only_what_cannot_be_measured() -> None:
     """A measurable window is measured, never censored; a refusal with no reason (a decision on a held position, a
     defect) is raised again; and a horizon not yet closed is not yet, censored or not."""
     with pytest.raises(OutcomeRefused, match="is measurable at 3 sessions") as refused:
-        censor(decision(), view_at(store_with()), CAL, H)
+        censor(decision(), view_at(store_with()), CAL, H, NO_SLIP)
     assert refused.value.reason is None
     with pytest.raises(OutcomeRefused, match="held position"):
-        censor(decision(Action.HOLD, legs=()), view_at(store_with(NO_S2)), CAL, H)
+        censor(decision(Action.HOLD, legs=()), view_at(store_with(NO_S2)), CAL, H, NO_SLIP)
     with pytest.raises(OutcomeNotYet):
-        censor(decision(), view_at(store_with(NO_S2), S3), CAL, H)
+        censor(decision(), view_at(store_with(NO_S2), S3), CAL, H, NO_SLIP)
     with pytest.raises(ValueError, match="censored for one of"):
         OutcomeRefused("a refusal", "DELISTED")
     assert CENSOR_REASONS == ("MISSING_BAR", "BAR_NOT_OK", "BRACKET_REFUSED")
@@ -120,7 +121,7 @@ def test_measured_and_censored_share_one_outcome_per_decision_and_horizon(tmp_pa
     late = CAL.close_utc(END) + dt.timedelta(days=1)
     path = tmp_path / "ledger.jsonl"
     with ledger(tmp_path, record) as log:
-        one = log.append("outcome", censor(record, view_at(store), CAL, H), now=CAL.close_utc(END))
+        one = log.append("outcome", censor(record, view_at(store), CAL, H, NO_SLIP), now=CAL.close_utc(END))
         store.add([bar(S2, *PRICES[S2], known_at=late)])
         with pytest.raises(LedgerRefused, match="one per decision and horizon"):
             log.append("outcome", measure(record, view_at(store, FRIDAY), CAL, H, NO_SLIP), now=CAL.close_utc(FRIDAY))
@@ -130,15 +131,15 @@ def test_measured_and_censored_share_one_outcome_per_decision_and_horizon(tmp_pa
         flagged = bar(S3, *PRICES[S3], known_at=CAL.close_utc(MONDAY) - dt.timedelta(hours=1)).with_quality("SUSPECT")
         store.add([flagged])
         with pytest.raises(LedgerRefused, match="one per decision and horizon"):  # the censoring is no longer current
-            log.append("outcome", censor(record, view_at(store, MONDAY), CAL, H, supersedes=one["hash"]),
+            log.append("outcome", censor(record, view_at(store, MONDAY), CAL, H, NO_SLIP, supersedes=one["hash"]),
                        now=CAL.close_utc(MONDAY))
-        three = log.append("outcome", censor(record, view_at(store, MONDAY), CAL, H, supersedes=two["hash"]),
+        three = log.append("outcome", censor(record, view_at(store, MONDAY), CAL, H, NO_SLIP, supersedes=two["hash"]),
                            now=CAL.close_utc(MONDAY))
         assert three["censored"]["reason"] == "BAR_NOT_OK"
     with AppendLog.open(path, mode="BACKTEST") as log:
         assert [r["status"] for r in log.records("outcome")] == ["CENSORED", "MEASURED", "CENSORED"]
         with pytest.raises(LedgerRefused, match="one per decision and horizon"):
-            log.append("outcome", censor(record, view_at(store, MONDAY), CAL, H), now=CAL.close_utc(MONDAY))
+            log.append("outcome", censor(record, view_at(store, MONDAY), CAL, H, NO_SLIP), now=CAL.close_utc(MONDAY))
 
 
 OPEN_END = CAL.open_utc(END)
@@ -171,7 +172,7 @@ CENSORED_MUTANTS: list[tuple[str, Callable[[dict], None], str]] = [
 def test_a_changed_censoring_is_refused_and_nothing_is_written(tmp_path: Path, label: str,
                                                               change: Callable[[dict], None], words: str) -> None:
     record = decision()
-    out = censor(record, view_at(store_with(NO_S2)), CAL, H)
+    out = censor(record, view_at(store_with(NO_S2)), CAL, H, NO_SLIP)
     changed = copy.deepcopy(out)
     change(changed)
     assert repr(changed) != repr(out), f"{label}: the mutant changed nothing"
@@ -227,13 +228,14 @@ def test_outside_dev_and_backtest_an_outcome_is_never_cheaper_than_its_run(tmp_p
 
 def test_with_no_schedule_to_compare_a_paper_outcome_is_refused(tmp_path: Path, paper: Any) -> None:
     """Fail closed: no config_loaded record of the decision's settings, or one that names no slippage. A censoring
-    has no costs, so it needs none."""
+    that keeps no decision path (here: held through the missing 10-19) has no costs, so it needs none."""
     settings, record = paper
     out = measure(record, view_at(store_with()), CAL, H, Schedule.from_settings(settings))
     with _paper_ledger(tmp_path, record, None) as log:
         with pytest.raises(LedgerRefused, match="no config_loaded record of its decision's settings"):
             log.append("outcome", out, now=CAL.close_utc(END))
-        log.append("outcome", censor(record, view_at(store_with(NO_S2)), CAL, H), now=CAL.close_utc(END))
+        log.append("outcome", censor(record, view_at(store_with(NO_S2)), CAL, H, Schedule.from_settings(settings)),
+                   now=CAL.close_utc(END))
     bare = {k: v for k, v in settings.loaded_record().items() if k != "values"}
     with _paper_ledger(tmp_path / "bare", record, bare) as log:
         with pytest.raises(LedgerRefused, match="names no execution.slippage_bps"):
@@ -305,8 +307,8 @@ def test_censor_reads_only_what_the_view_knows() -> None:
     measure at that later time finds it, and is no censoring."""
     late = CAL.close_utc(END) + dt.timedelta(days=1)
     store = store_with(NO_S2, extra=(bar(S2, *PRICES[S2], known_at=late),))
-    out = censor(decision(), view_at(store), CAL, H)
+    out = censor(decision(), view_at(store), CAL, H, NO_SLIP)
     assert out["censored"]["reason"] == "MISSING_BAR" and out["bars_known_at"] <= out["measured_at"]
     assert measure(decision(), view_at(store, FRIDAY), CAL, H, NO_SLIP)["status"] == "MEASURED"
     with pytest.raises(OutcomeRefused, match="is measurable"):
-        censor(decision(), view_at(store, FRIDAY), CAL, H)
+        censor(decision(), view_at(store, FRIDAY), CAL, H, NO_SLIP)

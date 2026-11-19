@@ -41,7 +41,10 @@ calendar: it is measured again once the data is repaired, never filled in.
 a refusal for data or for the bracket carries its ``reason`` (``CENSOR_REASONS``), and ``censor`` builds the
 ``CENSORED`` outcome the writer appends once it gives up waiting: no returns, the reason, the refusal's words and the
 newest session with a bar. Every decision past its horizon then has one current outcome, measured or censored, and a
-summary built from them shows what it leaves out (survivorship). A later repair re-measures it (``supersedes``).
+summary built from them shows what it leaves out (survivorship). A later repair re-measures it (``supersedes``). When
+the bars before the gap already fix the decision's own path (its stop or time limit sold before it, or its entry ended
+unfilled), the censoring keeps that path and its return, so a stop-out's loss before a halt or a delisting is never
+dropped (round 2, R2-1); the controls, held to the end, are not kept.
 
 **The ledger checks the record** before it writes it (``velocity.ledger.outcome.check_outcome``): bound to its recorded
 decision, measured after its horizon's close, each return priced again from the record's own fills and costs by the
@@ -61,9 +64,9 @@ release (a later EXIT decision).
 from __future__ import annotations
 
 import datetime as dt
-from dataclasses import dataclass, fields, replace
+from dataclasses import asdict, dataclass, replace
 from decimal import Decimal
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from velocity.data.bars import Bar, as_utc, to_decimal
 from velocity.data.calendar import MarketCalendar
@@ -125,10 +128,12 @@ def _net(quantity: int, bought: Bar, buy_price: Decimal, sold: Bar, sell_price: 
         raise OutcomeRefused(str(exc)) from None
 
 
-def _trade(window: list[Bar], entry: SimOrder, schedule: Schedule, *, stop: SimOrder | None = None,
-           hold: int | None = None) -> _Path:
+def _trade(window: Sequence[Bar | None], entry: SimOrder, schedule: Schedule, *, stop: SimOrder | None = None,
+           hold: int | None = None) -> _Path | None:
     """Work ``entry`` (and its ``stop`` from the entry's fill, and the plan's time limit ``hold``) through the window
-    by the engine's fill rules, and sell what is still held at the last session's open."""
+    by the engine's fill rules, and sell what is still held at the last session's open. A session whose bar is missing
+    or not OK is None (``censor``'s window; ``measure``'s has none): a path that reaches one while it waits to buy or
+    holds is not known, so None (Juno's S11-P07 outcomes review round 2, R2-1)."""
     quantity, last = entry.quantity, len(window) - 1
     bought: tuple[Bar, Decimal, str] | None = None  # the entry's bar, fill price and how it filled
     limit_at = last  # where the plan's time limit sells, once the entry has filled
@@ -143,6 +148,8 @@ def _trade(window: list[Bar], entry: SimOrder, schedule: Schedule, *, stop: SimO
         if bought is None:
             if i == last or (i > 0 and (entry.kind is Kind.MARKET_ON_OPEN or entry.tif is TimeInForce.DAY)):
                 break  # the horizon is over, or a market-on-open or DAY entry ended with its session (fills.match)
+            if bar is None:
+                return None  # the entry may have filled on this session: not known
             found = fill_price(entry, bar)
             if found is None:
                 continue
@@ -151,6 +158,8 @@ def _trade(window: list[Bar], entry: SimOrder, schedule: Schedule, *, stop: SimO
                 limit_at = i + hold
             if found[1] in ("limit", "stop"):  # filled inside the bar: its stop is matched from that fill (R3)
                 bar = replace(bar, open=found[0])
+        elif bar is None:
+            return None  # held through this session: not known
         elif i in (limit_at, last):  # sold at the open, before any stop (a market-on-open sale)
             return sold("TIME_LIMIT" if i == limit_at and hold is not None else "HORIZON", bar, bar.open, "open",
                         by_stop=False)
@@ -160,6 +169,63 @@ def _trade(window: list[Bar], entry: SimOrder, schedule: Schedule, *, stop: SimO
                 return sold("STOP", bar, hit[0], hit[1], by_stop=True)
             stop = trail_after_close(stop, bar)  # the daily ratchet: closes only, applies from the next session
     return _Path("NOT_FILLED", FLAT)
+
+
+def _known(path: _Path | None) -> _Path:
+    """A path through ``measure``'s window, which has an OK bar on every session, so it always ends."""
+    assert path is not None
+    return path
+
+
+def _orders(proposal: Proposal, entry: Leg, bars: list[Bar]) -> tuple[SimOrder, SimOrder | None, int | None,
+                                                                      list[dt.datetime]]:
+    """The decision's entry and protective stop as ``SimExecutor`` works them, its plan's time limit, and the
+    ``known_at`` of the close a trailing stop starts from (the decision session's, R6). Refuses, with the reason a
+    censoring names, a trailing stop with no close in ``bars`` (the month to the decision) or a first close not OK,
+    and a limit entry whose trailing stop would sell at once (N4)."""
+    sid = proposal.security_id
+    buy = SimOrder("entry", sid, entry.side, entry.kind, entry.quantity, limit=entry.limit, stop=entry.stop,
+                   tif=entry.tif)
+    hold = proposal.plan.hold_sessions if proposal.plan is not None else None
+    protective = next((g for g in proposal.legs if g.leg == "protective"), None)
+    if protective is None:
+        return buy, None, hold, []
+    high_water, used = None, []
+    if protective.kind is Kind.TRAILING_STOP:  # starts from the decision session's close (SimExecutor, R6)
+        before = [b for b in bars if b.session <= proposal.session]
+        if not before:
+            raise OutcomeRefused(f"{sid}: no close in the month to {proposal.session.isoformat()}: a trailing "
+                                 "stop starts from one", "MISSING_BAR")
+        if before[-1].quality != "OK":  # it sets every level of the stop, as a window bar sets a price
+            raise OutcomeRefused(f"{sid}: the close a trailing stop starts from, {before[-1].session}, is "
+                                 f"{before[-1].quality}: measured again once repaired, never filled in",
+                                 "BAR_NOT_OK")
+        high_water = before[-1].close
+        used.append(before[-1].known_at)
+        if entry.kind is Kind.LIMIT and high_water - protective.trail >= entry.limit:
+            raise OutcomeRefused(f"{sid}: a trailing stop starting at {high_water - protective.trail} would "
+                                 f"sell at once below its limit entry at {entry.limit}; the simulator refuses "
+                                 "this bracket (S11-P10 review round 2, N4)", "BRACKET_REFUSED")
+    stop = SimOrder("protective", sid, protective.side, protective.kind, protective.quantity, stop=protective.stop,
+                    trail=protective.trail, high_water=high_water, tif=protective.tif)
+    return buy, stop, hold, used
+
+
+def _kept(proposal: Proposal, bars: list[Bar], days: list[dt.date], schedule: Schedule) -> _Path | None:
+    """The decision's own path when the bars before the window's first missing or not-OK session already fix it
+    (Juno's S11-P07 outcomes review round 2, R2-1): its stop or its plan's time limit sold before that session, or
+    its entry ended unfilled (a market-on-open or DAY entry after its own session, any entry by the last session,
+    where none starts). None when the path waits to buy or holds at that session, for a NO TRADE or WATCH (its own
+    return is 0 by its action), and when its stop cannot be worked (``_orders`` refuses)."""
+    entries = [g for g in proposal.legs if g.leg == "entry"]
+    if not entries:
+        return None
+    try:
+        buy, stop, hold, _ = _orders(proposal, entries[0], bars)
+    except OutcomeRefused:
+        return None
+    usable = {b.session: b for b in bars if b.quality == "OK"}
+    return _trade([usable.get(d) for d in days], buy, schedule, stop=stop, hold=hold)
 
 
 def _price(value: Any) -> Decimal | None:
@@ -272,59 +338,46 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
         quantity = notional_shares(notional, opening)
         quantity_basis = "NOTIONAL"
     next_open = SimOrder("buy_next_open", sid, Side.BUY, Kind.MARKET_ON_OPEN, quantity, tif=TimeInForce.DAY)
-    control = _trade(window, next_open, schedule)
+    control = _known(_trade(window, next_open, schedule))
     if not entries:  # a NO TRADE or WATCH: no order, flat; its own entry is the next open's
         own, hold_control = _Path("NO_ORDER", FLAT), control
     else:
-        entry = entries[0]
-        buy = SimOrder("entry", sid, entry.side, entry.kind, entry.quantity, limit=entry.limit, stop=entry.stop,
-                       tif=entry.tif)
-        protective = next((g for g in proposal.legs if g.leg == "protective"), None)
-        stop = None
-        if protective is not None:
-            high_water = None
-            if protective.kind is Kind.TRAILING_STOP:  # starts from the decision session's close (SimExecutor, R6)
-                before = [b for b in bars if b.session <= proposal.session]
-                if not before:
-                    raise OutcomeRefused(f"{sid}: no close in the month to {proposal.session.isoformat()}: a trailing "
-                                         "stop starts from one", "MISSING_BAR")
-                if before[-1].quality != "OK":  # it sets every level of the stop, as a window bar sets a price
-                    raise OutcomeRefused(f"{sid}: the close a trailing stop starts from, {before[-1].session}, is "
-                                         f"{before[-1].quality}: measured again once repaired, never filled in",
-                                         "BAR_NOT_OK")
-                high_water = before[-1].close
-                used.append(before[-1].known_at)
-                if entry.kind is Kind.LIMIT and high_water - protective.trail >= entry.limit:
-                    raise OutcomeRefused(f"{sid}: a trailing stop starting at {high_water - protective.trail} would "
-                                         f"sell at once below its limit entry at {entry.limit}; the simulator refuses "
-                                         "this bracket (S11-P10 review round 2, N4)", "BRACKET_REFUSED")
-            stop = SimOrder("protective", sid, protective.side, protective.kind, protective.quantity,
-                            stop=protective.stop, trail=protective.trail, high_water=high_water, tif=protective.tif)
-        hold = proposal.plan.hold_sessions if proposal.plan is not None else None
-        own = _trade(window, buy, schedule, stop=stop, hold=hold)
-        hold_control = _trade(window, buy, schedule)
+        buy, stop, hold, started = _orders(proposal, entries[0], bars)
+        used += started
+        own = _known(_trade(window, buy, schedule, stop=stop, hold=hold))
+        hold_control = _known(_trade(window, buy, schedule))
     return _record(
         proposal, mode, horizon, days, view, measured_at, supersedes, status="MEASURED", censored=None,
         quantity=quantity, quantity_basis=quantity_basis,
         notional=notional if quantity_basis == "NOTIONAL" else None,
         returns={"decision": own.net, "buy_next_open": control.net, "hold_to_horizon": hold_control.net},
         paths={"decision": own.record(), "buy_next_open": control.record(), "hold_to_horizon": hold_control.record()},
-        costs={f.name: getattr(schedule, f.name) for f in fields(Schedule)},
-        bars_known_at=as_utc(max(used), "a bar's known_at"))
+        costs=asdict(schedule), bars_known_at=as_utc(max(used), "a bar's known_at"))
 
 
-def censor(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalendar, horizon: int, *,
-           supersedes: str | None = None) -> dict[str, Any]:
+def censor(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalendar, horizon: int,
+           schedule: Schedule, *, supersedes: str | None = None) -> dict[str, Any]:
     """The ``CENSORED`` ``velocity.outcome.v1`` record of ``decision`` at ``horizon``: it can never be measured (Juno's
     S11-P07 outcomes review, DE3-1). The writer appends it once it gives up on a refusal (when is its policy, not this
     function's). It measures first, at ``view``'s now: a horizon not yet closed raises ``OutcomeNotYet``, a decision
     ``measure`` can measure is never censored, and a refusal with no ``reason`` (a defect, or a decision not measured
     here) is raised again (``OutcomeRefused``). The record names the reason, the refusal's words and
-    ``last_bar_session``, the newest session with a bar from a month before the decision to ``end_session`` (where a
-    delisted stock's data stops; None for none), with ``bars_known_at`` the newest of their ``known_at``, and no
-    returns, paths, quantity or costs."""
+    ``last_bar_session``, the newest session with a bar known after its close, from a month before the decision to
+    ``end_session`` (where a delisted stock's data stops; None for none), with ``bars_known_at`` the newest of their
+    ``known_at``.
+
+    It keeps the decision's own path when the bars before the first missing or not-OK session already fix it (round
+    2, R2-1; ``_kept``): ``censored.decision`` holds its fills and its return, priced with ``schedule``, which has no
+    default: the executor's, ``Schedule.from_settings`` of the decision's run. ``quantity``, ``quantity_basis`` and
+    ``costs`` come with it. The controls are never kept: ``returns``, ``paths`` and ``notional`` are null. Otherwise
+    ``censored.decision`` and those fields are null too.
+
+    A bar stored before its own session closed (a pull before the close, flagged LOOK_AHEAD) does not count for
+    ``last_bar_session`` and ``bars_known_at`` (round 2, R2-2): the ledger holds a censoring's ``bars_known_at`` at or
+    after that session's close, so a censoring can always be built, even when no pull after the close ever comes (a
+    stock delisted at that close). When to give up waiting for that pull is the writer's retry policy."""
     try:
-        measure(decision, view, calendar, horizon, supersedes=supersedes)
+        measure(decision, view, calendar, horizon, schedule, supersedes=supersedes)
     except OutcomeRefused as exc:
         if exc.reason is None:
             raise
@@ -335,10 +388,15 @@ def censor(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalend
     proposal, mode = _read(decision)  # measure read both, and the window, without a refusal of its own
     days = _window(calendar, proposal.session, horizon)
     bars = view.bars_between(proposal.security_id, proposal.session - TRAIL_LOOKBACK, days[-1])
-    newest = max(bars, key=lambda b: b.session, default=None)
+    settled = [b for b in bars if b.known_at >= calendar.close_utc(b.session)]  # not pulled before its close (R2-2)
+    newest = max(settled, key=lambda b: b.session, default=None)
+    kept = _kept(proposal, bars, days, schedule)
+    quantity = next(g.quantity for g in proposal.legs if g.leg == "entry") if kept is not None else None
     return _record(
         proposal, mode, horizon, days, view, as_utc(view.now(), "the view's now"), supersedes, status="CENSORED",
         censored={"reason": refused.reason, "detail": str(refused),
-                  "last_bar_session": None if newest is None else newest.session},
-        quantity=None, quantity_basis=None, notional=None, returns=None, paths=None, costs=None,
-        bars_known_at=None if newest is None else as_utc(max(b.known_at for b in bars), "a bar's known_at"))
+                  "last_bar_session": None if newest is None else newest.session,
+                  "decision": None if kept is None else {**kept.record(), "return": kept.net}},
+        quantity=quantity, quantity_basis=None if kept is None else "DECISION", notional=None, returns=None,
+        paths=None, costs=None if kept is None else asdict(schedule),
+        bars_known_at=None if newest is None else as_utc(max(b.known_at for b in settled), "a bar's known_at"))

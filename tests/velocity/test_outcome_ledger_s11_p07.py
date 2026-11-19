@@ -313,6 +313,11 @@ MUTANTS: list[tuple[str, str, Callable[[dict], None], str]] = [
     ("intrabar entry's stop gapped elsewhere", "buy_stop", _then(_set("paths.decision.exit", _fill(S1, "50", "gap")),
                                                                  _repriced("decision")),
      "gaps on its entry's session at 50: the bar opened for it at the entry's 51"),
+    # Juno's outcomes review round 2, R2-3 (mutant L5): the hold control alone sold over the end's open; the decision
+    # path (a STOP on S1) is untouched, so only _agree's check of the hold control catches it
+    ("hold control sold over the end's open", "buy_stop", _then(_set("paths.hold_to_horizon.exit.price", D("70")),
+                                                                _repriced("hold_to_horizon")),
+     "paths.hold_to_horizon sells at 2026-10-21's open at 70; the next-open control's open is 55"),
     # a measured outcome is not censored (DE3-1)
     ("measured with a censoring", "stop", _set("censored", {"reason": "MISSING_BAR", "detail": "x",
                                                             "last_bar_session": END}), "is not censored"),

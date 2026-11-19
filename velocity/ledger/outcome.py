@@ -11,8 +11,11 @@ them again from the record's own fills and costs.
 **Two statuses** (Juno's S11-P07 outcomes review, DE3-1): ``MEASURED``, with its returns, and ``CENSORED``, a decision
 whose window can never be measured (a halted or delisted stock's missing bar, a bar not OK, a bracket the simulator
 refuses), built by ``velocity.engine.outcomes.censor``. A censoring names its ``reason``, the refusal's words and the
-newest session with a bar (``last_bar_session``), and has no returns, paths, quantity or costs. So every decision past
-its horizon can end with one current outcome, measured or censored, and a summary sees what it leaves out.
+newest session with a bar (``last_bar_session``), and has no returns, paths or notional: its controls, held to the end,
+are never priced. So every decision past its horizon can end with one current outcome, measured or censored, and a
+summary sees what it leaves out. When the bars before the gap fixed the decision's own path (a stop or time limit sold
+before it, an entry that ended unfilled), the censoring keeps it in ``censored.decision`` (round 2, R2-1), with the
+``quantity``, ``quantity_basis`` and ``costs`` it was priced with; otherwise those are null too.
 
 **Checked against the recorded decision:**
 - the same ``decision_id``, ``security_id``, ``action``, session (``as_of``) and ``mode``;
@@ -21,7 +24,11 @@ its horizon can end with one current outcome, measured or censored, and a summar
   ``NOTIONAL``, with the whole shares the recorded ``notional`` buys at the next-open control's price (at least one);
 - a ``STOP`` ending only with a protective leg, and a ``TIME_LIMIT`` ending only with a plan, sold that plan's sessions
   after the entry;
-- a ``BRACKET_REFUSED`` censoring only for a limit entry under a trailing stop.
+- a ``BRACKET_REFUSED`` censoring only for a limit entry under a trailing stop;
+- a kept decision path (R2-1) only for a decision with an entry leg, in a censoring for a bar, on the decision's
+  quantity: ended at a ``STOP``, a ``TIME_LIMIT`` or ``NOT_FILLED`` (never a market-on-open entry; a GTC entry only
+  with a bar on the session before ``end_session``), each sale before ``end_session`` and at or before
+  ``last_bar_session``, and its fills ones the legs and plan can make, as for a measured decision path.
 
 **Checked on the exchange calendar (XNYS) and the clock (DE-1, ADR-008):**
 - ``entry_session`` is the session after ``as_of``, and ``end_session`` the ``horizon``-th session after that (1 to
@@ -36,9 +43,10 @@ its horizon can end with one current outcome, measured or censored, and a summar
 **Checked on the money (ADR-007):**
 - every price and return is a finite ``Decimal``, each return exactly to 6 places, and the costs a whole ``Schedule``;
 - outside DEV and BACKTEST, the costs are no cheaper in any field than the run's schedule (``floor``: the ledger reads
-  it from the ``config_loaded`` records of the decision's settings, which must agree, ``run_schedule``; DE3-5);
-- each path's return equals ``net_return`` of its own fills at the record's quantity and costs (a stop's sale at the
-  stop slippage);
+  it from the ``config_loaded`` records of the decision's settings, which must agree, ``run_schedule``; DE3-5), for a
+  measured outcome and for a censoring's kept decision path alike;
+- each path's return, a kept one's too, equals ``net_return`` of its own fills at the record's quantity and costs (a
+  stop's sale at the stop slippage);
 - a path that never traded (``NO_ORDER``, ``NOT_FILLED``) is flat, with no fills;
 - the next-open control is bought at ``entry_session``'s open and held to the end, and the hold control is held to the
   end or never filled; a stop never sells on ``end_session``, where whatever is still held is sold at the open first;
@@ -52,7 +60,11 @@ its horizon can end with one current outcome, measured or censored, and a summar
 - that the prices are the bars'. The record carries the fills, not the bars: a replay re-measures them (``measure``);
 - that a censored window really cannot be measured, for the same reason: ``censor`` measures first, and a replay
   re-checks it. So a writer that censored what it could measure, a loss included, is caught by a replay or by the
-  writer's own counts (censorings by reason, and those that supersede a measured outcome), not here;
+  writer's own counts (censorings by reason, and those that supersede a measured outcome), not here. Outside DEV and
+  BACKTEST the ledger refuses the one such case it can see: a ``MISSING_BAR`` censoring once a measured outcome
+  of its decision and horizon is recorded (``AppendLog``; round 2, R2-4);
+- that a kept decision path ended before the first missing or not-OK session, or that the decision path was not
+  fixed when none is kept: the ledger cannot see which sessions had bars (a replay re-checks);
 - in DEV and BACKTEST, whether the right schedule was used (the executor's). The record names it.
 
 **One outcome per decision and horizon** is the ledger's rule (``AppendLog``), whatever its status. A re-measure (a
@@ -81,8 +93,14 @@ STATUSES = ("MEASURED", "CENSORED")  # returns, or a window that can never be me
 # Why a window can never be measured (velocity.engine.outcomes.OutcomeRefused.reason): a bar measure needs is missing
 # (a halt, a delisting) or not OK, or the simulator refuses the decision's bracket (S11-P10 review round 2, N4).
 CENSOR_REASONS = ("MISSING_BAR", "BAR_NOT_OK", "BRACKET_REFUSED")
-CENSORED_KEYS = ("reason", "detail", "last_bar_session")  # a censoring's fields
-MONEY = ("quantity", "quantity_basis", "notional", "returns", "paths", "costs")  # null in a censoring
+CENSORED_KEYS = ("reason", "detail", "last_bar_session", "decision")  # a censoring's fields
+MONEY = ("quantity", "quantity_basis", "notional", "returns", "paths", "costs")  # null in a censoring that keeps none
+UNPRICED = ("notional", "returns", "paths")  # null in every censoring: its controls, held to the end, are never kept
+# A censoring's kept decision path (round 2, R2-1): its fills and return, fixed before the first missing or not-OK
+# session, so it ended there: sold at its stop or its time limit, or its entry ended unfilled.
+KEPT = ("end", "entry", "exit", "return")
+KEPT_ENDS = ("STOP", "TIME_LIMIT", "NOT_FILLED")
+KEPT_REASONS = ("MISSING_BAR", "BAR_NOT_OK")  # a refused bracket has no path to keep
 RETURNS = ("decision", "buy_next_open", "hold_to_horizon")  # the decision's own path and its two controls
 TRADED = ("HORIZON", "STOP", "TIME_LIMIT")  # how a path that bought ended
 UNTRADED = ("NOT_FILLED", "NO_ORDER")  # a path that never bought: flat
@@ -202,6 +220,21 @@ def _schedule(costs: Any) -> Schedule:
     return Schedule(**costs)
 
 
+def _costs(costs: Any, floor: Schedule | None) -> Schedule:
+    """The record's ``Schedule``, refused when cheaper in any field than ``floor``, the run's (DE3-5)."""
+    schedule = _schedule(costs)
+    cheaper = cheaper_fields(schedule, floor) if floor is not None else []
+    _need(not cheaper, f"its costs are cheaper than its run's schedule in {', '.join(cheaper)}: outside DEV and "
+                       "BACKTEST an outcome is net of at least the costs the executor books (DE3-5)")
+    return schedule
+
+
+def _return(value: Any, name: str) -> Decimal:
+    """A return: a finite Decimal, exactly to 6 places."""
+    _need(_decimal(value, name).as_tuple().exponent == PLACES.as_tuple().exponent, f"{name} is rounded to 6 places")
+    return value
+
+
 def _fill(value: Any, name: str) -> _Fill:
     _keys(value, ("session", "price", "how"), name)
     price = _decimal(value["price"], f"{name}.price")
@@ -210,30 +243,31 @@ def _fill(value: Any, name: str) -> _Fill:
     return _Fill(_date(value["session"], f"{name}.session"), price, value["how"])
 
 
-def _path(name: str, path: Any, ret: Decimal, quantity: int, schedule: Schedule, first: dt.date,
+def _path(name: str, ret_name: str, path: Any, ret: Decimal, quantity: int, schedule: Schedule, first: dt.date,
           last: dt.date) -> tuple[_Fill, _Fill] | None:
-    """One path's fills, checked and priced again; None for a path that never traded."""
-    _keys(path, ("end", "entry", "exit"), f"paths.{name}")
+    """One path's fills (the record's ``name``, its return ``ret_name``), checked and priced again; None for a path
+    that never traded."""
+    _keys(path, ("end", "entry", "exit"), name)
     end = path["end"]
-    _need(end in TRADED + UNTRADED, f"paths.{name}.end is one of {', '.join(TRADED + UNTRADED)}")
+    _need(end in TRADED + UNTRADED, f"{name}.end is one of {', '.join(TRADED + UNTRADED)}")
     if end in UNTRADED:
-        _need(path["entry"] is None and path["exit"] is None, f"paths.{name} is {end}: it has no fills")
-        _need(ret == 0, f"returns.{name} of a path that never traded is 0, not {ret}")
+        _need(path["entry"] is None and path["exit"] is None, f"{name} is {end}: it has no fills")
+        _need(ret == 0, f"{ret_name} of a path that never traded is 0, not {ret}")
         return None
-    bought, sold = _fill(path["entry"], f"paths.{name}.entry"), _fill(path["exit"], f"paths.{name}.exit")
-    _need(first <= bought.session < last, f"paths.{name} buys from {first} and before the last session, {last}")
-    _need(bought.session <= sold.session <= last, f"paths.{name} sells from its entry's session to {last}")
+    bought, sold = _fill(path["entry"], f"{name}.entry"), _fill(path["exit"], f"{name}.exit")
+    _need(first <= bought.session < last, f"{name} buys from {first} and before the last session, {last}")
+    _need(bought.session <= sold.session <= last, f"{name} sells from its entry's session to {last}")
     if end == "STOP":
-        _need(sold.how in ("stop", "gap"), f"paths.{name} ends at its stop: sold at the stop or through it (gap)")
-        _need(sold.session < last, f"paths.{name} ends at its stop on {last}: on the last session whatever is still "
-                                   "held is sold at the open, before any stop (DE3-3)")
+        _need(sold.how in ("stop", "gap"), f"{name} ends at its stop: sold at the stop or through it (gap)")
+        _need(sold.session < last, f"{name} ends at its stop on {last}: on the last session whatever is still held "
+                                   "is sold at the open, before any stop (DE3-3)")
     else:
-        _need(sold.how == "open", f"paths.{name} ends at {end}: sold at an open")
+        _need(sold.how == "open", f"{name} ends at {end}: sold at an open")
     if end == "HORIZON":
-        _need(sold.session == last, f"paths.{name} is held to the horizon: sold at {last}'s open")
+        _need(sold.session == last, f"{name} is held to the horizon: sold at {last}'s open")
     expected = net_return(quantity, bought.session, bought.price, sold.session, sold.price, schedule,
                           stop=end == "STOP")
-    _need(ret == expected, f"returns.{name} is {ret}, but its fills at the record's quantity and costs give {expected}")
+    _need(ret == expected, f"{ret_name} is {ret}, but its fills at the record's quantity and costs give {expected}")
     return bought, sold
 
 
@@ -298,14 +332,39 @@ def _plan_fits(decision: Mapping[str, Any], end: str, bought: _Fill, sold: _Fill
         _need(held <= hold, f"the decision's plan sells {hold} sessions after its entry: its {end} sale is later")
 
 
+def _fits(decision: Mapping[str, Any], legs: list[Mapping[str, Any]], entry: Mapping[str, Any], end: str,
+          bought: _Fill, sold: _Fill, first: dt.date, calendar: MarketCalendar) -> None:
+    """The decision path's fills are ones its legs and plan can make: its entry (``_entry_fits``), a sale at its own
+    stop's level or under it, and its plan's time limit (``_plan_fits``)."""
+    _entry_fits(entry, bought, first)
+    if end == "STOP":
+        stops = [g for g in legs if g.get("leg") == "protective"]
+        _need(bool(stops), "only a decision with a protective leg ends at a stop")
+        level = _price(stops[0], "stop") if stops[0].get("kind") == "STP" else None
+        _need(level is None or sold.price <= level, f"a sell stop at {level} sells at or under it")
+    _plan_fits(decision, end, bought, sold, calendar)
+
+
+def _gapped(name: str, bought: _Fill, sold: _Fill) -> None:
+    """A stop that gaps on its entry's own session sells where that bar opened for it: at the entry's fill (R3)."""
+    _need(not (sold.how == "gap" and sold.session == bought.session) or sold.price == bought.price,
+          f"{name}'s stop gaps on its entry's session at {sold.price}: the bar opened for it at the entry's "
+          f"{bought.price} (R3)")
+
+
 def _censored(record: Mapping[str, Any], legs: list[Mapping[str, Any]], as_of: dt.date, last: dt.date,
-              limit: dt.datetime, calendar: MarketCalendar) -> None:
-    """A ``CENSORED`` outcome (DE3-1): nothing measured, so no money fields; its reason, the refusal's words and the
-    newest session with a bar in what ``measure`` reads (``TRAIL_LOOKBACK`` before ``as_of`` to ``last``), whose bar
-    was known after its close and no later than ``limit`` (``measured_at``, or the vintage)."""
-    for name in MONEY:
-        _need(record[name] is None, f"a CENSORED outcome has no {name}: nothing was measured")
-    censored = _keys(record["censored"], CENSORED_KEYS, "censored")
+              limit: dt.datetime, calendar: MarketCalendar) -> Mapping[str, Any] | None:
+    """A ``CENSORED`` outcome (DE3-1): its controls never measured, so no ``UNPRICED`` field, and no money at all
+    unless it keeps its decision's path; its reason, the refusal's words and the newest session with a bar in what
+    ``measure`` reads (``TRAIL_LOOKBACK`` before ``as_of`` to ``last``), whose bar was known after its close and no
+    later than ``limit`` (``measured_at``, or the vintage). Returns the decision path it keeps (``censored.decision``,
+    round 2, R2-1), or None."""
+    censored = record["censored"]
+    kept = censored.get("decision") if isinstance(censored, Mapping) else None
+    for name in MONEY if kept is None else UNPRICED:
+        _need(record[name] is None, f"a CENSORED outcome has no {name}: "
+                                    + ("nothing was measured" if kept is None else "its controls are never kept"))
+    censored = _keys(censored, CENSORED_KEYS, "censored")
     reason, detail, seen = censored["reason"], censored["detail"], censored["last_bar_session"]
     _need(type(reason) is str and reason in CENSOR_REASONS, f"censored.reason is one of {', '.join(CENSOR_REASONS)}")
     _need(type(detail) is str and bool(detail.strip()), "censored.detail says, in words, why it cannot be measured")
@@ -323,6 +382,51 @@ def _censored(record: Mapping[str, Any], legs: list[Mapping[str, Any]], as_of: d
         kinds = [next((g.get("kind") for g in legs if g.get("leg") == role), None) for role in ("entry", "protective")]
         _need(kinds == ["LMT", "TRAIL"], "only a limit entry under a trailing stop is a bracket the simulator refuses "
                                          "(N4)")
+    return kept
+
+
+def _kept(record: Mapping[str, Any], kept: Any, decision: Mapping[str, Any], legs: list[Mapping[str, Any]],
+          first: dt.date, last: dt.date, floor: Schedule | None, calendar: MarketCalendar) -> None:
+    """A censoring that keeps its decision's own path (Juno's S11-P07 outcomes review round 2, R2-1): the bars before
+    the window's first missing or not-OK session fixed it, so it ended there (``KEPT_ENDS``; never held to the
+    horizon, through that session). Like a measured decision path: on the decision's own quantity, its costs no
+    cheaper than ``floor``, its return priced again from its fills, which its legs and plan can make, each sale at
+    or before ``last_bar_session``. Not checked here: that it ended before that session (a replay re-checks)."""
+    censored = record["censored"]
+    _need(censored["reason"] in KEPT_REASONS, f"only a censoring for a bar ({', '.join(KEPT_REASONS)}) keeps its "
+                                              "decision's path: a refused bracket has none")
+    entry = next((g for g in legs if g.get("leg") == "entry"), None)
+    if entry is None:
+        raise OutcomeInvalid("only a decision with an entry leg keeps its path: a NO TRADE's or WATCH's own return "
+                             "is 0 by its action")
+    quantity = record["quantity"]
+    _need(type(quantity) is int and quantity == entry.get("quantity") and record["quantity_basis"] == "DECISION",
+          f"a kept decision path is measured on its decision's quantity ({entry.get('quantity')!r}): DECISION")
+    schedule = _costs(record["costs"], floor)
+    path = _keys(kept, KEPT, "censored.decision")
+    ret = _return(path["return"], "censored.decision.return")
+    _need(path["end"] in KEPT_ENDS, f"censored.decision.end is one of {', '.join(KEPT_ENDS)}: a path that holds or "
+                                    "waits through a missing or not-OK session is not known")
+    seen = censored["last_bar_session"]
+    _need(seen is not None and seen >= first, f"a kept decision path was read from bars: last_bar_session is at or "
+                                              f"after entry_session, {first}")
+    fills = _path("censored.decision", "censored.decision.return", {k: path[k] for k in ("end", "entry", "exit")},
+                  ret, quantity, schedule, first, last)
+    if fills is None:
+        _need(entry.get("kind") != "MOO", "a market-on-open entry fills at entry_session's open whenever that bar is "
+                                          "known: unfilled, its path is not known")
+        if entry.get("tif") != "DAY":  # a GTC entry waits to the last session, where none starts
+            before = _calendar(calendar.previous_session, last)
+            _need(seen >= before, f"a GTC entry is unfilled only once every session to {before} is known: the newest "
+                                  f"session with a bar is {seen}")
+        return
+    bought, sold = fills
+    _need(sold.session < last, f"censored.decision sells on {last}, the last session: a path held to it read every "
+                               "bar of the window, which measure measures")
+    _need(sold.session <= seen, f"censored.decision sells on {sold.session}, after the newest session with a bar, "
+                                f"{seen}")
+    _fits(decision, legs, entry, path["end"], bought, sold, first, calendar)
+    _gapped("censored.decision", bought, sold)
 
 
 def _agree(priced: Mapping[str, tuple[_Fill, _Fill] | None], first: dt.date, last: dt.date) -> None:
@@ -342,16 +446,15 @@ def _agree(priced: Mapping[str, tuple[_Fill, _Fill] | None], first: dt.date, las
               f"paths.{name} buys at {first}'s open at {bought.price}; the next-open control's open is {opened.price}")
         _need(not (sold.session == last and sold.how == "open") or sold.price == closed.price,
               f"paths.{name} sells at {last}'s open at {sold.price}; the next-open control's open is {closed.price}")
-        _need(not (sold.how == "gap" and sold.session == bought.session) or sold.price == bought.price,
-              f"paths.{name}'s stop gaps on its entry's session at {sold.price}: the bar opened for it at the "
-              f"entry's {bought.price} (R3)")
+        _gapped(f"paths.{name}", bought, sold)
 
 
 def check_outcome(record: Mapping[str, Any], decision: Mapping[str, Any], *, floor: Schedule | None = None) -> None:
     """Refuse (``OutcomeInvalid``) an outcome ``record``, as given to the ledger (Decimals, dates, UTC datetimes),
     that does not hold together with itself, the calendar and its ``decision`` as the ledger stores it (module
-    docstring). ``floor`` is the run's cost schedule: a measured outcome's costs are refused when cheaper in any field
-    (the ledger passes it outside DEV and BACKTEST; DE3-5). ``supersedes`` is the ledger's to check against its file."""
+    docstring). ``floor`` is the run's cost schedule: the costs of a measured outcome, or of a censoring that keeps its
+    decision's path, are refused when cheaper in any field (the ledger passes it outside DEV and BACKTEST; DE3-5).
+    ``supersedes`` is the ledger's to check against its file."""
     _keys({k: v for k, v in record.items() if k != "kind"}, FIELDS, "an outcome")
     _need(record["schema"] == SCHEMA, f"an outcome is a {SCHEMA} record")
     for name in ("decision_id", "security_id", "action", "mode"):
@@ -387,7 +490,9 @@ def check_outcome(record: Mapping[str, Any], decision: Mapping[str, Any], *, flo
                                 f"({close.isoformat()}): no outcome before its horizon (DE-1)")
     legs = [g for g in decision.get("legs") or () if isinstance(g, Mapping)]
     if status == "CENSORED":
-        _censored(record, legs, as_of, last, vintage or measured_at, calendar)
+        kept = _censored(record, legs, as_of, last, vintage or measured_at, calendar)
+        if kept is not None:
+            _kept(record, kept, decision, legs, first, last, floor, calendar)
         return
     _need(record["censored"] is None, "a MEASURED outcome is not censored (censored: None)")
     bars_known_at = _utc(record["bars_known_at"], "bars_known_at")
@@ -406,16 +511,13 @@ def check_outcome(record: Mapping[str, Any], decision: Mapping[str, Any], *, flo
               f"a decision with an entry leg is measured on its quantity ({entry.get('quantity')!r}): DECISION")
         _need(notional is None, "a decision with an entry leg is measured on its quantity, with no notional")
 
-    schedule = _schedule(record["costs"])
-    cheaper = cheaper_fields(schedule, floor) if floor is not None else []
-    _need(not cheaper, f"its costs are cheaper than its run's schedule in {', '.join(cheaper)}: outside DEV and "
-                       "BACKTEST an outcome is net of at least the costs the executor books (DE3-5)")
+    schedule = _costs(record["costs"], floor)
     returns = _keys(record["returns"], RETURNS, "returns")
     for name in RETURNS:
-        _need(_decimal(returns[name], f"returns.{name}").as_tuple().exponent == PLACES.as_tuple().exponent,
-              f"returns.{name} is rounded to 6 places")
+        _return(returns[name], f"returns.{name}")
     paths = _keys(record["paths"], RETURNS, "paths")
-    priced = {name: _path(name, paths[name], returns[name], quantity, schedule, first, last) for name in RETURNS}
+    priced = {name: _path(f"paths.{name}", f"returns.{name}", paths[name], returns[name], quantity, schedule, first,
+                          last) for name in RETURNS}
 
     own, control, hold = (paths[name]["end"] for name in RETURNS)
     next_open = priced["buy_next_open"]
@@ -442,10 +544,4 @@ def check_outcome(record: Mapping[str, Any], decision: Mapping[str, Any], *, flo
     if traded is None:
         return
     bought, sold = traded
-    _entry_fits(entry, bought, first)
-    if own == "STOP":
-        stops = [g for g in legs if g.get("leg") == "protective"]
-        _need(bool(stops), "only a decision with a protective leg ends at a stop")
-        level = _price(stops[0], "stop") if stops[0].get("kind") == "STP" else None
-        _need(level is None or sold.price <= level, f"a sell stop at {level} sells at or under it")
-    _plan_fits(decision, own, bought, sold, calendar)
+    _fits(decision, legs, entry, own, bought, sold, first, calendar)
