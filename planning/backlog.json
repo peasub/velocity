@@ -7620,7 +7620,8 @@
             {
               "t": "DE3-2 (b), design outcomes for HOLD, TRIM and EXIT, decisions on a held position (Rowan designs, then Juno reviews; the ledger refuses them until then). PROPOSED starting point (Juno): an EXIT or TRIM is measured as 'sold at the next open' against 'held to the horizon' for the shares it sold; a HOLD as 'held' against 'sold at the next open'; both with the same net_return. Open: the position's own stop and size (the stop lives at the broker; S14 rebuilds positions from the ledger) and the base the return is measured on",
               "done": false
-            }
+            },
+            "Juno outcomes round 2 (docs/reviews/S11-P07_REVIEW_OUTCOMES_ROUND2_2026-11-19.md), open: R2-1 (P2) a censoring drops a decision return the bars already fix (e.g. a stop sold on S1, then S3 missing): keep the decision's own path in the censoring, or at least count these apart in the writer task DE3-2 (a); R2-2 (P3) censor() builds a record the ledger refuses when the newest bar was stored before its close: check only the upper time bound or raise OutcomeNotYet; R2-3 (P3) add a test mutant line so _agree must check the decision path; R2-4 (P3, optional) outside DEV and BACKTEST refuse a MISSING_BAR censoring that supersedes a measured outcome; R2-5 (P3, Atlas) move the two DE3-2 tasks to their own package (S13/S14/S17) so S11-P07 can be DONE. Owner: Kai"
           ],
           "acceptance": [
             "F4, F8-F10 closed with tests, checked by Juno"
@@ -7786,6 +7787,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Outcomes round-1 fixes on branch wip/S11-P07-fixes (not merged; for Juno's round 2): DE3-1 a CENSORED outcome status (reason MISSING_BAR, BAR_NOT_OK or BRACKET_REFUSED, the refusal's words, the last session with a bar, no returns) built by censor(), in the same one-per-decision-and-horizon chain as measured outcomes; DE3-3 the two missing tests (both of Juno's surviving mutants now caught) and a stop is refused on the last session; DE3-4 paths reading one bar's open must agree; DE3-5 outside DEV and BACKTEST the ledger refuses costs cheaper than the run's schedule, from the decision's config_loaded record (fail closed without one); DE3-6 contract says control returns compare only within a decision; DE3-7 non-text keys refused, not TypeError; DE3-8 wording. DE3-2: two tasks added (writer job; HOLD/TRIM/EXIT design). The DE-3 task is not ticked: that waits for Juno's round 2."
+            },
+            {
+              "date": "2026-11-19",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2 (diff only, Opus xhigh): PASS WITH FIXES. DE3-1 to DE3-8 closed (25 of 26 own mutants caught; 3,300 fuzz cases, 821 censored, none wrongly). The CENSORED status cannot hide a loss silently except R2-1 (P2: a censoring nulls a return the bars already fix). PAPER fail-closed config rule sound. Tests 3,752 pass, 13 skipped. Merged to main by Nova; R2-1..R2-5 stay open."
             }
           ]
         },
@@ -13087,6 +13095,13 @@
       "needs_reply": false,
       "from": "Claude",
       "text": "Today: the code that scores each decision afterwards (what it returned, against 'buy at next open' and 'hold to horizon', after costs) is built, and the ledger now rejects any score that does not match its decision. Juno passed it with fixes. Nothing uses it yet; next are a way to record decisions that cannot be scored (halted or delisted stocks) and the job that writes the scores. No trading, no decisions needed."
+    },
+    {
+      "date": "2026-11-19",
+      "by": "nova",
+      "needs_reply": false,
+      "from": "Claude",
+      "text": "Fixes to the decision-scoring code are merged: stocks that can't be scored (halted, delisted) are now recorded as such, and tests grew by 50. Juno passed it with fixes; one open point is that a record of an unscorable decision still drops a loss the prices already show (R2-1). Nothing writes these scores yet. No trading, no decisions needed."
     }
   ],
   "breakthroughs": [
@@ -17613,6 +17628,18 @@
         "by": "kai",
         "item": "S11-P07",
         "did": "Outcomes round-1 fixes DE3-1, DE3-3 to DE3-8 and DE3-2's two tasks, on wip/S11-P07-fixes (not merged)"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "juno",
+        "item": "S11-P07",
+        "did": "Outcomes round 2 (diff only): PASS WITH FIXES; DE3-1..8 closed; R2-1 (P2) and R2-2..R2-5 open"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "nova",
+        "item": "S11-P07",
+        "did": "Merged the fixes branch and Juno's review to main; R2 findings added as a task; released the claim"
       }
     ],
     "last_weekly": "2026-W47"
