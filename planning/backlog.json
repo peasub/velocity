@@ -1,7 +1,7 @@
 {
   "schema": "velocity.backlog.v1",
   "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
-  "updated": "2026-11-18",
+  "updated": "2026-11-19",
   "kickoff": "2026-10-12",
   "current_sprints": [
     "S00"
@@ -6108,6 +6108,13 @@
               "date": "2026-11-18",
               "from": "You",
               "text": "done"
+            },
+            {
+              "date": "2026-11-19",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": true,
+              "text": "Thanks, but no run reached this Mac: there is no new log since Nov 16 and the price database is unchanged. Please try once more on this Mac (the laptop, not the iMac): double-click 'Velocity Rebuild Prices' on the Desktop. A Terminal window should open and say 'The Gateway answers: loading 20 years of daily bars'. Leave it open until it says 'Done', then reply 'done'. If it shows an error, send a photo of the window."
             }
           ]
         },
@@ -12933,6 +12940,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Daily loop done (no new comments). Took over S11-P07's stale claim: Kai found Juno's round-9 fixes were already on main, so there was nothing to merge. S11-P07 stays open only for the outcome records (DE-3) and Atlas's iMac fsync task. The Mac-store runs (S08-P06/P07/P12, S09-P04) still wait."
+    },
+    {
+      "date": "2026-11-19",
+      "by": "nova",
+      "needs_reply": false,
+      "from": "Claude",
+      "text": "VH-07 (the loss-streak pause study) is now fully pre-registered after Juno's third check. The price re-check you ran did not reach this Mac, so the S08-P06 card asks you to try once more, with what you should see."
     }
   ],
   "breakthroughs": [
@@ -17387,6 +17401,12 @@
         "by": "kai",
         "item": "S11-P07",
         "did": "Port check: O3 and R8-1/R8-2 (wip/S11-P07-r8, Juno round 9 PASS) already on main; nothing cherry-picked; tests+resources 3519 passed; O3 tests catch 4 of 4 mutants."
+      },
+      {
+        "date": "2026-11-19",
+        "by": "nova",
+        "item": "S08-P06",
+        "did": "Local: operator's 'done' (2026-11-18) already recorded by the cloud; no loader pass ran on the Mac (no broad_rebuild_2026-11-18 log, broad.duckdb and coverage unchanged since 2026-11-16, no pull_log). Asked again with what the window shows (needs_reply)"
       }
     ],
     "last_weekly": "2026-W47"

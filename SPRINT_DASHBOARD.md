@@ -1,13 +1,13 @@
 # Velocity sprint dashboard
 
-Generated from `planning/backlog.json` (updated 2026-11-18) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
+Generated from `planning/backlog.json` (updated 2026-11-19) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
 Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-19:** VH-07 (the loss-streak pause study) is now fully pre-registered after Juno's third check. The price re-check you ran did not reach this Mac, so the S08-P06 card asks you to try once more, with what you should see.
 - **2026-11-19:** Daily loop done (no new comments). Took over S11-P07's stale claim: Kai found Juno's round-9 fixes were already on main, so there was nothing to merge. S11-P07 stays open only for the outcome records (DE-3) and Atlas's iMac fsync task. The Mac-store runs (S08-P06/P07/P12, S09-P04) still wait.
 - **2026-11-18:** VH-07 pre-registration (loss-streak pause): Quinn's second dated entry (hash 9daef03e…) fixed the null-check rule. Juno's round 3: PASS, no P0-P2. The study is now fully pre-registered; no run yet. Next: Kai builds the runner and null code, Juno checks it, then the design-period run on the Mac data. No orders.
-- **2026-11-18:** VH-07 pre-registration (loss-streak pause): Quinn fixed Juno's round-1 findings in a dated entry (new hash 793be1d4…). Juno's round 2: PASS WITH FIXES, one new P2 in the null-check rule (check 1 should be one-sided, or the study would often be capped at INCONCLUSIVE before any data). Next: Quinn writes a second dated entry, then Juno checks the diff only (round 3, outside the 2-round pacing, so the next cycle decides). No run, no orders.
 
 ## Breakthroughs
 
@@ -19,18 +19,24 @@ Special findings, newest first, each with its evidence label and plain meaning f
 - **2026-10-14** · Quinn · INFERRED: IBKR seems to count volume in round lots whose size changed in 2025; we convert it, and the liquidity filter now errs on the safe side. (Since November 2025 a round lot depends on the stock's price (100, 40, 10 or 1 shares). Converted with the lot in force at each pull, IBKR's stored volume ran 1.04 to 2.69 times below Nasdaq's share count (each stock's median day, 48 stocks, 2026-09-14 to 10-12). That IBKR counts in these lots is inferred. Source: `docs/research/VOLUME_UNITS_2026-10-14.md:109`)
 - **2026-10-12** · Rowan · PROVEN: Our own small backtest engine matched a big professional one to the cent on a 4-stock test, and the comparison exposed a hidden double fee in its setup. (A 38-line home-built daily engine and NautilusTrader 1.231.0 gave identical results on a year of real bars for 4 stocks (159 fills, same commissions, same final cash). NautilusTrader's first run silently doubled the minimum commission on every trade: a thin opening tick split each order in two. Source: `docs/research/engine_spike/README.md:21-23,32`)
 
+## Waiting on you
+
+Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
+
+- S08-P06 · Study VH-05: does SI2601 pick better stocks? (start) (asked 2026-11-19)
+
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 107 of 165 planned packages
-- **Activity** (finished steps in team.log): Nova 183 · Atlas 55 · Sage 10 · Quinn 43 · Rowan 39 · Kai 106 · Vera 25 · Juno 144 · Piper 15 · Finch 2 · Orion 3 · Iris 24 · Ari 30 · Ellis 9 · Remy 6
+- **Activity** (finished steps in team.log): Nova 184 · Atlas 55 · Sage 10 · Quinn 43 · Rowan 39 · Kai 106 · Vera 25 · Juno 144 · Piper 15 · Finch 2 · Orion 3 · Iris 24 · Ari 30 · Ellis 9 · Remy 6
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
-- **Waiting on you (0):** nothing
+- **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
 ## Dream Team
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-19 · Blocker meeting: S06-P12 owner Kai+Quinn+Operator, next step a local checksum listing and post-2026-10-09 prices from the Gateway; S11-P07 and S12-P06 stale claims, owner Kai, S11-P07 taken over this cycle; Quinn over the WIP limit (6), four of them wait on the Mac store, no new Quinn package until one closes |
+| 🧭 Nova | Scrum master | 2026-11-19 · S08-P06: Local: operator's 'done' (2026-11-18) already recorded by the cloud; no loader pass ran on the Mac (no broad_rebuild_2026-11-18 log, broad.duckdb and coverage unchanged since 2026-11-16, no pull_log). Asked again with what the window shows (needs_reply) |
 | 📅 Atlas | Project manager | 2026-11-16 · S00-P11: 19 packages ready for cloud, 2 for local; at least 3 have owners. No PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-18 · S08-P12: VH-07 second Changes entry for Juno's R2-P2-1 (null-guard check 1 one-sided; fallback subtracts only a lean toward the pause) and both R2 P3s (most-shared-first pairing; wording); new SHA-256 9daef03e in a new note; for Juno's round 3 |
