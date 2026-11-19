@@ -59,11 +59,14 @@ together with the anchor.
   refused until S13 records that read (ARCHITECTURE §2.2).
 - **Never twice:** a ``decision_id`` already recorded, an ``order_intent`` with an ``intent_id`` already used, an
   ``exec_id`` seen before, a leg used twice by one approval, more shares of a role than a decision's approvals
-  allow, a second first stop, or a stop replaced twice raises ``LedgerRefused`` before anything is written.
+  allow, a second first stop, a stop replaced twice, or a second ``outcome`` of a decision at one horizon that does
+  not name the current one in ``supersedes`` raises ``LedgerRefused`` before anything is written.
   One-time ids are non-empty ``str``s and a leg is a ``str`` or an ``int`` (exact types: no Enum, Decimal or
   subclass), and every comparison runs on the plain values stored (review F8; S11-P07 must-fix 1).
 - **Complete records:** each kind's required fields are checked (DATA_CONTRACTS §3); a ``decision`` must carry
-  the master prompt §46 fields, with model fields written explicitly as none until S10. Floats, bool quantities,
+  the master prompt §46 fields, with model fields written explicitly as none until S10. An ``outcome`` must hold
+  together with itself, the exchange calendar and its recorded decision (``velocity.ledger.outcome``, DE-3): measured
+  after its horizon's close, its returns priced again from its own fills and costs. Floats, bool quantities,
   non-finite Decimals, naive or non-UTC times, time text without a UTC offset (any shape ``fromisoformat`` reads,
   and IBKR's local forms) and unknown types are refused, and the contracts' time fields (``TIME_FIELDS``) must be
   UTC ``datetime``s (ADR-007, ADR-008; S11-P07 should-fix 9).
@@ -88,6 +91,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Iterator, Mapping
 
+from velocity.ledger.outcome import FIELDS as OUTCOME_FIELDS
+from velocity.ledger.outcome import OutcomeInvalid, check_outcome
 from velocity.reporting.redact import ACCOUNT_PATTERN as ACCOUNT_IN_CLEAR  # the pattern, for readers and tests
 from velocity.reporting.redact import account_numbers
 from velocity_resources.persistence.durable_json import full_fsync  # F_FULLFSYNC on macOS (should-fix 7)
@@ -106,7 +111,7 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "fill": ("intent_id", "exec_id", "quantity", "price", "commission", "executed_at", "known_at"),
     "config_loaded": ("mode", "config_hash", "git_commit"),
     "config_changed": ("config_hash", "previous_config_hash", "changed_keys"),
-    "outcome": ("decision_id", "horizon", "measured_at"),
+    "outcome": OUTCOME_FIELDS,  # velocity.outcome.v1 (S11-P07, DE-3)
     "ledger_adopted": ("reason", "operator_words", "adopted_seq", "adopted_hash"),
 }
 ACTIONS = frozenset({"NO_TRADE", "WATCH", "BUY", "HOLD", "TRIM", "EXIT"})
@@ -461,6 +466,7 @@ class AppendLog:
         self._states: dict[str, Any] = {}  # intent_id -> the state of its latest order_event
         self._replaced: set[str] = set()  # stop intents a re-place named in ``replaces`` (R3-1)
         self._execs: set[str] = set()
+        self._outcomes: dict[tuple[str, int], Mapping[str, Any]] = {}  # (decision_id, horizon) -> its current outcome
         for rec in records:  # the same indexing as after an append, so a reopen sees exactly what was written
             if mode is not None and isinstance(rec.get("mode"), str) and rec["mode"] != mode:
                 raise LedgerRefused(f"{self.path.name} holds {rec['mode']} records, not {mode}: one file per mode")
@@ -497,6 +503,9 @@ class AppendLog:
                 self._states[rec["intent_id"]] = rec.get("state")
         elif kind == "fill":
             self._execs.add(rec["exec_id"])
+        elif kind == "outcome":  # the newest of a decision and horizon is its current one (it superseded the others)
+            if type(rec.get("decision_id")) is str and type(rec.get("horizon")) is int:
+                self._outcomes[(rec["decision_id"], rec["horizon"])] = rec
         if self._mode is None and isinstance(rec.get("mode"), str):
             self._mode = rec["mode"]
 
@@ -606,14 +615,45 @@ class AppendLog:
             self._check_intent(record, plain)
         if kind == "order_event" and plain["intent_id"] not in self._intents:
             raise LedgerRefused(f"order_event for unknown intent {plain['intent_id']} (review note 13)")
-        if kind == "outcome" and plain["decision_id"] not in self._decisions:
-            raise LedgerRefused(f"outcome for unknown decision {plain['decision_id']} (review note 13)")
+        if kind == "outcome":
+            self._check_outcome(record, plain)
         if kind == "fill":
             _one_time_id(kind, "exec_id", record["exec_id"])
             if plain["intent_id"] not in self._intents:
                 raise LedgerRefused(f"fill for unknown intent {plain['intent_id']} (review F8)")
             if plain["exec_id"] in self._execs:
                 raise LedgerRefused(f"exec_id {plain['exec_id']} is already recorded")
+
+    def _check_outcome(self, record: Mapping[str, Any], plain: Mapping[str, Any]) -> None:
+        """An outcome needs its recorded decision (review note 13) and holds together with it
+        (``velocity.ledger.outcome.check_outcome``; DE-3). One per decision and horizon: a re-measure (a bar corrected
+        later) names the current outcome's ``hash`` in ``supersedes`` and is measured later; nothing is overwritten
+        (DATA_CONTRACTS, rules for every record)."""
+        decision_id = plain["decision_id"]
+        decision = self._decisions.get(decision_id) if type(decision_id) is str else None
+        if decision is None:
+            raise LedgerRefused(f"outcome for unknown decision {decision_id} (review note 13)")
+        try:
+            check_outcome(record, decision)
+        except OutcomeInvalid as exc:
+            raise LedgerRefused(f"outcome of {decision_id}: {exc}") from None
+        horizon, supersedes = plain["horizon"], plain["supersedes"]
+        current = self._outcomes.get((decision_id, horizon))
+        if current is None:
+            if supersedes is not None:
+                raise LedgerRefused(f"decision {decision_id} has no {horizon}-session outcome yet: the first one "
+                                    "supersedes nothing (supersedes: None)")
+            return
+        if supersedes != current.get("hash"):
+            raise LedgerRefused(f"decision {decision_id} has its {horizon}-session outcome (seq {current.get('seq')}): "
+                                "one per decision and horizon, so a re-measure names that outcome's hash in supersedes")
+        try:
+            later = record["measured_at"] > dt.datetime.fromisoformat(current["measured_at"])
+        except (KeyError, TypeError, ValueError):
+            later = False
+        if not later:
+            raise LedgerRefused(f"a re-measure of {decision_id} at {horizon} sessions is measured after the outcome it "
+                                f"supersedes ({current.get('measured_at')})")
 
     def _ended_by_veto(self, review: Mapping[str, Any]) -> bool:
         """Whether a VETOED review of its decision stops this approval: a veto is final for entries and exits, so
