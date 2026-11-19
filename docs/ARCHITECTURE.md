@@ -212,7 +212,7 @@ Python `Protocol`s, type-checked in CI (S11 adds the check; P03-11). Value types
   - `append(kind, record, now=)` returns the stored record with `seq`, `prev_hash`, `hash` and `written_at`;
   - `records(kind)` iterates copies; `approval(approval_id)` is the recorded, unrevoked approval or None; `mode` is the file's mode;
   - there is no update or delete.
-  - **One file per mode** (`persistence.ledger_path`) holds every kind: decisions, risk reviews, config records, intents, order events, fills and outcomes. The first record that names a mode binds the file to it, and a record of another mode is refused. The one-time-id and cross-record checks (an intent bound to its decision and approval, §2.2; a fill, an order event and an outcome need their intent or decision) therefore run on one file. `journal_path` is reserved and unused.
+  - **One file per mode** (`persistence.ledger_path`) holds every kind: decisions, risk reviews, config records, intents, order events, fills and outcomes. The first record that names a mode binds the file to it, and a record of another mode is refused. The one-time-id and cross-record checks (an intent bound to its decision and approval, §2.2; a fill, an order event and an outcome need their intent or decision, and an outcome must hold together with it (`velocity.ledger.outcome`)) therefore run on one file. `journal_path` is reserved and unused.
 - `Notifier`: `send(level, text) -> None`; never raises into the caller.
 
 ### 4.1 Value types

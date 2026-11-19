@@ -23,24 +23,35 @@ schedule the executor books, ``Schedule.from_settings``), a fraction of the cash
   TRADE, WATCH) or a market-on-open entry has the same entry as ``buy_next_open``, so the two controls are one trade.
 
 **Shares:** a BUY's entry quantity for all three paths; a NO TRADE or WATCH, the whole shares ``notional`` ($10,000,
-the studies' ``NOTIONAL``) buys at the entry session's open, at least one; the record names that notional.
+the studies' ``NOTIONAL``) buys at the entry session's open, at least one; the record names that notional. So the
+three returns of one decision share one size, and a decision compares with its controls fairly (OR-3, OR-4); across
+decisions the sizes differ (a $200 BUY's costs drag more than a $10,000 NO TRADE's control), so compare differences,
+such as ``decision`` minus ``buy_next_open``, never control returns of different decisions (Juno's S11-P07 outcomes
+review, DE3-6).
 
 **No look-ahead, no partial data** (DE-1, ADR-008): ``measured_at`` is the view's now, and the record's ``known_at``
 (the same instant). A horizon whose end session has not closed by then raises ``OutcomeNotYet``; every bar is read
 through the view, so only closed sessions and the versions known at its time are used (or at its vintage, recorded, in
 a DEV or BACKTEST run on history loaded later; paper and live never read with one). A session of the window without a
-bar, or with a bar whose quality is not OK, refuses the outcome (``OutcomeRefused``), and so do a trailing stop's first
-close that is not OK and a window off the exchange calendar: it is measured again once the data is repaired, never
-filled in.
+bar, or with a bar whose quality is not OK, refuses the outcome (``OutcomeRefused``), and so do a trailing stop's
+missing or not-OK first close, a limit entry whose trailing stop would sell at once (N4) and a window off the exchange
+calendar: it is measured again once the data is repaired, never filled in.
+
+**Censoring** (Juno's S11-P07 outcomes review, DE3-1): a halted or delisted stock's missing bar is never repaired, so
+a refusal for data or for the bracket carries its ``reason`` (``CENSOR_REASONS``), and ``censor`` builds the
+``CENSORED`` outcome the writer appends once it gives up waiting: no returns, the reason, the refusal's words and the
+newest session with a bar. Every decision past its horizon then has one current outcome, measured or censored, and a
+summary built from them shows what it leaves out (survivorship). A later repair re-measures it (``supersedes``).
 
 **The ledger checks the record** before it writes it (``velocity.ledger.outcome.check_outcome``): bound to its recorded
 decision, measured after its horizon's close, each return priced again from the record's own fills and costs by the
 one formula both use (``net_return``). One outcome per decision and horizon: a re-measure, say after a bar is
 corrected, passes the current outcome's ledger ``hash`` as ``supersedes``.
 
-**Not measured here** (open, for Rowan and Juno): a HOLD, TRIM or EXIT, decisions on a held position, whose return
-needs the position's own stop and size (the stop lives at the broker; S14 rebuilds positions from the ledger), and
-the base such a return is measured on; they raise ``OutcomeRefused``. Also left out, and stated in the record's
+**Not measured here** (a design task for Rowan, then Juno, in S11-P07; DE3-2): a HOLD, TRIM or EXIT, decisions on a
+held position, whose return needs the position's own stop and size (the stop lives at the broker; S14 rebuilds
+positions from the ledger), and the base such a return is measured on; they raise ``OutcomeRefused`` (no ``reason``:
+never censored). Also left out, and stated in the record's
 ``basis``: the risk verdict (a vetoed or shrunk BUY is measured as proposed: the Orchestrator's choice, not the
 account's; the account's own P&L comes from its fills), the cash a gapped market-on-open entry could not pay
 (``SimExecutor``'s ``unpaid``), the 10% volume cap on a fill (``fills.PARTICIPATION``) and a sale before an earnings
@@ -61,17 +72,25 @@ from velocity.engine.fills import Kind, Side, SimOrder, TimeInForce, fill_price,
 from velocity.engine.journal import SCHEMA as DECISION_SCHEMA
 from velocity.engine.view import LookAheadError, MarketView
 from velocity.ledger.log import MODES, stored
-from velocity.ledger.outcome import BASIS, FLAT, SCHEMA, SIM_MODES, OutcomeInvalid, net_return, notional_shares
+from velocity.ledger.outcome import (BASIS, CENSOR_REASONS, FLAT, SCHEMA, SIM_MODES, TRAIL_LOOKBACK, OutcomeInvalid,
+                                     net_return, notional_shares)
 from velocity.orchestrator.types import MAX_HOLD_SESSIONS, Action, ExitPlan, Leg, Proposal, Reason
 
 NOTIONAL = Decimal("10000")  # the studies' notional (velocity.studies.baselines.NOTIONAL; a test keeps them equal)
 MEASURED = (Action.NO_TRADE, Action.WATCH, Action.BUY)  # the decisions measured here (see "Not measured here")
-TRAIL_LOOKBACK = dt.timedelta(days=31)  # where a trailing stop's first close is looked for (SimExecutor._last_close)
 
 
 class OutcomeRefused(ValueError):
     """An outcome that cannot be measured from this decision and these bars (a decision kind not measured here, a
-    missing or suspect bar, a record that is not a decision). Nothing is returned, so nothing is written."""
+    missing or suspect bar, a record that is not a decision). Nothing is returned, so nothing is written. ``reason``
+    is one of ``CENSOR_REASONS`` when the writer may record it as a censoring once it gives up (``censor``), and None
+    for the rest: a defect or a decision not measured here, never censored."""
+
+    def __init__(self, message: str, reason: str | None = None) -> None:
+        super().__init__(message)
+        if reason is not None and reason not in CENSOR_REASONS:
+            raise ValueError(f"an outcome is censored for one of {', '.join(CENSOR_REASONS)}, not {reason!r}")
+        self.reason = reason
 
 
 class OutcomeNotYet(LookAheadError):
@@ -183,14 +202,27 @@ def _window(calendar: MarketCalendar, as_of: dt.date, horizon: int) -> list[dt.d
     return days
 
 
+def _record(proposal: Proposal, mode: str, horizon: int, days: list[dt.date], view: MarketView,
+            measured_at: dt.datetime, supersedes: str | None, **rest: Any) -> dict[str, Any]:
+    """The fields a measured and a censored outcome share, and ``rest``, its status's own."""
+    return {
+        "schema": SCHEMA, "decision_id": proposal.decision_id, "security_id": proposal.security_id,
+        "action": proposal.action.value, "as_of": proposal.session, "mode": mode, "horizon": horizon,
+        "entry_session": days[0], "end_session": days[-1], "basis": BASIS,
+        "vintage": None if view.vintage is None else as_utc(view.vintage, "vintage"),
+        "measured_at": measured_at, "known_at": measured_at, "supersedes": supersedes, **rest,
+    }
+
+
 def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalendar, horizon: int,
             schedule: Schedule = Schedule(), *, notional: Decimal = NOTIONAL,
             supersedes: str | None = None) -> dict[str, Any]:
-    """The ``velocity.outcome.v1`` record of ``decision`` at ``horizon`` sessions, measured at ``view``'s now (module
-    docstring). Raises ``OutcomeNotYet`` before the horizon's end session has closed, and ``OutcomeRefused`` for a
-    decision not measured here or bars that are missing or not OK. The record is ready for
-    ``AppendLog.append("outcome", record)`` after its decision (DATA_CONTRACTS §3). ``supersedes`` is the ledger
-    ``hash`` of the outcome it replaces at this horizon, and None for the first."""
+    """The ``MEASURED`` ``velocity.outcome.v1`` record of ``decision`` at ``horizon`` sessions, measured at ``view``'s
+    now (module docstring). Raises ``OutcomeNotYet`` before the horizon's end session has closed, and
+    ``OutcomeRefused`` for a decision not measured here or bars that are missing or not OK (with the ``reason`` a
+    censoring would name). The record is ready for ``AppendLog.append("outcome", record)`` after its decision
+    (DATA_CONTRACTS §3). ``supersedes`` is the ledger ``hash`` of the outcome it replaces at this horizon, and None for
+    the first."""
     proposal, mode = _read(decision)
     if type(horizon) is not int or not 1 <= horizon <= MAX_HOLD_SESSIONS:
         raise OutcomeRefused(f"a horizon is a whole number of sessions from 1 to {MAX_HOLD_SESSIONS}")
@@ -200,7 +232,7 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
         raise OutcomeRefused("the notional is a finite Decimal above zero")
     if proposal.action not in MEASURED:
         raise OutcomeRefused(f"a {proposal.action.value} decides a held position: its outcome needs the position's "
-                             "own stop and size, not measured yet (S11-P07, open for Rowan and Juno)")
+                             "own stop and size, not measured yet (S11-P07: a design task for Rowan, then Juno)")
     if view.vintage is not None and mode not in SIM_MODES:
         raise OutcomeRefused(f"a {mode} decision is never measured with a vintage: only DEV and BACKTEST read with one "
                              "(Juno's S11-P09 review, J1)")
@@ -226,7 +258,8 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
         problems.append(f"bars not OK on {', '.join(suspect)}")
     if problems:
         raise OutcomeRefused(f"{sid}: the window {days[0].isoformat()} to {days[-1].isoformat()} has "
-                             f"{'; '.join(problems)}: measured again once repaired, never filled in")
+                             f"{'; '.join(problems)}: measured again once repaired, never filled in",
+                             "MISSING_BAR" if missing else "BAR_NOT_OK")
     window = [found[d] for d in days]
     used = [b.known_at for b in window]  # every bar the paths read, for bars_known_at
     opening = window[0].open
@@ -254,32 +287,58 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
                 before = [b for b in bars if b.session <= proposal.session]
                 if not before:
                     raise OutcomeRefused(f"{sid}: no close in the month to {proposal.session.isoformat()}: a trailing "
-                                         "stop starts from one")
+                                         "stop starts from one", "MISSING_BAR")
                 if before[-1].quality != "OK":  # it sets every level of the stop, as a window bar sets a price
                     raise OutcomeRefused(f"{sid}: the close a trailing stop starts from, {before[-1].session}, is "
-                                         f"{before[-1].quality}: measured again once repaired, never filled in")
+                                         f"{before[-1].quality}: measured again once repaired, never filled in",
+                                         "BAR_NOT_OK")
                 high_water = before[-1].close
                 used.append(before[-1].known_at)
                 if entry.kind is Kind.LIMIT and high_water - protective.trail >= entry.limit:
                     raise OutcomeRefused(f"{sid}: a trailing stop starting at {high_water - protective.trail} would "
                                          f"sell at once below its limit entry at {entry.limit}; the simulator refuses "
-                                         "this bracket (S11-P10 review round 2, N4)")
+                                         "this bracket (S11-P10 review round 2, N4)", "BRACKET_REFUSED")
             stop = SimOrder("protective", sid, protective.side, protective.kind, protective.quantity,
                             stop=protective.stop, trail=protective.trail, high_water=high_water, tif=protective.tif)
         hold = proposal.plan.hold_sessions if proposal.plan is not None else None
         own = _trade(window, buy, schedule, stop=stop, hold=hold)
         hold_control = _trade(window, buy, schedule)
-    return {
-        "schema": SCHEMA, "decision_id": proposal.decision_id, "security_id": sid, "action": proposal.action.value,
-        "as_of": proposal.session, "mode": mode, "horizon": horizon,
-        "entry_session": days[0], "end_session": days[-1],
-        "quantity": quantity, "quantity_basis": quantity_basis,
-        "notional": notional if quantity_basis == "NOTIONAL" else None, "basis": BASIS,
-        "returns": {"decision": own.net, "buy_next_open": control.net, "hold_to_horizon": hold_control.net},
-        "paths": {"decision": own.record(), "buy_next_open": control.record(),
-                  "hold_to_horizon": hold_control.record()},
-        "costs": {f.name: getattr(schedule, f.name) for f in fields(Schedule)},
-        "vintage": None if view.vintage is None else as_utc(view.vintage, "vintage"),
-        "bars_known_at": as_utc(max(used), "a bar's known_at"),
-        "measured_at": measured_at, "known_at": measured_at, "supersedes": supersedes,
-    }
+    return _record(
+        proposal, mode, horizon, days, view, measured_at, supersedes, status="MEASURED", censored=None,
+        quantity=quantity, quantity_basis=quantity_basis,
+        notional=notional if quantity_basis == "NOTIONAL" else None,
+        returns={"decision": own.net, "buy_next_open": control.net, "hold_to_horizon": hold_control.net},
+        paths={"decision": own.record(), "buy_next_open": control.record(), "hold_to_horizon": hold_control.record()},
+        costs={f.name: getattr(schedule, f.name) for f in fields(Schedule)},
+        bars_known_at=as_utc(max(used), "a bar's known_at"))
+
+
+def censor(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalendar, horizon: int, *,
+           supersedes: str | None = None) -> dict[str, Any]:
+    """The ``CENSORED`` ``velocity.outcome.v1`` record of ``decision`` at ``horizon``: it can never be measured (Juno's
+    S11-P07 outcomes review, DE3-1). The writer appends it once it gives up on a refusal (when is its policy, not this
+    function's). It measures first, at ``view``'s now: a horizon not yet closed raises ``OutcomeNotYet``, a decision
+    ``measure`` can measure is never censored, and a refusal with no ``reason`` (a defect, or a decision not measured
+    here) is raised again (``OutcomeRefused``). The record names the reason, the refusal's words and
+    ``last_bar_session``, the newest session with a bar from a month before the decision to ``end_session`` (where a
+    delisted stock's data stops; None for none), with ``bars_known_at`` the newest of their ``known_at``, and no
+    returns, paths, quantity or costs."""
+    try:
+        measure(decision, view, calendar, horizon, supersedes=supersedes)
+    except OutcomeRefused as exc:
+        if exc.reason is None:
+            raise
+        refused = exc
+    else:
+        raise OutcomeRefused(f"{decision.get('decision_id')} is measurable at {horizon} sessions: its outcome is "
+                             "measured, never censored")
+    proposal, mode = _read(decision)  # measure read both, and the window, without a refusal of its own
+    days = _window(calendar, proposal.session, horizon)
+    bars = view.bars_between(proposal.security_id, proposal.session - TRAIL_LOOKBACK, days[-1])
+    newest = max(bars, key=lambda b: b.session, default=None)
+    return _record(
+        proposal, mode, horizon, days, view, as_utc(view.now(), "the view's now"), supersedes, status="CENSORED",
+        censored={"reason": refused.reason, "detail": str(refused),
+                  "last_bar_session": None if newest is None else newest.session},
+        quantity=None, quantity_basis=None, notional=None, returns=None, paths=None, costs=None,
+        bars_known_at=None if newest is None else as_utc(max(b.known_at for b in bars), "a bar's known_at"))

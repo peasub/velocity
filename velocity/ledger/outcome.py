@@ -8,40 +8,56 @@ is the ledger's side. Before ``AppendLog`` writes an outcome, it refuses one tha
 reaches the file. ``net_return`` is the one money formula: the builder prices its paths with it, and this check prices
 them again from the record's own fills and costs.
 
+**Two statuses** (Juno's S11-P07 outcomes review, DE3-1): ``MEASURED``, with its returns, and ``CENSORED``, a decision
+whose window can never be measured (a halted or delisted stock's missing bar, a bar not OK, a bracket the simulator
+refuses), built by ``velocity.engine.outcomes.censor``. A censoring names its ``reason``, the refusal's words and the
+newest session with a bar (``last_bar_session``), and has no returns, paths, quantity or costs. So every decision past
+its horizon can end with one current outcome, measured or censored, and a summary sees what it leaves out.
+
 **Checked against the recorded decision:**
 - the same ``decision_id``, ``security_id``, ``action``, session (``as_of``) and ``mode``;
 - an action measured today: NO TRADE, WATCH or BUY. A decision on a held position is not measured yet (``measure``);
 - ``quantity_basis``: ``DECISION`` with the decision's entry quantity when the decision has an entry leg; else
   ``NOTIONAL``, with the whole shares the recorded ``notional`` buys at the next-open control's price (at least one);
 - a ``STOP`` ending only with a protective leg, and a ``TIME_LIMIT`` ending only with a plan, sold that plan's sessions
-  after the entry.
+  after the entry;
+- a ``BRACKET_REFUSED`` censoring only for a limit entry under a trailing stop.
 
 **Checked on the exchange calendar (XNYS) and the clock (DE-1, ADR-008):**
 - ``entry_session`` is the session after ``as_of``, and ``end_session`` the ``horizon``-th session after that (1 to
   ``MAX_HORIZON`` sessions, the plan's bound);
-- ``measured_at`` is at or after ``end_session``'s close, so no outcome is written before its horizon has ended.
-  ``known_at`` is the same instant: the record is known when it is measured. The ledger also refuses an outcome
-  written before it was measured (``written_at``);
-- the newest bar it read (``bars_known_at``) was known at or after that close, and no later than ``measured_at``. In a
-  backtest on history loaded later (DEV and BACKTEST only), the limit is the recorded ``vintage`` instead.
+- ``measured_at`` is at or after ``end_session``'s close, so no outcome, measured or censored, is written before its
+  horizon has ended. ``known_at`` is the same instant: the record is known when it is measured. The ledger also refuses
+  an outcome written before it was measured (``written_at``);
+- the newest bar it read (``bars_known_at``) was known no later than ``measured_at`` (in a backtest on history loaded
+  later, DEV and BACKTEST only, the recorded ``vintage`` instead), and for a measured outcome at or after
+  ``end_session``'s close.
 
 **Checked on the money (ADR-007):**
 - every price and return is a finite ``Decimal``, each return exactly to 6 places, and the costs a whole ``Schedule``;
+- outside DEV and BACKTEST, the costs are no cheaper in any field than the run's schedule (``floor``: the ledger reads
+  it from the ``config_loaded`` records of the decision's settings, which must agree, ``run_schedule``; DE3-5);
 - each path's return equals ``net_return`` of its own fills at the record's quantity and costs (a stop's sale at the
   stop slippage);
 - a path that never traded (``NO_ORDER``, ``NOT_FILLED``) is flat, with no fills;
 - the next-open control is bought at ``entry_session``'s open and held to the end, and the hold control is held to the
-  end or never filled;
+  end or never filled; a stop never sells on ``end_session``, where whatever is still held is sold at the open first;
 - the decision and its hold control share one entry fill. With no entry leg, or a market-on-open one, the two controls
-  are one trade.
+  are one trade;
+- paths that read one bar's open agree (DE3-4): an entry at ``entry_session``'s open (``open`` or ``gap``) and a sale at
+  ``end_session``'s open pay the next-open control's prices, and a stop that gaps on its entry's own session sells at
+  the entry's fill price, where that bar opened for it (R3).
 
 **Not checked here:**
 - that the prices are the bars'. The record carries the fills, not the bars: a replay re-measures them (``measure``);
-- whether the right schedule was used (the executor's). The record names it.
+- that a censored window really cannot be measured, for the same reason: ``censor`` measures first, and a replay
+  re-checks it. So a writer that censored what it could measure, a loss included, is caught by a replay or by the
+  writer's own counts (censorings by reason, and those that supersede a measured outcome), not here;
+- in DEV and BACKTEST, whether the right schedule was used (the executor's). The record names it.
 
-**One outcome per decision and horizon** is the ledger's rule (``AppendLog``). A re-measure (a bar corrected later)
-names the current outcome's ``hash`` in ``supersedes`` and is measured later. Nothing is overwritten (DATA_CONTRACTS,
-rules for every record).
+**One outcome per decision and horizon** is the ledger's rule (``AppendLog``), whatever its status. A re-measure (a
+bar corrected later, or repaired after a censoring) names the current outcome's ``hash`` in ``supersedes`` and is
+measured later. Nothing is overwritten (DATA_CONTRACTS, rules for every record).
 """
 
 from __future__ import annotations
@@ -49,11 +65,11 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import fields
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
-from typing import Any, Mapping, NamedTuple
+from typing import Any, Mapping, NamedTuple, Sequence
 
 from velocity.data.bars import to_decimal
 from velocity.data.calendar import MarketCalendar
-from velocity.engine.costs import Schedule, cost, outlay
+from velocity.engine.costs import Schedule, cheaper_fields, cost, outlay
 from velocity.engine.fills import Side
 
 SCHEMA = "velocity.outcome.v1"
@@ -61,15 +77,24 @@ BASIS = "PROPOSED_LEGS_ON_BARS"  # what the decision's return is: its legs as pr
 PLACES = Decimal("0.000001")  # a return to 0.01 basis point; 6 places keep its text plain ("0.000000", never "0E-8")
 FLAT = Decimal("0").quantize(PLACES)  # the return of a path that never trades
 MEASURED = ("NO_TRADE", "WATCH", "BUY")  # the actions measured today (velocity.engine.outcomes.MEASURED)
+STATUSES = ("MEASURED", "CENSORED")  # returns, or a window that can never be measured (DE3-1)
+# Why a window can never be measured (velocity.engine.outcomes.OutcomeRefused.reason): a bar measure needs is missing
+# (a halt, a delisting) or not OK, or the simulator refuses the decision's bracket (S11-P10 review round 2, N4).
+CENSOR_REASONS = ("MISSING_BAR", "BAR_NOT_OK", "BRACKET_REFUSED")
+CENSORED_KEYS = ("reason", "detail", "last_bar_session")  # a censoring's fields
+MONEY = ("quantity", "quantity_basis", "notional", "returns", "paths", "costs")  # null in a censoring
 RETURNS = ("decision", "buy_next_open", "hold_to_horizon")  # the decision's own path and its two controls
 TRADED = ("HORIZON", "STOP", "TIME_LIMIT")  # how a path that bought ended
 UNTRADED = ("NOT_FILLED", "NO_ORDER")  # a path that never bought: flat
 HOW = ("open", "gap", "limit", "stop")  # how a fill was made (velocity.engine.fills.Fill.reason)
 MAX_HORIZON = 252  # velocity.orchestrator.types.MAX_HOLD_SESSIONS (a test keeps them equal): measure's bound too
+# measure's read before the decision: where a trailing stop's first close is looked for (SimExecutor._last_close), and
+# where a censoring's last bar is looked for
+TRAIL_LOOKBACK = dt.timedelta(days=31)
 SIM_MODES = ("DEV", "BACKTEST")  # velocity.ledger.log.SIM_MODES (a test keeps them equal): where a vintage may be read
 FIELDS = ("schema", "decision_id", "security_id", "action", "as_of", "mode", "horizon", "entry_session", "end_session",
-          "quantity", "quantity_basis", "notional", "basis", "returns", "paths", "costs", "vintage", "bars_known_at",
-          "measured_at", "known_at", "supersedes")  # every field of the record (the ledger's REQUIRED)
+          "status", "censored", "quantity", "quantity_basis", "notional", "basis", "returns", "paths", "costs",
+          "vintage", "bars_known_at", "measured_at", "known_at", "supersedes")  # every field (the ledger's REQUIRED)
 
 
 class OutcomeInvalid(ValueError):
@@ -126,8 +151,42 @@ def _decimal(value: Any, name: str) -> Decimal:
 
 
 def _keys(value: Any, keys: tuple[str, ...], name: str) -> Mapping[str, Any]:
-    _need(isinstance(value, Mapping) and sorted(value) == sorted(keys), f"{name} names exactly {', '.join(keys)}")
+    """``value`` as a mapping that names exactly ``keys``, each a ``str``: compared as sets, so a key of another type
+    is refused here (``OutcomeInvalid``), never a ``TypeError`` from sorting mixed types (DE3-7)."""
+    _need(isinstance(value, Mapping) and all(type(k) is str for k in value) and set(value) == set(keys),
+          f"{name} names exactly {', '.join(keys)}")
     return value
+
+
+class _Recorded:
+    """A ``config_loaded`` record's ``values`` read as settings (``get(section, key)``), for ``Schedule.from_settings``.
+    The ledger stores each Decimal as its text (``to_decimal``: never a float, never NaN)."""
+
+    def __init__(self, values: Any) -> None:
+        self._values = values
+
+    def get(self, section: str, key: str) -> Decimal:
+        return to_decimal(self._values[section][key])
+
+
+def run_schedule(configs: Sequence[Mapping[str, Any]]) -> Schedule:
+    """The executor's cost schedule for a run: what ``Schedule.from_settings`` builds from the ``values`` of the
+    ``config_loaded`` records of its settings (every one with the decision's ``config_hash``; DE3-5). One hash is one
+    set of settings, so they must agree. ``OutcomeInvalid`` when there is none, one names no slippage, or they
+    disagree: then no floor is known, and an outcome outside DEV and BACKTEST is refused (fail closed)."""
+    if not configs:
+        raise OutcomeInvalid("no config_loaded record of its decision's settings (config_hash) in this ledger, so its "
+                             "run's cost schedule is unknown: outside DEV and BACKTEST an outcome is never priced "
+                             "cheaper than the executor books (DE3-5)")
+    try:
+        schedules = {Schedule.from_settings(_Recorded(config.get("values"))) for config in configs}
+    except (KeyError, TypeError, ValueError):
+        raise OutcomeInvalid("a config_loaded record of its run's settings names no execution.slippage_bps and "
+                             "execution.stop_slippage_bps, so its cost schedule is unknown") from None
+    if len(schedules) > 1:
+        raise OutcomeInvalid("the config_loaded records of its run's settings disagree on the costs: one config_hash "
+                             "is one set of settings, so its cost schedule is unknown")
+    return schedules.pop()
 
 
 def _schedule(costs: Any) -> Schedule:
@@ -166,6 +225,8 @@ def _path(name: str, path: Any, ret: Decimal, quantity: int, schedule: Schedule,
     _need(bought.session <= sold.session <= last, f"paths.{name} sells from its entry's session to {last}")
     if end == "STOP":
         _need(sold.how in ("stop", "gap"), f"paths.{name} ends at its stop: sold at the stop or through it (gap)")
+        _need(sold.session < last, f"paths.{name} ends at its stop on {last}: on the last session whatever is still "
+                                   "held is sold at the open, before any stop (DE3-3)")
     else:
         _need(sold.how == "open", f"paths.{name} ends at {end}: sold at an open")
     if end == "HORIZON":
@@ -237,10 +298,60 @@ def _plan_fits(decision: Mapping[str, Any], end: str, bought: _Fill, sold: _Fill
         _need(held <= hold, f"the decision's plan sells {hold} sessions after its entry: its {end} sale is later")
 
 
-def check_outcome(record: Mapping[str, Any], decision: Mapping[str, Any]) -> None:
+def _censored(record: Mapping[str, Any], legs: list[Mapping[str, Any]], as_of: dt.date, last: dt.date,
+              limit: dt.datetime, calendar: MarketCalendar) -> None:
+    """A ``CENSORED`` outcome (DE3-1): nothing measured, so no money fields; its reason, the refusal's words and the
+    newest session with a bar in what ``measure`` reads (``TRAIL_LOOKBACK`` before ``as_of`` to ``last``), whose bar
+    was known after its close and no later than ``limit`` (``measured_at``, or the vintage)."""
+    for name in MONEY:
+        _need(record[name] is None, f"a CENSORED outcome has no {name}: nothing was measured")
+    censored = _keys(record["censored"], CENSORED_KEYS, "censored")
+    reason, detail, seen = censored["reason"], censored["detail"], censored["last_bar_session"]
+    _need(type(reason) is str and reason in CENSOR_REASONS, f"censored.reason is one of {', '.join(CENSOR_REASONS)}")
+    _need(type(detail) is str and bool(detail.strip()), "censored.detail says, in words, why it cannot be measured")
+    _need(seen is None or as_of - TRAIL_LOOKBACK <= _date(seen, "censored.last_bar_session") <= last,
+          f"censored.last_bar_session is the newest session with a bar from {as_of - TRAIL_LOOKBACK} to {last}, or "
+          "None for none")
+    bars_known_at = record["bars_known_at"]
+    _need((bars_known_at is None) == (seen is None),
+          "bars_known_at and censored.last_bar_session are both None (no bar read) or neither")
+    if seen is not None:
+        _need(_calendar(calendar.close_utc, seen) <= _utc(bars_known_at, "bars_known_at") <= limit,
+              f"the bars read were known at {bars_known_at.isoformat()}: at or after {seen}'s close, the last bar's, "
+              f"and no later than {limit.isoformat()} (no look-ahead, DE-1)")
+    if reason == "BRACKET_REFUSED":
+        kinds = [next((g.get("kind") for g in legs if g.get("leg") == role), None) for role in ("entry", "protective")]
+        _need(kinds == ["LMT", "TRAIL"], "only a limit entry under a trailing stop is a bracket the simulator refuses "
+                                         "(N4)")
+
+
+def _agree(priced: Mapping[str, tuple[_Fill, _Fill] | None], first: dt.date, last: dt.date) -> None:
+    """Paths that read one bar's open agree with one another (DE3-4). The next-open control reads ``first``'s open and
+    ``last``'s: an entry filled at ``first``'s open (``open``, or a limit or stop through it, ``gap``) pays the
+    control's price, and a sale at ``last``'s open gets the control's. A stop that gaps on its entry's own session
+    sells where that bar opened for it: at the entry's fill (R3, matched from an entry filled inside the bar)."""
+    next_open = priced["buy_next_open"]
+    assert next_open is not None  # the control's own check comes first
+    opened, closed = next_open
+    for name in ("decision", "hold_to_horizon"):
+        fills = priced[name]
+        if fills is None:
+            continue
+        bought, sold = fills
+        _need(not (bought.session == first and bought.how in ("open", "gap")) or bought.price == opened.price,
+              f"paths.{name} buys at {first}'s open at {bought.price}; the next-open control's open is {opened.price}")
+        _need(not (sold.session == last and sold.how == "open") or sold.price == closed.price,
+              f"paths.{name} sells at {last}'s open at {sold.price}; the next-open control's open is {closed.price}")
+        _need(not (sold.how == "gap" and sold.session == bought.session) or sold.price == bought.price,
+              f"paths.{name}'s stop gaps on its entry's session at {sold.price}: the bar opened for it at the "
+              f"entry's {bought.price} (R3)")
+
+
+def check_outcome(record: Mapping[str, Any], decision: Mapping[str, Any], *, floor: Schedule | None = None) -> None:
     """Refuse (``OutcomeInvalid``) an outcome ``record``, as given to the ledger (Decimals, dates, UTC datetimes),
     that does not hold together with itself, the calendar and its ``decision`` as the ledger stores it (module
-    docstring). ``supersedes`` is the ledger's to check against its file."""
+    docstring). ``floor`` is the run's cost schedule: a measured outcome's costs are refused when cheaper in any field
+    (the ledger passes it outside DEV and BACKTEST; DE3-5). ``supersedes`` is the ledger's to check against its file."""
     _keys({k: v for k, v in record.items() if k != "kind"}, FIELDS, "an outcome")
     _need(record["schema"] == SCHEMA, f"an outcome is a {SCHEMA} record")
     for name in ("decision_id", "security_id", "action", "mode"):
@@ -251,24 +362,13 @@ def check_outcome(record: Mapping[str, Any], decision: Mapping[str, Any]) -> Non
           f"the outcome's as_of {as_of} is not its decision's ({decision.get('as_of')})")
     action = record["action"]
     _need(action in MEASURED, f"a {action} decides a held position: its outcome is not measured yet")
-    horizon, quantity = record["horizon"], record["quantity"]
+    horizon, status = record["horizon"], record["status"]
     _need(type(horizon) is int and 1 <= horizon <= MAX_HORIZON,
           f"the horizon is a whole number of sessions, 1 to {MAX_HORIZON}")
-    _need(type(quantity) is int and quantity >= 1, "the quantity is a whole number of shares, 1 or more")
-    legs = [g for g in decision.get("legs") or () if isinstance(g, Mapping)]
-    entry = next((g for g in legs if g.get("leg") == "entry"), None)
-    notional = record["notional"]
-    if entry is None:
-        _need(record["quantity_basis"] == "NOTIONAL", "a decision with no entry leg is measured on the NOTIONAL")
-        _need(_decimal(notional, "notional") > 0, "the notional is above zero")
-    else:
-        _need(record["quantity_basis"] == "DECISION" and quantity == entry.get("quantity"),
-              f"a decision with an entry leg is measured on its quantity ({entry.get('quantity')!r}): DECISION")
-        _need(notional is None, "a decision with an entry leg is measured on its quantity, with no notional")
+    _need(type(status) is str and status in STATUSES, f"the status is one of {', '.join(STATUSES)}")
     _need(record["basis"] == BASIS, f"the basis is {BASIS}")
     first, last = _date(record["entry_session"], "entry_session"), _date(record["end_session"], "end_session")
     measured_at = _utc(record["measured_at"], "measured_at")
-    bars_known_at = _utc(record["bars_known_at"], "bars_known_at")
     _need(_utc(record["known_at"], "known_at") == measured_at, "known_at is measured_at: known when measured")
     vintage = record["vintage"]
     if vintage is not None:
@@ -285,11 +385,31 @@ def check_outcome(record: Mapping[str, Any], decision: Mapping[str, Any]) -> Non
     close = _calendar(calendar.close_utc, last)
     _need(measured_at >= close, f"measured at {measured_at.isoformat()}, before the horizon ended at {last}'s close "
                                 f"({close.isoformat()}): no outcome before its horizon (DE-1)")
+    legs = [g for g in decision.get("legs") or () if isinstance(g, Mapping)]
+    if status == "CENSORED":
+        _censored(record, legs, as_of, last, vintage or measured_at, calendar)
+        return
+    _need(record["censored"] is None, "a MEASURED outcome is not censored (censored: None)")
+    bars_known_at = _utc(record["bars_known_at"], "bars_known_at")
     _need(close <= bars_known_at <= (vintage or measured_at),
-          f"the bars read were known at {bars_known_at.isoformat()}: it must be after {last}'s close and no later "
-          f"than {'the vintage' if vintage else 'measured_at'} (no look-ahead, DE-1)")
+          f"the bars read were known at {bars_known_at.isoformat()}: it must be at or after {last}'s close and no "
+          f"later than {'the vintage' if vintage else 'measured_at'} (no look-ahead, DE-1)")
+    quantity = record["quantity"]
+    _need(type(quantity) is int and quantity >= 1, "the quantity is a whole number of shares, 1 or more")
+    entry = next((g for g in legs if g.get("leg") == "entry"), None)
+    notional = record["notional"]
+    if entry is None:
+        _need(record["quantity_basis"] == "NOTIONAL", "a decision with no entry leg is measured on the NOTIONAL")
+        _need(_decimal(notional, "notional") > 0, "the notional is above zero")
+    else:
+        _need(record["quantity_basis"] == "DECISION" and quantity == entry.get("quantity"),
+              f"a decision with an entry leg is measured on its quantity ({entry.get('quantity')!r}): DECISION")
+        _need(notional is None, "a decision with an entry leg is measured on its quantity, with no notional")
 
     schedule = _schedule(record["costs"])
+    cheaper = cheaper_fields(schedule, floor) if floor is not None else []
+    _need(not cheaper, f"its costs are cheaper than its run's schedule in {', '.join(cheaper)}: outside DEV and "
+                       "BACKTEST an outcome is net of at least the costs the executor books (DE3-5)")
     returns = _keys(record["returns"], RETURNS, "returns")
     for name in RETURNS:
         _need(_decimal(returns[name], f"returns.{name}").as_tuple().exponent == PLACES.as_tuple().exponent,
@@ -311,6 +431,7 @@ def check_outcome(record: Mapping[str, Any], decision: Mapping[str, Any]) -> Non
         _need(paths["hold_to_horizon"] == paths["buy_next_open"]
               and returns["hold_to_horizon"] == returns["buy_next_open"],
               "with no entry leg, or a market-on-open one, the two controls are one trade")
+    _agree(priced, first, last)
     if entry is None:
         _need(own == "NO_ORDER", "a decision with no entry leg places no order: its path is NO_ORDER")
         return

@@ -7612,6 +7612,14 @@
             {
               "t": "Juno outcomes review round 1 (docs/reviews/S11-P07_REVIEW_OUTCOMES_2026-11-19.md): DE3-1 (P2) a censoring status or record for a window that cannot be measured (halted or delisted stock), so survivorship is not hidden; DE3-2 (P2) the job that measures each decision after its horizon and appends the outcome (Schedule.from_settings, retry for a missing end bar, counts that add up) and outcomes for HOLD/TRIM/EXIT (design: Rowan and Juno); DE3-3..DE3-8 (P3): two surviving mutants (stop before the horizon sale on the end session; trailing stop ratcheting before entry), paths reading the same bar must agree, zero-cost schedule outside DEV/BACKTEST, controls' size comparable across decisions, TypeError for non-text keys, DATA_CONTRACTS wording",
               "done": false
+            },
+            {
+              "t": "DE3-2 (a), the outcome writer job (Atlas places it: S13, S14 or S17): after each close, measure every decision past its horizon (velocity.engine.outcomes.measure) with Schedule.from_settings of the decision's run, never the default (the ledger refuses cheaper costs outside DEV and BACKTEST, read from that run's config_loaded record, so S14's startup must write it); a retry policy that treats OutcomeNotYet and a missing end bar soon after the close as 'not yet', not a defect (in PAPER and LIVE the end bar is usually ingested after the close event); append a CENSORED outcome (velocity.engine.outcomes.censor) for each refusal with a reason it gives up on, and count a refusal without one as a defect; a count that reconciles: decisions past horizon = measured + censored + not yet, with censorings by reason and those that supersede a measured outcome shown apart (the ledger cannot see bars, so a loss censored away would show there) (Juno's S11-P07 outcomes review, DE3-1, DE3-2, DE3-5)",
+              "done": false
+            },
+            {
+              "t": "DE3-2 (b), design outcomes for HOLD, TRIM and EXIT, decisions on a held position (Rowan designs, then Juno reviews; the ledger refuses them until then). PROPOSED starting point (Juno): an EXIT or TRIM is measured as 'sold at the next open' against 'held to the horizon' for the shares it sold; a HOLD as 'held' against 'sold at the next open'; both with the same net_return. Open: the position's own stop and size (the stop lives at the broker; S14 rebuilds positions from the ledger) and the base the return is measured on",
+              "done": false
             }
           ],
           "acceptance": [
@@ -7771,6 +7779,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Merged the DE-3 outcome branch to main after round 1 (nothing consumes outcomes, so the P2s block the DE-3 tick, not the merge). The DE-3 task stays open for DE3-1 and DE3-2; the review's task line is added. Claim released."
+            },
+            {
+              "date": "2026-11-19",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Outcomes round-1 fixes on branch wip/S11-P07-fixes (not merged; for Juno's round 2): DE3-1 a CENSORED outcome status (reason MISSING_BAR, BAR_NOT_OK or BRACKET_REFUSED, the refusal's words, the last session with a bar, no returns) built by censor(), in the same one-per-decision-and-horizon chain as measured outcomes; DE3-3 the two missing tests (both of Juno's surviving mutants now caught) and a stop is refused on the last session; DE3-4 paths reading one bar's open must agree; DE3-5 outside DEV and BACKTEST the ledger refuses costs cheaper than the run's schedule, from the decision's config_loaded record (fail closed without one); DE3-6 contract says control returns compare only within a decision; DE3-7 non-text keys refused, not TypeError; DE3-8 wording. DE3-2: two tasks added (writer job; HOLD/TRIM/EXIT design). The DE-3 task is not ticked: that waits for Juno's round 2."
             }
           ]
         },
@@ -17592,6 +17607,12 @@
         "by": "nova",
         "item": "S11-P07",
         "did": "Cycle: claimed, Kai built outcomes, Juno round 1, merged to main; claim released."
+      },
+      {
+        "date": "2026-11-19",
+        "by": "kai",
+        "item": "S11-P07",
+        "did": "Outcomes round-1 fixes DE3-1, DE3-3 to DE3-8 and DE3-2's two tasks, on wip/S11-P07-fixes (not merged)"
       }
     ],
     "last_weekly": "2026-W47"

@@ -123,6 +123,33 @@ def test_a_trailing_stop_ratchets_on_closes_from_the_next_session_known_answer()
     assert out["paths"]["decision"]["exit"] == {"session": S3, "price": D("50"), "how": "stop"}
 
 
+def test_a_stop_reached_on_the_last_session_is_not_sold_there_known_answer() -> None:
+    """Juno's DE3-3 (a), mutant M1: END is where whatever is still held is sold at the open, before any stop. END
+    trades down to 40, through the stop at 45, but the position was sold at END's open, 55: HORIZON, 497.89 / 5001
+    (the module docstring). Checking the stop first would sell at 45 on END."""
+    prices = {**PRICES, END: ("55", "56", "40", "55")}
+    out = measure(decision(legs=(MOO_100, STOP_45)), view_at(store_with(prices)), CAL, H, NO_SLIP)
+    assert out["paths"]["decision"] == {"end": "HORIZON", "entry": {"session": S1, "price": D("50"), "how": "open"},
+                                        "exit": {"session": END, "price": D("55"), "how": "open"}}
+    assert returns(out) == (D("0.099558"), D("0.099558"), D("0.099558"))
+
+
+def test_a_trailing_stop_under_a_gtc_limit_starts_from_the_decisions_close_known_answer() -> None:
+    """Juno's DE3-3 (b), mutant M2: a trailing stop ratchets on closes only once its entry has filled. Trail 3.00 from
+    T's close 50 (level 47). S1 closes higher, at 53, while the GTC limit at 48.50 still waits (S1's low is 49); S2
+    trades down to 48 and fills it at 48.50, matched from that fill (R3): 47 is not reached (S2's low is 48). S2's
+    close 52 sets 49, S3's 53 sets 50, and neither is reached: sold at END's open, 55. Outlay 4851.00, sale 5498.89:
+    647.89 / 4851 = 0.1335580292... Ratcheting on S1's close would start the stop at 50, above the 48.50 fill: sold
+    through it on S2."""
+    prices = {**PRICES, S1: ("50", "54", "49", "53"), S2: ("51", "53", "48", "52")}
+    legs = (Leg("entry", Side.BUY, Kind.LIMIT, 100, limit=D("48.5"), tif=TimeInForce.GTC),
+            Leg("protective", Side.SELL, Kind.TRAILING_STOP, 100, trail=D("3")))
+    out = measure(decision(legs=legs), view_at(store_with(prices)), CAL, H, NO_SLIP)
+    assert out["paths"]["decision"] == {"end": "HORIZON", "entry": {"session": S2, "price": D("48.5"), "how": "limit"},
+                                        "exit": {"session": END, "price": D("55"), "how": "open"}}
+    assert returns(out) == (D("0.133558"), D("0.099558"), D("0.133558"))
+
+
 def test_the_plans_time_limit_sells_at_the_open_known_answer() -> None:
     """exit.v1's time limit with hold_sessions 2: bought at S1's open, sold at the open 2 sessions later (S3, 52.00).
     Sale: 5200.00, commission 1.00, SEC 0.10712 + CAT 0.0003 -> 0.11; cash 5198.89. Net: 197.89 / 5001. The hold
@@ -249,6 +276,9 @@ class OneBuy:
     ((Leg("entry", Side.BUY, Kind.LIMIT, 100, limit=D("49.5")), STOP_45), PRICES),
     ((Leg("entry", Side.BUY, Kind.LIMIT, 100, limit=D("48.5"), tif=TimeInForce.GTC), STOP_45),
      {**PRICES, S2: ("51", "53", "48", "52")}),
+    ((Leg("entry", Side.BUY, Kind.LIMIT, 100, limit=D("48.5"), tif=TimeInForce.GTC),  # DE3-3 (b): no ratchet before
+      Leg("protective", Side.SELL, Kind.TRAILING_STOP, 100, trail=D("3"))),            # the fill
+     {**PRICES, S1: ("50", "54", "49", "53"), S2: ("51", "53", "48", "52")}),
 ])
 def test_the_decision_path_fills_as_the_engines_simulator_does(legs: tuple, prices: dict) -> None:
     """One engine (DE-4): the same BUY run through run() and SimExecutor up to S3's close fills its entry and its stop
@@ -324,13 +354,21 @@ def test_a_backtest_vintage_is_recorded() -> None:
 
 
 def test_a_missing_or_suspect_bar_refuses_the_outcome() -> None:
+    """Each refusal for data names the reason a censoring would record (DE3-1); a missing bar wins over one not OK."""
     gap = {d: p for d, p in PRICES.items() if d != S2}
-    with pytest.raises(OutcomeRefused, match="no bar on 2026-10-19"):
+    with pytest.raises(OutcomeRefused, match="no bar on 2026-10-19") as refused:
         measure(decision(), view_at(store_with(gap)), CAL, H, NO_SLIP)
+    assert refused.value.reason == "MISSING_BAR"
     suspect = store_with({d: p for d, p in PRICES.items() if d != S3})
     suspect.add([bar(S3, *PRICES[S3]).with_quality("SUSPECT")])
-    with pytest.raises(OutcomeRefused, match="not OK on 2026-10-20"):
+    with pytest.raises(OutcomeRefused, match="not OK on 2026-10-20") as refused:
         measure(decision(), view_at(suspect), CAL, H, NO_SLIP)
+    assert refused.value.reason == "BAR_NOT_OK"
+    both = store_with({d: p for d, p in PRICES.items() if d not in (S2, S3)})
+    both.add([bar(S3, *PRICES[S3]).with_quality("SUSPECT")])
+    with pytest.raises(OutcomeRefused, match="no bar on 2026-10-19; bars not OK on 2026-10-20") as refused:
+        measure(decision(), view_at(both), CAL, H, NO_SLIP)
+    assert refused.value.reason == "MISSING_BAR"
 
 
 def test_a_bracket_the_simulator_refuses_is_refused() -> None:
@@ -338,15 +376,17 @@ def test_a_bracket_the_simulator_refuses_is_refused() -> None:
     refuses it (S11-P10 review round 2, N4), so no outcome is measured for it either."""
     legs = (Leg("entry", Side.BUY, Kind.LIMIT, 100, limit=D("49.5")),
             Leg("protective", Side.SELL, Kind.TRAILING_STOP, 100, trail=D("0.4")))
-    with pytest.raises(OutcomeRefused, match="would sell at once"):
+    with pytest.raises(OutcomeRefused, match="would sell at once") as refused:
         measure(decision(legs=legs), view_at(store_with()), CAL, H, NO_SLIP)
+    assert refused.value.reason == "BRACKET_REFUSED"
 
 
 def test_a_trailing_stop_needs_its_first_close() -> None:
     legs = (MOO_100, Leg("protective", Side.SELL, Kind.TRAILING_STOP, 100, trail=D("2")))
     no_t = {d: p for d, p in PRICES.items() if d != T}
-    with pytest.raises(OutcomeRefused, match="no close in the month"):
+    with pytest.raises(OutcomeRefused, match="no close in the month") as refused:
         measure(decision(legs=legs), view_at(store_with(no_t)), CAL, H, NO_SLIP)
+    assert refused.value.reason == "MISSING_BAR"
 
 
 # ------------------------------------------------------------------ what is refused
@@ -355,8 +395,10 @@ def test_a_trailing_stop_needs_its_first_close() -> None:
 @pytest.mark.parametrize("action, legs", [(Action.HOLD, ()),
                                           (Action.EXIT, (Leg("exit", Side.SELL, Kind.MARKET_ON_OPEN, 100),))])
 def test_decisions_on_a_held_position_are_not_measured_yet(action: Action, legs: tuple) -> None:
-    with pytest.raises(OutcomeRefused, match="held position"):
+    """Not measured yet, and never censored: no reason (DE3-2's design task owns them)."""
+    with pytest.raises(OutcomeRefused, match="held position") as refused:
         measure(decision(action, legs=legs), view_at(store_with()), CAL, H, NO_SLIP)
+    assert refused.value.reason is None
 
 
 @pytest.mark.parametrize("horizon", [0, -1, True, 253, "3"])

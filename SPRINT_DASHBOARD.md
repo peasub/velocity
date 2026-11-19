@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 108 of 165 planned packages
-- **Activity** (finished steps in team.log): Nova 187 · Atlas 55 · Sage 10 · Quinn 43 · Rowan 39 · Kai 109 · Vera 25 · Juno 147 · Piper 15 · Finch 2 · Orion 3 · Iris 24 · Ari 30 · Ellis 9 · Remy 7
+- **Activity** (finished steps in team.log): Nova 187 · Atlas 55 · Sage 10 · Quinn 43 · Rowan 39 · Kai 110 · Vera 25 · Juno 147 · Piper 15 · Finch 2 · Orion 3 · Iris 24 · Ari 30 · Ellis 9 · Remy 7
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -41,7 +41,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-18 · S08-P12: VH-07 second Changes entry for Juno's R2-P2-1 (null-guard check 1 one-sided; fallback subtracts only a lean toward the pause) and both R2 P3s (most-shared-first pairing; wording); new SHA-256 9daef03e in a new note; for Juno's round 3 |
 | 📐 Rowan | Architect | 2026-11-12 · S11-P09: Juno round 2 P3s: K1 approval mode = run mode, K2 EventMistimed (CLOSE before close, OPEN before open), K3 two S13 tasks (decision writer + J7 scan; MOO after the auction); 2 of 2 mutants killed; still in REVIEW. |
-| 🔧 Kai | Senior developer | 2026-11-19 · S11-P07: DE-3 outcome records: measure(), ledger outcome checks, supersede rule; 94 tests |
+| 🔧 Kai | Senior developer | 2026-11-19 · S11-P07: Outcomes round-1 fixes DE3-1, DE3-3 to DE3-8 and DE3-2's two tasks, on wip/S11-P07-fixes (not merged) |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
 | ✅ Juno | Reviewer | 2026-11-19 · S11-P07: DE-3 outcome records review round 1: PASS WITH FIXES; P2 DE3-1 censoring record, DE3-2 writer job and HOLD/TRIM/EXIT tasks; 6 P3s; tests+resources 3188 passed, 6 skipped |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |

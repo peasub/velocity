@@ -247,8 +247,9 @@ MUTANTS: list[tuple[str, str, Callable[[dict], None], str]] = [
     ("control as a gap", "stop", _set("paths.buy_next_open.entry.how", "gap"), "next-open control buys"),
     ("control a session late", "stop", _then(_set("paths.buy_next_open.entry.session", S2), _repriced("buy_next_open")),
      "next-open control buys"),
-    ("control stopped", "stop", _then(_set("paths.buy_next_open.end", "STOP"), _set("paths.buy_next_open.exit.how",
-                                                                                   "stop")),
+    ("control stopped", "stop", _then(_set("paths.buy_next_open.end", "STOP"),
+                                      _set("paths.buy_next_open.exit", _fill(S3, "52", "stop")),
+                                      _repriced("buy_next_open")),
      "next-open control buys at"),
     ("hold control stopped", "limit", _then(_set("paths.hold_to_horizon", {
         "end": "STOP", "entry": _fill(S1, "49.5", "limit"), "exit": _fill(S2, "50", "stop")}),
@@ -268,8 +269,9 @@ MUTANTS: list[tuple[str, str, Callable[[dict], None], str]] = [
     ("limit paid over", "limit", _then(_set("paths.decision.entry.price", D("49.6")),
                                       _set("paths.hold_to_horizon.entry.price", D("49.6")),
                                       _repriced("decision", "hold_to_horizon")), "fills at or under it"),
-    ("limit at the open", "limit", _then(_set("paths.decision.entry.how", "open"),
-                                        _set("paths.hold_to_horizon.entry.how", "open")), "a buy limit at 49.5"),
+    ("limit at the open", "limit", _then(_set("paths.decision.entry", _fill(S1, "50", "open")),  # S1's open: agrees
+                                        _set("paths.hold_to_horizon.entry", _fill(S1, "50", "open")),
+                                        _repriced("decision", "hold_to_horizon")), "a buy limit at 49.5"),
     ("buy stop under", "buy_stop", _then(_set("paths.decision.entry.price", D("50.9")),
                                         _set("paths.hold_to_horizon.entry.price", D("50.9")),
                                         _repriced("decision", "hold_to_horizon")), "fills at or over it"),
@@ -293,6 +295,30 @@ MUTANTS: list[tuple[str, str, Callable[[dict], None], str]] = [
     ("held past the time limit", "time_limit", _then(_set("paths.decision.end", "HORIZON"),
                                                     _set("paths.decision.exit", _fill(END, "55", "open")),
                                                     _repriced("decision")), "its HORIZON sale is later"),
+    # Juno's outcomes review round 1: a stop never sells on the last session (DE3-3, probe P3)
+    ("stop on the last session", "stop", _then(_set("paths.decision.exit.session", END), _repriced("decision")),
+     "ends at its stop on 2026-10-21"),
+    # paths that read one bar's open agree (DE3-4, probes P1 and P2)
+    ("entry gapped under the next open", "limit", _then(_set("paths.decision.entry", _fill(S1, "40", "gap")),
+                                                        _set("paths.hold_to_horizon.entry", _fill(S1, "40", "gap")),
+                                                        _repriced("decision", "hold_to_horizon")),
+     "buys at 2026-10-16's open at 40; the next-open control's open is 50"),
+    ("sold over the end's open", "limit", _then(_set("paths.decision.exit.price", D("70")),
+                                                _set("paths.hold_to_horizon.exit.price", D("70")),
+                                                _repriced("decision", "hold_to_horizon")),
+     "sells at 2026-10-21's open at 70; the next-open control's open is 55"),
+    ("stop gapped away from its entry's open", "stop", _then(_set("paths.decision.exit", _fill(S1, "49", "gap")),
+                                                             _repriced("decision")),
+     "gaps on its entry's session at 49: the bar opened for it at the entry's 50"),
+    ("intrabar entry's stop gapped elsewhere", "buy_stop", _then(_set("paths.decision.exit", _fill(S1, "50", "gap")),
+                                                                 _repriced("decision")),
+     "gaps on its entry's session at 50: the bar opened for it at the entry's 51"),
+    # a measured outcome is not censored (DE3-1)
+    ("measured with a censoring", "stop", _set("censored", {"reason": "MISSING_BAR", "detail": "x",
+                                                            "last_bar_session": END}), "is not censored"),
+    ("measured called censored", "stop", _set("status", "CENSORED"), "has no quantity"),
+    ("unknown status", "stop", _set("status", "PARTIAL"), "the status is one of"),
+    ("no bars read", "stop", _set("bars_known_at", None), "bars_known_at is a UTC datetime"),
 ]
 
 
@@ -363,14 +389,16 @@ def test_the_builder_refuses_what_it_cannot_measure_whole() -> None:
     off the exchange calendar is OutcomeRefused, so a batch can skip and count it (never a raw calendar error)."""
     suspect = store_with({d: p for d, p in PRICES.items() if d != T})
     suspect.add([bar(T, *PRICES[T]).with_quality("SUSPECT")])
-    with pytest.raises(OutcomeRefused, match="trailing stop starts from, 2026-10-15, is SUSPECT"):
+    with pytest.raises(OutcomeRefused, match="trailing stop starts from, 2026-10-15, is SUSPECT") as refused:
         measure(decision(legs=(MOO_100, TRAIL_2)), view_at(suspect), CAL, H, NO_SLIP)
+    assert refused.value.reason == "BAR_NOT_OK"  # censorable (DE3-1)
     measure(decision(legs=(MOO_100, STOP_45)), view_at(suspect), CAL, H, NO_SLIP)  # a fixed stop does not read it
     last = journal.decision_record(Proposal("late", CAL.last_session, SID, Action.NO_TRADE, (Reason("TEST", "t"),)),
                                    journal.RunStamp("BACKTEST", "test.v1"), created_at=CAL.close_utc(T),
                                    portfolio_state_ref=None)
-    with pytest.raises(OutcomeRefused, match="not on the XNYS calendar"):
+    with pytest.raises(OutcomeRefused, match="not on the XNYS calendar") as refused:
         measure(last, view_at(store_with()), CAL, H, NO_SLIP)
+    assert refused.value.reason is None  # a defect, never censored
 
 
 def test_an_unreadable_current_outcome_is_named_not_mistaken(tmp_path: Path) -> None:
