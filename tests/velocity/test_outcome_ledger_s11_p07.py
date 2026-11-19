@@ -27,7 +27,7 @@ from velocity.engine.outcomes import OutcomeRefused, measure
 from velocity.ledger import AppendLog, LedgerRefused, stored
 from velocity.ledger import log as ledger_log
 from velocity.ledger import outcome as ledger_outcome
-from velocity.ledger.outcome import FLAT, OutcomeInvalid, check_outcome, net_return
+from velocity.ledger.outcome import FLAT, OutcomeInvalid, check_outcome, net_return, notional_shares
 from velocity.orchestrator.types import MAX_HOLD_SESSIONS, Action, ExitPlan, Leg, Proposal, Reason
 
 UTC = dt.timezone.utc
@@ -127,6 +127,14 @@ def test_net_return_known_answers() -> None:
         net_return(100, S1, D("0"), END, D("55"), NO_SLIP, stop=False)
 
 
+def test_notional_shares_known_answers() -> None:
+    """Whole shares, rounded down, at least one: $10,000 at 60.00 is 166.67 shares, so 166 (never 167, which would
+    spend more than the notional); at 50.00, 200; $10 at 50.00 buys no whole share, so one."""
+    assert notional_shares(D("10000"), D("60")) == 166
+    assert notional_shares(D("10000"), D("50")) == 200
+    assert notional_shares(D("10"), D("50")) == 1
+
+
 def test_the_ledger_and_the_engine_name_the_same_modes_and_actions() -> None:
     assert ledger_outcome.SIM_MODES == ledger_log.SIM_MODES
     assert ledger_outcome.MEASURED == tuple(a.value for a in engine_outcomes.MEASURED)
@@ -138,25 +146,24 @@ def test_the_ledger_and_the_engine_name_the_same_modes_and_actions() -> None:
 # ------------------------------------------------------------------ mutation-style: one changed field, refused
 
 
-def _set(path: str, value: Any) -> Callable[[dict], None]:
-    """Set ``value`` at ``path`` ("paths.decision.exit.price") in an outcome."""
+def _at(out: dict, path: str) -> tuple[dict, str]:
+    """The mapping that holds ``path`` ("paths.decision.exit.price") in an outcome, and the last key."""
     *parents, leaf = path.split(".")
+    for key in parents:
+        out = out[key]
+    return out, leaf
 
+
+def _set(path: str, value: Any) -> Callable[[dict], None]:
     def change(out: dict) -> None:
-        node = out
-        for key in parents:
-            node = node[key]
+        node, leaf = _at(out, path)
         node[leaf] = value
     return change
 
 
 def _drop(path: str) -> Callable[[dict], None]:
-    *parents, leaf = path.split(".")
-
     def change(out: dict) -> None:
-        node = out
-        for key in parents:
-            node = node[key]
+        node, leaf = _at(out, path)
         del node[leaf]
     return change
 

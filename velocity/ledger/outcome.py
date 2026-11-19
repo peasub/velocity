@@ -48,9 +48,10 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import fields
-from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal, InvalidOperation
-from typing import Any, Mapping
+from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
+from typing import Any, Mapping, NamedTuple
 
+from velocity.data.bars import to_decimal
 from velocity.data.calendar import MarketCalendar
 from velocity.engine.costs import Schedule, cost, outlay
 from velocity.engine.fills import Side
@@ -73,6 +74,19 @@ FIELDS = ("schema", "decision_id", "security_id", "action", "as_of", "mode", "ho
 
 class OutcomeInvalid(ValueError):
     """An outcome record that does not hold together. Nothing is written: the ledger raises ``LedgerRefused``."""
+
+
+class _Fill(NamedTuple):
+    """A path's fill as the record gives it: its session, its price before slippage and how it filled."""
+
+    session: dt.date
+    price: Decimal
+    how: str
+
+
+def notional_shares(notional: Decimal, price: Decimal) -> int:
+    """The whole shares ``notional`` buys at ``price``, at least one: a NO TRADE's or WATCH's controls (``measure``)."""
+    return max(1, int((notional / price).to_integral_value(rounding=ROUND_FLOOR)))
 
 
 def net_return(quantity: int, buy_session: dt.date, buy_price: Decimal, sell_session: dt.date, sell_price: Decimal,
@@ -118,9 +132,9 @@ def _keys(value: Any, keys: tuple[str, ...], name: str) -> Mapping[str, Any]:
 
 def _schedule(costs: Any) -> Schedule:
     """The record's costs as the ``Schedule`` they name: every field, each of its own type, no other."""
-    names = tuple(f.name for f in fields(Schedule))
-    _keys(costs, names, "costs")
-    for f in fields(Schedule):
+    schedule_fields = fields(Schedule)
+    _keys(costs, tuple(f.name for f in schedule_fields), "costs")
+    for f in schedule_fields:
         value = costs[f.name]
         if type(f.default) is bool:
             _need(type(value) is bool, f"costs.{f.name} is a bool")
@@ -129,16 +143,16 @@ def _schedule(costs: Any) -> Schedule:
     return Schedule(**costs)
 
 
-def _fill(value: Any, name: str) -> tuple[dt.date, Decimal, str]:
+def _fill(value: Any, name: str) -> _Fill:
     _keys(value, ("session", "price", "how"), name)
     price = _decimal(value["price"], f"{name}.price")
     _need(price > 0, f"{name}.price is above zero")
     _need(value["how"] in HOW, f"{name}.how is one of {', '.join(HOW)}")
-    return _date(value["session"], f"{name}.session"), price, value["how"]
+    return _Fill(_date(value["session"], f"{name}.session"), price, value["how"])
 
 
 def _path(name: str, path: Any, ret: Decimal, quantity: int, schedule: Schedule, first: dt.date,
-          last: dt.date) -> tuple[tuple[dt.date, Decimal, str], tuple[dt.date, Decimal, str]] | None:
+          last: dt.date) -> tuple[_Fill, _Fill] | None:
     """One path's fills, checked and priced again; None for a path that never traded."""
     _keys(path, ("end", "entry", "exit"), f"paths.{name}")
     end = path["end"]
@@ -148,15 +162,16 @@ def _path(name: str, path: Any, ret: Decimal, quantity: int, schedule: Schedule,
         _need(ret == 0, f"returns.{name} of a path that never traded is 0, not {ret}")
         return None
     bought, sold = _fill(path["entry"], f"paths.{name}.entry"), _fill(path["exit"], f"paths.{name}.exit")
-    _need(first <= bought[0] < last, f"paths.{name} buys from {first} and before the last session, {last}")
-    _need(bought[0] <= sold[0] <= last, f"paths.{name} sells from its entry's session to {last}")
+    _need(first <= bought.session < last, f"paths.{name} buys from {first} and before the last session, {last}")
+    _need(bought.session <= sold.session <= last, f"paths.{name} sells from its entry's session to {last}")
     if end == "STOP":
-        _need(sold[2] in ("stop", "gap"), f"paths.{name} ends at its stop: sold at the stop or through it (gap)")
+        _need(sold.how in ("stop", "gap"), f"paths.{name} ends at its stop: sold at the stop or through it (gap)")
     else:
-        _need(sold[2] == "open", f"paths.{name} ends at {end}: sold at an open")
+        _need(sold.how == "open", f"paths.{name} ends at {end}: sold at an open")
     if end == "HORIZON":
-        _need(sold[0] == last, f"paths.{name} is held to the horizon: sold at {last}'s open")
-    expected = net_return(quantity, bought[0], bought[1], sold[0], sold[1], schedule, stop=end == "STOP")
+        _need(sold.session == last, f"paths.{name} is held to the horizon: sold at {last}'s open")
+    expected = net_return(quantity, bought.session, bought.price, sold.session, sold.price, schedule,
+                          stop=end == "STOP")
     _need(ret == expected, f"returns.{name} is {ret}, but its fills at the record's quantity and costs give {expected}")
     return bought, sold
 
@@ -177,17 +192,17 @@ def _sessions(calendar: MarketCalendar, start: dt.date, end: dt.date) -> int:
 
 
 def _price(leg: Mapping[str, Any], name: str) -> Decimal | None:
-    """A leg's price; the stored decision keeps a Decimal as its text."""
+    """A leg's price; the stored decision keeps a Decimal as its text (``to_decimal``: never a float)."""
     value = leg.get(name)
     if value is None:
         return None
     try:
-        return Decimal(str(value))
-    except InvalidOperation:
+        return to_decimal(value)
+    except (TypeError, ValueError):
         raise OutcomeInvalid(f"the decision's {leg.get('leg')} leg has no readable {name} ({value!r})") from None
 
 
-def _entry_fits(leg: Mapping[str, Any], bought: tuple[dt.date, Decimal, str], first: dt.date) -> None:
+def _entry_fits(leg: Mapping[str, Any], bought: _Fill, first: dt.date) -> None:
     """The entry fill is one the decision's entry leg can make (``fills.fill_price``): a market-on-open at the open, a
     buy limit at or under its limit, a buy stop at or over its stop, and a DAY entry on the first session only."""
     kind, limit, stop = leg.get("kind"), _price(leg, "limit"), _price(leg, "stop")
@@ -206,8 +221,7 @@ def _entry_fits(leg: Mapping[str, Any], bought: tuple[dt.date, Decimal, str], fi
         _need(session == first, f"a market-on-open or DAY entry fills on {first} or not at all")
 
 
-def _plan_fits(decision: Mapping[str, Any], end: str, bought: tuple[dt.date, Decimal, str],
-               sold: tuple[dt.date, Decimal, str], calendar: MarketCalendar) -> None:
+def _plan_fits(decision: Mapping[str, Any], end: str, bought: _Fill, sold: _Fill, calendar: MarketCalendar) -> None:
     """The plan's time limit (exit.v1): sold at the open ``hold_sessions`` sessions after the entry's session, and
     every other sale before it (at that open the time limit sells first). A TIME_LIMIT needs a plan."""
     plan = decision.get("plan")
@@ -216,7 +230,7 @@ def _plan_fits(decision: Mapping[str, Any], end: str, bought: tuple[dt.date, Dec
         return
     hold = plan.get("hold_sessions") if isinstance(plan, Mapping) else None
     _need(type(hold) is int and hold >= 1, "the decision's plan names its time limit: 1 session or more")
-    held = _sessions(calendar, bought[0], sold[0])
+    held = _sessions(calendar, bought.session, sold.session)
     if end == "TIME_LIMIT":
         _need(held == hold + 1, f"a TIME_LIMIT sale is the plan's {hold} sessions after its entry")
     else:
@@ -285,13 +299,14 @@ def check_outcome(record: Mapping[str, Any], decision: Mapping[str, Any]) -> Non
 
     own, control, hold = (paths[name]["end"] for name in RETURNS)
     next_open = priced["buy_next_open"]
-    _need(control == "HORIZON" and next_open is not None and next_open[0][0] == first and next_open[0][2] == "open",
+    _need(control == "HORIZON" and next_open is not None and next_open[0].session == first
+          and next_open[0].how == "open",
           f"the next-open control buys at {first}'s open and holds to the horizon (OR-4)")
     _need(hold in ("HORIZON", "NOT_FILLED"), "the hold control holds to the horizon, or never filled (OR-3)")
     if notional is not None:
-        shares = max(1, int((notional / next_open[0][1]).to_integral_value(rounding=ROUND_FLOOR)))
+        shares = notional_shares(notional, next_open[0].price)
         _need(quantity == shares, f"a notional of {notional} buys {shares} shares at the next open's "
-                                  f"{next_open[0][1]}, not {quantity}")
+                                  f"{next_open[0].price}, not {quantity}")
     if entry is None or entry.get("kind") == "MOO":
         _need(paths["hold_to_horizon"] == paths["buy_next_open"]
               and returns["hold_to_horizon"] == returns["buy_next_open"],
@@ -310,6 +325,6 @@ def check_outcome(record: Mapping[str, Any], decision: Mapping[str, Any]) -> Non
     if own == "STOP":
         stops = [g for g in legs if g.get("leg") == "protective"]
         _need(bool(stops), "only a decision with a protective leg ends at a stop")
-        level = _price(stops[0], "stop") if stops and stops[0].get("kind") == "STP" else None
-        _need(level is None or sold[1] <= level, f"a sell stop at {level} sells at or under it")
+        level = _price(stops[0], "stop") if stops[0].get("kind") == "STP" else None
+        _need(level is None or sold.price <= level, f"a sell stop at {level} sells at or under it")
     _plan_fits(decision, own, bought, sold, calendar)

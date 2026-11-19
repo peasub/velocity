@@ -51,7 +51,7 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass, fields, replace
-from decimal import ROUND_FLOOR, Decimal
+from decimal import Decimal
 from typing import Any, Mapping
 
 from velocity.data.bars import Bar, as_utc, to_decimal
@@ -61,7 +61,7 @@ from velocity.engine.fills import Kind, Side, SimOrder, TimeInForce, fill_price,
 from velocity.engine.journal import SCHEMA as DECISION_SCHEMA
 from velocity.engine.view import LookAheadError, MarketView
 from velocity.ledger.log import MODES, stored
-from velocity.ledger.outcome import BASIS, FLAT, SCHEMA, SIM_MODES, OutcomeInvalid, net_return
+from velocity.ledger.outcome import BASIS, FLAT, SCHEMA, SIM_MODES, OutcomeInvalid, net_return, notional_shares
 from velocity.orchestrator.types import MAX_HOLD_SESSIONS, Action, ExitPlan, Leg, Proposal, Reason
 
 NOTIONAL = Decimal("10000")  # the studies' notional (velocity.studies.baselines.NOTIONAL; a test keeps them equal)
@@ -236,7 +236,7 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
     else:
         if opening <= 0:
             raise OutcomeRefused(f"{sid}: an open of {opening} on {days[0].isoformat()} buys no shares")
-        quantity = max(1, int((notional / opening).to_integral_value(rounding=ROUND_FLOOR)))
+        quantity = notional_shares(notional, opening)
         quantity_basis = "NOTIONAL"
     next_open = SimOrder("buy_next_open", sid, Side.BUY, Kind.MARKET_ON_OPEN, quantity, tif=TimeInForce.DAY)
     control = _trade(window, next_open, schedule)
