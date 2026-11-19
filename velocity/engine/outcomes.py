@@ -23,13 +23,15 @@ schedule the executor books, ``Schedule.from_settings``), a fraction of the cash
   TRADE, WATCH) or a market-on-open entry has the same entry as ``buy_next_open``, so the two controls are one trade.
 
 **Shares:** a BUY's entry quantity for all three paths; a NO TRADE or WATCH, the whole shares ``notional`` ($10,000,
-the studies' ``NOTIONAL``) buys at the entry session's open, at least one.
+the studies' ``NOTIONAL``) buys at the entry session's open, at least one; the record names that notional.
 
 **No look-ahead, no partial data** (DE-1, ADR-008): ``measured_at`` is the view's now, and the record's ``known_at``
-(the same instant). A horizon whose end session has not closed by then raises ``OutcomeNotYet``; every bar is read through the view, so only
-closed sessions and the versions known at its time (or its vintage, recorded, in a backtest on history loaded later)
-are used. A session of the window without a bar, or with a bar whose quality is not OK, refuses the outcome
-(``OutcomeRefused``): it is measured again once the data is repaired, never filled in.
+(the same instant). A horizon whose end session has not closed by then raises ``OutcomeNotYet``; every bar is read
+through the view, so only closed sessions and the versions known at its time are used (or at its vintage, recorded, in
+a DEV or BACKTEST run on history loaded later; paper and live never read with one). A session of the window without a
+bar, or with a bar whose quality is not OK, refuses the outcome (``OutcomeRefused``), and so do a trailing stop's first
+close that is not OK and a window off the exchange calendar: it is measured again once the data is repaired, never
+filled in.
 
 **The ledger checks the record** before it writes it (``velocity.ledger.outcome.check_outcome``): bound to its recorded
 decision, measured after its horizon's close, each return priced again from the record's own fills and costs by the
@@ -59,10 +61,10 @@ from velocity.engine.fills import Kind, Side, SimOrder, TimeInForce, fill_price,
 from velocity.engine.journal import SCHEMA as DECISION_SCHEMA
 from velocity.engine.view import LookAheadError, MarketView
 from velocity.ledger.log import MODES, stored
-from velocity.ledger.outcome import BASIS, FLAT, SCHEMA, OutcomeInvalid, net_return
+from velocity.ledger.outcome import BASIS, FLAT, SCHEMA, SIM_MODES, OutcomeInvalid, net_return
 from velocity.orchestrator.types import MAX_HOLD_SESSIONS, Action, ExitPlan, Leg, Proposal, Reason
 
-NOTIONAL = Decimal("10000")  # the studies' fixed notional (velocity.studies.baselines.NOTIONAL; a test keeps them equal)
+NOTIONAL = Decimal("10000")  # the studies' notional (velocity.studies.baselines.NOTIONAL; a test keeps them equal)
 MEASURED = (Action.NO_TRADE, Action.WATCH, Action.BUY)  # the decisions measured here (see "Not measured here")
 TRAIL_LOOKBACK = dt.timedelta(days=31)  # where a trailing stop's first close is looked for (SimExecutor._last_close)
 
@@ -199,8 +201,14 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
     if proposal.action not in MEASURED:
         raise OutcomeRefused(f"a {proposal.action.value} decides a held position: its outcome needs the position's "
                              "own stop and size, not measured yet (S11-P07, open for Rowan and Juno)")
+    if view.vintage is not None and mode not in SIM_MODES:
+        raise OutcomeRefused(f"a {mode} decision is never measured with a vintage: only DEV and BACKTEST read with one "
+                             "(Juno's S11-P09 review, J1)")
     measured_at = as_utc(view.now(), "the view's now")
-    days = _window(calendar, proposal.session, horizon)
+    try:
+        days = _window(calendar, proposal.session, horizon)
+    except ValueError as exc:  # a date outside the exchange calendar (exchange_calendars' errors are ValueErrors)
+        raise OutcomeRefused(f"{proposal.decision_id}: the window is not on the XNYS calendar: {exc}") from None
     closed = view.last_closed_session()
     if closed is None or closed < days[-1]:
         raise OutcomeNotYet(f"{proposal.decision_id}: the {horizon}-session horizon ends at the open of "
@@ -247,6 +255,9 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
                 if not before:
                     raise OutcomeRefused(f"{sid}: no close in the month to {proposal.session.isoformat()}: a trailing "
                                          "stop starts from one")
+                if before[-1].quality != "OK":  # it sets every level of the stop, as a window bar sets a price
+                    raise OutcomeRefused(f"{sid}: the close a trailing stop starts from, {before[-1].session}, is "
+                                         f"{before[-1].quality}: measured again once repaired, never filled in")
                 high_water = before[-1].close
                 used.append(before[-1].known_at)
                 if entry.kind is Kind.LIMIT and high_water - protective.trail >= entry.limit:
@@ -262,7 +273,8 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
         "schema": SCHEMA, "decision_id": proposal.decision_id, "security_id": sid, "action": proposal.action.value,
         "as_of": proposal.session, "mode": mode, "horizon": horizon,
         "entry_session": days[0], "end_session": days[-1],
-        "quantity": quantity, "quantity_basis": quantity_basis, "basis": BASIS,
+        "quantity": quantity, "quantity_basis": quantity_basis,
+        "notional": notional if quantity_basis == "NOTIONAL" else None, "basis": BASIS,
         "returns": {"decision": own.net, "buy_next_open": control.net, "hold_to_horizon": hold_control.net},
         "paths": {"decision": own.record(), "buy_next_open": control.record(),
                   "hold_to_horizon": hold_control.record()},

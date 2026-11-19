@@ -583,7 +583,7 @@ class AppendLog:
     def head(self) -> str:
         return self._records[-1]["hash"] if self._records else GENESIS
 
-    def _check(self, kind: str, record: Mapping[str, Any], plain: Mapping[str, Any]) -> None:
+    def _check(self, kind: str, record: Mapping[str, Any], plain: Mapping[str, Any], written_at: dt.datetime) -> None:
         """The record rules. Types are checked on ``record`` as given; every comparison with stored state runs on
         ``plain``, the form that is stored and reloaded (must-fix 1)."""
         if kind not in REQUIRED:
@@ -616,7 +616,7 @@ class AppendLog:
         if kind == "order_event" and plain["intent_id"] not in self._intents:
             raise LedgerRefused(f"order_event for unknown intent {plain['intent_id']} (review note 13)")
         if kind == "outcome":
-            self._check_outcome(record, plain)
+            self._check_outcome(record, plain, written_at)
         if kind == "fill":
             _one_time_id(kind, "exec_id", record["exec_id"])
             if plain["intent_id"] not in self._intents:
@@ -624,11 +624,12 @@ class AppendLog:
             if plain["exec_id"] in self._execs:
                 raise LedgerRefused(f"exec_id {plain['exec_id']} is already recorded")
 
-    def _check_outcome(self, record: Mapping[str, Any], plain: Mapping[str, Any]) -> None:
-        """An outcome needs its recorded decision (review note 13) and holds together with it
-        (``velocity.ledger.outcome.check_outcome``; DE-3). One per decision and horizon: a re-measure (a bar corrected
-        later) names the current outcome's ``hash`` in ``supersedes`` and is measured later; nothing is overwritten
-        (DATA_CONTRACTS, rules for every record)."""
+    def _check_outcome(self, record: Mapping[str, Any], plain: Mapping[str, Any], written_at: dt.datetime) -> None:
+        """An outcome needs its recorded decision (review note 13), holds together with it
+        (``velocity.ledger.outcome.check_outcome``; DE-3) and is written no earlier than it was measured, so never
+        before its horizon's close. One per decision and horizon: a re-measure (a bar corrected later) names the current
+        outcome's ``hash`` in ``supersedes`` and is measured later; nothing is overwritten (DATA_CONTRACTS, rules for
+        every record)."""
         decision_id = plain["decision_id"]
         decision = self._decisions.get(decision_id) if type(decision_id) is str else None
         if decision is None:
@@ -637,6 +638,10 @@ class AppendLog:
             check_outcome(record, decision)
         except OutcomeInvalid as exc:
             raise LedgerRefused(f"outcome of {decision_id}: {exc}") from None
+        if record["measured_at"] > written_at:
+            raise LedgerRefused(f"outcome of {decision_id}: written at {written_at.isoformat()}, before it was "
+                                f"measured ({record['measured_at'].isoformat()}): an outcome is written after its "
+                                "horizon (DE-1)")
         horizon, supersedes = plain["horizon"], plain["supersedes"]
         current = self._outcomes.get((decision_id, horizon))
         if current is None:
@@ -650,7 +655,9 @@ class AppendLog:
         try:
             later = record["measured_at"] > dt.datetime.fromisoformat(current["measured_at"])
         except (KeyError, TypeError, ValueError):
-            later = False
+            raise LedgerRefused(f"the current {horizon}-session outcome of {decision_id} (seq {current.get('seq')}) "
+                                f"has no readable measured_at ({current.get('measured_at')!r}), so no re-measure can be "
+                                "shown to be later: repair it first (docs/runbooks/LEDGER_REPAIR.md)") from None
         if not later:
             raise LedgerRefused(f"a re-measure of {decision_id} at {horizon} sessions is measured after the outcome it "
                                 f"supersedes ({current.get('measured_at')})")
@@ -865,7 +872,7 @@ class AppendLog:
         # exactly as a reopen reads them (must-fix 1): the journal's serializer too (F9)
         plain = stored(record)
         _safe(written_at)
-        self._check(kind, record, plain)
+        self._check(kind, record, plain, written_at)
         full = dict(plain)
         full.update(kind=kind, seq=len(self._records) + 1, prev_hash=self.head, written_at=_plain(written_at))
         full["hash"] = _digest(full)
