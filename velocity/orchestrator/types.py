@@ -249,4 +249,11 @@ class DecisionContext:
 
 
 class Orchestrator(Protocol):
+    """The rules the engine loop asks at each close (``velocity.engine.runner.run``). Besides ``decide``, against a
+    simulated executor (one with a ``schedule``) ``run()`` requires a ``fees`` attribute: the ``Schedule`` the rules
+    price a BUY's cash bound with, or ``None`` for rules that price none (exit rules alone, a test fake). A wrapper
+    forwards the inner rules' ``fees``; one that names none stops the run before its first event (Juno's S11-P03
+    round 3, R3-4). It is not declared here because PAPER and LIVE runs compare no schedule (IBKR books the real
+    costs), so only ``run()`` enforces it."""
+
     def decide(self, ctx: DecisionContext) -> list[Proposal]: ...

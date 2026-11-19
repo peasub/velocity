@@ -28,7 +28,9 @@ costs.py, portfolio.py); paper and live plug in an IBKR executor with the same m
 The seam fails closed (Juno's S11-P01 review, findings 2, 3, 5 and 7):
 - the views must read on the run's own clock;
 - the rules' cost schedule must be the simulator's (Juno's S11-P03 round-2 review, R2-1), and risk's no cheaper than
-  it in any field (Juno's S12-P03 review, P2-1);
+  it in any field (Juno's S12-P03 review, P2-1); against a simulator every orchestrator and every risk engine names
+  its ``fees`` (None when it prices none; Juno's S11-P03 round 3, R3-4), and a DEV or BACKTEST executor names its
+  ``schedule`` (round 4, R4-1), so a wrapper cannot skip these checks;
 - each close's proposals are listed before any review;
 - a repeated decision_id is refused;
 - every verdict must answer its own proposal: same ids and session, the same legs, and no larger quantity;
@@ -777,15 +779,17 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
     price no BUY, such as ``ExitRules`` alone or a test fake), so a wrapper that does not forward it stops the run
     instead of skipping the check (Juno's S11-P03 round 3, R3-4). The check sees that ``fees`` is named, not that it
     is true: a wrapper that says ``None`` around rules that price one is not caught, so a wrapper forwards the inner
-    rules' ``fees`` (as ``TradePlan`` does, refusing rules that name none when it is built). Risk's schedule (``fees``, as ``Risk``) must be no
-    cheaper than the executor's in any field (it may be costlier: ``costs.minimum_always``), or the run stops there
-    too, so a sensitivity run cannot book wider slippage than risk plans for (Juno's S12-P03 review, P2-1; this
-    closes Juno's S11-P03 round 3, R3-3). An executor without a schedule (paper and live: IBKR books the real costs)
-    is not compared. Against one with a schedule, every risk engine must have ``fees``, as it must have ``bound_to``
-    and ``halts``, so a wrapper cannot hide the check; ``None`` says it plans no costs (the approve-all stub, a test
-    fake). No risk engine is exempt from these by its ``stub`` label, the stub included: it
-    answers ``bound_to`` True (it reads nothing), and the label only refuses a non-simulated executor (Juno's S12-P02
-    round 2, N-R2-1).
+    rules' ``fees`` (as ``TradePlan`` does, refusing rules that name none when it is built). Risk's schedule
+    (``fees``, as ``Risk``) must be no cheaper than the executor's in any field (it may be costlier:
+    ``costs.minimum_always``), or the run stops there too, so a sensitivity run cannot book wider slippage than risk
+    plans for (Juno's S12-P03 review, P2-1; this closes Juno's S11-P03 round 3, R3-3). Only a PAPER, LIVE_READ_ONLY
+    or LIVE executor may have no schedule (IBKR books the real costs), and it is not compared; a simulated (DEV or
+    BACKTEST) executor must name its schedule, or the run stops before its first event, so a wrapper that does not
+    forward it cannot skip every fee check (Juno's S11-P03 round 4, R4-1). Against one with a schedule, every risk
+    engine must have ``fees``, as it must have ``bound_to`` and ``halts``, so a wrapper cannot hide the check;
+    ``None`` says it plans no costs (the approve-all stub, a test fake). No risk engine is exempt from these by its
+    ``stub`` label, the stub included: it answers ``bound_to`` True (it reads nothing), and the label only refuses a
+    non-simulated executor (Juno's S12-P02 round 2, N-R2-1).
 
     ``alerts`` (S12-P05): the operator's alert outbox of the run's own mode (``velocity.reporting.alerts.Alerts``),
     by default the risk engine's (``Risk.alerts``); in PAPER and LIVE the loop records there each HOLD the operator
@@ -814,6 +818,10 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
     if stub and getattr(executor, "mode", None) not in SIM_MODES:
         raise SeamError("the approve-all stub may drive only a DEV or BACKTEST executor")
     booked = getattr(executor, "schedule", None)
+    if booked is None and getattr(executor, "mode", None) in SIM_MODES:  # fail closed: a wrapper must forward it
+        raise SeamError("a DEV or BACKTEST executor must name the cost schedule it books (schedule): a wrapper that "
+                        "does not forward it would skip every fee check against the rules' and risk's (Juno's "
+                        "S11-P03 round 4, R4-1)")
     if booked is not None and not hasattr(orchestrator, "fees"):  # fail closed: a wrapper must forward it (R3-4)
         raise SeamError("the rules must name the cost schedule they price a BUY's bound with (fees; None for rules "
                         "that price none, such as exit rules alone or a test fake): a wrapper that does not forward "

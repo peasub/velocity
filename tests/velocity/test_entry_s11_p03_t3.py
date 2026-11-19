@@ -9,6 +9,8 @@ docs/reviews/S11-P03_REVIEW_ROUND2_2026-11-05.md; ADR-010 point 8, cost T3).
 - Round 3, R3-3 and R3-4 (docs/reviews/S11-P03_REVIEW_ROUND3_2026-11-05.md): risk's own schedule is compared too, and
   an orchestrator or wrapper that names no schedule stops the run instead of skipping the check (fails closed). Each
   check is also run as a mutant (the check deleted) beside the real ``run``, to show it is what stops the run.
+- Round 4, R4-1 (docs/reviews/S11-P03_REVIEW_ROUND4_FEES_2026-11-19.md): a DEV or BACKTEST executor, or a wrapper
+  around one, that names no ``schedule`` stops the run too, instead of skipping every fee check; also run as a mutant.
 
 Hand-built cases only; nothing connects to anything. The decision is the 2026-09-15 close (20:00 UTC), so a run
 generated 2026-09-12 00:00 UTC is stale after 2026-09-26 00:00 UTC: 10 days and 4 hours later, 10.16 days rounded down.
@@ -33,7 +35,7 @@ from velocity.engine.clock import Phase, SimClock, timeline
 from velocity.engine.costs import Schedule, cost, minimum_always, outlay
 from velocity.engine.fills import Kind, Side
 from velocity.engine.portfolio import Portfolio
-from velocity.engine.runner import SeamError, SimExecutor, run
+from velocity.engine.runner import SeamError, SimExecutor, UnpaidWhy, run
 from velocity.engine.view import MarketView, ResearchView
 from velocity.ledger.log import ACCOUNT_IN_CLEAR, canonical
 from velocity.orchestrator.entry import EntryRules
@@ -613,13 +615,14 @@ def test_rules_that_hide_their_schedule_stop_the_run_before_its_first_event() ->
 
 def test_without_the_r3_4_check_the_hidden_schedule_leaves_the_buy_unfilled() -> None:
     """The R3-4 mutant: the hidden rules size the BUY for 10 bps (100 shares at $100.10 plus $1 is $10,011 of the
-    $10,040), and the simulator, booking $100.50 a share ($10,051), leaves it unfilled at both opens: the cash-bound
-    BUY R2-1 exists to fill."""
+    $10,040), and the simulator, booking $100.50 a share ($10,051), leaves it unfilled at the next open, for want of
+    cash (``GAP``): the cash-bound BUY R2-1 exists to fill. The second BUY is still working when the run ends."""
     ex = sim(WIDE)
     journal = loop(Hiding(EntryRules()), ex, run_=mutant_run(R3_4))
     decided = [(j["action"], j["legs"][0]["quantity"])  # type: ignore[index]
                for j in journal if j["kind"] == "decision"]
     assert decided == [("BUY", 100), ("BUY", 100)] and not ex.fills and ex.cash() == Decimal("10040")
+    assert [(u.quantity, u.outlay, u.why) for u in ex.unpaid] == [(100, Decimal("10051"), UnpaidWhy.GAP)]
 
 
 def test_the_trade_plan_forwards_the_rules_schedule_and_refuses_rules_that_name_none() -> None:
@@ -660,3 +663,75 @@ def test_risk_priced_cheaper_than_the_simulator_stops_the_run_and_without_the_ch
     assert [f.quantity for f in go("mutant", Schedule(), mutant_run(R3_3)).fills] == [80]
     assert [f.quantity for f in go("one-schedule", WIDE).fills] == [71]
     assert (at_stop(80), at_stop(71)) == (Decimal("559.77"), Decimal("497.02"))
+
+
+# --------------------------------------------------------------------------- round 4, R4-1: the executor names its own
+
+
+R4_1 = "booked is None and getattr(executor, 'mode', None) in SIM_MODES"  # its condition for a simulator naming none
+
+
+class Unbooked:
+    """A BACKTEST executor wrapper (a recorder, say) that forwards every attribute but ``schedule``: the shape R4-1
+    names (Juno's ``probe_executor_hides.py``)."""
+
+    def __init__(self, inner: SimExecutor) -> None:
+        self.inner = inner
+
+    def __getattr__(self, name: str) -> Any:
+        if name == "schedule":
+            raise AttributeError(name)
+        return getattr(self.inner, name)
+
+
+class NoneBooked(Unbooked):
+    """The same wrapper, saying ``schedule = None`` as a paper or live executor may."""
+
+    schedule = None
+
+
+class Booked(Unbooked):
+    """The same wrapper, forwarding the simulator's schedule."""
+
+    @property
+    def schedule(self) -> Schedule:
+        return self.inner.schedule
+
+
+@pytest.mark.parametrize("wrapper", [Unbooked, NoneBooked])
+def test_a_simulated_executor_that_hides_its_schedule_stops_the_run_before_its_first_event(
+        wrapper: type[Unbooked], tmp_path: Path) -> None:
+    """Juno's S11-P03 round 4, R4-1: every fee check ran only when the executor named a ``schedule``, so a BACKTEST
+    wrapper that did not forward it skipped them all. Now a DEV or BACKTEST executor must name one, or the run stops
+    before anything is decided or worked: the trade plan at 10 bps beside a simulator at 50 (probe A), the hidden
+    rules (probe C) and R3-3's risk at 10 bps (probe B). Forwarded, the same wrapper runs, and one schedule fills the
+    bound."""
+    ex, events_ = sim(WIDE), timeline(CAL, DAY, dt.date(2026, 9, 16))
+    with pytest.raises(SeamError, match="must name the cost schedule it books"):
+        loop(TradePlan(EntryRules()), wrapper(ex), events_=events_)
+    first = next(events_)
+    assert (first.session, first.phase) == (DAY, Phase.OPEN) and not ex.fills  # no event was consumed
+    with pytest.raises(SeamError, match="must name the cost schedule it books"):
+        loop(Hiding(EntryRules()), wrapper(sim(WIDE)))
+    clock = SimClock(CAL)
+    research = ResearchView(Runs(run_of()), clock)
+    with pytest.raises(SeamError, match="must name the cost schedule it books"):
+        run(timeline(CAL, DAY, dt.date(2026, 9, 16)), clock, MarketView(BARS, clock, vintage=LOADED),
+            EntryRules(fees=WIDE), wrapper(sim(WIDE)), risk_engine(tmp_path, clock, research, BARS),
+            research=research, earnings=events(clock))
+    with pytest.raises(SeamError, match="one settings call"):
+        loop(TradePlan(EntryRules()), Booked(sim(WIDE)))
+    ex = sim(WIDE)
+    assert loop(EntryRules(fees=WIDE), Booked(ex))[0]["action"] == "BUY" and ex.cash() == Decimal("89.50")
+
+
+def test_without_the_r4_1_check_the_hidden_executor_schedule_leaves_the_buy_unfilled() -> None:
+    """The R4-1 mutant, at probe A: with the simulator's schedule hidden, no fee check runs, so the trade plan sizes
+    the BUY for 10 bps (100 shares, $10,011 of the $10,040), and the simulator, booking 50 bps ($10,051), leaves it
+    unfilled at the next open for want of cash (``GAP``). The second BUY is still working when the run ends."""
+    ex = sim(WIDE)
+    journal = loop(TradePlan(EntryRules()), Unbooked(ex), run_=mutant_run(R4_1))
+    decided = [(j["action"], j["legs"][0]["quantity"])  # type: ignore[index]
+               for j in journal if j["kind"] == "decision"]
+    assert decided == [("BUY", 100), ("BUY", 100)] and not ex.fills and ex.cash() == Decimal("10040")
+    assert [(u.quantity, u.outlay, u.why) for u in ex.unpaid] == [(100, Decimal("10051"), UnpaidWhy.GAP)]
