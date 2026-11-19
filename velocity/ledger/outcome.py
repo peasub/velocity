@@ -237,6 +237,13 @@ def check_outcome(record: Mapping[str, Any], decision: Mapping[str, Any]) -> Non
     horizon, quantity = record["horizon"], record["quantity"]
     _need(type(horizon) is int and horizon >= 1, "the horizon is a whole number of sessions, 1 or more")
     _need(type(quantity) is int and quantity >= 1, "the quantity is a whole number of shares, 1 or more")
+    legs = [g for g in decision.get("legs") or () if isinstance(g, Mapping)]
+    entry = next((g for g in legs if g.get("leg") == "entry"), None)
+    if entry is None:
+        _need(record["quantity_basis"] == "NOTIONAL", "a decision with no entry leg is measured on the NOTIONAL")
+    else:
+        _need(record["quantity_basis"] == "DECISION" and quantity == entry.get("quantity"),
+              f"a decision with an entry leg is measured on its quantity ({entry.get('quantity')!r}): DECISION")
     _need(record["basis"] == BASIS, f"the basis is {BASIS}")
     first, last = _date(record["entry_session"], "entry_session"), _date(record["end_session"], "end_session")
     measured_at = _utc(record["measured_at"], "measured_at")
@@ -268,8 +275,6 @@ def check_outcome(record: Mapping[str, Any], decision: Mapping[str, Any]) -> Non
     paths = _keys(record["paths"], RETURNS, "paths")
     priced = {name: _path(name, paths[name], returns[name], quantity, schedule, first, last) for name in RETURNS}
 
-    legs = [g for g in decision.get("legs") or () if isinstance(g, Mapping)]
-    entry = next((g for g in legs if g.get("leg") == "entry"), None)
     own, control, hold = (paths[name]["end"] for name in RETURNS)
     next_open = priced["buy_next_open"]
     _need(control == "HORIZON" and next_open is not None and next_open[0][0] == first and next_open[0][2] == "open",
@@ -280,11 +285,8 @@ def check_outcome(record: Mapping[str, Any], decision: Mapping[str, Any]) -> Non
               and returns["hold_to_horizon"] == returns["buy_next_open"],
               "with no entry leg, or a market-on-open one, the two controls are one trade")
     if entry is None:
-        _need(record["quantity_basis"] == "NOTIONAL", "a decision with no entry leg is measured on the NOTIONAL")
         _need(own == "NO_ORDER", "a decision with no entry leg places no order: its path is NO_ORDER")
         return
-    _need(record["quantity_basis"] == "DECISION" and quantity == entry.get("quantity"),
-          f"a decision with an entry leg is measured on its quantity ({entry.get('quantity')!r}): DECISION")
     _need(own != "NO_ORDER", "a decision with an entry leg places an order: its path is not NO_ORDER")
     _need(paths["decision"]["entry"] == paths["hold_to_horizon"]["entry"],
           "the decision and its hold control buy with the same entry fill (OR-3)")
