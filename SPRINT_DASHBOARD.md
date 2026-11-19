@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-19:** Scoring of past decisions is finished and checked: an unscorable decision (halted, delisted) now keeps any result the prices already fixed, so a stop-out loss is no longer dropped. Juno passed it; four small notes remain. Nothing writes these scores yet. No trading, no decisions needed.
 - **2026-11-19:** Fixes to the decision-scoring code are merged: stocks that can't be scored (halted, delisted) are now recorded as such, and tests grew by 50. Juno passed it with fixes; one open point is that a record of an unscorable decision still drops a loss the prices already show (R2-1). Nothing writes these scores yet. No trading, no decisions needed.
 - **2026-11-19:** Today: the code that scores each decision afterwards (what it returned, against 'buy at next open' and 'hold to horizon', after costs) is built, and the ledger now rejects any score that does not match its decision. Juno passed it with fixes. Nothing uses it yet; next are a way to record decisions that cannot be scored (halted or delisted stocks) and the job that writes the scores. No trading, no decisions needed.
-- **2026-11-19:** Today: the simulator's cost checks now stop a run if any part is missing or hides its fees (Kai), and Juno passed it with three small fixes, all applied. S11-P03 stays open for a few small items. No trading, no decisions needed.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 108 of 165 planned packages
-- **Activity** (finished steps in team.log): Nova 188 · Atlas 55 · Sage 10 · Quinn 43 · Rowan 39 · Kai 110 · Vera 25 · Juno 148 · Piper 15 · Finch 2 · Orion 3 · Iris 24 · Ari 30 · Ellis 9 · Remy 7
+- **Activity** (finished steps in team.log): Nova 189 · Atlas 55 · Sage 10 · Quinn 43 · Rowan 39 · Kai 111 · Vera 25 · Juno 149 · Piper 15 · Finch 2 · Orion 3 · Iris 24 · Ari 30 · Ellis 9 · Remy 7
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -36,14 +36,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-19 · S11-P07: Merged the fixes branch and Juno's review to main; R2 findings added as a task; released the claim |
+| 🧭 Nova | Scrum master | 2026-11-19 · S11-P07: Merged round-2 fixes and Juno's round 3; DE-3 ticked; plan updated; released the claim |
 | 📅 Atlas | Project manager | 2026-11-16 · S00-P11: 19 packages ready for cloud, 2 for local; at least 3 have owners. No PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-18 · S08-P12: VH-07 second Changes entry for Juno's R2-P2-1 (null-guard check 1 one-sided; fallback subtracts only a lean toward the pause) and both R2 P3s (most-shared-first pairing; wording); new SHA-256 9daef03e in a new note; for Juno's round 3 |
 | 📐 Rowan | Architect | 2026-11-12 · S11-P09: Juno round 2 P3s: K1 approval mode = run mode, K2 EventMistimed (CLOSE before close, OPEN before open), K3 two S13 tasks (decision writer + J7 scan; MOO after the auction); 2 of 2 mutants killed; still in REVIEW. |
-| 🔧 Kai | Senior developer | 2026-11-19 · S11-P07: Outcomes round-1 fixes DE3-1, DE3-3 to DE3-8 and DE3-2's two tasks, on wip/S11-P07-fixes (not merged) |
+| 🔧 Kai | Senior developer | 2026-11-19 · S11-P07: Outcomes round-2 fixes R2-1 (a), R2-2, R2-3, R2-4 (43e3f6a); 3802 passed |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-19 · S11-P07: Outcomes round 2 (diff only): PASS WITH FIXES; DE3-1..8 closed; R2-1 (P2) and R2-2..R2-5 open |
+| ✅ Juno | Reviewer | 2026-11-19 · S11-P07: Outcomes round 3 (diff only): PASS; four P3s (R3-1..R3-4) open |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |

@@ -7583,7 +7583,7 @@
             },
             {
               "t": "Outcome records later fill each decision's return and its controls' (DE-3)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's S11-P07 review must-fix 1-4: approval legs compared on plain values (log.py:271); runbook routes that re-anchor an older or cut-off ledger closed (deleted .head then adopt; restoring a backup with its .head), rows for 'unreadable' and 'already open', the adopt command expands ~; anchor claims corrected (log.py docstring, DATA_CONTRACTS.md:87, test_ledger.py docstring, handoff, Kai's note: a folder restored with its .head still opens); the account guard as strict as redact",
@@ -7611,7 +7611,7 @@
             },
             {
               "t": "Juno outcomes review round 1 (docs/reviews/S11-P07_REVIEW_OUTCOMES_2026-11-19.md): DE3-1 (P2) a censoring status or record for a window that cannot be measured (halted or delisted stock), so survivorship is not hidden; DE3-2 (P2) the job that measures each decision after its horizon and appends the outcome (Schedule.from_settings, retry for a missing end bar, counts that add up) and outcomes for HOLD/TRIM/EXIT (design: Rowan and Juno); DE3-3..DE3-8 (P3): two surviving mutants (stop before the horizon sale on the end session; trailing stop ratcheting before entry), paths reading the same bar must agree, zero-cost schedule outside DEV/BACKTEST, controls' size comparable across decisions, TypeError for non-text keys, DATA_CONTRACTS wording",
-              "done": false
+              "done": true
             },
             {
               "t": "DE3-2 (a), the outcome writer job (Atlas places it: S13, S14 or S17): after each close, measure every decision past its horizon (velocity.engine.outcomes.measure) with Schedule.from_settings of the decision's run, never the default (the ledger refuses cheaper costs outside DEV and BACKTEST, read from that run's config_loaded record, so S14's startup must write it); a retry policy that treats OutcomeNotYet and a missing end bar soon after the close as 'not yet', not a defect (in PAPER and LIVE the end bar is usually ingested after the close event); append a CENSORED outcome (velocity.engine.outcomes.censor) for each refusal with a reason it gives up on, and count a refusal without one as a defect; a count that reconciles: decisions past horizon = measured + censored + not yet, with censorings by reason and those that supersede a measured outcome shown apart (the ledger cannot see bars, so a loss censored away would show there) (Juno's S11-P07 outcomes review, DE3-1, DE3-2, DE3-5)",
@@ -7621,7 +7621,7 @@
               "t": "DE3-2 (b), design outcomes for HOLD, TRIM and EXIT, decisions on a held position (Rowan designs, then Juno reviews; the ledger refuses them until then). PROPOSED starting point (Juno): an EXIT or TRIM is measured as 'sold at the next open' against 'held to the horizon' for the shares it sold; a HOLD as 'held' against 'sold at the next open'; both with the same net_return. Open: the position's own stop and size (the stop lives at the broker; S14 rebuilds positions from the ledger) and the base the return is measured on",
               "done": false
             },
-            "Juno outcomes round 2 (docs/reviews/S11-P07_REVIEW_OUTCOMES_ROUND2_2026-11-19.md), open: R2-1 (P2) a censoring drops a decision return the bars already fix (e.g. a stop sold on S1, then S3 missing): keep the decision's own path in the censoring, or at least count these apart in the writer task DE3-2 (a); R2-2 (P3) censor() builds a record the ledger refuses when the newest bar was stored before its close: check only the upper time bound or raise OutcomeNotYet; R2-3 (P3) add a test mutant line so _agree must check the decision path; R2-4 (P3, optional) outside DEV and BACKTEST refuse a MISSING_BAR censoring that supersedes a measured outcome; R2-5 (P3, Atlas) move the two DE3-2 tasks to their own package (S13/S14/S17) so S11-P07 can be DONE. Owner: Kai"
+            "Juno outcomes round 3 (docs/reviews/S11-P07_REVIEW_OUTCOMES_ROUND3_2026-11-19.md) PASS; R2-1..R2-4 closed. Open P3s: R3-1 one test that a flagged bar known after its close still counts as last_bar_session; R3-2 censor relies on the loader's quality checks (an early pull stored as OK; a bar on a non-trading day raises NotSessionError): fix before S14's daily pull stores bars; R3-3 a hand-built BAR_NOT_OK censoring can replace a measured loss: add to the writer counts in DE3-2 (a), with censorings that keep a decision path counted apart and a LOOK_AHEAD end bar soon after the close treated as 'not yet'; R3-4 two DATA_CONTRACTS phrases say more than the code. R2-5 (Atlas): move the two DE3-2 tasks to their own package so S11-P07 can be DONE. Owner: Kai"
           ],
           "acceptance": [
             "F4, F8-F10 closed with tests, checked by Juno"
@@ -7794,6 +7794,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 2 (diff only, Opus xhigh): PASS WITH FIXES. DE3-1 to DE3-8 closed (25 of 26 own mutants caught; 3,300 fuzz cases, 821 censored, none wrongly). The CENSORED status cannot hide a loss silently except R2-1 (P2: a censoring nulls a return the bars already fix). PAPER fail-closed config rule sound. Tests 3,752 pass, 13 skipped. Merged to main by Nova; R2-1..R2-5 stay open."
+            },
+            {
+              "date": "2026-11-19",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Round-2 fixes merged: a censoring now keeps the decision's own path when the bars before the gap already fix it (R2-1 fix a, new censored.decision); censor ignores bars pulled before their close (R2-2); R2-3 mutant line; MISSING_BAR cannot supersede a measured outcome outside DEV and BACKTEST (R2-4). 3,802 tests pass."
+            },
+            {
+              "date": "2026-11-19",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 3 (diff only, Opus xhigh): PASS. R2-1..R2-4 closed (3,300-case fuzz, 38 own mutants, 37 caught). Kai's R2-2 route accepted. Four P3s open (R3-1..R3-4), none blocking. The DE-3 task is ticked."
             }
           ]
         },
@@ -13102,6 +13116,13 @@
       "needs_reply": false,
       "from": "Claude",
       "text": "Fixes to the decision-scoring code are merged: stocks that can't be scored (halted, delisted) are now recorded as such, and tests grew by 50. Juno passed it with fixes; one open point is that a record of an unscorable decision still drops a loss the prices already show (R2-1). Nothing writes these scores yet. No trading, no decisions needed."
+    },
+    {
+      "date": "2026-11-19",
+      "by": "nova",
+      "needs_reply": false,
+      "from": "Claude",
+      "text": "Scoring of past decisions is finished and checked: an unscorable decision (halted, delisted) now keeps any result the prices already fixed, so a stop-out loss is no longer dropped. Juno passed it; four small notes remain. Nothing writes these scores yet. No trading, no decisions needed."
     }
   ],
   "breakthroughs": [
@@ -17640,6 +17661,24 @@
         "by": "nova",
         "item": "S11-P07",
         "did": "Merged the fixes branch and Juno's review to main; R2 findings added as a task; released the claim"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "kai",
+        "item": "S11-P07",
+        "did": "Outcomes round-2 fixes R2-1 (a), R2-2, R2-3, R2-4 (43e3f6a); 3802 passed"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "juno",
+        "item": "S11-P07",
+        "did": "Outcomes round 3 (diff only): PASS; four P3s (R3-1..R3-4) open"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "nova",
+        "item": "S11-P07",
+        "did": "Merged round-2 fixes and Juno's round 3; DE-3 ticked; plan updated; released the claim"
       }
     ],
     "last_weekly": "2026-W47"
