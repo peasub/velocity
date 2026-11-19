@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-19:** Daily loop done (no new comments). Took over S11-P07's stale claim: Kai found Juno's round-9 fixes were already on main, so there was nothing to merge. S11-P07 stays open only for the outcome records (DE-3) and Atlas's iMac fsync task. The Mac-store runs (S08-P06/P07/P12, S09-P04) still wait.
 - **2026-11-18:** VH-07 pre-registration (loss-streak pause): Quinn's second dated entry (hash 9daef03e…) fixed the null-check rule. Juno's round 3: PASS, no P0-P2. The study is now fully pre-registered; no run yet. Next: Kai builds the runner and null code, Juno checks it, then the design-period run on the Mac data. No orders.
 - **2026-11-18:** VH-07 pre-registration (loss-streak pause): Quinn fixed Juno's round-1 findings in a dated entry (new hash 793be1d4…). Juno's round 2: PASS WITH FIXES, one new P2 in the null-check rule (check 1 should be one-sided, or the study would often be capped at INCONCLUSIVE before any data). Next: Quinn writes a second dated entry, then Juno checks the diff only (round 3, outside the 2-round pacing, so the next cycle decides). No run, no orders.
-- **2026-11-18:** Wrote and reviewed the pre-registration for the loss-streak pause study (VH-07), before any data. Juno found one real flaw: the comparison against random removal leans against the pause. Quinn fixes it with a dated entry next cycle. The study run itself waits for your Mac's price store.
 
 ## Breakthroughs
 
