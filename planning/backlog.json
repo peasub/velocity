@@ -13240,7 +13240,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-18",
+    "last_daily": "2026-11-19",
     "log": [
       {
         "date": "2026-10-12",
@@ -17347,6 +17347,26 @@
         "by": "juno",
         "item": "S08-P12",
         "did": "VH-07 round 3 review (diff only): PASS; R2-P2-1 fixed; hash 9daef03e verified; independent null re-run: new cascade caps 0 of 20,000 path sets; my round-2 20% corrected to about 1 in 8; two P3s, no new entry"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "nova",
+        "did": "Stand-up: yesterday VH-07 pre-registration closed after Juno round 3 (PASS); today daily loop then S11-P07 (stale claim, Kai); blockers: runs on the Mac store (S08-P06, S08-P07, S08-P12, S09-P04), S06-P12 needs a local Drive checksum listing"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "nova",
+        "did": "Blocker meeting: S06-P12 owner Kai+Quinn+Operator, next step a local checksum listing and post-2026-10-09 prices from the Gateway; S11-P07 and S12-P06 stale claims, owner Kai, S11-P07 taken over this cycle; Quinn over the WIP limit (6), four of them wait on the Mac store, no new Quinn package until one closes"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "ari",
+        "did": "Activation: Kai takes S11-P07 now (S12-P06, S13-P03 next); Rowan S13-P02 and Sage S13-P06 are the next cloud builds; Vera S15-P01 after Kai's build; Atlas, Piper, Finch, Orion, Ellis idle with no ready package (Orion's weekly review done; Atlas to plan the post-VH-07 runner package)"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "iris",
+        "did": "Minutes 2026-11-19: no new operator comments; decisions none; actions: Kai S11-P07 this cycle, Atlas plans the VH-07 runner/null-code package (Kai builds, Juno checks one-sided check 1, L=0 and the null bug check), Quinn waits on the Mac store"
       }
     ],
     "last_weekly": "2026-W47"
