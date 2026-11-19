@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-19:** Today: Remy re-checked his desk-review fixes (S11-P08) and added a table giving every open finding one owner. Two missing tasks added to the plan. The package stays open for Kai, Vera, Sage and Quinn's parts. No trading, no decisions needed.
 - **2026-11-19:** Today: the stale-data and duplicate-order guards in risk (S12-P06) passed Juno's second check and are merged to main. A buy can no longer add to a stock already held, and no entry happens on old bars or old research. Five small follow-ups went to S13-P10. Not run on real money or the broker. No decisions needed.
 - **2026-11-19:** VH-07 (the loss-streak pause study) is now fully pre-registered after Juno's third check. The price re-check you ran did not reach this Mac, so the S08-P06 card asks you to try once more, with what you should see.
-- **2026-11-19:** Daily loop done (no new comments). Took over S11-P07's stale claim: Kai found Juno's round-9 fixes were already on main, so there was nothing to merge. S11-P07 stays open only for the outcome records (DE-3) and Atlas's iMac fsync task. The Mac-store runs (S08-P06/P07/P12, S09-P04) still wait.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 108 of 165 planned packages
-- **Activity** (finished steps in team.log): Nova 185 · Atlas 55 · Sage 10 · Quinn 43 · Rowan 39 · Kai 107 · Vera 25 · Juno 145 · Piper 15 · Finch 2 · Orion 3 · Iris 24 · Ari 30 · Ellis 9 · Remy 6
+- **Activity** (finished steps in team.log): Nova 185 · Atlas 55 · Sage 10 · Quinn 43 · Rowan 39 · Kai 107 · Vera 25 · Juno 145 · Piper 15 · Finch 2 · Orion 3 · Iris 24 · Ari 30 · Ellis 9 · Remy 7
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -50,7 +50,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📝 Iris | Secretary | 2026-11-19 · Minutes 2026-11-19: no new operator comments; decisions none; actions: Kai S11-P07 this cycle, Atlas plans the VH-07 runner/null-code package (Kai builds, Juno checks one-sided check 1, L=0 and the null bug check), Quinn waits on the Mac store |
 | 🤝 Ari | Agent Resources | 2026-11-19 · Activation: Kai takes S11-P07 now (S12-P06, S13-P03 next); Rowan S13-P02 and Sage S13-P06 are the next cloud builds; Vera S15-P01 after Kai's build; Atlas, Piper, Finch, Orion, Ellis idle with no ready package (Orion's weekly review done; Atlas to plan the post-VH-07 runner package) |
 | 💹 Ellis | Financial analyst | 2026-11-12 · S06-P08: Local Mac run of check_report_numbers.py (--runs, then without): 11 reports, numbers unchanged since 10-12; 36 language rows classified by hand; 3 store queries (0 two-class rows; PACB full-year revenue under a third tag; UMAC equity tag and accession); METX/RKV Canadian-only; 3 PROPOSED hypotheses to Quinn. New dated note; no code changed. |
-| 🎯 Remy | Senior trader | 2026-11-12 · S11-P08: Re-checked my should-fix parts (S1, S2, S5, S6, S7): already in the trader review's 2026-11-10 addenda, no new edit; S3, S4, S8 stay with Rowan, Kai, Vera and Atlas. |
+| 🎯 Remy | Senior trader | 2026-11-19 · S11-P08: Re-checked my five should-fix items (all already in the 2026-11-10 addenda); added a dated finding-to-owner routing table. Two tasks had no line in the plan: Sage settling IBKR's 1%-under-$1 rule, and Kai/Vera's gap-past-target fix (both added). |
 
 ## Current sprint: S00 Environment discovery & project setup
 2026-10-12 → 2026-10-18 · DONE · 28/28 done

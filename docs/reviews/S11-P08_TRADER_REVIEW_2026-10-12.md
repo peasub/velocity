@@ -147,3 +147,27 @@ The 9 small and mid caps are ABUS, AIRO, ARRY, CODX, DFLI, PACB, SMR, SPWR and U
 - **"The amend path exists (S04-P09)" was too strong.** Only the Protocol and its fake exist (`velocity/broker/writer.py`, `fake.py`); S04-P09 was still in REVIEW at Juno's check, and `IbkrWriter.amend` comes in S13 (PROVEN, Juno; not re-read today).
 - **Still open for exit legs (not closed):** `OrderIntent` accepts purpose EXIT with a TRAIL, and an exit leg can be a stop or trail (Juno S3; Rowan, Kai).
 - **Residual live difference (INFERRED):** an amended stop moves once a day, so it sits lower than an IBKR tick-by-tick TRAIL would. That is the backtest's rule; paper (S17) measures it.
+
+## DATED ENTRY 2026-11-19: re-check of my parts, and the routing table (PROPOSED until Juno reviews)
+
+- **By:** 🎯 Remy. Doc-only; nothing above is edited. Cloud cycle, so no price store and no IBKR page: **no figure was re-run today**.
+- **Re-check (PROVEN by reading the addenda above):** my five items of Juno's should-fix list are in the 2026-11-10 addenda and read correctly: S1 (finding 1 addendum), S2 (46% only for $100-$150 of value; IBKR's 1%-under-$1 rule UNVERIFIED), S5 (S08-P10 volume, about 2.2 times, cited at `DATA_CONTRACTS.md:20` as well), S6 (halt and corporate-action claims labelled PROVEN, INFERRED, PROPOSED or UNVERIFIED) and S7 (finding 4 closed for protective stops only). No text changed.
+- **Status since 2026-11-10 (from the plan, not re-read in code):** S12-P03 was built by Kai with Juno's rounds 1-2 (half-tick floor and stop slippage, cost share beside the planned loss, the $1 minimum priced in risk). The opening-order cap moved to S11-P06 G5 and S13 (Quinn). The 2a task (VH results at $150) is still open in S08-P07.
+
+### Routing table: finding to one owner, with the task already in the plan
+
+| # | Finding | One owner | Where it sits in `planning/backlog.json` | State |
+|---|---|---|---|---|
+| 1 | Earnings gaps against D18 | Rowan (S11-P03 builds the rule) | S11-P05 (DONE) set the policy, ADR-019; VH-06 decided (S08-P09). Corrected `release_time` (S1): Quinn, in his study data | Routed; the 13.5% in ADR-019 is still uncorrected (dated ADR note, Atlas to route) |
+| 2a | VH results at D18 size | Quinn | S08-P07, task "finding 2a" | Open |
+| 2b | Cost share of the planned loss | Quinn (threshold); Kai built the report | S12-P03, task "finding 2b" | Built (Kai); threshold open |
+| 2c | IBKR rule when 1% of value is below $1 | Sage | No task of its own; named in S12-P03's note, "before S16" | **No task line: Atlas to add one** |
+| 3 | Half-tick slippage and stop slippage | Kai (cost model); Quinn (sensitivity runs) | S12-P03, task "finding 3" | Built (Kai); runs open (Quinn) |
+| 4 | Trailing stops | Rowan (stops, closed in design); Kai (exit legs, OrderIntent) | S13-P02 and S13-P09 for the amend path; the exit-leg task is Juno's S3 | Stops closed; exit legs open |
+| 5 | Opening-order size | Quinn | S12-P03, task "finding 5", moved to S11-P06 G5 and S13 | Open |
+| 6a | No entry in a halted stock; can free data show a halt | Rowan | S13-P08 | Open |
+| 6b | Corporate actions and resting orders | Rowan (designed: §5.2 rule P, §5.4) | S13-P02, S13-P09 | Designed; IBKR symbol-change and halted-order behaviour stay UNVERIFIED, Sage to check |
+| S4 | Gap past the target books the target (Juno should-fix, not one of my findings) | Kai (Vera tests) | Juno's S4; no task line found | **No task line: Atlas to add one** |
+| M1 | Entry limit capped at close plus ATR multiple | Quinn (the multiple and gap-up cost); Kai (risk veto, done in S12-P02) | S11-P03, S12-P03, S12-P02 | Risk half done; Quinn's study open |
+
+Single owners on a split row: the first-named owns the task line; the second is a reviewer, not a co-owner.

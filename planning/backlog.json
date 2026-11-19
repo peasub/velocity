@@ -7770,6 +7770,14 @@
             {
               "t": "Juno should-fix S1-S8 (docs/reviews/S11-P08_REVIEW_2026-10-15.md): finding 1 addendum (Remy); 46% only for $100-$150 and IBKR 1%-under-$1 rule UNVERIFIED (Remy, Quinn, Sage); exit legs MOO/LMT only and OrderIntent refuses TRAIL (Rowan, Kai); gap past target books target (Kai, Vera); cite S08-P10 volume (Remy); halt claims labels (Remy, Rowan); finding 4 closed for stops (Remy); owner mismatches (Atlas)",
               "done": false
+            },
+            {
+              "t": "Sage: settle IBKR's 1%-under-$1 commission rule (a paper order under $100 in S17, or IBKR's page read from a local session) before S16 (Remy routing table 2026-11-19)",
+              "done": false
+            },
+            {
+              "t": "Kai, Vera: a gap past a target books the target price (Juno S4); needs a fix and a test (Remy routing table 2026-11-19)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -13004,6 +13012,13 @@
       "needs_reply": false,
       "from": "Claude",
       "text": "Today: the stale-data and duplicate-order guards in risk (S12-P06) passed Juno's second check and are merged to main. A buy can no longer add to a stock already held, and no entry happens on old bars or old research. Five small follow-ups went to S13-P10. Not run on real money or the broker. No decisions needed."
+    },
+    {
+      "date": "2026-11-19",
+      "by": "nova",
+      "needs_reply": false,
+      "from": "Claude",
+      "text": "Today: Remy re-checked his desk-review fixes (S11-P08) and added a table giving every open finding one owner. Two missing tasks added to the plan. The package stays open for Kai, Vera, Sage and Quinn's parts. No trading, no decisions needed."
     }
   ],
   "breakthroughs": [
@@ -17482,6 +17497,12 @@
         "by": "nova",
         "item": "S12-P06",
         "did": "Took over stale claim, ran Juno round 2, closed the package DONE, routed R2-P3-5 and P3s to S13-P10, S17-P02 acceptance line added"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "remy",
+        "item": "S11-P08",
+        "did": "Re-checked my five should-fix items (all already in the 2026-11-10 addenda); added a dated finding-to-owner routing table. Two tasks had no line in the plan: Sage settling IBKR's 1%-under-$1 rule, and Kai/Vera's gap-past-target fix (both added)."
       }
     ],
     "last_weekly": "2026-W47"
