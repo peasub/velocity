@@ -25,11 +25,16 @@ schedule the executor books, ``Schedule.from_settings``), a fraction of the cash
 **Shares:** a BUY's entry quantity for all three paths; a NO TRADE or WATCH, the whole shares ``notional`` ($10,000,
 the studies' ``NOTIONAL``) buys at the entry session's open, at least one.
 
-**No look-ahead, no partial data** (DE-1, ADR-008): ``measured_at`` is the view's now, and the record's known_at. A
-horizon whose end session has not closed by then raises ``OutcomeNotYet``; every bar is read through the view, so only
+**No look-ahead, no partial data** (DE-1, ADR-008): ``measured_at`` is the view's now, and the record's ``known_at``
+(the same instant). A horizon whose end session has not closed by then raises ``OutcomeNotYet``; every bar is read through the view, so only
 closed sessions and the versions known at its time (or its vintage, recorded, in a backtest on history loaded later)
 are used. A session of the window without a bar, or with a bar whose quality is not OK, refuses the outcome
 (``OutcomeRefused``): it is measured again once the data is repaired, never filled in.
+
+**The ledger checks the record** before it writes it (``velocity.ledger.outcome.check_outcome``): bound to its recorded
+decision, measured after its horizon's close, each return priced again from the record's own fills and costs by the
+one formula both use (``net_return``). One outcome per decision and horizon: a re-measure, say after a bar is
+corrected, passes the current outcome's ledger ``hash`` as ``supersedes``.
 
 **Not measured here** (open, for Rowan and Juno): a HOLD, TRIM or EXIT, decisions on a held position, whose return
 needs the position's own stop and size (the stop lives at the broker; S14 rebuilds positions from the ledger), and
@@ -44,25 +49,22 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass, fields, replace
-from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
+from decimal import ROUND_FLOOR, Decimal
 from typing import Any, Mapping
 
 from velocity.data.bars import Bar, as_utc, to_decimal
 from velocity.data.calendar import MarketCalendar
-from velocity.engine.costs import Schedule, cost, outlay
+from velocity.engine.costs import Schedule
 from velocity.engine.fills import Kind, Side, SimOrder, TimeInForce, fill_price, trail_after_close
 from velocity.engine.journal import SCHEMA as DECISION_SCHEMA
 from velocity.engine.view import LookAheadError, MarketView
 from velocity.ledger.log import MODES, stored
+from velocity.ledger.outcome import BASIS, FLAT, SCHEMA, OutcomeInvalid, net_return
 from velocity.orchestrator.types import MAX_HOLD_SESSIONS, Action, ExitPlan, Leg, Proposal, Reason
 
-SCHEMA = "velocity.outcome.v1"
 NOTIONAL = Decimal("10000")  # the studies' fixed notional (velocity.studies.baselines.NOTIONAL; a test keeps them equal)
-PLACES = Decimal("0.000001")  # a return to 0.01 basis point; 6 places keep its text plain ("0.000000", never "0E-8")
-FLAT = Decimal("0").quantize(PLACES)  # the return of a path that never trades
 MEASURED = (Action.NO_TRADE, Action.WATCH, Action.BUY)  # the decisions measured here (see "Not measured here")
 TRAIL_LOOKBACK = dt.timedelta(days=31)  # where a trailing stop's first close is looked for (SimExecutor._last_close)
-BASIS = "PROPOSED_LEGS_ON_BARS"  # what the decision's return is: its legs as proposed, on the bars, not its fills
 
 
 class OutcomeRefused(ValueError):
@@ -94,15 +96,12 @@ def _fill(bar: Bar, price: Decimal, how: str) -> dict[str, Any]:
 
 def _net(quantity: int, bought: Bar, buy_price: Decimal, sold: Bar, sell_price: Decimal, schedule: Schedule, *,
          stop: bool) -> Decimal:
-    """The round trip's return after costs, as ``Portfolio.apply`` books it: the sale's cash after its fees over the
-    buy's outlay, less one (``velocity.studies.baselines.round_trip``'s formula, in Decimal)."""
-    buy = cost(Side.BUY, quantity, buy_price, bought.session, schedule)
-    sell = cost(Side.SELL, quantity, sell_price, sold.session, schedule, stop=stop)
-    paid = outlay(quantity, buy)
-    if paid <= 0:
-        raise OutcomeRefused(f"a buy of {quantity} at {buy_price} on {bought.session} costs nothing: no return")
-    got = Decimal(quantity) * sell.price - sell.fees
-    return ((got - paid) / paid).quantize(PLACES, rounding=ROUND_HALF_UP)
+    """The round trip's return after costs: ``velocity.ledger.outcome.net_return``, the formula the ledger prices the
+    record's fills with again."""
+    try:
+        return net_return(quantity, bought.session, buy_price, sold.session, sell_price, schedule, stop=stop)
+    except OutcomeInvalid as exc:
+        raise OutcomeRefused(str(exc)) from None
 
 
 def _trade(window: list[Bar], entry: SimOrder, schedule: Schedule, *, stop: SimOrder | None = None,
@@ -183,11 +182,13 @@ def _window(calendar: MarketCalendar, as_of: dt.date, horizon: int) -> list[dt.d
 
 
 def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalendar, horizon: int,
-            schedule: Schedule = Schedule(), *, notional: Decimal = NOTIONAL) -> dict[str, Any]:
+            schedule: Schedule = Schedule(), *, notional: Decimal = NOTIONAL,
+            supersedes: str | None = None) -> dict[str, Any]:
     """The ``velocity.outcome.v1`` record of ``decision`` at ``horizon`` sessions, measured at ``view``'s now (module
     docstring). Raises ``OutcomeNotYet`` before the horizon's end session has closed, and ``OutcomeRefused`` for a
     decision not measured here or bars that are missing or not OK. The record is ready for
-    ``AppendLog.append("outcome", record)`` after its decision (DATA_CONTRACTS §3)."""
+    ``AppendLog.append("outcome", record)`` after its decision (DATA_CONTRACTS §3). ``supersedes`` is the ledger
+    ``hash`` of the outcome it replaces at this horizon, and None for the first."""
     proposal, mode = _read(decision)
     if type(horizon) is not int or not 1 <= horizon <= MAX_HOLD_SESSIONS:
         raise OutcomeRefused(f"a horizon is a whole number of sessions from 1 to {MAX_HOLD_SESSIONS}")
@@ -268,5 +269,5 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
         "costs": {f.name: getattr(schedule, f.name) for f in fields(Schedule)},
         "vintage": None if view.vintage is None else as_utc(view.vintage, "vintage"),
         "bars_known_at": as_utc(max(used), "a bar's known_at"),
-        "measured_at": measured_at,
+        "measured_at": measured_at, "known_at": measured_at, "supersedes": supersedes,
     }

@@ -774,17 +774,26 @@ def test_one_file_per_mode(tmp_path: Path) -> None:
 
 
 def test_events_and_outcomes_need_their_intent_and_decision(tmp_path: Path) -> None:
-    """Review note 13: an order_event for an unknown intent, or an outcome for an unknown decision, is refused."""
+    """Review note 13: an order_event for an unknown intent, or an outcome for an unknown decision, is refused. An
+    outcome with its decision must still be a whole velocity.outcome.v1 record (S11-P07, DE-3); the measured ones
+    are in tests/velocity/test_outcomes_s11_p07.py and test_outcome_ledger_s11_p07.py."""
+    from velocity.ledger.log import REQUIRED
+
+    bare = {"decision_id": "d1", "horizon": 20, "measured_at": NOW}
+    whole = {**{name: None for name in REQUIRED["outcome"]}, **bare, "known_at": NOW, "mode": "PAPER"}
     with AppendLog.open(tmp_path / "ledger.jsonl") as log:
         with pytest.raises(LedgerRefused, match="order_event for unknown intent"):
             log.append("order_event", {"intent_id": "VEL-1", "state": "SUBMITTED", "known_at": NOW}, now=NOW)
         with pytest.raises(LedgerRefused, match="outcome for unknown decision"):
-            log.append("outcome", {"decision_id": "d1", "horizon": 20, "measured_at": NOW}, now=NOW)
+            log.append("outcome", whole, now=NOW)
         log.append("decision", DECISION, now=NOW)
         approve(log, "a1")
         log.append("order_intent", INTENT, now=NOW)
         log.append("order_event", {"intent_id": "VEL-1", "state": "SUBMITTED", "known_at": NOW}, now=NOW)
-        log.append("outcome", {"decision_id": "d1", "horizon": 20, "measured_at": NOW}, now=NOW)
+        with pytest.raises(LedgerRefused, match="outcome is missing schema"):
+            log.append("outcome", bare, now=NOW)
+        with pytest.raises(LedgerRefused, match="outcome of d1: an outcome is a velocity.outcome.v1 record"):
+            log.append("outcome", whole, now=NOW)
         with pytest.raises(LedgerRefused, match="says it is a config_loaded"):
             log.append("config_changed", {"kind": "config_loaded", "config_hash": "c", "previous_config_hash": "b",
                                           "changed_keys": []}, now=NOW)
