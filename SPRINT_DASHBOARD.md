@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-19:** Today: the simulator's cost checks now stop a run if any part is missing or hides its fees (Kai), and Juno passed it with three small fixes, all applied. S11-P03 stays open for a few small items. No trading, no decisions needed.
 - **2026-11-19:** Today: Remy re-checked his desk-review fixes (S11-P08) and added a table giving every open finding one owner. Two missing tasks added to the plan. The package stays open for Kai, Vera, Sage and Quinn's parts. No trading, no decisions needed.
 - **2026-11-19:** Today: the stale-data and duplicate-order guards in risk (S12-P06) passed Juno's second check and are merged to main. A buy can no longer add to a stock already held, and no entry happens on old bars or old research. Five small follow-ups went to S13-P10. Not run on real money or the broker. No decisions needed.
-- **2026-11-19:** VH-07 (the loss-streak pause study) is now fully pre-registered after Juno's third check. The price re-check you ran did not reach this Mac, so the S08-P06 card asks you to try once more, with what you should see.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 108 of 165 planned packages
-- **Activity** (finished steps in team.log): Nova 185 · Atlas 55 · Sage 10 · Quinn 43 · Rowan 39 · Kai 107 · Vera 25 · Juno 145 · Piper 15 · Finch 2 · Orion 3 · Iris 24 · Ari 30 · Ellis 9 · Remy 7
+- **Activity** (finished steps in team.log): Nova 186 · Atlas 55 · Sage 10 · Quinn 43 · Rowan 39 · Kai 108 · Vera 25 · Juno 146 · Piper 15 · Finch 2 · Orion 3 · Iris 24 · Ari 30 · Ellis 9 · Remy 7
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -36,14 +36,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-19 · S12-P06: Took over stale claim, ran Juno round 2, closed the package DONE, routed R2-P3-5 and P3s to S13-P10, S17-P02 acceptance line added |
+| 🧭 Nova | Scrum master | 2026-11-19 · S11-P03: Cycle: claimed, Kai built, Juno reviewed, fixes merged to main; claim released. |
 | 📅 Atlas | Project manager | 2026-11-16 · S00-P11: 19 packages ready for cloud, 2 for local; at least 3 have owners. No PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-18 · S08-P12: VH-07 second Changes entry for Juno's R2-P2-1 (null-guard check 1 one-sided; fallback subtracts only a lean toward the pause) and both R2 P3s (most-shared-first pairing; wording); new SHA-256 9daef03e in a new note; for Juno's round 3 |
 | 📐 Rowan | Architect | 2026-11-12 · S11-P09: Juno round 2 P3s: K1 approval mode = run mode, K2 EventMistimed (CLOSE before close, OPEN before open), K3 two S13 tasks (decision writer + J7 scan; MOO after the auction); 2 of 2 mutants killed; still in REVIEW. |
-| 🔧 Kai | Senior developer | 2026-11-19 · S12-P06: Guards built and round-1 fixes applied on wip/S12-P06 (cloud, 2026-11-18); merged to main |
+| 🔧 Kai | Senior developer | 2026-11-19 · S11-P03: R3-4 fee check fails closed (run and TradePlan); R3-3 pinned; Juno round 4 fixes R4-1..R4-3; tests/velocity 2887 pass |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-19 · S12-P06: Round 2 diff review (Opus xhigh): PASS; all round-1 findings closed; 5 P3s routed to S13-P10 |
+| ✅ Juno | Reviewer | 2026-11-19 · S11-P03: Round 4 (fees) review: PASS WITH FIXES; R3-3, R3-4 closed; P3 R4-1..R4-3 |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |

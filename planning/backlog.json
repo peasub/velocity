@@ -7067,7 +7067,7 @@
               "done": false
             },
             {
-              "t": "Juno S11-P03 round 3 leftovers (docs/reviews/S11-P03_REVIEW_ROUND3_2026-11-05.md): R3-3 Risk's own fees not compared with the simulator's (public Risk.fees + one check in run(); owner Kai, with S12-P04); R3-4 fee check fails open for a wrapper without fees; R3-5 competing_runs_error lines not listed in skipped; R3-6 mutants E4, C11; R3-7 wire ticker_collisions into S17's daily review (Remy); run ids, framework and the IBKR listing name (Proposal.inputs; Juno round 4, R4-4) are free text and unmasked (needs a mask for account-shaped text only, before the decision ledger writer) [R3-5 DONE 2026-11-06 (Quinn); Juno review open]",
+              "t": "Juno S11-P03 round 3 leftovers (docs/reviews/S11-P03_REVIEW_ROUND3_2026-11-05.md): R3-3 Risk's own fees not compared with the simulator's (public Risk.fees + one check in run(); owner Kai, with S12-P04); R3-4 fee check fails open for a wrapper without fees; R3-5 competing_runs_error lines not listed in skipped; R3-6 mutants E4, C11; R3-7 wire ticker_collisions into S17's daily review (Remy); run ids, framework and the IBKR listing name (Proposal.inputs; Juno round 4, R4-4) are free text and unmasked (needs a mask for account-shaped text only, before the decision ledger writer) [R3-5 DONE 2026-11-06 (Quinn); Juno review open] [R3-3 already closed by S12-P03, pinned by a test; R3-4 DONE 2026-11-19 (Kai, Opus; run() and TradePlan fail closed); Juno round 4 PASS WITH FIXES, R4-1 (executor must name its schedule), R4-2, R4-3 fixed (Kai, f77569b, merged). Still open: R3-6, R3-7, the unmasked free-text item]",
               "done": false
             },
             {
@@ -7218,6 +7218,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 7 (diff-only recheck of Kai's 2db4e4c, on wip/S11-P03-r6): PASS WITH FIXES. R6-1, R6-2 and R6-3 closed (my 130-case oracle: 0 misses outside Kai's two written limits, on Python 3.12 and 3.11; 31 of my 35 mutants killed, the 4 survivors let nothing through); R6-4 note fixed. Kai's two limits (a write into a constant's contents, a module reached through another name) are acceptable P3, not must-fix: nothing the risk engine decides with is mutable, and run() refuses the approve-all stub outside DEV and BACKTEST with its own SIM_MODES. New P3 R7-1 (Kai, wording only, no re-review): the new ARCHITECTURE 4.4 sentence makes the K2 list (vars, globals, eval, open...) read as 'review's to catch', and the aliasing limit also covers the read rule (volatility.py's _resources() is the repo's own, harmless case). Still open: delete origin/wip/S11-P03-l2l3 from a local session. docs/reviews/S11-P03_REVIEW_ROUND7_2026-11-10.md"
+            },
+            {
+              "date": "2026-11-19",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Fee checks now fail closed in run() and TradePlan (R3-4); R3-3 pinned by a test at Juno's case; Juno's round-4 fixes R4-1 to R4-3 applied. tests/velocity 2,887 pass; resources 292 pass."
+            },
+            {
+              "date": "2026-11-19",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 4 (fees, diff only, Opus xhigh): PASS WITH FIXES; R3-3 and R3-4 closed; three P3s (R4-1 to R4-3) fixed by Kai; the fixes match the prescribed form (docs/reviews/S11-P03_REVIEW_ROUND4_FEES_2026-11-19.md)."
             }
           ]
         },
@@ -13019,6 +13033,13 @@
       "needs_reply": false,
       "from": "Claude",
       "text": "Today: Remy re-checked his desk-review fixes (S11-P08) and added a table giving every open finding one owner. Two missing tasks added to the plan. The package stays open for Kai, Vera, Sage and Quinn's parts. No trading, no decisions needed."
+    },
+    {
+      "date": "2026-11-19",
+      "by": "nova",
+      "needs_reply": false,
+      "from": "Claude",
+      "text": "Today: the simulator's cost checks now stop a run if any part is missing or hides its fees (Kai), and Juno passed it with three small fixes, all applied. S11-P03 stays open for a few small items. No trading, no decisions needed."
     }
   ],
   "breakthroughs": [
@@ -17503,6 +17524,24 @@
         "by": "remy",
         "item": "S11-P08",
         "did": "Re-checked my five should-fix items (all already in the 2026-11-10 addenda); added a dated finding-to-owner routing table. Two tasks had no line in the plan: Sage settling IBKR's 1%-under-$1 rule, and Kai/Vera's gap-past-target fix (both added)."
+      },
+      {
+        "date": "2026-11-19",
+        "by": "kai",
+        "item": "S11-P03",
+        "did": "R3-4 fee check fails closed (run and TradePlan); R3-3 pinned; Juno round 4 fixes R4-1..R4-3; tests/velocity 2887 pass"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "juno",
+        "item": "S11-P03",
+        "did": "Round 4 (fees) review: PASS WITH FIXES; R3-3, R3-4 closed; P3 R4-1..R4-3"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "nova",
+        "item": "S11-P03",
+        "did": "Cycle: claimed, Kai built, Juno reviewed, fixes merged to main; claim released."
       }
     ],
     "last_weekly": "2026-W47"
