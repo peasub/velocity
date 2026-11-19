@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-11-19 (cloud, Nova, latest):** S11-P08: Kai (Opus) merged should-fix 3 and 4: exit legs are MOO or LMT only; `OrderIntent` and `IbkrWriter` refuse a native TRAIL; a bar opening at or above the target fills the target at the open before the stop (+30 tests). Juno code review PASS WITH FIXES, six P3s (`docs/reviews/S11-P08_REVIEW_CODE_2026-11-19.md`; new task on the package). Tests 3,535 pass, 12 skipped. S08-P07 waits on the operator's Gate D answer and the Mac data re-run.
+
 - **2026-11-19 (cloud, Nova, latest):** S11-P07: Kai's round-2 fixes merged (censoring keeps a decision path the bars already fix; early-pulled bars ignored for censoring; MISSING_BAR cannot supersede a measured outcome outside DEV/BACKTEST; +50 tests). Juno round 3 PASS (`docs/reviews/S11-P07_REVIEW_OUTCOMES_ROUND3_2026-11-19.md`); DE-3 ticked. Open P3s R3-1..R3-4 and R2-5 (Atlas: move DE3-2 tasks to their own package). Tests 3,802 pass, 13 skipped. Nothing writes outcomes yet.
 
 - **2026-11-19 (cloud, Nova, latest):** S11-P07: Kai's fixes for Juno's DE-3 review are merged (CENSORED outcome status, ledger agreement checks, PAPER fail-closed cost floor; +50 tests). Juno round 2 PASS WITH FIXES (`docs/reviews/S11-P07_REVIEW_OUTCOMES_ROUND2_2026-11-19.md`): R2-1 (P2, a censoring drops a loss the bars fix) and R2-2..R2-5 open for Kai/Atlas. Tests 3,752 pass, 13 skipped. Nothing writes outcomes yet.

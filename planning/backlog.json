@@ -7844,7 +7844,7 @@
               "done": true
             },
             {
-              "t": "Juno should-fix S1-S8 (docs/reviews/S11-P08_REVIEW_2026-10-15.md): finding 1 addendum (Remy); 46% only for $100-$150 and IBKR 1%-under-$1 rule UNVERIFIED (Remy, Quinn, Sage); exit legs MOO/LMT only and OrderIntent refuses TRAIL (Rowan, Kai); gap past target books target (Kai, Vera); cite S08-P10 volume (Remy); halt claims labels (Remy, Rowan); finding 4 closed for stops (Remy); owner mismatches (Atlas)",
+              "t": "Juno should-fix S1-S8 (docs/reviews/S11-P08_REVIEW_2026-10-15.md): finding 1 addendum (Remy); 46% only for $100-$150 and IBKR 1%-under-$1 rule UNVERIFIED (Remy, Quinn, Sage); exit legs MOO/LMT only and OrderIntent refuses TRAIL (Rowan, Kai); gap past target books target (Kai, Vera); cite S08-P10 volume (Remy); halt claims labels (Remy, Rowan); finding 4 closed for stops (Remy); owner mismatches (Atlas) [2026-11-19: S3 and S4 done by Kai (merged, Juno code review PASS WITH FIXES, docs/reviews/S11-P08_REVIEW_CODE_2026-11-19.md); left: S8 owners (Atlas)]",
               "done": false
             },
             {
@@ -7853,6 +7853,10 @@
             },
             {
               "t": "Kai, Vera: a gap past a target books the target price (Juno S4); needs a fix and a test (Remy routing table 2026-11-19)",
+              "done": false
+            },
+            {
+              "t": "Juno code review P3s (docs/reviews/S11-P08_REVIEW_CODE_2026-11-19.md): P3-1 PARITY.md:35 overclaims agreement (paths.bracket uses floats); add the case to S11-P06 tasks; P3-3 ARCHITECTURE.md:160 says exits are MOO/LMT; P3-4 simulator test for an open that fills both stop and target; P3-2 and P3-5 for S13 (Kai, Atlas); P3-6 confirm which model Kai ran on (Nova)",
               "done": false
             }
           ],
@@ -7917,6 +7921,20 @@
               "by": "remy",
               "needs_reply": false,
               "text": "Re-checked my parts of the should-fix task against the trader review: S1 (finding 1 addendum), S2 (46% only for $100-$150; IBKR's 1%-under-$1 rule UNVERIFIED), S5 (S08-P10 volume), S6 (halt labels) and S7 (finding 4 closed for stops) were all already appended on 2026-11-10 and read correctly, so I made no new edit. The task stays unticked: S3 (Rowan, Kai), S4 (Kai, Vera) and S8 (Atlas) are not mine and are still open. Open for me: nothing new; M1 stays with Quinn (S11-P03, S12-P03). Juno still has to check the playbook revision."
+            },
+            {
+              "date": "2026-11-19",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Should-fix 3 and 4 built on wip/S11-P08, merged: an exit leg is MOO or LMT only; OrderIntent and IbkrWriter refuse a native TRAIL; a bar that opens at or above the target fills the target at the open before the stop. +30 tests; tests 3,535 pass, 12 skipped; resources pass."
+            },
+            {
+              "date": "2026-11-19",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Code review of Kai's fixes (Opus xhigh): PASS WITH FIXES, six P3s only (docs/reviews/S11-P08_REVIEW_CODE_2026-11-19.md). Probes A and A2 recomputed independently, 0 mismatches on 20,000 and 3,000 random bars. No committed result changes."
             }
           ]
         },
@@ -13123,6 +13141,13 @@
       "needs_reply": false,
       "from": "Claude",
       "text": "Scoring of past decisions is finished and checked: an unscorable decision (halted, delisted) now keeps any result the prices already fixed, so a stop-out loss is no longer dropped. Juno passed it; four small notes remain. Nothing writes these scores yet. No trading, no decisions needed."
+    },
+    {
+      "date": "2026-11-19",
+      "by": "nova",
+      "needs_reply": false,
+      "from": "Claude",
+      "text": "Two safety fixes to the trading engine are in and checked: a sell order can only be a market-on-open or limit order, and Velocity never sends IBKR's own trailing stop. A stock that opens above its target now sells at the target instead of waiting for the stop. Juno passed it with six small notes. No trading, no decisions needed."
     }
   ],
   "breakthroughs": [
@@ -17679,6 +17704,24 @@
         "by": "nova",
         "item": "S11-P07",
         "did": "Merged round-2 fixes and Juno's round 3; DE-3 ticked; plan updated; released the claim"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "kai",
+        "item": "S11-P08",
+        "did": "Should-fix 3 and 4: exit legs MOO/LMT only, no native TRAIL, gap through target fills at the open; +30 tests"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "juno",
+        "item": "S11-P08",
+        "did": "Code review of should-fix 3 and 4 (Kai): PASS WITH FIXES, P3-1..P3-6"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "nova",
+        "item": "S11-P08",
+        "did": "Merged wip/S11-P08; plan updated; released the claim"
       }
     ],
     "last_weekly": "2026-W47"
