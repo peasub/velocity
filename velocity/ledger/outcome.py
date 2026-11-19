@@ -11,15 +11,17 @@ them again from the record's own fills and costs.
 **Checked against the recorded decision:**
 - the same ``decision_id``, ``security_id``, ``action``, session (``as_of``) and ``mode``;
 - an action measured today: NO TRADE, WATCH or BUY. A decision on a held position is not measured yet (``measure``);
-- ``quantity_basis``: ``DECISION`` with the decision's entry quantity when the decision has an entry leg, else
-  ``NOTIONAL``;
+- ``quantity_basis``: ``DECISION`` with the decision's entry quantity when the decision has an entry leg; else
+  ``NOTIONAL``, with the whole shares the recorded ``notional`` buys at the next-open control's price (at least one);
 - a ``STOP`` ending only with a protective leg, and a ``TIME_LIMIT`` ending only with a plan, sold that plan's sessions
   after the entry.
 
 **Checked on the exchange calendar (XNYS) and the clock (DE-1, ADR-008):**
-- ``entry_session`` is the session after ``as_of``, and ``end_session`` the ``horizon``-th session after that;
+- ``entry_session`` is the session after ``as_of``, and ``end_session`` the ``horizon``-th session after that (1 to
+  ``MAX_HORIZON`` sessions, the plan's bound);
 - ``measured_at`` is at or after ``end_session``'s close, so no outcome is written before its horizon has ended.
-  ``known_at`` is the same instant: the record is known when it is measured;
+  ``known_at`` is the same instant: the record is known when it is measured. The ledger also refuses an outcome
+  written before it was measured (``written_at``);
 - the newest bar it read (``bars_known_at``) was known at or after that close, and no later than ``measured_at``. In a
   backtest on history loaded later (DEV and BACKTEST only), the limit is the recorded ``vintage`` instead.
 
@@ -46,7 +48,7 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import fields
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Mapping
 
 from velocity.data.calendar import MarketCalendar
@@ -62,10 +64,11 @@ RETURNS = ("decision", "buy_next_open", "hold_to_horizon")  # the decision's own
 TRADED = ("HORIZON", "STOP", "TIME_LIMIT")  # how a path that bought ended
 UNTRADED = ("NOT_FILLED", "NO_ORDER")  # a path that never bought: flat
 HOW = ("open", "gap", "limit", "stop")  # how a fill was made (velocity.engine.fills.Fill.reason)
+MAX_HORIZON = 252  # velocity.orchestrator.types.MAX_HOLD_SESSIONS (a test keeps them equal): measure's bound too
 SIM_MODES = ("DEV", "BACKTEST")  # velocity.ledger.log.SIM_MODES (a test keeps them equal): where a vintage may be read
 FIELDS = ("schema", "decision_id", "security_id", "action", "as_of", "mode", "horizon", "entry_session", "end_session",
-          "quantity", "quantity_basis", "basis", "returns", "paths", "costs", "vintage", "bars_known_at", "measured_at",
-          "known_at", "supersedes")  # every field of the record (the ledger's REQUIRED)
+          "quantity", "quantity_basis", "notional", "basis", "returns", "paths", "costs", "vintage", "bars_known_at",
+          "measured_at", "known_at", "supersedes")  # every field of the record (the ledger's REQUIRED)
 
 
 class OutcomeInvalid(ValueError):
@@ -159,7 +162,7 @@ def _path(name: str, path: Any, ret: Decimal, quantity: int, schedule: Schedule,
 
 
 def _calendar(call: Any, *args: Any) -> Any:
-    """A calendar answer; a date outside the XNYS calendar refuses the record (exchange_calendars raises ValueErrors)."""
+    """A calendar answer. A date outside the XNYS calendar refuses it (exchange_calendars raises ValueErrors)."""
     try:
         return call(*args)
     except ValueError as exc:
@@ -235,15 +238,19 @@ def check_outcome(record: Mapping[str, Any], decision: Mapping[str, Any]) -> Non
     action = record["action"]
     _need(action in MEASURED, f"a {action} decides a held position: its outcome is not measured yet")
     horizon, quantity = record["horizon"], record["quantity"]
-    _need(type(horizon) is int and horizon >= 1, "the horizon is a whole number of sessions, 1 or more")
+    _need(type(horizon) is int and 1 <= horizon <= MAX_HORIZON,
+          f"the horizon is a whole number of sessions, 1 to {MAX_HORIZON}")
     _need(type(quantity) is int and quantity >= 1, "the quantity is a whole number of shares, 1 or more")
     legs = [g for g in decision.get("legs") or () if isinstance(g, Mapping)]
     entry = next((g for g in legs if g.get("leg") == "entry"), None)
+    notional = record["notional"]
     if entry is None:
         _need(record["quantity_basis"] == "NOTIONAL", "a decision with no entry leg is measured on the NOTIONAL")
+        _need(_decimal(notional, "notional") > 0, "the notional is above zero")
     else:
         _need(record["quantity_basis"] == "DECISION" and quantity == entry.get("quantity"),
               f"a decision with an entry leg is measured on its quantity ({entry.get('quantity')!r}): DECISION")
+        _need(notional is None, "a decision with an entry leg is measured on its quantity, with no notional")
     _need(record["basis"] == BASIS, f"the basis is {BASIS}")
     first, last = _date(record["entry_session"], "entry_session"), _date(record["end_session"], "end_session")
     measured_at = _utc(record["measured_at"], "measured_at")
@@ -252,7 +259,8 @@ def check_outcome(record: Mapping[str, Any], decision: Mapping[str, Any]) -> Non
     vintage = record["vintage"]
     if vintage is not None:
         _utc(vintage, "vintage")
-        _need(record["mode"] in SIM_MODES, "only a DEV or BACKTEST run reads with a vintage (Juno's S11-P09 review, J1)")
+        _need(record["mode"] in SIM_MODES,
+              "only a DEV or BACKTEST run reads with a vintage (Juno's S11-P09 review, J1)")
     supersedes = record["supersedes"]
     _need(supersedes is None or type(supersedes) is str, "supersedes is the hash of the outcome it replaces, or None")
 
@@ -280,6 +288,10 @@ def check_outcome(record: Mapping[str, Any], decision: Mapping[str, Any]) -> Non
     _need(control == "HORIZON" and next_open is not None and next_open[0][0] == first and next_open[0][2] == "open",
           f"the next-open control buys at {first}'s open and holds to the horizon (OR-4)")
     _need(hold in ("HORIZON", "NOT_FILLED"), "the hold control holds to the horizon, or never filled (OR-3)")
+    if notional is not None:
+        shares = max(1, int((notional / next_open[0][1]).to_integral_value(rounding=ROUND_FLOOR)))
+        _need(quantity == shares, f"a notional of {notional} buys {shares} shares at the next open's "
+                                  f"{next_open[0][1]}, not {quantity}")
     if entry is None or entry.get("kind") == "MOO":
         _need(paths["hold_to_horizon"] == paths["buy_next_open"]
               and returns["hold_to_horizon"] == returns["buy_next_open"],

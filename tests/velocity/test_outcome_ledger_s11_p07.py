@@ -23,12 +23,12 @@ from velocity.engine import journal
 from velocity.engine import outcomes as engine_outcomes
 from velocity.engine.costs import Schedule
 from velocity.engine.fills import Kind, Side, TimeInForce
-from velocity.engine.outcomes import measure
+from velocity.engine.outcomes import OutcomeRefused, measure
 from velocity.ledger import AppendLog, LedgerRefused, stored
 from velocity.ledger import log as ledger_log
 from velocity.ledger import outcome as ledger_outcome
 from velocity.ledger.outcome import FLAT, OutcomeInvalid, check_outcome, net_return
-from velocity.orchestrator.types import Action, ExitPlan, Leg, Proposal, Reason
+from velocity.orchestrator.types import MAX_HOLD_SESSIONS, Action, ExitPlan, Leg, Proposal, Reason
 
 UTC = dt.timezone.utc
 LOADED = dt.datetime(2026, 11, 1, tzinfo=UTC)  # a backtest's vintage: history loaded after the window
@@ -132,6 +132,7 @@ def test_the_ledger_and_the_engine_name_the_same_modes_and_actions() -> None:
     assert ledger_outcome.MEASURED == tuple(a.value for a in engine_outcomes.MEASURED)
     assert ledger_log.REQUIRED["outcome"] == ledger_outcome.FIELDS
     assert engine_outcomes.SCHEMA == ledger_outcome.SCHEMA and engine_outcomes.BASIS == ledger_outcome.BASIS
+    assert ledger_outcome.MAX_HORIZON == MAX_HOLD_SESSIONS  # the bound measure() keeps to
 
 
 # ------------------------------------------------------------------ mutation-style: one changed field, refused
@@ -187,11 +188,16 @@ MUTANTS: list[tuple[str, str, Callable[[dict], None], str]] = [
     ("as_of", "stop", _set("as_of", T - dt.timedelta(days=1)), "as_of 2026-10-14 is not its decision's"),
     ("horizon", "stop", _set("horizon", H + 1), "is 4 sessions after entry_session"),
     ("bool horizon", "stop", _set("horizon", True), "whole number of sessions"),
+    ("horizon over the bound", "stop", _set("horizon", MAX_HOLD_SESSIONS + 1), "1 to 252"),
     ("basis", "stop", _set("basis", "FILLS"), "the basis is PROPOSED_LEGS_ON_BARS"),
     ("quantity", "stop", _set("quantity", 101), "measured on its quantity"),
     ("quantity basis", "stop", _set("quantity_basis", "NOTIONAL"), "measured on its quantity"),
     ("notional quantity", "no_trade", _set("quantity", 199), "its fills at the record's quantity and costs give"),
     ("notional basis", "no_trade", _set("quantity_basis", "DECISION"), "measured on the NOTIONAL"),
+    ("notional", "no_trade", _set("notional", D("20000")), "a notional of 20000 buys 400 shares"),
+    ("notional gone", "no_trade", _set("notional", None), "notional is a finite Decimal"),
+    ("notional zero", "no_trade", _set("notional", D("0")), "the notional is above zero"),
+    ("notional on a buy", "stop", _set("notional", D("10000")), "with no notional"),
     # the calendar and the clock (DE-1)
     ("entry session", "stop", _set("entry_session", T), "is the session after 2026-10-15"),
     ("end session", "stop", _set("end_session", S3), "is 3 sessions after entry_session"),
@@ -312,7 +318,8 @@ def test_an_outcome_relabelled_to_another_decision_is_refused(tmp_path: Path) ->
 
 
 def test_a_decision_on_a_held_position_has_no_outcome_yet(tmp_path: Path) -> None:
-    """A HOLD is not measured (open, as in ``measure``): a record claiming one is refused, even bound to its decision."""
+    """A HOLD is not measured (open, as in ``measure``): a record claiming one is refused, even bound to its
+    decision."""
     hold = decision(Action.HOLD, legs=(), decision_id="held")
     _, out = built("no_trade", decision_id="held")
     with ledger(tmp_path, hold) as log, pytest.raises(LedgerRefused, match="decides a held position"):
@@ -326,8 +333,49 @@ def test_a_vintage_is_read_only_in_dev_and_backtest() -> None:
                                     portfolio_state_ref=None)
     plain = measure(paper, view_at(store_with()), CAL, H, NO_SLIP)
     check_outcome(plain, stored(paper))
+    with pytest.raises(OutcomeRefused, match="a PAPER decision is never measured with a vintage"):
+        measure(paper, view_at(store_with(), vintage=LOADED), CAL, H, NO_SLIP)
     with pytest.raises(OutcomeInvalid, match="only a DEV or BACKTEST run reads with a vintage"):
-        check_outcome(measure(paper, view_at(store_with(), vintage=LOADED), CAL, H, NO_SLIP), stored(paper))
+        check_outcome({**plain, "vintage": LOADED}, stored(paper))
+
+
+def test_an_outcome_is_never_written_before_it_was_measured(tmp_path: Path) -> None:
+    """The record's own measured_at is at or after its horizon's close (check_outcome); the ledger also holds it to
+    the time it is written, so a record dated ahead (a wrong clock, a hand-built one) never lands before its horizon."""
+    record, out = built("stop")
+    with ledger(tmp_path, record) as log:
+        with pytest.raises(LedgerRefused, match="before it was measured"):
+            log.append("outcome", out, now=CAL.close_utc(END) - dt.timedelta(seconds=1))
+        with pytest.raises(LedgerRefused, match="before it was measured"):
+            log.append("outcome", out, now=CAL.close_utc(S1))
+        log.append("outcome", out, now=CAL.close_utc(END))
+
+
+def test_the_builder_refuses_what_it_cannot_measure_whole() -> None:
+    """A trailing stop's first close that is not OK sets every level of the stop: refused, as a window bar is; a window
+    off the exchange calendar is OutcomeRefused, so a batch can skip and count it (never a raw calendar error)."""
+    suspect = store_with({d: p for d, p in PRICES.items() if d != T})
+    suspect.add([bar(T, *PRICES[T]).with_quality("SUSPECT")])
+    with pytest.raises(OutcomeRefused, match="trailing stop starts from, 2026-10-15, is SUSPECT"):
+        measure(decision(legs=(MOO_100, TRAIL_2)), view_at(suspect), CAL, H, NO_SLIP)
+    measure(decision(legs=(MOO_100, STOP_45)), view_at(suspect), CAL, H, NO_SLIP)  # a fixed stop does not read it
+    last = journal.decision_record(Proposal("late", CAL.last_session, SID, Action.NO_TRADE, (Reason("TEST", "t"),)),
+                                   journal.RunStamp("BACKTEST", "test.v1"), created_at=CAL.close_utc(T),
+                                   portfolio_state_ref=None)
+    with pytest.raises(OutcomeRefused, match="not on the XNYS calendar"):
+        measure(last, view_at(store_with()), CAL, H, NO_SLIP)
+
+
+def test_an_unreadable_current_outcome_is_named_not_mistaken(tmp_path: Path) -> None:
+    """A current outcome whose measured_at cannot be read (not one this code writes: an older or repaired ledger) is
+    named as such, never reported as a re-measure that was not later."""
+    record, out = built("stop")
+    with ledger(tmp_path, record) as log:
+        one = log.append("outcome", out, now=CAL.close_utc(END))
+        log._outcomes[(one["decision_id"], H)] = {**one, "measured_at": None}  # stands in for such a record
+        later = measure(record, view_at(store_with(), dt.date(2026, 10, 23)), CAL, H, NO_SLIP, supersedes=one["hash"])
+        with pytest.raises(LedgerRefused, match="has no readable measured_at"):
+            log.append("outcome", later, now=CAL.close_utc(dt.date(2026, 10, 23)))
 
 
 # ------------------------------------------------------------------ one outcome per decision and horizon
@@ -335,7 +383,8 @@ def test_a_vintage_is_read_only_in_dev_and_backtest() -> None:
 
 def test_one_outcome_per_decision_and_horizon_and_a_re_measure_supersedes_it(tmp_path: Path) -> None:
     """END's bar is corrected a day later (80.00): a re-measure then differs, and it is written only naming the current
-    outcome's hash, measured later. Another horizon of the same decision is its own outcome. Reopened, the rule holds."""
+    outcome's hash, measured later. Another horizon of the same decision is its own outcome. Reopened, the rule
+    holds."""
     record = decision(legs=(MOO_100, STOP_45))
     late = CAL.close_utc(END) + dt.timedelta(days=1)
     store = store_with()
@@ -358,18 +407,19 @@ def test_one_outcome_per_decision_and_horizon_and_a_re_measure_supersedes_it(tmp
             log.append("outcome", same_time, now=CAL.close_utc(friday))
         two = log.append("outcome", measure(record, view_at(store, friday), CAL, H, NO_SLIP, supersedes=one["hash"]),
                          now=CAL.close_utc(friday))
+        monday = dt.date(2026, 10, 26)
         with pytest.raises(LedgerRefused, match="one per decision and horizon"):  # the first is no longer current
-            log.append("outcome", measure(record, view_at(store, dt.date(2026, 10, 26)), CAL, H, NO_SLIP,
-                                          supersedes=one["hash"]), now=CAL.close_utc(friday))
+            log.append("outcome", measure(record, view_at(store, monday), CAL, H, NO_SLIP, supersedes=one["hash"]),
+                       now=CAL.close_utc(monday))
         shorter = log.append("outcome", measure(record, view_at(store, S3), CAL, 2, NO_SLIP), now=CAL.close_utc(S3))
         assert shorter["horizon"] == 2 and shorter["supersedes"] is None
     with AppendLog.open(path, mode="BACKTEST") as log:
         assert [r["seq"] for r in log.records("outcome")] == [one["seq"], two["seq"], shorter["seq"]]
         with pytest.raises(LedgerRefused, match="one per decision and horizon"):
-            log.append("outcome", measure(record, view_at(store, dt.date(2026, 10, 26)), CAL, H, NO_SLIP,
-                                          supersedes=one["hash"]), now=CAL.close_utc(friday))
-        log.append("outcome", measure(record, view_at(store, dt.date(2026, 10, 26)), CAL, H, NO_SLIP,
-                                      supersedes=two["hash"]), now=CAL.close_utc(dt.date(2026, 10, 26)))
+            log.append("outcome", measure(record, view_at(store, monday), CAL, H, NO_SLIP, supersedes=one["hash"]),
+                       now=CAL.close_utc(monday))
+        log.append("outcome", measure(record, view_at(store, monday), CAL, H, NO_SLIP, supersedes=two["hash"]),
+                   now=CAL.close_utc(monday))
 
 
 def test_a_backtest_on_history_loaded_later_reads_bars_known_after_measured_at(tmp_path: Path) -> None:
