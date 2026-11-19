@@ -7608,6 +7608,10 @@
             {
               "t": "Juno round 6 (docs/reviews/S11-P07_REVIEW_ROUND6_2026-11-09.md), wording only: R6-1 (P2) reword the 'confirm sizes first stop to shares held' rule to match ADR-017 rule 5 (ARCHITECTURE.md:73, log.py:47, S13 GATING entry); R6-2 ledger entry-intent check happens only after a veto; R6-3 stale S13 line references and R3-3 task-1 half. Then Juno docs-only check, no round 7",
               "done": true
+            },
+            {
+              "t": "Juno outcomes review round 1 (docs/reviews/S11-P07_REVIEW_OUTCOMES_2026-11-19.md): DE3-1 (P2) a censoring status or record for a window that cannot be measured (halted or delisted stock), so survivorship is not hidden; DE3-2 (P2) the job that measures each decision after its horizon and appends the outcome (Schedule.from_settings, retry for a missing end bar, counts that add up) and outcomes for HOLD/TRIM/EXIT (design: Rowan and Juno); DE3-3..DE3-8 (P3): two surviving mutants (stop before the horizon sale on the end session; trailing stop ratcheting before entry), paths reading the same bar must agree, zero-cost schedule outside DEV/BACKTEST, controls' size comparable across decisions, TypeError for non-text keys, DATA_CONTRACTS wording",
+              "done": false
             }
           ],
           "acceptance": [
@@ -7746,6 +7750,27 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Port check (cloud): O3 (5c725e8) and R8-1/R8-2 (2d6c41d) from wip/S11-P07-r8 were already on main, so nothing was cherry-picked. Every line they add is on main, or was replaced by later work on main (S11-P09 settled DATA_CONTRACTS §3: the runs sit in `research`). Their notes, ticks and team.log lines are on main unchanged. tests+resources: 3519 passed, 13 skipped. The O3 tests still catch 4 of 4 mutants I tried: known_at from generated_at, no doubted_runs, doubted_runs reversed, NOT_US_LISTING back to run_ids. Still open: outcome records (DE-3) and Atlas's iMac F_FULLFSYNC and ADR-016 rule 3 task; Juno's optional P3 on the file_ref docstring. wip/S11-P07-r8 holds nothing main lacks; a local session can delete it."
+            },
+            {
+              "date": "2026-11-19",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "DE-3 outcome records built on wip/S11-P07-de3 and merged: measure() for the decision and its two controls (net of costs, NO TRADE included), a ledger check (record must match its decision, XNYS window, measured after the horizon, returns equal its own fills priced again), one outcome per decision per horizon with a `supersedes` chain. 94 new tests; 54 of 54 code mutants caught (Kai's claim). Open: HOLD/TRIM/EXIT outcomes and the writer job."
+            },
+            {
+              "date": "2026-11-19",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Outcomes review round 1 (Opus xhigh): PASS WITH FIXES. No P0/P1: nothing writes or reads outcomes yet. Returns recomputed independently: 12 known answers and 1,400 random cases match, engine parity on 600 BUYs (PROVEN). Two P2s (censoring record; no task owns the writer job or HOLD/TRIM/EXIT outcomes), six P3s; 16 of 18 of Juno's mutants caught. Tick the DE-3 task only with wording that says what was built: the record, the builder and the ledger check. Tests+resources 3188 pass."
+            },
+            {
+              "date": "2026-11-19",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Merged the DE-3 outcome branch to main after round 1 (nothing consumes outcomes, so the P2s block the DE-3 tick, not the merge). The DE-3 task stays open for DE3-1 and DE3-2; the review's task line is added. Claim released."
             }
           ]
         },
@@ -13040,6 +13065,13 @@
       "needs_reply": false,
       "from": "Claude",
       "text": "Today: the simulator's cost checks now stop a run if any part is missing or hides its fees (Kai), and Juno passed it with three small fixes, all applied. S11-P03 stays open for a few small items. No trading, no decisions needed."
+    },
+    {
+      "date": "2026-11-19",
+      "by": "nova",
+      "needs_reply": false,
+      "from": "Claude",
+      "text": "Today: the code that scores each decision afterwards (what it returned, against 'buy at next open' and 'hold to horizon', after costs) is built, and the ledger now rejects any score that does not match its decision. Juno passed it with fixes. Nothing uses it yet; next are a way to record decisions that cannot be scored (halted or delisted stocks) and the job that writes the scores. No trading, no decisions needed."
     }
   ],
   "breakthroughs": [
@@ -17542,6 +17574,24 @@
         "by": "nova",
         "item": "S11-P03",
         "did": "Cycle: claimed, Kai built, Juno reviewed, fixes merged to main; claim released."
+      },
+      {
+        "date": "2026-11-19",
+        "by": "kai",
+        "item": "S11-P07",
+        "did": "DE-3 outcome records: measure(), ledger outcome checks, supersede rule; 94 tests"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "juno",
+        "item": "S11-P07",
+        "did": "DE-3 outcome records review round 1: PASS WITH FIXES; P2 DE3-1 censoring record, DE3-2 writer job and HOLD/TRIM/EXIT tasks; 6 P3s; tests+resources 3188 passed, 6 skipped"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "nova",
+        "item": "S11-P07",
+        "did": "Cycle: claimed, Kai built outcomes, Juno round 1, merged to main; claim released."
       }
     ],
     "last_weekly": "2026-W47"
