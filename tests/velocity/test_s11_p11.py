@@ -142,9 +142,13 @@ class CountingRisk:
     """The approve-all stub, counting its reviews."""
 
     stub, mode = True, "BACKTEST"  # risk reviews in the run's mode (S11-P09 review, J3)
+    fees = halts = None  # a wrapper forwards what run() asks every risk engine (Juno's S12-P02 round 2, N-R2-1)
 
     def __init__(self) -> None:
         self.inner, self.reviews = ApproveAllRisk("BACKTEST"), 0
+
+    def bound_to(self, clock: object) -> bool:
+        return self.inner.bound_to(clock)
 
     def review(self, proposal: Proposal):  # type: ignore[no-untyped-def]
         self.reviews += 1

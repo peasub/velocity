@@ -168,6 +168,19 @@ def opened(r: Risk) -> Risk:
     return r
 
 
+class Gate:
+    """Two risk engines reviewing one research gate: an entry on ``entries`` (a flat account), an exit on ``exits`` (an
+    account that holds the shares). 2026-11-18 (Juno's S12-P06 review, P1-1): a BUY of a held security is
+    ``ALREADY_HELD`` (no adds), so a test that pins a BUY's research verdict and an exit of the same security on one
+    gate reviews them on two books."""
+
+    def __init__(self, entries: "Risk", exits: "Risk") -> None:
+        self.entries, self.exits = entries, exits
+
+    def review(self, proposal: Proposal) -> Any:
+        return (self.entries if proposal.action is Action.BUY else self.exits).review(proposal)
+
+
 def risk(tmp_path: Path, *, mode: str = "BACKTEST", limits: Limits = BIG, exposure: Any = None,
          research: Any = "all", contracts: Any = US, account: Any = None, allow_list: tuple[str, ...] = (),
          ledger: Any = None, clock: SimClock | None = None, bars: Any = None, **kw: Any) -> Risk:
@@ -267,7 +280,8 @@ def test_nothing_left_inside_a_limit_is_a_veto(tmp_path: Path) -> None:
     held = flat(holdings={SID: 100})  # $10,000 of LHX already: the cap is full
     r = risk(tmp_path, exposure=Fixed(held))
     verdict = r.review(buy(qty=10))
-    assert type(verdict) is Vetoed and codes(verdict) == {"POSITION_CAP"}
+    # 2026-11-18 (Juno's S12-P06 review, P1-1): an add to the held LHX is also ALREADY_HELD, added after sizing
+    assert type(verdict) is Vetoed and codes(verdict) == {"POSITION_CAP", "ALREADY_HELD"}
     rec = last_review(r)
     assert rec["verdict"] == "VETOED" and rec["approval_id"] is None and rec["legs"][0]["approved"] == 0
 
@@ -337,11 +351,15 @@ def test_selling_more_than_is_held_is_a_short_sale_and_vetoed(tmp_path: Path) ->
     working = {SID: (WorkingOrder("S1", "d0", SID, "exit", Side.SELL, Kind.LIMIT, 3, D("110"), None, None,
                                   Leg("exit", Side.SELL, Kind.LIMIT, 3, limit=D("110")).tif),)}
     r = risk(tmp_path, exposure=Fixed(flat(holdings={SID: 5}, working=working)))
-    assert codes(r.review(sell(qty=6))) == {"SHORT_SALE"}  # more than held
-    assert codes(r.review(sell(qty=3))) == {"SHORT_SALE"}  # 3 working + 3 > 5
-    ok = r.review(sell(qty=2))
+    # 2026-11-18 (S12-P06): a sale beside a working exit is a second sell order too (DUPLICATE_ORDER, EX-2), so the
+    # count is pinned by SHORT_SALE's presence, and the approvals of this close on a book with no working exit
+    assert codes(r.review(sell(qty=6))) == {"SHORT_SALE", "DUPLICATE_ORDER"}  # more than held
+    assert codes(r.review(sell(qty=3))) == {"SHORT_SALE", "DUPLICATE_ORDER"}  # 3 working + 3 > 5
+    assert codes(r.review(sell(qty=2))) == {"DUPLICATE_ORDER"}  # within the shares, but stacked on the working exit
+    alone = risk(tmp_path, exposure=Fixed(flat(holdings={SID: 5})))
+    ok = alone.review(sell(qty=2))
     assert type(ok) is Approval and ok.verdict == "APPROVED"
-    assert codes(r.review(sell(qty=1))) == {"SHORT_SALE"}  # the 2 approved at this close count too
+    assert codes(alone.review(sell(qty=4))) == {"SHORT_SALE", "DUPLICATE_ORDER"}  # the 2 approved at this close count
     assert codes(risk(tmp_path).review(sell(qty=1))) == {"SHORT_SALE"}  # flat: nothing to sell
 
 
@@ -351,7 +369,8 @@ def test_one_review_per_decision_also_after_a_restart(tmp_path: Path) -> None:
         r = risk(tmp_path, ledger=log)
         p = buy(decision="d-once")
         assert type(r.review(p)) is Approval
-        assert codes(r.review(p)) == {"ALREADY_REVIEWED"}
+        # its own entry, approved at this close, is also a buy order already approved (S12-P06)
+        assert codes(r.review(p)) == {"ALREADY_REVIEWED", "DUPLICATE_ORDER"}
     with AppendLog.open(path) as log:
         again = risk(tmp_path, ledger=log)
         assert codes(again.review(buy(decision="d-once"))) == {"ALREADY_REVIEWED"}
@@ -428,12 +447,13 @@ def test_an_entry_without_an_active_si2601_run_is_vetoed_and_an_exit_never_is(tm
     clock = clock_at()
     later = dt.datetime.combine(DAY + dt.timedelta(days=1), dt.time(), UTC)  # known only after the decision
     research = ResearchView(Runs(candidate(AAA), candidate(BBB, provisional=True), candidate(CCC, known=later)), clock)
-    r = risk(tmp_path, research=research, clock=clock, exposure=Fixed(flat(holdings={SID: 10})))
+    r = risk(tmp_path, research=research, clock=clock)  # flat: a held LHX is ALREADY_HELD (S12-P06, P1-1)
     assert codes(r.review(buy(SID))) == {"NO_ACTIVE_SI2601_RUN"}  # no run for LHX
     assert codes(r.review(buy(BBB, limit="50", stop="48"))) == {"RESEARCH_PROVISIONAL"}  # RI-4
     assert codes(r.review(buy(CCC, limit="10", stop="9"))) == {"NO_ACTIVE_SI2601_RUN"}  # not known yet
     assert type(r.review(buy(AAA, limit="20", stop="19"))) is Approval
-    exit_ = r.review(sell(SID, qty=10))
+    held = risk(tmp_path, research=research, clock=clock, exposure=Fixed(flat(holdings={SID: 10})))
+    exit_ = held.review(sell(SID, qty=10))
     assert type(exit_) is Approval and exit_.verdict == "APPROVED"  # exits are never blocked by research (ADR-013)
     no_view = risk(tmp_path, research=None, clock=clock, exposure=Fixed(flat(holdings={SID: 10})))
     assert codes(no_view.review(buy(AAA, limit="20", stop="19"))) == {"NO_ACTIVE_SI2601_RUN"}
@@ -442,7 +462,7 @@ def test_an_entry_without_an_active_si2601_run_is_vetoed_and_an_exit_never_is(tm
 
 def test_blocked_entries_still_let_exits_through(tmp_path: Path) -> None:
     r = risk(tmp_path, entries_allowed=False, exposure=Fixed(flat(holdings={SID: 10})))
-    assert codes(r.review(buy())) == {"ENTRIES_BLOCKED"}
+    assert codes(r.review(buy(AAA, limit="20", stop="19"))) == {"ENTRIES_BLOCKED"}  # not the held LHX (S12-P06)
     assert type(r.review(sell(qty=10))) is Approval
 
 
@@ -469,8 +489,14 @@ def test_positions_and_totals_count_working_entries_and_this_closes_approvals(tm
     big = Limits(D("300"), D("150"), D("0.50"), D("5"), D("15"), D("50"), 2)
     r = risk(tmp_path, limits=big, exposure=Fixed(flat("300", holdings={CCC: 2}, working=working)))
     assert codes(r.review(buy(AAA, qty=1, limit="20", stop="19.50"))) == {"MAX_POSITIONS"}
-    add = r.review(buy(BBB, qty=1, limit="50", stop="49"))  # adding to a name already counted is not a new position
-    assert type(add) is Approval
+    # 2026-11-18 (Juno's S12-P06 review, P1-1): an add to the held CCC is vetoed (no adds; its stop would be a second
+    # sell order on one position); sizing still counts a name already held as no new position
+    add = r.review(buy(CCC, qty=1, limit="10", stop="9.90"))
+    assert type(add) is Vetoed and codes(add) == {"ALREADY_HELD"} and checked(r)["max_positions"]["allows"] == 1
+    # 2026-11-18 (S12-P06): BBB's working entry does not fill a new slot either, but a second buy order in BBB is
+    # stacked on it (DUPLICATE_ORDER, EX-2); the count alone would pass it
+    stacked = r.review(buy(BBB, qty=1, limit="50", stop="49"))
+    assert codes(stacked) == {"DUPLICATE_ORDER"} and checked(r)["max_positions"]["allows"] == 1
     second = risk(tmp_path, limits=big, exposure=Fixed(flat("300")))
     assert type(second.review(buy(AAA, qty=1, limit="20", stop="19.50"))) is Approval
     assert type(second.review(buy(BBB, qty=1, limit="50", stop="49.50"))) is Approval
@@ -726,10 +752,24 @@ def test_a_market_that_cannot_be_read_is_a_veto_not_a_crash(tmp_path: Path) -> N
 
     r = risk(tmp_path, bars=Down(), exposure=Fixed(flat(holdings={SID: 10})))
     unvalued = {"HALT_DAILY_LOSS"}  # the LHX holding has no close, so the account has no figure (S12-P05, fail closed)
-    assert codes(r.review(buy(AAA, limit=None, stop="19"))) == {"ENTRY_UNPRICED"} | unvalued  # a MOO needs the close
-    assert codes(r.review(buy(AAA, limit="20", stop="19"))) == {"NO_MARK"} | unvalued  # the holding needs its close
+    # 2026-11-18 (S12-P06): the entry's own newest bar cannot be read either, so it is stale data before any sizing
+    assert codes(r.review(buy(AAA, limit=None, stop="19"))) == {"STALE_BARS"} | unvalued
+    assert codes(r.review(buy(AAA, limit="20", stop="19"))) == {"STALE_BARS"} | unvalued
     assert type(r.review(sell(SID, qty=10))) is Approval  # an exit reads no price
     assert [rec["verdict"] for rec in r._ledger.records("risk_review")] == ["VETOED", "VETOED", "APPROVED"]
+
+    class HoldingDown:  # only the held LHX cannot be read: the entry's own bar is fresh, its holding's mark is not
+        def __init__(self) -> None:
+            self.inner = store()
+
+        def bars(self, security_id: str, *args: Any) -> list[Any]:
+            if security_id == SID:
+                raise OSError("the bar store is unreadable")
+            return self.inner.bars(security_id, *args)
+
+    partly = risk(tmp_path, bars=HoldingDown(), exposure=Fixed(flat(holdings={SID: 10})))
+    assert codes(partly.review(buy(AAA, limit=None, stop="19"))) == {"NO_MARK"} | unvalued  # the holding needs it
+    assert codes(partly.review(buy(AAA, limit="20", stop="19"))) == {"NO_MARK"} | unvalued
 
 
 def test_risk_prices_planned_losses_at_the_settings_slippage(tmp_path: Path) -> None:
@@ -790,13 +830,13 @@ def test_an_entry_with_no_price_bound_is_vetoed_in_paper_and_live(tmp_path: Path
     for 1,000 was SHRUNK to 15 shares ($150, planned loss $4.86), and an open 8% higher made it $162 with $16.87 lost
     at the stop. A buy stop fills at the open on a gap above its trigger, with no bound either. In PAPER,
     LIVE_READ_ONLY and LIVE every entry is now a LIMIT; a LIMIT entry and a market-on-open exit still pass."""
-    r = connected(tmp_path, mode, holdings={CCC: 1})
+    r = connected(tmp_path, mode, holdings={AAA: 1})  # not CCC: a held CCC is ALREADY_HELD (S12-P06, P1-1)
     verdict = r.review(buy(CCC, qty=1000, limit=None, stop="9.83") if kind == "MOO" else buy_stop())
     assert type(verdict) is Vetoed and codes(verdict) == {"ENTRY_UNBOUNDED"}
     assert f"a {kind} entry has no price bound: in {mode} every entry is a LIMIT" in verdict.reasons[0].text
     assert last_review(r)["verdict"] == "VETOED" and last_review(r)["checks"] == []  # nothing was sized
     assert type(r.review(buy(CCC, qty=1, limit="10", stop="9.83"))) is Approval
-    exit_ = r.review(sell(CCC, qty=1))  # an exit is not an entry: market-on-open stays allowed
+    exit_ = r.review(sell(AAA, qty=1))  # an exit is not an entry: market-on-open stays allowed
     assert type(exit_) is Approval and exit_.legs[0].kind is Kind.MARKET_ON_OPEN
 
 
@@ -846,7 +886,8 @@ def test_a_working_entry_fills_its_names_position_cap(tmp_path: Path) -> None:
     Another name still gets the second slot."""
     r = connected(tmp_path, "LIVE", working={AAA: (entry_order(AAA, 10, "15"),)})
     verdict = r.review(buy(AAA, qty=1, limit="20", stop="19.90"))
-    assert type(verdict) is Vetoed and codes(verdict) == {"POSITION_CAP"}
+    # the stacked buy is also DUPLICATE_ORDER (S12-P06), added after sizing, so the cap's record still shows the fill
+    assert type(verdict) is Vetoed and codes(verdict) == {"POSITION_CAP", "DUPLICATE_ORDER"}
     cap = checked(r)["max_position_usd"]
     assert (D(cap["in_name"]), cap["allows"]) == (D("150"), 0)
     assert type(r.review(buy(BBB, qty=1, limit="50", stop="49.50"))) is Approval

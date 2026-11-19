@@ -707,7 +707,10 @@ def test_cancel_pending_entries_cancels_working_entries_and_never_the_stop(tmp_p
                      S[1]: lambda c: [bracket(S[1], BBB, 10, "40", "35", tif=TimeInForce.GTC)],
                      S[2]: lambda c: [bracket(S[2], SID, 5, "100.50", "90")]}, hooks={S[2]: trip})
     journal = run(timeline(CAL, S[0], S[4]), clock, view, script, executor, r)
-    assert verdicts(journal)[f"{S[2]}:{SID}:buy"] == ("VETOED", {"HALT_RECONCILIATION_MISMATCH"})
+    # 2026-11-18 (Juno's S12-P06 review, P1-1): a BUY of the held SID, beside its working stop, is also ALREADY_HELD
+    # and DUPLICATE_ORDER (no adds)
+    assert verdicts(journal)[f"{S[2]}:{SID}:buy"] == ("VETOED", {"HALT_RECONCILIATION_MISMATCH", "ALREADY_HELD",
+                                                                 "DUPLICATE_ORDER"})
     working = executor.working_orders()
     assert BBB not in working and [o.leg for o in working[SID]] == ["protective"]
     assert executor.portfolio.held(SID) == 10
@@ -724,7 +727,10 @@ def test_flatten_on_the_operators_command_sells_every_share_at_the_open_once(tmp
     assert sold == [(S[3], 10)] and executor.portfolio.held(SID) == 0 and executor.working_orders() == {}
     kills = {k: v for k, v in verdicts(journal).items() if k.startswith("kill/")}
     assert list(kills.values()) == [("APPROVED", {"WITHIN_LIMITS"})]  # once: flat afterwards, nothing more to sell
-    assert verdicts(journal)[f"{S[2]}:{SID}:buy"] == ("VETOED", {"HALT_OPERATOR_KILL"})
+    # 2026-11-18 (Juno's S12-P06 review, P1-1): a BUY of the held SID, beside its stop and the FLATTEN sale approved
+    # at this close, is also ALREADY_HELD and DUPLICATE_ORDER (no adds)
+    assert verdicts(journal)[f"{S[2]}:{SID}:buy"] == ("VETOED", {"HALT_OPERATOR_KILL", "ALREADY_HELD",
+                                                                 "DUPLICATE_ORDER"})
 
 
 def test_reduce_sells_the_explained_excess_once(tmp_path: Path) -> None:

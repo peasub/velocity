@@ -8606,24 +8606,61 @@
         {
           "id": "S12-P06",
           "title": "Stale data, stale research and duplicate-order guards",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "No entry on stale bars or stale research; no duplicate order (EX-2, ADR-016).",
           "tasks": [
-            "Juno S12-P02 review S6 (Atlas), first: task 2's risk side is built in S12-P02 (no entry on a stale or only-provisional SI2601 run: velocity/risk/engine.py Risk._entry_vetoes; FileResearchProvider drops stale runs). Rewrite it to what is left (docs/reviews/S12-P02_REVIEW_2026-10-29.md)",
-            "Stale bars: no entry when the newest closed session is missing or older than the calendar says it should be",
-            "Stale research: no entry on a run older than the staleness knob or marked provisional (RI-4)",
-            "Approvals used once per (approval_id, leg); intent ids never reused; a working order for the same security and side blocks a new one",
-            "Juno S12-P02 round 2, N-R2-1 (Kai): run() exempts any risk engine labelled stub = True from the bound_to check, so a mislabelled wrapper over an off-clock Risk leaks the future in BACKTEST. Give ApproveAllRisk a bound_to that returns True and require bound_to from every risk engine (or exempt only type(risk) is ApproveAllRisk), with a test (docs/reviews/S12-P02_REVIEW_2026-10-29.md)",
-            "Juno S11-P03 round 1, P3-3 (Kai): wiring.events_view raises when the calendar folder it is given does not exist, and earnings.saved_calendars logs each file it skips for a bad stamp; otherwise PAPER and LIVE run on SEC estimates alone (90th-percentile error 15 sessions) while ADR-019 says they get the calendar too (docs/reviews/S11-P03_REVIEW_2026-11-05.md)",
-            "Juno's S12-P05 round 2, R2-P3-5 (Rowan, then Kai): a held stock with no bar (a trading halt or suspension) makes every PAPER and LIVE close a daily halt for as long as it lasts, while a replay does not (ARCHITECTURE §3.2). Rowan designs an operator path (a mark for that stock in the operator's words, used only for the halt figure, with a test), or Atlas records it as declined (docs/reviews/S12-P05_REVIEW_2026-11-16.md)"
+            {
+              "t": "Juno S12-P02 review S6 (Atlas), first: task 2's risk side is built in S12-P02 (no entry on a stale or only-provisional SI2601 run: velocity/risk/engine.py Risk._entry_vetoes; FileResearchProvider drops stale runs). Rewrite it to what is left (docs/reviews/S12-P02_REVIEW_2026-10-29.md)",
+              "done": true
+            },
+            {
+              "t": "Stale bars: no entry when the newest closed session is missing or older than the calendar says it should be",
+              "done": true
+            },
+            {
+              "t": "Stale research: no entry on a run older than the staleness knob or marked provisional (RI-4)",
+              "done": true
+            },
+            {
+              "t": "Approvals used once per (approval_id, leg); intent ids never reused; a working order for the same security and side blocks a new one",
+              "done": true
+            },
+            {
+              "t": "Juno S12-P02 round 2, N-R2-1 (Kai): run() exempts any risk engine labelled stub = True from the bound_to check, so a mislabelled wrapper over an off-clock Risk leaks the future in BACKTEST. Give ApproveAllRisk a bound_to that returns True and require bound_to from every risk engine (or exempt only type(risk) is ApproveAllRisk), with a test (docs/reviews/S12-P02_REVIEW_2026-10-29.md)",
+              "done": true
+            },
+            {
+              "t": "Juno S11-P03 round 1, P3-3 (Kai): wiring.events_view raises when the calendar folder it is given does not exist, and earnings.saved_calendars logs each file it skips for a bad stamp; otherwise PAPER and LIVE run on SEC estimates alone (90th-percentile error 15 sessions) while ADR-019 says they get the calendar too (docs/reviews/S11-P03_REVIEW_2026-11-05.md)",
+              "done": true
+            },
+            {
+              "t": "Juno's S12-P05 round 2, R2-P3-5 (Rowan, then Kai): a held stock with no bar (a trading halt or suspension) makes every PAPER and LIVE close a daily halt for as long as it lasts, while a replay does not (ARCHITECTURE §3.2). Rowan designs an operator path (a mark for that stock in the operator's words, used only for the halt figure, with a test), or Atlas records it as declined (docs/reviews/S12-P05_REVIEW_2026-11-16.md) (NOT built here: routed to S13-P10 as a Rowan design task, 2026-11-19)",
+              "done": false
+            }
           ],
           "acceptance": [
             "Guard tests pass"
           ],
           "depends": [
             "S12-P02"
+          ],
+          "notes": [
+            {
+              "date": "2026-11-19",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built the stale-bar, stale-research and duplicate-order guards in risk (branch wip/S12-P06). A BUY of a stock already held, or beside any working order or approval for it, is vetoed; a proposal for another session than the newest closed one is vetoed before anything else; stale or provisional research gives no entry; exits are never blocked by staleness. Also N-R2-1 (risk engines must be bound to the run's clock) and P3-3 (missing calendar folder raises). Not run on real money or the broker."
+            },
+            {
+              "date": "2026-11-19",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Reviewed S12-P06 in two rounds (docs/reviews/S12-P06_REVIEW_2026-11-18.md, ..._ROUND2_2026-11-19.md). Round 1 found one P1 (a buy could add to a held stock and stop the run), two P2 and four P3; round 2 verified every one closed with 39 probes and 33 mutants. Verdict PASS. Five small P3s left, routed to S13-P10."
+            }
           ]
         },
         {
@@ -9289,6 +9326,18 @@
             },
             {
               "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
+              "done": false
+            },
+            {
+              "t": "Rowan, then Kai: S12-P05 R2-P3-5: a held stock with no bar (halt or suspension) makes every PAPER/LIVE close a daily halt while it lasts; design an operator mark for that stock (in the operator's words, used only for the halt figure) with a test, or Atlas records it declined (docs/reviews/S12-P05_REVIEW_2026-11-16.md; moved from S12-P06)",
+              "done": false
+            },
+            {
+              "t": "Kai, from Juno's S12-P06 round 2: R2-P3-1 add two assertions (ALREADY_REVIEWED kept on the early STALE_SESSION path; a review before any session has closed); R2-P3-2 public observe_close() with an older session must not reset this close's approvals; R2-P3-3 let the view's leak error through the entry rules instead of RESEARCH_UNREADABLE, with a test; R2-P3-4 alert when a kill-switch sale waits beside a working sell (docs/reviews/S12-P06_REVIEW_ROUND2_2026-11-19.md)",
+              "done": false
+            },
+            {
+              "t": "Juno S12-P06 P3-1: the account-wide stale-data trip (STALE_INPUT) and its alert are routed to S17-P03, the alert sent by S18-P06",
               "done": false
             }
           ],
@@ -10310,6 +10359,7 @@
           ],
           "acceptance": [
             "A test shows the paper loop's CLOSE events carry the knob's decision time, and a replay of a paper day runs through the same events",
+            "A PAPER entry at the delayed decision event, with the session's bar known, is not STALE_BARS (Juno S12-P06 P3-4)",
             "Checked by Juno"
           ],
           "depends": [
@@ -12947,6 +12997,13 @@
       "needs_reply": false,
       "from": "Claude",
       "text": "VH-07 (the loss-streak pause study) is now fully pre-registered after Juno's third check. The price re-check you ran did not reach this Mac, so the S08-P06 card asks you to try once more, with what you should see."
+    },
+    {
+      "date": "2026-11-19",
+      "by": "nova",
+      "needs_reply": false,
+      "from": "Claude",
+      "text": "Today: the stale-data and duplicate-order guards in risk (S12-P06) passed Juno's second check and are merged to main. A buy can no longer add to a stock already held, and no entry happens on old bars or old research. Five small follow-ups went to S13-P10. Not run on real money or the broker. No decisions needed."
     }
   ],
   "breakthroughs": [
@@ -17404,9 +17461,27 @@
       },
       {
         "date": "2026-11-19",
+        "by": "kai",
+        "item": "S12-P06",
+        "did": "Guards built and round-1 fixes applied on wip/S12-P06 (cloud, 2026-11-18); merged to main"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "juno",
+        "item": "S12-P06",
+        "did": "Round 2 diff review (Opus xhigh): PASS; all round-1 findings closed; 5 P3s routed to S13-P10"
+      },
+      {
+        "date": "2026-11-19",
         "by": "nova",
         "item": "S08-P06",
         "did": "Local: operator's 'done' (2026-11-18) already recorded by the cloud; no loader pass ran on the Mac (no broad_rebuild_2026-11-18 log, broad.duckdb and coverage unchanged since 2026-11-16, no pull_log). Asked again with what the window shows (needs_reply)"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "nova",
+        "item": "S12-P06",
+        "did": "Took over stale claim, ran Juno round 2, closed the package DONE, routed R2-P3-5 and P3s to S13-P10, S17-P02 acceptance line added"
       }
     ],
     "last_weekly": "2026-W47"

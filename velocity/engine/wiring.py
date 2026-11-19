@@ -111,6 +111,14 @@ def sec_releases(store: ReleaseStore, ciks: Mapping[str, int]) -> Callable[[str,
 def events_view(clock: Clock, calendar: Sessions, store: ReleaseStore, ciks: Mapping[str, int],
                 calendars: Path | None = None, schedule: Iterable[Scheduled] | None = None) -> EventsView:
     """The earnings view a run hands to decisions (``run(..., earnings=...)``): SEC releases by security, and the saved
-    calendars in ``calendars`` (or ``schedule`` rows already read), each row known from its fetch."""
+    calendars in ``calendars`` (or ``schedule`` rows already read), each row known from its fetch.
+
+    A ``calendars`` folder that does not exist raises ``FileNotFoundError`` (Juno's S11-P03 review, P3-3): a wrong
+    path would otherwise leave PAPER and LIVE on the SEC estimates alone (90th-percentile error 15 sessions), while
+    ADR-019 gives them the calendar too. A run that has no calendar passes no folder, as backtests do. A file in it
+    whose name carries no fetch stamp is skipped and logged (``earnings.saved_calendars``)."""
+    if calendars is not None and not Path(calendars).is_dir():
+        raise FileNotFoundError(f"the earnings calendar folder {calendars} does not exist: a run given one reads it, "
+                                "and never falls back to the SEC estimates alone unseen (ADR-019)")
     rows = list(schedule or []) + (saved_calendars(calendars) if calendars is not None else [])
     return EventsView(clock, calendar, rows, sec_releases(store, ciks))

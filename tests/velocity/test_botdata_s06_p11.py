@@ -28,7 +28,7 @@ import pytest
 from test_botdata import AIRO_NAME, airo, arrive, codes, mirror_at, read
 from test_botdata_s06_p07_review import (IBKR_PACB, LONG, MIRRORED, NOW, PACB_ISIN, SHORT, mirror_script, pacb,
                                          run_id, rows)
-from test_risk_engine import AAA, LOADED, Fixed, Runs, buy, candidate, clock_at, flat, risk, sell
+from test_risk_engine import AAA, LOADED, Fixed, Gate, Runs, buy, candidate, clock_at, flat, risk, sell
 from test_risk_engine import codes as verdict_codes
 from velocity.engine.view import ResearchView
 from velocity.features.research import research_features_at
@@ -381,7 +381,10 @@ def test_possible_replacements_follow_the_documented_rule() -> None:
 
 
 def gate(tmp_path: Path, *runs: Candidate) -> Any:
-    return risk(tmp_path, research=ResearchView(Runs(*runs), clock_at()), exposure=Fixed(flat(holdings={AAA: 10})))
+    """The research gate on the test provider: a BUY reviewed on a flat account, an exit on one holding 10 AAA
+    (``Gate``: a held AAA's BUY is ALREADY_HELD since S12-P06, Juno's review P1-1)."""
+    view = ResearchView(Runs(*runs), clock_at())
+    return Gate(*(risk(tmp_path, research=view, exposure=Fixed(flat(holdings=held))) for held in ({}, {AAA: 10})))
 
 
 def test_the_risk_gate_vetoes_a_buy_on_a_run_that_another_run_may_have_replaced(tmp_path: Path) -> None:

@@ -10,6 +10,10 @@ review raises and nothing is returned (ADR-016 rule 3).
 **Vetoes, for every proposal**, exits included (each recorded with its reason; a source that cannot be read is a
 veto). Every order passes the account and contract checks, protective stops too (ARCHITECTURE §3.1 checks 1 and 3;
 SC-2 covers sales): an exit risk cannot check waits, while the position's resting stop protects it (RK-4):
+- the decision is not for the newest session the exchange calendar says has closed (``STALE_SESSION``; S12-P06).
+  Decided first: such a review reads no exposure, keeps this close's pending approvals and observes no halt for its
+  session, so one proposal for a past session cannot make risk forget this close's approvals or record a halt for a
+  past session (Juno's S12-P06 review, P2-1). An approval for another session would be refused at submit anyway;
 - the connected account does not match the mode, or cannot be read (RK-5, ADR-002 rule 4; ``risk.account``);
 - the security id is not a US listing, or its contract is unknown, not a stock, not in USD, not on a US venue, or
   not the one proposed (SC-1, SC-2, SC-6, D1);
@@ -19,9 +23,32 @@ SC-2 covers sales): an exit risk cannot check waits, while the position's restin
   The position's own protective stop is not counted: before an exit is sent, execution cancels or resizes that
   stop under the one-seller invariant (ADR-018, ARCHITECTURE §5.2), and a cash account cannot sell short.
 
+- **an order stacked on another in a security** (``DUPLICATE_ORDER``; EX-2, ADR-018 rule 3; S12-P06): a TRIM or
+  EXIT while a sell that is not the position's protective stop works, or an exit was approved earlier at this close.
+  The protective stop is the one sell that rests beside an exit: execution cancels or resizes it first (one seller,
+  ADR-018). A BUY carries its own protective stop, a sell order, so it waits while any order works in the security
+  (an entry, the position's stop, an exit, or one whose side is neither BUY nor SELL: fail closed) or any order was
+  approved for it earlier at this close; and a BUY of a security already held is ``ALREADY_HELD`` (no adds, the entry
+  rules' own rule; its stop would be a second sell order on one position: Juno's S12-P06 review, P1-1). Added after
+  sizing, as a halt is, so the record keeps what else is wrong with the entry. The executor refuses a stacked entry,
+  exit or stop too (``SimExecutor``: a ``SeamError`` stops the run); risk's veto is the independent check, recorded,
+  that keeps it from coming to that.
+
 **For a BUY only** (an exit is never blocked by these):
+- **stale bars** (S12-P06): the security's newest closed bar is not the decision session's (``STALE_BARS``: a missed
+  data refresh, a halt or a suspension, or a market that cannot be read). An entry is sized and priced only on the
+  session's own close. In PAPER, LIVE_READ_ONLY and LIVE the CLOSE event comes at the close instant, before the data
+  refresh, so until S17-P02's ``decision_delay_minutes`` puts it after the refresh every entry there is
+  ``STALE_BARS`` (fail closed; the entry rules' ``MARKET_DATA`` says the same, and so does the halt's own figure,
+  ARCHITECTURE §3.2). This is a veto per entry, not the account-wide ``STALE_INPUT`` halt (its resolve path is not
+  designed yet);
 - no active SI2601 run for the security at decision time, or only provisional ones (ADR-013 rule 4, RI-4). The
-  research view lists only valid, fresh runs that Velocity knew by the decision time;
+  research view lists only valid, fresh runs that Velocity knew by the decision time. Risk does not trust that
+  (S12-P06): it counts a run only while it is fresh by its own window, ``stale_days`` days from its generation
+  (the knob ``research.stale_days``, read by ``from_settings``; ``botdata.stale_after``, the provider's boundary), so
+  a provider with a longer window, or none, still gets ``RESEARCH_STALE``; and a run the view gives that was known
+  only after the decision time is a leak, which raises ``LookAheadError`` as a refused market read does (the view
+  refuses one too, ``ResearchView.candidates``; risk checks again);
 - a fresh run of the security that another fresh run may have replaced without Velocity being able to tell
   (``RESEARCH_AMBIGUOUS``: another company key on its ticker and framework, as new or newer, that may be the same
   company; ``research.provider.possible_replacements``, the rule the research features read, compared without the
@@ -108,7 +135,7 @@ entries a CANCEL_PENDING_ENTRIES or FLATTEN halt, or a daily or total loss halt,
 and LIVE every halt, release and overdue pending result, and every exit vetoed on a held position, goes to the
 operator's alert outbox (D19; Juno's S12-P02 review, N2).
 
-Not here yet: stale data and working-order duplicates (S12-P06), a cap for opening orders
+Not here yet: the account-wide ``STALE_INPUT`` halt for stale data (the vetoes above are per entry), a cap for opening orders
 (S11-P08 finding 5: ``velocity.data.volume`` has no per-bar reader for the engine yet), IBKR's own settled-cash figure
 beside risk's count (ADR-007 rule 2: S13 reads it in PAPER and LIVE and uses the smaller, the cross-check).
 
@@ -128,11 +155,13 @@ from dataclasses import dataclass, replace
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from typing import Any, Callable, Protocol
 
+from velocity.data.bars import Bar
 from velocity.data.universe import US_VENUES, ticker_of
 from velocity.engine.costs import Schedule, cost, minimum_always, outlay
 from velocity.engine.fills import Kind, Side, TimeInForce
 from velocity.engine.view import LookAheadError, MarketView, ResearchView
 from velocity.orchestrator.types import Action, Leg, Proposal, Reason, WorkingOrder
+from velocity.research.botdata import STALE_DAYS, stale_after
 from velocity.research.provider import competing_runs, competing_text, possible_replacements
 from velocity.risk.account import account_mismatch
 from velocity.risk.approval import MODES, SIM_MODES, Approval, Vetoed, issue, new_approval_id
@@ -150,7 +179,10 @@ RISK_HASH = re.compile(r"[0-9a-f]{64}")
 GAP_DAYS = 365  # calendar days of closed bars the gap report reads (S12-P03); it changes no verdict
 SHARE = Decimal("0.0001")  # shares (a gap, the cost share) are recorded to one basis point
 ALERT_MODES = ("PAPER", "LIVE")  # the modes that must alert the operator (D19; the loader requires notify.telegram)
-QUIET_VETOES = frozenset({"SHORT_SALE", "ALREADY_REVIEWED"})  # an exit vetoed only for these is not stuck: no alert
+# an exit vetoed only for these is not stuck, no alert: a working exit already sells (DUPLICATE_ORDER, S12-P06);
+# the kill switch's own sale is quiet only when it was reviewed before (Juno's S12-P06 review, P2-2)
+QUIET_VETOES = frozenset({"SHORT_SALE", "ALREADY_REVIEWED", "DUPLICATE_ORDER"})
+KILL_CODES = frozenset({"KILL_FLATTEN", "KILL_REDUCE"})  # the reason codes of the kill switch's sales (kill_sales)
 
 
 class AlertSink(Protocol):
@@ -165,12 +197,14 @@ class AlertSink(Protocol):
 @dataclass(frozen=True)
 class _Pending:
     """An approval issued at this close, not yet in the exposure: the loop submits approvals after every review. Its
-    entry's value at its price (the caps), and what that entry takes from cash with its costs (the cash check)."""
+    entry's value at its price (the caps), what that entry takes from cash with its costs (the cash check), and the
+    shares its entry and exits order (a second order on one side waits: ``DUPLICATE_ORDER``, S12-P06)."""
 
     security_id: str
     entry_value: Decimal
     exit_quantity: int
     outlay: Decimal
+    entry_quantity: int
 
 
 def _floor(value: Decimal) -> int:
@@ -211,9 +245,12 @@ class Risk:
                  contracts: ContractSource, ledger: ReviewLedger, research: ResearchView | None = None,
                  account: AccountSource | None = None, allow_list: tuple[str, ...] = (),
                  entries_allowed: bool = True, fees: Schedule = Schedule(), halts: HaltBook | None = None,
-                 alerts: AlertSink | None = None, money: HaltMoney | None = None) -> None:
+                 alerts: AlertSink | None = None, money: HaltMoney | None = None,
+                 stale_days: int = STALE_DAYS) -> None:
         if mode not in MODES:
             raise ValueError(f"unknown mode {mode!r}: risk fails closed (SC-8)")
+        if type(stale_days) is not int or stale_days < 1:  # the knob research.stale_days (1-60, velocity.config)
+            raise ValueError("stale_days is a whole number of days, at least 1 (research.stale_days; S12-P06)")
         check_limits(mode, limits)  # D18 in a live mode, requirements §7 in PAPER: configuration may only tighten
         if not isinstance(risk_hash, str) or not RISK_HASH.fullmatch(risk_hash):
             raise ValueError("risk_hash is the SHA-256 of the risk and portfolio sections (ADR-002 rule 5)")
@@ -256,6 +293,7 @@ class Risk:
         self._account = account
         self._allow_list = allow_list
         self._entries_allowed = entries_allowed
+        self._stale_days = stale_days  # risk's own research window, never the provider's alone (S12-P06)
         self._fees = minimum_always(fees)  # the costlier reading of IBKR's minimum (Juno's S12-P03 review, P1-1)
         # requirements §7's paper column on equity, the 0.5% planned loss and the 30% industry cap: PAPER, and a
         # paper-shaped simulation of it (Juno's S12-P03 review, P2-2; S12-P04)
@@ -265,7 +303,7 @@ class Risk:
         self._reviewed = {r.get("decision_id") for r in earlier if r.get("stage") == STAGE}
         self._session: dt.date | None = None  # the close being reviewed: pending approvals and closes are per close
         self._pending: list[_Pending] = []
-        self._closes: dict[str, Decimal | None] = {}
+        self._newest: dict[str, Bar | None] = {}  # security -> its newest closed bar within 31 days, once per close
         self._industries: dict[str, str | None] = {}  # security -> industry label, read once per close (S12-P04)
         self._runs_at: tuple[dt.datetime, list[Any]] | None = None
 
@@ -273,12 +311,13 @@ class Risk:
     def from_settings(cls, settings: Any, **sources: Any) -> "Risk":
         """Risk for the loaded settings: the risk section and allow-list from ``velocity.config``'s risk contract
         (ADR-002 rule 3, read once and frozen), ``portfolio.max_positions``, the mode, ``risk_hash``, whether new
-        entries are allowed, and the fee schedule of ``Schedule.from_settings``. ``sources`` are the keyword sources
-        of ``Risk(...)``."""
+        entries are allowed, the fee schedule of ``Schedule.from_settings`` and the research window
+        ``research.stale_days`` (S12-P06). ``sources`` are the keyword sources of ``Risk(...)``."""
         contract = settings.risk_contract_for_risk("velocity.risk")
         mode = getattr(settings.mode, "value", settings.mode)
         limits = Limits.from_contract(contract.section, settings.get("portfolio", "max_positions"))
         sources.setdefault("fees", Schedule.from_settings(settings))
+        sources.setdefault("stale_days", settings.get("research", "stale_days"))
         return cls(mode=mode, limits=limits, risk_hash=settings.risk_hash, allow_list=tuple(contract.allow_list),
                    entries_allowed=bool(settings.entries_allowed), **sources)
 
@@ -289,6 +328,12 @@ class Risk:
     @property
     def limits(self) -> Limits:
         return self._limits
+
+    @property
+    def stale_days(self) -> int:
+        """Risk's own research window (S12-P06): a run counts for an entry only until ``stale_days`` days after its
+        generation, whatever the provider's window."""
+        return self._stale_days
 
     @property
     def fees(self) -> Schedule:
@@ -318,13 +363,16 @@ class Risk:
         if not proposal.legs:
             raise ValueError(f"{proposal.decision_id}: only a proposal with order legs is reviewed")
         created_at = self._market.now()
+        newest = self._market.last_closed_session()  # the clock's calendar (XNYS), at the decision event
+        if proposal.session != newest:  # decided first: nothing of this close is read, reset or observed for it
+            return self._finish(proposal, Vetoed(proposal.decision_id, (self._off_session(proposal, newest),)
+                                                 + self._repeated(proposal)), created_at)
         self._begin(proposal.session)
         exposure, vetoes = self._exposure_at(proposal.session)
         halt = self._halt_state(proposal.session, exposure)  # observed once per close, then read fresh (S12-P05)
         vetoes += self._account_vetoes()
         vetoes += self._contract_vetoes(proposal)
-        if proposal.decision_id in self._reviewed:
-            vetoes.append(Reason("ALREADY_REVIEWED", "this decision was already reviewed: one review per decision"))
+        vetoes += self._repeated(proposal)
         checks: list[dict[str, object]] = []
         quantity: int | None = None
         shrink: list[Reason] = []
@@ -334,10 +382,12 @@ class Risk:
                 quantity, shrink, checks, why = self._size(proposal, exposure)
                 vetoes += why
             # every policy stops entries in its scope, never exits; added after sizing, so the record also keeps what
-            # else is wrong with the entry (a halt never hides a limit)
+            # else is wrong with the entry (a halt, or an order already working, never hides a limit)
             vetoes += halt.entry_vetoes(proposal.security_id)
+            vetoes += self._stacked(proposal, exposure)
         elif exposure is not None:
             vetoes += self._sale_vetoes(proposal, exposure)
+            vetoes += self._stacked(proposal, exposure)
         verdict: Approval | Vetoed
         if vetoes:
             verdict = Vetoed(proposal.decision_id, tuple(vetoes))
@@ -346,11 +396,19 @@ class Risk:
             verdict = issue(approval_id=self._new_id(proposal.decision_id), decision_id=proposal.decision_id,
                             security_id=proposal.security_id, legs=legs, verdict=label, mode=self._mode,
                             reasons=reasons, risk_hash=self._risk_hash, valid_for_session=proposal.session)
+        return self._finish(proposal, verdict, created_at, checks=checks, exposure=exposure, halt=halt)
+
+    def _finish(self, proposal: Proposal, verdict: Approval | Vetoed, created_at: dt.datetime, *,
+                checks: list[dict[str, object]] | None = None, exposure: Exposure | None = None,
+                halt: HaltState | None = None) -> Approval | Vetoed:
+        """Record ``verdict`` in the ledger, then count it at this close (one review per decision, the approvals
+        pending) and alert a vetoed exit; the verdict is returned only once it is recorded (ADR-016 rule 3)."""
         pending = self._pending_of(verdict) if isinstance(verdict, Approval) else None  # nothing can fail after the append
         self._ledger.append(KIND, review_record(
             proposal, verdict, engine=self.name, stage=STAGE, mode=self._mode, risk_hash=self._risk_hash,
-            checks=checks, exposure_session=exposure.session if exposure is not None else None, created_at=created_at,
-            halt_state={**halt.as_record(), "money": self._money.source}))
+            checks=checks or [], exposure_session=exposure.session if exposure is not None else None,
+            created_at=created_at,
+            halt_state=None if halt is None else {**halt.as_record(), "money": self._money.source}))
         self._reviewed.add(proposal.decision_id)
         if pending is not None:
             self._pending.append(pending)
@@ -358,12 +416,27 @@ class Risk:
             self._alert_exit(proposal, verdict, exposure, created_at)
         return verdict
 
+    def _repeated(self, p: Proposal) -> tuple[Reason, ...]:
+        if p.decision_id in self._reviewed:
+            return (Reason("ALREADY_REVIEWED", "this decision was already reviewed: one review per decision"),)
+        return ()
+
+    @staticmethod
+    def _off_session(p: Proposal, newest: dt.date | None) -> Reason:
+        """Juno's S12-P06 review, P2-1: a proposal for another session than the newest closed one, exits included, is
+        reviewed against no close. Its review reads no exposure, keeps this close's pending approvals and never
+        observes the halt book for its session (so no halt or alert is recorded for a past session); an approval for
+        another session would be refused at submit anyway (``SimExecutor``: "approval … is for …")."""
+        return Reason("STALE_SESSION", f"the decision is for {p.session.isoformat()}, and the newest session the "
+                                       f"calendar says has closed is {newest.isoformat() if newest else 'none'}: risk "
+                                       "reviews a decision only at the newest close (S12-P06)")
+
     # ------------------------------------------------------------------ halts and the kill switch (S12-P05)
 
     def _begin(self, session: dt.date) -> None:
         """A new close: earlier approvals are in the exposure now, and closes and industries are read afresh."""
         if self._session != session:
-            self._session, self._pending, self._closes, self._industries = session, [], {}, {}
+            self._session, self._pending, self._newest, self._industries = session, [], {}, {}
 
     @property
     def halts(self) -> HaltBook:
@@ -432,9 +505,10 @@ class Risk:
     def _own_close(self, security_id: str, session: dt.date) -> Decimal | None:
         """PAPER, LIVE_READ_ONLY and LIVE value a holding for the halts only at ``session``'s own close (Juno's S12-P05
         review P1-2): a bar not yet known at the decision event leaves the figure unknown, a daily halt, so the day's
-        loss can never halt a session late. A replay keeps the limits' 31-day mark (a halted stock has no bar)."""
-        bars = self._bars(security_id, session, 0)
-        return bars[-1].close if bars and bars[-1].session == session else None
+        loss can never halt a session late. A replay keeps the limits' 31-day mark (a halted stock has no bar). The
+        same test as the stale-bar veto (``_stale_bars``), on the same cached read."""
+        bar = self._newest_bar(security_id, session)
+        return bar.close if bar is not None and bar.session == session else None
 
     def cancels(self) -> tuple[str, ...]:
         """The working orders the halts cancel now, from risk's own exposure, for the decision session in progress:
@@ -458,7 +532,13 @@ class Risk:
         """The sales the halts ask for at ``session``'s close, as proposals the engine reviews like any other: REDUCE
         sells its explained excess once (a TRIM, or an EXIT when it is every share); FLATTEN, only ever the operator's
         command, sells every share held in its scope at each close until flat. Market-on-open, as a TRIM must be
-        (ADR-018 rule 3). None while risk cannot read its exposure."""
+        (ADR-018 rule 3). None while risk cannot read its exposure.
+
+        A security in which a sell other than its protective stop works (``_sellers``), or an exit was approved at this
+        close, is skipped, not proposed: its review would be ``DUPLICATE_ORDER``, and REDUCE's one id would then never
+        come again (Juno's S12-P06 review, P2-2). The sale comes at the first close after that sell ends, as FLATTEN's
+        does (ADR-018 rule 4: one seller at a time). A kill sale that risk vetoes anyway is always alerted
+        (``_alert_exit``)."""
         exposure, why = self._exposure_at(session)
         if exposure is None or why:
             return []
@@ -471,7 +551,9 @@ class Risk:
                 free = exposure.held(security) - sum(o.quantity for o in exposure.orders(security, "exit"))
                 quantity = min(free, halt.quantity) if halt.policy is Policy.REDUCE else free
                 one = decision_id if halt.security_id is not None else f"{decision_id}/{security}"
-                if quantity <= 0 or one in self._reviewed:
+                stacked = bool(self._sellers(exposure, security)) or (
+                    self._session == session and self._exits_approved(security) > 0)  # this close's approvals only
+                if quantity <= 0 or one in self._reviewed or stacked:
                     continue
                 action = Action.EXIT if quantity == exposure.held(security) else Action.TRIM
                 leg = Leg("exit", Side.SELL, Kind.MARKET_ON_OPEN, quantity, tif=TimeInForce.DAY)
@@ -522,13 +604,22 @@ class Risk:
 
     def _alert_exit(self, p: Proposal, verdict: Vetoed, exposure: Exposure | None, at: dt.datetime) -> None:
         """Juno's S12-P02 review N2: an exit risk vetoes on a held position (or one whose exposure cannot be read) is
-        not left stuck silently. A veto only for a short sale or a repeated review is not one."""
+        not left stuck silently. A veto only for a short sale, a repeated review or a sell already working is not one
+        (``QUIET_VETOES``). The kill switch's own sale (``KILL_CODES``) is alerted, urgent, whatever vetoed it, since
+        REDUCE proposes its sale once (Juno's S12-P06 review, P2-2); only a repeated review of it stays quiet: its
+        first review's verdict stands (an approval sent, or a veto alerted then)."""
         codes = sorted({r.code for r in verdict.reasons})
-        if not set(codes) - QUIET_VETOES or (exposure is not None and exposure.held(p.security_id) <= 0):
+        kill = next((r for r in p.reasons if r.code in KILL_CODES), None)
+        if kill is not None:
+            if "ALREADY_REVIEWED" in codes:
+                return
+        elif not set(codes) - QUIET_VETOES or (exposure is not None and exposure.held(p.security_id) <= 0):
             return
-        self._alert(f"exit-vetoed:{p.decision_id}", f"the {p.action.value} of {p.security_id} decided on "
-                    f"{p.session.isoformat()} was vetoed by risk ({', '.join(codes)}): it is not sent; the position's "
-                    "resting stop still protects it. Check its contract and the account", False, at)
+        what = f"the kill switch's {p.action.value}" if kill is not None else f"the {p.action.value}"
+        asked = f" The halt asked for it: {kill.text}." if kill is not None else ""
+        self._alert(f"exit-vetoed:{p.decision_id}", f"{what} of {p.security_id} decided on {p.session.isoformat()} "
+                    f"was vetoed by risk ({', '.join(codes)}): it is not sent; the position's resting stop still "
+                    f"protects it. Check its contract and the account.{asked}", kill is not None, at)
 
     @staticmethod
     def _terms(p: Proposal, quantity: int | None, shrink: list[Reason]) -> tuple[tuple[Leg, ...], str,
@@ -559,7 +650,7 @@ class Risk:
                 value = Decimal(entry.quantity) * price
                 outlay = self._outlay(entry.quantity, price, approval.valid_for_session, entry.kind is Kind.STOP)
         exits = sum(g.quantity for g in approval.legs if g.leg == "exit")
-        return _Pending(approval.security_id, value, exits, outlay)
+        return _Pending(approval.security_id, value, exits, outlay, entry.quantity if entry is not None else 0)
 
     # ------------------------------------------------------------------ vetoes for every proposal
 
@@ -624,6 +715,49 @@ class Risk:
                                          "sold would sell short (SC-1)")]
         return []
 
+    @staticmethod
+    def _sellers(exposure: Exposure, security_id: str) -> list[WorkingOrder]:
+        """The working orders a sale of the security would stack on: every one that is not a buy (a side that is
+        neither counts, fail closed), except the position's own protective stop, the one seller beside an exit, which
+        execution cancels or resizes first (ADR-018, ARCHITECTURE §5.2)."""
+        return [o for o in exposure.working.get(security_id, ()) if o.side != Side.BUY and o.leg != "protective"]
+
+    def _exits_approved(self, security_id: str) -> int:
+        return sum(1 for d in self._pending if d.security_id == security_id and d.exit_quantity > 0)
+
+    def _stacked(self, p: Proposal, exposure: Exposure | None) -> list[Reason]:
+        """EX-2, ADR-018 rule 3 (S12-P06): no order stacked on another in a security. A TRIM or EXIT waits while a sell
+        other than the position's protective stop works (``_sellers``), or an exit was approved earlier at this close
+        (``DUPLICATE_ORDER``). A BUY carries its own protective stop, a sell order, so it waits while any order works in
+        the security (an entry, the position's stop, an exit, or one whose side is neither) or any order was approved
+        for it earlier at this close (``DUPLICATE_ORDER``), and while shares are held (``ALREADY_HELD``: no adds, the
+        entry rules' own rule; Juno's S12-P06 review, P1-1): its stop would be a second sell order on one position.
+        Nothing when the exposure cannot be read: that is a veto already."""
+        if exposure is None:
+            return []
+        sid = p.security_id
+        out: list[Reason] = []
+        if p.action is Action.BUY:
+            held = exposure.held(sid)
+            if held > 0:
+                out.append(Reason("ALREADY_HELD", f"{held} shares of {sid} are held: no adds, and the entry's protective "
+                                                  "stop would be a second sell order on one position (one seller, "
+                                                  "ADR-018 rule 3; S11-P04)"))
+            working = list(exposure.working.get(sid, ()))
+            entries = sum(1 for d in self._pending if d.security_id == sid and d.entry_quantity > 0)
+            approved = [(entries, "entry"), (self._exits_approved(sid), "exit")]
+            why = "one entry at a time, and its protective stop is a sell order, never one beside another"
+        else:
+            working = self._sellers(exposure, sid)
+            approved = [(self._exits_approved(sid), "exit")]
+            why = "one exit at a time beside the position's protective stop"
+        found = [f"{o.order_id} ({o.leg} {getattr(o.kind, 'value', o.kind)} for {o.quantity})" for o in working]
+        found += [f"{n} {what} approval(s) earlier at this close" for n, what in approved if n]
+        if found:
+            out.append(Reason("DUPLICATE_ORDER", f"an order for {sid} is already working or approved: "
+                                                 f"{', '.join(found)}; {why}, none stacked on it (EX-2, ADR-018 rule 3)"))
+        return out
+
     # ------------------------------------------------------------------ entries
 
     def _entry_vetoes(self, p: Proposal) -> list[Reason]:
@@ -635,6 +769,7 @@ class Risk:
                                                  "position cap or the planned loss (S11-P08, S12-P02 M1)"))
         if not self._entries_allowed:
             out.append(Reason("ENTRIES_BLOCKED", "new entries are blocked: a safety secret is missing (ADR-002 rule 7)"))
+        out.extend(self._stale_bars(p))
         runs, every_run, problem = self._runs_for(p.security_id)
         if problem is not None:
             out.append(problem)
@@ -642,21 +777,63 @@ class Risk:
             out.append(Reason("NO_ACTIVE_SI2601_RUN", "no valid, fresh SI2601 run for this security at decision time "
                                                       "(ADR-013 rule 4)"))
         else:
-            if all(c.provisional for c in runs):
-                out.append(Reason("RESEARCH_PROVISIONAL", "only provisional SI2601 runs for this security (RI-4)"))
-            out.extend(self._doubts(runs, every_run, self._research_view))  # type: ignore[arg-type]  # set: runs read
+            fresh, stale = self._fresh(runs)
+            if stale is not None:
+                out.append(stale)
+            elif not fresh:
+                out.append(Reason("RESEARCH_STALE", f"every SI2601 run for this security is more than "
+                                                    f"{self._stale_days} days old at decision time (generated "
+                                                    f"{', '.join(sorted(c.generated_at.isoformat() for c in runs))}): "
+                                                    "stale research supports no entry (research.stale_days, S12-P06)"))
+            else:
+                if all(c.provisional for c in fresh):
+                    out.append(Reason("RESEARCH_PROVISIONAL", "only provisional SI2601 runs for this security (RI-4)"))
+                out.extend(self._doubts(fresh, every_run, self._research_view))  # type: ignore[arg-type]  # set
         return out
 
+    def _stale_bars(self, p: Proposal) -> list[Reason]:
+        """S12-P06: an entry is decided only when the security's newest closed bar is the decision session's, which
+        ``review`` has already checked is the newest session the exchange calendar says has closed (``STALE_SESSION``,
+        decided first). Anything else is stale data: a missed refresh, a halt or a suspension, or a market that cannot
+        be read (``_newest_bar``: no bar within 31 days, or a failed read)."""
+        bar = self._newest_bar(p.security_id, p.session)
+        if bar is None or bar.session != p.session:
+            newest = bar.session.isoformat() if bar is not None else "none in 31 days, or the market could not be read"
+            return [Reason("STALE_BARS", f"no bar of {p.security_id} for {p.session.isoformat()}, the newest session "
+                                         f"closed (its newest closed bar: {newest}): no entry on stale data, a missed "
+                                         "refresh, a halt or a suspension (S12-P06)")]
+        return []
+
+    def _fresh(self, runs: list[Any]) -> tuple[list[Any], Reason | None]:
+        """The runs fresh by risk's own window at the research view's time (S12-P06): until ``stale_days`` after their
+        generation (``botdata.stale_after``, the provider's boundary). A run whose times cannot be read is a reason
+        (``RESEARCH_UNREADABLE``), never a guess."""
+        try:
+            now = self._research_view.now()  # type: ignore[union-attr]  # set: _runs_for read it
+            return [c for c in runs if now <= stale_after(c.generated_at, self._stale_days)], None
+        except Exception as exc:
+            return [], Reason("RESEARCH_UNREADABLE", f"the research runs' times could not be read "
+                                                     f"({type(exc).__name__})")
+
     def _runs_for(self, security_id: str) -> tuple[list[Any], list[Any], Reason | None]:
-        """The fresh runs carrying the security's id, every fresh run, and a reason when they cannot be read."""
+        """The runs the view gives carrying the security's id, every run it gives, and a reason when they cannot be
+        read. A run known only after the decision time is a leak, never "no data": it raises ``LookAheadError``, as a
+        refused market read does (master prompt §19; S12-P06). The view refuses such a run itself (P3-2); risk checks
+        again and does not trust it, and passes the view's refusal on as a raise, never as an unreadable feed."""
         if self._research_view is None:
             return [], [], Reason("NO_ACTIVE_SI2601_RUN", "this run has no research view: no entry (ADR-013 rule 4)")
         try:
             now = self._research_view.now()
             if self._runs_at is None or self._runs_at[0] != now:
                 self._runs_at = (now, list(self._research_view.candidates()))
+            late = sorted(c.run_id for c in self._runs_at[1] if c.known_at > now)
+        except LookAheadError:
+            raise
         except Exception as exc:
             return [], [], Reason("RESEARCH_UNREADABLE", f"the research view could not be read ({type(exc).__name__})")
+        if late:
+            raise LookAheadError(f"the research view gave {len(late)} run(s) known only after {now.isoformat()} "
+                                 f"({', '.join(late[:3])}): a leak, the provider is broken")
         every_run = self._runs_at[1]
         return [c for c in every_run if c.security_id == security_id], every_run, None
 
@@ -722,13 +899,18 @@ class Risk:
         except Exception:
             return None
 
-    def _close(self, security_id: str, session: dt.date) -> Decimal | None:
-        """The newest close at or before ``session`` within 31 days (the simulator's trail window), read once per
-        close; None when there is none or the market cannot be read, which vetoes an entry that needs it."""
-        if security_id not in self._closes:
+    def _newest_bar(self, security_id: str, session: dt.date) -> Bar | None:
+        """The newest closed bar at or before ``session`` within 31 days (the simulator's trail window), read once per
+        close; None when there is none or the market cannot be read."""
+        if security_id not in self._newest:
             bars = self._bars(security_id, session, 31)
-            self._closes[security_id] = bars[-1].close if bars else None
-        return self._closes[security_id]
+            self._newest[security_id] = bars[-1] if bars else None
+        return self._newest[security_id]
+
+    def _close(self, security_id: str, session: dt.date) -> Decimal | None:
+        """The newest close (``_newest_bar``); None when there is none, which vetoes an entry that needs it."""
+        bar = self._newest_bar(security_id, session)
+        return bar.close if bar is not None else None
 
     def _industry(self, security_id: str) -> str | None:
         """The security's industry from risk's own contract source, read once per close (a proposal's own from its

@@ -217,7 +217,8 @@ TABLE: Mapping[Trigger, Row] = MappingProxyType({
                                  "the broker adapter (S13)", "EX-4: no sends meanwhile; working entries cancelled once "
                                                              "connected again; resting stops stay at IBKR"),
     Trigger.STALE_INPUT: Row(Policy.STOP_ENTRIES, ACCOUNT, Ends.RESOLVED, False,
-                             "stale data (S12-P06), a broken ledger chain, a missing Telegram or Flex secret",
+                             "an account-wide stale input (not wired yet: S12-P06's stale bars and research are vetoes "
+                             "per entry), a broken ledger chain, a missing Telegram or Flex secret",
                              "ARCHITECTURE §3.2; ADR-002 rule 7"),
     Trigger.KNOWN_QTY_DIFF: Row(Policy.REDUCE, NAME, Ends.RESOLVED, False, "reconciliation (S14)",
                                 "RK-2, EX-2: a duplicate or over-fill Velocity's own executions explain"),

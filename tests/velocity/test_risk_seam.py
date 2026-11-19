@@ -145,13 +145,16 @@ def test_run_refuses_a_risk_engine_that_cannot_say_which_clock_it_reads(tmp_path
 
 
 def test_the_sim_exposure_is_the_executors_own_at_the_clocks_close(tmp_path: Path) -> None:
-    clock, view, executor, risk, _ = wired(tmp_path)
+    clock, view, executor, risk, ledger = wired(tmp_path)
     clock.advance(Event(CAL.close_utc(DAYS[1]), Phase.CLOSE, DAYS[1]))
     executor.portfolio.cash = D("1234.50")
     seen = SimExposure(executor, clock).exposure()
     assert (seen.session, seen.cash, dict(seen.holdings), dict(seen.working)) == (DAYS[1], D("1234.50"), {}, {})
     stale = BuyOnceThenHold().decide(DecisionContext(DAYS[0], LOADED, view, None, {}, D("0")))[0]
-    assert risk.review(stale).reasons[0].code == "EXPOSURE_STALE"  # a decision for another session is not reviewed
+    # a decision for another session is not reviewed; since 2026-11-18 (Juno's S12-P06 review, P2-1) that is decided
+    # before the exposure is read (STALE_SESSION), so its record names no exposure session
+    assert [r.code for r in risk.review(stale).reasons] == ["STALE_SESSION"]
+    assert list(ledger.records("risk_review"))[-1]["exposure_session"] is None
 
 
 # --------------------------------------------------------------------------- the AST scan: risk_review writes

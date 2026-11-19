@@ -16,8 +16,15 @@ STUB_MODES = ("DEV", "BACKTEST")
 
 
 class ApproveAllRisk:
+    """``run()`` asks every risk engine the same questions, this one too (Juno's S12-P02 round 2, N-R2-1): it reads no
+    view, so ``bound_to`` is True on any clock; it plans no costs (``fees`` None) and keeps no halt book (``halts``
+    None). No exemption rests on its ``stub`` label: ``run()`` knows the stub by its type, and the label only refuses
+    (a stub may drive only a DEV or BACKTEST executor)."""
+
     name = "ApproveAllRisk"
     stub = True  # run() refuses a stub with an executor that is not DEV or BACKTEST
+    fees = None  # it plans no costs: run() compares no schedule with it
+    halts = None  # it keeps no halt book: no kill switch to drive
 
     def __init__(self, mode: str) -> None:
         if mode not in STUB_MODES:
@@ -27,6 +34,10 @@ class ApproveAllRisk:
     @property
     def mode(self) -> str:
         return self._mode
+
+    def bound_to(self, clock: object) -> bool:
+        """True on any clock: the stub reads no market, research or exposure view, so no clock can leak through it."""
+        return True
 
     @property
     def risk_hash(self) -> str:

@@ -62,6 +62,7 @@ from velocity.research.requests import NoRequests, ReportRequester
 from velocity.risk.approval import MODES, Approval, RiskEngine, Vetoed, verify
 from velocity.risk.record import review_line
 from velocity.risk.sources import Exposure, Sale
+from velocity.risk.stub import ApproveAllRisk
 
 SIM_MODES = ("DEV", "BACKTEST")
 log = logging.getLogger(__name__)
@@ -775,9 +776,11 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
     review, R2-1). Risk's schedule (``fees``, as ``Risk``) must be no cheaper than the executor's in any field (it may
     be costlier: ``costs.minimum_always``), or the run stops there too, so a sensitivity run cannot book wider
     slippage than risk plans for (Juno's S12-P03 review, P2-1). An executor without a schedule (paper and live: IBKR
-    books the real costs) is not compared. Against one with a schedule, every risk engine but the approve-all stub
-    must have ``fees``, as it must have ``bound_to``, so a wrapper cannot hide the check; ``None`` says it plans no
-    costs (a test fake).
+    books the real costs) is not compared. Against one with a schedule, every risk engine must have ``fees``, as it
+    must have ``bound_to`` and ``halts``, so a wrapper cannot hide the check; ``None`` says it plans no costs (the
+    approve-all stub, a test fake). No risk engine is exempt from these by its ``stub`` label, the stub included: it
+    answers ``bound_to`` True (it reads nothing), and the label only refuses a non-simulated executor (Juno's S12-P02
+    round 2, N-R2-1).
 
     ``alerts`` (S12-P05): the operator's alert outbox of the run's own mode (``velocity.reporting.alerts.Alerts``),
     by default the risk engine's (``Risk.alerts``); in PAPER and LIVE the loop records there each HOLD the operator
@@ -792,14 +795,16 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
         raise SeamError("only a PAPER or LIVE run may write the report request list; give any other NoRequests")
     executor_view = getattr(executor, "view", None)  # an executor that reads through a view must share the clock
     risk_bound = getattr(risk, "bound_to", None)  # so must risk's own views (Risk.bound_to; S12-P02 review S1)
-    stub = getattr(risk, "stub", False)
-    if not stub and not callable(risk_bound):  # fail closed: a wrapper must forward it
-        raise SeamError("a risk engine must say whether its views read on the run's clock (bound_to); only the "
-                        "approve-all stub, which reads nothing, is exempt")
+    # Juno's S12-P02 round 2, N-R2-1: no check is skipped on a label. Every risk engine answers bound_to, fees and
+    # halts, the approve-all stub too (True, None, None); the stub label, or the stub's type, only ever refuses.
+    stub = type(risk) is ApproveAllRisk or bool(getattr(risk, "stub", False))
+    if not callable(risk_bound):  # fail closed: a wrapper must forward it
+        raise SeamError("a risk engine must say whether its views read on the run's clock (bound_to), the approve-all "
+                        "stub too: a label exempts nothing (N-R2-1)")
     if not view.bound_to(clock) or (research is not None and not research.bound_to(clock)) \
             or (earnings is not None and not earnings.bound_to(clock)) \
             or (executor_view is not None and not executor_view.bound_to(clock)) \
-            or (callable(risk_bound) and not risk_bound(clock)):
+            or risk_bound(clock) is not True:
         raise SeamError("the views must read on the run's own clock, or the backtest would see the future")
     if stub and getattr(executor, "mode", None) not in SIM_MODES:
         raise SeamError("the approve-all stub may drive only a DEV or BACKTEST executor")
@@ -808,9 +813,9 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
         raise SeamError(f"the rules price a BUY's bound with {fees}, the simulator books {booked}: a cash-bound BUY "
                         "would cost more than the cash. Build both from one settings call (EntryRules.from_settings, "
                         "Schedule.from_settings)")
-    if booked is not None and not stub and not hasattr(risk, "fees"):  # fail closed: a wrapper must forward it
+    if booked is not None and not hasattr(risk, "fees"):  # fail closed: a wrapper must forward it
         raise SeamError("a risk engine must name the cost schedule it plans losses with (fees; None for one that "
-                        "plans none, such as a test fake); only the approve-all stub is exempt")
+                        "plans none, such as the approve-all stub or a test fake)")
     priced = getattr(risk, "fees", None)  # Juno's S12-P03 review, P2-1: never cheaper, so not equality
     cheaper = cheaper_fields(priced, booked) if priced is not None and booked is not None else []
     if cheaper:
@@ -818,9 +823,9 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
                         f"{booked}: a stop-out would lose more than risk planned. Build both from one settings call "
                         "(Risk.from_settings, Schedule.from_settings)")
     stamp = _stamp(orchestrator, executor, risk, clock, view, engine_version, config_hash)
-    if not stub and not hasattr(risk, "halts"):  # fail closed: a wrapper must forward the kill switch (S12-P05)
-        raise SeamError("a risk engine must name its halt book (halts; None for one that keeps none, such as a test "
-                        "double); only the approve-all stub is exempt")
+    if not hasattr(risk, "halts"):  # fail closed: a wrapper must forward the kill switch (S12-P05)
+        raise SeamError("a risk engine must name its halt book (halts; None for one that keeps none, such as the "
+                        "approve-all stub or a test double)")
     kill_switch = getattr(risk, "halts", None) is not None
     if kill_switch and not all(callable(getattr(risk, hook, None)) for hook in KILL_SWITCH):
         raise SeamError(f"a risk engine with a halt book drives the kill switch ({', '.join(KILL_SWITCH)}): a wrapper "
