@@ -507,8 +507,7 @@ class IbkrWriter:
         float grid, or a price the order type does not use (review P3-6: never sent for IBKR to ignore or misread)."""
         if intent.tif is TimeInForce.GTD:
             raise ValueError("GTD needs an expiry time the intent does not carry yet (S13-P08)")
-        uses = {OrderType.LIMIT: "limit", OrderType.STOP: "stop", OrderType.TRAILING_STOP: "trail"}.get(
-            intent.order_type)
+        uses = {OrderType.LIMIT: "limit", OrderType.STOP: "stop"}.get(intent.order_type)  # no TRAIL (OrderIntent)
         extra = [name for name in ("limit", "stop", "trail") if name != uses and getattr(intent, name) is not None]
         if extra:
             raise ValueError(f"a {intent.order_type.value} order uses no {', '.join(extra)}")
@@ -522,8 +521,6 @@ class IbkrWriter:
             fields["lmtPrice"] = _price(intent.limit)  # type: ignore[arg-type]
         if intent.order_type is OrderType.STOP:
             fields["auxPrice"] = _price(intent.stop)  # type: ignore[arg-type]
-        if intent.order_type is OrderType.TRAILING_STOP:
-            fields["auxPrice"] = _price(intent.trail)  # type: ignore[arg-type]  # IBKR: the trailing amount
         if intent.oca_group is not None:
             fields.update(ocaGroup=intent.oca_group, ocaType=1)  # ADR-018: cancel the rest, with block
         contract = self.api.Contract(conId=intent.con_id, secType="STK", currency="USD", exchange=intent.route)

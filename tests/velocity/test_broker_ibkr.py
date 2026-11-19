@@ -468,8 +468,8 @@ def test_the_orders_build_with_ib_async_s_own_classes() -> None:
     w = writer(FakeIB(), api=ib_async)
     for i in (intent(), entry(), intent(intent_id="velpaper-I005", leg="exit", purpose=t.Purpose.EXIT,
                                       order_type=t.OrderType.MARKET_ON_OPEN, stop=None, order_id=105),
-              intent(intent_id="velpaper-I006", purpose=t.Purpose.EXIT, order_type=t.OrderType.TRAILING_STOP, stop=None,
-                     trail=Decimal("3.5"), order_id=106)):
+              intent(intent_id="velpaper-I006", leg="exit", purpose=t.Purpose.EXIT, order_type=t.OrderType.LIMIT,
+                     stop=None, limit=Decimal("110"), order_id=106)):  # no native TRAIL (S11-P08 review, should-fix 3)
         contract, order = w._build(i)
         assert type(order) is ib_async.Order and type(contract) is ib_async.Contract
         assert order.orderRef == i.intent_id and order.outsideRth is False and order.transmit is True

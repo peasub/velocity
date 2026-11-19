@@ -9,8 +9,11 @@ One rule set for every backtest, stated so a reviewer can check it line by line:
   fill is at the real open. Otherwise it fills at the stop when the low reaches it. A buy stop is the mirror image.
 - **Trailing stop (sell):** its level is the highest close since entry minus the trail. It is updated at each
   close and applies from the next session, so a bar never moves its own stop.
-- **Same bar, stop and target:** when one bar reaches both the stop and a sell limit (target), the stop is
-  assumed to fill first. Intrabar order is unknown on daily bars, so the worse outcome is taken.
+- **Same bar, stop and target:** the opening print comes first. A stop the open gapped through fills there; else,
+  when the bar opens at or above a sell limit (target), the target fills at the open, even if the low reaches the
+  stop later in the bar (Juno's S11-P08 review, should-fix 4; as ``velocity/studies/paths.py``'s bracket). When the
+  open is below the target and one bar reaches both inside the bar, the stop is assumed to fill first: intrabar
+  order is unknown on daily bars, so the worse outcome is taken.
 - **Partial fills:** at most ``participation`` of the bar's volume fills. The rest of a GTC order stays working.
   The rest of a DAY order, and of a market-on-open order, expires.
 Costs are applied separately (S07-P03).
@@ -118,6 +121,13 @@ def fill_price(order: SimOrder, bar: Bar, fill_on_touch: bool = False) -> tuple[
     return (level, "stop") if h >= level else None
 
 
+def at_open(order: SimOrder, bar: Bar) -> bool:
+    """Whether ``order`` fills at ``bar``'s opening print: a market-on-open order, or a price the open reached or
+    gapped through (``fill_price``'s "open" and "gap"; a touch rule never applies at the open)."""
+    found = fill_price(order, bar)
+    return found is not None and found[1] in ("open", "gap")
+
+
 def match(order: SimOrder, bar: Bar, *, participation: Decimal = PARTICIPATION,
           fill_on_touch: bool = False) -> tuple[Fill | None, SimOrder | None]:
     """Try ``order`` on one bar. Returns the fill (if any) and the order still working after this session."""
@@ -137,14 +147,19 @@ def match(order: SimOrder, bar: Bar, *, participation: Decimal = PARTICIPATION,
 
 
 def match_bracket(stop: SimOrder, target: SimOrder, bar: Bar, **kwargs: object) -> tuple[Fill | None, str]:
-    """A protective stop and a sell-limit target on one position: if both would fill, the stop fills first."""
+    """A protective stop and a sell-limit target on one position. The opening print comes first: a stop the open
+    gapped through fills there; else a target the open reached fills there, even if the low reaches the stop later
+    (Juno's S11-P08 review, should-fix 4). If both would fill inside the bar, the stop fills first."""
     if stop.side is not Side.SELL or target.side is not Side.SELL or target.kind is not Kind.LIMIT:
         raise ValueError("a bracket is a sell stop and a sell limit on the same position")
-    fill, _ = match(stop, bar, **kwargs)  # type: ignore[arg-type]
-    if fill is not None:
-        return fill, "stop"
-    fill, _ = match(target, bar, **kwargs)  # type: ignore[arg-type]
-    return (fill, "target") if fill is not None else (None, "none")
+    legs = [(stop, "stop"), (target, "target")]
+    if at_open(target, bar) and not at_open(stop, bar):
+        legs.reverse()
+    for order, which in legs:
+        fill, _ = match(order, bar, **kwargs)  # type: ignore[arg-type]
+        if fill is not None:
+            return fill, which
+    return None, "none"
 
 
 def trail_after_close(order: SimOrder, bar: Bar) -> SimOrder:

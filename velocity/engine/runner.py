@@ -50,7 +50,7 @@ from velocity.data.bars import Bar
 from velocity.data.store import BarStore
 from velocity.engine.clock import Event, EventClock, Phase, RealClock, SimClock
 from velocity.engine.costs import Schedule, cheaper_fields, cost, outlay
-from velocity.engine.fills import Fill, Kind, Side, SimOrder, TimeInForce, match, trail_after_close
+from velocity.engine.fills import Fill, Kind, Side, SimOrder, TimeInForce, at_open, match, trail_after_close
 from velocity.engine.journal import RunStamp, decision_line, portfolio_state_ref
 from velocity.engine.portfolio import Portfolio
 from velocity.engine.view import EventsView, MarketView, ResearchView
@@ -141,9 +141,10 @@ class SimExecutor:
       S11-P10 review round 2, N2): the stop is amended down by its size when it is submitted, so the stop plus the
       TRIM never exceed the shares held, and at the end of the opening auction the stop is amended back to the shares
       then held (``min`` of its size before and the shares held).
-    - **the bar:** market-on-open orders go first (the opening auction), then the auction's amends, then sell stops,
-      then the rest (R4, R5). A sell is cut to the shares held, a stop is never larger than the shares held (R7), and
-      at FLAT every leftover sell is cancelled (ADR-018).
+    - **the bar:** market-on-open orders go first (the opening auction), then the auction's amends, then the sells the
+      open fills (a stop it gapped through, then a target it reached: Juno's S11-P08 review, should-fix 4), then the
+      other sell stops, then the rest (R4, R5). A sell is cut to the shares held, a stop is never larger than the
+      shares held (R7), and at FLAT every leftover sell is cancelled (ADR-018).
     - **no stacking:** one working entry and one working exit per security; an exit may not sell more than is held.
     - **cancel and modify** (the seam S13's executor implements too): ``cancel`` takes a working entry or exit out
       of the book, never a stop while shares are held; ``modify`` amends a working protective stop in place: its
@@ -475,14 +476,23 @@ class SimExecutor:
 
     def on_open(self, session: dt.date) -> list[Fill]:
         """Work every order on today's bar: market-on-open orders first (the auction); then the auction's amends (a
-        TRIM's stop back to the shares held, a stop an exit cancelled re-placed); then sell stops, then the rest (R4).
-        An entry's stop starts on the bar its entry fills. The bar is read for matching only."""
+        TRIM's stop back to the shares held, a stop an exit cancelled re-placed); then the sells the open fills, a
+        stop it gapped through before a target it reached; then the other sell stops, then the rest (R4). So a target
+        the bar opens at or above sells at the open even if the low reaches the stop later, as ``fills.match_bracket``
+        (Juno's S11-P08 review, should-fix 4). An entry's stop starts on the bar its entry fills. The bar is read for
+        matching only."""
         today: list[Fill] = []
         still: list[SimOrder] = []
         activated: list[SimOrder] = []
 
         def first(o: SimOrder) -> int:
-            return 1 if o.side is Side.SELL and o.kind in (Kind.STOP, Kind.TRAILING_STOP) else 2
+            if o.side is not Side.SELL:
+                return 3
+            bar = self._bar(o.security_id, session)
+            opens = bar is not None and at_open(o, bar)
+            if o.kind is Kind.LIMIT:  # a target: first only when the open reaches it
+                return 1 if opens else 3
+            return 0 if opens else 2  # a sell stop or trailing stop (a MOO is in the auction)
 
         auction = [o for o in self.working if o.kind is Kind.MARKET_ON_OPEN]
         later = [o for o in self.working if o.kind is not Kind.MARKET_ON_OPEN]

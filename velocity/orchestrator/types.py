@@ -66,9 +66,10 @@ class Leg:
     """One order request inside a proposal: entry, protective stop or exit (ARCHITECTURE §4.1).
 
     Long or flat (SC-1): an entry is a BUY; an exit and a protective stop are SELLs; a protective stop is a STP or a
-    trailing stop. A leg carries exactly the price its kind uses, a finite Decimal above zero (Juno's S11-P01
-    review, finding 4). An entry defaults to DAY, so a re-proposed entry never stacks on yesterday's; stops and
-    exits default to GTC (finding 5)."""
+    trailing stop; an exit is a market-on-open or a limit order, never a stop: the position's one stop is its
+    protective leg (Invariant S d; Juno's S11-P08 review, should-fix 3). A leg carries exactly the price its kind
+    uses, a finite Decimal above zero (Juno's S11-P01 review, finding 4). An entry defaults to DAY, so a re-proposed
+    entry never stacks on yesterday's; stops and exits default to GTC (finding 5)."""
 
     leg: str  # "entry", "protective" or "exit"
     side: Side
@@ -99,6 +100,9 @@ class Leg:
             raise ValueError(f"long or flat (SC-1): a {self.leg} leg is a SELL")
         if self.leg == "protective" and kind not in (Kind.STOP, Kind.TRAILING_STOP):
             raise ValueError("a protective leg is a stop or a trailing stop")
+        if self.leg == "exit" and kind not in (Kind.MARKET_ON_OPEN, Kind.LIMIT):  # no second stop-type seller
+            raise ValueError("an exit leg is a market-on-open or a limit order: the position's one stop is its "
+                             "protective leg (Invariant S d; S11-P08 review, should-fix 3)")
         if self.leg == "protective" and tif is not TimeInForce.GTC:
             raise ValueError("a protective stop rests until filled or cancelled: GTC (ADR-017 rule 4; S11-P10 review, R8)")
         uses = _PRICE_OF[kind]

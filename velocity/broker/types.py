@@ -29,7 +29,9 @@ class Side(str, Enum):
 
 
 class OrderType(str, Enum):
-    """The engine's set (`velocity.engine.fills.Kind`); a test keeps the two equal (review P04-12)."""
+    """The engine's set (`velocity.engine.fills.Kind`); a test keeps the two equal (review P04-12). `OrderIntent`
+    refuses TRAILING_STOP for every purpose: the engine's trailing stop is the model of an amended STP, never sent as
+    IBKR's native TRAIL (Juno's S11-P08 review, should-fix 3)."""
 
     MARKET_ON_OPEN = "MOO"
     LIMIT = "LMT"
@@ -114,11 +116,16 @@ class OrderIntent:
             value = getattr(self, name)
             if value is not None and (not isinstance(value, Decimal) or not value.is_finite() or value <= 0):
                 raise ValueError(f"{name} must be a positive finite Decimal")
-        needs = {OrderType.LIMIT: self.limit, OrderType.STOP: self.stop, OrderType.TRAILING_STOP: self.trail}
+        needs = {OrderType.LIMIT: self.limit, OrderType.STOP: self.stop}
         if self.order_type in needs and needs[self.order_type] is None:
             raise ValueError(f"a {self.order_type.value} order needs its price")
         if self.purpose is Purpose.PROTECTIVE and (self.side is not Side.SELL or self.order_type is not OrderType.STOP):
             raise ValueError("a protective order is a SELL STP (ADR-017)")
+        if self.order_type is OrderType.TRAILING_STOP:  # any purpose: entry and exit too
+            # The engine's TRAIL models ADR-017's SELL STP amended after each close; IBKR's native TRAIL trails every
+            # tick from its fill, so it would sit elsewhere (Remy's S11-P08 finding 4; docs/PARITY.md)
+            raise ValueError("Velocity sends no native TRAIL: a trailing stop is a SELL STP amended after each close "
+                             "(ADR-017 rule 6; S11-P08 review, should-fix 3)")
         if self.amends is not None and self.purpose is not Purpose.PROTECTIVE:
             raise ValueError("only a protective stop can be amended")
         if self.amends is None:
