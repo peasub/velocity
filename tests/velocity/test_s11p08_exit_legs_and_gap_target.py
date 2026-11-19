@@ -124,6 +124,14 @@ def test_match_bracket_takes_the_opening_print_first(o: str, h: str, low: str, e
         assert which == "none"
 
 
+def test_a_touch_rule_never_changes_the_opening_print() -> None:
+    """``fill_on_touch`` reaches ``match`` but not the order: an open exactly at the target is the open either way."""
+    fill, which = match_bracket(STOP, TARGET, bar("110", "111", "94", "100"), fill_on_touch=True)
+    assert (which, fill.price, fill.reason) == ("target", D("110"), "gap")
+    fill, which = match_bracket(STOP, TARGET, bar("100", "110", "95", "100"), fill_on_touch=True)
+    assert (which, fill.price, fill.reason) == ("stop", D("95"), "stop")  # both touched inside the bar: the stop
+
+
 def test_when_the_open_fills_both_the_stop_comes_first() -> None:
     """A stop raised above the target (a ratcheted trail): an open at 100 gaps through the stop at 101 and reaches the
     target at 99. Both would sell at the open; the stop fills, as ``paths.bracket`` checks the stop's gap first."""
@@ -207,13 +215,23 @@ def test_at_the_target_the_open_sells_and_below_it_the_stop_still_comes_first(o:
     assert ex.holdings().get(SID, 0) == 0 and ex.working == []
 
 
-def test_a_target_the_open_fills_in_part_leaves_the_stop_re_placed_for_the_rest_from_the_next_session() -> None:
-    """Volume lets each order take 6 (10% of 60): the target sells 6 at the 112 open and its fill cancels the stop,
-    which is re-placed at 95 for the 4 left, in the same group, working from the next session (docs/PARITY.md: a stop
-    cancelled after the auction). The rest of the GTC target keeps working beside it."""
+def test_a_stop_cancelled_by_the_opening_print_works_again_in_the_same_session() -> None:
+    """Volume lets each order take 6 (10% of 60): the target sells 6 at the 112 open, and its fill cancels the stop
+    (OCA). The stop is re-placed at 95 for the 4 left and works in the same session, as after the auction
+    (docs/PARITY.md), so the low of 94 sells them at 95, and that fill cancels the rest of the target: flat, one seller
+    at a time. Without the re-place on this bar, the 4 would ride the fall to 94 with no stop (code-review finding)."""
     ex = held_with_target([FLAT, FLAT, ("112", "113", "94", "96", 60)], STOP95)
+    sold = ex.on_open(DAYS[2])
+    assert [(f.quantity, f.price, f.reason) for f in sold] == [(6, D("112"), "gap"), (4, D("95"), "stop")]
+    assert ex.holdings().get(SID, 0) == 0 and ex.working == []
+
+
+def test_a_target_the_open_fills_in_part_leaves_the_rest_and_a_re_placed_stop_in_one_group() -> None:
+    """The same opening sale on a bar whose low stays above the stop: the re-placed stop for the 4 left and the rest of
+    the GTC target both keep working, in the position's one OCA group."""
+    ex = held_with_target([FLAT, FLAT, ("112", "113", "96", "97", 60)], STOP95)
     sold = ex.on_open(DAYS[2])
     assert [(f.quantity, f.price, f.reason) for f in sold] == [(6, D("112"), "gap")]
     book = sorted((o.leg, o.kind, o.quantity, o.stop or o.limit) for o in ex.working_orders()[SID])
     assert book == [("exit", Kind.LIMIT, 4, D("110")), ("protective", Kind.STOP, 4, D("95"))]
-    assert len({ex._group[o.order_id] for o in ex.working}) == 1
+    assert {ex._group[o.order_id] for o in ex.working} == {f"{SID}#1"}

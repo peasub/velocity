@@ -142,9 +142,10 @@ class SimExecutor:
       TRIM never exceed the shares held, and at the end of the opening auction the stop is amended back to the shares
       then held (``min`` of its size before and the shares held).
     - **the bar:** market-on-open orders go first (the opening auction), then the auction's amends, then the sells the
-      open fills (a stop it gapped through, then a target it reached: Juno's S11-P08 review, should-fix 4), then the
-      other sell stops, then the rest (R4, R5). A sell is cut to the shares held, a stop is never larger than the
-      shares held (R7), and at FLAT every leftover sell is cancelled (ADR-018).
+      open fills (a stop it gapped through, then a target it reached: Juno's S11-P08 review, should-fix 4; a stop
+      their fill cancelled is re-placed and works in the same session), then the other sell stops, then the rest
+      (R4, R5). A sell is cut to the shares held, a stop is never larger than the shares held (R7), and at FLAT every
+      leftover sell is cancelled (ADR-018).
     - **no stacking:** one working entry and one working exit per security; an exit may not sell more than is held.
     - **cancel and modify** (the seam S13's executor implements too): ``cancel`` takes a working entry or exit out
       of the book, never a stop while shares are held; ``modify`` amends a working protective stop in place: its
@@ -477,18 +478,23 @@ class SimExecutor:
     def on_open(self, session: dt.date) -> list[Fill]:
         """Work every order on today's bar: market-on-open orders first (the auction); then the auction's amends (a
         TRIM's stop back to the shares held, a stop an exit cancelled re-placed); then the sells the open fills, a
-        stop it gapped through before a target it reached; then the other sell stops, then the rest (R4). So a target
-        the bar opens at or above sells at the open even if the low reaches the stop later, as ``fills.match_bracket``
-        (Juno's S11-P08 review, should-fix 4). An entry's stop starts on the bar its entry fills. The bar is read for
-        matching only."""
+        stop it gapped through before a target it reached, and a stop their fill cancelled is re-placed to work in
+        this session as after the auction; then the other sell stops, then the rest (R4). So a target the bar opens at
+        or above sells at the open even if the low reaches the stop later, as ``fills.match_bracket`` (Juno's S11-P08
+        review, should-fix 4). An entry's stop starts on the bar its entry fills. The bar is read for matching only."""
         today: list[Fill] = []
         still: list[SimOrder] = []
         activated: list[SimOrder] = []
+        bars: dict[str, Bar | None] = {}
 
         def first(o: SimOrder) -> int:
+            """0: a sell stop the open gapped through; 1: a target the open reached; 2: the other sell stops; 3: the
+            rest. 0 and 1 are the opening print."""
             if o.side is not Side.SELL:
                 return 3
-            bar = self._bar(o.security_id, session)
+            if o.security_id not in bars:
+                bars[o.security_id] = self._bar(o.security_id, session)
+            bar = bars[o.security_id]
             opens = bar is not None and at_open(o, bar)
             if o.kind is Kind.LIMIT:  # a target: first only when the open reaches it
                 return 1 if opens else 3
@@ -512,7 +518,14 @@ class SimExecutor:
                         break
             self._trimmed.clear()
             self._replace_stops(later)
-            for order in sorted(later, key=first):
+            later.sort(key=first)  # in place: ``_books`` holds this list
+            opening = 0
+            while opening < len(later) and first(later[opening]) < 2:  # the opening print
+                self._work(later[opening], session, today, still, activated)
+                opening += 1
+            self._replace_stops(later)  # a stop the opening print's sale cancelled works again in this session
+            later[opening:] = sorted(later[opening:], key=first)
+            for order in later[opening:]:
                 self._work(order, session, today, still, activated)
             done = 0
             while done < len(activated):  # stops started today, worked on the same bar after their entries

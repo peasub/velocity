@@ -504,10 +504,13 @@ class IbkrWriter:
 
     def _build(self, intent: OrderIntent) -> tuple[Any, Any]:
         """The ib_async contract and order for a new intent; ValueError for one it cannot build: GTD, a price off the
-        float grid, or a price the order type does not use (review P3-6: never sent for IBKR to ignore or misread)."""
+        float grid, or a price the order type does not use (review P3-6: never sent for IBKR to ignore or misread), or a
+        native TRAIL, which ``OrderIntent`` already refuses (S11-P08 review, should-fix 3; checked again here)."""
         if intent.tif is TimeInForce.GTD:
             raise ValueError("GTD needs an expiry time the intent does not carry yet (S13-P08)")
-        uses = {OrderType.LIMIT: "limit", OrderType.STOP: "stop"}.get(intent.order_type)  # no TRAIL (OrderIntent)
+        if intent.order_type is OrderType.TRAILING_STOP:
+            raise ValueError("Velocity sends no native TRAIL (S11-P08 review, should-fix 3)")
+        uses = {OrderType.LIMIT: "limit", OrderType.STOP: "stop"}.get(intent.order_type)
         extra = [name for name in ("limit", "stop", "trail") if name != uses and getattr(intent, name) is not None]
         if extra:
             raise ValueError(f"a {intent.order_type.value} order uses no {', '.join(extra)}")

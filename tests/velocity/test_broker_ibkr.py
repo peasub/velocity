@@ -789,6 +789,16 @@ def test_a_price_the_order_type_does_not_use_is_refused(change: dict[str, object
     assert result == t.Refused(t.UNSUPPORTED_ORDER, NOW) and ib.sent == []
 
 
+def test_a_native_trail_that_got_past_order_intent_is_still_never_sent() -> None:
+    """S11-P08 review, should-fix 3: ``OrderIntent`` refuses a TRAIL for every purpose, and the writer checks again.
+    Without that check, this intent would go out as orderType TRAIL with no trailing amount."""
+    ib = FakeIB()
+    sneaked = intent(intent_id="velpaper-I007", leg="exit", purpose=t.Purpose.EXIT, oca_group=None,
+                     order_type=t.OrderType.MARKET_ON_OPEN, stop=None, order_id=107)
+    object.__setattr__(sneaked, "order_type", t.OrderType.TRAILING_STOP)  # past __post_init__, as a refactor might
+    assert writer(ib).place(sneaked) == t.Refused(t.UNSUPPORTED_ORDER, NOW) and ib.sent == []
+
+
 def test_an_intent_from_another_mode_is_refused(stop_working: tuple[FakeIB, IbkrWriter]) -> None:
     """P3-8: the writer knows its mode; risk checks it too."""
     ib, w = stop_working
