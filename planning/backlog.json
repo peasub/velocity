@@ -7718,6 +7718,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 9 (diff only) on wip/S11-P07-r8, 2d6c41d: PASS. R8-1 closed (PROVEN): a RESEARCH_AMBIGUOUS decision records doubted_runs with their files, in run_id order, same list as the reason text. R8-2 closed (DATA_CONTRACTS §3 wording). 10 of 10 mutants caught. tests+resources 2780 pass, 4 skipped. R8-3 (handoff 'latest') is Piper's. Optional P3: Candidate.file_ref docstring lists only two users. Risk veto text naming doubted runs without files goes to S13/S14 (INFERRED)."
+            },
+            {
+              "date": "2026-11-19",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Port check (cloud): O3 (5c725e8) and R8-1/R8-2 (2d6c41d) from wip/S11-P07-r8 were already on main, so nothing was cherry-picked. Every line they add is on main, or was replaced by later work on main (S11-P09 settled DATA_CONTRACTS §3: the runs sit in `research`). Their notes, ticks and team.log lines are on main unchanged. tests+resources: 3519 passed, 13 skipped. The O3 tests still catch 4 of 4 mutants I tried: known_at from generated_at, no doubted_runs, doubted_runs reversed, NOT_US_LISTING back to run_ids. Still open: outcome records (DE-3) and Atlas's iMac F_FULLFSYNC and ADR-016 rule 3 task; Juno's optional P3 on the file_ref docstring. wip/S11-P07-r8 holds nothing main lacks; a local session can delete it."
             }
           ]
         },
@@ -17367,6 +17374,12 @@
         "date": "2026-11-19",
         "by": "iris",
         "did": "Minutes 2026-11-19: no new operator comments; decisions none; actions: Kai S11-P07 this cycle, Atlas plans the VH-07 runner/null-code package (Kai builds, Juno checks one-sided check 1, L=0 and the null bug check), Quinn waits on the Mac store"
+      },
+      {
+        "date": "2026-11-19",
+        "by": "kai",
+        "item": "S11-P07",
+        "did": "Port check: O3 and R8-1/R8-2 (wip/S11-P07-r8, Juno round 9 PASS) already on main; nothing cherry-picked; tests+resources 3519 passed; O3 tests catch 4 of 4 mutants."
       }
     ],
     "last_weekly": "2026-W47"
