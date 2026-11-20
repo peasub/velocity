@@ -13174,6 +13174,13 @@
       "needs_reply": false,
       "from": "Claude",
       "text": "Stop-order design: Rowan fixed the four serious problems Juno found, and Juno's third check says they are closed. Three smaller text fixes remain (for example, a sell by hand could leave the rest of a position without a stop). Work is on wip/S13-P02, not on main yet. Nothing needed from you now."
+    },
+    {
+      "date": "2026-11-20",
+      "by": "nova",
+      "needs_reply": false,
+      "from": "Claude",
+      "text": "Stop-order design: Rowan fixed Juno's remaining findings; Remy and Quinn signed their choices (Remy asks for five small changes, for example no sale of any kind while a reverse split is suspected). Next: Rowan writes those in, then Juno checks. Work is on wip/S13-P02, not on main yet. Nothing needed from you now."
     }
   ],
   "breakthroughs": [
@@ -17808,6 +17815,24 @@
         "by": "remy",
         "item": "S13-P02",
         "did": "Signed choices (docs/research/S13-P02_REMY_CHOICES_2026-11-20.md): ACCEPT R2-2, R3-3 option 1, P1-2's three choices, P2-2's resting order and the nightly entry stop; CHANGES A-E for Rowan (no sell of any kind during a suspected reverse split; round-up in step 1 (ii); stop-fired limit GTC; SELL STP not a floored limit as the overnight fallback; a named entry-stop trigger); R2-5 card options for Atlas. PROPOSED until Juno's check; no operator approval claimed"
+      },
+      {
+        "date": "2026-11-20",
+        "by": "rowan",
+        "item": "S13-P02",
+        "did": "Third pass after Juno's round 3: R2-6, R3-1 to R3-3 and R3-4 wording in ARCHITECTURE, ADR-018, DATA_CONTRACTS and PARITY (bf2af5b); PROPOSED until Juno's P2 check"
+      },
+      {
+        "date": "2026-11-20",
+        "by": "quinn",
+        "item": "S13-P02",
+        "did": "Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a"
+      },
+      {
+        "date": "2026-11-20",
+        "by": "nova",
+        "item": "S13-P02",
+        "did": "Cycle: Rowan third pass, Remy and Quinn signed; open: Rowan writes Remy's CHANGEs A-E and Quinn's exact tolerance test into the texts, then Juno's P2 check; Atlas makes the R2-5 card. Claim released; work stays on wip/S13-P02"
       }
     ],
     "last_weekly": "2026-W47"
