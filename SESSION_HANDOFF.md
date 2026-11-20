@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-11-20 (cloud, Nova, latest):** S13-P02: Rowan wrote Remy's CHANGES A-E and Quinn's tolerance test into ARCHITECTURE, ADR-017/018, DATA_CONTRACTS, PARITY (4fa922a on `wip/S13-P02`, PROPOSED, not merged). Juno round 4 (5142fb5): PASS WITH FIXES, no P1; P2s R4-1 (CHANGE A starts too late for pre-open MOO exits), R4-2 (overnight STP in-session swap), R4-3 (split-ratio list; Quinn/Remy). Next: Rowan fixes, Juno P2 check, merge. Also open: CHANGE B at small share counts, pre-open MOO swap, tick size across grids; R2-5 needs_reply card (Atlas).
+
 - **2026-11-20 (cloud, Nova, latest):** S13-P02: Rowan's third pass (bf2af5b) fixed R2-6, R3-1..R3-3 and R3-4; Remy signed (b4f2520: ACCEPT, plus CHANGES A-E) and Quinn confirmed (5376375; count D3 pre-registered, SHA-256 767a6535...427246a). All on `wip/S13-P02` (not merged), claim released. Next: Rowan writes CHANGEs A-E and Quinn's exact tolerance test into ARCHITECTURE/ADR-018/DATA_CONTRACTS, Juno's P2 check, Atlas makes the R2-5 `needs_reply` card; Sage gets 3 UNVERIFIED IBKR facts.
 
 - **2026-11-20 (cloud, Nova, latest):** S13-P02: Rowan (Opus xhigh) fixed Juno's R2-1..R2-4 (8d36bed); Juno round 3 (Opus xhigh) PASS WITH FIXES, no P1 (3ee03af, `docs/reviews/S13-P02_REVIEW_2026-11-20.md`). Open P2s R3-1..R3-3 (+R2-6/R2-7) for Rowan; Remy and Quinn sign after; Atlas makes the R2-5 needs_reply card. All on `wip/S13-P02` (not merged). Claim stays on Rowan.
