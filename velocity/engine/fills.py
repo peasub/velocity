@@ -14,7 +14,8 @@ One rule set for every backtest, stated so a reviewer can check it line by line:
   stop later in the bar (Juno's S11-P08 review, should-fix 4; as ``velocity/studies/paths.py``'s bracket). When the
   open is below the target and one bar reaches both inside the bar, the stop is assumed to fill first: intrabar
   order is unknown on daily bars, so the worse outcome is taken.
-- **Partial fills:** at most ``participation`` of the bar's volume fills. The rest of a GTC order stays working.
+- **Partial fills:** at most ``participation`` of the bar's volume fills per order (not per position: an exit and
+  the stop re-placed after it can each take one cap of the same bar). The rest of a GTC order stays working.
   The rest of a DAY order, and of a market-on-open order, expires.
 Costs are applied separately (S07-P03).
 """

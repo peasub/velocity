@@ -170,6 +170,20 @@ def test_match_bracket_agrees_with_the_studies_bracket(o: str, h: str, low: str)
     assert float(fill.price) == pytest.approx(exit_at[1])
 
 
+def test_an_open_exactly_at_the_target_is_a_known_difference_from_the_study() -> None:
+    """Pinned, known difference (Juno's S11-P08 code review, P3-1; docs/PARITY.md): ``paths.bracket`` builds its target
+    in floats, and 100 × 1.10 is 110.00000000000001 there, so an open of exactly 110 is below the study's target. On
+    bar 110/111/94 the study books the stop at 95; the engine, with the exact Decimal 110, books the target at the
+    open. A float artefact of the study, not an engine defect: S11-P06's replay (F8) checks it. If this test fails,
+    the two now agree here: update PARITY.md and move the row into the cross-check above."""
+    assert 100.0 * (1 + 0.10) > 110.0  # the study's float target sits above the exact price
+    opens, highs, lows = (np.array([100.0, 100.0, x, 100.0]) for x in (110.0, 111.0, 94.0))
+    exit_at = paths.bracket(opens, highs, lows, 0, 0.10, 0.05, limit=2)
+    fill, which = match_bracket(STOP, TARGET, bar("110", "111", "94", "100"))
+    assert exit_at is not None and exit_at[0] == 2 and exit_at[1] == pytest.approx(95.0)  # the study: the stop
+    assert (which, fill.price, fill.reason) == ("target", D("110"), "gap")  # the engine: the target at the open
+
+
 # --------------------------------------------------------------------------- should-fix 4: SimExecutor
 
 
@@ -235,3 +249,17 @@ def test_a_target_the_open_fills_in_part_leaves_the_rest_and_a_re_placed_stop_in
     book = sorted((o.leg, o.kind, o.quantity, o.stop or o.limit) for o in ex.working_orders()[SID])
     assert book == [("exit", Kind.LIMIT, 4, D("110")), ("protective", Kind.STOP, 4, D("95"))]
     assert {ex._group[o.order_id] for o in ex.working} == {f"{SID}#1"}
+
+
+def test_when_the_open_fills_both_the_executor_works_the_gapped_stop_first() -> None:
+    """Juno's S11-P08 code review, P3-4 (the executor's copy of ``match_bracket``'s test above): STP 95 and a LMT exit
+    at 90, bar 94/96/93 with 60 shares, so each order may take 6. The open fills both; the gapped stop comes first and
+    sells 6 at 94, and its partial fill cancels the target (OCA). The stop's rest keeps the 4 left, and no stop is
+    re-placed beside it. Were the target worked first, its 6 would cancel the stop, and the stop re-placed in the same
+    session would sell the other 4 too (the review's surviving mutants M14 and M17)."""
+    ex = held_with_target([FLAT, FLAT, ("94", "96", "93", "95", 60)], STOP95, target="90")
+    sold = ex.on_open(DAYS[2])
+    assert [(f.side, f.quantity, f.price, f.reason) for f in sold] == [(Side.SELL, 6, D("94"), "gap")]
+    assert ex.holdings() == {SID: 4}
+    book = [(o.leg, o.kind, o.quantity, o.stop) for o in ex.working_orders()[SID]]
+    assert book == [("protective", Kind.STOP, 4, D("95"))]
