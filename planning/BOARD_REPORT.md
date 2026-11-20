@@ -4,8 +4,9 @@
 ## Waiting on you (1; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
 - S08-P06 · Study VH-05: does SI2601 pick better stocks? (start) (asked 2026-11-19)
 
-## Inbox ideas (1)
+## Inbox ideas (2)
 - keep pushing. we also have new developement on si2601 to go over (https://trello.com/c/yZBBFgtD) [answered]
+- start developing a map tree of the project branches and keep as jason file or obsidina file. this would help maintain the neural network and wiring. what do you think? do we have something like this? (https://trello.com/c/VtfHPbAZ) [NEW]
 
 ## Cards you added outside the Inbox (11)
 - Pouria Notes in 'Notes from Claude' (https://trello.com/c/G0S7ZdVF)
