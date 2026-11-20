@@ -7808,6 +7808,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 3 (diff only, Opus xhigh): PASS. R2-1..R2-4 closed (3,300-case fuzz, 38 own mutants, 37 caught). Kai's R2-2 route accepted. Four P3s open (R3-1..R3-4), none blocking. The DE-3 task is ticked."
+            },
+            {
+              "date": "2026-11-20",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Closed Juno's outcomes round-3 P3s R3-1 and R3-4: a new test kills mutant E15 (a flagged bar known after its close still marks last_bar_session), and DATA_CONTRACTS and censor's docstring now say 'at or after its close' and 'newest bar before the session before end_session'. Text and one test; no code behaviour changed. Still open: R3-2 (before S14's bar writer), R3-3 (in DE3-2 a), DE3-2 a/b design tasks (S13/S14/S17)."
             }
           ]
         },
@@ -13224,6 +13231,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: S11-P08's last review points (documents and two tests on the fill rules) are fixed and checked by Juno. Nothing needs you. Next: S11-P07, S08-P12, S13-P02 fixes."
+    },
+    {
+      "date": "2026-11-20",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: S08-P07's open work needs the Mac's price data, so it waits. S11-P07's two small review points (a test and wording) are done. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -17912,6 +17926,11 @@
         "by": "nova",
         "item": "S11-P08",
         "did": "S11-P08: P3-A/B documented, merged to main; claim released"
+      },
+      {
+        "date": "2026-11-20",
+        "by": "kai",
+        "item": "S11-P07", "did": "S11-P07: R3-1 test and R3-4 wording closed (small job, done by nova in the cloud cycle)"
       }
     ],
     "last_weekly": "2026-W47"

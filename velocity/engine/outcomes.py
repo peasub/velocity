@@ -362,7 +362,7 @@ def censor(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalend
     function's). It measures first, at ``view``'s now: a horizon not yet closed raises ``OutcomeNotYet``, a decision
     ``measure`` can measure is never censored, and a refusal with no ``reason`` (a defect, or a decision not measured
     here) is raised again (``OutcomeRefused``). The record names the reason, the refusal's words and
-    ``last_bar_session``, the newest session with a bar known after its close, from a month before the decision to
+    ``last_bar_session``, the newest session with a bar known at or after its close, from a month before the decision to
     ``end_session`` (where a delisted stock's data stops; None for none), with ``bars_known_at`` the newest of their
     ``known_at``.
 

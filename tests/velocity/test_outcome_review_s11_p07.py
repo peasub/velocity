@@ -97,6 +97,18 @@ def test_a_suspect_bar_and_a_refused_bracket_are_censored(tmp_path: Path) -> Non
         log.append("outcome", refused, now=CAL.close_utc(END))
 
 
+def test_a_flagged_bar_known_after_its_close_still_marks_where_the_data_stops() -> None:
+    """Juno S11-P07 outcomes round 3, R3-1: ``last_bar_session`` goes by the clock (``known_at`` at or after the
+    close), not by the quality flag, so a flagged END bar still counts and S3's gap is what censors."""
+    prices = {d: p for d, p in PRICES.items() if d not in (S3, END)}
+    store = store_with(prices)
+    store.add([bar(END, *PRICES[END]).with_quality("SUSPECT")])
+    out = censor(decision(), view_at(store), CAL, H, NO_SLIP)
+    assert out["censored"]["reason"] == "MISSING_BAR"
+    assert out["censored"]["last_bar_session"] == END
+    assert out["bars_known_at"] == CAL.close_utc(END)
+
+
 def test_censor_censors_only_what_cannot_be_measured() -> None:
     """A measurable window is measured, never censored; a refusal with no reason (a decision on a held position, a
     defect) is raised again; and a horizon not yet closed is not yet, censored or not."""
