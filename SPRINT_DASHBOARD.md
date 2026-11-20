@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-20:** Stop-order design: Rowan fixed the four serious problems Juno found, and Juno's third check says they are closed. Three smaller text fixes remain (for example, a sell by hand could leave the rest of a position without a stop). Work is on wip/S13-P02, not on main yet. Nothing needed from you now.
 - **2026-11-20:** Stop-order design for the trading engine is drafted by Remy, Quinn and Rowan and checked twice by Juno. It is not on main yet: Juno found four more text fixes (for example, a stock split could be misread). The team fixes them next cycle. A later card will ask you whether an unfilled sell may rest overnight and for the real-money stop numbers; nothing is needed from you now.
 - **2026-11-19:** Two safety fixes to the trading engine are in and checked: a sell order can only be a market-on-open or limit order, and Velocity never sends IBKR's own trailing stop. A stock that opens above its target now sells at the target instead of waiting for the stop. Juno passed it with six small notes. No trading, no decisions needed.
-- **2026-11-19:** Scoring of past decisions is finished and checked: an unscorable decision (halted, delisted) now keeps any result the prices already fixed, so a stop-out loss is no longer dropped. Juno passed it; four small notes remain. Nothing writes these scores yet. No trading, no decisions needed.
 
 ## Breakthroughs
 

@@ -17,7 +17,9 @@
 
 ## Where things stand
 
-- **2026-11-20 (cloud, Nova, latest):** Daily loop done. S13-P02 (order-safety choices): Remy, Quinn, Rowan wrote them into ARCHITECTURE §5.2/§9, ADR-018, DATA_CONTRACTS, PARITY on `wip/S13-P02` (not merged). Juno round 1 and 2 PASS WITH FIXES; open P1s R2-1..R2-4, P2 R2-5 (overnight resting order goes beyond ADR-017 rule 4: needs_reply card before LIVE). Next: Rowan fixes, Remy/Quinn sign, Juno round 3 (P1s only), then merge.
+- **2026-11-20 (cloud, Nova, latest):** S13-P02: Rowan (Opus xhigh) fixed Juno's R2-1..R2-4 (8d36bed); Juno round 3 (Opus xhigh) PASS WITH FIXES, no P1 (3ee03af, `docs/reviews/S13-P02_REVIEW_2026-11-20.md`). Open P2s R3-1..R3-3 (+R2-6/R2-7) for Rowan; Remy and Quinn sign after; Atlas makes the R2-5 needs_reply card. All on `wip/S13-P02` (not merged). Claim stays on Rowan.
+
+- **2026-11-20 (cloud, Nova):** Daily loop done. S13-P02 (order-safety choices): Remy, Quinn, Rowan wrote them into ARCHITECTURE §5.2/§9, ADR-018, DATA_CONTRACTS, PARITY on `wip/S13-P02` (not merged). Juno round 1 and 2 PASS WITH FIXES; open P1s R2-1..R2-4, P2 R2-5 (overnight resting order goes beyond ADR-017 rule 4: needs_reply card before LIVE). Next: Rowan fixes, Remy/Quinn sign, Juno round 3 (P1s only), then merge.
 
 - **2026-11-19 (cloud, Nova, latest):** S11-P08: Kai (Opus) merged should-fix 3 and 4: exit legs are MOO or LMT only; `OrderIntent` and `IbkrWriter` refuse a native TRAIL; a bar opening at or above the target fills the target at the open before the stop (+30 tests). Juno code review PASS WITH FIXES, six P3s (`docs/reviews/S11-P08_REVIEW_CODE_2026-11-19.md`; new task on the package). Tests 3,535 pass, 12 skipped. S08-P07 waits on the operator's Gate D answer and the Mac data re-run.
 
