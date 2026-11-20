@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 108 of 165 planned packages
-- **Activity** (finished steps in team.log): Nova 193 · Atlas 55 · Sage 10 · Quinn 44 · Rowan 40 · Kai 112 · Vera 25 · Juno 151 · Piper 15 · Finch 2 · Orion 3 · Iris 25 · Ari 31 · Ellis 9 · Remy 8
+- **Activity** (finished steps in team.log): Nova 193 · Atlas 55 · Sage 10 · Quinn 44 · Rowan 40 · Kai 112 · Vera 25 · Juno 151 · Piper 15 · Finch 2 · Orion 3 · Iris 25 · Ari 31 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -50,7 +50,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📝 Iris | Secretary | 2026-11-20 · S00-P11: Minutes: Rowan takes S13-P02 this cycle (Nova); Vera S15-P01 and Sage S13-P05 next cycles (Atlas); Quinn builds paused until WIP is under limit (Atlas); skills update skipped, no lessons from evidence today (Juno). |
 | 🤝 Ari | Agent Resources | 2026-11-20 · S00-P12: Activation: Rowan S13-P02; Vera S15-P01; Sage S13-P05; Atlas, Piper, Finch, Ellis, Orion no ready package, kept as is today to save budget (Orion reviews weekly). |
 | 💹 Ellis | Financial analyst | 2026-11-12 · S06-P08: Local Mac run of check_report_numbers.py (--runs, then without): 11 reports, numbers unchanged since 10-12; 36 language rows classified by hand; 3 store queries (0 two-class rows; PACB full-year revenue under a third tag; UMAC equity tag and accession); METX/RKV Canadian-only; 3 PROPOSED hypotheses to Quinn. New dated note; no code changed. |
-| 🎯 Remy | Senior trader | 2026-11-20 · S13-P02: stop practice note: unknown cause = no downward adjustment after IBKR-state checks; stop-fired sale = MOO pre-open, collared DAY limit with a price-lowering schedule and a last call; R11 subtract with Park 12a formula; R10, nits and Park 1-12 routed |
+| 🎯 Remy | Senior trader | 2026-11-20 · S13-P02: Signed choices (docs/research/S13-P02_REMY_CHOICES_2026-11-20.md): ACCEPT R2-2, R3-3 option 1, P1-2's three choices, P2-2's resting order and the nightly entry stop; CHANGES A-E for Rowan (no sell of any kind during a suspected reverse split; round-up in step 1 (ii); stop-fired limit GTC; SELL STP not a floored limit as the overnight fallback; a named entry-stop trigger); R2-5 card options for Atlas. PROPOSED until Juno's check; no operator approval claimed |
 
 ## Current sprint: S00 Environment discovery & project setup
 2026-10-12 → 2026-10-18 · DONE · 28/28 done
