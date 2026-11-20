@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-20:** Stop-order design: Rowan fixed Juno's remaining findings; Remy and Quinn signed their choices (Remy asks for five small changes, for example no sale of any kind while a reverse split is suspected). Next: Rowan writes those in, then Juno checks. Work is on wip/S13-P02, not on main yet. Nothing needed from you now.
 - **2026-11-20:** Stop-order design: Rowan fixed the four serious problems Juno found, and Juno's third check says they are closed. Three smaller text fixes remain (for example, a sell by hand could leave the rest of a position without a stop). Work is on wip/S13-P02, not on main yet. Nothing needed from you now.
 - **2026-11-20:** Stop-order design for the trading engine is drafted by Remy, Quinn and Rowan and checked twice by Juno. It is not on main yet: Juno found four more text fixes (for example, a stock split could be misread). The team fixes them next cycle. A later card will ask you whether an unfilled sell may rest overnight and for the real-money stop numbers; nothing is needed from you now.
-- **2026-11-19:** Two safety fixes to the trading engine are in and checked: a sell order can only be a market-on-open or limit order, and Velocity never sends IBKR's own trailing stop. A stock that opens above its target now sells at the target instead of waiting for the stop. Juno passed it with six small notes. No trading, no decisions needed.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 108 of 165 planned packages
-- **Activity** (finished steps in team.log): Nova 193 · Atlas 55 · Sage 10 · Quinn 44 · Rowan 40 · Kai 112 · Vera 25 · Juno 151 · Piper 15 · Finch 2 · Orion 3 · Iris 25 · Ari 31 · Ellis 9 · Remy 8
+- **Activity** (finished steps in team.log): Nova 194 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 41 · Kai 112 · Vera 25 · Juno 151 · Piper 15 · Finch 2 · Orion 3 · Iris 25 · Ari 31 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -36,11 +36,11 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-20 · S13-P02: S13-P02: two review rounds used; work stays on wip/S13-P02 (not merged); claim released; next cycle fixes R2-1..R2-4 then Juno round 3 |
+| 🧭 Nova | Scrum master | 2026-11-20 · S13-P02: Cycle: Rowan third pass, Remy and Quinn signed; open: Rowan writes Remy's CHANGEs A-E and Quinn's exact tolerance test into the texts, then Juno's P2 check; Atlas makes the R2-5 card. Claim released; work stays on wip/S13-P02 |
 | 📅 Atlas | Project manager | 2026-11-16 · S00-P11: 19 packages ready for cloud, 2 for local; at least 3 have owners. No PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
-| 📊 Quinn | Quant | 2026-11-20 · S13-P02: Quinn's checks on Remy's stop practice: Q1 X = 0 (no cap, no knob), Q2 values acceptable for paper (UNVERIFIED), N1 never adjust stops for cash distributions (QN1 found); count design hashed 58d08c57... |
-| 📐 Rowan | Architect | 2026-11-20 · S13-P02: Wrote the stop choices into ARCHITECTURE 5.2/9, ADR-018 (and ADR-017 rule 6), DATA_CONTRACTS, PARITY; then fixed Juno round 1 (P1-1..P1-4, P2-1..P2-5); PROPOSED on wip/S13-P02 |
+| 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |
+| 📐 Rowan | Architect | 2026-11-20 · S13-P02: Third pass after Juno's round 3: R2-6, R3-1 to R3-3 and R3-4 wording in ARCHITECTURE, ADR-018, DATA_CONTRACTS and PARITY (bf2af5b); PROPOSED until Juno's P2 check |
 | 🔧 Kai | Senior developer | 2026-11-19 · S11-P08: Should-fix 3 and 4: exit legs MOO/LMT only, no native TRAIL, gap through target fills at the open; +30 tests |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
 | ✅ Juno | Reviewer | 2026-11-20 · S13-P02: Review S13-P02: round 1 PASS WITH FIXES (4 P1); round 2 PASS WITH FIXES (new P1s R2-1..R2-4; the overnight order goes beyond ADR-017 rule 4's approved words, needs a needs_reply card before LIVE) |
@@ -50,7 +50,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📝 Iris | Secretary | 2026-11-20 · S00-P11: Minutes: Rowan takes S13-P02 this cycle (Nova); Vera S15-P01 and Sage S13-P05 next cycles (Atlas); Quinn builds paused until WIP is under limit (Atlas); skills update skipped, no lessons from evidence today (Juno). |
 | 🤝 Ari | Agent Resources | 2026-11-20 · S00-P12: Activation: Rowan S13-P02; Vera S15-P01; Sage S13-P05; Atlas, Piper, Finch, Ellis, Orion no ready package, kept as is today to save budget (Orion reviews weekly). |
 | 💹 Ellis | Financial analyst | 2026-11-12 · S06-P08: Local Mac run of check_report_numbers.py (--runs, then without): 11 reports, numbers unchanged since 10-12; 36 language rows classified by hand; 3 store queries (0 two-class rows; PACB full-year revenue under a third tag; UMAC equity tag and accession); METX/RKV Canadian-only; 3 PROPOSED hypotheses to Quinn. New dated note; no code changed. |
-| 🎯 Remy | Senior trader | 2026-11-20 · S13-P02: stop practice note: unknown cause = no downward adjustment after IBKR-state checks; stop-fired sale = MOO pre-open, collared DAY limit with a price-lowering schedule and a last call; R11 subtract with Park 12a formula; R10, nits and Park 1-12 routed |
+| 🎯 Remy | Senior trader | 2026-11-20 · S13-P02: Signed choices (docs/research/S13-P02_REMY_CHOICES_2026-11-20.md): ACCEPT R2-2, R3-3 option 1, P1-2's three choices, P2-2's resting order and the nightly entry stop; CHANGES A-E for Rowan (no sell of any kind during a suspected reverse split; round-up in step 1 (ii); stop-fired limit GTC; SELL STP not a floored limit as the overnight fallback; a named entry-stop trigger); R2-5 card options for Atlas. PROPOSED until Juno's check; no operator approval claimed |
 
 ## Current sprint: S00 Environment discovery & project setup
 2026-10-12 → 2026-10-18 · DONE · 28/28 done
