@@ -7935,6 +7935,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Code review of Kai's fixes (Opus xhigh): PASS WITH FIXES, six P3s only (docs/reviews/S11-P08_REVIEW_CODE_2026-11-19.md). Probes A and A2 recomputed independently, 0 mismatches on 20,000 and 3,000 random bars. No committed result changes."
+            },
+            {
+              "date": "2026-11-20",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Juno's P3-1, P3-3 and P3-4 fixed: PARITY.md names the open-at-target float artefact, Leg and per-order volume-cap wording, a pinned 110/111/94 test and an executor test for a gap through both stop and target (Juno's mutants M14 and M17 now fail it). tests 3,537 pass, 12 skipped; resources 292 pass. P3-2 goes to S13; P3-5 waits for the next Leg change."
+            },
+            {
+              "date": "2026-11-20",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Diff check (Opus xhigh): PASS WITH FIXES, P3 only (docs/reviews/S11-P08_REVIEW_P3DIFF_2026-11-20.md). P3-A and P3-B (float artefacts at target and stop) are now written into PARITY.md and S11-P06's F8 task. P3-C optional: no rule emits a limit exit today. P3-6: the commit trailers name the routine's model, not Kai's tier (INFERRED)."
             }
           ]
         },
@@ -13203,6 +13217,13 @@
       "needs_reply": false,
       "from": "Claude",
       "text": "Round 4: PASS WITH FIXES, no serious (P1) problem. Three medium fixes remain: the sell hold after a possible reverse split starts too late for pre-open exit orders, the overnight stop has no daytime swap path, and the list of split ratios is undefined. Juno rechecks the next pass."
+    },
+    {
+      "date": "2026-11-20",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: S11-P08's last review points (documents and two tests on the fill rules) are fixed and checked by Juno. Nothing needs you. Next: S11-P07, S08-P12, S13-P02 fixes."
     }
   ],
   "breakthroughs": [
@@ -17873,6 +17894,24 @@
         "by": "nova",
         "item": "S13-P02",
         "did": "Cycle: Rowan wrote CHANGES A-E, Juno round 4 PASS WITH FIXES. Review-round cap reached; claim released; next Rowan fixes R4-1..R4-3, Quinn/Remy set the split-ratio list, Juno P2 check, then merge"
+      },
+      {
+        "date": "2026-11-20",
+        "by": "kai",
+        "item": "S11-P08",
+        "did": "S11-P08: Juno P3-1/3/4 fixed, +2 tests"
+      },
+      {
+        "date": "2026-11-20",
+        "by": "juno",
+        "item": "S11-P08",
+        "did": "S11-P08: diff check PASS WITH FIXES (P3 only)"
+      },
+      {
+        "date": "2026-11-20",
+        "by": "nova",
+        "item": "S11-P08",
+        "did": "S11-P08: P3-A/B documented, merged to main; claim released"
       }
     ],
     "last_weekly": "2026-W47"

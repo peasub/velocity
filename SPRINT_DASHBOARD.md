@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-20:** Cloud cycle: S11-P08's last review points (documents and two tests on the fill rules) are fixed and checked by Juno. Nothing needs you. Next: S11-P07, S08-P12, S13-P02 fixes.
 - **2026-11-20:** Round 4: PASS WITH FIXES, no serious (P1) problem. Three medium fixes remain: the sell hold after a possible reverse split starts too late for pre-open exit orders, the overnight stop has no daytime swap path, and the list of split ratios is undefined. Juno rechecks the next pass.
 - **2026-11-20:** Stop-order design: Rowan wrote the senior trader's five changes and the quant's checks into the design documents. Juno is doing the last check. Still on wip/S13-P02, not on main. Nothing needed from you yet.
-- **2026-11-20:** Stop-order design: Rowan fixed Juno's remaining findings; Remy and Quinn signed their choices (Remy asks for five small changes, for example no sale of any kind while a reverse split is suspected). Next: Rowan writes those in, then Juno checks. Work is on wip/S13-P02, not on main yet. Nothing needed from you now.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 108 of 165 planned packages
-- **Activity** (finished steps in team.log): Nova 195 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 42 · Kai 112 · Vera 25 · Juno 152 · Piper 15 · Finch 2 · Orion 3 · Iris 25 · Ari 31 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 196 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 42 · Kai 113 · Vera 25 · Juno 153 · Piper 15 · Finch 2 · Orion 3 · Iris 25 · Ari 31 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -36,14 +36,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-20 · S13-P02: Cycle: Rowan wrote CHANGES A-E, Juno round 4 PASS WITH FIXES. Review-round cap reached; claim released; next Rowan fixes R4-1..R4-3, Quinn/Remy set the split-ratio list, Juno P2 check, then merge |
+| 🧭 Nova | Scrum master | 2026-11-20 · S11-P08: S11-P08: P3-A/B documented, merged to main; claim released |
 | 📅 Atlas | Project manager | 2026-11-16 · S00-P11: 19 packages ready for cloud, 2 for local; at least 3 have owners. No PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |
 | 📐 Rowan | Architect | 2026-11-20 · S13-P02: Wrote Remy's CHANGES A-E and Quinn's tolerance test, fallback and count D3 into ARCHITECTURE, ADR-017/018, DATA_CONTRACTS, PARITY (4fa922a, PROPOSED) |
-| 🔧 Kai | Senior developer | 2026-11-19 · S11-P08: Should-fix 3 and 4: exit legs MOO/LMT only, no native TRAIL, gap through target fills at the open; +30 tests |
+| 🔧 Kai | Senior developer | 2026-11-20 · S11-P08: S11-P08: Juno P3-1/3/4 fixed, +2 tests |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-20 · S13-P02: Round 4 (diff 568cc8f..4fa922a): PASS WITH FIXES, no P1. CHANGES A-E faithful and consistent; no approval claimed; rule 4 overnight order PAPER-only; Quinn predicate and D3 hash recompute; tests 3535 passed, 12 skipped. New P2s R4-1, R4-2, R4-3; P3s R4-4..R4-8 |
+| ✅ Juno | Reviewer | 2026-11-20 · S11-P08: S11-P08: diff check PASS WITH FIXES (P3 only) |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
