@@ -7530,7 +7530,7 @@
               "done": false
             },
             {
-              "t": "From Juno's S11-P01 review (F8): replay a sample of each pre-registered VH rule's trades through run() and SimExecutor and report the difference from velocity/studies/paths.py before Gate D relies on it. Among the checks (Juno's S11-P08 code review, P3-1): a bar that opens at or above the target with the low through the stop, and the open exactly at entry x (1 + target)",
+              "t": "From Juno's S11-P01 review (F8): replay a sample of each pre-registered VH rule's trades through run() and SimExecutor and report the difference from velocity/studies/paths.py before Gate D relies on it. Among the checks (Juno's S11-P08 code review, P3-1): a bar that opens at or above the target with the low through the stop, and the open exactly at entry x (1 + target), and a price exactly on the stop (an open or a low); both are float artefacts of the study (Juno's diff check P3-A/P3-B)",
               "done": false
             },
             {
