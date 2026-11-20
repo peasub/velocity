@@ -1960,6 +1960,29 @@
               "text": "dont wait untill we had a extra reset to use are full 100% lets push till tuesday"
             }
           ]
+        },
+        {
+          "id": "S00-P29",
+          "title": "A map tree of the project's modules and wiring (your idea)",
+          "status": "NOT STARTED",
+          "owner": "Rowan (architect)",
+          "estimate": "0.5 session",
+          "goal": "Operator, Trello Inbox, 2026-11-20: \"start developing a map tree of the project branches and keep as jason file or obsidina file. this would help maintain the neural network and wiring. what do you think? do we have something like this?\" We have prose maps (docs/ARCHITECTURE.md, resources/README.md) but no machine-readable tree.",
+          "tasks": [
+            {
+              "t": "Script that scans velocity/ imports and writes docs/PROJECT_MAP.json (module, package, what it imports, its tests) and a Markdown/Obsidian-linked view",
+              "done": false
+            },
+            {
+              "t": "A test that the map is current (like the dashboard check); no secrets, no runtime data",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "docs/PROJECT_MAP.json regenerates from code and a test fails when it is stale",
+            "Checked by Juno"
+          ],
+          "depends": []
         }
       ]
     },
@@ -13238,6 +13261,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: S08-P07's open work needs the Mac's price data, so it waits. S11-P07's two small review points (a test and wording) are done. Nothing needs you."
+    },
+    {
+      "date": "2026-11-20",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: no new comments. Your map-tree idea is planned as S00-P29. Other ready work waits on the Mac's price data (S08-P07, S08-P12, S09-P04 run) or later sprints, so nothing else was built this cycle."
     }
   ],
   "breakthroughs": [
@@ -13432,6 +13462,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Noted: 'keep pushing' and a walk-through of the new SI2601 development. Work continues (S08-P06 fixes now). The SI2601 review waits for a local session with you; no order or decision is affected."
+    },
+    {
+      "card": "VtfHPbAZ",
+      "date": "2026-11-20",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Good idea. We have written maps (ARCHITECTURE.md, resources/README.md) but no JSON or Obsidian map of the modules and their wiring. Planned as S00-P29: a script builds it from the code and a test keeps it current."
     }
   ],
   "team": {
@@ -17930,7 +17967,8 @@
       {
         "date": "2026-11-20",
         "by": "kai",
-        "item": "S11-P07", "did": "S11-P07: R3-1 test and R3-4 wording closed (small job, done by nova in the cloud cycle)"
+        "item": "S11-P07",
+        "did": "S11-P07: R3-1 test and R3-4 wording closed (small job, done by nova in the cloud cycle)"
       }
     ],
     "last_weekly": "2026-W47"

@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-11-20 (cloud, Nova, latest):** No new operator comments. Inbox idea (project map tree) planned as S00-P29. Nothing else buildable in the cloud: S08-P07, S08-P12 and S09-P04 runs need the Mac's price data; S11-P03/S11-P07 leftovers wait on S13/S14/S17. No code changed.
+
 - **2026-11-20 (cloud, Nova, latest):** S08-P07 released (its open D18 re-run needs the Mac's price data). S11-P07: Juno's outcomes R3-1 (new test kills mutant E15) and R3-4 (wording) closed; 3,835 tests pass. Open: R3-2 (before S14's bar writer), R3-3 and DE3-2 a/b (S13/S14/S17). Next: S08-P12, S13-P02 R4 fixes.
 
 - **2026-11-20 (cloud, Nova, latest):** S11-P08: Kai fixed Juno's P3-1/3/4 (docs, a pinned 110/111/94 test, an executor test); Juno's diff check PASS WITH FIXES, P3 only; P3-A/B (float artefacts at target and stop) now in PARITY.md and S11-P06's F8 task. Merged to main; claim released. Open: P3-2 (S13), P3-5, P3-C (optional). Next: S11-P07 P3s, S08-P12, S13-P02 R4 fixes.

@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-20:** Cloud cycle: no new comments. Your map-tree idea is planned as S00-P29. Other ready work waits on the Mac's price data (S08-P07, S08-P12, S09-P04 run) or later sprints, so nothing else was built this cycle.
 - **2026-11-20:** Cloud cycle: S08-P07's open work needs the Mac's price data, so it waits. S11-P07's two small review points (a test and wording) are done. Nothing needs you.
 - **2026-11-20:** Cloud cycle: S11-P08's last review points (documents and two tests on the fill rules) are fixed and checked by Juno. Nothing needs you. Next: S11-P07, S08-P12, S13-P02 fixes.
-- **2026-11-20:** Round 4: PASS WITH FIXES, no serious (P1) problem. Three medium fixes remain: the sell hold after a possible reverse split starts too late for pre-open exit orders, the overnight stop has no daytime swap path, and the list of split ratios is undefined. Juno rechecks the next pass.
 
 ## Breakthroughs
 
@@ -27,7 +27,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 ## Project manager's report
 
-- **Done:** 7 of 21 sprints · 108 of 165 planned packages
+- **Done:** 6 of 21 sprints · 108 of 166 planned packages
 - **Activity** (finished steps in team.log): Nova 196 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 42 · Kai 114 · Vera 25 · Juno 153 · Piper 15 · Finch 2 · Orion 3 · Iris 25 · Ari 31 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
@@ -53,7 +53,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🎯 Remy | Senior trader | 2026-11-20 · S13-P02: Signed choices (docs/research/S13-P02_REMY_CHOICES_2026-11-20.md): ACCEPT R2-2, R3-3 option 1, P1-2's three choices, P2-2's resting order and the nightly entry stop; CHANGES A-E for Rowan (no sell of any kind during a suspected reverse split; round-up in step 1 (ii); stop-fired limit GTC; SELL STP not a floored limit as the overnight fallback; a named entry-stop trigger); R2-5 card options for Atlas. PROPOSED until Juno's check; no operator approval claimed |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · DONE · 28/28 done
+2026-10-12 → 2026-10-18 · IN PROGRESS · 28/29 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -85,6 +85,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S00-P26 Team check-in (your Pouria Notes idea) | DONE | Ari (agent resources) |
 | S00-P27 Board sync reads every page of comments; @mentions in items | DONE | Nova (scrum master) |
 | S00-P28 The right model per job, so the weekly budget lasts (your idea) | DONE | Atlas (project manager) |
+| S00-P29 A map tree of the project's modules and wiring (your idea) | NOT STARTED | Rowan (architect) |
 
 ## Open decisions (soonest first)
 
@@ -95,7 +96,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | DONE | 28/28 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | IN PROGRESS | 28/29 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |
