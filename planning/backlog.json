@@ -8897,29 +8897,37 @@
         {
           "id": "S13-P02",
           "title": "Order-safety choices before the build (stop practice, R11, the parked review points)",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Remy (senior trader) + Quinn (quant) + Rowan (architect)",
           "estimate": "2 sessions",
           "goal": "Remy and Quinn decide how a stop the price has gone through is sold, and the parked order-safety points are closed in the design, before any S13 code builds them.",
           "tasks": [
             {
               "t": "Stop execution practice (Juno S04-P09 rounds 2-3, N3 and R6 b): Remy and Quinn choose the unknown-cause ratio trade-off (ARCHITECTURE §5.2 rule P) and the 'sold as the stop firing' practice (the marketable limit's price, and what happens if it does not fill in a falling market) before S13 builds them",
-              "done": false
+              "done": true
             },
             {
               "t": "Order-safety leftovers (Juno S04-P09 rounds 4-6, docs/reviews/S04-P09_REVIEW_2026-10-12.md): round 4 R10 and the R3/R4/R6(c) wording nits; round 5 Park 1-8; round 6 Park 9-12 (fresh all-clients open-order read before every sell, 'agrees with today's executions' defined, adopt a found lone stop, Remy's UNEXPLAINED_QTY formula); Remy confirms R11's 'subtract' or switches to 'send nothing' before S13 builds",
-              "done": false
+              "done": true
             },
             {
               "t": "Remy and Quinn write each choice with its trade-off and evidence label (PROVEN, INFERRED, PROPOSED, UNVERIFIED) in a dated note under docs/research/; Rowan writes the result into ARCHITECTURE.md §5.2 (rule P, Invariant S) and ADR-018, PROPOSED until Juno reviews",
-              "done": false
+              "done": true
             },
             {
               "t": "Park 9's 'record the read time' is settled once, together with S13-P07's open-orders read record (epic item 21, Rowan and Juno), so the code builds one record",
-              "done": false
+              "done": true
             },
             {
               "t": "Documents only: ARCHITECTURE.md, DECISIONS.md (ADR-018) and DATA_CONTRACTS.md; no code. A choice that touches an operator-reserved subject (requirements §8) goes to the operator on a card with needs_reply, never assumed",
+              "done": false
+            },
+            {
+              "t": "Fix Juno round 2 (docs/reviews/S13-P02_REVIEW_2026-11-20.md, on branch wip/S13-P02, not merged to main): new P1s R2-1 (anchor bars as of P's close), R2-2 (1.5x reverse-split suspicion ends at the close), R2-3 (held_used sizing must not size Velocity's stop to shares it did not buy), R2-4 (pending rule blocks the main re-place after a missed cancel); P2 R2-5 (overnight resting fired-stop sale goes beyond ADR-017 rule 4's words: change line must not say 'unchanged'; needs_reply card before LIVE) and R2-6; P3 R2-7. Remy signs P1-2 and the overnight order, Quinn confirms tolerances, the 1.5 threshold, P2-1 and the D1 change (copy design block + dated change into docs/studies/S13-P02_STOPCHECK_PREREG.md, hash 58d08c5710127b102b1907edcfccc6f2a73b58406adf7e6a5b6d7602d280ef4e, before any run). Round 3 (Juno) rechecks the P1s only; then merge wip/S13-P02 to main",
+              "done": false
+            },
+            {
+              "t": "Operator decision before S16 (Atlas puts it on a needs_reply card on the readiness report): LIVE values of the seven stop knobs, and whether an unfilled fired-stop sale may rest overnight (ADR-017 rule 4 says exactly one SELL STP per position, no limits). Not assumed",
               "done": false
             }
           ],
@@ -13148,6 +13156,13 @@
       "needs_reply": false,
       "from": "Claude",
       "text": "Two safety fixes to the trading engine are in and checked: a sell order can only be a market-on-open or limit order, and Velocity never sends IBKR's own trailing stop. A stock that opens above its target now sells at the target instead of waiting for the stop. Juno passed it with six small notes. No trading, no decisions needed."
+    },
+    {
+      "date": "2026-11-20",
+      "by": "nova",
+      "needs_reply": false,
+      "from": "Claude",
+      "text": "Stop-order design for the trading engine is drafted by Remy, Quinn and Rowan and checked twice by Juno. It is not on main yet: Juno found four more text fixes (for example, a stock split could be misread). The team fixes them next cycle. A later card will ask you whether an unfilled sell may rest overnight and for the real-money stop numbers; nothing is needed from you now."
     }
   ],
   "breakthroughs": [
@@ -17746,6 +17761,36 @@
         "by": "iris",
         "item": "S00-P11",
         "did": "Minutes: Rowan takes S13-P02 this cycle (Nova); Vera S15-P01 and Sage S13-P05 next cycles (Atlas); Quinn builds paused until WIP is under limit (Atlas); skills update skipped, no lessons from evidence today (Juno)."
+      },
+      {
+        "date": "2026-11-20",
+        "by": "remy",
+        "item": "S13-P02",
+        "did": "stop practice note: unknown cause = no downward adjustment after IBKR-state checks; stop-fired sale = MOO pre-open, collared DAY limit with a price-lowering schedule and a last call; R11 subtract with Park 12a formula; R10, nits and Park 1-12 routed"
+      },
+      {
+        "date": "2026-11-20",
+        "by": "quinn",
+        "item": "S13-P02",
+        "did": "Quinn's checks on Remy's stop practice: Q1 X = 0 (no cap, no knob), Q2 values acceptable for paper (UNVERIFIED), N1 never adjust stops for cash distributions (QN1 found); count design hashed 58d08c57..."
+      },
+      {
+        "date": "2026-11-20",
+        "by": "rowan",
+        "item": "S13-P02",
+        "did": "Wrote the stop choices into ARCHITECTURE 5.2/9, ADR-018 (and ADR-017 rule 6), DATA_CONTRACTS, PARITY; then fixed Juno round 1 (P1-1..P1-4, P2-1..P2-5); PROPOSED on wip/S13-P02"
+      },
+      {
+        "date": "2026-11-20",
+        "by": "juno",
+        "item": "S13-P02",
+        "did": "Review S13-P02: round 1 PASS WITH FIXES (4 P1); round 2 PASS WITH FIXES (new P1s R2-1..R2-4; the overnight order goes beyond ADR-017 rule 4's approved words, needs a needs_reply card before LIVE)"
+      },
+      {
+        "date": "2026-11-20",
+        "by": "nova",
+        "item": "S13-P02",
+        "did": "S13-P02: two review rounds used; work stays on wip/S13-P02 (not merged); claim released; next cycle fixes R2-1..R2-4 then Juno round 3"
       }
     ],
     "last_weekly": "2026-W47"
