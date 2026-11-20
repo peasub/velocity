@@ -13469,7 +13469,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-19",
+    "last_daily": "2026-11-20",
     "log": [
       {
         "date": "2026-10-12",
@@ -17722,6 +17722,30 @@
         "by": "nova",
         "item": "S11-P08",
         "did": "Merged wip/S11-P08; plan updated; released the claim"
+      },
+      {
+        "date": "2026-11-20",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Stand-up. Yesterday: S11-P07/P08 fixes merged, Juno PASS WITH FIXES. Today: one build package (Rowan/Kai on S13). Blockers: S08-P06 operator answer, Mac runs (S06-P12, S08-P07)."
+      },
+      {
+        "date": "2026-11-20",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Blocker meeting: S06-P12 (Kai+Quinn, needs local Drive checksums); S08-P06 (waits on operator, Piper keeps it on Your decisions); Quinn over WIP limit 6 (Atlas: assign no more Quinn builds)."
+      },
+      {
+        "date": "2026-11-20",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Activation: Rowan S13-P02; Vera S15-P01; Sage S13-P05; Atlas, Piper, Finch, Ellis, Orion no ready package, kept as is today to save budget (Orion reviews weekly)."
+      },
+      {
+        "date": "2026-11-20",
+        "by": "iris",
+        "item": "S00-P11",
+        "did": "Minutes: Rowan takes S13-P02 this cycle (Nova); Vera S15-P01 and Sage S13-P05 next cycles (Atlas); Quinn builds paused until WIP is under limit (Atlas); skills update skipped, no lessons from evidence today (Juno)."
       }
     ],
     "last_weekly": "2026-W47"
