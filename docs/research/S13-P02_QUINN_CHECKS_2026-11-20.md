@@ -286,3 +286,204 @@ for q, p, c in POS:
     print(q, p, f, f_rent, f_risk, m, floors, one_atr)
 print(D(95) * (1 - D(10) / D(103)), D(93) * D("0.995") - D("0.01"))  # QN1: 85.78 passes P (<= 92.52)
 ```
+
+## 2026-11-20, second pass: Quinn confirms the items left open after Rowan's third pass
+
+- **By:** Quinn (`"by": "quinn"`). Documents only: no order, no IBKR connection. Research, not investment advice. The text above is unchanged; this section answers the Quinn row of ARCHITECTURE §9's "Still open" table.
+- **Read:** Rowan's third pass (`bf2af5b`): ARCHITECTURE §5.2 rule P step 1 (the scale anchor, (i), the fallback), step 3 (the suspected reverse split), "The restatement check at each daily pull", the §5.4 rows (case B′, inconsistent anchors, "Case C with the anchors failed"), §9; ADR-018 rule 4. Juno's P1-1, P2-1, P2-5, R2-2, R2-7 and R3-2 (`docs/reviews/S13-P02_REVIEW_2026-11-20.md`). Code: `velocity/data/corporate.py` (`pull_side`, l.53-70), `velocity/data/sources/ibkr_history.py` (l.101-103), `velocity/studies/stats.py` (`week_bootstrap`); PROTOCOL §1.
+- **Still no data here:** no price store and no corporate-action table in this container. Every rate below that is not arithmetic or cited is UNVERIFIED. The counts that would settle them are designed in D3 below, hashed before any data.
+- **The cited base rates** were read through search-engine summaries. This container's network allows search but not those hosts, so the pages were not opened, and each figure is UNVERIFIED in detail until a local session reads it.
+- **Status:** PROPOSED until Juno's check. Rowan writes the text changes into ARCHITECTURE §5.2 and §5.4, ADR-018 rule 4 and DATA_CONTRACTS. This pass edits only this note and §9's Quinn row.
+
+### Summary
+
+1. **Anchor tolerance, one tick: confirmed.** Its exact form is half a tick of rounding on each price: one predicate for all of step 1 and the restatement check, computed in Decimal. One sharpening: the reverse split's quantity cap must use an exact fraction. Decimal division floors 30 shares on a 1:3 split to 9, not 10 (PROVEN arithmetic).
+2. **The restatement check's one tick: confirmed for PAPER.** The open risk is timing, not the tick. If IBKR's evening close is not final when Velocity pulls it, the check fires nearly every evening and the ratchet never raises (INFERRED; frequency UNVERIFIED). D3 T1 measures this before S13 fixes the pull time. If revisions are frequent, the pull moves later and the tick stays.
+3. **The 1.5: kept** (INFERRED).
+   - To miss a reverse split, the line needs a 1:2 split whose first trade is at least 25% down, or a 1:3 at least 50% down. Larger ratios cannot be missed in practice.
+   - A false suspicion needs a first trade 50% up on a morning when IBKR has cancelled the stop. Every other cancel cause lowers the price.
+   - √2 was considered and not taken. The base rates are cited, and they are UNVERIFIED for this universe (D3 T2).
+4. **R3-2's fallback: confirmed, and sharpened.** The minimum also takes the newer anchor's stored close, read as of `P`'s close, which `pull_side` puts on the stop's scale. This closes the case where both closes of `P` are already restated, and it covers a missing stored bar of `P` (INFERRED from the code's convention).
+5. **P2-1's correction: confirmed** (PROVEN, derivation and re-run). My first-pass bullet was wrong for a capped ratio: the worst extra loss is `min(X, cushion)`.
+6. **P2-5's D1 change: confirmed**, with two clarifications before any run (Change 2 below): the bootstrap frame, and R2's tercile cut points.
+
+### 1. The anchor tolerance (P1-1): confirmed, with its exact form
+
+- **The predicate** (PROPOSED; for Rowan to write once, with every use pointing to it): `agrees(a, b, r)` holds when `|a − r × b| ≤ (t / 2) × (1 + r)`.
+  - `a` is Velocity's stored close, `b` IBKR's re-read close, `r` a candidate ratio. `t` is the price grid of a close: $0.01 at $1 and above, $0.0001 below.
+  - It is the interval test "each price is off by at most half a tick" (PROVEN arithmetic).
+  - Two anchors "give the same ratio" when one `r` agrees with both: their windows overlap.
+  - Computed in Decimal from the stored values, never in float.
+- **One predicate everywhere.** With `r` = 1 the predicate is `|a − b| ≤ t`, which is the text's "agree with IBKR to within a tick". The restatement check's "differs by more than one tick" is its negation. So the anchors' tests (`g` = 1; "neither 1 nor `g`") and the daily check cannot disagree at the edge.
+- **`t` is a tolerance on the data, not an order tick.** A contract's order tick may be finer (UNVERIFIED for these names), and a finer `t` would only fail closed more often.
+- **What the tolerance can tell apart** (PROVEN arithmetic, script below).
+  - The `g` = 1 window is ±0.2% at $5, ±0.1% at $10 and ±0.02% at $50. So at the universe's $5 floor, no ratio more than about 0.4% from 1 is read as `g` = 1.
+  - Real split ratios lie much further out. A 2% stock dividend's window at $5 is 1.018 to 1.022. Forward splits are 5:4 and up, and reverse splits 1:2 and down.
+  - A one-tick revision passes the `r` = 1 test, so it is never read as a split.
+- **Its error falls on one side only** (INFERRED). A revision of more than a tick on one anchor makes the two ratios disagree. The bars then "do not hold together", and (i) fails closed: no pre-open re-place, N2's window, an escalation. It never sells and never loosens a stop. It needs an IBKR cancel to matter, so its rate is the cancel rate times D3 T1's revision rate.
+- **If IBKR rounds restated prices more coarsely** than half a tick, or truncates them (UNVERIFIED), a real forward split's two ratios can miss the window, which again fails closed. D3 T1 records how IBKR writes restated prices. If it truncates, the window widens to a full tick on IBKR's price only, as a dated change.
+- **Sharpening: the reverse split's quantity cap** (`floor(expected × f)`, step 2).
+  - `f` must not come from a Decimal or float quotient. A 1:3 split at a $7.30 close restates to $21.90. Then `Decimal("7.30") / Decimal("21.90")` is 0.333…3, and 30 × that floors to **9**, while the true count is 10 (PROVEN, script below). That is one share under-protected: SC-1-safe, but Invariant S (a) then reads a gap that does not exist.
+  - The fix: for the cap, `f` is the fraction with the smallest denominator inside both anchors' windows (a real split's ratio: 1/3 here), and the product is taken in exact rationals.
+  - Kai's S13-P09 test: this 1:3 case.
+
+### 2. The restatement check's one tick (R2-7): confirmed for PAPER; the risk is the pull time
+
+- **Confirmed** as the predicate above with `r` = 1. A stored bar counts as restated or corrected when `|a − b| > t`.
+- **The open question is how often IBKR's evening close changes after Velocity's pull.** The tick is not the issue.
+  - Velocity asks for regular-hours bars (`useRTH=True`, `ibkr_history.py` l.101-103; PROVEN, read), so an after-hours print cannot set the close.
+  - Users quote IBKR's API notes saying that official settlement prices are often available only hours after a session closes; those notes are about futures. Users also report that IBKR daily stock bars read soon after the close can be partial, or are corrected later. These are forum reports, not a primary IBKR statement (UNVERIFIED for stocks).
+  - So suppose S13's evening pull runs soon after 16:00 ET and IBKR later replaces its close with the official one. Then every evening's check finds yesterday's bar changed, and the ratchet never raises in that `con_id` (INFERRED). That is a parity break, with the stop below the backtest's, and a wider tick would only partly hide it.
+- **What changes it** (D3 T1):
+  - The pull runs no earlier than the first read time at which bars whose close later moves by more than a tick are at most 1% (upper bound).
+  - The tick stays.
+  - A wider tolerance comes only if no time before 20:00 ET meets 1%. It would come as a dated change for Juno, because a real restatement must still hold the ratchet.
+- **Why 1%** (INFERRED): with 5 to 10 open positions, that is about one hold every 10 to 20 sessions. Each hold costs at most one session's ratchet raise and one message to the operator.
+
+### 3. The 1.5 (P1-2, R2-2, R2-7): kept
+
+The test: after an unknown-cause cancel, a first regular-hours trade of at least 1.5 × `prev_close` (or 1.5 × R3-2's fallback) is a suspected reverse split.
+
+- **When it misses a reverse split** (PROVEN arithmetic). A 1:k reverse split puts the first trade near `k × (1 + r)` times the old close, where `r` is the move after the split. The line misses it only when `r` < 1.5/k − 1:
+
+  | Split | Missed when the first trade is down more than |
+  |---|---|
+  | 1:2 | 25% |
+  | 1:3 | 50% |
+  | 1:4 | 62.5% |
+  | 1:5 | 70% |
+  | 1:10 | 85% |
+- **Base rates of ratios and of moves after the split** (cited; UNVERIFIED in detail, see above):
+  - Most reverse splits are of stocks priced under $1 before the split (Kim, Klein and Rosenfeld, EFMA 2006 working paper). The studies' universe enters at $5 or more (VH_COMMON; ADR-009's price filter), so a reverse split inside a 20-session hold is itself rare (INFERRED).
+  - In a Nasdaq-published sample of higher-priced reverse splits, the average factor was 5× (Nasdaq, 2021). Remy's desk input agrees: most US small-cap reverse splits are 1:5 or larger (`docs/research/S13-P02_REMY_CHOICES_2026-11-20.md`; INFERRED, desk knowledge).
+  - The ex-date drop grows with the split factor (Kim, Klein and Rosenfeld, 2006). So the small ratios a 1.5 line could miss are the ones with the smaller drops.
+  - One recent 1:10 example fell a further 10.8% on its first post-split day (Lucid, 2025, as reported). That is a first trade near 8.9 × the old close, far above the line.
+  - The long-run drift is far too slow to matter for a first trade: about 15.6% below non-splitting peers over the first year (Kim, Klein and Rosenfeld, 2008, 1962-2001).
+  - So a miss needs four things at once (INFERRED: each rare): a small-ratio reverse split, in a stock bought at $5 or more, inside a hold, with a first trade at least 25% down, and IBKR's bars and position both still lagging at that trade.
+- **What a miss costs** (INFERRED from the text).
+  - The upward ratio sizes the stop to the pre-split count until IBKR's position shows the split.
+  - Park 10 then reads the fall as `UNEXPLAINED`, and the stop comes down to `min(held, expected)` at once (a send that lowers a quantity never waits).
+  - The SC-1 hazard exists only if the stop fires between the re-place and that read.
+- **When it fires falsely** (case D): there is no split, and the first trade is 50% or more up on an unknown-cause cancel morning.
+  - Of IBKR's cancel causes, only a reverse split raises the nominal price. A forward split, a cash distribution and a spin-off all lower it (INFERRED from the mechanics).
+  - So a false suspicion needs independent +50% news on that same morning, such as a takeover at a large premium or a trial result. Its rate for liquid stocks over $5 is UNVERIFIED; D3 T2 (a) counts it on the store.
+  - Its cost: no Velocity stop until the operator answers. The old stop is then at least a third below the first trade (95 against 150: 37%).
+- **√2 considered, not taken.** √2 ≈ 1.414 is the midpoint in log terms, where price moves are symmetric. With it, a 1:2 split would be missed only below −29.3%, and a false suspicion would need +41.4%. It is not taken for two reasons:
+  - no rate shows that trade-off is worth making;
+  - 1.5 is also the line step 1 (ii) and (iv) use for a 1:2 split ("nearer `1/f` than 1", in plain ratio terms), so all three tests agree at a 1:2. Moving one line alone would open a band where they disagree.
+- **What would change it** (D3 T2): if more than 5% of reverse splits of $5-plus stocks open under 1.5 × the old close (lower bound), the line moves down, within a stated limit on false suspicions.
+
+### 4. R3-2's fallback (no `prev_close`): confirmed, sharpened
+
+- **What it gets right** (INFERRED):
+  - With no anchored `prev_close`, (ii) and the upward ratio do not run: there is no scale, so a ratio could size the stop wrongly in either direction.
+  - The suspicion test errs toward suspecting. That is the right side. A false suspicion costs time without a stop and an operator question (case D). A missed one can leave a stop for ten times the shares (case C).
+- **Why the lower of two closes of `P` works** (PROVEN arithmetic): the two scales differ in one known direction.
+  - A reverse split restates prices up, so an old-scale close is the lower one.
+  - A forward split restates prices down, so the minimum is on the new scale or below it. The first trade is then under 1.5 × the minimum, and no false suspicion arises.
+- **The gap.** Both closes of `P` can already be on the new scale:
+  - Velocity's stored close, if IBKR restated before the evening pull (case B's premise; `pull_side` calls that pull "ambiguous");
+  - IBKR's re-read close, whenever IBKR's bars show the split.
+
+  The minimum is then a new-scale close, the first trade is about `1 + r` times it, and a 1:10 reverse split is not suspected. This needs the anchors to fail on the same night, so it is rare (INFERRED). But it is the hole R3-2 was written to close, and the text's own rule, never to use the stored close of `P` to find a scale, says why.
+- **The sharpening** (PROPOSED). The fallback becomes the lowest of three closes:
+  - Velocity's newest stored close of `P`;
+  - IBKR's re-read close of `P`;
+  - the newer anchor's stored close, read as of `P`'s close (normally `P − 1`'s).
+
+  `pull_side` calls a pull at or before `P`'s close "before" every ex-date from `M` on (`corporate.py` l.53-70). So the third close is on the stop's scale by the code's convention, which is UNVERIFIED at IBKR until S17, as for the anchors themselves. The minimum is therefore at or below an old-scale close, whatever IBKR restated.
+  - **Cost:** that close is a session older, so after a rise on `P` the line sits lower against `P`'s close (after +10% on `P`, at about 1.36 × it). This adds false suspicions only on very large first trades, on nights when the anchors have already failed (INFERRED: rare).
+  - **It covers a case R3-2's text leaves open:** no stored bar of `P` (a missed evening pull). The other values still give a minimum. A held position with no stored close at all is a store fault, since entry needed ATR(14) from stored bars. The test then fails toward suspecting, and Velocity escalates.
+- **Tests.**
+  - Juno's "C anchors fail" case is unchanged: the minimum of 100, 97 and about 100 is 97, and a first trade of 1,000 against 97 is suspected.
+  - Kai's S13-P09 test adds the gap's case: a 1:10 split; both closes of `P` restated to about 1,000; the anchors failed because one anchor bar was corrected; the newer anchor stored at about 100 as of `P`'s close. Result: suspected, nothing re-placed.
+
+### 5. P2-1: Juno's correction confirmed
+
+- My first-pass bullet ("up to about one cushion ... whatever X is") is wrong for a capped ratio. Juno's correction, entered above by Rowan, is right (PROVEN).
+- **Derivation.** This uses log terms, as in the Q1 table: `c` is the cushion, `m` the hidden drop, `n` the news move.
+  - The capped stop sits `c + min(m + n, X)` under the last close, and the price sits `m + n` under it.
+  - A skipped stop-out needs `n ≥ c` and `m + n < c + X`.
+  - If `m + n ≥ X`, the price is `c + X − m − n ≤ min(c, X − m)` above the stop. If `m + n < X`, it is `c` above the stop, and `c` is then below `X`.
+  - So the worst extra loss is `min(X, c)`, reached at `m` = 0 and `n` = `c`.
+- **Re-run** (script below: 100,000 random cases on Juno's ranges, seed 0):
+
+  | X | Sampled worst | Supremum |
+  |---|---|---|
+  | 1% | 0.90% | 1% |
+  | 3% | 2.76% | 3% |
+  | 5% | 4.84% | 5% |
+  | 10% | 9.92% | 10% |
+  | 20% | 15.0% | 15% |
+
+  Juno's figures (1.00, 3.00, 4.9, 9.9, 15) are sample maxima under the same bound.
+- **What it changes.** My Q1 table's M column is the uncapped ratio's worst case: one cushion. For a cap below the cushion, M is at most X of the position. So the cap's case in expected dollars is better than the table shows, as Juno says. X = 0 still stands on its three other reasons: parity, no evidence, and the tail.
+- **The lesson** (for my skills list, with Juno's review): derive each rule variant's bound on its own; never carry it over from a neighbouring variant.
+
+### 6. P2-5: confirmed, with two clarifications (Change 2 to D1)
+
+**Confirmed (PROPOSED), all three parts.**
+- **The estimand.** The event is the unit, clustered by signal week, and each rule reads the pooled share.
+  - This is PROTOCOL §1's form: the trade is the unit, clustered by entry week. It is also the share each stop-fired sale actually faces.
+  - My block's mean of weekly shares answered "in a typical week", which down-weights the sell-off weeks R1 exists for.
+  - Juno's toy case checks out: pooled, 20 / 150 = 13.3%; the mean of weekly shares, 0.4 / 101 = 0.40%.
+- **The populations.** One population per rule, all on the broad universe. SI2601's figures are descriptive only (ADR-013).
+- **The bounds.** A's and B's bounds are approximate when the delayed reference is above the open. C's bound and the shortfall bound hold as written.
+
+**Change 2 to D1, 2026-11-20** (Quinn). No data has been seen: none is in this container. When the block is copied, this entry joins Change 1 under "Changes" in `docs/studies/S13-P02_STOPCHECK_PREREG.md`, so the block keeps its hash.
+1. **The bootstrap frame.**
+   - Every signal week of the period enters the moving-block bootstrap, in calendar order. A week with no stop-through session enters as the pair (0, 0), so a block of 4 is four calendar weeks.
+   - A resample with no events is redrawn, and the number of redraws is reported.
+2. **R2's tercile cut points.** They are the 1/3 and 2/3 quantiles of ATR% over the broad universe's stop-through sessions in the design period. The verdict period's events are sorted by those fixed cut points.
+3. **The known-answer test** for the ratio bootstrap includes Juno's toy case (pooled 13.3%). It runs before the run (Quinn, or Kai on his request).
+
+### D3: counts for rule P's thresholds (fixed before any data; descriptive, no edge claim)
+
+Fixed 2026-11-20 by Quinn, before any data was seen: none is in this container.
+- **Hash:** SHA-256 `767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a` (the block between the two markers, markers included: 8 lines).
+- **Recompute:** `sed -n '/^<!-- design-d3:start -->$/,/^<!-- design-d3:end -->$/p' docs/research/S13-P02_QUINN_CHECKS_2026-11-20.md | sha256sum`.
+- **Before any run,** a local session copies this block unchanged into `docs/studies/S13-P02_STOPCHECK_PREREG.md`, beside D1 and D2, and records the hash in the package's backlog note (PROTOCOL §1).
+
+<!-- design-d3:start -->
+**D3. Base rates for rule P's thresholds (P1-1's one-tick tolerances; the 1.5).**
+- T1 (the tolerances). Names: the US-listed SI2601 names in `docs/research/DATA_COVERAGE_2026-10-12.csv`, plus every `con_id` S17 paper holds. Reads: IBKR's daily `TRADES` bars (useRTH) for the three latest sessions, read-only, at 16:15, 17:00, 18:00 and 20:00 ET and at 08:00 ET the next session, for at least 10 sessions (a local session: Sage or Vera); then every evening check S17 runs. Measure, for each read time: the share of (con_id, session) bars whose close at any later read differs from that read's by more than one tick (|a - b| > t; t = $0.01, or $0.0001 under $1). Bars where two sessions move by one ratio (a restatement) are counted apart. Also recorded: how IBKR writes restated prices (decimals; rounded or truncated). Unit: the bar; 95% interval from a bootstrap over sessions.
+- T1 rule: the one tick stays. The evening pull runs no earlier than the first read time whose upper bound is at most 1%. If no read time up to 20:00 ET meets 1%, Quinn proposes a change to the check as a dated change for Juno's review; a real restatement must still hold the ratchet.
+- T2 (the 1.5). (a) D1's broad universe, signals and periods (verdict period, run once): the share of stock-sessions whose open is at least 1.5 times the previous close (also 1.3, 1.414 and 2, descriptive). The bars are split-adjusted, so a split shows no gap. Unit: the stock-session, clustered by signal week (block 4); 95% interval. (b) Blocked until a free corporate-action source exists (D2's): among reverse splits of stocks whose close the session before the ex-date is at least $5, the split ratios, and the share whose ex-date open is under 1.5 times that close (old scale). Unit: the split, clustered by ex-date week; 95% interval.
+- T2 rule: 1.5 stays unless (b)'s lower bound is above 5%. Then Quinn proposes the highest line at which (b) misses at most 5%, if (a)'s upper bound at that line is at most 1 in 10,000 stock-sessions; otherwise 1.5 stays, and the miss rate goes to Remy and Juno as a known gap.
+- Caveats: as D1's (survivorship, price-only, split basis, the volume caveat, the hand-picked SI2601 list). T1 reads the paper account's data, the same feed as LIVE's (UNVERIFIED that they match).
+<!-- design-d3:end -->
+
+### Sources (second pass; read through search summaries, see above)
+
+- Kim, Klein and Rosenfeld, EFMA 2006 working paper: https://www.efmaefm.org/0efmameetings/EFMA%20ANNUAL%20MEETINGS/2006-Madrid/papers/568563_full.pdf
+- Kim, Klein and Rosenfeld, "Return performance surrounding reverse stock splits: can investors profit?", *Financial Management* 37(2), 2008: https://ideas.repec.org/a/bla/finmgt/v37y2008i2p173-192.html ; NYU Stern summary: https://stern.nyu.edu/experience-stern/news-events/professor-april-klein-s-joint-research-reverse-stock-splits-spotlighted
+- Nasdaq, "The impact of reverse splits on low-priced stocks", 2021: https://www.nasdaq.com/articles/the-impact-of-reverse-splits-on-low-priced-stocks-2021-10-28
+- Lucid's 1:10 reverse split, 2025 (journalistic): https://www.fool.com/investing/2025/09/17/lucid-stock-buck-trend-reverse-split-invest
+- IBKR daily bars read soon after the close (user forums, not primary): https://wealth-lab.com/Discussion/Streaming-vs-Historical-Data-in-IB-9379 ; https://forum.ninjatrader.com/forum/ninjatrader-7/platform-technical-support/15431-daily-close-prices-are-not-correct-when-using-ib-as-datafeed
+
+### Reproduce (second pass)
+
+Run from the repo root with `.venv/bin/python` (2026-11-20; output as quoted above):
+
+```python
+import math
+import random
+from decimal import Decimal as D
+from fractions import Fraction as F
+
+def extra(c, m, n, X):                        # P2-1: a capped ratio's extra loss on a skipped stop-out
+    op = (1 - m) * (1 - n)                     # last close = 1; hidden drop m, news drop n
+    stop = (1 - c) * max(op, 1 - X)            # the old stop moved down by the ratio, capped at X
+    return (op - stop) / op if n >= c and op > stop else 0.0
+
+rng = random.Random(0)
+for X in (0.01, 0.03, 0.05, 0.10, 0.20):
+    worst = max(extra(rng.uniform(.02, .15), rng.uniform(0, .30), rng.uniform(0, .30), X) for _ in range(100_000))
+    print(X, round(worst, 4), max(extra(c / 1000, 0.0, c / 1000, X) for c in range(20, 151)))
+
+def window(a, b, t=D("0.01")):                 # the anchor predicate: half a tick on each price
+    return (a - t / 2) / (b + t / 2), (a + t / 2) / (b - t / 2)
+print([window(p, p) for p in (D(5), D(10), D(50))], window(D("5.00"), D("4.90")))
+print(math.floor(30 * (D("7.30") / D("21.90"))), math.floor(30 * F(D("7.30")) / F(D("21.90"))))  # 9, 10
+print([(k, 1.5 / k - 1, 2 ** .5 / k - 1) for k in (2, 3, 4, 5, 10)])  # the 1.5 and sqrt(2) miss lines
+```
