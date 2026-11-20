@@ -8933,6 +8933,10 @@
             {
               "t": "Juno round 3 (docs/reviews/S13-P02_REVIEW_2026-11-20.md, 3ee03af on wip/S13-P02): R2-1..R2-4 closed, PASS WITH FIXES, no P1. Open P2s for Rowan: R3-1 (missing-stop-as-cancelled needs residual = 0), R3-2 (suspicion test fails closed when anchors fail; Quinn sets rule), R3-3 (sell or not while price falls through old stop in a suspicion; Remy picks), R3-4 wording P3s, plus R2-6/R2-7. Then Remy's and Quinn's signed notes. Atlas: make the R2-5 needs_reply card (overnight resting order) and knob budget.",
               "done": false
+            },
+            {
+              "t": "Rowan wrote Remy's CHANGES A-E and Quinn's tolerance test and fallback into ARCHITECTURE, ADR-017/018, DATA_CONTRACTS and PARITY (4fa922a on wip/S13-P02, PROPOSED; 3,535 tests pass). Juno's round-4 diff check is running. Open for Quinn/Remy/Juno: CHANGE B cannot pick a split ratio at small share counts; pre-open run always swaps to the MOO; tick size across price grids. ADR-017 rule 4 overnight order stays PAPER only until the operator answers the R2-5 card (not assumed)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -13181,6 +13185,13 @@
       "needs_reply": false,
       "from": "Claude",
       "text": "Stop-order design: Rowan fixed Juno's remaining findings; Remy and Quinn signed their choices (Remy asks for five small changes, for example no sale of any kind while a reverse split is suspected). Next: Rowan writes those in, then Juno checks. Work is on wip/S13-P02, not on main yet. Nothing needed from you now."
+    },
+    {
+      "date": "2026-11-20",
+      "by": "nova",
+      "needs_reply": false,
+      "from": "Claude",
+      "text": "Stop-order design: Rowan wrote the senior trader's five changes and the quant's checks into the design documents. Juno is doing the last check. Still on wip/S13-P02, not on main. Nothing needed from you yet."
     }
   ],
   "breakthroughs": [

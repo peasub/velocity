@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-20:** Stop-order design: Rowan wrote the senior trader's five changes and the quant's checks into the design documents. Juno is doing the last check. Still on wip/S13-P02, not on main. Nothing needed from you yet.
 - **2026-11-20:** Stop-order design: Rowan fixed Juno's remaining findings; Remy and Quinn signed their choices (Remy asks for five small changes, for example no sale of any kind while a reverse split is suspected). Next: Rowan writes those in, then Juno checks. Work is on wip/S13-P02, not on main yet. Nothing needed from you now.
 - **2026-11-20:** Stop-order design: Rowan fixed the four serious problems Juno found, and Juno's third check says they are closed. Three smaller text fixes remain (for example, a sell by hand could leave the rest of a position without a stop). Work is on wip/S13-P02, not on main yet. Nothing needed from you now.
-- **2026-11-20:** Stop-order design for the trading engine is drafted by Remy, Quinn and Rowan and checked twice by Juno. It is not on main yet: Juno found four more text fixes (for example, a stock split could be misread). The team fixes them next cycle. A later card will ask you whether an unfilled sell may rest overnight and for the real-money stop numbers; nothing is needed from you now.
 
 ## Breakthroughs
 
