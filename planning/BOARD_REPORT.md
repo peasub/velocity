@@ -6,7 +6,7 @@
 
 ## Inbox ideas (2)
 - keep pushing. we also have new developement on si2601 to go over (https://trello.com/c/yZBBFgtD) [answered]
-- start developing a map tree of the project branches and keep as jason file or obsidina file. this would help maintain the neural network and wiring. what do you think? do we have something like this? (https://trello.com/c/VtfHPbAZ) [NEW]
+- start developing a map tree of the project branches and keep as jason file or obsidina file. this would help maintain the neural network and wiring. what do you think? do we have something like this? (https://trello.com/c/VtfHPbAZ) [answered]
 
 ## Cards you added outside the Inbox (11)
 - Pouria Notes in 'Notes from Claude' (https://trello.com/c/G0S7ZdVF)
