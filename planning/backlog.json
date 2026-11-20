@@ -8937,6 +8937,10 @@
             {
               "t": "Rowan wrote Remy's CHANGES A-E and Quinn's tolerance test and fallback into ARCHITECTURE, ADR-017/018, DATA_CONTRACTS and PARITY (4fa922a on wip/S13-P02, PROPOSED; 3,535 tests pass). Juno's round-4 diff check is running. Open for Quinn/Remy/Juno: CHANGE B cannot pick a split ratio at small share counts; pre-open run always swaps to the MOO; tick size across price grids. ADR-017 rule 4 overnight order stays PAPER only until the operator answers the R2-5 card (not assumed)",
               "done": false
+            },
+            {
+              "t": "Juno round 4 (docs/reviews/S13-P02_REVIEW_R4_2026-11-20.md, 5142fb5): PASS WITH FIXES, no P1. Open P2s for Rowan: R4-1 (CHANGE A starts too late: pre-open MOO exits and the post-cancel fired-stop retry can oversell after an unseen reverse split), R4-2 (overnight SELL STP has no in-session swap path), R4-3 (split-ratio list undefined: Quinn and Remy). P3s R4-4..R4-8 at the close. Juno does a P2 check of the next pass, then merge. Atlas still owes the R2-5 needs_reply card",
+              "done": false
             }
           ],
           "acceptance": [
@@ -13192,6 +13196,13 @@
       "needs_reply": false,
       "from": "Claude",
       "text": "Stop-order design: Rowan wrote the senior trader's five changes and the quant's checks into the design documents. Juno is doing the last check. Still on wip/S13-P02, not on main. Nothing needed from you yet."
+    },
+    {
+      "date": "2026-11-20",
+      "by": "juno",
+      "needs_reply": false,
+      "from": "Claude",
+      "text": "Round 4: PASS WITH FIXES, no serious (P1) problem. Three medium fixes remain: the sell hold after a possible reverse split starts too late for pre-open exit orders, the overnight stop has no daytime swap path, and the list of split ratios is undefined. Juno rechecks the next pass."
     }
   ],
   "breakthroughs": [
@@ -17844,6 +17855,24 @@
         "by": "nova",
         "item": "S13-P02",
         "did": "Cycle: Rowan third pass, Remy and Quinn signed; open: Rowan writes Remy's CHANGEs A-E and Quinn's exact tolerance test into the texts, then Juno's P2 check; Atlas makes the R2-5 card. Claim released; work stays on wip/S13-P02"
+      },
+      {
+        "date": "2026-11-20",
+        "by": "rowan",
+        "item": "S13-P02",
+        "did": "Wrote Remy's CHANGES A-E and Quinn's tolerance test, fallback and count D3 into ARCHITECTURE, ADR-017/018, DATA_CONTRACTS, PARITY (4fa922a, PROPOSED)"
+      },
+      {
+        "date": "2026-11-20",
+        "by": "juno",
+        "item": "S13-P02",
+        "did": "Round 4 (diff 568cc8f..4fa922a): PASS WITH FIXES, no P1. CHANGES A-E faithful and consistent; no approval claimed; rule 4 overnight order PAPER-only; Quinn predicate and D3 hash recompute; tests 3535 passed, 12 skipped. New P2s R4-1, R4-2, R4-3; P3s R4-4..R4-8"
+      },
+      {
+        "date": "2026-11-20",
+        "by": "nova",
+        "item": "S13-P02",
+        "did": "Cycle: Rowan wrote CHANGES A-E, Juno round 4 PASS WITH FIXES. Review-round cap reached; claim released; next Rowan fixes R4-1..R4-3, Quinn/Remy set the split-ratio list, Juno P2 check, then merge"
       }
     ],
     "last_weekly": "2026-W47"
