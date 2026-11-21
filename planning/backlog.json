@@ -13327,6 +13327,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle 2: Rowan fixed Juno's three round-4 design issues for the order rules (S13-P02, still on its work branch, not merged). Juno's re-check found one new issue: the 'cancel hold' misses two cases. Rowan fixes it next, then Juno checks. No decision needed from you."
+    },
+    {
+      "date": "2026-11-21",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle 3: Rowan fixed the 'cancel hold' gap in the order rules (S13-P02) and Juno's re-check passed (no big issues). Seven small wording points are left for the package close. Merged to main. No decision needed from you."
     }
   ],
   "breakthroughs": [

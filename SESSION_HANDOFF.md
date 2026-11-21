@@ -16,6 +16,8 @@
 5. Python is set up in `.venv`. VS Code picks it up from `.vscode/settings.json`, and the Testing panel runs both test suites.
 
 ## Where things stand
+
+- **2026-11-21 (cloud, Nova, cycle 3):** S13-P02: Rowan's sixth pass fixed R5-1 (cancel hold now fires on any unrequested IBKR cancel except OCA, and cancels resting Velocity sells) and R5-2..R5-5 (35d39eb); Juno round 6 PASS (54e9ce7), no P1/P2. P3s R6-1..R6-7 are for Rowan at the package close (R6-1 must not reach S16 open); Kai's S13-P09 tests cover R6-2..R6-4. Claim released. Next: S13-P02 close, then S13-P05/P09.
 - **2026-11-21 (cloud, Nova, cycle 2):** S13-P02: Rowan fixed R4-1..R4-3 (00eb197 on `wip/S13-P02`, PROPOSED, not merged); Juno round 5 (415f411) PASS WITH FIXES, new P2 R5-1 (cancel hold misses a cancelled evening MOO order and already-resting exits; fix: widen trigger to any unrequested IBKR cancel except OCA, cancel resting Velocity sells), P3s R5-2..R5-5. Next: Rowan fixes R5-1, Juno P2 check. Claim released.
 
 - **2026-11-21 (cloud, Nova, latest):** S00-P29 done: `scripts/project_map.py` writes `docs/PROJECT_MAP.json` and `.md` (84 modules, imports, importers, tests); `tests/test_project_map.py` fails when stale (regenerate after adding a module or test). Juno PASS WITH FIXES, P2 fixed, P3s open. Daily loop done. Nothing else buildable in the cloud (Mac data runs, later sprints).
