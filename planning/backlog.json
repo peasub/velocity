@@ -1964,25 +1964,40 @@
         {
           "id": "S00-P29",
           "title": "A map tree of the project's modules and wiring (your idea)",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Rowan (architect)",
           "estimate": "0.5 session",
           "goal": "Operator, Trello Inbox, 2026-11-20: \"start developing a map tree of the project branches and keep as jason file or obsidina file. this would help maintain the neural network and wiring. what do you think? do we have something like this?\" We have prose maps (docs/ARCHITECTURE.md, resources/README.md) but no machine-readable tree.",
           "tasks": [
             {
               "t": "Script that scans velocity/ imports and writes docs/PROJECT_MAP.json (module, package, what it imports, its tests) and a Markdown/Obsidian-linked view",
-              "done": false
+              "done": true
             },
             {
               "t": "A test that the map is current (like the dashboard check); no secrets, no runtime data",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
-            "docs/PROJECT_MAP.json regenerates from code and a test fails when it is stale",
-            "Checked by Juno"
+            {
+              "t": "docs/PROJECT_MAP.json regenerates from code and a test fails when it is stale",
+              "done": true
+            },
+            {
+              "t": "Checked by Juno",
+              "done": true
+            }
           ],
-          "depends": []
+          "depends": [],
+          "notes": [
+            {
+              "date": "2026-11-21",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review PASS WITH FIXES: import edges match an independent recompute (84 modules). P2 (tests column) fixed with an ast parse. Open P3: new tests make the map stale until regenerated; Obsidian links have no note files; no level-2 import test."
+            }
+          ]
         }
       ]
     },
@@ -13268,6 +13283,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: no new comments. Your map-tree idea is planned as S00-P29. Other ready work waits on the Mac's price data (S08-P07, S08-P12, S09-P04 run) or later sprints, so nothing else was built this cycle."
+    },
+    {
+      "date": "2026-11-21",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: built your project map (docs/PROJECT_MAP.json plus an Obsidian view, regenerate with scripts/project_map.py; a test fails when it is stale). Juno reviewed it; the one real finding is fixed. Daily loop done. Nothing else buildable in the cloud."
     }
   ],
   "breakthroughs": [
@@ -13596,7 +13618,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-20",
+    "last_daily": "2026-11-21",
     "log": [
       {
         "date": "2026-10-12",
@@ -17969,6 +17991,42 @@
         "by": "kai",
         "item": "S11-P07",
         "did": "S11-P07: R3-1 test and R3-4 wording closed (small job, done by nova in the cloud cycle)"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Stand-up: yesterday S11-P07/S11-P08 closed and S00-P29 planned; today build S00-P29 (project map); blockers: S06-P12 and S08-P07/P12 and S09-P04 runs need the Mac prices, S08-P06 waits on the operator"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Blocker meeting: S06-P12 owner Kai+Quinn, next step a local Drive listing with checksums; S08-P06 stays on Your decisions; Quinn (7) and Remy (2) over the WIP limit, owner Atlas to rebalance at the next review"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Activation check: 7 idle. Sage -> S13-P05, Vera -> S15-P01, others (Atlas, Piper, Finch, Orion, Ellis) have no ready package; training tasks wait for Atlas to plan work from Sprint 13-15"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "iris",
+        "item": "S00-P11",
+        "did": "Minutes: S00-P29 claimed (Rowan, built by Nova, review Juno); idle members listed; action items: Atlas rebalance Quinn WIP, Vera/Sage take S15-P01/S13-P05 when cloud budget allows"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "juno",
+        "item": "S00-P29",
+        "did": "S00-P29 review PASS WITH FIXES (docs/reviews/S00-P29_REVIEW_2026-11-21.md); P2 tests column wrong, fixed by nova with an ast parse; P3s open"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "rowan",
+        "item": "S00-P29",
+        "did": "S00-P29: scripts/project_map.py writes docs/PROJECT_MAP.json and .md from the code; tests/test_project_map.py fails when stale (built by nova in the cloud cycle)"
       }
     ],
     "last_weekly": "2026-W47"

@@ -6,7 +6,7 @@
   "next_package": "Kai: S11-P03 follow-ups, S11-P07, S12-P04 gap fix; Quinn: S11-P04 DONE (Juno round 2 PASS, 2026-11-05), S12-P03, S08-P06/P07; local: S06-P08 SEC run, S06-P09",
   "current_mode": "DEVELOPMENT",
   "last_completed_sprint": "S00",
-  "last_completed_package": "S06-P11",
+  "last_completed_package": "S00-P29",
   "last_verified_commit": "cf1b403",
   "tests_status": "tests 3,535 pass, 12 skipped on the S11-P08 merge (2026-11-19); earlier 3,802 pass, 13 skipped (S11-P07); earlier: tests/ 2,604 passed, 5 skipped; resources 297 passed (2026-11-12, S08-P07)",
   "known_blockers": [
