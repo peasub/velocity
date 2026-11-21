@@ -9014,6 +9014,13 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "Fixed Juno's three round-4 points in the stop-order design (still a proposal, on wip/S13-P02). 1) After IBKR cancels one of Velocity's resting orders (for example on a split), no sell goes out before the open until the first trade has been checked, so a planned exit can no longer sell shares a split already took away. 2) An overnight stop that is still resting after the open is swapped for the normal in-session sale. 3) The share-count split check stays off until Quinn and Remy set the list of split ratios. Left for Quinn and Remy: the ratio list, and how a delayed planned exit should go. Nothing needed from you."
+            },
+            {
+              "date": "2026-11-21",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 5 check of Rowan's fifth pass (docs/reviews/S13-P02_REVIEW_R5_2026-11-21.md, on wip/S13-P02): PASS WITH FIXES, no P1, no operator approval claimed. Round 4's three points are fixed and the four design documents agree. One new P2 (R5-1): the new 'cancel hold' covers only IBKR cancelling a GTC order, and only new sends. So two rare cases can still oversell after an unseen reverse split: IBKR cancels the fired sale's overnight market-on-open order, and Velocity sends it again before the open; or a planned exit already resting at IBKR from the evening before is never reached. Rowan widens the trigger and cancels resting sells when the hold starts, before S13-P09 builds it. Four small P3s (R5-2 to R5-5) at the close. Nothing needed from you."
             }
           ]
         },
@@ -18042,6 +18049,12 @@
         "by": "rowan",
         "item": "S13-P02",
         "did": "Fifth pass after Juno round 4: R4-1 cancel hold (no sell sized from held from IBKR's cancel to the first trade), R4-2 overnight STP swapped in the session, R4-3 step 1 (ii) off until Quinn and Remy fix the ratio list; ARCHITECTURE, ADR-017/018, DATA_CONTRACTS, PARITY (PROPOSED)"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "juno",
+        "item": "S13-P02",
+        "did": "Review round 5 (P2 diff check of 00eb197): PASS WITH FIXES, no P1; R4-1..R4-3 fixed; new P2 R5-1 (the cancel hold misses IBKR's cancel of an OPG order and sells already resting when it starts); P3s R5-2..R5-5 (docs/reviews/S13-P02_REVIEW_R5_2026-11-21.md)"
       }
     ],
     "last_weekly": "2026-W47"
