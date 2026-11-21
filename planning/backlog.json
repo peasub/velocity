@@ -9000,6 +9000,10 @@
             {
               "t": "Juno round 4 (docs/reviews/S13-P02_REVIEW_R4_2026-11-20.md, 5142fb5): PASS WITH FIXES, no P1. Open P2s for Rowan: R4-1 (CHANGE A starts too late: pre-open MOO exits and the post-cancel fired-stop retry can oversell after an unseen reverse split), R4-2 (overnight SELL STP has no in-session swap path), R4-3 (split-ratio list undefined: Quinn and Remy). P3s R4-4..R4-8 at the close. Juno does a P2 check of the next pass, then merge. Atlas still owes the R2-5 needs_reply card",
               "done": false
+            },
+            {
+              "t": "Rowan closed Juno's P3s R6-1..R6-7 and R4-4..R4-8 in ARCHITECTURE, DECISIONS, DATA_CONTRACTS and PARITY (0058872 on wip/S13-P02, PROPOSED; 3,543 tests pass). R6-1 is now a fail-closed 'pre-open send' rule (choice PROPOSED, owner Remy). Still open: Juno's check of this close before S13-P09 builds the cancel hold; Remy's choices; Sage's IBKR facts; Quinn's dated line (R4-7); Kai's reverse doc check (S13-P09).",
+              "done": false
             }
           ],
           "acceptance": [
@@ -13334,6 +13338,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle 3: Rowan fixed the 'cancel hold' gap in the order rules (S13-P02) and Juno's re-check passed (no big issues). Seven small wording points are left for the package close. Merged to main. No decision needed from you."
+    },
+    {
+      "date": "2026-11-21",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle 4: Rowan closed the last small wording points in the order-safety design (S13-P02). One rule is new: planned sells go to IBKR only from the pre-open run (the cost: a planned exit misses the open if Velocity is down then). Juno still has to check this before the cancel hold is built. No decision needed from you now."
     }
   ],
   "breakthroughs": [
@@ -18095,6 +18106,18 @@
         "by": "juno",
         "item": "S13-P02",
         "did": "Review round 6 (P2 diff check of 35d39eb): PASS, no P1, no new P2; R5-1..R5-5 fixed and the same in ARCHITECTURE, ADR-017/018, DATA_CONTRACTS and PARITY; dated history intact; P3s R6-1..R6-7 at the package close, R6-1 before S16 (docs/reviews/S13-P02_REVIEW_R6_2026-11-21.md)"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "rowan",
+        "item": "S13-P02",
+        "did": "Closed P3s R6-1..R6-7 and R4-4..R4-8 in the four design docs (0058872); R6-1 as a fail-closed pre-open send rule, PROPOSED"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "nova",
+        "item": "S13-P02",
+        "did": "Cycle 4: claimed, ran Rowan (Opus xhigh) for the package close, merged to main, released; Juno's check is next"
       }
     ],
     "last_weekly": "2026-W47"

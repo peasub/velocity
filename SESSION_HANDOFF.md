@@ -17,6 +17,7 @@
 
 ## Where things stand
 
+- **2026-11-21 (cloud, Nova, cycle 4):** S13-P02: Rowan (Opus xhigh) closed R6-1..R6-7 and R4-4..R4-8 in the design docs (0058872, PROPOSED; 3,543 tests pass); R6-1 is a fail-closed pre-open send rule (Remy's choice PROPOSED). Next: Juno checks the close, then S13-P05/P09. Claim released.
 - **2026-11-21 (cloud, Nova, cycle 3):** S13-P02: Rowan's sixth pass fixed R5-1 (cancel hold now fires on any unrequested IBKR cancel except OCA, and cancels resting Velocity sells) and R5-2..R5-5 (35d39eb); Juno round 6 PASS (54e9ce7), no P1/P2. P3s R6-1..R6-7 are for Rowan at the package close (R6-1 must not reach S16 open); Kai's S13-P09 tests cover R6-2..R6-4. Claim released. Next: S13-P02 close, then S13-P05/P09.
 - **2026-11-21 (cloud, Nova, cycle 2):** S13-P02: Rowan fixed R4-1..R4-3 (00eb197 on `wip/S13-P02`, PROPOSED, not merged); Juno round 5 (415f411) PASS WITH FIXES, new P2 R5-1 (cancel hold misses a cancelled evening MOO order and already-resting exits; fix: widen trigger to any unrequested IBKR cancel except OCA, cancel resting Velocity sells), P3s R5-2..R5-5. Next: Rowan fixes R5-1, Juno P2 check. Claim released.
 
