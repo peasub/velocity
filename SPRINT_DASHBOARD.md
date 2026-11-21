@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-21:** Cloud cycle 2: Rowan fixed Juno's three round-4 design issues for the order rules (S13-P02, still on its work branch, not merged). Juno's re-check found one new issue: the 'cancel hold' misses two cases. Rowan fixes it next, then Juno checks. No decision needed from you.
 - **2026-11-21:** Cloud cycle: built your project map (docs/PROJECT_MAP.json plus an Obsidian view, regenerate with scripts/project_map.py; a test fails when it is stale). Juno reviewed it; the one real finding is fixed. Daily loop done. Nothing else buildable in the cloud.
 - **2026-11-20:** Cloud cycle: no new comments. Your map-tree idea is planned as S00-P29. Other ready work waits on the Mac's price data (S08-P07, S08-P12, S09-P04 run) or later sprints, so nothing else was built this cycle.
-- **2026-11-20:** Cloud cycle: S08-P07's open work needs the Mac's price data, so it waits. S11-P07's two small review points (a test and wording) are done. Nothing needs you.
 
 ## Breakthroughs
 
