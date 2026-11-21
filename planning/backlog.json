@@ -9006,6 +9006,36 @@
             "Remy's and Quinn's choices on the unknown-cause ratio and on 'sold as the stop firing' (the marketable limit's price, and what happens if it does not fill in a falling market) are recorded with reasons",
             "Remy's R11 answer ('subtract' or 'send nothing') is in ARCHITECTURE §5.2 and ADR-018; R10, the R3/R4/R6(c) wording nits and Park 1-12 are each closed or routed with a reason",
             "Checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-11-21",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Fixed Juno's three round-4 points in the stop-order design (still a proposal, on wip/S13-P02). 1) After IBKR cancels one of Velocity's resting orders (for example on a split), no sell goes out before the open until the first trade has been checked, so a planned exit can no longer sell shares a split already took away. 2) An overnight stop that is still resting after the open is swapped for the normal in-session sale. 3) The share-count split check stays off until Quinn and Remy set the list of split ratios. Left for Quinn and Remy: the ratio list, and how a delayed planned exit should go. Nothing needed from you."
+            },
+            {
+              "date": "2026-11-21",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 5 check of Rowan's fifth pass (docs/reviews/S13-P02_REVIEW_R5_2026-11-21.md, on wip/S13-P02): PASS WITH FIXES, no P1, no operator approval claimed. Round 4's three points are fixed and the four design documents agree. One new P2 (R5-1): the new 'cancel hold' covers only IBKR cancelling a GTC order, and only new sends. So two rare cases can still oversell after an unseen reverse split: IBKR cancels the fired sale's overnight market-on-open order, and Velocity sends it again before the open; or a planned exit already resting at IBKR from the evening before is never reached. Rowan widens the trigger and cancels resting sells when the hold starts, before S13-P09 builds it. Four small P3s (R5-2 to R5-5) at the close. Nothing needed from you."
+            },
+            {
+              "date": "2026-11-21",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Sixth pass after Juno's round 5 (still a proposal, on wip/S13-P02; documents only). R5-1: the 'cancel hold' now starts whenever IBKR cancels any of Velocity's sell orders without being asked (overnight market-on-open orders included), not only GTC ones, and when it starts Velocity cancels its other sell orders already resting there (but keeps the protective stop if IBKR left it), so neither a cancelled evening order nor an exit sent the evening before can sell shares a split took away. An automatic OCA cancel after a fill, and a market-on-open order simply ending unfilled after the open, do not start it (R5-2). Also fixed the small points R5-3 to R5-5 (the operator's FLATTEN after the hold, the overnight stop swapped only once a fresh price exists, and wording while the share-count split check is off). Still open for Sage and Remy: whether IBKR cancels market-on-open orders on a split, and what to do if it does not. Next: Juno's check. Nothing needed from you."
+            },
+            {
+              "date": "2026-11-21",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 6 check of Rowan's sixth pass (docs/reviews/S13-P02_REVIEW_R6_2026-11-21.md, on wip/S13-P02): PASS, no P1, no new P2, no operator approval claimed. Round 5's point is fixed the same way in all four design documents: the 'cancel hold' now starts whenever IBKR cancels any of Velocity's sell orders unasked, and it cancels Velocity's other sell orders already waiting there. Seven small wording points (R6-1 to R6-7) are due when the package closes. One of them (R6-1) must be settled before real money: a planned market-on-open sale sent the evening before, with Velocity down overnight, should wait for the morning run until Sage and Remy settle IBKR's split behaviour. Nothing needed from you."
+            }
           ]
         },
         {
@@ -13297,6 +13327,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle 2: Rowan fixed Juno's three round-4 design issues for the order rules (S13-P02, still on its work branch, not merged). Juno's re-check found one new issue: the 'cancel hold' misses two cases. Rowan fixes it next, then Juno checks. No decision needed from you."
+    },
+    {
+      "date": "2026-11-21",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle 3: Rowan fixed the 'cancel hold' gap in the order rules (S13-P02) and Juno's re-check passed (no big issues). Seven small wording points are left for the package close. Merged to main. No decision needed from you."
     }
   ],
   "breakthroughs": [
@@ -18034,6 +18071,30 @@
         "by": "rowan",
         "item": "S00-P29",
         "did": "S00-P29: scripts/project_map.py writes docs/PROJECT_MAP.json and .md from the code; tests/test_project_map.py fails when stale (built by nova in the cloud cycle)"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "rowan",
+        "item": "S13-P02",
+        "did": "Fifth pass after Juno round 4: R4-1 cancel hold (no sell sized from held from IBKR's cancel to the first trade), R4-2 overnight STP swapped in the session, R4-3 step 1 (ii) off until Quinn and Remy fix the ratio list; ARCHITECTURE, ADR-017/018, DATA_CONTRACTS, PARITY (PROPOSED)"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "juno",
+        "item": "S13-P02",
+        "did": "Review round 5 (P2 diff check of 00eb197): PASS WITH FIXES, no P1; R4-1..R4-3 fixed; new P2 R5-1 (the cancel hold misses IBKR's cancel of an OPG order and sells already resting when it starts); P3s R5-2..R5-5 (docs/reviews/S13-P02_REVIEW_R5_2026-11-21.md)"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "rowan",
+        "item": "S13-P02",
+        "did": "Sixth pass after Juno round 5: R5-1 cancel hold starts at any unasked IBKR cancel of a Velocity sell (GTC or OPG; not an OCA cancel after a fill, nor an OPG end after its auction) and cancels Velocity sells already resting (the stop IBKR left kept); P3s R5-2..R5-5; ARCHITECTURE, ADR-017/018, DATA_CONTRACTS, PARITY (PROPOSED)"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "juno",
+        "item": "S13-P02",
+        "did": "Review round 6 (P2 diff check of 35d39eb): PASS, no P1, no new P2; R5-1..R5-5 fixed and the same in ARCHITECTURE, ADR-017/018, DATA_CONTRACTS and PARITY; dated history intact; P3s R6-1..R6-7 at the package close, R6-1 before S16 (docs/reviews/S13-P02_REVIEW_R6_2026-11-21.md)"
       }
     ],
     "last_weekly": "2026-W47"
