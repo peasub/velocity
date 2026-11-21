@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 109 of 166 planned packages
-- **Activity** (finished steps in team.log): Nova 198 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 43 · Kai 114 · Vera 25 · Juno 154 · Piper 15 · Finch 2 · Orion 3 · Iris 26 · Ari 32 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 198 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 44 · Kai 114 · Vera 25 · Juno 154 · Piper 15 · Finch 2 · Orion 3 · Iris 26 · Ari 32 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -40,7 +40,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📅 Atlas | Project manager | 2026-11-16 · S00-P11: 19 packages ready for cloud, 2 for local; at least 3 have owners. No PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |
-| 📐 Rowan | Architect | 2026-11-21 · S00-P29: S00-P29: scripts/project_map.py writes docs/PROJECT_MAP.json and .md from the code; tests/test_project_map.py fails when stale (built by nova in the cloud cycle) |
+| 📐 Rowan | Architect | 2026-11-21 · S13-P02: Fifth pass after Juno round 4: R4-1 cancel hold (no sell sized from held from IBKR's cancel to the first trade), R4-2 overnight STP swapped in the session, R4-3 step 1 (ii) off until Quinn and Remy fix the ratio list; ARCHITECTURE, ADR-017/018, DATA_CONTRACTS, PARITY (PROPOSED) |
 | 🔧 Kai | Senior developer | 2026-11-20 · S11-P07: S11-P07: R3-1 test and R3-4 wording closed (small job, done by nova in the cloud cycle) |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
 | ✅ Juno | Reviewer | 2026-11-21 · S00-P29: S00-P29 review PASS WITH FIXES (docs/reviews/S00-P29_REVIEW_2026-11-21.md); P2 tests column wrong, fixed by nova with an ast parse; P3s open |

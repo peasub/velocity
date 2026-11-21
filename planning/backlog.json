@@ -9006,6 +9006,15 @@
             "Remy's and Quinn's choices on the unknown-cause ratio and on 'sold as the stop firing' (the marketable limit's price, and what happens if it does not fill in a falling market) are recorded with reasons",
             "Remy's R11 answer ('subtract' or 'send nothing') is in ARCHITECTURE §5.2 and ADR-018; R10, the R3/R4/R6(c) wording nits and Park 1-12 are each closed or routed with a reason",
             "Checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-11-21",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "Fixed Juno's three round-4 points in the stop-order design (still a proposal, on wip/S13-P02). 1) After IBKR cancels one of Velocity's resting orders (for example on a split), no sell goes out before the open until the first trade has been checked, so a planned exit can no longer sell shares a split already took away. 2) An overnight stop that is still resting after the open is swapped for the normal in-session sale. 3) The share-count split check stays off until Quinn and Remy set the list of split ratios. Left for Quinn and Remy: the ratio list, and how a delayed planned exit should go. Nothing needed from you."
+            }
           ]
         },
         {
@@ -18027,6 +18036,12 @@
         "by": "rowan",
         "item": "S00-P29",
         "did": "S00-P29: scripts/project_map.py writes docs/PROJECT_MAP.json and .md from the code; tests/test_project_map.py fails when stale (built by nova in the cloud cycle)"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "rowan",
+        "item": "S13-P02",
+        "did": "Fifth pass after Juno round 4: R4-1 cancel hold (no sell sized from held from IBKR's cancel to the first trade), R4-2 overnight STP swapped in the session, R4-3 step 1 (ii) off until Quinn and Remy fix the ratio list; ARCHITECTURE, ADR-017/018, DATA_CONTRACTS, PARITY (PROPOSED)"
       }
     ],
     "last_weekly": "2026-W47"
