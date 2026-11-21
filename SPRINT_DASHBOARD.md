@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 109 of 166 planned packages
-- **Activity** (finished steps in team.log): Nova 198 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 45 · Kai 114 · Vera 25 · Juno 155 · Piper 15 · Finch 2 · Orion 3 · Iris 26 · Ari 32 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 198 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 45 · Kai 114 · Vera 25 · Juno 156 · Piper 15 · Finch 2 · Orion 3 · Iris 26 · Ari 32 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -43,7 +43,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📐 Rowan | Architect | 2026-11-21 · S13-P02: Sixth pass after Juno round 5: R5-1 cancel hold starts at any unasked IBKR cancel of a Velocity sell (GTC or OPG; not an OCA cancel after a fill, nor an OPG end after its auction) and cancels Velocity sells already resting (the stop IBKR left kept); P3s R5-2..R5-5; ARCHITECTURE, ADR-017/018, DATA_CONTRACTS, PARITY (PROPOSED) |
 | 🔧 Kai | Senior developer | 2026-11-20 · S11-P07: S11-P07: R3-1 test and R3-4 wording closed (small job, done by nova in the cloud cycle) |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-21 · S13-P02: Review round 5 (P2 diff check of 00eb197): PASS WITH FIXES, no P1; R4-1..R4-3 fixed; new P2 R5-1 (the cancel hold misses IBKR's cancel of an OPG order and sells already resting when it starts); P3s R5-2..R5-5 (docs/reviews/S13-P02_REVIEW_R5_2026-11-21.md) |
+| ✅ Juno | Reviewer | 2026-11-21 · S13-P02: Review round 6 (P2 diff check of 35d39eb): PASS, no P1, no new P2; R5-1..R5-5 fixed and the same in ARCHITECTURE, ADR-017/018, DATA_CONTRACTS and PARITY; dated history intact; P3s R6-1..R6-7 at the package close, R6-1 before S16 (docs/reviews/S13-P02_REVIEW_R6_2026-11-21.md) |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
