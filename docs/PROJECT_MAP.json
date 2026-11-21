@@ -1,0 +1,1742 @@
+{
+ "module_count": 84,
+ "modules": {
+  "velocity": {
+   "file": "velocity/__init__.py",
+   "imported_by": [],
+   "imports": [],
+   "tests": []
+  },
+  "velocity.broker": {
+   "file": "velocity/broker/__init__.py",
+   "imported_by": [],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_broker_fake.py",
+    "tests/velocity/test_broker_flex.py",
+    "tests/velocity/test_broker_ibkr.py",
+    "tests/velocity/test_broker_reader.py",
+    "tests/velocity/test_broker_wiring.py",
+    "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
+    "tests/velocity/test_trader_review_s11p08.py"
+   ]
+  },
+  "velocity.broker.fake": {
+   "file": "velocity/broker/fake.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.broker.types"
+   ],
+   "tests": [
+    "tests/velocity/test_broker_fake.py",
+    "tests/velocity/test_broker_reader.py"
+   ]
+  },
+  "velocity.broker.flex": {
+   "file": "velocity/broker/flex.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.broker.types",
+    "velocity.config.keychain",
+    "velocity.reporting.redact"
+   ],
+   "tests": [
+    "tests/velocity/test_broker_flex.py"
+   ]
+  },
+  "velocity.broker.ibkr": {
+   "file": "velocity/broker/ibkr.py",
+   "imported_by": [
+    "velocity.broker.wiring"
+   ],
+   "imports": [
+    "velocity.broker.types",
+    "velocity.config.loader",
+    "velocity.data.universe",
+    "velocity.reporting.redact"
+   ],
+   "tests": [
+    "tests/velocity/test_broker_ibkr.py",
+    "tests/velocity/test_broker_wiring.py"
+   ]
+  },
+  "velocity.broker.reader": {
+   "file": "velocity/broker/reader.py",
+   "imported_by": [
+    "velocity.broker.wiring"
+   ],
+   "imports": [
+    "velocity.broker.types"
+   ],
+   "tests": [
+    "tests/velocity/test_broker_ibkr.py",
+    "tests/velocity/test_broker_reader.py"
+   ]
+  },
+  "velocity.broker.types": {
+   "file": "velocity/broker/types.py",
+   "imported_by": [
+    "velocity.broker.fake",
+    "velocity.broker.flex",
+    "velocity.broker.ibkr",
+    "velocity.broker.reader",
+    "velocity.broker.writer"
+   ],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.reporting.redact"
+   ],
+   "tests": [
+    "tests/velocity/test_broker_fake.py",
+    "tests/velocity/test_broker_flex.py",
+    "tests/velocity/test_broker_ibkr.py",
+    "tests/velocity/test_broker_reader.py",
+    "tests/velocity/test_broker_wiring.py",
+    "tests/velocity/test_ledger.py",
+    "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
+    "tests/velocity/test_trader_review_s11p08.py"
+   ]
+  },
+  "velocity.broker.wiring": {
+   "file": "velocity/broker/wiring.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.broker.ibkr",
+    "velocity.broker.reader",
+    "velocity.broker.writer",
+    "velocity.config.loader"
+   ],
+   "tests": [
+    "tests/velocity/test_broker_wiring.py"
+   ]
+  },
+  "velocity.broker.writer": {
+   "file": "velocity/broker/writer.py",
+   "imported_by": [
+    "velocity.broker.wiring"
+   ],
+   "imports": [
+    "velocity.broker.types"
+   ],
+   "tests": [
+    "tests/velocity/test_broker_fake.py",
+    "tests/velocity/test_broker_ibkr.py"
+   ]
+  },
+  "velocity.config": {
+   "file": "velocity/config/__init__.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.config.loader"
+   ],
+   "tests": [
+    "tests/velocity/test_broker_reader.py",
+    "tests/velocity/test_broker_wiring.py",
+    "tests/velocity/test_config.py",
+    "tests/velocity/test_config_review_r2.py",
+    "tests/velocity/test_config_s12p02.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_outcome_review_s11_p07.py",
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_sizing_s12p03.py"
+   ]
+  },
+  "velocity.config.keychain": {
+   "file": "velocity/config/keychain.py",
+   "imported_by": [
+    "velocity.broker.flex",
+    "velocity.reporting.notify"
+   ],
+   "imports": [
+    "velocity.reporting.redact"
+   ],
+   "tests": [
+    "tests/velocity/test_notify.py"
+   ]
+  },
+  "velocity.config.loader": {
+   "file": "velocity/config/loader.py",
+   "imported_by": [
+    "velocity.broker.ibkr",
+    "velocity.broker.wiring",
+    "velocity.config"
+   ],
+   "imports": [
+    "velocity.reporting.redact",
+    "velocity.risk.ceiling"
+   ],
+   "tests": [
+    "tests/velocity/test_broker_ibkr.py",
+    "tests/velocity/test_broker_reader.py",
+    "tests/velocity/test_broker_wiring.py",
+    "tests/velocity/test_config.py",
+    "tests/velocity/test_config_review_r2.py",
+    "tests/velocity/test_config_s12p02.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_knobs.py",
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_sizing_s12p03.py"
+   ]
+  },
+  "velocity.data": {
+   "file": "velocity/data/__init__.py",
+   "imported_by": [],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_earnings.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_entry_s11_p03_followups.py",
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_knobs.py",
+    "tests/velocity/test_s11_p11.py"
+   ]
+  },
+  "velocity.data.bars": {
+   "file": "velocity/data/bars.py",
+   "imported_by": [
+    "velocity.broker.types",
+    "velocity.data.calendar",
+    "velocity.data.corporate",
+    "velocity.data.earnings",
+    "velocity.data.fundamentals",
+    "velocity.data.quality",
+    "velocity.data.sources.ibkr_history",
+    "velocity.data.store",
+    "velocity.engine.clock",
+    "velocity.engine.fills",
+    "velocity.engine.journal",
+    "velocity.engine.outcomes",
+    "velocity.engine.runner",
+    "velocity.engine.view",
+    "velocity.features.regime",
+    "velocity.features.research",
+    "velocity.features.trend",
+    "velocity.features.volatility",
+    "velocity.ledger.outcome",
+    "velocity.orchestrator.entry",
+    "velocity.reporting.alerts",
+    "velocity.research.botdata",
+    "velocity.research.history",
+    "velocity.research.jsonl",
+    "velocity.research.provider",
+    "velocity.research.report_check",
+    "velocity.research.requests",
+    "velocity.risk.engine",
+    "velocity.risk.halts",
+    "velocity.studies.baselines",
+    "velocity.studies.panel",
+    "velocity.studies.vh",
+    "velocity.studies.vh05"
+   ],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_bars_quality.py",
+    "tests/velocity/test_baselines_bot_data.py",
+    "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_corporate.py",
+    "tests/velocity/test_engine_clock.py",
+    "tests/velocity/test_engine_fills.py",
+    "tests/velocity/test_engine_runner.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_features_leakage.py",
+    "tests/velocity/test_features_strength.py",
+    "tests/velocity/test_features_trend.py",
+    "tests/velocity/test_features_volatility.py",
+    "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_limits_s12p04.py",
+    "tests/velocity/test_naive_times.py",
+    "tests/velocity/test_orchestrator_seam.py",
+    "tests/velocity/test_outcomes_s11_p07.py",
+    "tests/velocity/test_regime_features.py",
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_s05_p11.py",
+    "tests/velocity/test_s05_p12.py",
+    "tests/velocity/test_s11_p09.py",
+    "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
+    "tests/velocity/test_seam_hardening.py",
+    "tests/velocity/test_sim_orders.py",
+    "tests/velocity/test_sizing_s12p03.py",
+    "tests/velocity/test_store.py",
+    "tests/velocity/test_studies_baselines.py",
+    "tests/velocity/test_studies_panel.py",
+    "tests/velocity/test_trader_review_s11p08.py"
+   ]
+  },
+  "velocity.data.calendar": {
+   "file": "velocity/data/calendar.py",
+   "imported_by": [
+    "velocity.data.corporate",
+    "velocity.engine.clock",
+    "velocity.engine.outcomes",
+    "velocity.ledger.outcome",
+    "velocity.research.drive_match",
+    "velocity.research.history",
+    "velocity.research.provider",
+    "velocity.studies.vh05",
+    "velocity.studies.vh06"
+   ],
+   "imports": [
+    "velocity.data.bars"
+   ],
+   "tests": [
+    "tests/velocity/test_baselines_bot_data.py",
+    "tests/velocity/test_calendar.py",
+    "tests/velocity/test_drive_match.py",
+    "tests/velocity/test_earnings.py",
+    "tests/velocity/test_engine_clock.py",
+    "tests/velocity/test_engine_runner.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_features_leakage.py",
+    "tests/velocity/test_features_strength.py",
+    "tests/velocity/test_features_trend.py",
+    "tests/velocity/test_features_volatility.py",
+    "tests/velocity/test_orchestrator_seam.py",
+    "tests/velocity/test_outcomes_s11_p07.py",
+    "tests/velocity/test_regime_features.py",
+    "tests/velocity/test_research_history.py",
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_run_vh05.py",
+    "tests/velocity/test_s05_p11.py",
+    "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
+    "tests/velocity/test_sim_orders.py",
+    "tests/velocity/test_sizing_s12p03.py",
+    "tests/velocity/test_store.py",
+    "tests/velocity/test_studies_baselines.py",
+    "tests/velocity/test_trader_review_s11p08.py",
+    "tests/velocity/test_vh05.py",
+    "tests/velocity/test_vh06.py"
+   ]
+  },
+  "velocity.data.corporate": {
+   "file": "velocity/data/corporate.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.data.calendar"
+   ],
+   "tests": [
+    "tests/velocity/test_corporate.py",
+    "tests/velocity/test_s05_p11.py",
+    "tests/velocity/test_s05_p12.py"
+   ]
+  },
+  "velocity.data.earnings": {
+   "file": "velocity/data/earnings.py",
+   "imported_by": [
+    "velocity.engine.view",
+    "velocity.engine.wiring",
+    "velocity.orchestrator.entry",
+    "velocity.orchestrator.exits",
+    "velocity.studies.vh06"
+   ],
+   "imports": [
+    "velocity.data.bars"
+   ],
+   "tests": [
+    "tests/velocity/test_earnings.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_entry_s11_p03_followups.py",
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_s11_p11.py"
+   ]
+  },
+  "velocity.data.fundamentals": {
+   "file": "velocity/data/fundamentals.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.data.sources.sec"
+   ],
+   "tests": [
+    "tests/velocity/test_naive_times.py",
+    "tests/velocity/test_report_check.py",
+    "tests/velocity/test_report_check_fixes.py",
+    "tests/velocity/test_report_check_review.py",
+    "tests/velocity/test_sec.py"
+   ]
+  },
+  "velocity.data.quality": {
+   "file": "velocity/data/quality.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.data.bars"
+   ],
+   "tests": [
+    "tests/velocity/test_bars_quality.py"
+   ]
+  },
+  "velocity.data.sources": {
+   "file": "velocity/data/sources/__init__.py",
+   "imported_by": [],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_config_s12p02.py",
+    "tests/velocity/test_report_check_fixes.py",
+    "tests/velocity/test_sec.py"
+   ]
+  },
+  "velocity.data.sources.ibkr_history": {
+   "file": "velocity/data/sources/ibkr_history.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.data.bars"
+   ],
+   "tests": [
+    "tests/velocity/test_ibkr_history.py"
+   ]
+  },
+  "velocity.data.sources.sec": {
+   "file": "velocity/data/sources/sec.py",
+   "imported_by": [
+    "velocity.data.fundamentals",
+    "velocity.research.report_check"
+   ],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_config_s12p02.py",
+    "tests/velocity/test_naive_times.py",
+    "tests/velocity/test_report_check.py",
+    "tests/velocity/test_report_check_fixes.py",
+    "tests/velocity/test_report_check_review.py",
+    "tests/velocity/test_report_check_round2.py",
+    "tests/velocity/test_sec.py"
+   ]
+  },
+  "velocity.data.store": {
+   "file": "velocity/data/store.py",
+   "imported_by": [
+    "velocity.engine.runner",
+    "velocity.engine.view"
+   ],
+   "imports": [
+    "velocity.data.bars"
+   ],
+   "tests": [
+    "tests/velocity/test_baselines_bot_data.py",
+    "tests/velocity/test_engine_clock.py",
+    "tests/velocity/test_engine_runner.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_features_leakage.py",
+    "tests/velocity/test_features_strength.py",
+    "tests/velocity/test_features_trend.py",
+    "tests/velocity/test_features_volatility.py",
+    "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_limits_s12p04.py",
+    "tests/velocity/test_naive_times.py",
+    "tests/velocity/test_orchestrator_seam.py",
+    "tests/velocity/test_outcome_review_s11_p07.py",
+    "tests/velocity/test_outcomes_s11_p07.py",
+    "tests/velocity/test_regime_features.py",
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_run_vh05.py",
+    "tests/velocity/test_s05_p11.py",
+    "tests/velocity/test_s11_p09.py",
+    "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
+    "tests/velocity/test_seam_hardening.py",
+    "tests/velocity/test_sim_orders.py",
+    "tests/velocity/test_sizing_s12p03.py",
+    "tests/velocity/test_store.py",
+    "tests/velocity/test_trader_review_s11p08.py"
+   ]
+  },
+  "velocity.data.universe": {
+   "file": "velocity/data/universe.py",
+   "imported_by": [
+    "velocity.broker.ibkr",
+    "velocity.engine.view",
+    "velocity.engine.wiring",
+    "velocity.features.research",
+    "velocity.orchestrator.entry",
+    "velocity.research.botdata",
+    "velocity.research.provider",
+    "velocity.risk.engine",
+    "velocity.studies.panel"
+   ],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_botdata.py",
+    "tests/velocity/test_botdata_s06_p07_review.py",
+    "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_knobs.py",
+    "tests/velocity/test_s05_p12.py",
+    "tests/velocity/test_universe.py"
+   ]
+  },
+  "velocity.data.volume": {
+   "file": "velocity/data/volume.py",
+   "imported_by": [
+    "velocity.orchestrator.entry",
+    "velocity.studies.panel"
+   ],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_broad_coverage.py",
+    "tests/velocity/test_volume.py"
+   ]
+  },
+  "velocity.engine": {
+   "file": "velocity/engine/__init__.py",
+   "imported_by": [],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_engine_clock.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_entry_s11_p03_followups.py",
+    "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_knobs.py",
+    "tests/velocity/test_outcome_ledger_s11_p07.py",
+    "tests/velocity/test_outcome_review_round2_s11_p07.py",
+    "tests/velocity/test_outcome_review_s11_p07.py",
+    "tests/velocity/test_outcomes_s11_p07.py",
+    "tests/velocity/test_s11_p09.py"
+   ]
+  },
+  "velocity.engine.clock": {
+   "file": "velocity/engine/clock.py",
+   "imported_by": [
+    "velocity.engine.runner",
+    "velocity.engine.view",
+    "velocity.engine.wiring"
+   ],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.data.calendar"
+   ],
+   "tests": [
+    "tests/velocity/test_engine_clock.py",
+    "tests/velocity/test_engine_runner.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_entry_s11_p03_followups.py",
+    "tests/velocity/test_entry_s11_p03_t3.py",
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_features_leakage.py",
+    "tests/velocity/test_features_strength.py",
+    "tests/velocity/test_features_trend.py",
+    "tests/velocity/test_features_volatility.py",
+    "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_limits_s12p04.py",
+    "tests/velocity/test_orchestrator_seam.py",
+    "tests/velocity/test_outcomes_s11_p07.py",
+    "tests/velocity/test_regime_features.py",
+    "tests/velocity/test_research_history.py",
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_seam.py",
+    "tests/velocity/test_s11_p09.py",
+    "tests/velocity/test_s11_p11.py",
+    "tests/velocity/test_seam_hardening.py",
+    "tests/velocity/test_sim_orders.py",
+    "tests/velocity/test_sizing_s12p03.py",
+    "tests/velocity/test_store.py"
+   ]
+  },
+  "velocity.engine.costs": {
+   "file": "velocity/engine/costs.py",
+   "imported_by": [
+    "velocity.engine.outcomes",
+    "velocity.engine.portfolio",
+    "velocity.engine.runner",
+    "velocity.ledger.outcome",
+    "velocity.orchestrator.entry",
+    "velocity.risk.engine",
+    "velocity.studies.baselines",
+    "velocity.studies.panel"
+   ],
+   "imports": [
+    "velocity.engine.fills"
+   ],
+   "tests": [
+    "tests/velocity/test_engine_costs.py",
+    "tests/velocity/test_engine_portfolio.py",
+    "tests/velocity/test_engine_runner.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_entry_s11_p03_t3.py",
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_knobs.py",
+    "tests/velocity/test_outcome_ledger_s11_p07.py",
+    "tests/velocity/test_outcome_review_round2_s11_p07.py",
+    "tests/velocity/test_outcome_review_s11_p07.py",
+    "tests/velocity/test_outcomes_s11_p07.py",
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
+    "tests/velocity/test_sim_orders.py",
+    "tests/velocity/test_sizing_s12p03.py",
+    "tests/velocity/test_studies_baselines.py",
+    "tests/velocity/test_studies_panel.py",
+    "tests/velocity/test_trader_review_s11p08.py"
+   ]
+  },
+  "velocity.engine.fills": {
+   "file": "velocity/engine/fills.py",
+   "imported_by": [
+    "velocity.engine.costs",
+    "velocity.engine.outcomes",
+    "velocity.engine.portfolio",
+    "velocity.engine.runner",
+    "velocity.ledger.outcome",
+    "velocity.orchestrator.entry",
+    "velocity.orchestrator.exits",
+    "velocity.orchestrator.types",
+    "velocity.risk.approval",
+    "velocity.risk.engine",
+    "velocity.studies.baselines"
+   ],
+   "imports": [
+    "velocity.data.bars"
+   ],
+   "tests": [
+    "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_broker_fake.py",
+    "tests/velocity/test_engine_costs.py",
+    "tests/velocity/test_engine_fills.py",
+    "tests/velocity/test_engine_portfolio.py",
+    "tests/velocity/test_engine_runner.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_entry_s11_p03_t3.py",
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_ledger.py",
+    "tests/velocity/test_limits_s12p04.py",
+    "tests/velocity/test_orchestrator_seam.py",
+    "tests/velocity/test_outcome_ledger_s11_p07.py",
+    "tests/velocity/test_outcome_review_round2_s11_p07.py",
+    "tests/velocity/test_outcome_review_s11_p07.py",
+    "tests/velocity/test_outcomes_s11_p07.py",
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_seam.py",
+    "tests/velocity/test_s11_p09.py",
+    "tests/velocity/test_s11_p11.py",
+    "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
+    "tests/velocity/test_seam_hardening.py",
+    "tests/velocity/test_sim_orders.py",
+    "tests/velocity/test_sizing_s12p03.py",
+    "tests/velocity/test_trader_review_s11p08.py"
+   ]
+  },
+  "velocity.engine.journal": {
+   "file": "velocity/engine/journal.py",
+   "imported_by": [
+    "velocity.engine.outcomes",
+    "velocity.engine.runner"
+   ],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.ledger.log",
+    "velocity.orchestrator.types",
+    "velocity.risk.approval",
+    "velocity.risk.record"
+   ],
+   "tests": [
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_outcome_ledger_s11_p07.py",
+    "tests/velocity/test_outcome_review_round2_s11_p07.py",
+    "tests/velocity/test_outcome_review_s11_p07.py",
+    "tests/velocity/test_outcomes_s11_p07.py",
+    "tests/velocity/test_research_record_o3.py",
+    "tests/velocity/test_s11_p09.py"
+   ]
+  },
+  "velocity.engine.outcomes": {
+   "file": "velocity/engine/outcomes.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.data.calendar",
+    "velocity.engine.costs",
+    "velocity.engine.fills",
+    "velocity.engine.journal",
+    "velocity.engine.view",
+    "velocity.ledger.log",
+    "velocity.ledger.outcome",
+    "velocity.orchestrator.types"
+   ],
+   "tests": [
+    "tests/velocity/test_outcome_ledger_s11_p07.py",
+    "tests/velocity/test_outcome_review_round2_s11_p07.py",
+    "tests/velocity/test_outcome_review_s11_p07.py",
+    "tests/velocity/test_outcomes_s11_p07.py"
+   ]
+  },
+  "velocity.engine.portfolio": {
+   "file": "velocity/engine/portfolio.py",
+   "imported_by": [
+    "velocity.engine.runner"
+   ],
+   "imports": [
+    "velocity.engine.costs",
+    "velocity.engine.fills"
+   ],
+   "tests": [
+    "tests/velocity/test_engine_portfolio.py",
+    "tests/velocity/test_engine_runner.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_entry_s11_p03_followups.py",
+    "tests/velocity/test_entry_s11_p03_t3.py",
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_limits_s12p04.py",
+    "tests/velocity/test_orchestrator_seam.py",
+    "tests/velocity/test_outcomes_s11_p07.py",
+    "tests/velocity/test_risk_seam.py",
+    "tests/velocity/test_s11_p09.py",
+    "tests/velocity/test_s11_p11.py",
+    "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
+    "tests/velocity/test_seam_hardening.py",
+    "tests/velocity/test_sim_orders.py",
+    "tests/velocity/test_sizing_s12p03.py",
+    "tests/velocity/test_trader_review_s11p08.py"
+   ]
+  },
+  "velocity.engine.runner": {
+   "file": "velocity/engine/runner.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.data.store",
+    "velocity.engine.clock",
+    "velocity.engine.costs",
+    "velocity.engine.fills",
+    "velocity.engine.journal",
+    "velocity.engine.portfolio",
+    "velocity.engine.view",
+    "velocity.engine.wiring",
+    "velocity.ledger.log",
+    "velocity.orchestrator.types",
+    "velocity.research.requests",
+    "velocity.risk.approval",
+    "velocity.risk.record",
+    "velocity.risk.sources",
+    "velocity.risk.stub"
+   ],
+   "tests": [
+    "tests/velocity/test_engine_runner.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_entry_s11_p03_followups.py",
+    "tests/velocity/test_entry_s11_p03_t3.py",
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_limits_s12p04.py",
+    "tests/velocity/test_orchestrator_seam.py",
+    "tests/velocity/test_outcomes_s11_p07.py",
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_seam.py",
+    "tests/velocity/test_s11_p09.py",
+    "tests/velocity/test_s11_p11.py",
+    "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
+    "tests/velocity/test_seam_hardening.py",
+    "tests/velocity/test_sim_orders.py",
+    "tests/velocity/test_sizing_s12p03.py",
+    "tests/velocity/test_trader_review_s11p08.py"
+   ]
+  },
+  "velocity.engine.view": {
+   "file": "velocity/engine/view.py",
+   "imported_by": [
+    "velocity.engine.outcomes",
+    "velocity.engine.runner",
+    "velocity.engine.wiring",
+    "velocity.features.regime",
+    "velocity.features.registry",
+    "velocity.features.research",
+    "velocity.features.strength",
+    "velocity.features.trend",
+    "velocity.features.volatility",
+    "velocity.orchestrator.types",
+    "velocity.risk.engine"
+   ],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.data.earnings",
+    "velocity.data.store",
+    "velocity.data.universe",
+    "velocity.engine.clock",
+    "velocity.research.botdata",
+    "velocity.research.provider"
+   ],
+   "tests": [
+    "tests/velocity/test_botdata_s06_p11.py",
+    "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_engine_clock.py",
+    "tests/velocity/test_engine_runner.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_entry_s11_p03_followups.py",
+    "tests/velocity/test_entry_s11_p03_t3.py",
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_features_leakage.py",
+    "tests/velocity/test_features_strength.py",
+    "tests/velocity/test_features_trend.py",
+    "tests/velocity/test_features_volatility.py",
+    "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_limits_s12p04.py",
+    "tests/velocity/test_orchestrator_seam.py",
+    "tests/velocity/test_outcomes_s11_p07.py",
+    "tests/velocity/test_regime_features.py",
+    "tests/velocity/test_research_history.py",
+    "tests/velocity/test_research_record_o3.py",
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_seam.py",
+    "tests/velocity/test_s11_p09.py",
+    "tests/velocity/test_s11_p11.py",
+    "tests/velocity/test_seam_hardening.py",
+    "tests/velocity/test_sim_orders.py",
+    "tests/velocity/test_sizing_s12p03.py",
+    "tests/velocity/test_store.py"
+   ]
+  },
+  "velocity.engine.wiring": {
+   "file": "velocity/engine/wiring.py",
+   "imported_by": [
+    "velocity.engine.runner"
+   ],
+   "imports": [
+    "velocity.data.earnings",
+    "velocity.data.universe",
+    "velocity.engine.clock",
+    "velocity.engine.view",
+    "velocity.orchestrator.types",
+    "velocity.research.jsonl",
+    "velocity.research.requests"
+   ],
+   "tests": [
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_entry_s11_p03_followups.py",
+    "tests/velocity/test_guards_s12p06.py"
+   ]
+  },
+  "velocity.features": {
+   "file": "velocity/features/__init__.py",
+   "imported_by": [],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_regime_features.py"
+   ]
+  },
+  "velocity.features.regime": {
+   "file": "velocity/features/regime.py",
+   "imported_by": [
+    "velocity.features.registry"
+   ],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.engine.view",
+    "velocity.features.trend"
+   ],
+   "tests": [
+    "tests/velocity/test_regime_features.py"
+   ]
+  },
+  "velocity.features.registry": {
+   "file": "velocity/features/registry.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.engine.view",
+    "velocity.features.regime",
+    "velocity.features.strength",
+    "velocity.features.trend",
+    "velocity.features.volatility"
+   ],
+   "tests": [
+    "tests/velocity/test_features_leakage.py"
+   ]
+  },
+  "velocity.features.research": {
+   "file": "velocity/features/research.py",
+   "imported_by": [
+    "velocity.orchestrator.entry"
+   ],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.data.universe",
+    "velocity.engine.view",
+    "velocity.research.botdata",
+    "velocity.research.provider"
+   ],
+   "tests": [
+    "tests/velocity/test_botdata_s06_p07.py",
+    "tests/velocity/test_botdata_s06_p07_review.py",
+    "tests/velocity/test_botdata_s06_p11.py",
+    "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_entry_s11_p03_followups.py",
+    "tests/velocity/test_features_research.py",
+    "tests/velocity/test_orchestrator_seam.py",
+    "tests/velocity/test_s05_p11.py",
+    "tests/velocity/test_s11_p09.py"
+   ]
+  },
+  "velocity.features.strength": {
+   "file": "velocity/features/strength.py",
+   "imported_by": [
+    "velocity.features.registry"
+   ],
+   "imports": [
+    "velocity.engine.view"
+   ],
+   "tests": [
+    "tests/velocity/test_features_strength.py"
+   ]
+  },
+  "velocity.features.trend": {
+   "file": "velocity/features/trend.py",
+   "imported_by": [
+    "velocity.features.regime",
+    "velocity.features.registry"
+   ],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.engine.view"
+   ],
+   "tests": [
+    "tests/velocity/test_features_trend.py"
+   ]
+  },
+  "velocity.features.volatility": {
+   "file": "velocity/features/volatility.py",
+   "imported_by": [
+    "velocity.features.registry",
+    "velocity.orchestrator.entry"
+   ],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.engine.view"
+   ],
+   "tests": [
+    "tests/velocity/test_features_volatility.py"
+   ]
+  },
+  "velocity.ledger": {
+   "file": "velocity/ledger/__init__.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.ledger.log"
+   ],
+   "tests": [
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_ledger.py",
+    "tests/velocity/test_ledger_review_s11p07.py",
+    "tests/velocity/test_ledger_review_s11p07_r2.py",
+    "tests/velocity/test_limits_s12p04.py",
+    "tests/velocity/test_outcome_ledger_s11_p07.py",
+    "tests/velocity/test_outcome_review_round2_s11_p07.py",
+    "tests/velocity/test_outcome_review_s11_p07.py",
+    "tests/velocity/test_outcomes_s11_p07.py",
+    "tests/velocity/test_research_record_o3.py",
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_seam.py",
+    "tests/velocity/test_s11_p09.py",
+    "tests/velocity/test_sizing_s12p03.py"
+   ]
+  },
+  "velocity.ledger.halt_file": {
+   "file": "velocity/ledger/halt_file.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.research.jsonl"
+   ],
+   "tests": [
+    "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_risk_engine.py"
+   ]
+  },
+  "velocity.ledger.log": {
+   "file": "velocity/ledger/log.py",
+   "imported_by": [
+    "velocity.engine.journal",
+    "velocity.engine.outcomes",
+    "velocity.engine.runner",
+    "velocity.ledger"
+   ],
+   "imports": [
+    "velocity.ledger.outcome",
+    "velocity.reporting.redact"
+   ],
+   "tests": [
+    "tests/velocity/test_config.py",
+    "tests/velocity/test_config_review_r2.py",
+    "tests/velocity/test_entry_s11_p03_followups.py",
+    "tests/velocity/test_entry_s11_p03_t3.py",
+    "tests/velocity/test_ledger.py",
+    "tests/velocity/test_outcome_ledger_s11_p07.py",
+    "tests/velocity/test_s11_p09.py"
+   ]
+  },
+  "velocity.ledger.outcome": {
+   "file": "velocity/ledger/outcome.py",
+   "imported_by": [
+    "velocity.engine.outcomes",
+    "velocity.ledger.log"
+   ],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.data.calendar",
+    "velocity.engine.costs",
+    "velocity.engine.fills"
+   ],
+   "tests": [
+    "tests/velocity/test_outcome_ledger_s11_p07.py",
+    "tests/velocity/test_outcome_review_round2_s11_p07.py",
+    "tests/velocity/test_outcome_review_s11_p07.py"
+   ]
+  },
+  "velocity.orchestrator": {
+   "file": "velocity/orchestrator/__init__.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.orchestrator.types"
+   ],
+   "tests": [
+    "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_engine_runner.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_entry_s11_p03_followups.py",
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_limits_s12p04.py",
+    "tests/velocity/test_orchestrator_seam.py",
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_seam.py",
+    "tests/velocity/test_s11_p09.py",
+    "tests/velocity/test_s11_p11.py",
+    "tests/velocity/test_seam_hardening.py",
+    "tests/velocity/test_sim_orders.py",
+    "tests/velocity/test_sizing_s12p03.py",
+    "tests/velocity/test_trader_review_s11p08.py"
+   ]
+  },
+  "velocity.orchestrator.entry": {
+   "file": "velocity/orchestrator/entry.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.data.earnings",
+    "velocity.data.universe",
+    "velocity.data.volume",
+    "velocity.engine.costs",
+    "velocity.engine.fills",
+    "velocity.features.research",
+    "velocity.features.volatility",
+    "velocity.orchestrator.types",
+    "velocity.research.provider"
+   ],
+   "tests": [
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_entry_s11_p03_followups.py",
+    "tests/velocity/test_entry_s11_p03_t3.py",
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_research_record_o3.py",
+    "tests/velocity/test_sizing_s12p03.py"
+   ]
+  },
+  "velocity.orchestrator.exits": {
+   "file": "velocity/orchestrator/exits.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.data.earnings",
+    "velocity.engine.fills",
+    "velocity.orchestrator.types"
+   ],
+   "tests": [
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_halts_s12p05.py"
+   ]
+  },
+  "velocity.orchestrator.types": {
+   "file": "velocity/orchestrator/types.py",
+   "imported_by": [
+    "velocity.engine.journal",
+    "velocity.engine.outcomes",
+    "velocity.engine.runner",
+    "velocity.engine.wiring",
+    "velocity.orchestrator",
+    "velocity.orchestrator.entry",
+    "velocity.orchestrator.exits",
+    "velocity.risk.account",
+    "velocity.risk.approval",
+    "velocity.risk.engine",
+    "velocity.risk.halts",
+    "velocity.risk.record",
+    "velocity.risk.sources",
+    "velocity.risk.stub"
+   ],
+   "imports": [
+    "velocity.engine.fills",
+    "velocity.engine.view"
+   ],
+   "tests": [
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_entry_s11_p03_followups.py",
+    "tests/velocity/test_entry_s11_p03_t3.py",
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_outcome_ledger_s11_p07.py",
+    "tests/velocity/test_outcome_review_round2_s11_p07.py",
+    "tests/velocity/test_outcome_review_s11_p07.py",
+    "tests/velocity/test_outcomes_s11_p07.py",
+    "tests/velocity/test_research_record_o3.py",
+    "tests/velocity/test_s11p08_exit_legs_and_gap_target.py"
+   ]
+  },
+  "velocity.reporting": {
+   "file": "velocity/reporting/__init__.py",
+   "imported_by": [],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_broker_flex.py",
+    "tests/velocity/test_redact.py"
+   ]
+  },
+  "velocity.reporting.alerts": {
+   "file": "velocity/reporting/alerts.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.reporting.notify",
+    "velocity.research.jsonl",
+    "velocity.risk.approval"
+   ],
+   "tests": [
+    "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_risk_engine.py"
+   ]
+  },
+  "velocity.reporting.collisions": {
+   "file": "velocity/reporting/collisions.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.research.provider"
+   ],
+   "tests": [
+    "tests/velocity/test_entry_s11_p03_followups.py",
+    "tests/velocity/test_entry_s11_p03_t3.py"
+   ]
+  },
+  "velocity.reporting.notify": {
+   "file": "velocity/reporting/notify.py",
+   "imported_by": [
+    "velocity.reporting.alerts",
+    "velocity.research.requests"
+   ],
+   "imports": [
+    "velocity.config.keychain",
+    "velocity.reporting.redact"
+   ],
+   "tests": [
+    "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_notify.py",
+    "tests/velocity/test_research_requests.py"
+   ]
+  },
+  "velocity.reporting.redact": {
+   "file": "velocity/reporting/redact.py",
+   "imported_by": [
+    "velocity.broker.flex",
+    "velocity.broker.ibkr",
+    "velocity.broker.types",
+    "velocity.config.keychain",
+    "velocity.config.loader",
+    "velocity.ledger.log",
+    "velocity.reporting.notify",
+    "velocity.research.provider"
+   ],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_broker_flex.py",
+    "tests/velocity/test_broker_reader.py",
+    "tests/velocity/test_config.py",
+    "tests/velocity/test_config_s12p02.py",
+    "tests/velocity/test_ledger.py",
+    "tests/velocity/test_ledger_review_s11p07_r2.py",
+    "tests/velocity/test_notify.py",
+    "tests/velocity/test_redact.py"
+   ]
+  },
+  "velocity.research": {
+   "file": "velocity/research/__init__.py",
+   "imported_by": [],
+   "imports": [],
+   "tests": [
+    "tests/test_mirror_botdata.py",
+    "tests/velocity/test_baselines_bot_data.py",
+    "tests/velocity/test_botdata.py",
+    "tests/velocity/test_botdata_hardening.py",
+    "tests/velocity/test_botdata_s06_p07.py",
+    "tests/velocity/test_botdata_s06_p07_review.py",
+    "tests/velocity/test_botdata_s06_p11.py",
+    "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_drive_match.py",
+    "tests/velocity/test_entry_s11_p03_t3.py",
+    "tests/velocity/test_report_check.py",
+    "tests/velocity/test_report_check_fixes.py",
+    "tests/velocity/test_report_check_review.py",
+    "tests/velocity/test_report_check_round2.py",
+    "tests/velocity/test_report_check_round3.py",
+    "tests/velocity/test_research_history.py",
+    "tests/velocity/test_research_record_o3.py",
+    "tests/velocity/test_research_requests.py",
+    "tests/velocity/test_research_s06_p02.py",
+    "tests/velocity/test_s05_p11.py",
+    "tests/velocity/test_s05_p12.py"
+   ]
+  },
+  "velocity.research.archive": {
+   "file": "velocity/research/archive.py",
+   "imported_by": [
+    "velocity.research.drive_match",
+    "velocity.research.provider"
+   ],
+   "imports": [
+    "velocity.research.botdata",
+    "velocity.research.jsonl"
+   ],
+   "tests": [
+    "tests/test_mirror_botdata.py",
+    "tests/velocity/test_botdata.py",
+    "tests/velocity/test_botdata_hardening.py",
+    "tests/velocity/test_botdata_s06_p07_review.py",
+    "tests/velocity/test_botdata_s06_p11.py",
+    "tests/velocity/test_research_archive.py",
+    "tests/velocity/test_research_s06_p02.py",
+    "tests/velocity/test_s11_p09.py"
+   ]
+  },
+  "velocity.research.botdata": {
+   "file": "velocity/research/botdata.py",
+   "imported_by": [
+    "velocity.engine.view",
+    "velocity.features.research",
+    "velocity.research.archive",
+    "velocity.research.drive_match",
+    "velocity.research.history",
+    "velocity.research.provider",
+    "velocity.research.report_check",
+    "velocity.research.requests",
+    "velocity.risk.engine"
+   ],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.data.universe"
+   ],
+   "tests": [
+    "tests/velocity/test_baselines_bot_data.py",
+    "tests/velocity/test_botdata.py",
+    "tests/velocity/test_botdata_hardening.py",
+    "tests/velocity/test_botdata_s06_p07.py",
+    "tests/velocity/test_botdata_s06_p07_review.py",
+    "tests/velocity/test_botdata_s06_p11.py",
+    "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_drive_match.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_entry_s11_p03_t3.py",
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_research_history.py",
+    "tests/velocity/test_research_record_o3.py",
+    "tests/velocity/test_s05_p11.py",
+    "tests/velocity/test_s05_p12.py"
+   ]
+  },
+  "velocity.research.drive_match": {
+   "file": "velocity/research/drive_match.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.data.calendar",
+    "velocity.research.archive",
+    "velocity.research.botdata",
+    "velocity.research.history",
+    "velocity.research.jsonl"
+   ],
+   "tests": [
+    "tests/velocity/test_drive_match.py"
+   ]
+  },
+  "velocity.research.history": {
+   "file": "velocity/research/history.py",
+   "imported_by": [
+    "velocity.research.drive_match",
+    "velocity.research.provider",
+    "velocity.studies.vh05"
+   ],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.data.calendar",
+    "velocity.research.botdata"
+   ],
+   "tests": [
+    "tests/velocity/test_baselines_bot_data.py",
+    "tests/velocity/test_botdata.py",
+    "tests/velocity/test_drive_match.py",
+    "tests/velocity/test_research_history.py",
+    "tests/velocity/test_s05_p12.py"
+   ]
+  },
+  "velocity.research.jsonl": {
+   "file": "velocity/research/jsonl.py",
+   "imported_by": [
+    "velocity.engine.wiring",
+    "velocity.ledger.halt_file",
+    "velocity.reporting.alerts",
+    "velocity.research.archive",
+    "velocity.research.drive_match",
+    "velocity.research.requests"
+   ],
+   "imports": [
+    "velocity.data.bars"
+   ],
+   "tests": [
+    "tests/test_mirror_botdata.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_research_requests.py",
+    "tests/velocity/test_research_s06_p02.py"
+   ]
+  },
+  "velocity.research.provider": {
+   "file": "velocity/research/provider.py",
+   "imported_by": [
+    "velocity.engine.view",
+    "velocity.features.research",
+    "velocity.orchestrator.entry",
+    "velocity.reporting.collisions",
+    "velocity.risk.engine"
+   ],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.data.calendar",
+    "velocity.data.universe",
+    "velocity.reporting.redact",
+    "velocity.research.archive",
+    "velocity.research.botdata",
+    "velocity.research.history",
+    "velocity.research.requests"
+   ],
+   "tests": [
+    "tests/velocity/test_botdata_hardening.py",
+    "tests/velocity/test_botdata_s06_p07.py",
+    "tests/velocity/test_botdata_s06_p07_review.py",
+    "tests/velocity/test_botdata_s06_p11.py",
+    "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_drive_match.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_entry_s11_p03_followups.py",
+    "tests/velocity/test_entry_s11_p03_t3.py",
+    "tests/velocity/test_features_research.py",
+    "tests/velocity/test_orchestrator_seam.py",
+    "tests/velocity/test_research_history.py",
+    "tests/velocity/test_research_provider.py",
+    "tests/velocity/test_research_record_o3.py",
+    "tests/velocity/test_research_requests.py",
+    "tests/velocity/test_research_s06_p02.py",
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_s05_p11.py",
+    "tests/velocity/test_s05_p12.py",
+    "tests/velocity/test_s11_p09.py"
+   ]
+  },
+  "velocity.research.report_check": {
+   "file": "velocity/research/report_check.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.data.sources.sec",
+    "velocity.research.botdata"
+   ],
+   "tests": [
+    "tests/velocity/test_report_check.py",
+    "tests/velocity/test_report_check_fixes.py",
+    "tests/velocity/test_report_check_review.py",
+    "tests/velocity/test_report_check_round2.py",
+    "tests/velocity/test_report_check_round3.py"
+   ]
+  },
+  "velocity.research.requests": {
+   "file": "velocity/research/requests.py",
+   "imported_by": [
+    "velocity.engine.runner",
+    "velocity.engine.wiring",
+    "velocity.research.provider"
+   ],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.reporting.notify",
+    "velocity.research.botdata",
+    "velocity.research.jsonl"
+   ],
+   "tests": [
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_notify.py",
+    "tests/velocity/test_research_requests.py"
+   ]
+  },
+  "velocity.risk": {
+   "file": "velocity/risk/__init__.py",
+   "imported_by": [],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_broker_reader.py",
+    "tests/velocity/test_config_s12p02.py",
+    "tests/velocity/test_ledger.py",
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_s11_p11.py"
+   ]
+  },
+  "velocity.risk.account": {
+   "file": "velocity/risk/account.py",
+   "imported_by": [
+    "velocity.risk.engine"
+   ],
+   "imports": [
+    "velocity.orchestrator.types",
+    "velocity.risk.approval",
+    "velocity.risk.limits"
+   ],
+   "tests": [
+    "tests/velocity/test_broker_reader.py",
+    "tests/velocity/test_config_s12p02.py",
+    "tests/velocity/test_risk_engine.py"
+   ]
+  },
+  "velocity.risk.approval": {
+   "file": "velocity/risk/approval.py",
+   "imported_by": [
+    "velocity.engine.journal",
+    "velocity.engine.runner",
+    "velocity.reporting.alerts",
+    "velocity.risk.account",
+    "velocity.risk.engine",
+    "velocity.risk.halts",
+    "velocity.risk.limits",
+    "velocity.risk.record",
+    "velocity.risk.stub"
+   ],
+   "imports": [
+    "velocity.engine.fills",
+    "velocity.orchestrator.types"
+   ],
+   "tests": [
+    "tests/velocity/test_botdata_s06_p11.py",
+    "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_entry_s11_p03_followups.py",
+    "tests/velocity/test_entry_s11_p03_t3.py",
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_ledger.py",
+    "tests/velocity/test_limits_s12p04.py",
+    "tests/velocity/test_orchestrator_seam.py",
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_seam.py",
+    "tests/velocity/test_s11_p09.py",
+    "tests/velocity/test_s11_p11.py",
+    "tests/velocity/test_seam_hardening.py",
+    "tests/velocity/test_sim_orders.py",
+    "tests/velocity/test_sizing_s12p03.py"
+   ]
+  },
+  "velocity.risk.ceiling": {
+   "file": "velocity/risk/ceiling.py",
+   "imported_by": [
+    "velocity.config.loader",
+    "velocity.risk.engine",
+    "velocity.risk.halts",
+    "velocity.risk.limits"
+   ],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_config.py",
+    "tests/velocity/test_config_s12p02.py",
+    "tests/velocity/test_knobs.py",
+    "tests/velocity/test_limits_s12p04.py",
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_sizing_s12p03.py"
+   ]
+  },
+  "velocity.risk.engine": {
+   "file": "velocity/risk/engine.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.data.universe",
+    "velocity.engine.costs",
+    "velocity.engine.fills",
+    "velocity.engine.view",
+    "velocity.orchestrator.types",
+    "velocity.research.botdata",
+    "velocity.research.provider",
+    "velocity.risk.account",
+    "velocity.risk.approval",
+    "velocity.risk.ceiling",
+    "velocity.risk.halts",
+    "velocity.risk.limits",
+    "velocity.risk.record",
+    "velocity.risk.sources"
+   ],
+   "tests": [
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_limits_s12p04.py",
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_seam.py",
+    "tests/velocity/test_s11_p09.py",
+    "tests/velocity/test_sizing_s12p03.py"
+   ]
+  },
+  "velocity.risk.halts": {
+   "file": "velocity/risk/halts.py",
+   "imported_by": [
+    "velocity.risk.engine"
+   ],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.orchestrator.types",
+    "velocity.risk.approval",
+    "velocity.risk.ceiling",
+    "velocity.risk.limits",
+    "velocity.risk.sources"
+   ],
+   "tests": [
+    "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_risk_engine.py"
+   ]
+  },
+  "velocity.risk.limits": {
+   "file": "velocity/risk/limits.py",
+   "imported_by": [
+    "velocity.risk.account",
+    "velocity.risk.engine",
+    "velocity.risk.halts"
+   ],
+   "imports": [
+    "velocity.risk.approval",
+    "velocity.risk.ceiling"
+   ],
+   "tests": [
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_limits_s12p04.py",
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_sizing_s12p03.py"
+   ]
+  },
+  "velocity.risk.record": {
+   "file": "velocity/risk/record.py",
+   "imported_by": [
+    "velocity.engine.journal",
+    "velocity.engine.runner",
+    "velocity.risk.engine"
+   ],
+   "imports": [
+    "velocity.orchestrator.types",
+    "velocity.risk.approval"
+   ],
+   "tests": [
+    "tests/velocity/test_s11_p09.py"
+   ]
+  },
+  "velocity.risk.sources": {
+   "file": "velocity/risk/sources.py",
+   "imported_by": [
+    "velocity.engine.runner",
+    "velocity.risk.engine",
+    "velocity.risk.halts"
+   ],
+   "imports": [
+    "velocity.orchestrator.types"
+   ],
+   "tests": [
+    "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_limits_s12p04.py",
+    "tests/velocity/test_risk_engine.py"
+   ]
+  },
+  "velocity.risk.stub": {
+   "file": "velocity/risk/stub.py",
+   "imported_by": [
+    "velocity.engine.runner"
+   ],
+   "imports": [
+    "velocity.orchestrator.types",
+    "velocity.risk.approval"
+   ],
+   "tests": [
+    "tests/velocity/test_engine_runner.py",
+    "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_entry_s11_p03_followups.py",
+    "tests/velocity/test_entry_s11_p03_t3.py",
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_ledger.py",
+    "tests/velocity/test_limits_s12p04.py",
+    "tests/velocity/test_orchestrator_seam.py",
+    "tests/velocity/test_outcomes_s11_p07.py",
+    "tests/velocity/test_s11_p09.py",
+    "tests/velocity/test_s11_p11.py",
+    "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
+    "tests/velocity/test_seam_hardening.py",
+    "tests/velocity/test_sim_orders.py",
+    "tests/velocity/test_sizing_s12p03.py",
+    "tests/velocity/test_trader_review_s11p08.py"
+   ]
+  },
+  "velocity.studies": {
+   "file": "velocity/studies/__init__.py",
+   "imported_by": [],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_earnings.py",
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_knobs.py",
+    "tests/velocity/test_outcomes_s11_p07.py",
+    "tests/velocity/test_overfit.py",
+    "tests/velocity/test_run_vh05.py",
+    "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
+    "tests/velocity/test_sizing_s12p03.py",
+    "tests/velocity/test_vh05.py",
+    "tests/velocity/test_vh06.py",
+    "tests/velocity/test_vh_ids.py"
+   ]
+  },
+  "velocity.studies.baselines": {
+   "file": "velocity/studies/baselines.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.engine.costs",
+    "velocity.engine.fills"
+   ],
+   "tests": [
+    "tests/velocity/test_outcomes_s11_p07.py",
+    "tests/velocity/test_sizing_s12p03.py",
+    "tests/velocity/test_studies_baselines.py",
+    "tests/velocity/test_studies_panel.py"
+   ]
+  },
+  "velocity.studies.overfit": {
+   "file": "velocity/studies/overfit.py",
+   "imported_by": [],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_overfit.py"
+   ]
+  },
+  "velocity.studies.panel": {
+   "file": "velocity/studies/panel.py",
+   "imported_by": [
+    "velocity.studies.survivorship",
+    "velocity.studies.vh",
+    "velocity.studies.vh05",
+    "velocity.studies.vh06"
+   ],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.data.universe",
+    "velocity.data.volume",
+    "velocity.engine.costs"
+   ],
+   "tests": [
+    "tests/velocity/test_broad_coverage.py",
+    "tests/velocity/test_features_trend.py",
+    "tests/velocity/test_knobs.py",
+    "tests/velocity/test_naive_times.py",
+    "tests/velocity/test_studies_panel.py",
+    "tests/velocity/test_vh05.py"
+   ]
+  },
+  "velocity.studies.paths": {
+   "file": "velocity/studies/paths.py",
+   "imported_by": [
+    "velocity.studies.vh",
+    "velocity.studies.vh06"
+   ],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
+    "tests/velocity/test_studies_paths.py"
+   ]
+  },
+  "velocity.studies.stats": {
+   "file": "velocity/studies/stats.py",
+   "imported_by": [
+    "velocity.studies.vh05"
+   ],
+   "imports": [],
+   "tests": [
+    "tests/velocity/test_studies_stats.py",
+    "tests/velocity/test_vh05.py",
+    "tests/velocity/test_vh_runner.py"
+   ]
+  },
+  "velocity.studies.survivorship": {
+   "file": "velocity/studies/survivorship.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.studies.panel"
+   ],
+   "tests": [
+    "tests/velocity/test_survivorship.py"
+   ]
+  },
+  "velocity.studies.vh": {
+   "file": "velocity/studies/vh.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.studies.panel",
+    "velocity.studies.paths"
+   ],
+   "tests": [
+    "tests/velocity/test_vh_ids.py"
+   ]
+  },
+  "velocity.studies.vh05": {
+   "file": "velocity/studies/vh05.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.data.calendar",
+    "velocity.research.history",
+    "velocity.studies.panel",
+    "velocity.studies.stats"
+   ],
+   "tests": [
+    "tests/velocity/test_run_vh05.py",
+    "tests/velocity/test_vh05.py"
+   ]
+  },
+  "velocity.studies.vh06": {
+   "file": "velocity/studies/vh06.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.data.calendar",
+    "velocity.data.earnings",
+    "velocity.studies.panel",
+    "velocity.studies.paths"
+   ],
+   "tests": [
+    "tests/velocity/test_earnings.py",
+    "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_vh06.py"
+   ]
+  }
+ },
+ "package": "velocity"
+}

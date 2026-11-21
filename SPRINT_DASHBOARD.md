@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
-- **2026-11-20:** Round 4: PASS WITH FIXES, no serious (P1) problem. Three medium fixes remain: the sell hold after a possible reverse split starts too late for pre-open exit orders, the overnight stop has no daytime swap path, and the list of split ratios is undefined. Juno rechecks the next pass.
-- **2026-11-20:** Stop-order design: Rowan wrote the senior trader's five changes and the quant's checks into the design documents. Juno is doing the last check. Still on wip/S13-P02, not on main. Nothing needed from you yet.
-- **2026-11-20:** Stop-order design: Rowan fixed Juno's remaining findings; Remy and Quinn signed their choices (Remy asks for five small changes, for example no sale of any kind while a reverse split is suspected). Next: Rowan writes those in, then Juno checks. Work is on wip/S13-P02, not on main yet. Nothing needed from you now.
+- **2026-11-21:** Cloud cycle: built your project map (docs/PROJECT_MAP.json plus an Obsidian view, regenerate with scripts/project_map.py; a test fails when it is stale). Juno reviewed it; the one real finding is fixed. Daily loop done. Nothing else buildable in the cloud.
+- **2026-11-20:** Cloud cycle: no new comments. Your map-tree idea is planned as S00-P29. Other ready work waits on the Mac's price data (S08-P07, S08-P12, S09-P04 run) or later sprints, so nothing else was built this cycle.
+- **2026-11-20:** Cloud cycle: S08-P07's open work needs the Mac's price data, so it waits. S11-P07's two small review points (a test and wording) are done. Nothing needs you.
 
 ## Breakthroughs
 
@@ -27,8 +27,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 ## Project manager's report
 
-- **Done:** 7 of 21 sprints · 108 of 165 planned packages
-- **Activity** (finished steps in team.log): Nova 195 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 42 · Kai 112 · Vera 25 · Juno 152 · Piper 15 · Finch 2 · Orion 3 · Iris 25 · Ari 31 · Ellis 9 · Remy 9
+- **Done:** 7 of 21 sprints · 109 of 166 planned packages
+- **Activity** (finished steps in team.log): Nova 198 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 43 · Kai 114 · Vera 25 · Juno 154 · Piper 15 · Finch 2 · Orion 3 · Iris 26 · Ari 32 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -36,24 +36,24 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-20 · S13-P02: Cycle: Rowan wrote CHANGES A-E, Juno round 4 PASS WITH FIXES. Review-round cap reached; claim released; next Rowan fixes R4-1..R4-3, Quinn/Remy set the split-ratio list, Juno P2 check, then merge |
+| 🧭 Nova | Scrum master | 2026-11-21 · S00-P11: Blocker meeting: S06-P12 owner Kai+Quinn, next step a local Drive listing with checksums; S08-P06 stays on Your decisions; Quinn (7) and Remy (2) over the WIP limit, owner Atlas to rebalance at the next review |
 | 📅 Atlas | Project manager | 2026-11-16 · S00-P11: 19 packages ready for cloud, 2 for local; at least 3 have owners. No PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |
-| 📐 Rowan | Architect | 2026-11-20 · S13-P02: Wrote Remy's CHANGES A-E and Quinn's tolerance test, fallback and count D3 into ARCHITECTURE, ADR-017/018, DATA_CONTRACTS, PARITY (4fa922a, PROPOSED) |
-| 🔧 Kai | Senior developer | 2026-11-19 · S11-P08: Should-fix 3 and 4: exit legs MOO/LMT only, no native TRAIL, gap through target fills at the open; +30 tests |
+| 📐 Rowan | Architect | 2026-11-21 · S00-P29: S00-P29: scripts/project_map.py writes docs/PROJECT_MAP.json and .md from the code; tests/test_project_map.py fails when stale (built by nova in the cloud cycle) |
+| 🔧 Kai | Senior developer | 2026-11-20 · S11-P07: S11-P07: R3-1 test and R3-4 wording closed (small job, done by nova in the cloud cycle) |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-20 · S13-P02: Round 4 (diff 568cc8f..4fa922a): PASS WITH FIXES, no P1. CHANGES A-E faithful and consistent; no approval claimed; rule 4 overnight order PAPER-only; Quinn predicate and D3 hash recompute; tests 3535 passed, 12 skipped. New P2s R4-1, R4-2, R4-3; P3s R4-4..R4-8 |
+| ✅ Juno | Reviewer | 2026-11-21 · S00-P29: S00-P29 review PASS WITH FIXES (docs/reviews/S00-P29_REVIEW_2026-11-21.md); P2 tests column wrong, fixed by nova with an ast parse; P3s open |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
-| 📝 Iris | Secretary | 2026-11-20 · S00-P11: Minutes: Rowan takes S13-P02 this cycle (Nova); Vera S15-P01 and Sage S13-P05 next cycles (Atlas); Quinn builds paused until WIP is under limit (Atlas); skills update skipped, no lessons from evidence today (Juno). |
-| 🤝 Ari | Agent Resources | 2026-11-20 · S00-P12: Activation: Rowan S13-P02; Vera S15-P01; Sage S13-P05; Atlas, Piper, Finch, Ellis, Orion no ready package, kept as is today to save budget (Orion reviews weekly). |
+| 📝 Iris | Secretary | 2026-11-21 · S00-P11: Minutes: S00-P29 claimed (Rowan, built by Nova, review Juno); idle members listed; action items: Atlas rebalance Quinn WIP, Vera/Sage take S15-P01/S13-P05 when cloud budget allows |
+| 🤝 Ari | Agent Resources | 2026-11-21 · S00-P12: Activation check: 7 idle. Sage -> S13-P05, Vera -> S15-P01, others (Atlas, Piper, Finch, Orion, Ellis) have no ready package; training tasks wait for Atlas to plan work from Sprint 13-15 |
 | 💹 Ellis | Financial analyst | 2026-11-12 · S06-P08: Local Mac run of check_report_numbers.py (--runs, then without): 11 reports, numbers unchanged since 10-12; 36 language rows classified by hand; 3 store queries (0 two-class rows; PACB full-year revenue under a third tag; UMAC equity tag and accession); METX/RKV Canadian-only; 3 PROPOSED hypotheses to Quinn. New dated note; no code changed. |
 | 🎯 Remy | Senior trader | 2026-11-20 · S13-P02: Signed choices (docs/research/S13-P02_REMY_CHOICES_2026-11-20.md): ACCEPT R2-2, R3-3 option 1, P1-2's three choices, P2-2's resting order and the nightly entry stop; CHANGES A-E for Rowan (no sell of any kind during a suspected reverse split; round-up in step 1 (ii); stop-fired limit GTC; SELL STP not a floored limit as the overnight fallback; a named entry-stop trigger); R2-5 card options for Atlas. PROPOSED until Juno's check; no operator approval claimed |
 
 ## Current sprint: S00 Environment discovery & project setup
-2026-10-12 → 2026-10-18 · DONE · 28/28 done
+2026-10-12 → 2026-10-18 · DONE · 29/29 done
 
 | Package | Status | Owner |
 |---|---|---|
@@ -85,6 +85,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S00-P26 Team check-in (your Pouria Notes idea) | DONE | Ari (agent resources) |
 | S00-P27 Board sync reads every page of comments; @mentions in items | DONE | Nova (scrum master) |
 | S00-P28 The right model per job, so the weekly budget lasts (your idea) | DONE | Atlas (project manager) |
+| S00-P29 A map tree of the project's modules and wiring (your idea) | DONE | Rowan (architect) |
 
 ## Open decisions (soonest first)
 
@@ -95,7 +96,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Sprint | Dates | Stage | Status | Progress |
 |---|---|---|---|---|
-| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | DONE | 28/28 done |
+| S00 Environment discovery & project setup | 2026-10-12 → 2026-10-18 | 1 Foundation | DONE | 29/29 done |
 | S01 V1 forensic audit (formal documents) | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 4/5 done |
 | S02 SI2601 research archive audit | 2026-10-19 → 2026-11-01 | 1 Foundation | DONE | 6/6 done |
 | S03 Requirements | 2026-11-02 → 2026-11-08 | 1 Foundation | DONE | 3/3 done |

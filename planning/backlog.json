@@ -1960,6 +1960,44 @@
               "text": "dont wait untill we had a extra reset to use are full 100% lets push till tuesday"
             }
           ]
+        },
+        {
+          "id": "S00-P29",
+          "title": "A map tree of the project's modules and wiring (your idea)",
+          "status": "DONE",
+          "owner": "Rowan (architect)",
+          "estimate": "0.5 session",
+          "goal": "Operator, Trello Inbox, 2026-11-20: \"start developing a map tree of the project branches and keep as jason file or obsidina file. this would help maintain the neural network and wiring. what do you think? do we have something like this?\" We have prose maps (docs/ARCHITECTURE.md, resources/README.md) but no machine-readable tree.",
+          "tasks": [
+            {
+              "t": "Script that scans velocity/ imports and writes docs/PROJECT_MAP.json (module, package, what it imports, its tests) and a Markdown/Obsidian-linked view",
+              "done": true
+            },
+            {
+              "t": "A test that the map is current (like the dashboard check); no secrets, no runtime data",
+              "done": true
+            }
+          ],
+          "acceptance": [
+            {
+              "t": "docs/PROJECT_MAP.json regenerates from code and a test fails when it is stale",
+              "done": true
+            },
+            {
+              "t": "Checked by Juno",
+              "done": true
+            }
+          ],
+          "depends": [],
+          "notes": [
+            {
+              "date": "2026-11-21",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review PASS WITH FIXES: import edges match an independent recompute (84 modules). P2 (tests column) fixed with an ast parse. Open P3: new tests make the map stale until regenerated; Obsidian links have no note files; no level-2 import test."
+            }
+          ]
         }
       ]
     },
@@ -7530,7 +7568,7 @@
               "done": false
             },
             {
-              "t": "From Juno's S11-P01 review (F8): replay a sample of each pre-registered VH rule's trades through run() and SimExecutor and report the difference from velocity/studies/paths.py before Gate D relies on it",
+              "t": "From Juno's S11-P01 review (F8): replay a sample of each pre-registered VH rule's trades through run() and SimExecutor and report the difference from velocity/studies/paths.py before Gate D relies on it. Among the checks (Juno's S11-P08 code review, P3-1): a bar that opens at or above the target with the low through the stop, and the open exactly at entry x (1 + target), and a price exactly on the stop (an open or a low); both are float artefacts of the study (Juno's diff check P3-A/P3-B)",
               "done": false
             },
             {
@@ -7808,6 +7846,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 3 (diff only, Opus xhigh): PASS. R2-1..R2-4 closed (3,300-case fuzz, 38 own mutants, 37 caught). Kai's R2-2 route accepted. Four P3s open (R3-1..R3-4), none blocking. The DE-3 task is ticked."
+            },
+            {
+              "date": "2026-11-20",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Closed Juno's outcomes round-3 P3s R3-1 and R3-4: a new test kills mutant E15 (a flagged bar known after its close still marks last_bar_session), and DATA_CONTRACTS and censor's docstring now say 'at or after its close' and 'newest bar before the session before end_session'. Text and one test; no code behaviour changed. Still open: R3-2 (before S14's bar writer), R3-3 (in DE3-2 a), DE3-2 a/b design tasks (S13/S14/S17)."
             }
           ]
         },
@@ -7935,6 +7980,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Code review of Kai's fixes (Opus xhigh): PASS WITH FIXES, six P3s only (docs/reviews/S11-P08_REVIEW_CODE_2026-11-19.md). Probes A and A2 recomputed independently, 0 mismatches on 20,000 and 3,000 random bars. No committed result changes."
+            },
+            {
+              "date": "2026-11-20",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Juno's P3-1, P3-3 and P3-4 fixed: PARITY.md names the open-at-target float artefact, Leg and per-order volume-cap wording, a pinned 110/111/94 test and an executor test for a gap through both stop and target (Juno's mutants M14 and M17 now fail it). tests 3,537 pass, 12 skipped; resources 292 pass. P3-2 goes to S13; P3-5 waits for the next Leg change."
+            },
+            {
+              "date": "2026-11-20",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Diff check (Opus xhigh): PASS WITH FIXES, P3 only (docs/reviews/S11-P08_REVIEW_P3DIFF_2026-11-20.md). P3-A and P3-B (float artefacts at target and stop) are now written into PARITY.md and S11-P06's F8 task. P3-C optional: no rule emits a limit exit today. P3-6: the commit trailers name the routine's model, not Kai's tier (INFERRED)."
             }
           ]
         },
@@ -13203,6 +13262,34 @@
       "needs_reply": false,
       "from": "Claude",
       "text": "Round 4: PASS WITH FIXES, no serious (P1) problem. Three medium fixes remain: the sell hold after a possible reverse split starts too late for pre-open exit orders, the overnight stop has no daytime swap path, and the list of split ratios is undefined. Juno rechecks the next pass."
+    },
+    {
+      "date": "2026-11-20",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: S11-P08's last review points (documents and two tests on the fill rules) are fixed and checked by Juno. Nothing needs you. Next: S11-P07, S08-P12, S13-P02 fixes."
+    },
+    {
+      "date": "2026-11-20",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: S08-P07's open work needs the Mac's price data, so it waits. S11-P07's two small review points (a test and wording) are done. Nothing needs you."
+    },
+    {
+      "date": "2026-11-20",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: no new comments. Your map-tree idea is planned as S00-P29. Other ready work waits on the Mac's price data (S08-P07, S08-P12, S09-P04 run) or later sprints, so nothing else was built this cycle."
+    },
+    {
+      "date": "2026-11-21",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: built your project map (docs/PROJECT_MAP.json plus an Obsidian view, regenerate with scripts/project_map.py; a test fails when it is stale). Juno reviewed it; the one real finding is fixed. Daily loop done. Nothing else buildable in the cloud."
     }
   ],
   "breakthroughs": [
@@ -13397,6 +13484,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Noted: 'keep pushing' and a walk-through of the new SI2601 development. Work continues (S08-P06 fixes now). The SI2601 review waits for a local session with you; no order or decision is affected."
+    },
+    {
+      "card": "VtfHPbAZ",
+      "date": "2026-11-20",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Good idea. We have written maps (ARCHITECTURE.md, resources/README.md) but no JSON or Obsidian map of the modules and their wiring. Planned as S00-P29: a script builds it from the code and a test keeps it current."
     }
   ],
   "team": {
@@ -13524,7 +13618,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-20",
+    "last_daily": "2026-11-21",
     "log": [
       {
         "date": "2026-10-12",
@@ -17873,6 +17967,66 @@
         "by": "nova",
         "item": "S13-P02",
         "did": "Cycle: Rowan wrote CHANGES A-E, Juno round 4 PASS WITH FIXES. Review-round cap reached; claim released; next Rowan fixes R4-1..R4-3, Quinn/Remy set the split-ratio list, Juno P2 check, then merge"
+      },
+      {
+        "date": "2026-11-20",
+        "by": "kai",
+        "item": "S11-P08",
+        "did": "S11-P08: Juno P3-1/3/4 fixed, +2 tests"
+      },
+      {
+        "date": "2026-11-20",
+        "by": "juno",
+        "item": "S11-P08",
+        "did": "S11-P08: diff check PASS WITH FIXES (P3 only)"
+      },
+      {
+        "date": "2026-11-20",
+        "by": "nova",
+        "item": "S11-P08",
+        "did": "S11-P08: P3-A/B documented, merged to main; claim released"
+      },
+      {
+        "date": "2026-11-20",
+        "by": "kai",
+        "item": "S11-P07",
+        "did": "S11-P07: R3-1 test and R3-4 wording closed (small job, done by nova in the cloud cycle)"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Stand-up: yesterday S11-P07/S11-P08 closed and S00-P29 planned; today build S00-P29 (project map); blockers: S06-P12 and S08-P07/P12 and S09-P04 runs need the Mac prices, S08-P06 waits on the operator"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Blocker meeting: S06-P12 owner Kai+Quinn, next step a local Drive listing with checksums; S08-P06 stays on Your decisions; Quinn (7) and Remy (2) over the WIP limit, owner Atlas to rebalance at the next review"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Activation check: 7 idle. Sage -> S13-P05, Vera -> S15-P01, others (Atlas, Piper, Finch, Orion, Ellis) have no ready package; training tasks wait for Atlas to plan work from Sprint 13-15"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "iris",
+        "item": "S00-P11",
+        "did": "Minutes: S00-P29 claimed (Rowan, built by Nova, review Juno); idle members listed; action items: Atlas rebalance Quinn WIP, Vera/Sage take S15-P01/S13-P05 when cloud budget allows"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "juno",
+        "item": "S00-P29",
+        "did": "S00-P29 review PASS WITH FIXES (docs/reviews/S00-P29_REVIEW_2026-11-21.md); P2 tests column wrong, fixed by nova with an ast parse; P3s open"
+      },
+      {
+        "date": "2026-11-21",
+        "by": "rowan",
+        "item": "S00-P29",
+        "did": "S00-P29: scripts/project_map.py writes docs/PROJECT_MAP.json and .md from the code; tests/test_project_map.py fails when stale (built by nova in the cloud cycle)"
       }
     ],
     "last_weekly": "2026-W47"
