@@ -409,6 +409,48 @@ class Execution:
         object.__setattr__(self, "known_at", utc(self.known_at, "known_at"))
 
 
+DELAYED_SOURCE = "IBKR:DELAYED"  # the one price source a reader gives (D5, D6: free delayed data only)
+
+
+@dataclass(frozen=True)
+class DelayedPrice:
+    """IBKR's free delayed last trade for a conId (S13-P05; D5, D6; ARCHITECTURE §5.2 rule P, N5). **Never a live
+    quote:** the record has no live form, so ``delayed`` is always true, whatever IBKR's reported data type says.
+
+    - ``trade_time`` is IBKR's time of that trade (its delayed last timestamp), or None when IBKR sent none: the age
+      is then unknown, so the price is no fresh reference (rule P);
+    - ``known_at`` is when Velocity received it (ADR-008), after the request returned;
+    - ``ibkr_data_type`` is IBKR's ``marketDataType`` for the request as ib_async holds it (3 delayed, 4 delayed-frozen),
+      kept as evidence only: ib_async shows 1 when IBKR sent no report (V13-09 checks what paper reports)."""
+
+    con_id: int
+    price: Decimal
+    trade_time: dt.datetime | None
+    known_at: dt.datetime
+    ibkr_data_type: int | None = None
+
+    def __post_init__(self) -> None:
+        _int(self.con_id, "con_id", minimum=1)
+        _money(self.price, "price", positive=True)
+        if self.ibkr_data_type is not None:
+            _int(self.ibkr_data_type, "ibkr_data_type")
+        if self.trade_time is not None:
+            object.__setattr__(self, "trade_time", utc(self.trade_time, "trade_time"))
+        object.__setattr__(self, "known_at", utc(self.known_at, "known_at"))
+
+    @property
+    def delayed(self) -> bool:
+        return True
+
+    @property
+    def source(self) -> str:
+        return DELAYED_SOURCE
+
+    def age(self, at: dt.datetime) -> dt.timedelta | None:
+        """How old the trade is at ``at`` (rule P's age), or None when IBKR gave no trade time."""
+        return None if self.trade_time is None else utc(at, "at") - self.trade_time
+
+
 @dataclass(frozen=True)
 class ContractDetails:
     """The contract behind a conId (§3.1 check 3: STK, USD, a US venue). Qualified by conId, never by symbol alone

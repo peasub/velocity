@@ -7,6 +7,7 @@ import dataclasses
 import datetime as dt
 from dataclasses import replace
 from decimal import Decimal
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -498,6 +499,47 @@ def test_ib_async_s_own_classes_read_ibkrs_zero_echo() -> None:
     ib.reqAllOpenOrders = lambda: trades  # type: ignore[method-assign]
     got = [(o.order_type, o.limit, o.stop) for o in reader(ib).open_orders()]
     assert got == [("STP", None, Decimal("95.5")), ("MKT", None, None), ("LMT", Decimal("120.25"), None)]
+
+
+def test_the_read_only_client_and_the_connection_fit_ib_async_s_own_classes(tmp_path: Path) -> None:
+    """S13-P05, with ib_async's own ``IB`` (built, never connected: no socket opens): every read call the reader keeps
+    exists, the two pinned to free data among them; the connection's events (``errorEvent``, ``disconnectedEvent``)
+    and request settings are ib_async's names; an 1100 emitted the way ib_async's wrapper emits it reaches the link
+    state. Runs where ib_async is installed (CI's last step)."""
+    ib_async = pytest.importorskip("ib_async")
+    import inspect
+    import shutil
+
+    from velocity.broker import gateway
+    from velocity.broker.ibkr import READ_CALLS, ReadOnlyIB
+    from velocity.broker.link import LinkState
+    from velocity.config import load
+    from velocity.config.loader import RECEIPT_KEY
+
+    ib = ib_async.IB()
+    ro = ReadOnlyIB(ib)
+    assert all(callable(getattr(ro, name)) for name in READ_CALLS)
+    assert set(inspect.signature(ib.reqTickers).parameters) == {"contracts", "regulatorySnapshot"}
+    assert list(inspect.signature(ib.reqMarketDataType).parameters) == ["marketDataType"]
+    assert {"host", "port", "clientId", "timeout", "readonly", "raiseSyncErrors"} <= set(
+        inspect.signature(ib.connect).parameters)
+    cfg = tmp_path / "config"
+    shutil.copytree(Path(__file__).resolve().parents[2] / "config", cfg)
+    settings = load("PAPER", config_dir=cfg, local_path=tmp_path / "none.toml",
+                    secrets=lambda name: "fake-receipt-key-for-tests-only-0123456789" if name == RECEIPT_KEY else "x")
+    try:
+        conn = gateway.GatewayConnection(settings, now=lambda: NOW, api=ib_async, ib=ib)
+        assert (ib.RequestTimeout, ib.RaiseRequestErrors) == (gateway.REQUEST_TIMEOUT_SECONDS, True)
+        conn._link.connected(NOW)  # as if connected: nothing here opens a socket
+        ib.errorEvent.emit(-1, 1100, "Connectivity between IB and TWS has been lost.", None)
+        assert conn._link.status().state is LinkState.LINK_LOST
+        ib.disconnectedEvent.emit()
+        assert conn._link.status().state is LinkState.DOWN
+    finally:
+        owner = gateway._owner()
+        if owner is not None:
+            owner.closed = True  # never connected, so nothing to disconnect
+        gateway._OWNER.clear()
 
 
 # -- Kai's code-review round (S13-P04, before handover) -----------------------------------------------------------

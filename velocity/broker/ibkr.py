@@ -7,11 +7,13 @@ ARCHITECTURE §4.2).
 - **The reader holds no order method** (Juno's review, P2-4): it keeps a `ReadOnlyIB`, the client's read calls and
   nothing else (no ``placeOrder``, ``cancelOrder``, ``reqGlobalCancel``, no ``client``).
 - **No connection here.** Both take an ib_async `IB` (or a test double) that the Gateway connection hands them
-  (S13-P05: the right Gateway for the mode, link state, reconnects). Nothing in this module connects. Both need
-  ``connected()``, the connection's link state, which also knows IBKR's 1100 (the Gateway up, IBKR lost) that the
-  client's ``isConnected()`` does not: the link is up only when **both** say so (review P1-1, P3-2). Without it a
-  read raises `ConnectionError` (ib_async's cached account values would otherwise be returned as fresh) and a send
-  is `Refused(NOT_CONNECTED)`.
+  (`velocity.broker.gateway`, S13-P05: the right Gateway for the mode, link state, reconnects). Nothing in this
+  module connects. Both need ``connected()``, the connection's link state (`velocity.broker.link`), which also knows
+  IBKR's 1100 (the Gateway up, IBKR lost) that the client's ``isConnected()`` does not: the link is up only when
+  **both** say so (review P1-1, P3-2). The reader's is "readable" and the writer's "sendable", which after a
+  reconnect or a 1102 waits for a fresh read of open orders (ARCHITECTURE §5.1 rule 5). Without it a read raises
+  `ConnectionError` (ib_async's cached account values would otherwise be returned as fresh) and a send is
+  `Refused(NOT_CONNECTED)`.
 - **A writer only on the Gateway's own machine** (ADR-017 rule 1, review P2-2): it refuses a client whose host is not
   a loopback address, and one client gets one writer in this process (review P3-4), so the duplicate-intent guard
   sees every send over that connection.
@@ -109,6 +111,7 @@ from velocity.broker.types import (
     BrokerPosition,
     BrokerRef,
     ContractDetails,
+    DelayedPrice,
     Execution,
     OrderIntent,
     OrderType,
@@ -165,9 +168,12 @@ STOP_FIELD = {"STP": "auxPrice", "STP LMT": "auxPrice", "MIT": "auxPrice", "LIT"
               "TRAIL": "trailStopPrice", "TRAIL LIMIT": "trailStopPrice"}
 IBKR_STATUS = frozenset({"", "Modified"})  # the messages of the entries wrapper.orderStatus writes (IBKR's reports)
 FILL = "Fill "  # the start of the entry wrapper.execDetails writes for one of IBKR's executions
-# The client calls a reader may make (`ReadOnlyIB`); the writer's are on the client itself.
+# The client calls a reader may make (`ReadOnlyIB`); the writer's are on the client itself. The last two are pinned to
+# free data (S13-P05; D5, D6): ``reqMarketDataType`` always asks for delayed data, ``reqTickers`` never for IBKR's
+# paid regulatory snapshot.
 READ_CALLS = ("isConnected", "managedAccounts", "accountValues", "reqPositions", "reqAllOpenOrders",
-              "reqCompletedOrders", "reqExecutions", "reqContractDetails")
+              "reqCompletedOrders", "reqExecutions", "reqContractDetails", "reqMarketDataType", "reqTickers")
+DELAYED = 3  # IBKR's market data type 3, delayed (1 live, 2 frozen, 4 delayed-frozen; ib_async 2.1.0's docstring)
 
 R = TypeVar("R")
 
@@ -183,13 +189,20 @@ class ReadOnlyIB:
     """The read calls of an ib_async ``IB`` (`READ_CALLS`) and nothing else: no ``placeOrder``, ``cancelOrder``,
     ``reqGlobalCancel`` and no ``client`` (Juno's review, P2-4), so a reader is never one attribute away from an order.
     It keeps the bound read methods only. Python can still reach the client through a method's ``__self__``: that is
-    deliberate introspection, which the import test's name scan and review catch, never a slip."""
+    deliberate introspection, which the import test's name scan and review catch, never a slip.
+
+    Market data is free only (S13-P05; D5, D6): ``reqMarketDataType()`` takes no argument and always asks for delayed
+    data (`DELAYED`), and ``reqTickers(*contracts)`` always sends ``regulatorySnapshot=False`` (IBKR charges for a
+    regulatory snapshot)."""
 
     __slots__ = READ_CALLS
 
     def __init__(self, ib: Any) -> None:
         for name in READ_CALLS:
             object.__setattr__(self, name, getattr(ib, name))
+        data_type, tickers = ib.reqMarketDataType, ib.reqTickers
+        object.__setattr__(self, "reqMarketDataType", lambda: data_type(DELAYED))
+        object.__setattr__(self, "reqTickers", lambda *contracts: tickers(*contracts, regulatorySnapshot=False))
 
     def __setattr__(self, name: str, value: Any) -> None:
         raise AttributeError("the read-only client cannot be changed")
@@ -286,7 +299,8 @@ class IbkrReader:
     never an empty answer.
 
     The reader keeps no ``client`` (review P2-4), so unlike the writer (R2-7) it cannot see the client reconnect to
-    another host or port; the connection's ``connected()`` (S13-P05) must read down after such a reconnect."""
+    another host or port; the connection's ``connected()`` reads down after such a reconnect
+    (`velocity.broker.gateway.GatewayConnection.readable`, S13-P05)."""
 
     ib: Any
     now: Callable[[], dt.datetime]
@@ -391,6 +405,33 @@ class IbkrReader:
         return ContractDetails(con_id, c.symbol, c.secType, c.currency, c.primaryExchange or "",
                                decimal_of(details.minTick, "minTick"), at)
 
+    @_reads
+    def delayed_price(self, con_id: int) -> DelayedPrice | None:
+        """IBKR's free delayed last trade for ``con_id`` (S13-P05; D5, D6), from one snapshot: never a live quote.
+
+        It asks for delayed data before each snapshot (`ReadOnlyIB`'s pinned calls), so no reader asks for paid data.
+        ``known_at`` is the time after the snapshot returned, and the link must still be up then (an 1100 during the
+        request leaves ib_async's copy unrefreshed). None when IBKR shows no last trade: ib_async keeps an unset
+        price as NaN and IBKR's empty price is -1 (PROVEN in ib_async 2.1.0's ``Ticker`` and ``priceSizeTick``).
+        The delayed last arrives as IBKR's tick 68 in ib_async's ``last``, its time as tick 88 in
+        ``delayedLastTimestamp`` (UTC-aware); a live tick (4, 45) uses the same ``last`` and ``lastTimestamp``, so the
+        price is labelled delayed whatever came (`DelayedPrice`). Whether IBKR answers a delayed snapshot for every US
+        stock, and with tick 88, is UNVERIFIED until S17 paper (V13-09)."""
+        self._up()
+        self.ib.reqMarketDataType()
+        tickers = list(self.ib.reqTickers(self.api.Contract(conId=con_id, exchange="SMART")))
+        known_at = self._up()  # still linked after the snapshot, else ConnectionError
+        if len(tickers) != 1:
+            raise BrokerDataError(f"conId {con_id}: {len(tickers)} snapshots for one request")
+        ticker = tickers[0]
+        price = opt_decimal(getattr(ticker, "last", None), "last")
+        if price is None or price <= 0:
+            return None
+        stamp = getattr(ticker, "delayedLastTimestamp", None) or getattr(ticker, "lastTimestamp", None)
+        kind = getattr(ticker, "marketDataType", None)
+        return DelayedPrice(con_id, price, None if stamp is None else _time(stamp, "trade time"), known_at,
+                            int(kind) if isinstance(kind, int) and not isinstance(kind, bool) else None)
+
 
 Status = Callable[[Any], "PlaceResult | None"]  # one of IBKR's status reports -> a result, or None (not yet clear)
 WRITER_MODES = frozenset({Mode.PAPER, Mode.LIVE})  # ARCHITECTURE §2.1: the only modes with a writer (the wiring's)
@@ -411,7 +452,9 @@ class IbkrWriter:
     - ``contract_of`` is the reader's ``contract``: before a new order is sent its conId must be a USD stock on a US
       venue whose ``VENUE:TICKER`` is the intent's ``security_id`` (``CONTRACT_MISMATCH`` otherwise, or when the
       lookup fails: unconfirmed is not confirmed).
-    - ``connected()`` is the connection's link state (S13-P05's, which also knows 1100), ANDed with the client's.
+    - ``connected()`` is the connection's send gate (`velocity.broker.gateway.GatewayConnection.sendable`: true only
+      in ``CONNECTED``, so never during 1100, 1101 or a logout, nor after a reconnect before a fresh read), ANDed with
+      the client's.
     - ``wait_steps`` × ``step`` seconds of ``IB.sleep`` is how long a send waits for IBKR's answer before `Unknown`;
       a refused order also waits it out, so that a working status after the refusal code is seen (review P1-2).
     - One writer per client object while it lives (review P3-4): the Gateway connection (S13-P05) keeps its one

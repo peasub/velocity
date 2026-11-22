@@ -3,10 +3,11 @@ rule 2, ADR-014 rule 3, ADR-002 rule 4).
 
 - DEV, BACKTEST and LIVE_READ_ONLY build no writer object; PAPER and LIVE build one, only through
   `velocity.broker.wiring` (the AST half is in test_broker_imports.py).
-- LIVE and LIVE_READ_ONLY refuse a non-loopback ``broker.host`` when the settings load; the wiring checks the
-  connection's own host, port and client id, and every writer needs a loopback host (Juno's review, P2-1, P2-2).
-- The wiring gives the reader and the writer the link state (P1-1), takes only Settings that load() returned (P2-3)
-  and gives the reader the client's read calls only (P2-4).
+- PAPER, LIVE and LIVE_READ_ONLY refuse a non-loopback ``broker.host`` when the settings load (PAPER since S13-P05,
+  Juno's S13-P04 review R2-5); the wiring checks the connection's own host, port and client id, and every writer
+  needs a loopback host (Juno's review, P2-1, P2-2).
+- The wiring gives the reader the link state and the writer the send gate (P1-1; S13-P05), takes only Settings that
+  load() returned (P2-3) and gives the reader the client's read calls only (P2-4).
 - LIVE is never the default: a missing or ambiguous mode fails closed.
 
 Account ids are made up; the receipt key is a fake (ADR-002 rule 7). Nothing connects: the client is fake_ib.
@@ -84,8 +85,12 @@ def up() -> bool:
 
 
 def wire(s: object, client: object | None = None, connected: object = up):
+    """The wiring over ``client``, with ``connected`` as the reader's link state and, in PAPER and LIVE, the writer's
+    send gate."""
+    gate = connected if client is not None and getattr(s, "mode", None) in wiring.WRITER_MODES else None
     return wiring.broker_for(s, client=client, now=lambda: NOW, session_start=lambda: OPEN,  # type: ignore[arg-type]
-                             connected=connected if client is not None else None, api=API)  # type: ignore[arg-type]
+                             connected=connected if client is not None else None, send_ready=gate,  # type: ignore
+                             api=API)
 
 
 def gateway(mode: Mode, **kw: object) -> FakeIB:
@@ -96,7 +101,7 @@ def gateway(mode: Mode, **kw: object) -> FakeIB:
 
 
 def loopback_settings(mode: Mode, cfg: Path, local: Path):
-    """The mode's settings with a loopback broker.host (PAPER names the iMac's LAN address until S17)."""
+    """The mode's settings with broker.host at 127.0.0.1 (every committed connected file names it since S13-P05)."""
     set_host(cfg, mode, "127.0.0.1")
     return settings(mode, cfg, local)
 
@@ -117,6 +122,8 @@ def test_dev_and_backtest_refuse_a_client(mode: Mode, cfg: Path, local: Path, bu
         wire(settings(mode, cfg, local), FakeIB())
     with pytest.raises(wiring.BrokerWiringError, match="never connects"):
         wiring.broker_for(settings(mode, cfg, local), connected=up)
+    with pytest.raises(wiring.BrokerWiringError, match="never connects"):
+        wiring.broker_for(settings(mode, cfg, local), send_ready=up)
     assert built == []
 
 
@@ -154,11 +161,18 @@ def test_a_connected_mode_without_a_client_clock_or_link_state_is_refused(mode: 
                                                                           built: list[object]) -> None:
     s = loopback_settings(mode, cfg, local)
     ok = dict(client=gateway(mode), now=lambda: NOW, session_start=lambda: OPEN, connected=up, api=API)
-    for missing in ("client", "now", "session_start", "connected"):
+    if mode in wiring.WRITER_MODES:
+        ok["send_ready"] = up
+    for missing in ("client", "now", "session_start", "connected") + (("send_ready",) if "send_ready" in ok else ()):
         with pytest.raises(wiring.BrokerWiringError, match="needs"):
             wiring.broker_for(s, **{**ok, missing: None})  # type: ignore[arg-type]
-    with pytest.raises(wiring.BrokerWiringError, match="needs"):
-        wiring.broker_for(s, **{**ok, "connected": True})  # type: ignore[arg-type]  # a value, not the live state
+    for value_not_state in ("connected", "send_ready"):
+        if value_not_state in ok:
+            with pytest.raises(wiring.BrokerWiringError, match="needs"):
+                wiring.broker_for(s, **{**ok, value_not_state: True})  # type: ignore[arg-type]  # not the live state
+    if mode not in wiring.WRITER_MODES:
+        with pytest.raises(wiring.BrokerWiringError, match="no writer, so it takes no send gate"):
+            wiring.broker_for(s, **{**ok, "send_ready": up})  # type: ignore[arg-type]
     assert built == []
     assert wiring.broker_for(s, **ok).reader is not None  # type: ignore[arg-type]  # the full set wires
 
@@ -227,35 +241,30 @@ def test_the_connection_handed_in_must_be_the_settings_gateway(mode: Mode, chang
     assert built == [] and ib.sent == []
 
 
-@pytest.mark.parametrize("mode", [Mode.LIVE_READ_ONLY, Mode.LIVE])
-def test_a_live_mode_refuses_a_lan_client_even_if_it_matched(mode: Mode, cfg: Path, local: Path, built: list[object],
-                                                             monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("mode", [Mode.PAPER, Mode.LIVE_READ_ONLY, Mode.LIVE])
+def test_a_connected_mode_refuses_a_lan_client_even_if_it_matched(mode: Mode, cfg: Path, local: Path,
+                                                                  built: list[object],
+                                                                  monkeypatch: pytest.MonkeyPatch) -> None:
     """The loopback check reads the connection's own host: were the loader's check missed (here switched off for the
-    load only), a LAN client still fails."""
+    load only), a LAN client still fails. PAPER too since S13-P05 (Juno's S13-P04 review P2-2 and R2-5): ADR-017 rule
+    1 keeps every order path on the Gateway's own machine."""
     monkeypatch.setattr(loader, "LOOPBACK_MODES", frozenset())
     set_host(cfg, mode, "10.0.0.238")
     s = settings(mode, cfg, local)
     monkeypatch.undo()
-    with pytest.raises(wiring.BrokerWiringError, match="own machine"):
-        wiring.broker_for(s, client=gateway(mode, host="10.0.0.238"), now=lambda: NOW, session_start=lambda: OPEN,
-                          connected=up, api=API)
-    assert built == []
-
-
-def test_paper_cannot_wire_a_writer_over_its_lan_address(cfg: Path, local: Path, built: list[object]) -> None:
-    """Juno's review, P2-2: ADR-014 rule 3 keeps the paper Gateway's LAN access for read-only research until S17;
-    ADR-017 rule 1 keeps every order path on the Gateway's own machine. So PAPER over config/paper.toml's LAN address
-    builds nothing, and the writer refuses a LAN client by itself too."""
-    s = settings(Mode.PAPER, cfg, local)
-    lan = s.get("broker", "host")
-    assert not is_loopback(lan)
-    ib = gateway(Mode.PAPER, host=lan)
-    with pytest.raises(wiring.BrokerWiringError, match="PAPER reaches only a Gateway on its own machine"):
-        wire(s, ib)  # the wiring's own check, before the writer's
+    ib = gateway(mode, host="10.0.0.238")
+    with pytest.raises(wiring.BrokerWiringError, match=f"{mode.value} reaches only a Gateway on its own machine"):
+        wire(s, ib)
     assert built == [] and ib.sent == []
+
+
+def test_a_writer_refuses_a_lan_client_by_itself() -> None:
+    """Juno's S13-P04 review, P2-2: the writer's own check, behind the loader's and the wiring's."""
+    ib = gateway(Mode.PAPER, host="10.0.0.238")
     with pytest.raises(ValueError, match="loopback"):
         IbkrWriter(ib, client_id=21, mode=Mode.PAPER, contract_of=lambda c: None, now=lambda: NOW, connected=up,
                    api=API)
+    assert ib.sent == []
 
 
 @pytest.mark.parametrize("mode", [Mode.PAPER, Mode.LIVE_READ_ONLY, Mode.LIVE])
@@ -298,7 +307,8 @@ def test_the_reader_gets_only_the_clients_read_calls(mode: Mode, cfg: Path, loca
     with pytest.raises(dataclasses.FrozenInstanceError):
         b.reader.ib = gateway(mode)  # type: ignore[misc]
     assert set(ibkr.READ_CALLS) == {"isConnected", "managedAccounts", "accountValues", "reqPositions",
-                                    "reqAllOpenOrders", "reqCompletedOrders", "reqExecutions", "reqContractDetails"}
+                                    "reqAllOpenOrders", "reqCompletedOrders", "reqExecutions", "reqContractDetails",
+                                    "reqMarketDataType", "reqTickers"}  # the last two pinned to free data (S13-P05)
 
 
 def test_one_connection_gets_one_writer(cfg: Path, local: Path, built: list[object]) -> None:
@@ -316,37 +326,34 @@ def test_the_mode_tables_agree() -> None:
     assert wiring.WRITER_MODES is ibkr.WRITER_MODES  # one table: the wiring's and the writer's own refusal
     assert wiring.WRITER_MODES < wiring.READER_MODES == frozenset(m for m in Mode if m.connects)
     assert wiring.WRITER_MODES == {Mode.PAPER, Mode.LIVE}
-    assert LOOPBACK_MODES == {Mode.LIVE_READ_ONLY, Mode.LIVE} == {m for m in Mode if m.live_contract}
+    assert LOOPBACK_MODES == wiring.READER_MODES  # every connected mode loads only a loopback host (S13-P05)
     assert LOOPBACK_MODES | wiring.WRITER_MODES == wiring.READER_MODES  # so every wired connection is loopback
 
 
 # -- acceptance 2: the loopback rule at load ----------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("mode", [Mode.LIVE_READ_ONLY, Mode.LIVE])
+@pytest.mark.parametrize("mode", [Mode.PAPER, Mode.LIVE_READ_ONLY, Mode.LIVE])
 @pytest.mark.parametrize("host", ["10.0.0.238", "192.168.1.20", "0.0.0.0", "localhost", "127.0.0.1 ", "imac.local",
                                   "::ffff:10.0.0.1", "8.8.8.8"])
-def test_live_modes_refuse_a_non_loopback_host_at_load(mode: Mode, host: str, cfg: Path, local: Path) -> None:
+def test_connected_modes_refuse_a_non_loopback_host_at_load(mode: Mode, host: str, cfg: Path, local: Path) -> None:
     set_host(cfg, mode, host)
     with pytest.raises(ConfigError, match="broker.host must be a loopback address"):
         settings(mode, cfg, local)
 
 
-@pytest.mark.parametrize("mode", [Mode.LIVE_READ_ONLY, Mode.LIVE])
+@pytest.mark.parametrize("mode", [Mode.PAPER, Mode.LIVE_READ_ONLY, Mode.LIVE])
 @pytest.mark.parametrize("host", ["127.0.0.1", "::1", "127.0.0.2"])
-def test_live_modes_take_a_loopback_host(mode: Mode, host: str, cfg: Path, local: Path) -> None:
+def test_connected_modes_take_a_loopback_host(mode: Mode, host: str, cfg: Path, local: Path) -> None:
     set_host(cfg, mode, host)
     assert settings(mode, cfg, local).get("broker", "host") == host
 
 
-def test_paper_keeps_its_lan_host_until_s17(cfg: Path, local: Path) -> None:
-    """ADR-014 rule 3 (PROPOSED): the paper Gateway accepts the laptop for read-only research until S17."""
-    assert not is_loopback(settings(Mode.PAPER, cfg, local).get("broker", "host"))  # config/paper.toml today
-
-
-def test_the_committed_live_files_are_loopback(cfg: Path, local: Path) -> None:
-    for mode in (Mode.LIVE_READ_ONLY, Mode.LIVE):
-        assert is_loopback(settings(mode, cfg, local).get("broker", "host"))
+def test_the_committed_connected_files_are_loopback(cfg: Path, local: Path) -> None:
+    """config/paper.toml names 127.0.0.1 since S13-P05 (Juno's S13-P04 review R2-5): a PAPER process wires only over
+    loopback. The read-only research scripts take their own --host and never read it (ADR-014 rule 3)."""
+    for mode in (Mode.PAPER, Mode.LIVE_READ_ONLY, Mode.LIVE):
+        assert settings(mode, cfg, local).get("broker", "host") == "127.0.0.1"
 
 
 @pytest.mark.parametrize("value", [None, 127, b"127.0.0.1", "", "127.1", "localhost"])

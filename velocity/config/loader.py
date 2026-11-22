@@ -112,7 +112,9 @@ SHARED_ACROSS_MODES = (("environment", "data_dir"),)  # "may differ by mode: no"
 PAPER_LIST, LIVE_LIST = "paper_allow_list", "live_allow_list"  # Rowan's rule 2 (Juno S12-P01 round 2, S2)
 LOCAL_SCHEMA = {"sec": {"user_agent"}, "botdata": {"source"}, "account": {PAPER_LIST, LIVE_LIST}}
 PORTS = {Mode.PAPER: 4002, Mode.LIVE_READ_ONLY: 4001, Mode.LIVE: 4001}
-LOOPBACK_MODES = frozenset({Mode.LIVE_READ_ONLY, Mode.LIVE})  # ADR-014 rule 3 (S13-P04); PAPER joins them at S17
+# ADR-014 rule 3 (S13-P04): a Gateway on this machine only. PAPER joined in S13-P05 (Juno's S13-P04 review R2-5):
+# its process wires only over loopback, and the read-only research scripts take their own --host.
+LOOPBACK_MODES = frozenset({Mode.PAPER, Mode.LIVE_READ_ONLY, Mode.LIVE})
 SAFETY_SECRETS = ("velocity-telegram-token", "velocity-telegram-chat", "velocity-flex-token")
 RECEIPT_KEY = "velocity-receipt-key"  # machine-local secret keying the allow-list HMAC (ADR-002 rule 7)
 RECEIPT_KEY_MIN = 32
@@ -524,8 +526,8 @@ def load(mode: Mode | str, *, live_flag: bool = False, config_dir: Path = CONFIG
         raise ConfigError(f"{path.name}: broker.port must be {PORTS[mode]} in {mode.value}")
     if mode in LOOPBACK_MODES and not is_loopback(sections["broker"]["host"]):
         raise ConfigError(f"{path.name}: broker.host must be a loopback address (an IP literal in 127.0.0.0/8 or ::1, "
-                          f"such as 127.0.0.1) in {mode.value}: the live Gateway accepts its own machine only "
-                          "(ADR-014 rule 3, ADR-017 rule 1)")
+                          f"such as 127.0.0.1) in {mode.value}: Velocity reaches only a Gateway on its own "
+                          "machine (ADR-014 rule 3, ADR-017 rule 1)")
     if mode in (Mode.PAPER, Mode.LIVE) and not sections["notify"]["telegram"]:
         raise ConfigError(f"{path.name}: notify.telegram must be true in {mode.value} (halts message the operator, D19)")
     _check_risk(mode, sections, knobs, path.name)

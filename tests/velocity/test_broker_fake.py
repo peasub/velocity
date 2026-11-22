@@ -266,8 +266,10 @@ def test_cancel_outcomes(broker: tuple[FakeAccount, FakeWriter], outcome: str, s
         assert isinstance(again, t.Rejected) and again.code == "10147"  # already cancelled: nothing to send
 
 
-PURE_MODULES = frozenset({"__init__.py", "types.py", "writer.py", "reader.py", "fake.py", "wiring.py"})
-ADAPTER_MODULES = frozenset({"ibkr.py", "flex.py"})  # the only modules that may reach IBKR (S13-P04, ADR-015)
+PURE_MODULES = frozenset({"__init__.py", "types.py", "writer.py", "reader.py", "fake.py", "wiring.py", "link.py"})
+# The only modules that may reach IBKR (S13-P04, ADR-015): the adapters, and the Gateway connection (S13-P05), which
+# connects the client it is handed and imports no client itself (test_broker_imports.py).
+ADAPTER_MODULES = frozenset({"ibkr.py", "flex.py", "gateway.py"})
 
 
 def _imports(path: Path) -> list[str]:

@@ -25,6 +25,13 @@ It copies the ib_async 2.1.0 behaviour that `velocity/broker/ibkr.py` relies on 
   ``FakeIB.works_as`` is the status IBKR gives a new order it works: ``Submitted``, or ``PreSubmitted`` for an order
   type IBKR simulates (a stop waiting for its trigger).
 
+The Gateway connection (S13-P05) also uses, as ib_async 2.1.0 has them: ``connect(host, port, clientId, timeout,
+readonly, raiseSyncErrors)`` (refused while ``gateway_up`` is false: the Gateway down or logged out), ``disconnect()``
+(``disconnectedEvent`` only when it was connected; ``client.host`` and ``.port`` stay, as ib_async's ``Client.reset``
+leaves them), ``errorEvent`` (reqId, errorCode, errorString, contract) and ``disconnectedEvent``; `FakeIB.system` emits
+one of IBKR's system codes and `FakeIB.close_socket` ends the socket from the Gateway's side. Market data:
+``reqMarketDataType`` and ``reqTickers`` record what was asked; ``quotes`` holds IBKR's snapshot per conId.
+
 Tests script IBKR's next answer with ``FakeIB.answer``: ``ack``, ``reject``, ``warn``, ``inactive``, ``cancel_202``,
 ``info`` (IBKR sends the informational code ``FakeIB.code``, 10349 by default, then works the order or applies the
 modify), ``info_silent`` (the code, then nothing in the wait while IBKR works the order), ``silent``, ``raise`` (the
@@ -96,6 +103,25 @@ class Trade:
     live: str = "PendingSubmit"  # IBKR's truth
 
 
+class Event:
+    """ib_async's ``Event``, as far as the connection uses it: ``+=`` a handler, ``emit`` calls each in order."""
+
+    def __init__(self) -> None:
+        self.handlers: list[Any] = []
+
+    def __iadd__(self, handler: Any) -> Event:
+        self.handlers.append(handler)
+        return self
+
+    def __isub__(self, handler: Any) -> Event:
+        self.handlers.remove(handler)
+        return self
+
+    def emit(self, *args: Any) -> None:
+        for handler in list(self.handlers):
+            handler(*args)
+
+
 API = SimpleNamespace(Contract=Contract, Order=Order)
 
 
@@ -124,11 +150,66 @@ class FakeIB:
     book: dict[tuple[int, int], Trade] = field(default_factory=dict)
     sent: list[tuple[str, int]] = field(default_factory=list)  # ("place" | "modify" | "cancel", orderId)
     sleeps: int = 0
+    gateway_up: bool = True  # the Gateway listens and is logged in (False: down or logged out: connect is refused)
+    connects: list[dict[str, Any]] = field(default_factory=list)
+    data_types: list[int] = field(default_factory=list)
+    snapshots: list[tuple[int, bool]] = field(default_factory=list)  # (conId, regulatorySnapshot)
+    quotes: dict[int, Any] = field(default_factory=dict)
+    history_calls: int = 0
+    RequestTimeout: float = 0
+    RaiseRequestErrors: bool = False
     _pending: list[tuple[str, Trade, Any]] = field(default_factory=list)
     _perm: int = 9000
 
     def __post_init__(self) -> None:
         self.client = SimpleNamespace(clientId=self.client_id, host=self.host, port=self.port)
+        self.errorEvent = Event()
+        self.disconnectedEvent = Event()
+
+    # -- the connection (S13-P05) -------------------------------------------------------------------------------
+    def connect(self, host: str = "127.0.0.1", port: int = 7497, clientId: int = 1, timeout: float = 4,
+                readonly: bool = False, account: str = "", raiseSyncErrors: bool = False) -> FakeIB:
+        self.connects.append(dict(host=host, port=port, clientId=clientId, timeout=timeout, readonly=readonly,
+                                  raiseSyncErrors=raiseSyncErrors))
+        self.client = SimpleNamespace(clientId=clientId, host=host, port=port)  # set anew, as connectAsync does
+        if not self.gateway_up:
+            raise ConnectionRefusedError("Connect call failed")
+        self.connected = True
+        return self
+
+    def disconnect(self) -> None:
+        if not self.connected:
+            return
+        self.connected = False
+        self.disconnectedEvent.emit()
+
+    def close_socket(self) -> None:
+        """The Gateway ends the socket (the weekly logout, a crash, its nightly restart): ib_async's ``apiEnd``."""
+        self.gateway_up = False
+        if self.connected:
+            self.connected = False
+            self.disconnectedEvent.emit()
+
+    def system(self, code: int) -> None:
+        """One of IBKR's system messages (1100, 1101, 1102), as ib_async emits it (reqId -1, no contract)."""
+        self.errorEvent.emit(-1, code, f"system message {code}", None)
+
+    # -- market data and history --------------------------------------------------------------------------------
+    def reqMarketDataType(self, marketDataType: int) -> None:
+        self.data_types.append(marketDataType)
+
+    def reqTickers(self, *contracts: Contract, regulatorySnapshot: bool = False) -> list[Any]:
+        out = []
+        for contract in contracts:
+            self.snapshots.append((contract.conId, regulatorySnapshot))
+            out.append(self.quotes.get(contract.conId, SimpleNamespace(
+                contract=contract, last=float("nan"), marketDataType=1, delayedLastTimestamp=None,
+                lastTimestamp=None)))
+        return out
+
+    def reqHistoricalData(self, contract: Any, **kw: Any) -> list[Any]:
+        self.history_calls += 1
+        return []
 
     # -- reads --------------------------------------------------------------------------------------------------
     def isConnected(self) -> bool:
