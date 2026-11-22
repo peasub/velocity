@@ -167,10 +167,7 @@ class GatewayConnection:
             except Exception:
                 here = False
             if not here:
-                try:
-                    self._link.disconnected(self.now())
-                except Exception:
-                    self._fail_closed()
+                self._link.disconnected(self._at())
 
     def status(self) -> LinkStatus:
         self._settle()
@@ -191,8 +188,12 @@ class GatewayConnection:
         except Exception:
             return False
 
-    def _fail_closed(self) -> None:
-        self._link.disconnected(self._link.status().since)  # the last known time: the clock itself failed
+    def _at(self) -> dt.datetime:
+        """Now, or the link's last known time when the clock itself fails: a move to ``DOWN`` is never lost to it."""
+        try:
+            return self.now()
+        except Exception:
+            return self._link.status().since
 
     def _on_error(self, req_id: Any, code: Any, text: Any = "", contract: Any = None) -> None:
         """ib_async's ``errorEvent`` (reqId, errorCode, errorString, contract): only IBKR's system codes count."""
@@ -207,14 +208,11 @@ class GatewayConnection:
             return
         try:
             self._link.system(number, self.now())
-        except Exception:
-            self._fail_closed()
+        except Exception:  # a code that cannot be stamped is never ignored: down (fail closed)
+            self._link.disconnected(self._at())
 
     def _on_disconnected(self) -> None:
-        try:
-            self._link.disconnected(self.now())
-        except Exception:
-            self._fail_closed()
+        self._link.disconnected(self._at())
 
     # -- connecting ---------------------------------------------------------------------------------------------
     def _check_session(self) -> None:
@@ -237,10 +235,7 @@ class GatewayConnection:
             self.ib.disconnect()
         except Exception:
             pass
-        try:
-            self._link.disconnected(self.now())
-        except Exception:
-            self._fail_closed()
+        self._link.disconnected(self._at())
 
     def connect(self) -> LinkStatus:
         """Connect to the mode's Gateway and check it (see the module text). A Gateway that does not answer leaves the
@@ -248,8 +243,9 @@ class GatewayConnection:
         `GatewayRefused`. A readable link, or an 1100 (the Gateway restores its own link), is left as it is."""
         if self.closed:
             raise GatewayRefused("this connection is closed")
-        if self.status().state in (LinkState.AWAITING_READ, LinkState.CONNECTED, LinkState.LINK_LOST):
-            return self.status()
+        status = self.status()
+        if status.state in (LinkState.AWAITING_READ, LinkState.CONNECTED, LinkState.LINK_LOST):
+            return status
         if self.ib.isConnected():
             self._drop()  # a new session (after a 1101, or a link that reads down)
         self._last_attempt, pending = self.now(), []

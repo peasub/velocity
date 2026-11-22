@@ -430,7 +430,7 @@ class IbkrReader:
         stamp = getattr(ticker, "delayedLastTimestamp", None) or getattr(ticker, "lastTimestamp", None)
         kind = getattr(ticker, "marketDataType", None)
         return DelayedPrice(con_id, price, None if stamp is None else _time(stamp, "trade time"), known_at,
-                            int(kind) if isinstance(kind, int) and not isinstance(kind, bool) else None)
+                            kind if type(kind) is int else None)
 
 
 Status = Callable[[Any], "PlaceResult | None"]  # one of IBKR's status reports -> a result, or None (not yet clear)
