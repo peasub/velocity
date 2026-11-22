@@ -78,7 +78,7 @@ def spec_for(settings: Settings) -> GatewaySpec:
         raise GatewayRefused(f"{mode.value} never connects to IBKR (ARCHITECTURE §2.1)")
     host, port = settings.get("broker", "host"), settings.get("broker", "port")
     client_id = settings.get("broker", "client_id")
-    if port != PORTS[mode] or isinstance(port, bool):
+    if port != PORTS[mode]:
         raise GatewayRefused(f"{mode.value} connects only to port {PORTS[mode]} (ADR-002 rule 4)")
     if not is_loopback(host):
         raise GatewayRefused(f"{mode.value} reaches only a Gateway on its own machine: broker.host must be a loopback "
@@ -101,19 +101,26 @@ class HistoryClient:
     """``reqHistoricalData`` over the process's connection and nothing else (ADR-014 rule 4), for
     `velocity.data.sources.ibkr_history.fetch`. It reads only while the link is readable: otherwise ConnectionError."""
 
-    __slots__ = ("_call", "_readable")
+    __slots__ = ("_call", "_status")
 
-    def __init__(self, call: Callable[..., Any], readable: Callable[[], bool]) -> None:
+    def __init__(self, call: Callable[..., Any], status: Callable[[], LinkStatus]) -> None:
         object.__setattr__(self, "_call", call)
-        object.__setattr__(self, "_readable", readable)
+        object.__setattr__(self, "_status", status)
 
     def __setattr__(self, name: str, value: Any) -> None:
         raise AttributeError("the history client cannot be changed")
 
     def reqHistoricalData(self, *args: Any, **kw: Any) -> Any:
-        if not self._readable():
+        """IBKR's bars, only from a request that started and ended on a readable link with no link event between
+        (ib_async may hand back a partial or empty list after an 1100): otherwise ConnectionError, never a batch."""
+        before = self._status()
+        if not before.readable:
             raise ConnectionError("no link to IBKR: no history is read from a stale session")
-        return self._call(*args, **kw)
+        bars = self._call(*args, **kw)
+        after = self._status()
+        if not after.readable or after.epoch != before.epoch:
+            raise ConnectionError("the IBKR link changed during the history request: its answer is not kept")
+        return bars
 
 
 class GatewayConnection:
@@ -135,6 +142,7 @@ class GatewayConnection:
         self.ib.RaiseRequestErrors = True  # a failed request raises, never answers empty (ib_async's default is False)
         self._link = LinkMonitor(self.now())
         self._broker: Broker | None = None
+        self._session_start: Callable[[], dt.datetime] | None = None
         self._connecting: list[int] | None = None  # system codes that came while a connect was running
         self._last_attempt: dt.datetime | None = None
         self.last_error: str | None = None
@@ -151,14 +159,18 @@ class GatewayConnection:
         return where == (self.spec.host, self.spec.port, self.spec.client_id) and bool(self.ib.isConnected())
 
     def _settle(self) -> None:
-        """A link the monitor reads as up, while the client is gone or elsewhere, is down from now (sticky)."""
-        if self._link.readable():
+        """A link the monitor does not read as ``DOWN``, while the client is gone or elsewhere, is down from now
+        (sticky): so a socket that ends during an 1100 or a 1101 with no event is still seen, and reconnected."""
+        if self._link.status().state is not LinkState.DOWN:
             try:
                 here = self._on_gateway()
             except Exception:
                 here = False
             if not here:
-                self._link.disconnected(self.now())
+                try:
+                    self._link.disconnected(self.now())
+                except Exception:
+                    self._fail_closed()
 
     def status(self) -> LinkStatus:
         self._settle()
@@ -206,6 +218,8 @@ class GatewayConnection:
 
     # -- connecting ---------------------------------------------------------------------------------------------
     def _check_session(self) -> None:
+        if not self.ib.isConnected():  # the socket closed during the first sync: down, tried again, not a mismatch
+            raise ConnectionError("the Gateway closed the socket during the connect")
         if not self._on_gateway():
             raise GatewayRefused(f"the client is not on {self.spec.mode.value}'s Gateway (broker.host, broker.port and "
                                  "broker.client_id must all agree; ADR-002 rule 4, ADR-017 rule 7)")
@@ -231,30 +245,30 @@ class GatewayConnection:
     def connect(self) -> LinkStatus:
         """Connect to the mode's Gateway and check it (see the module text). A Gateway that does not answer leaves the
         link ``DOWN`` with `last_error` set; a Gateway or account that does not match the mode disconnects and raises
-        `GatewayRefused`. A readable link is left as it is."""
+        `GatewayRefused`. A readable link, or an 1100 (the Gateway restores its own link), is left as it is."""
         if self.closed:
             raise GatewayRefused("this connection is closed")
-        if self.readable():
+        if self.status().state in (LinkState.AWAITING_READ, LinkState.CONNECTED, LinkState.LINK_LOST):
             return self.status()
         if self.ib.isConnected():
             self._drop()  # a new session (after a 1101, or a link that reads down)
-        self._last_attempt, self._connecting = self.now(), []
+        self._last_attempt, pending = self.now(), []
+        self._connecting = pending
         try:
-            self.ib.connect(self.spec.host, self.spec.port, clientId=self.spec.client_id,
-                            timeout=CONNECT_TIMEOUT_SECONDS, readonly=True, raiseSyncErrors=True)
-        except Exception as exc:  # refused, timed out, or the first sync failed: the Gateway is down or logged out
-            self._connecting = None
-            self.last_error = redact(f"{type(exc).__name__}: {exc}")[:200]
-            self._drop()
-            return self.status()
-        try:
-            self._check_session()
-        except GatewayRefused as exc:
-            self._connecting = None
+            try:
+                self.ib.connect(self.spec.host, self.spec.port, clientId=self.spec.client_id,
+                                timeout=CONNECT_TIMEOUT_SECONDS, readonly=True, raiseSyncErrors=True)
+                self._check_session()
+            finally:
+                self._connecting = None  # whatever happened, later codes move the link at once
+        except GatewayRefused as exc:  # the Gateway or its account disagrees with the mode: the process stops
             self.last_error = redact(str(exc))[:200]
             self._drop()
             raise
-        pending, self._connecting = self._connecting, None
+        except Exception as exc:  # refused, timed out, or the first sync failed: the Gateway is down or logged out
+            self.last_error = redact(f"{type(exc).__name__}: {exc}")[:200]
+            self._drop()
+            return self.status()
         at = self.now()
         self._link.connected(at)
         for code in pending:  # an 1100 during the first sync still blocks
@@ -264,7 +278,10 @@ class GatewayConnection:
 
     def ensure(self) -> LinkStatus:
         """Bring the link back where the connection can: connect when ``DOWN`` (at most every `RETRY_SECONDS`), and
-        start a new session after a 1101. A 1100 is left alone: the Gateway restores its own link and says 1102."""
+        start a new session after a 1101. A 1100 is left alone: the Gateway restores its own link and says 1102. A
+        closed connection only reports its status."""
+        if self.closed:
+            return self.status()
         state = self.status().state
         if state is LinkState.RESTART_NEEDED:
             self._drop()
@@ -293,6 +310,10 @@ class GatewayConnection:
             send_ready = self.sendable if self.spec.mode in WRITER_MODES else None
             self._broker = broker_for(self._settings, client=self.ib, now=self.now, session_start=session_start,
                                       connected=self.readable, send_ready=send_ready, api=self.api)
+            self._session_start = session_start
+        elif session_start is not self._session_start:
+            raise BrokerWiringError("the broker is built once: pass the same session_start (a function of the day) "
+                                    "every time")
         return self._broker
 
     def fresh_read(self) -> list[BrokerOrder]:
@@ -304,4 +325,4 @@ class GatewayConnection:
 
     def history(self) -> HistoryClient:
         """The daily bar refresh's read, through this connection (ADR-014 rule 4)."""
-        return HistoryClient(self.ib.reqHistoricalData, self.readable)
+        return HistoryClient(self.ib.reqHistoricalData, self.status)
