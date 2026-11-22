@@ -22,7 +22,7 @@ Velocity talks to IBKR through **IB Gateway** on the iMac (TWS API). IBKR ends t
 
 | When (Pacific) | Who | What |
 |---|---|---|
-| Sunday ~17:00 | Velocity | Telegram reminder: "IBKR weekly login due" (D19) |
+| Sunday 17:00 | Velocity | Telegram reminder: "IBKR weekly login due" (D19; built in S13-P05, `velocity/reporting/login.py`). A Velocity started later that evening still sends it, up to 05:00 Monday |
 | Sunday evening | **You** | On the iMac, open IB Gateway, log in with the Velocity username, approve on your phone. About 2 minutes |
 | Right after | Velocity | Connects, checks the account matches its mode, reconciles, then sends "Gateway OK" on Telegram |
 | Monday to Saturday | IB Gateway | Restarts itself each night at the set time. No login needed |
@@ -35,9 +35,10 @@ IBKR's pages disagree on when the weekly login falls due (Saturday night, Sunday
 
 - **No new entries and no other sends.** Velocity fails closed: no buy is sent while the Gateway is down, unauthenticated, or reconciliation is not clean.
 - **Your stops still protect you.** Every open position has a GTC stop resting **at IBKR**, not on the iMac (RK-4). It keeps working while the Gateway or the iMac is off. A stop cannot protect against an overnight price gap.
-- **Telegram alert** "Gateway down" at the next check (D19). If the alert itself fails, the dashboard shows it as a health problem.
+- **Telegram alert**, urgent: "IB Gateway is down or logged out since …" after 10 minutes without a working link, once per outage, so the Gateway's nightly restart passes without a message (D19; built in S13-P05). If IBKR's own link drops while the Gateway stays up (code 1100), the alert says so. If the alert itself fails, the dashboard shows it as a health problem (S18).
+- **No sends right after the login either:** Velocity first reads IBKR's open orders again (all of them, yours included); only then can it send.
 - **When you log back in,** Velocity:
-  1. checks the connected account matches its mode (paper `DU…` account on port 4002 in PAPER; the allow-listed live account on port 4001 in LIVE);
+  1. checks the connected account matches its mode (paper `DU…` account on port 4002 in PAPER; the allow-listed live account on port 4001 in LIVE); a Gateway on the wrong port, or logged into the wrong kind of account, stops Velocity instead (built in S13-P05);
   2. reconciles positions, orders and fills with IBKR (IBKR is the truth for holdings);
   3. cancels any entry orders left working (CANCEL_PENDING_ENTRIES), checks every position still has its stop, and re-places a missing stop with an alert;
   4. only then allows new entries again.
