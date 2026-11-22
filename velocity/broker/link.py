@@ -17,8 +17,8 @@ One `LinkMonitor` per process holds what IBKR's Gateway last said about its link
 - **A fresh read** (`LinkMonitor.fresh_read`) opens sends again: a read of every client's open orders that started
   after the last reconnect and saw no link event while it ran. "Absent" evidence still waits for the settle period
   (`broker.reconnect_settle_seconds`, S13-P08), which runs from ``last_reconnect_at`` (DATA_CONTRACTS §4).
-- A 1102 after a 1101 does not undo the restart (fail closed), and no code moves the state out of ``DOWN``: only the
-  connection's own checked connect does (`velocity.broker.gateway`).
+- A 1101 holds until a new session: no later code (a 1100, then a 1102) undoes the restart (fail closed), and no code
+  moves the state out of ``DOWN``: only the connection's own checked connect does (`velocity.broker.gateway`).
 
 Times are UTC-aware (ADR-008). The IBKR code meanings are research 10's reading of IBKR's system message page
 ([T-SYSMSG], read 2026-10-10; not re-read since: docs/research/S13-P05_GATEWAY_FACTS_2026-11-22.md).
@@ -117,14 +117,15 @@ class LinkMonitor:
         self._move(LinkState.DOWN, at)
 
     def system(self, code: int, at: dt.datetime) -> None:
-        """One of IBKR's system codes (``errorEvent``); any other code changes nothing. ``DOWN`` stays ``DOWN``."""
+        """One of IBKR's system codes (``errorEvent``); any other code changes nothing. ``DOWN`` stays ``DOWN``, and
+        ``RESTART_NEEDED`` stays until a new session (`connected`): a 1100 and then a 1102 never undo a 1101."""
         state = self._status.state
-        if code not in SYSTEM_CODES or state is LinkState.DOWN:
+        if code not in SYSTEM_CODES or state in (LinkState.DOWN, LinkState.RESTART_NEEDED):
             return
         if code == LINK_LOST:
             self._move(LinkState.LINK_LOST, at)
-        elif code == RESTORED_DATA_LOST or state is LinkState.RESTART_NEEDED:
-            self._move(LinkState.RESTART_NEEDED, at)  # a 1102 never undoes a 1101: the restart still runs
+        elif code == RESTORED_DATA_LOST:
+            self._move(LinkState.RESTART_NEEDED, at)
         else:
             self._move(LinkState.AWAITING_READ, at, reconnect=True)
 

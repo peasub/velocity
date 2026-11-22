@@ -177,6 +177,15 @@ def test_a_1102_never_undoes_a_1101_and_codes_never_lift_down() -> None:
     assert down.status().state is LinkState.DOWN  # only the connection's own checked connect lifts DOWN
 
 
+def test_a_1101_holds_through_a_later_1100_and_1102() -> None:
+    link = LinkMonitor.up(T0)
+    for code in (1101, 1100, 1102):
+        link.system(code, T0)
+    assert link.status().state is LinkState.RESTART_NEEDED  # only a new session ends it
+    link.connected(T0)
+    assert link.status().state is LinkState.AWAITING_READ
+
+
 def test_other_codes_change_nothing() -> None:
     link = LinkMonitor.up(T0)
     before = link.status()
@@ -333,17 +342,23 @@ def test_one_connection_per_process(cfg: Path, local: Path) -> None:
 
 def test_the_broker_is_built_once_and_kept_across_reconnects(cfg: Path, local: Path) -> None:
     conn, ib, clock = open_connection(Mode.PAPER, cfg, local)
+
+    def session_start() -> dt.datetime:
+        return OPEN
+
     with pytest.raises(BrokerWiringError, match="connect first"):
-        conn.broker(lambda: OPEN)
+        conn.broker(session_start)
     conn.connect()
-    broker = conn.broker(lambda: OPEN)
+    broker = conn.broker(session_start)
     assert broker.writer is not None and broker.writer.connected == conn.sendable  # the send gate
     assert broker.reader is not None and broker.reader.connected == conn.readable
     ib.close_socket()
     ib.gateway_up = True
     clock.advance(seconds=61)
     conn.ensure()
-    assert conn.broker(lambda: OPEN) is broker  # one writer for the client, its duplicate guard intact
+    assert conn.broker(session_start) is broker  # one writer for the client, its duplicate guard intact
+    with pytest.raises(BrokerWiringError, match="same session_start"):
+        conn.broker(lambda: OPEN)  # another function would be ignored: refused instead
 
 
 def test_live_read_only_gets_no_writer_and_no_send_gate(cfg: Path, local: Path) -> None:
@@ -369,6 +384,15 @@ def test_the_daily_bar_refresh_reads_through_the_connection(cfg: Path, local: Pa
     conn.connect()
     batch = fetch(history, Contract(conId=4242, symbol="LHX"), "NYSE:LHX", 1, calendar, pacer, now=lambda: T0)
     assert batch.source == "IBKR:TRADES" and ib.history_calls == 1  # one connection owner (ADR-014 rule 4)
+
+    def flapping(contract: Any, **kw: Any) -> list[Any]:
+        ib.system(1100)
+        ib.system(1102)  # back before the answer: still not kept, the answer may be partial
+        return []
+
+    ib.reqHistoricalData = flapping  # type: ignore[method-assign]
+    with pytest.raises(ConnectionError, match="changed during the history request"):
+        fetch(conn.history(), Contract(conId=4242, symbol="LHX"), "NYSE:LHX", 1, calendar, pacer, now=lambda: T0)
 
 
 # -- acceptance 1 on the real reader and writer: §5.4 "Gateway link lost (1100)" ---------------------------------
@@ -442,6 +466,51 @@ def test_1101_is_handled_like_a_restart(connected: Any) -> None:
     assert isinstance(broker.writer.place(stop(intent_id="velpaper-I010", order_id=110)), t.Acknowledged)
 
 
+def test_a_socket_closed_during_the_connect_is_down_not_a_mismatch(cfg: Path, local: Path) -> None:
+    """The Gateway's nightly restart or the weekly logout can end the socket during the first sync: that is a
+    Gateway that is not there yet, tried again later, never GatewayRefused (which stops the process)."""
+    conn, ib, _ = open_connection(Mode.PAPER, cfg, local)
+    real = ib.connect
+
+    def connect_then_drop(*args: Any, **kw: Any) -> FakeIB:
+        real(*args, **kw)
+        ib.connected = False
+        return ib
+
+    ib.connect = connect_then_drop  # type: ignore[method-assign]
+    assert conn.connect().state is LinkState.DOWN
+    assert conn.last_error == "ConnectionError: the Gateway closed the socket during the connect"
+
+
+def test_a_failed_account_read_at_connect_is_down_not_a_start(cfg: Path, local: Path) -> None:
+    """A check that fails (not a disagreement) leaves the link down and the socket closed, to be tried again."""
+    conn, ib, _ = open_connection(Mode.PAPER, cfg, local)
+
+    def broken() -> list[str]:
+        raise TimeoutError("no answer")
+
+    ib.managedAccounts = broken  # type: ignore[method-assign]
+    assert conn.connect().state is LinkState.DOWN and not ib.connected
+    assert conn.last_error == "TimeoutError: no answer"
+
+
+def test_an_interrupted_connect_never_swallows_later_codes(cfg: Path, local: Path) -> None:
+    """Codes are held back only while a connect runs: after one that was interrupted, a 1100 still moves the link."""
+    conn, ib, _ = open_connection(Mode.PAPER, cfg, local)
+    real = ib.connect
+
+    def interrupted(*args: Any, **kw: Any) -> FakeIB:
+        raise KeyboardInterrupt
+
+    ib.connect = interrupted  # type: ignore[method-assign]
+    with pytest.raises(KeyboardInterrupt):
+        conn.connect()
+    ib.connect = real  # type: ignore[method-assign]
+    conn.connect()
+    ib.system(1100)
+    assert conn.status().state is LinkState.LINK_LOST
+
+
 def test_a_1100_during_the_connect_still_blocks(cfg: Path, local: Path) -> None:
     conn, ib, _ = open_connection(Mode.PAPER, cfg, local)
     real = ib.connect
@@ -494,6 +563,30 @@ def test_a_reconnect_to_another_gateway_reads_down(connected: Any) -> None:
     assert not conn.readable() and conn.status().state is LinkState.DOWN
     no_read(broker.reader)
     no_send_of_any_kind(broker.writer, stop())
+
+
+def test_a_socket_gone_during_an_1100_is_still_reconnected(connected: Any) -> None:
+    """The Gateway dies while IBKR's link is lost, and no disconnectedEvent comes: the link reads down, so ensure()
+    reconnects instead of waiting for a 1102 that never comes."""
+    conn, ib, clock, broker = connected
+    ib.system(1100)
+    ib.connected = False
+    assert conn.status().state is LinkState.DOWN
+    clock.advance(seconds=61)
+    assert conn.ensure().state is LinkState.AWAITING_READ and len(ib.connects) == 2
+
+
+def test_a_connect_during_an_1100_leaves_the_session(connected: Any) -> None:
+    conn, ib, _, _ = connected
+    ib.system(1100)
+    assert conn.connect().state is LinkState.LINK_LOST and len(ib.connects) == 1 and ib.connected
+
+
+def test_a_closed_connection_only_reports(connected: Any) -> None:
+    conn, ib, clock, _ = connected
+    conn.close()
+    clock.advance(seconds=61)
+    assert conn.ensure().state is LinkState.DOWN and len(ib.connects) == 1
 
 
 def test_a_socket_gone_without_an_event_reads_down(connected: Any) -> None:
