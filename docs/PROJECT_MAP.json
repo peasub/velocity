@@ -1,5 +1,5 @@
 {
- "module_count": 84,
+ "module_count": 87,
  "modules": {
   "velocity": {
    "file": "velocity/__init__.py",
@@ -14,6 +14,7 @@
    "tests": [
     "tests/velocity/test_broker_fake.py",
     "tests/velocity/test_broker_flex.py",
+    "tests/velocity/test_broker_gateway.py",
     "tests/velocity/test_broker_ibkr.py",
     "tests/velocity/test_broker_reader.py",
     "tests/velocity/test_broker_wiring.py",
@@ -25,10 +26,12 @@
    "file": "velocity/broker/fake.py",
    "imported_by": [],
    "imports": [
+    "velocity.broker.link",
     "velocity.broker.types"
    ],
    "tests": [
     "tests/velocity/test_broker_fake.py",
+    "tests/velocity/test_broker_gateway.py",
     "tests/velocity/test_broker_reader.py"
    ]
   },
@@ -44,9 +47,26 @@
     "tests/velocity/test_broker_flex.py"
    ]
   },
+  "velocity.broker.gateway": {
+   "file": "velocity/broker/gateway.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.broker.ibkr",
+    "velocity.broker.link",
+    "velocity.broker.types",
+    "velocity.broker.wiring",
+    "velocity.config.loader",
+    "velocity.reporting.redact"
+   ],
+   "tests": [
+    "tests/velocity/test_broker_gateway.py",
+    "tests/velocity/test_broker_ibkr.py"
+   ]
+  },
   "velocity.broker.ibkr": {
    "file": "velocity/broker/ibkr.py",
    "imported_by": [
+    "velocity.broker.gateway",
     "velocity.broker.wiring"
    ],
    "imports": [
@@ -56,8 +76,24 @@
     "velocity.reporting.redact"
    ],
    "tests": [
+    "tests/velocity/test_broker_gateway.py",
     "tests/velocity/test_broker_ibkr.py",
     "tests/velocity/test_broker_wiring.py"
+   ]
+  },
+  "velocity.broker.link": {
+   "file": "velocity/broker/link.py",
+   "imported_by": [
+    "velocity.broker.fake",
+    "velocity.broker.gateway",
+    "velocity.reporting.login"
+   ],
+   "imports": [
+    "velocity.broker.types"
+   ],
+   "tests": [
+    "tests/velocity/test_broker_gateway.py",
+    "tests/velocity/test_broker_ibkr.py"
    ]
   },
   "velocity.broker.reader": {
@@ -78,7 +114,9 @@
    "imported_by": [
     "velocity.broker.fake",
     "velocity.broker.flex",
+    "velocity.broker.gateway",
     "velocity.broker.ibkr",
+    "velocity.broker.link",
     "velocity.broker.reader",
     "velocity.broker.writer"
    ],
@@ -89,6 +127,7 @@
    "tests": [
     "tests/velocity/test_broker_fake.py",
     "tests/velocity/test_broker_flex.py",
+    "tests/velocity/test_broker_gateway.py",
     "tests/velocity/test_broker_ibkr.py",
     "tests/velocity/test_broker_reader.py",
     "tests/velocity/test_broker_wiring.py",
@@ -99,7 +138,9 @@
   },
   "velocity.broker.wiring": {
    "file": "velocity/broker/wiring.py",
-   "imported_by": [],
+   "imported_by": [
+    "velocity.broker.gateway"
+   ],
    "imports": [
     "velocity.broker.ibkr",
     "velocity.broker.reader",
@@ -107,6 +148,7 @@
     "velocity.config.loader"
    ],
    "tests": [
+    "tests/velocity/test_broker_gateway.py",
     "tests/velocity/test_broker_wiring.py"
    ]
   },
@@ -130,6 +172,8 @@
     "velocity.config.loader"
    ],
    "tests": [
+    "tests/velocity/test_broker_gateway.py",
+    "tests/velocity/test_broker_ibkr.py",
     "tests/velocity/test_broker_reader.py",
     "tests/velocity/test_broker_wiring.py",
     "tests/velocity/test_config.py",
@@ -158,6 +202,7 @@
   "velocity.config.loader": {
    "file": "velocity/config/loader.py",
    "imported_by": [
+    "velocity.broker.gateway",
     "velocity.broker.ibkr",
     "velocity.broker.wiring",
     "velocity.config"
@@ -167,6 +212,7 @@
     "velocity.risk.ceiling"
    ],
    "tests": [
+    "tests/velocity/test_broker_gateway.py",
     "tests/velocity/test_broker_ibkr.py",
     "tests/velocity/test_broker_reader.py",
     "tests/velocity/test_broker_wiring.py",
@@ -218,6 +264,7 @@
     "velocity.ledger.outcome",
     "velocity.orchestrator.entry",
     "velocity.reporting.alerts",
+    "velocity.reporting.login",
     "velocity.research.botdata",
     "velocity.research.history",
     "velocity.research.jsonl",
@@ -389,6 +436,7 @@
     "velocity.data.bars"
    ],
    "tests": [
+    "tests/velocity/test_broker_gateway.py",
     "tests/velocity/test_ibkr_history.py"
    ]
   },
@@ -1098,12 +1146,15 @@
    "imports": [],
    "tests": [
     "tests/velocity/test_broker_flex.py",
+    "tests/velocity/test_broker_gateway.py",
     "tests/velocity/test_redact.py"
    ]
   },
   "velocity.reporting.alerts": {
    "file": "velocity/reporting/alerts.py",
-   "imported_by": [],
+   "imported_by": [
+    "velocity.reporting.login"
+   ],
    "imports": [
     "velocity.data.bars",
     "velocity.reporting.notify",
@@ -1111,6 +1162,7 @@
     "velocity.risk.approval"
    ],
    "tests": [
+    "tests/velocity/test_broker_gateway.py",
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_risk_engine.py"
    ]
@@ -1126,10 +1178,24 @@
     "tests/velocity/test_entry_s11_p03_t3.py"
    ]
   },
+  "velocity.reporting.login": {
+   "file": "velocity/reporting/login.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.broker.link",
+    "velocity.data.bars",
+    "velocity.reporting.alerts",
+    "velocity.reporting.notify"
+   ],
+   "tests": [
+    "tests/velocity/test_broker_gateway.py"
+   ]
+  },
   "velocity.reporting.notify": {
    "file": "velocity/reporting/notify.py",
    "imported_by": [
     "velocity.reporting.alerts",
+    "velocity.reporting.login",
     "velocity.research.requests"
    ],
    "imports": [
@@ -1137,6 +1203,7 @@
     "velocity.reporting.redact"
    ],
    "tests": [
+    "tests/velocity/test_broker_gateway.py",
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_notify.py",
     "tests/velocity/test_research_requests.py"
@@ -1146,6 +1213,7 @@
    "file": "velocity/reporting/redact.py",
    "imported_by": [
     "velocity.broker.flex",
+    "velocity.broker.gateway",
     "velocity.broker.ibkr",
     "velocity.broker.types",
     "velocity.config.keychain",

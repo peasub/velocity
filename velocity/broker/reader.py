@@ -9,7 +9,8 @@ from __future__ import annotations
 import datetime as dt
 from typing import Protocol
 
-from velocity.broker.types import AccountSnapshot, BrokerOrder, BrokerPosition, ContractDetails, Execution
+from velocity.broker.types import (AccountSnapshot, BrokerOrder, BrokerPosition, ContractDetails, DelayedPrice,
+                                   Execution)
 
 
 class BrokerReader(Protocol):
@@ -35,4 +36,9 @@ class BrokerReader(Protocol):
 
     def contract(self, con_id: int) -> ContractDetails | None:
         """The contract for ``con_id``, or None when IBKR knows none (risk then vetoes, §3.1 check 3)."""
+        ...
+
+    def delayed_price(self, con_id: int) -> DelayedPrice | None:
+        """IBKR's free delayed last trade for ``con_id`` (S13-P05; D5, D6), labelled delayed with the time it arrived
+        (``known_at``); None when IBKR shows no trade. Never a live quote (ARCHITECTURE §5.2 rule P, N5)."""
         ...

@@ -20,12 +20,16 @@ rules 1 and 7, ADR-002 rule 4, ADR-014 rule 3).
   review P2-4). These are ARCHITECTURE §2.1's two guards.
 - **The connection handed in is checked against the settings** (review P2-1): its host and port must be the mode's
   ``broker.host`` and ``broker.port``, and its client id the mode's ``broker.client_id`` (ADR-017 rule 7).
-- **Loopback** (ADR-014 rule 3, ADR-017 rule 1; review P2-2): LIVE_READ_ONLY and LIVE reach only a Gateway on their
-  own machine, and so does **every writer**. PAPER's LAN address (``config/paper.toml``, until S17) is for the
-  read-only research scripts, which connect themselves with ``readonly=True``; a PAPER process cannot wire over it.
-- **The link state is required** in every connected mode and given to the reader and the writer (review P1-1): the
-  client's ``isConnected()`` does not know IBKR's 1100 (the Gateway up, IBKR lost).
-- Nothing here connects: ``client`` is the connected ib_async ``IB`` the Gateway connection (S13-P05) owns.
+- **Loopback** (ADR-014 rule 3, ADR-017 rule 1; review P2-2): every connected mode reaches only a Gateway on its own
+  machine, and so does **every writer**. PAPER joined the loader's ``LOOPBACK_MODES`` in S13-P05 (Juno's S13-P04
+  review R2-5): ``config/paper.toml`` names ``127.0.0.1``. The read-only research scripts connect themselves with
+  ``readonly=True`` and their own ``--host``; they never read these settings.
+- **The link state is required** in every connected mode (review P1-1): the client's ``isConnected()`` does not know
+  IBKR's 1100 (the Gateway up, IBKR lost). The reader gets ``connected`` (the link readable) and, in PAPER and LIVE,
+  the writer gets ``send_ready`` (the link ``CONNECTED``: after a reconnect or a 1102 only once a fresh read of open
+  orders came back; ARCHITECTURE §5.1 rule 5, S13-P05). LIVE_READ_ONLY has no writer, so no send gate either.
+- Nothing here connects: ``client`` is the connected ib_async ``IB`` the Gateway connection owns
+  (`velocity.broker.gateway.GatewayConnection`, which calls this once and keeps its `Broker` across reconnects).
 """
 
 from __future__ import annotations
@@ -57,18 +61,23 @@ class Broker:
 
 def broker_for(settings: Settings, *, client: Any = None, now: Callable[[], dt.datetime] | None = None,
                session_start: Callable[[], dt.datetime] | None = None, connected: Callable[[], bool] | None = None,
-               api: Any = None) -> Broker:
+               send_ready: Callable[[], bool] | None = None, api: Any = None) -> Broker:
     """The reader and writer the mode allows, over ``client`` (§2.1). Raises `BrokerWiringError` on any doubt."""
     if type(settings) is not Settings or type(settings.mode) is not Mode or not is_loaded(settings):
         raise BrokerWiringError("broker objects are built only from the Settings load() returned, unchanged "
                                 "(SC-8, ADR-002 rule 4)")
     mode = settings.mode
     if mode not in READER_MODES:
-        if client is not None or connected is not None:
+        if client is not None or connected is not None or send_ready is not None:
             raise BrokerWiringError(f"{mode.value} never connects to IBKR, yet a client or link state was given")
         return Broker(mode, None, None)
     if client is None or now is None or session_start is None or not callable(connected):
         raise BrokerWiringError(f"{mode.value} needs the Gateway client, its link state, a clock and the session start")
+    if mode in WRITER_MODES and not callable(send_ready):
+        raise BrokerWiringError(f"{mode.value} needs the link's send gate for its writer (S13-P05): after a reconnect "
+                                "reads start before sends, which wait for a fresh read of open orders")
+    if mode not in WRITER_MODES and send_ready is not None:
+        raise BrokerWiringError(f"{mode.value} builds no writer, so it takes no send gate (ADR-016 rule 2)")
     session = getattr(client, "client", None)
     host, port = settings.get("broker", "host"), settings.get("broker", "port")
     if getattr(session, "host", None) != host or getattr(session, "port", None) != port:
@@ -85,7 +94,7 @@ def broker_for(settings: Settings, *, client: Any = None, now: Callable[[], dt.d
         return Broker(mode, reader, None)  # LIVE_READ_ONLY: no writer object exists (ADR-016 rule 2)
     try:
         writer = IbkrWriter(client, client_id=client_id, mode=mode, contract_of=reader.contract, now=now,
-                            connected=connected, api=api)
+                            connected=send_ready, api=api)  # type: ignore[arg-type]  # callable: checked above
     except ValueError as exc:  # the writer's own checks: loopback, one writer per connection
         raise BrokerWiringError(str(exc)) from None
     return Broker(mode, reader, writer)

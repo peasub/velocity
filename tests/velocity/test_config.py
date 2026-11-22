@@ -168,7 +168,7 @@ PAPER_REFUSALS = [
     ("participation knob 1.5", _knob("fill_participation", '"1.5"'), "execution.participation: '1.5' is out of range"),
     ("min_price knob Infinity", _knob("liquidity_min_price", '"Infinity"'), "universe.min_price: must be a finite"),
     # files (S6: every failure is a ConfigError)
-    ("account-shaped value", _set("host", '"10.0.0.238"  # account DU1234567'), "paper.toml: holds an account-number-shaped"),
+    ("account-shaped value", _set("host", '"127.0.0.1"  # account DU1234567'), "paper.toml: holds an account-number-shaped"),
     ("bad TOML", _prepend("[risk\n"), "paper.toml: not valid TOML"),
     ("duplicate key", _after("[risk]", 'total_halt_usd = "1"'), "paper.toml: not valid TOML"),
     ("missing mode file", lambda c, m: (c / f"{m}.toml").unlink(), "missing settings file"),
@@ -555,7 +555,7 @@ def test_no_account_or_token_in_errors_logs_output_or_receipts(cfg: Path, local:
     with pytest.raises(ConfigError) as err:
         load_mode("LIVE", cfg, local, secrets=secrets_with(key="short"))
     seen.append(str(err.value))
-    edit(cfg, "paper", 'host = "10.0.0.238"', 'host = "10.0.0.238"  # U1234567')
+    edit(cfg, "paper", 'host = "127.0.0.1"', 'host = "127.0.0.1"  # U1234567')
     with pytest.raises(ConfigError) as err:
         load_mode("PAPER", cfg, local)
     seen.append(str(err.value))

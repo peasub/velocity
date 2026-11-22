@@ -9,9 +9,18 @@ writes against one fake broker. Tests script a failure for the next call with `F
 - `"ok"` (default): the order reaches IBKR and is acknowledged;
 - `"lost_before_send"`: nothing reaches IBKR, the call returns `Unknown`;
 - `"lost_after_send"`: the change reaches IBKR, the call returns `Unknown` (the crash/disconnect window);
-- `"reject"`: IBKR rejects it.
+- `"reject"`: IBKR rejects it;
+- `"queued"` (a new order only; S13-P05): the Gateway loses IBKR while the order is on its way (1100). The Gateway
+  queues it and resubmits it once its link is back, or deletes it if the Gateway closes first (research 10 §2.5,
+  [T-RESUB]); the call returns `Unknown`.
 
-S13 extends it with fills, OCA groups, queued sends during a 1100 outage and execution corrections.
+**The Gateway's link** (S13-P05; ARCHITECTURE §5.1 rule 5, §5.4): `FakeAccount.link` is the same `LinkMonitor` the
+real connection keeps. `lose_link` (1100), `restore_link` (1102, or 1101 with ``data_kept=False``), `log_out` (the
+weekly logout, or the Gateway shut) and `log_in` (a new session) move it; the writer sends only while it is
+``CONNECTED`` and the reader reads only while it is readable, so after `restore_link` or `log_in` sends wait for a
+fresh read (``account.link.fresh_read(reader.open_orders, now)``). Resting orders stay at IBKR through all of it.
+
+S13 extends it further with fills, OCA groups and execution corrections.
 """
 
 from __future__ import annotations
@@ -22,6 +31,7 @@ from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Literal
 
+from velocity.broker.link import LINK_LOST, RESTORED_DATA_KEPT, RESTORED_DATA_LOST, LinkMonitor
 from velocity.broker.types import (
     AMEND_STALE,
     IBKR_ORDER_TYPES,
@@ -29,6 +39,7 @@ from velocity.broker.types import (
     BrokerOrder,
     BrokerPosition,
     ContractDetails,
+    DelayedPrice,
     Execution,
     OutsideApiWindow,
     AMEND_TARGET_UNKNOWN,
@@ -50,7 +61,7 @@ from velocity.broker.types import (
     utc,
 )
 
-Outcome = Literal["ok", "lost_before_send", "lost_after_send", "reject"]
+Outcome = Literal["ok", "lost_before_send", "lost_after_send", "reject", "queued"]
 _EPOCH = dt.datetime(2026, 10, 12, 13, 0, tzinfo=dt.timezone.utc)
 _SESSION_START = dt.datetime(2026, 10, 12, 13, 30, tzinfo=dt.timezone.utc)  # 09:30 New York on _EPOCH's day
 FAKE_PAPER_ACCOUNT = "DU0000001"  # made up: never a real account (ADR-002 rule 7)
@@ -78,7 +89,9 @@ class FakeOrder:
 
 @dataclass
 class FakeAccount:
-    """IBKR's side of one account. `link_up=False` stands for Gateway code 1100 (no link to IBKR)."""
+    """IBKR's side of one account, and its Gateway. `link_up=False` stands for no link to IBKR (1100, or the Gateway
+    shut); `link` is the connection's link state (see the module text); `queued` holds the new orders the Gateway
+    keeps during an 1100. `prices` are IBKR's delayed last trades by conId: (price, IBKR's trade time or None)."""
 
     link_up: bool = True
     account_id: str = FAKE_PAPER_ACCOUNT
@@ -91,8 +104,43 @@ class FakeAccount:
     contracts: dict[int, ContractDetails] = field(default_factory=dict)
     orders: dict[int, FakeOrder] = field(default_factory=dict)  # by perm_id
     events: list[tuple[str, int]] = field(default_factory=list)  # ("place" | "modify" | "cancel", perm_id)
+    link: LinkMonitor = field(default_factory=lambda: LinkMonitor.up(_EPOCH))
+    queued: list[OrderIntent] = field(default_factory=list)
+    prices: dict[int, tuple[Decimal, dt.datetime | None]] = field(default_factory=dict)
     _last_order_id: dict[int, int] = field(default_factory=dict)
     _next_perm: int = 1000
+
+    # -- the Gateway's link (S13-P05) ---------------------------------------------------------------------------
+    def lose_link(self, at: dt.datetime) -> None:
+        """IBKR's 1100: the Gateway is up, its link to IBKR is not."""
+        self.link_up = False
+        self.link.system(LINK_LOST, at)
+
+    def restore_link(self, at: dt.datetime, *, data_kept: bool = True) -> None:
+        """IBKR's 1102 (``data_kept``) or 1101: the Gateway resubmits the orders it queued ([T-RESUB]), in order."""
+        self.link_up = True
+        queued, self.queued = self.queued, []
+        for intent in queued:
+            self._accept(intent)  # a stale order id is refused by IBKR (103), as it would be
+        self.link.system(RESTORED_DATA_KEPT if data_kept else RESTORED_DATA_LOST, at)
+
+    def log_out(self, at: dt.datetime) -> None:
+        """The weekly logout, or the Gateway shut: the socket ends and the queued orders are deleted ([T-RESUB])."""
+        self.link_up = False
+        self.queued = []
+        self.link.disconnected(at)
+
+    def log_in(self, at: dt.datetime) -> None:
+        """A new session after a login, or the restart after a 1101: reads start, sends wait for a fresh read."""
+        self.link_up = True
+        self.link.disconnected(at)
+        self.link.connected(at)
+
+    def sendable(self) -> bool:
+        return self.link_up and self.link.sendable()
+
+    def readable(self) -> bool:
+        return self.link_up and self.link.readable()
 
     def working(self, con_id: int | None = None) -> list[FakeOrder]:
         return [o for o in self.orders.values()
@@ -120,8 +168,10 @@ class FakeWriter:
     next_outcome: Outcome = "ok"
     _sent: set[str] = field(default_factory=set)
 
-    def _take_outcome(self) -> Outcome:
+    def _take_outcome(self, *, new_order: bool = False) -> Outcome:
         outcome, self.next_outcome = self.next_outcome, "ok"
+        if outcome == "queued" and not new_order:
+            raise ValueError("the 'queued' outcome models a new order only")
         return outcome
 
     def place(self, intent: OrderIntent) -> PlaceResult:
@@ -129,12 +179,16 @@ class FakeWriter:
             return Refused(IS_AN_AMEND, self.now())  # an amend goes through amend(), never place()
         if intent.intent_id in self._sent:
             return Refused(DUPLICATE_INTENT, self.now())
-        if not self.account.link_up:
+        if not self.account.sendable():
             return Refused(NOT_CONNECTED, self.now())
         if intent.client_id != self.client_id:
             return Refused(CLIENT_ID_MISMATCH, self.now())
         self._sent.add(intent.intent_id)  # before the send: a lost reply still counts as sent
-        outcome = self._take_outcome()
+        outcome = self._take_outcome(new_order=True)
+        if outcome == "queued":
+            self.account.queued.append(intent)
+            self.account.lose_link(self.now())
+            return Unknown("the Gateway lost IBKR during the send (1100); it may resubmit the order later", self.now())
         if outcome == "lost_before_send":
             return Unknown("connection lost before IBKR received the order", self.now())
         if outcome == "reject":
@@ -147,7 +201,7 @@ class FakeWriter:
         return Acknowledged(accepted.ref, self.now())
 
     def cancel(self, broker_ref: BrokerRef) -> PlaceResult:
-        if not self.account.link_up:
+        if not self.account.sendable():
             return Refused(NOT_CONNECTED, self.now())
         # IBKR cancels by order id within the placing client (the `permId` arrives only at ACKNOWLEDGED).
         matches = [o for o in self.account.orders.values()
@@ -171,7 +225,7 @@ class FakeWriter:
     def amend(self, intent: OrderIntent) -> PlaceResult:
         if intent.amends is None:
             return Refused(NOT_AN_AMEND, self.now())
-        if not self.account.link_up:
+        if not self.account.sendable():
             return Refused(NOT_CONNECTED, self.now())
         targets = [o for o in self.account.working(intent.con_id)
                    if o.order_ref == intent.amends and o.order_type is OrderType.STOP and o.side is Side.SELL]
@@ -203,8 +257,8 @@ class FakeReader:
     """`BrokerReader` over a `FakeAccount` (S13-P04). It only reads: it has no place, cancel or amend.
 
     ``session_start`` is today's regular-session open; ``executions(since)`` before it raises `OutsideApiWindow`, as
-    the IBKR reader does. Without the link (``link_up=False``) every read raises `ConnectionError`: a read never
-    answers from a stale copy. Order types read as IBKR writes them (``MKT`` for a market-on-open), as `IbkrReader`
+    the IBKR reader does. Without the link (``link_up=False``, or a link state that is not readable) every read
+    raises `ConnectionError`: a read never answers from a stale copy. Order types read as IBKR writes them (``MKT`` for a market-on-open), as `IbkrReader`
     does. The fake has no fills yet, so ``filled`` is 0 (S13-P10 adds fills)."""
 
     book: FakeAccount
@@ -212,8 +266,8 @@ class FakeReader:
     session_start: Callable[[], dt.datetime] = lambda: _SESSION_START
 
     def _up(self) -> dt.datetime:
-        if not self.book.link_up:
-            raise ConnectionError("no link to IBKR (1100)")
+        if not self.book.readable():
+            raise ConnectionError(f"no link to IBKR ({self.book.link.status().state.value})")
         return self.now()
 
     def account(self) -> AccountSnapshot:
@@ -247,3 +301,9 @@ class FakeReader:
     def contract(self, con_id: int) -> ContractDetails | None:
         self._up()
         return self.book.contracts.get(con_id)
+
+    def delayed_price(self, con_id: int) -> DelayedPrice | None:
+        """IBKR's delayed last trade from ``prices`` (S13-P05), labelled delayed, ``known_at`` the read's time."""
+        at = self._up()
+        found = self.book.prices.get(con_id)
+        return None if found is None else DelayedPrice(con_id, found[0], found[1], at)
