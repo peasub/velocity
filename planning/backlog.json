@@ -13673,7 +13673,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-21",
+    "last_daily": "2026-11-22",
     "log": [
       {
         "date": "2026-10-12",
@@ -18118,6 +18118,30 @@
         "by": "nova",
         "item": "S13-P02",
         "did": "Cycle 4: claimed, ran Rowan (Opus xhigh) for the package close, merged to main, released; Juno's check is next"
+      },
+      {
+        "date": "2026-11-22",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Stand-up: yesterday S13-P02 closed (Rowan) and S00-P29 project map done; today S13-P05 (Kai) from the top-3 risk-path priority; blockers: S08-P06 answer, S06-P12 needs Mac/Drive tools"
+      },
+      {
+        "date": "2026-11-22",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Blocker meeting: S06-P12 owner Kai+Operator, next step a local Drive checksum listing; S08-P06 owner Operator, stays on Your decisions; Quinn over WIP (7) and Remy (2): Quinn's S08-P07/P12/S09-P04 wait on Mac price data, no new claims for her"
+      },
+      {
+        "date": "2026-11-22",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Activation: Sage gets S13-P05 co-work (IBKR Gateway docs), Vera S15-P01 test guard, Atlas S13-P06 plan check; Piper, Finch, Orion, Ellis have no ready package (Orion's weekly review is done, others wait on S13/S14 builds)"
+      },
+      {
+        "date": "2026-11-22",
+        "by": "iris",
+        "item": "S00-P11",
+        "did": "Minutes: S13-P05 builds today (Kai, owner); Sage to supply Gateway facts; Vera takes S15-P01 next cycle; Quinn's Mac-data runs wait for the operator's local session"
       }
     ],
     "last_weekly": "2026-W47"
