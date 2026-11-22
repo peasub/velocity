@@ -44,7 +44,7 @@ WHAT = {LinkState.DOWN: "is down or logged out",
 
 def reminder_due(now: dt.datetime) -> dt.datetime | None:
     """This week's reminder time (UTC) while ``now`` is within `REMINDER_WINDOW` after it, else None."""
-    now = as_utc(now, "now").astimezone(UTC)
+    now = as_utc(now, "now")
     local = now.astimezone(LOGIN_ZONE)
     day = local.date() - dt.timedelta(days=(local.weekday() - REMINDER_WEEKDAY) % 7)
     due = dt.datetime.combine(day, REMINDER_TIME, tzinfo=LOGIN_ZONE)
@@ -57,7 +57,7 @@ def reminder_due(now: dt.datetime) -> dt.datetime | None:
 def login_alerts(status: LinkStatus, now: dt.datetime, alerts: Alerts, notifier: Notifier | None = None) -> list[str]:
     """Record the reminder and the Gateway-down alert that are due at ``now``; return the ids that were new. With a
     notifier, deliver the outbox's pending alerts right away (never raises)."""
-    now = as_utc(now, "now").astimezone(UTC)
+    now = as_utc(now, "now")
     new: list[str] = []
     due = reminder_due(now)
     if due is not None:
@@ -68,7 +68,7 @@ def login_alerts(status: LinkStatus, now: dt.datetime, alerts: Alerts, notifier:
             new.append(alert_id)
     since = status.down_since
     if not status.readable and since is not None and now - since >= DOWN_ALERT_AFTER:
-        since = since.astimezone(UTC)
+        since = as_utc(since, "down_since")
         alert_id = f"ibkr-gateway-down-{since:%Y%m%dT%H%M%SZ}"
         text = (f"IB Gateway {WHAT.get(status.state, 'is not linked')} since {since:%Y-%m-%d %H:%M} UTC: nothing is "
                 "sent to IBKR, and resting stops stay at IBKR. If it is the weekly logout or an iMac restart, log in on "
