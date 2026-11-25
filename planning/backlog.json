@@ -9217,18 +9217,18 @@
         {
           "id": "S13-P05",
           "title": "Gateway connection: the right Gateway for the mode, link state, weekly-login reminder, delayed data",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Kai (senior developer) + Sage (researcher)",
           "estimate": "1 session",
           "goal": "A connection that only reaches the Gateway its mode allows, sends nothing while the link is down, reminds the operator before the weekly login, and labels free delayed prices as delayed.",
           "tasks": [
             {
               "t": "Gateway connection, reconnect and weekly-login reminder (D3, D19)",
-              "done": false
+              "done": true
             },
             {
               "t": "Market-data state: free delayed data",
-              "done": false
+              "done": true
             },
             {
               "t": "Paper and live have separate Gateways, ports and mode files: PAPER connects only to port 4002 and a DU… account, LIVE_READ_ONLY and LIVE only to port 4001 on 127.0.0.1 and a live U… account on live_allow_list; any disagreement refuses to start, so going live is never one switch (ADR-002 rule 4, ADR-017 rule 1)",
@@ -9236,23 +9236,23 @@
             },
             {
               "t": "The mode's one fixed broker.client_id (paper 21, live 31; never 0 or 17; ADR-017 rule 7); one connection owner per process, so in PAPER and LIVE the daily bar refresh reads through it (ADR-014 rule 4)",
-              "done": false
+              "done": true
             },
             {
               "t": "Link state (ARCHITECTURE §5.1 rule 5): 1100 blocks every send, protective amends included; 1101 blocks and is handled like a restart; after 1102 or any reconnect, sends wait for a fresh read of open orders; the connection reports the link state and the last reconnect time to the executor",
-              "done": false
+              "done": true
             },
             {
               "t": "Weekly login (D3, D19): a Telegram reminder before IBKR's weekly logout and an alert when logged out (velocity/reporting/notify.py); no sends while logged out; resting stops stay at IBKR (ADR-017 rule 9, docs/runbooks/IBKR_WEEKLY_LOGIN.md). The exact logout time is UNVERIFIED until V13-03 (S17)",
-              "done": false
+              "done": true
             },
             {
               "t": "Free delayed data only (D5, D6): the reader asks for IBKR's delayed data and labels each price as delayed with the time it arrived (known_at); a delayed price is never treated as a live quote",
-              "done": false
+              "done": true
             },
             {
               "t": "Extend the fake broker to drop the link, and to queue an order during 1100 and resubmit it after 1102, for the §5.4 rows",
-              "done": false
+              "done": true
             },
             {
               "t": "Sage checks the IBKR facts used (the 1100/1101/1102 codes, the delayed-data type, the weekly logout window) against IBKR's pages, each with its evidence label",
@@ -9260,15 +9260,15 @@
             },
             {
               "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
-              "done": false
+              "done": true
             },
             {
               "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
-              "done": false
+              "done": true
             },
             {
               "t": "Routed from Juno S13-P04 R2-5: PAPER wires only over loopback, so before S17 set config/paper.toml broker.host to 127.0.0.1 and add PAPER to LOOPBACK_MODES; the reader cannot see a reconnect to another Gateway, so the link state must read down after one (Kai's note). Owner: Kai",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -9278,7 +9278,17 @@
           ],
           "depends": [
             "S13-P04"
-          ]
+          ],
+          "notes": [
+            {
+              "date": "2026-11-25",
+              "by": "juno",
+              "needs_reply": false,
+              "from": "Claude",
+              "text": "Review round 1: PASS WITH FIXES, 0 P1 / 3 P2 / 10 P3 (docs/reviews/S13-P05_REVIEW_ROUND1_2026-11-25.md). P2-1 fixed by Kai (6d86a29), Juno to re-check. P2-2: CONNECTION_LOST halt has no owner; Atlas to assign it to S13-P07. P2-3: Sage's IBKR-page check not done (proxy refuses IBKR pages); left unticked, route to a local session or S17-P07. live_allow_list start check is deferred to risk/S14-P07."
+            }
+          ],
+          "review_since": "2026-11-25"
         },
         {
           "id": "S13-P06",
@@ -13352,6 +13362,13 @@
       "needs_reply": false,
       "from": "Claude",
       "text": "The team ran out of its weekly allowance on Nov 22 and sat idle until this morning's reset; it restarted at 05:55 UTC. Your project-map idea was already built (docs/PROJECT_MAP.json and an Obsidian view). The price re-check on the S08-P06 card still needs you."
+    },
+    {
+      "date": "2026-11-25",
+      "by": "nova",
+      "needs_reply": false,
+      "from": "Claude",
+      "text": "Gateway connection (S13-P05) is built and merged. Review found no blocker; one stale-price bug is fixed, and Juno re-checks it next cycle. Two follow-ups are routed: a halt on lost connection (S13-P07) and Sage's check of IBKR's own pages (needs a local session)."
     }
   ],
   "breakthroughs": [
@@ -18185,6 +18202,18 @@
         "by": "kai",
         "item": "S13-P05",
         "did": "Fixed Juno's review P2-1: delayed_price clears ib_async's per-conId ticker fields before each snapshot, returns None when no tick came or tick 88 came without a price, and takes the trade time from tick 88 only; FakeIB keeps one ticker per conId; 4 new tests (P2-1 cases, P3-4 epoch pin); doc lines for P2-2 (sendable) and P3-10 a-c"
+      },
+      {
+        "date": "2026-11-25",
+        "by": "juno",
+        "item": "S13-P05",
+        "did": "Review round 1: PASS WITH FIXES, 0 P1 / 3 P2 / 10 P3 (docs/reviews/S13-P05_REVIEW_ROUND1_2026-11-25.md). P2-1 delayed_price reuses ib_async's ticker; P2-2 CONNECTION_LOST has no owner; P2-3 Sage task not done"
+      },
+      {
+        "date": "2026-11-25",
+        "by": "nova",
+        "item": "S13-P05",
+        "did": "Took over stale claim, merged Kai's wip, Juno reviewed, Kai fixed P2-1 (Opus xhigh both); claim released, Juno P2 re-check next"
       }
     ],
     "last_weekly": "2026-W48"

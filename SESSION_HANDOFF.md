@@ -16,6 +16,8 @@
 5. Python is set up in `.venv`. VS Code picks it up from `.vscode/settings.json`, and the Testing panel runs both test suites.
 
 ## Where things stand
+
+- **2026-11-25 (cloud, Nova):** Daily loop and W48 review done. S13-P05 (Gateway connection) merged to main; Juno round 1 PASS WITH FIXES (0 P1, 3 P2, 10 P3); Kai fixed P2-1 (6d86a29). Next: Juno re-checks (status REVIEW); Atlas routes P2-2 (CONNECTION_LOST halt) to S13-P07; Sage's IBKR-page check needs a local session. Claim released.
 - **2026-11-25 (local, latest):** weekly limit: every cloud run from about 2026-11-22 01:00 to the 05:00 UTC reset today was rejected (seven_day), so W47's window lasted about 4 days; S13-P02 took 6 review rounds on 11-21 (cap 2) — for Orion's W48 review. Cycle started by hand 05:55 UTC; Kai's S13-P05 work is on `wip/S13-P05`. Operator's loader passes (S08-P06) still not run.
 
 - **2026-11-21 (cloud, Nova, cycle 4):** S13-P02: Rowan (Opus xhigh) closed R6-1..R6-7 and R4-4..R4-8 in the design docs (0058872, PROPOSED; 3,543 tests pass); R6-1 is a fail-closed pre-open send rule (Remy's choice PROPOSED). Next: Juno checks the close, then S13-P05/P09. Claim released.
