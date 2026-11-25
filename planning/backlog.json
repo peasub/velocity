@@ -8370,6 +8370,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Merged to main after Juno round 1 PASS WITH FIXES (no P1). P2-1 (nothing calls write_outcomes) is now a task in S14-P01. DE3-2 (a), R3-2 and R3-3 ticked; DE3-2 (b) (HOLD/TRIM/EXIT, Rowan) still open. P3s (survivor mutants J8/J13, off-session bar skip in trailing stop, fixed horizon set, reconciles check) are in docs/reviews/S11-P12_REVIEW_2026-11-25.md for a later Kai pass."
+            },
+            {
+              "date": "2026-11-25",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "DE3-2 (b) design written, PROPOSED until Juno's review; no code changed (docs/designs/S11-P12_DE3-2b_HELD_OUTCOMES.md, branch wip/S11-P12). How HOLD, TRIM and EXIT are measured: on the shares the decision is about, against the close of its decision session (a new held_return, which charges no buy that never happens). Two returns as Juno proposed, 'sold at the next open' and 'held to the horizon'; a HOLD's own path is held under the position's resting stop, with no later decision counted. The engine writes a position snapshot (shares, opening BUY, working sells with the stop level) on the decision record, so outcomes never rebuild a position; in PAPER and LIVE S14 must provide it, and until then those outcomes are named defects. Both records are amended as dated v1 changes, because no ledger outside tests holds either record. Kai has tasks K0-K6 with known answers. Atlas: one task for S14-P01, the live snapshot source. Task stays open until Juno reviews and Kai builds it."
             }
           ]
         }
@@ -18349,6 +18356,12 @@
         "by": "juno",
         "item": "S11-P12",
         "did": "Review round 1 (DE3-2 (a), R3-2, R3-3): PASS WITH FIXES; 8/8 measured outcomes and 5/5 tallies recomputed independently, 20/23 mutants caught; P2-1 writer wiring has no owning task (Atlas); P3-1..P3-7 incl. views on patience, horizons, trailing start (docs/reviews/S11-P12_REVIEW_2026-11-25.md)"
+      },
+      {
+        "date": "2026-11-25",
+        "by": "rowan",
+        "item": "S11-P12",
+        "did": "DE3-2 (b) design (PROPOSED, for Juno): held-position outcomes measured on the decision's own shares from its close's mark (held_return), sell_next_open vs hold_to_horizon, a HOLD held under its resting stop; position snapshot on the decision record; v1 amendments; ledger checks, builder and writer changes; Kai tasks K0-K6 with known answers (docs/designs/S11-P12_DE3-2b_HELD_OUTCOMES.md); DATA_CONTRACTS bullet points to it"
       }
     ],
     "last_weekly": "2026-W48"
