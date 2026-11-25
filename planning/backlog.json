@@ -8377,6 +8377,13 @@
               "by": "rowan",
               "needs_reply": false,
               "text": "DE3-2 (b) design written, PROPOSED until Juno's review; no code changed (docs/designs/S11-P12_DE3-2b_HELD_OUTCOMES.md, branch wip/S11-P12). How HOLD, TRIM and EXIT are measured: on the shares the decision is about, against the close of its decision session (a new held_return, which charges no buy that never happens). Two returns as Juno proposed, 'sold at the next open' and 'held to the horizon'; a HOLD's own path is held under the position's resting stop, with no later decision counted. The engine writes a position snapshot (shares, opening BUY, working sells with the stop level) on the decision record, so outcomes never rebuild a position; in PAPER and LIVE S14 must provide it, and until then those outcomes are named defects. Both records are amended as dated v1 changes, because no ledger outside tests holds either record. Kai has tasks K0-K6 with known answers. Atlas: one task for S14-P01, the live snapshot source. Task stays open until Juno reviews and Kai builds it."
+            },
+            {
+              "date": "2026-11-25",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review round 1 of Rowan's DE3-2 (b) design (a8918d5): PASS WITH FIXES, no P0/P1. All known answers recomputed with my own code (K1 6/6, window, phantom buy -0.008662, K3 paths 5/5). Agreed: held_return instead of net_return, the stop in a HOLD's path, a dated v1 amendment (no non-test ledger holds decisions or outcomes; S14-P01 not started). Fix in the design text before Kai builds: P2-1 the plan's time limit is in a BUY's path but not a HOLD's (state it, add the plan to the snapshot); P2-2 a split desyncs the snapshot's stop level from the bars (state it, route a task); P2-3 the snapshot must never raise, so a kill sale is never blocked (one K2 test). Eight P3s for the build and for Quinn, incl. a K3 case that pins the as_of ratchet (-0.051970). docs/reviews/S11-P12_REVIEW_DE3-2b_2026-11-25.md"
             }
           ]
         }
@@ -18362,6 +18369,12 @@
         "by": "rowan",
         "item": "S11-P12",
         "did": "DE3-2 (b) design (PROPOSED, for Juno): held-position outcomes measured on the decision's own shares from its close's mark (held_return), sell_next_open vs hold_to_horizon, a HOLD held under its resting stop; position snapshot on the decision record; v1 amendments; ledger checks, builder and writer changes; Kai tasks K0-K6 with known answers (docs/designs/S11-P12_DE3-2b_HELD_OUTCOMES.md); DATA_CONTRACTS bullet points to it"
+      },
+      {
+        "date": "2026-11-25",
+        "by": "juno",
+        "item": "S11-P12",
+        "did": "Review round 1 of DE3-2 (b) design: PASS WITH FIXES; K1 6/6, phantom buy and K3 5/5 recomputed independently; v1-amendment precondition checked; P2-1 time-limit asymmetry, P2-2 splits vs snapshot level, P2-3 snapshot must never raise; P3-1..P3-8 (docs/reviews/S11-P12_REVIEW_DE3-2b_2026-11-25.md)"
       }
     ],
     "last_weekly": "2026-W48"
