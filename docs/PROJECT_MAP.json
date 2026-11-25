@@ -1,5 +1,5 @@
 {
- "module_count": 87,
+ "module_count": 88,
  "modules": {
   "velocity": {
    "file": "velocity/__init__.py",
@@ -254,6 +254,7 @@
     "velocity.engine.clock",
     "velocity.engine.fills",
     "velocity.engine.journal",
+    "velocity.engine.outcome_writer",
     "velocity.engine.outcomes",
     "velocity.engine.runner",
     "velocity.engine.view",
@@ -298,6 +299,7 @@
     "tests/velocity/test_limits_s12p04.py",
     "tests/velocity/test_naive_times.py",
     "tests/velocity/test_orchestrator_seam.py",
+    "tests/velocity/test_outcome_writer_s11_p12.py",
     "tests/velocity/test_outcomes_s11_p07.py",
     "tests/velocity/test_regime_features.py",
     "tests/velocity/test_risk_engine.py",
@@ -319,6 +321,7 @@
    "imported_by": [
     "velocity.data.corporate",
     "velocity.engine.clock",
+    "velocity.engine.outcome_writer",
     "velocity.engine.outcomes",
     "velocity.ledger.outcome",
     "velocity.research.drive_match",
@@ -482,6 +485,7 @@
     "tests/velocity/test_naive_times.py",
     "tests/velocity/test_orchestrator_seam.py",
     "tests/velocity/test_outcome_review_s11_p07.py",
+    "tests/velocity/test_outcome_writer_s11_p12.py",
     "tests/velocity/test_outcomes_s11_p07.py",
     "tests/velocity/test_regime_features.py",
     "tests/velocity/test_risk_engine.py",
@@ -545,6 +549,7 @@
     "tests/velocity/test_outcome_ledger_s11_p07.py",
     "tests/velocity/test_outcome_review_round2_s11_p07.py",
     "tests/velocity/test_outcome_review_s11_p07.py",
+    "tests/velocity/test_outcome_writer_s11_p12.py",
     "tests/velocity/test_outcomes_s11_p07.py",
     "tests/velocity/test_s11_p09.py"
    ]
@@ -591,6 +596,7 @@
   "velocity.engine.costs": {
    "file": "velocity/engine/costs.py",
    "imported_by": [
+    "velocity.engine.outcome_writer",
     "velocity.engine.outcomes",
     "velocity.engine.portfolio",
     "velocity.engine.runner",
@@ -614,6 +620,7 @@
     "tests/velocity/test_outcome_ledger_s11_p07.py",
     "tests/velocity/test_outcome_review_round2_s11_p07.py",
     "tests/velocity/test_outcome_review_s11_p07.py",
+    "tests/velocity/test_outcome_writer_s11_p12.py",
     "tests/velocity/test_outcomes_s11_p07.py",
     "tests/velocity/test_risk_engine.py",
     "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
@@ -660,6 +667,7 @@
     "tests/velocity/test_outcome_ledger_s11_p07.py",
     "tests/velocity/test_outcome_review_round2_s11_p07.py",
     "tests/velocity/test_outcome_review_s11_p07.py",
+    "tests/velocity/test_outcome_writer_s11_p12.py",
     "tests/velocity/test_outcomes_s11_p07.py",
     "tests/velocity/test_risk_engine.py",
     "tests/velocity/test_risk_seam.py",
@@ -690,14 +698,35 @@
     "tests/velocity/test_outcome_ledger_s11_p07.py",
     "tests/velocity/test_outcome_review_round2_s11_p07.py",
     "tests/velocity/test_outcome_review_s11_p07.py",
+    "tests/velocity/test_outcome_writer_s11_p12.py",
     "tests/velocity/test_outcomes_s11_p07.py",
     "tests/velocity/test_research_record_o3.py",
     "tests/velocity/test_s11_p09.py"
    ]
   },
+  "velocity.engine.outcome_writer": {
+   "file": "velocity/engine/outcome_writer.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.data.bars",
+    "velocity.data.calendar",
+    "velocity.engine.costs",
+    "velocity.engine.outcomes",
+    "velocity.engine.view",
+    "velocity.ledger",
+    "velocity.ledger.log",
+    "velocity.ledger.outcome",
+    "velocity.orchestrator.types"
+   ],
+   "tests": [
+    "tests/velocity/test_outcome_writer_s11_p12.py"
+   ]
+  },
   "velocity.engine.outcomes": {
    "file": "velocity/engine/outcomes.py",
-   "imported_by": [],
+   "imported_by": [
+    "velocity.engine.outcome_writer"
+   ],
    "imports": [
     "velocity.data.bars",
     "velocity.data.calendar",
@@ -713,6 +742,8 @@
     "tests/velocity/test_outcome_ledger_s11_p07.py",
     "tests/velocity/test_outcome_review_round2_s11_p07.py",
     "tests/velocity/test_outcome_review_s11_p07.py",
+    "tests/velocity/test_outcome_usable_bars_s11_p12.py",
+    "tests/velocity/test_outcome_writer_s11_p12.py",
     "tests/velocity/test_outcomes_s11_p07.py"
    ]
   },
@@ -793,6 +824,7 @@
   "velocity.engine.view": {
    "file": "velocity/engine/view.py",
    "imported_by": [
+    "velocity.engine.outcome_writer",
     "velocity.engine.outcomes",
     "velocity.engine.runner",
     "velocity.engine.wiring",
@@ -831,6 +863,7 @@
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_limits_s12p04.py",
     "tests/velocity/test_orchestrator_seam.py",
+    "tests/velocity/test_outcome_writer_s11_p12.py",
     "tests/velocity/test_outcomes_s11_p07.py",
     "tests/velocity/test_regime_features.py",
     "tests/velocity/test_research_history.py",
@@ -967,7 +1000,9 @@
   },
   "velocity.ledger": {
    "file": "velocity/ledger/__init__.py",
-   "imported_by": [],
+   "imported_by": [
+    "velocity.engine.outcome_writer"
+   ],
    "imports": [
     "velocity.ledger.log"
    ],
@@ -982,6 +1017,7 @@
     "tests/velocity/test_outcome_ledger_s11_p07.py",
     "tests/velocity/test_outcome_review_round2_s11_p07.py",
     "tests/velocity/test_outcome_review_s11_p07.py",
+    "tests/velocity/test_outcome_writer_s11_p12.py",
     "tests/velocity/test_outcomes_s11_p07.py",
     "tests/velocity/test_research_record_o3.py",
     "tests/velocity/test_risk_engine.py",
@@ -1005,6 +1041,7 @@
    "file": "velocity/ledger/log.py",
    "imported_by": [
     "velocity.engine.journal",
+    "velocity.engine.outcome_writer",
     "velocity.engine.outcomes",
     "velocity.engine.runner",
     "velocity.ledger"
@@ -1026,6 +1063,7 @@
   "velocity.ledger.outcome": {
    "file": "velocity/ledger/outcome.py",
    "imported_by": [
+    "velocity.engine.outcome_writer",
     "velocity.engine.outcomes",
     "velocity.ledger.log"
    ],
@@ -1038,7 +1076,8 @@
    "tests": [
     "tests/velocity/test_outcome_ledger_s11_p07.py",
     "tests/velocity/test_outcome_review_round2_s11_p07.py",
-    "tests/velocity/test_outcome_review_s11_p07.py"
+    "tests/velocity/test_outcome_review_s11_p07.py",
+    "tests/velocity/test_outcome_writer_s11_p12.py"
    ]
   },
   "velocity.orchestrator": {
@@ -1108,6 +1147,7 @@
    "file": "velocity/orchestrator/types.py",
    "imported_by": [
     "velocity.engine.journal",
+    "velocity.engine.outcome_writer",
     "velocity.engine.outcomes",
     "velocity.engine.runner",
     "velocity.engine.wiring",
@@ -1135,6 +1175,7 @@
     "tests/velocity/test_outcome_ledger_s11_p07.py",
     "tests/velocity/test_outcome_review_round2_s11_p07.py",
     "tests/velocity/test_outcome_review_s11_p07.py",
+    "tests/velocity/test_outcome_writer_s11_p12.py",
     "tests/velocity/test_outcomes_s11_p07.py",
     "tests/velocity/test_research_record_o3.py",
     "tests/velocity/test_s11p08_exit_legs_and_gap_target.py"

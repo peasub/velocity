@@ -66,7 +66,7 @@ def test_an_early_pull_stored_ok_never_prices_a_kept_path_probe_q3(tmp_path: Pat
         log.append("outcome", out, now=CAL.close_utc(END))
 
 
-def test_an_early_pull_stored_ok_in_the_window_is_refused_until_the_pull_after_the_close(tmp_path: Path) -> None:
+def test_an_early_pull_stored_ok_in_the_window_is_refused_until_the_pull_after_the_close() -> None:
     """Every session of the window has a bar, but S2's is an early pull stored OK: measure refuses it (BAR_NOT_OK),
     never prices with it. Once the pull after S2's close is stored (a later known_at), the measure reads that version
     and equals the one on whole data."""

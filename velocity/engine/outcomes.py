@@ -57,7 +57,7 @@ decision, measured after its horizon's close, each return priced again from the 
 one formula both use (``net_return``). One outcome per decision and horizon: a re-measure, say after a bar is
 corrected, passes the current outcome's ledger ``hash`` as ``supersedes``.
 
-**Not measured here** (a design task for Rowan, then Juno, in S11-P07; DE3-2): a HOLD, TRIM or EXIT, decisions on a
+**Not measured here** (a design task for Rowan, then Juno, in S11-P12; DE3-2 (b)): a HOLD, TRIM or EXIT, decisions on a
 held position, whose return needs the position's own stop and size (the stop lives at the broker; S14 rebuilds
 positions from the ledger), and the base such a return is measured on; they raise ``OutcomeRefused`` (no ``reason``:
 never censored). Also left out, and stated in the record's
@@ -288,8 +288,10 @@ def _read(decision: Mapping[str, Any]) -> tuple[Proposal, str]:
     return proposal, plain["mode"]
 
 
-def _window(calendar: MarketCalendar, as_of: dt.date, horizon: int) -> list[dt.date]:
-    """The sessions from the one after ``as_of`` to ``horizon`` sessions after it, both included."""
+def window(calendar: MarketCalendar, as_of: dt.date, horizon: int) -> list[dt.date]:
+    """The sessions from the one after ``as_of`` to ``horizon`` sessions after it, both included: ``entry_session``
+    first, ``end_session`` last (the writer reads its end the same way, ``velocity.engine.outcome_writer``). A date
+    outside the exchange calendar raises a ``ValueError``."""
     days = [calendar.next_session(as_of)]
     while len(days) <= horizon:
         days.append(calendar.next_session(days[-1]))
@@ -314,9 +316,9 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
     """The ``MEASURED`` ``velocity.outcome.v1`` record of ``decision`` at ``horizon`` sessions, measured at ``view``'s
     now (module docstring). Raises ``OutcomeNotYet`` before the horizon's end session has closed, and
     ``OutcomeRefused`` for a decision not measured here or bars that are missing or not usable (``usable_bar``; with
-    the ``reason`` a censoring would name). The record is ready for ``AppendLog.append("outcome", record)`` after its decision
-    (DATA_CONTRACTS §3). ``supersedes`` is the ledger ``hash`` of the outcome it replaces at this horizon, and None for
-    the first."""
+    the ``reason`` a censoring would name). The record is ready for ``AppendLog.append("outcome", record)`` after its
+    decision (DATA_CONTRACTS §3). ``supersedes`` is the ledger ``hash`` of the outcome it replaces at this horizon,
+    and None for the first."""
     proposal, mode = _read(decision)
     if type(horizon) is not int or not 1 <= horizon <= MAX_HOLD_SESSIONS:
         raise OutcomeRefused(f"a horizon is a whole number of sessions from 1 to {MAX_HOLD_SESSIONS}")
@@ -326,13 +328,14 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
         raise OutcomeRefused("the notional is a finite Decimal above zero")
     if proposal.action not in MEASURED:
         raise OutcomeRefused(f"a {proposal.action.value} decides a held position: its outcome needs the position's "
-                             "own stop and size, not measured yet (S11-P07: a design task for Rowan, then Juno)")
+                             "own stop and size, not measured yet (S11-P12, DE3-2 (b): a design task for Rowan, then "
+                             "Juno)")
     if view.vintage is not None and mode not in SIM_MODES:
         raise OutcomeRefused(f"a {mode} decision is never measured with a vintage: only DEV and BACKTEST read with one "
                              "(Juno's S11-P09 review, J1)")
     measured_at = as_utc(view.now(), "the view's now")
     try:
-        days = _window(calendar, proposal.session, horizon)
+        days = window(calendar, proposal.session, horizon)
     except ValueError as exc:  # a date outside the exchange calendar (exchange_calendars' errors are ValueErrors)
         raise OutcomeRefused(f"{proposal.decision_id}: the window is not on the XNYS calendar: {exc}") from None
     closed = view.last_closed_session()
@@ -355,9 +358,9 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
         raise OutcomeRefused(f"{sid}: the window {days[0].isoformat()} to {days[-1].isoformat()} has "
                              f"{'; '.join(problems)}: measured again once repaired, never filled in",
                              "MISSING_BAR" if missing else "BAR_NOT_OK")
-    window = [found[d] for d in days]
-    used = [b.known_at for b in window]  # every bar the paths read, for bars_known_at
-    opening = window[0].open
+    ordered = [found[d] for d in days]
+    used = [b.known_at for b in ordered]  # every bar the paths read, for bars_known_at
+    opening = ordered[0].open
     entries = [g for g in proposal.legs if g.leg == "entry"]
     if entries:
         quantity, quantity_basis = entries[0].quantity, "DECISION"
@@ -367,14 +370,14 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
         quantity = notional_shares(notional, opening)
         quantity_basis = "NOTIONAL"
     next_open = SimOrder("buy_next_open", sid, Side.BUY, Kind.MARKET_ON_OPEN, quantity, tif=TimeInForce.DAY)
-    control = _known(_trade(window, next_open, schedule))
+    control = _known(_trade(ordered, next_open, schedule))
     if not entries:  # a NO TRADE or WATCH: no order, flat; its own entry is the next open's
         own, hold_control = _Path("NO_ORDER", FLAT), control
     else:
         buy, stop, hold, started = _orders(proposal, entries[0], bars, calendar)
         used += started
-        own = _known(_trade(window, buy, schedule, stop=stop, hold=hold))
-        hold_control = _known(_trade(window, buy, schedule))
+        own = _known(_trade(ordered, buy, schedule, stop=stop, hold=hold))
+        hold_control = _known(_trade(ordered, buy, schedule))
     return _record(
         proposal, mode, horizon, days, view, measured_at, supersedes, status="MEASURED", censored=None,
         quantity=quantity, quantity_basis=quantity_basis,
@@ -417,7 +420,7 @@ def censor(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalend
         raise OutcomeRefused(f"{decision.get('decision_id')} is measurable at {horizon} sessions: its outcome is "
                              "measured, never censored")
     proposal, mode = _read(decision)  # measure read both, and the window, without a refusal of its own
-    days = _window(calendar, proposal.session, horizon)
+    days = window(calendar, proposal.session, horizon)
     bars = view.bars_between(proposal.security_id, proposal.session - TRAIL_LOOKBACK, days[-1])
     settled = [b for b in bars if settled_bar(b, calendar)]  # on a session, not pulled before its close (R2-2, R3-2)
     newest = max(settled, key=lambda b: b.session, default=None)
