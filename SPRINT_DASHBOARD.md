@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-25:** S11-P12 (cloud cycle): the outcome writer is built and on main. Every decision past its horizon now gets a measured or censored outcome, and the counts add up. Juno: PASS WITH FIXES, no serious defects. Still open: nothing calls the writer yet (now a task in S14-P01), and HOLD/TRIM/EXIT outcomes still need Rowan's design. Nothing needs you.
 - **2026-11-25:** S11-P07 (ledger follow-ups) is closed: its remaining outcome-writer work moved to a new package S11-P12 so nothing is lost. No code changed.
 - **2026-11-25:** S13-P05 (Gateway connection) passed Juno's second review: the stale-price bug is closed and nothing new is blocking. The halt-on-lost-connection work now has a task in S13-P07, and the IBKR page check is a task in S17-P07 for a local session.
-- **2026-11-25:** Gateway connection (S13-P05) is built and merged. Review found no blocker; one stale-price bug is fixed, and Juno re-checks it next cycle. Two follow-ups are routed: a halt on lost connection (S13-P07) and Sage's check of IBKR's own pages (needs a local session).
 
 ## Breakthroughs
 

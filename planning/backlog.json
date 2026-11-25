@@ -8320,7 +8320,7 @@
         {
           "id": "S11-P12",
           "title": "Outcome writer job and outcomes for HOLD/TRIM/EXIT (from S11-P07, DE3-2)",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer)",
           "estimate": "1-2 sessions",
           "depends": [
@@ -8330,7 +8330,7 @@
           "tasks": [
             {
               "t": "DE3-2 (a), the outcome writer job (Atlas places it: S13, S14 or S17): after each close, measure every decision past its horizon (velocity.engine.outcomes.measure) with Schedule.from_settings of the decision's run, never the default (the ledger refuses cheaper costs outside DEV and BACKTEST, read from that run's config_loaded record, so S14's startup must write it); a retry policy that treats OutcomeNotYet and a missing end bar soon after the close as 'not yet', not a defect (in PAPER and LIVE the end bar is usually ingested after the close event); append a CENSORED outcome (velocity.engine.outcomes.censor) for each refusal with a reason it gives up on, and count a refusal without one as a defect; a count that reconciles: decisions past horizon = measured + censored + not yet, with censorings by reason and those that supersede a measured outcome shown apart (the ledger cannot see bars, so a loss censored away would show there) (Juno's S11-P07 outcomes review, DE3-1, DE3-2, DE3-5)",
-              "done": false
+              "done": true
             },
             {
               "t": "DE3-2 (b), design outcomes for HOLD, TRIM and EXIT, decisions on a held position (Rowan designs, then Juno reviews; the ledger refuses them until then). PROPOSED starting point (Juno): an EXIT or TRIM is measured as 'sold at the next open' against 'held to the horizon' for the shares it sold; a HOLD as 'held' against 'sold at the next open'; both with the same net_return. Open: the position's own stop and size (the stop lives at the broker; S14 rebuilds positions from the ledger) and the base the return is measured on",
@@ -8338,11 +8338,11 @@
             },
             {
               "t": "R3-2 (Juno): censor relies on the loader's quality checks (an early pull stored as OK; a bar on a non-trading day raises NotSessionError): fix before S14's daily pull stores bars",
-              "done": false
+              "done": true
             },
             {
               "t": "R3-3 (Juno): a hand-built BAR_NOT_OK censoring can replace a measured loss: add to the writer counts in DE3-2 (a), censorings that keep a decision path counted apart, and a LOOK_AHEAD end bar soon after the close treated as 'not yet'",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -8363,6 +8363,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Review round 1 of the outcome writer, R3-2 and R3-3 (docs/reviews/S11-P12_REVIEW_2026-11-25.md): PASS WITH FIXES. No P0 or P1: I recomputed 8 measured outcomes (24 returns) and the counts at 5 closes with my own code, all equal; 20 of my 23 mutants caught. P2-1 for Atlas: nothing calls the writer and no S13/S14/S17 task owns calling it, though the docs say S14 does; add that task, then the branch may merge and DE3-2 (a), R3-2 and R3-3 may be ticked (DE3-2 (b) stays open). Seven P3s, including my view on Kai's three open issues: keep the patience a fixed code value, fix one recorded horizon set before wiring, keep the engine's trailing-start rule but pin it with a test and skip weekend-dated bars."
+            },
+            {
+              "date": "2026-11-25",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Merged to main after Juno round 1 PASS WITH FIXES (no P1). P2-1 (nothing calls write_outcomes) is now a task in S14-P01. DE3-2 (a), R3-2 and R3-3 ticked; DE3-2 (b) (HOLD/TRIM/EXIT, Rowan) still open. P3s (survivor mutants J8/J13, off-session bar skip in trailing stop, fixed horizon set, reconciles check) are in docs/reviews/S11-P12_REVIEW_2026-11-25.md for a later Kai pass."
             }
           ]
         }
@@ -9842,6 +9849,10 @@
             },
             {
               "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
+              "done": false
+            },
+            {
+              "t": "Call velocity.engine.outcome_writer.write_outcomes after each close (Juno S11-P12 P2-1): pass no policy (patience 5); a fixed recorded horizon set (Juno proposes 20 sessions plus any Quinn pre-registers); config_loaded written first; Tally records patience used",
               "done": false
             }
           ],
@@ -13450,6 +13461,13 @@
       "needs_reply": false,
       "from": "Claude",
       "text": "S11-P07 (ledger follow-ups) is closed: its remaining outcome-writer work moved to a new package S11-P12 so nothing is lost. No code changed."
+    },
+    {
+      "date": "2026-11-25",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "S11-P12 (cloud cycle): the outcome writer is built and on main. Every decision past its horizon now gets a measured or censored outcome, and the counts add up. Juno: PASS WITH FIXES, no serious defects. Still open: nothing calls the writer yet (now a task in S14-P01), and HOLD/TRIM/EXIT outcomes still need Rowan's design. Nothing needs you."
     }
   ],
   "breakthroughs": [
