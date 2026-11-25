@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-25:** S11-P07 (ledger follow-ups) is closed: its remaining outcome-writer work moved to a new package S11-P12 so nothing is lost. No code changed.
 - **2026-11-25:** S13-P05 (Gateway connection) passed Juno's second review: the stale-price bug is closed and nothing new is blocking. The halt-on-lost-connection work now has a task in S13-P07, and the IBKR page check is a task in S17-P07 for a local session.
 - **2026-11-25:** Gateway connection (S13-P05) is built and merged. Review found no blocker; one stale-price bug is fixed, and Juno re-checks it next cycle. Two follow-ups are routed: a halt on lost connection (S13-P07) and Sage's check of IBKR's own pages (needs a local session).
-- **2026-11-25:** The team ran out of its weekly allowance on Nov 22 and sat idle until this morning's reset; it restarted at 05:55 UTC. Your project-map idea was already built (docs/PROJECT_MAP.json and an Obsidian view). The price re-check on the S08-P06 card still needs you.
 
 ## Breakthroughs
 
@@ -27,8 +27,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 ## Project manager's report
 
-- **Done:** 7 of 21 sprints · 110 of 166 planned packages
-- **Activity** (finished steps in team.log): Nova 206 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 46 · Kai 115 · Vera 25 · Juno 158 · Piper 15 · Finch 2 · Orion 3 · Iris 28 · Ari 34 · Ellis 9 · Remy 9
+- **Done:** 7 of 21 sprints · 111 of 167 planned packages
+- **Activity** (finished steps in team.log): Nova 207 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 46 · Kai 115 · Vera 25 · Juno 158 · Piper 15 · Finch 2 · Orion 3 · Iris 28 · Ari 34 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -36,7 +36,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-25 · S13-P05: Closed S13-P05 DONE: added R2-P3-1 test and R2-P3-3 docstrings, routed P2-2/P2-3, claim released |
+| 🧭 Nova | Scrum master | 2026-11-25 · S11-P07: Closed S11-P07 DONE (Atlas role): DE3-2 a/b and R3-2/R3-3 moved to new S11-P12; claim released |
 | 📅 Atlas | Project manager | 2026-11-16 · S00-P11: 19 packages ready for cloud, 2 for local; at least 3 have owners. No PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |
@@ -107,7 +107,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S08 Edge test: does the Orchestrator's logic beat simple controls? | 2027-01-04 → 2027-01-24 | 3 Edge test (go/no-go) | IN PROGRESS | 9/12 done |
 | S09 Feature engine | 2027-01-18 → 2027-01-31 | 4 Orchestrator & risk | IN PROGRESS | 5/6 done |
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
-| S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 7/11 done |
+| S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 8/12 done |
 | S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 6/8 done |
 | S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | IN PROGRESS | 2/12 done |
 | S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | NOT STARTED | 0/9 done |

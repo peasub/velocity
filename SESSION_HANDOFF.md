@@ -17,6 +17,7 @@
 
 ## Where things stand
 
+- **2026-11-25 (cloud, Nova, cycle 3):** S11-P07 DONE (planning only): the outcome-writer job, HOLD/TRIM/EXIT outcomes and Juno's open P3s R3-2/R3-3 are now S11-P12 (Kai). S08-P07 still waits on the Mac price rebuild. Claim released.
 - **2026-11-25 (cloud, Nova, cycle 2):** S13-P05 DONE: Juno round 2 PASS WITH FIXES (no new P1/P2; P2-1 closed). P2-2 (CONNECTION_LOST halt) is now a task in S13-P07; P2-3 (Sage's IBKR-page check) is a task in S17-P07 for a local session. Nova added the R2-P3-1 test and the sendable docstrings. Claim released. Next: S13-P07/P09.
 - **2026-11-25 (cloud, Nova):** Daily loop and W48 review done. S13-P05 (Gateway connection) merged to main; Juno round 1 PASS WITH FIXES (0 P1, 3 P2, 10 P3); Kai fixed P2-1 (6d86a29). Next: Juno re-checks (status REVIEW); Atlas routes P2-2 (CONNECTION_LOST halt) to S13-P07; Sage's IBKR-page check needs a local session. Claim released.
 - **2026-11-25 (local, latest):** weekly limit: every cloud run from about 2026-11-22 01:00 to the 05:00 UTC reset today was rejected (seven_day), so W47's window lasted about 4 days; S13-P02 took 6 review rounds on 11-21 (cap 2) — for Orion's W48 review. Cycle started by hand 05:55 UTC; Kai's S13-P05 work is on `wip/S13-P05`. Operator's loader passes (S08-P06) still not run.
