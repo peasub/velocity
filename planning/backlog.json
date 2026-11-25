@@ -13680,7 +13680,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-22",
+    "last_daily": "2026-11-25",
     "log": [
       {
         "date": "2026-10-12",
@@ -18155,8 +18155,32 @@
         "by": "nova",
         "item": "S00-P28",
         "did": "Local, for Orion's W48 review: the weekly limit stopped every cloud run from about 2026-11-22 01:00 to the 2026-11-25 05:00 UTC reset (run logs: rate_limit rejected seven_day), so the W47 window lasted about 4 of 7 days; S13-P02 alone took 6 review rounds on 2026-11-21 (MODEL_POLICY rule 4 caps 2). Kai's S13-P05 work is on wip/S13-P05. Local session started a cycle by hand at 05:55 UTC"
+      },
+      {
+        "date": "2026-11-25",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Stand-up: yesterday nothing new (S13-P05 claim went stale with Kai's work on wip/S13-P05); today take over S13-P05, merge it, Juno reviews; blockers: S08-P06 answer, S06-P12 needs Mac/Drive tools"
+      },
+      {
+        "date": "2026-11-25",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Blocker meeting: S13-P05 stale claim -> Nova resumed (Kai's 4 commits merged, 3,629 tests pass); S06-P12 owner Kai+Operator, next step a local Drive checksum listing; S08-P06 owner Operator, stays on Your decisions; Quinn over WIP (7), Remy (2): no new claims for them"
+      },
+      {
+        "date": "2026-11-25",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Activation: no new jobs started this cycle (budget); Juno has S13-P05 review today; Sage co-work on S13-P05 IBKR facts is covered by Kai's docs and Juno's check; others wait on S13/S14 builds or Mac data"
+      },
+      {
+        "date": "2026-11-25",
+        "by": "iris",
+        "item": "S00-P11",
+        "did": "Minutes: decision none; action items: Juno S13-P05 review, then S13-P06 (Kai); local session: Mac price rebuild for S08-P06/P07/P12/S09-P04 and the SI2601 news item"
       }
     ],
-    "last_weekly": "2026-W47"
+    "last_weekly": "2026-W48"
   }
 }

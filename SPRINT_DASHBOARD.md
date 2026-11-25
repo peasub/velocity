@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 109 of 166 planned packages
-- **Activity** (finished steps in team.log): Nova 202 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 46 · Kai 114 · Vera 25 · Juno 156 · Piper 15 · Finch 2 · Orion 3 · Iris 27 · Ari 33 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 204 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 46 · Kai 114 · Vera 25 · Juno 156 · Piper 15 · Finch 2 · Orion 3 · Iris 28 · Ari 34 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -36,7 +36,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-25 · S00-P28: Local, for Orion's W48 review: the weekly limit stopped every cloud run from about 2026-11-22 01:00 to the 2026-11-25 05:00 UTC reset (run logs: rate_limit rejected seven_day), so the W47 window lasted about 4 of 7 days; S13-P02 alone took 6 review rounds on 2026-11-21 (MODEL_POLICY rule 4 caps 2). Kai's S13-P05 work is on wip/S13-P05. Local session started a cycle by hand at 05:55 UTC |
+| 🧭 Nova | Scrum master | 2026-11-25 · S00-P11: Blocker meeting: S13-P05 stale claim -> Nova resumed (Kai's 4 commits merged, 3,629 tests pass); S06-P12 owner Kai+Operator, next step a local Drive checksum listing; S08-P06 owner Operator, stays on Your decisions; Quinn over WIP (7), Remy (2): no new claims for them |
 | 📅 Atlas | Project manager | 2026-11-16 · S00-P11: 19 packages ready for cloud, 2 for local; at least 3 have owners. No PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |
@@ -47,8 +47,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
-| 📝 Iris | Secretary | 2026-11-22 · S00-P11: Minutes: S13-P05 builds today (Kai, owner); Sage to supply Gateway facts; Vera takes S15-P01 next cycle; Quinn's Mac-data runs wait for the operator's local session |
-| 🤝 Ari | Agent Resources | 2026-11-22 · S00-P12: Activation: Sage gets S13-P05 co-work (IBKR Gateway docs), Vera S15-P01 test guard, Atlas S13-P06 plan check; Piper, Finch, Orion, Ellis have no ready package (Orion's weekly review is done, others wait on S13/S14 builds) |
+| 📝 Iris | Secretary | 2026-11-25 · S00-P11: Minutes: decision none; action items: Juno S13-P05 review, then S13-P06 (Kai); local session: Mac price rebuild for S08-P06/P07/P12/S09-P04 and the SI2601 news item |
+| 🤝 Ari | Agent Resources | 2026-11-25 · S00-P12: Activation: no new jobs started this cycle (budget); Juno has S13-P05 review today; Sage co-work on S13-P05 IBKR facts is covered by Kai's docs and Juno's check; others wait on S13/S14 builds or Mac data |
 | 💹 Ellis | Financial analyst | 2026-11-12 · S06-P08: Local Mac run of check_report_numbers.py (--runs, then without): 11 reports, numbers unchanged since 10-12; 36 language rows classified by hand; 3 store queries (0 two-class rows; PACB full-year revenue under a third tag; UMAC equity tag and accession); METX/RKV Canadian-only; 3 PROPOSED hypotheses to Quinn. New dated note; no code changed. |
 | 🎯 Remy | Senior trader | 2026-11-20 · S13-P02: Signed choices (docs/research/S13-P02_REMY_CHOICES_2026-11-20.md): ACCEPT R2-2, R3-3 option 1, P1-2's three choices, P2-2's resting order and the nightly entry stop; CHANGES A-E for Rowan (no sell of any kind during a suspected reverse split; round-up in step 1 (ii); stop-fired limit GTC; SELL STP not a floored limit as the overnight fallback; a named entry-stop trigger); R2-5 card options for Atlas. PROPOSED until Juno's check; no operator approval claimed |
 
