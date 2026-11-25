@@ -8348,6 +8348,15 @@
           "acceptance": [
             "DE3-2 (a) and (b), R3-2 and R3-3 closed with tests",
             "Checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-11-25",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Built on branch wip/S11-P12, not merged: DE3-2 (a) the outcome writer (velocity/engine/outcome_writer.py), R3-2 (outcomes check the bar's clock, not only the loader's flag) and R3-3 (censorings over a measured outcome listed apart; an end bar pulled before the close is 'not yet'). Each decision past its horizon is measured with its own run's costs, waits up to 5 sessions for missing bars, then is censored; the counts add up. Nothing calls the writer yet (S14). DE3-2 (b), HOLD/TRIM/EXIT outcomes, is Rowan's and not started. Tests: 3960 passed. Next: Juno's review."
+            }
           ]
         }
       ]
@@ -18297,6 +18306,18 @@
         "by": "nova",
         "item": "S11-P07",
         "did": "Closed S11-P07 DONE (Atlas role): DE3-2 a/b and R3-2/R3-3 moved to new S11-P12; claim released"
+      },
+      {
+        "date": "2026-11-25",
+        "by": "kai",
+        "item": "S11-P12",
+        "did": "R3-2 built: settled_bar/usable_bar in velocity/engine/outcomes.py, so an early pull stored OK never prices a fill and a non-session bar never raises NotSessionError (Juno's probes Q3, Q4); 7 tests, 9/9 mutants caught"
+      },
+      {
+        "date": "2026-11-25",
+        "by": "kai",
+        "item": "S11-P12",
+        "did": "DE3-2 (a) and R3-3 built: velocity/engine/outcome_writer.py write_outcomes (run's own schedule, patience 5 sessions, END_BAR_PENDING/AWAITING_REPAIR not yet, censor on give-up, repair re-measure, defects named, Tally reconciles, censorings by reason and kept path, over-measured listed); 22 tests, 22/22 mutants caught; not wired into a run (S14); awaiting Juno"
       }
     ],
     "last_weekly": "2026-W48"
