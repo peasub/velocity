@@ -8356,6 +8356,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Built on branch wip/S11-P12, not merged: DE3-2 (a) the outcome writer (velocity/engine/outcome_writer.py), R3-2 (outcomes check the bar's clock, not only the loader's flag) and R3-3 (censorings over a measured outcome listed apart; an end bar pulled before the close is 'not yet'). Each decision past its horizon is measured with its own run's costs, waits up to 5 sessions for missing bars, then is censored; the counts add up. Nothing calls the writer yet (S14). DE3-2 (b), HOLD/TRIM/EXIT outcomes, is Rowan's and not started. Tests: 3960 passed. Next: Juno's review."
+            },
+            {
+              "date": "2026-11-25",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review round 1 of the outcome writer, R3-2 and R3-3 (docs/reviews/S11-P12_REVIEW_2026-11-25.md): PASS WITH FIXES. No P0 or P1: I recomputed 8 measured outcomes (24 returns) and the counts at 5 closes with my own code, all equal; 20 of my 23 mutants caught. P2-1 for Atlas: nothing calls the writer and no S13/S14/S17 task owns calling it, though the docs say S14 does; add that task, then the branch may merge and DE3-2 (a), R3-2 and R3-3 may be ticked (DE3-2 (b) stays open). Seven P3s, including my view on Kai's three open issues: keep the patience a fixed code value, fix one recorded horizon set before wiring, keep the engine's trailing-start rule but pin it with a test and skip weekend-dated bars."
             }
           ]
         }
@@ -18318,6 +18325,12 @@
         "by": "kai",
         "item": "S11-P12",
         "did": "DE3-2 (a) and R3-3 built: velocity/engine/outcome_writer.py write_outcomes (run's own schedule, patience 5 sessions, END_BAR_PENDING/AWAITING_REPAIR not yet, censor on give-up, repair re-measure, defects named, Tally reconciles, censorings by reason and kept path, over-measured listed); 22 tests, 22/22 mutants caught; not wired into a run (S14); awaiting Juno"
+      },
+      {
+        "date": "2026-11-25",
+        "by": "juno",
+        "item": "S11-P12",
+        "did": "Review round 1 (DE3-2 (a), R3-2, R3-3): PASS WITH FIXES; 8/8 measured outcomes and 5/5 tallies recomputed independently, 20/23 mutants caught; P2-1 writer wiring has no owning task (Atlas); P3-1..P3-7 incl. views on patience, horizons, trailing start (docs/reviews/S11-P12_REVIEW_2026-11-25.md)"
       }
     ],
     "last_weekly": "2026-W48"
