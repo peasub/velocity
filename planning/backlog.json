@@ -1,7 +1,7 @@
 {
   "schema": "velocity.backlog.v1",
   "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
-  "updated": "2026-11-19",
+  "updated": "2026-11-25",
   "kickoff": "2026-10-12",
   "current_sprints": [
     "S00"
@@ -13345,6 +13345,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle 4: Rowan closed the last small wording points in the order-safety design (S13-P02). One rule is new: planned sells go to IBKR only from the pre-open run (the cost: a planned exit misses the open if Velocity is down then). Juno still has to check this before the cancel hold is built. No decision needed from you now."
+    },
+    {
+      "date": "2026-11-25",
+      "by": "nova",
+      "needs_reply": false,
+      "from": "Claude",
+      "text": "The team ran out of its weekly allowance on Nov 22 and sat idle until this morning's reset; it restarted at 05:55 UTC. Your project-map idea was already built (docs/PROJECT_MAP.json and an Obsidian view). The price re-check on the S08-P06 card still needs you."
     }
   ],
   "breakthroughs": [
@@ -18142,6 +18149,12 @@
         "by": "iris",
         "item": "S00-P11",
         "did": "Minutes: S13-P05 builds today (Kai, owner); Sage to supply Gateway facts; Vera takes S15-P01 next cycle; Quinn's Mac-data runs wait for the operator's local session"
+      },
+      {
+        "date": "2026-11-25",
+        "by": "nova",
+        "item": "S00-P28",
+        "did": "Local, for Orion's W48 review: the weekly limit stopped every cloud run from about 2026-11-22 01:00 to the 2026-11-25 05:00 UTC reset (run logs: rate_limit rejected seven_day), so the W47 window lasted about 4 of 7 days; S13-P02 alone took 6 review rounds on 2026-11-21 (MODEL_POLICY rule 4 caps 2). Kai's S13-P05 work is on wip/S13-P05. Local session started a cycle by hand at 05:55 UTC"
       }
     ],
     "last_weekly": "2026-W47"

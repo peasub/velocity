@@ -16,6 +16,7 @@
 5. Python is set up in `.venv`. VS Code picks it up from `.vscode/settings.json`, and the Testing panel runs both test suites.
 
 ## Where things stand
+- **2026-11-25 (local, latest):** weekly limit: every cloud run from about 2026-11-22 01:00 to the 05:00 UTC reset today was rejected (seven_day), so W47's window lasted about 4 days; S13-P02 took 6 review rounds on 11-21 (cap 2) — for Orion's W48 review. Cycle started by hand 05:55 UTC; Kai's S13-P05 work is on `wip/S13-P05`. Operator's loader passes (S08-P06) still not run.
 
 - **2026-11-21 (cloud, Nova, cycle 4):** S13-P02: Rowan (Opus xhigh) closed R6-1..R6-7 and R4-4..R4-8 in the design docs (0058872, PROPOSED; 3,543 tests pass); R6-1 is a fail-closed pre-open send rule (Remy's choice PROPOSED). Next: Juno checks the close, then S13-P05/P09. Claim released.
 - **2026-11-21 (cloud, Nova, cycle 3):** S13-P02: Rowan's sixth pass fixed R5-1 (cancel hold now fires on any unrequested IBKR cancel except OCA, and cancels resting Velocity sells) and R5-2..R5-5 (35d39eb); Juno round 6 PASS (54e9ce7), no P1/P2. P3s R6-1..R6-7 are for Rowan at the package close (R6-1 must not reach S16 open); Kai's S13-P09 tests cover R6-2..R6-4. Claim released. Next: S13-P02 close, then S13-P05/P09.

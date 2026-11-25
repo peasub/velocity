@@ -1,13 +1,13 @@
 # Velocity sprint dashboard
 
-Generated from `planning/backlog.json` (updated 2026-11-19) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
+Generated from `planning/backlog.json` (updated 2026-11-25) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
 Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-25:** The team ran out of its weekly allowance on Nov 22 and sat idle until this morning's reset; it restarted at 05:55 UTC. Your project-map idea was already built (docs/PROJECT_MAP.json and an Obsidian view). The price re-check on the S08-P06 card still needs you.
 - **2026-11-21:** Cloud cycle 4: Rowan closed the last small wording points in the order-safety design (S13-P02). One rule is new: planned sells go to IBKR only from the pre-open run (the cost: a planned exit misses the open if Velocity is down then). Juno still has to check this before the cancel hold is built. No decision needed from you now.
 - **2026-11-21:** Cloud cycle 3: Rowan fixed the 'cancel hold' gap in the order rules (S13-P02) and Juno's re-check passed (no big issues). Seven small wording points are left for the package close. Merged to main. No decision needed from you.
-- **2026-11-21:** Cloud cycle 2: Rowan fixed Juno's three round-4 design issues for the order rules (S13-P02, still on its work branch, not merged). Juno's re-check found one new issue: the 'cancel hold' misses two cases. Rowan fixes it next, then Juno checks. No decision needed from you.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 109 of 166 planned packages
-- **Activity** (finished steps in team.log): Nova 201 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 46 · Kai 114 · Vera 25 · Juno 156 · Piper 15 · Finch 2 · Orion 3 · Iris 27 · Ari 33 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 202 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 46 · Kai 114 · Vera 25 · Juno 156 · Piper 15 · Finch 2 · Orion 3 · Iris 27 · Ari 33 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -36,7 +36,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-22 · S00-P11: Blocker meeting: S06-P12 owner Kai+Operator, next step a local Drive checksum listing; S08-P06 owner Operator, stays on Your decisions; Quinn over WIP (7) and Remy (2): Quinn's S08-P07/P12/S09-P04 wait on Mac price data, no new claims for her |
+| 🧭 Nova | Scrum master | 2026-11-25 · S00-P28: Local, for Orion's W48 review: the weekly limit stopped every cloud run from about 2026-11-22 01:00 to the 2026-11-25 05:00 UTC reset (run logs: rate_limit rejected seven_day), so the W47 window lasted about 4 of 7 days; S13-P02 alone took 6 review rounds on 2026-11-21 (MODEL_POLICY rule 4 caps 2). Kai's S13-P05 work is on wip/S13-P05. Local session started a cycle by hand at 05:55 UTC |
 | 📅 Atlas | Project manager | 2026-11-16 · S00-P11: 19 packages ready for cloud, 2 for local; at least 3 have owners. No PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |
