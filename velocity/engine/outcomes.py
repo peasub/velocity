@@ -33,9 +33,15 @@ review, DE3-6).
 (the same instant). A horizon whose end session has not closed by then raises ``OutcomeNotYet``; every bar is read
 through the view, so only closed sessions and the versions known at its time are used (or at its vintage, recorded, in
 a DEV or BACKTEST run on history loaded later; paper and live never read with one). A session of the window without a
-bar, or with a bar whose quality is not OK, refuses the outcome (``OutcomeRefused``), and so do a trailing stop's
-missing or not-OK first close, a limit entry whose trailing stop would sell at once (N4) and a window off the exchange
+bar, or with a bar that is not usable, refuses the outcome (``OutcomeRefused``), and so do a trailing stop's missing
+or unusable first close, a limit entry whose trailing stop would sell at once (N4) and a window off the exchange
 calendar: it is measured again once the data is repaired, never filled in.
+
+**A usable bar** (``usable_bar``; Juno's S11-P07 outcomes review round 3, R3-2) has quality OK and is settled
+(``settled_bar``): dated on a session and known at or after that session's close. The loader's gate marks an early
+pull SUSPECT and refuses a bar on a day that is not a session (``velocity.data.quality``), but not every writer of the
+store runs it (S14's daily pull, a repair tool), so the measure checks the clock itself: a bar pulled before its close
+and stored OK never prices a fill, and a bar dated on a weekend never raises ``NotSessionError``.
 
 **Censoring** (Juno's S11-P07 outcomes review, DE3-1): a halted or delisted stock's missing bar is never repaired, so
 a refusal for data or for the bracket carries its ``reason`` (``CENSOR_REASONS``), and ``censor`` builds the
@@ -98,6 +104,27 @@ class OutcomeRefused(ValueError):
 
 class OutcomeNotYet(LookAheadError):
     """The horizon's end session has not closed at the view's now: measuring now would need bars not yet known."""
+
+
+def settled_bar(bar: Bar, calendar: MarketCalendar) -> bool:
+    """Whether ``bar`` is dated on a session and was known at or after that session's close: a closed session's bar,
+    whatever its quality flag (Juno's S11-P07 outcomes review round 3, R3-1 and R3-2). A pull before the close, flagged
+    by the loader or stored OK by a writer that skipped its gate, is not; nor is a bar dated on a day that is not a
+    session, which is answered here, never with ``NotSessionError``."""
+    return calendar.is_session(bar.session) and bar.known_at >= calendar.close_utc(bar.session)
+
+
+def usable_bar(bar: Bar, calendar: MarketCalendar) -> bool:
+    """Whether a path may price with ``bar``: settled (``settled_bar``) and its quality OK. The one test for every bar
+    a path reads: the window's, a kept path's and a trailing stop's first close (R3-2)."""
+    return bar.quality == "OK" and settled_bar(bar, calendar)
+
+
+def _unusable(bar: Bar, calendar: MarketCalendar) -> str:
+    """Why ``bar`` is not usable, in the words a refusal names: its flag, or what the clock says."""
+    if bar.quality != "OK":
+        return bar.quality
+    return "pulled before its close" if calendar.is_session(bar.session) else "not a session"
 
 
 @dataclass(frozen=True)
@@ -177,12 +204,12 @@ def _known(path: _Path | None) -> _Path:
     return path
 
 
-def _orders(proposal: Proposal, entry: Leg, bars: list[Bar]) -> tuple[SimOrder, SimOrder | None, int | None,
-                                                                      list[dt.datetime]]:
+def _orders(proposal: Proposal, entry: Leg, bars: list[Bar], calendar: MarketCalendar
+            ) -> tuple[SimOrder, SimOrder | None, int | None, list[dt.datetime]]:
     """The decision's entry and protective stop as ``SimExecutor`` works them, its plan's time limit, and the
     ``known_at`` of the close a trailing stop starts from (the decision session's, R6). Refuses, with the reason a
-    censoring names, a trailing stop with no close in ``bars`` (the month to the decision) or a first close not OK,
-    and a limit entry whose trailing stop would sell at once (N4)."""
+    censoring names, a trailing stop with no close in ``bars`` (the month to the decision) or a first close that is
+    not usable (``usable_bar``, R3-2), and a limit entry whose trailing stop would sell at once (N4)."""
     sid = proposal.security_id
     buy = SimOrder("entry", sid, entry.side, entry.kind, entry.quantity, limit=entry.limit, stop=entry.stop,
                    tif=entry.tif)
@@ -196,9 +223,9 @@ def _orders(proposal: Proposal, entry: Leg, bars: list[Bar]) -> tuple[SimOrder, 
         if not before:
             raise OutcomeRefused(f"{sid}: no close in the month to {proposal.session.isoformat()}: a trailing "
                                  "stop starts from one", "MISSING_BAR")
-        if before[-1].quality != "OK":  # it sets every level of the stop, as a window bar sets a price
+        if not usable_bar(before[-1], calendar):  # it sets every level of the stop, as a window bar sets a price
             raise OutcomeRefused(f"{sid}: the close a trailing stop starts from, {before[-1].session}, is "
-                                 f"{before[-1].quality}: measured again once repaired, never filled in",
+                                 f"{_unusable(before[-1], calendar)}: measured again once repaired, never filled in",
                                  "BAR_NOT_OK")
         high_water = before[-1].close
         used.append(before[-1].known_at)
@@ -211,20 +238,21 @@ def _orders(proposal: Proposal, entry: Leg, bars: list[Bar]) -> tuple[SimOrder, 
     return buy, stop, hold, used
 
 
-def _kept(proposal: Proposal, bars: list[Bar], days: list[dt.date], schedule: Schedule) -> _Path | None:
-    """The decision's own path when the bars before the window's first missing or not-OK session already fix it
-    (Juno's S11-P07 outcomes review round 2, R2-1): its stop or its plan's time limit sold before that session, or
-    its entry ended unfilled (a market-on-open or DAY entry after its own session, any entry by the last session,
-    where none starts). None when the path waits to buy or holds at that session, for a NO TRADE or WATCH (its own
-    return is 0 by its action), and when its stop cannot be worked (``_orders`` refuses)."""
+def _kept(proposal: Proposal, bars: list[Bar], days: list[dt.date], schedule: Schedule,
+          calendar: MarketCalendar) -> _Path | None:
+    """The decision's own path when the bars before the window's first session without a usable bar already fix it
+    (Juno's S11-P07 outcomes review round 2, R2-1; ``usable_bar``, round 3, R3-2): its stop or its plan's time limit
+    sold before that session, or its entry ended unfilled (a market-on-open or DAY entry after its own session, any
+    entry by the last session, where none starts). None when the path waits to buy or holds at that session, for a
+    NO TRADE or WATCH (its own return is 0 by its action), and when its stop cannot be worked (``_orders`` refuses)."""
     entries = [g for g in proposal.legs if g.leg == "entry"]
     if not entries:
         return None
     try:
-        buy, stop, hold, _ = _orders(proposal, entries[0], bars)
+        buy, stop, hold, _ = _orders(proposal, entries[0], bars, calendar)
     except OutcomeRefused:
         return None
-    usable = {b.session: b for b in bars if b.quality == "OK"}
+    usable = {b.session: b for b in bars if usable_bar(b, calendar)}
     return _trade([usable.get(d) for d in days], buy, schedule, stop=stop, hold=hold)
 
 
@@ -285,8 +313,8 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
             supersedes: str | None = None) -> dict[str, Any]:
     """The ``MEASURED`` ``velocity.outcome.v1`` record of ``decision`` at ``horizon`` sessions, measured at ``view``'s
     now (module docstring). Raises ``OutcomeNotYet`` before the horizon's end session has closed, and
-    ``OutcomeRefused`` for a decision not measured here or bars that are missing or not OK (with the ``reason`` a
-    censoring would name). The record is ready for ``AppendLog.append("outcome", record)`` after its decision
+    ``OutcomeRefused`` for a decision not measured here or bars that are missing or not usable (``usable_bar``; with
+    the ``reason`` a censoring would name). The record is ready for ``AppendLog.append("outcome", record)`` after its decision
     (DATA_CONTRACTS §3). ``supersedes`` is the ledger ``hash`` of the outcome it replaces at this horizon, and None for
     the first."""
     proposal, mode = _read(decision)
@@ -319,7 +347,8 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
     missing = [d.isoformat() for d in days if d not in found]
     if missing:
         problems.append(f"no bar on {', '.join(missing)}")
-    suspect = [f"{d.isoformat()} ({found[d].quality})" for d in days if d in found and found[d].quality != "OK"]
+    suspect = [f"{d.isoformat()} ({_unusable(found[d], calendar)})" for d in days
+               if d in found and not usable_bar(found[d], calendar)]  # R3-2: the flag and the clock
     if suspect:
         problems.append(f"bars not OK on {', '.join(suspect)}")
     if problems:
@@ -342,7 +371,7 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
     if not entries:  # a NO TRADE or WATCH: no order, flat; its own entry is the next open's
         own, hold_control = _Path("NO_ORDER", FLAT), control
     else:
-        buy, stop, hold, started = _orders(proposal, entries[0], bars)
+        buy, stop, hold, started = _orders(proposal, entries[0], bars, calendar)
         used += started
         own = _known(_trade(window, buy, schedule, stop=stop, hold=hold))
         hold_control = _known(_trade(window, buy, schedule))
@@ -372,10 +401,12 @@ def censor(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalend
     ``costs`` come with it. The controls are never kept: ``returns``, ``paths`` and ``notional`` are null. Otherwise
     ``censored.decision`` and those fields are null too.
 
-    A bar stored before its own session closed (a pull before the close, flagged LOOK_AHEAD) does not count for
-    ``last_bar_session`` and ``bars_known_at`` (round 2, R2-2): the ledger holds a censoring's ``bars_known_at`` at or
-    after that session's close, so a censoring can always be built, even when no pull after the close ever comes (a
-    stock delisted at that close). When to give up waiting for that pull is the writer's retry policy."""
+    Only a settled bar (``settled_bar``: on a session, known at or after its close) counts for ``last_bar_session``
+    and ``bars_known_at``, whatever its flag (round 3, R3-1): a bar stored before its own session closed (a pull before
+    the close, flagged LOOK_AHEAD or not) does not (round 2, R2-2; round 3, R3-2), since the ledger holds a censoring's
+    ``bars_known_at`` at or after that session's close, so a censoring can always be built, even when no pull after the
+    close ever comes (a stock delisted at that close); nor does a bar dated on a day that is not a session (R3-2). When
+    to give up waiting for that pull is the writer's retry policy (``velocity.engine.outcome_writer``)."""
     try:
         measure(decision, view, calendar, horizon, schedule, supersedes=supersedes)
     except OutcomeRefused as exc:
@@ -388,9 +419,9 @@ def censor(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalend
     proposal, mode = _read(decision)  # measure read both, and the window, without a refusal of its own
     days = _window(calendar, proposal.session, horizon)
     bars = view.bars_between(proposal.security_id, proposal.session - TRAIL_LOOKBACK, days[-1])
-    settled = [b for b in bars if b.known_at >= calendar.close_utc(b.session)]  # not pulled before its close (R2-2)
+    settled = [b for b in bars if settled_bar(b, calendar)]  # on a session, not pulled before its close (R2-2, R3-2)
     newest = max(settled, key=lambda b: b.session, default=None)
-    kept = _kept(proposal, bars, days, schedule)
+    kept = _kept(proposal, bars, days, schedule, calendar)
     quantity = next(g.quantity for g in proposal.legs if g.leg == "entry") if kept is not None else None
     return _record(
         proposal, mode, horizon, days, view, as_utc(view.now(), "the view's now"), supersedes, status="CENSORED",
