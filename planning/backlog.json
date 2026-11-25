@@ -8333,7 +8333,7 @@
               "done": true
             },
             {
-              "t": "DE3-2 (b), design outcomes for HOLD, TRIM and EXIT, decisions on a held position (Rowan designs, then Juno reviews; the ledger refuses them until then). PROPOSED starting point (Juno): an EXIT or TRIM is measured as 'sold at the next open' against 'held to the horizon' for the shares it sold; a HOLD as 'held' against 'sold at the next open'; both with the same net_return. Open: the position's own stop and size (the stop lives at the broker; S14 rebuilds positions from the ledger) and the base the return is measured on",
+              "t": "DE3-2 (b), design outcomes for HOLD, TRIM and EXIT, decisions on a held position (Rowan designs, then Juno reviews; the ledger refuses them until then). PROPOSED starting point (Juno): an EXIT or TRIM is measured as 'sold at the next open' against 'held to the horizon' for the shares it sold; a HOLD as 'held' against 'sold at the next open'; both with the same net_return. Open: the position's own stop and size (the stop lives at the broker; S14 rebuilds positions from the ledger) and the base the return is measured on [DESIGN DONE 2026-11-25: docs/designs/S11-P12_DE3-2b_HELD_OUTCOMES.md, Juno round 2 PASS; build is the task below]",
               "done": false
             },
             {
@@ -8343,6 +8343,14 @@
             {
               "t": "R3-3 (Juno): a hand-built BAR_NOT_OK censoring can replace a measured loss: add to the writer counts in DE3-2 (a), censorings that keep a decision path counted apart, and a LOOK_AHEAD end bar soon after the close treated as 'not yet'",
               "done": true
+            },
+            {
+              "t": "DE3-2 (b) build, Kai (Opus xhigh), Juno reviews with mutants: K0-K6 of docs/designs/S11-P12_DE3-2b_HELD_OUTCOMES.md, plus Juno round-2 P3-R2-1 (refuse a null in sells or an unreadable plan, one test each) and P3-R2-2 (live reader gives Decimal or None for WorkingOrder.level; one assert in K2). Precondition K0: no ledger holds v1 outcome/decision records (else v2)",
+              "done": false
+            },
+            {
+              "t": "Splits in outcome windows (Juno P2-2, BUY and HELD): once splits load, refuse with a CORPORATE_ACTION censor reason or rescale levels as ADR-018 rule P; until then Quinn's summaries flag or exclude such windows (owner Atlas to place: S08/S14)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -8398,6 +8406,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Review round 2 (diff only, 73d0da7) of the DE3-2 (b) design: PASS. All round-1 findings closed in the text (P2-1 time limit, P2-2 splits stated and routed, P2-3 snapshot never raises, P3-1..P3-8), with a dated Changes entry. New figures recomputed with my own code: TIME_LIMIT at 101.00 on 02-05 0.007970 (also kept when 02-06 is missing), the as_of-ratchet STOP at 95.00 -0.051970 (mutant gives -0.031990), and the other limit cases. Two new P3s for Kai at build: a null from 'could not read' must not read as 'no stop' or 'no plan' (refuse it); WorkingOrder.level must be a Decimal or None since portfolio_state_ref hashes it before any proposal. Atlas: route the two 'For Atlas' tasks (S14-P01 live snapshot; splits in outcome windows) before the package closes. docs/reviews/S11-P12_REVIEW_DE3-2b_ROUND2_2026-11-25.md"
+            },
+            {
+              "date": "2026-11-25",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "DE3-2 (b) design (Rowan) passed Juno round 2 after round-1 fixes (3 P2, 8 P3 closed; known answers recomputed). Build is a new task for Kai (K0-K6 plus two small P3s); the PAPER/LIVE snapshot source is a task in S14-P01; the splits task needs a home (Atlas). Package stays IN PROGRESS until the build is reviewed."
             }
           ]
         }
@@ -9881,6 +9896,10 @@
             },
             {
               "t": "Call velocity.engine.outcome_writer.write_outcomes after each close (Juno S11-P12 P2-1): pass no policy (patience 5); a fixed recorded horizon set (Juno proposes 20 sessions plus any Quinn pre-registers); config_loaded written first; Tally records patience used",
+              "done": false
+            },
+            {
+              "t": "Supply the PAPER/LIVE position snapshot for HOLD/TRIM/EXIT outcomes (stop rule from the opening BUY's protective leg, level from IBKR's open-orders read, Decimal or None; IBKR stop-price read UNVERIFIED) (S11-P12 DE3-2 (b) design §2a)",
               "done": false
             }
           ],
@@ -13496,6 +13515,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "S11-P12 (cloud cycle): the outcome writer is built and on main. Every decision past its horizon now gets a measured or censored outcome, and the counts add up. Juno: PASS WITH FIXES, no serious defects. Still open: nothing calls the writer yet (now a task in S14-P01), and HOLD/TRIM/EXIT outcomes still need Rowan's design. Nothing needs you."
+    },
+    {
+      "date": "2026-11-25",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle 5: designed how the system will measure results for stocks you already hold (HOLD, TRIM, EXIT). Two review rounds passed; no code yet, it is built next. Nothing needs you."
     }
   ],
   "breakthroughs": [
