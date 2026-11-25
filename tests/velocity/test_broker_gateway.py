@@ -793,6 +793,19 @@ def test_a_new_trade_time_never_pairs_with_an_earlier_price() -> None:
     assert reader.delayed_price(4242) is None
 
 
+def test_a_price_without_a_trade_time_has_no_age_after_one_with_it() -> None:
+    """Juno's S13-P05 round 2, R2-P3-1: the trade time is cleared before each snapshot, so a 14:00 price sent without
+    tick 88 does not carry the 09:44 trade time of the earlier answer (it has no age, rule P)."""
+    clock = Clock(dt.datetime(2026, 11, 23, 15, 0, tzinfo=UTC))
+    ib = FakeIB(quotes={4242: delayed_quote(100.0, clock() - dt.timedelta(minutes=16))})
+    reader = reader_over(ib, clock=clock)
+    assert reader.delayed_price(4242) is not None
+    clock.advance(hours=4)
+    ib.quotes[4242] = dict(last=101.0, marketDataType=3)  # tick 68, no tick 88
+    again = reader.delayed_price(4242)
+    assert again is not None and again.trade_time is None and again.age(clock()) is None
+
+
 def test_a_reconnect_starts_with_no_tickers() -> None:
     """ib_async's ``Wrapper.reset`` at a disconnect drops every ticker; the fake does too."""
     ib = FakeIB(quotes={4242: delayed_quote(100.0, T0)})

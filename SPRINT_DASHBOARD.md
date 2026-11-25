@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-25:** S13-P05 (Gateway connection) passed Juno's second review: the stale-price bug is closed and nothing new is blocking. The halt-on-lost-connection work now has a task in S13-P07, and the IBKR page check is a task in S17-P07 for a local session.
 - **2026-11-25:** Gateway connection (S13-P05) is built and merged. Review found no blocker; one stale-price bug is fixed, and Juno re-checks it next cycle. Two follow-ups are routed: a halt on lost connection (S13-P07) and Sage's check of IBKR's own pages (needs a local session).
 - **2026-11-25:** The team ran out of its weekly allowance on Nov 22 and sat idle until this morning's reset; it restarted at 05:55 UTC. Your project-map idea was already built (docs/PROJECT_MAP.json and an Obsidian view). The price re-check on the S08-P06 card still needs you.
-- **2026-11-21:** Cloud cycle 4: Rowan closed the last small wording points in the order-safety design (S13-P02). One rule is new: planned sells go to IBKR only from the pre-open run (the cost: a planned exit misses the open if Velocity is down then). Juno still has to check this before the cancel hold is built. No decision needed from you now.
 
 ## Breakthroughs
 
@@ -27,8 +27,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 ## Project manager's report
 
-- **Done:** 7 of 21 sprints · 109 of 166 planned packages
-- **Activity** (finished steps in team.log): Nova 205 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 46 · Kai 115 · Vera 25 · Juno 157 · Piper 15 · Finch 2 · Orion 3 · Iris 28 · Ari 34 · Ellis 9 · Remy 9
+- **Done:** 7 of 21 sprints · 110 of 166 planned packages
+- **Activity** (finished steps in team.log): Nova 206 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 46 · Kai 115 · Vera 25 · Juno 158 · Piper 15 · Finch 2 · Orion 3 · Iris 28 · Ari 34 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -36,14 +36,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-25 · S13-P05: Took over stale claim, merged Kai's wip, Juno reviewed, Kai fixed P2-1 (Opus xhigh both); claim released, Juno P2 re-check next |
+| 🧭 Nova | Scrum master | 2026-11-25 · S13-P05: Closed S13-P05 DONE: added R2-P3-1 test and R2-P3-3 docstrings, routed P2-2/P2-3, claim released |
 | 📅 Atlas | Project manager | 2026-11-16 · S00-P11: 19 packages ready for cloud, 2 for local; at least 3 have owners. No PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |
 | 📐 Rowan | Architect | 2026-11-21 · S13-P02: Closed P3s R6-1..R6-7 and R4-4..R4-8 in the four design docs (0058872); R6-1 as a fail-closed pre-open send rule, PROPOSED |
 | 🔧 Kai | Senior developer | 2026-11-25 · S13-P05: Fixed Juno's review P2-1: delayed_price clears ib_async's per-conId ticker fields before each snapshot, returns None when no tick came or tick 88 came without a price, and takes the trade time from tick 88 only; FakeIB keeps one ticker per conId; 4 new tests (P2-1 cases, P3-4 epoch pin); doc lines for P2-2 (sendable) and P3-10 a-c |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-25 · S13-P05: Review round 1: PASS WITH FIXES, 0 P1 / 3 P2 / 10 P3 (docs/reviews/S13-P05_REVIEW_ROUND1_2026-11-25.md). P2-1 delayed_price reuses ib_async's ticker; P2-2 CONNECTION_LOST has no owner; P2-3 Sage task not done |
+| ✅ Juno | Reviewer | 2026-11-25 · S13-P05: Review round 2: PASS WITH FIXES; P2-1 closed (probe over real ib_async Wrapper, 13/13; mutants); P2-2 and P2-3 routed to S13-P07 and S17-P07; 3 mechanical P3s (docs/reviews/S13-P05_REVIEW_ROUND2_2026-11-25.md) |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
@@ -109,7 +109,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 7/11 done |
 | S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 6/8 done |
-| S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | IN PROGRESS | 1/12 done |
+| S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | IN PROGRESS | 2/12 done |
 | S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | NOT STARTED | 0/9 done |
 | S15 Operator dashboard | 2027-03-15 → 2027-03-28 | 5 Prove it runs safely | NOT STARTED | 0/8 done |
 | S17 Paper trading on IBKR's paper account | 2027-03-22 → 2027-04-18 | 5 Prove it runs safely | NOT STARTED | 0/8 done |

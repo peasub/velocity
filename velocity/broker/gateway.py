@@ -182,7 +182,7 @@ class GatewayConnection:
             return False
 
     def sendable(self) -> bool:
-        """The writer's send gate: ``CONNECTED`` only (ARCHITECTURE §5.1 rule 5)."""
+        """The writer's send gate: ``CONNECTED`` only (ARCHITECTURE §5.1 rule 5). The link's permission only (§4.2): it cancels nothing already working at IBKR."""
         try:
             return self.status().sendable
         except Exception:

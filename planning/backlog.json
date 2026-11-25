@@ -9217,7 +9217,7 @@
         {
           "id": "S13-P05",
           "title": "Gateway connection: the right Gateway for the mode, link state, weekly-login reminder, delayed data",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Kai (senior developer) + Sage (researcher)",
           "estimate": "1 session",
           "goal": "A connection that only reaches the Gateway its mode allows, sends nothing while the link is down, reminds the operator before the weekly login, and labels free delayed prices as delayed.",
@@ -9286,9 +9286,15 @@
               "needs_reply": false,
               "from": "Claude",
               "text": "Review round 1: PASS WITH FIXES, 0 P1 / 3 P2 / 10 P3 (docs/reviews/S13-P05_REVIEW_ROUND1_2026-11-25.md). P2-1 fixed by Kai (6d86a29), Juno to re-check. P2-2: CONNECTION_LOST halt has no owner; Atlas to assign it to S13-P07. P2-3: Sage's IBKR-page check not done (proxy refuses IBKR pages); left unticked, route to a local session or S17-P07. live_allow_list start check is deferred to risk/S14-P07."
+            },
+            {
+              "date": "2026-11-25",
+              "by": "juno",
+              "needs_reply": false,
+              "from": "Claude",
+              "text": "Review round 2: PASS WITH FIXES, no new P1/P2 (docs/reviews/S13-P05_REVIEW_ROUND2_2026-11-25.md). P2-1 closed (probe over the real ib_async handler, 13/13; 8 mutants). P2-2 and P2-3 were open: now routed as tasks in S13-P07 and S17-P07. Three small P3s: R2-P3-1 test and R2-P3-3 docstrings done by Nova; R2-P3-2 (late snapshot answer) goes to V13-09."
             }
-          ],
-          "review_since": "2026-11-25"
+          ]
         },
         {
           "id": "S13-P06",
@@ -9377,6 +9383,10 @@
             },
             {
               "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
+              "done": false
+            },
+            {
+              "t": "CONNECTION_LOST halt (Juno S13-P05 round 2, P2-2): trip the halt once per outage, cancel pending (not yet filled) entry orders once the link is back, and end the halt only through S14-P07's reconnect reconciliation; protective stops stay allowed. Fake-broker test: an entry working at IBKR across a logout and login is cancelled, not left working",
               "done": false
             }
           ],
@@ -10820,6 +10830,10 @@
             },
             {
               "t": "Paper only: the live Gateway is not touched. V1 is read-only: its files, processes, Python, port 8501 and launchd jobs on the iMac are never edited, run, stopped or copied from, and nobody logs in to the iMac remotely (AGENTS.md)",
+              "done": false
+            },
+            {
+              "t": "Routed from S13-P05 (Juno round 2, P2-3): re-read IBKR's pages for V13-09, V13-15 and the 1100/1101/1102 codes, the delayed-data type and the weekly logout window, each with its evidence label; also ask V13-09 whether IBKR answers a timed-out snapshot late (R2-P3-2). Sage, from a local session (the cloud proxy refuses IBKR pages)",
               "done": false
             }
           ],
@@ -13369,6 +13383,13 @@
       "needs_reply": false,
       "from": "Claude",
       "text": "Gateway connection (S13-P05) is built and merged. Review found no blocker; one stale-price bug is fixed, and Juno re-checks it next cycle. Two follow-ups are routed: a halt on lost connection (S13-P07) and Sage's check of IBKR's own pages (needs a local session)."
+    },
+    {
+      "date": "2026-11-25",
+      "by": "nova",
+      "needs_reply": false,
+      "from": "Claude",
+      "text": "S13-P05 (Gateway connection) passed Juno's second review: the stale-price bug is closed and nothing new is blocking. The halt-on-lost-connection work now has a task in S13-P07, and the IBKR page check is a task in S17-P07 for a local session."
     }
   ],
   "breakthroughs": [
@@ -18214,6 +18235,18 @@
         "by": "nova",
         "item": "S13-P05",
         "did": "Took over stale claim, merged Kai's wip, Juno reviewed, Kai fixed P2-1 (Opus xhigh both); claim released, Juno P2 re-check next"
+      },
+      {
+        "date": "2026-11-25",
+        "by": "juno",
+        "item": "S13-P05",
+        "did": "Review round 2: PASS WITH FIXES; P2-1 closed (probe over real ib_async Wrapper, 13/13; mutants); P2-2 and P2-3 routed to S13-P07 and S17-P07; 3 mechanical P3s (docs/reviews/S13-P05_REVIEW_ROUND2_2026-11-25.md)"
+      },
+      {
+        "date": "2026-11-25",
+        "by": "nova",
+        "item": "S13-P05",
+        "did": "Closed S13-P05 DONE: added R2-P3-1 test and R2-P3-3 docstrings, routed P2-2/P2-3, claim released"
       }
     ],
     "last_weekly": "2026-W48"

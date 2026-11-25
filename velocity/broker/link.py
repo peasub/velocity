@@ -73,6 +73,7 @@ class LinkStatus:
 
     @property
     def sendable(self) -> bool:
+        """The link's permission to send only (ARCHITECTURE §4.2); it does not cancel or end any order working at IBKR."""
         return self.state is LinkState.CONNECTED
 
 
