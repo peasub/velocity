@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 111 of 167 planned packages
-- **Activity** (finished steps in team.log): Nova 207 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 47 · Kai 117 · Vera 25 · Juno 160 · Piper 15 · Finch 2 · Orion 3 · Iris 28 · Ari 34 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 207 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 48 · Kai 117 · Vera 25 · Juno 160 · Piper 15 · Finch 2 · Orion 3 · Iris 28 · Ari 34 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -40,7 +40,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📅 Atlas | Project manager | 2026-11-16 · S00-P11: 19 packages ready for cloud, 2 for local; at least 3 have owners. No PLAN NEEDED |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |
-| 📐 Rowan | Architect | 2026-11-25 · S11-P12: DE3-2 (b) design (PROPOSED, for Juno): held-position outcomes measured on the decision's own shares from its close's mark (held_return), sell_next_open vs hold_to_horizon, a HOLD held under its resting stop; position snapshot on the decision record; v1 amendments; ledger checks, builder and writer changes; Kai tasks K0-K6 with known answers (docs/designs/S11-P12_DE3-2b_HELD_OUTCOMES.md); DATA_CONTRACTS bullet points to it |
+| 📐 Rowan | Architect | 2026-11-25 · S11-P12: DE3-2 (b) design round-1 fixes (Juno PASS WITH FIXES): P2-1 HOLD path ends at the plan's time limit, plan in snapshot; P2-2 splits stated in basis plus a routed task; P2-3 snapshot never raises, WorkingOrder.level defaults None, K2 test; P3-1..P3-4, P3-6..P3-8; P3-5 to Quinn (§5); dated Changes §9; new known answers 0.007970 and -0.051970 |
 | 🔧 Kai | Senior developer | 2026-11-25 · S11-P12: DE3-2 (a) and R3-3 built: velocity/engine/outcome_writer.py write_outcomes (run's own schedule, patience 5 sessions, END_BAR_PENDING/AWAITING_REPAIR not yet, censor on give-up, repair re-measure, defects named, Tally reconciles, censorings by reason and kept path, over-measured listed); 22 tests, 22/22 mutants caught; not wired into a run (S14); awaiting Juno |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
 | ✅ Juno | Reviewer | 2026-11-25 · S11-P12: Review round 1 of DE3-2 (b) design: PASS WITH FIXES; K1 6/6, phantom buy and K3 5/5 recomputed independently; v1-amendment precondition checked; P2-1 time-limit asymmetry, P2-2 splits vs snapshot level, P2-3 snapshot must never raise; P3-1..P3-8 (docs/reviews/S11-P12_REVIEW_DE3-2b_2026-11-25.md) |

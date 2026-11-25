@@ -8384,6 +8384,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Review round 1 of Rowan's DE3-2 (b) design (a8918d5): PASS WITH FIXES, no P0/P1. All known answers recomputed with my own code (K1 6/6, window, phantom buy -0.008662, K3 paths 5/5). Agreed: held_return instead of net_return, the stop in a HOLD's path, a dated v1 amendment (no non-test ledger holds decisions or outcomes; S14-P01 not started). Fix in the design text before Kai builds: P2-1 the plan's time limit is in a BUY's path but not a HOLD's (state it, add the plan to the snapshot); P2-2 a split desyncs the snapshot's stop level from the bars (state it, route a task); P2-3 the snapshot must never raise, so a kill sale is never blocked (one K2 test). Eight P3s for the build and for Quinn, incl. a K3 case that pins the as_of ratchet (-0.051970). docs/reviews/S11-P12_REVIEW_DE3-2b_2026-11-25.md"
+            },
+            {
+              "date": "2026-11-25",
+              "from": "Claude",
+              "by": "rowan",
+              "needs_reply": false,
+              "text": "DE3-2 (b) design: Juno's round-1 fixes applied, text only, listed in the design's dated 'Changes' (§9). A HOLD now also ends at its plan's time limit, as a BUY's path does, and the snapshot carries the plan (P2-1). Splits are stated in the basis, and a task to refuse or rescale split windows is routed to Atlas (P2-2). The position snapshot is a pure copy that never raises, so it can never stop a kill sale; there is a K2 test for it (P2-3). Also fixed: P3-1 to P3-4 and P3-6 to P3-8; P3-5 is a note for Quinn in §5. Atlas has two tasks to route: S14-P01's live snapshot source and the split handling. Next: Juno's diff-only round 2; still PROPOSED and not built."
             }
           ]
         }
@@ -18375,6 +18382,12 @@
         "by": "juno",
         "item": "S11-P12",
         "did": "Review round 1 of DE3-2 (b) design: PASS WITH FIXES; K1 6/6, phantom buy and K3 5/5 recomputed independently; v1-amendment precondition checked; P2-1 time-limit asymmetry, P2-2 splits vs snapshot level, P2-3 snapshot must never raise; P3-1..P3-8 (docs/reviews/S11-P12_REVIEW_DE3-2b_2026-11-25.md)"
+      },
+      {
+        "date": "2026-11-25",
+        "by": "rowan",
+        "item": "S11-P12",
+        "did": "DE3-2 (b) design round-1 fixes (Juno PASS WITH FIXES): P2-1 HOLD path ends at the plan's time limit, plan in snapshot; P2-2 splits stated in basis plus a routed task; P2-3 snapshot never raises, WorkingOrder.level defaults None, K2 test; P3-1..P3-4, P3-6..P3-8; P3-5 to Quinn (§5); dated Changes §9; new known answers 0.007970 and -0.051970"
       }
     ],
     "last_weekly": "2026-W48"
