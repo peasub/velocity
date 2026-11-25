@@ -511,7 +511,7 @@ def test_the_read_only_client_and_the_connection_fit_ib_async_s_own_classes(tmp_
     import shutil
 
     from velocity.broker import gateway
-    from velocity.broker.ibkr import READ_CALLS, ReadOnlyIB
+    from velocity.broker.ibkr import READ_CALLS, SNAPSHOT_FIELDS, ReadOnlyIB
     from velocity.broker.link import LinkState
     from velocity.config import load
     from velocity.config.loader import RECEIPT_KEY
@@ -521,6 +521,8 @@ def test_the_read_only_client_and_the_connection_fit_ib_async_s_own_classes(tmp_
     assert all(callable(getattr(ro, name)) for name in READ_CALLS)
     assert set(inspect.signature(ib.reqTickers).parameters) == {"contracts", "regulatorySnapshot"}
     assert list(inspect.signature(ib.reqMarketDataType).parameters) == ["marketDataType"]
+    assert list(inspect.signature(ib.ticker).parameters) == ["contract"]  # S13-P05 review P2-1
+    assert set(SNAPSHOT_FIELDS) <= {f.name for f in dataclasses.fields(ib_async.Ticker)}
     assert {"host", "port", "clientId", "timeout", "readonly", "raiseSyncErrors"} <= set(
         inspect.signature(ib.connect).parameters)
     cfg = tmp_path / "config"

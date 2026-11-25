@@ -24,7 +24,7 @@ Velocity talks to IBKR through **IB Gateway** on the iMac (TWS API). IBKR ends t
 |---|---|---|
 | Sunday 17:00 | Velocity | Telegram reminder: "IBKR weekly login due" (D19; built in S13-P05, `velocity/reporting/login.py`). A Velocity started later that evening still sends it, up to 05:00 Monday |
 | Sunday evening | **You** | On the iMac, open IB Gateway, log in with the Velocity username, approve on your phone. About 2 minutes |
-| Right after | Velocity | Connects, checks the account matches its mode, reconciles, then sends "Gateway OK" on Telegram |
+| Right after | Velocity | Connects, checks the account matches its mode (built in S13-P05), reconciles (not built yet: S14-P07), then sends "Gateway OK" on Telegram (not built yet: S18-P06) |
 | Monday to Saturday | IB Gateway | Restarts itself each night at the set time. No login needed |
 
 IBKR's pages disagree on when the weekly login falls due (Saturday night, Sunday 01:00 ET or Monday). Until S13 observes it, log in on Sunday evening and treat any Telegram "Gateway down" as the real signal.

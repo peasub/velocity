@@ -30,7 +30,11 @@ readonly, raiseSyncErrors)`` (refused while ``gateway_up`` is false: the Gateway
 (``disconnectedEvent`` only when it was connected; ``client.host`` and ``.port`` stay, as ib_async's ``Client.reset``
 leaves them), ``errorEvent`` (reqId, errorCode, errorString, contract) and ``disconnectedEvent``; `FakeIB.system` emits
 one of IBKR's system codes and `FakeIB.close_socket` ends the socket from the Gateway's side. Market data:
-``reqMarketDataType`` and ``reqTickers`` record what was asked; ``quotes`` holds IBKR's snapshot per conId.
+``reqMarketDataType`` and ``reqTickers`` record what was asked; ``quotes`` holds IBKR's answer to a snapshot per conId,
+as the `Ticker` fields its ticks set. As in ib_async 2.1.0 (Juno's S13-P05 review, P2-1), the client keeps one
+`Ticker` per conId for the session (``tickers``, ``ticker(contract)``; cleared at a disconnect, as ``Wrapper.reset``
+does); a snapshot updates only the fields IBKR sends, and stamps ``time`` only when a tick came (a ``marketDataType``
+report is not a tick).
 
 Tests script IBKR's next answer with ``FakeIB.answer``: ``ack``, ``reject``, ``warn``, ``inactive``, ``cancel_202``,
 ``info`` (IBKR sends the informational code ``FakeIB.code``, 10349 by default, then works the order or applies the
@@ -84,6 +88,16 @@ class OrderStatus:
     status: str = ""
     filled: float = 0.0
     remaining: float = 0.0
+
+
+@dataclass
+class Ticker:  # ib_async 2.1.0's ``Ticker`` fields the reader uses, with its defaults
+    contract: Contract
+    time: dt.datetime | None = None  # ib_async's stamp on a ticker that received a tick (``tcpDataProcessed``)
+    marketDataType: int | None = 1
+    last: float = float("nan")
+    lastTimestamp: dt.datetime | None = None  # tick 45, a live trade's time
+    delayedLastTimestamp: dt.datetime | None = None  # tick 88
 
 
 @dataclass
@@ -154,7 +168,8 @@ class FakeIB:
     connects: list[dict[str, Any]] = field(default_factory=list)
     data_types: list[int] = field(default_factory=list)
     snapshots: list[tuple[int, bool]] = field(default_factory=list)  # (conId, regulatorySnapshot)
-    quotes: dict[int, Any] = field(default_factory=dict)
+    quotes: dict[int, dict[str, Any]] = field(default_factory=dict)  # IBKR's ticks per snapshot: {field: value}
+    tickers: dict[int, Ticker] = field(default_factory=dict)  # ib_async's one Ticker per conId for the session
     history_calls: int = 0
     RequestTimeout: float = 0
     RaiseRequestErrors: bool = False
@@ -181,6 +196,7 @@ class FakeIB:
         if not self.connected:
             return
         self.connected = False
+        self.tickers.clear()  # Wrapper.reset
         self.disconnectedEvent.emit()
 
     def close_socket(self) -> None:
@@ -188,6 +204,7 @@ class FakeIB:
         self.gateway_up = False
         if self.connected:
             self.connected = False
+            self.tickers.clear()  # Wrapper.reset
             self.disconnectedEvent.emit()
 
     def system(self, code: int) -> None:
@@ -198,13 +215,22 @@ class FakeIB:
     def reqMarketDataType(self, marketDataType: int) -> None:
         self.data_types.append(marketDataType)
 
-    def reqTickers(self, *contracts: Contract, regulatorySnapshot: bool = False) -> list[Any]:
+    def ticker(self, contract: Contract) -> Ticker | None:
+        return self.tickers.get(contract.conId)
+
+    def reqTickers(self, *contracts: Contract, regulatorySnapshot: bool = False) -> list[Ticker]:
         out = []
         for contract in contracts:
             self.snapshots.append((contract.conId, regulatorySnapshot))
-            out.append(self.quotes.get(contract.conId, SimpleNamespace(
-                contract=contract, last=float("nan"), marketDataType=1, delayedLastTimestamp=None,
-                lastTimestamp=None)))
+            ticker = self.tickers.setdefault(contract.conId, Ticker(contract))  # Wrapper.startTicker reuses it
+            sent = self.quotes.get(contract.conId, {})
+            for name, value in sent.items():
+                if not hasattr(ticker, name):
+                    raise AttributeError(f"ib_async's Ticker has no field {name!r}")
+                setattr(ticker, name, value)
+            if set(sent) - {"marketDataType"}:
+                ticker.time = self._now()
+            out.append(ticker)
         return out
 
     def reqHistoricalData(self, contract: Any, **kw: Any) -> list[Any]:

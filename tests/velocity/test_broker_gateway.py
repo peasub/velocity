@@ -227,6 +227,24 @@ def test_a_fresh_read_opens_sends_only_if_nothing_moved_while_it_ran() -> None:
     assert link.status().state is LinkState.CONNECTED
 
 
+def test_a_1100_and_a_1102_inside_the_read_at_one_clock_reading_open_nothing() -> None:
+    """Juno's S13-P05 review, P3-4 (her surviving mutant M4): with the clock frozen, a 1100 and then a 1102 during the
+    read leave the state ``AWAITING_READ`` and ``last_reconnect_at`` at the read's start, so only the event count
+    (``epoch``) shows that the link moved while the read ran."""
+    link = LinkMonitor(T0)
+    link.connected(T0)
+
+    def read_with_a_blip() -> list[str]:
+        link.system(1100, T0)
+        link.system(1102, T0)
+        return []
+
+    link.fresh_read(read_with_a_blip, T0)
+    status = link.status()
+    assert (status.state, status.last_reconnect_at, status.fresh_read_at) == (LinkState.AWAITING_READ, T0, None)
+    assert not link.sendable()
+
+
 def test_link_times_are_utc_aware() -> None:
     with pytest.raises(ValueError):
         LinkMonitor(dt.datetime(2026, 11, 23, 14, 0))
@@ -696,8 +714,13 @@ def test_fake_queued_is_for_new_orders_only(fake_broker: Any) -> None:
 # -- free delayed data (D5, D6) -------------------------------------------------------------------------------------
 
 
-def delayed_quote(last: float, stamp: dt.datetime | None, kind: int = 3) -> SimpleNamespace:
-    return SimpleNamespace(last=last, delayedLastTimestamp=stamp, lastTimestamp=None, marketDataType=kind)
+def delayed_quote(last: float, stamp: dt.datetime | None, kind: int = 3) -> dict[str, Any]:
+    """IBKR's answer to one snapshot: tick 68 (``last``), tick 88 (``delayedLastTimestamp``) when ``stamp`` is given,
+    and the data type report."""
+    ticks: dict[str, Any] = dict(last=last, marketDataType=kind)
+    if stamp is not None:
+        ticks["delayedLastTimestamp"] = stamp
+    return ticks
 
 
 def reader_over(ib: FakeIB, link: list[bool] | None = None, clock: Clock | None = None) -> IbkrReader:
@@ -722,11 +745,60 @@ def test_no_last_trade_is_no_price(last: float) -> None:
 
 
 def test_a_live_tick_is_still_labelled_delayed() -> None:
-    """ib_async writes IBKR's live and delayed last trade into one field: the record never claims a live quote."""
-    ib = FakeIB(quotes={4242: SimpleNamespace(last=100.0, delayedLastTimestamp=None, lastTimestamp=T0,
-                                              marketDataType=1)})
+    """ib_async writes IBKR's live and delayed last trade into one field: the record never claims a live quote. A live
+    trade's time (tick 45) is never taken as the price's (Juno's S13-P05 review, P2-1): without tick 88 it has no age."""
+    ib = FakeIB(quotes={4242: dict(last=100.0, lastTimestamp=T0, marketDataType=1)})
     price = reader_over(ib).delayed_price(4242)
-    assert price is not None and price.delayed and price.ibkr_data_type == 1 and price.trade_time == T0
+    assert price is not None and price.delayed and price.ibkr_data_type == 1
+    assert price.trade_time is None and price.age(T0) is None  # no fresh reference (rule P)
+
+
+def test_an_earlier_snapshot_s_price_is_never_read_as_this_one_s() -> None:
+    """Juno's S13-P05 review, P2-1 (her probe over ib_async's own ``Wrapper``): ib_async keeps one ``Ticker`` per
+    conId for the session, and a snapshot updates only the fields IBKR sends. At 10:00 New York IBKR sends tick 68
+    (100.00) and tick 88 (09:44); at 14:00 the snapshot ends with no tick. The second read is None, not 100.00 traded
+    at 09:44 and received at 14:00, with the first answer's data type."""
+    clock = Clock(dt.datetime(2026, 11, 23, 15, 0, tzinfo=UTC))  # 10:00 New York
+    traded = dt.datetime(2026, 11, 23, 14, 44, tzinfo=UTC)  # 09:44 New York
+    ib = FakeIB(quotes={4242: delayed_quote(100.0, traded)})
+    reader = reader_over(ib, clock=clock)
+    first = reader.delayed_price(4242)
+    assert first is not None
+    assert (first.price, first.trade_time, first.known_at, first.ibkr_data_type) == (Decimal("100"), traded, clock(), 3)
+    held = ib.tickers[4242]
+    clock.advance(hours=4)  # 14:00 New York
+    ib.quotes[4242] = {}  # the snapshot ends with no tick
+    assert reader.delayed_price(4242) is None
+    ib.quotes[4242] = dict(marketDataType=3)  # a data type report alone is no tick either
+    assert reader.delayed_price(4242) is None
+    assert ib.tickers[4242] is held  # the fake reuses the one ticker, as ib_async does
+    later = clock() - dt.timedelta(minutes=16)
+    ib.quotes[4242] = dict(last=101.5, delayedLastTimestamp=later)  # ticks 68 and 88, no data type report
+    again = reader.delayed_price(4242)
+    assert again is not None
+    assert (again.price, again.trade_time, again.known_at, again.ibkr_data_type) == (
+        Decimal("101.5"), later, clock(), None)  # the 10:00 answer's type 3 is not carried over
+
+
+def test_a_new_trade_time_never_pairs_with_an_earlier_price() -> None:
+    """P2-1's variant that would not fail closed: a snapshot carrying IBKR's trade time (tick 88) but no price (tick
+    68). Paired with the ticker's earlier price, a price 4.5 hours old would read as 15 minutes old, a stale reference
+    for rule P's clamp of a protective stop. It is no price."""
+    clock = Clock(dt.datetime(2026, 11, 23, 15, 0, tzinfo=UTC))
+    ib = FakeIB(quotes={4242: delayed_quote(100.0, clock() - dt.timedelta(minutes=16))})
+    reader = reader_over(ib, clock=clock)
+    assert reader.delayed_price(4242) is not None
+    clock.advance(hours=4, minutes=30)
+    ib.quotes[4242] = dict(delayedLastTimestamp=clock() - dt.timedelta(minutes=15), marketDataType=3)
+    assert reader.delayed_price(4242) is None
+
+
+def test_a_reconnect_starts_with_no_tickers() -> None:
+    """ib_async's ``Wrapper.reset`` at a disconnect drops every ticker; the fake does too."""
+    ib = FakeIB(quotes={4242: delayed_quote(100.0, T0)})
+    assert reader_over(ib).delayed_price(4242) is not None and ib.ticker(Contract(conId=4242)) is not None
+    ib.disconnect()
+    assert ib.ticker(Contract(conId=4242)) is None
 
 
 def test_a_price_without_a_trade_time_has_no_age() -> None:

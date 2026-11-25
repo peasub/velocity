@@ -85,6 +85,7 @@ from __future__ import annotations
 import copy
 import datetime as dt
 import functools
+import math
 import weakref
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -168,12 +169,19 @@ STOP_FIELD = {"STP": "auxPrice", "STP LMT": "auxPrice", "MIT": "auxPrice", "LIT"
               "TRAIL": "trailStopPrice", "TRAIL LIMIT": "trailStopPrice"}
 IBKR_STATUS = frozenset({"", "Modified"})  # the messages of the entries wrapper.orderStatus writes (IBKR's reports)
 FILL = "Fill "  # the start of the entry wrapper.execDetails writes for one of IBKR's executions
-# The client calls a reader may make (`ReadOnlyIB`); the writer's are on the client itself. The last two are pinned to
-# free data (S13-P05; D5, D6): ``reqMarketDataType`` always asks for delayed data, ``reqTickers`` never for IBKR's
-# paid regulatory snapshot.
+# The client calls a reader may make (`ReadOnlyIB`); the writer's are on the client itself. ``reqMarketDataType`` and
+# ``reqTickers`` are pinned to free data (S13-P05; D5, D6): delayed data always, IBKR's paid regulatory snapshot never.
+# ``ticker`` looks up the ``Ticker`` ib_async keeps per conId and sends no request (Juno's S13-P05 review, P2-1).
 READ_CALLS = ("isConnected", "managedAccounts", "accountValues", "reqPositions", "reqAllOpenOrders",
-              "reqCompletedOrders", "reqExecutions", "reqContractDetails", "reqMarketDataType", "reqTickers")
+              "reqCompletedOrders", "reqExecutions", "reqContractDetails", "reqMarketDataType", "reqTickers", "ticker")
 DELAYED = 3  # IBKR's market data type 3, delayed (1 live, 2 frozen, 4 delayed-frozen; ib_async 2.1.0's docstring)
+# The ``Ticker`` fields `IbkrReader.delayed_price` reads, each with the value it is cleared to before a snapshot (Juno's
+# S13-P05 review, P2-1). ib_async 2.1.0 keeps one ``Ticker`` per conId for the whole session (``Wrapper.startTicker``),
+# and a snapshot updates only the fields IBKR sends, so without the clearing an earlier answer's price, trade time or
+# data type would pass as this one's. ``time`` is ib_async's stamp on a ticker that received a tick
+# (``Wrapper.tcpDataProcessed``); ``marketDataType`` is cleared to None, "no report", where ib_async's default is 1.
+SNAPSHOT_FIELDS: dict[str, Any] = {"time": None, "last": math.nan, "delayedLastTimestamp": None,
+                                   "marketDataType": None}
 
 R = TypeVar("R")
 
@@ -193,7 +201,7 @@ class ReadOnlyIB:
 
     Market data is free only (S13-P05; D5, D6): ``reqMarketDataType()`` takes no argument and always asks for delayed
     data (`DELAYED`), and ``reqTickers(*contracts)`` always sends ``regulatorySnapshot=False`` (IBKR charges for a
-    regulatory snapshot)."""
+    regulatory snapshot). ``ticker(contract)`` only looks up ib_async's cached ``Ticker`` (`SNAPSHOT_FIELDS`)."""
 
     __slots__ = READ_CALLS
 
@@ -414,20 +422,34 @@ class IbkrReader:
         request leaves ib_async's copy unrefreshed). None when IBKR shows no last trade: ib_async keeps an unset
         price as NaN and IBKR's empty price is -1 (PROVEN in ib_async 2.1.0's ``Ticker`` and ``priceSizeTick``).
         The delayed last arrives as IBKR's tick 68 in ib_async's ``last``, its time as tick 88 in
-        ``delayedLastTimestamp`` (UTC-aware); a live tick (4, 45) uses the same ``last`` and ``lastTimestamp``, so the
-        price is labelled delayed whatever came (`DelayedPrice`). Whether IBKR answers a delayed snapshot for every US
-        stock, and with tick 88, is UNVERIFIED until S17 paper (V13-09)."""
+        ``delayedLastTimestamp`` (UTC-aware); a live tick (4) uses the same ``last``, so the price is labelled delayed
+        whatever came (`DelayedPrice`).
+
+        **Only this snapshot's answer counts** (Juno's S13-P05 review, P2-1): ib_async reuses one ``Ticker`` per conId
+        for the session, so the fields read (`SNAPSHOT_FIELDS`) are cleared before the request, and a ticker that
+        ib_async did not stamp during it (no tick came) is None. A trade time with no price (tick 88 without tick 68)
+        is then None too, never an earlier price made to look fresh. The trade time is tick 88's only: a live trade's
+        (tick 45, ``lastTimestamp``) is never paired with a price that may be delayed, so a price without tick 88 has
+        no age (no fresh reference for rule P). Whether IBKR answers a delayed snapshot for every US stock, with both
+        tick 68 and tick 88, is UNVERIFIED until S17 paper (V13-09)."""
         self._up()
+        contract = self.api.Contract(conId=con_id, exchange="SMART")
+        cached = self.ib.ticker(contract)  # None before this session's first snapshot of the conId
+        if cached is not None:
+            for name, empty in SNAPSHOT_FIELDS.items():
+                setattr(cached, name, empty)
         self.ib.reqMarketDataType()
-        tickers = list(self.ib.reqTickers(self.api.Contract(conId=con_id, exchange="SMART")))
+        tickers = list(self.ib.reqTickers(contract))
         known_at = self._up()  # still linked after the snapshot, else ConnectionError
         if len(tickers) != 1:
             raise BrokerDataError(f"conId {con_id}: {len(tickers)} snapshots for one request")
         ticker = tickers[0]
+        if getattr(ticker, "time", None) is None:  # not stamped during this request: IBKR sent no tick
+            return None
         price = opt_decimal(getattr(ticker, "last", None), "last")
         if price is None or price <= 0:
             return None
-        stamp = getattr(ticker, "delayedLastTimestamp", None) or getattr(ticker, "lastTimestamp", None)
+        stamp = getattr(ticker, "delayedLastTimestamp", None)
         kind = getattr(ticker, "marketDataType", None)
         return DelayedPrice(con_id, price, None if stamp is None else _time(stamp, "trade time"), known_at,
                             kind if type(kind) is int else None)

@@ -18179,6 +18179,12 @@
         "by": "iris",
         "item": "S00-P11",
         "did": "Minutes: decision none; action items: Juno S13-P05 review, then S13-P06 (Kai); local session: Mac price rebuild for S08-P06/P07/P12/S09-P04 and the SI2601 news item"
+      },
+      {
+        "date": "2026-11-25",
+        "by": "kai",
+        "item": "S13-P05",
+        "did": "Fixed Juno's review P2-1: delayed_price clears ib_async's per-conId ticker fields before each snapshot, returns None when no tick came or tick 88 came without a price, and takes the trade time from tick 88 only; FakeIB keeps one ticker per conId; 4 new tests (P2-1 cases, P3-4 epoch pin); doc lines for P2-2 (sendable) and P3-10 a-c"
       }
     ],
     "last_weekly": "2026-W48"

@@ -308,7 +308,8 @@ def test_the_reader_gets_only_the_clients_read_calls(mode: Mode, cfg: Path, loca
         b.reader.ib = gateway(mode)  # type: ignore[misc]
     assert set(ibkr.READ_CALLS) == {"isConnected", "managedAccounts", "accountValues", "reqPositions",
                                     "reqAllOpenOrders", "reqCompletedOrders", "reqExecutions", "reqContractDetails",
-                                    "reqMarketDataType", "reqTickers"}  # the last two pinned to free data (S13-P05)
+                                    "reqMarketDataType", "reqTickers",  # pinned to free data (S13-P05)
+                                    "ticker"}  # a lookup of ib_async's cached Ticker, no request (S13-P05 review P2-1)
 
 
 def test_one_connection_gets_one_writer(cfg: Path, local: Path, built: list[object]) -> None:

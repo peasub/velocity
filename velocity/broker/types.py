@@ -421,7 +421,8 @@ class DelayedPrice:
       is then unknown, so the price is no fresh reference (rule P);
     - ``known_at`` is when Velocity received it (ADR-008), after the request returned;
     - ``ibkr_data_type`` is IBKR's ``marketDataType`` for the request as ib_async holds it (3 delayed, 4 delayed-frozen),
-      kept as evidence only: ib_async shows 1 when IBKR sent no report (V13-09 checks what paper reports)."""
+      kept as evidence only: when IBKR sent no report for this request it is None, or ib_async's default 1 on the
+      session's first snapshot of the conId (Juno's S13-P05 review, P2-1; V13-09 checks what paper reports)."""
 
     con_id: int
     price: Decimal
