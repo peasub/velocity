@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 111 of 167 planned packages
-- **Activity** (finished steps in team.log): Nova 207 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 48 · Kai 117 · Vera 25 · Juno 160 · Piper 15 · Finch 2 · Orion 3 · Iris 28 · Ari 34 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 207 · Atlas 55 · Sage 10 · Quinn 45 · Rowan 48 · Kai 117 · Vera 25 · Juno 161 · Piper 15 · Finch 2 · Orion 3 · Iris 28 · Ari 34 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -43,7 +43,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📐 Rowan | Architect | 2026-11-25 · S11-P12: DE3-2 (b) design round-1 fixes (Juno PASS WITH FIXES): P2-1 HOLD path ends at the plan's time limit, plan in snapshot; P2-2 splits stated in basis plus a routed task; P2-3 snapshot never raises, WorkingOrder.level defaults None, K2 test; P3-1..P3-4, P3-6..P3-8; P3-5 to Quinn (§5); dated Changes §9; new known answers 0.007970 and -0.051970 |
 | 🔧 Kai | Senior developer | 2026-11-25 · S11-P12: DE3-2 (a) and R3-3 built: velocity/engine/outcome_writer.py write_outcomes (run's own schedule, patience 5 sessions, END_BAR_PENDING/AWAITING_REPAIR not yet, censor on give-up, repair re-measure, defects named, Tally reconciles, censorings by reason and kept path, over-measured listed); 22 tests, 22/22 mutants caught; not wired into a run (S14); awaiting Juno |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-25 · S11-P12: Review round 1 of DE3-2 (b) design: PASS WITH FIXES; K1 6/6, phantom buy and K3 5/5 recomputed independently; v1-amendment precondition checked; P2-1 time-limit asymmetry, P2-2 splits vs snapshot level, P2-3 snapshot must never raise; P3-1..P3-8 (docs/reviews/S11-P12_REVIEW_DE3-2b_2026-11-25.md) |
+| ✅ Juno | Reviewer | 2026-11-25 · S11-P12: Review round 2 (diff only) of DE3-2 (b) design: PASS; round-1 P2-1..P2-3 and P3-1..P3-8 closed; 0.007970 and -0.051970 plus the limit cases recomputed independently; two new P3s for the build (docs/reviews/S11-P12_REVIEW_DE3-2b_ROUND2_2026-11-25.md) |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
