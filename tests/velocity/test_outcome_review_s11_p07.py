@@ -110,8 +110,8 @@ def test_a_flagged_bar_known_after_its_close_still_marks_where_the_data_stops() 
 
 
 def test_censor_censors_only_what_cannot_be_measured() -> None:
-    """A measurable window is measured, never censored; a refusal with no reason (a decision on a held position, a
-    defect) is raised again; and a horizon not yet closed is not yet, censored or not."""
+    """A measurable window is measured, never censored; a refusal with no reason (a defect, such as a HOLD whose record
+    has no position snapshot) is raised again; and a horizon not yet closed is not yet, censored or not."""
     with pytest.raises(OutcomeRefused, match="is measurable at 3 sessions") as refused:
         censor(decision(), view_at(store_with()), CAL, H, NO_SLIP)
     assert refused.value.reason is None

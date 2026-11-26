@@ -31,7 +31,7 @@ from velocity.engine.clock import (Event, EventMistimed, EventNotYet, EventTooLa
                                    timeline)
 from velocity.engine.fills import Kind, Side
 from velocity.engine.journal import (LEDGER_OWN, SCHEMA, RunStamp, decision_line, decision_record, from_ledger,
-                                     portfolio_state_ref)
+                                     portfolio_state_ref, position_of)
 from velocity.engine.portfolio import Portfolio
 from velocity.engine.runner import SeamError, SimExecutor, run
 from velocity.engine.view import MarketView, ResearchView
@@ -99,7 +99,8 @@ def test_each_journal_line_is_the_ledgers_record_less_the_ledgers_own_fields(tmp
         for ctx, proposals in rules.closes:
             for p in proposals:
                 decisions.append("decision", decision_record(p, stamp, created_at=ctx.now,
-                                                             portfolio_state_ref=portfolio_state_ref(ctx)))
+                                                             portfolio_state_ref=portfolio_state_ref(ctx),
+                                                             position=position_of(ctx, p.security_id)))
         recorded = [from_ledger(r) for r in decisions.records("decision")]
     assert recorded == [j for j in journal if j["kind"] == "decision"] and len(recorded) == len(DAYS)
     reviews = {r["decision_id"]: from_ledger(r) for r in ledger.records("risk_review")}

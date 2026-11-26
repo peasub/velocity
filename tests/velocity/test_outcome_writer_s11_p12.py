@@ -1,9 +1,10 @@
 """S11-P12, DE3-2 (a) and R3-3: the outcome writer job (``velocity.engine.outcome_writer``).
 
-After a close, every NO TRADE, WATCH and BUY decision past its horizon is measured with its own run's schedule, is
-"not yet" (the horizon open, its end bar not stored after the close yet, or a gap within the patience), is censored
-once the patience is over, or is named as a defect; a censored pair is measured again once repaired; HOLD, TRIM and
-EXIT are counted apart (DE3-2 (b)). The tally reconciles: past = measured + censored + not yet + defects, with
+After a close, every decision past its horizon is measured with its own run's schedule, is "not yet" (the horizon
+open, its end bar not stored after the close yet, or a gap within the patience), is censored once the patience is
+over, or is named as a defect; a censored pair is measured again once repaired. HOLD, TRIM and EXIT are measured like
+any other since DE3-2 (b) was built (2026-11-26; before, they were counted apart: ``test_held_outcomes_s11_p12``
+has their cases). The tally reconciles: past = measured + censored + not yet + defects, in total and per action, with
 censorings by reason, with and without a kept path, and those over a measured outcome listed apart (R3-3).
 
 The market is ``test_outcomes_s11_p07``'s: decided at Thursday 2026-10-15's close (T), a 3-session horizon from Friday
@@ -31,12 +32,13 @@ from velocity.data.store import BarStore
 from velocity.engine import journal
 from velocity.engine.costs import Schedule
 from velocity.engine.fills import Kind, Side, TimeInForce
-from velocity.engine.outcome_writer import NOT_YET, PATIENCE, Defect, OverMeasured, Policy, Tally, write_outcomes
+from velocity.engine.outcome_writer import (COUNTS, NOT_YET, PATIENCE, Defect, OverMeasured, Policy, Tally,
+                                            write_outcomes)
 from velocity.engine.outcomes import censor, measure
 from velocity.engine.view import LookAheadError
 from velocity.ledger import AppendLog, stored
 from velocity.ledger.outcome import FLAT
-from velocity.orchestrator.types import Action, Leg, Proposal, Reason
+from velocity.orchestrator.types import Action, DecisionContext, Held, Leg, Proposal, Reason
 
 HOUR = dt.timedelta(hours=1)
 FRIDAY, MONDAY, TUESDAY, WEDNESDAY, THURSDAY = (dt.date(2026, 10, 23), dt.date(2026, 10, 26), dt.date(2026, 10, 27),
@@ -109,22 +111,29 @@ def market() -> BarStore:
 
 
 def decisions() -> tuple[dict, ...]:
-    return (decided(), decided(action=Action.NO_TRADE, legs=()), decided(action=Action.HOLD, legs=()),
-            decided(as_of=S3), decided(AAA), decided(BBB), decided(CCC), decided(DDD))
+    return (decided(), decided(action=Action.NO_TRADE, legs=()), decided(as_of=S3), decided(AAA), decided(BBB),
+            decided(CCC), decided(DDD))
+
+
+def counts(**counts: int) -> dict[str, int]:
+    return {k: counts.get(k, 0) for k in COUNTS}
 
 
 def test_at_the_end_sessions_close_each_pair_is_measured_not_yet_or_apart_known_answer(tmp_path: Path) -> None:
     """At END's close: LHX's BUY and NO TRADE are measured (the BUY's 497.89 / 5001 = 0.099558, test_outcomes'
     known answer); AAA's halt waits for a repair; BBB's missing END bar, CCC's flagged early END bar and DDD's early
-    END bar stored OK are "not yet" (R3-3), never censored at the close; the HOLD is counted apart; the BUY decided at
-    S3 has not reached its horizon. 6 past = 2 measured + 0 censored + 4 not yet + 0 defects."""
+    END bar stored OK are "not yet" (R3-3), never censored at the close; the BUY decided at S3 has not reached its
+    horizon. 6 past = 2 measured + 0 censored + 4 not yet + 0 defects, and per action."""
     store = market()
     with opened(tmp_path / "ledger.jsonl", *decisions()) as log:
         tally = run(log, store, END, wired=NO_SLIP)
         (buy,) = current(log, f"{T}/{SID}/BUY")
-    assert tally == Tally(END, (H,), past=6, before=1, held=1, measured=2, censored=0,
+    assert tally == Tally(END, (H,), total=7, past=6, before=1, measured=2, censored=0,
                           not_yet=not_yet(END_BAR_PENDING=3, AWAITING_REPAIR=1), defects=(), censorings={},
-                          over_measured=(), written={"MEASURED": 2}, failed_repairs=())
+                          over_measured=(), written={"MEASURED": 2}, failed_repairs=(),
+                          by_action={"NO_TRADE": counts(past=1, measured=1), "WATCH": counts(),
+                                     "BUY": counts(past=5, before=1, measured=1, not_yet=4), "HOLD": counts(),
+                                     "TRIM": counts(), "EXIT": counts()})
     assert tally.reconciles
     assert buy["status"] == "MEASURED" and buy["returns"]["decision"] == "0.099558"
     assert buy["costs"]["slippage_bps"] == "0"  # the run's schedule (wired: a BACKTEST wired in code)
@@ -270,15 +279,29 @@ def test_each_horizon_is_its_own_pair(tmp_path: Path) -> None:
     assert one["end_session"] == str(S2)
 
 
-def test_held_position_decisions_are_counted_apart_never_as_defects(tmp_path: Path) -> None:
-    """HOLD, TRIM and EXIT decide a held position; their outcome is DE3-2 (b)'s design, which the ledger refuses
-    until then: the writer counts their pairs apart and writes nothing for them."""
-    held = (decided(action=Action.HOLD, legs=()), decided(action=Action.TRIM, legs=(EXIT_100,)),
-            decided(action=Action.EXIT, legs=(EXIT_100,)))
-    with opened(tmp_path / "ledger.jsonl", *held) as log:
+def test_held_position_decisions_are_measured_like_any_other(tmp_path: Path) -> None:
+    """HOLD, TRIM and EXIT decide a held position, and since DE3-2 (b) they are measured on their position snapshot,
+    from T's close (50.00), at every horizon: here 100 shares held with no stop and no plan. At 3 sessions (no
+    slippage; TAF holiday): the HOLD sold at END's open, 55.00: 5500.00 - 1.00 - 0.11 = 5498.89 over 5000.00, 0.099778;
+    the EXIT of 100 at S1's open, 50.00: 4998.90, -0.000220; the TRIM of 40: 2000.00 - 1.00 - 0.04, -0.000520.
+    2026-11-26: this replaces ``test_held_position_decisions_are_counted_apart_never_as_defects`` (the design's K5)."""
+    ctx = DecisionContext(T, CAL.close_utc(T), None, None, {SID: 100}, D("0"),  # type: ignore[arg-type]
+                          positions={SID: Held(SID, 100, "b0", T, 1, None)})
+    position = journal.position_of(ctx, SID)
+
+    def held(action: Action, *legs: Leg) -> dict:
+        p = Proposal(f"{T}/{SID}/{action.value}", T, SID, action, (Reason("TEST", "t"),), legs=legs)
+        return journal.decision_record(p, BACKTEST, created_at=CAL.close_utc(T), portfolio_state_ref=None,
+                                       position=position)
+    records = (held(Action.HOLD), held(Action.TRIM, Leg("exit", Side.SELL, Kind.MARKET_ON_OPEN, 40)),
+               held(Action.EXIT, EXIT_100))
+    with opened(tmp_path / "ledger.jsonl", *records) as log:
         tally = run(log, _whole(SID), END, horizons=(1, 3), wired=NO_SLIP)
-        assert list(log.records("outcome")) == []
-    assert (tally.held, tally.past, tally.defects) == (6, 0, ())
+        three = {r["action"]: r["returns"]["decision"] for r in log.records("outcome") if r["horizon"] == 3}
+    assert three == {"HOLD": "0.099778", "TRIM": "-0.000520", "EXIT": "-0.000220"}
+    assert (tally.past, tally.measured, tally.defects, tally.written) == (6, 6, (), {"MEASURED": 6})
+    assert {a: c for a, c in tally.by_action.items() if c["past"]} == {
+        a: counts(past=2, measured=2) for a in ("HOLD", "TRIM", "EXIT")} and tally.reconciles
 
 
 # ------------------------------------------------------------------ the run's schedule, and defects

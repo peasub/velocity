@@ -202,7 +202,15 @@ class Proposal:
 
 @dataclass(frozen=True)
 class WorkingOrder:
-    """An order still working at the broker or simulator, so decision code does not stack a second one."""
+    """An order still working at the broker or simulator, so decision code does not stack a second one.
+
+    ``level`` (S11-P12, DE3-2 (b)) is a stop's trigger price resting at the close, before that close's ratchet: a
+    trailing stop's high-water mark less its trail (``SimOrder.stop_level``), a STP's price; None for any other order,
+    and for an executor that does not give it. The outcome of a HOLD reads it from the decision's ``position``
+    snapshot (``velocity.engine.journal.position_of``); with None there, that outcome is a named defect, never a
+    guessed stop. The reader contract, S13's and S14's as for ``limit``, ``stop`` and ``trail``: a finite Decimal or
+    None, never a float, since ``portfolio_state_ref`` hashes every field before any proposal and refuses a float
+    (Juno's round 2, P3-R2-2). Last, with a default, so every older constructor still builds one."""
 
     order_id: str
     decision_id: str
@@ -215,6 +223,7 @@ class WorkingOrder:
     stop: Decimal | None
     trail: Decimal | None
     tif: TimeInForce
+    level: Decimal | None = None
 
 
 @dataclass(frozen=True)

@@ -51,7 +51,7 @@ from velocity.data.store import BarStore
 from velocity.engine.clock import Event, EventClock, Phase, RealClock, SimClock
 from velocity.engine.costs import Schedule, cheaper_fields, cost, outlay
 from velocity.engine.fills import Fill, Kind, Side, SimOrder, TimeInForce, at_open, match, trail_after_close
-from velocity.engine.journal import RunStamp, decision_line, portfolio_state_ref
+from velocity.engine.journal import RunStamp, decision_line, portfolio_state_ref, position_of
 from velocity.engine.portfolio import Portfolio
 from velocity.engine.view import EventsView, MarketView, ResearchView
 from velocity.engine.wiring import ask_for_reports
@@ -322,13 +322,14 @@ class SimExecutor:
 
     def working_orders(self) -> dict[str, tuple[WorkingOrder, ...]]:
         """Orders still working, by security, for the next decision's context (finding 5). Protective legs waiting
-        for their entry's fill are not working yet."""
+        for their entry's fill are not working yet. A stop's ``level`` is where it rests now (``SimOrder.stop_level``),
+        so at a close it is the level before that close's ratchet (``on_close``; DE3-2 (b))."""
         out: dict[str, list[WorkingOrder]] = {}
         for o in self.working:
             decision_id, role = self._origin.get(o.order_id, ("", ""))
             out.setdefault(o.security_id, []).append(WorkingOrder(
                 o.order_id, decision_id, o.security_id, role, o.side, o.kind, o.quantity, o.limit, o.stop,
-                o.trail, o.tif))
+                o.trail, o.tif, level=o.stop_level))
         return {sid: tuple(orders) for sid, orders in out.items()}
 
     def opened(self) -> dict[str, tuple[str, dt.date]]:
@@ -891,7 +892,8 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
             if proposal.decision_id in seen:
                 raise SeamError(f"decision_id {proposal.decision_id} was already decided in this run")
             seen.add(proposal.decision_id)
-            journal.append(decision_line(proposal, stamp, created_at=ctx.now, portfolio_state_ref=state))
+            journal.append(decision_line(proposal, stamp, created_at=ctx.now, portfolio_state_ref=state,
+                                         position=position_of(ctx, proposal.security_id)))  # never raises (P2-3)
             if not proposal.legs:
                 continue
             verdict = risk.review(proposal)

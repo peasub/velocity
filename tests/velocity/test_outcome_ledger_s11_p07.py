@@ -196,7 +196,7 @@ MUTANTS: list[tuple[str, str, Callable[[dict], None], str]] = [
     ("horizon", "stop", _set("horizon", H + 1), "is 4 sessions after entry_session"),
     ("bool horizon", "stop", _set("horizon", True), "whole number of sessions"),
     ("horizon over the bound", "stop", _set("horizon", MAX_HOLD_SESSIONS + 1), "1 to 252"),
-    ("basis", "stop", _set("basis", "FILLS"), "the basis is PROPOSED_LEGS_ON_BARS"),
+    ("basis", "stop", _set("basis", "FILLS"), "the basis of a BUY is PROPOSED_LEGS_ON_BARS"),
     ("quantity", "stop", _set("quantity", 101), "measured on its quantity"),
     ("quantity basis", "stop", _set("quantity_basis", "NOTIONAL"), "measured on its quantity"),
     ("notional quantity", "no_trade", _set("quantity", 199), "its fills at the record's quantity and costs give"),
@@ -355,12 +355,13 @@ def test_an_outcome_relabelled_to_another_decision_is_refused(tmp_path: Path) ->
             log.append("outcome", {**out, "decision_id": "nobody"}, now=CAL.close_utc(END))
 
 
-def test_a_decision_on_a_held_position_has_no_outcome_yet(tmp_path: Path) -> None:
-    """A HOLD is not measured (open, as in ``measure``): a record claiming one is refused, even bound to its
-    decision."""
+def test_a_hold_is_never_measured_on_legs(tmp_path: Path) -> None:
+    """A HOLD is measured on its position (``HELD_ON_BARS``; S11-P12, DE3-2 (b), in ``test_held_outcomes_s11_p12``):
+    a NO TRADE's outcome relabelled HOLD is refused, even bound to its decision. 2026-11-26: it was refused as "not
+    measured yet" until DE3-2 (b) was built."""
     hold = decision(Action.HOLD, legs=(), decision_id="held")
     _, out = built("no_trade", decision_id="held")
-    with ledger(tmp_path, hold) as log, pytest.raises(LedgerRefused, match="decides a held position"):
+    with ledger(tmp_path, hold) as log, pytest.raises(LedgerRefused, match="the basis of a HOLD is HELD_ON_BARS"):
         log.append("outcome", {**out, "action": "HOLD"}, now=CAL.close_utc(END))
 
 

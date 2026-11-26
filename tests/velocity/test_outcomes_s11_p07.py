@@ -394,11 +394,14 @@ def test_a_trailing_stop_needs_its_first_close() -> None:
 
 @pytest.mark.parametrize("action, legs", [(Action.HOLD, ()),
                                           (Action.EXIT, (Leg("exit", Side.SELL, Kind.MARKET_ON_OPEN, 100),))])
-def test_decisions_on_a_held_position_are_not_measured_yet(action: Action, legs: tuple) -> None:
-    """Not measured yet, and never censored: no reason (DE3-2's design task owns them)."""
-    with pytest.raises(OutcomeRefused, match="held position") as refused:
+def test_a_decision_on_a_held_position_without_its_snapshot_is_a_named_defect(action: Action, legs: tuple) -> None:
+    """A HOLD, TRIM or EXIT is measured on its decision record's ``position`` (S11-P12, DE3-2 (b);
+    ``test_held_outcomes_s11_p12``): a record with none is refused with no reason, never censored, and names the
+    limit it hits. 2026-11-26: until DE3-2 (b) was built, every held decision was refused here as "not measured
+    yet"."""
+    with pytest.raises(OutcomeRefused, match="held position, and its decision record has no position") as refused:
         measure(decision(action, legs=legs), view_at(store_with()), CAL, H, NO_SLIP)
-    assert refused.value.reason is None
+    assert (refused.value.reason, refused.value.limit) == (None, "NO_POSITION")
 
 
 @pytest.mark.parametrize("horizon", [0, -1, True, 253, "3"])

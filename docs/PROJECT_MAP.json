@@ -296,6 +296,7 @@
     "tests/velocity/test_features_volatility.py",
     "tests/velocity/test_guards_s12p06.py",
     "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_limits_s12p04.py",
     "tests/velocity/test_naive_times.py",
     "tests/velocity/test_orchestrator_seam.py",
@@ -346,6 +347,7 @@
     "tests/velocity/test_features_strength.py",
     "tests/velocity/test_features_trend.py",
     "tests/velocity/test_features_volatility.py",
+    "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_orchestrator_seam.py",
     "tests/velocity/test_outcomes_s11_p07.py",
     "tests/velocity/test_regime_features.py",
@@ -481,6 +483,7 @@
     "tests/velocity/test_features_volatility.py",
     "tests/velocity/test_guards_s12p06.py",
     "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_limits_s12p04.py",
     "tests/velocity/test_naive_times.py",
     "tests/velocity/test_orchestrator_seam.py",
@@ -545,6 +548,7 @@
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_entry_s11_p03_followups.py",
     "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_knobs.py",
     "tests/velocity/test_outcome_ledger_s11_p07.py",
     "tests/velocity/test_outcome_review_round2_s11_p07.py",
@@ -578,6 +582,7 @@
     "tests/velocity/test_features_volatility.py",
     "tests/velocity/test_guards_s12p06.py",
     "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_limits_s12p04.py",
     "tests/velocity/test_orchestrator_seam.py",
     "tests/velocity/test_outcomes_s11_p07.py",
@@ -616,6 +621,7 @@
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_entry_s11_p03_t3.py",
     "tests/velocity/test_exit_plan_s11_p04.py",
+    "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_knobs.py",
     "tests/velocity/test_outcome_ledger_s11_p07.py",
     "tests/velocity/test_outcome_review_round2_s11_p07.py",
@@ -635,6 +641,7 @@
    "file": "velocity/engine/fills.py",
    "imported_by": [
     "velocity.engine.costs",
+    "velocity.engine.journal",
     "velocity.engine.outcomes",
     "velocity.engine.portfolio",
     "velocity.engine.runner",
@@ -661,6 +668,7 @@
     "tests/velocity/test_exit_plan_s11_p04.py",
     "tests/velocity/test_guards_s12p06.py",
     "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_ledger.py",
     "tests/velocity/test_limits_s12p04.py",
     "tests/velocity/test_orchestrator_seam.py",
@@ -688,6 +696,7 @@
    ],
    "imports": [
     "velocity.data.bars",
+    "velocity.engine.fills",
     "velocity.ledger.log",
     "velocity.orchestrator.types",
     "velocity.risk.approval",
@@ -695,6 +704,7 @@
    ],
    "tests": [
     "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_outcome_ledger_s11_p07.py",
     "tests/velocity/test_outcome_review_round2_s11_p07.py",
     "tests/velocity/test_outcome_review_s11_p07.py",
@@ -715,10 +725,10 @@
     "velocity.engine.view",
     "velocity.ledger",
     "velocity.ledger.log",
-    "velocity.ledger.outcome",
-    "velocity.orchestrator.types"
+    "velocity.ledger.outcome"
    ],
    "tests": [
+    "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_outcome_writer_s11_p12.py"
    ]
   },
@@ -739,6 +749,7 @@
     "velocity.orchestrator.types"
    ],
    "tests": [
+    "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_outcome_ledger_s11_p07.py",
     "tests/velocity/test_outcome_review_round2_s11_p07.py",
     "tests/velocity/test_outcome_review_s11_p07.py",
@@ -765,6 +776,7 @@
     "tests/velocity/test_exit_plan_s11_p04.py",
     "tests/velocity/test_guards_s12p06.py",
     "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_limits_s12p04.py",
     "tests/velocity/test_orchestrator_seam.py",
     "tests/velocity/test_outcomes_s11_p07.py",
@@ -807,6 +819,7 @@
     "tests/velocity/test_exit_plan_s11_p04.py",
     "tests/velocity/test_guards_s12p06.py",
     "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_limits_s12p04.py",
     "tests/velocity/test_orchestrator_seam.py",
     "tests/velocity/test_outcomes_s11_p07.py",
@@ -861,6 +874,7 @@
     "tests/velocity/test_features_volatility.py",
     "tests/velocity/test_guards_s12p06.py",
     "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_limits_s12p04.py",
     "tests/velocity/test_orchestrator_seam.py",
     "tests/velocity/test_outcome_writer_s11_p12.py",
@@ -1010,6 +1024,7 @@
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_guards_s12p06.py",
     "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_ledger.py",
     "tests/velocity/test_ledger_review_s11p07.py",
     "tests/velocity/test_ledger_review_s11p07_r2.py",
@@ -1044,7 +1059,8 @@
     "velocity.engine.outcome_writer",
     "velocity.engine.outcomes",
     "velocity.engine.runner",
-    "velocity.ledger"
+    "velocity.ledger",
+    "velocity.ledger.outcome"
    ],
    "imports": [
     "velocity.ledger.outcome",
@@ -1055,6 +1071,7 @@
     "tests/velocity/test_config_review_r2.py",
     "tests/velocity/test_entry_s11_p03_followups.py",
     "tests/velocity/test_entry_s11_p03_t3.py",
+    "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_ledger.py",
     "tests/velocity/test_outcome_ledger_s11_p07.py",
     "tests/velocity/test_s11_p09.py"
@@ -1071,9 +1088,11 @@
     "velocity.data.bars",
     "velocity.data.calendar",
     "velocity.engine.costs",
-    "velocity.engine.fills"
+    "velocity.engine.fills",
+    "velocity.ledger.log"
    ],
    "tests": [
+    "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_outcome_ledger_s11_p07.py",
     "tests/velocity/test_outcome_review_round2_s11_p07.py",
     "tests/velocity/test_outcome_review_s11_p07.py",
@@ -1147,7 +1166,6 @@
    "file": "velocity/orchestrator/types.py",
    "imported_by": [
     "velocity.engine.journal",
-    "velocity.engine.outcome_writer",
     "velocity.engine.outcomes",
     "velocity.engine.runner",
     "velocity.engine.wiring",
@@ -1172,6 +1190,7 @@
     "tests/velocity/test_entry_s11_p03_t3.py",
     "tests/velocity/test_exit_plan_s11_p04.py",
     "tests/velocity/test_halts_s12p05.py",
+    "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_outcome_ledger_s11_p07.py",
     "tests/velocity/test_outcome_review_round2_s11_p07.py",
     "tests/velocity/test_outcome_review_s11_p07.py",
@@ -1693,6 +1712,7 @@
     "tests/velocity/test_entry_s11_p03_t3.py",
     "tests/velocity/test_exit_plan_s11_p04.py",
     "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_ledger.py",
     "tests/velocity/test_limits_s12p04.py",
     "tests/velocity/test_orchestrator_seam.py",

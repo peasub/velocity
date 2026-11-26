@@ -1,5 +1,6 @@
-"""Outcome records: each decision's return over a horizon, beside its two controls' (S11-P07; DE-3, OR-3, OR-4, OR-6;
-DATA_CONTRACTS §3 ``velocity.outcome.v1``).
+"""Outcome records: each decision's return over a horizon, beside its two controls' (S11-P07, S11-P12; DE-3, OR-3,
+OR-4, OR-6; DATA_CONTRACTS §3 ``velocity.outcome.v1``; HOLD, TRIM and EXIT: the DE3-2 (b) design,
+``docs/designs/S11-P12_DE3-2b_HELD_OUTCOMES.md``).
 
 ``measure(decision, view, calendar, horizon, schedule)`` is pure: it reads the decision record and the security's
 closed bars through the clock-bound ``MarketView``, and returns the ``outcome`` record the ledger appends (it writes
@@ -7,8 +8,9 @@ nothing itself). One window for all three returns: from the open of the session 
 to the open ``horizon`` sessions later (``end_session``), where whatever is still held is sold. That is the study
 control's window (``velocity.studies.baselines.control``: bought at the open of t+1, sold at the open of t+1+H).
 
-**The three returns**, each net of every cost (``velocity.engine.costs``: commission, regulatory fees, slippage; the
-schedule the executor books, ``Schedule.from_settings``), a fraction of the cash a buy takes (``costs.outlay``):
+**The three returns of a NO TRADE, WATCH or BUY** (basis ``PROPOSED_LEGS_ON_BARS``; a decision on a held position is
+below), each net of every cost (``velocity.engine.costs``: commission, regulatory fees, slippage; the schedule the
+executor books, ``Schedule.from_settings``), a fraction of the cash a buy takes (``costs.outlay``):
 ``(shares x sale price after slippage - the sale's fees) / outlay - 1``, rounded to 6 places (0.01 basis point):
 - ``decision``: the decision's own legs, as proposed, on the bars, by the engine's fill rules (``fills.fill_price``,
   ``fills.trail_after_close``, as ``SimExecutor`` works them): the entry within its time in force (a market-on-open or
@@ -57,14 +59,35 @@ decision, measured after its horizon's close, each return priced again from the 
 one formula both use (``net_return``). One outcome per decision and horizon: a re-measure, say after a bar is
 corrected, passes the current outcome's ledger ``hash`` as ``supersedes``.
 
-**Not measured here** (a design task for Rowan, then Juno, in S11-P12; DE3-2 (b)): a HOLD, TRIM or EXIT, decisions on a
-held position, whose return needs the position's own stop and size (the stop lives at the broker; S14 rebuilds
-positions from the ledger), and the base such a return is measured on; they raise ``OutcomeRefused`` (no ``reason``:
-never censored). Also left out, and stated in the record's
-``basis``: the risk verdict (a vetoed or shrunk BUY is measured as proposed: the Orchestrator's choice, not the
-account's; the account's own P&L comes from its fills), the cash a gapped market-on-open entry could not pay
-(``SimExecutor``'s ``unpaid``), the 10% volume cap on a fill (``fills.PARTICIPATION``) and a sale before an earnings
-release (a later EXIT decision).
+**Decisions on a held position** (HOLD, TRIM, EXIT; S11-P12, DE3-2 (b), basis ``HELD_ON_BARS``): measured on the shares
+the decision is about, read from the decision record's ``position`` snapshot (``journal.position_of``: what it saw at
+its close, never a position rebuilt later), from the decision close's mark (``as_of``'s close, whose bar must be
+usable; ``mark``), over the same window, by ``velocity.ledger.outcome.held_return``: the sale's cash after its costs
+over the shares' value at the mark, less one (no buy is charged: the shares are held). Three returns, all on one
+quantity (a HOLD's shares held, ``HELD``; a TRIM's or EXIT's one market-on-open exit leg, ``DECISION``):
+- ``sell_next_open``: sold at ``entry_session``'s open; ``hold_to_horizon`` (OR-3): held with no stop to
+  ``end_session``'s open;
+- ``decision``: an EXIT's or TRIM's own leg, which is ``sell_next_open`` fill for fill; a HOLD's path is held under the
+  position's resting protective stop (a trailing stop from ``level + trail``, ratcheted first with the decision close's
+  own bar, then at each close; a STP fixed), sold at its plan's time limit (the open ``hold_sessions - sessions + 1``
+  sessions after ``as_of``, exit.v1's rule, ``TIME_LIMIT``) or at ``end_session``'s open, whichever comes first,
+  unless the stop fired before (``STOP``). With no stop and no limit in the window it is ``hold_to_horizon``.
+Every case the rule leaves out (the design's §2, ``HELD_LIMITS``) is refused with no reason and its ``limit`` named,
+before any bar is read, so it is a defect, never a censoring: no snapshot, or one that could not read a field the
+measure needs (``unreadable``: any for a HOLD, the shares for a TRIM or EXIT; a null working sell; Juno's round 2,
+P3-R2-1), an exit leg that is not one market-on-open, an EXIT
+that is not every share held or a TRIM that is not fewer, a HOLD beside a working ``stop_fired`` sale (ARCHITECTURE §5.2
+rule P, a documented live state) or any other sell, under a stop that does not cover exactly the shares held, at or
+past its time limit, or under a stop whose rule or level is unknown. A held censoring always keeps its ``position``,
+and its own path (with its mark) when the bars before the gap fixed it: an EXIT's or TRIM's next-open sale, a HOLD's
+stop or time limit. The mark bar's ``known_at`` joins ``bars_known_at``.
+
+**Left out, and stated in the record's ``basis``:** the risk verdict (a vetoed or shrunk BUY, TRIM or EXIT is measured
+as proposed: the Orchestrator's choice, not the account's; the account's own P&L comes from its fills), the cash a
+gapped market-on-open entry could not pay (``SimExecutor``'s ``unpaid``), the 10% volume cap on a fill
+(``fills.PARTICIPATION``), a sale before an earnings release (a later EXIT decision), risk's kill sales, and for a held
+decision dividends (the bars are price only) and splits (no corporate-action table loads yet: a summary flags or
+excludes a window with one; the design's §6, "For Atlas" 2).
 """
 
 from __future__ import annotations
@@ -72,7 +95,7 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import asdict, dataclass, replace
 from decimal import Decimal
-from typing import Any, Mapping, Sequence
+from typing import Any, Mapping, NamedTuple, Sequence
 
 from velocity.data.bars import Bar, as_utc, to_decimal
 from velocity.data.calendar import MarketCalendar
@@ -81,25 +104,34 @@ from velocity.engine.fills import Kind, Side, SimOrder, TimeInForce, fill_price,
 from velocity.engine.journal import SCHEMA as DECISION_SCHEMA
 from velocity.engine.view import LookAheadError, MarketView
 from velocity.ledger.log import MODES, stored
-from velocity.ledger.outcome import (BASIS, CENSOR_REASONS, FLAT, SCHEMA, SIM_MODES, TRAIL_LOOKBACK, OutcomeInvalid,
-                                     net_return, notional_shares)
+from velocity.ledger.outcome import (BASIS, CENSOR_REASONS, EXIT_READS, FLAT, HELD_BASIS, POSITION, SCHEMA, SELL,
+                                     SIM_MODES, TRAIL_LOOKBACK, OutcomeInvalid, held_return, net_return,
+                                     notional_shares)
 from velocity.orchestrator.types import MAX_HOLD_SESSIONS, Action, ExitPlan, Leg, Proposal, Reason
 
 NOTIONAL = Decimal("10000")  # the studies' notional (velocity.studies.baselines.NOTIONAL; a test keeps them equal)
-MEASURED = (Action.NO_TRADE, Action.WATCH, Action.BUY)  # the decisions measured here (see "Not measured here")
+MEASURED = tuple(Action)  # every decision is measured: HOLD, TRIM and EXIT on its position (DE3-2 (b))
+HELD = (Action.HOLD, Action.TRIM, Action.EXIT)  # decisions on a held position: HELD_ON_BARS
+# Why a held decision is not measured (design §2, "Where the rule stops"): a named defect, never a censoring. The
+# writer's tally names each (``Defect.limit``); STOP_FIRED_WORKING is ARCHITECTURE §5.2 rule P's documented live state
+# (a stop fired and its sale stands for it), told apart from the anomalies (P3-6).
+HELD_LIMITS = ("NO_POSITION", "SNAPSHOT_UNREADABLE", "EXIT_LEGS", "EXIT_NOT_MOO", "EXIT_SIZE", "SELLS_ANOMALY",
+               "STOP_FIRED_WORKING", "AT_TIME_LIMIT", "STOP_UNKNOWN")
 
 
 class OutcomeRefused(ValueError):
-    """An outcome that cannot be measured from this decision and these bars (a decision kind not measured here, a
-    missing or suspect bar, a record that is not a decision). Nothing is returned, so nothing is written. ``reason``
+    """An outcome that cannot be measured from this decision and these bars (a missing or suspect bar, a record that
+    is not a decision, a held decision the measure leaves out). Nothing is returned, so nothing is written. ``reason``
     is one of ``CENSOR_REASONS`` when the writer may record it as a censoring once it gives up (``censor``), and None
-    for the rest: a defect or a decision not measured here, never censored."""
+    for the rest: a defect, never censored. ``limit`` names the held-decision limit hit (``HELD_LIMITS``), if any."""
 
-    def __init__(self, message: str, reason: str | None = None) -> None:
+    def __init__(self, message: str, reason: str | None = None, *, limit: str | None = None) -> None:
         super().__init__(message)
         if reason is not None and reason not in CENSOR_REASONS:
             raise ValueError(f"an outcome is censored for one of {', '.join(CENSOR_REASONS)}, not {reason!r}")
-        self.reason = reason
+        if limit is not None and (reason is not None or limit not in HELD_LIMITS):
+            raise ValueError(f"a held decision's limit is one of {', '.join(HELD_LIMITS)}, never censored: {limit!r}")
+        self.reason, self.limit = reason, limit
 
 
 class OutcomeNotYet(LookAheadError):
@@ -260,9 +292,141 @@ def _price(value: Any) -> Decimal | None:
     return None if value is None else to_decimal(value)
 
 
-def _read(decision: Mapping[str, Any]) -> tuple[Proposal, str]:
+class _Terms(NamedTuple):
+    """What a held decision is measured on (design §§2-3): its position snapshot (the record's ``position``, typed),
+    the shares and their basis, a HOLD's protective stop as it rested at the decision's close (before that close's
+    ratchet), and the index in the window where its plan's time limit sells (None: no plan)."""
+
+    position: dict[str, Any]
+    quantity: int
+    basis: str
+    stop: SimOrder | None
+    limit_at: int | None
+
+
+def _typed(raw: Any) -> dict[str, Any]:
+    """The decision's stored ``position`` (``journal.position_of``) with its dates and prices typed again; a null
+    working sell stays null here, for ``_terms`` to refuse (P3-R2-1). ``KeyError``, ``TypeError`` or ``ValueError``
+    when it is not a snapshot."""
+    if not isinstance(raw, Mapping) or set(raw) != set(POSITION):
+        raise ValueError(f"a position snapshot names exactly {', '.join(POSITION)}")
+    plan, opened = raw["plan"], raw["opened"]
+    sells = []
+    for sell in raw["sells"]:
+        if sell is not None and (not isinstance(sell, Mapping) or set(sell) != set(SELL)):
+            raise ValueError(f"a working sell names exactly {', '.join(SELL)}")
+        sells.append(None if sell is None else {**sell, **{k: _price(sell[k]) for k in ("level", "limit", "trail")}})
+    return {**raw, "opened": None if opened is None else dt.date.fromisoformat(opened), "sells": sells,
+            "plan": None if plan is None else asdict(ExitPlan(plan["version"], plan["hold_sessions"],
+                                                              plan["exit_before_release"])),
+            "unreadable": list(raw["unreadable"])}
+
+
+def _terms(proposal: Proposal, raw: Any) -> _Terms:
+    """A held decision's terms (``_Terms``), or ``OutcomeRefused`` with no reason and the ``limit`` it hits, for
+    every case the measure leaves out (design §2, "Where the rule stops"; fail loud): no position, or one it cannot
+    read (a field it needs that the snapshot nulled: for a HOLD any, for a TRIM or EXIT its shares, ``EXIT_READS``; a
+    null working sell: P3-R2-1); an EXIT or TRIM that is not one market-on-open
+    exit leg, an EXIT of fewer shares than held, a TRIM of all (P3-4); a HOLD beside a working ``stop_fired`` sale
+    (ARCHITECTURE §5.2 rule P), beside any other sell, or under a stop that does not cover exactly the shares held, or
+    more than one; a HOLD at or past its plan's time limit (exit.v1 would have sold); a stop whose rule or level is
+    unknown. These come from the record alone, so they are refused before any bar is read: never censored."""
+    action, ident = proposal.action, proposal.decision_id
+
+    def refuse(limit: str, words: str) -> OutcomeRefused:
+        return OutcomeRefused(f"{ident}: a {action.value} {words}", limit=limit)
+
+    if raw is None:
+        raise refuse("NO_POSITION", "decides a held position, and its decision record has no position snapshot")
+    unreadable = raw.get("unreadable") if isinstance(raw, Mapping) else None
+    if unreadable and (action is Action.HOLD or set(EXIT_READS) & set(unreadable)):
+        raise refuse("SNAPSHOT_UNREADABLE", f"has a position snapshot that could not read {unreadable} (P3-R2-1)")
+    try:
+        position = _typed(raw)
+    except (KeyError, TypeError, ValueError) as exc:
+        raise refuse("SNAPSHOT_UNREADABLE", f"has a position snapshot that cannot be read: {exc}") from None
+    held, sells = position["quantity"], position["sells"]
+    if type(held) is not int or held < 1:
+        raise refuse("NO_POSITION", f"is measured on the shares held, and its snapshot holds {held!r}")
+    if any(sell is None for sell in sells):
+        raise refuse("SNAPSHOT_UNREADABLE", "has a null working sell in its snapshot: refused, never skipped "
+                                            "(P3-R2-1)")
+    if action is not Action.HOLD:
+        if len(proposal.legs) != 1:
+            raise refuse("EXIT_LEGS", f"is measured on one exit leg, not {len(proposal.legs)}")
+        (leg,) = proposal.legs
+        if leg.kind is not Kind.MARKET_ON_OPEN:
+            raise refuse("EXIT_NOT_MOO", f"exit leg is a {leg.kind.value}: only a market-on-open exit is measured "
+                                         "(no rule set proposes another)")
+        if (leg.quantity != held) if action is Action.EXIT else (leg.quantity >= held):
+            raise refuse("EXIT_SIZE", f"of {leg.quantity} with {held} held: an EXIT sells every share, a TRIM fewer "
+                                      "(a mismatch between the holdings and risk's exposure; P3-4)")
+        return _Terms(position, leg.quantity, "DECISION", None, None)
+    if any(sell["leg"] == "stop_fired" for sell in sells):
+        raise refuse("STOP_FIRED_WORKING", "while a stop_fired sale works: the stop has fired and its sale stands "
+                                           "for it (ARCHITECTURE §5.2 rule P), a documented live state, not a hold")
+    stops = [sell for sell in sells if sell["leg"] == "protective"]
+    if len(stops) != len(sells) or len(stops) > 1 or any(sell["quantity"] != held for sell in stops):
+        raise refuse("SELLS_ANOMALY", f"of {held} held beside working sells {[(s['leg'], s['quantity']) for s in sells]}"
+                                      ": not one stop for exactly the shares held, for reconciliation")
+    plan, limit_at = position["plan"], None
+    if plan is not None:
+        sessions = position["sessions"]
+        if type(sessions) is not int or sessions < 1:
+            raise refuse("SNAPSHOT_UNREADABLE", f"under a plan has no sessions held in its snapshot ({sessions!r})")
+        if sessions >= plan["hold_sessions"]:
+            raise refuse("AT_TIME_LIMIT", f"held {sessions} sessions under a plan of {plan['hold_sessions']}: at its "
+                                          "time limit exit.v1 sells")
+        limit_at = plan["hold_sessions"] - sessions  # the open hold_sessions - sessions + 1 sessions after as_of
+    stop = None
+    if stops:
+        kind, level, trail = stops[0]["kind"], stops[0]["level"], stops[0]["trail"]
+        sid = proposal.security_id
+        if kind == Kind.TRAILING_STOP.value and level is not None and trail is not None:
+            stop = SimOrder("protective", sid, Side.SELL, Kind.TRAILING_STOP, held, trail=trail,
+                            high_water=level + trail)
+        elif kind == Kind.STOP.value and level is not None:
+            stop = SimOrder("protective", sid, Side.SELL, Kind.STOP, held, stop=level)
+        else:
+            raise refuse("STOP_UNKNOWN", f"under a {kind} stop at {level} (trail {trail}): its rule or level is "
+                                         "unknown")
+    return _Terms(position, held, "HELD", stop, limit_at)
+
+
+def _sale(end: str, bar: Bar, price: Decimal, how: str, quantity: int, mark: Bar, schedule: Schedule) -> _Path:
+    """A held path's sale on ``bar`` (it buys nothing), priced from ``mark``'s close by ``held_return``."""
+    try:
+        net = held_return(quantity, mark.close, bar.session, price, schedule, stop=end == "STOP")
+    except OutcomeInvalid as exc:
+        raise OutcomeRefused(str(exc)) from None
+    return _Path(end, net, None, _fill(bar, price, how))
+
+
+def _hold(window: Sequence[Bar | None], mark: Bar, terms: _Terms, schedule: Schedule) -> _Path | None:
+    """A HOLD's own path (design §2, the engine's rules as ``_trade`` applies them to a BUY's stop): its stop ratcheted
+    with the decision close's own bar first (step 1: the simulator ratchets after the decision; ``max`` makes it
+    harmless if that close was applied already); at each session the plan's time limit sells at the open first, then
+    the last session's open, then the stop (``fill_price``: at the stop, or at an open through it), else the stop
+    ratchets at the close. None when it reaches a session without a usable bar while held (``censor``'s window)."""
+    stop = None if terms.stop is None else trail_after_close(terms.stop, mark)
+    last = len(window) - 1
+    for i, bar in enumerate(window):
+        if bar is None:
+            return None  # held through this session: not known
+        if i in (terms.limit_at, last):  # sold at the open, before any stop (TIME_LIMIT on end_session too)
+            return _sale("TIME_LIMIT" if i == terms.limit_at else "HORIZON", bar, bar.open, "open", terms.quantity,
+                         mark, schedule)
+        if stop is not None:
+            hit = fill_price(stop, bar)
+            if hit is not None:
+                return _sale("STOP", bar, hit[0], hit[1], terms.quantity, mark, schedule)
+            stop = trail_after_close(stop, bar)
+    raise AssertionError("a window's last session always sells")  # pragma: no cover
+
+
+def _read(decision: Mapping[str, Any]) -> tuple[Proposal, str, Any]:
     """The decision record (as ``journal.decision_record`` builds it, or as the ledger stores and reads it back),
-    checked as a ``Proposal`` is, and its mode."""
+    checked as a ``Proposal`` is, its mode and its stored ``position`` snapshot (None for a record without one)."""
     if not isinstance(decision, Mapping):
         raise OutcomeRefused("a decision record is a mapping of fields")
     try:
@@ -285,7 +449,7 @@ def _read(decision: Mapping[str, Any]) -> tuple[Proposal, str]:
                                                                                plan["exit_before_release"]))
     except (KeyError, TypeError, ValueError) as exc:
         raise OutcomeRefused(f"the decision record cannot be read as a decision: {exc}") from None
-    return proposal, plain["mode"]
+    return proposal, plain["mode"], plain.get("position")
 
 
 def window(calendar: MarketCalendar, as_of: dt.date, horizon: int) -> list[dt.date]:
@@ -304,10 +468,67 @@ def _record(proposal: Proposal, mode: str, horizon: int, days: list[dt.date], vi
     return {
         "schema": SCHEMA, "decision_id": proposal.decision_id, "security_id": proposal.security_id,
         "action": proposal.action.value, "as_of": proposal.session, "mode": mode, "horizon": horizon,
-        "entry_session": days[0], "end_session": days[-1], "basis": BASIS,
+        "entry_session": days[0], "end_session": days[-1], "basis": HELD_BASIS if proposal.action in HELD else BASIS,
         "vintage": None if view.vintage is None else as_utc(view.vintage, "vintage"),
         "measured_at": measured_at, "known_at": measured_at, "supersedes": supersedes, **rest,
     }
+
+
+def _whole(sid: str, sessions: list[dt.date], found: Mapping[dt.date, Bar], calendar: MarketCalendar,
+           what: str) -> None:
+    """Refuse, with the reason a censoring names, ``what`` (the window, and a held decision's mark) when a session
+    of ``sessions`` has no bar, or one that is not usable (``usable_bar``: the flag and the clock, R3-2)."""
+    problems = []
+    missing = [d.isoformat() for d in sessions if d not in found]
+    if missing:
+        problems.append(f"no bar on {', '.join(missing)}")
+    suspect = [f"{d.isoformat()} ({_unusable(found[d], calendar)})" for d in sessions
+               if d in found and not usable_bar(found[d], calendar)]
+    if suspect:
+        problems.append(f"bars not OK on {', '.join(suspect)}")
+    if problems:
+        raise OutcomeRefused(f"{sid}: {what} has {'; '.join(problems)}: measured again once repaired, never filled in",
+                             "MISSING_BAR" if missing else "BAR_NOT_OK")
+
+
+def _measure_held(proposal: Proposal, terms: _Terms, bars: list[Bar], days: list[dt.date],
+                  calendar: MarketCalendar, schedule: Schedule) -> dict[str, Any]:
+    """The fields of a measured HOLD, TRIM or EXIT (design §§2-3): on ``terms``' shares, from the mark (``as_of``'s
+    close, whose bar must be usable); ``sell_next_open`` sold at ``entry_session``'s open, ``hold_to_horizon`` at
+    ``end_session``'s; an EXIT's or TRIM's own path is its market-on-open leg, the next-open sale, and a HOLD's is
+    held under its resting stop and its plan's time limit (``_hold``). The mark bar's ``known_at`` joins
+    ``bars_known_at`` (P3-2)."""
+    found = {b.session: b for b in bars}
+    _whole(proposal.security_id, [proposal.session, *days], found, calendar,
+           f"the mark {proposal.session.isoformat()} and the window {days[0].isoformat()} to {days[-1].isoformat()}")
+    mark, ordered = found[proposal.session], [found[d] for d in days]
+    first, end = ordered[0], ordered[-1]
+    next_open = _sale("NEXT_OPEN", first, first.open, "open", terms.quantity, mark, schedule)
+    held = _sale("HORIZON", end, end.open, "open", terms.quantity, mark, schedule)
+    own = _known(_hold(ordered, mark, terms, schedule)) if proposal.action is Action.HOLD else next_open
+    return dict(status="MEASURED", censored=None, quantity=terms.quantity, quantity_basis=terms.basis, notional=None,
+                mark={"session": mark.session, "price": mark.close}, position=terms.position,
+                returns={"decision": own.net, "sell_next_open": next_open.net, "hold_to_horizon": held.net},
+                paths={"decision": own.record(), "sell_next_open": next_open.record(), "hold_to_horizon": held.record()},
+                costs=asdict(schedule), bars_known_at=as_utc(max(b.known_at for b in [mark, *ordered]),
+                                                             "a bar's known_at"))
+
+
+def _kept_held(proposal: Proposal, terms: _Terms, bars: list[Bar], days: list[dt.date], schedule: Schedule,
+               calendar: MarketCalendar) -> tuple[_Path, Bar] | None:
+    """A held decision's own path and its mark bar when the bars before the window's first session without a usable
+    bar already fix it (design §4b rule 10): an EXIT's or TRIM's sale at ``entry_session``'s open, or a HOLD's stop or
+    time limit before that session. None when the mark's bar is not usable (no return can be priced), or a HOLD is
+    held through the gap."""
+    usable = {b.session: b for b in bars if usable_bar(b, calendar)}
+    mark, walk = usable.get(proposal.session), [usable.get(d) for d in days]
+    if mark is None or (proposal.action is not Action.HOLD and walk[0] is None):
+        return None
+    if proposal.action is not Action.HOLD:
+        path: _Path | None = _sale("NEXT_OPEN", walk[0], walk[0].open, "open", terms.quantity, mark, schedule)
+    else:
+        path = _hold(walk, mark, terms, schedule)
+    return None if path is None else (path, mark)
 
 
 def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalendar, horizon: int,
@@ -319,17 +540,14 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
     the ``reason`` a censoring would name). The record is ready for ``AppendLog.append("outcome", record)`` after its
     decision (DATA_CONTRACTS §3). ``supersedes`` is the ledger ``hash`` of the outcome it replaces at this horizon,
     and None for the first."""
-    proposal, mode = _read(decision)
+    proposal, mode, position = _read(decision)
     if type(horizon) is not int or not 1 <= horizon <= MAX_HOLD_SESSIONS:
         raise OutcomeRefused(f"a horizon is a whole number of sessions from 1 to {MAX_HOLD_SESSIONS}")
     if type(schedule) is not Schedule:
         raise OutcomeRefused("costs come from a velocity.engine.costs.Schedule (the executor's)")
     if type(notional) is not Decimal or not notional.is_finite() or notional <= 0:
         raise OutcomeRefused("the notional is a finite Decimal above zero")
-    if proposal.action not in MEASURED:
-        raise OutcomeRefused(f"a {proposal.action.value} decides a held position: its outcome needs the position's "
-                             "own stop and size, not measured yet (S11-P12, DE3-2 (b): a design task for Rowan, then "
-                             "Juno)")
+    terms = _terms(proposal, position) if proposal.action in HELD else None  # its limits, before any bar (DE3-2 (b))
     if view.vintage is not None and mode not in SIM_MODES:
         raise OutcomeRefused(f"a {mode} decision is never measured with a vintage: only DEV and BACKTEST read with one "
                              "(Juno's S11-P09 review, J1)")
@@ -343,21 +561,14 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
         raise OutcomeNotYet(f"{proposal.decision_id}: the {horizon}-session horizon ends at the open of "
                             f"{days[-1].isoformat()}, which has not closed at {measured_at.isoformat()}")
     sid = proposal.security_id
-    # one read: the window, and the month before it, where a trailing stop finds its first close
+    # one read: the window, and the month before it, where a trailing stop finds its first close (a held decision's
+    # mark is the decision session's close, in it too)
     bars = view.bars_between(sid, proposal.session - TRAIL_LOOKBACK, days[-1])
+    if terms is not None:
+        return _record(proposal, mode, horizon, days, view, measured_at, supersedes,
+                       **_measure_held(proposal, terms, bars, days, calendar, schedule))
     found = {b.session: b for b in bars}
-    problems = []
-    missing = [d.isoformat() for d in days if d not in found]
-    if missing:
-        problems.append(f"no bar on {', '.join(missing)}")
-    suspect = [f"{d.isoformat()} ({_unusable(found[d], calendar)})" for d in days
-               if d in found and not usable_bar(found[d], calendar)]  # R3-2: the flag and the clock
-    if suspect:
-        problems.append(f"bars not OK on {', '.join(suspect)}")
-    if problems:
-        raise OutcomeRefused(f"{sid}: the window {days[0].isoformat()} to {days[-1].isoformat()} has "
-                             f"{'; '.join(problems)}: measured again once repaired, never filled in",
-                             "MISSING_BAR" if missing else "BAR_NOT_OK")
+    _whole(sid, days, found, calendar, f"the window {days[0].isoformat()} to {days[-1].isoformat()}")
     ordered = [found[d] for d in days]
     used = [b.known_at for b in ordered]  # every bar the paths read, for bars_known_at
     opening = ordered[0].open
@@ -381,7 +592,7 @@ def measure(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalen
     return _record(
         proposal, mode, horizon, days, view, measured_at, supersedes, status="MEASURED", censored=None,
         quantity=quantity, quantity_basis=quantity_basis,
-        notional=notional if quantity_basis == "NOTIONAL" else None,
+        notional=notional if quantity_basis == "NOTIONAL" else None, mark=None, position=None,
         returns={"decision": own.net, "buy_next_open": control.net, "hold_to_horizon": hold_control.net},
         paths={"decision": own.record(), "buy_next_open": control.record(), "hold_to_horizon": hold_control.record()},
         costs=asdict(schedule), bars_known_at=as_utc(max(used), "a bar's known_at"))
@@ -419,18 +630,28 @@ def censor(decision: Mapping[str, Any], view: MarketView, calendar: MarketCalend
     else:
         raise OutcomeRefused(f"{decision.get('decision_id')} is measurable at {horizon} sessions: its outcome is "
                              "measured, never censored")
-    proposal, mode = _read(decision)  # measure read both, and the window, without a refusal of its own
+    proposal, mode, position = _read(decision)  # measure read all three, and the window, without a refusal
     days = window(calendar, proposal.session, horizon)
     bars = view.bars_between(proposal.security_id, proposal.session - TRAIL_LOOKBACK, days[-1])
     settled = [b for b in bars if settled_bar(b, calendar)]  # on a session, not pulled before its close (R2-2, R3-2)
     newest = max(settled, key=lambda b: b.session, default=None)
-    kept = _kept(proposal, bars, days, schedule, calendar)
-    quantity = next(g.quantity for g in proposal.legs if g.leg == "entry") if kept is not None else None
+    mark: dict[str, Any] | None = None
+    if proposal.action in HELD:  # every held censoring keeps its position (rule 11), and its mark with a kept path
+        terms = _terms(proposal, position)
+        found = _kept_held(proposal, terms, bars, days, schedule, calendar)
+        kept, held = (None if found is None else found[0]), terms.position
+        quantity, basis = (None, None) if found is None else (terms.quantity, terms.basis)
+        if found is not None:
+            mark = {"session": found[1].session, "price": found[1].close}
+    else:
+        kept, held = _kept(proposal, bars, days, schedule, calendar), None
+        quantity = next(g.quantity for g in proposal.legs if g.leg == "entry") if kept is not None else None
+        basis = None if kept is None else "DECISION"
     return _record(
         proposal, mode, horizon, days, view, as_utc(view.now(), "the view's now"), supersedes, status="CENSORED",
         censored={"reason": refused.reason, "detail": str(refused),
                   "last_bar_session": None if newest is None else newest.session,
                   "decision": None if kept is None else {**kept.record(), "return": kept.net}},
-        quantity=quantity, quantity_basis=None if kept is None else "DECISION", notional=None, returns=None,
+        quantity=quantity, quantity_basis=basis, notional=None, mark=mark, position=held, returns=None,
         paths=None, costs=None if kept is None else asdict(schedule),
         bars_known_at=None if newest is None else as_utc(max(b.known_at for b in settled), "a bar's known_at"))
