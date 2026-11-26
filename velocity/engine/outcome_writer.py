@@ -22,8 +22,9 @@ view's now, it makes sure the pair has one current outcome, or says why not:
   calendar, a vintage outside DEV and BACKTEST, a held decision the measure leaves out), no schedule of its run, or a
   record the ledger refuses. Nothing is written for it; the job goes on with the next pair, so one bad decision record
   never ends the run, and the tally names it, with the held-decision limit it hit (``Defect.limit``): a HOLD beside a
-  working ``stop_fired`` sale, ARCHITECTURE §5.2 rule P's documented live state, is named apart from the anomalies. An error of the bar store itself (it cannot be read, or the view finds it returning a session not yet
-  closed, ``LookAheadError``) does end the run: the store is broken, for every pair, and that fails loud.
+  working ``stop_fired`` sale, ARCHITECTURE §5.2 rule P's documented live state, is named apart from the anomalies.
+  An error of the bar store itself (it cannot be read, or the view finds it returning a session not yet closed,
+  ``LookAheadError``) does end the run: the store is broken, for every pair, and that fails loud.
 
 A censored pair is measured again at each later run, and once its window can be measured the measured outcome
 supersedes the censoring (a repair; DATA_CONTRACTS §3, "One outcome per decision and horizon"). A measured outcome is
@@ -34,12 +35,12 @@ HOLD, TRIM and EXIT decide a held position and are measured on their decision's 
 
 **The tally reconciles** (DE3-2 (a) and (b); ``Tally``): every pair is past its horizon or before it, and the pairs
 past it = measured + censored + not yet + defects, in total and for each action (``by_action``), with measured and
-censored read back from the ledger after this run's appends, and every other pair placed by this run. Censorings are counted by reason, with and without a kept decision path, and
-those that supersede a measured outcome, directly or after another censoring, are listed apart with the measured
-decision return they replaced and the kept return, if any (R3-3): the ledger cannot see bars, so a hand-built
-censoring that replaces a measured loss shows there. The tally holds counts and those returns only, never a return
-pooled across decisions: a kept return has no control beside it (its controls are never kept), so it never enters a
-decision-against-control figure.
+censored read back from the ledger after this run's appends, and every other pair placed by this run. Censorings are
+counted by reason, with and without a kept decision path, and those that supersede a measured outcome, directly or
+after another censoring, are listed apart with the measured decision return they replaced and the kept return, if any
+(R3-3): the ledger cannot see bars, so a hand-built censoring that replaces a measured loss shows there. The tally
+holds counts and those returns only, never a return pooled across decisions: a kept return has no control beside it
+(its controls are never kept), so it never enters a decision-against-control figure.
 
 Reads go through the clock-bound ``MarketView``; the only writes are ``outcome`` records, each through
 ``AppendLog.append``, which checks it. Nothing here places, changes or cancels an order, or feeds a decision, size,
@@ -161,7 +162,8 @@ class Tally:
                   "not_yet": sum(self.not_yet.values()), "defects": len(self.defects)}
         rows = list(self.by_action.values())
         return (self.total == self.past + self.before
-                and all(c["past"] == c["measured"] + c["censored"] + c["not_yet"] + c["defects"] for c in [totals, *rows])
+                and all(c["past"] == c["measured"] + c["censored"] + c["not_yet"] + c["defects"]
+                        for c in [totals, *rows])
                 and all(sum(c[k] for c in rows) == totals[k] for k in COUNTS))
 
 

@@ -6,9 +6,9 @@ its two controls, "buy at the next open" (OR-4) and "hold to the horizon" (OR-3)
 is the ledger's side. Before ``AppendLog`` writes an outcome, it refuses one that does not hold together
 (``OutcomeInvalid``, which the ledger raises as ``LedgerRefused``), so an edited, hand-built or mis-wired record never
 reaches the file. ``net_return`` (a NO TRADE's, WATCH's or BUY's paths) and ``held_return`` (a HOLD's, TRIM's or
-EXIT's: the sale over the shares' value at the decision close's ``mark``, no buy charged) are the money formulas, sharing
-one sale half: the builder prices its paths with them, and this check prices them again from the record's own fills,
-mark and costs.
+EXIT's: the sale over the shares' value at the decision close's ``mark``, no buy charged) are the money formulas,
+sharing one sale half: the builder prices its paths with them, and this check prices them again from the record's own
+fills, mark and costs.
 
 **Two statuses** (Juno's S11-P07 outcomes review, DE3-1): ``MEASURED``, with its returns, and ``CENSORED``, a decision
 whose window can never be measured (a halted or delisted stock's missing bar, a bar not OK, a bracket the simulator
@@ -34,10 +34,12 @@ before it, an entry that ended unfilled), the censoring keeps it in ``censored.d
   ``last_bar_session``, and its fills ones the legs and plan can make, as for a measured decision path.
 
 **A HOLD, TRIM or EXIT** (``HELD_ON_BARS``; the design's rules 1 to 11): every such outcome, a censoring too, names its
-decision's ``position`` snapshot, equal in the stored form, with every field read (``unreadable`` empty, no null
-working sell: Juno's round 2, P3-R2-1) and 1 share or more. A measured one, or a censoring that keeps a path, has its
-``mark`` (``as_of``'s close, above zero) and is measured on the shares held (a HOLD, ``HELD``) or on its one
-market-on-open exit leg (``DECISION``: an EXIT's every share held, a TRIM's fewer, P3-4), with no notional. Each path
+decision's ``position`` snapshot, equal in the stored form, with every field its measure needs read (``unreadable``:
+none for a HOLD, not the shares for a TRIM or EXIT; no null working sell: Juno's round 2, P3-R2-1) and 1 share or
+more, and holds the builder's limits (Juno's build review, P3-B1): a TRIM or EXIT is one market-on-open exit leg, an
+EXIT's of every share held and a TRIM's of fewer (P3-4); a HOLD's snapshot has one protective stop or none, and no
+other sell. A measured one, or a censoring that keeps a path, has its ``mark`` (``as_of``'s close, above zero) and is
+measured on the shares held (a HOLD, ``HELD``) or on its exit leg's quantity (``DECISION``), with no notional. Each path
 buys nothing and its return is ``held_return`` of its sale: ``sell_next_open`` at ``entry_session``'s open,
 ``hold_to_horizon`` at ``end_session``'s; an EXIT's or TRIM's own path is ``sell_next_open``; a HOLD's is sold at its
 plan's time limit when that falls in the window (the open ``hold_sessions - sessions + 1`` sessions after ``as_of``,
@@ -142,9 +144,10 @@ MAX_HORIZON = 252  # velocity.orchestrator.types.MAX_HOLD_SESSIONS (a test keeps
 # where a censoring's last bar is looked for
 TRAIL_LOOKBACK = dt.timedelta(days=31)
 SIM_MODES = ("DEV", "BACKTEST")  # velocity.ledger.log.SIM_MODES (a test keeps them equal): where a vintage may be read
+# an outcome's fields: the ledger's REQUIRED["outcome"]
 FIELDS = ("schema", "decision_id", "security_id", "action", "as_of", "mode", "horizon", "entry_session", "end_session",
           "status", "censored", "quantity", "quantity_basis", "notional", "mark", "position", "basis", "returns",
-          "paths", "costs", "vintage", "bars_known_at", "measured_at", "known_at", "supersedes")  # the ledger's REQUIRED
+          "paths", "costs", "vintage", "bars_known_at", "measured_at", "known_at", "supersedes")
 
 
 class OutcomeInvalid(ValueError):
@@ -191,8 +194,8 @@ def held_return(quantity: int, mark: Decimal, sell_session: dt.date, sell_price:
     shares are already held, so no buy is charged: a phantom buy's commission and slippage would cost a 3-share $100
     position 0.43 percentage points (the design's §3b)."""
     if type(quantity) is not int or quantity < 1 or type(mark) is not Decimal or not mark.is_finite() or mark <= 0:
-        raise OutcomeInvalid(f"a held return is measured on 1 share or more from a mark above zero, not {quantity!r} at "
-                             f"{mark!r}")
+        raise OutcomeInvalid(f"a held return is measured on 1 share or more from a mark above zero, not {quantity!r} "
+                             f"at {mark!r}")
     base = Decimal(quantity) * mark
     got = _proceeds(quantity, sell_session, sell_price, schedule, stop=stop)
     return ((got - base) / base).quantize(PLACES, rounding=ROUND_HALF_UP)
@@ -510,14 +513,16 @@ def _as_stored(value: Any) -> Any:
         raise OutcomeInvalid(f"the outcome's position could not be stored: {exc}") from None
 
 
-def _position(record: Mapping[str, Any], decision: Mapping[str, Any]) -> Mapping[str, Any]:
+def _position(record: Mapping[str, Any], decision: Mapping[str, Any], legs: list[Mapping[str, Any]]
+              ) -> Mapping[str, Any]:
     """A held outcome's ``position`` (rules 2 and 11): its decision's snapshot, copied, compared in the stored form, in
     a measured outcome and in every censoring. A snapshot that could not read a field its measure needs
     (``unreadable``: any for a HOLD; the shares for a TRIM or EXIT, which read nothing else), or that lists a null
-    working sell, is a named defect, never measured (Juno's round 2, P3-R2-1). A HOLD's snapshot also holds the
-    builder's limits (design §2): one protective STP or TRAIL for exactly the shares held, with its level and trail,
-    or none, and no other sell (a ``stop_fired`` sale included); under a plan, fewer sessions held than its time limit.
-    Returns the decision's."""
+    working sell, is a named defect, never measured (Juno's round 2, P3-R2-1). The builder's limits (design §2) hold
+    for every held record, a censoring that keeps no path too (Juno's build review, P3-B1): a TRIM or EXIT is one
+    market-on-open exit leg, an EXIT's of every share held and a TRIM's of fewer (P3-4); a HOLD's snapshot has one
+    protective STP or TRAIL for exactly the shares held, with its level and trail, or none, and no other sell (a
+    ``stop_fired`` sale included), and under a plan fewer sessions held than its time limit. Returns the decision's."""
     position = decision.get("position")
     action = record["action"]
     _need(isinstance(position, Mapping), f"a {action} is measured on its decision's position snapshot, and the "
@@ -544,14 +549,23 @@ def _position(record: Mapping[str, Any], decision: Mapping[str, Any]) -> Mapping
         _need(plan is None or (type(hold) is int and type(held) is int and 1 <= held < hold),
               f"a HOLD under its plan is held fewer sessions than its time limit ({held!r} of {hold!r}): at the "
               "limit exit.v1 sells")
+    else:  # the builder's EXIT_LEGS, EXIT_NOT_MOO and EXIT_SIZE, in every held record (P3-B1)
+        _need(len(legs) == 1 and legs[0].get("leg") == "exit" and legs[0].get("kind") == "MOO",
+              f"{'an' if action == 'EXIT' else 'a'} {action} is measured on its one market-on-open exit leg")
+        sold = legs[0].get("quantity")
+        _need(type(sold) is int, f"the {action}'s exit leg sells a whole number of shares, not {sold!r}")
+        if action == "EXIT":
+            _need(sold == quantity, f"an EXIT sells every share held ({quantity}), not {sold}")
+        else:
+            _need(sold < quantity, f"a TRIM sells fewer than the {quantity} shares held, not {sold}")
     return position
 
 
 def _held_size(record: Mapping[str, Any], position: Mapping[str, Any], legs: list[Mapping[str, Any]], as_of: dt.date,
                floor: Schedule | None) -> tuple[int, Decimal, Schedule]:
     """A held outcome's quantity, mark price and costs (rules 3 to 5): the mark is ``as_of``'s close; a HOLD is
-    measured on the shares held (``HELD``), a TRIM or an EXIT on its one market-on-open exit leg (``DECISION``), an
-    EXIT's every share held and a TRIM's fewer (P3-4); the costs no cheaper than ``floor`` (DE3-5)."""
+    measured on the shares held (``HELD``), a TRIM or an EXIT on its exit leg's quantity (``DECISION``; the leg itself
+    is ``_position``'s check); the costs no cheaper than ``floor`` (DE3-5)."""
     mark = _keys(record["mark"], ("session", "price"), "mark")
     _need(_date(mark["session"], "mark.session") == as_of, f"the mark is the close of {as_of}, the decision's session")
     price = _decimal(mark["price"], "mark.price")
@@ -560,15 +574,9 @@ def _held_size(record: Mapping[str, Any], position: Mapping[str, Any], legs: lis
     if record["action"] == "HOLD":
         _need(record["quantity_basis"] == "HELD" and quantity == held,
               f"a HOLD is measured on the {held} shares held: HELD")
-    else:
-        _need(len(legs) == 1 and legs[0].get("leg") == "exit" and legs[0].get("kind") == "MOO",
-              f"a {record['action']} is measured on its one market-on-open exit leg")
-        _need(record["quantity_basis"] == "DECISION" and quantity == legs[0].get("quantity"),
-              f"a {record['action']} is measured on its exit leg's quantity ({legs[0].get('quantity')!r}): DECISION")
-        if record["action"] == "EXIT":
-            _need(quantity == held, f"an EXIT sells every share held ({held}), not {quantity}")
-        else:
-            _need(quantity < held, f"a TRIM sells fewer than the {held} shares held, not {quantity}")
+    else:  # _position: one market-on-open exit leg, of every share held for an EXIT, fewer for a TRIM
+        _need(record["quantity_basis"] == "DECISION" and quantity == legs[0]["quantity"],
+              f"a {record['action']} is measured on its exit leg's quantity ({legs[0]['quantity']!r}): DECISION")
     return quantity, price, _costs(record["costs"], floor)
 
 
@@ -595,7 +603,8 @@ def _held_path(name: str, ret_name: str, path: Any, ret: Decimal, quantity: int,
     if end == "HORIZON":
         _need(sold.session == last, f"{name} is held to the horizon: sold at {last}'s open")
     expected = held_return(quantity, mark, sold.session, sold.price, schedule, stop=end == "STOP")
-    _need(ret == expected, f"{ret_name} is {ret}, but its sale at the record's quantity, mark and costs gives {expected}")
+    _need(ret == expected,
+          f"{ret_name} is {ret}, but its sale at the record's quantity, mark and costs gives {expected}")
     return sold
 
 
@@ -730,8 +739,8 @@ def check_outcome(record: Mapping[str, Any], decision: Mapping[str, Any], *, flo
     _need(measured_at >= close, f"measured at {measured_at.isoformat()}, before the horizon ended at {last}'s close "
                                 f"({close.isoformat()}): no outcome before its horizon (DE-1)")
     legs = [g for g in decision.get("legs") or () if isinstance(g, Mapping)]
-    if held:  # every held outcome, a censoring too, names its decision's position (rules 2 and 11)
-        position = _position(record, decision)
+    if held:  # every held outcome, a censoring too, names its decision's position and its limits (rules 2, 4 and 11)
+        position = _position(record, decision, legs)
     else:  # P3-3: measured on its legs, so neither a mark nor a position, measured or censored
         _need(record["mark"] is None and record["position"] is None,
               f"a {action} is measured on its legs: it has no mark and no position")

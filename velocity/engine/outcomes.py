@@ -75,12 +75,12 @@ quantity (a HOLD's shares held, ``HELD``; a TRIM's or EXIT's one market-on-open 
 Every case the rule leaves out (the design's §2, ``HELD_LIMITS``) is refused with no reason and its ``limit`` named,
 before any bar is read, so it is a defect, never a censoring: no snapshot, or one that could not read a field the
 measure needs (``unreadable``: any for a HOLD, the shares for a TRIM or EXIT; a null working sell; Juno's round 2,
-P3-R2-1), an exit leg that is not one market-on-open, an EXIT
-that is not every share held or a TRIM that is not fewer, a HOLD beside a working ``stop_fired`` sale (ARCHITECTURE §5.2
-rule P, a documented live state) or any other sell, under a stop that does not cover exactly the shares held, at or
-past its time limit, or under a stop whose rule or level is unknown. A held censoring always keeps its ``position``,
-and its own path (with its mark) when the bars before the gap fixed it: an EXIT's or TRIM's next-open sale, a HOLD's
-stop or time limit. The mark bar's ``known_at`` joins ``bars_known_at``.
+P3-R2-1), an exit leg that is not one market-on-open, an EXIT that is not every share held or a TRIM that is not
+fewer, a HOLD beside a working ``stop_fired`` sale (ARCHITECTURE §5.2 rule P, a documented live state) or any other
+sell, under a stop that does not cover exactly the shares held, at or past its time limit, or under a stop whose rule
+or level is unknown. A held censoring always keeps its ``position``, and its own path (with its mark) when the bars
+before the gap fixed it: an EXIT's or TRIM's next-open sale, a HOLD's stop or time limit. The mark bar's ``known_at``
+joins ``bars_known_at``.
 
 **Left out, and stated in the record's ``basis``:** the risk verdict (a vetoed or shrunk BUY, TRIM or EXIT is measured
 as proposed: the Orchestrator's choice, not the account's; the account's own P&L comes from its fills), the cash a
@@ -326,11 +326,11 @@ def _terms(proposal: Proposal, raw: Any) -> _Terms:
     """A held decision's terms (``_Terms``), or ``OutcomeRefused`` with no reason and the ``limit`` it hits, for
     every case the measure leaves out (design §2, "Where the rule stops"; fail loud): no position, or one it cannot
     read (a field it needs that the snapshot nulled: for a HOLD any, for a TRIM or EXIT its shares, ``EXIT_READS``; a
-    null working sell: P3-R2-1); an EXIT or TRIM that is not one market-on-open
-    exit leg, an EXIT of fewer shares than held, a TRIM of all (P3-4); a HOLD beside a working ``stop_fired`` sale
-    (ARCHITECTURE §5.2 rule P), beside any other sell, or under a stop that does not cover exactly the shares held, or
-    more than one; a HOLD at or past its plan's time limit (exit.v1 would have sold); a stop whose rule or level is
-    unknown. These come from the record alone, so they are refused before any bar is read: never censored."""
+    null working sell: P3-R2-1); an EXIT or TRIM that is not one market-on-open exit leg, an EXIT of fewer shares than
+    held, a TRIM of all (P3-4); a HOLD beside a working ``stop_fired`` sale (ARCHITECTURE §5.2 rule P), beside any
+    other sell, or under a stop that does not cover exactly the shares held, or more than one; a HOLD at or past its
+    plan's time limit (exit.v1 would have sold); a stop whose rule or level is unknown. These come from the record
+    alone, so they are refused before any bar is read: never censored."""
     action, ident = proposal.action, proposal.decision_id
 
     def refuse(limit: str, words: str) -> OutcomeRefused:
@@ -367,8 +367,9 @@ def _terms(proposal: Proposal, raw: Any) -> _Terms:
                                            "for it (ARCHITECTURE §5.2 rule P), a documented live state, not a hold")
     stops = [sell for sell in sells if sell["leg"] == "protective"]
     if len(stops) != len(sells) or len(stops) > 1 or any(sell["quantity"] != held for sell in stops):
-        raise refuse("SELLS_ANOMALY", f"of {held} held beside working sells {[(s['leg'], s['quantity']) for s in sells]}"
-                                      ": not one stop for exactly the shares held, for reconciliation")
+        beside = [(s["leg"], s["quantity"]) for s in sells]
+        raise refuse("SELLS_ANOMALY", f"of {held} held beside working sells {beside}: not one stop for exactly the "
+                                      "shares held, for reconciliation")
     plan, limit_at = position["plan"], None
     if plan is not None:
         sessions = position["sessions"]
@@ -509,7 +510,8 @@ def _measure_held(proposal: Proposal, terms: _Terms, bars: list[Bar], days: list
     return dict(status="MEASURED", censored=None, quantity=terms.quantity, quantity_basis=terms.basis, notional=None,
                 mark={"session": mark.session, "price": mark.close}, position=terms.position,
                 returns={"decision": own.net, "sell_next_open": next_open.net, "hold_to_horizon": held.net},
-                paths={"decision": own.record(), "sell_next_open": next_open.record(), "hold_to_horizon": held.record()},
+                paths={"decision": own.record(), "sell_next_open": next_open.record(),
+                       "hold_to_horizon": held.record()},
                 costs=asdict(schedule), bars_known_at=as_utc(max(b.known_at for b in [mark, *ordered]),
                                                              "a bar's known_at"))
 

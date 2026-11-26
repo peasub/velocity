@@ -12,8 +12,8 @@ sale pays SEC, TAF and CAT). The mark is T's close, 100.00. Hand arithmetic for 
 - sold at 110.00 on END: 109.89 after slippage, 1098.90; commission 1.00; SEC 0.022637 + TAF 0.00166 + CAT 0.00003
   -> 0.02; cash 1097.88 over 1000.00: 0.097880;
 - at 98.00 on S1: 979.02 - 1.02 = 978.00: -0.022000; at a stop of 97.00 (stop slippage, also 10 bp): 968.01:
-  -0.031990; through a gap at 93.00: 928.05: -0.071950; at a stop of 95.00: 948.03: -0.051970; at 101.00 on S3:
-  1007.97: 0.007970;
+  -0.031990; through a gap at 93.00: 928.05: -0.071950; at a stop of 95.00: 948.03: -0.051970; at a stop of 97.50:
+  974.025 - 1.02 = 973.005: -0.026995; at 101.00 on S3: 1007.97: 0.007970;
 - 4 shares at 98.00: 391.608 - 1.01 = 390.598 over 400.00: -0.023505; at 110.00: 438.55: 0.096375.
 """
 
@@ -78,6 +78,7 @@ TRAIL_95 = working(Kind.TRAILING_STOP, level="95", trail="5")  # high-water 100 
 TRAIL_93 = working(Kind.TRAILING_STOP, level="93", trail="5")
 STP_95 = working(Kind.STOP, level="95")
 STP_97 = working(Kind.STOP, level="97")
+TRAIL_97_50 = working(Kind.TRAILING_STOP, level="97.5", trail="5")  # raised by an earlier close of 102.50: a pullback
 
 
 def ctx_at(quantity: int = 10, *orders: WorkingOrder, plan: ExitPlan | None = None, sessions: int = 5,
@@ -130,6 +131,7 @@ CASES: dict[str, tuple[Action, tuple, dict | None, dict]] = {
     "gap": (Action.HOLD, (), snapshot(10, TRAIL_95), {S1: ("93", "103", "92", "102")}),
     "end_low": (Action.HOLD, (), snapshot(10, STP_95), {END: ("110", "112", "94", "111")}),
     "stp_stop": (Action.HOLD, (), snapshot(10, STP_97), {}),
+    "pullback": (Action.HOLD, (), snapshot(10, TRAIL_97_50), {}),  # high-water 102.50, above T's close (P3-B2, 6)
 }
 # name -> decision path (end, session, price, how), its return, sell_next_open's and hold_to_horizon's (known answers)
 EXPECTED: dict[str, tuple[tuple[str, dt.date, str, str], str, str, str]] = {
@@ -146,6 +148,7 @@ EXPECTED: dict[str, tuple[tuple[str, dt.date, str, str], str, str, str]] = {
     "gap": (("STOP", S1, "93", "gap"), "-0.071950", "-0.071950", "0.097880"),
     "end_low": (("HORIZON", END, "110", "open"), "0.097880", "-0.022000", "0.097880"),
     "stp_stop": (("STOP", S1, "97", "stop"), "-0.031990", "-0.022000", "0.097880"),
+    "pullback": (("STOP", S1, "97.5", "stop"), "-0.026995", "-0.022000", "0.097880"),
 }
 
 
@@ -177,8 +180,9 @@ def test_held_return_known_answers() -> None:
     for bad in (D("0"), D("-1"), D("NaN")):
         with pytest.raises(OutcomeInvalid, match="from a mark above zero"):
             held_return(10, bad, S1, D("98"), COSTS, stop=False)
-    with pytest.raises(OutcomeInvalid, match="on 1 share or more"):
-        held_return(0, mark, S1, D("98"), COSTS, stop=False)
+    for bad_quantity in (0, True):  # True == 1, so only the int check refuses a bool (Juno's build review, P3-B2, 1)
+        with pytest.raises(OutcomeInvalid, match="on 1 share or more"):
+            held_return(bad_quantity, mark, S1, D("98"), COSTS, stop=False)  # type: ignore[arg-type]
 
 
 def test_a_phantom_buy_would_charge_a_held_return_what_never_happens() -> None:
@@ -415,6 +419,17 @@ def test_a_mutant_that_skips_the_as_of_ratchet_fails_here(monkeypatch: pytest.Mo
     assert built("as_of_ratchet")[1]["returns"]["decision"] == D("-0.051970")
 
 
+def test_a_trailing_stop_raised_above_the_marks_close_rests_where_it_was_p3_b2() -> None:
+    """Juno's build review P3-B2 (6), the commonest real HOLD: a stop raised by an earlier, higher close (102.50 less
+    5.00) rests at 97.50 above T's close less the trail, and step 1's ratchet with T's close of 100 leaves it there.
+    S1's low of 96.00 sells at 97.50: -0.026995. A high-water rebuilt from the mark (100 less 5) would rest at 95, rise
+    to 97 after S1's close and sell on S2 at 97.00 (-0.031990)."""
+    record, out = built("pullback")
+    assert out["paths"]["decision"] == path("STOP", S1, "97.5", "stop")
+    assert out["returns"]["decision"] == D("-0.026995")
+    check_outcome(out, stored(record))
+
+
 def test_a_hold_at_its_time_limit_is_refused() -> None:
     """``sessions`` 20 of a 20-session plan: exit.v1 sells at that close, so a HOLD there is a named defect."""
     for sessions in (20, 21):
@@ -496,6 +511,18 @@ def test_an_unreadable_plan_is_refused_never_read_as_no_plan_p3_r2_1() -> None:
     assert out["paths"]["decision"]["end"] == "HORIZON"
 
 
+def test_a_mark_bar_corrected_later_is_the_newest_bar_read_p3_b2() -> None:
+    """Juno's build review P3-B2 (4), the round-1 P3-2: T's bar corrected at 02-09's close (the same prices), read at
+    02-09. The mark is the newest bar read, so ``bars_known_at`` is 02-09's close (21:00 UTC), not END's."""
+    store = store_with()
+    store.add([make_bar(SID, "LHX", T, *BARS[T], 1_000_000, "a correction", CAL.close_utc(AFTER))])
+    record = decided(Action.HOLD, position=snapshot(10, STP_95))
+    out = measure(record, view_at(store, AFTER), CAL, H, COSTS)
+    assert out["bars_known_at"] == CAL.close_utc(AFTER) == dt.datetime(2026, 2, 9, 21, tzinfo=UTC)
+    assert out["mark"] == {"session": T, "price": D("100")} and out["returns"]["decision"] == D("0.097880")
+    check_outcome(out, stored(record))
+
+
 def test_before_the_end_sessions_close_it_is_not_yet() -> None:
     record, _ = built("hold_trail")
     with pytest.raises(OutcomeNotYet):
@@ -511,6 +538,7 @@ CENSORED: dict[str, tuple[str, tuple, dict | None, dt.date]] = {
     "hold_s1": ("hold_trail", (S1,), None, END),
     "mark_missing": ("hold_trail", (T,), None, END),
     "exit_mark_missing": ("exit", (T,), None, END),
+    "exit_s1": ("exit", (S1,), None, END),  # its sale's own bar missing: nothing kept, mark null (P3-B2, 5)
 }
 
 
@@ -649,6 +677,8 @@ MUTANTS: list[tuple[str, str, Callable[[dict], None], str]] = [
                                                   _repriced("decision")), "not sold at the next open"),
     ("stp sold over its level", "stp_stop", _then(_set("paths.decision.exit.price", D("97.5")), _repriced("decision")),
      "a sell stop at 97 sells at it"),
+    ("stp stop sold under its level", "stp_stop", _then(_set("paths.decision.exit.price", D("96.5")),
+                                                        _repriced("decision")), "a sell stop at 97 sells at it"),
     ("stp gapped over its level", "stp_stop", _then(_set("paths.decision.exit", _sale(S1, "97.5", "gap")),
                                                     _repriced("decision")), "a sell stop at 97 sells at it"),
     ("a stop on end_session", "hold_trail", _then(_set("paths.decision.exit.session", END), _repriced("decision")),
@@ -724,6 +754,31 @@ def test_an_exit_of_fewer_and_a_trim_of_all_are_refused_p3_4() -> None:
         check_outcome({**exit_10, "action": "TRIM", "decision_id": trim_10["decision_id"]}, trim_10)
 
 
+def test_a_censoring_is_held_to_a_trims_or_exits_leg_limits_too_p3_b1() -> None:
+    """Juno's build review P3-B1: a censoring that keeps no path is held to the builder's leg limits too, so a decision
+    the builder refuses as a named defect never becomes a censoring: a TRIM of every share, an EXIT of fewer, a limit
+    EXIT, an EXIT of two legs. A leg's quantity that is not a whole number is refused, never a TypeError."""
+    position = snapshot(10, TRAIL_95)
+    one_leg = "an EXIT is measured on its one market-on-open exit leg"
+    for action, legs, limit, words in [
+        (Action.TRIM, (exit_leg(10),), "EXIT_SIZE", "a TRIM sells fewer than the 10 shares held, not 10"),
+        (Action.EXIT, (exit_leg(8),), "EXIT_SIZE", "an EXIT sells every share held (10), not 8"),
+        (Action.EXIT, (exit_leg(10, Kind.LIMIT, "105"),), "EXIT_NOT_MOO", one_leg),
+        (Action.EXIT, (exit_leg(5), exit_leg(5)), "EXIT_LEGS", one_leg),
+    ]:
+        record = decided(action, *legs, position=position)
+        assert _refusal(record).limit == limit  # the builder: a named defect, never censored
+        _, out = built(action.value.lower(), missing=(T,))  # the builder's censoring of a good one: nothing kept
+        assert out["status"] == "CENSORED" and out["censored"]["decision"] is None and out["mark"] is None
+        check_outcome(out, stored(built(action.value.lower())[0]))
+        with pytest.raises(OutcomeInvalid, match=re.escape(words)):
+            check_outcome(out, stored(record))
+    trim = stored(decided(Action.TRIM, exit_leg(4), position=position))
+    trim["legs"][0]["quantity"] = "4"
+    with pytest.raises(OutcomeInvalid, match="exit leg sells a whole number of shares, not '4'"):
+        check_outcome(built("trim", missing=(T,))[1], trim)
+
+
 def test_what_the_snapshot_holds_is_checked_by_the_ledger_too() -> None:
     """A decision whose stored snapshot names an unreadable field, a null sell, no shares, a sell missing a field, a
     HOLD beside a sell the builder refuses (design §2), or no snapshot at all: the outcome is refused, so a hand-built
@@ -748,6 +803,8 @@ def test_what_the_snapshot_holds_is_checked_by_the_ledger_too() -> None:
         (beside, {**position, "sells": [{**stop, "level": None}]}),
         (beside, {**position, "sells": [{**stop, "kind": "MOO"}]}),
         (beside, {**position, "sells": [{**stop, "kind": "TRAIL"}]}),  # a trail with no trail
+        (beside, {**position, "sells": [{**stop, "leg": "exit"}]}),  # protective only (P3-B2, 2)
+        (beside, {**position, "sells": [{**stop, "leg": "stop_fired"}]}),
     ]:
         with pytest.raises(OutcomeInvalid, match=re.escape(words)):
             check_outcome({**out, "position": changed}, {**plain, "position": changed})
