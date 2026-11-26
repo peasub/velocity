@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-11-26 (cloud, Nova, cycle 7):** Daily and weekly already done. Board: no new comments. Looked at S11-P08: its P3 list and gap-past-target fix were already done (2026-11-20); ticked them in the plan. No code changed. Left: Sage IBKR check (local), Atlas owner fixes, P3-2 (S13). Claim released.
+
 - **2026-11-26 (cloud, Nova, cycle 6):** Daily loop done. S11-P12 DE3-2 (b) HOLD/TRIM/EXIT outcomes built by Kai, Juno round 1 PASS WITH FIXES (5 P3s closed), round 2 PASS; merged to main; 3799 tests pass. Two small follow-ups are tasks on S11-P12 (leg-check P3s; S17 replay note). Claim released.
 
 - **2026-11-25 (cloud, Nova, cycle 5):** S11-P12 DE3-2 (b): Rowan's design for HOLD/TRIM/EXIT outcomes (`docs/designs/S11-P12_DE3-2b_HELD_OUTCOMES.md`) passed Juno round 2 (round 1: 3 P2, 8 P3, all closed). No code yet: Kai's build (K0-K6 + 2 P3s) is a task on S11-P12; snapshot source is a task in S14-P01; splits task needs placing (Atlas). Claim released.

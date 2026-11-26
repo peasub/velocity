@@ -7902,11 +7902,11 @@
             },
             {
               "t": "Kai, Vera: a gap past a target books the target price (Juno S4); needs a fix and a test (Remy routing table 2026-11-19)",
-              "done": false
+              "done": true
             },
             {
-              "t": "Juno code review P3s (docs/reviews/S11-P08_REVIEW_CODE_2026-11-19.md): P3-1 PARITY.md:35 overclaims agreement (paths.bracket uses floats); add the case to S11-P06 tasks; P3-3 ARCHITECTURE.md:160 says exits are MOO/LMT; P3-4 simulator test for an open that fills both stop and target; P3-2 and P3-5 for S13 (Kai, Atlas); P3-6 confirm which model Kai ran on (Nova)",
-              "done": false
+              "t": "Juno code review P3s (docs/reviews/S11-P08_REVIEW_CODE_2026-11-19.md): P3-1 PARITY.md:35 overclaims agreement (paths.bracket uses floats); add the case to S11-P06 tasks; P3-3 ARCHITECTURE.md:160 says exits are MOO/LMT; P3-4 simulator test for an open that fills both stop and target; P3-2 and P3-5 for S13 (Kai, Atlas); P3-6 confirm which model Kai ran on (Nova) [2026-11-26 Nova: P3-1, P3-3, P3-4 and the gap-past-target fix were done 2026-11-20 (Kai; Juno diff check PASS WITH FIXES); P3-2 is in S13 and P3-5 waits for the next Leg change; P3-6: the trailer names the routine's model, not Kai's tier (INFERRED, Juno)]",
+              "done": true
             }
           ],
           "acceptance": [
@@ -7998,6 +7998,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Diff check (Opus xhigh): PASS WITH FIXES, P3 only (docs/reviews/S11-P08_REVIEW_P3DIFF_2026-11-20.md). P3-A and P3-B (float artefacts at target and stop) are now written into PARITY.md and S11-P06's F8 task. P3-C optional: no rule emits a limit exit today. P3-6: the commit trailers name the routine's model, not Kai's tier (INFERRED)."
+            },
+            {
+              "date": "2026-11-26",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Checked S11-P08's open tasks: Juno's P3 list and the gap-past-target fix were already done on 2026-11-20, so I ticked both. What is left is local or later: Sage's IBKR 1%-under-$1 check (S17), Atlas's owner fixes, P3-2 in S13, and P3-5 at the next Leg change. No code changed."
             }
           ]
         },
@@ -18504,7 +18511,8 @@
         "by": "nova",
         "item": "S11-P12",
         "did": "Cycle: daily loop, took over stale claim, ran Kai and Juno (Opus xhigh), merged, released"
-      }
+      },
+      {"date": "2026-11-26", "by": "nova", "item": "S11-P08", "did": "Cycle: checked open tasks; Juno P3 list and gap fix already done, ticked; no code, claim released"}
     ],
     "last_weekly": "2026-W48"
   }
