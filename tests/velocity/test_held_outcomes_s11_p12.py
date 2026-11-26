@@ -775,8 +775,32 @@ def test_a_censoring_is_held_to_a_trims_or_exits_leg_limits_too_p3_b1() -> None:
             check_outcome(out, stored(record))
     trim = stored(decided(Action.TRIM, exit_leg(4), position=position))
     trim["legs"][0]["quantity"] = "4"
-    with pytest.raises(OutcomeInvalid, match="exit leg sells a whole number of shares, not '4'"):
+    with pytest.raises(OutcomeInvalid, match="exit leg sells a whole number of shares, 1 or more, not '4'"):
         check_outcome(built("trim", missing=(T,))[1], trim)
+
+
+def test_a_leg_the_builder_cannot_read_is_refused_by_the_ledger_too_p3_r2_1() -> None:
+    """Juno's build review round 2, P3-R2-1: the leg check counts the decision's raw legs (a null leg beside the exit
+    leg is not filtered away), wants 1 share or more, a SELL side and the ``exit`` role, in a censoring too."""
+    position = snapshot(10, TRAIL_95)
+    out = built("trim", missing=(T,))[1]
+    good = stored(decided(Action.TRIM, exit_leg(4), position=position))
+
+    def edited(change) -> dict:
+        record = copy.deepcopy(good)
+        change(record["legs"])
+        return record
+
+    for words, change in [
+        ("1 or more", lambda legs: legs[0].update(quantity=0)),
+        ("1 or more", lambda legs: legs[0].update(quantity=-3)),
+        ("one market-on-open exit leg", lambda legs: legs.append(None)),
+        ("one market-on-open exit leg", lambda legs: legs.insert(0, None)),
+        ("one market-on-open exit leg", lambda legs: legs[0].update(side="BUY")),
+        ("one market-on-open exit leg", lambda legs: legs[0].update(leg="protective")),
+    ]:
+        with pytest.raises(OutcomeInvalid, match=re.escape(words)):
+            check_outcome(out, edited(change))
 
 
 def test_what_the_snapshot_holds_is_checked_by_the_ledger_too() -> None:

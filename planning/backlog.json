@@ -8360,7 +8360,7 @@
               "done": false
             },
             {
-              "t": "Juno build review P3s (Kai, small): P3-R2-1 in _position require 1<=sold and side SELL, count raw legs, test incl. leg role; P3-R2-2 one clause in DATA_CONTRACTS §3 and design §4b rules 4 and 11 plus dated §9 entry; root fix: the decision ledger checks each leg through Leg on append (owner Atlas to place)",
+              "t": "Juno build review P3s (Kai, small): P3-R2-1 in _position require 1<=sold and side SELL, count raw legs, test incl. leg role; P3-R2-2 one clause in DATA_CONTRACTS §3 and design §4b rules 4 and 11 plus dated §9 entry; root fix: the decision ledger checks each leg through Leg on append (owner Atlas to place) [P3-R2-1 and P3-R2-2 DONE 2026-11-26 (Nova): raw-leg count, 1+ share, SELL, exit role in _position + test + design §9; root fix still Atlas]",
               "done": false
             },
             {
@@ -13558,6 +13558,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: the system can now measure results for stocks you already hold (HOLD, TRIM, EXIT). Built, reviewed twice by Juno, passed, merged. Two small follow-ups remain. Nothing needs you."
+    },
+    {
+      "date": "2026-11-26",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: closed Juno's small leg-check fix on held-stock results (a null, zero-share or buy-side exit leg is now refused). Test added; 4,092 tests pass. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -18512,7 +18519,12 @@
         "item": "S11-P12",
         "did": "Cycle: daily loop, took over stale claim, ran Kai and Juno (Opus xhigh), merged, released"
       },
-      {"date": "2026-11-26", "by": "nova", "item": "S11-P08", "did": "Cycle: checked open tasks; Juno P3 list and gap fix already done, ticked; no code, claim released"}
+      {
+        "date": "2026-11-26",
+        "by": "nova",
+        "item": "S11-P08",
+        "did": "Cycle: checked open tasks; Juno P3 list and gap fix already done, ticked; no code, claim released"
+      }
     ],
     "last_weekly": "2026-W48"
   }

@@ -513,8 +513,8 @@ def _as_stored(value: Any) -> Any:
         raise OutcomeInvalid(f"the outcome's position could not be stored: {exc}") from None
 
 
-def _position(record: Mapping[str, Any], decision: Mapping[str, Any], legs: list[Mapping[str, Any]]
-              ) -> Mapping[str, Any]:
+def _position(record: Mapping[str, Any], decision: Mapping[str, Any], legs: list[Mapping[str, Any]],
+              raw_legs: int) -> Mapping[str, Any]:
     """A held outcome's ``position`` (rules 2 and 11): its decision's snapshot, copied, compared in the stored form, in
     a measured outcome and in every censoring. A snapshot that could not read a field its measure needs
     (``unreadable``: any for a HOLD; the shares for a TRIM or EXIT, which read nothing else), or that lists a null
@@ -550,10 +550,12 @@ def _position(record: Mapping[str, Any], decision: Mapping[str, Any], legs: list
               f"a HOLD under its plan is held fewer sessions than its time limit ({held!r} of {hold!r}): at the "
               "limit exit.v1 sells")
     else:  # the builder's EXIT_LEGS, EXIT_NOT_MOO and EXIT_SIZE, in every held record (P3-B1)
-        _need(len(legs) == 1 and legs[0].get("leg") == "exit" and legs[0].get("kind") == "MOO",
+        _need(len(legs) == 1 == raw_legs and legs[0].get("leg") == "exit"
+              and legs[0].get("kind") == "MOO" and legs[0].get("side") == "SELL",
               f"{'an' if action == 'EXIT' else 'a'} {action} is measured on its one market-on-open exit leg")
         sold = legs[0].get("quantity")
-        _need(type(sold) is int, f"the {action}'s exit leg sells a whole number of shares, not {sold!r}")
+        _need(type(sold) is int and sold >= 1, f"the {action}'s exit leg sells a whole number of shares, 1 or more, "
+                                               f"not {sold!r}")
         if action == "EXIT":
             _need(sold == quantity, f"an EXIT sells every share held ({quantity}), not {sold}")
         else:
@@ -738,9 +740,10 @@ def check_outcome(record: Mapping[str, Any], decision: Mapping[str, Any], *, flo
     close = _calendar(calendar.close_utc, last)
     _need(measured_at >= close, f"measured at {measured_at.isoformat()}, before the horizon ended at {last}'s close "
                                 f"({close.isoformat()}): no outcome before its horizon (DE-1)")
-    legs = [g for g in decision.get("legs") or () if isinstance(g, Mapping)]
+    raw_legs = list(decision.get("legs") or ())
+    legs = [g for g in raw_legs if isinstance(g, Mapping)]
     if held:  # every held outcome, a censoring too, names its decision's position and its limits (rules 2, 4 and 11)
-        position = _position(record, decision, legs)
+        position = _position(record, decision, legs, len(raw_legs))
     else:  # P3-3: measured on its legs, so neither a mark nor a position, measured or censored
         _need(record["mark"] is None and record["position"] is None,
               f"a {action} is measured on its legs: it has no mark and no position")
