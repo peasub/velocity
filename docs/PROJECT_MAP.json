@@ -1,5 +1,5 @@
 {
- "module_count": 88,
+ "module_count": 89,
  "modules": {
   "velocity": {
    "file": "velocity/__init__.py",
@@ -354,6 +354,7 @@
     "tests/velocity/test_research_history.py",
     "tests/velocity/test_risk_engine.py",
     "tests/velocity/test_run_vh05.py",
+    "tests/velocity/test_run_vh07.py",
     "tests/velocity/test_s05_p11.py",
     "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
     "tests/velocity/test_sim_orders.py",
@@ -634,7 +635,8 @@
     "tests/velocity/test_sizing_s12p03.py",
     "tests/velocity/test_studies_baselines.py",
     "tests/velocity/test_studies_panel.py",
-    "tests/velocity/test_trader_review_s11p08.py"
+    "tests/velocity/test_trader_review_s11p08.py",
+    "tests/velocity/test_vh07.py"
    ]
   },
   "velocity.engine.fills": {
@@ -685,7 +687,8 @@
     "tests/velocity/test_seam_hardening.py",
     "tests/velocity/test_sim_orders.py",
     "tests/velocity/test_sizing_s12p03.py",
-    "tests/velocity/test_trader_review_s11p08.py"
+    "tests/velocity/test_trader_review_s11p08.py",
+    "tests/velocity/test_vh07.py"
    ]
   },
   "velocity.engine.journal": {
@@ -1737,10 +1740,12 @@
     "tests/velocity/test_outcomes_s11_p07.py",
     "tests/velocity/test_overfit.py",
     "tests/velocity/test_run_vh05.py",
+    "tests/velocity/test_run_vh07.py",
     "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
     "tests/velocity/test_sizing_s12p03.py",
     "tests/velocity/test_vh05.py",
     "tests/velocity/test_vh06.py",
+    "tests/velocity/test_vh07.py",
     "tests/velocity/test_vh_ids.py"
    ]
   },
@@ -1761,7 +1766,9 @@
   },
   "velocity.studies.overfit": {
    "file": "velocity/studies/overfit.py",
-   "imported_by": [],
+   "imported_by": [
+    "velocity.studies.vh07"
+   ],
    "imports": [],
    "tests": [
     "tests/velocity/test_overfit.py"
@@ -1787,7 +1794,8 @@
     "tests/velocity/test_knobs.py",
     "tests/velocity/test_naive_times.py",
     "tests/velocity/test_studies_panel.py",
-    "tests/velocity/test_vh05.py"
+    "tests/velocity/test_vh05.py",
+    "tests/velocity/test_vh07.py"
    ]
   },
   "velocity.studies.paths": {
@@ -1805,12 +1813,14 @@
   "velocity.studies.stats": {
    "file": "velocity/studies/stats.py",
    "imported_by": [
-    "velocity.studies.vh05"
+    "velocity.studies.vh05",
+    "velocity.studies.vh07"
    ],
    "imports": [],
    "tests": [
     "tests/velocity/test_studies_stats.py",
     "tests/velocity/test_vh05.py",
+    "tests/velocity/test_vh07.py",
     "tests/velocity/test_vh_runner.py"
    ]
   },
@@ -1864,6 +1874,18 @@
     "tests/velocity/test_earnings.py",
     "tests/velocity/test_exit_plan_s11_p04.py",
     "tests/velocity/test_vh06.py"
+   ]
+  },
+  "velocity.studies.vh07": {
+   "file": "velocity/studies/vh07.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.studies.overfit",
+    "velocity.studies.stats"
+   ],
+   "tests": [
+    "tests/velocity/test_run_vh07.py",
+    "tests/velocity/test_vh07.py"
    ]
   }
  },
