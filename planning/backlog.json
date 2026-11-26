@@ -8334,7 +8334,7 @@
             },
             {
               "t": "DE3-2 (b), design outcomes for HOLD, TRIM and EXIT, decisions on a held position (Rowan designs, then Juno reviews; the ledger refuses them until then). PROPOSED starting point (Juno): an EXIT or TRIM is measured as 'sold at the next open' against 'held to the horizon' for the shares it sold; a HOLD as 'held' against 'sold at the next open'; both with the same net_return. Open: the position's own stop and size (the stop lives at the broker; S14 rebuilds positions from the ledger) and the base the return is measured on [DESIGN DONE 2026-11-25: docs/designs/S11-P12_DE3-2b_HELD_OUTCOMES.md, Juno round 2 PASS; build is the task below]",
-              "done": false
+              "done": true
             },
             {
               "t": "R3-2 (Juno): censor relies on the loader's quality checks (an early pull stored as OK; a bar on a non-trading day raises NotSessionError): fix before S14's daily pull stores bars",
@@ -8346,10 +8346,18 @@
             },
             {
               "t": "DE3-2 (b) build, Kai (Opus xhigh), Juno reviews with mutants: K0-K6 of docs/designs/S11-P12_DE3-2b_HELD_OUTCOMES.md, plus Juno round-2 P3-R2-1 (refuse a null in sells or an unreadable plan, one test each) and P3-R2-2 (live reader gives Decimal or None for WorkingOrder.level; one assert in K2). Precondition K0: no ledger holds v1 outcome/decision records (else v2)",
-              "done": false
+              "done": true
             },
             {
               "t": "Splits in outcome windows (Juno P2-2, BUY and HELD): once splits load, refuse with a CORPORATE_ACTION censor reason or rescale levels as ADR-018 rule P; until then Quinn's summaries flag or exclude such windows (owner Atlas to place: S08/S14)",
+              "done": false
+            },
+            {
+              "t": "Juno build review P3s (Kai, small): P3-R2-1 in _position require 1<=sold and side SELL, count raw legs, test incl. leg role; P3-R2-2 one clause in DATA_CONTRACTS §3 and design §4b rules 4 and 11 plus dated §9 entry; root fix: the decision ledger checks each leg through Leg on append (owner Atlas to place)",
+              "done": false
+            },
+            {
+              "t": "B5 (Atlas to place in S17): the paper replay recomputes portfolio_state_ref with each stop level nulled before calling a mismatch a defect; S14-P01 must give each held stop its rule and level",
               "done": false
             }
           ],
@@ -8413,6 +8421,20 @@
               "by": "nova",
               "needs_reply": false,
               "text": "DE3-2 (b) design (Rowan) passed Juno round 2 after round-1 fixes (3 P2, 8 P3 closed; known answers recomputed). Build is a new task for Kai (K0-K6 plus two small P3s); the PAPER/LIVE snapshot source is a task in S14-P01; the splits task needs a home (Atlas). Package stays IN PROGRESS until the build is reviewed."
+            },
+            {
+              "date": "2026-11-26",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "DE3-2 (b) built (K0-K6 plus Juno's round-2 P3s) and fix round 1 (B1-B5); tests 3799 passed; merged to main."
+            },
+            {
+              "date": "2026-11-26",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Build review: round 1 PASS WITH FIXES (five P3s, all closed), round 2 PASS; two new non-blocking P3s (leg check short of Leg's rules; docs scope) are a small task. Known answers recomputed independently; 102+18 mutants run. docs/reviews/S11-P12_REVIEW_DE3-2b_BUILD_2026-11-26.md"
             }
           ]
         }
@@ -13522,6 +13544,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle 5: designed how the system will measure results for stocks you already hold (HOLD, TRIM, EXIT). Two review rounds passed; no code yet, it is built next. Nothing needs you."
+    },
+    {
+      "date": "2026-11-26",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: the system can now measure results for stocks you already hold (HOLD, TRIM, EXIT). Built, reviewed twice by Juno, passed, merged. Two small follow-ups remain. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -18457,6 +18486,24 @@
         "by": "iris",
         "item": "S11-P12",
         "did": "Minutes: decisions: S11-P12 build today (Kai, Opus xhigh); actions: Atlas rebalance Quinn WIP (Atlas, next cycle); Sage S13-P06 (Sage); S06-P12 Drive listing (local session)"
+      },
+      {
+        "date": "2026-11-26",
+        "by": "kai",
+        "item": "S11-P12",
+        "did": "DE3-2 (b) built K0-K6 + P3-R2-1/2, then fix round B1-B5; 3799 tests pass; merged to main"
+      },
+      {
+        "date": "2026-11-26",
+        "by": "juno",
+        "item": "S11-P12",
+        "did": "Build review: round 1 PASS WITH FIXES (B1-B5), round 2 PASS; 2 non-blocking P3s (R2-1 leg check, R2-2 docs scope)"
+      },
+      {
+        "date": "2026-11-26",
+        "by": "nova",
+        "item": "S11-P12",
+        "did": "Cycle: daily loop, took over stale claim, ran Kai and Juno (Opus xhigh), merged, released"
       }
     ],
     "last_weekly": "2026-W48"

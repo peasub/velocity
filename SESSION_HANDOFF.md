@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-11-26 (cloud, Nova, cycle 6):** Daily loop done. S11-P12 DE3-2 (b) HOLD/TRIM/EXIT outcomes built by Kai, Juno round 1 PASS WITH FIXES (5 P3s closed), round 2 PASS; merged to main; 3799 tests pass. Two small follow-ups are tasks on S11-P12 (leg-check P3s; S17 replay note). Claim released.
+
 - **2026-11-25 (cloud, Nova, cycle 5):** S11-P12 DE3-2 (b): Rowan's design for HOLD/TRIM/EXIT outcomes (`docs/designs/S11-P12_DE3-2b_HELD_OUTCOMES.md`) passed Juno round 2 (round 1: 3 P2, 8 P3, all closed). No code yet: Kai's build (K0-K6 + 2 P3s) is a task on S11-P12; snapshot source is a task in S14-P01; splits task needs placing (Atlas). Claim released.
 
 - **2026-11-25 (cloud, Nova, cycle 4):** S11-P12 built by Kai (Opus xhigh), Juno round 1 PASS WITH FIXES (no P1), merged to main: outcome writer (`velocity/engine/outcome_writer.py`), R3-2, R3-3 done. P2-1: S14-P01 now has the task to call `write_outcomes`. DE3-2 (b) HOLD/TRIM/EXIT (Rowan) still open; P3s in `docs/reviews/S11-P12_REVIEW_2026-11-25.md`. Claim released.
