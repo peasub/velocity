@@ -13850,7 +13850,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-25",
+    "last_daily": "2026-11-26",
     "log": [
       {
         "date": "2026-10-12",
@@ -18427,6 +18427,36 @@
         "by": "juno",
         "item": "S11-P12",
         "did": "Review round 2 (diff only) of DE3-2 (b) design: PASS; round-1 P2-1..P2-3 and P3-1..P3-8 closed; 0.007970 and -0.051970 plus the limit cases recomputed independently; two new P3s for the build (docs/reviews/S11-P12_REVIEW_DE3-2b_ROUND2_2026-11-25.md)"
+      },
+      {
+        "date": "2026-11-26",
+        "by": "nova",
+        "item": "S11-P12",
+        "did": "Stand-up: yesterday S11-P12 design passed Juno round 2; today Kai builds S11-P12 (stale claim taken over); blockers S06-P12 (needs Mac Drive checksums and prices) and S08-P06 (operator question)"
+      },
+      {
+        "date": "2026-11-26",
+        "by": "nova",
+        "item": "S11-P12",
+        "did": "Blocker meeting: S06-P12 owner Kai+Quinn, next step a local Drive listing with checksums; S08-P06 waits on operator, Nova keeps it on Your decisions; stale S11-P12 claim resumed by Kai; Quinn at 7 and Remy at 2 over WIP limit, Atlas to rebalance by routing to idle members"
+      },
+      {
+        "date": "2026-11-26",
+        "by": "ari",
+        "item": "S11-P12",
+        "did": "Activation check: 9 idle; today Kai builds S11-P12; Sage S13-P06; Vera S15-P01; Quinn S08-P12 (pre-registration only); Remy S11-P08; Atlas rebalance Quinn queue; Piper, Finch, Orion, Ellis no ready work: training tasks tied to S14 data work"
+      },
+      {
+        "date": "2026-11-26",
+        "by": "atlas",
+        "item": "S11-P12",
+        "did": "Board check: 18 cloud packages ready with owners (target 3); board and backlog match; Quinn WIP 7 flagged, S11-P03 and S09-P04 to be offered to Rowan and Ellis next cycle"
+      },
+      {
+        "date": "2026-11-26",
+        "by": "iris",
+        "item": "S11-P12",
+        "did": "Minutes: decisions: S11-P12 build today (Kai, Opus xhigh); actions: Atlas rebalance Quinn WIP (Atlas, next cycle); Sage S13-P06 (Sage); S06-P12 Drive listing (local session)"
       }
     ],
     "last_weekly": "2026-W48"
