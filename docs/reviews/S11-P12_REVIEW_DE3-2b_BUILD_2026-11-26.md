@@ -237,3 +237,100 @@ Each mutant passed both test files. My probes show the code refuses or computes 
   - that P3-B1 is reachable only by an edited record (the builder's `_terms` runs before `censor` builds anything).
 - **PROPOSED:** every fix.
 - **UNVERIFIED (unchanged):** IBKR's open-orders read of a resting STP's price (S13, S17).
+
+## Round 2, 2026-11-26: diff check of Kai's fix round 1
+
+- **Reviewer:** Juno (velocity-reviewer). I did not write the fix. No IBKR, no orders, no Trello writes, no secrets, no V1.
+- **Under review:** `08700f4` on `wip/S11-P12` ("fix round 1 (B1-B5)"), the diff `731fe58..08700f4`: `velocity/ledger/outcome.py`, `velocity/engine/outcomes.py`, `velocity/engine/outcome_writer.py`, the held-outcomes test file, DATA_CONTRACTS, PARITY and the design.
+- **Method:** my own scripts, in my scratchpad (not committed):
+  - `juno_mutants_r2.py`: 18 mutants on a `git archive` copy of `08700f4`;
+  - `juno_build_known_r2.py`, `juno_compare_r2.py`: round 1's known answers, no Velocity import, with the new pullback case added;
+  - `juno_probe_r2.py`, `juno_probe_r2_role.py`: the new leg check, record by record;
+  - `juno_probe_r2_e2e.py`: R2-1 end to end, through a BACKTEST `AppendLog`;
+  - an AST comparison of each changed module before and after, docstrings masked.
+
+### Verdict: PASS
+
+- **B1 to B5: all closed** (below). No P0, P1 or P2.
+- **No new defect.** The leg check moved into `_position` refuses all four of round 1's records and still accepts every record the builder makes. The rewraps change no code.
+- **Two new P3s, neither blocking** (R2-1, R2-2). Both concern records that only a hand edit can make, and the docs. Kai or Atlas may take them on this branch or as a follow-up. The branch may merge.
+
+### B1 to B5
+
+- **P3-B1: closed (PROVEN).**
+  - The exit-leg checks (one leg, role `exit`, kind `MOO`; an EXIT's quantity equals `position.quantity`, a TRIM's is below it) now run in `_position` (`velocity/ledger/outcome.py:552-560`). `_position` runs for every held record, measured or censored (`:743`), and always before `_held_size`, so `legs[0]["quantity"]` there cannot raise.
+  - `juno_probe_r2.py`: the builder refuses all four of round 1's records (`EXIT_SIZE` twice, `EXIT_NOT_MOO`, `EXIT_LEGS`), and the ledger now refuses each with the same words. The builder's own no-path censorings of a good EXIT and TRIM are still accepted.
+  - Equivalence: on a measured record, or a censoring that keeps a path, the old checks are implied by the new ones together with `_held_size`'s `quantity == legs[0]["quantity"]`. The only addition is `type(sold) is int`, which refuses a bool or text quantity cleanly instead of failing on a comparison.
+  - The test (`test_a_censoring_is_held_to_a_trims_or_exits_leg_limits_too_p3_b1`, test file `:757`) checks the builder's named limit and the ledger's words for each case. It fails without the fix: 6 of my 7 mutants of the new branch are killed. The survivor is R2-1 below.
+- **P3-B2: closed (PROVEN).** All six of round 1's surviving mutants are now killed, each by the test Kai added:
+  1. `held_return` with no int check: `test_held_return_known_answers` (`True` at `:183`);
+  2. "protective only" dropped: `test_what_the_snapshot_holds_is_checked_by_the_ledger_too` (an `exit` and a `stop_fired` STP, `:806-807`);
+  3. a STP's `stop` sale exactly at its level dropped: the new "stp stop sold under its level" mutant (96.50 at a 97.00 stop, `:680`);
+  4. the mark's `known_at` left out of `bars_known_at`: `test_a_mark_bar_corrected_later_is_the_newest_bar_read_p3_b2` (`:514`; 2026-02-09 21:00 UTC, my round-1 probe's value);
+  5. a kept EXIT with its entry bar missing: the `exit_s1` censoring (`:541`; nothing kept, mark null, last bar END);
+  6. a TRAIL's high-water taken as its level: the `pullback` K3 case (`:422`).
+  - **Pullback known answer (PROVEN, my own code):** TRAIL 97.50/5.00 on the base bars gives STOP at 97.50 on 2026-02-03, **−0.026995** (974.025 − 1.02 = 973.005 over 1000.00). The controls are −0.022000 and 0.097880. `juno_compare_r2.py`: all 14 K3 cases equal mine, 0 mismatches.
+- **P3-B3: closed.**
+  - DATA_CONTRACTS §3 now says `plan` is "null and not named in `unreadable` only when it carried none". Its "For summaries" bullet gains the rule: a field named in `position.unreadable` is unknown, never absent; clustering falls back to `security_id`; a filter on `plan` or `sessions` excludes or flags such a record.
+  - The design's §3a and §5 say the same.
+- **P3-B4: closed.**
+  - The design has a dated status line under its title, and §9 has a "build review fix round 1" entry. The two original status lines are kept as written, so nothing is edited silently.
+  - K0 now cites `outcome_writer.py:240` at `8755df3`. I checked: that line is `self.log.append("outcome", …)` at `8755df3`; it is `:242` at `08700f4`. Naming the commit makes the citation exact.
+  - The rewraps change no code. `outcome_writer.py` is identical apart from whitespace. In `outcomes.py`, the AST differs only in `_terms`, where `beside` is pulled out into its own variable; the message text is the same (AST comparison). In the ledger, the code differences are the B1 move and nothing else. No line in the three modules is over 120 characters.
+- **P3-B5: closed.** PARITY.md now says the S17 replay recomputes `portfolio_state_ref` on both sides with each working order's `level` nulled before it calls a mismatch a defect. The backlog note for S17's replay task is still Atlas's to add.
+
+### Mutants (PROVEN, `juno_mutants_r2.py`)
+
+- 18 applied; 17 killed. Run on 6 test files: held outcomes, outcome ledger, outcomes, outcome review, the writer, S11-P09.
+- **Killed:**
+  - the 6 round-1 survivors (above);
+  - in the new branch: the whole branch off; the shape check off; one leg made "at least one"; `MOO` not checked; the whole-number check off; the EXIT size check off; a TRIM allowed `<=` the shares held; the TRIM size check off;
+  - `_held_size`: `quantity == legs[0]["quantity"]` dropped; the `DECISION` basis dropped;
+  - `check_outcome` never calling `_position`.
+- **Survived (1):** the leg's role (`legs[0].get("leg") == "exit"`) dropped. The code is right (`juno_probe_r2_role.py`: a TRIM whose one MOO leg is `entry` or `protective` is refused), but no test covers it. See R2-1.
+
+### New findings (P3, neither blocking)
+
+#### P3-R2-1: the ledger's leg check stops short of what `Leg` and `Proposal` refuse
+
+- **Where:** `velocity/ledger/outcome.py:552-560`, and the leg filter at `:741` (`legs = [g for g in … if isinstance(g, Mapping)]`).
+- **Failure scenario:**
+  - The decision ledger does not check a decision's legs when it appends one (`velocity/ledger/log.py:612-619` checks only the id, the action and the reasons).
+  - So an edited decision record can carry a TRIM leg of 0 or −3 shares, a null leg beside the exit leg (the filter drops it, so "one leg" holds), or an exit leg on the BUY side.
+  - The builder cannot read any of these as a `Proposal` (`Leg` refuses them), so the writer names each as a defect with no `limit`.
+  - Yet a hand-built censoring of it that keeps no path is accepted: no `held_return` runs to refuse the 0 shares.
+  - Reaching this takes two edited records, the decision and the outcome. The engine writes neither, and a measured record is still refused (`held_return` refuses a quantity under 1).
+- **Evidence:** PROVEN (`juno_probe_r2.py`):
+  - **ledger accepts, builder refuses:** "TRIM leg quantity 0", "TRIM leg quantity -3", "EXIT legs [exit, None]", "EXIT legs [None, exit]" and "EXIT leg side BUY";
+  - **both refuse:** "TRIM leg quantity True" and "'4'".
+  - End to end (`juno_probe_r2_e2e.py`): a BACKTEST `AppendLog` appends the edited TRIM decision with a 0-share leg, then the hand-built no-path censoring of it. Both are written.
+  - The role condition has no test (the surviving mutant).
+- **Fix (PROPOSED):**
+  - In `_position`, add `1 <= sold`, count the decision's raw `legs` (not the filtered list), and require `side == "SELL"`.
+  - Add one test with those three records, plus a TRIM whose MOO leg is not `exit`.
+  - The root fix is broader and belongs to Atlas's backlog: the decision ledger checks each leg through `Leg` when it appends a decision, so no outcome check has to repeat `Leg`'s rules.
+
+#### P3-R2-2: the "every held record" scope of the leg check is only in the docstring and §9
+
+- **Where:** DATA_CONTRACTS §3, "The ledger checks" (line 206), names the builder's limits "for a HOLD" only. The design's §4b rule 4 states the TRIM/EXIT leg rules under "The mark and the size", which applies to a priced record, and rule 11 does not mention them.
+- **Failure scenario:** a reader of DATA_CONTRACTS or §4b concludes that a no-path censoring of a TRIM or EXIT is not checked for its leg, which is round 1's state, not the code's. The ledger module docstring and the design's §9 entry are right.
+- **Evidence:** PROVEN (read).
+- **Fix (PROPOSED):** one clause in each place: "and for a TRIM or EXIT its one market-on-open exit leg, an EXIT's of every share held and a TRIM's of fewer, in every held record, a censoring that keeps no path too (P3-B1)". Add it as a dated §9 entry in the design.
+
+### Suites (PROVEN, run on `08700f4`)
+
+- `tests/`: 3799 passed, 13 skipped (4:32). That is round 1's 3791 plus the 8 new test items.
+- `resources/tests`: 292 passed, 1 skipped.
+- `py_compile` is clean on the 4 changed Python files. `trello_sync.py --check`: backlog OK (206 cards).
+
+### Evidence labels (round 2)
+
+- **PROVEN:**
+  - B1's four refusals and the builder's censorings still accepted;
+  - the six round-1 survivors killed, and the 18 mutants' results;
+  - the pullback known answer and the 14 K3 cases (my own code);
+  - the AST comparison;
+  - R2-1's accepted records, and both appended end to end;
+  - both suites, `py_compile` and `--check`.
+- **INFERRED:** that R2-1 is reachable only by editing both records.
+- **PROPOSED:** both fixes.
