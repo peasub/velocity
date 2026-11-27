@@ -2,16 +2,20 @@
 Changes). Read-only on every store. No IBKR, no network, no orders.
 
     .venv/bin/python scripts/run_vh07.py null --out-dir <scratch> [--workers 4]   # the null guard alone, no data
-    .venv/bin/python scripts/run_vh07.py run --period design --vintage 2026-12-01T00:00Z --out-dir <scratch>
+    .venv/bin/python scripts/run_vh07.py run --period design --vintage 2026-12-01T00:00Z --out-dir docs/studies
     .venv/bin/python scripts/run_vh07.py run --period verdict --vintage <the rebuild's> --out-dir docs/studies
 
 ``run`` needs the Mac's broad store (S08-P08, S08-P06's rebuild) and refuses without it: the cloud has none, and no
-number is ever invented. The design period (2007-2018) only checks the code. The verdict period (signal closes from
-2019-01-01 to 2026-09-30) is read once, from a clean, full clone, with the reviewed pre-registration and rules as code,
-and only after the null guard (Changes, first entry, item 2, as the second entry amends it) has fixed L, B and any cap
-on synthetic books, before any data is read. ``null`` runs that guard alone and writes its report, for Juno's check of
-the null code before the verdict run (VH07_PREREG :164; Juno's round 3, R3-P3-1). Reports are new dated files, never
-an overwrite: ``VH07_RESULT_<PERIOD>_<date>.md`` and ``VH07_NULL_GUARD_<date>.md``.
+number is ever invented. The design period (2007-2018) runs first and only checks the code. The verdict period (signal
+closes from 2019-01-01 to 2026-09-30) is read once, from a clean, full clone, with the reviewed pre-registration and
+rules as code, after a committed design report from the same rules and a clean tree (Juno's runner review, P3-3), and
+only after the null guard (Changes, first entry, item 2, as the second entry amends it) has fixed L, B and any cap on
+synthetic books and reproduced the reviewed guard (P3-2), before any data is read. ``null`` runs that guard alone and
+writes its report, for Juno's check of the null code (VH07_PREREG :164; Juno's round 3, R3-P3-1). Reports are new
+dated files, never an overwrite: ``VH07_RESULT_<PERIOD>_<date>.md`` and ``VH07_NULL_GUARD_<date>.md``.
+
+The rules, the verdict's wiring included, live in ``velocity/studies/vh07.py`` and the other pinned modules; this
+runner reads, checks and writes (Juno's runner review, P2-1).
 """
 
 from __future__ import annotations
@@ -22,9 +26,10 @@ import hashlib
 import importlib.util
 import math
 import platform
+import re
 import sys
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
 from types import ModuleType
@@ -38,14 +43,15 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from velocity_resources.stats import study_stats  # noqa: E402
 
+from velocity.data import volume as data_volume  # noqa: E402
 from velocity.data.bars import as_utc  # noqa: E402
 from velocity.data.calendar import MarketCalendar  # noqa: E402
 from velocity.studies import overfit as study_overfit  # noqa: E402
 from velocity.studies import panel as study_panel  # noqa: E402
 from velocity.studies import stats as study_tests  # noqa: E402
+from velocity.studies import vh as study_vh  # noqa: E402
 from velocity.studies import vh07  # noqa: E402
 from velocity.studies.panel import add_features, costs_round_trip, forward, load_panel, split_series  # noqa: E402
-from velocity.studies.vh import _ids  # noqa: E402
 
 
 def _script(name: str) -> ModuleType:
@@ -60,9 +66,9 @@ def _script(name: str) -> ModuleType:
     return module
 
 
-common = _script("run_vh_studies")  # VH_COMMON's caveats and labels
-rv5 = _script("run_vh05")  # VH-05's git guard, presence rule and refusal check, reused unchanged
-overfit_checks = _script("run_overfit_checks")  # the registered trials' effective Sharpe ratios (the empirical V)
+common = _script("run_vh_studies")  # VH_COMMON's caveats
+rv5 = _script("run_vh05")  # VH-05's git guard, presence rule, refusal check and thin-signal rule, reused unchanged
+overfit_checks = _script("run_overfit_checks")  # the registered trials: their effective Sharpe ratios and their count
 
 STUDIES = ROOT / "docs" / "studies"
 PREREG = STUDIES / "VH07_PREREG.md"
@@ -71,19 +77,39 @@ PREREG = STUDIES / "VH07_PREREG.md"
 # 2f82c0f752302ca491648ac60b883f6f9d5adb527408ab831f221adb4a3df035, the first entry's
 # 793be1d4a8ded6f92b95447fdccba1b68f96a61b79f677adb7d93c423282251e. A run under any other text stops.
 PREREG_SHA256 = "9daef03e854638ec2eb8b035c54b2547533d6079693e1b435f694f8187adc71c"
-# The rules as code, pinned when this runner was built (S08-P12, 2026-11-26) and to be re-pinned only after Juno's
-# runner check (:164): a change to any of them stops a verdict run (VH-05's F6 guard).
+# The rules as code: a change to any of them stops a verdict run (VH-05's F6 guard), and a design report from other
+# files cannot serve the verdict. First pinned at the build (2026-11-26); re-pinned on 2026-11-27 with the fixes for
+# Juno's runner review (docs/reviews/S08-P12_REVIEW_RUNNER_2026-11-26.md: P2-1, P3-1 to P3-7), for her diff-only
+# round 2. Since P2-1 the verdict's wiring is in vh07, and the modules the runner reads rules from are pinned too.
 RULES_SHA256: dict[str, str] = {
-    # the books, the pause, the centring, the guard, the bars
-    "velocity.studies.vh07": "e1c81ba539c2232b4ee38861d3f46bb9536daaffe6b2da11850077529b523997",
+    # the books, the pause, the centring, the guard, the bars and the verdict's wiring
+    "velocity.studies.vh07": "91bc1b6e425d319706bcec80b643704c16f9fa4f22681806f86956bd40958b5d",
     "velocity.studies.stats": "bdb3a429f1d77be3fbcd674caa9ac2c6a9e3d05d61a5494f6bb1342ac1bcc35f",  # the EWC test
     "velocity.studies.overfit": "a28c8170ad493679712115c002db491536cb04445c56e4d7a2a44dc265e1eb37",  # DSR and PBO
     "velocity.studies.panel": "f4448d4b77962851ec57c342d7fee320cea65c3667f95a66b3c28bce91a4e6dd",  # features, loading
+    # one id per IBKR contract (``_ids``)
+    "velocity.studies.vh": "ac157606bdb2e56d3a19f32de7ae1371a01e699e9d00f23e070f530d188d2ef3",
+    # the round lot behind the floor's dollar volume
+    "velocity.data.volume": "de094eb3379a519f8d477edd7a492954540dbe3b455b02e2648fb67b2279ab52",
     "velocity_resources.stats.study_stats": "9742d2484fe264d45f386602d401d6a30344ff768c64a0e18816de82c6dc9ea5",  # holm
+    # VH-05's presence, refusal and thin-signal rules and its git guards
+    "scripts/run_vh05.py": "a20477136af4a81c78ba90309e9a73f28d96ae47e0894bd9f2797c6851b3a542",
 }
-RULE_MODULES: dict[str, ModuleType] = {"velocity.studies.vh07": vh07, "velocity.studies.stats": study_tests,
-                                       "velocity.studies.overfit": study_overfit, "velocity.studies.panel": study_panel,
-                                       "velocity_resources.stats.study_stats": study_stats}
+RULE_MODULES: dict[str, ModuleType] = {
+    "velocity.studies.vh07": vh07, "velocity.studies.stats": study_tests, "velocity.studies.overfit": study_overfit,
+    "velocity.studies.panel": study_panel, "velocity.studies.vh": study_vh, "velocity.data.volume": data_volume,
+    "velocity_resources.stats.study_stats": study_stats, "scripts/run_vh05.py": rv5}
+# The null guard as Juno's runner review ran it at the pins (1,000 paths per model, 1,000 books, M = 200, W = 404;
+# "My independent recomputation", item 3) and checked for a bug (:223; R3-P3-1): none. Kai reproduced it on
+# 2026-11-27 from a clean clone (Python 3.12.3, numpy 2.5.4). The verdict run recomputes the guard and stops unless it
+# gives this outcome, flags included, to 3 decimals (P3-2): a changed guard is reviewed and pinned again first.
+REVIEWED_GUARD: dict[str, object] = {
+    "rounds": 1, "L": 0.0, "B": 22, "capped": False, "lost power": ("G",), "lean against the pause": (),
+    "G": {"mean t": 0.007, "size": {22: 0.027, 16: 0.030, 11: 0.033, 8: 0.029},
+          "rule": {22: 0.010, 16: 0.011, 11: 0.011, 8: 0.010}},
+    "I": {"mean t": 0.012, "size": {22: 0.041, 16: 0.041, 11: 0.039, 8: 0.036},
+          "rule": {22: 0.014, 16: 0.018, 11: 0.020, 8: 0.016}},
+}
 REGISTERED_FLOOR = (Decimal("5"), Decimal("5000000"))  # VH_COMMON's universe: price >= $5, dollar volume >= $5M
 UNIVERSE = ROOT / "docs" / "research" / "BROAD_UNIVERSE_2026-10-12.csv"
 DATA = Path.home() / "velocity-data"
@@ -95,7 +121,8 @@ PERIODS = {"design": (dt.date(2007, 1, 1), dt.date(2018, 12, 31)),
            "verdict": (dt.date(2019, 1, 1), dt.date(2026, 9, 30))}
 LEAD_DAYS = 420  # calendar days of bars before the first signal: 252 sessions of history (VH_COMMON, Changes)
 BATCH = 200  # stocks per store read
-RESULT, VERDICT, NULL_REPORT = "VH07_RESULT_", "VH07_RESULT_VERDICT_", "VH07_NULL_GUARD_"
+RESULT, NULL_REPORT = "VH07_RESULT_", "VH07_NULL_GUARD_"
+VERDICT, DESIGN = f"{RESULT}VERDICT_", f"{RESULT}DESIGN_"
 Git = Callable[..., str]
 
 VH07_CAVEAT = (
@@ -150,9 +177,67 @@ def check_floor() -> None:
                          f"registered {REGISTERED_FLOOR[0]} and {REGISTERED_FLOOR[1]}")
 
 
-def verdict_guard(out_dir: Path, git: Git, studies: Path = STUDIES) -> None:
+@dataclass(frozen=True)
+class Design:
+    """A design report as the verdict guard reads it (``read_design``)."""
+    path: Path
+    problems: tuple[str, ...]  # why it cannot serve the verdict; empty when it can
+    series: str | None  # its saved weekly series' file name, beside the stores
+    series_sha: str | None
+    store: str | None  # the store it read, and at which vintage
+    vintage: str | None
+    newer: tuple[str, ...] = ()  # the newer design reports that cannot serve, with why (``verdict_guard``)
+
+
+CODE_RE = re.compile(r"^- \*\*Code:\*\* commit `[^`]*` \((clean tree|with uncommitted changes)\); "
+                     r"the rules as code \(SHA-256\): (.*?)\. Python ")
+RULE_RE = re.compile(r"`([^`]+)` `([0-9a-f]{64})`")
+PREREG_RE = re.compile(r"Pre-registration `docs/studies/VH07_PREREG\.md`, SHA-256 `([0-9a-f]{64})`")
+DATA_RE = re.compile(r"^- \*\*Data:\*\* `([^`]+)` read-only at vintage (\S+) \(last closed session ")
+SERIES_RE = re.compile(r"^Weekly series saved beside the stores \(never committed\): `([^`]+)`, "
+                       r"SHA-256 `([0-9a-f]{64})`\.$")
+DESIGN_NAME = re.compile(rf"^{DESIGN}(\d{{4}}-\d{{2}}-\d{{2}})(?:_(\d+))?\.md$")
+
+
+def read_design(path: Path, rules: Mapping[str, str] = RULES_SHA256, pin: str = PREREG_SHA256) -> Design:
+    """Whether a design report can serve the verdict (Juno's runner review, P3-3): the registered design period and
+    counts, the reviewed pre-registration, the pinned rules as code, a clean tree, and a saved weekly series."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    problems = []
+    if not lines or lines[0] != title_line("design", *PERIODS["design"]):
+        problems.append("not the registered design period")
+    if books_line(vh07.BOOKS, vh07.SHUFFLES, vh07.DRAWS) not in lines:
+        problems.append("not the registered books, permutations and draws")
+    if {m.group(1) for m in map(PREREG_RE.search, lines) if m} != {pin}:
+        problems.append("not the reviewed pre-registration")
+
+    def one(regex: re.Pattern[str], missing: str) -> re.Match[str] | None:
+        found = [m for m in map(regex.match, lines) if m]
+        if len(found) != 1:
+            problems.append(missing)
+        return found[0] if len(found) == 1 else None
+
+    code = one(CODE_RE, "no code line")
+    if code is not None and code.group(1) != "clean tree":
+        problems.append("run with uncommitted changes")
+    if code is not None and dict(RULE_RE.findall(code.group(2))) != dict(rules):
+        problems.append("not the pinned rules as code")
+    saved, data = one(SERIES_RE, "no saved weekly series"), one(DATA_RE, "no data line")
+    return Design(path, tuple(problems), *(saved.groups() if saved else (None, None)),
+                  *(data.groups() if data else (None, None)))
+
+
+def _design_order(path: Path) -> tuple[str, int, str]:
+    m = DESIGN_NAME.match(path.name)
+    return (m.group(1), int(m.group(2) or 1), str(path)) if m else ("", 0, str(path))
+
+
+def verdict_guard(out_dir: Path, git: Git, studies: Path = STUDIES, *, rules: Mapping[str, str] = RULES_SHA256,
+                  pin: str = PREREG_SHA256) -> Design:
     """One VH-07 verdict run, ever: written under docs/studies, from a full clone with a clean tree (untracked files
-    included), and never when a VH-07 verdict report exists on disk or anywhere in the repo's history."""
+    included), never when a VH-07 verdict report exists on disk or anywhere in the repo's history, and only after a
+    design run that can serve it (``read_design``). The tree is clean, so a design report on disk is committed: the
+    newest that can serve is returned, with the newer ones that cannot (reported beside the design condition)."""
     if not rv5.under(out_dir, studies):
         raise SystemExit(f"a verdict run writes under {studies}, not {out_dir}")
     rv5.check_full_history(git)
@@ -162,6 +247,30 @@ def verdict_guard(out_dir: Path, git: Git, studies: Path = STUDIES) -> None:
         raise SystemExit(f"a VH-07 verdict run already exists ({done[0]}): it is never repeated")
     if git(*rv5.STATUS_ARGV).strip():
         raise SystemExit("a verdict run needs a clean tree (commit or remove every change, untracked files included)")
+    designs = [read_design(p, rules, pin) for p in sorted(studies.rglob(f"{DESIGN}*.md"), key=_design_order)]
+    good = [i for i, d in enumerate(designs) if not d.problems]
+    if not good:
+        seen = "; ".join(f"{d.path.name}: {', '.join(d.problems)}" for d in designs) or f"none under {studies}"
+        raise SystemExit(f"a verdict run needs a committed design report from the registered design period and counts, "
+                         f"the reviewed pre-registration, the pinned rules as code and a clean tree, with its saved "
+                         f"weekly series (VH07_PREREG :85, the design \"runs first\"; Juno's runner review, P3-3): "
+                         f"{seen}")
+    newer = designs[good[-1] + 1:]  # sorted oldest first, so every later report has problems
+    return replace(designs[good[-1]], newer=tuple(f"{d.path.name} ({', '.join(d.problems)})" for d in newer))
+
+
+def design_condition(design: Design, folder: Path | None) -> tuple[float, float]:
+    """The design period's mean d^c (no L: the design run has no guard) and mean e of the primary at 10 bps, from its
+    saved weekly series, which must be the file its report recorded (P3-3)."""
+    path = folder / str(design.series) if folder is not None else None
+    if path is None or not path.is_file():
+        raise SystemExit(f"the design run's weekly series {design.series} ({design.path.name}) is not in {folder}: the "
+                         f"verdict restates the design condition from it")
+    if sha256(path) != design.series_sha:
+        raise SystemExit(f"{path} hashes to {sha256(path)}, not the {design.series_sha} {design.path.name} recorded")
+    frame = pd.read_csv(path)
+    tag = series_tag(vh07.PRIMARY.name, "10 bps")
+    return float(frame[f"dc|{tag}"].mean()), float(frame[f"e|{tag}"].mean())
 
 
 def require_store(db: Path, what: str = "the broad price store") -> None:
@@ -231,6 +340,32 @@ def run_guard(weeks: int, *, paths: int = vh07.NULL_PATHS, books: int = vh07.BOO
     return vh07.guard(series, weeks)
 
 
+def guard_outcome(g: vh07.Guard) -> dict[str, object]:
+    """The guard's outcome in ``REVIEWED_GUARD``'s shape: its rounds, L, B, cap and flags, and each model's mean t of
+    d^c, size and whole-rule share at each B of the final round, to 3 decimals."""
+    out: dict[str, object] = {"rounds": len(g.rounds), "L": round(g.lift, 6), "B": g.b, "capped": g.capped,
+                              "lost power": tuple(g.lost_power), "lean against the pause": tuple(g.code_check)}
+    for m, c in g.final.items():
+        out[m] = {"mean t": round(c.mean_t, 3), "size": {b: round(x, 3) for b, x in c.size.items()},
+                  "rule": {b: round(x, 3) for b, x in c.rule.items()}}
+    return out
+
+
+def guard_differences(g: vh07.Guard, reviewed: Mapping[str, object] = REVIEWED_GUARD) -> list[str]:
+    got = guard_outcome(g)
+    return [f"{k}: {got.get(k)!r}, reviewed {reviewed.get(k)!r}" for k in sorted({*got, *reviewed}, key=str)
+            if got.get(k) != reviewed.get(k)]
+
+
+def check_guard(g: vh07.Guard, reviewed: Mapping[str, object] = REVIEWED_GUARD) -> None:
+    """Stop unless the recomputed null guard is the reviewed one (Juno's runner review, P3-2; R3-P3-1, :223)."""
+    differ = guard_differences(g, reviewed)
+    if differ:
+        raise SystemExit("the null guard differs from the reviewed one (" + "; ".join(differ) + "): no data was read; "
+                         "Juno checks the null code (:223; R3-P3-1), then its outcome is pinned again in "
+                         "scripts/run_vh07.py, before a verdict run")
+
+
 def guard_lines(g: vh07.Guard, weeks: int) -> list[str]:
     """The guard's numbers (Changes, first entry, item 2 "Reported"; second entry, item 3)."""
     paths = next(iter(g.final.values())).paths
@@ -247,10 +382,10 @@ def guard_lines(g: vh07.Guard, weeks: int) -> list[str]:
              "|---" * (9 + len(g.steps)) + "|"]
     for r in g.rounds:
         for m, c in r.items():
-            cells = " | ".join(f"{c.size[b]:.2%}, {c.rule[b]:.2%}" for b in g.steps)
+            cells_ = " | ".join(f"{c.size[b]:.2%}, {c.rule[b]:.2%}" for b in g.steps)
             lines.append(f"| {c.round_} | {m} | {c.lift:.6f} | {c.mean_t:+.3f} ({c.mc_se:.3f}) | "
                          f"{'pass' if c.check1 else 'FAIL'}{' (lean against the pause)' if c.against else ''} | "
-                         f"{c.raw_t:+.3f} | {c.lean:+.6f} | {c.sd_t:.3f} | {c.removed:.1%} | {cells} |")
+                         f"{c.raw_t:+.3f} | {c.lean:+.6f} | {c.sd_t:.3f} | {c.removed:.1%} | {cells_} |")
     lines.append("")
     lines.append(f"- **B in use:** {g.b}. **L:** {g.lift:.6f} USD per book per week" +
                  ("".join(f"; {g.lift / c.mean_se:+.3f} in t on model {m}" for m, c in g.final.items() if c.mean_se > 0)
@@ -274,29 +409,37 @@ class Loaded:
     sig: pd.DataFrame
     have: set[str]  # stocks with an OK bar read
     pulled: pd.Series  # each stock's newest pull with bars
+    coverage: dict[pd.Timestamp, tuple[int, int]]  # each signal close: (``listed`` stocks with a bar, those trading)
 
 
 def load_signals(db: Path, vintage: dt.datetime, start: dt.date, end: dt.date, ends: set[pd.Timestamp], to: dt.date,
-                 *, batch: int = BATCH, log: Callable[[str], None] = print) -> Loaded:
+                 *, listed: set[str] | None = None, batch: int = BATCH,
+                 log: Callable[[str], None] = print) -> Loaded:
     """Every VH_COMMON signal from ``start`` to ``end``, stock by stock (one id per IBKR contract, ``vh._ids``),
-    from bars known at ``vintage``."""
-    ids = _ids(db, vintage)
+    from bars known at ``vintage``; and, for each signal close in ``ends``, VH-05's coverage of the ``listed`` stocks
+    (``run_vh05.signal_coverage``: those with a bar on it, those trading then), counted batch by batch."""
+    ids = study_vh._ids(db, vintage)
     rows: list[dict] = []
     have: set[str] = set()
     pulled: dict[str, pd.Timestamp] = {}
+    closes = sorted(ends)
+    coverage = {s: (0, 0) for s in closes}
     for k in range(0, len(ids), batch):
         raw = load_panel(db, start - dt.timedelta(days=LEAD_DAYS), to, vintage, ids[k:k + batch])
         if raw.empty:
             continue
         have.update(raw["security_id"].unique())
         pulled.update(raw.groupby("security_id")["known_at"].max().to_dict())
+        batch_cover = rv5.signal_coverage(raw, set(raw["security_id"]) if listed is None else listed, closes)
+        coverage = {s: (n + batch_cover[s][0], t + batch_cover[s][1]) for s, (n, t) in coverage.items()}
         f = add_features(split_series(raw))
         for _, g in f.groupby("security_id", sort=False):
             rows += vh07.stock_signals(g, pd.Timestamp(start), pd.Timestamp(end), ends)
         log(f"{min(k + batch, len(ids)):,} of {len(ids):,} stocks; {len(rows):,} signals")
-    cols = ["security_id", "session", "close", "atr", "entry_open", "entry_session", "exit_open", "exit_session"]
+    cols = ["security_id", "session", "close", "atr", "entry_open", "entry_session", "exit_open", "exit_session",
+            "series_end"]
     sig = pd.DataFrame(rows, columns=cols)
-    return Loaded(sig, have, pd.Series(pulled, dtype="datetime64[ns, UTC]"))
+    return Loaded(sig, have, pd.Series(pulled, dtype="datetime64[ns, UTC]"), coverage)
 
 
 def holiday(days: pd.Series) -> np.ndarray:
@@ -306,41 +449,14 @@ def holiday(days: pd.Series) -> np.ndarray:
 
 
 def price(sig: pd.DataFrame) -> pd.DataFrame:
-    """Each signal's D18 shares at 10 bps (0: not tradable) and its net USD at each reading, for the signals with an
-    exit: the primary (10 bps, $1 minimum always), 2x (20 bps, the same q), the 1%-cap rule (10 bps), and VH_COMMON's
-    $10,000 trade (at least one share; its 1%-cap costs, ``panel.costs_round_trip``)."""
+    """The signals with an exit, numbered from 0, priced by ``vh07.price_signals`` (q at 10 bps for every reading),
+    with VH_COMMON's $10,000 control return beside them (``ret_10k``; ``panel.costs_round_trip``, descriptive)."""
     out = sig[sig["exit_session"].notna()].copy().reset_index(drop=True)
     entry, exit_ = out["entry_open"].to_numpy(float), out["exit_open"].to_numpy(float)
-    taf_exit = ~holiday(out["exit_session"])
-    out["q"] = vh07.d18_shares(out["close"].to_numpy(float), out["atr"].to_numpy(float),
-                               taf=~holiday(out["session"]))
-    q = out["q"].to_numpy(float)
-    out["position"] = q * entry
-    out["net10"] = vh07.trade_net(q, entry, exit_, vh07.SLIPPAGE, taf=taf_exit)
-    out["net20"] = vh07.trade_net(q, entry, exit_, vh07.SLIPPAGE_2X, taf=taf_exit)
-    out["net_cap"] = vh07.trade_net(q, entry, exit_, vh07.SLIPPAGE, minimum_always=False, taf=taf_exit)
-    q10k = np.maximum(np.floor(vh07.NOTIONAL_10K / entry), 1.0)
-    out["net_10k"] = vh07.trade_net(q10k, entry, exit_, vh07.SLIPPAGE, minimum_always=False, taf=taf_exit)
+    out = out.assign(**vh07.price_signals(out["close"].to_numpy(float), out["atr"].to_numpy(float), entry, exit_,
+                                          taf_signal=~holiday(out["session"]), taf_exit=~holiday(out["exit_session"])))
     out["ret_10k"] = costs_round_trip(entry, exit_, out["exit_session"])[1]
     return out
-
-
-def weeks_of(sig: pd.DataFrame, days: list[dt.date], index: Callable[[pd.Series], np.ndarray]
-             ) -> tuple[list[vh07.Week], np.ndarray, np.ndarray, np.ndarray]:
-    """The period's signal weeks (every week end, with or without tradable signals) and, per signal row, its entry
-    and exit session indexes and its security id's rank (the order of exits on one session)."""
-    entry, exit_ = index(sig["entry_session"]), index(sig["exit_session"])
-    ranks = {s: i for i, s in enumerate(sorted(sig["security_id"].unique()))}
-    tie = sig["security_id"].map(ranks).to_numpy(np.int64) if len(sig) else np.zeros(0, np.int64)
-    tradable = sig[sig["q"] > 0]
-    by_day = {d: g.sort_values("security_id", kind="stable") for d, g in tradable.groupby(tradable["session"].dt.date)}
-    closes = index(pd.Series(pd.to_datetime(days)))
-    weeks = []
-    for day, close in zip(days, closes):
-        g = by_day.get(day)
-        ids = tuple(g["security_id"]) if g is not None else ()
-        weeks.append(vh07.Week(int(close), day.isoformat(), ids, tuple(g.index) if g is not None else ()))
-    return weeks, entry, exit_, tie
 
 
 def session_index(cal: MarketCalendar, start: dt.date, end: dt.date) -> Callable[[pd.Series], np.ndarray]:
@@ -353,74 +469,20 @@ def session_index(cal: MarketCalendar, start: dt.date, end: dt.date) -> Callable
     return index
 
 
-# ------------------------------------------------------------------------------------------------ the analysis
-
-@dataclass(frozen=True)
-class Tested:
-    """One weekly series read at B, with L subtracted where it applies."""
-    values: np.ndarray
-    test: study_tests.HarTest
-
-    @property
-    def bar(self) -> tuple[float, float]:
-        return self.test.mean, self.test.lo if self.test.lo is not None else float("nan")
+def spy_forward(spy_db: Path, start: dt.date, last: dt.date, vintage: dt.datetime) -> pd.Series:
+    """SPY's open-to-open return over each signal's hold, by signal session (gross, price only; PROTOCOL)."""
+    spy = add_features(load_panel(spy_db, start - dt.timedelta(days=LEAD_DAYS), last, vintage, [SPY]))
+    if spy.empty:
+        return pd.Series(dtype=float)
+    fwd = forward(spy, vh07.HOLD)
+    return pd.Series((fwd["exit_open"] / fwd["entry_open"] - 1).to_numpy(), index=fwd["session"])
 
 
-def tested(values: np.ndarray, b: int, lift: float = 0.0) -> Tested:
-    v = np.asarray(values, float) - lift
-    return Tested(v, study_tests.ewc_test(v.tolist(), df=b))
-
-
-@dataclass
-class Analysis:
-    weeks: list[vh07.Week]
-    books: vh07.Books
-    readings: dict[tuple[str, str], vh07.Reading]  # (variant name, reading) -> Reading
-    tests: dict[tuple[str, str], tuple[Tested, Tested]]  # -> (d^c with L, e)
-    words: dict[str, str]
-    holm: list[float]
-    b: int
-    lift: float
-    capped: bool
-    results: dict[str, np.ndarray]  # reading -> each entry's net USD (books, entries)
-
-
-READINGS = {"10 bps": "net10", "20 bps": "net20"}
-LOOKS = {"1%-cap rule, 10 bps": "net_cap", "$10,000 a trade, 10 bps": "net_10k"}
-
-
-def analyse(sig: pd.DataFrame, weeks: list[vh07.Week], entry: np.ndarray, exit_: np.ndarray, tie: np.ndarray, *,
-            last: int, b: int, lift: float, capped: bool, books: int, shuffles: int,
-            log: Callable[[str], None] = print) -> Analysis:
-    """C, P and R on the books, for every variant at both readings and the descriptive looks."""
-    log("building the books ...")
-    bk = vh07.build_books(weeks, entry, exit_, tie, n_books=books, last_closed=last)
-    ev = vh07.events(bk)
-    log("block permutations ...")
-    perms = vh07.shuffle_perms(bk, shuffles)
-    results = {r: bk.take(sig[col].to_numpy(float)) for r, col in {**READINGS, **LOOKS}.items()}
-    w = len(weeks)
-    readings, tests = {}, {}
-    for v in vh07.VARIANTS:
-        for r in READINGS:
-            log(f"{v.name}, {r} ...")
-            readings[(v.name, r)] = x = vh07.read(bk, ev, results[r], perms, v, w)
-            tests[(v.name, r)] = (tested(x.dc, b, lift), tested(x.e, b))
-    for r in LOOKS:  # descriptive: the primary re-priced; L only on the D18-sized look (it is in D18 dollars)
-        x = vh07.read(bk, ev, results[r], perms, vh07.PRIMARY, w)
-        readings[(vh07.PRIMARY.name, r)] = x
-        tests[(vh07.PRIMARY.name, r)] = (tested(x.dc, b, lift if "1%" in r else 0.0), tested(x.e, b))
-
-    def bars(v: vh07.Variant) -> vh07.Bars:
-        (d10, e10), (d20, e20) = tests[(v.name, "10 bps")], tests[(v.name, "20 bps")]
-        return vh07.Bars(d10.bar, e10.bar, d20.bar, e20.bar)
-
-    ps = [tests[(v.name, "10 bps")][0].test.p_two_sided for v in vh07.SECONDARIES]
-    adj = study_stats.holm([1.0 if p is None else p for p in ps])
-    words = {vh07.PRIMARY.name: vh07.judge(bars(vh07.PRIMARY), capped=capped)}
-    for v, p in zip(vh07.SECONDARIES, adj):
-        words[v.name] = vh07.judge(bars(v), capped=capped, holm_p=p)
-    return Analysis(weeks, bk, readings, tests, words, adj, b, lift, capped, results)
+def trial_budget() -> tuple[int, str]:
+    """N for the deflated Sharpe ratio and where it comes from (Juno's runner review, P3-5)."""
+    n = vh07.trial_count(overfit_checks.N_TRIALS)
+    return n, (f"`scripts/run_overfit_checks.py`'s N_TRIALS, {overfit_checks.N_TRIALS} registered return comparisons, "
+               f"plus VH-07's {vh07.TRIALS_OWN}")
 
 
 # ------------------------------------------------------------------------------------------------ the report
@@ -438,29 +500,65 @@ def mmr(values: np.ndarray, fmt: str = "{:,.0f}") -> str:
     return "n/a" if not math.isfinite(med) else f"{fmt.format(med)} ({fmt.format(lo)} to {fmt.format(hi)})"
 
 
-def cells(t: Tested, weeks: int) -> str:
+def cells(t: vh07.Tested, weeks: int) -> str:
     x = t.test
     return (f"{usd(x.mean, 4)} | {usd(x.lo, 4)} to {usd(x.hi, 4)} | "
             f"{'n/a' if x.p_two_sided is None else f'{x.p_two_sided:.3f}'} | {usd(x.mean * weeks)}")
 
 
-def result_lines(a: Analysis, period: str, g: vh07.Guard | None = None) -> list[str]:
-    w = len(a.weeks)
+def title_line(period: str, start: dt.date, end: dt.date) -> str:
+    return f"# VH-07 loss-streak pause: {period} period (signal closes {start} to {end})"
+
+
+def code_line(prov: Provenance) -> str:
+    return (f"- **Code:** commit `{prov.commit}`{' (with uncommitted changes)' if prov.dirty else ' (clean tree)'}; "
+            f"the rules as code (SHA-256): " + "; ".join(f"`{m}` `{s}`" for m, s in prov.rules.items()) +
+            f". Python {prov.python} (R's draws use its `random.sample`), numpy {prov.numpy}. Recorded before any "
+            f"data was read.")
+
+
+def data_line(db: Path, vintage: dt.datetime, last: dt.date, spy_db: Path) -> str:
+    return (f"- **Data:** `{db.name}` read-only at vintage {vintage.isoformat()} (last closed session {last}); SPY "
+            f"from `{spy_db.name}`.")
+
+
+def books_line(books: int, shuffles: int, draws: int) -> str:
+    return (f"- **Books:** {books:,} books of 2 slots, hashed phases and picks; M = {shuffles} block permutations per "
+            f"book; {draws:,} seeded random removals per book for the S190-style percentile; D18's halts off in every "
+            f"arm.")
+
+
+def series_line(name: str, digest: str) -> str:
+    return f"Weekly series saved beside the stores (never committed): `{name}`, SHA-256 `{digest}`."
+
+
+def label(word: str, period: str) -> str:
+    """The primary's verdict line with its evidence label (PROTOCOL.md §3), in VH-07's own words: its verdict weeks
+    are not untouched (VH07_PREREG :18-22; Juno's runner review, P3-6), so it never says "out of sample"."""
+    if period != "verdict":
+        return "**Primary verdict (N = 3, K = 20): design run, no verdict**"
+    return (f"**Primary verdict (N = 3, K = 20): {word}** (evidence: PROVEN on this universe from "
+            f"{PERIODS['verdict'][0]}, where \"the verdict weeks are not untouched. This is a further hypothesis on "
+            "them\" (VH07_PREREG, \"What existed when this was written\"): VH-01 to VH-06 were read on them first; "
+            "INFERRED beyond it, under the caveats above)")
+
+
+def result_lines(a: vh07.Analysis, period: str, g: vh07.Guard | None = None) -> list[str]:
+    w, d = len(a.weeks), a.decision
     head = ("| Variant | Reading | Mean d^c (USD/book/week) | 95% EWC interval | p | Per book over the period | "
             "Mean e | 95% EWC interval | p | Per book over the period |")
     lines = [f"Weekly values in USD per book (means over the {len(a.books.n):,} books), one per signal week ({w}). "
-             f"95% two-sided EWC intervals, B = {a.b}" + (f"; L = {a.lift:.6f} subtracted from every d^c" if a.lift
+             f"95% two-sided EWC intervals, B = {d.b}" + (f"; L = {d.lift:.6f} subtracted from every d^c" if d.lift
                                                           else "") + ".", "", head, "|---" * 10 + "|"]
     for v in vh07.VARIANTS:
-        for r in READINGS:
-            dc, e = a.tests[(v.name, r)]
+        for r in vh07.READINGS:
+            dc, e = d.tests[(v.name, r)]
             lines.append(f"| {v.name} | {r} | {cells(dc, w)} | {cells(e, w)} |")
-    lines += ["", common.label(a.words[vh07.PRIMARY.name], period).replace("Primary verdict", "Primary verdict (N = 3, "
-                                                                                                "K = 20)")]
-    if a.capped:
+    lines += ["", label(d.words[vh07.PRIMARY.name], period)]
+    if d.capped:
         lines.append("The null guard caps VH-07 at INCONCLUSIVE (see the null guard).")
     if g is not None:  # Changes, second entry, item 3: beside the verdict, whatever check 1 gave
-        se = a.tests[(vh07.PRIMARY.name, "10 bps")][0].test.se
+        se = d.tests[(vh07.PRIMARY.name, "10 bps")][0].test.se
         moved = (f"; L = {g.lift:.6f} USD per book per week moved the primary's real d^c at 10 bps by "
                  f"{-g.lift / se:+.3f} in t (its own EWC se; on the null models, see the null guard)"
                  if g.lift and se else "")
@@ -470,40 +568,41 @@ def result_lines(a: Analysis, period: str, g: vh07.Guard | None = None) -> list[
                      moved + ".")
     lines += ["", "Secondaries (Holm over the two, on the two-sided EWC p of d^c at 10 bps; never a basis for PASS "
                   "alone; a secondary's PASS also needs its Holm p below 0.05):"]
-    for v, p in zip(vh07.SECONDARIES, a.holm):
-        word = a.words[v.name] if period == "verdict" else "design run, no verdict"
+    for v, p in zip(vh07.SECONDARIES, d.holm):
+        word = d.words[v.name] if period == "verdict" else "design run, no verdict"
         lines.append(f"- {v.name}: Holm p {p:.3f}; {word}.")
     return lines
 
 
-def beside_lines(a: Analysis) -> list[str]:
+def beside_lines(a: vh07.Analysis) -> list[str]:
     """The raw d as registered, c_bar, and the mean k' against k (Changes, first entry, item 1, "Reported beside")."""
     lines = ["| Variant | Reading | Raw d per book over the period | c_bar (USD per book) | d^c per book | Mean k | "
              "Mean k' | Triggers per book, median (range) |", "|---" * 8 + "|"]
     for (name, r), x in a.readings.items():
-        dc = a.tests[(name, r)][0].values  # as tested: L only where it applies
+        dc = a.decision.tests[(name, r)][0].values  # as tested: L only where it applies
         lines.append(f"| {name} | {r} | {usd(x.d.sum())} | {usd(x.c_bar)} | {usd(dc.sum())} | "
                      f"{x.k.mean():.2f} | {x.k_prime.mean():.2f} | {mmr(x.triggers)} |")
     return lines
 
 
-def book_lines(a: Analysis, sig: pd.DataFrame) -> list[str]:
+def book_lines(a: vh07.Analysis, sig: pd.DataFrame) -> list[str]:
     bk = a.books
     p = a.readings[(vh07.PRIMARY.name, "10 bps")]
     valid = bk.valid
     pos = bk.take(sig["position"].to_numpy(float))
     removed_pos = float(pos[p.removed].mean()) if p.removed.any() else float("nan")
-    loss10, loss20 = ((a.results[r][valid] < 0).mean() for r in READINGS)
+    loss10, loss20 = ((a.results[r][valid] < 0).mean() for r in vh07.READINGS)
     share = np.divide(p.k, p.n, out=np.full(len(p.k), np.nan), where=p.n > 0)
     k_mean = float(p.k.mean())
-    d_total, dc_total = float(p.d.sum()), float(a.tests[(vh07.PRIMARY.name, "10 bps")][0].values.sum())
-    per = [f"{label} {usd(t / k_mean)} USD ({(t / k_mean) / removed_pos * 100:+.2f} points of the position)"
-           if k_mean > 0 and math.isfinite(removed_pos) else f"{label} n/a" for label, t in (("d", d_total),
-                                                                                           ("d^c", dc_total))]
-    return [f"- **Entries:** {int(bk.n.sum()):,} in all, per book {mmr(bk.n)}; entries not made because the exit "
-            f"falls after the vintage's last closed session: {bk.dropped:,}. A signal with no bar 20 sessions after "
-            f"its entry is not a VH_COMMON signal, so it never enters a week's pick list (counted under Signals): "
-            f"that reads bars after the signal close, a survivorship cut inside the hold.",
+    d_total, dc_total = float(p.d.sum()), float(a.decision.tests[(vh07.PRIMARY.name, "10 bps")][0].values.sum())
+    per = [f"{label_} {usd(t / k_mean)} USD ({(t / k_mean) / removed_pos * 100:+.2f} points of the position)"
+           if k_mean > 0 and math.isfinite(removed_pos) else f"{label_} n/a" for label_, t in (("d", d_total),
+                                                                                             ("d^c", dc_total))]
+    return [f"- **Entries:** {int(bk.n.sum()):,} in all, per book {mmr(bk.n)}. The books' own check for entries whose "
+            f"exit falls after the vintage's last closed session found {bk.dropped:,}: it finds none by construction, "
+            f"because a signal with no bar 20 sessions after its entry is not a VH_COMMON signal and never enters a "
+            f"week's pick list (they are counted, by cause, under Signals). That reads bars after the signal close: "
+            f"a survivorship cut inside the hold.",
             f"- **The control's loss rate** (net below 0): {loss10:.1%} at 10 bps, {loss20:.1%} at 20 bps.",
             f"- **The primary at 10 bps:** triggers per book {mmr(p.triggers)}; entries removed (k_b) {mmr(p.k)}; the "
             f"share removed {mmr(share, '{:.1%}')}.",
@@ -511,7 +610,7 @@ def book_lines(a: Analysis, sig: pd.DataFrame) -> list[str]:
             f"the removed entries, {usd(removed_pos)} USD): " + "; ".join(per) + "."]
 
 
-def control_lines(a: Analysis, sig: pd.DataFrame, spy_fwd: pd.Series) -> list[str]:
+def control_lines(a: vh07.Analysis, sig: pd.DataFrame, spy_fwd: pd.Series) -> list[str]:
     bk = a.books
     valid = bk.valid
     net = a.results["10 bps"][valid]
@@ -524,14 +623,14 @@ def control_lines(a: Analysis, sig: pd.DataFrame, spy_fwd: pd.Series) -> list[st
             f"{len(spy):,} trades with a SPY bar)."]
 
 
-def look_lines(a: Analysis, sig: pd.DataFrame, *, asbuilt: vh07.Books | None, percentile: np.ndarray | None,
+def look_lines(a: vh07.Analysis, sig: pd.DataFrame, *, asbuilt: vh07.Books | None, percentile: np.ndarray | None,
                draws: int) -> list[str]:
-    w = len(a.weeks)
+    w, tests = len(a.weeks), a.decision.tests
     lines = ["Descriptive; none is a trial and none decides anything (VH07_PREREG, \"Other looks, not trials\"). The "
              "deflated Sharpe ratio is also shown at N = 30 (above).", ""]
-    for r in LOOKS:
-        dc, e = a.tests[(vh07.PRIMARY.name, r)]
-        note = "" if "1%" in r else "; L not applied: it is in D18 dollars"
+    for r in vh07.LOOKS:
+        dc, e = tests[(vh07.PRIMARY.name, r)]
+        note = "" if r in vh07.LIFTED else "; L not applied: it is in D18 dollars"
         lines.append(f"- **The primary at the {r}** (the same picks, re-priced{note}): d^c {usd(dc.test.mean, 4)} "
                      f"USD/book/week ({usd(dc.test.lo, 4)} to {usd(dc.test.hi, 4)}), per book "
                      f"{usd(dc.test.mean * w)}; e {usd(e.test.mean, 4)} ({usd(e.test.lo, 4)} to {usd(e.test.hi, 4)}), "
@@ -548,59 +647,80 @@ def look_lines(a: Analysis, sig: pd.DataFrame, *, asbuilt: vh07.Books | None, pe
                      f"of the same count, per book, 10 bps; the books share weeks, so these are not independent "
                      f"tests): median {np.median(ok):.1f}; books at or above the 95th {(ok >= 95).mean():.1%}."
                      if ok.size else "- **The S190-style percentile:** no book with entries.")
-    for name, t in zip(("d^c", "e"), a.tests[(vh07.PRIMARY.name, "10 bps")]):
+    for name, t in zip(("d^c", "e"), tests[(vh07.PRIMARY.name, "10 bps")]):
         bt = study_tests.week_bootstrap(t.values.tolist(), block=8)
         lines.append(f"- **The 8-week moving-block bootstrap** of the primary's {name} at 10 bps (no verdict weight): "
                      f"{usd(bt.lo, 4)} to {usd(bt.hi, 4)} USD/book/week.")
     return lines
 
 
-def build_bar_lines(a: Analysis, period: str) -> list[str]:
-    """PROTOCOL §1's bars for building (VH07_PREREG "What the verdict decides"; Changes, first entry, item 4)."""
-    w = len(a.weeks)
-    series = {v.name: a.tests[(v.name, "10 bps")][0].values for v in vh07.VARIANTS}
-    srs = {k: vh07.weekly_sharpe(v, a.b) for k, v in series.items()}
-    others = [x[0] for x in (overfit_checks.implied(t) for t in overfit_checks.TRIALS) if x]
+def build_bar_lines(a: vh07.Analysis, period: str, *, others: list[float], trials: tuple[int, str],
+                    design: Design | None = None, design_means: tuple[float, float] | None = None) -> list[str]:
+    """PROTOCOL §1's bars for building (VH07_PREREG "What the verdict decides"; Changes, first entry, item 4).
+    ``others``: the registered trials' effective weekly Sharpe ratios; ``trials``: N and where it comes from;
+    ``design``/``design_means``: the verdict's design report and its means (``design_condition``)."""
+    w, d = len(a.weeks), a.decision
+    n_trials, source = trials
+    series = {v.name: d.tests[(v.name, "10 bps")][0].values for v in vh07.VARIANTS}
+    srs = {k: vh07.weekly_sharpe(v, d.b) for k, v in series.items()}
     v_emp = vh07.empirical_variance([*others, *srs.values()])
     v_null = study_overfit.null_sharpe_variance(w)
+    ns = (n_trials, vh07.TRIALS_SENSITIVITY)
     lines = [f"Reported whatever the verdict; they matter only after a PASS. Weekly Sharpe ratio of d^c at 10 bps = "
-             f"mean / (EWC se x sqrt(W)) at B = {a.b}; null V = 1/(W - 1) = {v_null:.6f}; empirical V = {v_emp:.6f} "
-             f"(the {len(others)} registered trials of `scripts/run_overfit_checks.py` and VH-07's three).", "",
-             "| Variant | Weekly SR | DSR, N = 16, null V | DSR, N = 16, empirical V | DSR, N = 30, null V | "
-             "DSR, N = 30, empirical V |", "|---|---|---|---|---|---|"]
+             f"mean / (EWC se x sqrt(W)) at B = {d.b}; null V = 1/(W - 1) = {v_null:.6f}; empirical V = {v_emp:.6f} "
+             f"(the {len(others)} registered trials of `scripts/run_overfit_checks.py` with an interval, and VH-07's "
+             f"three). N = {n_trials}, the trial count of the day (VH07_PREREG :104): {source}.", "",
+             "| Variant | Weekly SR | " +
+             " | ".join(f"DSR, N = {n}, {v} V" for n in ns for v in ("null", "empirical")) + " |",
+             "|---|---|---|---|---|---|"]
 
     def cell(x: float | None) -> str:
         return "n/a" if x is None or not math.isfinite(x) else f"{x:.3f}"
 
     for name, s in series.items():
-        vals = [vh07.dsr(s, a.b, n, var) for n in (vh07.TRIALS, vh07.TRIALS_SENSITIVITY) for var in (v_null, v_emp)]
+        vals = [vh07.dsr(s, d.b, n, var) for n in ns for var in (v_null, v_emp)]
         lines.append(f"| {name} | {cell(srs[name])} | " + " | ".join(cell(x) for x in vals) + " |")
     try:
         pbo = study_overfit.pbo_cscv(np.column_stack(list(series.values())).tolist())
         lines += ["", f"PBO by CSCV over the three variants' weekly d^c at 10 bps: {pbo.pbo:.3f} ({pbo.n_splits} "
                       f"splits of {pbo.n_blocks} blocks; {pbo.rows_dropped} earliest weeks dropped; with 3 columns PBO "
-                      f"is coarse). Bars: DSR >= {vh07.DSR_BAR} under both V at N = 16, PBO <= {vh07.PBO_BAR}."]
+                      f"is coarse). Bars: DSR >= {vh07.DSR_BAR} under both V at N = {n_trials}, PBO <= "
+                      f"{vh07.PBO_BAR}."]
     except ValueError as exc:
         lines += ["", f"PBO: not computed ({exc})."]
-    p = a.tests[(vh07.PRIMARY.name, "10 bps")]
     if period == "design":
-        lines.append(f"Design-period condition for building (point estimates at 10 bps): mean d^c "
+        p = d.tests[(vh07.PRIMARY.name, "10 bps")]
+        lines.append(f"Design-period condition for building (point estimates at 10 bps; the design run has no null "
+                     f"guard, so no L: the verdict report restates it with the verdict guard's L): mean d^c "
                      f"{usd(p[0].test.mean, 4)} {'> 0' if p[0].test.mean > 0 else '<= 0'}, mean e "
                      f"{usd(p[1].test.mean, 4)} {'> 0' if p[1].test.mean > 0 else '<= 0'}.")
-    else:
-        lines.append("The design-period condition (mean d^c > 0 and mean e > 0 at 10 bps) is read from the design "
-                     "report, `VH07_RESULT_DESIGN_*.md`.")
+    elif design is not None and design_means is not None:
+        dc, e = design_means[0] - d.lift, design_means[1]
+        met = dc > 0 and e > 0
+        lines.append(f"Design-period condition for building, from `{design.path.name}` (`{design.store}` at "
+                     f"vintage {design.vintage}) and its saved weekly series "
+                     f"`{design.series}` (SHA-256 checked; point estimates at 10 bps; this run's L = {d.lift:.6f} "
+                     f"subtracted from the design's d^c, :270): mean d^c - L {usd(dc, 4)} "
+                     f"{'> 0' if dc > 0 else '<= 0'}, mean e {usd(e, 4)} {'> 0' if e > 0 else '<= 0'}: "
+                     f"{'met' if met else 'not met'}." +
+                     (f" Newer design reports that cannot serve the verdict: {'; '.join(design.newer)}."
+                      if design.newer else ""))
     return lines
 
 
-def signal_lines(raw: pd.DataFrame, sig: pd.DataFrame, weeks: list[vh07.Week], last: dt.date,
-                 cal: MarketCalendar) -> list[str]:
+def signal_lines(raw: pd.DataFrame, sig: pd.DataFrame, weeks: list[vh07.Week], last: dt.date, cal: MarketCalendar,
+                 thin: list[str]) -> list[str]:
+    """The signals, by cause where they cannot be traded (Juno's runner review, P3-7), and the signal closes with
+    holes (VH-05's rule, ``run_vh05.thin_signals``)."""
     no_exit = raw[raw["exit_session"].isna()]
-    late = 0
-    if len(no_exit):  # the exit session 1 + 20 sessions after each signal close, from one session list
+    late = holes = 0
+    if len(no_exit):  # the calendar's exit session, 1 + 20 sessions after each signal close, from one session list
         days = np.array(cal.sessions(no_exit["session"].min().date(), last + dt.timedelta(days=60)), "datetime64[D]")
         at = np.searchsorted(days, no_exit["session"].to_numpy().astype("datetime64[D]")) + 1 + vh07.HOLD
-        late = int((days[np.minimum(at, len(days) - 1)] > np.datetime64(last)).sum())
+        due = days[np.minimum(at, len(days) - 1)]
+        after = due > np.datetime64(last)
+        reach = pd.to_datetime(no_exit["series_end"]).to_numpy().astype("datetime64[D]") >= due
+        late, holes = int(after.sum()), int((~after & reach).sum())
     tradable = sig[sig["q"] > 0]
     zero = sig[sig["q"] == 0]
     per_week = pd.Series([len(wk.ids) for wk in weeks], dtype=float)
@@ -608,8 +728,14 @@ def signal_lines(raw: pd.DataFrame, sig: pd.DataFrame, weeks: list[vh07.Week], l
                                                                       fill_value=0)
     return [f"- **Signals:** {len(raw):,} eligible week-end signals (VH_COMMON's floor, 252 sessions of history, a "
             f"finite ATR(14)); {len(no_exit):,} have no bar 20 sessions after the entry and are not traded: {late:,} "
-            f"because the exit falls after the vintage's last closed session ({last}), {len(no_exit) - late:,} "
-            f"because the stock's bars end first.",
+            f"because the exit falls after the vintage's last closed session ({last}); {holes:,} because sessions "
+            f"missing from the stock's bars push its 21st bar past its last one, though its bars reach the calendar's "
+            f"exit session; {len(no_exit) - late - holes:,} because the stock's bars end first (before the calendar's "
+            f"exit session: a delisting, the data's end or a gap of over 31 days).",
+            f"- **Signal closes with holes** (VH-05's rule: a bar for fewer than {rv5.MIN_COVERAGE:.0%} of the "
+            f"universe stocks trading then, or none trading; a hole empties that week's pick list): " +
+            (", ".join(thin) + " (reported for the design run; the verdict run stops on any)" if thin else "none") +
+            ".",
             f"- **D18's shares:** {len(tradable):,} tradable signals (q >= 1), per week {mmr(per_week.to_numpy())}; "
             f"q = 0 {len(zero):,}, per week {mmr(zero_week.to_numpy(float))}. VH_COMMON's $10,000 control's mean net "
             f"per trade: {pct(float(zero['ret_10k'].mean()) if len(zero) else None)} on the q = 0 signals, "
@@ -631,11 +757,22 @@ def presence_lines(present: int, listed: int, told: Any, gone: int, check: Any, 
             (f"; {rv5.refusal_text(check)}" if check is not None else ".")]
 
 
+def stopped_lines(a: vh07.Analysis, exc: BaseException) -> list[str]:
+    """What a verdict report keeps when a step after the verdict fails or is interrupted (Ctrl-C included): the
+    words, so the run is never repeated (Juno's runner review, P3-4). The rest of the report is then lost for good."""
+    d = a.decision
+    why = "was interrupted" if isinstance(exc, KeyboardInterrupt) else "failed"
+    return ["", "## The run stopped after the verdict was computed", "", label(d.words[vh07.PRIMARY.name], "verdict"),
+            *(f"- {v.name}: Holm p {p:.3f}; {d.words[v.name]}." for v, p in zip(vh07.SECONDARIES, d.holm)), "",
+            f"A later step {why} ({type(exc).__name__}: {exc}), so the rest of this report is missing. The verdict "
+            f"stands as computed, and the run is never repeated."]
+
+
 def write(out_dir: Path, stem: str, lines: list[str], *, once: bool = False, suffix: str = ".md") -> Path:
     """A new file, never an old one overwritten: ``<stem><suffix>``, else ``_2``, ``_3``; ``once`` refuses a second."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    for n in range(1, 2 if once else 1000):
-        path = out_dir / (f"{stem}{suffix}" if n == 1 else f"{stem}_{n}{suffix}")
+    for name in stems(stem)[:1 if once else None]:
+        path = out_dir / f"{name}{suffix}"
         try:
             with path.open("x", encoding="utf-8") as f:
                 f.write("\n".join(lines) + "\n")
@@ -645,18 +782,30 @@ def write(out_dir: Path, stem: str, lines: list[str], *, once: bool = False, suf
     raise SystemExit(f"{out_dir / stem}{suffix} exists: results are never overwritten")
 
 
-def save_series(folder: Path, period: str, a: Analysis, today: dt.date) -> tuple[Path, str]:
-    """Every variant's and reading's weekly d, d^c (with L) and e, beside the stores (never committed), for PBO and
-    the DSR moments later (S08-P07 §5.4's practice)."""
+def stems(stem: str) -> list[str]:
+    """The names ``write`` tries, in order: ``stem``, then ``stem_2`` to ``stem_999``."""
+    return [stem, *(f"{stem}_{n}" for n in range(2, 1000))]
+
+
+def free_stem(folder: Path, stem: str, suffix: str) -> str:
+    """The stem ``write`` would use now."""
+    return next(s for s in stems(stem) if not (folder / f"{s}{suffix}").exists())
+
+
+def series_tag(name: str, reading: str) -> str:
+    return f"{name.split(' (')[0]}|{reading}"
+
+
+def series_text(a: vh07.Analysis) -> list[str]:
+    """Every variant's and reading's weekly d, d^c (with L) and e as CSV lines, saved beside the stores (never
+    committed) for PBO and the DSR moments later (S08-P07 §5.4's practice), and for the verdict's design condition."""
     frame = pd.DataFrame({"week": [wk.day for wk in a.weeks]})
     for (name, r), x in a.readings.items():
-        tag = f"{name.split(' (')[0]}|{r}"
+        tag = series_tag(name, r)
         frame[f"d|{tag}"] = x.d
-        frame[f"dc|{tag}"] = a.tests[(name, r)][0].values
+        frame[f"dc|{tag}"] = a.decision.tests[(name, r)][0].values
         frame[f"e|{tag}"] = x.e
-    text = frame.to_csv(index=False, float_format="%.17g", lineterminator="\n").splitlines()
-    path = write(folder, f"VH07_{period.upper()}_weekly_{today.isoformat()}", text, suffix=".csv")
-    return path, sha256(path)
+    return frame.to_csv(index=False, float_format="%.17g", lineterminator="\n").splitlines()
 
 
 # ------------------------------------------------------------------------------------------------ the commands
@@ -664,7 +813,7 @@ def save_series(folder: Path, period: str, a: Analysis, today: dt.date) -> tuple
 def run_null(*, out_dir: Path, now: dt.datetime, git: Git = rv5.git, prereg: Path = PREREG,
              pin: str = PREREG_SHA256, paths: int = vh07.NULL_PATHS, books: int = vh07.BOOKS,
              shuffles: int = vh07.SHUFFLES, weeks: int | None = None, workers: int = 1,
-             log: Callable[[str], None] = print) -> Path:
+             reviewed: Mapping[str, object] = REVIEWED_GUARD, log: Callable[[str], None] = print) -> Path:
     """The null guard alone, before any verdict-period number exists. Reads no data."""
     prov = provenance(git, prereg, pin)
     cal = MarketCalendar()
@@ -680,21 +829,29 @@ def run_null(*, out_dir: Path, now: dt.datetime, git: Git = rv5.git, prereg: Pat
              "" if pinned else f"**Not the pinned guard** ({paths} paths, {books} books, M = {shuffles}, {w} weeks): "
                                "a check of the code only; the verdict run recomputes the pinned guard itself.", "",
              *guard_lines(g, w)]
+    if pinned:
+        differ = guard_differences(g, reviewed)
+        against = ("reproduced" if not differ else "DIFFERS (" + "; ".join(differ) + "): a verdict run stops until "
+                   "Juno checks the null code and its outcome is pinned again")
+        lines.append(f"- **Against the reviewed guard** (`REVIEWED_GUARD`, Juno's runner review, P3-2): {against}.")
     return write(out_dir, f"{NULL_REPORT}{now:%Y-%m-%d}", lines)
 
 
 def run_study(*, period: str, db: Path, spy_db: Path, out_dir: Path, vintage: dt.datetime, now: dt.datetime,
               git: Git = rv5.git, studies: Path = STUDIES, universe: Path = UNIVERSE, prereg: Path = PREREG,
               pin: str = PREREG_SHA256, rules: Mapping[str, str] = RULES_SHA256,
-              span: tuple[dt.date, dt.date] | None = None,
+              reviewed: Mapping[str, object] = REVIEWED_GUARD, span: tuple[dt.date, dt.date] | None = None,
               books: int = vh07.BOOKS, shuffles: int = vh07.SHUFFLES, draws: int = vh07.DRAWS,
               null_paths: int = vh07.NULL_PATHS, workers: int = 1, series_dir: Path | None = DATA / "studies",
               log: Callable[[str], None] = print) -> Path:
-    """One VH-07 run. Every guard runs before any data is read; for the verdict, so does the null guard."""
+    """One VH-07 run. Every guard runs before any data is read; for the verdict, so do the design report's check and
+    the null guard, which must be the reviewed one. Every input is read before the first outcome, and the report is
+    written before the weekly series beside it (Juno's runner review, P3-4)."""
     now, vintage = as_utc(now, "now"), as_utc(vintage, "vintage")
     verdict = period == "verdict"
+    design: Design | None = None
     if verdict:
-        verdict_guard(out_dir, git, studies)
+        design = verdict_guard(out_dir, git, studies, rules=rules, pin=pin)
         check_rules(rules)
         registered = (None, vh07.BOOKS, vh07.SHUFFLES, vh07.DRAWS, vh07.NULL_PATHS)
         if (span, books, shuffles, draws, null_paths) != registered:
@@ -717,74 +874,99 @@ def run_study(*, period: str, db: Path, spy_db: Path, out_dir: Path, vintage: dt
         raise SystemExit(f"the vintage's last closed session ({last}) is before the exit of an entry made at the "
                          f"period's last signal close ({days[-1]} -> {final_exit}): the verdict needs a vintage at "
                          f"which the exit rule drops nothing (Changes, first entry, item 6)")
+    if design is not None and design.store != db.name:
+        raise SystemExit(f"{design.path.name} read `{design.store}`, not this run's `{db.name}`: the design condition "
+                         f"comes from the store the verdict reads")
+    design_means = design_condition(design, series_dir) if design is not None else None
     g: vh07.Guard | None = None
     if verdict:
         g = run_guard(len(days), paths=null_paths, books=books, shuffles=shuffles, workers=workers, log=log)
-    b = g.b if g is not None else study_tests.ewc_df(len(days))
-    lift = g.lift if g is not None else 0.0
-    capped = g.capped if g is not None else False
+        check_guard(g, reviewed)
 
-    # ---- data: from here on, numbers exist
+    # ---- data: every input is read here, before the first outcome
     listed_order = rv5.universe_order(universe)
     listed = set(listed_order)
-    loaded = load_signals(db, vintage, start, end, {pd.Timestamp(d) for d in days}, last, log=log)
+    loaded = load_signals(db, vintage, start, end, {pd.Timestamp(d) for d in days}, last, listed=listed, log=log)
     told = rv5.read_answers(rv5.load_answers(db, vintage), loaded.pulled, listed)
     check = rv5.check_refusals(told.credit, listed_order, vintage, rv5.universe_parts(universe))
     have = loaded.have & listed
     gone = len(set(told.credit.index) - have)
     if verdict:
         rv5.presence(pd.DataFrame({"security_id": sorted(have)}), listed, set(told.credit.index))
+    thin = rv5.thin_signals(loaded.coverage)
+    if verdict and thin:
+        raise SystemExit(f"signal closes with bars for under {rv5.MIN_COVERAGE:.0%} of the universe stocks trading "
+                         f"then: {', '.join(thin)}; a hole empties that week's pick list (Juno's runner review, P3-7): "
+                         f"re-pull, then run; no outcome was computed")
+    spy_fwd = spy_forward(spy_db, start, last, vintage)
+    others = [x[0] for x in (overfit_checks.implied(t) for t in overfit_checks.TRIALS) if x]
+    trials = trial_budget()
     sig = price(loaded.sig)
     if not (sig["q"] > 0).any():
         raise SystemExit(f"no tradable signal (D18's q >= 1 with an exit bar) from {start} to {end} in {db.name}: "
                          f"nothing to measure; no report was written")
     index = session_index(cal, start - dt.timedelta(days=LEAD_DAYS), last + dt.timedelta(days=7))
-    weeks, entry, exit_, tie = weeks_of(sig, days, index)
+    weeks, entry, exit_, tie = vh07.weeks_of(sig, days, index)
     last_i = int(index(pd.Series([pd.Timestamp(last)]))[0])
-    a = analyse(sig, weeks, entry, exit_, tie, last=last_i, b=b, lift=lift, capped=capped, books=books,
-                shuffles=shuffles, log=log)
-    asbuilt = vh07.build_books(weeks, entry, exit_, tie, n_books=books, last_closed=last_i,
-                               pause=(vh07.PRIMARY, sig["net10"].to_numpy(float)))
-    p10 = a.readings[(vh07.PRIMARY.name, "10 bps")]
-    percentile = vh07.removal_percentile(a.books, a.results["10 bps"], p10.removed, draws=draws)
-    spy = add_features(load_panel(spy_db, start - dt.timedelta(days=LEAD_DAYS), last, vintage, [SPY]))
-    if spy.empty:
-        spy_fwd = pd.Series(dtype=float)
-    else:
-        fwd = forward(spy, vh07.HOLD)
-        spy_fwd = pd.Series((fwd["exit_open"] / fwd["entry_open"] - 1).to_numpy(), index=fwd["session"])
-
-    lines = [f"# VH-07 loss-streak pause: {period} period (signal closes {start} to {end})", "",
+    lines = [title_line(period, start, end), "",
              f"Run {now:%Y-%m-%d %H:%M} UTC by `scripts/run_vh07.py` (`velocity/studies/vh07.py`). Pre-registration "
              f"`docs/studies/VH07_PREREG.md`, SHA-256 `{prov.prereg_sha}` (with its two dated Changes entries); "
              f"shared design `VH_COMMON.md`, SHA-256 `{sha256(STUDIES / 'VH_COMMON.md')}`. Research, not investment "
              f"advice.", "",
-             f"- **Code:** commit `{prov.commit}`{' (with uncommitted changes)' if prov.dirty else ' (clean tree)'}; "
-             f"the rules as code (SHA-256): " + "; ".join(f"`{m}` `{s}`" for m, s in prov.rules.items()) +
-             f". Python {prov.python} (R's draws use its `random.sample`), numpy {prov.numpy}. Recorded before any "
-             f"data was read.",
-             f"- **Data:** `{db.name}` read-only at vintage {vintage.isoformat()} (last closed session {last}); SPY "
-             f"from `{spy_db.name}`.",
+             code_line(prov),
+             data_line(db, vintage, last, spy_db),
              *presence_lines(len(have), len(listed), told, gone, check, verdict),
-             *signal_lines(loaded.sig, sig, weeks, last, cal),
-             f"- **Books:** {books:,} books of 2 slots, hashed phases and picks; M = {shuffles} block permutations per "
-             f"book; D18's halts off in every arm.", ""]
+             *signal_lines(loaded.sig, sig, weeks, last, cal, thin),
+             books_line(books, shuffles, draws), ""]
     if g is not None:
-        lines += ["## The null guard (before any data was read)", "", *guard_lines(g, len(days)), ""]
+        lines += ["## The null guard (before any data was read)", "", *guard_lines(g, len(days)),
+                  "- **Against the reviewed guard** (Juno's runner review, P3-2): reproduced.", ""]
     else:
         lines += ["No null guard on the design period: the guard is pinned to the verdict period's weeks (Changes, "
-                  f"first entry, item 2); here B = ewc_df(W) = {b} and L = 0.", ""]
-    lines += ["## The pause against random removal (d^c) and against no pause (e)", "", *result_lines(a, period, g), "",
-              "## Beside it", "", *beside_lines(a), "", "## The books", "", *book_lines(a, sig), "",
-              *control_lines(a, sig, spy_fwd), "", "## The bars for building (PROTOCOL §1)", "",
-              *build_bar_lines(a, period), "", "## Other looks", "",
-              *look_lines(a, sig, asbuilt=asbuilt, percentile=percentile, draws=draws), "", "## Caveats", "",
-              common.CAVEAT,
-              VH07_CAVEAT]
-    if series_dir is not None:
-        path, digest = save_series(series_dir, period, a, now.date())
-        lines += ["", f"Weekly series saved beside the stores (never committed): `{path.name}`, SHA-256 `{digest}`."]
-    return write(out_dir, f"{RESULT}{period.upper()}_{now:%Y-%m-%d}", lines, once=verdict)
+                  f"first entry, item 2); here B = ewc_df(W) = {study_tests.ewc_df(len(days))} and L = 0.", ""]
+
+    # ---- outcomes: from here on, numbers exist
+    a = vh07.analyse(sig, weeks, entry, exit_, tie, last=last_i, guard=g, books=books, shuffles=shuffles, log=log)
+    stem = f"{RESULT}{period.upper()}_{now:%Y-%m-%d}"
+    side: tuple[str, list[str], str] | None = None
+    try:
+        asbuilt = vh07.build_books(weeks, entry, exit_, tie, n_books=books, last_closed=last_i,
+                                   pause=(vh07.PRIMARY, sig["net10"].to_numpy(float)))
+        p10 = a.readings[(vh07.PRIMARY.name, "10 bps")]
+        percentile = vh07.removal_percentile(a.books, a.results["10 bps"], p10.removed, draws=draws)
+        lines += ["## The pause against random removal (d^c) and against no pause (e)", "",
+                  *result_lines(a, period, g), "", "## Beside it", "", *beside_lines(a), "", "## The books", "",
+                  *book_lines(a, sig), "", *control_lines(a, sig, spy_fwd), "",
+                  "## The bars for building (PROTOCOL §1)", "",
+                  *build_bar_lines(a, period, others=others, trials=trials, design=design, design_means=design_means),
+                  "", "## Other looks", "", *look_lines(a, sig, asbuilt=asbuilt, percentile=percentile, draws=draws),
+                  "", "## Caveats", "", common.CAVEAT, VH07_CAVEAT]
+        if series_dir is not None:
+            text = series_text(a)
+            name = free_stem(series_dir, f"VH07_{period.upper()}_weekly_{now.date().isoformat()}", ".csv") + ".csv"
+            digest = hashlib.sha256(("\n".join(text) + "\n").encode("utf-8")).hexdigest()
+            lines += ["", series_line(name, digest)]
+            side = (name, text, digest)
+        if not verdict:  # a design report names the series the verdict reads: the series first
+            save_side(series_dir, side)
+        path = write(out_dir, stem, lines, once=verdict)
+    except BaseException as exc:  # an interrupt too: once the words exist, the verdict is recorded (P3-4)
+        if verdict and not (out_dir / f"{stem}.md").exists():
+            write(out_dir, stem, lines + stopped_lines(a, exc), once=True)
+        raise
+    if verdict:  # the verdict is recorded; then the series beside the stores
+        save_side(series_dir, side)
+    return path
+
+
+def save_side(folder: Path | None, side: tuple[str, list[str], str] | None) -> None:
+    """Write the weekly series a report has named, as the file and SHA-256 it recorded."""
+    if folder is None or side is None:
+        return
+    name, text, digest = side
+    saved = write(folder, name.removesuffix(".csv"), text, once=True, suffix=".csv")
+    if sha256(saved) != digest:
+        raise SystemExit(f"{saved} hashes to {sha256(saved)}, not the {digest} its report recorded")
 
 
 def main(argv: list[str] | None = None, now: dt.datetime | None = None) -> int:

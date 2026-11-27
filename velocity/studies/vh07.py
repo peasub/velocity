@@ -19,7 +19,9 @@ Pure logic: no store, no git, no clock, no network. ``scripts/run_vh07.py`` read
 - **The null guard** (``null_series``, ``guard``): two pinned synthetic nulls (G and I), checks 1 to 3, the one-sided
   check 1 and its L fallback (second entry, items 1 and 2), and the B step-down (first entry, item 2).
 - **The verdict** (``judge``): "Pass and kill", implemented here, not through ``velocity.studies.stats.verdict``
-  (first entry, item 3).
+  (first entry, item 3). Its wiring (``price_signals``, ``weeks_of``, ``analyse``, ``decide``: q at 10 bps for both
+  readings, L on every d^c in D18 dollars, the guard's B for every interval and p, Holm, the cap and the words) is
+  here too, so the runner's rule pins cover it (Juno's runner review, P2-1); the runner only reads and writes.
 
 Money: the study prices hundreds of thousands of signals, so the costs are the engine's arithmetic vectorised in floats
 (ADR-007 allows floats inside statistics; ``velocity.studies.panel`` does the same). ``fill`` follows
@@ -30,19 +32,21 @@ Money: the study prices hundreds of thousands of signals, so the costs are the e
 from __future__ import annotations
 
 import bisect
+import datetime as dt
 import hashlib
 import heapq
 import math
 import random
 import statistics
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+from velocity_resources.stats.study_stats import holm
 
 from velocity.studies import overfit
-from velocity.studies.stats import ewc_df, t_ppf
+from velocity.studies.stats import HarTest, ewc_df, ewc_test, t_ppf
 
 # ------------------------------------------------------------------------------------------------ the pins
 
@@ -73,6 +77,13 @@ PRIMARY = Variant("primary (N = 3, K = 20)", 3, 20)
 SECONDARIES = (Variant("secondary 1 (N = 2, K = 20)", 2, 20), Variant("secondary 2 (N = 3, K = 10)", 3, 10))
 VARIANTS = (PRIMARY, *SECONDARIES)
 
+# The readings (reading -> its column of priced signals, ``price_signals``). The verdict reads 10 and 20 bps; the
+# looks are descriptive, the primary re-priced. L goes to the d^c of every reading in D18's dollars, not to the
+# $10,000 look, which is in other dollars (Changes, second entry, item 2, :270; Juno's round 3).
+READINGS = {"10 bps": "net10", "20 bps": "net20"}
+LOOKS = {"1%-cap rule, 10 bps": "net_cap", "$10,000 a trade, 10 bps": "net_10k"}
+LIFTED = ("10 bps", "20 bps", "1%-cap rule, 10 bps")
+
 # The null models (Changes, first entry, item 2), pinned.
 NULL_MODELS = ("G", "I")
 NULL_PATHS = 1000
@@ -88,8 +99,9 @@ SIZE_NOMINAL = 0.05  # check 2: two-sided 5%
 RULE_NOMINAL = 0.025  # check 3: the whole PASS rule
 MC_SE = 2.0  # each band is the nominal rate plus (or minus) 2 Monte Carlo SE
 
-# The build bars (PROTOCOL §1, "What the verdict decides"); reported, never a verdict word.
-TRIALS = 16  # S08-P07's 13 plus VH-07's 3
+# The build bars (PROTOCOL §1, "What the verdict decides"); reported, never a verdict word. N is derived
+# (``trial_count``), not pinned: "the trial count of the day" (:104; Changes, first entry, item 4).
+TRIALS_OWN = len(VARIANTS)  # VH-07's 3 trials: the primary and the 2 secondaries ("Trial budget")
 TRIALS_SENSITIVITY = 30
 DSR_BAR = 0.95
 PBO_BAR = 0.20
@@ -170,17 +182,37 @@ def d18_shares(close: np.ndarray, atr: np.ndarray, *, bps: float = SLIPPAGE,
     return out
 
 
+def price_signals(close: np.ndarray, atr: np.ndarray, entry: np.ndarray, exit_: np.ndarray, *,
+                  taf_signal: np.ndarray | bool = True, taf_exit: np.ndarray | bool = True) -> dict[str, np.ndarray]:
+    """Each signal's D18 shares ``q``, sized once at 10 bps (0: not tradable), its ``position`` (q x the entry open)
+    and its net USD at each reading and look (the columns ``READINGS`` and ``LOOKS`` name): the primary (10 bps, the
+    $1 minimum always), 2x (20 bps, the same q: it changes the costs, not which trades exist; Changes, first entry,
+    item 8), the 1%-cap rule (10 bps, the same q) and VH_COMMON's $10,000 trade (at least one share, 1%-cap costs).
+    ``taf_signal``: TAF on the stop's sale at the signal close's session (the sizing); ``taf_exit``: on the exit."""
+    entry, exit_ = np.asarray(entry, float), np.asarray(exit_, float)
+    q = d18_shares(close, atr, bps=SLIPPAGE, taf=taf_signal)
+    qf = q.astype(float)
+    q10k = np.maximum(np.floor(NOTIONAL_10K / entry), 1.0)
+    return {"q": q, "position": qf * entry,
+            "net10": trade_net(qf, entry, exit_, SLIPPAGE, taf=taf_exit),
+            "net20": trade_net(qf, entry, exit_, SLIPPAGE_2X, taf=taf_exit),
+            "net_cap": trade_net(qf, entry, exit_, SLIPPAGE, minimum_always=False, taf=taf_exit),
+            "net_10k": trade_net(q10k, entry, exit_, SLIPPAGE, minimum_always=False, taf=taf_exit)}
+
+
 # ------------------------------------------------------------------------------------------------ signals
 
 def stock_signals(g: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp, ends: set[pd.Timestamp]) -> list[dict]:
     """Every VH_COMMON signal of one stock series (``panel.add_features`` columns): an eligible close with at least 252
     sessions of history, at a week's last session (``ends``), from ``start`` to ``end``, with a finite ATR(14).
     ``exit_session`` is NaT when the stock has no bar 20 sessions after the entry (its data ends, or the vintage):
-    such a signal cannot be traded and is counted, not offered (VH_COMMON; Changes, first entry, item 6)."""
+    such a signal cannot be traded and is counted, not offered (VH_COMMON; Changes, first entry, item 6).
+    ``series_end``: the series' last bar, so the count can tell the cause apart (Juno's runner review, P3-7)."""
     g = g.reset_index(drop=True)
     o, c, atr = (g[k].to_numpy(float) for k in ("open", "close", "atr14"))
     sessions = g["session"].tolist()
     sid = g["security_id"].iat[0]
+    end_ = sessions[-1] if sessions else pd.NaT
     rows = []
     for i in np.flatnonzero(g["eligible"].to_numpy(bool) & (np.arange(len(g)) >= 251)):
         day = sessions[i]
@@ -191,7 +223,8 @@ def stock_signals(g: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp, ends:
         rows.append({"security_id": sid, "session": day, "close": c[i], "atr": atr[i],
                      "entry_open": o[i + 1] if i + 1 < len(o) else np.nan,
                      "entry_session": sessions[i + 1] if i + 1 < len(o) else pd.NaT,
-                     "exit_open": o[j] if has else np.nan, "exit_session": sessions[j] if has else pd.NaT})
+                     "exit_open": o[j] if has else np.nan, "exit_session": sessions[j] if has else pd.NaT,
+                     "series_end": end_})
     return rows
 
 
@@ -304,6 +337,27 @@ def build_books(weeks: Sequence[Week], entry: np.ndarray, exit_: np.ndarray, tie
             arrays["entry"][b, i], arrays["slot"][b, i], arrays["week"][b, i] = e, s, w
             arrays["exit_"][b, i], arrays["tie"][b, i], signal[b, i] = x, ti, row
     return Books(np.arange(n_books), np.array([len(x) for x in per_book]), signal=signal, dropped=dropped, **arrays)
+
+
+def weeks_of(sig: pd.DataFrame, days: Sequence[dt.date], index: Callable[[pd.Series], np.ndarray]
+             ) -> tuple[list[Week], np.ndarray, np.ndarray, np.ndarray]:
+    """The period's signal weeks for ``build_books`` (every week end in ``days``, with or without tradable signals)
+    and, per row of ``sig`` (``price_signals``' rows, with an exit), its entry and exit session indexes and its
+    security id's rank (the order of exits on one session). A week's pick list is its signals with q >= 1, sorted by
+    security id (VH07_PREREG "Entries and books"; :41, q = 0 is never offered). ``index``: dates to session indexes.
+    ``sig``'s index must be its row numbers (0 to n - 1): a week keeps them as the rows of the signal arrays."""
+    entry, exit_ = index(sig["entry_session"]), index(sig["exit_session"])
+    ranks = {s: i for i, s in enumerate(sorted(sig["security_id"].unique()))}
+    tie = sig["security_id"].map(ranks).to_numpy(np.int64) if len(sig) else np.zeros(0, np.int64)
+    tradable = sig[sig["q"] > 0]
+    by_day = {d: g.sort_values("security_id", kind="stable") for d, g in tradable.groupby(tradable["session"].dt.date)}
+    closes = index(pd.Series(pd.to_datetime(list(days))))
+    weeks = []
+    for day, close in zip(days, closes):
+        g = by_day.get(day)
+        ids = tuple(g["security_id"]) if g is not None else ()
+        weeks.append(Week(int(close), day.isoformat(), ids, tuple(g.index) if g is not None else ()))
+    return weeks, entry, exit_, tie
 
 
 # ------------------------------------------------------------------------------------------------ the pause
@@ -574,6 +628,13 @@ def weekly_sharpe(values: np.ndarray, b: int) -> float:
     return float(mean[0] / (se[0] * math.sqrt(len(values)))) if se[0] > 0 else float("nan")
 
 
+def trial_count(registered: int) -> int:
+    """N for the deflated Sharpe ratio: "the trial count of the day (16 once this study has run: S08-P07's 13 plus
+    3)" (:104; Changes, first entry, item 4). ``registered``: the registered return comparisons before VH-07
+    (``scripts/run_overfit_checks.py``'s ``N_TRIALS``), to which VH-07's three are added."""
+    return registered + TRIALS_OWN
+
+
 def dsr(values: np.ndarray, b: int, n_trials: int, var_sharpe: float) -> float | None:
     """The deflated Sharpe ratio of a weekly series at B (``overfit.deflated_sharpe``), None where its moments make
     the PSR undefined."""
@@ -824,6 +885,100 @@ def guard(series: Callable[[str, str], NullSeries], weeks: int) -> Guard:
         chosen = steps[-1]
         capped, why = True, (why + "; " if why else "") + f"no B of {steps} passes checks 2 and 3 on both models"
     return Guard(rounds, lift, chosen, capped, why, tuple(steps))
+
+
+# ------------------------------------------------------------------------------------------------ the verdict's wiring
+
+@dataclass(frozen=True)
+class Tested:
+    """One weekly series as tested: its values (L subtracted where it applies) and its EWC test at B."""
+    values: np.ndarray
+    test: HarTest
+
+    @property
+    def bar(self) -> tuple[float, float]:
+        """(mean, lower bound of the 95% two-sided interval): ``judge``'s input."""
+        return self.test.mean, self.test.lo if self.test.lo is not None else float("nan")
+
+
+def tested(values: np.ndarray, b: int, lift: float = 0.0) -> Tested:
+    v = np.asarray(values, float) - lift
+    return Tested(v, ewc_test(v.tolist(), df=b))
+
+
+@dataclass(frozen=True)
+class Decision:
+    """The verdict from the readings and the guard. ``tests``: (variant name, reading) -> (d^c less L, e), each at B;
+    ``holm``: the secondaries' Holm-adjusted p, in ``SECONDARIES`` order; ``words``: variant name -> its word."""
+    tests: dict[tuple[str, str], tuple[Tested, Tested]]
+    holm: list[float]
+    words: dict[str, str]
+    b: int
+    lift: float
+    capped: bool
+
+
+def decide(readings: Mapping[tuple[str, str], Reading], guard: Guard | None) -> Decision:
+    """The verdict's wiring, one pure step (VH07_PREREG "Pass and kill" and "Secondaries", as the Changes amend them;
+    Juno's runner review, P2-1):
+
+    - B is the guard's, for every interval and p of the study (first entry, item 2);
+    - L is subtracted from every d^c in D18's dollars (``LIFTED``: both readings of every variant, and the 1%-cap
+      look), never from e (second entry, item 2);
+    - Holm runs over the two secondaries' two-sided EWC p of d^c at 10 bps, after L (first entry, items 1 and 9);
+    - every variant's word is ``judge``'s, with the guard's cap; a secondary's also needs its Holm p below 0.05.
+
+    ``guard`` None is the design run, which has no null guard (it is pinned to the verdict weeks): B = ewc_df(W), L =
+    0, no cap. Every variant needs both readings in ``readings``."""
+    weeks = len(readings[(PRIMARY.name, "10 bps")].dc)
+    b = guard.b if guard is not None else ewc_df(weeks)
+    lift = guard.lift if guard is not None else 0.0
+    capped = guard.capped if guard is not None else False
+    tests = {key: (tested(x.dc, b, lift if key[1] in LIFTED else 0.0), tested(x.e, b)) for key, x in readings.items()}
+
+    def bars(v: Variant) -> Bars:
+        (d10, e10), (d20, e20) = tests[(v.name, "10 bps")], tests[(v.name, "20 bps")]
+        return Bars(d10.bar, e10.bar, d20.bar, e20.bar)
+
+    ps = [tests[(v.name, "10 bps")][0].test.p_two_sided for v in SECONDARIES]
+    adj = holm([1.0 if p is None else p for p in ps])
+    words = {PRIMARY.name: judge(bars(PRIMARY), capped=capped)}
+    for v, p in zip(SECONDARIES, adj):
+        words[v.name] = judge(bars(v), capped=capped, holm_p=p)
+    return Decision(tests, adj, words, b, lift, capped)
+
+
+@dataclass(frozen=True)
+class Analysis:
+    """C, P and R on the books: each (variant name, reading)'s ``Reading``, each entry's net USD per reading
+    (``results``: books x entries) and the verdict (``decide``)."""
+    weeks: list[Week]
+    books: Books
+    readings: dict[tuple[str, str], Reading]
+    results: dict[str, np.ndarray]
+    decision: Decision
+
+
+def analyse(priced: pd.DataFrame | Mapping[str, np.ndarray], weeks: list[Week], entry: np.ndarray,
+            exit_: np.ndarray, tie: np.ndarray, *, last: int, guard: Guard | None, books: int = BOOKS,
+            shuffles: int = SHUFFLES, log: Callable[[str], None] = lambda _: None) -> Analysis:
+    """Every variant at both readings, the primary at the looks, and the verdict. ``priced``: the signals' columns
+    (``price_signals``), row for row with ``weeks_of``'s arrays; ``last``: the last closed session's index."""
+    log("building the books ...")
+    bk = build_books(weeks, entry, exit_, tie, n_books=books, last_closed=last)
+    ev = events(bk)
+    log("block permutations ...")
+    perms = shuffle_perms(bk, shuffles)
+    results = {r: bk.take(np.asarray(priced[col], float)) for r, col in {**READINGS, **LOOKS}.items()}
+    w = len(weeks)
+    readings: dict[tuple[str, str], Reading] = {}
+    for v in VARIANTS:
+        for r in READINGS:
+            log(f"{v.name}, {r} ...")
+            readings[(v.name, r)] = read(bk, ev, results[r], perms, v, w)
+    for r in LOOKS:  # descriptive: the primary re-priced
+        readings[(PRIMARY.name, r)] = read(bk, ev, results[r], perms, PRIMARY, w)
+    return Analysis(weeks, bk, readings, results, decide(readings, guard))
 
 
 def summary(values: np.ndarray) -> tuple[float, float, float]:
