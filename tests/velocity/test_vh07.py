@@ -157,6 +157,49 @@ def test_signals_are_vh_common_s_week_end_closes_with_history_and_an_exit_or_nat
     assert first["entry_open"] == 100.0 + i + 1 and first["exit_open"] == 100.0 + i + 21
     assert first["exit_session"] == days[i + 21] and first["close"] == 100.5 + i
     assert pd.isna(rows[-1]["exit_session"]) and idx[-1] + 21 >= 300  # no bar 20 sessions after the entry
+    # series_end is the series' last bar, whatever the signal span or the frame's index: the cause split under Signals
+    # reads it (Juno's round 2, R2-P3-1, J11).
+    assert all(r["series_end"] == days[-1] for r in rows)
+    early = vh07.stock_signals(g.iloc[:290].set_axis(range(10, 300)), days[0], days[270], ends)
+    assert early and max(r["session"] for r in early) <= days[270]
+    assert all(r["series_end"] == days[289] != r["session"] for r in early)
+
+
+def test_weeks_of_offers_each_week_s_q_1_signals_sorted_by_id_with_their_rows_and_ties_by_id_rank() -> None:
+    """Juno's round 2, R2-P3-1 (J8 to J10), on a shuffled frame with q = 0 rows: a week's pick list is its signals
+    with q >= 1 (q = 0 is never offered, :41), sorted by security id (:45), each with its own row; a week with none
+    has an empty list; each row's tie is its security id's rank among the signals' ids (exits on one session in id
+    order, :51-52). The want is rebuilt here row by row."""
+    sessions = pd.bdate_range("2020-01-06", periods=80)
+    fridays = [d for d in sessions if d.dayofweek == 4][:8]
+    pool = ["NYSE:ZZ", "ARCA:BB", "NASDAQ:MM", "NYSE:AA", "NASDAQ:CC", "ARCA:YY", "NYSE:KK"]
+    rng = np.random.default_rng(12)
+    rows = []
+    for w, day in enumerate(fridays[:7]):  # the 8th week has no signal at all
+        i = sessions.get_loc(day)
+        for sid in rng.choice(pool, size=int(rng.integers(3, len(pool) + 1)), replace=False):
+            q = 0 if w == 5 else int(rng.choice([0, 0, 1, 2, 7]))  # week 5: every signal has q = 0
+            rows.append({"security_id": str(sid), "session": day, "entry_session": sessions[i + 1],
+                         "exit_session": sessions[i + 21], "q": q})
+    sig = pd.DataFrame(rows).sample(frac=1.0, random_state=3).reset_index(drop=True)
+    by_day = list(sig.groupby("session"))
+    assert any(list(g["security_id"]) != sorted(g["security_id"]) for _, g in by_day)  # ids out of order
+    assert any((g["q"] == 0).any() and (g["q"] > 0).any() for _, g in by_day)  # q = 0 beside tradable ones
+    position = {d: n for n, d in enumerate(sessions)}
+
+    def index(values: pd.Series) -> np.ndarray:
+        return np.array([position[d] for d in pd.to_datetime(values)], dtype=np.int64)
+
+    weeks, entry, exit_, tie = vh07.weeks_of(sig, [d.date() for d in fridays], index)
+    assert entry.tolist() == [position[d] for d in sig["entry_session"]]
+    assert exit_.tolist() == [position[d] for d in sig["exit_session"]]
+    ids = sorted(set(sig["security_id"]))
+    assert tie.tolist() == [ids.index(s) for s in sig["security_id"]]
+    assert [(wk.close, wk.day) for wk in weeks] == [(position[d], d.date().isoformat()) for d in fridays]
+    for wk, day in zip(weeks, fridays):
+        want = sorted((r.security_id, r.Index) for r in sig.itertuples() if r.session == day and r.q >= 1)
+        assert wk.ids == tuple(s for s, _ in want) and wk.rows == tuple(n for _, n in want)
+    assert weeks[5].ids == weeks[7].ids == () and all(weeks[w].ids for w in (0, 1, 2, 3, 4, 6))
 
 
 # ------------------------------------------------------------------------------------------------ books

@@ -7,6 +7,7 @@ import datetime as dt
 import hashlib
 import importlib.util
 import sys
+import types
 from dataclasses import replace
 from pathlib import Path
 
@@ -102,19 +103,23 @@ def studies_dir(tmp_path: Path) -> Path:
 
 def design_report(studies: Path, series: Path, *, name: str = "VH07_RESULT_DESIGN_2026-12-01.md", dc: float = 0.5,
                   e: float = 0.25, dirty: bool = False, rules: dict[str, str] | None = None,
-                  title: str | None = None, books: str | None = None, store: str = "broad.duckdb") -> Path:
+                  title: str | None = None, books: str | None = None, store: str = "broad.duckdb",
+                  prereg: str | None = None) -> Path:
     """A design report that can serve the verdict (the registered design period and counts, the reviewed
     pre-registration, the pinned rules, a clean tree) and its saved weekly series, in the runner's own line formats.
-    The series' primary at 10 bps has mean d^c ``dc`` and mean e ``e``. Each keyword spoils one part."""
+    The series' primary at 10 bps has mean d^c ``dc`` and mean e ``e``; its raw d has mean ``dc + 3``, so a design
+    condition read from d instead of d^c shows (Juno's round 2, R2-P3-3). Each keyword spoils one part."""
     tag = rv.series_tag(vh07.PRIMARY.name, "10 bps")
     frame = pd.DataFrame({"week": ["2007-01-05", "2007-01-12", "2007-01-19", "2007-01-26"],
-                          f"d|{tag}": [dc] * 4, f"dc|{tag}": [dc - 1, dc + 1, dc - 0.5, dc + 0.5], f"e|{tag}": [e] * 4})
+                          f"d|{tag}": [dc + 3] * 4, f"dc|{tag}": [dc - 1, dc + 1, dc - 0.5, dc + 0.5],
+                          f"e|{tag}": [e] * 4})
     saved = rv.write(series, f"VH07_DESIGN_weekly_{name[19:29]}",
                      frame.to_csv(index=False, lineterminator="\n").splitlines(), suffix=".csv")
     prov = rv.Provenance("0123abcd" * 5, dirty, rv.PREREG_SHA256, dict(rules or rv.RULES_SHA256), "3.12.3", "2.5.4")
     lines = [title or rv.title_line("design", *rv.PERIODS["design"]), "",
              f"Run 2026-12-01 10:00 UTC by `scripts/run_vh07.py` (`velocity/studies/vh07.py`). Pre-registration "
-             f"`docs/studies/VH07_PREREG.md`, SHA-256 `{rv.PREREG_SHA256}` (with its two dated Changes entries).", "",
+             f"`docs/studies/VH07_PREREG.md`, SHA-256 `{prereg or rv.PREREG_SHA256}` (with its two dated Changes "
+             f"entries).", "",
              rv.code_line(prov), rv.data_line(Path(store), LOADED, dt.date(2026, 11, 20), Path("bars.duckdb")),
              books or rv.books_line(vh07.BOOKS, vh07.SHUFFLES, vh07.DRAWS), "",
              rv.series_line(saved.name, rv.sha256(saved))]
@@ -240,7 +245,10 @@ def test_a_verdict_run_needs_a_committed_design_report_from_the_pinned_rules_and
                "rules": ({"rules": {**rv.RULES_SHA256, "velocity.studies.vh07": "1" * 64}}, "not the pinned rules"),
                "span": ({"title": rv.title_line("design", dt.date(2018, 1, 1), dt.date(2018, 6, 30))},
                         "not the registered design period"),
-               "counts": ({"books": rv.books_line(20, 4, 10)}, "not the registered books")}
+               "counts": ({"books": rv.books_line(20, 4, 10)}, "not the registered books"),
+               # the registered text's hash, before its two Changes entries (Juno's round 2, R2-P3-2, J14)
+               "prereg": ({"prereg": "2f82c0f752302ca491648ac60b883f6f9d5adb527408ab831f221adb4a3df035"},
+                          "not the reviewed pre-registration")}
     for i, (kw, why) in enumerate(spoiled.values()):
         path = design_report(studies, series, name=f"VH07_RESULT_DESIGN_2026-11-0{i + 1}.md", **kw)
         assert why in " ".join(rv.read_design(path).problems)
@@ -380,6 +388,40 @@ def test_the_design_run_s_numbers_are_vh07_s_on_the_same_signals(design_store, t
         [b.decision.tests[(v.name, "10 bps")][0].test.p_two_sided for v in vh07.SECONDARIES]))
 
 
+def test_the_as_built_look_pauses_on_the_primary_s_results_at_10_bps(design_store, tmp_path: Path,
+                                                                     monkeypatch) -> None:
+    """Juno's round 2, R2-P3-1 (J20): the report's as-built line is ``build_books(..., pause=(PRIMARY, net10))``,
+    read at 10 bps against C. On this store a pause on the 20 bps results builds the same books, so here every trade
+    loses at 20 bps: a look paused on them would pause far more often."""
+    real, priced = rv.price, []
+
+    def price(raw: pd.DataFrame) -> pd.DataFrame:
+        out = real(raw)
+        out["net20"] = -out["net20"].abs() - 1.0
+        priced.append(out)
+        return out
+
+    monkeypatch.setattr(rv, "price", price)
+    text = design(design_store, tmp_path).read_text(encoding="utf-8")
+    [sig] = priced
+    span = (dt.date(2018, 1, 1), dt.date(2018, 6, 30))
+    last = rv.last_closed(CAL, LOADED)
+    index = rv.session_index(CAL, span[0] - dt.timedelta(days=rv.LEAD_DAYS), last + dt.timedelta(days=7))
+    weeks, entry, exit_, tie = vh07.weeks_of(sig, rv.week_ends(CAL, *span), index)
+    last_i = int(index(pd.Series([pd.Timestamp(last)]))[0])
+    net10 = sig["net10"].to_numpy(float)
+    c_book = vh07.build_books(weeks, entry, exit_, tie, n_books=20, last_closed=last_i).take(net10).sum(axis=1)
+
+    def as_built(paused_on: str) -> str:
+        ab = vh07.build_books(weeks, entry, exit_, tie, n_books=20, last_closed=last_i,
+                              pause=(vh07.PRIMARY, sig[paused_on].to_numpy(float)))
+        gain = float((ab.take(net10).sum(axis=1) - c_book).mean())
+        return (f"- **As built** (the slot refilled at the first signal close after the pause, 10 bps): entries per "
+                f"book {rv.mmr(ab.n)}; net per book against C {rv.usd(gain)} USD (C's {rv.usd(float(c_book.mean()))}).")
+
+    assert as_built("net10") in text.splitlines() and as_built("net20") != as_built("net10")
+
+
 def test_the_null_command_writes_its_report_and_marks_a_check_run_as_not_pinned(tmp_path: Path) -> None:
     path = rv.run_null(out_dir=tmp_path, now=NOW, git=FakeGit(), paths=4, books=12, shuffles=2, weeks=40,
                        log=lambda _: None)
@@ -502,6 +544,27 @@ def test_a_verdict_run_takes_its_design_condition_from_its_own_store(verdict_sto
         verdict_run(db, universe, studies, series_dir, guard_of(0.0, 22, False))
 
 
+def test_a_verdict_run_stops_on_rules_as_code_that_changed_after_its_design_report(verdict_store, tmp_path: Path,
+                                                                                  monkeypatch) -> None:
+    """Juno's round 2, R2-P3-2 (J15): the design report records the pins, so ``read_design`` passes; the files on
+    disk hash differently (``vh07`` is an edited copy), so the run's own ``check_rules`` stops it before any data is
+    read or the null guard runs."""
+    db, universe = verdict_store
+    studies, series_dir = studies_dir(tmp_path), tmp_path / "series"
+    g = guard_of(0.0, 22, False)
+    small_verdict(monkeypatch, g)
+    design_report(studies, series_dir)
+    assert rv.verdict_guard(studies, FakeGit(), studies).problems == ()
+    edited = tmp_path / "vh07.py"
+    edited.write_bytes(Path(vh07.__file__).read_bytes() + b"\n# an unreviewed edit\n")
+    monkeypatch.setitem(rv.RULE_MODULES, "velocity.studies.vh07", types.SimpleNamespace(__file__=str(edited)))
+    monkeypatch.setattr(rv, "run_guard", lambda *a, **k: pytest.fail("the null guard ran"))
+    monkeypatch.setattr(rv, "load_signals", lambda *a, **k: pytest.fail("data was read"))
+    with pytest.raises(SystemExit, match=r"the rules as code changed since review \(velocity.studies.vh07\)"):
+        verdict_run(db, universe, studies, series_dir, g)
+    assert not list(studies.glob("VH07_RESULT_VERDICT_*"))
+
+
 def test_a_verdict_run_reads_every_input_before_the_first_outcome_and_writes_the_report_first(
         verdict_store, tmp_path: Path, monkeypatch) -> None:
     """Juno's runner review, P3-4: SPY, the registered trials and N are read before ``analyse``; the report is
@@ -621,20 +684,22 @@ def test_signal_closes_with_holes_are_reported_in_a_design_run_and_stop_a_verdic
 def test_signals_without_an_exit_are_split_by_the_vintage_the_missing_bars_and_the_stock_s_end() -> None:
     """Juno's runner review, P3-7. A signal whose calendar exit (1 + 20 sessions later) falls after the vintage's last
     closed session is the vintage's; one whose bars reach the calendar exit but hold no 21st bar lost it to missing
-    sessions; one whose bars end before the calendar exit lost its bars first (a delisting)."""
+    sessions; one whose bars end before the calendar exit lost its bars first (a delisting). The last signal's bars
+    end on its calendar exit session itself: they reach it, so it is a hole (Juno's round 2, R2-P3-1, J12)."""
     last = dt.date(2026, 11, 20)
     days = [dt.date(2026, 10, 2), dt.date(2026, 10, 16), dt.date(2026, 10, 23), dt.date(2026, 10, 30),
-            dt.date(2026, 11, 13), dt.date(2019, 3, 8)]
+            dt.date(2026, 11, 13), dt.date(2019, 3, 8), dt.date(2026, 10, 9)]
     ends = [dt.date(2026, 11, 20), dt.date(2026, 10, 30), dt.date(2026, 11, 20), dt.date(2026, 11, 20),
-            dt.date(2026, 11, 20), dt.date(2019, 3, 20)]
+            dt.date(2026, 11, 20), dt.date(2019, 3, 20), dt.date(2026, 11, 9)]
     raw = pd.DataFrame({"session": pd.to_datetime(days), "exit_session": pd.NaT, "series_end": pd.to_datetime(ends)})
     sig = pd.DataFrame({"session": pd.to_datetime([]), "q": [], "ret_10k": []})
     due = [rv.exit_of_last_entry(CAL, d) for d in days]
+    assert due[-1] == ends[-1] == dt.date(2026, 11, 9) < last
     late = sum(x > last for x in due)
     holes = sum(x <= last and e >= x for x, e in zip(due, ends))
-    assert (late, holes, len(days) - late - holes) == (3, 1, 2)
+    assert (late, holes, len(days) - late - holes) == (3, 2, 2)
     lines = rv.signal_lines(raw, sig, [], last, CAL, [])
-    assert ("3 because the exit falls after the vintage's last closed session (2026-11-20); 1 because sessions missing "
+    assert ("3 because the exit falls after the vintage's last closed session (2026-11-20); 2 because sessions missing "
             "from the stock's bars push its 21st bar past its last one") in lines[0]
     assert "; 2 because the stock's bars end first" in lines[0] and lines[1].endswith("pick list): none.")
     assert "2019-03-08 (3 of 8), 2019-03-15 (0 of 8)" in rv.signal_lines(raw, sig, [], last, CAL,
