@@ -7128,7 +7128,7 @@
               "done": false
             },
             {
-              "t": "Juno S11-P03 round 3 leftovers (docs/reviews/S11-P03_REVIEW_ROUND3_2026-11-05.md): R3-3 Risk's own fees not compared with the simulator's (public Risk.fees + one check in run(); owner Kai, with S12-P04); R3-4 fee check fails open for a wrapper without fees; R3-5 competing_runs_error lines not listed in skipped; R3-6 mutants E4, C11; R3-7 wire ticker_collisions into S17's daily review (Remy); run ids, framework and the IBKR listing name (Proposal.inputs; Juno round 4, R4-4) are free text and unmasked (needs a mask for account-shaped text only, before the decision ledger writer) [R3-5 DONE 2026-11-06 (Quinn); Juno review open] [R3-3 already closed by S12-P03, pinned by a test; R3-4 DONE 2026-11-19 (Kai, Opus; run() and TradePlan fail closed); Juno round 4 PASS WITH FIXES, R4-1 (executor must name its schedule), R4-2, R4-3 fixed (Kai, f77569b, merged). Still open: R3-6, R3-7, the unmasked free-text item]",
+              "t": "Juno S11-P03 round 3 leftovers (docs/reviews/S11-P03_REVIEW_ROUND3_2026-11-05.md): R3-3 Risk's own fees not compared with the simulator's (public Risk.fees + one check in run(); owner Kai, with S12-P04); R3-4 fee check fails open for a wrapper without fees; R3-5 competing_runs_error lines not listed in skipped; R3-6 mutants E4, C11; R3-7 wire ticker_collisions into S17's daily review (Remy); run ids, framework and the IBKR listing name (Proposal.inputs; Juno round 4, R4-4) are free text and unmasked (needs a mask for account-shaped text only, before the decision ledger writer) [R3-5 DONE 2026-11-06 (Quinn); Juno review open] [R3-3 already closed by S12-P03, pinned by a test; R3-4 DONE 2026-11-19 (Kai, Opus; run() and TradePlan fail closed); Juno round 4 PASS WITH FIXES, R4-1 (executor must name its schedule), R4-2, R4-3 fixed (Kai, f77569b, merged). Still open: R3-6, R3-7, the unmasked free-text item] [2026-11-27: R3-6 and the unmasked free-text item DONE (Kai 75e15b2; Juno round 8 PASS WITH FIXES). Still open: R3-7]",
               "done": false
             },
             {
@@ -7138,6 +7138,10 @@
             {
               "t": "Juno round 6 (docs/reviews/S11-P03_REVIEW_ROUND6_2026-11-10.md), P3, owner Kai: R6-1 flag module attribute writes in for/with/comprehension/unpacking (approval.SIM_MODES), before S17; R6-2 class body inside a function reads the module for names the class binds; R6-3 planted cases for mutants J15 (nonlocal) and J24 (async def); R6-4 fix the stale 'not on main' note and delete origin/wip/S11-P03-l2l3. Diff-only recheck [DONE 2026-11-10: R6-1 to R6-3 fixed by Kai, Juno round 7 PASS WITH FIXES closed them; R7-1 wording fixed by Nova; R6-4 branch delete origin/wip/S11-P03-l2l3 refused by the cloud gateway (403): local session deletes it]",
               "done": true
+            },
+            {
+              "t": "Juno round 8 (docs/reviews/S11-P03_REVIEW_ROUND8_2026-11-27.md), P3, owner Kai: R8-1 masked ids unique (duplicate decision_id; collision report keyed by run_id+sha256) and R8-2 mask the request-list reason text, both before the S13/S14 decision ledger writer; R8-3 test the fail-closed path; R8-4 wording (PARITY.md:87, state_ref docstring); diff-only recheck of R8-1 to R8-3",
+              "done": false
             }
           ],
           "acceptance": [
@@ -7293,6 +7297,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 4 (fees, diff only, Opus xhigh): PASS WITH FIXES; R3-3 and R3-4 closed; three P3s (R4-1 to R4-3) fixed by Kai; the fixes match the prescribed form (docs/reviews/S11-P03_REVIEW_ROUND4_FEES_2026-11-19.md)."
+            },
+            {
+              "date": "2026-11-27",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 8 (diff only, 75e15b2, masking task and R3-6): PASS WITH FIXES, no P0/P1/P2. Mask uses the ledger's own detector; decisions and fills unchanged in 92 twin runs; fails closed; E4 and C11 killed. Four P3s (R8-1 to R8-4) added as a task."
             }
           ]
         },
@@ -13609,6 +13620,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: VH-07 runner is finished and passed Juno's check, so both the design run and the verdict run can go on the Mac (design first, commit its report, then the verdict). Tip from Juno: run the verdict in a terminal that keeps its scrollback. Nothing needs you."
+    },
+    {
+      "date": "2026-11-27",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: account-shaped text in decision records is now masked, and two leftover test gaps in the entry rules are closed. Juno passed it with 4 small follow-ups (now a task). Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -18646,6 +18664,24 @@
         "by": "nova",
         "item": "S08-P12",
         "did": "Cloud cycle 11: Kai fixed the 3 P3s, Juno diff-check PASS, merged to main; claim released."
+      },
+      {
+        "date": "2026-11-27",
+        "by": "kai",
+        "item": "S11-P03",
+        "did": "Closed R3-6 (tests kill mutants E4, C11) and the free-text masking task (mask_accounts in velocity/reporting/redact.py, applied in decision_record); 9 new tests; commit 75e15b2."
+      },
+      {
+        "date": "2026-11-27",
+        "by": "juno",
+        "item": "S11-P03",
+        "did": "Round 8 (diff only, 75e15b2, masking task and R3-6): PASS WITH FIXES, no P0/P1/P2. Mask is the ledger's own detector (200k-text fuzz, 0 failures); 92 masked/plain twin runs identical; fails closed; E4 and C11 killed; 11 of 13 mask mutants killed, 2 equivalent. P3s R8-1 (masked ids not unique: duplicate decision_id the ledger refuses, collision report merges runs), R8-2 (request list stores reason unmasked), R8-3 (fail-closed path untested), R8-4 (wording). Suites 4,227 passed, 14 skipped. docs/reviews/S11-P03_REVIEW_ROUND8_2026-11-27.md"
+      },
+      {
+        "date": "2026-11-27",
+        "by": "nova",
+        "item": "S11-P03",
+        "did": "Cloud cycle 12: Kai (Opus xhigh) closed R3-6 and masking; Juno round 8 PASS WITH FIXES; merged to main; claim released."
       }
     ],
     "last_weekly": "2026-W48"
