@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-11-27 (cloud, Nova, cycle 10):** S08-P12 VH-07 runner: Kai closed R2-P3-1..4 (tests, crash path keeps table and series); Juno round 3 PASS WITH FIXES (3 P3s: guard on saved series, series before report, design-crash test) merged to main. Left: Kai fixes R3-P3-1..3, Juno diff-only check, then design run and verdict run on the Mac (design run can go now). Claim released.
+
 - **2026-11-27 (cloud, Nova, cycle 9):** Daily loop done. S08-P12 VH-07 runner: Kai fixed Juno's P2-1 and P3-1..P3-7, Juno round 2 PASS, merged. Left: 4 test-only P3s (R2-P3-1..4, Kai), then design run and verdict run on the Mac. Claim released.
 
 - **2026-11-26 (cloud, Nova, cycle 8):** S11-P12 leg-check P3 (P3-R2-1/-2) done: `_position` counts raw legs and wants 1+ share, SELL, `exit` role; test and design §9 added; 4,092 tests pass. Left: Atlas's root fix (ledger checks legs via `Leg`), splits task, B5. Claim released.
