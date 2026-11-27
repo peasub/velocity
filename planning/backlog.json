@@ -13893,7 +13893,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-26",
+    "last_daily": "2026-11-27",
     "log": [
       {
         "date": "2026-10-12",
@@ -18524,6 +18524,30 @@
         "by": "nova",
         "item": "S11-P08",
         "did": "Cycle: checked open tasks; Juno P3 list and gap fix already done, ticked; no code, claim released"
+      },
+      {
+        "date": "2026-11-27",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Stand-up: yesterday S11-P12 leg-check P3s done (4,092 tests). Today: daily loop, then next ready package. Blockers: S06-P12 (needs Mac Drive checksums), S08-P06 operator question."
+      },
+      {
+        "date": "2026-11-27",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Blocker meeting: S06-P12 owner Kai+Quinn, next step a local Mac Drive checksum listing; S08-P06 stays on Your decisions, work around it; S08-P12 stale Kai claim, Nova takes over (wip branch exists); Quinn over WIP limit (7), Atlas to rebalance."
+      },
+      {
+        "date": "2026-11-27",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Activation check: 8 idle. Jobs: Quinn S08-P12 round-2 prereg fix; Sage S13-P06; Vera S15-P01; Remy S11-P08 (tick-only); Piper, Finch, Orion, Ellis no ready package, training on coming S13/S14 work."
+      },
+      {
+        "date": "2026-11-27",
+        "by": "iris",
+        "item": "S00-P11",
+        "did": "Minutes: decisions - Nova takes S08-P12 over; Quinn WIP to be reduced. Actions - Atlas rebalance Quinn's 7 packages; local Mac session for S06-P12/S13-P12/S13-P13."
       }
     ],
     "last_weekly": "2026-W48"

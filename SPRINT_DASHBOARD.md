@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 111 of 167 planned packages
-- **Activity** (finished steps in team.log): Nova 211 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 48 · Kai 118 · Vera 25 · Juno 162 · Piper 15 · Finch 2 · Orion 3 · Iris 29 · Ari 35 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 213 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 48 · Kai 118 · Vera 25 · Juno 162 · Piper 15 · Finch 2 · Orion 3 · Iris 30 · Ari 36 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -36,7 +36,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-26 · S11-P08: Cycle: checked open tasks; Juno P3 list and gap fix already done, ticked; no code, claim released |
+| 🧭 Nova | Scrum master | 2026-11-27 · S00-P11: Blocker meeting: S06-P12 owner Kai+Quinn, next step a local Mac Drive checksum listing; S08-P06 stays on Your decisions, work around it; S08-P12 stale Kai claim, Nova takes over (wip branch exists); Quinn over WIP limit (7), Atlas to rebalance. |
 | 📅 Atlas | Project manager | 2026-11-26 · S11-P12: Board check: 18 cloud packages ready with owners (target 3); board and backlog match; Quinn WIP 7 flagged, S11-P03 and S09-P04 to be offered to Rowan and Ellis next cycle |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |
@@ -47,8 +47,8 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
-| 📝 Iris | Secretary | 2026-11-26 · S11-P12: Minutes: decisions: S11-P12 build today (Kai, Opus xhigh); actions: Atlas rebalance Quinn WIP (Atlas, next cycle); Sage S13-P06 (Sage); S06-P12 Drive listing (local session) |
-| 🤝 Ari | Agent Resources | 2026-11-26 · S11-P12: Activation check: 9 idle; today Kai builds S11-P12; Sage S13-P06; Vera S15-P01; Quinn S08-P12 (pre-registration only); Remy S11-P08; Atlas rebalance Quinn queue; Piper, Finch, Orion, Ellis no ready work: training tasks tied to S14 data work |
+| 📝 Iris | Secretary | 2026-11-27 · S00-P11: Minutes: decisions - Nova takes S08-P12 over; Quinn WIP to be reduced. Actions - Atlas rebalance Quinn's 7 packages; local Mac session for S06-P12/S13-P12/S13-P13. |
+| 🤝 Ari | Agent Resources | 2026-11-27 · S00-P12: Activation check: 8 idle. Jobs: Quinn S08-P12 round-2 prereg fix; Sage S13-P06; Vera S15-P01; Remy S11-P08 (tick-only); Piper, Finch, Orion, Ellis no ready package, training on coming S13/S14 work. |
 | 💹 Ellis | Financial analyst | 2026-11-12 · S06-P08: Local Mac run of check_report_numbers.py (--runs, then without): 11 reports, numbers unchanged since 10-12; 36 language rows classified by hand; 3 store queries (0 two-class rows; PACB full-year revenue under a third tag; UMAC equity tag and accession); METX/RKV Canadian-only; 3 PROPOSED hypotheses to Quinn. New dated note; no code changed. |
 | 🎯 Remy | Senior trader | 2026-11-20 · S13-P02: Signed choices (docs/research/S13-P02_REMY_CHOICES_2026-11-20.md): ACCEPT R2-2, R3-3 option 1, P1-2's three choices, P2-2's resting order and the nightly entry stop; CHANGES A-E for Rowan (no sell of any kind during a suspected reverse split; round-up in step 1 (ii); stop-fired limit GTC; SELL STP not a floored limit as the overnight fallback; a named entry-stop trigger); R2-5 card options for Atlas. PROPOSED until Juno's check; no operator approval claimed |
 
