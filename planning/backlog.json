@@ -6567,6 +6567,18 @@
               "done": true
             },
             {
+              "t": "Kai: runner fixes for Juno's runner review P2-1, P3-1..P3-7 (done 2026-11-27; Juno round 2 PASS, docs/reviews/S08-P12_REVIEW_RUNNER_ROUND2_2026-11-27.md)",
+              "done": true
+            },
+            {
+              "t": "Kai: Juno's round-2 P3s R2-P3-1..R2-P3-4 (tests for untested rules and two guards, d vs d^c fixture, save the results table and series if a descriptive step crashes) before the verdict run; Juno diff-only check of R2-P3-4",
+              "done": false
+            },
+            {
+              "t": "Mac (local): the design run from a clean clone with --out-dir docs/studies, then the verdict run (--workers 4)",
+              "done": false
+            },
+            {
               "t": "Run it only inside the trial budget (S08-P07), net of costs, with clustered statistics",
               "done": false
             },
@@ -13565,6 +13577,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: closed Juno's small leg-check fix on held-stock results (a null, zero-share or buy-side exit leg is now refused). Test added; 4,092 tests pass. Nothing needs you."
+    },
+    {
+      "date": "2026-11-27",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: VH-07 (loss-streak pause study) runner fixed after Juno's review and she passed round 2. Not run on real prices yet: the design run and the verdict run wait for the Mac's price data. Four small test-only follow-ups remain for Kai. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -18548,6 +18567,24 @@
         "by": "iris",
         "item": "S00-P11",
         "did": "Minutes: decisions - Nova takes S08-P12 over; Quinn WIP to be reduced. Actions - Atlas rebalance Quinn's 7 packages; local Mac session for S06-P12/S13-P12/S13-P13."
+      },
+      {
+        "date": "2026-11-27",
+        "by": "kai",
+        "item": "S08-P12",
+        "did": "Runner fixes for Juno P2-1, P3-1..P3-7; guard pin reproduced; 100 VH-07 tests; 22/22 mutants killed"
+      },
+      {
+        "date": "2026-11-27",
+        "by": "juno",
+        "item": "S08-P12",
+        "did": "Runner round 2: PASS; 4 new P3s, none in pinned modules; design run may go"
+      },
+      {
+        "date": "2026-11-27",
+        "by": "nova",
+        "item": "S08-P12",
+        "did": "Took over stale claim, ran Kai (Opus xhigh) and Juno round 2, merged to main, released"
       }
     ],
     "last_weekly": "2026-W48"

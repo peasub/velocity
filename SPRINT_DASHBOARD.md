@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-27:** Cloud cycle: VH-07 (loss-streak pause study) runner fixed after Juno's review and she passed round 2. Not run on real prices yet: the design run and the verdict run wait for the Mac's price data. Four small test-only follow-ups remain for Kai. Nothing needs you.
 - **2026-11-26:** Cloud cycle: closed Juno's small leg-check fix on held-stock results (a null, zero-share or buy-side exit leg is now refused). Test added; 4,092 tests pass. Nothing needs you.
 - **2026-11-26:** Cloud cycle: the system can now measure results for stocks you already hold (HOLD, TRIM, EXIT). Built, reviewed twice by Juno, passed, merged. Two small follow-ups remain. Nothing needs you.
-- **2026-11-25:** Cloud cycle 5: designed how the system will measure results for stocks you already hold (HOLD, TRIM, EXIT). Two review rounds passed; no code yet, it is built next. Nothing needs you.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 111 of 167 planned packages
-- **Activity** (finished steps in team.log): Nova 213 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 48 · Kai 118 · Vera 25 · Juno 162 · Piper 15 · Finch 2 · Orion 3 · Iris 30 · Ari 36 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 214 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 48 · Kai 119 · Vera 25 · Juno 163 · Piper 15 · Finch 2 · Orion 3 · Iris 30 · Ari 36 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -36,14 +36,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-27 · S00-P11: Blocker meeting: S06-P12 owner Kai+Quinn, next step a local Mac Drive checksum listing; S08-P06 stays on Your decisions, work around it; S08-P12 stale Kai claim, Nova takes over (wip branch exists); Quinn over WIP limit (7), Atlas to rebalance. |
+| 🧭 Nova | Scrum master | 2026-11-27 · S08-P12: Took over stale claim, ran Kai (Opus xhigh) and Juno round 2, merged to main, released |
 | 📅 Atlas | Project manager | 2026-11-26 · S11-P12: Board check: 18 cloud packages ready with owners (target 3); board and backlog match; Quinn WIP 7 flagged, S11-P03 and S09-P04 to be offered to Rowan and Ellis next cycle |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |
 | 📐 Rowan | Architect | 2026-11-25 · S11-P12: DE3-2 (b) design round-1 fixes (Juno PASS WITH FIXES): P2-1 HOLD path ends at the plan's time limit, plan in snapshot; P2-2 splits stated in basis plus a routed task; P2-3 snapshot never raises, WorkingOrder.level defaults None, K2 test; P3-1..P3-4, P3-6..P3-8; P3-5 to Quinn (§5); dated Changes §9; new known answers 0.007970 and -0.051970 |
-| 🔧 Kai | Senior developer | 2026-11-26 · S11-P12: DE3-2 (b) built K0-K6 + P3-R2-1/2, then fix round B1-B5; 3799 tests pass; merged to main |
+| 🔧 Kai | Senior developer | 2026-11-27 · S08-P12: Runner fixes for Juno P2-1, P3-1..P3-7; guard pin reproduced; 100 VH-07 tests; 22/22 mutants killed |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-26 · S11-P12: Build review: round 1 PASS WITH FIXES (B1-B5), round 2 PASS; 2 non-blocking P3s (R2-1 leg check, R2-2 docs scope) |
+| ✅ Juno | Reviewer | 2026-11-27 · S08-P12: Runner round 2: PASS; 4 new P3s, none in pinned modules; design run may go |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |

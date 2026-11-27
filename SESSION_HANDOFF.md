@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-11-27 (cloud, Nova, cycle 9):** Daily loop done. S08-P12 VH-07 runner: Kai fixed Juno's P2-1 and P3-1..P3-7, Juno round 2 PASS, merged. Left: 4 test-only P3s (R2-P3-1..4, Kai), then design run and verdict run on the Mac. Claim released.
+
 - **2026-11-26 (cloud, Nova, cycle 8):** S11-P12 leg-check P3 (P3-R2-1/-2) done: `_position` counts raw legs and wants 1+ share, SELL, `exit` role; test and design §9 added; 4,092 tests pass. Left: Atlas's root fix (ledger checks legs via `Leg`), splits task, B5. Claim released.
 
 - **2026-11-26 (cloud, Nova, cycle 7):** Daily and weekly already done. Board: no new comments. Looked at S11-P08: its P3 list and gap-past-target fix were already done (2026-11-20); ticked them in the plan. No code changed. Left: Sage IBKR check (local), Atlas owner fixes, P3-2 (S13). Claim released.
