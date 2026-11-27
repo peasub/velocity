@@ -7,6 +7,7 @@ import datetime as dt
 import hashlib
 import importlib.util
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -99,6 +100,41 @@ def studies_dir(tmp_path: Path) -> Path:
     return folder
 
 
+def design_report(studies: Path, series: Path, *, name: str = "VH07_RESULT_DESIGN_2026-12-01.md", dc: float = 0.5,
+                  e: float = 0.25, dirty: bool = False, rules: dict[str, str] | None = None,
+                  title: str | None = None, books: str | None = None, store: str = "broad.duckdb") -> Path:
+    """A design report that can serve the verdict (the registered design period and counts, the reviewed
+    pre-registration, the pinned rules, a clean tree) and its saved weekly series, in the runner's own line formats.
+    The series' primary at 10 bps has mean d^c ``dc`` and mean e ``e``. Each keyword spoils one part."""
+    tag = rv.series_tag(vh07.PRIMARY.name, "10 bps")
+    frame = pd.DataFrame({"week": ["2007-01-05", "2007-01-12", "2007-01-19", "2007-01-26"],
+                          f"d|{tag}": [dc] * 4, f"dc|{tag}": [dc - 1, dc + 1, dc - 0.5, dc + 0.5], f"e|{tag}": [e] * 4})
+    saved = rv.write(series, f"VH07_DESIGN_weekly_{name[19:29]}",
+                     frame.to_csv(index=False, lineterminator="\n").splitlines(), suffix=".csv")
+    prov = rv.Provenance("0123abcd" * 5, dirty, rv.PREREG_SHA256, dict(rules or rv.RULES_SHA256), "3.12.3", "2.5.4")
+    lines = [title or rv.title_line("design", *rv.PERIODS["design"]), "",
+             f"Run 2026-12-01 10:00 UTC by `scripts/run_vh07.py` (`velocity/studies/vh07.py`). Pre-registration "
+             f"`docs/studies/VH07_PREREG.md`, SHA-256 `{rv.PREREG_SHA256}` (with its two dated Changes entries).", "",
+             rv.code_line(prov), rv.data_line(Path(store), LOADED, dt.date(2026, 11, 20), Path("bars.duckdb")),
+             books or rv.books_line(vh07.BOOKS, vh07.SHUFFLES, vh07.DRAWS), "",
+             rv.series_line(saved.name, rv.sha256(saved))]
+    path = studies / name
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def reviewed_guard() -> vh07.Guard:
+    """A guard whose outcome is the pinned ``REVIEWED_GUARD``, built from the review's numbers."""
+    pin = rv.REVIEWED_GUARD
+
+    def check(m: str) -> vh07.ModelCheck:
+        p = pin[m]
+        return vh07.ModelCheck(m, "null", 1000, 0.0, p["mean t"], 1.0, 0.0316, True, False, 0.0, -0.43, 0.05, 0.143,
+                               dict(p["size"]), dict(p["rule"]))
+
+    return vh07.Guard(({m: check(m) for m in vh07.NULL_MODELS},), 0.0, 22, False, "", (22, 16, 11, 8))
+
+
 # ------------------------------------------------------------------------------------------------ the pins
 
 def test_the_runner_follows_the_reviewed_pre_registration_only(tmp_path: Path) -> None:
@@ -118,6 +154,35 @@ def test_the_rules_as_code_are_the_pinned_files() -> None:
         rv.check_rules({k: v for k, v in rv.RULES_SHA256.items() if k != "velocity.studies.overfit"})
     assert rv.PERIODS["verdict"] == (dt.date(2019, 1, 1), dt.date(2026, 9, 30))
     assert rv.PERIODS["design"] == (dt.date(2007, 1, 1), dt.date(2018, 12, 31))
+    # Juno's runner review, P2-1: the modules the runner reads rules from are pinned too.
+    assert {"velocity.studies.vh", "velocity.data.volume", "scripts/run_vh05.py"} <= set(rv.RULES_SHA256)
+    assert Path(rv.RULE_MODULES["scripts/run_vh05.py"].__file__) == ROOT / "scripts" / "run_vh05.py"
+    assert rv.RULE_MODULES["velocity.studies.vh"]._ids is rv.study_vh._ids
+
+
+def test_the_reviewed_guard_is_pinned_and_any_change_or_new_flag_stops_the_verdict() -> None:
+    """Juno's runner review, P3-2: one round, L = 0, B = 22, no cap, both models' mean t and sizes (and rule shares)
+    at 3 decimals, G's lost power the only flag."""
+    g = reviewed_guard()
+    assert rv.guard_outcome(g) == rv.REVIEWED_GUARD and rv.guard_differences(g) == []
+    rv.check_guard(g)
+    assert g.lost_power == ["G"] and g.code_check == []
+    G, I = g.final["G"], g.final["I"]
+    changed = {
+        "a mean t": replace(g, rounds=({"G": replace(G, mean_t=0.009), "I": I},)),
+        "a size": replace(g, rounds=({"G": G, "I": replace(I, size={**I.size, 16: 0.042})},)),
+        "a rule share": replace(g, rounds=({"G": replace(G, rule={**G.rule, 8: 0.011}), "I": I},)),
+        "L": replace(g, lift=0.0001), "B": replace(g, b=16), "the cap": replace(g, capped=True),
+        "a lost-power flag": replace(g, rounds=({"G": G, "I": replace(I, size={**I.size, 22: 0.035})},)),
+        "a lean against the pause": replace(g, rounds=({"G": replace(G, against=True), "I": I},)),
+        "a second round": replace(g, rounds=(g.final, g.final)),
+    }
+    for what, other in changed.items():
+        with pytest.raises(SystemExit, match="differs from the reviewed one"):
+            rv.check_guard(other)
+        assert rv.guard_differences(other), what
+    # A rounding below the third decimal is the same outcome.
+    rv.check_guard(replace(g, rounds=({"G": replace(G, mean_t=0.0072), "I": I},)))
 
 
 def test_the_verdict_period_has_404_signal_weeks_and_its_last_entry_exits_on_2026_10_26() -> None:
@@ -138,11 +203,12 @@ def test_a_missing_store_is_refused_before_anything_is_read_or_written(tmp_path:
 
 def test_a_verdict_run_without_the_store_stops_before_the_null_guard(tmp_path: Path, monkeypatch) -> None:
     studies = studies_dir(tmp_path)
+    design_report(studies, tmp_path / "series")
     monkeypatch.setattr(rv, "run_guard", lambda *a, **k: pytest.fail("the guard ran before the store check"))
     with pytest.raises(SystemExit, match="no price store"):
         rv.run_study(period="verdict", db=tmp_path / "none.duckdb", spy_db=tmp_path / "none.duckdb", out_dir=studies,
                      vintage=dt.datetime(2026, 11, 20, tzinfo=UTC), now=NOW, git=FakeGit(), studies=studies)
-    assert not list(studies.iterdir())
+    assert [p.name for p in studies.iterdir()] == ["VH07_RESULT_DESIGN_2026-12-01.md"]
 
 
 def test_the_verdict_guard(tmp_path: Path) -> None:
@@ -159,12 +225,48 @@ def test_the_verdict_guard(tmp_path: Path) -> None:
     with pytest.raises(SystemExit, match="never repeated"):
         rv.verdict_guard(studies, FakeGit(), studies)
     other = studies_dir(tmp_path / "b")
+    design_report(other, tmp_path / "series")
     (other / "VH06_RESULT_VERDICT_2026-10-14.md").write_text("x", encoding="utf-8")  # another study's verdict
     rv.verdict_guard(other, FakeGit(history=("docs/studies/VH06_RESULT_VERDICT_2026-10-14.md",)), other)
 
 
+def test_a_verdict_run_needs_a_committed_design_report_from_the_pinned_rules_and_a_clean_tree(tmp_path: Path) -> None:
+    """VH07_PREREG :85 (the design "runs first") and Juno's runner review, P3-3. The tree is clean, so a report on
+    disk is committed; each spoiled part is named."""
+    studies, series = studies_dir(tmp_path), tmp_path / "series"
+    with pytest.raises(SystemExit, match="needs a committed design report .*none under"):
+        rv.verdict_guard(studies, FakeGit(), studies)
+    spoiled = {"dirty": ({"dirty": True}, "run with uncommitted changes"),
+               "rules": ({"rules": {**rv.RULES_SHA256, "velocity.studies.vh07": "1" * 64}}, "not the pinned rules"),
+               "span": ({"title": rv.title_line("design", dt.date(2018, 1, 1), dt.date(2018, 6, 30))},
+                        "not the registered design period"),
+               "counts": ({"books": rv.books_line(20, 4, 10)}, "not the registered books")}
+    for i, (kw, why) in enumerate(spoiled.values()):
+        path = design_report(studies, series, name=f"VH07_RESULT_DESIGN_2026-11-0{i + 1}.md", **kw)
+        assert why in " ".join(rv.read_design(path).problems)
+        with pytest.raises(SystemExit, match=why):
+            rv.verdict_guard(studies, FakeGit(), studies)
+    older = design_report(studies, series, name="VH07_RESULT_DESIGN_2026-11-30.md")
+    newest = design_report(studies, series, name="VH07_RESULT_DESIGN_2026-12-01_2.md", dc=-0.1)
+    design_report(studies, series, name="VH07_RESULT_DESIGN_2026-12-01.md")
+    got = rv.verdict_guard(studies, FakeGit(), studies)
+    assert got.path == newest and not got.problems and rv.read_design(older).problems == () and got.newer == ()
+    assert (got.store, got.vintage) == ("broad.duckdb", LOADED.isoformat())
+    design_report(studies, series, name="VH07_RESULT_DESIGN_2026-12-02.md", dirty=True)  # newer, cannot serve
+    later = rv.verdict_guard(studies, FakeGit(), studies)
+    assert later.path == newest and later.newer == ("VH07_RESULT_DESIGN_2026-12-02.md (run with uncommitted "
+                                                    "changes)",)
+    assert rv.design_condition(got, series) == pytest.approx((-0.1, 0.25))
+    with pytest.raises(SystemExit, match="is not in"):
+        rv.design_condition(got, tmp_path / "elsewhere")
+    (series / str(got.series)).write_text("week\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="recorded"):
+        rv.design_condition(got, series)
+
+
 def test_a_verdict_run_takes_only_the_registered_period_and_counts(tmp_path: Path) -> None:
     studies = studies_dir(tmp_path)
+    design_report(studies, tmp_path / "series")
     for kw in ({"books": 20}, {"shuffles": 4}, {"draws": 10}, {"null_paths": 5},
                {"span": (dt.date(2019, 1, 1), dt.date(2019, 6, 30))}):
         with pytest.raises(SystemExit, match="registered period"):
@@ -174,6 +276,7 @@ def test_a_verdict_run_takes_only_the_registered_period_and_counts(tmp_path: Pat
 
 def test_a_verdict_vintage_before_the_last_entry_s_exit_is_refused(tmp_path: Path, monkeypatch) -> None:
     studies = studies_dir(tmp_path)
+    design_report(studies, tmp_path / "series")
     db = tmp_path / "broad.duckdb"
     db.write_bytes(b"")
     monkeypatch.setattr(rv, "run_guard", lambda *a, **k: pytest.fail("the guard ran before the vintage check"))
@@ -220,6 +323,19 @@ def test_a_design_run_on_a_synthetic_store_reports_every_part_and_saves_its_seri
     assert row.split(" | ")[5].strip() == rv.usd(primary.sum())
     again = design(design_store, tmp_path)  # a re-run is a new dated report, never an overwrite
     assert again.name == f"VH07_RESULT_DESIGN_{NOW:%Y-%m-%d}_2.md" and path.read_text(encoding="utf-8") == text
+    # The verdict guard reads this very report: a test span and counts and a dirty tree cannot serve the verdict.
+    d = rv.read_design(path)
+    assert set(d.problems) == {"not the registered design period", "not the registered books, permutations and draws",
+                               "run with uncommitted changes"}
+    saved = tmp_path / "series" / f"VH07_DESIGN_weekly_{NOW:%Y-%m-%d}.csv"  # the first run's; the re-run's is _2
+    assert d.series == saved.name and d.series_sha == rv.sha256(saved)
+    assert rv.read_design(again).series == f"VH07_DESIGN_weekly_{NOW:%Y-%m-%d}_2.csv"
+    for part in ("**Signal closes with holes** (VH-05's rule", "or none trading; a hole empties that week's pick "
+                 "list): none.", "finds none by construction", "N = 16, the trial count of the day",
+                 "`scripts/run_overfit_checks.py`'s N_TRIALS, 13 registered return comparisons, plus VH-07's 3",
+                 "| DSR, N = 16, null V | DSR, N = 16, empirical V | DSR, N = 30, null V |",
+                 "the design run has no null guard, so no L"):
+        assert part in text, part
 
 
 def test_the_design_run_s_numbers_are_vh07_s_on_the_same_signals(design_store, tmp_path: Path) -> None:
@@ -229,19 +345,39 @@ def test_the_design_run_s_numbers_are_vh07_s_on_the_same_signals(design_store, t
     days = rv.week_ends(CAL, *span)
     last = rv.last_closed(CAL, LOADED)
     loaded = rv.load_signals(db, LOADED, *span, {pd.Timestamp(d) for d in days}, last, log=lambda _: None)
+    assert all(on == trading > 0 for on, trading in loaded.coverage.values()) and len(loaded.coverage) == len(days)
     sig = rv.price(loaded.sig)
     assert len(sig) and (sig["q"] > 0).any() and sig["q"].max() <= 150 / 6
+    # Every reading prices the q sized at 10 bps (Changes, first entry, item 8; Juno's runner review, P2-1, M26).
+    q = vh07.d18_shares(sig["close"].to_numpy(float), sig["atr"].to_numpy(float), taf=~rv.holiday(sig["session"]))
+    assert np.array_equal(sig["q"], q)
+    entry_open, exit_open = sig["entry_open"].to_numpy(float), sig["exit_open"].to_numpy(float)
+    taf = ~rv.holiday(sig["exit_session"])
+    assert np.array_equal(sig["net20"], vh07.trade_net(q.astype(float), entry_open, exit_open, 20.0, taf=taf))
     index = rv.session_index(CAL, span[0] - dt.timedelta(days=rv.LEAD_DAYS), last + dt.timedelta(days=7))
-    weeks, entry, exit_, tie = rv.weeks_of(sig, days, index)
+    weeks, entry, exit_, tie = vh07.weeks_of(sig, days, index)
     assert all(e2 - e1 >= 1 + vh07.HOLD - 1 for e1, e2 in zip(entry, exit_))  # 21 sessions from the signal
-    a = rv.analyse(sig, weeks, entry, exit_, tie, last=10**9, b=4, lift=0.0, capped=False, books=20, shuffles=4,
-                   log=lambda _: None)
+    a = vh07.analyse(sig, weeks, entry, exit_, tie, last=10**9, guard=None, books=20, shuffles=4)
     bk = vh07.build_books(weeks, entry, exit_, tie, n_books=20)
     perms = vh07.shuffle_perms(bk, 4)
-    x = vh07.read(bk, vh07.events(bk), bk.take(sig["net10"].to_numpy(float)), perms, vh07.PRIMARY, len(weeks))
-    got = a.readings[(vh07.PRIMARY.name, "10 bps")]
-    assert np.allclose(got.dc, x.dc) and np.allclose(got.e, x.e) and np.array_equal(got.k, x.k)
-    assert a.words[vh07.PRIMARY.name] in ("PASS", "FAIL") or a.words[vh07.PRIMARY.name].startswith("INCONCLUSIVE")
+    ev = vh07.events(bk)
+    for (name, r), got in a.readings.items():  # every variant and reading, and the looks, from vh07 directly
+        v = next(v for v in vh07.VARIANTS if v.name == name)
+        col = {**vh07.READINGS, **vh07.LOOKS}[r]
+        x = vh07.read(bk, ev, bk.take(sig[col].to_numpy(float)), perms, v, len(weeks))
+        assert np.allclose(got.dc, x.dc) and np.allclose(got.e, x.e) and np.array_equal(got.k, x.k), (name, r)
+    assert len(a.readings) == 2 * len(vh07.VARIANTS) + len(vh07.LOOKS)
+    assert a.decision.b == rv.study_tests.ewc_df(len(weeks)) and a.decision.lift == 0.0
+    # With a guard: its L on every d^c in D18 dollars, its B on every test, its cap on every word.
+    g = guard_of(0.02, 3, True)
+    b = vh07.analyse(sig, weeks, entry, exit_, tie, last=10**9, guard=g, books=20, shuffles=4)
+    for key, x in b.readings.items():
+        dc, e = b.decision.tests[key]
+        assert np.allclose(dc.values, x.dc - (0.02 if key[1] in vh07.LIFTED else 0.0), rtol=0, atol=1e-15)
+        assert np.array_equal(e.values, x.e) and dc.test.df == e.test.df == 3
+    assert all(w == "FAIL" or w.startswith("INCONCLUSIVE") for w in b.decision.words.values())
+    assert b.decision.holm == pytest.approx(rv.study_stats.holm(
+        [b.decision.tests[(v.name, "10 bps")][0].test.p_two_sided for v in vh07.SECONDARIES]))
 
 
 def test_the_null_command_writes_its_report_and_marks_a_check_run_as_not_pinned(tmp_path: Path) -> None:
@@ -287,61 +423,232 @@ def small_verdict(monkeypatch, g: vh07.Guard) -> None:
     monkeypatch.setattr(rv, "run_guard", lambda weeks, **k: g)
 
 
+def verdict_run(db: Path, universe: Path, studies: Path, series: Path | None, g: vh07.Guard, **kw) -> Path:
+    """A verdict run at the shrunk counts, with ``g``'s outcome as the reviewed guard unless ``reviewed`` is given."""
+    return rv.run_study(period="verdict", db=db, spy_db=db, out_dir=studies, vintage=LOADED, now=NOW, git=FakeGit(),
+                        studies=studies, universe=universe, books=12, shuffles=3, draws=5, null_paths=4,
+                        series_dir=series, reviewed=kw.pop("reviewed", rv.guard_outcome(g)), log=lambda _: None, **kw)
+
+
 def test_a_verdict_run_uses_the_guard_s_l_b_and_cap_and_is_never_repeated(verdict_store, tmp_path: Path,
                                                                          monkeypatch) -> None:
     db, universe = verdict_store
-    studies = studies_dir(tmp_path)
+    studies, series_dir = studies_dir(tmp_path), tmp_path / "series"
     g = guard_of(0.01, 16, True)
     small_verdict(monkeypatch, g)
-    path = rv.run_study(period="verdict", db=db, spy_db=db, out_dir=studies, vintage=LOADED, now=NOW, git=FakeGit(),
-                        studies=studies, universe=universe, books=12, shuffles=3, draws=5, null_paths=4,
-                        series_dir=tmp_path / "series", log=lambda _: None)
+    design = design_report(studies, series_dir, dc=0.5, e=0.25)
+    path = verdict_run(db, universe, studies, series_dir, g)
     text = path.read_text(encoding="utf-8")
     assert path.name == f"VH07_RESULT_VERDICT_{NOW:%Y-%m-%d}.md"
     assert "## The null guard (before any data was read)" in text and "B = 16; L = 0.010000 subtracted" in text
+    assert "- **Against the reviewed guard** (Juno's runner review, P3-2): reproduced." in text
     word = next(line for line in text.splitlines() if line.startswith("**Primary verdict (N = 3, K = 20): "))
     assert "PASS**" not in word and ("FAIL" in word or "INCONCLUSIVE" in word)
-    assert "evidence: PROVEN on this universe" in word and "(clean tree)" in text
+    assert "evidence: PROVEN on this universe from 2019-01-01" in word and "(clean tree)" in text
+    # Juno's runner review, P3-6: the verdict weeks are not untouched, in the pre-registration's words.
+    assert "out of sample" not in text and "\"the verdict weeks are not untouched. This is a further hypothesis on " \
+        "them\"" in word
     assert "Beside it, the null paths' mean t of d^c (final round" in text
     assert "moved the primary's real d^c at 10 bps by" in text
-    series = pd.read_csv(next((tmp_path / "series").glob("VH07_VERDICT_weekly_*.csv")))
-    p = f"{vh07.PRIMARY.name.split(' (')[0]}|10 bps"
-    assert np.allclose(series[f"dc|{p}"], series[f"d|{p}"] - (series[f"d|{p}"] - series[f"dc|{p}"]).iloc[0])
+    # P2-1: each secondary's word carries the cap too, and its Holm p is on d^c after L.
+    for v in vh07.SECONDARIES:
+        line = next(x for x in text.splitlines() if x.startswith(f"- {v.name}: Holm p "))
+        assert not line.endswith("; PASS.") and ("FAIL" in line or "INCONCLUSIVE" in line)
+    # P3-3: the design condition restated from the design's saved series, with this run's L.
+    assert (f"from `{design.name}` (`broad.duckdb` at vintage {LOADED.isoformat()}) and its saved weekly series "
+            "`VH07_DESIGN_weekly_2026-12-01.csv` (SHA-256 checked; point estimates at 10 bps; this run's L = 0.010000 "
+            "subtracted from the design's d^c, :270): mean d^c - L +0.4900 > 0, mean e +0.2500 > 0: met.") in text
+    series = pd.read_csv(next(series_dir.glob("VH07_VERDICT_weekly_*.csv")))
     assert len(series) == 404
-    # The $10,000 look carries no L (it is not in D18 dollars): its "Beside it" row is its own series' sum.
-    k10 = f"{vh07.PRIMARY.name.split(' (')[0]}|$10,000 a trade, 10 bps"
-    row = next(line for line in text.splitlines() if line.startswith(f"| {vh07.PRIMARY.name} | $10,000 a trade"))
-    assert row.split(" | ")[4].strip() == rv.usd(series[f"dc|{k10}"].sum())
-    assert np.allclose(series[f"dc|{k10}"], series[f"d|{k10}"] - (series[f"d|{k10}"] - series[f"dc|{k10}"]).iloc[0])
+    beside = text.split("## Beside it", 1)[1].split("## The books", 1)[0]
+    # Every d^c in D18 dollars is d - c_bar/W - L: read the shift from the report's own c_bar and check it.
+    for (name, r) in [(v.name, r) for v in vh07.VARIANTS for r in vh07.READINGS] + [(vh07.PRIMARY.name, r)
+                                                                                  for r in vh07.LOOKS]:
+        tag = rv.series_tag(name, r)
+        shift = series[f"d|{tag}"] - series[f"dc|{tag}"]
+        assert np.allclose(shift, shift.iloc[0], rtol=0, atol=1e-12)  # one constant: c_bar / W (+ L)
+        row = next(x for x in beside.splitlines() if x.startswith(f"| {name} | {r} |"))
+        c_bar = float(row.split(" | ")[3].replace(",", ""))
+        lift = 0.01 if r in vh07.LIFTED else 0.0
+        assert shift.iloc[0] == pytest.approx(c_bar / 404 + lift, abs=0.006 / 404 + 1e-12), (name, r)
     with pytest.raises(SystemExit, match="never repeated"):
-        rv.run_study(period="verdict", db=db, spy_db=db, out_dir=studies, vintage=LOADED, now=NOW, git=FakeGit(),
-                     studies=studies, universe=universe, books=12, shuffles=3, draws=5, null_paths=4,
-                     series_dir=tmp_path / "series", log=lambda _: None)
+        verdict_run(db, universe, studies, series_dir, g)
+
+
+def test_a_verdict_run_stops_before_any_data_when_the_guard_is_not_the_reviewed_one(verdict_store, tmp_path: Path,
+                                                                                   monkeypatch) -> None:
+    """Juno's runner review, P3-2: a recomputed guard that differs, or flags something new, stops the run."""
+    db, universe = verdict_store
+    studies, series_dir = studies_dir(tmp_path), tmp_path / "series"
+    small_verdict(monkeypatch, guard_of(0.0, 22, False, against=True))
+    design_report(studies, series_dir)
+    monkeypatch.setattr(rv, "load_signals", lambda *a, **k: pytest.fail("data was read"))
+    with pytest.raises(SystemExit, match="differs from the reviewed one .*lean against the pause"):
+        verdict_run(db, universe, studies, series_dir, guard_of(0.0, 22, False),
+                    reviewed=rv.guard_outcome(guard_of(0.0, 22, False)))
+    with pytest.raises(SystemExit, match="differs from the reviewed one"):
+        verdict_run(db, universe, studies, series_dir, guard_of(0.0, 22, False), reviewed=rv.REVIEWED_GUARD)
+    assert not list(studies.glob("VH07_RESULT_VERDICT_*"))
+
+
+def test_a_verdict_run_takes_its_design_condition_from_its_own_store(verdict_store, tmp_path: Path,
+                                                                    monkeypatch) -> None:
+    db, universe = verdict_store
+    studies, series_dir = studies_dir(tmp_path), tmp_path / "series"
+    small_verdict(monkeypatch, guard_of(0.0, 22, False))
+    design_report(studies, series_dir, store="test.duckdb")
+    monkeypatch.setattr(rv, "run_guard", lambda *a, **k: pytest.fail("the guard ran"))
+    with pytest.raises(SystemExit, match="read `test.duckdb`, not this run's `broad.duckdb`"):
+        verdict_run(db, universe, studies, series_dir, guard_of(0.0, 22, False))
+
+
+def test_a_verdict_run_reads_every_input_before_the_first_outcome_and_writes_the_report_first(
+        verdict_store, tmp_path: Path, monkeypatch) -> None:
+    """Juno's runner review, P3-4: SPY, the registered trials and N are read before ``analyse``; the report is
+    written before the weekly series beside it."""
+    db, universe = verdict_store
+    studies, series_dir = studies_dir(tmp_path), tmp_path / "series"
+    g = guard_of(0.0, 22, False)
+    small_verdict(monkeypatch, g)
+    design_report(studies, series_dir)
+    order: list[str] = []
+    for name in ("spy_forward", "trial_budget", "write"):
+        real = getattr(rv, name)
+
+        def spy(*a, _real=real, _name=name, **k):
+            out = _real(*a, **k)
+            order.append(f"{_name} {out.suffix}" if _name == "write" else _name)
+            return out
+
+        monkeypatch.setattr(rv, name, spy)
+    analyse, implied = vh07.analyse, rv.overfit_checks.implied
+    monkeypatch.setattr(vh07, "analyse", lambda *a, **k: order.append("analyse") or analyse(*a, **k))
+
+    def trials(t):
+        if order[-1:] != ["trials"]:
+            order.append("trials")
+        return implied(t)
+
+    monkeypatch.setattr(rv.overfit_checks, "implied", trials)
+    verdict_run(db, universe, studies, series_dir, g)
+    assert order == ["spy_forward", "trials", "trial_budget", "analyse", "write .md", "write .csv"]
+    order.clear()  # a design report names the series the verdict reads: there the series comes first
+    rv.run_study(period="design", db=db, spy_db=db, out_dir=tmp_path / "out", vintage=LOADED, now=NOW, git=FakeGit(),
+                 universe=universe, span=(dt.date(2019, 1, 1), dt.date(2019, 6, 30)), books=8, shuffles=2, draws=3,
+                 series_dir=series_dir, log=lambda _: None)
+    assert order == ["spy_forward", "trials", "trial_budget", "analyse", "write .csv", "write .md"]
+
+
+@pytest.mark.parametrize("where, error, said", [
+    ("look_lines", RuntimeError("the looks failed"), "A later step failed (RuntimeError: the looks failed)"),
+    ("look_lines", KeyboardInterrupt(), "A later step was interrupted (KeyboardInterrupt: )"),
+    ("write", OSError(28, "No space left on device"), "A later step failed (OSError: [Errno 28] No space left")])
+def test_a_crash_after_the_verdict_still_writes_it_and_the_run_is_never_repeated(verdict_store, tmp_path: Path,
+                                                                                monkeypatch, where: str,
+                                                                                error: BaseException,
+                                                                                said: str) -> None:
+    """Juno's runner review, P3-4: once the words exist, a failing or interrupted later step, the report's own write
+    included, leaves a verdict report behind."""
+    db, universe = verdict_store
+    studies, series_dir = studies_dir(tmp_path), tmp_path / "series"
+    g = guard_of(0.0, 22, False)
+    small_verdict(monkeypatch, g)
+    design_report(studies, series_dir)
+    real, calls = getattr(rv, where), []
+
+    def boom(*a, **k):
+        calls.append(a)
+        if where == "write" and len(calls) > 1:
+            return real(*a, **k)  # the first report write fails; the stopped report's goes through
+        raise error
+
+    monkeypatch.setattr(rv, where, boom)
+    with pytest.raises(type(error)):
+        verdict_run(db, universe, studies, series_dir, g)
+    [path] = studies.glob("VH07_RESULT_VERDICT_*.md")
+    text = path.read_text(encoding="utf-8")
+    assert "## The run stopped after the verdict was computed" in text and said in text
+    assert "**Primary verdict (N = 3, K = 20): " in text and all(f"- {v.name}: Holm p " in text
+                                                                 for v in vh07.SECONDARIES)
+    assert not list(series_dir.glob("VH07_VERDICT_weekly_*.csv"))
+    monkeypatch.undo()
+    small_verdict(monkeypatch, g)
+    with pytest.raises(SystemExit, match="never repeated"):
+        verdict_run(db, universe, studies, series_dir, g)
 
 
 def test_a_verdict_run_refuses_a_half_loaded_store(verdict_store, tmp_path: Path, monkeypatch) -> None:
     db, _ = verdict_store
-    studies = studies_dir(tmp_path)
-    small_verdict(monkeypatch, guard_of(0.0, 22, False))
+    studies, series_dir = studies_dir(tmp_path), tmp_path / "series"
+    g = guard_of(0.0, 22, False)
+    small_verdict(monkeypatch, g)
+    design_report(studies, series_dir)
     with pytest.raises(SystemExit, match="half-loaded"):
-        rv.run_study(period="verdict", db=db, spy_db=db, out_dir=studies, vintage=LOADED, now=NOW, git=FakeGit(),
-                     studies=studies, universe=universe_file(tmp_path, 8, extra=2), books=12, shuffles=3, draws=5,
-                     null_paths=4, series_dir=None, log=lambda _: None)
-    assert not list(studies.iterdir())
+        verdict_run(db, universe_file(tmp_path, 8, extra=2), studies, series_dir, g)
+    assert not list(studies.glob("VH07_RESULT_VERDICT_*"))
 
 
-def test_signals_without_an_exit_are_split_by_the_vintage_rule_and_the_stock_s_end() -> None:
-    """A signal whose exit (1 + 20 sessions later) falls after the vintage's last closed session is the vintage's; one
-    with an earlier exit lost its bars first (a delisting): the report counts both."""
+@pytest.fixture(scope="module")
+def hole_store(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
+    """8 stocks from 2016 to 2026, 5 of them without a bar on two week-end sessions (2018-03-09 and 2019-03-08)."""
+    folder = tmp_path_factory.mktemp("holes")
+    frame = synthetic_bars(8, "2016-09-01", "2026-11-19", seed=5)
+    hole = frame["session"].isin(pd.to_datetime(["2018-03-09", "2019-03-08"])) & frame["security_id"].isin(
+        [f"NYSE:S{i:03d}" for i in range(5)])
+    return build_store(folder, frame[~hole]), universe_file(folder, 8)
+
+
+def test_signal_closes_with_holes_are_reported_in_a_design_run_and_stop_a_verdict_run(hole_store, tmp_path: Path,
+                                                                                     monkeypatch) -> None:
+    """Juno's runner review, P3-7: a session missing from the store empties that week's pick list. VH-05's rule
+    (``run_vh05.thin_signals``) finds it; the verdict stops before any outcome."""
+    db, universe = hole_store
+    text = rv.run_study(period="design", db=db, spy_db=db, out_dir=tmp_path / "out", vintage=LOADED, now=NOW,
+                        git=FakeGit(), universe=universe, span=(dt.date(2018, 1, 1), dt.date(2018, 6, 30)), books=8,
+                        shuffles=2, draws=3, series_dir=None, log=lambda _: None).read_text(encoding="utf-8")
+    assert ("a hole empties that week's pick list): 2018-03-09 (3 of 8) (reported for the design run; the verdict run "
+            "stops on any).") in text
+    studies, series_dir = studies_dir(tmp_path), tmp_path / "series"
+    g = guard_of(0.0, 22, False)
+    small_verdict(monkeypatch, g)
+    design_report(studies, series_dir)
+    monkeypatch.setattr(vh07, "analyse", lambda *a, **k: pytest.fail("an outcome was computed"))
+    with pytest.raises(SystemExit, match=r"signal closes with bars for under 99% .*2019-03-08 \(3 of 8\)"):
+        verdict_run(db, universe, studies, series_dir, g)
+    assert not list(studies.glob("VH07_RESULT_VERDICT_*"))
+
+
+def test_signals_without_an_exit_are_split_by_the_vintage_the_missing_bars_and_the_stock_s_end() -> None:
+    """Juno's runner review, P3-7. A signal whose calendar exit (1 + 20 sessions later) falls after the vintage's last
+    closed session is the vintage's; one whose bars reach the calendar exit but hold no 21st bar lost it to missing
+    sessions; one whose bars end before the calendar exit lost its bars first (a delisting)."""
     last = dt.date(2026, 11, 20)
     days = [dt.date(2026, 10, 2), dt.date(2026, 10, 16), dt.date(2026, 10, 23), dt.date(2026, 10, 30),
             dt.date(2026, 11, 13), dt.date(2019, 3, 8)]
-    raw = pd.DataFrame({"session": pd.to_datetime(days), "exit_session": pd.NaT})
+    ends = [dt.date(2026, 11, 20), dt.date(2026, 10, 30), dt.date(2026, 11, 20), dt.date(2026, 11, 20),
+            dt.date(2026, 11, 20), dt.date(2019, 3, 20)]
+    raw = pd.DataFrame({"session": pd.to_datetime(days), "exit_session": pd.NaT, "series_end": pd.to_datetime(ends)})
     sig = pd.DataFrame({"session": pd.to_datetime([]), "q": [], "ret_10k": []})
-    text = rv.signal_lines(raw, sig, [], last, CAL)[0]
-    late = sum(rv.exit_of_last_entry(CAL, d) > last for d in days)
-    assert 0 < late < len(days)
-    assert f"{late:,} because the exit falls after" in text and f"{len(days) - late:,} because the stock's bars" in text
+    due = [rv.exit_of_last_entry(CAL, d) for d in days]
+    late = sum(x > last for x in due)
+    holes = sum(x <= last and e >= x for x, e in zip(due, ends))
+    assert (late, holes, len(days) - late - holes) == (3, 1, 2)
+    lines = rv.signal_lines(raw, sig, [], last, CAL, [])
+    assert ("3 because the exit falls after the vintage's last closed session (2026-11-20); 1 because sessions missing "
+            "from the stock's bars push its 21st bar past its last one") in lines[0]
+    assert "; 2 because the stock's bars end first" in lines[0] and lines[1].endswith("pick list): none.")
+    assert "2019-03-08 (3 of 8), 2019-03-15 (0 of 8)" in rv.signal_lines(raw, sig, [], last, CAL,
+                                                                        ["2019-03-08 (3 of 8)",
+                                                                         "2019-03-15 (0 of 8)"])[1]
+
+
+def test_the_trial_count_follows_the_registered_trials_of_the_day(design_store, tmp_path: Path, monkeypatch) -> None:
+    """Juno's runner review, P3-5: N = ``run_overfit_checks.N_TRIALS`` + 3, printed with its source."""
+    assert rv.trial_budget()[0] == rv.overfit_checks.N_TRIALS + 3 == 16
+    monkeypatch.setattr(rv.overfit_checks, "N_TRIALS", 14)
+    text = design(design_store, tmp_path).read_text(encoding="utf-8")
+    assert "N = 17, the trial count of the day" in text and "N_TRIALS, 14 registered return comparisons" in text
+    assert "| DSR, N = 17, null V |" in text and "under both V at N = 17" in text
 
 
 def test_a_run_with_nothing_to_trade_is_refused_with_a_reason(design_store, tmp_path: Path) -> None:

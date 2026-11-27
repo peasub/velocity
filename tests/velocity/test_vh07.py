@@ -14,6 +14,7 @@ from statistics import NormalDist
 import numpy as np
 import pandas as pd
 import pytest
+from velocity_resources.stats.study_stats import holm
 
 from velocity.engine.costs import Schedule, cost, minimum_always
 from velocity.engine.fills import Side
@@ -111,6 +112,27 @@ def test_d18_shares_are_the_decimal_sizing_on_a_grid() -> None:
     assert got.tolist() == want and 0 < sum(want) and 0 in want
 
 
+def test_every_reading_prices_the_q_sized_at_10_bps() -> None:
+    """Changes, first entry, item 8: the 2x reading re-prices the same trades (Juno's runner review, P2-1, M26)."""
+    rng = np.random.default_rng(8)
+    close, atr = rng.uniform(5, 150, 4000), rng.uniform(0.02, 2.5, 4000)
+    resized = vh07.d18_shares(close, atr, bps=vh07.SLIPPAGE_2X) != vh07.d18_shares(close, atr)
+    assert resized.sum() >= 5  # signals whose q would change if the 2x reading were sized at 20 bps
+    close, atr = close[resized], atr[resized]
+    entry, exit_ = close * 1.01, close * rng.uniform(0.9, 1.1, len(close))
+    got = vh07.price_signals(close, atr, entry, exit_)
+    q = vh07.d18_shares(close, atr, bps=10.0).astype(float)
+    assert np.array_equal(got["q"], q) and np.allclose(got["position"], q * entry, rtol=0, atol=1e-12)
+    assert np.array_equal(got["net10"], vh07.trade_net(q, entry, exit_, 10.0))
+    assert np.array_equal(got["net20"], vh07.trade_net(q, entry, exit_, 20.0))
+    q20 = vh07.d18_shares(close, atr, bps=20.0).astype(float)
+    assert np.all(got["net20"] != vh07.trade_net(q20, entry, exit_, 20.0))
+    assert np.array_equal(got["net_cap"], vh07.trade_net(q, entry, exit_, 10.0, minimum_always=False))
+    q10k = np.maximum(np.floor(10_000 / entry), 1.0)
+    assert np.array_equal(got["net_10k"], vh07.trade_net(q10k, entry, exit_, 10.0, minimum_always=False))
+    assert set(got) == {"q", "position", *vh07.READINGS.values(), *vh07.LOOKS.values()}
+
+
 def test_d18_shares_known_answers() -> None:
     """$10 with ATR 0.10: 9 shares (planned loss $4.88; 10 would be $5.20). $20 with ATR 0.50: 1 share ($3.54; 2 would
     be $5.08). One share of a $200 stock is over $150; a stop 3 ATR below $5 at or under 0 loses the whole price."""
@@ -168,26 +190,50 @@ def ids_of(weeks: list[vh07.Week]) -> dict[int, str]:
     return {row: i for wk in weeks for row, i in zip(wk.rows, wk.ids)}
 
 
+def check_picks(bk: vh07.Books, weeks: list[vh07.Week], b: int) -> None:
+    """Every entry of book b is the hashed pick among the week's ids less those the book holds at that close (an exit
+    after the close) and the one slot 1 picked at it."""
+    sid = ids_of(weeks)
+    n = int(bk.n[b])
+    for i in range(n):
+        w, j = int(bk.week[b, i]), int(bk.slot[b, i])
+        wk = weeks[w]
+        excluded = [sid[int(bk.signal[b, o])] for o in range(n) if o != i and (
+            (bk.slot[b, o] != j and bk.entry[b, o] <= wk.close < bk.exit_[b, o])  # the book holds it
+            or (j == 2 and bk.slot[b, o] == 1 and bk.week[b, o] == w))]  # slot 1 picked it at this close
+        at = vh07._pick(wk.ids, excluded, vh07.seed(b, wk.day, j))
+        assert wk.rows[at] == bk.signal[b, i]
+    same_close = [(sid[int(bk.signal[b, i])], sid[int(bk.signal[b, o])]) for i in range(n) for o in range(i + 1, n)
+                  if bk.week[b, i] == bk.week[b, o]]
+    assert all(x != y for x, y in same_close)
+
+
 def test_books_buy_at_their_phase_hold_20_sessions_and_pick_by_the_hash() -> None:
     weeks, entry, exit_, tie = weeks_with([("A", "B", "C")] * 30)
     bk = vh07.build_books(weeks, entry, exit_, tie, n_books=40)
-    sid = ids_of(weeks)
     for b in range(40):
         n = int(bk.n[b])
         for slot in (1, 2):
             w = bk.week[b, np.flatnonzero(bk.slot[b, :n] == slot)]
             assert w[0] == vh07.phase(b, slot) and np.all(np.diff(w) == 5)  # free again at the 5th close after
-        for i in range(n):
-            w, j = int(bk.week[b, i]), int(bk.slot[b, i])
-            wk = weeks[w]
-            excluded = [sid[int(bk.signal[b, o])] for o in range(n) if o != i and (
-                (bk.slot[b, o] != j and bk.entry[b, o] <= wk.close < bk.exit_[b, o])  # the book holds it
-                or (j == 2 and bk.slot[b, o] == 1 and bk.week[b, o] == w))]  # slot 1 picked it at this close
-            at = vh07._pick(wk.ids, excluded, vh07.seed(b, wk.day, j))
-            assert wk.rows[at] == bk.signal[b, i]
-        same_close = [(sid[int(bk.signal[b, i])], sid[int(bk.signal[b, o])]) for i in range(n) for o in range(i + 1, n)
-                      if bk.week[b, i] == bk.week[b, o]]
-        assert all(x != y for x, y in same_close)
+        check_picks(bk, weeks, b)
+
+
+def test_a_slot_whose_exit_is_a_signal_close_buys_again_at_that_close() -> None:
+    """"A slot is free at a signal close when its last trade's exit session is on or before that close" (:44): with
+    19-session holds every exit is the close of the 4th week after the entry's (Juno's runner review, P3-1, M35)."""
+    weeks, entry, exit_, tie = weeks_with([("A", "B", "C")] * 30, hold=19)
+    closes = {wk.close for wk in weeks}
+    assert all(x in closes for x in exit_.tolist() if x <= max(closes))
+    bk = vh07.build_books(weeks, entry, exit_, tie, n_books=40)
+    for b in range(40):
+        n = int(bk.n[b])
+        for slot in (1, 2):
+            at = np.flatnonzero(bk.slot[b, :n] == slot)
+            w = bk.week[b, at]
+            assert w[0] == vh07.phase(b, slot) and len(w) > 4 and np.all(np.diff(w) == 4)
+            assert np.all(bk.exit_[b, at[:-1]] == [weeks[int(x)].close for x in w[1:]])  # bought at its exit's close
+        check_picks(bk, weeks, b)  # the other slot's stock that exits at this close is not held
 
 
 def test_a_held_stock_is_never_bought_again_and_a_week_without_signals_waits() -> None:
@@ -360,6 +406,32 @@ def test_the_permutations_follow_the_pinned_seeds_and_list_order() -> None:
             assert perms[b, m].tolist() == want
             assert all(bk.slot[b, perms[b, m, i]] == bk.slot[b, i] for i in range(n))  # each result stays in its slot
     assert np.array_equal(perms, vh07.shuffle_perms(bk, 6))
+
+
+def test_the_pairs_then_each_slot_s_singles_are_shuffled_in_that_order_by_one_generator() -> None:
+    """With 2 pairs and 3 singles in each slot, every list draws (a list of one draws nothing), so the order of the
+    three shuffles shows: pairs, then slot-1 singles, then slot-2 singles (Changes, first entry, item 1; Juno's
+    runner review, P3-1, M21)."""
+    trades = sorted([(e, e + 20, 1, 0) for e in (0, 25, 100, 200, 500)] + [(e, e + 20, 2, 1) for e in (5, 30, 300, 400,
+                                                                                                         600)])
+    book = one_book(trades)
+    pairs, one, two = vh07.blocks(book.entry[0], book.exit_[0], book.slot[0])
+    assert len(pairs) == 2 and len(one) == 3 and len(two) == 3
+    perms = vh07.shuffle_perms(book, 40)
+    orders = set()
+    for m in range(40):
+        rng = random.Random(vh07.seed(0, "shuf", m))
+        lists = [list(pairs), list(one), list(two)]
+        for x in lists:
+            rng.shuffle(x)
+        want = list(range(len(trades)))
+        for (a1, a2), (c1, c2) in zip(pairs, lists[0]):
+            want[a1], want[a2] = c1, c2
+        for a, c in zip(one + two, lists[1] + lists[2]):
+            want[a] = c
+        assert perms[0, m].tolist() == want
+        orders.add(tuple(want))
+    assert len(orders) > 20  # the singles move: a test with one single per slot could not see the order
 
 
 def all_block_orders(book: vh07.Books) -> np.ndarray:
@@ -610,6 +682,127 @@ def test_a_size_below_the_band_is_reported_as_lost_power_and_never_loosens_b() -
     assert vh07.size_band(400)[0] <= vh07.model_check(fair, 0.0, [vh07.ewc_df(W)]).size[vh07.ewc_df(W)]
     g = vh07.guard(Fake({("null", "G"): narrow, ("null", "I"): fair}), W)
     assert g.b == vh07.ewc_df(W) and g.lost_power == ["G"] and not g.capped
+
+
+def test_check_3_reads_e_and_d_c_at_20_bps_and_the_lean_reads_d_c_at_10_bps() -> None:
+    """Juno's runner review, P3-1: M20 (check 3 with e at 10 bps for e at 20) and M37 (the lean at 20 bps). The 20 bps
+    series differ from the 10 bps ones here, as the helper's do not."""
+    s = series("G", "null", rule=0.10)
+    assert vh07.model_check(s, 0.0, [vh07.ewc_df(W)]).rule[vh07.ewc_df(W)] == pytest.approx(0.10)
+    e20_fails = vh07.NullSeries("G", "null", s.dc10, s.dc20, s.e10, s.e10 - 1e3, s.d10, s.removed)
+    dc20_fails = vh07.NullSeries("G", "null", s.dc10, s.dc20 - 1e3, s.e10, s.e20, s.d10, s.removed)
+    for bad in (e20_fails, dc20_fails):
+        c = vh07.model_check(bad, 0.0, [vh07.ewc_df(W)])
+        assert c.rule[vh07.ewc_df(W)] == 0.0 and c.size == vh07.model_check(s, 0.0, [vh07.ewc_df(W)]).size
+    mc = 1.0 / math.sqrt(400)
+    lean = series("G", "null", mean_t=4 * mc)  # check 1 fails: the fallback reads its lean
+    shifted = vh07.NullSeries("G", "null", lean.dc10, lean.dc10 + 7.0, lean.e10, lean.e20, lean.d10, lean.removed)
+    c = vh07.model_check(shifted, 0.25, [vh07.ewc_df(W)])
+    assert c.lean == pytest.approx(float(lean.dc10.mean()) - 0.25)
+    table = {("null", "G"): shifted, ("null", "I"): series("I", "null"), ("null2", "G"): series("G", "null2"),
+             ("null2", "I"): series("I", "null2")}
+    g = vh07.guard(Fake(table), W)
+    assert g.lift == pytest.approx(float(lean.dc10.mean())) and g.lift != pytest.approx(float(shifted.dc20.mean()))
+
+
+T975 = {22: 2.073873, 16: 2.119905, 11: 2.200985, 8: 2.306004}  # Student's t, 0.975 quantile (printed tables)
+
+
+def test_check_2_s_size_at_each_b_uses_that_b_s_critical_value() -> None:
+    """The size at B is the share of |t at B| above t(0.975, B), from a fixed table here, not from the code under
+    test (Juno's runner review, P3-1, M25: the critical value of B = 22 at every B)."""
+    w = 404
+    s = series("G", "null", spread=1.2, weeks=w)
+    got = vh07.model_check(s, 0.0, vh07.b_steps(w)).size
+    assert sorted(got) == sorted(T975)
+    means = s.dc10.mean(axis=1)
+    mutant = {}
+    for b, crit in T975.items():
+        se = stats.ewc_test(s.dc10[0].tolist(), df=b).se  # every path shares one noise pattern, so one se at each B
+        t = np.abs(means) / se
+        assert got[b] == pytest.approx(float(np.mean(t > crit)), abs=1e-12)
+        mutant[b] = float(np.mean(t > T975[22]))
+    assert any(mutant[b] != got[b] for b in (16, 11, 8))  # the test sees a critical value read at the wrong B
+
+
+# ------------------------------------------------------------------------------------------------ the verdict's wiring
+
+def reading(v: vh07.Variant, dc: np.ndarray, e: np.ndarray) -> vh07.Reading:
+    """A Reading carrying only what ``decide`` reads: d^c and e (d = d^c here)."""
+    z = np.zeros(2)
+    return vh07.Reading(v, np.asarray(dc, float), np.asarray(dc, float), np.asarray(e, float), 0.0, z, z, z, z, z, z, z,
+                        np.zeros((2, 1), bool))
+
+
+def at_t(t: float, b: int, weeks: int = W, shift: float = 0.0) -> np.ndarray:
+    """A weekly series whose EWC t at B is ``t`` before ``shift`` is added: one zero-mean noise pattern, moved."""
+    base, _ = base_noise("decide", str(b), weeks)
+    return base + t * stats.ewc_test(base.tolist(), df=b).se + shift
+
+
+def all_readings(dc: dict[str, np.ndarray], e: np.ndarray) -> dict[tuple[str, str], vh07.Reading]:
+    """Every variant at both readings, and the primary at the looks: d^c per variant name, one e for all."""
+    out = {(v.name, r): reading(v, dc[v.name], e) for v in vh07.VARIANTS for r in vh07.READINGS}
+    out.update({(vh07.PRIMARY.name, r): reading(vh07.PRIMARY, dc[vh07.PRIMARY.name], e) for r in vh07.LOOKS})
+    return out
+
+
+def a_guard(lift: float, b: int, capped: bool) -> vh07.Guard:
+    return vh07.Guard(({},), lift, b, capped, "capped for the test" if capped else "", (b,))
+
+
+def test_decide_applies_the_guard_s_l_b_and_cap_to_every_variant_and_reading() -> None:
+    """Juno's runner review, P2-1: M7 (L only on the primary), M8 (e not at the guard's B), M9 (the secondaries
+    ignore the cap). A capped guard with L > 0 and B = 4, not ewc_df(60) = 6."""
+    lift, b = 0.3, 4
+    assert b != vh07.ewc_df(W)
+    strong = at_t(12.0, b, shift=lift)  # t = 12 at B = 4 once L is subtracted
+    readings = all_readings({v.name: strong + 0.01 * i for i, v in enumerate(vh07.VARIANTS)}, at_t(12.0, b))
+    capped = vh07.decide(readings, a_guard(lift, b, True))
+    assert capped.b == b and capped.lift == lift and capped.capped
+    for (name, r), x in readings.items():
+        dc, e = capped.tests[(name, r)]
+        assert np.allclose(dc.values, x.dc - (lift if r in vh07.LIFTED else 0.0), rtol=0, atol=1e-15)
+        assert np.array_equal(e.values, x.e)  # e is never shifted
+        assert dc.test.df == b and e.test.df == b
+    assert set(vh07.LIFTED) == {*vh07.READINGS, "1%-cap rule, 10 bps"}
+    assert np.array_equal(capped.tests[(vh07.PRIMARY.name, "$10,000 a trade, 10 bps")][0].values, strong)
+    assert all(w.startswith("INCONCLUSIVE (the null guard") for w in capped.words.values())
+    assert set(capped.words) == {v.name for v in vh07.VARIANTS}
+    free = vh07.decide(readings, a_guard(lift, b, False))
+    assert all(w == "PASS" for w in free.words.values())
+    # Holm reads the secondaries' p of d^c after L: without L each p would be smaller.
+    ps = [free.tests[(v.name, "10 bps")][0].test.p_two_sided for v in vh07.SECONDARIES]
+    assert free.holm == pytest.approx(holm(ps))
+    raw = [stats.ewc_test(readings[(v.name, "10 bps")].dc.tolist(), df=b).p_two_sided for v in vh07.SECONDARIES]
+    assert all(r < p for r, p in zip(raw, ps))
+
+
+def test_decide_lets_holm_gate_a_secondary_and_the_design_run_reads_b_from_w() -> None:
+    """Changes, first entry, item 9 (M19): two secondaries with raw p 0.040 and 0.045 each pass their own bars, and
+    Holm makes both 0.08. With no guard (the design run): B = ewc_df(W), L = 0, no cap."""
+    b = vh07.ewc_df(W)
+    strong = at_t(12.0, b)
+    dc = {vh07.PRIMARY.name: strong}
+    for v, p in zip(vh07.SECONDARIES, (0.040, 0.045)):
+        dc[v.name] = at_t(stats.t_ppf(1 - p / 2, b), b)
+    readings = all_readings(dc, strong)
+    for (name, r), x in readings.items():
+        readings[(name, r)] = x if r == "10 bps" else reading(x.variant, strong, strong)  # 20 bps passes outright
+    got = vh07.decide(readings, None)
+    assert got.b == b and got.lift == 0.0 and not got.capped
+    raw = [got.tests[(v.name, "10 bps")][0].test.p_two_sided for v in vh07.SECONDARIES]
+    assert raw == pytest.approx([0.040, 0.045], abs=1e-6) and got.holm == pytest.approx([0.08, 0.08], abs=1e-5)
+    for v in vh07.SECONDARIES:
+        assert vh07.judge(vh07.Bars(*(t.bar for t in (*got.tests[(v.name, "10 bps")],
+                                                      *got.tests[(v.name, "20 bps")])))) == "PASS"  # alone, it passes
+        assert got.words[v.name].startswith("INCONCLUSIVE (Holm-adjusted p 0.080")
+    assert got.words[vh07.PRIMARY.name] == "PASS"  # the primary has no Holm step
+
+
+def test_the_trial_count_is_the_registered_count_plus_vh07_s_three() -> None:
+    """VH07_PREREG :104 and the first entry's item 4: 16 once VH-07 has run (Juno's runner review, P3-5)."""
+    assert vh07.TRIALS_OWN == 3 and vh07.trial_count(13) == 16 and vh07.trial_count(20) == 23
 
 
 # ------------------------------------------------------------------------------------------------ the null models
