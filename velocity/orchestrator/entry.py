@@ -6,8 +6,10 @@ Pure decision code. It reads only the clock-bound views in its ``DecisionContext
 every BUY and keeps the final veto (OR-7): nothing here is a permission risk does not check again.
 
 **One decision per security per close**, for every fresh SI2601 run the research view lists. A run Velocity cannot
-place on a US listing gets NO TRADE too, so every candidate is explained (OR-6). A decision collects every reason that
-applies. Any NO TRADE reason makes it NO TRADE; otherwise any WATCH reason makes it WATCH; otherwise it is a BUY.
+place on a US listing gets NO TRADE too, so every candidate is explained (OR-6), under an id that stays unique once
+the record masks account-shaped text (``unmatched_id``; Juno's S11-P03 round 8, R8-1). A decision collects every
+reason that applies. Any NO TRADE reason makes it NO TRADE; otherwise any WATCH reason makes it WATCH; otherwise it is
+a BUY.
 - **NO TRADE** (not eligible): no US listing; research missing, doubted or on another security; SI2601 says avoid;
   closed bars missing, suspect or too short; below the liquidity floor; no earnings data, or no known release date;
   no cash for one share; no stop can be set.
@@ -76,6 +78,7 @@ from velocity.features.research import research_features
 from velocity.features.volatility import VERSION as VOL_VERSION
 from velocity.features.volatility import atr
 from velocity.orchestrator.types import MAX_LEG_QUANTITY, Action, DecisionContext, Leg, Proposal, Reason
+from velocity.reporting.redact import mask_accounts
 from velocity.research.provider import (NEWER_RUN_REJECTED, Candidate, competing_runs, competing_text,
                                         possible_replacements)
 
@@ -204,6 +207,20 @@ def decision_id(session: dt.date, security_id: str, key: str = "") -> str:
     return f"{session.isoformat()}/{security_id}{'/' + key if key else ''}/{VERSION}"
 
 
+def unmatched_id(session: dt.date, security_id: str, key: str, group: Sequence[Candidate]) -> str:
+    """The decision id of the NO TRADE for runs with no US listing (``UNRESOLVED:<ticker>`` and a company key): the
+    plain ``decision_id`` unless it holds account-shaped text. Then it is built from the masked parts, as the record
+    keeps it (``redact.mask_accounts``), with the first run's file hash (``sha256[:12]``) after the key, so two keys
+    that differ only in masked digits ("F1234567 Holdings", "F1299967 Holdings"; an Australian ISIN, "AU0000012345")
+    keep two ids in the ledger. The hash is the file's, never a hash of the clear text, which trying every 8-digit
+    account would undo (Juno's S11-P03 round 8, R8-1)."""
+    clear = decision_id(session, security_id, key)
+    if mask_accounts(clear) == clear:
+        return clear
+    first = min(group, key=lambda c: (c.run_id, c.sha256))
+    return decision_id(session, mask_accounts(security_id), f"{mask_accounts(key)}#{first.sha256[:12]}")
+
+
 class EntryRules:
     """The Orchestrator's entry rules (S11-P03). ``decide`` is pure: the same context gives the same proposals.
 
@@ -262,7 +279,7 @@ class EntryRules:
         for (ticker, key), group in sorted(unplaced.items()):
             names = ", ".join(sorted(c.run_id for c in group))
             others.append(Proposal(
-                decision_id(ctx.session, f"UNRESOLVED:{ticker}", key), ctx.session, f"UNRESOLVED:{ticker}",
+                unmatched_id(ctx.session, f"UNRESOLVED:{ticker}", key, group), ctx.session, f"UNRESOLVED:{ticker}",
                 Action.NO_TRADE, (Reason(NOT_US_LISTING, f"{ticker}: SI2601 run(s) {names} not matched to a US listing "
                                                           "(SC-2, D1, ADR-009)"),),
                 research={"runs": tuple(c.file_ref() for c in sorted(group, key=lambda c: c.run_id)),  # O3

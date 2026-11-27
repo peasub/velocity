@@ -1150,6 +1150,7 @@
     "velocity.features.research",
     "velocity.features.volatility",
     "velocity.orchestrator.types",
+    "velocity.reporting.redact",
     "velocity.research.provider"
    ],
    "tests": [
@@ -1249,6 +1250,7 @@
    ],
    "tests": [
     "tests/velocity/test_entry_s11_p03_followups.py",
+    "tests/velocity/test_entry_s11_p03_mask.py",
     "tests/velocity/test_entry_s11_p03_t3.py"
    ]
   },
@@ -1294,8 +1296,10 @@
     "velocity.config.loader",
     "velocity.engine.journal",
     "velocity.ledger.log",
+    "velocity.orchestrator.entry",
     "velocity.reporting.notify",
-    "velocity.research.provider"
+    "velocity.research.provider",
+    "velocity.research.requests"
    ],
    "imports": [],
    "tests": [
@@ -1518,11 +1522,13 @@
    "imports": [
     "velocity.data.bars",
     "velocity.reporting.notify",
+    "velocity.reporting.redact",
     "velocity.research.botdata",
     "velocity.research.jsonl"
    ],
    "tests": [
     "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_entry_s11_p03_mask.py",
     "tests/velocity/test_notify.py",
     "tests/velocity/test_research_requests.py"
    ]

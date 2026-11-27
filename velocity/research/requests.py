@@ -9,7 +9,8 @@ cluade run report or user ran").
   ``NoRequests``, which records nothing, so a replay never writes into the live list (Juno's S06-P02 review,
   should-fix 6).
 - **A request:** the symbol is stripped and upper-cased and must be in the US universe given. A symbol already
-  asked for in the last ``REQUEST_REPEAT_HOURS`` is not written again. The clock must be aware (ADR-008) and never
+  asked for in the last ``REQUEST_REPEAT_HOURS`` is not written again. The reason is written with its account-shaped
+  text masked, by the ledger's rule (Juno's S11-P03 round 8, R8-2). The clock must be aware (ADR-008) and never
   behind the list's newest line (``ClockBehind``). That refuses a clock set back, but not every replay's clock: one
   after the newest line, or any aware clock on an empty list, passes. The ``NoRequests`` wiring above is what keeps
   replays out (Juno's S06-P02 round-2 review, must-fix 1).
@@ -36,6 +37,7 @@ from typing import Callable, Collection, Iterable, Protocol
 
 from velocity.data.bars import as_utc
 from velocity.reporting.notify import Notifier, NotifyError
+from velocity.reporting.redact import mask_accounts
 from velocity.research import botdata as bd
 from velocity.research.jsonl import LockBusy, append_lines, checked_now, iso_z, locked, read_lines, utc_now
 
@@ -135,10 +137,14 @@ class RequestList:
 
     def request_report(self, symbol: str, reason: str) -> ReportRequest:
         """Record a request for a fresh report, unless the symbol was asked for in the last
-        ``REQUEST_REPEAT_HOURS`` (that request is returned with ``repeated=True``)."""
+        ``REQUEST_REPEAT_HOURS`` (that request is returned with ``repeated=True``, as the list holds it). A new
+        request's reason is written, and returned, with its account-shaped text masked (``redact.mask_accounts``): it
+        quotes run ids, company keys and file names from the reports (Juno's S11-P03 round 8, R8-2). A reason that is
+        not text is kept as text, as ``read_requests`` reads one back."""
         symbol = normalize_symbol(symbol)
         if symbol not in self.universe:
             raise ValueError(f"{symbol} is not in the US universe: no report request")
+        reason = mask_accounts(str(reason or ""))
         with locked(self.path):
             known, problems = read_requests(self.path)
             for problem in problems:

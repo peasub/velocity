@@ -780,7 +780,9 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
     """Drive one Orchestrator through the events, every proposal through risk, and only approvals to the executor.
     Returns the journal: one ``decision`` line per proposal (NO_TRADE included) and one ``risk_review`` line per
     proposal with legs, in the order they happened, each in the ledger's stored form (``velocity.engine.journal``):
-    ``json.dumps`` takes it, and a line the ledger would refuse stops the run before any order (F9).
+    ``json.dumps`` takes it, and a line the ledger would refuse stops the run before any order (F9). So does a second
+    decision with an id already decided in the run, compared as the record keeps it (account-shaped text masked), so a
+    clash the ledger would refuse stops at the seam (``SeamError``; Juno's S11-P03 round 8, R8-1).
 
     ``clock`` is ``SimClock`` (DEV, BACKTEST) or ``RealClock`` (PAPER, LIVE): either is moved to each event, and its
     now is that event's time, so the views read what was known at the event (F11). ``RealClock`` also refuses an
@@ -889,11 +891,17 @@ def run(events: Iterable[Event], clock: EventClock, view: MarketView, orchestrat
                 raise SeamError(f"decide() returned a {type(proposal).__name__}, not a Proposal")
             if proposal.session != event.session:
                 raise SeamError(f"{proposal.decision_id} is for {proposal.session}, decided on {event.session}")
-            if proposal.decision_id in seen:
-                raise SeamError(f"decision_id {proposal.decision_id} was already decided in this run")
-            seen.add(proposal.decision_id)
-            journal.append(decision_line(proposal, stamp, created_at=ctx.now, portfolio_state_ref=state,
-                                         position=position_of(ctx, proposal.security_id)))  # never raises (P2-3)
+            line = decision_line(proposal, stamp, created_at=ctx.now, portfolio_state_ref=state,
+                                 position=position_of(ctx, proposal.security_id))  # the snapshot never raises (P2-3)
+            # the id as the record keeps it, account-shaped text masked: two ids that differ only in masked digits are
+            # one ledger key, so the run stops here, never at the decision writer (Juno's S11-P03 round 8, R8-1). The
+            # message names the masked id only
+            recorded = str(line["decision_id"])
+            if recorded in seen:
+                raise SeamError(f"decision_id {recorded} was already decided in this run (ids compared as recorded, "
+                                "account-shaped text masked)")
+            seen.add(recorded)
+            journal.append(line)
             if not proposal.legs:
                 continue
             verdict = risk.review(proposal)

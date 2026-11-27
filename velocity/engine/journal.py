@@ -82,7 +82,9 @@ class RunStamp:
 
 def state_ref(value: object) -> str:
     """The SHA-256 of ``value``'s canonical JSON, after the ledger's value checks: what a decision's ``*_ref`` field
-    names, so a replay that rebuilds the same state finds the same hash."""
+    names, so a replay that rebuilds the same state finds the same hash. For a decision's inputs that holds through
+    ``decision_record``, which hashes them masked: ``state_ref`` on the clear inputs refuses account-shaped text
+    (``LedgerRefused``) or, with none, gives the same hash (Juno's S11-P03 round 8, R8-4)."""
     return hashlib.sha256(canonical({"state": value}).encode("utf-8")).hexdigest()
 
 
@@ -219,7 +221,7 @@ def decision_record(p: Proposal, stamp: RunStamp, *, created_at: dt.datetime,
     - the contract's levels and proposed size are the ``legs`` (each with its quantity, its kind's price and its time in
       force: Velocity's own levels) and ``research`` (SI2601's levels, each with Velocity's agree or disagree, RI-3);
     - ``research_engine_key`` is the served run's engine key, when the research record names one (RI-6);
-    - ``feature_snapshot_ref`` hashes ``inputs``, the values the rules read (OR-6);
+    - ``feature_snapshot_ref`` hashes ``inputs``, the values the rules read (OR-6), as the record keeps them (masked);
     - ``position`` is the snapshot ``position_of`` took at the decision's close (None when the security is not held;
       DE3-2 (b)): what a held decision's outcome is measured on;
     - ``regime``, ``risk_state_ref`` and the model fields are None: no market condition, halt state or model exists yet

@@ -61,6 +61,10 @@ ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines i
     # the redaction rule, which masks the report's company key and name in the text only: Juno's round 3, R3-1)
     "velocity.research.provider": {"Candidate", "ResearchProvider", "possible_replacements", "NEWER_RUN_REJECTED",
                                    "competing_runs", "competing_text"},
+    # mask_accounts: the ledger's own account rule, applied to text only (a regex over its argument: no file, no clock,
+    # no secret store), so an unmatched run's decision id is built as the record keeps it and stays unique (S11-P03;
+    # Juno's round 8, R8-1)
+    "velocity.reporting.redact": {"mask_accounts"},
     "velocity_resources.indicators": None, "velocity_resources.indicators.decimal_indicators": None,
 }
 # A file read is the plainest way around the views, so only these files may read one, each for a stated reason.
