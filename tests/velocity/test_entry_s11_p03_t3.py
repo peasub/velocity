@@ -604,3 +604,16 @@ def test_rules_without_a_schedule_or_an_executor_without_one_are_not_compared() 
     desk = PaperDesk()  # paper and live: IBKR books the real costs, so there is no simulator schedule to compare
     loop(EntryRules(fees=WIDE), desk, ApproveForPaperDesk())
     assert [[a.security_id for a in close] for close in desk.submitted] == [[SID], [SID]]
+
+
+def test_an_account_shaped_doubted_run_id_is_masked_in_the_veto() -> None:
+    """Juno's R10-2: the doubted run id is masked too (a non-standard run id is only a RUN_ID_FORMAT warning)."""
+    from test_entry_s11_p03 import Runs, clock_at, run_of
+    from velocity.risk.engine import Risk
+
+    utc = dt.timezone.utc
+    own = run_of(isin=APPLE, company="Telix Pharmaceuticals", run_id="F1234567_LHX_S2601")
+    other = run_of(isin=MSFT, company="Talanx", generated=dt.datetime(2026, 9, 11, tzinfo=utc), security_id=None)
+    (reason,) = Risk._doubts([own], [own, other], ResearchView(Runs(own, other), clock_at()))
+    assert reason.code == "RESEARCH_AMBIGUOUS"
+    assert "is as new as F*****67_LHX_S2601 or newer" in reason.text and not ACCOUNT_IN_CLEAR.search(reason.text)

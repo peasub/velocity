@@ -1299,7 +1299,8 @@
     "velocity.orchestrator.entry",
     "velocity.reporting.notify",
     "velocity.research.provider",
-    "velocity.research.requests"
+    "velocity.research.requests",
+    "velocity.risk.engine"
    ],
    "imports": [],
    "tests": [
@@ -1627,6 +1628,7 @@
     "velocity.engine.fills",
     "velocity.engine.view",
     "velocity.orchestrator.types",
+    "velocity.reporting.redact",
     "velocity.research.botdata",
     "velocity.research.provider",
     "velocity.risk.account",
@@ -1639,6 +1641,7 @@
    ],
    "tests": [
     "tests/velocity/test_entry_s11_p03.py",
+    "tests/velocity/test_entry_s11_p03_t3.py",
     "tests/velocity/test_guards_s12p06.py",
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_limits_s12p04.py",
