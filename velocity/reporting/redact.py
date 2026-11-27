@@ -19,6 +19,11 @@ What is replaced:
   and when glued to letters on either side; only a digit right before the prefix, or lying inside a 32+ character
   hex run (an upper-case digest), stops a match. ``account_numbers`` finds them by the same rule: the ledger refuses
   any record that holds one, so one detector serves free text and records (Juno's S11-P07 review, must-fix 4).
+
+``mask_accounts`` masks the account numbers alone, by the same rule, and leaves every other character as it is. It is
+for report and listing text that a record keeps as a name or an id (a run id, a framework, an IBKR listing name), whose
+form must stay: ``redact`` would also turn a long random-looking run into "[token]" (S11-P03, the masking task; Juno's
+S11-P03 round 4, R4-4).
 """
 
 from __future__ import annotations
@@ -79,6 +84,22 @@ def account_numbers(text: str) -> list[str]:
     return [m.group(0) for m in _accounts(text)]
 
 
+def mask_accounts(text: str) -> str:
+    """``text`` with each IBKR account number in clear masked ("F1234567 Holdings" -> "F*****67 Holdings"), found by
+    ``account_numbers``' rule, and nothing else changed (see the module doc). ``account_numbers`` finds none in the
+    result: it masks again while it finds one, since a mask can shorten a hex run that hid another (each mask hides
+    digits, so it ends)."""
+    found = _accounts(text)
+    while found:
+        pieces, end = [], 0
+        for m in found:
+            pieces += [text[end:m.start()], mask_account(m.group(1) + m.group(2))]
+            end = m.end()
+        text = "".join(pieces) + text[end:]
+        found = _accounts(text)
+    return text
+
+
 def _is_random(run: re.Match[str]) -> str:
     for seg in _SEGMENT.findall(run.group(0)):
         if any(c.isupper() for c in seg) and any(c.islower() for c in seg) and any(c.isdigit() for c in seg):
@@ -96,8 +117,4 @@ def redact(text: object) -> str:
     out = _LONG_DIGITS.sub("[token]", out)
     out = _AV_KEY.sub("[token]", out)
     out = _RUN.sub(_is_random, out)
-    pieces, end = [], 0
-    for m in _accounts(out):
-        pieces += [out[end:m.start()], mask_account(m.group(1) + m.group(2))]
-        end = m.end()
-    return "".join(pieces) + out[end:]
+    return mask_accounts(out)

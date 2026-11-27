@@ -159,6 +159,19 @@ def test_an_ambiguous_lookup_with_no_doubted_run_names_the_runs_on_the_ticker_th
                                         "TICKER:LHX:OTHER CO (Other Co, ISIN none), generated 2026-09-05")
 
 
+def test_with_no_doubted_run_the_record_names_no_run_on_another_ticker() -> None:
+    """Juno's round-3 review, R3-6, mutant E4 (the fallback's ticker filter dropped): the same ambiguous lookup with a
+    fresh run on another ticker beside it, placed (AAA's own run) or not (a ZZZ run with no US listing). Neither
+    carries the security's id, and neither is named: only the runs on its own ticker can be told from its own."""
+    older = run_of(company="Other Co", generated=dt.datetime(2026, 9, 5, tzinfo=UTC), security_id=None)
+    elsewhere = (run_of(OTHER, isin=MSFT, company="AAA Inc"), run_of(ticker="ZZZ", company="Zed Co", security_id=None))
+    got = decide(run_of(), older, *elsewhere)
+    p, research = got[SID], dict(got[SID].research or {})
+    assert p.action is Action.NO_TRADE and codes(p) == {"RESEARCH_AMBIGUOUS"} and "doubted_runs" not in research
+    assert [c["run_id"] for c in research["competing_runs"]] == [older.run_id]  # type: ignore[attr-defined]
+    assert got[OTHER].action is Action.BUY and "UNRESOLVED:ZZZ" in got  # both other runs are in the close's read
+
+
 @pytest.mark.parametrize("path", ["fresh", "mismatch", "none"])
 def test_the_record_names_the_competing_run_whatever_else_the_lookup_says(path: str) -> None:
     """A doubted run of the security names its competitor on every path: when the lookup serves another run of it
@@ -438,6 +451,18 @@ def test_each_arriving_run_is_reported_once_per_name_and_a_blocked_close_naming_
         ("A", "B")]
     assert pairs(ticker_collisions([named(SID, A, b), named(OTHER, A, b)])) == [("A", "B"), ("A", "B")]  # per name
     assert pairs(ticker_collisions([named(SID, A), named(SID), named(SID, b)])) == [("A", "B")]
+
+
+def test_a_second_rerun_is_reported_against_the_latest_blocker_not_the_first() -> None:
+    """Juno's round-3 review, R3-6, mutant C11 (the chain's memory accumulates, ``before[sid] = pool``): the other
+    company reruns twice, each rerun known while the run it replaced still blocks the name, and while the first run
+    (fresh to 09-26) still would. Each is reported against the run it arrived under: (A, B), then (B, C)."""
+    b = ("B", B_AT, "2026-10-04T00:00:00+00:00")
+    c = ("C", "2026-09-24T00:00:00+00:00", "2026-10-08T00:00:00+00:00")
+    report = ticker_collisions([named(SID, A), named(SID, b, session="2026-09-21"),
+                                named(SID, c, session="2026-09-24")])
+    assert pairs(report) == [("A", "B"), ("B", "C")]
+    assert [hit.decision_id for hit in report.collisions] == [f"2026-09-21/{SID}", f"2026-09-24/{SID}"]
 
 
 def test_only_a_newer_run_known_while_the_first_blocks_chains_it_and_only_decision_lines_count() -> None:

@@ -109,3 +109,27 @@ def test_secrets_do_not_leak_between_tests() -> None:
 def test_an_upper_case_digest_containing_an_account_shape_survives() -> None:
     digest = "AB" + "F1234567" + "C" * 54
     assert redact(f"sha256={digest}") == f"sha256={digest}"
+
+
+def test_mask_accounts_masks_account_numbers_alone() -> None:
+    """S11-P03, the masking task: run ids, frameworks and IBKR listing names keep their form in a record; only an
+    account number is masked, exactly as ``redact`` masks it. What ``redact`` would hide as a token or a registered
+    secret stays: it is a name or an id, never a secret (secrets never reach a record)."""
+    register_secret("lowercaseonlysecret")
+    for text in ("20260912T000000Z_LHX_S2601", "Zx9_aLq2-Rt7Yb3Vn8Kw4Mc6Pd1Gh5Jf0Ue", "lowercaseonlysecret",
+                 "123456789012345678901234", "AB" + "F1234567" + "C" * 54, "TELIX PHARMACEUTICALS-ADR", ""):
+        assert rd.mask_accounts(text) == text
+    assert rd.mask_accounts("U1234567 HOLDINGS") == "U*****67 HOLDINGS" == redact("U1234567 HOLDINGS")
+    assert rd.mask_accounts("F1234567_LHX_DU123456") == "F*****67_LHX_DU****56"
+    for account in ("DU1234567", "U7654321", "DF12345", "F123456", "U12345"):
+        assert rd.mask_accounts(f"({account})") == f"({rd.mask_account(account)})"
+
+
+def test_mask_accounts_leaves_none_where_a_mask_shortens_a_hex_run_that_hid_one() -> None:
+    """F123456 ends a 32-character hex run, so it reads as part of a digest; masking U12345 shortens that run, and the
+    second account number is masked too, so the ledger's check finds none in the result."""
+    text = "U12345" + "abcdef" * 3 + "ab" + "F123456"
+    assert rd.account_numbers(text) == ["U12345"]
+    out = rd.mask_accounts(text)
+    assert out == "U***45" + "abcdef" * 3 + "ab" + "F****56" and rd.account_numbers(out) == []
+    assert rd.mask_accounts(out) == out

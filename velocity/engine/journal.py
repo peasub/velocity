@@ -10,9 +10,10 @@ text, dates and times as ISO text), so:
   only risk sees (``RISK_ONLY``).
 ``from_ledger`` turns a ledger record into the journal line it answers, which is what PARITY test 2 (S17) compares.
 
-A line the ledger would refuse (a float, a naive time, an account number in clear) stops the run before any order
-(``LedgerRefused``): a decision line before its review, a review line after ``risk.review`` (and after the risk
-engine's own ledger append), but before ``submit``. The backtest refuses what paper and live could not record.
+A line the ledger would refuse (a float, a naive time, an account number in clear, which a decision line masks:
+``decision_record``) stops the run before any order (``LedgerRefused``): a decision line before its review, a review
+line after ``risk.review`` (and after the risk engine's own ledger append), but before ``submit``. The backtest refuses
+what paper and live could not record.
 
 **The position snapshot** (S11-P12, DE3-2 (b); DATA_CONTRACTS §3 ``velocity.decision.v1``, amended 2026-11-25): each
 decision line carries ``position``, what the decision saw of its security's position at the close (``position_of``),
@@ -31,12 +32,14 @@ import logging
 import re
 from dataclasses import dataclass
 from decimal import Decimal
+from enum import Enum
 from typing import Any, Mapping
 
 from velocity.data.bars import as_utc
 from velocity.engine.fills import Kind, Side
 from velocity.ledger.log import canonical, stored
 from velocity.orchestrator.types import DecisionContext, ExitPlan, Held, Proposal
+from velocity.reporting.redact import mask_accounts
 from velocity.risk.approval import MODES
 from velocity.risk.record import RISK_ONLY
 
@@ -91,6 +94,20 @@ def portfolio_state_ref(ctx: DecisionContext) -> str:
         "working": {sid: [dataclasses.asdict(o) for o in orders] for sid, orders in ctx.working.items()},
         "positions": {sid: dataclasses.asdict(held) for sid, held in ctx.positions.items()},
     })
+
+
+def _masked(value: Any) -> Any:
+    """``value`` with account-shaped text masked in every text it holds (``redact.mask_accounts``): mappings become
+    dicts, lists and tuples stay lists and tuples, and keys, enums and every other value are kept as they are."""
+    if isinstance(value, str) and not isinstance(value, Enum):
+        return mask_accounts(value)
+    if isinstance(value, Mapping):
+        return {k: _masked(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_masked(v) for v in value]
+    if isinstance(value, tuple):
+        return tuple(_masked(v) for v in value)
+    return value
 
 
 def _storable(value: object) -> bool:
@@ -206,10 +223,17 @@ def decision_record(p: Proposal, stamp: RunStamp, *, created_at: dt.datetime,
     - ``position`` is the snapshot ``position_of`` took at the decision's close (None when the security is not held;
       DE3-2 (b)): what a held decision's outcome is measured on;
     - ``regime``, ``risk_state_ref`` and the model fields are None: no market condition, halt state or model exists yet
-      (S09, S12-P05, S10)."""
+      (S09, S12-P05, S10).
+
+    Every text in the record has its account-shaped text masked, and nothing else changed (``_masked``; S11-P03, the
+    masking task; Juno's S11-P03 round 4, R4-4, and round 5's note). Report and listing free text reaches it: run ids,
+    the framework, the IBKR listing name, company keys, file names and the reason texts that name them. The ledger
+    refuses an account number in clear, and a refused decision line would stop the run. ``feature_snapshot_ref``
+    hashes the masked inputs, the record's own. An id masked here stays in clear in its risk review, whose line the
+    ledger refuses, so a proposal with legs still fails closed before any order."""
     research = dict(p.research) if p.research is not None else None
     engine_key = research.get("engine_key") if research is not None else None
-    return {
+    return _masked({
         "schema": SCHEMA, "decision_id": p.decision_id, "as_of": p.session, "security_id": p.security_id,
         "con_id": p.con_id, "action": p.action.value,
         "reasons": [{"code": r.code, "text": r.text} for r in p.reasons],
@@ -224,11 +248,11 @@ def decision_record(p: Proposal, stamp: RunStamp, *, created_at: dt.datetime,
         "mode": stamp.mode, "engine_version": stamp.engine_version, "config_hash": stamp.config_hash,
         "strategy_version": stamp.strategy_version,
         "research_engine_key": engine_key if isinstance(engine_key, str) else None,
-        "feature_snapshot_ref": state_ref(dict(p.inputs)),
+        "feature_snapshot_ref": state_ref(_masked(dict(p.inputs))),
         "regime": None, "portfolio_state_ref": portfolio_state_ref, "risk_state_ref": None,
         "model_id": None, "model_version": None, "prediction": None, "calibration": None,
         "created_at": as_utc(created_at, "created_at"),
-    }
+    })
 
 
 def decision_line(p: Proposal, stamp: RunStamp, *, created_at: dt.datetime,
