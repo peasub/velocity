@@ -25,6 +25,7 @@ import datetime as dt
 import hashlib
 import importlib.util
 import math
+import os
 import platform
 import re
 import sys
@@ -758,14 +759,16 @@ def presence_lines(present: int, listed: int, told: Any, gone: int, check: Any, 
 
 
 def stopped_lines(a: vh07.Analysis, exc: BaseException) -> list[str]:
-    """What a verdict report keeps when a step after the verdict fails or is interrupted (Ctrl-C included): the
-    words, so the run is never repeated (Juno's runner review, P3-4). The rest of the report is then lost for good."""
+    """The words a verdict report ends with when a step after the verdict fails or is interrupted (Ctrl-C included),
+    so the run is never repeated (Juno's runner review, P3-4). The report keeps the sections built before that step,
+    the variants' table first, and ``keep_side``'s line for the weekly series (Juno's round 2, R2-P3-4); the
+    sections after it are lost for good."""
     d = a.decision
     why = "was interrupted" if isinstance(exc, KeyboardInterrupt) else "failed"
     return ["", "## The run stopped after the verdict was computed", "", label(d.words[vh07.PRIMARY.name], "verdict"),
             *(f"- {v.name}: Holm p {p:.3f}; {d.words[v.name]}." for v, p in zip(vh07.SECONDARIES, d.holm)), "",
-            f"A later step {why} ({type(exc).__name__}: {exc}), so the rest of this report is missing. The verdict "
-            f"stands as computed, and the run is never repeated."]
+            f"A later step {why} ({type(exc).__name__}: {exc}), so any section after the last one above is missing. "
+            f"The verdict stands as computed, and the run is never repeated."]
 
 
 def write(out_dir: Path, stem: str, lines: list[str], *, once: bool = False, suffix: str = ".md") -> Path:
@@ -846,7 +849,8 @@ def run_study(*, period: str, db: Path, spy_db: Path, out_dir: Path, vintage: dt
               log: Callable[[str], None] = print) -> Path:
     """One VH-07 run. Every guard runs before any data is read; for the verdict, so do the design report's check and
     the null guard, which must be the reviewed one. Every input is read before the first outcome, and the report is
-    written before the weekly series beside it (Juno's runner review, P3-4)."""
+    written before the weekly series beside it (Juno's runner review, P3-4). A verdict run stopped after the verdict
+    still writes its words, the sections built so far (the variants' table first) and its series (R2-P3-4)."""
     now, vintage = as_utc(now, "now"), as_utc(vintage, "vintage")
     verdict = period == "verdict"
     design: Design | None = None
@@ -930,29 +934,33 @@ def run_study(*, period: str, db: Path, spy_db: Path, out_dir: Path, vintage: dt
     stem = f"{RESULT}{period.upper()}_{now:%Y-%m-%d}"
     side: tuple[str, list[str], str] | None = None
     try:
+        # The weekly series (pure) and the verdict's own table come first, and each section is its own statement, so a
+        # descriptive step that fails takes only its own section and those after it (Juno's round 2, R2-P3-4).
+        if series_dir is not None:
+            text = series_text(a)
+            name = free_stem(series_dir, f"VH07_{period.upper()}_weekly_{now.date().isoformat()}", ".csv") + ".csv"
+            side = (name, text, hashlib.sha256(("\n".join(text) + "\n").encode("utf-8")).hexdigest())
+        lines += ["## The pause against random removal (d^c) and against no pause (e)", "",
+                  *result_lines(a, period, g), "", "## Beside it", "", *beside_lines(a), ""]
+        lines += ["## The books", "", *book_lines(a, sig), "", *control_lines(a, sig, spy_fwd), ""]
+        lines += ["## The bars for building (PROTOCOL §1)", "",
+                  *build_bar_lines(a, period, others=others, trials=trials, design=design, design_means=design_means),
+                  ""]
         asbuilt = vh07.build_books(weeks, entry, exit_, tie, n_books=books, last_closed=last_i,
                                    pause=(vh07.PRIMARY, sig["net10"].to_numpy(float)))
         p10 = a.readings[(vh07.PRIMARY.name, "10 bps")]
         percentile = vh07.removal_percentile(a.books, a.results["10 bps"], p10.removed, draws=draws)
-        lines += ["## The pause against random removal (d^c) and against no pause (e)", "",
-                  *result_lines(a, period, g), "", "## Beside it", "", *beside_lines(a), "", "## The books", "",
-                  *book_lines(a, sig), "", *control_lines(a, sig, spy_fwd), "",
-                  "## The bars for building (PROTOCOL §1)", "",
-                  *build_bar_lines(a, period, others=others, trials=trials, design=design, design_means=design_means),
-                  "", "## Other looks", "", *look_lines(a, sig, asbuilt=asbuilt, percentile=percentile, draws=draws),
-                  "", "## Caveats", "", common.CAVEAT, VH07_CAVEAT]
-        if series_dir is not None:
-            text = series_text(a)
-            name = free_stem(series_dir, f"VH07_{period.upper()}_weekly_{now.date().isoformat()}", ".csv") + ".csv"
-            digest = hashlib.sha256(("\n".join(text) + "\n").encode("utf-8")).hexdigest()
-            lines += ["", series_line(name, digest)]
-            side = (name, text, digest)
+        lines += ["## Other looks", "", *look_lines(a, sig, asbuilt=asbuilt, percentile=percentile, draws=draws), ""]
+        lines += ["## Caveats", "", common.CAVEAT, VH07_CAVEAT]
         if not verdict:  # a design report names the series the verdict reads: the series first
             save_side(series_dir, side)
-        path = write(out_dir, stem, lines, once=verdict)
+        path = write(out_dir, stem, lines + (["", series_line(side[0], side[2])] if side else []), once=verdict)
     except BaseException as exc:  # an interrupt too: once the words exist, the verdict is recorded (P3-4)
-        if verdict and not (out_dir / f"{stem}.md").exists():
-            write(out_dir, stem, lines + stopped_lines(a, exc), once=True)
+        if verdict:
+            kept = keep_side(series_dir, side)  # the series first, so the stopped report says whether it was saved
+            # Only the report's own write, cut short, can have left its file here: it is kept as it is, never
+            # overwritten, and the stopped report goes beside it under the next free name.
+            write(out_dir, stem, lines + stopped_lines(a, exc) + kept, once=not (out_dir / f"{stem}.md").exists())
         raise
     if verdict:  # the verdict is recorded; then the series beside the stores
         save_side(series_dir, side)
@@ -967,6 +975,23 @@ def save_side(folder: Path | None, side: tuple[str, list[str], str] | None) -> N
     saved = write(folder, name.removesuffix(".csv"), text, once=True, suffix=".csv")
     if sha256(saved) != digest:
         raise SystemExit(f"{saved} hashes to {sha256(saved)}, not the {digest} its report recorded")
+
+
+def keep_side(folder: Path | None, side: tuple[str, list[str], str] | None) -> list[str]:
+    """A stopped verdict run's weekly series (Juno's round 2, R2-P3-4), saved before its stopped report is written so
+    the verdict's numbers can be recomputed from the record. Never raises, so the stopped report is always written;
+    returns the report's line: the file and its SHA-256, or why there is none."""
+    if folder is None:
+        return []
+    if side is None:
+        return ["", "No weekly series was saved: the run stopped while making it."]
+    name, _, digest = side
+    try:
+        save_side(folder, side)
+    except BaseException as exc:  # an interrupt too: the stopped report is written next, whatever happens here
+        held = "; a file of that name exists, but it is not this run's series" if os.path.exists(folder / name) else ""
+        return ["", f"The weekly series `{name}` was not saved ({type(exc).__name__}: {exc}){held}."]
+    return ["", series_line(name, digest)]
 
 
 def main(argv: list[str] | None = None, now: dt.datetime | None = None) -> int:

@@ -602,42 +602,162 @@ def test_a_verdict_run_reads_every_input_before_the_first_outcome_and_writes_the
     assert order == ["spy_forward", "trials", "trial_budget", "analyse", "write .csv", "write .md"]
 
 
-@pytest.mark.parametrize("where, error, said", [
-    ("look_lines", RuntimeError("the looks failed"), "A later step failed (RuntimeError: the looks failed)"),
-    ("look_lines", KeyboardInterrupt(), "A later step was interrupted (KeyboardInterrupt: )"),
-    ("write", OSError(28, "No space left on device"), "A later step failed (OSError: [Errno 28] No space left")])
-def test_a_crash_after_the_verdict_still_writes_it_and_the_run_is_never_repeated(verdict_store, tmp_path: Path,
-                                                                                monkeypatch, where: str,
-                                                                                error: BaseException,
-                                                                                said: str) -> None:
+SECTIONS = ("## The pause against random removal", "## Beside it", "## The books", "## The bars for building",
+            "## Other looks", "## Caveats")  # a report's sections, in order
+
+
+def stopped_report(studies: Path) -> str:
+    """The one verdict report a stopped run left, with the words every stopped report ends on (P3-4)."""
+    [path] = studies.glob("VH07_RESULT_VERDICT_*.md")
+    text = path.read_text(encoding="utf-8")
+    assert "## The run stopped after the verdict was computed" in text
+    assert "**Primary verdict (N = 3, K = 20): " in text and all(f"- {v.name}: Holm p " in text
+                                                                 for v in vh07.SECONDARIES)
+    return text
+
+
+@pytest.mark.parametrize("where, error, said, kept", [
+    ("look_lines", RuntimeError("the looks failed"), "A later step failed (RuntimeError: the looks failed)", 4),
+    ("look_lines", KeyboardInterrupt(), "A later step was interrupted (KeyboardInterrupt: )", 4),
+    ("write", OSError(28, "No space left on device"), "A later step failed (OSError: [Errno 28] No space left", 6),
+    ("book_lines", TypeError("the books"), "A later step failed (TypeError: the books)", 2),
+    ("study_overfit.pbo_cscv", FloatingPointError("a degenerate PBO input"),
+     "A later step failed (FloatingPointError: a degenerate PBO input)", 3),
+    ("vh07.removal_percentile", MemoryError(), "A later step failed (MemoryError: )", 4),
+    ("result_lines", ZeroDivisionError("the table"), "A later step failed (ZeroDivisionError: the table)", 0)])
+def test_a_crash_after_the_verdict_still_writes_it_its_table_and_its_series_and_the_run_is_never_repeated(
+        verdict_store, tmp_path: Path, monkeypatch, where: str, error: BaseException, said: str, kept: int) -> None:
     """Juno's runner review, P3-4: once the words exist, a failing or interrupted later step, the report's own write
-    included, leaves a verdict report behind."""
+    included, leaves a verdict report behind. Round 2, R2-P3-4: that report keeps the ``kept`` sections built before
+    the step, the variants' table first (mean d^c, its interval, p and e, as the saved series sums them), and ends on
+    the weekly series, saved first, with its SHA-256."""
     db, universe = verdict_store
     studies, series_dir = studies_dir(tmp_path), tmp_path / "series"
     g = guard_of(0.0, 22, False)
     small_verdict(monkeypatch, g)
     design_report(studies, series_dir)
-    real, calls = getattr(rv, where), []
+    module, _, attr = where.rpartition(".")
+    owner = getattr(rv, module) if module else rv
+    real, calls = getattr(owner, attr), []
 
     def boom(*a, **k):
         calls.append(a)
         if where == "write" and len(calls) > 1:
-            return real(*a, **k)  # the first report write fails; the stopped report's goes through
+            return real(*a, **k)  # the first report write fails; the series' and the stopped report's go through
         raise error
 
-    monkeypatch.setattr(rv, where, boom)
+    monkeypatch.setattr(owner, attr, boom)
     with pytest.raises(type(error)):
         verdict_run(db, universe, studies, series_dir, g)
-    [path] = studies.glob("VH07_RESULT_VERDICT_*.md")
-    text = path.read_text(encoding="utf-8")
-    assert "## The run stopped after the verdict was computed" in text and said in text
-    assert "**Primary verdict (N = 3, K = 20): " in text and all(f"- {v.name}: Holm p " in text
-                                                                 for v in vh07.SECONDARIES)
-    assert not list(series_dir.glob("VH07_VERDICT_weekly_*.csv"))
+    text = stopped_report(studies)
+    assert said in text and [s for s in SECTIONS if s in text] == list(SECTIONS[:kept])
+    [saved] = series_dir.glob("VH07_VERDICT_weekly_*.csv")
+    assert text.splitlines()[-1] == rv.series_line(saved.name, rv.sha256(saved))
+    series = pd.read_csv(saved)
+    assert len(series) == 404
+    if kept:
+        table = text.split(SECTIONS[0], 1)[1].split(SECTIONS[1], 1)[0]
+        for v in vh07.VARIANTS:
+            for r in vh07.READINGS:
+                row = next(x for x in table.splitlines() if x.startswith(f"| {v.name} | {r} |")).split(" | ")
+                tag = rv.series_tag(v.name, r)
+                assert len(row) == 10 and row[5] == rv.usd(series[f"dc|{tag}"].sum())
+                assert row[9] == rv.usd(series[f"e|{tag}"].sum()) + " |"
     monkeypatch.undo()
     small_verdict(monkeypatch, g)
     with pytest.raises(SystemExit, match="never repeated"):
         verdict_run(db, universe, studies, series_dir, g)
+
+
+def fail(error: BaseException):
+    """A stand-in that raises ``error``."""
+    def raise_(*a, **k):
+        raise error
+    return raise_
+
+
+@pytest.mark.parametrize("error, said, partial", [
+    (OSError(28, "No space left on device"), "(OSError: [Errno 28] No space left on device)", False),
+    (KeyboardInterrupt(), "(KeyboardInterrupt: )", False),
+    (OSError(28, "No space left on device"), "(OSError: [Errno 28] No space left on device); a file of that name "
+                                             "exists, but it is not this run's series", True)])
+def test_a_stopped_verdict_report_says_its_series_was_not_saved_and_the_first_error_is_raised(
+        verdict_store, tmp_path: Path, monkeypatch, error: BaseException, said: str, partial: bool) -> None:
+    """R2-P3-4: the series' own save failing, or interrupted, never costs the stopped report its words or table, and
+    never hides the error that stopped the run. A save cut short leaves a file of the series' name: the report says
+    it is not the series."""
+    db, universe = verdict_store
+    studies, series_dir = studies_dir(tmp_path), tmp_path / "series"
+    g = guard_of(0.0, 22, False)
+    small_verdict(monkeypatch, g)
+    design_report(studies, series_dir)
+    name = f"VH07_VERDICT_weekly_{NOW:%Y-%m-%d}.csv"
+
+    def save_side(folder: Path, side: tuple[str, list[str], str]) -> None:
+        assert side[0] == name
+        if partial:
+            (folder / name).write_text("week\n", encoding="utf-8")
+        raise error
+
+    monkeypatch.setattr(rv, "look_lines", fail(RuntimeError("the looks failed")))
+    monkeypatch.setattr(rv, "save_side", save_side)
+    with pytest.raises(RuntimeError, match="the looks failed"):
+        verdict_run(db, universe, studies, series_dir, g)
+    text = stopped_report(studies)
+    assert [s for s in SECTIONS if s in text] == list(SECTIONS[:4])
+    assert text.splitlines()[-1] == f"The weekly series `{name}` was not saved {said}."
+    assert [p.name for p in series_dir.glob("VH07_VERDICT_weekly_*.csv")] == ([name] if partial else [])
+
+
+def test_a_verdict_report_cut_short_by_its_own_write_is_kept_and_the_stopped_report_goes_beside_it(
+        verdict_store, tmp_path: Path, monkeypatch) -> None:
+    """R2-P3-4 (Kai's code review): the report's own write creates its file, then fails partway. That file is kept as
+    it is, never overwritten; the series is saved, and the stopped report, with every section, goes beside it under
+    the next free name. Both files stop a second verdict run."""
+    db, universe = verdict_store
+    studies, series_dir = studies_dir(tmp_path), tmp_path / "series"
+    g = guard_of(0.0, 22, False)
+    small_verdict(monkeypatch, g)
+    design_report(studies, series_dir)
+    real, calls = rv.write, []
+
+    def write(out_dir: Path, stem: str, lines: list[str], **k) -> Path:
+        calls.append(stem)
+        if len(calls) == 1:  # the report: its file exists, holding part of it, when the disk fills
+            (out_dir / f"{stem}.md").write_text("\n".join(lines[:3]), encoding="utf-8")
+            raise OSError(28, "No space left on device")
+        return real(out_dir, stem, lines, **k)
+
+    monkeypatch.setattr(rv, "write", write)
+    with pytest.raises(OSError, match="No space left"):
+        verdict_run(db, universe, studies, series_dir, g)
+    first, stopped = (studies / f"VH07_RESULT_VERDICT_{NOW:%Y-%m-%d}{s}.md" for s in ("", "_2"))
+    assert sorted(studies.glob("VH07_RESULT_VERDICT_*.md")) == [first, stopped]
+    assert first.read_text(encoding="utf-8").count("\n") == 2  # as the cut-short write left it
+    text = stopped.read_text(encoding="utf-8")
+    assert "## The run stopped after the verdict was computed" in text and all(s in text for s in SECTIONS)
+    [saved] = series_dir.glob("VH07_VERDICT_weekly_*.csv")
+    assert text.splitlines()[-1] == rv.series_line(saved.name, rv.sha256(saved))
+    monkeypatch.undo()
+    small_verdict(monkeypatch, g)
+    with pytest.raises(SystemExit, match="never repeated"):
+        verdict_run(db, universe, studies, series_dir, g)
+
+
+def test_a_verdict_run_stopped_while_making_its_series_says_so(verdict_store, tmp_path: Path, monkeypatch) -> None:
+    """R2-P3-4: the series comes before the table, so a failure there leaves the words and a line on the series."""
+    db, universe = verdict_store
+    studies, series_dir = studies_dir(tmp_path), tmp_path / "series"
+    g = guard_of(0.0, 22, False)
+    small_verdict(monkeypatch, g)
+    design_report(studies, series_dir)
+    monkeypatch.setattr(rv, "series_text", fail(RuntimeError("the series failed")))
+    with pytest.raises(RuntimeError, match="the series failed"):
+        verdict_run(db, universe, studies, series_dir, g)
+    text = stopped_report(studies)
+    assert "(RuntimeError: the series failed)" in text and not [s for s in SECTIONS if s in text]
+    assert text.splitlines()[-1] == "No weekly series was saved: the run stopped while making it."
+    assert not list(series_dir.glob("VH07_VERDICT_weekly_*.csv"))
 
 
 def test_a_verdict_run_refuses_a_half_loaded_store(verdict_store, tmp_path: Path, monkeypatch) -> None:
