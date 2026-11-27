@@ -7315,6 +7315,20 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 9 (diff only, 5dee486): PASS, no P0-P2. Masked ids unique in 400 random closes; mutants caught. Two P3s (R9-1, R9-2) routed to Kai as a task."
+            },
+            {
+              "date": "2026-11-27",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "R9-2 closed (c35c4fd): risk's RESEARCH_AMBIGUOUS veto text now masks split ISINs and doubted run ids, so an account-shaped Luxembourg ISIN is a recorded veto, not a ledger refusal. Test added from Juno's p8 case. R9-1 (log filter) is still open, with S17-P03."
+            },
+            {
+              "date": "2026-11-27",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 10 (diff only, Opus xhigh): PASS WITH FIXES, fixes done. R10-1: project map regenerated (it was stale). R10-2: test added for the masked doubted run id (kills mutant M2). Review: docs/reviews/S11-P03_REVIEW_ROUND10_2026-11-27.md. tests 3,940 pass."
             }
           ]
         },
@@ -13645,6 +13659,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: the four small follow-ups on account-number masking are done (ids stay unique, request list masked, fail-closed test added). Juno passed them. Two small follow-ups are queued for before paper day. Nothing needs you."
+    },
+    {
+      "date": "2026-11-27",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: one more small follow-up on account-number masking is done and reviewed (risk's veto text). One left, the log filter, for before paper day. S08-P07's re-run still waits for the Mac. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -18718,6 +18739,12 @@
         "by": "nova",
         "item": "S11-P03",
         "did": "Cloud cycle 13: Kai (Opus xhigh) closed R8-1..R8-4; Juno round 9 PASS; merged to main; claim released."
+      },
+      {
+        "date": "2026-11-27",
+        "by": "nova",
+        "item": "S11-P03",
+        "did": "Cloud cycle 14: Kai (Opus xhigh) closed R9-2; Juno round 10 PASS WITH FIXES, Nova closed R10-1/2; merged to main; claim released."
       }
     ],
     "last_weekly": "2026-W48"

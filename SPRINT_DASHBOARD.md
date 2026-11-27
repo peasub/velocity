@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-27:** Cloud cycle: one more small follow-up on account-number masking is done and reviewed (risk's veto text). One left, the log filter, for before paper day. S08-P07's re-run still waits for the Mac. Nothing needs you.
 - **2026-11-27:** Cloud cycle: the four small follow-ups on account-number masking are done (ids stay unique, request list masked, fail-closed test added). Juno passed them. Two small follow-ups are queued for before paper day. Nothing needs you.
 - **2026-11-27:** Cloud cycle: account-shaped text in decision records is now masked, and two leftover test gaps in the entry rules are closed. Juno passed it with 4 small follow-ups (now a task). Nothing needs you.
-- **2026-11-27:** Cloud cycle: VH-07 runner is finished and passed Juno's check, so both the design run and the verdict run can go on the Mac (design first, commit its report, then the verdict). Tip from Juno: run the verdict in a terminal that keeps its scrollback. Nothing needs you.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 111 of 167 planned packages
-- **Activity** (finished steps in team.log): Nova 218 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 48 · Kai 123 · Vera 25 · Juno 167 · Piper 15 · Finch 2 · Orion 3 · Iris 30 · Ari 36 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 219 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 48 · Kai 123 · Vera 25 · Juno 167 · Piper 15 · Finch 2 · Orion 3 · Iris 30 · Ari 36 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -36,7 +36,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-27 · S11-P03: Cloud cycle 13: Kai (Opus xhigh) closed R8-1..R8-4; Juno round 9 PASS; merged to main; claim released. |
+| 🧭 Nova | Scrum master | 2026-11-27 · S11-P03: Cloud cycle 14: Kai (Opus xhigh) closed R9-2; Juno round 10 PASS WITH FIXES, Nova closed R10-1/2; merged to main; claim released. |
 | 📅 Atlas | Project manager | 2026-11-26 · S11-P12: Board check: 18 cloud packages ready with owners (target 3); board and backlog match; Quinn WIP 7 flagged, S11-P03 and S09-P04 to be offered to Rowan and Ellis next cycle |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |
