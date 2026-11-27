@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-11-27 (cloud, Nova, cycle 13):** S11-P03: Kai closed R8-1 to R8-4 (5dee486, masked ids unique, request list masked, fail-closed test); Juno round 9 PASS, merged to main. Left: R9-1 (log filter, with S17-P03) and R9-2 (risk veto text), both Kai, before paper day. Claim released.
+
 - **2026-11-27 (cloud, Nova, cycle 12):** S11-P03: Kai closed R3-6 and the free-text account masking (75e15b2); Juno round 8 PASS WITH FIXES (P3s R8-1 to R8-4 are a task); merged to main. Claim released.
 
 - **2026-11-27 (cloud, Nova, cycle 11):** S08-P12 VH-07 runner: Kai closed R3-P3-1..3 (294a665), Juno diff check PASS, merged to main. Left: design run then verdict run on the Mac (run the verdict in a terminal that keeps scrollback). Claim released.

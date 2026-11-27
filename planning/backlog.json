@@ -7140,7 +7140,11 @@
               "done": true
             },
             {
-              "t": "Juno round 8 (docs/reviews/S11-P03_REVIEW_ROUND8_2026-11-27.md), P3, owner Kai: R8-1 masked ids unique (duplicate decision_id; collision report keyed by run_id+sha256) and R8-2 mask the request-list reason text, both before the S13/S14 decision ledger writer; R8-3 test the fail-closed path; R8-4 wording (PARITY.md:87, state_ref docstring); diff-only recheck of R8-1 to R8-3",
+              "t": "Juno round 8 (docs/reviews/S11-P03_REVIEW_ROUND8_2026-11-27.md), P3, owner Kai: R8-1 masked ids unique (duplicate decision_id; collision report keyed by run_id+sha256) and R8-2 mask the request-list reason text, both before the S13/S14 decision ledger writer; R8-3 test the fail-closed path; R8-4 wording (PARITY.md:87, state_ref docstring); diff-only recheck of R8-1 to R8-3 [DONE 2026-11-27 (Kai, 5dee486; Juno round 9 PASS)]",
+              "done": true
+            },
+            {
+              "t": "Juno round 9 (docs/reviews/S11-P03_REVIEW_ROUND9_2026-11-27.md), P3, owner Kai, before paper day: R9-1 one redacting log filter and exception report where S17-P03 sets up logging, one test; R9-2 mask the ISIN-split veto text in risk/engine.py:865-881 (fails closed today)",
               "done": false
             }
           ],
@@ -7304,6 +7308,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 8 (diff only, 75e15b2, masking task and R3-6): PASS WITH FIXES, no P0/P1/P2. Mask uses the ledger's own detector; decisions and fills unchanged in 92 twin runs; fails closed; E4 and C11 killed. Four P3s (R8-1 to R8-4) added as a task."
+            },
+            {
+              "date": "2026-11-27",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 9 (diff only, 5dee486): PASS, no P0-P2. Masked ids unique in 400 random closes; mutants caught. Two P3s (R9-1, R9-2) routed to Kai as a task."
             }
           ]
         },
@@ -13627,6 +13638,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: account-shaped text in decision records is now masked, and two leftover test gaps in the entry rules are closed. Juno passed it with 4 small follow-ups (now a task). Nothing needs you."
+    },
+    {
+      "date": "2026-11-27",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: the four small follow-ups on account-number masking are done (ids stay unique, request list masked, fail-closed test added). Juno passed them. Two small follow-ups are queued for before paper day. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -18682,6 +18700,24 @@
         "by": "nova",
         "item": "S11-P03",
         "did": "Cloud cycle 12: Kai (Opus xhigh) closed R3-6 and masking; Juno round 8 PASS WITH FIXES; merged to main; claim released."
+      },
+      {
+        "date": "2026-11-27",
+        "by": "kai",
+        "item": "S11-P03",
+        "did": "R8-1 to R8-4 closed (5dee486): masked ids unique via unmatched_id, runner checks the recorded id, collision report keyed by run_id+sha256, request-list reason masked, fail-closed test; 3,540 velocity tests pass."
+      },
+      {
+        "date": "2026-11-27",
+        "by": "juno",
+        "item": "S11-P03",
+        "did": "Round 9 (diff only, 5dee486): PASS. 400 random closes unique; mutants caught (16 of 19, 1 equivalent). P3s R9-1 (log filter, S17-P03) and R9-2 (risk veto text) routed to Kai. docs/reviews/S11-P03_REVIEW_ROUND9_2026-11-27.md"
+      },
+      {
+        "date": "2026-11-27",
+        "by": "nova",
+        "item": "S11-P03",
+        "did": "Cloud cycle 13: Kai (Opus xhigh) closed R8-1..R8-4; Juno round 9 PASS; merged to main; claim released."
       }
     ],
     "last_weekly": "2026-W48"

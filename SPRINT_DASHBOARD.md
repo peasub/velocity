@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-27:** Cloud cycle: the four small follow-ups on account-number masking are done (ids stay unique, request list masked, fail-closed test added). Juno passed them. Two small follow-ups are queued for before paper day. Nothing needs you.
 - **2026-11-27:** Cloud cycle: account-shaped text in decision records is now masked, and two leftover test gaps in the entry rules are closed. Juno passed it with 4 small follow-ups (now a task). Nothing needs you.
 - **2026-11-27:** Cloud cycle: VH-07 runner is finished and passed Juno's check, so both the design run and the verdict run can go on the Mac (design first, commit its report, then the verdict). Tip from Juno: run the verdict in a terminal that keeps its scrollback. Nothing needs you.
-- **2026-11-27:** Cloud cycle: VH-07 runner test gaps closed by Kai and merged; Juno passed it with 3 small fixes still to do before the verdict run. The design run on the Mac can go now. Nothing needs you.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 111 of 167 planned packages
-- **Activity** (finished steps in team.log): Nova 217 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 48 · Kai 122 · Vera 25 · Juno 166 · Piper 15 · Finch 2 · Orion 3 · Iris 30 · Ari 36 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 218 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 48 · Kai 123 · Vera 25 · Juno 167 · Piper 15 · Finch 2 · Orion 3 · Iris 30 · Ari 36 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -36,14 +36,14 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-27 · S11-P03: Cloud cycle 12: Kai (Opus xhigh) closed R3-6 and masking; Juno round 8 PASS WITH FIXES; merged to main; claim released. |
+| 🧭 Nova | Scrum master | 2026-11-27 · S11-P03: Cloud cycle 13: Kai (Opus xhigh) closed R8-1..R8-4; Juno round 9 PASS; merged to main; claim released. |
 | 📅 Atlas | Project manager | 2026-11-26 · S11-P12: Board check: 18 cloud packages ready with owners (target 3); board and backlog match; Quinn WIP 7 flagged, S11-P03 and S09-P04 to be offered to Rowan and Ellis next cycle |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |
 | 📐 Rowan | Architect | 2026-11-25 · S11-P12: DE3-2 (b) design round-1 fixes (Juno PASS WITH FIXES): P2-1 HOLD path ends at the plan's time limit, plan in snapshot; P2-2 splits stated in basis plus a routed task; P2-3 snapshot never raises, WorkingOrder.level defaults None, K2 test; P3-1..P3-4, P3-6..P3-8; P3-5 to Quinn (§5); dated Changes §9; new known answers 0.007970 and -0.051970 |
-| 🔧 Kai | Senior developer | 2026-11-27 · S11-P03: Closed R3-6 (tests kill mutants E4, C11) and the free-text masking task (mask_accounts in velocity/reporting/redact.py, applied in decision_record); 9 new tests; commit 75e15b2. |
+| 🔧 Kai | Senior developer | 2026-11-27 · S11-P03: R8-1 to R8-4 closed (5dee486): masked ids unique via unmatched_id, runner checks the recorded id, collision report keyed by run_id+sha256, request-list reason masked, fail-closed test; 3,540 velocity tests pass. |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-11-27 · S11-P03: Round 8 (diff only, 75e15b2, masking task and R3-6): PASS WITH FIXES, no P0/P1/P2. Mask is the ledger's own detector (200k-text fuzz, 0 failures); 92 masked/plain twin runs identical; fails closed; E4 and C11 killed; 11 of 13 mask mutants killed, 2 equivalent. P3s R8-1 (masked ids not unique: duplicate decision_id the ledger refuses, collision report merges runs), R8-2 (request list stores reason unmasked), R8-3 (fail-closed path untested), R8-4 (wording). Suites 4,227 passed, 14 skipped. docs/reviews/S11-P03_REVIEW_ROUND8_2026-11-27.md |
+| ✅ Juno | Reviewer | 2026-11-27 · S11-P03: Round 9 (diff only, 5dee486): PASS. 400 random closes unique; mutants caught (16 of 19, 1 equivalent). P3s R9-1 (log filter, S17-P03) and R9-2 (risk veto text) routed to Kai. docs/reviews/S11-P03_REVIEW_ROUND9_2026-11-27.md |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
