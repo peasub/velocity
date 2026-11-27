@@ -21,6 +21,7 @@ runner reads, checks and writes (Juno's runner review, P2-1).
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import hashlib
 import importlib.util
@@ -28,8 +29,10 @@ import math
 import os
 import platform
 import re
+import signal
 import sys
-from collections.abc import Callable, Mapping
+import threading
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
@@ -124,6 +127,7 @@ LEAD_DAYS = 420  # calendar days of bars before the first signal: 252 sessions o
 BATCH = 200  # stocks per store read
 RESULT, NULL_REPORT = "VH07_RESULT_", "VH07_NULL_GUARD_"
 VERDICT, DESIGN = f"{RESULT}VERDICT_", f"{RESULT}DESIGN_"
+STOPPED = "VH-07 stopped after the verdict was computed"  # what the operator is told then (``record_stop``)
 Git = Callable[..., str]
 
 VH07_CAVEAT = (
@@ -233,17 +237,20 @@ def _design_order(path: Path) -> tuple[str, int, str]:
     return (m.group(1), int(m.group(2) or 1), str(path)) if m else ("", 0, str(path))
 
 
-def verdict_guard(out_dir: Path, git: Git, studies: Path = STUDIES, *, rules: Mapping[str, str] = RULES_SHA256,
-                  pin: str = PREREG_SHA256) -> Design:
+def verdict_guard(out_dir: Path, git: Git, studies: Path = STUDIES, *, series: Path | None = None,
+                  rules: Mapping[str, str] = RULES_SHA256, pin: str = PREREG_SHA256) -> Design:
     """One VH-07 verdict run, ever: written under docs/studies, from a full clone with a clean tree (untracked files
-    included), never when a VH-07 verdict report exists on disk or anywhere in the repo's history, and only after a
-    design run that can serve it (``read_design``). The tree is clean, so a design report on disk is committed: the
-    newest that can serve is returned, with the newer ones that cannot (reported beside the design condition)."""
+    included), never when a VH-07 verdict report exists on disk or anywhere in the repo's history, or a verdict's
+    weekly series in the ``series`` folder (a stopped run whose report could not be written leaves only its series;
+    Juno's round 3, R3-P3-1), and only after a design run that can serve it (``read_design``). The tree is clean, so a
+    design report on disk is committed: the newest that can serve is returned, with the newer ones that cannot
+    (reported beside the design condition)."""
     if not rv5.under(out_dir, studies):
         raise SystemExit(f"a verdict run writes under {studies}, not {out_dir}")
     rv5.check_full_history(git)
     done = [str(p) for p in sorted(studies.rglob(f"{VERDICT}*.md"))]
     done += [line for line in git(*rv5.HISTORY_ARGV).splitlines() if Path(line).name.startswith(VERDICT)]
+    done += [str(p) for p in sorted(series.glob(f"{weekly_stem('verdict')}*.csv"))] if series is not None else []
     if done:
         raise SystemExit(f"a VH-07 verdict run already exists ({done[0]}): it is never repeated")
     if git(*rv5.STATUS_ARGV).strip():
@@ -795,6 +802,12 @@ def free_stem(folder: Path, stem: str, suffix: str) -> str:
     return next(s for s in stems(stem) if not (folder / f"{s}{suffix}").exists())
 
 
+def weekly_stem(period: str) -> str:
+    """The start of a run's weekly series' file name, beside the stores: the name it saves, and the verdict guard's
+    search (R3-P3-1)."""
+    return f"VH07_{period.upper()}_weekly_"
+
+
 def series_tag(name: str, reading: str) -> str:
     return f"{name.split(' (')[0]}|{reading}"
 
@@ -848,14 +861,16 @@ def run_study(*, period: str, db: Path, spy_db: Path, out_dir: Path, vintage: dt
               null_paths: int = vh07.NULL_PATHS, workers: int = 1, series_dir: Path | None = DATA / "studies",
               log: Callable[[str], None] = print) -> Path:
     """One VH-07 run. Every guard runs before any data is read; for the verdict, so do the design report's check and
-    the null guard, which must be the reviewed one. Every input is read before the first outcome, and the report is
-    written before the weekly series beside it (Juno's runner review, P3-4). A verdict run stopped after the verdict
-    still writes its words, the sections built so far (the variants' table first) and its series (R2-P3-4)."""
+    the null guard, which must be the reviewed one. Every input is read before the first outcome (Juno's runner
+    review, P3-4). The weekly series is saved before the report that names it, and a verdict report says whether it
+    was; a verdict whose series was not saved stops after its report (Juno's round 3, R3-P3-2). A verdict run stopped
+    after the verdict still writes its words, the sections built so far (the variants' table first) and its series
+    (R2-P3-4), with Ctrl-C ignored meanwhile, and tells the operator where they are (R3-P3-1)."""
     now, vintage = as_utc(now, "now"), as_utc(vintage, "vintage")
     verdict = period == "verdict"
     design: Design | None = None
     if verdict:
-        design = verdict_guard(out_dir, git, studies, rules=rules, pin=pin)
+        design = verdict_guard(out_dir, git, studies, series=series_dir, rules=rules, pin=pin)
         check_rules(rules)
         registered = (None, vh07.BOOKS, vh07.SHUFFLES, vh07.DRAWS, vh07.NULL_PATHS)
         if (span, books, shuffles, draws, null_paths) != registered:
@@ -933,12 +948,13 @@ def run_study(*, period: str, db: Path, spy_db: Path, out_dir: Path, vintage: dt
     a = vh07.analyse(sig, weeks, entry, exit_, tie, last=last_i, guard=g, books=books, shuffles=shuffles, log=log)
     stem = f"{RESULT}{period.upper()}_{now:%Y-%m-%d}"
     side: tuple[str, list[str], str] | None = None
+    kept: list[str] | None = None  # the verdict report's line on its series, once ``keep_side`` has run (R3-P3-2)
     try:
         # The weekly series (pure) and the verdict's own table come first, and each section is its own statement, so a
         # descriptive step that fails takes only its own section and those after it (Juno's round 2, R2-P3-4).
         if series_dir is not None:
             text = series_text(a)
-            name = free_stem(series_dir, f"VH07_{period.upper()}_weekly_{now.date().isoformat()}", ".csv") + ".csv"
+            name = free_stem(series_dir, f"{weekly_stem(period)}{now.date().isoformat()}", ".csv") + ".csv"
             side = (name, text, hashlib.sha256(("\n".join(text) + "\n").encode("utf-8")).hexdigest())
         lines += ["## The pause against random removal (d^c) and against no pause (e)", "",
                   *result_lines(a, period, g), "", "## Beside it", "", *beside_lines(a), ""]
@@ -952,18 +968,26 @@ def run_study(*, period: str, db: Path, spy_db: Path, out_dir: Path, vintage: dt
         percentile = vh07.removal_percentile(a.books, a.results["10 bps"], p10.removed, draws=draws)
         lines += ["## Other looks", "", *look_lines(a, sig, asbuilt=asbuilt, percentile=percentile, draws=draws), ""]
         lines += ["## Caveats", "", common.CAVEAT, VH07_CAVEAT]
-        if not verdict:  # a design report names the series the verdict reads: the series first
+        # The series first, then the report that names it (Juno's round 3, R3-P3-2, reversing round 1's P3-4 order).
+        if verdict:  # ``keep_side`` never raises, so the report always follows, saying whether the series was saved.
+            # Ctrl-C is ignored meanwhile, so no interrupt splits the record (R3-P3-1): a saved series left unnamed, or
+            # a whole report with a stopped one beside it.
+            with no_interrupt():
+                kept, lost = keep_side(series_dir, side)
+                path = write(out_dir, stem, lines + kept, once=True)
+        else:  # a design report names the series the verdict reads, so a failed save stops the run
             save_side(series_dir, side)
-        path = write(out_dir, stem, lines + (["", series_line(side[0], side[2])] if side else []), once=verdict)
+            path = write(out_dir, stem, lines + (["", series_line(side[0], side[2])] if side else []))
     except BaseException as exc:  # an interrupt too: once the words exist, the verdict is recorded (P3-4)
         if verdict:
-            kept = keep_side(series_dir, side)  # the series first, so the stopped report says whether it was saved
-            # Only the report's own write, cut short, can have left its file here: it is kept as it is, never
-            # overwritten, and the stopped report goes beside it under the next free name.
-            write(out_dir, stem, lines + stopped_lines(a, exc) + kept, once=not (out_dir / f"{stem}.md").exists())
+            with no_interrupt():  # a second Ctrl-C cannot cut the record short (R3-P3-1)
+                # ``keep_side`` once only: a second call would call this run's own series "not this run's series".
+                tail = kept if kept is not None else keep_side(series_dir, side)[0]
+                exc.add_note(record_stop(out_dir, stem, lines + stopped_lines(a, exc) + tail, log))
         raise
-    if verdict:  # the verdict is recorded; then the series beside the stores
-        save_side(series_dir, side)
+    if verdict and lost:
+        raise SystemExit(f"wrote {path} (SHA-256 {sha256(path)}), but its weekly series was not saved (the report's "
+                         f"last line says why): commit the report now, before anything else; the run is never repeated")
     return path
 
 
@@ -977,21 +1001,66 @@ def save_side(folder: Path | None, side: tuple[str, list[str], str] | None) -> N
         raise SystemExit(f"{saved} hashes to {sha256(saved)}, not the {digest} its report recorded")
 
 
-def keep_side(folder: Path | None, side: tuple[str, list[str], str] | None) -> list[str]:
-    """A stopped verdict run's weekly series (Juno's round 2, R2-P3-4), saved before its stopped report is written so
-    the verdict's numbers can be recomputed from the record. Never raises, so the stopped report is always written;
-    returns the report's line: the file and its SHA-256, or why there is none."""
+def keep_side(folder: Path | None, side: tuple[str, list[str], str] | None) -> tuple[list[str], bool]:
+    """A verdict run's weekly series, saved before its report, stopped or not, is written, so the verdict's numbers can
+    be recomputed from the record (Juno's round 2, R2-P3-4; round 3, R3-P3-2). Never raises, so the report is always
+    written. Returns the report's line (the file and its SHA-256, or why there is none) and whether a series was due
+    but not saved."""
     if folder is None:
-        return []
+        return [], False
     if side is None:
-        return ["", "No weekly series was saved: the run stopped while making it."]
+        return ["", "No weekly series was saved: the run stopped while making it."], True
     name, _, digest = side
     try:
         save_side(folder, side)
-    except BaseException as exc:  # an interrupt too: the stopped report is written next, whatever happens here
+    except BaseException as exc:  # an interrupt too: the report is written next, whatever happens here
         held = "; a file of that name exists, but it is not this run's series" if os.path.exists(folder / name) else ""
-        return ["", f"The weekly series `{name}` was not saved ({type(exc).__name__}: {exc}){held}."]
-    return ["", series_line(name, digest)]
+        return ["", f"The weekly series `{name}` was not saved ({type(exc).__name__}: {exc}){held}."], True
+    return ["", series_line(name, digest)], False
+
+
+@contextlib.contextmanager
+def no_interrupt() -> Iterator[None]:
+    """Ctrl-C ignored inside, then the handler restored (Juno's round 3, R3-P3-1): a stopped verdict run records
+    itself without a second Ctrl-C cutting its report short. Only the main thread can set a signal handler, and only a
+    handler Python installed can be put back; otherwise nothing changes."""
+    before = signal.getsignal(signal.SIGINT) if threading.current_thread() is threading.main_thread() else None
+    if before is None:
+        yield
+        return
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGINT, before)
+
+
+def record_stop(out_dir: Path, stem: str, lines: list[str], log: Callable[[str], None]) -> str:
+    """Write a stopped verdict run's report (Juno's runner review, P3-4) and tell the operator (round 3, R3-P3-1).
+    Never raises, so the error that stopped the run is the one raised: when this write fails too, the report's lines
+    are logged in full instead. Returns what the operator was told, for the error's note and ``main``."""
+    try:
+        # Only the report's own write, cut short, can have left its file here: it is kept as it is, never
+        # overwritten, and the stopped report goes beside it under the next free name.
+        path = write(out_dir, stem, lines, once=not (out_dir / f"{stem}.md").exists())
+    except BaseException as exc:  # an interrupt too, though Ctrl-C is ignored here (``no_interrupt``)
+        told = (f"{STOPPED}, but its report could not be written ({type(exc).__name__}: {exc}); its lines are logged "
+                f"in full: save them as the report and commit it; the run is never repeated.")
+        tell(log, told)
+        tell(log, "\n".join(lines))
+        return told
+    told = f"{STOPPED}: wrote {path}; commit it now; the run is never repeated."
+    tell(log, told)
+    return told
+
+
+def tell(log: Callable[[str], None], text: str) -> None:
+    """``log(text)``, else stderr, else nothing: never raises, for ``record_stop``."""
+    try:
+        log(text)
+    except BaseException:  # a full disk or a closed pipe under stdout: the record and its error outrank the echo
+        with contextlib.suppress(BaseException):
+            print(text, file=sys.stderr, flush=True)
 
 
 def main(argv: list[str] | None = None, now: dt.datetime | None = None) -> int:
@@ -1017,7 +1086,12 @@ def main(argv: list[str] | None = None, now: dt.datetime | None = None) -> int:
             vintage = rv5.stated_time(args.vintage, "--vintage")
             path = run_study(period=args.period, db=args.db, spy_db=args.spy_db, out_dir=args.out_dir,
                              vintage=vintage, now=clock, workers=args.workers)
-    except ValueError as exc:
+    except (ValueError, SystemExit) as exc:  # after the verdict, ``run_study`` notes that on the error (R3-P3-1)
+        after = [n for n in getattr(exc, "__notes__", ()) if n.startswith(STOPPED)]
+        if after:  # "refused" reads as though nothing ran, and a SystemExit's own note is never shown
+            raise SystemExit(f"{after[-1]} The step that stopped it: {type(exc).__name__}: {exc}") from exc
+        if isinstance(exc, SystemExit):
+            raise
         raise SystemExit(f"refused: {exc}") from exc
     print(f"wrote {path} (SHA-256 {sha256(path)})")
     if path.name.startswith(VERDICT):

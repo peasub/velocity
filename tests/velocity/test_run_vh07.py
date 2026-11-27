@@ -3,11 +3,16 @@ network: the stores here are made in a temporary folder, and the real one is nev
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import hashlib
 import importlib.util
+import re
+import signal
 import sys
+import threading
 import types
+from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 
@@ -229,10 +234,15 @@ def test_the_verdict_guard(tmp_path: Path) -> None:
     (studies / "VH07_RESULT_VERDICT_2026-12-01.md").write_text("x", encoding="utf-8")
     with pytest.raises(SystemExit, match="never repeated"):
         rv.verdict_guard(studies, FakeGit(), studies)
-    other = studies_dir(tmp_path / "b")
-    design_report(other, tmp_path / "series")
+    other, series = studies_dir(tmp_path / "b"), tmp_path / "series"
+    design_report(other, series)
     (other / "VH06_RESULT_VERDICT_2026-10-14.md").write_text("x", encoding="utf-8")  # another study's verdict
     rv.verdict_guard(other, FakeGit(history=("docs/studies/VH06_RESULT_VERDICT_2026-10-14.md",)), other)
+    # Juno's round 3, R3-P3-1: a verdict's weekly series in the series folder stops a run too; a design's does not.
+    assert rv.verdict_guard(other, FakeGit(), other, series=series).problems == ()
+    (series / "VH07_VERDICT_weekly_2026-12-01_2.csv").write_text("week\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match=r"VH07_VERDICT_weekly_2026-12-01_2\.csv\): it is never repeated"):
+        rv.verdict_guard(other, FakeGit(), other, series=series)
 
 
 def test_a_verdict_run_needs_a_committed_design_report_from_the_pinned_rules_and_a_clean_tree(tmp_path: Path) -> None:
@@ -466,10 +476,12 @@ def small_verdict(monkeypatch, g: vh07.Guard) -> None:
 
 
 def verdict_run(db: Path, universe: Path, studies: Path, series: Path | None, g: vh07.Guard, **kw) -> Path:
-    """A verdict run at the shrunk counts, with ``g``'s outcome as the reviewed guard unless ``reviewed`` is given."""
+    """A verdict run at the shrunk counts, with ``g``'s outcome as the reviewed guard unless ``reviewed`` is given, and
+    its log discarded unless ``log`` is given."""
     return rv.run_study(period="verdict", db=db, spy_db=db, out_dir=studies, vintage=LOADED, now=NOW, git=FakeGit(),
                         studies=studies, universe=universe, books=12, shuffles=3, draws=5, null_paths=4,
-                        series_dir=series, reviewed=kw.pop("reviewed", rv.guard_outcome(g)), log=lambda _: None, **kw)
+                        series_dir=series, reviewed=kw.pop("reviewed", rv.guard_outcome(g)),
+                        log=kw.pop("log", lambda _: None), **kw)
 
 
 def test_a_verdict_run_uses_the_guard_s_l_b_and_cap_and_is_never_repeated(verdict_store, tmp_path: Path,
@@ -565,10 +577,10 @@ def test_a_verdict_run_stops_on_rules_as_code_that_changed_after_its_design_repo
     assert not list(studies.glob("VH07_RESULT_VERDICT_*"))
 
 
-def test_a_verdict_run_reads_every_input_before_the_first_outcome_and_writes_the_report_first(
+def test_a_verdict_run_reads_every_input_before_the_first_outcome_and_saves_its_series_before_its_report(
         verdict_store, tmp_path: Path, monkeypatch) -> None:
-    """Juno's runner review, P3-4: SPY, the registered trials and N are read before ``analyse``; the report is
-    written before the weekly series beside it."""
+    """Juno's runner review, P3-4: SPY, the registered trials and N are read before ``analyse``. Round 3, R3-P3-2: the
+    weekly series is saved before the report that names it, in both runs (reversing round 1's P3-4 order)."""
     db, universe = verdict_store
     studies, series_dir = studies_dir(tmp_path), tmp_path / "series"
     g = guard_of(0.0, 22, False)
@@ -594,8 +606,8 @@ def test_a_verdict_run_reads_every_input_before_the_first_outcome_and_writes_the
 
     monkeypatch.setattr(rv.overfit_checks, "implied", trials)
     verdict_run(db, universe, studies, series_dir, g)
-    assert order == ["spy_forward", "trials", "trial_budget", "analyse", "write .md", "write .csv"]
-    order.clear()  # a design report names the series the verdict reads: there the series comes first
+    assert order == ["spy_forward", "trials", "trial_budget", "analyse", "write .csv", "write .md"]
+    order.clear()  # a design report names the series the verdict reads: there too the series comes first
     rv.run_study(period="design", db=db, spy_db=db, out_dir=tmp_path / "out", vintage=LOADED, now=NOW, git=FakeGit(),
                  universe=universe, span=(dt.date(2019, 1, 1), dt.date(2019, 6, 30)), books=8, shuffles=2, draws=3,
                  series_dir=series_dir, log=lambda _: None)
@@ -638,12 +650,12 @@ def test_a_crash_after_the_verdict_still_writes_it_its_table_and_its_series_and_
     design_report(studies, series_dir)
     module, _, attr = where.rpartition(".")
     owner = getattr(rv, module) if module else rv
-    real, calls = getattr(owner, attr), []
+    real, reports = getattr(owner, attr), []
 
     def boom(*a, **k):
-        calls.append(a)
-        if where == "write" and len(calls) > 1:
-            return real(*a, **k)  # the first report write fails; the series' and the stopped report's go through
+        if where == "write" and (k.get("suffix", ".md") != ".md" or reports):
+            return real(*a, **k)  # the report's own write fails; the series' save and the stopped report's go through
+        reports.append(a)
         raise error
 
     monkeypatch.setattr(owner, attr, boom)
@@ -674,6 +686,27 @@ def fail(error: BaseException):
     def raise_(*a, **k):
         raise error
     return raise_
+
+
+@contextlib.contextmanager
+def ctrl_c_handler() -> Iterator[list[int]]:
+    """This test's own SIGINT handler, whatever an earlier test left: it records each Ctrl-C it gets and raises
+    KeyboardInterrupt, as Python's own does. It must still be the handler at the end (``no_interrupt`` put it back);
+    then the earlier one is restored. Only the main thread receives a signal."""
+    if threading.current_thread() is not threading.main_thread():
+        pytest.skip("only the main thread receives a signal")
+    hits: list[int] = []
+
+    def ctrl_c(signum: int, frame: object) -> None:
+        hits.append(signum)
+        raise KeyboardInterrupt
+
+    before = signal.signal(signal.SIGINT, ctrl_c)
+    try:
+        yield hits
+        assert signal.getsignal(signal.SIGINT) is ctrl_c, "the SIGINT handler was not put back"
+    finally:
+        signal.signal(signal.SIGINT, before)
 
 
 @pytest.mark.parametrize("error, said, partial", [
@@ -719,11 +752,11 @@ def test_a_verdict_report_cut_short_by_its_own_write_is_kept_and_the_stopped_rep
     g = guard_of(0.0, 22, False)
     small_verdict(monkeypatch, g)
     design_report(studies, series_dir)
-    real, calls = rv.write, []
+    real, cut = rv.write, []
 
     def write(out_dir: Path, stem: str, lines: list[str], **k) -> Path:
-        calls.append(stem)
-        if len(calls) == 1:  # the report: its file exists, holding part of it, when the disk fills
+        if k.get("suffix", ".md") == ".md" and not cut:  # the report: its file holds part of it when the disk fills
+            cut.append(stem)
             (out_dir / f"{stem}.md").write_text("\n".join(lines[:3]), encoding="utf-8")
             raise OSError(28, "No space left on device")
         return real(out_dir, stem, lines, **k)
@@ -758,6 +791,199 @@ def test_a_verdict_run_stopped_while_making_its_series_says_so(verdict_store, tm
     assert "(RuntimeError: the series failed)" in text and not [s for s in SECTIONS if s in text]
     assert text.splitlines()[-1] == "No weekly series was saved: the run stopped while making it."
     assert not list(series_dir.glob("VH07_VERDICT_weekly_*.csv"))
+
+
+def test_a_stopped_report_that_cannot_be_written_is_logged_and_its_saved_series_stops_a_second_run(
+        verdict_store, tmp_path: Path, monkeypatch) -> None:
+    """Juno's round 3, R3-P3-1, case A: a later step fails, and the stopped report's own write fails at open, so no
+    report exists. The stopped report's lines are logged in full, and the error that stopped the run is the one
+    raised. Its series is saved, and the verdict guard reads the series folder too, so a second run is refused."""
+    db, universe = verdict_store
+    studies, series_dir = studies_dir(tmp_path), tmp_path / "series"
+    g = guard_of(0.0, 22, False)
+    small_verdict(monkeypatch, g)
+    design_report(studies, series_dir)
+    real, logged = rv.write, []
+
+    def write(out_dir: Path, stem: str, lines: list[str], **k) -> Path:
+        if k.get("suffix", ".md") == ".md":
+            raise PermissionError(13, "Permission denied")  # at open: no file is made
+        return real(out_dir, stem, lines, **k)
+
+    monkeypatch.setattr(rv, "look_lines", fail(RuntimeError("the looks failed")))
+    monkeypatch.setattr(rv, "write", write)
+    with pytest.raises(RuntimeError, match="the looks failed") as stopped:
+        verdict_run(db, universe, studies, series_dir, g, log=logged.append)
+    assert not list(studies.glob("VH07_RESULT_VERDICT_*"))
+    [saved] = series_dir.glob("VH07_VERDICT_weekly_*.csv")
+    told = ("VH-07 stopped after the verdict was computed, but its report could not be written (PermissionError: "
+            "[Errno 13] Permission denied); its lines are logged in full: save them as the report and commit it; the "
+            "run is never repeated.")
+    assert logged[-2] == told and stopped.value.__notes__ == [told]
+    report = logged[-1]
+    assert "## The run stopped after the verdict was computed" in report and "**Primary verdict (N = 3, K = 20): " \
+        in report and "A later step failed (RuntimeError: the looks failed)" in report
+    assert [s for s in SECTIONS if s in report] == list(SECTIONS[:4])
+    assert report.splitlines()[-1] == rv.series_line(saved.name, rv.sha256(saved))
+    monkeypatch.undo()
+    small_verdict(monkeypatch, g)
+    with pytest.raises(SystemExit, match=rf"already exists \(.*{re.escape(saved.name)}\): it is never repeated"):
+        verdict_run(db, universe, studies, series_dir, g)
+    assert not list(studies.glob("VH07_RESULT_VERDICT_*")) and list(series_dir.glob("VH07_VERDICT_*")) == [saved]
+
+
+def test_a_verdict_report_whose_series_was_not_saved_says_so_and_the_run_stops_after_it(
+        verdict_store, tmp_path: Path, monkeypatch) -> None:
+    """Juno's round 3, R3-P3-2, case B: the series is saved before the report that names it, so a save that fails
+    leaves a whole report whose last line says so, never one naming a series that does not exist. The run then stops,
+    telling the operator to commit the report, which stops a second run."""
+    db, universe = verdict_store
+    studies, series_dir = studies_dir(tmp_path), tmp_path / "series"
+    g = guard_of(0.0, 22, False)
+    small_verdict(monkeypatch, g)
+    design_report(studies, series_dir)
+    monkeypatch.setattr(rv, "save_side", fail(OSError(28, "No space left on device")))
+    with pytest.raises(SystemExit) as stopped:
+        verdict_run(db, universe, studies, series_dir, g)
+    path = studies / f"VH07_RESULT_VERDICT_{NOW:%Y-%m-%d}.md"
+    assert str(stopped.value) == (f"wrote {path} (SHA-256 {rv.sha256(path)}), but its weekly series was not saved (the "
+                                  "report's last line says why): commit the report now, before anything else; the run "
+                                  "is never repeated")
+    assert list(studies.glob("VH07_RESULT_VERDICT_*")) == [path]
+    text = path.read_text(encoding="utf-8")
+    assert all(s in text for s in SECTIONS) and "## The run stopped" not in text
+    assert "Weekly series saved beside the stores" not in text and text.splitlines()[-1] == (
+        f"The weekly series `VH07_VERDICT_weekly_{NOW:%Y-%m-%d}.csv` was not saved (OSError: [Errno 28] No space "
+        "left on device).")
+    assert not list(series_dir.glob("VH07_VERDICT_weekly_*.csv"))
+    monkeypatch.undo()
+    small_verdict(monkeypatch, g)
+    with pytest.raises(SystemExit, match="already exists .*: it is never repeated"):
+        verdict_run(db, universe, studies, series_dir, g)
+
+
+def test_a_ctrl_c_in_the_stopped_report_s_write_is_ignored_and_the_operator_is_told_to_commit_it(
+        verdict_store, tmp_path: Path, monkeypatch) -> None:
+    """Juno's round 3, R3-P3-1, case C: the report's own write fails before its file exists, and a real Ctrl-C lands
+    in the stopped report's write. Ctrl-C is ignored while the stopped run records itself, so the stopped report is
+    written whole and the first error is the one raised; the handler is put back after. The operator is told the
+    report's path and to commit it, in the log and on the error."""
+    db, universe = verdict_store
+    studies, series_dir = studies_dir(tmp_path), tmp_path / "series"
+    g = guard_of(0.0, 22, False)
+    small_verdict(monkeypatch, g)
+    design_report(studies, series_dir)
+    real, reports, logged = rv.write, [], []
+
+    def write(out_dir: Path, stem: str, lines: list[str], **k) -> Path:
+        if k.get("suffix", ".md") == ".md":
+            reports.append(stem)
+            if len(reports) == 1:
+                raise OSError(28, "No space left on device")  # the report's own write, before its file exists
+            signal.raise_signal(signal.SIGINT)  # a Ctrl-C, landing in the stopped report's write
+        return real(out_dir, stem, lines, **k)
+
+    monkeypatch.setattr(rv, "write", write)
+    with ctrl_c_handler() as hits, pytest.raises(BaseException) as stopped:  # a Ctrl-C let through: KeyboardInterrupt
+        verdict_run(db, universe, studies, series_dir, g, log=logged.append)
+    assert hits == [] and type(stopped.value) is OSError and stopped.value.errno == 28
+    text = stopped_report(studies)
+    assert "A later step failed (OSError: [Errno 28] No space left on device)" in text
+    assert all(s in text for s in SECTIONS) and len(reports) == 2
+    [saved] = series_dir.glob("VH07_VERDICT_weekly_*.csv")
+    assert text.splitlines()[-1] == rv.series_line(saved.name, rv.sha256(saved))
+    [path] = studies.glob("VH07_RESULT_VERDICT_*.md")
+    told = f"VH-07 stopped after the verdict was computed: wrote {path}; commit it now; the run is never repeated."
+    assert logged[-1] == told and stopped.value.__notes__ == [told]
+
+
+def test_a_ctrl_c_while_a_verdict_is_recorded_is_ignored_and_splits_nothing(verdict_store, tmp_path: Path,
+                                                                          monkeypatch) -> None:
+    """R3-P3-1 and R3-P3-2: Ctrl-C is ignored while a verdict run saves its series and writes the report that names
+    it, so a real one landing in the series' save splits nothing: the series is saved whole, the report names it, and
+    the run ends as usual. Let through, it would leave a saved series named as not saved, or a whole report with a
+    stopped one beside it."""
+    db, universe = verdict_store
+    studies, series_dir = studies_dir(tmp_path), tmp_path / "series"
+    g = guard_of(0.0, 22, False)
+    small_verdict(monkeypatch, g)
+    design_report(studies, series_dir)
+    real = rv.write
+
+    def write(out_dir: Path, stem: str, lines: list[str], **k) -> Path:
+        if k.get("suffix") == ".csv":
+            signal.raise_signal(signal.SIGINT)  # a Ctrl-C, landing in the series' save
+        return real(out_dir, stem, lines, **k)
+
+    monkeypatch.setattr(rv, "write", write)
+    with ctrl_c_handler() as hits:
+        try:
+            path = verdict_run(db, universe, studies, series_dir, g)
+        except KeyboardInterrupt:  # a failure of this test, never an abort of the whole session
+            pytest.fail("a Ctrl-C got through while the verdict was recorded")
+    assert hits == [] and list(studies.glob("VH07_RESULT_VERDICT_*")) == [path]
+    [saved] = series_dir.glob("VH07_VERDICT_weekly_*.csv")
+    text = path.read_text(encoding="utf-8")
+    assert "## The run stopped" not in text and text.splitlines()[-1] == rv.series_line(saved.name, rv.sha256(saved))
+
+
+def test_a_stopped_run_s_record_never_raises_even_when_its_log_fails(tmp_path: Path, monkeypatch, capsys) -> None:
+    """R3-P3-1: ``record_stop`` never raises, so the error that stopped the run is the one raised. When the stopped
+    report's write fails and so does the log (a full disk under stdout), what the operator is told and the report's
+    lines go to stderr."""
+    monkeypatch.setattr(rv, "write", fail(PermissionError(13, "Permission denied")))
+
+    def log(_: str) -> None:
+        raise OSError(28, "No space left on device")
+
+    told = rv.record_stop(tmp_path, f"VH07_RESULT_VERDICT_{NOW:%Y-%m-%d}", ["# a report", "its last line"], log)
+    assert told == ("VH-07 stopped after the verdict was computed, but its report could not be written "
+                    "(PermissionError: [Errno 13] Permission denied); its lines are logged in full: save them as the "
+                    "report and commit it; the run is never repeated.")
+    assert capsys.readouterr().err == f"{told}\n# a report\nits last line\n" and not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("error", [ValueError("a degenerate look"), SystemExit("a step's own stop")])
+def test_main_words_an_error_after_the_verdict_as_a_stop_and_one_before_any_run_as_a_refusal(
+        verdict_store, tmp_path: Path, monkeypatch, error: BaseException) -> None:
+    """Juno's round 3, R3-P3-1: ``main`` turns a ValueError into its message. One from a step after the verdict says
+    the run stopped after the verdict and where its report is, never "refused", which reads as though nothing ran;
+    one before any run is still a refusal. A SystemExit after the verdict is worded the same way: the interpreter
+    never shows its note."""
+    db, universe = verdict_store
+    studies, series_dir = studies_dir(tmp_path), tmp_path / "series"
+    g = guard_of(0.0, 22, False)
+    small_verdict(monkeypatch, g)
+    design_report(studies, series_dir)
+    monkeypatch.setattr(rv, "look_lines", fail(error))
+    real = rv.run_study
+
+    def run_study(**_) -> Path:  # main's own arguments name the Mac's stores: this test's verdict run instead
+        monkeypatch.setattr(rv, "run_study", real)
+        return verdict_run(db, universe, studies, series_dir, g)
+
+    monkeypatch.setattr(rv, "run_study", run_study)
+    argv = ["run", "--period", "verdict", "--vintage", "2026-11-21T02:00Z", "--out-dir", str(studies)]
+    with pytest.raises(SystemExit) as stopped:
+        rv.main(argv, now=NOW)
+    [path] = studies.glob("VH07_RESULT_VERDICT_*.md")
+    assert str(stopped.value) == (f"VH-07 stopped after the verdict was computed: wrote {path}; commit it now; the "
+                                  f"run is never repeated. The step that stopped it: {type(error).__name__}: {error}")
+    with pytest.raises(SystemExit, match="^refused: --vintage '2026-11-21' must state its UTC offset"):
+        rv.main([*argv[:4], "2026-11-21", *argv[5:]], now=NOW)
+
+
+@pytest.mark.parametrize("error", [RuntimeError("the looks failed"), KeyboardInterrupt()])
+def test_a_design_run_that_fails_after_its_outcomes_writes_no_report_and_no_series(design_store, tmp_path: Path,
+                                                                                   monkeypatch,
+                                                                                   error: BaseException) -> None:
+    """Juno's round 3, R3-P3-3 (mutant C13): only a verdict run records a stop. A design run that fails or is
+    interrupted after its outcomes raises the error and leaves no file: a stopped design report, with no tables and
+    words saying the verdict stands, could otherwise serve the verdict."""
+    monkeypatch.setattr(rv, "look_lines", fail(error))
+    with pytest.raises(type(error)):
+        design(design_store, tmp_path)
+    assert not list(tmp_path.rglob("VH07_*"))
 
 
 def test_a_verdict_run_refuses_a_half_loaded_store(verdict_store, tmp_path: Path, monkeypatch) -> None:
