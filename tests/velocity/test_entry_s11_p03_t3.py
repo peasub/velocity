@@ -13,6 +13,7 @@ generated 2026-09-12 00:00 UTC is stale after 2026-09-26 00:00 UTC: 10 days and 
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 from decimal import Decimal
 from pathlib import Path
@@ -27,7 +28,7 @@ from velocity.engine.clock import Phase, SimClock, timeline
 from velocity.engine.costs import Schedule
 from velocity.engine.fills import Kind, Side
 from velocity.engine.portfolio import Portfolio
-from velocity.engine.runner import SeamError, SimExecutor, run
+from velocity.engine.runner import SeamError, SimExecutor, SimExposure, run
 from velocity.engine.view import MarketView, ResearchView
 from velocity.ledger.log import ACCOUNT_IN_CLEAR, canonical
 from velocity.orchestrator.entry import EntryRules
@@ -286,6 +287,50 @@ def test_an_account_shaped_company_name_is_masked_so_the_real_ledger_takes_the_v
     assert named["company_name"] == "F*****67 Holdings" and named["isin"] == isin
     assert named["company_key"] == (isin or "TICKER:LHX:F*****67 HOLDINGS")
     assert "F1234567" not in canonical(journal_line(p))  # the ledger's own checks pass on the decision's line
+
+
+LU_SPOTIFY, LU_OTHER = "LU1778762911", "LU0974299876"  # checksum-valid; the account rule finds "U1778762911" in one
+
+
+class OneRunEntry:
+    """Another orchestrator than entry.v1: it proposes entry.v1's BUY as if the security had only ``first``, so the
+    security's ISIN split reaches risk's research gate (entry.v1 itself says NO TRADE on it; Juno's round 9, p7)."""
+
+    name = "test.one_run.v1"
+
+    def __init__(self, first: Candidate, clock: SimClock) -> None:
+        self.rules, self.first, self.clock = EntryRules(), first, clock
+        self.fees = self.rules.fees  # the executor's schedule, as entry.v1's (R2-1)
+
+    def decide(self, ctx: DecisionContext) -> list[Proposal]:
+        return self.rules.decide(dataclasses.replace(ctx, research=ResearchView(Runs(self.first), self.clock)))
+
+
+def test_a_luxembourg_isin_split_is_a_masked_veto_the_real_ledger_records(tmp_path: Path) -> None:
+    """Juno's round-9 review, R9-2 (her ``p8``): the security's two fresh S2601 runs carry two checksum-valid
+    Luxembourg ISINs, and another orchestrator proposes entry.v1's BUY. The veto's text quoted the split ISINs in clear,
+    so the real ``Risk``'s own ledger refused its veto (``LedgerRefused``, "an account number in clear") and ``run()``
+    stopped before its orders. Now the veto is RESEARCH_AMBIGUOUS, recorded in the real AppendLog, the text keeps the
+    split cause with the ISINs masked, and no order is placed."""
+    assert (bd.normalize_isin(LU_SPOTIFY), bd.normalize_isin(LU_OTHER)) == (LU_SPOTIFY, LU_OTHER)
+    first = run_of(isin=LU_SPOTIFY, company="Telix Pharmaceuticals")
+    split = run_of(isin=LU_OTHER, company="Telix Pharmaceuticals", generated=dt.datetime(2026, 9, 11, tzinfo=UTC))
+    bars, clock = market_for_run(), SimClock(CAL)
+    ex = SimExecutor(Portfolio(cash=Decimal("100000")), store=bars, mode="BACKTEST")
+    research = ResearchView(Runs(first, split), clock)
+    risk = risk_engine(tmp_path, clock, research, bars, exposure=SimExposure(ex, clock))
+    journal = run(timeline(CAL, DAY, dt.date(2026, 9, 16)), clock, MarketView(bars, clock, vintage=LOADED),
+                  OneRunEntry(first, clock), ex, risk, research=research, earnings=events(clock))
+    review = next(j for j in journal if j["kind"] == "risk_review")
+    assert review["verdict"] == "VETOED" and [r["code"] for r in review["reasons"]] == ["RESEARCH_AMBIGUOUS"]
+    text = review["reasons"][0]["text"]
+    assert "carry different valid ISINs (S2601: LU********76, LU********11)" in text
+    assert not ACCOUNT_IN_CLEAR.search(text)
+    ledger = (tmp_path / "ledger-BACKTEST.jsonl").read_text(encoding="utf-8")
+    assert '"RESEARCH_AMBIGUOUS"' in ledger and "LU********11" in ledger
+    assert all(isin[2:] not in f.read_text(encoding="utf-8") for isin in (LU_SPOTIFY, LU_OTHER)
+               for f in tmp_path.glob("*.jsonl"))
+    assert not ex.fills and not any(ex.working_orders().values()) and ex.holdings() == {}
 
 
 def test_a_record_the_gate_cannot_make_leaves_the_veto_and_its_reasons(tmp_path: Path) -> None:

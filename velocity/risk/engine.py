@@ -161,6 +161,7 @@ from velocity.engine.costs import Schedule, cost, minimum_always, outlay
 from velocity.engine.fills import Kind, Side, TimeInForce
 from velocity.engine.view import LookAheadError, MarketView, ResearchView
 from velocity.orchestrator.types import Action, Leg, Proposal, Reason, WorkingOrder
+from velocity.reporting.redact import mask_accounts
 from velocity.research.botdata import STALE_DAYS, stale_after
 from velocity.research.provider import competing_runs, competing_text, possible_replacements
 from velocity.risk.account import account_mismatch
@@ -860,7 +861,10 @@ class Risk:
         ISIN, generated_at, days until stale at ``view``'s time and window), so the daily review can tell T3 from the
         ISIN-change pause, X5 and a run that names no company (Remy's T3 note, ask 1). It changes no verdict and no
         reason code: when the record cannot be made, the text says so, and the report's company key and name come
-        redacted, so the ledger never refuses the veto for an account-shaped name (Juno's round-3 review, R3-1)."""
+        redacted, so the ledger never refuses the veto for an account-shaped name (Juno's round-3 review, R3-1). The
+        veto's own text, the split ISINs and the doubted run ids, is masked by the ledger's account rule
+        (``redact.mask_accounts``): a Luxembourg ISIN such as LU1778762911 holds "U1778762911", and the ledger
+        refused the veto for it (Juno's round-9 review, R9-2)."""
         try:
             replaced = [(c.run_id, possible_replacements(c, every_run)) for c in runs]
             doubted = sorted({run_id for run_id, found in replaced if found})
@@ -886,7 +890,8 @@ class Risk:
             named = competing_text(competing_runs(competing, view.now(), view.stale_days)) if competing else ""
         except Exception as exc:
             named = f"; the competing runs could not be recorded ({type(exc).__name__})"
-        return [Reason("RESEARCH_AMBIGUOUS", "; and ".join(why) + ", and Velocity cannot tell which (ADR-010)" + named)]
+        why_text = mask_accounts("; and ".join(why))  # the competing runs' clause is redacted already (R3-1)
+        return [Reason("RESEARCH_AMBIGUOUS", why_text + ", and Velocity cannot tell which (ADR-010)" + named)]
 
     def _bars(self, security_id: str, session: dt.date, days: int) -> list[Any] | None:
         """The security's closed bars of the ``days`` calendar days to ``session``; None when the market cannot be
