@@ -10379,12 +10379,12 @@
             },
             "Juno S12-P05 round 3 P3s: R3-P3-1 drop only the refused releases on a read, not the whole file (an operator FLATTEN in the file must survive); R3-P3-2 trip(OPERATOR_KILL) must raise 'NOT recorded' like kill(); R3-P3-3 a failed operator release gives release advice, not kill advice, and a still-running process never writes it later; R3-P3-4 test the calendar-error branch of _recorded_in; S13's cancel() must send nothing for an order already CANCEL_PENDING (docs/reviews/S12-P05_REVIEW_2026-11-16.md Round 3)",
             {
-              "t": "Juno round 1 P2-1 and P2-3 (Rowan, runbook text): FLATTEN sells at the open after the engine's next close, not the next open; add the LIVE holds and the resting-stop step for a hand sale; restoring an older halt file loosens the total-loss halt, so record kill STOP_ENTRIES before restarting and release it only after checking IBKR statements",
-              "done": false
+              "t": "Juno round 1 P2-1 and P2-3 (Rowan, runbook text): FLATTEN sells at the open after the engine's next close, not the next open; add the LIVE holds and the resting-stop step for a hand sale; restoring an older halt file loosens the total-loss halt, so record kill STOP_ENTRIES before restarting and release it only after checking IBKR statements [DONE 2026-11-28: Rowan 3906eac, Kai 4b850db; Juno round 2 closed P2-1,P2-3,P2-4 code,P2-5 code]",
+              "done": true
             },
             {
-              "t": "Juno P2-4 and P2-5 (Kai, then Juno diff check): kill FLATTEN --security for a venue the engine does not hold is 'recorded' but sells nothing (alert and tool warning); release asks for the halt id again on a terminal and refuses without one; rule that agents run only status",
-              "done": false
+              "t": "Juno P2-4 and P2-5 (Kai, then Juno diff check): kill FLATTEN --security for a venue the engine does not hold is 'recorded' but sells nothing (alert and tool warning); release asks for the halt id again on a terminal and refuses without one; rule that agents run only status [DONE 2026-11-28: Rowan 3906eac, Kai 4b850db; Juno round 2 closed P2-1,P2-3,P2-4 code,P2-5 code]",
+              "done": true
             },
             {
               "t": "Juno P2-2 and P2-6 (Atlas to place): pre-open run cancels a resting GTC entry after a kill; tasks for P3-4 halt_event ledger record, the engine's PAPER/LIVE wiring with halt_path, S13's reader (PendingCancel stays listed) and cancel() contract, plus one PendingCancel test; S17-P06 and S16 point to docs/runbooks/KILL_COMMAND.md",
@@ -10392,6 +10392,10 @@
             },
             {
               "t": "Juno P3s (docs/reviews/S14-P09_REVIEW_2026-11-28.md): status/kill silence on a missing or stale file or wrong mode, lock-busy advice conflict, three test gaps, doc nits",
+              "done": false
+            },
+            {
+              "t": "Juno round 2 (docs/reviews/S14-P09_REVIEW_2026-11-28.md): runbook text (Rowan): R2-P2-1 after a restore step 8 keeps the copy's lower peak so the total loss halt stays looser; R2-P2-2 an unfilled operator REDUCE is never proposed again, runbook says it waits; R2-P2-3 hand sale leaves other Velocity sells resting; P2-4 id-lookup line; R2-P3-1,2,4. Atlas with Ari: put 'only the operator runs kill/release, agents run only status' in AGENTS.md and TEAM.md. Kai: R2-P3-3 tests for surviving mutants K12 and K15. S17: R2-P3-5 TWS stop-to-market check task.",
               "done": false
             }
           ],
@@ -13704,6 +13708,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: one more small follow-up on account-number masking is done and reviewed (risk's veto text). One left, the log filter, for before paper day. S08-P07's re-run still waits for the Mac. Nothing needs you."
+    },
+    {
+      "date": "2026-11-28",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: the kill command's first review fixes are done and merged. Rowan fixed the runbook's sale timing and hand-sale steps; Kai made a per-stock kill warn when the id is not held and made release ask for the halt id again. Juno passed with fixes: three more runbook points and two test gaps are tasks on S14-P09. Nothing needs you."
     }
   ],
   "breakthroughs": [
@@ -18819,6 +18830,30 @@
         "by": "nova",
         "item": "S14-P09",
         "did": "Cloud cycle 15: Kai (Opus xhigh) built the kill command; Juno (Opus xhigh) PASS WITH FIXES; merged to main; P2s planned as tasks; also capped package-card conversation length so Trello accepts S11-P03; claim released."
+      },
+      {
+        "date": "2026-11-28",
+        "by": "rowan",
+        "item": "S14-P09",
+        "did": "Fixed Juno's P2-1 and P2-3 in the kill runbook (sale timing, hand sale beside a stop, restore warning); Juno accepted."
+      },
+      {
+        "date": "2026-11-28",
+        "by": "kai",
+        "item": "S14-P09",
+        "did": "Fixed P2-4 (unheld-id alert and warning) and P2-5 (release asks the halt id again) in the kill tool, with tests; 17 of 20 mutants caught by Juno."
+      },
+      {
+        "date": "2026-11-28",
+        "by": "juno",
+        "item": "S14-P09",
+        "did": "Round 2 on S14-P09: PASS WITH FIXES, no P1; 3 new runbook P2s and P3s are tasks on the package."
+      },
+      {
+        "date": "2026-11-28",
+        "by": "nova",
+        "item": "S14-P09",
+        "did": "Cloud cycle 16: S14-P09 P2 fixes built, reviewed (Opus xhigh) and merged to main; claim released."
       }
     ],
     "last_weekly": "2026-W48"

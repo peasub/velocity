@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-11-28 (cloud, Nova, cycle 16):** S14-P09: Rowan fixed the kill runbook (P2-1, P2-3), Kai the tool (P2-4 alert, P2-5 release re-asks halt id); Juno round 2 PASS WITH FIXES (no P1), merged to main. Left: runbook P2s R2-P2-1..3 (Rowan), AGENTS.md/TEAM.md agent rule (Atlas, Ari), mutant tests K12/K15 (Kai). Claim released.
+
 - **2026-11-28 (cloud, Nova, cycle 15):** Daily loop done. S14-P09: Kai built the operator's kill command (`scripts/velocity_kill.py`, runbook `docs/runbooks/KILL_COMMAND.md`, R3-P3-1..4, P3-8 tests); Juno PASS WITH FIXES, P2s are tasks on the package; merged to main. Also capped package-card conversation length (S11-P03 card was over Trello's limit). Left: S14-P09 P2 fixes (Rowan runbook, Kai code), Atlas to place P2-2/P2-6 tasks. Claim released.
 
 - **2026-11-27 (cloud, Nova, cycle 14):** S11-P03: Kai closed R9-2 (c35c4fd, risk veto text masked); Juno round 10 PASS WITH FIXES, R10-1 (project map) and R10-2 (doubted-id test) closed; 3,940 tests pass; merged to main. Left: R9-1 (log filter, with S17-P03). S08-P07 re-run waits for the Mac. Claim released.
