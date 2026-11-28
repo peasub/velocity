@@ -10,6 +10,13 @@ One JSON document per mode (``velocity.halts.v1``, ``velocity.risk.halts``), kep
   the operator repairs the file. A missing file is a new book.
 - **One writer at a time:** ``update`` holds an exclusive lock on ``<name>.lock`` while it reads, changes and writes
   (``velocity.research.jsonl.locked``), so the engine and an operator's command never interleave. Reads take no lock.
+- **One file per mode, at a path fixed in code** (``halt_path``; S14-P09, ARCHITECTURE §2): ``~/velocity-data/halts/``
+  ``paper.json``, ``live_read_only.json`` or ``live.json``, as ``velocity.config.loader.LOCAL_SETTINGS`` is fixed. The
+  operator's command tool (``scripts/velocity_kill.py``) takes it from here, and the engine's PAPER and LIVE wiring
+  must too (S13/S17, not built), so a command is never written to a file the engine does not read. DEV and BACKTEST
+  keep their halts in memory.
+- **Repair** (``docs/runbooks/KILL_COMMAND.md``): restore the last good copy; never delete the file, since deleting
+  erases every halt, the peak and every release.
 """
 
 from __future__ import annotations
@@ -22,6 +29,17 @@ from velocity.research.jsonl import locked
 from velocity_resources.persistence import DurableJsonStore
 
 log = logging.getLogger(__name__)
+HALT_FOLDER = Path.home() / "velocity-data" / "halts"  # fixed in code: never follows a setting (S14-P09)
+HALT_MODES = ("PAPER", "LIVE_READ_ONLY", "LIVE")  # the modes that keep a halt file (= halts.CONNECTED_MODES, tested)
+
+
+def halt_path(mode: str, folder: Path = HALT_FOLDER) -> Path:
+    """The mode's halt file. ValueError for DEV, BACKTEST or an unknown mode: they have none, so nothing may write
+    one for them (ambiguity fails closed)."""
+    if mode not in HALT_MODES:
+        raise ValueError(f"{mode!r} keeps no halt file: only {', '.join(HALT_MODES)} do (DEV and BACKTEST keep their "
+                         "halts in memory)")
+    return Path(folder) / f"{mode.lower()}.json"
 
 
 class HaltFileError(OSError):

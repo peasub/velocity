@@ -537,9 +537,12 @@ class Risk:
 
         A security in which a sell other than its protective stop works (``_sellers``), or an exit was approved at this
         close, is skipped, not proposed: its review would be ``DUPLICATE_ORDER``, and REDUCE's one id would then never
-        come again (Juno's S12-P06 review, P2-2). The sale comes at the first close after that sell ends, as FLATTEN's
-        does (ADR-018 rule 4: one seller at a time). A kill sale that risk vetoes anyway is always alerted
-        (``_alert_exit``)."""
+        come again (Juno's S12-P06 review, P2-2). So a FLATTEN written between a close's cancels and these sales (the
+        operator's command tool, another process) finds a resting exit still listed and sells nothing beside it, and
+        neither does one whose exit's cancel IBKR has not confirmed: the exposure lists such an order until it ends
+        (IBKR's open orders show it ``PendingCancel``; S13's reader contract), Juno's S12-P05 review P3-8. The sale
+        comes at the first close after that sell ends, as FLATTEN's does (ADR-018 rule 4: one seller at a time). A
+        kill sale that risk vetoes anyway is always alerted (``_alert_exit``)."""
         exposure, why = self._exposure_at(session)
         if exposure is None or why:
             return []

@@ -1233,6 +1233,10 @@ RELEASES = {  # what another writer appends, and the rule it breaks (Juno's S12-
     # it, not the session in progress at its recorded time (round 2, R2-P3-1)
     "backdated": {"halt_id": f"TOTAL_LOSS-{S[5]}", "after": str(S[5]), "by": "operator",
                   "at": (close(S[5]) + dt.timedelta(minutes=5)).isoformat()},
+    # allowed by every other rule: only the calendar-error branch of _recorded_in refuses it (S14-P09; Juno's S12-P05
+    # round 3, R3-P3-4, mutant M10: returning None there would adopt it)
+    "at a time the calendar cannot place": {"halt_id": f"TOTAL_LOSS-{S[5]}", "after": str(S[7]), "by": "operator",
+                                            "at": dt.datetime(2099, 1, 5, 21, tzinfo=dt.timezone.utc).isoformat()},
 }
 
 
