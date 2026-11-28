@@ -13994,7 +13994,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-27",
+    "last_daily": "2026-11-28",
     "log": [
       {
         "date": "2026-10-12",
@@ -18745,6 +18745,24 @@
         "by": "nova",
         "item": "S11-P03",
         "did": "Cloud cycle 14: Kai (Opus xhigh) closed R9-2; Juno round 10 PASS WITH FIXES, Nova closed R10-1/2; merged to main; claim released."
+      },
+      {
+        "date": "2026-11-28",
+        "by": "nova",
+        "item": "S00-P11",
+        "did": "Stand-up: yesterday S11-P03 rounds 9-10 closed and merged; today pick next ready package; blockers S06-P12 (Mac, Drive checksums) and S08-P06 (operator answer). Blocker meeting: S06-P12 owner Kai, next step a local Drive checksum listing; S08-P06 stays on 'Your decisions', Quinn works around it; WIP over limit for Quinn (7) and Remy (2) noted, no new claims for them beyond one at a time."
+      },
+      {
+        "date": "2026-11-28",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Activation check: 9 idle. Quinn gets S08-P07 this cycle; Rowan S14-P09 design next; Vera S15-P01 test task; Remy S11-P08 review; Sage S13-P06; Piper, Finch, Orion, Ellis have no ready package (Orion waits for the weekly review, Piper/Finch/Ellis wait for new packages from Atlas). No role-file lessons added today (no new evidence)."
+      },
+      {
+        "date": "2026-11-28",
+        "by": "iris",
+        "item": "S00-P11",
+        "did": "Minutes: decisions none new; action items: Nova claims S08-P07 (cloud); Kai S06-P12 Drive checksum on the Mac; Atlas keeps 3+ packages ready (18 cloud-ready now); operator S08-P06 answer still open."
       }
     ],
     "last_weekly": "2026-W48"
