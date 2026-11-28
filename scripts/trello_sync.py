@@ -117,6 +117,7 @@ DEPARTMENTS = ("Leadership", "Agent Resources", "Program office", "Engineering",
 CLAIMS_DIR = ROOT / "planning" / "claims"
 MEMBER_ID = re.compile(r"^[a-z]+$")
 NOTES_SHOWN = 10
+CONVERSATION_BUDGET = 5000  # characters of a package card's conversation (newest notes first)
 BREAKTHROUGHS_KEY = "BREAKTHROUGHS"
 BREAKTHROUGH_FIELDS = ("date", "by", "meaning", "finding", "label", "source")
 EVIDENCE_LABELS = ("PROVEN", "INFERRED", "PROPOSED", "UNVERIFIED")  # AGENTS.md: evidence labels on conclusions
@@ -741,7 +742,18 @@ def conversation(entry: dict[str, Any], team: dict[str, dict[str, Any]]) -> str:
         return ""
     who = {n_id: m["name"] for n_id, m in team.items()}
     lines = [f"- {n['date']} · **{who.get(n.get('by', ''), n['from'])}:** {n['text']}" for n in notes]
-    return "\n\n**Conversation**\n\n" + "\n".join(lines)
+    # Trello refuses a card text over MAX_TEXT: keep the newest notes that fit CONVERSATION_BUDGET (at least one);
+    # the older ones stay in planning/backlog.json.
+    kept, used = [], 0
+    for line in reversed(lines):
+        if kept and used + len(line) > CONVERSATION_BUDGET:
+            break
+        kept.append(line)
+        used += len(line) + 1
+    kept.reverse()
+    hidden = len(lines) - len(kept)
+    head = f"\n\n**Conversation**" + (f" ({hidden} older note{'s' if hidden != 1 else ''} in planning/backlog.json)" if hidden else "")
+    return head + "\n\n" + "\n".join(kept)
 
 
 def facts(rows: list[tuple[str, str]]) -> str:

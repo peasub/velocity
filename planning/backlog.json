@@ -1,7 +1,7 @@
 {
   "schema": "velocity.backlog.v1",
   "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
-  "updated": "2026-11-25",
+  "updated": "2026-11-28",
   "kickoff": "2026-10-12",
   "current_sprints": [
     "S00"
@@ -10355,11 +10355,11 @@
             },
             {
               "t": "It prints NOT recorded and exits non-zero when kill() or release() raises HaltStateError, and 'recorded' only after a fresh read of the file shows the record (Kai)",
-              "done": false
+              "done": true
             },
             {
               "t": "Runbook in docs/runbooks/ (Rowan): when the tool says NOT recorded, stop the engine and act in TWS by hand; to repair the halt file, restore the last good copy and never delete it, since deleting erases every halt, the peak and every release (Juno's S12-P05 review P3-4)",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's S12-P05 review P3-4 (Kai + Rowan): a ledger record for each halt and each release (who, the operator's words, when), so the hash-chained ledger keeps the halt history the file can lose; DATA_CONTRACTS names the record",
@@ -10367,17 +10367,33 @@
             },
             {
               "t": "Juno's S12-P05 review P3-8 (Kai): a FLATTEN written between the engine's cancels and kill_sales at one close can leave a resting limit exit beside the sale; read one halt state per close for both steps, or skip a name whose FLATTEN cancel is still pending",
-              "done": false
+              "done": true
             },
             {
               "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
-              "done": false
+              "done": true
             },
             {
               "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
+              "done": true
+            },
+            "Juno S12-P05 round 3 P3s: R3-P3-1 drop only the refused releases on a read, not the whole file (an operator FLATTEN in the file must survive); R3-P3-2 trip(OPERATOR_KILL) must raise 'NOT recorded' like kill(); R3-P3-3 a failed operator release gives release advice, not kill advice, and a still-running process never writes it later; R3-P3-4 test the calendar-error branch of _recorded_in; S13's cancel() must send nothing for an order already CANCEL_PENDING (docs/reviews/S12-P05_REVIEW_2026-11-16.md Round 3)",
+            {
+              "t": "Juno round 1 P2-1 and P2-3 (Rowan, runbook text): FLATTEN sells at the open after the engine's next close, not the next open; add the LIVE holds and the resting-stop step for a hand sale; restoring an older halt file loosens the total-loss halt, so record kill STOP_ENTRIES before restarting and release it only after checking IBKR statements",
               "done": false
             },
-            "Juno S12-P05 round 3 P3s: R3-P3-1 drop only the refused releases on a read, not the whole file (an operator FLATTEN in the file must survive); R3-P3-2 trip(OPERATOR_KILL) must raise 'NOT recorded' like kill(); R3-P3-3 a failed operator release gives release advice, not kill advice, and a still-running process never writes it later; R3-P3-4 test the calendar-error branch of _recorded_in; S13's cancel() must send nothing for an order already CANCEL_PENDING (docs/reviews/S12-P05_REVIEW_2026-11-16.md Round 3)"
+            {
+              "t": "Juno P2-4 and P2-5 (Kai, then Juno diff check): kill FLATTEN --security for a venue the engine does not hold is 'recorded' but sells nothing (alert and tool warning); release asks for the halt id again on a terminal and refuses without one; rule that agents run only status",
+              "done": false
+            },
+            {
+              "t": "Juno P2-2 and P2-6 (Atlas to place): pre-open run cancels a resting GTC entry after a kill; tasks for P3-4 halt_event ledger record, the engine's PAPER/LIVE wiring with halt_path, S13's reader (PendingCancel stays listed) and cancel() contract, plus one PendingCancel test; S17-P06 and S16 point to docs/runbooks/KILL_COMMAND.md",
+              "done": false
+            },
+            {
+              "t": "Juno P3s (docs/reviews/S14-P09_REVIEW_2026-11-28.md): status/kill silence on a missing or stale file or wrong mode, lock-busy advice conflict, three test gaps, doc nits",
+              "done": false
+            }
           ],
           "acceptance": [
             "Tests: the tool reports NOT recorded and exits non-zero on Juno's probe file (a release the table refuses) and on a failed write; it reports recorded only when a fresh read shows the record; the engine's next check binds a recorded FLATTEN",
@@ -10395,6 +10411,12 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Review round 1: PASS WITH FIXES, no P0/P1. The code may merge (nothing reads a connected halt file yet). Before S17-P06 relies on the tool: runbook text P2-1 (FLATTEN timing, hand sale beside the stop) and P2-3 (a restored copy loosens the total halt: record STOP_ENTRIES first), Rowan; P2-4 (wrong-venue kill alert) and P2-5 (release needs a terminal confirmation), Kai; P2-2 (pre-open cancel of a resting GTC entry) and P2-6 (tasks for P3-4's ledger record, the wiring's halt_path, S13's reader and cancel contract; one PendingCancel test), Atlas. Five P3s. docs/reviews/S14-P09_REVIEW_2026-11-28.md"
+            },
+            {
+              "date": "2026-11-28",
+              "from": "Claude",
+              "by": "nova",
+              "text": "Cloud cycle: Kai (Opus xhigh) built the kill command tool (scripts/velocity_kill.py), its NOT recorded runbook and R3-P3-1..4 and P3-8 tests (b01c63b); Juno PASS WITH FIXES (no P1; P2-1..P2-6 become tasks above, review docs/reviews/S14-P09_REVIEW_2026-11-28.md); merged to main. Package stays IN PROGRESS until the P2s close; claim released."
             }
           ]
         }
@@ -12319,6 +12341,13 @@
   ],
   "comments_read_through": "2026-11-18T16:38:47.234Z",
   "session_notes": [
+    {
+      "date": "2026-11-28",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "The operator's kill command is built and reviewed: one local command records a stop or a release, and says plainly 'NOT recorded' when it could not. It touches no broker. Juno found no serious bug but listed fixes (runbook wording, two code checks, some follow-up tasks) that come before paper day. Nothing is needed from you."
+    },
     {
       "date": "2026-10-11",
       "text": "Read your 4 comments. Recorded D11 (Drive authorized), D12 (no shadow: test with a few dollars first), D13 (Stock Bro JSON, to be checked in Drive), and answered D16 (yes, I can still access a private board). New decision D18: the test-dollar cap. The plan changed: the shadow stage is gone; a 2-week paper check (proposed) then a small-dollar live test from about April 5, 2027. Every session now posts its notes here and on the dashboard."
@@ -18778,6 +18807,18 @@
         "by": "juno",
         "item": "S14-P09",
         "did": "Review round 1 of b01c63b (the kill command tool, R3-P3-1..4, P3-8): PASS WITH FIXES, no P0/P1. Tool never reaches IBKR or the network (audit hook), says recorded only after a fresh read, exit codes as documented; R3-P3-1..4 closed with tests; P3-8 guard right and tested at the Risk level. Six P2s: runbook says FLATTEN sells 'at the next open' and skips the resting stop in a hand sale (P2-1); a kill after the close reaches a resting GTC entry only after the opening auction, no pre-open cancel task (P2-2); restoring an older copy loosens the total halt (P2-3, probe); a wrong-venue per-stock kill is recorded and does nothing (P2-4, probe); release runs for anyone as 'operator' (P2-5); P3-4 ledger record, halt_path wiring and the S13 reader contract have no task, PendingCancel unpinned (P2-6). 21 mutants: 17 caught, 1 equivalent, 3 survive. Suites 3,972 passed, 13 skipped, 1 known failure. docs/reviews/S14-P09_REVIEW_2026-11-28.md"
+      },
+      {
+        "date": "2026-11-28",
+        "by": "kai",
+        "item": "S14-P09",
+        "did": "kill command tool, NOT recorded runbook, R3-P3-1..4, P3-8 tests; P3-4 left as a follow-up; wip/S14-P09 b01c63b"
+      },
+      {
+        "date": "2026-11-28",
+        "by": "nova",
+        "item": "S14-P09",
+        "did": "Cloud cycle 15: Kai (Opus xhigh) built the kill command; Juno (Opus xhigh) PASS WITH FIXES; merged to main; P2s planned as tasks; also capped package-card conversation length so Trello accepts S11-P03; claim released."
       }
     ],
     "last_weekly": "2026-W48"

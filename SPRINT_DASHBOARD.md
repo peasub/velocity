@@ -1,13 +1,13 @@
 # Velocity sprint dashboard
 
-Generated from `planning/backlog.json` (updated 2026-11-25) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
+Generated from `planning/backlog.json` (updated 2026-11-28) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
 Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-28:** The operator's kill command is built and reviewed: one local command records a stop or a release, and says plainly 'NOT recorded' when it could not. It touches no broker. Juno found no serious bug but listed fixes (runbook wording, two code checks, some follow-up tasks) that come before paper day. Nothing is needed from you.
 - **2026-11-27:** Cloud cycle: one more small follow-up on account-number masking is done and reviewed (risk's veto text). One left, the log filter, for before paper day. S08-P07's re-run still waits for the Mac. Nothing needs you.
 - **2026-11-27:** Cloud cycle: the four small follow-ups on account-number masking are done (ids stay unique, request list masked, fail-closed test added). Juno passed them. Two small follow-ups are queued for before paper day. Nothing needs you.
-- **2026-11-27:** Cloud cycle: account-shaped text in decision records is now masked, and two leftover test gaps in the entry rules are closed. Juno passed it with 4 small follow-ups (now a task). Nothing needs you.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 111 of 167 planned packages
-- **Activity** (finished steps in team.log): Nova 220 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 48 · Kai 123 · Vera 25 · Juno 168 · Piper 15 · Finch 2 · Orion 3 · Iris 31 · Ari 37 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 221 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 48 · Kai 124 · Vera 25 · Juno 168 · Piper 15 · Finch 2 · Orion 3 · Iris 31 · Ari 37 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -36,12 +36,12 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-28 · S00-P11: Stand-up: yesterday S11-P03 rounds 9-10 closed and merged; today pick next ready package; blockers S06-P12 (Mac, Drive checksums) and S08-P06 (operator answer). Blocker meeting: S06-P12 owner Kai, next step a local Drive checksum listing; S08-P06 stays on 'Your decisions', Quinn works around it; WIP over limit for Quinn (7) and Remy (2) noted, no new claims for them beyond one at a time. |
+| 🧭 Nova | Scrum master | 2026-11-28 · S14-P09: Cloud cycle 15: Kai (Opus xhigh) built the kill command; Juno (Opus xhigh) PASS WITH FIXES; merged to main; P2s planned as tasks; also capped package-card conversation length so Trello accepts S11-P03; claim released. |
 | 📅 Atlas | Project manager | 2026-11-26 · S11-P12: Board check: 18 cloud packages ready with owners (target 3); board and backlog match; Quinn WIP 7 flagged, S11-P03 and S09-P04 to be offered to Rowan and Ellis next cycle |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |
 | 📐 Rowan | Architect | 2026-11-25 · S11-P12: DE3-2 (b) design round-1 fixes (Juno PASS WITH FIXES): P2-1 HOLD path ends at the plan's time limit, plan in snapshot; P2-2 splits stated in basis plus a routed task; P2-3 snapshot never raises, WorkingOrder.level defaults None, K2 test; P3-1..P3-4, P3-6..P3-8; P3-5 to Quinn (§5); dated Changes §9; new known answers 0.007970 and -0.051970 |
-| 🔧 Kai | Senior developer | 2026-11-27 · S11-P03: R8-1 to R8-4 closed (5dee486): masked ids unique via unmatched_id, runner checks the recorded id, collision report keyed by run_id+sha256, request-list reason masked, fail-closed test; 3,540 velocity tests pass. |
+| 🔧 Kai | Senior developer | 2026-11-28 · S14-P09: kill command tool, NOT recorded runbook, R3-P3-1..4, P3-8 tests; P3-4 left as a follow-up; wip/S14-P09 b01c63b |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
 | ✅ Juno | Reviewer | 2026-11-28 · S14-P09: Review round 1 of b01c63b (the kill command tool, R3-P3-1..4, P3-8): PASS WITH FIXES, no P0/P1. Tool never reaches IBKR or the network (audit hook), says recorded only after a fresh read, exit codes as documented; R3-P3-1..4 closed with tests; P3-8 guard right and tested at the Risk level. Six P2s: runbook says FLATTEN sells 'at the next open' and skips the resting stop in a hand sale (P2-1); a kill after the close reaches a resting GTC entry only after the opening auction, no pre-open cancel task (P2-2); restoring an older copy loosens the total halt (P2-3, probe); a wrong-venue per-stock kill is recorded and does nothing (P2-4, probe); release runs for anyone as 'operator' (P2-5); P3-4 ledger record, halt_path wiring and the S13 reader contract have no task, PendingCancel unpinned (P2-6). 21 mutants: 17 caught, 1 equivalent, 3 survive. Suites 3,972 passed, 13 skipped, 1 known failure. docs/reviews/S14-P09_REVIEW_2026-11-28.md |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
