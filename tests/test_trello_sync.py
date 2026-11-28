@@ -606,6 +606,27 @@ def test_inbox_replies_are_posted_once_and_mark_the_idea_answered(backlog: dict[
     assert any("inbox_replies" in e for e in ts.validate(broken))
 
 
+def test_a_recorded_operator_comment_is_never_reposted_as_claudes(backlog: dict[str, Any]) -> None:
+    # 2026-11-28: an inbox_replies entry that only records the operator's words ("from": "You") was posted back on
+    # the card under Claude's name. Like package notes, only the team's replies are posted.
+    fake = FakeTrello()
+    run_sync(fake, backlog)
+    card = fake.add_card(ts.INBOX, "anything new?")
+    card["shortUrl"] = "https://trello.com/c/AbCd1234"
+    changed = copy.deepcopy(backlog)
+    changed["inbox_replies"] = [{"card": "AbCd1234", "date": "2026-10-12", "from": "You", "text": "anything new here?"}]
+    assert ts.validate(changed) == []
+    assert "AbCd1234" not in ts.desired_board(changed).inbox_replies
+    run_sync(fake, changed)
+    assert [a for a in fake.actions if a["data"]["card"]["id"] == card["id"]] == []
+    text = ts.report(ts.Board.from_api(fake, ts.BOARD_ID), ts.desired_board(changed), None)
+    assert "anything new? (https://trello.com/c/AbCd1234) [NEW]" in text
+    changed["inbox_replies"].append({"card": "AbCd1234", "date": "2026-10-12", "by": "nova", "text": "Yes, three."})
+    run_sync(fake, changed)
+    on_card = [a["data"]["text"] for a in fake.actions if a["data"]["card"]["id"] == card["id"]]
+    assert len(on_card) == 1 and on_card[0].endswith("(2026-10-12): Yes, three.")
+
+
 def test_trello_lowercasing_mentions_does_not_cause_repeat_updates(backlog: dict[str, Any]) -> None:
     changed = copy.deepcopy(backlog)
     decision = next(d for d in changed["decisions"] if d["status"] != "DONE")

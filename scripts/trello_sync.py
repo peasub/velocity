@@ -945,6 +945,8 @@ def desired_board(backlog: dict[str, Any], claims: list[dict[str, Any]] | None =
     cards.sort(key=lambda card: card.key not in waiting)  # stable: waiting cards lead 'Your decisions'
     replies: dict[str, list[str]] = {}
     for reply in backlog.get("inbox_replies", []):
+        if reply.get("from") == "You":
+            continue  # a record of the operator's own words, already on the card; never re-posted as Claude's
         replies.setdefault(reply["card"], []).append(said(team, reply))
     return Desired(labels=labels, cards=cards, inbox_replies=replies,
                    waiting=[waiting[card.key] for card in cards if card.key in waiting],
