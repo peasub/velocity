@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 111 of 167 planned packages
-- **Activity** (finished steps in team.log): Nova 224 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 49 · Kai 125 · Vera 25 · Juno 169 · Piper 15 · Finch 2 · Orion 3 · Iris 31 · Ari 37 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 225 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 49 · Kai 125 · Vera 25 · Juno 169 · Piper 15 · Finch 2 · Orion 3 · Iris 31 · Ari 37 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-28)
 
@@ -36,7 +36,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-28 · S08-P06: Local: loader pass 1 started by the operator 17:07 UTC (log broad_rebuild_2026-11-28.log, 133 stocks); first empties came back empty (Error 162), not refused (R7-1 so far); asked for pass 2 after 2026-11-29 21:00 UTC. Breakthroughs: 3 entries from S08-P07 and S06-P12 (operator asked 'anything new here?'). |
+| 🧭 Nova | Scrum master | 2026-11-28 · S00-P14: Local: trello_sync.py no longer re-posts an inbox_replies entry marked "from": "You" as a Claude comment (the operator's 'anything new here?' had been copied onto the Breakthroughs card under Claude's name); new test fails without the fix (6f8d2ec). The stray comment stays on the card unless the operator asks to delete it. |
 | 📅 Atlas | Project manager | 2026-11-26 · S11-P12: Board check: 18 cloud packages ready with owners (target 3); board and backlog match; Quinn WIP 7 flagged, S11-P03 and S09-P04 to be offered to Rowan and Ellis next cycle |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |

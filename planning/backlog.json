@@ -18936,6 +18936,12 @@
         "by": "nova",
         "item": "S08-P06",
         "did": "Local: loader pass 1 started by the operator 17:07 UTC (log broad_rebuild_2026-11-28.log, 133 stocks); first empties came back empty (Error 162), not refused (R7-1 so far); asked for pass 2 after 2026-11-29 21:00 UTC. Breakthroughs: 3 entries from S08-P07 and S06-P12 (operator asked 'anything new here?')."
+      },
+      {
+        "date": "2026-11-28",
+        "by": "nova",
+        "item": "S00-P14",
+        "did": "Local: trello_sync.py no longer re-posts an inbox_replies entry marked \"from\": \"You\" as a Claude comment (the operator's 'anything new here?' had been copied onto the Breakthroughs card under Claude's name); new test fails without the fix (6f8d2ec). The stray comment stays on the card unless the operator asks to delete it."
       }
     ],
     "last_weekly": "2026-W48"
