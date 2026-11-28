@@ -19,7 +19,7 @@ import io
 import json
 from decimal import Decimal as D
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import pytest
 
@@ -31,6 +31,7 @@ from test_risk_engine import (AAA, BBB, BIG, CAL, DAY, PAPER_ACCOUNT, PAPER_LIMI
 from velocity.engine.clock import timeline
 from velocity.engine.fills import Kind, Side, TimeInForce
 from velocity.engine.runner import run
+from velocity.ledger import AppendLog
 from velocity.ledger.halt_file import HALT_MODES, HaltFile, halt_path
 from velocity.orchestrator.types import Action, Leg, Proposal, WorkingOrder
 from velocity.risk.halts import CONNECTED_MODES, Halt, HaltBook, HaltStateError, Policy, Trigger
@@ -44,9 +45,14 @@ vk = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(vk)
 
 
-def tool(folder: Path, *argv: str, at: dt.datetime = AT) -> tuple[int, str]:
+def tool(folder: Path, *argv: str, at: dt.datetime = AT,
+         confirm: Callable[[str], str | None] | None = None) -> tuple[int, str]:
+    """The tool, run as the operator would: a release's halt id typed again on a terminal unless ``confirm`` says
+    otherwise (Juno's S14-P09 review, P2-5)."""
+    halt_id = argv[argv.index("release") + 1] if "release" in argv else None
     out = io.StringIO()
-    code = vk.main(list(argv), folder=folder, now=lambda: at, out=out)
+    code = vk.main(list(argv), folder=folder, now=lambda: at, out=out,
+                   confirm=confirm or (lambda prompt: halt_id))
     return code, out.getvalue()
 
 
@@ -168,6 +174,74 @@ def test_the_tool_records_the_operators_release_and_refuses_what_the_table_does_
     assert engine.state(S[7]).problem is None and total in engine.state(S[7]).halts and engine.state(S[8]).halts == ()
 
 
+@pytest.mark.parametrize("typed, why", [(None, "stdin is not one. An agent or a script runs only status"),
+                                        ("TOTAL_LOSS-1999-01-01", "does not match"), ("", "does not match")])
+def test_a_release_needs_the_halt_id_typed_again_on_a_terminal(tmp_path: Path, typed: str | None, why: str) -> None:
+    """Juno's S14-P09 review, P2-5: a release loosens risk and is recorded as the operator's, so the tool asks for the
+    halt id again. No terminal (a script, a pipe, an agent's session), a wrong id or nothing typed: refused, exit 2,
+    the file byte for byte unchanged, and the total halt still binds the next session. The prompt names the halt."""
+    engine = losing(tmp_path)
+    path = halt_path("LIVE", tmp_path)
+    before = path.read_text(encoding="utf-8")
+    total = total_of(engine)
+    asked: list[str] = []
+    code, said = tool(tmp_path, "--mode", "LIVE", "release", total.halt_id, "--words", "the operator: resume",
+                      confirm=lambda prompt: asked.append(prompt) or typed)
+    assert code == 2 and said.startswith("NOT recorded: refused, nothing was written") and why in said
+    assert not said_recorded(said) and path.read_text(encoding="utf-8") == before
+    assert len(asked) == 1 and total.halt_id in asked[0] and "Type the halt id again" in asked[0]
+    assert total in engine.state(S[8]).halts
+
+
+def test_kill_and_status_ask_nothing(tmp_path: Path) -> None:
+    """P2-5: only a release asks; a kill only tightens and speed matters, and status writes nothing."""
+    def never(prompt: str) -> str:
+        raise AssertionError("asked")
+
+    losing(tmp_path)
+    code, said = tool(tmp_path, "--mode", "LIVE", "kill", "STOP_ENTRIES", "--words", "pause", confirm=never)
+    assert code == 0 and said_recorded(said)
+    assert tool(tmp_path, "--mode", "LIVE", "status", confirm=never)[0] == 0
+
+
+class Terminal(io.StringIO):
+    """A terminal the operator types on (``isatty``), for the default prompt."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+def test_the_default_prompt_refuses_with_no_terminal_and_reads_one_line_on_a_terminal(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """P2-5, the real prompt (``_ask``): a halt id piped in (stdin not a terminal) or no stdin at all is refused
+    without reading it, exit 2, nothing written. On a terminal the operator's line is read, so the release is
+    recorded; an end of input there is nothing typed, refused."""
+    engine = losing(tmp_path)
+    path = halt_path("LIVE", tmp_path)
+    before = path.read_text(encoding="utf-8")
+    total = total_of(engine)
+    argv = ["--mode", "LIVE", "release", total.halt_id, "--words", "the operator: resume"]
+    for stdin in (io.StringIO(total.halt_id + "\n"), None, Terminal("")):
+        monkeypatch.setattr(vk.sys, "stdin", stdin)
+        out = io.StringIO()
+        assert vk.main(argv, folder=tmp_path, now=lambda: AT, out=out) == 2, stdin
+        assert "refused, nothing was written" in out.getvalue() and path.read_text(encoding="utf-8") == before
+    monkeypatch.setattr(vk.sys, "stdin", Terminal(f"  {total.halt_id}  \n"))
+    out = io.StringIO()
+    assert vk.main(argv, folder=tmp_path, now=lambda: AT, out=out) == 0 and out.getvalue().startswith("recorded:")
+    assert "Type the halt id again" in capsys.readouterr().err  # on the terminal even when stdout is piped
+    assert total in engine.state(S[7]).halts and engine.state(S[8]).halts == ()
+
+
+def test_the_release_prompt_and_its_refusal_pass_the_redaction_rule(tmp_path: Path) -> None:
+    """Juno's probe F with the prompt: a halt id carrying a token is masked in the prompt and in every printed line
+    (exit 2: no such halt)."""
+    asked: list[str] = []
+    code, said = tool(tmp_path, "--mode", "LIVE", "release", "token=abcdef123456", "--words", "resume",
+                      confirm=lambda prompt: asked.append(prompt) or "token=abcdef123456")
+    assert code == 2 and "no halt" in said and "abcdef123456" not in said + asked[0]
+
+
 def test_the_tool_refuses_a_reduce_with_no_stock_and_writes_nothing(tmp_path: Path) -> None:
     code, said = tool(tmp_path, "--mode", "PAPER", "kill", "REDUCE", "--quantity", "3", "--words", "sell 3")
     assert code == 2 and "refused" in said and not halt_path("PAPER", tmp_path).exists()
@@ -212,12 +286,131 @@ def test_status_lists_what_binds_and_names_a_problem(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("security", ["AAPL", "nasdaq:aapl", "TSX:SHOP", "NASDAQ:"])
-def test_the_tool_refuses_a_stock_not_named_as_the_engine_keys_it(tmp_path: Path, security: str) -> None:
-    """A per-stock kill on an id the engine never holds would be recorded and do nothing: VENUE:TICKER on a US venue,
-    or refused (exit 2), nothing written."""
+def test_the_tool_refuses_a_security_id_not_shaped_venue_ticker_on_a_us_venue(tmp_path: Path, security: str) -> None:
+    """The shape only (Juno's S14-P09 review, P2-4: the old name claimed more): an id that is not VENUE:TICKER on a US
+    venue is refused (exit 2), nothing written. Whether the engine holds the id is not checked here: see the next
+    tests."""
     code, said = tool(tmp_path, "--mode", "LIVE", "kill", "FLATTEN", "--security", security, "--words", "sell it")
     assert code == 2 and "refused" in said and "not a US security id" in said
     assert not halt_path("LIVE", tmp_path).exists()
+
+
+@pytest.mark.parametrize("policy, extra, check", [("FLATTEN", [], "KILL_FLATTEN sale of NYSE:AAPL"),
+                                                  ("REDUCE", ["--quantity", "3"], "KILL_REDUCE sale of NYSE:AAPL"),
+                                                  ("STOP_ENTRIES", [], "against the id Velocity's alerts")])
+def test_every_per_stock_kill_says_the_tool_cannot_check_the_id(tmp_path: Path, policy: str, extra: list[str],
+                                                                check: str) -> None:
+    """Juno's S14-P09 review, P2-4, probe D: ``--security NYSE:AAPL`` when Velocity keys the stock ``NASDAQ:AAPL``.
+    The tool reads no account, so it records the kill (exit 0) and says, never a bare "recorded", that it cannot
+    check the id, how Velocity keys a stock, and how to check the engine's next close: a selling kill's sale in the
+    journal, and risk's urgent alert. An account-wide kill has no id to check, so no such warning."""
+    code, said = tool(tmp_path, "--mode", "LIVE", "kill", policy, "--security", "NYSE:AAPL", *extra,
+                      "--words", "the operator: AAPL")
+    lines = said.splitlines()
+    assert code == 0 and lines[0].startswith("recorded:") and "NYSE:AAPL" in lines[0]
+    [warning] = [line for line in lines if line.startswith("warning: this tool reads no account")]
+    assert "cannot check that Velocity holds NYSE:AAPL" in warning and "VENUE:TICKER" in warning and check in warning
+    sells = policy != "STOP_ENTRIES"
+    assert ("risk alerts the operator (urgent)" in warning) is sells
+    assert ("(its decision id starts kill/OPERATOR_KILL-" in warning) is sells
+    code, said = tool(tmp_path, "--mode", "LIVE", "kill", "FLATTEN", "--words", "the operator: flatten everything")
+    assert code == 0 and said_recorded(said) and "cannot check" not in said
+
+
+def paper(tmp_path: Path, exposure: Any, **kw: Any) -> Any:
+    """A PAPER risk engine on ``exposure``, with its own persisted halt book and alert outbox (``risk``'s wiring)."""
+    return risk(tmp_path, mode="PAPER", limits=PAPER_LIMITS, account=Account(PAPER_ACCOUNT), exposure=exposure, **kw)
+
+
+def unheld(r: Any) -> dict[str, tuple[str, bool]]:
+    """Risk's ``kill-unheld:`` alerts (P2-4) in its outbox, which keeps each alert once by its id: (text, urgent)."""
+    return {a.alert_id: (a.text, a.urgent) for a in r.alerts.pending() if a.alert_id.startswith("kill-unheld:")}
+
+
+def test_risk_alerts_once_urgent_when_a_selling_halt_names_a_stock_it_neither_holds_nor_has_an_order_in(
+        tmp_path: Path) -> None:
+    """P2-4, risk's half: PAPER holds 12 AAA (``NASDAQ:AAA``) with its stop. The operator's FLATTEN names
+    ``NYSE:AAA``: no sale is proposed, and the operator is told, urgent, under one id per halt, naming the id risk
+    does hold. A FLATTEN on the right id sells and raises no such alert. A REDUCE on a stock with only a working
+    order in it is not "neither", and a whole-account FLATTEN names no id. The alert changes no sale (telemetry)."""
+    wrong = "NYSE:" + AAA.partition(":")[2]
+    r = paper(tmp_path, Fixed(flat("300000", holdings={AAA: 12}, working={AAA: (stop_order(AAA, 12, "18"),),
+                                                                          BBB: (stop_order(BBB, 4, "40"),)})))
+    halt = r.halts.kill(Policy.FLATTEN, words="the operator: sell AAA", at=close(DAY), security_id=wrong)
+    assert r.kill_sales(DAY) == [] and r.kill_sales(DAY) == []
+    [(alert_id, (text, urgent))] = unheld(r).items()
+    assert alert_id == f"kill-unheld:{halt.halt_id}" and urgent
+    assert f"neither holds {wrong} nor has an order in it" in text and f"Risk holds or has an order in {AAA}." in text
+    assert "send the kill command again on the right id" in text
+    r.halts.kill(Policy.REDUCE, words="the operator: sell 2 BBB", at=close(DAY), security_id=BBB, quantity=2)
+    right = r.halts.kill(Policy.FLATTEN, words="the operator: sell AAA", at=close(DAY), security_id=AAA)
+    sales = r.kill_sales(DAY)
+    assert [(p.security_id, p.legs[0].quantity) for p in sales] == [(AAA, 12)]
+    assert {x.code for x in sales[0].reasons} == {"KILL_FLATTEN"} and right.halt_id in sales[0].reasons[0].text
+    assert list(unheld(r)) == [alert_id]
+    whole = paper(tmp_path, Fixed(flat("300000")))
+    whole.halts.kill(Policy.FLATTEN, words="the operator: flatten everything", at=close(DAY))
+    whole.halts.trip(Trigger.KNOWN_QTY_DIFF, text="held 14, expected 12", at=close(DAY), security_id=wrong, quantity=2)
+    assert whole.kill_sales(DAY) == [] and unheld(whole) == {}  # reconciliation's REDUCE names IBKR's own id
+
+
+def test_a_flatten_whose_entry_it_cancelled_is_not_called_a_wrong_id(tmp_path: Path) -> None:
+    """P2-4 (Kai's code review): a FLATTEN on BBB, where only a working entry rests, finds an order at DAY's close and
+    cancels it; at the next close nothing is held or working, yet the id has proved right, so no alert. A process
+    restarted after that has no such memory, and alerts (its text says "If Velocity held none of it ... nothing is
+    wrong")."""
+    entry = WorkingOrder("E-1", "d2", BBB, "entry", Side.BUY, Kind.LIMIT, 5, D("50"), None, None, TimeInForce.GTC)
+    source = Fixed(flat("300000", working={BBB: (entry,)}))
+    r = paper(tmp_path, source)
+    kill = r.halts.kill(Policy.FLATTEN, words="the operator: sell BBB", at=close(DAY), security_id=BBB)
+    assert r.cancels() == ("E-1",) and r.kill_sales(DAY) == [] and unheld(r) == {}
+    after = S[S.index(DAY) + 1]
+    source.value = flat("300000", day=after)
+    assert r.kill_sales(after) == [] and unheld(r) == {}
+    restarted = paper(tmp_path, source, halts=r.halts)
+    assert restarted.kill_sales(after) == [] and list(unheld(restarted)) == [f"kill-unheld:{kill.halt_id}"]
+
+
+def test_the_unheld_alert_never_stops_a_kill_sale(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """P2-4 (Kai's code review): the alert is telemetry. When its own work raises (here the reviewed ids cannot be
+    read), the FLATTEN on the right id still sells every share at that close."""
+    class Unreadable(set):  # type: ignore[type-arg]
+        def __iter__(self) -> Any:
+            raise RuntimeError("the reviewed ids cannot be read")
+
+    r = paper(tmp_path, Fixed(flat("300000", holdings={AAA: 12}, working={AAA: (stop_order(AAA, 12, "18"),)})))
+    monkeypatch.setattr(r, "_reviewed", Unreadable(r._reviewed))  # type: ignore[attr-defined]
+    r.halts.kill(Policy.FLATTEN, words="the operator: sell AAA", at=close(DAY), security_id="NYSE:AAA")
+    r.halts.kill(Policy.FLATTEN, words="the operator: sell AAA", at=close(DAY), security_id=AAA)
+    assert [(p.security_id, p.legs[0].quantity) for p in r.kill_sales(DAY)] == [(AAA, 12)] and unheld(r) == {}
+
+
+def test_no_unheld_alert_once_the_halts_own_sale_emptied_the_position(tmp_path: Path) -> None:
+    """P2-4: the FLATTEN's sale of the 12 AAA is reviewed at DAY's close (in the ledger) and fills. At the next close
+    nothing is held or working, which reads like a wrong id, but the halt's own sale was reviewed, so no alert; a risk
+    engine restarted on the same ledger knows it too. Without a reviewed sale the same exposure alerts."""
+    ledger = AppendLog.open(tmp_path / "ledger.jsonl")
+    source = Fixed(flat("300000", holdings={AAA: 12}, working={AAA: (stop_order(AAA, 12, "18"),)}))
+    r = paper(tmp_path, source, ledger=ledger)
+    kill = r.halts.kill(Policy.FLATTEN, words="the operator: sell AAA", at=close(DAY), security_id=AAA)
+    [sale] = r.kill_sales(DAY)
+    assert codes(r.review(sale)) == {"WITHIN_LIMITS"}
+    after = S[S.index(DAY) + 1]
+    source.value = flat("300240", day=after)  # the sale filled and nothing works: the next close finds it empty
+    assert r.kill_sales(after) == [] and unheld(r) == {}
+    again = paper(tmp_path, source, ledger=ledger, halts=r.halts)
+    assert again.kill_sales(after) == [] and unheld(again) == {}
+    fresh = paper(tmp_path, source, halts=r.halts)  # a ledger with no sale of it: the empty position reads as wrong
+    assert fresh.kill_sales(after) == [] and list(unheld(fresh)) == [f"kill-unheld:{kill.halt_id}"]
+
+
+def test_an_entry_approved_at_this_close_is_an_order_for_the_unheld_alert(tmp_path: Path) -> None:
+    """P2-4: a BUY of BBB approved at DAY's close is not in the exposure until the loop submits it. A FLATTEN on BBB
+    written after that review names a real order (FLATTEN cancels it), not a wrong id: no alert at that close."""
+    r = paper(tmp_path, Fixed(flat("300000")))
+    assert codes(r.review(buy(BBB, qty=5, limit="50", stop="48"))) == {"WITHIN_LIMITS"}
+    r.halts.kill(Policy.FLATTEN, words="the operator: sell BBB", at=close(DAY), security_id=BBB)
+    assert r.kill_sales(DAY) == [] and unheld(r) == {}
 
 
 @pytest.mark.parametrize("command", ["kill", "release"])

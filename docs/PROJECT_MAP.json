@@ -1038,6 +1038,7 @@
     "tests/velocity/test_guards_s12p06.py",
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_held_outcomes_s11_p12.py",
+    "tests/velocity/test_kill_command_s14p09.py",
     "tests/velocity/test_ledger.py",
     "tests/velocity/test_ledger_review_s11p07.py",
     "tests/velocity/test_ledger_review_s11p07_r2.py",
