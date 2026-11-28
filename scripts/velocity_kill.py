@@ -21,7 +21,21 @@ It says "recorded" only after a fresh read of the file shows the record, and "NO
   problem). For a kill: stop the engine and act in TWS by hand. For a release: the halt still binds; repair the file,
   then release again. Runbook: ``docs/runbooks/KILL_COMMAND.md``;
 - exit 2: NOT recorded, the command was refused and nothing was written (a daily halt cannot be released, a REDUCE
-  names its stock, a wrong halt id), or the command line is wrong.
+  names its stock, a wrong halt id, a release not confirmed on a terminal), or the command line is wrong.
+
+**Only the operator runs ``kill`` and ``release``. An agent (any AI session) or a script runs only ``status``**
+(Juno's S14-P09 review, P2-5): a release loosens risk, the one way to do so from outside the engine, and the file
+records it as the operator's (AGENTS.md: risk is independent and final; no decision without the operator's words).
+So ``release`` asks the operator to type the halt id again on a terminal, and is refused (exit 2, nothing read or
+written) when stdin is not a terminal or the id typed does not match. That prompt stops a piped or scripted release
+with no terminal; a pseudo-terminal passes it, so it is not a login, and the rule above is what binds an agent.
+``kill`` asks nothing: it only tightens, and speed matters.
+
+A per-stock kill (``--security VENUE:TICKER``) is checked for its shape only: the tool reads no account, so it cannot
+tell that Velocity holds that id, and an id on the wrong venue (``NYSE:AAPL`` for the ``NASDAQ:AAPL`` Velocity holds)
+would be recorded and sell nothing. It says so on every per-stock kill, with how to check the engine's next close;
+risk alerts the operator, urgent, when the operator's FLATTEN or REDUCE names a security it neither holds nor has an
+order in (P2-4).
 
 Run it on the machine the engine runs on: the file is local, and DEV and BACKTEST have none. There is no default mode.
 Free text (the operator's words, every line printed) passes ``velocity.reporting.redact``: no secret, token or account
@@ -47,22 +61,27 @@ from velocity.risk.halts import (KILL_NOT_KEPT, OPERATOR, RUNBOOK, Halt, HaltBoo
                                  Policy, Release, Trigger)
 
 RECORDED, NOT_RECORDED, REFUSED = 0, 1, 2
+WHO = ("Only the operator runs kill and release; an agent or a script runs only status (Juno's S14-P09 review, P2-5). "
+       "release asks for the halt id again on a terminal.")
 
 
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="velocity_kill.py", description="Record the operator's kill command or release "
-                                "in the mode's halt file. It sends no order: the engine acts at its next check.")
+                                "in the mode's halt file. It sends no order: the engine acts at its next check.",
+                                epilog=WHO)
     p.add_argument("--mode", required=True, choices=HALT_MODES, help="the engine's mode (no default)")
     sub = p.add_subparsers(dest="action", required=True)
-    kill = sub.add_parser("kill", help="stop entries, cancel pending entries, reduce or flatten")
+    kill = sub.add_parser("kill", help="the operator only: stop entries, cancel pending entries, reduce or flatten")
     kill.add_argument("policy", choices=[x.value for x in Policy])
     kill.add_argument("--words", required=True, help="the operator's own words, recorded with the command")
     kill.add_argument("--security", help="one stock (VENUE:TICKER); the whole account when left out (not REDUCE)")
     kill.add_argument("--quantity", type=int, help="REDUCE only: the shares to sell")
-    release = sub.add_parser("release", help="end a total loss halt or an operator kill, from the next session")
+    release = sub.add_parser("release", help="the operator only, on a terminal: end a total loss halt or an operator "
+                             "kill, from the next session (asks for the halt id again)")
     release.add_argument("halt_id", help="the halt to release, as status lists it")
     release.add_argument("--words", required=True, help="the operator's own words, recorded with the release")
-    sub.add_parser("status", help="list the halts binding the decision session in progress (writes nothing)")
+    sub.add_parser("status", help="list the halts binding the decision session in progress (writes nothing; the only "
+                   "command an agent or a script runs)")
     return p
 
 
@@ -72,6 +91,46 @@ def _now() -> dt.datetime:
 
 def _say(out: TextIO, text: str) -> None:
     print(redact(text), file=out)
+
+
+def _ask(prompt: str) -> str | None:
+    """The operator's answer, typed on a terminal; None when stdin is not one (a script, a pipe, an agent's session),
+    which refuses the release (Juno's S14-P09 review, P2-5)."""
+    if sys.stdin is None or not sys.stdin.isatty():
+        return None
+    try:
+        print(prompt, end="", file=sys.stderr, flush=True)  # seen on the terminal even when stdout is piped
+        return input()
+    except (EOFError, KeyboardInterrupt, OSError, ValueError):  # nothing readable typed: refused like a wrong id
+        return ""
+
+
+def _unconfirmed(args: argparse.Namespace, path: Path, confirm: Callable[[str], str | None]) -> str | None:
+    """Why a release is refused before the file is read or written: no terminal, or the halt id typed again does not
+    match it. None once the operator has typed it again (P2-5)."""
+    typed = confirm(redact(f"Release {args.halt_id} in {path}? It loosens risk from the next decision session and is "
+                           "recorded as the operator's. Type the halt id again to confirm: "))
+    if typed is None:
+        return ("a release is the operator's own step, confirmed by typing the halt id again on a terminal, and stdin "
+                "is not one. An agent or a script runs only status")
+    if typed.strip() != args.halt_id.strip():
+        return "the halt id typed again does not match it"
+    return None
+
+
+def _unchecked(halt: Halt) -> str:
+    """The warning on every per-stock kill (Juno's S14-P09 review, P2-4): the tool cannot check the id, and how the
+    operator checks it at the engine's next close."""
+    sid = halt.security_id
+    if halt.policy in (Policy.FLATTEN, Policy.REDUCE):
+        check = (f"After the engine's next close, check that its journal shows a KILL_{halt.policy.value} sale of "
+                 f"{sid} (its decision id starts kill/{halt.halt_id}); risk alerts the operator (urgent) when this "
+                 "kill names a stock it neither holds nor has an order in")
+    else:
+        check = f"Check {sid} against the id Velocity's alerts and journal name for that stock"
+    return (f"warning: this tool reads no account, so it cannot check that Velocity holds {sid}. Velocity keys a stock "
+            f"by VENUE:TICKER, its primary US listing, and a kill on another venue's id does nothing to the position. "
+            f"{check}")
 
 
 def _in_progress(book: HaltBook, calendar: MarketCalendar, at: dt.datetime) -> dt.date:
@@ -146,11 +205,17 @@ def _what(record: Halt | Release) -> str:
 
 
 def main(argv: list[str] | None = None, *, folder: Path = HALT_FOLDER, now: Callable[[], dt.datetime] = _now,
-         out: TextIO = sys.stdout) -> int:
-    """Run the command; returns the exit code (the module docstring). ``folder`` and ``now`` are for tests."""
+         out: TextIO = sys.stdout, confirm: Callable[[str], str | None] = _ask) -> int:
+    """Run the command; returns the exit code (the module docstring). ``folder``, ``now`` and ``confirm`` (a release's
+    halt id typed again, or None with no terminal) are for tests."""
     args = _parser().parse_args(argv)
     path = halt_path(args.mode, folder)
     try:
+        if args.action == "release":
+            why = _unconfirmed(args, path, confirm)  # before the clock is read: the release is made once confirmed
+            if why is not None:
+                _say(out, f"NOT recorded: refused, nothing was written ({why})")
+                return REFUSED
         at = now()
         calendar = MarketCalendar()
         if args.action == "status":
@@ -185,6 +250,8 @@ def main(argv: list[str] | None = None, *, folder: Path = HALT_FOLDER, now: Call
         return NOT_RECORDED
     _say(out, f"recorded: {_what(record)}, in {path}, in the operator's words ({record.words}). The engine acts at "
               "its next check, through risk: this tool sends no order")
+    if isinstance(record, Halt) and record.security_id is not None:
+        _say(out, _unchecked(record))
     if fresh.problem:
         _say(out, f"warning: the halt file has a problem ({fresh.problem}): every entry waits until it is repaired "
                   f"({RUNBOOK})")

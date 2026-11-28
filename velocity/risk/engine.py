@@ -132,7 +132,8 @@ daily and total loss halts, and every review reads it fresh: each halt binding t
 vetoes an exit. ``halt_state()`` is the same fresh read for S13's send-time check. ``cancels()`` names the working
 entries a CANCEL_PENDING_ENTRIES or FLATTEN halt, or a daily or total loss halt, cancels (review P2-5), and
 ``kill_sales()`` the sales REDUCE and FLATTEN ask for, as proposals that risk then reviews like any other. In PAPER
-and LIVE every halt, release and overdue pending result, and every exit vetoed on a held position, goes to the
+and LIVE every halt, release and overdue pending result, every exit vetoed on a held position, and the operator's
+selling kill on a security risk neither holds nor has an order in (Juno's S14-P09 review, P2-4), goes to the
 operator's alert outbox (D19; Juno's S12-P02 review, N2).
 
 Not here yet: the account-wide ``STALE_INPUT`` halt for stale data (the vetoes above are per entry), a cap for opening orders
@@ -285,6 +286,7 @@ class Risk:
         self._alerts = alerts
         self._money = money
         self._observed: set[dt.date] = set()  # the closes this process has recorded in the halt book
+        self._proved: set[str] = set()  # kills whose security was held or had an order at a close (_alert_unheld)
         self._risk_hash = risk_hash
         self._exposure_source = exposure
         self._market = market
@@ -542,13 +544,15 @@ class Risk:
         neither does one whose exit's cancel IBKR has not confirmed: the exposure lists such an order until it ends
         (IBKR's open orders show it ``PendingCancel``; S13's reader contract), Juno's S12-P05 review P3-8. The sale
         comes at the first close after that sell ends, as FLATTEN's does (ADR-018 rule 4: one seller at a time). A
-        kill sale that risk vetoes anyway is always alerted (``_alert_exit``)."""
+        kill sale that risk vetoes anyway is always alerted (``_alert_exit``), and so is the operator's selling kill on a
+        security risk neither holds nor has an order in (``_alert_unheld``; Juno's S14-P09 review, P2-4)."""
         exposure, why = self._exposure_at(session)
         if exposure is None or why:
             return []
         state = self.halt_state(session)
         out: list[Proposal] = []
         for halt in state.selling():
+            self._alert_unheld(halt, exposure, session)
             decision_id = sale_id(halt, session)
             names = sorted(exposure.holdings) if halt.security_id is None else [halt.security_id]
             for security in names:
@@ -624,6 +628,45 @@ class Risk:
         self._alert(f"exit-vetoed:{p.decision_id}", f"{what} of {p.security_id} decided on {p.session.isoformat()} "
                     f"was vetoed by risk ({', '.join(codes)}): it is not sent; the position's resting stop still "
                     f"protects it. Check its contract and the account.{asked}", kill is not None, at)
+
+    def _alert_unheld(self, halt: Halt, exposure: Exposure, session: dt.date) -> None:
+        """Juno's S14-P09 review, P2-4: the operator's selling kill (FLATTEN or REDUCE on one security) that names a
+        security risk neither holds nor has an order in sells nothing. The likely cause is an id on the wrong venue
+        (``NYSE:AAPL`` for the ``NASDAQ:AAPL`` Velocity holds), so the operator is told, urgent, once per halt, with
+        any id of the same ticker that risk holds or has an order in. An entry approved at this close is an order (not
+        yet in the exposure). No alert once the id has proved right: the security was held or had an order at an
+        earlier close of this process (a working entry the FLATTEN cancelled), or a sale of the halt's own was reviewed,
+        approved or vetoed (the ledger's, so a restart keeps it; a vetoed one is ``_alert_exit``'s). A position its
+        stop sold before the halt's first sale, after a restart, reads the same, and the text says so. A halt
+        reconciliation trips names a security from IBKR's own holdings, so it is not checked. Telemetry only: it never
+        raises, and no sale, verdict or cancel changes (ARCHITECTURE §1)."""
+        try:
+            security = halt.security_id
+            if self._alerts is None or security is None or halt.trigger is not Trigger.OPERATOR_KILL \
+                    or halt.halt_id in self._proved:
+                return
+
+            def busy(sid: str) -> bool:  # risk holds it or has an order in it
+                return bool(exposure.held(sid) or exposure.working.get(sid))
+
+            if busy(security) or (self._session == session and any(p.security_id == security for p in self._pending)):
+                self._proved.add(halt.halt_id)
+                return
+            own = f"kill/{halt.halt_id}"  # sale_id: REDUCE's one id, FLATTEN's one per close
+            if any(isinstance(d, str) and (d == own or d.startswith(own + "/")) for d in self._reviewed):
+                return
+            ticker = security.partition(":")[2]
+            alike = sorted(s for s in {*exposure.holdings, *exposure.working}
+                           if s.partition(":")[2] == ticker and busy(s))
+            hint = f" Risk holds or has an order in {', '.join(alike)}." if alike else ""
+            self._alert(f"kill-unheld:{halt.halt_id}", f"{halt.trigger.value} halt, {halt.policy.value} on "
+                        f"{security} ({halt.halt_id}), sells nothing: at {session.isoformat()}'s close risk neither "
+                        f"holds {security} nor has an order in it.{hint} If Velocity held none of it, or a sale "
+                        "already emptied it, nothing is wrong. Otherwise the id is wrong: Velocity keys a stock by "
+                        "VENUE:TICKER, its primary US listing; send the kill command again on the right id.", True,
+                        self._market.now())
+        except Exception:
+            return
 
     @staticmethod
     def _terms(p: Proposal, quantity: int | None, shrink: list[Reason]) -> tuple[tuple[Leg, ...], str,
