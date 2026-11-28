@@ -11,32 +11,32 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Breakthroughs
 
-Special findings, newest first, each with its evidence label and plain meaning first, then the finding and source (5 of 6; see the board's 'Breakthroughs' card and `planning/backlog.json`).
+Special findings, newest first, each with its evidence label and plain meaning first, then the finding and source (5 of 9; see the board's 'Breakthroughs' card and `planning/backlog.json`).
 
+- **2026-11-12** · Nova · PROVEN: Our first check of SI2601's picks used prices from before some reports existed; those numbers are withdrawn. (For 4 of 16 SI2601 runs, the first baseline bought 3.2 to 6.1 hours before the run existed; 3 of its H=5 results (ATLX -1.80% twice, TLX -2.24%) were leaked and are withdrawn. The re-run buys only after the first close at or after a run's own time. Source: `docs/studies/S08-P01_BASELINES_SECTION4_RERUN_2026-11-12.md:79`)
+- **2026-11-12** · Nova · INFERRED: At the $300 test's small trade sizes, IBKR's minimum fees would turn even the simple control from a small gain into a loss. (At D18's $150 trades a round trip costs 1.12 to 2.60 points more than at the studies' $10,000, so the buy-next-open control's +0.48% to +0.62% a trade would become a loss of about 0.5% to 2.1%. The cost arithmetic is exact; the price mix of real signals is not known. Source: `docs/studies/S08-P07_OVERFIT_GO_NO_GO_2026-11-12.md:27-31`)
+- **2026-11-12** · Nova · PROVEN: After allowing for how many ideas we tried, none of our rules so far looks better than luck. (Across the 13 rule variants tested so far, the best (a side test) has a deflated Sharpe ratio of 0.54 against the 0.95 bar for use; of the 6 main results none passed (4 INCONCLUSIVE, 2 FAIL). Source: `docs/studies/S08-P07_OVERFIT_GO_NO_GO_2026-11-12.md:14-18`)
 - **2026-10-15** · Quinn · PROVEN: Not buying a stock whose earnings fall inside its 4-week hold avoids most big earnings drops; today's 2-week rule catches about half. Cost: not clear yet. (Not buying when an expected earnings release reacts within the 20-session hold cut the earnings-hit rate (a 10%+ down gap at an earnings reaction) by 93% (2019-2026, broad universe); the cost, -15.4 bp, falls between the 10 and 30 bp bars, so the verdict is INCONCLUSIVE. Source: `docs/studies/VH06_VERDICT_READING_2026-10-15.md`)
 - **2026-10-14** · Quinn · PROVEN: Four ideas that sound smart were not shown to beat simply buying and holding each pick; the simple entry stays the plan, and Velocity still needs a real edge. (In the one 2019-2026 test, none of four rules (uptrend filter, trailing exit, buying lower, market pause) beat buying at the next open and holding 20 sessions: two INCONCLUSIVE, two FAIL; the baseline itself trailed SPY. Source: `docs/studies/VH_VERDICT_READING_2026-10-14.md`)
-- **2026-10-14** · Quinn · PROVEN: Leaving out stocks that later disappeared barely moves our baseline's average; whether it flatters a rule's edge is not measured yet. (In our design, leaving out delisted stocks shifted the 20-session control's mean by only -0.046 percentage points a trade (400 sampled delisted stocks, 2019-2026): within about ±0.1 points, sign not established. It covers the control's mean, not a rule's excess over it. Source: `docs/studies/S05-P08_SURVIVORSHIP_RESULT_2026-10-14.md:27-38`)
-- **2026-10-14** · Quinn · INFERRED: IBKR seems to count volume in round lots whose size changed in 2025; we convert it, and the liquidity filter now errs on the safe side. (Since November 2025 a round lot depends on the stock's price (100, 40, 10 or 1 shares). Converted with the lot in force at each pull, IBKR's stored volume ran 1.04 to 2.69 times below Nasdaq's share count (each stock's median day, 48 stocks, 2026-09-14 to 10-12). That IBKR counts in these lots is inferred. Source: `docs/research/VOLUME_UNITS_2026-10-14.md:109`)
-- **2026-10-12** · Rowan · PROVEN: Our own small backtest engine matched a big professional one to the cent on a 4-stock test, and the comparison exposed a hidden double fee in its setup. (A 38-line home-built daily engine and NautilusTrader 1.231.0 gave identical results on a year of real bars for 4 stocks (159 fills, same commissions, same final cash). NautilusTrader's first run silently doubled the minimum commission on every trade: a thin opening tick split each order in two. Source: `docs/research/engine_spike/README.md:21-23,32`)
 
 ## Waiting on you
 
 Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
 
-- S08-P06 · Study VH-05: does SI2601 pick better stocks? (start) (asked 2026-11-19)
+- S08-P06 · Study VH-05: does SI2601 pick better stocks? (start) (asked 2026-11-28)
 
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 111 of 167 planned packages
-- **Activity** (finished steps in team.log): Nova 223 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 49 · Kai 125 · Vera 25 · Juno 169 · Piper 15 · Finch 2 · Orion 3 · Iris 31 · Ari 37 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 224 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 49 · Kai 125 · Vera 25 · Juno 169 · Piper 15 · Finch 2 · Orion 3 · Iris 31 · Ari 37 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
-- **Waiting on you (1):** S08-P06 (asked 2026-11-19)
+- **Waiting on you (1):** S08-P06 (asked 2026-11-28)
 
 ## Dream Team
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-28 · S14-P09: Cloud cycle 17: wrote Rowan's round-2 runbook fixes and Kai's K12/K15 tests myself (small job, no agents); suites pass (4,286); Juno diff check still open; claim released. |
+| 🧭 Nova | Scrum master | 2026-11-28 · S08-P06: Local: loader pass 1 started by the operator 17:07 UTC (log broad_rebuild_2026-11-28.log, 133 stocks); first empties came back empty (Error 162), not refused (R7-1 so far); asked for pass 2 after 2026-11-29 21:00 UTC. Breakthroughs: 3 entries from S08-P07 and S06-P12 (operator asked 'anything new here?'). |
 | 📅 Atlas | Project manager | 2026-11-26 · S11-P12: Board check: 18 cloud packages ready with owners (target 3); board and backlog match; Quinn WIP 7 flagged, S11-P03 and S09-P04 to be offered to Rowan and Ellis next cycle |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |

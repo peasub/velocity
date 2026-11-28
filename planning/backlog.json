@@ -6153,6 +6153,18 @@
               "by": "nova",
               "needs_reply": true,
               "text": "Thanks, but no run reached this Mac: there is no new log since Nov 16 and the price database is unchanged. Please try once more on this Mac (the laptop, not the iMac): double-click 'Velocity Rebuild Prices' on the Desktop. A Terminal window should open and say 'The Gateway answers: loading 20 years of daily bars'. Leave it open until it says 'Done', then reply 'done'. If it shows an error, send a photo of the window."
+            },
+            {
+              "date": "2026-11-28",
+              "from": "You",
+              "text": "should be running again"
+            },
+            {
+              "date": "2026-11-28",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": true,
+              "text": "Thanks, it is running: the first pass started 17:07 UTC (9:07 am your time) on the 133 missing stocks. So far the empty ones come back empty again, not refused, which is what we hoped. One more step: double-click 'Velocity Rebuild Prices' again tomorrow (Sunday) any time after 1 pm, so every stock is re-asked at least 24 hours later. Reply 'done' when it says 'Done'."
             }
           ]
         },
@@ -12350,8 +12362,15 @@
       ]
     }
   ],
-  "comments_read_through": "2026-11-18T16:38:47.234Z",
+  "comments_read_through": "2026-11-28T17:10:51.394Z",
   "session_notes": [
+    {
+      "date": "2026-11-28",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Your price re-check is running (started 17:07 UTC). It is the first of two; the second is tomorrow after 1 pm. The Breakthroughs card has three new findings from the Nov 12 Gate D work."
+    },
     {
       "date": "2026-11-28",
       "from": "Claude",
@@ -13779,6 +13798,30 @@
       "finding": "Not buying when an expected earnings release reacts within the 20-session hold cut the earnings-hit rate (a 10%+ down gap at an earnings reaction) by 93% (2019-2026, broad universe); the cost, -15.4 bp, falls between the 10 and 30 bp bars, so the verdict is INCONCLUSIVE.",
       "label": "PROVEN",
       "source": "docs/studies/VH06_VERDICT_READING_2026-10-15.md"
+    },
+    {
+      "date": "2026-11-12",
+      "by": "nova",
+      "label": "PROVEN",
+      "meaning": "After allowing for how many ideas we tried, none of our rules so far looks better than luck.",
+      "finding": "Across the 13 rule variants tested so far, the best (a side test) has a deflated Sharpe ratio of 0.54 against the 0.95 bar for use; of the 6 main results none passed (4 INCONCLUSIVE, 2 FAIL).",
+      "source": "docs/studies/S08-P07_OVERFIT_GO_NO_GO_2026-11-12.md:14-18"
+    },
+    {
+      "date": "2026-11-12",
+      "by": "nova",
+      "label": "INFERRED",
+      "meaning": "At the $300 test's small trade sizes, IBKR's minimum fees would turn even the simple control from a small gain into a loss.",
+      "finding": "At D18's $150 trades a round trip costs 1.12 to 2.60 points more than at the studies' $10,000, so the buy-next-open control's +0.48% to +0.62% a trade would become a loss of about 0.5% to 2.1%. The cost arithmetic is exact; the price mix of real signals is not known.",
+      "source": "docs/studies/S08-P07_OVERFIT_GO_NO_GO_2026-11-12.md:27-31"
+    },
+    {
+      "date": "2026-11-12",
+      "by": "nova",
+      "label": "PROVEN",
+      "meaning": "Our first check of SI2601's picks used prices from before some reports existed; those numbers are withdrawn.",
+      "finding": "For 4 of 16 SI2601 runs, the first baseline bought 3.2 to 6.1 hours before the run existed; 3 of its H=5 results (ATLX -1.80% twice, TLX -2.24%) were leaked and are withdrawn. The re-run buys only after the first close at or after a run's own time.",
+      "source": "docs/studies/S08-P01_BASELINES_SECTION4_RERUN_2026-11-12.md:79"
     }
   ],
   "inbox_replies": [
@@ -13930,6 +13973,19 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Good idea. We have written maps (ARCHITECTURE.md, resources/README.md) but no JSON or Obsidian map of the modules and their wiring. Planned as S00-P29: a script builds it from the code and a test keeps it current."
+    },
+    {
+      "card": "o225kwWG",
+      "date": "2026-11-28",
+      "from": "You",
+      "text": "anything new here?"
+    },
+    {
+      "card": "o225kwWG",
+      "date": "2026-11-28",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Yes, three added today, all from the Nov 12 Gate D work: (1) none of the 13 rules tried so far survives the check for luck; (2) at the $300 test's small trades, fees would turn even the simple buy-and-hold control into a loss; (3) our first check of SI2601's picks bought before some reports existed, so those numbers were withdrawn. No rule has beaten simply buying and holding yet."
     }
   ],
   "team": {
@@ -18874,6 +18930,12 @@
         "by": "nova",
         "item": "S14-P09",
         "did": "Cloud cycle 17: wrote Rowan's round-2 runbook fixes and Kai's K12/K15 tests myself (small job, no agents); suites pass (4,286); Juno diff check still open; claim released."
+      },
+      {
+        "date": "2026-11-28",
+        "by": "nova",
+        "item": "S08-P06",
+        "did": "Local: loader pass 1 started by the operator 17:07 UTC (log broad_rebuild_2026-11-28.log, 133 stocks); first empties came back empty (Error 162), not refused (R7-1 so far); asked for pass 2 after 2026-11-29 21:00 UTC. Breakthroughs: 3 entries from S08-P07 and S06-P12 (operator asked 'anything new here?')."
       }
     ],
     "last_weekly": "2026-W48"
