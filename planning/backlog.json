@@ -10387,6 +10387,15 @@
           ],
           "depends": [
             "S12-P05"
+          ],
+          "notes": [
+            {
+              "date": "2026-11-28",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Review round 1: PASS WITH FIXES, no P0/P1. The code may merge (nothing reads a connected halt file yet). Before S17-P06 relies on the tool: runbook text P2-1 (FLATTEN timing, hand sale beside the stop) and P2-3 (a restored copy loosens the total halt: record STOP_ENTRIES first), Rowan; P2-4 (wrong-venue kill alert) and P2-5 (release needs a terminal confirmation), Kai; P2-2 (pre-open cancel of a resting GTC entry) and P2-6 (tasks for P3-4's ledger record, the wiring's halt_path, S13's reader and cancel contract; one PendingCancel test), Atlas. Five P3s. docs/reviews/S14-P09_REVIEW_2026-11-28.md"
+            }
           ]
         }
       ]
@@ -18763,6 +18772,12 @@
         "by": "iris",
         "item": "S00-P11",
         "did": "Minutes: decisions none new; action items: Nova claims S08-P07 (cloud); Kai S06-P12 Drive checksum on the Mac; Atlas keeps 3+ packages ready (18 cloud-ready now); operator S08-P06 answer still open."
+      },
+      {
+        "date": "2026-11-28",
+        "by": "juno",
+        "item": "S14-P09",
+        "did": "Review round 1 of b01c63b (the kill command tool, R3-P3-1..4, P3-8): PASS WITH FIXES, no P0/P1. Tool never reaches IBKR or the network (audit hook), says recorded only after a fresh read, exit codes as documented; R3-P3-1..4 closed with tests; P3-8 guard right and tested at the Risk level. Six P2s: runbook says FLATTEN sells 'at the next open' and skips the resting stop in a hand sale (P2-1); a kill after the close reaches a resting GTC entry only after the opening auction, no pre-open cancel task (P2-2); restoring an older copy loosens the total halt (P2-3, probe); a wrong-venue per-stock kill is recorded and does nothing (P2-4, probe); release runs for anyone as 'operator' (P2-5); P3-4 ledger record, halt_path wiring and the S13 reader contract have no task, PendingCancel unpinned (P2-6). 21 mutants: 17 caught, 1 equivalent, 3 survive. Suites 3,972 passed, 13 skipped, 1 known failure. docs/reviews/S14-P09_REVIEW_2026-11-28.md"
       }
     ],
     "last_weekly": "2026-W48"
