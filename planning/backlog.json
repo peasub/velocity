@@ -10440,6 +10440,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Runbook round 2 fixes done (R2-P2-1 peak check, R2-P2-2 REDUCE is decided once, R2-P2-3 other sells cancelled first, R2-P3-1 CANCEL_PENDING_ENTRIES rule, R2-P3-2 and R2-P3-4 text); ARCHITECTURE notes the operator's REDUCE; two tests added that kill mutant K12 (checked) and cover K15. Text is PROPOSED until Juno's diff check. Left: S13 executor task (REDUCE retry/alert), peak-record task, S17 TWS check, agent rule in AGENTS.md/TEAM.md."
+            },
+            {
+              "date": "2026-11-28",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Juno round 3 (diff only, Opus xhigh): PASS WITH FIXES, no P1. K12/K15 tests are real (mutants caught). New P2 R3-P2-1 (runbook said S13 ends a suspected-split hold; it is S14-P04's operator_confirmation, so LIVE operators sell by hand) and R3-P3-1 fixed by Nova in KILL_COMMAND.md. Open for Atlas: R3-P3-2 (REDUCE retry/alert and peak record need a package), R3-P3-3, R3-P3-4, plan halves of R2-P2-1/2, J22 PendingCancel test. Review: docs/reviews/S14-P09_REVIEW_2026-11-28.md."
             }
           ]
         }
