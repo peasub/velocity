@@ -1,15 +1,15 @@
 # Runbook: the operator's kill command, and what to do when it says NOT recorded (S14-P09)
 
-**Status:** PROPOSED, until Juno's check. Kai wrote the first draft with the tool (2026-11-28). Rowan owns the runbook and revised it for Juno's S14-P09 review, P2-1 and P2-3 (2026-11-28).
+**Status:** PROPOSED, until Juno's check. Kai wrote the first draft with the tool (2026-11-28). Rowan owns the runbook and revised it for Juno's S14-P09 review, P2-1 and P2-3 (2026-11-28), and for round 2, R2-P2-1 to R2-P2-3 and R2-P3-1, 2 and 4 (2026-11-28, cloud cycle 17).
 
 **When:**
 - you want Velocity to stop new entries, cancel its pending entries, sell part of one position, or get flat;
 - the tool printed **NOT recorded**;
 - `status` printed **PROBLEM**, or Velocity alerted "the halt state cannot be read or kept".
 
-**Who:** the operator. Claude may run `status` for you; a kill or a release is recorded only in your own words.
+**Who:** only the operator runs `kill` and `release`, in the operator's own words. Claude (any agent) runs only `status`, never `kill` or `release`. The tool asks for the halt id again on a terminal and refuses a release without it.
 
-**What the tool does and does not do.** `scripts/velocity_kill.py` writes your command into the mode's halt file. It never connects to IBKR, and never places, changes or cancels an order. The engine reads the file at its next check and acts through risk: it cancels working entries, and for FLATTEN or REDUCE it sells, but not at the next open ("When a sale goes", below). Protective stops keep resting at IBKR whatever you send (RK-4).
+**What the tool does and does not do.** `scripts/velocity_kill.py` writes your command into the mode's halt file. It never connects to IBKR, and never places, changes or cancels an order. The engine reads the file at its next check and acts through risk: it cancels working entries, and for FLATTEN or REDUCE it sells, but not at the next open ("When a sale goes", below). Protective stops keep resting at IBKR whatever you send, save FLATTEN's sale: FLATTEN removes the stop before its sale (RK-4; ARCHITECTURE §3.2 table, §5.2).
 
 ## Rules for every case
 
@@ -40,11 +40,12 @@
   - Sent on day T before the engine's close decision: it sells at T+1's open.
   - Sent after it (that evening, the next morning before the open, or during T+1): it sells at T+2's open. The position stays one more whole session, with only its stop to protect it.
   - Example: a FLATTEN sent at 08:00 ET sells at the next day's open, not today's.
-- **Later when a Velocity exit already works on the stock** (one that is not market-on-open): FLATTEN cancels it first, and sells at the first close decision after it is gone. That can be one more session.
+- **Later when a Velocity exit already works on the stock** (one that is not market-on-open): FLATTEN cancels it first, and is decided at the first close decision after it is gone, and sells at the open after that. That can be one more session.
 - **In LIVE (PAPER runs the same rules), later still while:**
-  - a reverse split is suspected in the stock: no Velocity sell goes there until it ends. Your answer to that alert ends it, and can come in the same message as the FLATTEN;
+  - a reverse split is suspected in the stock: no Velocity sell goes there until it ends. Your answer to that alert ends it. The tool has no channel for that answer, and the words you pass to `--words` are not read as one: S13's executor builds the answer path, so until then the hold lasts until the check ends it;
   - the cancel hold lasts: after IBKR cancels a Velocity sell order that Velocity did not ask to cancel, no Velocity sale goes there until Velocity has checked the first regular-hours trade;
-  - Velocity is not running before the open: planned sales, FLATTEN's included, go to IBKR only from its pre-open run, so the sale misses that open and waits for the next one.
+  - Velocity is not running before the open: planned sales, FLATTEN's included, go to IBKR only from its pre-open run, so a FLATTEN's sale misses that open and waits for the next one. **A REDUCE does not:** it is decided once (below).
+- **A REDUCE is decided once** (Juno's S14-P09 round 2, R2-P2-2). If its shares have not sold after that open (Velocity down in the pre-open run, the cancel hold, a suspected reverse split, a veto), it is **not tried again**, although `status` still lists it. Release it and send a new REDUCE, or sell in TWS (section 2). Only FLATTEN comes back after each close until flat. A task for S13's executor is planned: bring the REDUCE back, or alert when a kill sale's approval expires unsent.
 - **To get out sooner, act in TWS** (section 2).
 
 - `release` ends a kill or a total loss halt from the next decision session. Until then the halt still binds. A daily loss halt is never released: it ends by itself after its session.
@@ -54,24 +55,25 @@ The tool prints one of three answers:
 
 | It prints | Exit | Meaning | What to do |
 |---|---|---|---|
-| `recorded: …` | 0 | a fresh read of the file shows your command (also after a `note: the write reported an error`: the file was written anyway) | nothing. If it also prints `warning: the halt file has a problem`, your command is in the file and binds, but every entry waits until the file is repaired: step 4 |
+| `recorded: …` | 0 | a fresh read of the file shows your command (also after a `note: the write reported an error`: the file was written anyway) | nothing, except for a per-stock kill: it prints a warning that it cannot check the security id, so find the id Velocity uses (the alert or the close's journal text that names the position) and compare it with the one you sent; a wrong id sells nothing. If it also prints `warning: the halt file has a problem`, your command is in the file and binds, but every entry waits until the file is repaired: step 4 |
 | `NOT recorded: the halt file cannot be read whole …` | 1 | the file is damaged, so your command could not be checked against it | for a kill, step 2; for a release, step 3 |
 | `NOT recorded: … kill command …` | 1 | the file did not keep your kill | step 2 |
 | `NOT recorded: … release …` | 1 | the file did not keep your release | step 3 |
-| `NOT recorded: refused, nothing was written (…)` | 2 | the command itself was refused, for example a daily halt cannot be released, a REDUCE needs its stock, or the halt id is wrong | read the reason, run `status`, and send the corrected command |
+| `NOT recorded: refused, nothing was written (…)` | 2 | the command itself was refused, for example a daily halt cannot be released, a REDUCE needs its stock, or the halt id is wrong, or on a terminal the halt id was not confirmed again | read the reason, run `status`, and send the corrected command |
 
 ## 2. A kill that is NOT recorded, or getting out sooner
 
 The engine does not see your command, or its sale would come too late for you. Act at IBKR yourself:
 
 1. **Stop the engine** on the iMac, so it sends nothing more and does not re-place or resize a stop while you act.
-2. **Act in TWS by hand** (or the Client Portal, or the mobile app). Cancel Velocity's working entry orders. Then sell with **one seller at a time**: a position's protective stop already offers its shares for sale, so a second sell beside it could sell them twice. In the cash account IBKR may refuse your sale or the stop (UNVERIFIED which; an S17 paper check).
+2. **Act in TWS by hand** (or the Client Portal, or the mobile app). Cancel Velocity's working entry orders, **and every other Velocity sell order on that stock besides its stop** (a full exit in the stop's OCA group, a TRIM, or, after a stop fired, the collared limit sale that stands for the stop), and wait until TWS shows each one cancelled. Then sell with **one seller at a time**: a position's protective stop already offers its shares for sale, so a second sell beside it could sell them twice. In the cash account IBKR may refuse your sale or the stop (UNVERIFIED which; an S17 paper check).
    - **A whole position, one of two ways:** change its stop into a market order, same quantity (if TWS will not change the type, use the other way); or cancel the stop, wait until TWS shows it cancelled, and sell that quantity at market at once.
    - **Part of a position:** first lower the stop's quantity to the shares you keep, wait until TWS shows the change, then sell the rest at market.
+   - **No stop left** (a stop fired and a collared limit stands for it): cancel that limit, wait for TWS to show it cancelled, then sell the shares held at market at once.
    - Do it in regular hours (09:30 to 16:00 ET), when a market order fills at once.
-   - Never leave a stop resting on shares already sold, or a sale resting beside the stop.
+   - Never leave a stop resting on shares already sold, or any other sale resting beside it: a sell left resting on shares already sold could fill as a short sale (SC-1), and IBKR's cash-account refusal is UNVERIFIED and must not be relied on.
 3. **Repair the halt file** (step 4), when the tool said NOT recorded.
-4. Start the engine again only after the repair. Its start-up reconciliation with IBKR must be CLEAN before any new entry (S14); a sale you made by hand shows there as a sale Velocity did not make.
+4. Start the engine again only after the repair (when the tool said NOT recorded; if you only wanted out sooner, start it once TWS shows the position and every order as you left them). Its start-up reconciliation with IBKR must be CLEAN before any new entry (S14); a sale you made by hand shows there as a sale Velocity did not make.
 
 **A limit sell left resting** (one you placed by hand, a limit above the market, say, while Velocity runs or when it starts): Velocity never cancels or changes your order. It counts it and shrinks its own stop by those shares, so the shares your order covers have **no stop below them**. Its urgent alert says: "N shares are covered by your LMT at $P and have no stop below them; Velocity's stop covers M. To restore it, cancel your order; Velocity resizes its stop at the next read." (ARCHITECTURE §5.2, "A sell order Velocity cannot match"; S13 builds it.)
 
@@ -101,13 +103,15 @@ Steps:
    - **An older copy loosens the total loss halt** (Juno's S14-P09 review P2-3). It holds a lower peak, and no total loss halt that tripped after it was made. Steps 6 and 8 cover that.
 4. **Run `status`.** It must show no PROBLEM.
 5. **Send again every kill and release you gave after that copy was made.** The restored file does not have them. The hash-chained ledger does not hold the halt history yet (Juno's S12-P05 review P3-4, a follow-up of S14-P09), so check your own records and Velocity's alerts.
-6. **Before you start the engine, stop new entries:** `kill STOP_ENTRIES --words "restored <file> from <date>; review"`, with the mode named as always. It must print `recorded`.
-   - If TWS shows a Velocity entry order still working, send `CANCEL_PENDING_ENTRIES` in place of `STOP_ENTRIES`: a total loss halt cancels working entries too.
+6. **Before you start the engine, stop new entries:** `kill CANCEL_PENDING_ENTRIES --words "restored <file> from <date>; review"`, with the mode named as always. It must print `recorded`.
+   - **Always send `CANCEL_PENDING_ENTRIES`** (never looser than `STOP_ENTRIES`; a total loss halt cancels working entries too), **and cancel any working Velocity entry in TWS by hand** while the engine is stopped. A cancel the restarted engine sends reaches a resting GTC entry only at its first event, which in the evening is the 09:30 OPEN event, after the auction (Juno's round 2, R2-P3-1).
 7. Start the engine. A close the restored copy lacks makes the next close a daily halt (a gap is unknown, so fail closed), which costs one session's entries.
 8. **Check the total loss halt against IBKR's statements** (Client Portal, Statements): the account's value at each close, from the start or from your last release of a total loss halt.
-   - A total loss halt was lost if a close after the copy's date is the total loss limit or more below the highest close before it (LIVE: $50, `live_total_halt_usd`; PAPER: 10% of that peak; requirements §7), or if an alert after the copy's date said TOTAL_LOSS.
+   - A total loss halt was lost if a close after the copy's date is the total loss limit or more below the highest close before it (LIVE: $50, `live_total_halt_usd`; PAPER: the smaller of `total_halt_usd`, $30,000 in `config/paper.toml`, and 10% of that peak; requirements §7), or if an alert after the copy's date said TOTAL_LOSS.
    - Example (Juno's probe, LIVE): 300, then 310 (the copy is made), 330 (the peak), and 279 now. The real drop is 51 from 330, so the $50 halt binds. The restored copy's peak is 310, so it counts 31 and binds nothing.
-   - **None lost:** release step 6's kill (`status` shows its id).
+   - **Also compare the peaks** (Juno's round 2, R2-P2-1). The restored copy keeps its lower peak, and nothing raises it again. Find the copy's peak (`status`, or the copy's newest marks) and the true highest close from IBKR's statements. If the true one is higher, the total loss halt is looser by the difference, until the account closes above the true peak. Example: the true peak 330 and the copy's 310 leave the halt 20 looser, so a close at 278 trips nothing, where the true peak would trip it.
+   - **None lost, and the true peak is not higher than the copy's:** release step 6's kill (`status` shows its id).
+   - **None lost, but the true peak is higher:** release step 6's kill only in your own words that name the difference. How much extra loss to allow is your number (requirements §8), not Claude's. A way to put the true peak back is planned (a record that only tightens, or the ledger record of P3-4); until it exists, the looser halt is a risk you accept or avoid by keeping the kill.
    - **One lost, or you are not sure:** keep the kill. It blocks new entries as that halt would. Release it only after the review a total loss halt needs, and ask Claude and Juno first.
 
 If no good copy exists, keep the engine stopped and ask Claude and Juno before anything else. Nothing here is a reason to trade by hand beyond section 2.

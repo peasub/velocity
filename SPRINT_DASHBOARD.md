@@ -7,7 +7,7 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 - **2026-11-28:** Cloud cycle: the kill command's first review fixes are done and merged. Rowan fixed the runbook's sale timing and hand-sale steps; Kai made a per-stock kill warn when the id is not held and made release ask for the halt id again. Juno passed with fixes: three more runbook points and two test gaps are tasks on S14-P09. Nothing needs you.
 - **2026-11-28:** The operator's kill command is built and reviewed: one local command records a stop or a release, and says plainly 'NOT recorded' when it could not. It touches no broker. Juno found no serious bug but listed fixes (runbook wording, two code checks, some follow-up tasks) that come before paper day. Nothing is needed from you.
-- **2026-11-27:** Cloud cycle: one more small follow-up on account-number masking is done and reviewed (risk's veto text). One left, the log filter, for before paper day. S08-P07's re-run still waits for the Mac. Nothing needs you.
+- **2026-11-28:** Kill-command runbook now matches Juno's round-2 findings: it warns that a restored halt file can leave the total-loss halt looser, that a REDUCE is tried only once, and that every Velocity sell is cancelled before a hand sale. Two missing tests added. Nothing needs you.
 
 ## Breakthroughs
 
@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 111 of 167 planned packages
-- **Activity** (finished steps in team.log): Nova 222 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 49 · Kai 125 · Vera 25 · Juno 169 · Piper 15 · Finch 2 · Orion 3 · Iris 31 · Ari 37 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 223 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 49 · Kai 125 · Vera 25 · Juno 169 · Piper 15 · Finch 2 · Orion 3 · Iris 31 · Ari 37 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S08-P06 (asked 2026-11-19)
 
@@ -36,7 +36,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-28 · S14-P09: Cloud cycle 16: S14-P09 P2 fixes built, reviewed (Opus xhigh) and merged to main; claim released. |
+| 🧭 Nova | Scrum master | 2026-11-28 · S14-P09: Cloud cycle 17: wrote Rowan's round-2 runbook fixes and Kai's K12/K15 tests myself (small job, no agents); suites pass (4,286); Juno diff check still open; claim released. |
 | 📅 Atlas | Project manager | 2026-11-26 · S11-P12: Board check: 18 cloud packages ready with owners (target 3); board and backlog match; Quinn WIP 7 flagged, S11-P03 and S09-P04 to be offered to Rowan and Ellis next cycle |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |

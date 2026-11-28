@@ -354,6 +354,33 @@ def test_risk_alerts_once_urgent_when_a_selling_halt_names_a_stock_it_neither_ho
     assert whole.kill_sales(DAY) == [] and unheld(whole) == {}  # reconciliation's REDUCE names IBKR's own id
 
 
+def test_an_operator_reduce_on_a_wrong_id_alerts_too(tmp_path: Path) -> None:
+    """Juno's S14-P09 round 2, R2-P3-3 (mutant K15: the alert limited to FLATTEN passed every test): the docstring and
+    ARCHITECTURE promise the alert for the operator's REDUCE as well. PAPER holds 12 AAA; a REDUCE of 3 names
+    ``NYSE:AAA``: nothing is sold and the operator is told, urgent, once."""
+    wrong = "NYSE:" + AAA.partition(":")[2]
+    r = paper(tmp_path, Fixed(flat("300000", holdings={AAA: 12}, working={AAA: (stop_order(AAA, 12, "18"),)})))
+    halt = r.halts.kill(Policy.REDUCE, words="the operator: sell 3 AAA", at=close(DAY), security_id=wrong, quantity=3)
+    assert r.kill_sales(DAY) == []
+    [(alert_id, (text, urgent))] = unheld(r).items()
+    assert alert_id == f"kill-unheld:{halt.halt_id}" and urgent and f"neither holds {wrong}" in text
+
+
+def test_a_reviewed_sale_of_a_halt_whose_id_extends_this_ones_does_not_silence_the_alert(tmp_path: Path) -> None:
+    """Juno's S14-P09 round 2, R2-P3-3 (mutant K12: ``startswith(own)`` for ``startswith(own + "/")`` passed every
+    test): a halt ``...-1`` must not take the reviewed sale of halt ``...-10`` (``kill/...-10/<session>``) as its
+    own. The wrong-id FLATTEN still alerts; its own reviewed sale (``kill/<id>/<session>``) still silences it."""
+    wrong = "NYSE:" + AAA.partition(":")[2]
+    r = paper(tmp_path, Fixed(flat("300000", holdings={AAA: 12}, working={AAA: (stop_order(AAA, 12, "18"),)})))
+    halt = r.halts.kill(Policy.FLATTEN, words="the operator: sell AAA", at=close(DAY), security_id=wrong)
+    r._reviewed.add(f"kill/{halt.halt_id}0/{DAY.isoformat()}")  # type: ignore[attr-defined]  # a halt whose id extends it
+    assert r.kill_sales(DAY) == [] and list(unheld(r)) == [f"kill-unheld:{halt.halt_id}"]
+    other = paper(tmp_path, Fixed(flat("300000", holdings={AAA: 12}, working={AAA: (stop_order(AAA, 12, "18"),)})))
+    own = other.halts.kill(Policy.FLATTEN, words="the operator: sell AAA", at=close(DAY), security_id=wrong)
+    other._reviewed.add(f"kill/{own.halt_id}/{DAY.isoformat()}")  # type: ignore[attr-defined]
+    assert other.kill_sales(DAY) == [] and unheld(other) == {}
+
+
 def test_a_flatten_whose_entry_it_cancelled_is_not_called_a_wrong_id(tmp_path: Path) -> None:
     """P2-4 (Kai's code review): a FLATTEN on BBB, where only a working entry rests, finds an order at DAY's close and
     cancels it; at the next close nothing is held or working, yet the id has proved right, so no alert. A process
