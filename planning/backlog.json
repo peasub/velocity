@@ -8427,16 +8427,16 @@
               "done": true
             },
             {
-              "t": "Splits in outcome windows (Juno P2-2, BUY and HELD): once splits load, refuse with a CORPORATE_ACTION censor reason or rescale levels as ADR-018 rule P; until then Quinn's summaries flag or exclude such windows (owner Atlas to place: S08/S14)",
-              "done": false
+              "t": "Splits in outcome windows (Juno P2-2, BUY and HELD): once splits load, refuse with a CORPORATE_ACTION censor reason or rescale levels as ADR-018 rule P; until then Quinn's summaries flag or exclude such windows (owner Atlas to place: S08/S14) [ROUTED 2026-11-29 (Nova) to S14-P01]",
+              "done": true
             },
             {
-              "t": "Juno build review P3s (Kai, small): P3-R2-1 in _position require 1<=sold and side SELL, count raw legs, test incl. leg role; P3-R2-2 one clause in DATA_CONTRACTS §3 and design §4b rules 4 and 11 plus dated §9 entry; root fix: the decision ledger checks each leg through Leg on append (owner Atlas to place) [P3-R2-1 and P3-R2-2 DONE 2026-11-26 (Nova): raw-leg count, 1+ share, SELL, exit role in _position + test + design §9; root fix still Atlas]",
-              "done": false
+              "t": "Juno build review P3s (Kai, small): P3-R2-1 in _position require 1<=sold and side SELL, count raw legs, test incl. leg role; P3-R2-2 one clause in DATA_CONTRACTS §3 and design §4b rules 4 and 11 plus dated §9 entry; root fix: the decision ledger checks each leg through Leg on append (owner Atlas to place) [P3-R2-1 and P3-R2-2 DONE 2026-11-26 (Nova): raw-leg count, 1+ share, SELL, exit role in _position + test + design §9; root fix still Atlas] [root fix ROUTED 2026-11-29 (Nova) to S14-P02]",
+              "done": true
             },
             {
-              "t": "B5 (Atlas to place in S17): the paper replay recomputes portfolio_state_ref with each stop level nulled before calling a mismatch a defect; S14-P01 must give each held stop its rule and level",
-              "done": false
+              "t": "B5 (Atlas to place in S17): the paper replay recomputes portfolio_state_ref with each stop level nulled before calling a mismatch a defect; S14-P01 must give each held stop its rule and level [ROUTED 2026-11-29 (Nova) to S17-P03]",
+              "done": true
             }
           ],
           "acceptance": [
@@ -8513,6 +8513,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Build review: round 1 PASS WITH FIXES (five P3s, all closed), round 2 PASS; two new non-blocking P3s (leg check short of Leg's rules; docs scope) are a small task. Known answers recomputed independently; 102+18 mutants run. docs/reviews/S11-P12_REVIEW_DE3-2b_BUILD_2026-11-26.md"
+            },
+            {
+              "date": "2026-11-29",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Placed the three leftover tasks: splits in outcome windows (S14-P01), B5 replay check (S17-P03), ledger leg check on append (S14-P02). Nothing left open here except Juno's call to close the package."
             }
           ]
         }
@@ -10001,6 +10008,10 @@
             {
               "t": "Supply the PAPER/LIVE position snapshot for HOLD/TRIM/EXIT outcomes (stop rule from the opening BUY's protective leg, level from IBKR's open-orders read, Decimal or None; IBKR stop-price read UNVERIFIED) (S11-P12 DE3-2 (b) design §2a)",
               "done": false
+            },
+            {
+              "t": "Splits in outcome windows (routed from S11-P12, Juno P2-2): once splits load, the outcome writer refuses a BUY or HELD window that crosses a split with a CORPORATE_ACTION censor reason, or rescales levels as ADR-018 rule P; until then Quinn's summaries flag or exclude such windows (owner Kai; Quinn for the summary flag)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -10041,6 +10052,10 @@
             },
             {
               "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
+              "done": false
+            },
+            {
+              "t": "Root fix (routed from S11-P12, Juno build review P3-R2-1): the decision ledger checks each leg through Leg on append, so a bad leg is refused at write time, not only in the outcome position reader (owner Kai; Juno reviews)",
               "done": false
             }
           ],
@@ -10887,6 +10902,10 @@
             },
             {
               "t": "No agent places, changes or cancels an order, on paper or live: tests use fakes only and open no network connection; an agent reaches IBKR only read-only (readonly=True) from a local session",
+              "done": false
+            },
+            {
+              "t": "B5 (routed from S11-P12): the paper replay recomputes portfolio_state_ref with each stop level nulled before calling a mismatch a defect; S14-P01 gives each held stop its rule and level (owner Kai; Juno reviews)",
               "done": false
             }
           ],
