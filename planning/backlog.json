@@ -8405,7 +8405,7 @@
         {
           "id": "S11-P12",
           "title": "Outcome writer job and outcomes for HOLD/TRIM/EXIT (from S11-P07, DE3-2)",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1-2 sessions",
           "depends": [
@@ -8527,6 +8527,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Placed the three leftover tasks: splits in outcome windows (S14-P01), B5 replay check (S17-P03), ledger leg check on append (S14-P02). Nothing left open here except Juno's call to close the package."
+            },
+            {
+              "date": "2026-11-29",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Closed S11-P12: all tasks done, Juno's build review round 2 PASS, leftovers routed to S14-P01, S14-P02, S17-P03. Suites pass (tests 3,990, resources 292)."
             }
           ]
         }

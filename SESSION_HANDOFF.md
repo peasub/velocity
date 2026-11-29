@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-11-29 (cloud, Nova, cycle 19):** Closed S11-P12 (all tasks done, Juno PASS; 3,990 + 292 tests pass). Nothing else buildable in the cloud: S08-P07, S08-P12, S09-P04 need the Mac's data. Claim released.
+
 - **2026-11-28 (cloud, Nova, cycle 18):** S14-P09: Juno round 3 (diff only) PASS WITH FIXES, no P1; K12/K15 tests are real. Nova fixed R3-P2-1 (runbook: LIVE suspected-split hold ends only by S14-P04's operator_confirmation, so sell by hand) and R3-P3-1. Left for Atlas: R3-P3-2..4, REDUCE retry/alert and peak-record packages, J22 test. Nothing else buildable in the cloud. Claim released.
 
 - **2026-11-28 (cloud, Nova, cycle 17):** S14-P09: runbook round-2 text (R2-P2-1..3, R2-P3-1,2,4) and ARCHITECTURE REDUCE note done; tests for K12/K15 added. Left: Juno diff check; Atlas tasks (S13 REDUCE retry/alert, peak record, S17 TWS check, agent rule in AGENTS.md/TEAM.md). Claim released.
