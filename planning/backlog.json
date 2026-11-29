@@ -14120,7 +14120,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-28",
+    "last_daily": "2026-11-29",
     "log": [
       {
         "date": "2026-10-12",
@@ -18949,6 +18949,30 @@
         "by": "nova",
         "item": "S00-P14",
         "did": "Local: trello_sync.py no longer re-posts an inbox_replies entry marked \"from\": \"You\" as a Claude comment (the operator's 'anything new here?' had been copied onto the Breakthroughs card under Claude's name); new test fails without the fix (6f8d2ec). The stray comment stays on the card unless the operator asks to delete it."
+      },
+      {
+        "date": "2026-11-29",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "Stand-up: yesterday S14-P09 runbook rounds closed; today no operator comments, daily loop only; blocker: S08-P06 waits on the operator, S06-P12 waits on the Mac."
+      },
+      {
+        "date": "2026-11-29",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "S06-P12 (owner Kai+Quinn): needs local Drive checksums and Gateway prices. S08-P06 (owner Quinn): operator pass 2 after 2026-11-29 21:00 UTC. Quinn over WIP (7): no new Quinn builds until S08-P06 runs."
+      },
+      {
+        "date": "2026-11-29",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Idle: Atlas, Sage, Quinn, Vera, Piper, Finch, Orion, Ellis, Remy. Cloud-buildable work is empty (all ready packages need Mac data or later sprints). Atlas job: place the S14-P09 P3s, S11-P12 root fix and B5; Vera: S15-P01 when next cycle has budget."
+      },
+      {
+        "date": "2026-11-29",
+        "by": "iris",
+        "item": "S00-P12",
+        "did": "Decisions: none new. Action items: Atlas places leftover tasks (REDUCE retry/alert, peak record, J22 test); operator answers S08-P06 and runs loader pass 2."
       }
     ],
     "last_weekly": "2026-W48"
