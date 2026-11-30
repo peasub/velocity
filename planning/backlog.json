@@ -6165,6 +6165,11 @@
               "by": "nova",
               "needs_reply": true,
               "text": "Thanks, it is running: the first pass started 17:07 UTC (9:07 am your time) on the 133 missing stocks. So far the empty ones come back empty again, not refused, which is what we hoped. One more step: double-click 'Velocity Rebuild Prices' again tomorrow (Sunday) any time after 1 pm, so every stock is re-asked at least 24 hours later. Reply 'done' when it says 'Done'."
+            },
+            {
+              "date": "2026-11-29",
+              "from": "You",
+              "text": "done"
             }
           ]
         },
@@ -12402,7 +12407,7 @@
       ]
     }
   ],
-  "comments_read_through": "2026-11-28T17:10:51.394Z",
+  "comments_read_through": "2026-11-29T18:04:17.858Z",
   "session_notes": [
     {
       "date": "2026-11-28",
@@ -13788,6 +13793,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: the kill command's first review fixes are done and merged. Rowan fixed the runbook's sale timing and hand-sale steps; Kai made a per-stock kill warn when the id is not held and made release ask for the halt id again. Juno passed with fixes: three more runbook points and two test gaps are tasks on S14-P09. Nothing needs you."
+    },
+    {
+      "date": "2026-11-30",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: recorded your 'done' on VH-05, ran the daily loop and the week-49 review. Nothing buildable in the cloud: the evidence work waits on the Mac price rebuild. A local session should check the rebuild log and run the VH-05 study."
     }
   ],
   "breakthroughs": [
@@ -14153,7 +14165,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-29",
+    "last_daily": "2026-11-30",
     "log": [
       {
         "date": "2026-10-12",
@@ -19006,8 +19018,38 @@
         "by": "iris",
         "item": "S00-P12",
         "did": "Decisions: none new. Action items: Atlas places leftover tasks (REDUCE retry/alert, peak record, J22 test); operator answers S08-P06 and runs loader pass 2."
+      },
+      {
+        "date": "2026-11-30",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "Stand-up: yesterday cycle 19 closed S11-P12; today daily loop and W49 weekly review only; blocker: S08-P06/S08-P07/S08-P12/S09-P04 wait on the Mac price rebuild."
+      },
+      {
+        "date": "2026-11-30",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "Blocker meeting: S06-P12 owner Kai, next step a local Drive listing with checksums; S08-P06 owner Operator, next step a third loader pass (Quinn decides on refusals after); Quinn (7) and Remy (2) over WIP, no new work added for them."
+      },
+      {
+        "date": "2026-11-30",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Idle: Atlas, Sage, Quinn, Vera, Piper, Finch, Orion, Ellis, Remy. No cloud-buildable work is ready for them; Vera first in line for S15-P01, Atlas places leftover S14-P09 tasks, Sage S13-P06 when budget allows."
+      },
+      {
+        "date": "2026-11-30",
+        "by": "iris",
+        "item": "S00-P12",
+        "did": "Minutes: no new decisions. Operator replied 'done' on S08-P06 (loader pass 2 recorded). Action items: local session checks the rebuild log and runs VH-05; Atlas places leftover tasks."
+      },
+      {
+        "date": "2026-11-30",
+        "by": "orion",
+        "item": "S00-P12",
+        "did": "W49 priorities set (see WEEKLY_2026-W49.md): 1 evidence (Mac rebuild, VH-05, S08-P07), 2 risk path leftovers, 3 entry decisions S11-P08."
       }
     ],
-    "last_weekly": "2026-W48"
+    "last_weekly": "2026-W49"
   }
 }

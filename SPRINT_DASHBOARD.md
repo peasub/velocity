@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-11-30:** Cloud cycle: recorded your 'done' on VH-05, ran the daily loop and the week-49 review. Nothing buildable in the cloud: the evidence work waits on the Mac price rebuild. A local session should check the rebuild log and run the VH-05 study.
 - **2026-11-28:** Cloud cycle: the kill command's first review fixes are done and merged. Rowan fixed the runbook's sale timing and hand-sale steps; Kai made a per-stock kill warn when the id is not held and made release ask for the halt id again. Juno passed with fixes: three more runbook points and two test gaps are tasks on S14-P09. Nothing needs you.
 - **2026-11-28:** The operator's kill command is built and reviewed: one local command records a stop or a release, and says plainly 'NOT recorded' when it could not. It touches no broker. Juno found no serious bug but listed fixes (runbook wording, two code checks, some follow-up tasks) that come before paper day. Nothing is needed from you.
-- **2026-11-28:** Kill-command runbook now matches Juno's round-2 findings: it warns that a restored halt file can leave the total-loss halt looser, that a REDUCE is tried only once, and that every Velocity sell is cancelled before a hand sale. Two missing tests added. Nothing needs you.
 
 ## Breakthroughs
 
@@ -19,24 +19,18 @@ Special findings, newest first, each with its evidence label and plain meaning f
 - **2026-10-15** · Quinn · PROVEN: Not buying a stock whose earnings fall inside its 4-week hold avoids most big earnings drops; today's 2-week rule catches about half. Cost: not clear yet. (Not buying when an expected earnings release reacts within the 20-session hold cut the earnings-hit rate (a 10%+ down gap at an earnings reaction) by 93% (2019-2026, broad universe); the cost, -15.4 bp, falls between the 10 and 30 bp bars, so the verdict is INCONCLUSIVE. Source: `docs/studies/VH06_VERDICT_READING_2026-10-15.md`)
 - **2026-10-14** · Quinn · PROVEN: Four ideas that sound smart were not shown to beat simply buying and holding each pick; the simple entry stays the plan, and Velocity still needs a real edge. (In the one 2019-2026 test, none of four rules (uptrend filter, trailing exit, buying lower, market pause) beat buying at the next open and holding 20 sessions: two INCONCLUSIVE, two FAIL; the baseline itself trailed SPY. Source: `docs/studies/VH_VERDICT_READING_2026-10-14.md`)
 
-## Waiting on you
-
-Claude asked on these cards and needs your answer. They lead the 'Your decisions' list on the board.
-
-- S08-P06 · Study VH-05: does SI2601 pick better stocks? (start) (asked 2026-11-28)
-
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 112 of 167 planned packages
-- **Activity** (finished steps in team.log): Nova 227 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 49 · Kai 125 · Vera 25 · Juno 169 · Piper 15 · Finch 2 · Orion 3 · Iris 32 · Ari 38 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 229 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 49 · Kai 125 · Vera 25 · Juno 169 · Piper 15 · Finch 2 · Orion 4 · Iris 33 · Ari 39 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
-- **Waiting on you (1):** S08-P06 (asked 2026-11-28)
+- **Waiting on you (0):** nothing
 
 ## Dream Team
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-11-29 · S00-P12: S06-P12 (owner Kai+Quinn): needs local Drive checksums and Gateway prices. S08-P06 (owner Quinn): operator pass 2 after 2026-11-29 21:00 UTC. Quinn over WIP (7): no new Quinn builds until S08-P06 runs. |
+| 🧭 Nova | Scrum master | 2026-11-30 · S00-P12: Blocker meeting: S06-P12 owner Kai, next step a local Drive listing with checksums; S08-P06 owner Operator, next step a third loader pass (Quinn decides on refusals after); Quinn (7) and Remy (2) over WIP, no new work added for them. |
 | 📅 Atlas | Project manager | 2026-11-26 · S11-P12: Board check: 18 cloud packages ready with owners (target 3); board and backlog match; Quinn WIP 7 flagged, S11-P03 and S09-P04 to be offered to Rowan and Ellis next cycle |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |
@@ -46,9 +40,9 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | ✅ Juno | Reviewer | 2026-11-28 · S14-P09: Round 2 on S14-P09: PASS WITH FIXES, no P1; 3 new runbook P2s and P3s are tasks on the package. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
-| 👔 Orion | CEO | 2026-11-05 · S00-P28: CEO check of the effort table (operator: "double check the work with the ceo"): ACCEPT WITH CHANGES, four lines (pre-registrations under the floor, Piper steps up for the operator's words, Juno checks money-path fix diffs, the budget lever never cuts a step-up job); all applied. |
-| 📝 Iris | Secretary | 2026-11-29 · S00-P12: Decisions: none new. Action items: Atlas places leftover tasks (REDUCE retry/alert, peak record, J22 test); operator answers S08-P06 and runs loader pass 2. |
-| 🤝 Ari | Agent Resources | 2026-11-29 · S00-P12: Idle: Atlas, Sage, Quinn, Vera, Piper, Finch, Orion, Ellis, Remy. Cloud-buildable work is empty (all ready packages need Mac data or later sprints). Atlas job: place the S14-P09 P3s, S11-P12 root fix and B5; Vera: S15-P01 when next cycle has budget. |
+| 👔 Orion | CEO | 2026-11-30 · S00-P12: W49 priorities set (see WEEKLY_2026-W49.md): 1 evidence (Mac rebuild, VH-05, S08-P07), 2 risk path leftovers, 3 entry decisions S11-P08. |
+| 📝 Iris | Secretary | 2026-11-30 · S00-P12: Minutes: no new decisions. Operator replied 'done' on S08-P06 (loader pass 2 recorded). Action items: local session checks the rebuild log and runs VH-05; Atlas places leftover tasks. |
+| 🤝 Ari | Agent Resources | 2026-11-30 · S00-P12: Idle: Atlas, Sage, Quinn, Vera, Piper, Finch, Orion, Ellis, Remy. No cloud-buildable work is ready for them; Vera first in line for S15-P01, Atlas places leftover S14-P09 tasks, Sage S13-P06 when budget allows. |
 | 💹 Ellis | Financial analyst | 2026-11-12 · S06-P08: Local Mac run of check_report_numbers.py (--runs, then without): 11 reports, numbers unchanged since 10-12; 36 language rows classified by hand; 3 store queries (0 two-class rows; PACB full-year revenue under a third tag; UMAC equity tag and accession); METX/RKV Canadian-only; 3 PROPOSED hypotheses to Quinn. New dated note; no code changed. |
 | 🎯 Remy | Senior trader | 2026-11-20 · S13-P02: Signed choices (docs/research/S13-P02_REMY_CHOICES_2026-11-20.md): ACCEPT R2-2, R3-3 option 1, P1-2's three choices, P2-2's resting order and the nightly entry stop; CHANGES A-E for Rowan (no sell of any kind during a suspected reverse split; round-up in step 1 (ii); stop-fired limit GTC; SELL STP not a floored limit as the overnight fallback; a named entry-stop trigger); R2-5 card options for Atlas. PROPOSED until Juno's check; no operator approval claimed |
 
