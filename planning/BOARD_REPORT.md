@@ -1,8 +1,8 @@
 <!-- Written by .github/workflows/board-report.yml from the live board. Do not edit. -->
 # Trello board report (https://trello.com/b/tDdOy0Ng/velocity-bot)
 
-## Waiting on you (1; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
-- S08-P06 · Study VH-05: does SI2601 pick better stocks? (start) (asked 2026-11-28)
+## Waiting on you (0; Claude asked, no answer recorded yet; these cards lead 'Your decisions')
+- none
 
 ## Inbox ideas (0)
 - none
@@ -25,5 +25,5 @@
 ## Cards where the board and the backlog differ (0; you moved them, or plan changes are not pushed yet. The next sync applies the backlog)
 - none
 
-## New comments (1 after 2026-11-28T17:10:51.394Z)
-- 2026-11-29T18:04:17.858Z Pouria Saheb on 'S08-P06 · Study VH-05: does SI2601 pick better stocks? (start)': done
+## New comments (0 after 2026-11-29T18:04:17.858Z)
+- none
