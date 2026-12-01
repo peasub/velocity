@@ -363,9 +363,9 @@ RECORD_MODULE = "velocity.risk.record"
 RECORD_WRITERS = ("review_record", "KIND")  # review_line, the engine loop's in-memory journal line, stays open
 
 
-def _readings(tree: ast.AST, calls: tuple[str, ...] = ("records",), messages: bool = False) -> set[int]:
+def _readings(tree: ast.AST) -> set[int]:
     """The nodes a module only reads a record kind or schema with: a comparison's operands, a dict key, an index, an
-    argument of a ``calls`` method (``records()`` reads), and with ``messages`` anything inside an f-string."""
+    argument of ``records()``."""
     reading: set[int] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Compare):
@@ -374,11 +374,9 @@ def _readings(tree: ast.AST, calls: tuple[str, ...] = ("records",), messages: bo
             reading.update(id(k) for k in node.keys if k is not None)
         elif isinstance(node, ast.Subscript):
             reading.add(id(node.slice))
-        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in calls:
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "records":
             reading.update(id(a) for a in node.args)
             reading.update(id(k.value) for k in node.keywords)
-        elif messages and isinstance(node, ast.JoinedStr):
-            reading.update(id(n) for n in ast.walk(node))
     return reading
 
 
@@ -393,46 +391,81 @@ def _review_writes(tree: ast.AST) -> list[tuple[int, str]]:
 
 JOURNAL_FILE = Path("velocity", "engine", "journal.py")
 JOURNAL_MODULE = "velocity.engine.journal"
-JOURNAL_BUILDERS = ("decision_record", "cancel_record")  # the journal's record builders: only the journal calls them
+# the journal's record and line builders: only the journal calls them. decision_line, the in-memory line, is used by
+# the journal and tests only, so outside them it is a builder too (Juno's S13-P03 review, P2-1)
+JOURNAL_BUILDERS = ("decision_record", "cancel_record", "decision_line")
 JOURNAL_KINDS = ("decision", "halt_cancel")
 JOURNAL_SCHEMAS = ("velocity.decision.v1", "velocity.halt_cancel.v1")
 JOURNAL_KIND_NAMES = ("KIND", "CANCEL_KIND")  # the journal's kind constants: a record appended under one is built
-JOURNAL_SCHEMA_NAMES = ("SCHEMA", "CANCEL_SCHEMA")  # read only in a comparison or a message
+JOURNAL_SCHEMA_NAMES = ("SCHEMA", "CANCEL_SCHEMA")  # read only where the journal's literals may be (_journal_reads)
+LOG_RECEIVERS = {"log", "logger", "logging", "_log", "_logger"}
+LOG_METHODS = {"debug", "info", "warning", "error", "exception", "critical", "log"}
+# Reads the strict rule cannot tell from a write, each named by its file and the expression that holds the literal
+# (ast.unparse), so a moved line keeps its place and a new use of the text is not covered (Juno's S13-P03 review, P2-1)
+JOURNAL_LITERAL_READS = {
+    ("velocity/engine/outcomes.py", "plain.get('kind', 'decision')"),  # a decision record's kind, when it has none
+    ("velocity/ledger/outcome.py", "('reason', 'detail', 'last_bar_session', 'decision')"),  # CENSORED_KEYS
+    ("velocity/ledger/outcome.py", "('decision', 'buy_next_open', 'hold_to_horizon')"),  # RETURNS: a path's names
+    ("velocity/ledger/outcome.py", "('decision', 'sell_next_open', 'hold_to_horizon')"),  # HELD_RETURNS
+    ("velocity/ledger/outcome.py", "('decision', 'hold_to_horizon')"),  # the two paths priced as the control is
+}
 
 
-def _kind_writes(tree: ast.AST) -> list[tuple[int, str]]:
-    """Where a module appends or shapes a journal record by its kind: a ledger's ``.append("decision", record)`` (a
-    kind and a record, or ``kind=``: a list's one-argument ``append("decision")`` is not one), a dict whose ``"kind"``
-    is one, or a name bound to the bare kind text (``KIND = "decision"``). The word "decision" is also an ordinary key
-    (an outcome's ``returns["decision"]``), so only these three forms count."""
-    out = []
+def _journal_reads(tree: ast.AST) -> set[int]:
+    """The nodes where a journal kind or schema is only read (Juno's S13-P03 review, P2-1): ``_readings``' places (a
+    comparison's operands, a dict key, an index, a ``records()`` argument), an element of a tuple, list or set a
+    comparison tests membership in, the first argument of ``get`` (never its default), and anything inside a
+    ``raise`` or a logging call's arguments (a message). An f-string elsewhere is no read: ``f"decision"`` is the text."""
+    reading = _readings(tree)
     for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "append" \
-                and len(node.args) + len(node.keywords) >= 2:
-            given = node.args[:1] + [k.value for k in node.keywords if k.arg == "kind"]
-            if any(isinstance(a, ast.Constant) and a.value in JOURNAL_KINDS for a in given):
-                out.append((node.lineno, "appends a journal record"))
-        elif isinstance(node, ast.Dict):
-            for k, v in zip(node.keys, node.values):
-                if isinstance(k, ast.Constant) and k.value == "kind" and isinstance(v, ast.Constant) \
-                        and v.value in JOURNAL_KINDS:
-                    out.append((node.lineno, f"builds a {v.value} line"))
-        elif isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(node.value, ast.Constant) \
-                and node.value.value in JOURNAL_KINDS:
-            out.append((node.lineno, f"binds the {node.value.value} kind"))
-    return out
+        if isinstance(node, ast.Compare):
+            reading.update(id(e) for side in (node.left, *node.comparators)
+                           if isinstance(side, (ast.Tuple, ast.List, ast.Set)) for e in side.elts)
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            if node.func.attr == "get" and node.args:
+                reading.add(id(node.args[0]))
+            elif node.func.attr in LOG_METHODS and isinstance(node.func.value, ast.Name) \
+                    and node.func.value.id in LOG_RECEIVERS:
+                reading.update(id(n) for a in (*node.args, *node.keywords) for n in ast.walk(a))
+        elif isinstance(node, ast.Raise):
+            reading.update(id(n) for part in (node.exc, node.cause) if part is not None for n in ast.walk(part))
+    return reading
+
+
+def _literal_use(node: ast.Constant, parents: dict[int, ast.AST]) -> tuple[ast.AST | None, str]:
+    """The expression holding a journal literal outside a read (an f-string's parts skipped), and how the scan names
+    the use: an append of a record, a ``kind`` given to a dict or a call, a name bound to it, or the schema."""
+    child, parent = node, parents.get(id(node))
+    while isinstance(parent, (ast.JoinedStr, ast.FormattedValue)):
+        child, parent = parent, parents.get(id(parent))
+    value = node.value
+    if value in JOURNAL_SCHEMAS:
+        return parent, f"writes the schema {value!r}"
+    call = parents.get(id(parent)) if isinstance(parent, ast.keyword) else parent
+    if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and call.func.attr == "append" \
+            and len(call.args) + len(call.keywords) >= 2:
+        return parent, "appends a journal record"
+    if isinstance(parent, ast.keyword) and parent.arg == "kind" or isinstance(parent, ast.Dict) and any(
+            v is child and isinstance(k, ast.Constant) and k.value == "kind" for k, v in zip(parent.keys, parent.values)):
+        return parent, f"builds a {value} line"
+    if isinstance(parent, (ast.Assign, ast.AnnAssign, ast.NamedExpr, ast.arguments)):
+        return parent, f"binds the {value} kind"
+    return parent, f"uses the {value} kind outside a read"
 
 
 def scan_decision_records(root: Path) -> list[str]:
     """Outside ``velocity/engine/journal.py`` (velocity/, scripts/, dashboard/), nothing builds or writes a decision
     record or a halt_cancel record, so the decision writer and the journal can never drift apart (S13-P03; Juno's
-    S11-P09 review, J7, and round 2, K3): nothing imports or reaches a journal record builder (``decision_record``,
-    ``cancel_record``) by name, alias, relative import, attribute or string, nor the journal's kind constants; nothing
-    appends a record of a journal kind, builds a dict whose ``kind`` is one, or binds the kind text; and the schema
-    texts (``velocity.decision.v1``), or a name bound to the journal's schema constant, appear only where they are
-    read: a comparison, a dict key, an index, a ``get`` or ``records`` argument, or an f-string. Calling the writer
-    (``DecisionWriter``) or ``decision_line`` is the journal's own building, so it passes. A lint against mistakes,
-    as ``scan_approvals``, not a sandbox: a computed name gets past it, and review catches that."""
+    S11-P09 review, J7, and round 2, K3): nothing imports or reaches a journal builder (``decision_record``,
+    ``cancel_record``, ``decision_line``) by name, alias, relative import, attribute or string, nor the journal's kind
+    constants. The kind and schema texts (``decision``, ``velocity.decision.v1``), and a name bound to the journal's
+    schema constant, appear only where they are read (``_journal_reads``: a comparison, a dict key, an index, a
+    ``records`` argument, ``get``'s key, a membership test, a ``raise`` or a log message); any other use is a write:
+    a call's argument or keyword, a dict value, a default, an f-string, a bound name (Juno's S13-P03 review, P2-1).
+    The reads that rule cannot tell from a write are allow-listed by file and expression (``JOURNAL_LITERAL_READS``).
+    Calling the writer (``DecisionWriter``) is the journal's own building, so it passes. A lint against the plain
+    forms, as ``scan_approvals``, not a sandbox: a computed text or name (``"deci" + "sion"``) gets past it, and
+    review catches that."""
     offenders = []
     files = [p for folder in ("velocity", "scripts", "dashboard") for p in sorted((root / folder).rglob("*.py"))
              if (root / folder).exists()]
@@ -457,7 +490,8 @@ def scan_decision_records(root: Path) -> list[str]:
                         journals.add(a.asname or a.name)
             elif isinstance(node, ast.Import):
                 journals.update(a.asname for a in node.names if a.name == JOURNAL_MODULE and a.asname)
-        reading = _readings(tree, calls=("records", "get"), messages=True)
+        reading = _journal_reads(tree)
+        parents = {id(child): node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
         for node in ast.walk(tree):
             constant = isinstance(node, ast.Attribute) and node.attr in (*JOURNAL_KIND_NAMES, *JOURNAL_SCHEMA_NAMES) \
                 and (isinstance(node.value, ast.Name) and node.value.id in journals  # an alias, or the plain import
@@ -467,12 +501,14 @@ def scan_decision_records(root: Path) -> list[str]:
                 offenders.append(f"{where}:{node.lineno} reaches .{node.attr}")
             elif isinstance(node, ast.Constant) and node.value in JOURNAL_BUILDERS:
                 offenders.append(f"{where}:{node.lineno} names {node.value!r}")
-            elif isinstance(node, ast.Constant) and node.value in JOURNAL_SCHEMAS and id(node) not in reading:
-                offenders.append(f"{where}:{node.lineno} writes the schema {node.value!r}")
+            elif isinstance(node, ast.Constant) and node.value in (*JOURNAL_KINDS, *JOURNAL_SCHEMAS) \
+                    and id(node) not in reading:
+                holder, why = _literal_use(node, parents)
+                if holder is None or (where.as_posix(), ast.unparse(holder)) not in JOURNAL_LITERAL_READS:
+                    offenders.append(f"{where}:{node.lineno} {why}")
             elif isinstance(node, ast.Name) and node.id in schemas and isinstance(node.ctx, ast.Load) \
                     and id(node) not in reading:
                 offenders.append(f"{where}:{node.lineno} writes the journal's schema ({node.id})")
-        offenders += [f"{where}:{line} {why}" for line, why in _kind_writes(tree)]
     return offenders
 
 

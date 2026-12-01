@@ -401,6 +401,22 @@ PLANTED_RECORDS = {
     "record = dict(schema='velocity.halt_cancel.v1')": "writes the schema",
     "from velocity.engine.journal import SCHEMA as S\nrecord = {'schema': S}": "writes the journal's schema (S)",
     "import velocity.engine.journal\nledger.append(velocity.engine.journal.KIND, record)": "reaches .KIND",
+    # Juno's S13-P03 review, P2-1: the literal forms the first scan missed, and decision_line outside the journal
+    "record = {'schema': f'velocity.decision.v1'}": "writes the schema",
+    "ledger.append(f'decision', r)": "appends a journal record",
+    "line = {'kind': f'decision'}": "builds a decision line",
+    "from velocity.engine.journal import SCHEMA as S\nrecord = {'schema': f'{S}'}": "writes the journal's schema (S)",
+    "record = dict(kind='decision', decision_id='d')": "builds a decision line",
+    "ledger.append(*('decision', r))": "uses the decision kind outside a read",
+    "getattr(ledger, 'append')('halt_cancel', r)": "uses the halt_cancel kind outside a read",
+    "import functools\nwrite = functools.partial(ledger.append, 'decision')": "uses the decision kind outside a read",
+    "def write(ledger, r, kind='decision'):\n    ledger.append(kind, r)": "binds the decision kind",
+    "schema = cfg.get('s', 'velocity.decision.v1')": "writes the schema",
+    "write(kind='decision', record=r)": "builds a decision line",
+    "if (k := 'decision'):\n    ledger.append(k, r)": "binds the decision kind",
+    "columns = ('decision', 'hold_to_horizon')": "uses the decision kind outside a read",  # allowed in outcome.py only
+    "from velocity.engine.journal import decision_line": "imports decision_line",
+    "from velocity.engine import journal\nline = journal.decision_line(p, stamp)": "reaches .decision_line",
 }
 
 
@@ -417,23 +433,25 @@ def test_the_scan_fails_a_planted_module_that_builds_a_decision_record(tmp_path:
         (target / "probe.py").unlink()
 
 
-READS = ("from velocity.engine.journal import SCHEMA as DECISION_SCHEMA, DecisionWriter, decision_line, from_ledger\n"
+READS = ("import logging\n"
+         "from velocity.engine.journal import SCHEMA as DECISION_SCHEMA, DecisionWriter, from_ledger\n"
          "from velocity.engine import journal\n"
-         "def check(plain, log):\n"
-         "    if plain.get('kind', 'decision') != 'decision' or plain.get('schema') != DECISION_SCHEMA:\n"
+         "log = logging.getLogger(__name__)\n"
+         "def check(plain, ledger):\n"
+         "    if plain.get('kind') != 'decision' or plain.get('schema') != DECISION_SCHEMA:\n"
          "        raise ValueError(f'not a {DECISION_SCHEMA} record')\n"
-         "    rows = list(log.records('decision'))\n"
+         "    if plain['kind'] not in ('decision', 'halt_cancel'):\n"
+         "        log.warning('%s is not a %s line', plain['kind'], f'{journal.SCHEMA} decision')\n"
+         "    rows = list(ledger.records('decision'))\n"
          "    returns = {'decision': 1, 'hold_to_horizon': 2}\n"
          "    same = plain['schema'] == journal.SCHEMA == 'velocity.decision.v1'\n"
-         "    columns = ['session']\n"
-         "    columns.append('decision')\n"
-         "    return returns['decision'], rows, same, DecisionWriter, decision_line, from_ledger, columns\n")
+         "    return returns['decision'], rows, same, DecisionWriter, from_ledger, returns.get('decision')\n")
 
 
 def test_reading_a_decision_record_passes_the_scan(tmp_path: Path) -> None:
     """The reads the repo makes (``outcomes``: the kind and schema compared and named in a message; an outcome's
-    ``returns["decision"]``; ``records("decision")``), a list's ``append("decision")`` and the writer's own entry
-    points are not flagged, and only the real journal file is skipped (not one at another path)."""
+    ``returns["decision"]``; ``records("decision")``), a membership test, a log message, ``get``'s key and the
+    writer's own entry points are not flagged, and only the real journal file is skipped (not one at another path)."""
     (tmp_path / "velocity" / "engine").mkdir(parents=True)
     (tmp_path / "velocity" / "engine" / "reader.py").write_text(READS, encoding="utf-8")
     assert scan_decision_records(tmp_path) == []
@@ -442,6 +460,23 @@ def test_reading_a_decision_record_passes_the_scan(tmp_path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("KIND = 'decision'\n", encoding="utf-8")
     assert [f.split(":")[0] for f in scan_decision_records(tmp_path)] == ["scripts/velocity/engine/journal.py"]
+
+
+def test_the_reads_allowed_by_name_are_allowed_only_in_their_own_file_and_form(tmp_path: Path) -> None:
+    """Juno's S13-P03 review, P2-1: the strict rule flags five reads in the repo (a ``get`` default, four tuples of
+    names), allowed by file and expression (``JOURNAL_LITERAL_READS``). The same expression in another file, or
+    another expression in the same file, is flagged; a moved line keeps its place."""
+    own = {"velocity/engine/outcomes.py": "\n\nx = plain.get('kind', 'decision')\n",
+           "velocity/ledger/outcome.py": "RETURNS = ('decision', 'buy_next_open', 'hold_to_horizon')\n"}
+    for where, text in own.items():
+        (tmp_path / where).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / where).write_text(text, encoding="utf-8")
+    assert scan_decision_records(tmp_path) == []
+    (tmp_path / "velocity/engine/reader.py").write_text(own["velocity/engine/outcomes.py"], encoding="utf-8")
+    (tmp_path / "velocity/ledger/outcome.py").write_text("RETURNS = ('decision', 'buy_next_open')\n", encoding="utf-8")
+    assert sorted(scan_decision_records(tmp_path)) == [
+        "velocity/engine/reader.py:3 uses the decision kind outside a read",
+        "velocity/ledger/outcome.py:1 uses the decision kind outside a read"]
 
 
 # --------------------------------------------------------------------------- the kill switch's cancels (P3-3)
