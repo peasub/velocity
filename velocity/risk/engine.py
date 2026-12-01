@@ -169,7 +169,7 @@ from velocity.risk.account import account_mismatch
 from velocity.risk.approval import MODES, SIM_MODES, Approval, Vetoed, issue, new_approval_id
 from velocity.risk.ceiling import SECTION_7_INDUSTRY_SHARE, SECTION_7_SHARES
 from velocity.risk.halts import (TABLE, Halt, HaltBook, HaltCancel, HaltMoney, HaltState, Policy, Trigger,
-                                  money_for, sale_id)
+                                  is_sale_of, money_for, sale_id)
 from velocity.risk.limits import Limits, check_limits, paper_shaped
 from velocity.risk.record import KIND, REVIEW, review_record
 from velocity.risk.sources import AccountSource, Contract, ContractSource, Exposure, ExposureSource, ReviewLedger
@@ -553,12 +553,14 @@ class Risk:
 
     def kill_sales(self, session: dt.date) -> list[Proposal]:
         """The sales the halts ask for at ``session``'s close, as proposals the engine reviews like any other: REDUCE
-        sells its explained excess once (a TRIM, or an EXIT when it is every share); FLATTEN, only ever the operator's
-        command, sells every share held in its scope at each close until flat. Market-on-open, as a TRIM must be
-        (ADR-018 rule 3). None while risk cannot read its exposure.
+        sells its explained excess once (a TRIM, or an EXIT when it is every share): it is not proposed once a sale of
+        it was reviewed at any close (``_sold``), and is proposed again at the next close when the close that decided it
+        died before its review (Juno's S13-P03 review, P1-1); FLATTEN, only ever the operator's command, sells every
+        share held in its scope at each close until flat. Market-on-open, as a TRIM must be (ADR-018 rule 3). None while
+        risk cannot read its exposure.
 
         A security in which a sell other than its protective stop works (``_sellers``), or an exit was approved at this
-        close, is skipped, not proposed: its review would be ``DUPLICATE_ORDER``, and REDUCE's one id would then never
+        close, is skipped, not proposed: its review would be ``DUPLICATE_ORDER``, and REDUCE's one sale would then never
         come again (Juno's S12-P06 review, P2-2). So a FLATTEN written between a close's cancels and these sales (the
         operator's command tool, another process) finds a resting exit still listed and sells nothing beside it, and
         neither does one whose exit's cancel IBKR has not confirmed: the exposure lists such an order until it ends
@@ -574,10 +576,13 @@ class Risk:
         for halt in state.selling():
             self._alert_unheld(halt, exposure, session)
             decision_id = sale_id(halt, session)
+            reduce = halt.policy is Policy.REDUCE
+            if reduce and self._sold(halt):  # REDUCE's once: any close's sale of it reviewed, approved or vetoed
+                continue
             names = sorted(exposure.holdings) if halt.security_id is None else [halt.security_id]
             for security in names:
                 free = exposure.held(security) - sum(o.quantity for o in exposure.orders(security, "exit"))
-                quantity = min(free, halt.quantity) if halt.policy is Policy.REDUCE else free
+                quantity = min(free, halt.quantity) if reduce else free
                 one = decision_id if halt.security_id is not None else f"{decision_id}/{security}"
                 stacked = bool(self._sellers(exposure, security)) or (
                     self._session == session and self._exits_approved(security) > 0)  # this close's approvals only
@@ -588,6 +593,13 @@ class Risk:
                 out.append(Proposal(one, session, security, action, (self._sale_reason(halt),), legs=(leg,),
                                     feature_versions={"kill_switch": "halts.v1"}))
         return out
+
+    def _sold(self, halt: Halt) -> bool:
+        """Whether a sale of ``halt`` was reviewed at any close, approved or vetoed, by this process or one before it
+        (``_reviewed`` is read from the ledger's reviews at startup). A sale whose decision is recorded but whose review
+        is not (the process died between the two) is not sold: it is proposed again at the next close (``sale_id``;
+        Juno's S13-P03 review, P1-1)."""
+        return any(is_sale_of(halt, d) for d in self._reviewed)
 
     @staticmethod
     def _sale_reason(halt: Halt) -> Reason:
@@ -672,8 +684,7 @@ class Risk:
             if busy(security) or (self._session == session and any(p.security_id == security for p in self._pending)):
                 self._proved.add(halt.halt_id)
                 return
-            own = f"kill/{halt.halt_id}"  # sale_id: REDUCE's one id, FLATTEN's one per close
-            if any(isinstance(d, str) and (d == own or d.startswith(own + "/")) for d in self._reviewed):
+            if self._sold(halt):
                 return
             ticker = security.partition(":")[2]
             alike = sorted(s for s in {*exposure.holdings, *exposure.working}

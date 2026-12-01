@@ -1262,6 +1262,17 @@ class HaltBook:
 
 
 def sale_id(halt: Halt, session: dt.date) -> str:
-    """The decision id of a selling halt's proposal: a REDUCE once (its excess is sold once; reconciliation trips a
-    new one if any is left), a FLATTEN once per close until flat."""
-    return f"kill/{halt.halt_id}" if halt.policy is Policy.REDUCE else f"kill/{halt.halt_id}/{session.isoformat()}"
+    """The decision id of a selling halt's proposal at ``session``'s close, ``kill/<halt_id>/<session>``: a FLATTEN
+    sells at each close until flat; a REDUCE sells once (``Risk.kill_sales`` skips it once any sale of it was reviewed,
+    ``is_sale_of``; reconciliation trips a new one if any excess is left). The session is in REDUCE's id too, so a close
+    that dies after the writer appends the sale's decision and before risk records its review proposes it again at the
+    next close under a new id, never the recorded one the ledger refuses (Juno's S13-P03 review, P1-1)."""
+    return f"kill/{halt.halt_id}/{session.isoformat()}"
+
+
+def is_sale_of(halt: Halt, decision_id: object) -> bool:
+    """Whether ``decision_id`` is one of ``halt``'s sales (``sale_id``, at any close, for any security), never one of a
+    halt whose id only extends this one's (``...-1`` and ``...-10``; Juno's S14-P09 round 2, R2-P3-3). The bare
+    ``kill/<halt_id>`` REDUCE had before S13-P03 still counts."""
+    own = f"kill/{halt.halt_id}"
+    return isinstance(decision_id, str) and (decision_id == own or decision_id.startswith(own + "/"))

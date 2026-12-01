@@ -43,7 +43,8 @@ from velocity.orchestrator.types import WorkingOrder
 from velocity.reporting.alerts import Alerts
 from velocity.risk.approval import Approval, Vetoed
 from velocity.risk.engine import Risk
-from velocity.risk.halts import HaltBook, HaltCancel, Policy, Trigger
+from velocity.risk.halts import HaltBook, HaltCancel, Policy, Trigger, is_sale_of, sale_id
+from velocity.risk.sources import Exposure
 from velocity.risk.stub import ApproveAllRisk
 
 S = SESSIONS
@@ -162,6 +163,87 @@ def test_a_failed_append_blocks_that_decisions_review_and_every_send_of_its_clos
                                                                        f"{T1}:{SID}:watch"]
     assert [x["decision_id"] for x in ledger.records("risk_review")] == [f"{T}:{SID}:buy"]  # T+1's BUY never reviewed
     assert list(desk.submitted) == [T]  # T's close submitted (its BUY vetoed); T+1's close submitted nothing
+
+
+class ReviewDies(Recording):
+    """``Recording`` that cannot take risk's review of a kill sale (a full disk; the same as a process killed between
+    the sale's decision and its review): the decision is in the ledger, its review is not."""
+
+    def append(self, kind: str, record: Mapping[str, Any], *, now: dt.datetime | None = None) -> dict[str, Any]:
+        if kind == "risk_review" and str(record.get("decision_id")).startswith("kill/"):
+            raise OSError(28, "No space left on device")
+        return super().append(kind, record, now=now)
+
+
+class Holding:
+    """The PAPER account as risk reads it at the clock's last close: 10 SID under their stop and 299,000 cash, so
+    300,000 with SID at 100 (no loss, no loss halt)."""
+
+    def __init__(self, clock: RealClock) -> None:
+        self.clock = clock
+
+    def exposure(self) -> Exposure:
+        session = self.clock.last_closed_session()
+        assert session is not None
+        return Exposure(session, {SID: 10}, {SID: (stop_order(SID, 10, "90"),)}, D("299000"), ())
+
+
+def holding(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, ledger: Any) -> tuple[RealClock, Risk, PaperDesk,
+                                                                                    list[dt.datetime]]:
+    """One process: PAPER on the real clock, risk on ``ledger`` and the halt book in its file (kept across
+    processes), holding 10 SID. The wall time is the last value, as in ``paper``."""
+    wall = [close(T) + dt.timedelta(hours=1)]
+    monkeypatch.setattr(clock_module, "utc_now", lambda: wall[0])
+    real = RealClock(CAL)
+    r = Risk(mode="PAPER", limits=PAPER_LIMITS, risk_hash=HASH, exposure=Holding(real),
+             market=MarketView(bars_at_close(), real), research=ResearchView(Runs(candidate(SID)), real), contracts=US,
+             ledger=ledger, account=Account(PAPER_ACCOUNT), halts=file_book(tmp_path, "PAPER"),
+             alerts=Alerts("PAPER", tmp_path / "alerts.jsonl"), money=ExposureCash())
+    return real, r, PaperDesk("PAPER"), wall
+
+
+def test_a_reduce_decided_but_never_reviewed_does_not_stop_the_later_closes(monkeypatch: pytest.MonkeyPatch,
+                                                                            tmp_path: Path) -> None:
+    """Juno's S13-P03 review, P1-1 (her ``probe_reduce_wedge.py``): the operator's REDUCE of 3 SID is in force. At T's
+    close the writer appends the sale's decision and the process dies before risk's review is recorded. After the
+    restart (a healthy disk, the same ledger and halt book) T+1's close proposes the sale again under a new id,
+    reviews it first, then the Orchestrator's decisions, and submits it; T+2's close does not propose it again (a
+    REDUCE sells once). With one id per REDUCE, every close from T+1 stopped with ``already recorded``."""
+    t2 = S[4]
+    path = tmp_path / "paper.jsonl"
+    dying = ReviewDies(AppendLog.open(path, mode="PAPER"))
+    real, r, desk, wall = holding(monkeypatch, tmp_path, dying)
+    opening(r.halts, S[1], "300000", PAPER_LIMITS)
+    halt = r.halts.kill(Policy.REDUCE, words="the operator: sell 3 SID", at=close(S[1]), security_id=SID, quantity=3)
+    script = Script({d: (lambda c: [watch(c.session), bracket(c.session, SID, 10, "100", "95")]) for d in (T, T1, t2)})
+    with pytest.raises(OSError, match="No space left"):
+        run(closes(wall, (T,)), real, MarketView(bars_at_close(), real), script, desk, r, ledger=dying, **CODE)
+    (crashed,) = [x["decision_id"] for x in dying.records("decision")]
+    assert is_sale_of(halt, crashed) and list(dying.records("risk_review")) == [] and desk.submitted == {}
+    dying.inner.close()
+
+    ledger = AppendLog.open(path, mode="PAPER")
+    real, r, desk, wall = holding(monkeypatch, tmp_path, ledger)
+    journal = run(closes(wall, (T1, t2)), real, MarketView(bars_at_close(), real), script, desk, r, ledger=ledger,
+                  **CODE)
+    sale = f"kill/{halt.halt_id}/{T1}"
+    assert crashed == f"kill/{halt.halt_id}/{T}"
+    assert [x["decision_id"] for x in ledger.records("risk_review")] == [sale, f"{T1}:{SID}:buy", f"{t2}:{SID}:buy"]
+    assert [j["decision_id"] for j in journal if j["kind"] == "decision"] == [
+        sale, f"{T1}:{SID}:watch", f"{T1}:{SID}:buy", f"{t2}:{SID}:watch", f"{t2}:{SID}:buy"]
+    assert [(a.decision_id, [g.quantity for g in a.legs]) for a in desk.submitted[T1]] == [(sale, [3])]
+    assert desk.submitted[t2] == []
+
+
+def test_a_sale_of_a_halt_is_known_by_its_prefix_and_never_by_a_longer_halt_id() -> None:
+    """``sale_id`` and ``is_sale_of``, known answers: a sale at any close (a FLATTEN's per security too) and REDUCE's
+    bare pre-S13-P03 id are the halt's; a halt whose id extends this one's (``...-1``, ``...-10``) is another's."""
+    book = HaltBook("BACKTEST", sessions=CAL)
+    halt = book.kill(Policy.REDUCE, words="the operator: sell 3", at=close(T), security_id=SID, quantity=3)
+    assert sale_id(halt, T1) == f"kill/{halt.halt_id}/{T1}"
+    own = [f"kill/{halt.halt_id}", f"kill/{halt.halt_id}/{T}", f"kill/{halt.halt_id}/{T}/{SID}"]
+    other = [f"kill/{halt.halt_id}0", f"kill/{halt.halt_id}0/{T}", f"{T}:{SID}:exit", None, 7]
+    assert [is_sale_of(halt, d) for d in own + other] == [True] * len(own) + [False] * len(other)
 
 
 class Counting:
