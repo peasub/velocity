@@ -478,19 +478,22 @@ class HaltCancel:
     """One working order the halts cancel (``Risk.cancels``), with why (S13-P03; Juno's S12-P05 review P3-3: "why
     was this order cancelled" has a decision trace, DE-3): the order, the decision whose approved leg it is, its
     security and role (an entry, or under FLATTEN an exit that is not market-on-open; never a protective stop), the
-    decision session whose halt state cancels it, and every halt there that does, with its trigger and policy."""
+    decision session whose halt state cancels it, and every halt there that does, with its trigger and policy.
+
+    The order's id, decision and security are the executor's facts (``WorkingOrder``), kept as given, so an order
+    described oddly is still cancelled and never stops the kill switch; a decision id that is not text, or is blank,
+    is recorded as None (none named). What risk adds itself, the role, the session and the halts, is checked."""
 
     order_id: str
-    decision_id: str | None  # None, or empty, when the executor names no decision for the order
+    decision_id: str | None  # None when the executor names no decision for the order
     security_id: str
     leg: str
     session: dt.date
     halts: tuple[Halt, ...]
 
     def __post_init__(self) -> None:
-        if not (_text(self.order_id) and _text(self.security_id)) or not (
-                self.decision_id is None or type(self.decision_id) is str):
-            raise ValueError("a halt's cancel names its order, its security and its decision (text, or None)")
+        if not _text(self.decision_id):
+            object.__setattr__(self, "decision_id", None)
         if self.leg not in CANCELLED_LEGS:
             raise ValueError(f"a halt cancels an entry or an exit, never a {self.leg!r} (RK-4: never a stop)")
         if type(self.session) is not dt.date:

@@ -312,6 +312,7 @@ PLANTED_RECORDS = {
     "record = {'schema': 'velocity.decision.v1', 'decision_id': 'd'}": "writes the schema",
     "record = dict(schema='velocity.halt_cancel.v1')": "writes the schema",
     "from velocity.engine.journal import SCHEMA as S\nrecord = {'schema': S}": "writes the journal's schema (S)",
+    "import velocity.engine.journal\nledger.append(velocity.engine.journal.KIND, record)": "reaches .KIND",
 }
 
 
@@ -336,13 +337,15 @@ READS = ("from velocity.engine.journal import SCHEMA as DECISION_SCHEMA, Decisio
          "    rows = list(log.records('decision'))\n"
          "    returns = {'decision': 1, 'hold_to_horizon': 2}\n"
          "    same = plain['schema'] == journal.SCHEMA == 'velocity.decision.v1'\n"
-         "    return returns['decision'], rows, same, DecisionWriter, decision_line, from_ledger\n")
+         "    columns = ['session']\n"
+         "    columns.append('decision')\n"
+         "    return returns['decision'], rows, same, DecisionWriter, decision_line, from_ledger, columns\n")
 
 
 def test_reading_a_decision_record_passes_the_scan(tmp_path: Path) -> None:
     """The reads the repo makes (``outcomes``: the kind and schema compared and named in a message; an outcome's
-    ``returns["decision"]``; ``records("decision")``) and the writer's own entry points are not flagged, and only the
-    real journal file is skipped (not one at another path)."""
+    ``returns["decision"]``; ``records("decision")``), a list's ``append("decision")`` and the writer's own entry
+    points are not flagged, and only the real journal file is skipped (not one at another path)."""
     (tmp_path / "velocity" / "engine").mkdir(parents=True)
     (tmp_path / "velocity" / "engine" / "reader.py").write_text(READS, encoding="utf-8")
     assert scan_decision_records(tmp_path) == []
@@ -460,3 +463,45 @@ def test_a_halt_cancel_names_every_halt_that_cancels_it_and_never_a_stop() -> No
         cancel_record("E-1", "PAPER", created_at=close(T))  # type: ignore[arg-type]
     record = cancel_record(HaltCancel("E-1", None, SID, "entry", T, (halt,)), "PAPER", created_at=close(T))
     assert record["decision_id"] is None and record["halts"][0]["policy"] == Policy.CANCEL_PENDING_ENTRIES.value
+    # the executor's facts are kept as given, so an order described oddly is still cancelled: no decision named is
+    # None, never "" (Kai's code review of S13-P03)
+    for named in ("", "  ", 7):
+        assert HaltCancel("E-1", named, SID, "entry", T, (halt,)).decision_id is None  # type: ignore[arg-type]
+    assert HaltCancel(" ", "d1", SID, "entry", T, (halt,)).order_id == " "
+
+
+def test_a_cancel_line_that_cannot_be_written_never_holds_back_another_cancel(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Kai's code review of S13-P03: two resting entries under a halt, and a ledger that cannot take the first
+    ``halt_cancel`` line. Both cancels go out before any line is written; then the run stops (fail closed)."""
+    halt = file_book(tmp_path, "PAPER").trip(Trigger.RECONCILIATION_MISMATCH, text="held 1, expected 2", at=close(T))
+    entries = tuple(WorkingOrder(f"E-{n}", f"d{n}", BBB, "entry", Side.BUY, Kind.LIMIT, 1, D("40"), None, None,
+                                 TimeInForce.GTC) for n in (1, 2))
+
+    class Full(Recording):
+        def append(self, kind: str, record: Mapping[str, Any], *, now: dt.datetime | None = None) -> dict[str, Any]:
+            if kind == CANCEL_KIND:
+                raise OSError(28, "No space left on device")
+            return super().append(kind, record, now=now)
+
+    class Kill(Counting):
+        halts = ()
+
+        def observe_close(self, session: dt.date) -> None:
+            pass
+
+        def kill_sales(self, session: dt.date) -> list[Proposal]:
+            return []
+
+        def cancels(self) -> tuple[HaltCancel, ...]:
+            return tuple(HaltCancel(o.order_id, o.decision_id, o.security_id, "entry", T, (halt,)) for o in entries)
+
+    ledger = Full(AppendLog.open(tmp_path / "paper.jsonl", mode="PAPER"))
+    desk = RestingDesk("PAPER", entries)
+    monkeypatch.setattr(clock_module, "utc_now", lambda: close(T) + dt.timedelta(hours=1))
+    real = RealClock(CAL)
+    with pytest.raises(OSError, match="No space left"):
+        run(iter([Event(close(T) + dt.timedelta(minutes=5), Phase.CLOSE, T)]), real,
+            MarketView(bars_at_close(), real), Script({}), desk, Kill("PAPER", ledger), **CODE,
+            alerts=MemoryOutbox("PAPER"), ledger=ledger)
+    assert desk.cancelled == ["E-1", "E-2"] and desk.resting == []

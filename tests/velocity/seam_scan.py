@@ -411,13 +411,25 @@ def _readings(tree: ast.AST) -> set[int]:
     return reading
 
 
+def _dotted(node: ast.AST) -> str:
+    """A name or attribute chain as dotted text (``velocity.engine.journal``); empty for anything else."""
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        parent = _dotted(node.value)
+        return f"{parent}.{node.attr}" if parent else ""
+    return ""
+
+
 def _kind_writes(tree: ast.AST) -> list[tuple[int, str]]:
-    """Where a module appends or shapes a journal record by its kind: ``.append("decision", …)`` (or ``kind=``), a
-    dict whose ``"kind"`` is one, or a name bound to the bare kind text (``KIND = "decision"``). The word "decision"
-    is also an ordinary key (an outcome's ``returns["decision"]``), so only these three forms count."""
+    """Where a module appends or shapes a journal record by its kind: a ledger's ``.append("decision", record)`` (a
+    kind and a record, or ``kind=``: a list's one-argument ``append("decision")`` is not one), a dict whose ``"kind"``
+    is one, or a name bound to the bare kind text (``KIND = "decision"``). The word "decision" is also an ordinary key
+    (an outcome's ``returns["decision"]``), so only these three forms count."""
     out = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "append":
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "append" \
+                and len(node.args) + len(node.keywords) >= 2:
             given = node.args[:1] + [k.value for k in node.keywords if k.arg == "kind"]
             if any(isinstance(a, ast.Constant) and a.value in JOURNAL_KINDS for a in given):
                 out.append((node.lineno, "appends a journal record"))
@@ -468,8 +480,8 @@ def scan_decision_records(root: Path) -> list[str]:
                 journals.update(a.asname for a in node.names if a.name == JOURNAL_MODULE and a.asname)
         reading = _readings(tree)
         for node in ast.walk(tree):
-            on_journal = isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) \
-                and node.value.id in journals
+            on_journal = isinstance(node, ast.Attribute) and (  # an alias, or the plain dotted import's path
+                isinstance(node.value, ast.Name) and node.value.id in journals or _dotted(node.value) == JOURNAL_MODULE)
             if isinstance(node, ast.Attribute) and (node.attr in JOURNAL_BUILDERS or on_journal and (
                     node.attr in JOURNAL_KIND_NAMES or node.attr in JOURNAL_SCHEMA_NAMES and id(node) not in reading)):
                 offenders.append(f"{where}:{node.lineno} reaches .{node.attr}")

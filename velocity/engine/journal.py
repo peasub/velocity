@@ -322,11 +322,12 @@ class DecisionWriter:
       a shape of its own, and returns the journal line made from it (its stored form with ``kind``). The engine loop
       reviews the decision only after this returns, so a decision is in the ledger before its review. An append that
       fails raises (``LedgerRefused``, ``LedgerCorrupt``, an ``OSError``): that decision is never reviewed and nothing
-      of its close is sent (fail closed, ARCHITECTURE §5.1 rule 1); the ledger refuses every later append once a write
-      failed, until it is reopened and verified.
+      of its close is sent (fail closed, ARCHITECTURE §5.1 rule 1). After a failed write or sync the ledger refuses
+      every later append until it is reopened and verified; a record it refused leaves it usable, and the run stops
+      either way.
     - ``cancel`` does the same for a working order the kill switch cancelled (``cancel_record``). The cancel itself is
-      never held up by its record: a halt's cancel only lowers risk, so the loop cancels first and writes the line
-      after it.
+      never held up by its record: a halt's cancel only lowers risk, so the loop makes every cancel first and writes
+      the lines after them.
     - DEV and BACKTEST keep the journal in memory: no ledger, and one given is refused (a replay never writes a
       ledger by mistake). PAPER, LIVE_READ_ONLY and LIVE refuse to start without the mode's ledger: one opened for the
       run's mode (``AppendLog.open(path, mode=...)``), never another mode's."""

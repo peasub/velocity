@@ -764,20 +764,19 @@ def _cancel_halted(risk: RiskEngine, executor: Executor, writer: DecisionWriter,
 
     Each cancel made gets its ``halt_cancel`` line (``DecisionWriter.cancel``): the order, the halts that cancel it and
     their policies, so "why was this order cancelled" has a decision trace (Juno's S12-P05 review, P3-3; DE-3). Risk
-    names them (``HaltCancel``); anything else stops the run before any cancel. The line follows the cancel, which
-    its record never holds up; an order no longer working (``cancel`` False) gets none."""
-    lines: list[dict[str, object]] = []
+    names them (``HaltCancel``); anything else stops the run before any cancel. Every cancel goes out before any line
+    is written, so a record that cannot be written never holds a cancel up (it stops the run after them); an order no
+    longer working (``cancel`` False) gets no line. Each cancel made gets its own line, a repeated one too."""
     cancels = tuple(risk.cancels())  # type: ignore[attr-defined]
     odd = next((c for c in cancels if type(c) is not HaltCancel), None)
     if odd is not None:
         raise SeamError(f"the kill switch named a {type(odd).__name__} to cancel, not a HaltCancel: every cancel names "
                         "its order, its halts and their policies (S13-P03)")
-    for cancel in cancels:
-        if executor.cancel(cancel.order_id):
-            log.warning("cancelled working order %s: %s (ARCHITECTURE §3.2)", cancel.order_id,
-                        ", ".join(f"{h.halt_id} {h.policy.value}" for h in cancel.halts))
-            lines.append(writer.cancel(cancel, created_at=at))
-    return lines
+    made = [cancel for cancel in cancels if executor.cancel(cancel.order_id)]
+    for cancel in made:
+        log.warning("cancelled working order %s: %s (ARCHITECTURE §3.2)", cancel.order_id,
+                    ", ".join(f"{h.halt_id} {h.policy.value}" for h in cancel.halts))
+    return [writer.cancel(cancel, created_at=at) for cancel in made]
 
 
 def _writer(stamp: RunStamp, risk: RiskEngine, ledger: DecisionLedger | None) -> DecisionWriter:
