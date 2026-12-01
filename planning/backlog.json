@@ -14165,7 +14165,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-11-30",
+    "last_daily": "2026-12-01",
     "log": [
       {
         "date": "2026-10-12",
@@ -19048,6 +19048,24 @@
         "by": "orion",
         "item": "S00-P12",
         "did": "W49 priorities set (see WEEKLY_2026-W49.md): 1 evidence (Mac rebuild, VH-05, S08-P07), 2 risk path leftovers, 3 entry decisions S11-P08."
+      },
+      {
+        "date": "2026-12-01",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "Stand-up: yesterday daily/weekly done, no build; today S13-P03 (decision writer, money path) with Kai then Juno; blockers: S06-P12 and Mac-data studies unchanged."
+      },
+      {
+        "date": "2026-12-01",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Idle: most members; today Kai builds S13-P03 and Juno reviews it. Others wait for ready cloud work (Quinn's studies need the Mac)."
+      },
+      {
+        "date": "2026-12-01",
+        "by": "iris",
+        "item": "S00-P12",
+        "did": "Minutes: no new decisions. Action items: Kai S13-P03, Juno review, Atlas places leftover S14-P09 tasks."
       }
     ],
     "last_weekly": "2026-W49"
