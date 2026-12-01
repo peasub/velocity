@@ -1743,6 +1743,7 @@
    ],
    "tests": [
     "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_limits_s12p04.py",
