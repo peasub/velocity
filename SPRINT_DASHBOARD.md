@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-01:** Cloud cycle: S13-P03 (every decision written to the ledger before risk reviews it, plus kill-switch cancel lines) built by Kai, reviewed by Juno in two rounds (PASS), merged. A REDUCE-sale wedge Juno found was fixed. Follow-ups are in S13-P14. Nothing for you to decide.
 - **2026-11-30:** Cloud cycle: recorded your 'done' on VH-05, ran the daily loop and the week-49 review. Nothing buildable in the cloud: the evidence work waits on the Mac price rebuild. A local session should check the rebuild log and run the VH-05 study.
 - **2026-11-28:** Cloud cycle: the kill command's first review fixes are done and merged. Rowan fixed the runbook's sale timing and hand-sale steps; Kai made a per-stock kill warn when the id is not held and made release ask for the halt id again. Juno passed with fixes: three more runbook points and two test gaps are tasks on S14-P09. Nothing needs you.
-- **2026-11-28:** The operator's kill command is built and reviewed: one local command records a stop or a release, and says plainly 'NOT recorded' when it could not. It touches no broker. Juno found no serious bug but listed fixes (runbook wording, two code checks, some follow-up tasks) that come before paper day. Nothing is needed from you.
 
 ## Breakthroughs
 
@@ -21,7 +21,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 ## Project manager's report
 
-- **Done:** 7 of 21 sprints · 112 of 167 planned packages
+- **Done:** 7 of 21 sprints · 113 of 168 planned packages
 - **Activity** (finished steps in team.log): Nova 230 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 49 · Kai 126 · Vera 25 · Juno 171 · Piper 15 · Finch 2 · Orion 4 · Iris 34 · Ari 40 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (0):** nothing
@@ -103,7 +103,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | S10 Rule locking and model governance | 2027-01-25 → 2027-02-14 | 4 Orchestrator & risk | NOT STARTED | epic |
 | S11 Orchestrator | 2027-02-08 → 2027-02-21 | 4 Orchestrator & risk | IN PROGRESS | 9/12 done |
 | S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 6/8 done |
-| S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | IN PROGRESS | 2/12 done |
+| S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | IN PROGRESS | 3/13 done |
 | S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | NOT STARTED | 0/9 done |
 | S15 Operator dashboard | 2027-03-15 → 2027-03-28 | 5 Prove it runs safely | NOT STARTED | 0/8 done |
 | S17 Paper trading on IBKR's paper account | 2027-03-22 → 2027-04-18 | 5 Prove it runs safely | NOT STARTED | 0/8 done |

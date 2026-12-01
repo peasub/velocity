@@ -9274,7 +9274,7 @@
         {
           "id": "S13-P03",
           "title": "Decision writer: every paper and live decision in the mode's ledger before its review",
-          "status": "NOT STARTED",
+          "status": "DONE",
           "owner": "Kai (senior developer)",
           "estimate": "1 session",
           "goal": "In PAPER, LIVE_READ_ONLY and LIVE every decision is appended to the mode's ledger before risk reviews it, through the one record builder the journal uses.",
@@ -9331,6 +9331,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Review round 2, diff only (docs/reviews/S13-P03_REVIEW_2026-12-01.md): PASS. P1-1 fixed: a REDUCE's sale id now carries its session and 'once' is a match over risk's reviews, so a close that died between the sale's decision and its review costs that close only; the probe's next close reviews and sends the sale, and the one after does not sell again (PROVEN by probe). P2-1 fixed: the scan catches 22 of my 25 planted modules (was 2); the 3 left are computed or the writer itself, by design. P3-1 to P3-3 fixed. 27 of 27 mutants killed. Two optional P3 notes (a write nested in a log call or a raise passes the scan; a bare-id cancel that raises loses the valid cancels' lines), no merge block. Still open: P3-6 hygiene (status NOT STARTED with tasks ticked; the orderRef sentence in DATA_CONTRACTS). Atlas: P2-2, P3-4 and P3-5 still need their tasks."
+            },
+            {
+              "date": "2026-12-01",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "S13-P03 merged to main after Juno round 2 PASS (round 1: PASS WITH FIXES, P1-1 and P2-1 fixed). Follow-ups placed in S13-P14. Suites: tests/velocity 3645, tests 399, resources 292."
             }
           ]
         },
@@ -9972,6 +9979,40 @@
           ],
           "depends": [
             "S13-P05"
+          ]
+        },
+        {
+          "id": "S13-P14",
+          "title": "Follow-ups from the S13-P03 review: resume a close, executor cancel contract, text order ids",
+          "status": "NOT STARTED",
+          "owner": "Kai (senior developer)",
+          "estimate": "1 session",
+          "where": "local",
+          "goal": "Close the three items Juno's S13-P03 review left open, so a restart inside a close and the cancel path are safe.",
+          "tasks": [
+            {
+              "t": "P2-2: define how a PAPER/LIVE run resumes a close already recorded (today it stops with 'already recorded', so that close's FLATTEN sale and exits are lost); test the restart",
+              "done": false
+            },
+            {
+              "t": "P3-5: the S13 executor's cancel returns True only when a request left (IBKR Unknown counts) and does not resend while the order is pending cancel; test it",
+              "done": false
+            },
+            {
+              "t": "P3-6: DATA_CONTRACTS states halt_cancel order_id is Velocity's own text id (orderRef), never IBKR's numeric orderId",
+              "done": false
+            },
+            {
+              "t": "R2-P3-1 and R2-P3-2: scan misses a literal write nested in a log call or raise; if cancelling a bare id raises, write the valid cancels' halt_cancel lines first",
+              "done": false
+            },
+            {
+              "t": "P3-4: add an S17 task for the per-close research digest (R8-2) (Atlas)",
+              "done": false
+            }
+          ],
+          "acceptance": [
+            "Each task has a test or a doc line; Checked by Juno"
           ]
         }
       ],
@@ -13823,6 +13864,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: recorded your 'done' on VH-05, ran the daily loop and the week-49 review. Nothing buildable in the cloud: the evidence work waits on the Mac price rebuild. A local session should check the rebuild log and run the VH-05 study."
+    },
+    {
+      "date": "2026-12-01",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Cloud cycle: S13-P03 (every decision written to the ledger before risk reviews it, plus kill-switch cancel lines) built by Kai, reviewed by Juno in two rounds (PASS), merged. A REDUCE-sale wedge Juno found was fixed. Follow-ups are in S13-P14. Nothing for you to decide."
     }
   ],
   "breakthroughs": [

@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-01 (cloud, Nova, cycle 21):** Closed S13-P03 (decision writer: every PAPER/LIVE decision in the ledger before risk reviews it; kill-switch cancel lines). Juno round 2 PASS; her P1 (REDUCE sale wedge) fixed. 3,645 + 399 + 292 tests pass. Follow-ups in S13-P14. Claim released.
+
 - **2026-11-30 (cloud, Nova, cycle 20):** Daily loop and W49 weekly review done (no member started); recorded the operator's 'done' on S08-P06. Nothing buildable in the cloud: S08-P07, S08-P12, S09-P04 need the Mac's data. No claim held.
 
 - **2026-11-29 (cloud, Nova, cycle 19):** Closed S11-P12 (all tasks done, Juno PASS; 3,990 + 292 tests pass). Nothing else buildable in the cloud: S08-P07, S08-P12, S09-P04 need the Mac's data. Claim released.
