@@ -398,7 +398,7 @@ JOURNAL_KINDS = ("decision", "halt_cancel")
 JOURNAL_SCHEMAS = ("velocity.decision.v1", "velocity.halt_cancel.v1")
 JOURNAL_KIND_NAMES = ("KIND", "CANCEL_KIND")  # the journal's kind constants: a record appended under one is built
 JOURNAL_SCHEMA_NAMES = ("SCHEMA", "CANCEL_SCHEMA")  # read only where the journal's literals may be (_journal_reads)
-LOG_RECEIVERS = {"log", "logger", "logging", "_log", "_logger"}
+LOG_RECEIVERS = {"log", "logger", "logging", "_log", "_logger", "_LOG", "LOG"}
 LOG_METHODS = {"debug", "info", "warning", "error", "exception", "critical", "log"}
 # Reads the strict rule cannot tell from a write, each named by its file and the expression that holds the literal
 # (ast.unparse), so a moved line keeps its place and a new use of the text is not covered (Juno's S13-P03 review, P2-1)

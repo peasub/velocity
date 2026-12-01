@@ -438,8 +438,9 @@ def test_the_scan_fails_a_planted_module_that_builds_a_decision_record(tmp_path:
 READS = ("import logging\n"
          "from velocity.engine.journal import SCHEMA as DECISION_SCHEMA, DecisionWriter, from_ledger\n"
          "from velocity.engine import journal\n"
-         "log = logging.getLogger(__name__)\n"
+         "log = _LOG = logging.getLogger(__name__)\n"
          "def check(plain, ledger):\n"
+         "    _LOG.error('%s and %s lines are read here', 'decision', 'halt_cancel')\n"
          "    if plain.get('kind') != 'decision' or plain.get('schema') != DECISION_SCHEMA:\n"
          "        raise ValueError(f'not a {DECISION_SCHEMA} record')\n"
          "    if plain['kind'] not in ('decision', 'halt_cancel'):\n"
@@ -554,8 +555,9 @@ def test_an_order_no_longer_working_gets_no_line(monkeypatch: pytest.MonkeyPatch
 def test_a_bare_id_from_the_kill_switch_never_holds_back_a_valid_cancel(monkeypatch: pytest.MonkeyPatch,
                                                                         tmp_path: Path) -> None:
     """Juno's S13-P03 review, P3-2: risk names a bare text id (S12-P05's old contract) before a HaltCancel, and a
-    number. Both orders are cancelled in risk's order and the HaltCancel's line is in the ledger; then the run stops
-    (``SeamError``) before anything is decided or reviewed. The number names no order, so nothing is sent for it."""
+    number. Both orders are cancelled, the HaltCancel's first (so a bare cancel that raised could not hold it up), and
+    its line is in the ledger; then the run stops (``SeamError``) before anything is decided or reviewed. The number
+    names no order, so nothing is sent for it."""
     halt = file_book(tmp_path, "PAPER").trip(Trigger.RECONCILIATION_MISMATCH, text="held 1, expected 2", at=close(T))
     entries = tuple(WorkingOrder(f"E-{n}", f"d{n}", BBB, "entry", Side.BUY, Kind.LIMIT, 1, D("40"), None, None,
                                  TimeInForce.GTC) for n in (1, 2))
@@ -567,7 +569,7 @@ def test_a_bare_id_from_the_kill_switch_never_holds_back_a_valid_cancel(monkeypa
     with pytest.raises(SeamError, match="not a HaltCancel"):
         run(iter([Event(close(T) + dt.timedelta(minutes=5), Phase.CLOSE, T)]), real,
             MarketView(bars_at_close(), real), rules, desk, kill, **CODE, alerts=MemoryOutbox("PAPER"), ledger=ledger)
-    assert desk.cancelled == ["E-2", "E-1"] and desk.resting == []
+    assert desk.cancelled == ["E-1", "E-2"] and desk.resting == []
     assert [x["order_id"] for x in ledger.records(CANCEL_KIND)] == ["E-1"]
     assert rules.asked == 0 and kill.reviews == 0 and list(ledger.records("decision")) == []
 
