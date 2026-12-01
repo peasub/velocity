@@ -363,10 +363,9 @@ RECORD_MODULE = "velocity.risk.record"
 RECORD_WRITERS = ("review_record", "KIND")  # review_line, the engine loop's in-memory journal line, stays open
 
 
-def _review_writes(tree: ast.AST) -> list[tuple[int, str]]:
-    """Where a module builds or writes a ``risk_review`` record (S12-P02, ADR-016 rule 3). The kind may be compared,
-    used as a dict key or index (the ledger's own rules), or passed to ``records()`` to read; any other use of the
-    exact string (a call argument, a keyword, a dict value, an assignment) counts as a write."""
+def _readings(tree: ast.AST, calls: tuple[str, ...] = ("records",), messages: bool = False) -> set[int]:
+    """The nodes a module only reads a record kind or schema with: a comparison's operands, a dict key, an index, an
+    argument of a ``calls`` method (``records()`` reads), and with ``messages`` anything inside an f-string."""
     reading: set[int] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Compare):
@@ -375,9 +374,19 @@ def _review_writes(tree: ast.AST) -> list[tuple[int, str]]:
             reading.update(id(k) for k in node.keys if k is not None)
         elif isinstance(node, ast.Subscript):
             reading.add(id(node.slice))
-        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "records":
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in calls:
             reading.update(id(a) for a in node.args)
             reading.update(id(k.value) for k in node.keywords)
+        elif messages and isinstance(node, ast.JoinedStr):
+            reading.update(id(n) for n in ast.walk(node))
+    return reading
+
+
+def _review_writes(tree: ast.AST) -> list[tuple[int, str]]:
+    """Where a module builds or writes a ``risk_review`` record (S12-P02, ADR-016 rule 3). The kind may be compared,
+    used as a dict key or index (the ledger's own rules), or passed to ``records()`` to read; any other use of the
+    exact string (a call argument, a keyword, a dict value, an assignment) counts as a write."""
+    reading = _readings(tree)
     return [(node.lineno, f"writes a {REVIEW_KIND} record") for node in ast.walk(tree)
             if isinstance(node, ast.Constant) and node.value == REVIEW_KIND and id(node) not in reading]
 
@@ -389,36 +398,6 @@ JOURNAL_KINDS = ("decision", "halt_cancel")
 JOURNAL_SCHEMAS = ("velocity.decision.v1", "velocity.halt_cancel.v1")
 JOURNAL_KIND_NAMES = ("KIND", "CANCEL_KIND")  # the journal's kind constants: a record appended under one is built
 JOURNAL_SCHEMA_NAMES = ("SCHEMA", "CANCEL_SCHEMA")  # read only in a comparison or a message
-
-
-def _readings(tree: ast.AST) -> set[int]:
-    """The nodes a module only reads a journal kind or schema with: a comparison's operands, a dict key, an index,
-    a ``records()`` or ``get()`` argument, and anything inside an f-string (a message)."""
-    reading: set[int] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Compare):
-            reading.update(id(n) for n in (node.left, *node.comparators))
-        elif isinstance(node, ast.Dict):
-            reading.update(id(k) for k in node.keys if k is not None)
-        elif isinstance(node, ast.Subscript):
-            reading.add(id(node.slice))
-        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("records",
-                                                                                                         "get"):
-            reading.update(id(a) for a in node.args)
-            reading.update(id(k.value) for k in node.keywords)
-        elif isinstance(node, ast.JoinedStr):
-            reading.update(id(n) for n in ast.walk(node))
-    return reading
-
-
-def _dotted(node: ast.AST) -> str:
-    """A name or attribute chain as dotted text (``velocity.engine.journal``); empty for anything else."""
-    if isinstance(node, ast.Name):
-        return node.id
-    if isinstance(node, ast.Attribute):
-        parent = _dotted(node.value)
-        return f"{parent}.{node.attr}" if parent else ""
-    return ""
 
 
 def _kind_writes(tree: ast.AST) -> list[tuple[int, str]]:
@@ -478,12 +457,13 @@ def scan_decision_records(root: Path) -> list[str]:
                         journals.add(a.asname or a.name)
             elif isinstance(node, ast.Import):
                 journals.update(a.asname for a in node.names if a.name == JOURNAL_MODULE and a.asname)
-        reading = _readings(tree)
+        reading = _readings(tree, calls=("records", "get"), messages=True)
         for node in ast.walk(tree):
-            on_journal = isinstance(node, ast.Attribute) and (  # an alias, or the plain dotted import's path
-                isinstance(node.value, ast.Name) and node.value.id in journals or _dotted(node.value) == JOURNAL_MODULE)
-            if isinstance(node, ast.Attribute) and (node.attr in JOURNAL_BUILDERS or on_journal and (
-                    node.attr in JOURNAL_KIND_NAMES or node.attr in JOURNAL_SCHEMA_NAMES and id(node) not in reading)):
+            constant = isinstance(node, ast.Attribute) and node.attr in (*JOURNAL_KIND_NAMES, *JOURNAL_SCHEMA_NAMES) \
+                and (isinstance(node.value, ast.Name) and node.value.id in journals  # an alias, or the plain import
+                     or ast.unparse(node.value) == JOURNAL_MODULE)
+            if isinstance(node, ast.Attribute) and (node.attr in JOURNAL_BUILDERS or constant and (
+                    node.attr in JOURNAL_KIND_NAMES or id(node) not in reading)):
                 offenders.append(f"{where}:{node.lineno} reaches .{node.attr}")
             elif isinstance(node, ast.Constant) and node.value in JOURNAL_BUILDERS:
                 offenders.append(f"{where}:{node.lineno} names {node.value!r}")

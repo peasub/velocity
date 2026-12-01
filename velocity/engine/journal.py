@@ -341,10 +341,10 @@ class DecisionWriter:
         elif ledger is None:
             raise ValueError(f"a {stamp.mode} run writes each decision to its mode's ledger before risk reviews it "
                              "(S13-P03): give it the ledger")
-        elif getattr(ledger, "mode", None) != stamp.mode:
+        elif (found := getattr(ledger, "mode", None)) != stamp.mode:
             raise ValueError(f"a {stamp.mode} run writes to the {stamp.mode} ledger, opened for that mode "
-                             f"(AppendLog.open(path, mode={stamp.mode!r})), not one of mode "
-                             f"{getattr(ledger, 'mode', None)!r}: one file per mode")
+                             f"(AppendLog.open(path, mode={stamp.mode!r})), not one of mode {found!r}: one file per "
+                             "mode")
         self.stamp, self.ledger = stamp, ledger
         self._seen: set[str] = set()
 

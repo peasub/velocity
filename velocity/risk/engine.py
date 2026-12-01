@@ -541,8 +541,12 @@ class Risk:
         for security, orders in sorted(exposure.working.items()):
             entries, exits = state.cancelling(security), state.flattening(security)
             for o in orders:
-                halts = entries if o.leg == "entry" else \
-                    exits if o.leg == "exit" and o.kind is not Kind.MARKET_ON_OPEN else ()
+                if o.leg == "entry":
+                    halts = entries
+                elif o.leg == "exit" and o.kind is not Kind.MARKET_ON_OPEN:
+                    halts = exits
+                else:
+                    continue
                 if halts:
                     out.append(HaltCancel(o.order_id, o.decision_id, security, o.leg, session, halts))
         return tuple(out)

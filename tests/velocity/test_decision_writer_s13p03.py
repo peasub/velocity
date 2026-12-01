@@ -26,6 +26,7 @@ from test_halts_s12p05 import (AccountAtClose, DeskAccount, PaperDesk, RestingDe
                                bars_of, bracket, close, file_book, opening, stop_order)
 from test_risk_engine import (BBB, BIG, CAL, HASH, LIVE_ACCOUNT, LIVE_LIMITS, LOADED, PAPER_ACCOUNT, PAPER_LIMITS,
                               SESSIONS, SID, US, WHY, Account, ExposureCash, MemoryOutbox, Runs, candidate)
+from test_s11_p09 import Capture
 from velocity.data.bars import make_bar
 from velocity.engine import clock as clock_module
 from velocity.engine.clock import Event, Phase, RealClock, SimClock, timeline
@@ -35,7 +36,7 @@ from velocity.engine.journal import (CANCEL_KIND, CANCEL_SCHEMA, DecisionWriter,
 from velocity.engine.portfolio import Portfolio
 from velocity.engine.runner import SeamError, SimExecutor, run
 from velocity.engine.view import MarketView, ResearchView
-from velocity.ledger import AppendLog, LedgerRefused
+from velocity.ledger import AppendLog
 from velocity.ledger.log import REQUIRED
 from velocity.orchestrator import Action, DecisionContext, Proposal
 from velocity.orchestrator.types import WorkingOrder
@@ -70,20 +71,6 @@ class Recording:
 
     def records(self, kind: str | None = None) -> Iterator[dict[str, Any]]:
         return self.inner.records(kind)
-
-
-class Capture:
-    """Wraps an orchestrator and keeps each close's context and proposals, to rebuild the records."""
-
-    name = "capture.v1"
-
-    def __init__(self, inner: Any) -> None:
-        self.inner, self.closes = inner, []  # type: ignore[var-annotated]
-
-    def decide(self, ctx: DecisionContext) -> list[Proposal]:
-        proposals = list(self.inner.decide(ctx))
-        self.closes.append((ctx, proposals))
-        return proposals
 
 
 def watch(day: dt.date) -> Proposal:
@@ -192,6 +179,25 @@ class Counting:
     def review(self, proposal: Proposal) -> Approval | Vetoed:
         self.reviews += 1
         return Vetoed(proposal.decision_id, WHY)
+
+
+class Kill(Counting):
+    """``Counting`` with a kill switch double: its halt book names ``cancels`` at every event, and sells nothing."""
+
+    halts = ()
+
+    def __init__(self, mode: str, ledger: Any, cancels: tuple[Any, ...]) -> None:
+        super().__init__(mode, ledger)
+        self.named = cancels
+
+    def observe_close(self, session: dt.date) -> None:
+        pass
+
+    def kill_sales(self, session: dt.date) -> list[Proposal]:
+        return []
+
+    def cancels(self) -> tuple[Any, ...]:
+        return self.named
 
 
 class Asked:
@@ -418,22 +424,6 @@ def test_an_order_no_longer_working_gets_no_line_and_a_cancel_without_its_halt_s
     halt = file_book(tmp_path, "PAPER").trip(Trigger.RECONCILIATION_MISMATCH, text="held 1, expected 2", at=close(T))
     gone = HaltCancel("X-gone", "d1", BBB, "entry", T, (halt,))
 
-    class Kill(Counting):
-        halts = ()
-
-        def __init__(self, mode: str, ledger: Any, cancels: tuple[Any, ...]) -> None:
-            super().__init__(mode, ledger)
-            self.named = cancels
-
-        def observe_close(self, session: dt.date) -> None:
-            pass
-
-        def kill_sales(self, session: dt.date) -> list[Proposal]:
-            return []
-
-        def cancels(self) -> tuple[Any, ...]:
-            return self.named
-
     ledger = AppendLog.open(tmp_path / "paper.jsonl", mode="PAPER")
     desk = RestingDesk("PAPER", ())
     monkeypatch.setattr(clock_module, "utc_now", lambda: close(T) + dt.timedelta(hours=1))
@@ -484,24 +474,14 @@ def test_a_cancel_line_that_cannot_be_written_never_holds_back_another_cancel(
                 raise OSError(28, "No space left on device")
             return super().append(kind, record, now=now)
 
-    class Kill(Counting):
-        halts = ()
-
-        def observe_close(self, session: dt.date) -> None:
-            pass
-
-        def kill_sales(self, session: dt.date) -> list[Proposal]:
-            return []
-
-        def cancels(self) -> tuple[HaltCancel, ...]:
-            return tuple(HaltCancel(o.order_id, o.decision_id, o.security_id, "entry", T, (halt,)) for o in entries)
-
     ledger = Full(AppendLog.open(tmp_path / "paper.jsonl", mode="PAPER"))
     desk = RestingDesk("PAPER", entries)
     monkeypatch.setattr(clock_module, "utc_now", lambda: close(T) + dt.timedelta(hours=1))
     real = RealClock(CAL)
     with pytest.raises(OSError, match="No space left"):
         run(iter([Event(close(T) + dt.timedelta(minutes=5), Phase.CLOSE, T)]), real,
-            MarketView(bars_at_close(), real), Script({}), desk, Kill("PAPER", ledger), **CODE,
+            MarketView(bars_at_close(), real), Script({}), desk,
+            Kill("PAPER", ledger, tuple(HaltCancel(o.order_id, o.decision_id, BBB, "entry", T, (halt,))
+                                        for o in entries)), **CODE,
             alerts=MemoryOutbox("PAPER"), ledger=ledger)
     assert desk.cancelled == ["E-1", "E-2"] and desk.resting == []
