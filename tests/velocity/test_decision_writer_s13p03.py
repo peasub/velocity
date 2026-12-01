@@ -22,10 +22,12 @@ from typing import Any, Iterator, Mapping
 import pytest
 
 from seam_scan import ROOT, scan_decision_records
-from test_halts_s12p05 import (AccountAtClose, DeskAccount, PaperDesk, RestingDesk, Script, backtest, bars_at_close,
-                               bars_of, bracket, close, file_book, opening, stop_order)
-from test_risk_engine import (BBB, BIG, CAL, HASH, LIVE_ACCOUNT, LIVE_LIMITS, LOADED, PAPER_ACCOUNT, PAPER_LIMITS,
-                              SESSIONS, SID, US, WHY, Account, ExposureCash, MemoryOutbox, Runs, candidate)
+from test_halts_s12p05 import (EQUITY, PREV, AccountAtClose, DeskAccount, PaperDesk, RestingDesk, Script, backtest,
+                               bars_at_close, bars_of, bracket, close, file_book, opening, sim_book, stop_order)
+from test_risk_engine import (AAA, BBB, BIG, CAL, DAY, HASH, LIVE_ACCOUNT, LIVE_LIMITS, LOADED, PAPER_ACCOUNT,
+                              PAPER_LIMITS, SESSIONS, SID, US, WHY, Account, ExposureCash, Fixed, MemoryOutbox, Runs,
+                              candidate, flat)
+from test_risk_engine import risk as risk_of
 from test_s11_p09 import Capture
 from velocity.data.bars import make_bar
 from velocity.engine import clock as clock_module
@@ -37,7 +39,7 @@ from velocity.engine.portfolio import Portfolio
 from velocity.engine.runner import SeamError, SimExecutor, run
 from velocity.engine.view import MarketView, ResearchView
 from velocity.ledger import AppendLog
-from velocity.ledger.log import REQUIRED
+from velocity.ledger.log import REQUIRED, LedgerRefused
 from velocity.orchestrator import Action, DecisionContext, Proposal
 from velocity.orchestrator.types import WorkingOrder
 from velocity.reporting.alerts import Alerts
@@ -534,10 +536,8 @@ def test_a_halts_cancel_on_the_live_path_is_in_the_modes_ledger(monkeypatch: pyt
     assert set(REQUIRED[CANCEL_KIND]) <= set(line)
 
 
-def test_an_order_no_longer_working_gets_no_line_and_a_cancel_without_its_halt_stops_the_run(
-        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """A cancel that finds nothing working (filled meanwhile) gets no line; a kill switch that names an order without
-    its halts (a bare id) stops the run before any cancel, so no cancel goes unexplained."""
+def test_an_order_no_longer_working_gets_no_line(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """A cancel that finds nothing working (filled meanwhile) gets no line."""
     halt = file_book(tmp_path, "PAPER").trip(Trigger.RECONCILIATION_MISMATCH, text="held 1, expected 2", at=close(T))
     gone = HaltCancel("X-gone", "d1", BBB, "entry", T, (halt,))
 
@@ -549,12 +549,68 @@ def test_an_order_no_longer_working_gets_no_line_and_a_cancel_without_its_halt_s
                   MarketView(bars_at_close(), real), Script({}), desk, Kill("PAPER", ledger, (gone,)), **CODE,
                   alerts=MemoryOutbox("PAPER"), ledger=ledger)
     assert desk.cancelled == ["X-gone", "X-gone"] and journal == [] and list(ledger.records(CANCEL_KIND)) == []
-    bare = RestingDesk("PAPER", ())
+
+
+def test_a_bare_id_from_the_kill_switch_never_holds_back_a_valid_cancel(monkeypatch: pytest.MonkeyPatch,
+                                                                        tmp_path: Path) -> None:
+    """Juno's S13-P03 review, P3-2: risk names a bare text id (S12-P05's old contract) before a HaltCancel, and a
+    number. Both orders are cancelled in risk's order and the HaltCancel's line is in the ledger; then the run stops
+    (``SeamError``) before anything is decided or reviewed. The number names no order, so nothing is sent for it."""
+    halt = file_book(tmp_path, "PAPER").trip(Trigger.RECONCILIATION_MISMATCH, text="held 1, expected 2", at=close(T))
+    entries = tuple(WorkingOrder(f"E-{n}", f"d{n}", BBB, "entry", Side.BUY, Kind.LIMIT, 1, D("40"), None, None,
+                                 TimeInForce.GTC) for n in (1, 2))
+    ledger = AppendLog.open(tmp_path / "paper.jsonl", mode="PAPER")
+    desk, rules = RestingDesk("PAPER", entries), Asked()
+    kill = Kill("PAPER", ledger, ("E-2", HaltCancel("E-1", "d1", BBB, "entry", T, (halt,)), 7))
+    monkeypatch.setattr(clock_module, "utc_now", lambda: close(T) + dt.timedelta(hours=1))
+    real = RealClock(CAL)
     with pytest.raises(SeamError, match="not a HaltCancel"):
         run(iter([Event(close(T) + dt.timedelta(minutes=5), Phase.CLOSE, T)]), real,
-            MarketView(bars_at_close(), real), Script({}), bare, Kill("PAPER", ledger, ("X-gone",)), **CODE,
-            alerts=MemoryOutbox("PAPER"), ledger=ledger)
-    assert bare.cancelled == []
+            MarketView(bars_at_close(), real), rules, desk, kill, **CODE, alerts=MemoryOutbox("PAPER"), ledger=ledger)
+    assert desk.cancelled == ["E-2", "E-1"] and desk.resting == []
+    assert [x["order_id"] for x in ledger.records(CANCEL_KIND)] == ["E-1"]
+    assert rules.asked == 0 and kill.reviews == 0 and list(ledger.records("decision")) == []
+
+
+def test_a_cancel_names_every_halt_that_cancels_it_and_an_exit_only_flatten(tmp_path: Path) -> None:
+    """Juno's S13-P03 review, P3-1 (her mutants M15, M16): a daily loss halt and the operator's FLATTEN on AAA. The
+    working entry is cancelled by both, and its line names both; the resting limit exit only by FLATTEN, and its line
+    names only FLATTEN (a loss halt never cancels an exit); the stop is never cancelled."""
+    entry = WorkingOrder("E-AAA", "d1", AAA, "entry", Side.BUY, Kind.LIMIT, 5, D("20"), None, None, TimeInForce.GTC)
+    far = WorkingOrder("X-far", "d2", AAA, "exit", Side.SELL, Kind.LIMIT, 12, D("40"), None, None, TimeInForce.GTC)
+    book = sim_book()
+    r = risk_of(tmp_path, exposure=Fixed(flat(holdings={AAA: 12}, working={
+        AAA: (stop_order(AAA, 12, "18"), entry, far)})), halts=book)
+    opening(book, PREV, str(EQUITY + 5000), BIG)  # 5,000 lost on DAY: the daily halt is 2,000
+    r.observe_close(DAY)
+    book.kill(Policy.FLATTEN, words="the operator: sell AAA", at=close(DAY), security_id=AAA)
+    lines = {c.order_id: cancel_record(c, "BACKTEST", created_at=close(DAY)) for c in r.cancels()}
+    assert sorted(lines) == ["E-AAA", "X-far"]
+    named = {o: sorted((h["trigger"], h["policy"]) for h in line["halts"]) for o, line in lines.items()}
+    assert named == {"E-AAA": [("DAILY_LOSS", "STOP_ENTRIES"), ("OPERATOR_KILL", "FLATTEN")],
+                     "X-far": [("OPERATOR_KILL", "FLATTEN")]}
+
+
+def test_the_ledger_refuses_a_halt_cancel_without_its_order_or_its_halts(tmp_path: Path) -> None:
+    """Juno's S13-P03 review, P3-3: a ``halt_cancel`` names its order by non-blank text (so it joins its intent and
+    events), its decision by text or null, and every halt with its id and policy, under its own schema. The record
+    ``cancel_record`` builds for an order with no decision named is taken."""
+    halt = HaltBook("BACKTEST", sessions=CAL).trip(Trigger.RECONCILIATION_MISMATCH, text="held 1, expected 2",
+                                                   at=close(T))
+    good = cancel_record(HaltCancel("E-1", None, SID, "entry", T, (halt,)), "PAPER", created_at=close(T))
+    ref = good["halts"][0]
+    refused = [({**good, "order_id": v}, "non-blank text id") for v in (7, None, "", "   ")]
+    refused += [({**good, "halts": v}, "every halt") for v in ([], None, "H-1", [{**ref, "halt_id": ""}],
+                                                               [{k: v for k, v in ref.items() if k != "policy"}])]
+    refused += [({k: v for k, v in good.items() if k != f}, f"missing {f}") for f in ("schema", "decision_id")]
+    refused += [({**good, "schema": "velocity.decision.v1"}, "schema velocity.halt_cancel.v1"),
+                ({**good, "decision_id": ""}, "non-empty string")]
+    ledger = AppendLog.open(tmp_path / "paper.jsonl", mode="PAPER")
+    for record, words in refused:
+        with pytest.raises(LedgerRefused, match=words):
+            ledger.append(CANCEL_KIND, record)
+    ledger.append(CANCEL_KIND, good)
+    assert [(x["order_id"], x["decision_id"]) for x in ledger.records(CANCEL_KIND)] == [("E-1", None)]
 
 
 def test_a_halt_cancel_names_every_halt_that_cancels_it_and_never_a_stop() -> None:

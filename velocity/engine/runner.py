@@ -764,19 +764,31 @@ def _cancel_halted(risk: RiskEngine, executor: Executor, writer: DecisionWriter,
 
     Each cancel made gets its ``halt_cancel`` line (``DecisionWriter.cancel``): the order, the halts that cancel it and
     their policies, so "why was this order cancelled" has a decision trace (Juno's S12-P05 review, P3-3; DE-3). Risk
-    names them (``HaltCancel``); anything else stops the run before any cancel. Every cancel goes out before any line
-    is written, so a record that cannot be written never holds a cancel up (it stops the run after them); an order no
-    longer working (``cancel`` False) gets no line. Each cancel made gets its own line, a repeated one too."""
+    names them (``HaltCancel``). Every cancel goes out before any line is written, so a record that cannot be written
+    never holds a cancel up (it stops the run after them); an order no longer working (``cancel`` False) gets no line.
+    Each cancel made gets its own line, a repeated one too. Anything else risk names (a bare id, S12-P05's old
+    contract) stops the run, but only after the cancels and their lines: a bare text id is cancelled too, so no valid
+    cancel waits on a malformed one (Juno's S13-P03 review, P3-2)."""
     cancels = tuple(risk.cancels())  # type: ignore[attr-defined]
-    odd = next((c for c in cancels if type(c) is not HaltCancel), None)
-    if odd is not None:
-        raise SeamError(f"the kill switch named a {type(odd).__name__} to cancel, not a HaltCancel: every cancel names "
-                        "its order, its halts and their policies (S13-P03)")
-    made = [cancel for cancel in cancels if executor.cancel(cancel.order_id)]
-    for cancel in made:
-        log.warning("cancelled working order %s: %s (ARCHITECTURE §3.2)", cancel.order_id,
-                    ", ".join(f"{h.halt_id} {h.policy.value}" for h in cancel.halts))
-    return [writer.cancel(cancel, created_at=at) for cancel in made]
+    made: list[HaltCancel] = []
+    odd: list[object] = []
+    for cancel in cancels:
+        if type(cancel) is HaltCancel:
+            if executor.cancel(cancel.order_id):
+                made.append(cancel)
+                log.warning("cancelled working order %s: %s (ARCHITECTURE §3.2)", cancel.order_id,
+                            ", ".join(f"{h.halt_id} {h.policy.value}" for h in cancel.halts))
+            continue
+        odd.append(cancel)
+        if type(cancel) is str and cancel.strip():
+            log.warning("cancelling working order %s, named by the kill switch without its halts", cancel)
+            executor.cancel(cancel)
+    lines = [writer.cancel(cancel, created_at=at) for cancel in made]
+    if odd:
+        raise SeamError(f"the kill switch named a {type(odd[0]).__name__} to cancel, not a HaltCancel: every cancel "
+                        "names its order, its halts and their policies (S13-P03). Every HaltCancel and every text id "
+                        "it named went out first; the run stops here")
+    return lines
 
 
 def _writer(stamp: RunStamp, risk: RiskEngine, ledger: DecisionLedger | None) -> DecisionWriter:

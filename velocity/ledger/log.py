@@ -115,7 +115,8 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "outcome": OUTCOME_FIELDS,  # velocity.outcome.v1 (S11-P07, DE-3)
     "ledger_adopted": ("reason", "operator_words", "adopted_seq", "adopted_hash"),
     # velocity.halt_cancel.v1 (S13-P03; Juno's S12-P05 review P3-3): a working order the kill switch cancelled, and why
-    "halt_cancel": ("order_id", "security_id", "leg", "session", "halts", "mode", "created_at"),
+    "halt_cancel": ("schema", "order_id", "decision_id", "security_id", "leg", "session", "halts", "mode",
+                    "created_at"),
 }
 ACTIONS = frozenset({"NO_TRADE", "WATCH", "BUY", "HOLD", "TRIM", "EXIT"})
 ORDER_ACTIONS = frozenset({"BUY", "TRIM", "EXIT"})  # the actions whose proposals carry order legs
@@ -619,6 +620,8 @@ class AppendLog:
                 raise LedgerRefused(f"decision action must be one of {sorted(ACTIONS)}")
             if not record["reasons"]:
                 raise LedgerRefused("every decision, NO_TRADE included, carries its reasons (OR-6)")
+        if kind == "halt_cancel":
+            self._check_cancel(record, plain)
         if kind == "risk_review":
             self._check_review(record, plain)
         if kind == "order_intent":
@@ -698,6 +701,24 @@ class AppendLog:
         after one only an approval of the protective stop alone still counts (round 2, R2-1; round 3, R3-1)."""
         decision_id = review.get("decision_id")
         return type(decision_id) is str and decision_id in self._vetoed and not _protective_only(review)
+
+    @staticmethod
+    def _check_cancel(record: Mapping[str, Any], plain: Mapping[str, Any]) -> None:
+        """Juno's S13-P03 review, P3-3: a ``halt_cancel`` says it is one, names its order by a non-blank text id (so it
+        joins the order's ``order_intent`` and ``order_event``), its decision by text or null, and every halt that
+        cancelled it, each with its id and policy. The cancel itself has gone out already; a refused line stops the
+        run after it (``velocity.engine.runner._cancel_halted``)."""
+        if plain["schema"] != "velocity.halt_cancel.v1":
+            raise LedgerRefused("a halt_cancel record has the schema velocity.halt_cancel.v1")
+        if type(record["order_id"]) is not str or not record["order_id"].strip():
+            raise LedgerRefused("a halt_cancel names its order by a non-blank text id")
+        if record["decision_id"] is not None:
+            _one_time_id("a halt_cancel's", "decision_id", record["decision_id"])
+        halts = plain["halts"]
+        if not isinstance(halts, list) or not halts or not all(
+                isinstance(h, Mapping) and all(type(h.get(f)) is str and h[f] for f in ("halt_id", "policy"))
+                for h in halts):
+            raise LedgerRefused("a halt_cancel names every halt that cancelled its order, each with its id and policy")
 
     def _check_review(self, record: Mapping[str, Any], plain: Mapping[str, Any]) -> None:
         if plain["verdict"] not in VERDICTS:
