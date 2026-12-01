@@ -390,7 +390,7 @@ def test_a_flatten_whose_entry_it_cancelled_is_not_called_a_wrong_id(tmp_path: P
     source = Fixed(flat("300000", working={BBB: (entry,)}))
     r = paper(tmp_path, source)
     kill = r.halts.kill(Policy.FLATTEN, words="the operator: sell BBB", at=close(DAY), security_id=BBB)
-    assert r.cancels() == ("E-1",) and r.kill_sales(DAY) == [] and unheld(r) == {}
+    assert [c.order_id for c in r.cancels()] == ["E-1"] and r.kill_sales(DAY) == [] and unheld(r) == {}
     after = S[S.index(DAY) + 1]
     source.value = flat("300000", day=after)
     assert r.kill_sales(after) == [] and unheld(r) == {}
@@ -579,7 +579,7 @@ def test_no_flatten_sale_beside_a_resting_exit_still_listed(tmp_path: Path, when
         book.kill(Policy.FLATTEN, words="the operator: flatten", at=close(DAY))  # another process, at that instant
     else:
         book.kill(Policy.FLATTEN, words="the operator: flatten", at=close(DAY))
-        assert r.cancels() == ("X-far",)  # asked; IBKR has not confirmed it, so the exposure still lists it
+        assert [c.order_id for c in r.cancels()] == ["X-far"]  # asked; IBKR has not confirmed it, so it is listed
     assert r.kill_sales(DAY) == []
     source.value = without  # the cancel confirmed
     assert [(p.security_id, p.legs[0].quantity) for p in r.kill_sales(DAY)] == [(AAA, 12)]

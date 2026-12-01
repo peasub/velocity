@@ -758,6 +758,13 @@ def test_a_replay_never_gets_a_requester_that_writes() -> None:
 PAPER_RUN: dict[str, Any] = {"engine_version": "test", "config_hash": "c" * 64, "alerts": MemoryOutbox("PAPER")}
 
 
+def paper_ledger(tmp_path: Path, risk: Any) -> dict[str, Any]:
+    """``PAPER_RUN`` and the PAPER ledger, given to the risk double too: a PAPER run writes each decision to the ledger
+    risk records its reviews in, and does not start without it (S13-P03)."""
+    risk.ledger = AppendLog.open(tmp_path / "paper.jsonl", mode="PAPER")
+    return {**PAPER_RUN, "ledger": risk.ledger}
+
+
 @contextlib.contextmanager
 def paper_run(start: dt.date, end: dt.date) -> Iterator[tuple[RealClock, Iterator[Event]]]:
     """A PAPER run's clock and events (S11-P09; Juno's S11-P09 review, J1 and J2): each CLOSE event at the decision
@@ -816,16 +823,18 @@ class VetoAll:
         return Vetoed(proposal.decision_id, (Reason("TEST", "vetoed in a test"),))
 
 
-def test_in_the_loop_a_failing_request_list_is_logged_and_the_run_finishes(caplog: pytest.LogCaptureFixture) -> None:
+def test_in_the_loop_a_failing_request_list_is_logged_and_the_run_finishes(caplog: pytest.LogCaptureFixture,
+                                                                           tmp_path: Path) -> None:
     bars = market_for_run(paper=True)
     days = CAL.sessions(DAY, dt.date(2026, 9, 17))
     asker = Asker(LockBusy("held"), ClockBehind("behind"), FileNotFoundError("gone"))
     desk = PaperDesk()
     with paper_run(days[0], days[-1]) as (clock, paper_events), \
             caplog.at_level(logging.WARNING, logger="velocity.engine.wiring"):
+        risk = VetoAll()
         journal = run(paper_events, clock, MarketView(bars, clock), EntryRules(),
-                      desk, VetoAll(), research=ResearchView(Runs(run_of(provisional=True)), clock),
-                      earnings=events(clock), requests=asker, **PAPER_RUN)
+                      desk, risk, research=ResearchView(Runs(run_of(provisional=True)), clock),
+                      earnings=events(clock), requests=asker, **paper_ledger(tmp_path, risk))
     decisions = [j for j in journal if j["kind"] == "decision"]
     assert [d["action"] for d in decisions] == ["WATCH"] * len(days) and len(desk.submitted) == len(days)
     assert asker.asked == ["LHX"] * len(days) and caplog.text.count("failed, the decision run goes on") == 3
@@ -850,7 +859,7 @@ class ApproveForPaperDesk:
 
 
 def test_a_requester_that_fails_in_any_way_never_stops_the_run_or_drops_an_approval(
-        caplog: pytest.LogCaptureFixture) -> None:
+        caplog: pytest.LogCaptureFixture, tmp_path: Path) -> None:
     """Juno's S11-P03 review, P2-1: a requester raising an error nobody named (RuntimeError) after risk has approved a
     BUY. The engine asks for reports only after submit and on_close, and logs any failure: every close's approval
     reaches the executor and the run finishes."""
@@ -867,9 +876,10 @@ def test_a_requester_that_fails_in_any_way_never_stops_the_run_or_drops_an_appro
     with paper_run(days[0], days[-1]) as (clock, paper_events), \
             caplog.at_level(logging.WARNING, logger="velocity.engine.runner"):
         research = ResearchView(Runs(run_of(), run_of(OTHER, provisional=True)), clock)
+        risk = ApproveForPaperDesk()
         journal = run(paper_events, clock, MarketView(bars, clock), EntryRules(),
-                      desk, ApproveForPaperDesk(), research=research, earnings=events(clock), requests=Broken(),
-                      **PAPER_RUN)
+                      desk, risk, research=research, earnings=events(clock), requests=Broken(),
+                      **paper_ledger(tmp_path, risk))
     assert [d["action"] for d in journal if d["kind"] == "decision"] == ["BUY", "WATCH"] * len(days)
     assert [[a.security_id for a in close] for close in desk.submitted] == [[SID]] * len(days)
     assert calls == ["submit", "close", "ask AAA"] * len(days)  # asked after the approvals went

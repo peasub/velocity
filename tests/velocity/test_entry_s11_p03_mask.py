@@ -24,8 +24,8 @@ from typing import Any
 
 import pytest
 
-from test_entry_s11_p03 import (CAL, DAY, LOADED, OTHER, PAPER_RUN, SID, PaperDesk, Runs, VetoAll, codes, context,
-                                decide, events, journal_line, market_for_run, paper_run, risk_engine, run_of)
+from test_entry_s11_p03 import (CAL, DAY, LOADED, OTHER, SID, PaperDesk, Runs, VetoAll, codes, context, decide,
+                                events, journal_line, market_for_run, paper_ledger, paper_run, risk_engine, run_of)
 from test_entry_s11_p03_followups import Named, decide_on
 from test_entry_s11_p03_t3 import TELIX, talanx
 from velocity.engine.clock import SimClock, timeline
@@ -241,9 +241,10 @@ def test_the_report_request_list_writes_the_reason_masked(tmp_path: Path) -> Non
     path = tmp_path / "requests.jsonl"
     asks = RequestList(path, universe={"LHX"}, clock=lambda: dt.datetime(2026, 9, 16, 1, tzinfo=dt.timezone.utc))
     with paper_run(DAY, DAY) as (clock, paper_events):
+        risk = VetoAll()
         journal = run(paper_events, clock, MarketView(market_for_run(paper=True), clock), EntryRules(), PaperDesk(),
-                      VetoAll(), research=ResearchView(Runs(run_of(provisional=True, run_id=RUN_ID)), clock),
-                      earnings=events(clock), requests=asks, **PAPER_RUN)
+                      risk, research=ResearchView(Runs(run_of(provisional=True, run_id=RUN_ID)), clock),
+                      earnings=events(clock), requests=asks, **paper_ledger(tmp_path, risk))
     (line,) = [j for j in journal if j["kind"] == "decision"]
     reasons = {r["code"] for r in line["reasons"]}  # type: ignore[union-attr]
     assert line["action"] == "WATCH" and "RESEARCH_PROVISIONAL" in reasons

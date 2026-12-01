@@ -21,8 +21,8 @@ from typing import Any
 
 import pytest
 
-from test_entry_s11_p03 import (APPLE, CAL, DAY, LOADED, MSFT, OTHER, PAPER_RUN, SID, ApproveForPaperDesk, PaperDesk,
-                                Runs, clock_at, codes, context, decide, events, journal_line, market_for_run,
+from test_entry_s11_p03 import (APPLE, CAL, DAY, LOADED, MSFT, OTHER, SID, ApproveForPaperDesk, PaperDesk, Runs,
+                                clock_at, codes, context, decide, events, journal_line, market_for_run, paper_ledger,
                                 paper_run, risk_engine, run_of)
 from velocity.engine.clock import Phase, SimClock, timeline
 from velocity.engine.costs import Schedule
@@ -562,12 +562,16 @@ def sim(schedule: Schedule) -> SimExecutor:
     return SimExecutor(Portfolio(cash=Decimal("10040")), schedule, store=BARS, mode="BACKTEST")
 
 
-def loop(rules: Any, ex: Any, risk: Any = None, events_: Any = None) -> list[dict[str, object]]:
-    """Two closes, 2026-09-15 and 09-16, of one fresh BUY candidate; a PAPER desk on the real clock (S11-P09)."""
+def loop(rules: Any, ex: Any, risk: Any = None, events_: Any = None, tmp_path: Path | None = None) -> list[
+        dict[str, object]]:
+    """Two closes, 2026-09-15 and 09-16, of one fresh BUY candidate; a PAPER desk on the real clock (S11-P09), with
+    the PAPER ledger in ``tmp_path`` (S13-P03)."""
     if getattr(ex, "mode", None) == "PAPER":  # bars fetched after each close, decided after them (J1, J2)
+        assert tmp_path is not None, "a PAPER run writes its decisions to the PAPER ledger (S13-P03)"
         with paper_run(DAY, dt.date(2026, 9, 16)) as (clock, paper_events):
             return run(paper_events, clock, MarketView(market_for_run(paper=True), clock), rules, ex, risk,
-                       research=ResearchView(Runs(run_of()), clock), earnings=events(clock), **PAPER_RUN)
+                       research=ResearchView(Runs(run_of()), clock), earnings=events(clock),
+                       **paper_ledger(tmp_path, risk))
     clock = SimClock(CAL)
     return run(events_ or timeline(CAL, DAY, dt.date(2026, 9, 16)), clock, MarketView(BARS, clock, vintage=LOADED),
                rules, ex, risk or ApproveAllRisk("BACKTEST"), research=ResearchView(Runs(run_of()), clock),
@@ -594,7 +598,7 @@ def test_one_schedule_for_the_rules_and_the_simulator_fills_the_bound() -> None:
     assert journal[0]["action"] == "BUY"
 
 
-def test_rules_without_a_schedule_or_an_executor_without_one_are_not_compared() -> None:
+def test_rules_without_a_schedule_or_an_executor_without_one_are_not_compared(tmp_path: Path) -> None:
     class Plain:  # an orchestrator that prices nothing
         def decide(self, ctx: DecisionContext) -> list[Proposal]:
             return []
@@ -602,7 +606,7 @@ def test_rules_without_a_schedule_or_an_executor_without_one_are_not_compared() 
     ex = sim(WIDE)
     assert loop(Plain(), ex) == [] and ex.cash() == Decimal("10040")
     desk = PaperDesk()  # paper and live: IBKR books the real costs, so there is no simulator schedule to compare
-    loop(EntryRules(fees=WIDE), desk, ApproveForPaperDesk())
+    loop(EntryRules(fees=WIDE), desk, ApproveForPaperDesk(), tmp_path=tmp_path)
     assert [[a.security_id for a in close] for close in desk.submitted] == [[SID], [SID]]
 
 

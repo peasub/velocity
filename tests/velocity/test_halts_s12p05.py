@@ -161,7 +161,9 @@ def test_every_row_of_the_table_does_what_it_names(tmp_path: Path, case: str) ->
     # the loss halts cancel working entries too (Juno's S12-P05 review P2-5)
     cancelling = policy in (Policy.CANCEL_PENDING_ENTRIES, Policy.FLATTEN) or trigger in (Trigger.DAILY_LOSS,
                                                                                            Trigger.TOTAL_LOSS)
-    assert r.cancels() == (("S-" + SID,) if cancelling else ())  # an entry, never the protective stop P-AAA
+    # an entry, never the protective stop P-AAA, named with the halt and the policy that cancel it (S13-P03)
+    assert [(c.order_id, c.leg, [(h.trigger, h.policy) for h in c.halts]) for c in r.cancels()] == (
+        [("S-" + SID, "entry", [(trigger, policy)])] if cancelling else [])
     code = f"HALT_{trigger.value}"
     in_scope = buy(AAA, qty=5, limit="20", stop="19") if named else buy(BBB, qty=5, limit="50", stop="48")
     vetoed = r.review(in_scope)
@@ -423,9 +425,10 @@ def test_a_loss_on_session_t_blocks_the_entries_sent_for_t_plus_1_on_the_live_pa
     book = file_book(tmp_path, mode)
     opening(book, S[1], cash[0], limits)
     alerts = Alerts(mode, tmp_path / "alerts.jsonl")
+    ledger = AppendLog.open(tmp_path / f"{mode}.jsonl", mode=mode)  # decisions and reviews in one file (S13-P03)
     r = Risk(mode=mode, limits=limits, risk_hash=HASH, exposure=AccountAtClose(real, {t: cash[1], t1: cash[2]}),
              market=MarketView(bars_at_close(), real), research=ResearchView(Runs(candidate(SID)), real), contracts=US,
-             ledger=AppendLog.open(tmp_path / f"{mode}.jsonl"), account=Account(account),
+             ledger=ledger, account=Account(account),
              allow_list=(account,) if mode == "LIVE" else (), halts=book, alerts=alerts, money=ExposureCash())
     at_send: list[tuple[list[Trigger], list[Trigger]]] = []
 
@@ -441,7 +444,7 @@ def test_a_loss_on_session_t_blocks_the_entries_sent_for_t_plus_1_on_the_live_pa
     desk = PaperDesk(mode)
     every_close = Script({d: (lambda c: [bracket(c.session, SID, shares, "100", stop)]) for d in (t, t1)})
     journal = run(events(), real, MarketView(bars_at_close(), real), every_close, desk, r,
-                  engine_version=f"v0.9-{mode.lower()}", config_hash="c" * 64)  # the outbox: risk's own
+                  engine_version=f"v0.9-{mode.lower()}", config_hash="c" * 64, ledger=ledger)  # the outbox: risk's
     assert at_send == [([Trigger.DAILY_LOSS], [Trigger.DAILY_LOSS])]
     assert verdicts(journal)[f"{t}:{SID}:buy"] == ("VETOED", {"HALT_DAILY_LOSS"})
     assert desk.submitted[t] == [] and [a.decision_id for a in desk.submitted[t1]] == [f"{t1}:{SID}:buy"]
@@ -818,8 +821,8 @@ class NoReviews:
     halts = None  # keeps no halt book (a test double): run() drives no kill switch for it (S12-P05)
     risk_hash = HASH
 
-    def __init__(self, mode: str) -> None:
-        self.mode = mode
+    def __init__(self, mode: str, ledger: AppendLog | None = None) -> None:
+        self.mode, self.ledger = mode, ledger  # a connected run's ledger, the one its decisions go to (S13-P03)
 
     @staticmethod
     def bound_to(clock: object) -> bool:
@@ -836,9 +839,10 @@ def test_a_hold_without_earnings_data_or_an_exit_plan_alerts_the_operator_in_pap
     monkeypatch.setattr(clock_module, "utc_now", lambda: close(DAY) + dt.timedelta(hours=1))
     real = RealClock(CAL)
     outbox = Alerts("PAPER", tmp_path / "alerts.jsonl")
+    ledger = AppendLog.open(tmp_path / "paper.jsonl", mode="PAPER")
     run(iter([Event(close(DAY) + dt.timedelta(minutes=5), Phase.CLOSE, DAY)]), real,
-        MarketView(bars_at_close(), real), Holds(), PaperDesk(), NoReviews("PAPER"),
-        engine_version="v0.9-paper", config_hash="c" * 64, alerts=outbox)
+        MarketView(bars_at_close(), real), Holds(), PaperDesk(), NoReviews("PAPER", ledger),
+        engine_version="v0.9-paper", config_hash="c" * 64, alerts=outbox, ledger=ledger)
     assert {a.alert_id for a in outbox.pending()} == {f"hold:{DAY}/{SID}/exit.v1:EARNINGS_NO_DATA_HELD",
                                                      f"hold:{DAY}/{AAA}/exit.v1:NO_EXIT_PLAN"}
     with pytest.raises(SeamError, match="own mode's"):
@@ -989,11 +993,11 @@ def test_a_paper_or_live_run_without_an_alert_outbox_stops_before_its_first_even
         run(iter([Event(close(DAY) + dt.timedelta(minutes=5), Phase.CLOSE, DAY)]), real,
             MarketView(bars_at_close(), real), Holds(), PaperDesk(), NoReviews("PAPER"),
             engine_version="v0.9-paper", config_hash="c" * 64)
-    with_outbox = NoReviews("PAPER")
+    with_outbox = NoReviews("PAPER", AppendLog.open(tmp_path / "paper.jsonl", mode="PAPER"))
     with_outbox.alerts = Alerts("PAPER", tmp_path / "risk-alerts.jsonl")  # type: ignore[attr-defined]
     run(iter([Event(close(DAY) + dt.timedelta(minutes=5), Phase.CLOSE, DAY)]), real,
         MarketView(bars_at_close(), real), Holds(), PaperDesk(), with_outbox,
-        engine_version="v0.9-paper", config_hash="c" * 64)
+        engine_version="v0.9-paper", config_hash="c" * 64, ledger=with_outbox.ledger)
     assert len(with_outbox.alerts.pending()) == 2  # type: ignore[attr-defined]
 
 
@@ -1085,7 +1089,8 @@ def test_flatten_cancels_a_resting_exit_that_would_hold_its_shares_back(tmp_path
     r = risk(tmp_path, exposure=Fixed(exposure), halts=book)
     assert r.cancels() == ()
     book.kill(Policy.FLATTEN, words="the operator: flatten", at=close(DAY))
-    assert r.cancels() == ("X-far",)
+    assert [(c.order_id, c.leg, [h.policy for h in c.halts]) for c in r.cancels()] == [
+        ("X-far", "exit", [Policy.FLATTEN])]
     r2 = risk(tmp_path, exposure=Fixed(flat(holdings={AAA: 12, BBB: 3}, working={AAA: (stop_order(AAA, 12, "18"),),
                                                                              BBB: (moo,)})), halts=book)
     assert [(p.security_id, p.legs[0].quantity) for p in r2.kill_sales(DAY)] == [(AAA, 12)]  # BBB is being sold
@@ -1402,10 +1407,11 @@ def test_a_loss_halt_cancels_a_resting_gtc_entry_at_the_close_on_the_live_path(
     desk = RestingDesk("LIVE", (gtc, stop_order(SID, 1, "90")))
     r = Risk(mode="LIVE", limits=LIVE_LIMITS, risk_hash=HASH, exposure=DeskAccount(real, desk, {t: "184"}),
              market=MarketView(bars_at_close(), real), research=ResearchView(Runs(candidate(SID)), real), contracts=US,
-             ledger=AppendLog.open(tmp_path / "live.jsonl"), account=Account(LIVE_ACCOUNT), allow_list=(LIVE_ACCOUNT,),
-             halts=book, alerts=Alerts("LIVE", tmp_path / "alerts.jsonl"), money=ExposureCash())
+             ledger=AppendLog.open(tmp_path / "live.jsonl", mode="LIVE"), account=Account(LIVE_ACCOUNT),
+             allow_list=(LIVE_ACCOUNT,), halts=book, alerts=Alerts("LIVE", tmp_path / "alerts.jsonl"),
+             money=ExposureCash())
     run([Event(close(t) + dt.timedelta(minutes=5), Phase.CLOSE, t)], real, MarketView(bars_at_close(), real),
-        Script({}), desk, r, engine_version="v0.95-live", config_hash="c" * 64)
+        Script({}), desk, r, engine_version="v0.95-live", config_hash="c" * 64, ledger=r.ledger)
     assert [h.halt_id for h in book.halts()] == [f"DAILY_LOSS-{t}"] and book.figure(t) == D("284")
     assert desk.cancelled == ["S-BBB"] and [o.order_id for o in desk.resting] == [f"P-{SID}"]
 

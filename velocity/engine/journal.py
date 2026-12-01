@@ -1,14 +1,25 @@
-"""The engine loop's journal lines, in the ledger's own form (S11-P09; Juno's S11-P01 review, F9; DATA_CONTRACTS §3).
+"""The engine loop's journal lines, in the ledger's own form, and the decision writer (S11-P09, S13-P03; Juno's
+S11-P01 review, F9; her S11-P09 review, J7 and round 2, K3; DATA_CONTRACTS §3).
 
-``run()`` returns a journal: one ``decision`` line per proposal and one ``risk_review`` line per proposal with legs.
-Both kinds are the ledger's records, serialized by the ledger's one serializer (``velocity.ledger.stored``: Decimals as
-text, dates and times as ISO text), so:
+``run()`` returns a journal: one ``decision`` line per proposal, one ``risk_review`` line per proposal with legs, and
+one ``halt_cancel`` line per working order the kill switch cancels. Each is a ledger record, serialized by the
+ledger's one serializer (``velocity.ledger.stored``: Decimals as text, dates and times as ISO text), so:
 - ``json.dumps(journal)`` works, and nothing in a line is a float;
 - a ``decision`` line is ``decision_record(...)`` (``velocity.decision.v1``) with ``kind``: exactly what the ledger
-  stores for it, less the ledger's own fields (``LEDGER_OWN``). The decision writer (S13/S14) appends the same record;
+  stores for it, less the ledger's own fields (``LEDGER_OWN``);
 - a ``risk_review`` line is ``velocity.risk.record.review_line``: the risk engine's ledger record less the two fields
-  only risk sees (``RISK_ONLY``).
+  only risk sees (``RISK_ONLY``);
+- a ``halt_cancel`` line is ``cancel_record(...)`` (``velocity.halt_cancel.v1``) with ``kind``: the order, the halts
+  that cancelled it and their policies (Juno's S12-P05 review, P3-3; DE-3).
 ``from_ledger`` turns a ledger record into the journal line it answers, which is what PARITY test 2 (S17) compares.
+
+**The decision writer** (``DecisionWriter``, S13-P03) is the one place that turns a proposal into its record: it builds
+``decision_record`` once, appends exactly that record to the mode's ledger, and returns the journal line made from the
+same record, so the ledger and the journal cannot drift apart (no other module builds a decision record:
+``tests/velocity/seam_scan.py``, ``scan_decision_records``). In PAPER, LIVE_READ_ONLY and LIVE the engine loop gives it
+the mode's ledger, and the append returns before the decision's review: a failed append raises, so that decision is
+never reviewed and nothing of its close is sent (fail closed, ARCHITECTURE §5.1 rule 1). DEV and BACKTEST keep the
+journal in memory and write no ledger.
 
 A line the ledger would refuse (a float, a naive time, an account number in clear, which a decision line masks:
 ``decision_record``) stops the run before any order (``LedgerRefused``): a decision line before its review, a review
@@ -33,18 +44,21 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import Enum
-from typing import Any, Mapping
+from typing import Any, Mapping, Protocol
 
 from velocity.data.bars import as_utc
 from velocity.engine.fills import Kind, Side
 from velocity.ledger.log import canonical, stored
 from velocity.orchestrator.types import DecisionContext, ExitPlan, Held, Proposal
 from velocity.reporting.redact import mask_accounts
-from velocity.risk.approval import MODES
+from velocity.risk.approval import MODES, SIM_MODES
+from velocity.risk.halts import HaltCancel
 from velocity.risk.record import RISK_ONLY
 
 SCHEMA = "velocity.decision.v1"
 KIND = "decision"
+CANCEL_SCHEMA = "velocity.halt_cancel.v1"
+CANCEL_KIND = "halt_cancel"
 LEDGER_OWN = ("seq", "prev_hash", "hash", "written_at")  # the ledger adds these to every record it writes
 SELL_LEGS = ("protective", "exit", "stop_fired")  # a working sell's role in the snapshot (ARCHITECTURE §5.2 rule P)
 _PRICES = {Kind.STOP: ("level",), Kind.TRAILING_STOP: ("level", "trail"), Kind.LIMIT: ("limit",)}  # each kind's prices
@@ -257,15 +271,109 @@ def decision_record(p: Proposal, stamp: RunStamp, *, created_at: dt.datetime,
     })
 
 
+def _line(kind: str, record: Mapping[str, Any]) -> dict[str, Any]:
+    """A journal line: ``record`` as the ledger stores it (its value checks first), with ``kind``."""
+    return {"kind": kind, **stored(record)}
+
+
 def decision_line(p: Proposal, stamp: RunStamp, *, created_at: dt.datetime,
                   portfolio_state_ref: str | None, position: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """The journal's ``decision`` line: ``decision_record`` as the ledger stores it, with ``kind``."""
-    return {"kind": KIND, **stored(decision_record(p, stamp, created_at=created_at,
-                                                   portfolio_state_ref=portfolio_state_ref, position=position))}
+    return _line(KIND, decision_record(p, stamp, created_at=created_at, portfolio_state_ref=portfolio_state_ref,
+                                       position=position))
+
+
+def cancel_record(cancel: HaltCancel, mode: str, *, created_at: dt.datetime) -> dict[str, Any]:
+    """The ``velocity.halt_cancel.v1`` record of one working order the kill switch cancelled (S13-P03; Juno's S12-P05
+    review, P3-3; DATA_CONTRACTS §3): ``order_id``; ``decision_id``, the decision whose approved leg the order is (null
+    when the executor names none); ``security_id``; ``leg`` (``entry``, or under FLATTEN an ``exit``); ``session``, the
+    decision session whose halt state cancelled it; ``halts``, each halt that did (``halt_id``, ``trigger``,
+    ``policy``, ``security_id``: null for the whole account, ``since``, ``through``); ``mode``; and ``created_at``, the
+    engine event at which it was cancelled. Its text has account-shaped text masked, as a decision record's has."""
+    if type(cancel) is not HaltCancel:
+        raise TypeError(f"a halt's cancel is a HaltCancel (Risk.cancels), not a {type(cancel).__name__}")
+    if mode not in MODES:
+        raise ValueError(f"unknown mode {mode!r}")
+    return _masked({"schema": CANCEL_SCHEMA, **cancel.as_record(), "mode": mode,
+                    "created_at": as_utc(created_at, "created_at")})
+
+
+class DecisionLedger(Protocol):
+    """What the decision writer needs of the mode's ledger (``velocity.ledger.AppendLog``): its mode, and an append
+    that returns only once the record is durable and raises when it is not."""
+
+    @property
+    def mode(self) -> str | None: ...
+
+    def append(self, kind: str, record: Mapping[str, Any], *, now: dt.datetime | None = None) -> Any: ...
+
+
+class DuplicateDecision(ValueError):
+    """A second decision with an id already decided in the run, compared as the record keeps it (masked)."""
+
+
+class DecisionWriter:
+    """The decision writer of one run (S13-P03; DATA_CONTRACTS §3; Juno's S11-P09 review J7, round 2 K3): every
+    decision line and every ``halt_cancel`` line of the journal, and in PAPER, LIVE_READ_ONLY and LIVE the same
+    records in the mode's ledger.
+
+    - ``decision`` builds ``decision_record`` once, refuses an id already decided in the run (as the record keeps it,
+      account-shaped text masked: Juno's S11-P03 round 8, R8-1), appends **exactly that record** to the ledger, never
+      a shape of its own, and returns the journal line made from it (its stored form with ``kind``). The engine loop
+      reviews the decision only after this returns, so a decision is in the ledger before its review. An append that
+      fails raises (``LedgerRefused``, ``LedgerCorrupt``, an ``OSError``): that decision is never reviewed and nothing
+      of its close is sent (fail closed, ARCHITECTURE §5.1 rule 1); the ledger refuses every later append once a write
+      failed, until it is reopened and verified.
+    - ``cancel`` does the same for a working order the kill switch cancelled (``cancel_record``). The cancel itself is
+      never held up by its record: a halt's cancel only lowers risk, so the loop cancels first and writes the line
+      after it.
+    - DEV and BACKTEST keep the journal in memory: no ledger, and one given is refused (a replay never writes a
+      ledger by mistake). PAPER, LIVE_READ_ONLY and LIVE refuse to start without the mode's ledger: one opened for the
+      run's mode (``AppendLog.open(path, mode=...)``), never another mode's."""
+
+    def __init__(self, stamp: RunStamp, ledger: DecisionLedger | None = None) -> None:
+        if type(stamp) is not RunStamp:
+            raise TypeError("a decision writer writes one run's decisions: give it the run's RunStamp")
+        if stamp.mode in SIM_MODES:
+            if ledger is not None:
+                raise ValueError(f"a {stamp.mode} run keeps its journal in memory and writes no ledger (S13-P03)")
+        elif ledger is None:
+            raise ValueError(f"a {stamp.mode} run writes each decision to its mode's ledger before risk reviews it "
+                             "(S13-P03): give it the ledger")
+        elif getattr(ledger, "mode", None) != stamp.mode:
+            raise ValueError(f"a {stamp.mode} run writes to the {stamp.mode} ledger, opened for that mode "
+                             f"(AppendLog.open(path, mode={stamp.mode!r})), not one of mode "
+                             f"{getattr(ledger, 'mode', None)!r}: one file per mode")
+        self.stamp, self.ledger = stamp, ledger
+        self._seen: set[str] = set()
+
+    def decision(self, p: Proposal, *, created_at: dt.datetime, portfolio_state_ref: str | None,
+                 position: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        """Record one proposal's decision (see the class) and return its journal line."""
+        record = decision_record(p, self.stamp, created_at=created_at, portfolio_state_ref=portfolio_state_ref,
+                                 position=position)
+        line = _line(KIND, record)  # the ledger's value checks first: a refused line stops the run here
+        recorded = str(line["decision_id"])  # the message names the masked id only
+        if recorded in self._seen:
+            raise DuplicateDecision(f"decision_id {recorded} was already decided in this run (ids compared as "
+                                    "recorded, account-shaped text masked)")
+        self._seen.add(recorded)
+        if self.ledger is not None:
+            self.ledger.append(KIND, record)
+        return line
+
+    def cancel(self, cancel: HaltCancel, *, created_at: dt.datetime) -> dict[str, Any]:
+        """Record one working order the kill switch cancelled (see the class) and return its journal line."""
+        record = cancel_record(cancel, self.stamp.mode, created_at=created_at)
+        line = _line(CANCEL_KIND, record)
+        if self.ledger is not None:
+            self.ledger.append(CANCEL_KIND, record)
+        return line
 
 
 def from_ledger(record: Mapping[str, Any]) -> dict[str, Any]:
     """The journal line a ledger record answers: the record less the ledger's own fields, and for a ``risk_review``
-    less the fields only risk sees. A decision's record equals its journal line; a review's equals it here."""
+    less the fields only risk sees. A decision's and a halt cancel's record equal their journal lines; a review's
+    equals it here."""
     drop = LEDGER_OWN + (RISK_ONLY if record.get("kind") == "risk_review" else ())  # a read: velocity.risk writes
     return {k: v for k, v in record.items() if k not in drop}

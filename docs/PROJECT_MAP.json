@@ -285,6 +285,7 @@
     "tests/velocity/test_baselines_bot_data.py",
     "tests/velocity/test_botdata_s06_p11_review.py",
     "tests/velocity/test_corporate.py",
+    "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_engine_clock.py",
     "tests/velocity/test_engine_fills.py",
     "tests/velocity/test_engine_runner.py",
@@ -545,6 +546,7 @@
    "imported_by": [],
    "imports": [],
    "tests": [
+    "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_engine_clock.py",
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_entry_s11_p03_followups.py",
@@ -571,6 +573,7 @@
     "velocity.data.calendar"
    ],
    "tests": [
+    "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_engine_clock.py",
     "tests/velocity/test_engine_runner.py",
     "tests/velocity/test_entry_s11_p03.py",
@@ -663,6 +666,7 @@
    "tests": [
     "tests/velocity/test_botdata_s06_p11_review.py",
     "tests/velocity/test_broker_fake.py",
+    "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_engine_costs.py",
     "tests/velocity/test_engine_fills.py",
     "tests/velocity/test_engine_portfolio.py",
@@ -707,9 +711,11 @@
     "velocity.orchestrator.types",
     "velocity.reporting.redact",
     "velocity.risk.approval",
+    "velocity.risk.halts",
     "velocity.risk.record"
    ],
    "tests": [
+    "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_entry_s11_p03_mask.py",
     "tests/velocity/test_held_outcomes_s11_p12.py",
@@ -776,6 +782,7 @@
     "velocity.engine.fills"
    ],
    "tests": [
+    "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_engine_portfolio.py",
     "tests/velocity/test_engine_runner.py",
     "tests/velocity/test_entry_s11_p03.py",
@@ -816,11 +823,13 @@
     "velocity.orchestrator.types",
     "velocity.research.requests",
     "velocity.risk.approval",
+    "velocity.risk.halts",
     "velocity.risk.record",
     "velocity.risk.sources",
     "velocity.risk.stub"
    ],
    "tests": [
+    "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_engine_runner.py",
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_entry_s11_p03_followups.py",
@@ -873,6 +882,7 @@
    "tests": [
     "tests/velocity/test_botdata_s06_p11.py",
     "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_engine_clock.py",
     "tests/velocity/test_engine_runner.py",
     "tests/velocity/test_entry_s11_p03.py",
@@ -1033,6 +1043,7 @@
     "velocity.ledger.log"
    ],
    "tests": [
+    "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_entry_s11_p03_mask.py",
     "tests/velocity/test_guards_s12p06.py",
@@ -1084,6 +1095,7 @@
    "tests": [
     "tests/velocity/test_config.py",
     "tests/velocity/test_config_review_r2.py",
+    "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_entry_s11_p03_followups.py",
     "tests/velocity/test_entry_s11_p03_mask.py",
     "tests/velocity/test_entry_s11_p03_t3.py",
@@ -1123,6 +1135,7 @@
    ],
    "tests": [
     "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_engine_runner.py",
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_entry_s11_p03_followups.py",
@@ -1204,6 +1217,7 @@
     "velocity.engine.view"
    ],
    "tests": [
+    "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_entry_s11_p03_followups.py",
     "tests/velocity/test_entry_s11_p03_mask.py",
@@ -1244,6 +1258,7 @@
    ],
    "tests": [
     "tests/velocity/test_broker_gateway.py",
+    "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_risk_engine.py"
    ]
@@ -1588,6 +1603,7 @@
    "tests": [
     "tests/velocity/test_botdata_s06_p11.py",
     "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_entry_s11_p03_followups.py",
     "tests/velocity/test_entry_s11_p03_t3.py",
@@ -1646,6 +1662,7 @@
     "velocity.risk.sources"
    ],
    "tests": [
+    "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_entry_s11_p03_t3.py",
     "tests/velocity/test_guards_s12p06.py",
@@ -1660,6 +1677,8 @@
   "velocity.risk.halts": {
    "file": "velocity/risk/halts.py",
    "imported_by": [
+    "velocity.engine.journal",
+    "velocity.engine.runner",
     "velocity.risk.engine"
    ],
    "imports": [
@@ -1671,6 +1690,7 @@
     "velocity.risk.sources"
    ],
    "tests": [
+    "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_guards_s12p06.py",
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_kill_command_s14p09.py",
@@ -1739,6 +1759,7 @@
     "velocity.risk.approval"
    ],
    "tests": [
+    "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_engine_runner.py",
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_entry_s11_p03_followups.py",

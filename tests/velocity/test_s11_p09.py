@@ -228,12 +228,20 @@ class Desk:
 PAPER: dict[str, Any] = {"engine_version": "v0.9-paper", "config_hash": "c" * 64, "alerts": MemoryOutbox("PAPER")}
 
 
+def paper_run(tmp_path: Path, risk: Any) -> dict[str, Any]:
+    """``PAPER`` and the PAPER ledger, given to the risk double too: a PAPER run writes each decision to the ledger risk
+    records its reviews in, and does not start without it (S13-P03)."""
+    risk.ledger = AppendLog.open(tmp_path / "paper-run.jsonl", mode="PAPER")
+    return {**PAPER, "ledger": risk.ledger}
+
+
 def close_of(day: dt.date, after: dt.timedelta = dt.timedelta(0)) -> Event:
     """A session's CLOSE event, ``after`` the close (the paper loop's decision time)."""
     return Event(CAL.close_utc(day) + after, Phase.CLOSE, day)
 
 
-def test_a_paper_run_runs_on_the_real_clock_and_names_its_code_and_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_paper_run_runs_on_the_real_clock_and_names_its_code_and_settings(monkeypatch: pytest.MonkeyPatch,
+                                                                            tmp_path: Path) -> None:
     bars = store_at_close()
     events = [close_of(DAYS[0])]
     monkeypatch.setattr(clock_module, "utc_now", lambda: CAL.close_utc(DAYS[0]) + dt.timedelta(hours=2))
@@ -252,7 +260,8 @@ def test_a_paper_run_runs_on_the_real_clock_and_names_its_code_and_settings(monk
     with pytest.raises(SeamError, match="names no known mode"):
         run(iter(events), real, MarketView(bars, real), BuyOnceThenHold(), nameless, Counting("SHADOW"))
     risk = Counting("PAPER")
-    journal = run(iter(events), real, MarketView(bars, real), BuyOnceThenHold(), Desk(), risk, **PAPER)
+    journal = run(iter(events), real, MarketView(bars, real), BuyOnceThenHold(), Desk(), risk,
+                  **paper_run(tmp_path, risk))
     assert [(j["kind"], j["mode"]) for j in journal] == [("decision", "PAPER"), ("risk_review", "PAPER")]
     assert journal[0]["created_at"] == CAL.close_utc(DAYS[0]).isoformat()  # the event's time, not the wall time
     assert journal[1]["risk_hash"] == "a" * 64 and journal[1]["verdict"] == "VETOED" and risk.reviews == 1  # J5
@@ -335,8 +344,9 @@ def test_a_paper_run_takes_no_vintage_on_any_view(monkeypatch: pytest.MonkeyPatc
             assert Risk(mode=mode, limits=limits, risk_hash=HASH, exposure=Fixed(flat()), market=MarketView(bars, real),
                         contracts=US, ledger=ledger, account=Account(account),
                         **halt_wiring(tmp_path, mode)).mode == mode
-    journal = run(iter([close_of(DAYS[0])]), real, MarketView(bars, real), SeesClose(), Desk(), Counting("PAPER"),
-                  **PAPER)
+    risk = Counting("PAPER")
+    journal = run(iter([close_of(DAYS[0])]), real, MarketView(bars, real), SeesClose(), Desk(), risk,
+                  **paper_run(tmp_path, risk))
     assert D(journal[0]["inputs"]["close"]) == D("100")  # type: ignore[index]  # the bar as it was at the event
 
 
@@ -487,7 +497,7 @@ def test_the_real_clock_refuses_an_event_whose_window_has_passed(monkeypatch: py
         RealClock(CAL).advance(opening)
 
 
-def test_a_paper_run_fed_old_events_stops_at_the_first(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_paper_run_fed_old_events_stops_at_the_first(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Juno's S11-P09 review, J2 (her p1 P2): a PAPER run over September's events, in November, decided five closes and
     worked every open. Now it stops at the first event: nothing is decided, reviewed or worked."""
     monkeypatch.setattr(clock_module, "utc_now", lambda: dt.datetime(2026, 11, 12, 15, tzinfo=UTC))
@@ -495,11 +505,13 @@ def test_a_paper_run_fed_old_events_stops_at_the_first(monkeypatch: pytest.Monke
     real = RealClock(CAL)
     rules, risk = Capture(SeesClose()), Counting("PAPER")
     with pytest.raises(EventTooLate):
-        run(timeline(CAL, DAYS[0], DAYS[-1]), real, MarketView(bars, real), rules, Desk(), risk, **PAPER)
+        run(timeline(CAL, DAYS[0], DAYS[-1]), real, MarketView(bars, real), rules, Desk(), risk,
+            **paper_run(tmp_path, risk))
     assert rules.closes == [] and risk.reviews == 0
 
 
-def test_the_real_clock_refuses_an_event_stamped_before_its_moment(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_real_clock_refuses_an_event_stamped_before_its_moment(monkeypatch: pytest.MonkeyPatch,
+                                                                   tmp_path: Path) -> None:
     """Juno's S11-P09 review round 2, K2 (her probe E2): a CLOSE of 2026-09-01 stamped 17:00 UTC, three hours before the
     close, ran; it decided on the previous session's bars with a mid-session ``created_at``. Now a CLOSE before its
     session's close, and an OPEN before its open, are refused (``EventMistimed``), and nothing is decided."""
@@ -522,7 +534,7 @@ def test_the_real_clock_refuses_an_event_stamped_before_its_moment(monkeypatch: 
     real, rules, risk = RealClock(CAL), Capture(SeesClose()), Counting("PAPER")
     with pytest.raises(EventMistimed):
         run(iter([Event(closes - dt.timedelta(hours=3), Phase.CLOSE, day)]), real, MarketView(store_at_close(), real),
-            rules, Desk(), risk, **PAPER)
+            rules, Desk(), risk, **paper_run(tmp_path, risk))
     assert rules.closes == [] and risk.reviews == 0
 
 
@@ -559,14 +571,14 @@ class OtherModeApprover:
 
 @pytest.mark.parametrize("approval_mode", ["LIVE", "BACKTEST"])
 def test_an_approval_in_another_mode_than_the_run_never_reaches_the_executor(monkeypatch: pytest.MonkeyPatch,
-                                                                             approval_mode: str) -> None:
+                                                                             tmp_path: Path, approval_mode: str) -> None:
     """Juno's S11-P09 review round 2, K1: the review line names the run's one mode, so an approval of another mode is
     refused before the executor, never journaled as the run's (it once reached the PAPER desk as PAPER)."""
     monkeypatch.setattr(clock_module, "utc_now", lambda: CAL.close_utc(DAYS[0]) + dt.timedelta(hours=2))
-    real, desk = RealClock(CAL), Recording()
+    real, desk, risk = RealClock(CAL), Recording(), OtherModeApprover(approval_mode)
     with pytest.raises(SeamError, match=f"is for {approval_mode}, and the run is PAPER"):
-        run(iter([close_of(DAYS[0])]), real, MarketView(store_at_close(), real), BuyOnceThenHold(), desk,
-            OtherModeApprover(approval_mode), **PAPER)
+        run(iter([close_of(DAYS[0])]), real, MarketView(store_at_close(), real), BuyOnceThenHold(), desk, risk,
+            **paper_run(tmp_path, risk))
     assert desk.received == []
 
 

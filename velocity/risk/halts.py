@@ -435,16 +435,24 @@ class HaltState:
                                                              f"{h.session.isoformat()}: {h.text} ({h.halt_id})"))
         return out
 
+    def cancelling(self, security_id: str) -> tuple[Halt, ...]:
+        """The halts that cancel the working entries in ``security_id``: CANCEL_PENDING_ENTRIES, FLATTEN, and the
+        loss halts (``Row.entries_cancelled``), in the state's order."""
+        return tuple(h for h in self.halts if (h.policy in CANCELS or TABLE[h.trigger].entries_cancelled)
+                     and h.applies(self.session, security_id))
+
     def cancels(self, security_id: str) -> bool:
-        """Whether a halt cancels the working entries in ``security_id``: CANCEL_PENDING_ENTRIES, FLATTEN, and the
-        loss halts (``Row.entries_cancelled``)."""
-        return any((h.policy in CANCELS or TABLE[h.trigger].entries_cancelled) and h.applies(self.session, security_id)
-                   for h in self.halts)
+        """Whether a halt cancels the working entries in ``security_id`` (``cancelling``)."""
+        return bool(self.cancelling(security_id))
+
+    def flattening(self, security_id: str) -> tuple[Halt, ...]:
+        """The operator's FLATTEN halts that cover ``security_id``, in the state's order."""
+        return tuple(h for h in self.halts if h.policy is Policy.FLATTEN and h.applies(self.session, security_id))
 
     def flattens(self, security_id: str) -> bool:
         """Whether the operator's FLATTEN covers ``security_id``: then a working exit that is not market-on-open is
         cancelled too, so no resting exit that may never fill can hold back the shares FLATTEN sells."""
-        return any(h.policy is Policy.FLATTEN and h.applies(self.session, security_id) for h in self.halts)
+        return bool(self.flattening(security_id))
 
     def selling(self) -> tuple[Halt, ...]:
         """The halts that ask for a sale: REDUCE (the explained excess, once) and FLATTEN (everything in scope)."""
@@ -452,10 +460,49 @@ class HaltState:
 
     def as_record(self) -> dict[str, object]:
         """The ``halt_state`` of a ``risk_review`` record (DATA_CONTRACTS §3)."""
-        return {"session": self.session, "problem": self.problem,
-                "halts": [{"halt_id": h.halt_id, "trigger": h.trigger.value, "policy": h.policy.value,
-                           "security_id": h.security_id, "since": h.session, "through": h.through}
-                          for h in self.halts]}
+        return {"session": self.session, "problem": self.problem, "halts": [_halt_ref(h) for h in self.halts]}
+
+
+def _halt_ref(h: Halt) -> dict[str, object]:
+    """One halt as a record names it: its id, trigger, policy, scope (``security_id``, None for the whole account) and
+    the sessions it binds (``since``, ``through``)."""
+    return {"halt_id": h.halt_id, "trigger": h.trigger.value, "policy": h.policy.value, "security_id": h.security_id,
+            "since": h.session, "through": h.through}
+
+
+CANCELLED_LEGS = ("entry", "exit")  # the roles a halt cancels: never a protective stop (RK-4, ADR-018 rule 4)
+
+
+@dataclass(frozen=True)
+class HaltCancel:
+    """One working order the halts cancel (``Risk.cancels``), with why (S13-P03; Juno's S12-P05 review P3-3: "why
+    was this order cancelled" has a decision trace, DE-3): the order, the decision whose approved leg it is, its
+    security and role (an entry, or under FLATTEN an exit that is not market-on-open; never a protective stop), the
+    decision session whose halt state cancels it, and every halt there that does, with its trigger and policy."""
+
+    order_id: str
+    decision_id: str | None  # None, or empty, when the executor names no decision for the order
+    security_id: str
+    leg: str
+    session: dt.date
+    halts: tuple[Halt, ...]
+
+    def __post_init__(self) -> None:
+        if not (_text(self.order_id) and _text(self.security_id)) or not (
+                self.decision_id is None or type(self.decision_id) is str):
+            raise ValueError("a halt's cancel names its order, its security and its decision (text, or None)")
+        if self.leg not in CANCELLED_LEGS:
+            raise ValueError(f"a halt cancels an entry or an exit, never a {self.leg!r} (RK-4: never a stop)")
+        if type(self.session) is not dt.date:
+            raise ValueError("a halt's cancel names the decision session whose halts cancel it")
+        if not self.halts or not all(type(h) is Halt and h.applies(self.session, self.security_id)
+                                     for h in self.halts):
+            raise ValueError("a halt's cancel names every halt that cancels it, each binding its session and security")
+
+    def as_record(self) -> dict[str, object]:
+        """The halt part of a ``halt_cancel`` record (DATA_CONTRACTS §3; ``velocity.engine.journal.cancel_record``)."""
+        return {"order_id": self.order_id, "decision_id": self.decision_id, "security_id": self.security_id,
+                "leg": self.leg, "session": self.session, "halts": [_halt_ref(h) for h in self.halts]}
 
 
 class Sessions(Protocol):

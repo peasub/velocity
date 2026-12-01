@@ -114,6 +114,8 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "config_changed": ("config_hash", "previous_config_hash", "changed_keys"),
     "outcome": OUTCOME_FIELDS,  # velocity.outcome.v1 (S11-P07, DE-3)
     "ledger_adopted": ("reason", "operator_words", "adopted_seq", "adopted_hash"),
+    # velocity.halt_cancel.v1 (S13-P03; Juno's S12-P05 review P3-3): a working order the kill switch cancelled, and why
+    "halt_cancel": ("order_id", "security_id", "leg", "session", "halts", "mode", "created_at"),
 }
 ACTIONS = frozenset({"NO_TRADE", "WATCH", "BUY", "HOLD", "TRIM", "EXIT"})
 ORDER_ACTIONS = frozenset({"BUY", "TRIM", "EXIT"})  # the actions whose proposals carry order legs

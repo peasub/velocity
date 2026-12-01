@@ -168,8 +168,8 @@ from velocity.research.provider import competing_runs, competing_text, possible_
 from velocity.risk.account import account_mismatch
 from velocity.risk.approval import MODES, SIM_MODES, Approval, Vetoed, issue, new_approval_id
 from velocity.risk.ceiling import SECTION_7_INDUSTRY_SHARE, SECTION_7_SHARES
-from velocity.risk.halts import (TABLE, Halt, HaltBook, HaltMoney, HaltState, Policy, Trigger, money_for,
-                                  sale_id)
+from velocity.risk.halts import (TABLE, Halt, HaltBook, HaltCancel, HaltMoney, HaltState, Policy, Trigger,
+                                  money_for, sale_id)
 from velocity.risk.limits import Limits, check_limits, paper_shaped
 from velocity.risk.record import KIND, REVIEW, review_record
 from velocity.risk.sources import AccountSource, Contract, ContractSource, Exposure, ExposureSource, ReviewLedger
@@ -345,6 +345,14 @@ class Risk:
         return self._fees
 
     @property
+    def ledger(self) -> ReviewLedger:
+        """The ledger risk records each review in before it returns it (ADR-016 rule 3). In PAPER, LIVE_READ_ONLY and
+        LIVE the engine loop writes each decision into this same ledger before its review, and refuses to start with
+        another (S13-P03): a decision, its review and its intents are checked against one another in one file per
+        mode (DATA_CONTRACTS §3)."""
+        return self._ledger
+
+    @property
     def risk_hash(self) -> str:
         """The SHA-256 of the risk and portfolio sections this engine reviews under (ADR-002 rule 5): in every record
         it writes, and on the engine loop's journal line of each review, a veto's included (S11-P09)."""
@@ -513,13 +521,15 @@ class Risk:
         bar = self._newest_bar(security_id, session)
         return bar.close if bar is not None and bar.session == session else None
 
-    def cancels(self) -> tuple[str, ...]:
+    def cancels(self) -> tuple[HaltCancel, ...]:
         """The working orders the halts cancel now, from risk's own exposure, for the decision session in progress:
         each entry under CANCEL_PENDING_ENTRIES, FLATTEN or a daily or total loss halt (``Row.entries_cancelled``;
         Juno's S12-P05 review P2-5), and under FLATTEN each exit that is not market-on-open
         (one that may never fill would hold back the shares FLATTEN sells; a market-on-open exit sells them at the
         next open anyway). Never a protective stop. None when the exposure cannot be read: then no new entry is
-        approved anyway."""
+        approved anyway. Each names its order and every halt that cancels it, with its trigger and policy
+        (``HaltCancel``), so the engine loop's journal says why each was cancelled (S13-P03; Juno's S12-P05 review
+        P3-3)."""
         session = self._market.last_closed_session()
         if session is None:
             return ()
@@ -527,9 +537,15 @@ class Risk:
         if exposure is None or why:
             return ()
         state = self.halt_state(session)
-        return tuple(o.order_id for security, orders in sorted(exposure.working.items()) for o in orders
-                     if (o.leg == "entry" and state.cancels(security))
-                     or (o.leg == "exit" and o.kind is not Kind.MARKET_ON_OPEN and state.flattens(security)))
+        out: list[HaltCancel] = []
+        for security, orders in sorted(exposure.working.items()):
+            entries, exits = state.cancelling(security), state.flattening(security)
+            for o in orders:
+                halts = entries if o.leg == "entry" else \
+                    exits if o.leg == "exit" and o.kind is not Kind.MARKET_ON_OPEN else ()
+                if halts:
+                    out.append(HaltCancel(o.order_id, o.decision_id, security, o.leg, session, halts))
+        return tuple(out)
 
     def kill_sales(self, session: dt.date) -> list[Proposal]:
         """The sales the halts ask for at ``session``'s close, as proposals the engine reviews like any other: REDUCE

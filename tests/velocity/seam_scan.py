@@ -382,6 +382,108 @@ def _review_writes(tree: ast.AST) -> list[tuple[int, str]]:
             if isinstance(node, ast.Constant) and node.value == REVIEW_KIND and id(node) not in reading]
 
 
+JOURNAL_FILE = Path("velocity", "engine", "journal.py")
+JOURNAL_MODULE = "velocity.engine.journal"
+JOURNAL_BUILDERS = ("decision_record", "cancel_record")  # the journal's record builders: only the journal calls them
+JOURNAL_KINDS = ("decision", "halt_cancel")
+JOURNAL_SCHEMAS = ("velocity.decision.v1", "velocity.halt_cancel.v1")
+JOURNAL_KIND_NAMES = ("KIND", "CANCEL_KIND")  # the journal's kind constants: a record appended under one is built
+JOURNAL_SCHEMA_NAMES = ("SCHEMA", "CANCEL_SCHEMA")  # read only in a comparison or a message
+
+
+def _readings(tree: ast.AST) -> set[int]:
+    """The nodes a module only reads a journal kind or schema with: a comparison's operands, a dict key, an index,
+    a ``records()`` or ``get()`` argument, and anything inside an f-string (a message)."""
+    reading: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Compare):
+            reading.update(id(n) for n in (node.left, *node.comparators))
+        elif isinstance(node, ast.Dict):
+            reading.update(id(k) for k in node.keys if k is not None)
+        elif isinstance(node, ast.Subscript):
+            reading.add(id(node.slice))
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("records",
+                                                                                                         "get"):
+            reading.update(id(a) for a in node.args)
+            reading.update(id(k.value) for k in node.keywords)
+        elif isinstance(node, ast.JoinedStr):
+            reading.update(id(n) for n in ast.walk(node))
+    return reading
+
+
+def _kind_writes(tree: ast.AST) -> list[tuple[int, str]]:
+    """Where a module appends or shapes a journal record by its kind: ``.append("decision", …)`` (or ``kind=``), a
+    dict whose ``"kind"`` is one, or a name bound to the bare kind text (``KIND = "decision"``). The word "decision"
+    is also an ordinary key (an outcome's ``returns["decision"]``), so only these three forms count."""
+    out = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "append":
+            given = node.args[:1] + [k.value for k in node.keywords if k.arg == "kind"]
+            if any(isinstance(a, ast.Constant) and a.value in JOURNAL_KINDS for a in given):
+                out.append((node.lineno, "appends a journal record"))
+        elif isinstance(node, ast.Dict):
+            for k, v in zip(node.keys, node.values):
+                if isinstance(k, ast.Constant) and k.value == "kind" and isinstance(v, ast.Constant) \
+                        and v.value in JOURNAL_KINDS:
+                    out.append((node.lineno, f"builds a {v.value} line"))
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(node.value, ast.Constant) \
+                and node.value.value in JOURNAL_KINDS:
+            out.append((node.lineno, f"binds the {node.value.value} kind"))
+    return out
+
+
+def scan_decision_records(root: Path) -> list[str]:
+    """Outside ``velocity/engine/journal.py`` (velocity/, scripts/, dashboard/), nothing builds or writes a decision
+    record or a halt_cancel record, so the decision writer and the journal can never drift apart (S13-P03; Juno's
+    S11-P09 review, J7, and round 2, K3): nothing imports or reaches a journal record builder (``decision_record``,
+    ``cancel_record``) by name, alias, relative import, attribute or string, nor the journal's kind constants; nothing
+    appends a record of a journal kind, builds a dict whose ``kind`` is one, or binds the kind text; and the schema
+    texts (``velocity.decision.v1``), or a name bound to the journal's schema constant, appear only where they are
+    read: a comparison, a dict key, an index, a ``get`` or ``records`` argument, or an f-string. Calling the writer
+    (``DecisionWriter``) or ``decision_line`` is the journal's own building, so it passes. A lint against mistakes,
+    as ``scan_approvals``, not a sandbox: a computed name gets past it, and review catches that."""
+    offenders = []
+    files = [p for folder in ("velocity", "scripts", "dashboard") for p in sorted((root / folder).rglob("*.py"))
+             if (root / folder).exists()]
+    for path in files:
+        where = path.relative_to(root)
+        if where == JOURNAL_FILE:
+            continue
+        module = module_of(path, root)
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        journals: set[str] = set()  # names bound to the journal module
+        schemas: set[str] = set()  # names bound to the journal's schema constants
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                source = absolute(node, module)
+                for a in node.names:
+                    kind = source == JOURNAL_MODULE and a.name in (*JOURNAL_KIND_NAMES, "*")
+                    if a.name in JOURNAL_BUILDERS or kind:
+                        offenders.append(f"{where}:{node.lineno} imports {a.name}")
+                    if source == JOURNAL_MODULE and a.name in JOURNAL_SCHEMA_NAMES:
+                        schemas.add(a.asname or a.name)
+                    if f"{source}.{a.name}" == JOURNAL_MODULE:
+                        journals.add(a.asname or a.name)
+            elif isinstance(node, ast.Import):
+                journals.update(a.asname for a in node.names if a.name == JOURNAL_MODULE and a.asname)
+        reading = _readings(tree)
+        for node in ast.walk(tree):
+            on_journal = isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) \
+                and node.value.id in journals
+            if isinstance(node, ast.Attribute) and (node.attr in JOURNAL_BUILDERS or on_journal and (
+                    node.attr in JOURNAL_KIND_NAMES or node.attr in JOURNAL_SCHEMA_NAMES and id(node) not in reading)):
+                offenders.append(f"{where}:{node.lineno} reaches .{node.attr}")
+            elif isinstance(node, ast.Constant) and node.value in JOURNAL_BUILDERS:
+                offenders.append(f"{where}:{node.lineno} names {node.value!r}")
+            elif isinstance(node, ast.Constant) and node.value in JOURNAL_SCHEMAS and id(node) not in reading:
+                offenders.append(f"{where}:{node.lineno} writes the schema {node.value!r}")
+            elif isinstance(node, ast.Name) and node.id in schemas and isinstance(node.ctx, ast.Load) \
+                    and id(node) not in reading:
+                offenders.append(f"{where}:{node.lineno} writes the journal's schema ({node.id})")
+        offenders += [f"{where}:{line} {why}" for line, why in _kind_writes(tree)]
+    return offenders
+
+
 def _private(name: str) -> bool:
     return name.startswith("_") and not (name.startswith("__") and name.endswith("__"))
 
