@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 112 of 167 planned packages
-- **Activity** (finished steps in team.log): Nova 230 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 49 · Kai 126 · Vera 25 · Juno 170 · Piper 15 · Finch 2 · Orion 4 · Iris 34 · Ari 40 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 230 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 49 · Kai 126 · Vera 25 · Juno 171 · Piper 15 · Finch 2 · Orion 4 · Iris 34 · Ari 40 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (0):** nothing
 
@@ -37,7 +37,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 📐 Rowan | Architect | 2026-11-28 · S14-P09: Fixed Juno's P2-1 and P2-3 in the kill runbook (sale timing, hand sale beside a stop, restore warning); Juno accepted. |
 | 🔧 Kai | Senior developer | 2026-12-01 · S13-P03: Built the decision writer (journal.DecisionWriter): PAPER, LIVE_READ_ONLY and LIVE append each decision to the mode's ledger before its review, a failed append stops the close before any send, and such a run needs its ledger (risk's own) to start; DEV and BACKTEST stay in memory. Scan scan_decision_records; halt_cancel lines for the kill switch's cancels (P3-3); file_ref task closed in a note. On wip/S13-P03, for Juno's check. |
 | 🧪 Vera | Tester | 2026-11-07 · S08-P06: Added tests killing mutants N12, N16, N17 (3f1007e). |
-| ✅ Juno | Reviewer | 2026-12-01 · S13-P03: Reviewed the decision writer: PASS WITH FIXES (P1-1 REDUCE sale wedge after a crash between the decision and review appends; P2-1 scan gaps; P2-2 resume a close unowned). docs/reviews/S13-P03_REVIEW_2026-12-01.md |
+| ✅ Juno | Reviewer | 2026-12-01 · S13-P03: Round 2 on the decision writer (diff only): PASS. P1-1 REDUCE wedge, P2-1 scan, P3-1 to P3-3 fixed; 27 of 27 mutants killed; two optional P3 notes. docs/reviews/S13-P03_REVIEW_2026-12-01.md |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-30 · S00-P12: W49 priorities set (see WEEKLY_2026-W49.md): 1 evidence (Mac rebuild, VH-05, S08-P07), 2 risk path leftovers, 3 entry decisions S11-P08. |
