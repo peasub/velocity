@@ -9281,27 +9281,27 @@
           "tasks": [
             {
               "t": "Decision writer (DATA_CONTRACTS §3; Juno S11-P09 review, J7 and round 2 K3): in PAPER, LIVE_READ_ONLY and LIVE the engine loop appends each decision's velocity.engine.journal.decision_record to the mode's ledger before its review; a scan like scan_approvals (tests/velocity/seam_scan.py) fails any module but velocity.engine.journal that builds a decision record, so the writer and the journal can never drift apart; a test reads the ledger back as the journal's lines (journal.from_ledger)",
-              "done": false
+              "done": true
             },
             {
               "t": "The writer appends exactly what journal.decision_record returns, never a shape of its own; a failed append blocks that decision's review and every send for it (fail closed, ARCHITECTURE §5.1 rule 1)",
-              "done": false
+              "done": true
             },
             {
               "t": "DEV and BACKTEST keep the in-memory journal; PAPER, LIVE_READ_ONLY and LIVE without a ledger refuse to start",
-              "done": false
+              "done": true
             },
             {
               "t": "Routed from Juno's S11-P07 round 9 note (2026-11-13, INFERRED: 'Risk veto text naming doubted runs without files goes to S13/S14'): decide with Juno whether a risk veto that names doubted research runs must carry their files as the decision record does (Candidate.file_ref); fix it here, or close it with the reason in a signed note",
-              "done": false
+              "done": true
             },
             {
               "t": "Juno's S12-P05 review P3-3 (Kai): each cancel the kill switch makes (velocity.engine.runner._cancel_halted) gets a journal line naming the order, the halt and its policy, so 'why was this order cancelled' has a decision trace (DE-3); DATA_CONTRACTS names the line (docs/reviews/S12-P05_REVIEW_2026-11-16.md)",
-              "done": false
+              "done": true
             },
             {
               "t": "No secrets in files: no IBKR username, password, account id, Flex token or Telegram token in code, tests, fixtures, notes, logs or commits (ADR-002 rule 7; free text passes velocity.reporting.redact)",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -9309,6 +9309,15 @@
             "The scan fails a planted module outside velocity.engine.journal that builds a decision record",
             "Test: a halt's cancel writes a journal line naming the order, the halt and the policy",
             "Checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-12-01",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Routed task (Juno's S11-P07 round 9 note, Candidate.file_ref): closed with no change to risk. A risk veto that names doubted research runs keeps naming them by run id in its text, without their files. Why: (1) a veto places no order, so the gap is an audit gap only; (2) with entry.v1 the entry rules apply risk's own doubt rule (possible_replacements, no company name) to the same research read at the same decision time (one clock, Juno's F11), so a doubted run first makes the decision a RESEARCH_AMBIGUOUS NO_TRADE, whose record already carries doubted_runs and competing_runs with their files (R8-1), and a NO_TRADE never reaches risk. A RESEARCH_AMBIGUOUS veto of a BUY means another rule set or another freshness window, and it fails closed; that BUY's record, now in the ledger before its review, names its served run with its file; (3) the full answer to 'which files did this close read' is R8-2's per-close digest of the research snapshot (DATA_CONTRACTS §3, PROPOSED for S17): it covers risk's read too and proves absences, which file refs on a veto cannot; (4) files on the veto would change the independent risk engine's review record (ADR-016) for an audit-only gain. For the same reasons the ledger still does not refuse a decision that names a run without its file. INFERRED from the code; no new test. Atlas: no S17 task holds the R8-2 digest yet, please place one. Juno: reopen this if you disagree."
+            }
           ]
         },
         {
@@ -19066,6 +19075,12 @@
         "by": "iris",
         "item": "S00-P12",
         "did": "Minutes: no new decisions. Action items: Kai S13-P03, Juno review, Atlas places leftover S14-P09 tasks."
+      },
+      {
+        "date": "2026-12-01",
+        "by": "kai",
+        "item": "S13-P03",
+        "did": "Built the decision writer (journal.DecisionWriter): PAPER, LIVE_READ_ONLY and LIVE append each decision to the mode's ledger before its review, a failed append stops the close before any send, and such a run needs its ledger (risk's own) to start; DEV and BACKTEST stay in memory. Scan scan_decision_records; halt_cancel lines for the kill switch's cancels (P3-3); file_ref task closed in a note. On wip/S13-P03, for Juno's check."
       }
     ],
     "last_weekly": "2026-W49"
