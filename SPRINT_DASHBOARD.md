@@ -21,8 +21,8 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 ## Project manager's report
 
-- **Done:** 7 of 21 sprints · 113 of 168 planned packages
-- **Activity** (finished steps in team.log): Nova 231 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 49 · Kai 126 · Vera 26 · Juno 171 · Piper 15 · Finch 2 · Orion 4 · Iris 35 · Ari 41 · Ellis 9 · Remy 9
+- **Done:** 7 of 21 sprints · 114 of 168 planned packages
+- **Activity** (finished steps in team.log): Nova 232 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 49 · Kai 126 · Vera 26 · Juno 172 · Piper 15 · Finch 2 · Orion 4 · Iris 35 · Ari 41 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (0):** nothing
 
@@ -30,14 +30,14 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-12-02 · S00-P12: Stand-up: yesterday S13-P03 closed (Juno PASS). Today: S15-P01 (dashboard pins). Blockers: S06-P12 needs a local Drive checksum listing; S08-P06/P07/P12 and S09-P04 need the Mac's price data after 2026-10-09; Quinn over the WIP limit (7 claimed-in-progress), Remy 2. |
+| 🧭 Nova | Scrum master | 2026-12-02 · S15-P01: Took over the stale claim, fixed the guard (P2-1, P2-2) and doc counts, ran both suites, closed the package. |
 | 📅 Atlas | Project manager | 2026-11-26 · S11-P12: Board check: 18 cloud packages ready with owners (target 3); board and backlog match; Quinn WIP 7 flagged, S11-P03 and S09-P04 to be offered to Rowan and Ellis next cycle |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |
 | 📐 Rowan | Architect | 2026-11-28 · S14-P09: Fixed Juno's P2-1 and P2-3 in the kill runbook (sale timing, hand sale beside a stop, restore warning); Juno accepted. |
 | 🔧 Kai | Senior developer | 2026-12-01 · S13-P03: Built the decision writer (journal.DecisionWriter): PAPER, LIVE_READ_ONLY and LIVE append each decision to the mode's ledger before its review, a failed append stops the close before any send, and such a run needs its ledger (risk's own) to start; DEV and BACKTEST stay in memory. Scan scan_decision_records; halt_cancel lines for the kill switch's cancels (P3-3); file_ref task closed in a note. On wip/S13-P03, for Juno's check. |
 | 🧪 Vera | Tester | 2026-12-02 · S15-P01: Pinned Streamlit and altair by hash (requirements/ui.txt), fixed the dashboard test's write guard for bytecode, added pin and no-import tests, CI installs ui.txt. For Juno's check. |
-| ✅ Juno | Reviewer | 2026-12-01 · S13-P03: Round 2 on the decision writer (diff only): PASS. P1-1 REDUCE wedge, P2-1 scan, P3-1 to P3-3 fixed; 27 of 27 mutants killed; two optional P3 notes. docs/reviews/S13-P03_REVIEW_2026-12-01.md |
+| ✅ Juno | Reviewer | 2026-12-02 · S15-P01: Round 1: PASS WITH FIXES, no P1; checked all 34 hashes against PyPI. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-30 · S00-P12: W49 priorities set (see WEEKLY_2026-W49.md): 1 evidence (Mac rebuild, VH-05, S08-P07), 2 risk path leftovers, 3 entry decisions S11-P08. |
@@ -105,7 +105,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 6/8 done |
 | S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | IN PROGRESS | 3/13 done |
 | S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | NOT STARTED | 0/9 done |
-| S15 Operator dashboard | 2027-03-15 → 2027-03-28 | 5 Prove it runs safely | IN PROGRESS | 0/8 done |
+| S15 Operator dashboard | 2027-03-15 → 2027-03-28 | 5 Prove it runs safely | IN PROGRESS | 1/8 done |
 | S17 Paper trading on IBKR's paper account | 2027-03-22 → 2027-04-18 | 5 Prove it runs safely | NOT STARTED | 0/8 done |
 | S16 Small-dollar live test (replaces shadow) | 2027-04-19 → 2027-06-27 | 5 Prove it runs safely | NOT STARTED | epic |
 | S18 Hardening and operations | 2027-03-29 → 2027-05-09 | 5 Prove it runs safely | NOT STARTED | 0/9 done |

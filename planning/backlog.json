@@ -10570,7 +10570,7 @@
         {
           "id": "S15-P01",
           "title": "Dashboard foundations: Streamlit and altair hash-pinned, the test's write guard fixed",
-          "status": "IN PROGRESS",
+          "status": "DONE",
           "owner": "Kai (senior developer) + Vera (tester)",
           "estimate": "1 session",
           "goal": "The dashboard's libraries are pinned by version and hash before the operator dashboard is built on them, and its read-only test no longer trips over Python's own cache files.",
@@ -10609,8 +10609,14 @@
             {
               "date": "2026-12-02",
               "by": "vera",
-              "text": "Built the dashboard pins (requirements/ui.txt: streamlit 1.68.0, altair 6.3.0 and 30 dependencies, hashed, matching data.txt), the bytecode-tolerant test guard, the two new pin tests and the CI install step; ADR-015 lists the licences. Left: Juno's review (ADR-015 stays PROPOSED until then).",
+              "text": "Built the dashboard pins (requirements/ui.txt: streamlit 1.68.0, altair 6.3.0 and 32 dependencies, hashed, matching data.txt), the bytecode-tolerant test guard, the two new pin tests and the CI install step; ADR-015 lists the licences. Left: Juno's review (ADR-015 stays PROPOSED until then).",
               "from": "Claude"
+            },
+            {
+              "date": "2026-12-02",
+              "by": "nova",
+              "from": "Claude",
+              "text": "Juno round 1: PASS WITH FIXES, no P1 (all 34 hashes match PyPI; 4,047 + 297 tests pass). Fixed: the write guard now exempts only .pyc names, not a whole __pycache__ dir, with a real bytecode write tested; doc counts and the tzdata comment. Open: stricter AST import check and an extras-pin note (P3). Package done."
             }
           ]
         },
@@ -19194,6 +19200,18 @@
         "by": "vera",
         "item": "S15-P01",
         "did": "Pinned Streamlit and altair by hash (requirements/ui.txt), fixed the dashboard test's write guard for bytecode, added pin and no-import tests, CI installs ui.txt. For Juno's check."
+      },
+      {
+        "date": "2026-12-02",
+        "by": "juno",
+        "item": "S15-P01",
+        "did": "Round 1: PASS WITH FIXES, no P1; checked all 34 hashes against PyPI."
+      },
+      {
+        "date": "2026-12-02",
+        "by": "nova",
+        "item": "S15-P01",
+        "did": "Took over the stale claim, fixed the guard (P2-1, P2-2) and doc counts, ran both suites, closed the package."
       }
     ],
     "last_weekly": "2026-W49"

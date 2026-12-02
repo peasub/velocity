@@ -17,7 +17,7 @@
 
 ## Where things stand
 
-- **2026-12-02 (cloud, Nova, cycle 22):** Daily loop done. S15-P01 built (hash-pinned `requirements/ui.txt`, dashboard test guard fixed, pin tests, CI step); needs Juno's review. Claim held on wip/S15-P01.
+- **2026-12-02 (cloud, Nova, cycle 22):** Daily loop done. Closed S15-P01 (hash-pinned `requirements/ui.txt`, dashboard test guard fixed). Juno round 1 PASS WITH FIXES, fixed; 4,047 + 297 tests pass. Claim released.
 
 - **2026-12-01 (cloud, Nova, cycle 21):** Closed S13-P03 (decision writer: every PAPER/LIVE decision in the ledger before risk reviews it; kill-switch cancel lines). Juno round 2 PASS; her P1 (REDUCE sale wedge) fixed. 3,645 + 399 + 292 tests pass. Follow-ups in S13-P14. Claim released.
 

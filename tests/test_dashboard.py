@@ -72,13 +72,13 @@ def _is_write(mode: object) -> bool:
 
 
 def _is_bytecode(path: object) -> bool:
-    """Python's own cache writes (S15-P01, Juno S12-P01 round 2 S-R2-6): a .pyc file or a __pycache__ entry."""
+    """Python's own cache writes (S15-P01, Juno S12-P01 round 2 S-R2-6): a .pyc file (or .pyc.<digits> temp name)."""
     try:
         parts = os.fspath(path)
     except TypeError:
         return False
     text = os.fsdecode(parts)
-    return "__pycache__" in Path(text).parts or re.search(r"\.pyc(\.\d+)?$", Path(text).name) is not None
+    return re.search(r"\.pyc(\.\d+)?$", Path(text).name) is not None
 
 
 @pytest.fixture
@@ -122,6 +122,12 @@ def test_guards_allow_only_bytecode_writes(tmp_path: Path, no_side_effects: None
     assert _is_bytecode(tmp_path / "__pycache__" / "m.cpython-312.pyc.1234")
     assert not _is_bytecode(tmp_path / "m.py")
     assert not _is_bytecode(tmp_path / "pycache.txt")
+    assert not _is_bytecode(tmp_path / "__pycache__" / "x.txt")
+    with pytest.raises(AssertionError):
+        open(tmp_path / "__pycache__" / "x.txt", "w")
+    (tmp_path / "__pycache__").mkdir()
+    with open(tmp_path / "__pycache__" / "m.cpython-312.pyc", "wb") as handle:  # a real bytecode write passes
+        handle.write(b"")
 
 
 def test_guards_catch_writes(tmp_path: Path, no_side_effects: None) -> None:

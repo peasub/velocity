@@ -1,5 +1,5 @@
 # Operator dashboard (S15-P01, ADR-015 rule 4): Streamlit and altair with every dependency, pinned by version and hash.
-# Never imported by velocity/ (a test enforces it). numpy, pandas, tzdata, python-dateutil and six match requirements/data.txt.
+# Never imported by velocity/ (a test enforces it). numpy, pandas, python-dateutil and six match requirements/data.txt.
 # Install: .venv/bin/python -m pip install --require-hashes -r requirements/ui.txt
 # Rebuild: pip-compile --generate-hashes --allow-unsafe --strip-extras (constraints = the data.txt pins), one library per commit.
 altair==6.3.0 \
