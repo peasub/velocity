@@ -14236,7 +14236,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-12-01",
+    "last_daily": "2026-12-02",
     "log": [
       {
         "date": "2026-10-12",
@@ -19155,6 +19155,24 @@
         "by": "juno",
         "item": "S13-P03",
         "did": "Round 2 on the decision writer (diff only): PASS. P1-1 REDUCE wedge, P2-1 scan, P3-1 to P3-3 fixed; 27 of 27 mutants killed; two optional P3 notes. docs/reviews/S13-P03_REVIEW_2026-12-01.md"
+      },
+      {
+        "date": "2026-12-02",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "Stand-up: yesterday S13-P03 closed (Juno PASS). Today: S15-P01 (dashboard pins). Blockers: S06-P12 needs a local Drive checksum listing; S08-P06/P07/P12 and S09-P04 need the Mac's price data after 2026-10-09; Quinn over the WIP limit (7 claimed-in-progress), Remy 2."
+      },
+      {
+        "date": "2026-12-02",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Activation check: 9 idle. Jobs today: Vera S15-P01 test of the dashboard write guard; Rowan S17-P02 design note when a cloud slot opens; Sage S13-P13 and Remy S11-P08 wait on local/Mac steps; Atlas, Piper, Finch, Ellis, Quinn no ready work, training: read the S13-P03 review and the paper-loop docs."
+      },
+      {
+        "date": "2026-12-02",
+        "by": "iris",
+        "item": "S00-P12",
+        "did": "Minutes: no operator comments since 2026-11-29. Action items: Atlas keep 3 packages ready (S14-P02, S15-P01, S17-P02 are); Nova take S15-P01 this cycle; operator-side items unchanged (Drive checksums, IBKR data)."
       }
     ],
     "last_weekly": "2026-W49"
