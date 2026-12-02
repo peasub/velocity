@@ -71,18 +71,28 @@ def _is_write(mode: object) -> bool:
     return any(c in str(mode) for c in "wax+")
 
 
+def _is_bytecode(path: object) -> bool:
+    """Python's own cache writes (S15-P01, Juno S12-P01 round 2 S-R2-6): a .pyc file or a __pycache__ entry."""
+    try:
+        parts = os.fspath(path)
+    except TypeError:
+        return False
+    text = os.fsdecode(parts)
+    return "__pycache__" in Path(text).parts or re.search(r"\.pyc(\.\d+)?$", Path(text).name) is not None
+
+
 @pytest.fixture
 def no_side_effects(monkeypatch: pytest.MonkeyPatch) -> None:
     """Any file write or network connection during the test raises instead of happening."""
     real_open, real_os_open = builtins.open, os.open
 
     def guarded_open(file, mode="r", *args, **kwargs):
-        if _is_write(mode):
+        if _is_write(mode) and not _is_bytecode(file):
             raise AssertionError(f"dashboard wrote a file: {file} ({mode})")
         return real_open(file, mode, *args, **kwargs)
 
     def guarded_os_open(path, flags, *args, **kwargs):
-        if flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC):
+        if flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC) and not _is_bytecode(path):
             raise AssertionError(f"dashboard opened a file for writing: {path}")
         return real_os_open(path, flags, *args, **kwargs)
 
@@ -97,6 +107,21 @@ def no_side_effects(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(socket.socket, "connect", refuse)
     monkeypatch.setattr(socket.socket, "connect_ex", refuse)
     monkeypatch.setattr(socket, "create_connection", refuse)
+
+
+def test_guards_allow_only_bytecode_writes(tmp_path: Path, no_side_effects: None) -> None:
+    """Python's cache files pass; any other file, including one named like a cache dir's neighbour, still fails."""
+    with pytest.raises(AssertionError):
+        open(tmp_path / "pycache.txt", "w")
+    with pytest.raises(AssertionError):
+        open(tmp_path / "data.pyc.txt", "wb")
+    with pytest.raises(AssertionError):
+        os.open(tmp_path / "notes.py", os.O_WRONLY | os.O_CREAT)
+    assert _is_bytecode(tmp_path / "__pycache__" / "m.cpython-312.pyc")
+    assert _is_bytecode(tmp_path / "m.pyc")
+    assert _is_bytecode(tmp_path / "__pycache__" / "m.cpython-312.pyc.1234")
+    assert not _is_bytecode(tmp_path / "m.py")
+    assert not _is_bytecode(tmp_path / "pycache.txt")
 
 
 def test_guards_catch_writes(tmp_path: Path, no_side_effects: None) -> None:

@@ -48,3 +48,25 @@ def test_the_parser_reads_a_multi_hash_pin() -> None:
     """Not vacuous: numpy's block in data.txt carries one hash per published file."""
     version, hashes = pins("data.txt")["numpy"]
     assert re.fullmatch(r"\d+(\.\d+)+", version) and len(hashes) > 10
+
+
+def test_ui_txt_pins_the_dashboard_by_hash_and_agrees_with_data_txt() -> None:
+    """S15-P01: streamlit and altair, with every dependency, are pinned by hash; shared pins match data.txt."""
+    ui, data = pins("ui.txt"), pins("data.txt")
+    assert {"streamlit", "altair"} <= set(ui)
+    assert all(hashes for _, hashes in ui.values())
+    shared = set(ui) & set(data)
+    assert {"numpy", "pandas"} <= shared
+    for name in shared:
+        assert ui[name][0] == data[name][0], name
+        assert ui[name][1] & data[name][1], name  # at least one wheel hash in common
+
+
+def test_no_trading_module_imports_the_dashboard_libraries() -> None:
+    """ADR-015 rule 4: nothing under velocity/ imports streamlit or altair."""
+    bad = re.compile(r"^\s*(?:import|from)\s+(?:streamlit|altair)\b", re.M)
+    hits = [str(p.relative_to(ROOT)) for p in (ROOT / "velocity").rglob("*.py")
+            if bad.search(p.read_text(encoding="utf-8"))]
+    assert hits == []
+    planted = "import os\nfrom streamlit import write\n"
+    assert bad.search(planted) and bad.search("  import altair as alt")  # not vacuous

@@ -10570,40 +10570,48 @@
         {
           "id": "S15-P01",
           "title": "Dashboard foundations: Streamlit and altair hash-pinned, the test's write guard fixed",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer) + Vera (tester)",
           "estimate": "1 session",
           "goal": "The dashboard's libraries are pinned by version and hash before the operator dashboard is built on them, and its read-only test no longer trips over Python's own cache files.",
           "tasks": [
             {
               "t": "Hash-pin Streamlit and altair (requirements/ui.txt) before the operator dashboard (ADR-015)",
-              "done": false
+              "done": true
             },
             {
               "t": "Dashboard test write guard ignores pytest's __pycache__ writes, or runs with PYTHONDONTWRITEBYTECODE=1 (Vera; Juno S12-P01 round 2 S-R2-6; tests/test_dashboard.py:76)",
-              "done": false
+              "done": true
             },
             {
               "t": "requirements/ui.txt holds exact versions and hashes for streamlit, altair and every dependency, installed with --require-hashes; each gets a line in ADR-015 (licence read from PyPI, maintenance, fit), one library per commit (ADR-015 rule 3)",
-              "done": false
+              "done": true
             },
             {
               "t": "Never in the trading path: a test fails any module under velocity/ that imports streamlit or altair (ADR-015 rule 4)",
-              "done": false
+              "done": true
             },
             {
               "t": "CI installs requirements/ui.txt for the dashboard test inside the free Actions minutes (S00-P16)",
-              "done": false
+              "done": true
             },
             {
               "t": "The page stays on this machine: .streamlit/config.toml keeps address 127.0.0.1, port 8502 (the old bot holds 8501) and no usage statistics; a test pins all three",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
             "requirements/ui.txt installs with --require-hashes on Python 3.12 and the dashboard suite passes with it, in CI too",
             "tests/test_dashboard.py's guard passes with bytecode writes and still fails a planted write of any other file",
             "Checked by Juno"
+          ],
+          "notes": [
+            {
+              "date": "2026-12-02",
+              "by": "vera",
+              "text": "Built the dashboard pins (requirements/ui.txt: streamlit 1.68.0, altair 6.3.0 and 30 dependencies, hashed, matching data.txt), the bytecode-tolerant test guard, the two new pin tests and the CI install step; ADR-015 lists the licences. Left: Juno's review (ADR-015 stays PROPOSED until then).",
+              "from": "Claude"
+            }
           ]
         },
         {
@@ -13871,6 +13879,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "Cloud cycle: S13-P03 (every decision written to the ledger before risk reviews it, plus kill-switch cancel lines) built by Kai, reviewed by Juno in two rounds (PASS), merged. A REDUCE-sale wedge Juno found was fixed. Follow-ups are in S13-P14. Nothing for you to decide."
+    },
+    {
+      "date": "2026-12-02",
+      "by": "nova",
+      "text": "Cloud cycle: daily loop done. Dashboard libraries are now pinned by hash and the dashboard test no longer trips on Python's cache files (S15-P01). Waiting on Juno's review. Nothing needs you.",
+      "from": "Claude",
+      "needs_reply": false
     }
   ],
   "breakthroughs": [
@@ -19173,6 +19188,12 @@
         "by": "iris",
         "item": "S00-P12",
         "did": "Minutes: no operator comments since 2026-11-29. Action items: Atlas keep 3 packages ready (S14-P02, S15-P01, S17-P02 are); Nova take S15-P01 this cycle; operator-side items unchanged (Drive checksums, IBKR data)."
+      },
+      {
+        "date": "2026-12-02",
+        "by": "vera",
+        "item": "S15-P01",
+        "did": "Pinned Streamlit and altair by hash (requirements/ui.txt), fixed the dashboard test's write guard for bytecode, added pin and no-import tests, CI installs ui.txt. For Juno's check."
       }
     ],
     "last_weekly": "2026-W49"
