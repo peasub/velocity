@@ -96,10 +96,14 @@ RULES_SHA256: dict[str, str] = {
     # the round lot behind the floor's dollar volume
     "velocity.data.volume": "de094eb3379a519f8d477edd7a492954540dbe3b455b02e2648fb67b2279ab52",
     "velocity_resources.stats.study_stats": "9742d2484fe264d45f386602d401d6a30344ff768c64a0e18816de82c6dc9ea5",  # holm
-    # VH-05's presence, refusal and thin-signal rules and its git guards. Re-pinned 2026-12-03 by Quinn (S08-P06):
-    # only VH-05's pin of its own pre-registration changed (VH05_PREREG Changes #7, the refusal choice: wait for the
-    # cap, no rule changed); was a20477136af4a81c78ba90309e9a73f28d96ae47e0894bd9f2797c6851b3a542. Juno checks it.
-    "scripts/run_vh05.py": "290f4af9806a84fa19a2afd369fe5de369dfe03f32254518bbb70fcd0d013a87",
+    # VH-05's presence, refusal and thin-signal rules and its git guards. Re-pinned 2026-12-03 by Quinn (S08-P06,
+    # VH05_PREREG Changes #8): VH-05 now reads its refusal cap in two parts and also on the answers known at run time,
+    # but only when ``check_refusals`` is given the stocks with bars; this runner does not give them, so VH-07 keeps
+    # the single cap at its vintage, unchanged. A design report made under the previous pin cannot serve a verdict under
+    # this one: VH-07's design and verdict runs come both before Changes #8 is merged or both after. Was
+    # 290f4af9806a84fa19a2afd369fe5de369dfe03f32254518bbb70fcd0d013a87 (Changes #7, pin only), and before it
+    # a20477136af4a81c78ba90309e9a73f28d96ae47e0894bd9f2797c6851b3a542. Juno checks it.
+    "scripts/run_vh05.py": "c84f405c4f551531b227008fea7a9af2b35ade56daf441824149417bc3d5b478",
 }
 RULE_MODULES: dict[str, ModuleType] = {
     "velocity.studies.vh07": vh07, "velocity.studies.stats": study_tests, "velocity.studies.overfit": study_overfit,

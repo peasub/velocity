@@ -29,7 +29,11 @@ and R3-3). An empty answer is never counted so, and a later answer from a contra
 answer) supersedes earlier refusals. Confirmed refusals that look like a fault, not like delistings, stop the report:
 more than 1% of the universe file for each 30 days since 2026-10-12, or 10 stocks in a row of the file (Changes,
 2026-11-16 #5, Juno's R5-1 and R5-3), or of one exchange's or one type's stocks read in the file's order (Changes #6,
-Juno's R6-1: after NASDAQ the file mixes the exchanges by symbol). The rules registered before them are unchanged: a
+Juno's R6-1: after NASDAQ the file mixes the exchanges by symbol). Since Changes #8 (2026-12-03, Juno's round 8) the
+cap is read in two parts: the stocks with no bar read keep the registered cap, and the stocks with bars, refused after
+their newest pull with bars, have their own (4% of the file for each 30 days since 2026-11-13, the rebuild's start);
+and the stop reads the answers known at run time as well as those known at the vintage, so a vintage inside a loader
+pass cannot hide the refusals the pass confirmed later (R8-1). The rules registered before them are unchanged: a
 pick or control with no exit bar is left out as the registered sample rules say (Changes #2, F5), and vh05 decides
 "pending" against the panel it is given (Changes #2, F6). From the second recorded report on, every measured run's
 numbers are frozen at the first recorded report that showed them (Changes, 2026-11-16, F2); the runner does not carry
@@ -81,11 +85,13 @@ RUNS_CSV = STUDIES / "VH05_RUNS.csv"
 PREREG = STUDIES / "VH05_PREREG.md"
 UNIVERSE = ROOT / "docs" / "research" / "BROAD_UNIVERSE_2026-10-12.csv"  # the broad store's universe (S08-P08)
 DB = Path.home() / "velocity-data" / "broad.duckdb"
-# The pre-registration with its seventh Changes entry (2026-12-03 #7: Quinn's choice on the 116 confirmed refusals,
-# wait for the cap with no rule changed; R7-1's six stocks counted as refusals; R7-1's sentence qualified; backlog
-# S08-P06 note). Pinned by Quinn with the entry; Juno's review of it is due before any real report. The sixth entry's
-# text (the 10-in-a-row stop inside each exchange's and each type's stocks), reviewed in Juno's round 7
-# (docs/reviews/S08-P06_RUNNER_REVIEW_ROUND7_2026-11-16.md: append-only, PASS), was
+# The pre-registration with its eighth Changes entry (2026-12-03 #8: how confirmed refusals from later loader passes
+# are bounded, two caps by what a refused stock can touch; the stop also reads the answers known at run time, Juno's
+# R8-1; backlog S08-P06 note). Pinned by Quinn with the entry; Juno's review of it is due before any real report, and
+# the entry's commit is merged into main only after it. The seventh entry's text (Quinn's choice on the 116 confirmed
+# refusals: wait for the cap), reviewed in Juno's round 8 (docs/reviews/S08-P06_REVIEW_ROUND8_2026-12-03.md: PASS WITH
+# FIXES, the fixes in the eighth entry), was e38bb75b42e951f1f8fcfbd209c4cebcca8c66d324d3876c9cc892953b270ce5; the
+# sixth's (the 10-in-a-row stop inside each exchange's and each type's stocks, round 7: append-only, PASS)
 # a760e7c37add2d9429ac32d2f86e3f05f2eecd1cd5de6eae30f010c41fdfeacc; the fifth's (round 6)
 # a5173429df3be38631a7375e8d46bd5ce417d3eb4f15b668799f7df6a2c3048e; the fourth's (round 5)
 # 443eadb12651b99dbd03366030dfa03cb62bea09e412d6ab79cf063b7ccdce65; the third's (round 4)
@@ -93,7 +99,7 @@ DB = Path.home() / "velocity-data" / "broad.duckdb"
 # 9a8ae1829f83d3a89a9646782a34e7acb9ca4cb0c6b3eda2a8cba201d53748c4.
 # A run under any other text stops: a new dated entry needs a new review and a new pin here, and, since
 # scripts/run_vh07.py pins this file, a new pin there too.
-PREREG_SHA256 = "e38bb75b42e951f1f8fcfbd209c4cebcca8c66d324d3876c9cc892953b270ce5"
+PREREG_SHA256 = "5dfcb2cdd361eac8265e3634d89649286dac1595cd96655ede8d4aca81e00880"
 # The rules as code: the files in place when Juno reviewed VH-05's code (rounds 1 to 3, 2026-11-04 to 2026-11-07); no
 # commit has touched any of them since (git log on a full clone, 2026-11-15). The SHA-256 of each module's file as
 # imported, so a copy elsewhere on the path is checked too. A change to any of them stops the runner until it is
@@ -152,6 +158,17 @@ REFUSAL_FROM = dt.date(2026, 10, 12)
 REFUSAL_RATE = Fraction(1, 100)
 REFUSAL_DAYS = 30
 REFUSAL_RUN = 10
+# Changes, 2026-12-03 #8 (the rule for later loader passes, fixed before the first pass over every stock since the
+# rebuild): the cap above bounds the confirmed refusals of the universe stocks with no bar read (presence's
+# denominator only; the 116 of 2026-12-03 are all such stocks, so they pass from 2026-12-15 and not before), and the
+# confirmed refusals of the stocks with bars, refused after their newest pull with bars (credited as ended at their
+# last bar: they touch the runs' stocks, reach and cuts), have their own cap: REFUSAL_BARS_RATE of the universe file for
+# each REFUSAL_DAYS since REFUSAL_BARS_FROM, the rebuild's first day (every stock with bars in the store was pulled with
+# bars on or after it). Evidence, INFERRED: the rebuild found 110 of 5,495 contracts ended in 32 to 35 days, 1.7 to
+# 1.9% for each 30 days (BROAD_REBUILD_COVERAGE_2026-11-18.md); 4% keeps the fifth entry's margin over its base rate
+# (1% against 0.43%, 2.3 times): 2.1 to 2.4 times. Owner Quinn; rollback: a later dated Changes entry.
+REFUSAL_BARS_FROM = dt.date(2026, 11, 13)
+REFUSAL_BARS_RATE = Fraction(4, 100)
 PARTS = ("exchange", "type")  # a stock's exchange is its security_id before the colon; its type, the file's column
 PROGRESS, VERDICT = "VH05_RESULT_PROGRESS_", "VH05_RESULT_VERDICT_"
 DECIDED_LINE, OPEN_LINE = "Study status: DECIDED", "Study status: OPEN"
@@ -431,11 +448,19 @@ def read_answers(answers: pd.DataFrame, pulled: pd.Series, listed: set[str]) -> 
                    empty=frozenset(empty["security_id"]))
 
 
-def refusal_cap(n: int, at: dt.datetime) -> int:
-    """How many of the universe file's ``n`` stocks may carry a confirmed refusal known at ``at``: ``REFUSAL_RATE`` of
-    them for each ``REFUSAL_DAYS`` since ``REFUSAL_FROM`` (whole days to ``at``'s UTC date), rounded down."""
-    days = max((as_utc(at, "vintage").date() - REFUSAL_FROM).days, 0)
-    return math.floor(n * REFUSAL_RATE * Fraction(days, REFUSAL_DAYS))
+def refusal_cap(n: int, at: dt.datetime, *, rate: Fraction = REFUSAL_RATE, since: dt.date = REFUSAL_FROM) -> int:
+    """How many of the universe file's ``n`` stocks may carry a confirmed refusal known at ``at``: ``rate`` of them
+    (``REFUSAL_RATE``) for each ``REFUSAL_DAYS`` since ``since`` (``REFUSAL_FROM``; whole days to ``at``'s UTC date),
+    rounded down."""
+    days = max((as_utc(at, "vintage").date() - since).days, 0)
+    return math.floor(n * rate * Fraction(days, REFUSAL_DAYS))
+
+
+def bars_cap(n: int, at: dt.datetime) -> int:
+    """How many of the universe file's ``n`` stocks may carry a confirmed refusal known at ``at`` while they have bars
+    (VH05_PREREG Changes, 2026-12-03 #8): ``REFUSAL_BARS_RATE`` of them for each ``REFUSAL_DAYS`` since
+    ``REFUSAL_BARS_FROM``, the rebuild's first day, in whole days to ``at``'s UTC date, rounded down."""
+    return refusal_cap(n, at, rate=REFUSAL_BARS_RATE, since=REFUSAL_BARS_FROM)
 
 
 def refused_in_a_row(order: Sequence[str], refused: Iterable[str]) -> list[str]:
@@ -453,28 +478,56 @@ class RefusalCheck(NamedTuple):
     """What the refusal check read, for the report. ``cap``: ``refusal_cap``. ``longest``: for the file (``"file"``)
     and for each of ``PARTS``, the group with the longest stretch of confirmed refusals in a row, read in the file's
     order, and that stretch (the first group, by name, when several are as long; ``""`` for the file).
-    ``counts``: for each of ``PARTS``, each group's (confirmed refusals, stocks)."""
+    ``counts``: for each of ``PARTS``, each group's (confirmed refusals, stocks). Read with the stocks that have bars
+    (VH05_PREREG Changes, 2026-12-03 #8): ``cap`` is then the cap of the stocks with no bar read, ``cap_bars`` that of
+    the stocks with bars (``bars_cap``), and ``split`` their two counts (without a bar, with bars); both are None when
+    one cap reads every confirmed refusal (``check_refusals`` without ``have``, as VH-07 calls it)."""
     cap: int
     longest: dict[str, tuple[str, list[str]]]
     counts: dict[str, dict[str, tuple[int, int]]]
+    cap_bars: int | None = None
+    split: tuple[int, int] | None = None
 
 
 def check_refusals(credit: pd.Series, order: Sequence[str], at: dt.datetime,
-                   parts: Mapping[str, Mapping[str, Sequence[str]]]) -> RefusalCheck:
+                   parts: Mapping[str, Mapping[str, Sequence[str]]],
+                   have: Iterable[str] | None = None) -> RefusalCheck:
     """Stop when the confirmed refusals of the universe file's stocks (``Answers.credit``) look like a fault refusing
     live contracts, not like delistings: more than ``refusal_cap`` of them, or ``REFUSAL_RUN`` or more in a row of the
     file (Juno's round 5, R5-1; VH05_PREREG Changes, 2026-11-16 #5), or of one group of ``parts``
     (``universe_parts``: one exchange's or one type's stocks, each in the file's order; Juno's round 6, R6-1; Changes
     #6). Counted, they would turn off the half-loaded-store guard (F1) and the stale guard (R3-1) for the stocks they
-    hit. Return what was read, for the report."""
+    hit. With ``have``, the universe stocks with an OK bar read (VH05_PREREG Changes, 2026-12-03 #8), the cap is read
+    in two parts: ``refusal_cap`` bounds the refused stocks with no bar read, and ``bars_cap`` those with bars; the
+    stretches in a row read them all together. Return what was read, for the report."""
     n = len(set(order))
     cap = refusal_cap(n, at)
     fix = ("re-pull them (a later pull with bars, or an empty answer, supersedes a refusal), then report; if they are "
            "real delistings, the cap changes only by a dated Changes entry")
-    if len(credit) > cap:
-        raise SystemExit(f"IBKR refused {len(credit):,} of the universe file's {n:,} stocks on two pulls {apart()}, "
-                         f"more than the cap of {cap:,} ({float(REFUSAL_RATE):.0%} of them for each {REFUSAL_DAYS} "
-                         f"days since {REFUSAL_FROM}): that looks like a fault, not like delistings; {fix}")
+    cap_bars: int | None = None
+    split: tuple[int, int] | None = None
+    if have is None:
+        if len(credit) > cap:
+            raise SystemExit(f"IBKR refused {len(credit):,} of the universe file's {n:,} stocks on two pulls "
+                             f"{apart()}, more than the cap of {cap:,} ({float(REFUSAL_RATE):.0%} of them for each "
+                             f"{REFUSAL_DAYS} days since {REFUSAL_FROM}): that looks like a fault, not like delistings; "
+                             f"{fix}")
+    else:
+        with_bars = credit.index.isin(list(set(have)))
+        split = (int((~with_bars).sum()), int(with_bars.sum()))
+        if split[0] > cap:
+            raise SystemExit(f"IBKR refused {split[0]:,} of the universe file's {n:,} stocks on two pulls {apart()}, "
+                             f"more than the cap of {cap:,} ({float(REFUSAL_RATE):.0%} of them for each {REFUSAL_DAYS} "
+                             f"days since {REFUSAL_FROM}): that looks like a fault, not like delistings; {fix} (these "
+                             f"{split[0]:,} have no bar read; the stocks with bars have their own cap, VH05_PREREG "
+                             f"Changes, 2026-12-03 #8)")
+        cap_bars = bars_cap(n, at)
+        if split[1] > cap_bars:
+            raise SystemExit(f"IBKR refused {split[1]:,} of the universe file's stocks with bars on two pulls "
+                             f"{apart()}, after their newest pull with bars, more than their cap of {cap_bars:,} "
+                             f"({float(REFUSAL_BARS_RATE):.0%} of the file's {n:,} stocks for each {REFUSAL_DAYS} days "
+                             f"since {REFUSAL_BARS_FROM}, VH05_PREREG Changes, 2026-12-03 #8): that looks like a fault, "
+                             f"not like contracts ending; {fix}")
     marked = set(credit.index)
     longest: dict[str, tuple[str, list[str]]] = {}
     for name, groups in (("file", {"": order}), *((p, parts[p]) for p in PARTS)):
@@ -492,7 +545,7 @@ def check_refusals(credit: pd.Series, order: Sequence[str], at: dt.datetime,
                              f"lost connection) is not; {fix}")
     counts = {p: {g: (len(marked.intersection(ids)), len(set(ids))) for g, ids in sorted(parts[p].items())}
               for p in PARTS}
-    return RefusalCheck(cap, longest, counts)
+    return RefusalCheck(cap, longest, counts, cap_bars, split)
 
 
 def signal_coverage(bars: pd.DataFrame, listed: set[str], signals: Iterable[pd.Timestamp]) -> dict[pd.Timestamp,
@@ -648,6 +701,9 @@ class Provenance(NamedTuple):
     once: int = 0  # refused since, not yet confirmed
     empty: int = 0  # with an empty answer since
     refusal: RefusalCheck | None = None  # the refusal check: the cap, the longest stretches, the counts by group
+    # The same check on the answers known at run time (VH05_PREREG Changes, 2026-12-03 #8, Juno's R8-1), and that time
+    refusal_now: RefusalCheck | None = None
+    answers_at: dt.datetime | None = None
 
 
 def pct(x: float | None) -> str:
@@ -703,10 +759,34 @@ def refusal_text(check: RefusalCheck | None) -> str:
                    for p in PARTS)
     rows = "; ".join(stretch(name, of) for name, of in (("file", "the file"), ("exchange", "one exchange's stocks"),
                                                          ("type", "one type's stocks")))
-    return (f"within the cap of {check.cap:,} ({float(REFUSAL_RATE):.0%} of the universe file for each {REFUSAL_DAYS} "
-            f"days since {REFUSAL_FROM}); {by}. The longest stretch of them in a row, read in the file's order: "
-            f"{rows}. More than the cap, or {REFUSAL_RUN} in a row of the file or of one exchange's or one type's "
-            f"stocks, stops the report, as a fault (VH05_PREREG Changes, 2026-11-16 #5 and #6).")
+    registered = (f"the cap of {check.cap:,} ({float(REFUSAL_RATE):.0%} of the universe file for each {REFUSAL_DAYS} "
+                  f"days since {REFUSAL_FROM})")
+    if check.cap_bars is None or check.split is None:
+        return (f"within {registered}; {by}. The longest stretch of them in a row, read in the file's order: {rows}. "
+                f"More than the cap, or {REFUSAL_RUN} in a row of the file or of one exchange's or one type's stocks, "
+                f"stops the report, as a fault (VH05_PREREG Changes, 2026-11-16 #5 and #6).")
+    return (f"{check.split[0]:,} of them without a bar read, within {registered}, and {check.split[1]:,} with bars, "
+            f"within the cap of {check.cap_bars:,} ({float(REFUSAL_BARS_RATE):.0%} of the universe file for each "
+            f"{REFUSAL_DAYS} days since {REFUSAL_BARS_FROM}); {by}. The longest stretch of them in a row, read in the "
+            f"file's order: {rows}. More than either cap, or {REFUSAL_RUN} in a row of the file or of one exchange's or "
+            f"one type's stocks, stops the report, as a fault (VH05_PREREG Changes, 2026-11-16 #5 and #6, and "
+            f"2026-12-03 #8).")
+
+
+def answers_now_text(check: RefusalCheck | None, at: dt.datetime | None, vintage: dt.datetime) -> str:
+    """The report's words on the refusal check read on the answers known at run time (VH05_PREREG Changes, 2026-12-03
+    #8, Juno's R8-1)."""
+    if check is None or at is None or check.split is None or check.cap_bars is None:
+        return ""
+    lead = (f"- **IBKR's answers known at run time** ({at.isoformat()}; VH05_PREREG Changes, 2026-12-03 #8, Juno's "
+            f"R8-1): the refusal stop also reads every answer known when the report is made, on the run's UTC date, so "
+            f"a vintage inside a loader pass cannot hide the refusals the pass confirmed later. It gives no reach, cut "
+            f"or presence: those read the answers known at the vintage.")
+    if at == vintage:
+        return f"{lead} The vintage is the run time, so these are the answers above."
+    return (f"{lead} Confirmed refusals then: {check.split[0] + check.split[1]:,}, {check.split[0]:,} without a bar "
+            f"read (cap {check.cap:,}) and {check.split[1]:,} with bars (cap {check.cap_bars:,}), counted against each "
+            f"stock's newest pull with bars read at the vintage.")
 
 
 def used_cell(row: pd.Series) -> str:
@@ -753,6 +833,7 @@ def render(runs: pd.DataFrame, s: vh05.Summary, prov: Provenance, now: dt.dateti
         f"with an empty answer, never counted as ended. A refusal counts only after the stock's newest pull with bars "
         f"and its newest empty answer. Confirmed refusals in all: {prov.gone + prov.refused:,}, "
         f"{refusal_text(prov.refusal)}",
+        *[line for line in (answers_now_text(prov.refusal_now, prov.answers_at, prov.vintage),) if line],
         f"- **Each run's cut** (VH05_PREREG Changes, 2026-11-16): a run is measured on the panel up to its cut, the "
         f"latest session that at least {MIN_COVERAGE:.0%} of its stocks reach. Its stocks are the universe stocks "
         f"with a bar on or before its signal session, less those that a pull (or a confirmed refusal: \"taken out by "
@@ -846,8 +927,9 @@ def run_report(*, db: Path, runs_csv: Path, out_dir: Path, vintage: dt.datetime 
     """Measure VH-05 and write a new dated report. The guards run before any data is read: the reviewed
     pre-registration and rules as code; a full clone; no verdict report on disk or in the repo's history; for the
     record (under ``studies``) a clean tree, the registered picks file and no report recorded before (the freeze of
-    measured runs is not built yet). Then the data guards: no confirmed refusals that look like a fault, no
-    half-loaded store and no hole at a signal session. A verdict reached by a dry run elsewhere is not written."""
+    measured runs is not built yet). Then the data guards: no confirmed refusals that look like a fault, among the
+    answers known at the vintage or among those known now (VH05_PREREG Changes, 2026-12-03 #8), no half-loaded store and
+    no hole at a signal session. A verdict reached by a dry run elsewhere is not written."""
     now = as_utc(now, "now")
     prereg_sha = check_prereg(prereg)
     code = check_rules(rules)
@@ -882,9 +964,22 @@ def run_report(*, db: Path, runs_csv: Path, out_dir: Path, vintage: dt.datetime 
     listed = set(order)
     read = load_bars(db, start, at.date(), at)
     bars = read[read["security_id"].isin(listed)]  # the broad universe only (PREREG, "Matched controls")
-    told = read_answers(load_answers(db, at), bars.groupby("security_id")["known_at"].max(), listed)
-    refusal = check_refusals(told.credit, order, at, parts)  # before any guard that reads them (R5-1, R6-1)
-    gone = set(told.credit.index) - set(bars["security_id"])
+    pulled = bars.groupby("security_id")["known_at"].max()
+    have = set(bars["security_id"])
+    told = read_answers(load_answers(db, at), pulled, listed)
+    # Before any guard that reads them (R5-1, R6-1); the stocks with bars have their own cap (Changes, 2026-12-03 #8)
+    refusal = check_refusals(told.credit, order, at, parts, have)
+    # Juno's R8-1 (Changes #8): the same stop on every answer known now, on today's UTC date, against the pulls with
+    # bars read at the vintage (a pull with bars after it supersedes nothing here: the stricter reading). A vintage
+    # inside a loader pass sees only the refusals confirmed by then; the answers known now show the whole pass. This
+    # reading only stops: reach, the cuts and presence keep the answers known at the vintage.
+    told_now = told if at == now else read_answers(load_answers(db, now), pulled, listed)
+    try:
+        refusal_now = check_refusals(told_now.credit, order, now, parts, have)
+    except SystemExit as exc:
+        raise SystemExit(f"on IBKR's answers known now ({now.isoformat()}), not only those known at the vintage "
+                         f"({at.isoformat()}; VH05_PREREG Changes, 2026-12-03 #8, Juno's R8-1): {exc}") from exc
+    gone = set(told.credit.index) - have
     present = presence(bars, listed, gone)
     cal = MarketCalendar()
     first, store_last = bars["session"].min(), bars["session"].max()
@@ -909,7 +1004,7 @@ def run_report(*, db: Path, runs_csv: Path, out_dir: Path, vintage: dt.datetime 
                       store_last=store_last, first=first, present=present, universe=len(listed),
                       stocks=bars["security_id"].nunique(), bars=len(bars), gone=len(gone),
                       refused=len(told.credit) - len(gone), once=len(told.once), empty=len(told.empty),
-                      refusal=refusal)
+                      refusal=refusal, refusal_now=refusal_now, answers_at=now)
     return write_report(out_dir, render(runs, summary, prov, now, signals, cuts), decided, now.date())
 
 

@@ -5958,7 +5958,11 @@
               "done": true
             },
             {
-              "t": "Quinn (VH05_PREREG Changes #7, 'The order of work'): a further dated entry, reviewed by Juno and pinned, that states how confirmed refusals from later loader passes are bounded; it may keep the cap, but may not let the 116 pass before 2026-12-15. Due before any VH-05 report on real bars, recorded or dry, and before the next loader pass over every stock: at the rebuild's rate (1.7-1.9% of the file ended per 30 days, against the cap's 1%; INFERRED) that pass will likely stop the report again. If it changes scripts/run_vh05.py, VH-07 is re-pinned, and VH-07's design and verdict runs come both before it or both after it [Juno R8-1 (P2: a past vintage inside loader pass 2 may pass the refusal check; refuse a vintage older than the newest pull_log answer, or read answers known at run time; with a test), R8-2 (put the order of work in the handoff; prefer a code stop), R8-3 (wording: run_vh07.py also changed; 'at most 2'; the 114 also lose VH-07's design period; presence passes only because the 116 are credited), R8-4 (record Quinn's model)]",
+              "t": "Quinn (VH05_PREREG Changes #7, 'The order of work'): a further dated entry, reviewed by Juno and pinned, that states how confirmed refusals from later loader passes are bounded; it may keep the cap, but may not let the 116 pass before 2026-12-15. Due before any VH-05 report on real bars, recorded or dry, and before the next loader pass over every stock: at the rebuild's rate (1.7-1.9% of the file ended per 30 days, against the cap's 1%; INFERRED) that pass will likely stop the report again. If it changes scripts/run_vh05.py, VH-07 is re-pinned, and VH-07's design and verdict runs come both before it or both after it [Juno R8-1 (P2: a past vintage inside loader pass 2 may pass the refusal check; refuse a vintage older than the newest pull_log answer, or read answers known at run time; with a test), R8-2 (put the order of work in the handoff; prefer a code stop), R8-3 (wording: run_vh07.py also changed; 'at most 2'; the 114 also lose VH-07's design period; presence passes only because the 116 are credited), R8-4 (record Quinn's model)] [Done 2026-12-03 by Quinn (Opus 5.5) on wip/S08-P06-c24: VH05_PREREG Changes #8, SHA-256 5dfcb2cd...; two caps by what a refused stock can touch: the stocks with no bar keep the registered cap (the 116 still pass only from 2026-12-15), the stocks with bars refused after their newest pull have their own, 4% of the file per 30 days from 2026-11-13; R8-1 closed in code (the stop also reads the answers known at run time, on the run's date; reach, cuts and presence keep the vintage's); R8-2: merge only after Juno's review, handoff updated; R8-3 a-d corrected in the entry; R8-4: handoff and state lines with the model. Runner c84f405c..., VH-07 re-pinned to it (its reading unchanged). PROPOSED until Juno's review, task below]",
+              "done": true
+            },
+            {
+              "t": "Juno: review VH05_PREREG Changes #8 (SHA-256 5dfcb2cdd361eac8265e3634d89649286dac1595cd96655ede8d4aca81e00880, previous e38bb75b...; the rule for later loader passes: the stocks with no bar keep the registered cap, the stocks with bars have their own, 4% of the file per 30 days from 2026-11-13; R8-1: the stop also reads the answers known at run time; R8-2 order of work; R8-3 wording), the runner (c84f405c..., REFUSAL_BARS_RATE and REFUSAL_BARS_FROM new knobs; check_refusals keeps VH-07's single-cap reading when called without the stocks with bars), VH-07's re-pin of scripts/run_vh05.py (c84f405c..., was 290f4af9...) and the six new tests, on wip/S08-P06-c24, before any VH-05 report on real bars; the branch is merged into main only after this review",
               "done": false
             }
           ],
@@ -6206,6 +6210,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 8 of Quinn's refusal choice (Changes #7, SHA-256 e38bb75b): PASS WITH FIXES. Wait-for-cap is the registered rule unchanged; six-stock ruling, both re-pins and tests hold. P2 R8-1: a past vintage inside loader pass 2 may pass the refusal check; fix in the required further entry. docs/reviews/S08-P06_REVIEW_ROUND8_2026-12-03.md"
+            },
+            {
+              "date": "2026-12-03",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "VH-05, the rule for later price updates (dated Changes #8, PROPOSED until Juno reviews). The 116 stocks IBKR no longer recognises have no prices, so they keep the original limit: still no VH-05 report before December 15. Stocks that still have prices get their own limit, 4% of the list for each 30 days from the rebuild (November 13). The rebuild showed contracts ending at about 1.8% a month, so the old 1% limit would have stopped the study for good after the next full price update. I set it now, before that update, so it is not fitted to its answers. Juno's R8-1 is closed in code: the stop also reads every IBKR answer known when the report is made, so a date picked in the middle of an update cannot hide refusals. VH-07 keeps its own reading; its pin of the VH-05 runner moved to c84f405c..., so its design and verdict runs come both before this is merged or both after. docs/studies/VH05_PREREG.md SHA-256 now 5dfcb2cdd361eac8265e3634d89649286dac1595cd96655ede8d4aca81e00880 (previous e38bb75b...), pinned in the runner. Tests: 4,055 and 292 pass; 12 of 12 mutants of the new code killed. Model: Opus 5.5. Branch wip/S08-P06-c24; merge only after Juno's review. Still not run on real prices."
             }
           ]
         },
@@ -6632,6 +6643,10 @@
               "done": true
             },
             {
+              "t": "Quinn: decide in a VH07_PREREG dated entry, before the verdict run, whether VH-07 adopts VH05_PREREG Changes #8's two rules (two refusal caps by bars; the stop on the answers known at run time, Juno's R8-1). scripts/run_vh07.py calls run_vh05.check_refusals without the stocks with bars and reads answers at its vintage only, so after a pass over every stock its single cap will likely stop VH-07 too, and a vintage inside a loader pass may pass it. Design and verdict on one set of pins",
+              "done": false
+            },
+            {
               "t": "Mac (local): the design run from a clean clone with --out-dir docs/studies, then the verdict run (--workers 4)",
               "done": false
             },
@@ -6728,6 +6743,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "VH-07's design run can go again at a vintage dated 2026-12-15 or later: my choice in S08-P06 is to wait for VH-05's refusal cap (117 on that day, against the 116 confirmed refusals), with no rule changed. scripts/run_vh07.py's pin of scripts/run_vh05.py moved to 290f4af9... (was a2047713...): only VH-05's pin of its own pre-registration changed; Juno checks it before the design run. Run the design and the verdict on one set of pins: if a later VH-05 entry changes scripts/run_vh05.py again, both before it or both after it."
+            },
+            {
+              "date": "2026-12-03",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "scripts/run_vh07.py's pin of scripts/run_vh05.py moved again, to c84f405c... (was 290f4af9...), with VH-05's Changes #8. VH-07's own refusal reading is unchanged: one cap at its vintage. A design report made under the old pin cannot serve a verdict under the new one, so run the design and the verdict both before #8 is merged or both after; after is simpler. New task: whether VH-07 adopts #8's two rules, in its own dated entry before the verdict run. PROPOSED until Juno reviews."
             }
           ]
         }
@@ -19337,6 +19359,12 @@
         "by": "nova",
         "item": "S08-P06",
         "did": "Cloud cycle 23: daily loop; Quinn chose to wait for the refusal cap (Changes #7, no rule changed); Juno round 8 PASS WITH FIXES; merged and released."
+      },
+      {
+        "date": "2026-12-03",
+        "by": "quinn",
+        "item": "S08-P06",
+        "did": "Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews"
       }
     ],
     "last_weekly": "2026-W49"

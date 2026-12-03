@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -581,14 +582,21 @@ def test_stocks_ibkr_refused_after_the_signal_count_as_ended_and_stocks_not_pull
             f"counted as having ended at their last bar; {once} refused but not yet confirmed (stale, or missing from "
             f"presence, until a later refusal confirms); {empty} with an empty answer, never counted as ended.") in text
     cap = 9 if vintage else 10  # 1% of 300 for each 30 days since 2026-10-12: 99 days to 2027-01-19, 100 to NOW
+    cap_bars = 26 if vintage else 27  # Changes #8: 4% of 300 for each 30 days since 2026-11-13: 67 days, then 68
     four = "4 of the file (NYSE:S000 to NYSE:S003); 4 of one exchange's stocks (NYSE: NYSE:S000 to NYSE:S003); " \
            "4 of one type's stocks (COMMON: NYSE:S000 to NYSE:S003)"
     longest = four if refused else "0 of the file; 0 of one exchange's stocks; 0 of one type's stocks"
-    assert (f"Confirmed refusals in all: {refused}, within the cap of {cap} (1% of the universe file for each 30 days "
-            f"since 2026-10-12); by exchange: NYSE {refused} of 300; by type: COMMON {refused} of 300. The longest "
-            f"stretch of them in a row, read in the file's order: {longest}. More than the cap, or 10 in a row of the "
-            f"file or of one exchange's or one type's stocks, stops the report, as a fault (VH05_PREREG Changes, "
-            f"2026-11-16 #5 and #6).") in text
+    assert (f"Confirmed refusals in all: {refused}, 0 of them without a bar read, within the cap of {cap} (1% of the "
+            f"universe file for each 30 days since 2026-10-12), and {refused} with bars, within the cap of {cap_bars} "
+            f"(4% of the universe file for each 30 days since 2026-11-13); by exchange: NYSE {refused} of 300; by "
+            f"type: COMMON {refused} of 300. The longest stretch of them in a row, read in the file's order: "
+            f"{longest}. More than either cap, or 10 in a row of the file or of one exchange's or one type's stocks, "
+            f"stops the report, as a fault (VH05_PREREG Changes, 2026-11-16 #5 and #6, and 2026-12-03 #8).") in text
+    # Juno's R8-1 (Changes #8): the stop reads the answers known now too, but reach keeps the vintage's: in
+    # "second-after-the-vintage" both refusals are known now, the stop counts 4 confirmed, and the runs still wait
+    assert ("Confirmed refusals then: 4, 0 without a bar read (cap 10) and 4 with bars (cap 27), counted against each "
+            "stock's newest pull with bars read at the vintage." if vintage else
+            "The vintage is the run time, so these are the answers above.") in text
     assert "**Presence:** 300 of the universe file's 300 stocks have an OK bar known at the vintage (100.0%;" in text
 
 
@@ -622,7 +630,11 @@ def test_a_rebuilt_store_leaves_out_of_presence_only_the_stocks_ibkr_refused_twi
             "later refusal confirms); 1 with an empty answer, never counted as ended.") in text
     assert {r["Status"] for r in run_rows(text).values()} == {"measured"}
     assert {r["Cut (its stocks reaching it)"] for r in run_rows(text).values()} == {"2027-01-15 (296 of 296)"}
-    assert "Confirmed refusals in all: 6, within the cap of 10 (" in text  # S000-S005: 6 in a row, under 10
+    # S000-S005: 6 in a row, under 10; the 4 without a bar against the registered cap, the 2 with bars against their
+    # own (Changes, 2026-12-03 #8)
+    assert ("Confirmed refusals in all: 6, 4 of them without a bar read, within the cap of 10 (1% of the universe file "
+            "for each 30 days since 2026-10-12), and 2 with bars, within the cap of 27 (4% of the universe file for "
+            "each 30 days since 2026-11-13);") in text
     assert "by exchange: NYSE 6 of 300; by type: COMMON 6 of 300. The longest stretch of them in a row, read in " \
            "the file's order: 6 of the file (NYSE:S000 to NYSE:S005);" in text
 
@@ -636,33 +648,41 @@ def test_a_refusal_fault_that_repeats_a_day_later_stops_the_report(store, tmp_pa
     live stocks, on 2027-01-14 and again on 2027-01-15. In a half-loaded rebuild (only S270-S299 have bars) round 4
     took the 270 out of presence and measured both runs on "2027-01-15 (30 of 30)". In a kept store (all 300 pulled on
     2026-12-01, S270-S299 again on 2027-01-18) it took them out of run 2026-12-06's stocks and measured it on the 30,
-    every check reading complete: R3-1's failure. Now 270 confirmed refusals pass the cap (10 of 300 by 2027-01-20) and
-    run 10 in a row, so the report stops and nothing is written."""
+    every check reading complete: R3-1's failure. Now 270 confirmed refusals pass the cap and run 10 in a row, so the
+    report stops and nothing is written. The cap: in the rebuild, where the 270 have no bar, the registered 10 of 300 by
+    2027-01-20; in the kept store, where they have bars, their own 27 (Changes, 2026-12-03 #8)."""
     frame = synthetic_bars()
     later = stock_no(frame) >= 270
     db = build_store(tmp_path, repulled(frame, later) if kept else frame[later])
     log_answers(db, range(270), *FAULT)
     folder = studies_picking(tmp_path, "f", {"2026-11-29": range(280, 289), "2026-12-06": range(270, 279)})
-    with pytest.raises(SystemExit, match=r"IBKR refused 270 of the universe file's 300 stocks on two pulls at least 1 "
-                                         r"day apart, more than the cap of 10 \(1% of them for each 30 days since "
-                                         r"2026-10-12\): that looks like a fault"):
+    stop = (r"IBKR refused 270 of the universe file's stocks with bars on two pulls at least 1 day apart, after their "
+            r"newest pull with bars, more than their cap of 27 \(4% of the file's 300 stocks for each 30 days since "
+            r"2026-11-13, VH05_PREREG Changes, 2026-12-03 #8\): that looks like a fault" if kept else
+            r"IBKR refused 270 of the universe file's 300 stocks on two pulls at least 1 day apart, more than the cap "
+            r"of 10 \(1% of them for each 30 days since 2026-10-12\): that looks like a fault, .* \(these 270 have no "
+            r"bar read;")
+    with pytest.raises(SystemExit, match=stop):
         report(store, folder, db=db)
     assert sorted(p.name for p in folder.iterdir()) == ["VH05_RUNS.csv"]
 
 
 @pytest.mark.parametrize("stocks, vintage, stop", [
-    (range(0, 200, 20), None, None),  # 10 scattered: the cap of 10 by 2027-01-20 (100 days)
-    (range(0, 220, 20), None, "more than the cap of 10"),  # 11
-    (range(0, 200, 20), "2027-01-19T05:00Z", "more than the cap of 9"),  # a day earlier, 99 days: the cap is 9
+    (range(0, 270, 10), None, None),  # 27 scattered: their cap of 27 by 2027-01-20 (68 days since 2026-11-13)
+    (range(0, 280, 10), None, "more than their cap of 27"),  # 28
+    (range(0, 270, 10), "2027-01-19T05:00Z", "more than their cap of 26"),  # a day earlier, 67 days: the cap is 26
     (range(100, 109), None, None),  # 9 in a row
     (range(100, 110), None, r"10 stocks in a row of the universe file \(NYSE:S100 to NYSE:S109\)"),  # 10 in a row
-], ids=["10-scattered", "11-scattered", "10-scattered-a-day-earlier", "9-in-a-row", "10-in-a-row"])
+], ids=["27-scattered", "28-scattered", "27-scattered-a-day-earlier", "9-in-a-row", "10-in-a-row"])
 def test_confirmed_refusals_over_the_cap_or_10_in_a_row_stop_the_report(store, studies, tmp_path: Path, stocks: range,
                                                                         vintage: str | None, stop: str | None) -> None:
-    """R5-1's two limits on stocks with bars, refused twice after their pull: at most 1% of the universe file for each
-    30 days since 2026-10-12 (whole days to the vintage, rounded down), and fewer than 10 in a row of the file, the
-    order the loader pulls it. Delistings are scattered; a fault hitting an exchange or a lost connection is not. The
-    store is the fixture's complete one (all 300 pulled at ``LOADED``), with ``stocks`` refused after that pull."""
+    """R5-1's two limits on stocks with bars, refused twice after their pull: at most their cap (since VH05_PREREG
+    Changes, 2026-12-03 #8: 4% of the universe file for each 30 days since 2026-11-13, whole days to the vintage,
+    rounded down; before it, 1% since 2026-10-12, a cap of 10 here), and fewer than 10 in a row of the file, the order
+    the loader pulls it. Delistings are scattered; a fault hitting an exchange or a lost connection is not. The store
+    is the fixture's complete one (all 300 pulled at ``LOADED``), with ``stocks`` refused after that pull. A day
+    earlier the vintage's cap stops 27, though the answers known now are within today's cap: both readings must pass
+    (Juno's R8-1)."""
     db = tmp_path / "broad.duckdb"
     shutil.copy(store[0], db)
     log_answers(db, stocks, (REFUSED, "2027-01-18T03:00Z"), (REFUSED, "2027-01-19T04:00Z"))
@@ -674,8 +694,58 @@ def test_confirmed_refusals_over_the_cap_or_10_in_a_row_stop_the_report(store, s
     else:
         text = report(store, studies, db=db, vintage=at).read_text(encoding="utf-8")
         assert (f"{len(stocks)} stocks with bars refused on two pulls at least 1 day apart" in text and
-                f"Confirmed refusals in all: {len(stocks)}, within the cap of 10 (" in text)
+                f"Confirmed refusals in all: {len(stocks)}, 0 of them without a bar read, within the cap of 10 (1% of "
+                f"the universe file for each 30 days since 2026-10-12), and {len(stocks)} with bars, within the cap of "
+                f"27 (" in text)
         assert {r["Status"] for r in run_rows(text).values()} == {"measured"}
+
+
+PASS_1, PASS_2, PASS_2_LATE = "2027-01-18T03:00Z", "2027-01-19T04:00Z", "2027-01-19T05:00Z"
+INSIDE_PASS_2 = dt.datetime(2027, 1, 19, 4, 30, tzinfo=UTC)
+
+
+@pytest.mark.parametrize("kind, n, stop", [
+    ("without-bars", 10, None),
+    ("without-bars", 11, r"more than the cap of 10 \(1% "),
+    ("with-bars", 27, None),
+    ("with-bars", 28, "more than their cap of 27 "),
+])
+def test_a_vintage_inside_a_loader_pass_cannot_hide_the_refusals_the_pass_confirms_later(
+        store, studies, tmp_path: Path, kind: str, n: int, stop: str | None) -> None:
+    """Juno's round 8, R8-1 (VH05_PREREG Changes, 2026-12-03 #8). A pass refuses ``n`` scattered stocks on 2027-01-18;
+    the next, a day later, refuses them again, the last 2 half an hour after the vintage, 04:30 UTC. At the vintage
+    only n - 2 are confirmed, within that day's cap (9 without a bar, 26 with bars), so the vintage's answers alone let
+    11 without a bar, or 28 with bars, write a report. The answers known now (2027-01-20) confirm all n against today's
+    caps, 10 and 27, and the report stops; at 10 and 27 it is written, with reach, cuts and presence read at the
+    vintage. The run date's cap (not the vintage's) and the two caps (not one) are what these answers are read
+    against: at the vintage's date, or under one cap of 10, 10 and 27 would stop."""
+    nos = range(0, 20 * n, 20) if kind == "without-bars" else range(0, 10 * n, 10)
+    frame = synthetic_bars()
+    db = build_store(tmp_path, frame[~stock_no(frame).isin(nos)] if kind == "without-bars" else frame)
+    log_answers(db, nos, (REFUSED, PASS_1))
+    log_answers(db, nos[:-2], (REFUSED, PASS_2))
+    log_answers(db, nos[-2:], (REFUSED, PASS_2_LATE))
+    if stop:
+        with pytest.raises(SystemExit, match=r"on IBKR's answers known now \(2027-01-20T12:00:00\+00:00\), not only "
+                                             r"those known at the vintage \(2027-01-19T04:30:00\+00:00; VH05_PREREG "
+                                             r"Changes, 2026-12-03 #8, Juno's R8-1\): IBKR refused "
+                                             rf"{n} of the universe file's .*{stop}"):
+            report(store, studies, db=db, vintage=INSIDE_PASS_2)
+        assert sorted(p.name for p in studies.iterdir()) == ["VH05_RUNS.csv"]
+        return
+    text = report(store, studies, db=db, vintage=INSIDE_PASS_2).read_text(encoding="utf-8")
+    without, with_ = (n - 2, 0) if kind == "without-bars" else (0, n - 2)
+    assert (f"Confirmed refusals in all: {n - 2}, {without} of them without a bar read, within the cap of 9 (1% of the "
+            f"universe file for each 30 days since 2026-10-12), and {with_} with bars, within the cap of 26 (") in text
+    assert ("- **IBKR's answers known at run time** (2027-01-20T12:00:00+00:00; VH05_PREREG Changes, 2026-12-03 #8, "
+            "Juno's R8-1): the refusal stop also reads every answer known when the report is made") in text
+    now_without, now_with = (n, 0) if kind == "without-bars" else (0, n)
+    assert (f"Confirmed refusals then: {n}, {now_without} without a bar read (cap 10) and {now_with} with bars (cap "
+            f"27), counted against each stock's newest pull with bars read at the vintage.") in text
+    if kind == "without-bars":  # presence reads the vintage's answers: 8 leave the count, not 10
+        assert ("**Presence:** 290 of the universe file's 300 stocks have an OK bar known at the vintage; 8 more have "
+                "none and IBKR refused them on two pulls at least 1 day apart, so they leave the count") in text
+        assert "2 refused but not yet confirmed" in text
 
 
 def test_the_refusal_cap_grows_with_time_from_the_universe_file_s_date() -> None:
@@ -688,6 +758,22 @@ def test_the_refusal_cap_grows_with_time_from_the_universe_file_s_date() -> None
     assert rv.refusal_cap(5495, dt.datetime(2026, 11, 10, 20, tzinfo=vancouver)) == 54
     with pytest.raises(ValueError, match="timezone-aware"):
         rv.refusal_cap(300, dt.datetime(2027, 1, 20))
+
+
+def test_the_cap_for_stocks_with_bars_grows_from_the_rebuild_s_first_day() -> None:
+    """VH05_PREREG Changes, 2026-12-03 #8: 4% of the universe file for each 30 days since 2026-11-13, whole UTC days,
+    rounded down; none before it. The figures the entry quotes for 5,495 stocks."""
+    at = [dt.datetime(*d, tzinfo=UTC) for d in ((2026, 11, 12), (2026, 11, 13, 23), (2026, 12, 3), (2026, 12, 15),
+                                                 (2026, 12, 17), (2027, 1, 7), (2027, 2, 28))]
+    assert [rv.bars_cap(5495, t) for t in at] == [0, 0, 146, 234, 249, 402, 783]
+    assert [rv.bars_cap(300, t) for t in (NOW, MARCH)] == [27, 43]
+    assert (rv.REFUSAL_BARS_RATE, rv.REFUSAL_BARS_FROM, rv.REFUSAL_DAYS) == (Fraction(4, 100), dt.date(2026, 11, 13),
+                                                                            30)
+    vancouver = dt.timezone(dt.timedelta(hours=-8))  # 16:00 there on 2026-12-14 is 2026-12-15 in UTC: 32 days
+    assert rv.bars_cap(5495, dt.datetime(2026, 12, 14, 16, tzinfo=vancouver)) == 234
+    assert rv.bars_cap(5495, dt.datetime(2026, 12, 14, 15, 59, tzinfo=vancouver)) == 227
+    with pytest.raises(ValueError, match="timezone-aware"):
+        rv.bars_cap(300, dt.datetime(2027, 1, 20))
 
 
 def test_the_longest_refused_stretch_is_read_in_the_universe_file_s_order() -> None:
@@ -791,6 +877,57 @@ def test_the_116_refusals_of_2026_12_03_wait_for_the_cap_until_2026_12_15_with_r
         rv.check_refusals(rebuild, order, dt.datetime(2026, 12, 11, 23, 59, tzinfo=UTC), parts)
 
 
+# The 17 stocks that answered empty in the rebuild and on every later pass (BROAD_REBUILD_COVERAGE_2026-11-18.md's 23,
+# less R7-1's six): with the 116, the 133 stocks the store holds no bar for on 2026-12-03.
+EMPTY_2026_12_03 = ("NASDAQ:ABAT NASDAQ:AYTU NASDAQ:AZIO NASDAQ:CLBK NASDAQ:DEFT NASDAQ:DGXX NASDAQ:FMST NASDAQ:MODD "
+                    "NASDAQ:PCSA NASDAQ:PMN NASDAQ:SMTI NASDAQ:SURG NASDAQ:TOMZ NASDAQ:TPCS NYSE:ATS NYSE:BGSI "
+                    "NYSE:GLAS").split()
+
+
+def test_the_116_without_bars_wait_for_2026_12_15_whatever_later_passes_refuse_among_stocks_with_bars() -> None:
+    """VH05_PREREG Changes, 2026-12-03 #8, on the real file's order and groups. The 116 have no bar, so the fifth
+    entry's cap bounds them: they stop the report at every date before 2026-12-15 (UTC), whatever later passes add
+    among the stocks with bars, and pass from that date on. The stocks with bars have their own cap: 4% of the file for
+    each 30 days since 2026-11-13, 249 on 2026-12-17. VH-07's call, without the stocks with bars, keeps one cap for all
+    (the fifth entry's), unchanged. Juno's R8-1: about 81 of the 116 were confirmed at 2026-11-29 18:45 UTC, inside
+    loader pass 2, within that day's cap of 87; read on the answers known at any run date before 2026-12-15, the 116
+    stop."""
+    order, parts = rv.universe_order(REAL_UNIVERSE), rv.universe_parts(REAL_UNIVERSE)
+    ids = sorted(f"{ex}:{sym}" for ex, syms in REFUSED_2026_12_03.items() for sym in syms.split())
+    assert len(EMPTY_2026_12_03) == 17 and set(EMPTY_2026_12_03) <= set(order) and not set(EMPTY_2026_12_03) & set(ids)
+    have = [sid for sid in order if sid not in set(ids) | set(EMPTY_2026_12_03)]  # in the file's order
+    assert len(have) == 5362  # the rebuild's stocks with bars (BROAD_REBUILD_COVERAGE_2026-11-18.md)
+    credit = pd.Series(pd.Timestamp("2026-11-29T22:30Z"), index=ids)
+    later = pd.Series(pd.Timestamp("2026-12-16T12:00Z"), index=have[::40])  # a pass over every stock: 135 refused
+    both = pd.concat([credit, later])
+    for at, cap in ((dt.datetime(2026, 12, 3, tzinfo=UTC), 95), (dt.datetime(2026, 12, 14, 23, 59, tzinfo=UTC), 115)):
+        for refused in (credit, both):
+            with pytest.raises(SystemExit, match=rf"IBKR refused 116 of the universe file's 5,495 stocks on two pulls "
+                                                 rf"at least 1 day apart, more than the cap of {cap} .* \(these 116 "
+                                                 rf"have no bar read;"):
+                rv.check_refusals(refused, order, at, parts, have)
+    dec17 = dt.datetime(2026, 12, 17, tzinfo=UTC)
+    check = rv.check_refusals(both, order, dec17, parts, have)
+    assert (check.cap, check.cap_bars, check.split) == (120, 249, (116, 135))
+    assert sum(k for k, _ in check.counts["exchange"].values()) == 251
+    assert sum(k for k, _ in check.counts["type"].values()) == 251
+    assert max(len(row) for _, row in check.longest.values()) < rv.REFUSAL_RUN
+    many = pd.concat([credit, pd.Series(pd.Timestamp("2026-12-16T12:00Z"), index=have[::21])])  # 256 with bars
+    with pytest.raises(SystemExit, match=r"IBKR refused 256 of the universe file's stocks with bars on two pulls at "
+                                         r"least 1 day apart, after their newest pull with bars, more than their cap "
+                                         r"of 249 \(4% of the file's 5,495 stocks for each 30 days since 2026-11-13"):
+        rv.check_refusals(many, order, dec17, parts, have)
+    with pytest.raises(SystemExit, match="IBKR refused 251 of the universe file's 5,495 stocks on two pulls at least 1 "
+                                         r"day apart, more than the cap of 120 \(1% "):
+        rv.check_refusals(both, order, dec17, parts)  # VH-07's call: one cap for all, as before
+    pass2 = credit.iloc[:81]  # R8-1: the vintage's view inside pass 2 passes its own day's cap ...
+    assert rv.check_refusals(pass2, order, dt.datetime(2026, 11, 29, 18, 45, tzinfo=UTC), parts, have).cap == 87
+    for run_date in (dt.datetime(2026, 12, 3, 12, tzinfo=UTC), dt.datetime(2026, 12, 14, 23, 59, tzinfo=UTC)):
+        with pytest.raises(SystemExit, match="IBKR refused 116 of "):  # ... the answers known at the run date do not
+            rv.check_refusals(credit, order, run_date, parts, have)
+    assert rv.check_refusals(credit, order, dt.datetime(2026, 12, 15, tzinfo=UTC), parts, have).split == (116, 0)
+
+
 def test_on_a_tie_the_report_names_the_first_group_by_name() -> None:
     """Juno's round 7, R7-2: two groups of one partition with equally long stretches of confirmed refusals. The check
     keeps, and the report names, the first group by name, as ``RefusalCheck``'s docstring says (her mutant M9 named
@@ -852,15 +989,19 @@ def test_an_amex_wide_fault_at_a_2027_03_01_vintage_stops_the_report(tmp_path: P
         return rv.run_report(db=db, runs_csv=folder / "VH05_RUNS.csv", out_dir=folder, vintage=None, now=MARCH,
                              git=FakeGit(), studies=folder, universe=universe)
 
-    assert rv.refusal_cap(N_STOCKS, MARCH) == 14 and len(rv.refused_in_a_row(rv.universe_order(universe), hit)) == 1
+    # within both caps (the stocks have bars: their cap is 43 since Changes, 2026-12-03 #8); only the run stop holds
+    assert rv.refusal_cap(N_STOCKS, MARCH) == 14 and rv.bars_cap(N_STOCKS, MARCH) == 43
+    assert len(rv.refused_in_a_row(rv.universe_order(universe), hit)) == 1
     if stop:
         with pytest.raises(SystemExit, match=stop):
             run()
         assert sorted(p.name for p in folder.iterdir()) == ["VH05_RUNS.csv"]
         return
     text = run().read_text(encoding="utf-8")
-    assert ("Confirmed refusals in all: 9, within the cap of 14 (1% of the universe file for each 30 days since "
-            "2026-10-12); by exchange: AMEX 9 of 12, NYSE 0 of 288; by type: COMMON 9 of 288, REIT 0 of 12. The "
+    assert ("Confirmed refusals in all: 9, 0 of them without a bar read, within the cap of 14 (1% of the universe file "
+            "for each 30 days since 2026-10-12), and 9 with bars, within the cap of 43 (4% of the universe file for "
+            "each 30 days since 2026-11-13); by exchange: AMEX 9 of 12, NYSE 0 of 288; by type: COMMON 9 of 288, REIT "
+            "0 of 12. The "
             "longest stretch of them in a row, read in the file's order: 1 of the file (AMEX:S000); 9 of one "
             "exchange's stocks (AMEX: AMEX:S000 to AMEX:S200); 1 of one type's stocks (COMMON: AMEX:S000).") in text
     assert {r["Status"] for r in run_rows(text).values()} == {"measured"}
@@ -1079,11 +1220,15 @@ def test_a_report_under_an_edited_prereg_stops_before_git_or_data(store, studies
 
 
 def test_the_prereg_must_be_the_reviewed_text(tmp_path: Path) -> None:
-    # the committed text is the pinned one: the seventh Changes entry (2026-12-03 #7, Quinn's refusal choice), the
-    # hash in the S08-P06 note
-    assert rv.check_prereg() == rv.PREREG_SHA256 == "e38bb75b42e951f1f8fcfbd209c4cebcca8c66d324d3876c9cc892953b270ce5"
+    # the committed text is the pinned one: the eighth Changes entry (2026-12-03 #8, the rule for later loader passes
+    # and Juno's round 8), the hash in the S08-P06 note
+    assert rv.check_prereg() == rv.PREREG_SHA256 == "5dfcb2cdd361eac8265e3634d89649286dac1595cd96655ede8d4aca81e00880"
     # appended only: each earlier entry's reviewed text is a byte prefix of the pinned one, which names the last hash
     text = rv.PREREG.read_bytes()
+    seventh = text[:text.index(b"- **2026-12-03 (eighth entry)")]
+    assert hashlib.sha256(seventh).hexdigest() == "e38bb75b42e951f1f8fcfbd209c4cebcca8c66d324d3876c9cc892953b270ce5"
+    assert seventh.rstrip().endswith(
+        b"Previous SHA-256 `a760e7c37add2d9429ac32d2f86e3f05f2eecd1cd5de6eae30f010c41fdfeacc`.")
     sixth = text[:text.index(b"- **2026-12-03 (seventh entry)")]
     assert hashlib.sha256(sixth).hexdigest() == "a760e7c37add2d9429ac32d2f86e3f05f2eecd1cd5de6eae30f010c41fdfeacc"
     assert sixth.rstrip().endswith(
@@ -1095,7 +1240,7 @@ def test_the_prereg_must_be_the_reviewed_text(tmp_path: Path) -> None:
     assert fifth.rstrip().endswith(
         b"Previous SHA-256 `443eadb12651b99dbd03366030dfa03cb62bea09e412d6ab79cf063b7ccdce65`.")
     assert text.rstrip().endswith(
-        b"Previous SHA-256 `a760e7c37add2d9429ac32d2f86e3f05f2eecd1cd5de6eae30f010c41fdfeacc`.")
+        b"Previous SHA-256 `e38bb75b42e951f1f8fcfbd209c4cebcca8c66d324d3876c9cc892953b270ce5`.")
     edited = tmp_path / "VH05_PREREG.md"
     edited.write_bytes(rv.PREREG.read_bytes() + b"\n- a silent edit\n")
     with pytest.raises(SystemExit, match="reviewed"):
