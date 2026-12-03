@@ -14292,7 +14292,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-12-02",
+    "last_daily": "2026-12-03",
     "log": [
       {
         "date": "2026-10-12",
@@ -19259,6 +19259,30 @@
         "by": "nova",
         "item": "S08-P12",
         "did": "Local: VH-07 design run stopped at run_vh05.check_refusals (116 > cap 91 at vintage 2026-12-01); no report written. Quinn's S08-P06 choice now gates VH-05 and VH-07; cycle started by hand."
+      },
+      {
+        "date": "2026-12-03",
+        "by": "nova",
+        "item": "daily",
+        "did": "Stand-up: yesterday S15-P01 closed and the loader passes counted (116 confirmed refusals); today Quinn takes the S08-P06 choice (cloud-ready); blocker: S06-P12 needs a Drive checksum listing and prices after 2026-10-09."
+      },
+      {
+        "date": "2026-12-03",
+        "by": "nova",
+        "item": "blockers",
+        "did": "S06-P12: owner Kai+Quinn+operator, next step waits on the S08-P06 choice and a local Drive listing; Quinn over the WIP limit (7): only S08-P06 is worked today; Remy 2: S11-P08 next after Quinn."
+      },
+      {
+        "date": "2026-12-03",
+        "by": "ari",
+        "item": "idle",
+        "did": "Activation: Quinn takes S08-P06 today; Remy S11-P08 and Rowan S15-P02 are next ready cloud jobs; Sage's S13-P06, Atlas, Piper, Finch and Ellis have no cloud job today (training: read coming work's docs only, no spend)."
+      },
+      {
+        "date": "2026-12-03",
+        "by": "iris",
+        "item": "minutes",
+        "did": "Decisions: spend this cycle's one Opus package on Quinn's S08-P06 refusal-cap choice, Juno reviews. Actions: Quinn writes the dated Changes entry (owner Quinn); Juno reviews it (owner Juno); Atlas keeps 3 packages ready (owner Atlas)."
       }
     ],
     "last_weekly": "2026-W49"
