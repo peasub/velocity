@@ -5962,7 +5962,11 @@
               "done": true
             },
             {
-              "t": "Juno: review VH05_PREREG Changes #8 (SHA-256 5dfcb2cdd361eac8265e3634d89649286dac1595cd96655ede8d4aca81e00880, previous e38bb75b...; the rule for later loader passes: the stocks with no bar keep the registered cap, the stocks with bars have their own, 4% of the file per 30 days from 2026-11-13; R8-1: the stop also reads the answers known at run time; R8-2 order of work; R8-3 wording), the runner (c84f405c..., REFUSAL_BARS_RATE and REFUSAL_BARS_FROM new knobs; check_refusals keeps VH-07's single-cap reading when called without the stocks with bars), VH-07's re-pin of scripts/run_vh05.py (c84f405c..., was 290f4af9...) and the six new tests, on wip/S08-P06-c24, before any VH-05 report on real bars; the branch is merged into main only after this review",
+              "t": "Juno: review VH05_PREREG Changes #8 (SHA-256 5dfcb2cdd361eac8265e3634d89649286dac1595cd96655ede8d4aca81e00880, previous e38bb75b...; the rule for later loader passes: the stocks with no bar keep the registered cap, the stocks with bars have their own, 4% of the file per 30 days from 2026-11-13; R8-1: the stop also reads the answers known at run time; R8-2 order of work; R8-3 wording), the runner (c84f405c..., REFUSAL_BARS_RATE and REFUSAL_BARS_FROM new knobs; check_refusals keeps VH-07's single-cap reading when called without the stocks with bars), VH-07's re-pin of scripts/run_vh05.py (c84f405c..., was 290f4af9...) and the six new tests, on wip/S08-P06-c24, before any VH-05 report on real bars; the branch is merged into main only after this review [done: round 9 PASS WITH FIXES (P3 only; merge may proceed), docs/reviews/S08-P06_REVIEW_ROUND9_2026-12-03.md]",
+              "done": true
+            },
+            {
+              "t": "Quinn (Kai for the test): Juno's round 9 P3s, none needs a re-pin: R9-1 a test that the run-time reading keeps the vintage's pulls with bars (stocks with bars refused twice after the vintage, then re-pulled with bars: the past-vintage report stops, the default-vintage report is written); R9-2 docs/DATA_CONTRACTS.md:52 for Changes #8 (two caps, the run-time reading); R9-3 a handoff/runbook line 'report only from the live store, never from a copy made during a loader pass', and, in the next dated entry needed for another reason, 'allows both' qualified (a later confirmed fault blocks earlier vintages for good) and '2.1 to 2.4' read '2.1 to 2.3'; R9-4 reword the S08-P12 task so VH-07's adoption decision comes before its design run",
               "done": false
             }
           ],
@@ -6217,6 +6221,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "VH-05, the rule for later price updates (dated Changes #8, PROPOSED until Juno reviews). The 116 stocks IBKR no longer recognises have no prices, so they keep the original limit: still no VH-05 report before December 15. Stocks that still have prices get their own limit, 4% of the list for each 30 days from the rebuild (November 13). The rebuild showed contracts ending at about 1.8% a month, so the old 1% limit would have stopped the study for good after the next full price update. I set it now, before that update, so it is not fitted to its answers. Juno's R8-1 is closed in code: the stop also reads every IBKR answer known when the report is made, so a date picked in the middle of an update cannot hide refusals. VH-07 keeps its own reading; its pin of the VH-05 runner moved to c84f405c..., so its design and verdict runs come both before this is merged or both after. docs/studies/VH05_PREREG.md SHA-256 now 5dfcb2cdd361eac8265e3634d89649286dac1595cd96655ede8d4aca81e00880 (previous e38bb75b...), pinned in the runner. Tests: 4,055 and 292 pass; 12 of 12 mutants of the new code killed. Model: Opus 5.5. Branch wip/S08-P06-c24; merge only after Juno's review. Still not run on real prices."
+            },
+            {
+              "date": "2026-12-03",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 9 of Quinn's Changes #8 (SHA-256 5dfcb2cd): PASS WITH FIXES, P3 only; the branch may be merged. #8 is an exact append to the reviewed #7 text; the runner (c84f405c) and VH-07's pin of it match. The 116 still cannot pass before December 15, at any date picked for the report: R8-1 is closed in code (the stop reads every IBKR answer known when the report runs). The new 4% cap for stocks with prices recomputes exactly and was set before any of its count existed. 19 of 20 mutants killed. P3s: a test for the 'stricter reading', the data contracts page, a handoff line on store copies, wording, and VH-07's decision before its design run. No real-price report was made. docs/reviews/S08-P06_REVIEW_ROUND9_2026-12-03.md"
             }
           ]
         },
@@ -19365,6 +19376,12 @@
         "by": "quinn",
         "item": "S08-P06",
         "did": "Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews"
+      },
+      {
+        "date": "2026-12-03",
+        "by": "juno",
+        "item": "S08-P06",
+        "did": "Round 9 of Changes #8 (5dfcb2cd; runner c84f405c): PASS WITH FIXES, P3 only. Exact append; pins match; the 116 still stop every report before 2026-12-15 at any vintage; second cap arithmetic recomputed; R8-1 closed in code; 19 of 20 mutants killed (M15, the stricter reading, survives: R9-1). R9-2 DATA_CONTRACTS, R9-3 wording and store copies, R9-4 VH-07 order."
       }
     ],
     "last_weekly": "2026-W49"

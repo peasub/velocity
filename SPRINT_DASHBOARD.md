@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 114 of 168 planned packages
-- **Activity** (finished steps in team.log): Nova 237 · Atlas 56 · Sage 10 · Quinn 47 · Rowan 49 · Kai 126 · Vera 26 · Juno 173 · Piper 15 · Finch 2 · Orion 4 · Iris 36 · Ari 42 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 237 · Atlas 56 · Sage 10 · Quinn 47 · Rowan 49 · Kai 126 · Vera 26 · Juno 174 · Piper 15 · Finch 2 · Orion 4 · Iris 36 · Ari 42 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (0):** nothing
 
@@ -37,7 +37,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 📐 Rowan | Architect | 2026-11-28 · S14-P09: Fixed Juno's P2-1 and P2-3 in the kill runbook (sale timing, hand sale beside a stop, restore warning); Juno accepted. |
 | 🔧 Kai | Senior developer | 2026-12-01 · S13-P03: Built the decision writer (journal.DecisionWriter): PAPER, LIVE_READ_ONLY and LIVE append each decision to the mode's ledger before its review, a failed append stops the close before any send, and such a run needs its ledger (risk's own) to start; DEV and BACKTEST stay in memory. Scan scan_decision_records; halt_cancel lines for the kill switch's cancels (P3-3); file_ref task closed in a note. On wip/S13-P03, for Juno's check. |
 | 🧪 Vera | Tester | 2026-12-02 · S15-P01: Pinned Streamlit and altair by hash (requirements/ui.txt), fixed the dashboard test's write guard for bytecode, added pin and no-import tests, CI installs ui.txt. For Juno's check. |
-| ✅ Juno | Reviewer | 2026-12-03 · S08-P06: Round 8 of Quinn's refusal choice (Changes #7 e38bb75b): PASS WITH FIXES. Wait-for-cap is the registered rule unchanged; the six-stock ruling, both re-pins and the tests hold (11 of 12 mutants killed by the new tests). P2 R8-1: a past vintage inside loader pass 2 may pass the refusal check and presence; fix in the required further entry. |
+| ✅ Juno | Reviewer | 2026-12-03 · S08-P06: Round 9 of Changes #8 (5dfcb2cd; runner c84f405c): PASS WITH FIXES, P3 only. Exact append; pins match; the 116 still stop every report before 2026-12-15 at any vintage; second cap arithmetic recomputed; R8-1 closed in code; 19 of 20 mutants killed (M15, the stricter reading, survives: R9-1). R9-2 DATA_CONTRACTS, R9-3 wording and store copies, R9-4 VH-07 order. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-30 · S00-P12: W49 priorities set (see WEEKLY_2026-W49.md): 1 evidence (Mac rebuild, VH-05, S08-P07), 2 risk path leftovers, 3 entry decisions S11-P08. |
