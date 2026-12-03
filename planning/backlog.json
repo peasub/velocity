@@ -5966,7 +5966,7 @@
               "done": true
             },
             {
-              "t": "Quinn (Kai for the test): Juno's round 9 P3s, none needs a re-pin: R9-1 a test that the run-time reading keeps the vintage's pulls with bars (stocks with bars refused twice after the vintage, then re-pulled with bars: the past-vintage report stops, the default-vintage report is written); R9-2 docs/DATA_CONTRACTS.md:52 for Changes #8 (two caps, the run-time reading); R9-3 a handoff/runbook line 'report only from the live store, never from a copy made during a loader pass', and, in the next dated entry needed for another reason, 'allows both' qualified (a later confirmed fault blocks earlier vintages for good) and '2.1 to 2.4' read '2.1 to 2.3'; R9-4 reword the S08-P12 task so VH-07's adoption decision comes before its design run",
+              "t": "Quinn (Kai for the test): Juno's round 9 P3s, none needs a re-pin: R9-1 a test that the run-time reading keeps the vintage's pulls with bars (stocks with bars refused twice after the vintage, then re-pulled with bars: the past-vintage report stops, the default-vintage report is written); R9-2 docs/DATA_CONTRACTS.md:52 for Changes #8 (two caps, the run-time reading); R9-3 a handoff/runbook line 'report only from the live store, never from a copy made during a loader pass', and, in the next dated entry needed for another reason, 'allows both' qualified (a later confirmed fault blocks earlier vintages for good) and '2.1 to 2.4' read '2.1 to 2.3'; R9-4 reword the S08-P12 task so VH-07's adoption decision comes before its design run [2026-12-03 cycle 25: R9-1 test, R9-2 and R9-3's first half done on wip/S08-P06-c25; R9-3's wording fixes and R9-4 still open]",
               "done": false
             }
           ],
@@ -14003,6 +14003,13 @@
       "from": "Claude",
       "needs_reply": false,
       "text": "Cloud cycle: Quinn chose to wait for the refusal cap on VH-05 (no rule changed); Juno passed it with fixes. No VH-05 report can be written before 2026-12-15, and a further rule entry comes first. Nothing needs you."
+    },
+    {
+      "date": "2026-12-03",
+      "by": "nova",
+      "from": "Claude",
+      "needs_reply": false,
+      "text": "Cloud cycle 25: Quinn's small leftovers on VH-05 (Juno's R9-1 test, R9-2 contract line, R9-3 'report only from the live store' line) are done. R9-4 and the wording fixes wait for the next rule entry. Still no VH-05 report before 2026-12-15. Nothing needs you."
     }
   ],
   "breakthroughs": [

@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-03:** Cloud cycle 25: Quinn's small leftovers on VH-05 (Juno's R9-1 test, R9-2 contract line, R9-3 'report only from the live store' line) are done. R9-4 and the wording fixes wait for the next rule entry. Still no VH-05 report before 2026-12-15. Nothing needs you.
 - **2026-12-03:** Cloud cycle: Quinn chose to wait for the refusal cap on VH-05 (no rule changed); Juno passed it with fixes. No VH-05 report can be written before 2026-12-15, and a further rule entry comes first. Nothing needs you.
 - **2026-12-03:** Your two price re-checks worked: 116 stocks are confirmed as no longer known to IBKR, the same answer every time. That is more than the SI2601 study's safety limit allows until Dec 15, so Quinn now decides how to handle it. The cloud had nothing to do because the rest needs this Mac's prices; I am running the loss-streak study (VH-07) on the Mac now.
-- **2026-12-02:** Cloud cycle: daily loop done. Dashboard libraries are now pinned by hash and the dashboard test no longer trips on Python's cache files (S15-P01). Waiting on Juno's review. Nothing needs you.
 
 ## Breakthroughs
 

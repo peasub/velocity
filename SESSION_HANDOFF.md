@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-03 (cloud, Nova, cycle 25, branch `wip/S08-P06-c25`):** S08-P06 leftovers: Juno's R9-1 test (the run-time reading keeps the vintage's pulls with bars), R9-2 (DATA_CONTRACTS two caps) and R9-3's 'report only from the live store' line. No rule changed, no re-pin. R9-4 and R9-3's wording wait for the next dated entry. No VH-05 report before 2026-12-15.
+
 - **2026-12-03 (cloud, Quinn on Opus 5.5, cycle 24, branch `wip/S08-P06-c24`):** S08-P06: VH05_PREREG Changes #8, the rule for later loader passes, PROPOSED until Juno reviews. Stocks with no bar keep the registered cap (the 116 still wait for 2026-12-15); stocks with bars refused after their newest pull get their own cap, 4% of the file per 30 days from 2026-11-13. R8-1 closed in code: the stop also reads the answers known at run time. Prereg SHA-256 `5dfcb2cd…`, runner `c84f405c…` (VH-07 re-pinned to it; VH-07's own reading unchanged). **Order of work:** merge the branch only after Juno's review; until then no VH-05 report on real bars, even a dry run (`main`'s runner lacks #8). VH-07's design and verdict runs both before that merge or both after it. 4,055 + 292 tests pass.
 
 - **2026-12-03 (cloud, Nova, cycle 24):** S08-P06: Quinn (Opus) wrote VH05_PREREG Changes #8 (SHA-256 5dfcb2cd; second cap for stocks with bars; R8-1 closed in code); Juno round 9 PASS WITH FIXES, P3 only (R9-1..R9-4 are tasks). Merged to main. No VH-05 report until 2026-12-15 at the earliest. 4,055 + 292 tests pass. Claim released.

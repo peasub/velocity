@@ -847,6 +847,32 @@ REFUSED_2026_12_03 = {
 R7_1_SIX = ("NASDAQ:DFSC", "NASDAQ:KALA", "NASDAQ:NCT", "NASDAQ:SGRX", "NASDAQ:TGL", "NASDAQ:YMT")
 
 
+REPULL = "2027-01-20T06:00Z"  # after the vintage and after the refusals, before the run (NOW, 12:00)
+
+
+def test_the_run_time_reading_keeps_the_vintage_s_pulls_with_bars(store, studies, tmp_path: Path) -> None:
+    """Juno's round 9, R9-1 (VH05_PREREG Changes, 2026-12-03 #8). 28 scattered stocks with bars are refused on
+    2027-01-18, the last 2 again half an hour after the vintage (2027-01-19 04:30 UTC), so at the vintage 26 are
+    confirmed, within that day's cap of 26. Then all 28 are pulled again with bars at 06:00 on 2027-01-20. The stop on
+    the answers known at run time counts each refusal against the stock's newest pull with bars *read at the vintage*,
+    so the later pull does not cancel it: 28 against today's cap of 27 stop the past-vintage report, nothing written.
+    The default vintage (the run time) sees the new pull: no refusal since it, and the report is written."""
+    nos = range(0, 280, 10)  # 28
+    frame = synthetic_bars()
+    bars = pd.concat([frame.assign(known_at=pd.Timestamp(LOADED)),
+                      frame[stock_no(frame).isin(nos)].assign(known_at=pd.Timestamp(REPULL))], ignore_index=True)
+    db = build_store(tmp_path, bars)
+    log_answers(db, nos, (REFUSED, PASS_1))
+    log_answers(db, nos[:-2], (REFUSED, PASS_2))
+    log_answers(db, nos[-2:], (REFUSED, PASS_2_LATE))
+    with pytest.raises(SystemExit, match=r"on IBKR's answers known now .*IBKR refused 28 of the universe file's "
+                                         r".*more than their cap of 27 "):
+        report(store, studies, db=db, vintage=INSIDE_PASS_2)
+    assert sorted(p.name for p in studies.iterdir()) == ["VH05_RUNS.csv"]
+    text = report(store, studies, db=db).read_text(encoding="utf-8")
+    assert "Confirmed refusals in all: 0," in text
+
+
 def test_the_116_refusals_of_2026_12_03_wait_for_the_cap_until_2026_12_15_with_r7_1_s_six_counted() -> None:
     """Quinn's choice (VH05_PREREG Changes, 2026-12-03 #7): wait for the cap; no rule or knob changes. On the real
     file's order and groups, the 116 confirmed refusals stop the report at every vintage dated before 2026-12-15 (UTC)
