@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-03:** Cloud cycle: Quinn chose to wait for the refusal cap on VH-05 (no rule changed); Juno passed it with fixes. No VH-05 report can be written before 2026-12-15, and a further rule entry comes first. Nothing needs you.
 - **2026-12-03:** Your two price re-checks worked: 116 stocks are confirmed as no longer known to IBKR, the same answer every time. That is more than the SI2601 study's safety limit allows until Dec 15, so Quinn now decides how to handle it. The cloud had nothing to do because the rest needs this Mac's prices; I am running the loss-streak study (VH-07) on the Mac now.
 - **2026-12-02:** Cloud cycle: daily loop done. Dashboard libraries are now pinned by hash and the dashboard test no longer trips on Python's cache files (S15-P01). Waiting on Juno's review. Nothing needs you.
-- **2026-12-01:** Cloud cycle: S13-P03 (every decision written to the ledger before risk reviews it, plus kill-switch cancel lines) built by Kai, reviewed by Juno in two rounds (PASS), merged. A REDUCE-sale wedge Juno found was fixed. Follow-ups are in S13-P14. Nothing for you to decide.
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 114 of 168 planned packages
-- **Activity** (finished steps in team.log): Nova 236 · Atlas 56 · Sage 10 · Quinn 46 · Rowan 49 · Kai 126 · Vera 26 · Juno 172 · Piper 15 · Finch 2 · Orion 4 · Iris 36 · Ari 42 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 237 · Atlas 56 · Sage 10 · Quinn 46 · Rowan 49 · Kai 126 · Vera 26 · Juno 173 · Piper 15 · Finch 2 · Orion 4 · Iris 36 · Ari 42 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (0):** nothing
 
@@ -30,14 +30,14 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-12-03 · S00-P11: S06-P12: owner Kai+Quinn+operator, next step waits on the S08-P06 choice and a local Drive listing; Quinn over the WIP limit (7): only S08-P06 is worked today; Remy 2: S11-P08 next after Quinn. |
+| 🧭 Nova | Scrum master | 2026-12-03 · S08-P06: Cloud cycle 23: daily loop; Quinn chose to wait for the refusal cap (Changes #7, no rule changed); Juno round 8 PASS WITH FIXES; merged and released. |
 | 📅 Atlas | Project manager | 2026-11-26 · S11-P12: Board check: 18 cloud packages ready with owners (target 3); board and backlog match; Quinn WIP 7 flagged, S11-P03 and S09-P04 to be offered to Rowan and Ellis next cycle |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Refusal choice: wait for the cap (no rule or knob changed; the 116 pass from 2026-12-15); R7-1's six counted as refusals, Gateway not ruled faulty; R7-1 sentence qualified; a forward refusal rule is due before any VH-05 report on real bars. VH05_PREREG Changes #7 e38bb75b (previous a760e7c3); run_vh05 pin and VH-07's re-pin of run_vh05.py (290f4af9); tests: the 116's wait date on the real file, R7-2's tie test (kills M9). PROPOSED until Juno reviews |
 | 📐 Rowan | Architect | 2026-11-28 · S14-P09: Fixed Juno's P2-1 and P2-3 in the kill runbook (sale timing, hand sale beside a stop, restore warning); Juno accepted. |
 | 🔧 Kai | Senior developer | 2026-12-01 · S13-P03: Built the decision writer (journal.DecisionWriter): PAPER, LIVE_READ_ONLY and LIVE append each decision to the mode's ledger before its review, a failed append stops the close before any send, and such a run needs its ledger (risk's own) to start; DEV and BACKTEST stay in memory. Scan scan_decision_records; halt_cancel lines for the kill switch's cancels (P3-3); file_ref task closed in a note. On wip/S13-P03, for Juno's check. |
 | 🧪 Vera | Tester | 2026-12-02 · S15-P01: Pinned Streamlit and altair by hash (requirements/ui.txt), fixed the dashboard test's write guard for bytecode, added pin and no-import tests, CI installs ui.txt. For Juno's check. |
-| ✅ Juno | Reviewer | 2026-12-02 · S15-P01: Round 1: PASS WITH FIXES, no P1; checked all 34 hashes against PyPI. |
+| ✅ Juno | Reviewer | 2026-12-03 · S08-P06: Round 8 of Quinn's refusal choice (Changes #7 e38bb75b): PASS WITH FIXES. Wait-for-cap is the registered rule unchanged; the six-stock ruling, both re-pins and the tests hold (11 of 12 mutants killed by the new tests). P2 R8-1: a past vintage inside loader pass 2 may pass the refusal check and presence; fix in the required further entry. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
 | 📦 Finch | Code curator | 2026-11-14 · S12-P08: closed Juno's review: exit_accounting row and ed25d9b4 reference copy, M2 and S4 wordings, S5 design note, spot-check of V1 citations at ed25d9b4 |
 | 👔 Orion | CEO | 2026-11-30 · S00-P12: W49 priorities set (see WEEKLY_2026-W49.md): 1 evidence (Mac rebuild, VH-05, S08-P07), 2 risk path leftovers, 3 entry decisions S11-P08. |

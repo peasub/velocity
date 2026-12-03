@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-03 (cloud, Nova, cycle 23):** Daily loop done. S08-P06: Quinn chose to wait for the refusal cap (VH05_PREREG Changes #7, SHA-256 e38bb75b; no rule changed; run_vh05/run_vh07 re-pinned); Juno round 8 PASS WITH FIXES. Order of work: no VH-05 report, even a dry run, until Quinn's further dated entry fixes later-pass refusals and Juno's R8-1 (past vintage inside loader pass 2); the 116 refusals cannot pass before 2026-12-15. 4,049 + 297 tests pass.
+
 - **2026-12-02 (cloud, Nova, cycle 22):** Daily loop done. Closed S15-P01 (hash-pinned `requirements/ui.txt`, dashboard test guard fixed). Juno round 1 PASS WITH FIXES, fixed; 4,047 + 297 tests pass. Claim released.
 
 - **2026-12-01 (cloud, Nova, cycle 21):** Closed S13-P03 (decision writer: every PAPER/LIVE decision in the ledger before risk reviews it; kill-switch cancel lines). Juno round 2 PASS; her P1 (REDUCE sale wedge) fixed. 3,645 + 399 + 292 tests pass. Follow-ups in S13-P14. Claim released.
