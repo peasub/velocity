@@ -746,6 +746,72 @@ def test_every_exchange_and_type_group_of_10_or_more_refused_whole_stops() -> No
                 rv.check_refusals(credit, order, late, parts)
 
 
+# The store's confirmed refusals on 2026-12-03 (docs/research/BROAD_REFUSALS_CONFIRMED_2026-12-03.md): the rebuild's
+# 110 (BROAD_REBUILD_COVERAGE_2026-11-18.md, "Who was refused") and R7-1's six, which had bars in October, answered
+# empty in the rebuild and were refused on all three loader passes. Ids of the real universe file; no prices.
+REFUSED_2026_12_03 = {
+    "NASDAQ": "ADGM ADIL AIIO ALPS ARAI ARAY ATII ATYR AXG AXNX BJDX BTOC BUUU BWMN CAPS CCXI CDT CISS COCH COSM DKI DYNC "
+              "EFTY EHGO ENLV EZGO FMFC FRGT GCTK GOVX GP HCAI HCTI HKPD HUBC INLF INM IPW IVF JSPR KNDI LHSW MASK MBRX "
+              "MIMI MLEC NATH NAVI NCI NEXR NIVF NUWE NWE NXTS NXXT OBAI OFAL OMEX ONCO PARA PASW PMCB PPCB RETO REVB "
+              "ROKU RUBI SBFM SKIN SLXN SMX SUPN SXTC TWG UFG VCIG WCT WFF WFRD WPRT XXII BDRX NWGL POM SCAG STKH NHP "
+              "WHLR DFSC KALA NCT SGRX TGL YMT",
+    "NYSE": "ACA ACVA ATKR BZH CBZ CCO ENHA ITGR KVUE PERF RAMP WEAV AMTD CDLR LU ELME LXP",
+    "AMEX": "AZTR CHOW JOB TOPS ZONE",
+}
+R7_1_SIX = ("NASDAQ:DFSC", "NASDAQ:KALA", "NASDAQ:NCT", "NASDAQ:SGRX", "NASDAQ:TGL", "NASDAQ:YMT")
+
+
+def test_the_116_refusals_of_2026_12_03_wait_for_the_cap_until_2026_12_15_with_r7_1_s_six_counted() -> None:
+    """Quinn's choice (VH05_PREREG Changes, 2026-12-03 #7): wait for the cap; no rule or knob changes. On the real
+    file's order and groups, the 116 confirmed refusals stop the report at every vintage dated before 2026-12-15 (UTC)
+    and pass from that date on (cap 117). R7-1's six count as refusals like the other 110, the stricter reading: without
+    them the wait would end on 2026-12-12. No stretch is longer than 2 in the file, in an exchange or in a type."""
+    order, parts = rv.universe_order(REAL_UNIVERSE), rv.universe_parts(REAL_UNIVERSE)
+    ids = sorted(f"{ex}:{sym}" for ex, syms in REFUSED_2026_12_03.items() for sym in syms.split())
+    assert len(ids) == len(set(ids)) == 116 and set(ids) <= set(order) and set(R7_1_SIX) <= set(ids)
+    credit = pd.Series(pd.Timestamp("2026-11-29T22:30Z"), index=ids)  # the third pass's refusals
+    for at, cap in ((dt.datetime(2026, 12, 1, tzinfo=UTC), 91),  # VH-07's design run (S08-P12, 2026-12-03)
+                    (dt.datetime(2026, 12, 3, tzinfo=UTC), 95),
+                    (dt.datetime(2026, 12, 14, 23, 59, 59, tzinfo=UTC), 115)):
+        with pytest.raises(SystemExit, match=rf"IBKR refused 116 of the universe file's 5,495 stocks on two pulls at "
+                                             rf"least 1 day apart, more than the cap of {cap} "):
+            rv.check_refusals(credit, order, at, parts)
+    vancouver = dt.timezone(dt.timedelta(hours=-8))  # 16:00 there on 2026-12-14 is 2026-12-15 in UTC
+    for at in (dt.datetime(2026, 12, 15, tzinfo=UTC), dt.datetime(2026, 12, 14, 16, tzinfo=vancouver)):
+        check = rv.check_refusals(credit, order, at, parts)
+        assert check.cap == 117
+        assert {name: len(row) for name, (_, row) in check.longest.items()} == {"file": 2, "exchange": 2, "type": 2}
+        assert check.counts == {
+            "exchange": {"AMEX": (5, 239), "BATS": (0, 1), "NASDAQ": (94, 3412), "NYSE": (17, 1843)},
+            "type": {"ADR": (9, 364), "COMMON": (103, 4948), "REIT": (4, 183)}}
+    assert rv.check_refusals(credit, order, dt.datetime(2026, 12, 16, tzinfo=UTC), parts).cap == 119
+    rebuild = credit.drop(list(R7_1_SIX))  # the 110 alone: the wait would have ended three days earlier
+    assert rv.check_refusals(rebuild, order, dt.datetime(2026, 12, 12, tzinfo=UTC), parts).cap == 111
+    with pytest.raises(SystemExit, match="IBKR refused 110 of .* more than the cap of 109 "):
+        rv.check_refusals(rebuild, order, dt.datetime(2026, 12, 11, 23, 59, tzinfo=UTC), parts)
+
+
+def test_on_a_tie_the_report_names_the_first_group_by_name() -> None:
+    """Juno's round 7, R7-2: two groups of one partition with equally long stretches of confirmed refusals. The check
+    keeps, and the report names, the first group by name, as ``RefusalCheck``'s docstring says (her mutant M9 named
+    the last one and survived the suite)."""
+    order = ([f"NYSE:N{i}" for i in range(3)] + [f"AMEX:A{i}" for i in range(3)]
+             + [f"NYSE:P{i:03d}" for i in range(294)])
+    kinds = {sid: "REIT" if sid.startswith("AMEX:") else "COMMON" for sid in order}
+    parts: dict[str, dict[str, list[str]]] = {"exchange": {}, "type": {}}
+    for sid in order:
+        parts["exchange"].setdefault(rv.exchange_of(sid), []).append(sid)
+        parts["type"].setdefault(kinds[sid], []).append(sid)
+    hit = ["NYSE:N0", "NYSE:N1", "AMEX:A0", "AMEX:A1"]  # 2 in a row of NYSE and of AMEX, of COMMON and of REIT
+    check = rv.check_refusals(pd.Series(pd.Timestamp("2027-02-27T02:00Z"), index=hit), order, MARCH, parts)
+    assert check.cap == 14
+    assert check.longest == {"file": ("", ["NYSE:N0", "NYSE:N1"]), "exchange": ("AMEX", ["AMEX:A0", "AMEX:A1"]),
+                             "type": ("COMMON", ["NYSE:N0", "NYSE:N1"])}
+    text = rv.refusal_text(check)
+    assert ("2 of the file (NYSE:N0 to NYSE:N1); 2 of one exchange's stocks (AMEX: AMEX:A0 to AMEX:A1); 2 of one "
+            "type's stocks (COMMON: NYSE:N0 to NYSE:N1).") in text
+
+
 AMEX_NOS, REIT_NOS = range(0, N_STOCKS, 25), range(10, N_STOCKS, 25)  # 12 each, scattered through the file
 
 
@@ -1013,10 +1079,15 @@ def test_a_report_under_an_edited_prereg_stops_before_git_or_data(store, studies
 
 
 def test_the_prereg_must_be_the_reviewed_text(tmp_path: Path) -> None:
-    # the committed text is the pinned one: the sixth Changes entry (2026-11-16 #6), the hash in the S08-P06 note
-    assert rv.check_prereg() == rv.PREREG_SHA256 == "a760e7c37add2d9429ac32d2f86e3f05f2eecd1cd5de6eae30f010c41fdfeacc"
+    # the committed text is the pinned one: the seventh Changes entry (2026-12-03 #7, Quinn's refusal choice), the
+    # hash in the S08-P06 note
+    assert rv.check_prereg() == rv.PREREG_SHA256 == "e38bb75b42e951f1f8fcfbd209c4cebcca8c66d324d3876c9cc892953b270ce5"
     # appended only: each earlier entry's reviewed text is a byte prefix of the pinned one, which names the last hash
     text = rv.PREREG.read_bytes()
+    sixth = text[:text.index(b"- **2026-12-03 (seventh entry)")]
+    assert hashlib.sha256(sixth).hexdigest() == "a760e7c37add2d9429ac32d2f86e3f05f2eecd1cd5de6eae30f010c41fdfeacc"
+    assert sixth.rstrip().endswith(
+        b"Previous SHA-256 `a5173429df3be38631a7375e8d46bd5ce417d3eb4f15b668799f7df6a2c3048e`.")
     fifth = text[:text.index(b"- **2026-11-16 (sixth entry)")]
     assert hashlib.sha256(fifth).hexdigest() == "a5173429df3be38631a7375e8d46bd5ce417d3eb4f15b668799f7df6a2c3048e"
     fourth = text[:text.index(b"- **2026-11-16 (fifth entry)")]
@@ -1024,7 +1095,7 @@ def test_the_prereg_must_be_the_reviewed_text(tmp_path: Path) -> None:
     assert fifth.rstrip().endswith(
         b"Previous SHA-256 `443eadb12651b99dbd03366030dfa03cb62bea09e412d6ab79cf063b7ccdce65`.")
     assert text.rstrip().endswith(
-        b"Previous SHA-256 `a5173429df3be38631a7375e8d46bd5ce417d3eb4f15b668799f7df6a2c3048e`.")
+        b"Previous SHA-256 `a760e7c37add2d9429ac32d2f86e3f05f2eecd1cd5de6eae30f010c41fdfeacc`.")
     edited = tmp_path / "VH05_PREREG.md"
     edited.write_bytes(rv.PREREG.read_bytes() + b"\n- a silent edit\n")
     with pytest.raises(SystemExit, match="reviewed"):

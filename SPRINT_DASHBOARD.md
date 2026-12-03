@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 114 of 168 planned packages
-- **Activity** (finished steps in team.log): Nova 236 · Atlas 56 · Sage 10 · Quinn 45 · Rowan 49 · Kai 126 · Vera 26 · Juno 172 · Piper 15 · Finch 2 · Orion 4 · Iris 36 · Ari 42 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 236 · Atlas 56 · Sage 10 · Quinn 46 · Rowan 49 · Kai 126 · Vera 26 · Juno 172 · Piper 15 · Finch 2 · Orion 4 · Iris 36 · Ari 42 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (0):** nothing
 
@@ -33,7 +33,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 🧭 Nova | Scrum master | 2026-12-03 · S00-P11: S06-P12: owner Kai+Quinn+operator, next step waits on the S08-P06 choice and a local Drive listing; Quinn over the WIP limit (7): only S08-P06 is worked today; Remy 2: S11-P08 next after Quinn. |
 | 📅 Atlas | Project manager | 2026-11-26 · S11-P12: Board check: 18 cloud packages ready with owners (target 3); board and backlog match; Quinn WIP 7 flagged, S11-P03 and S09-P04 to be offered to Rowan and Ellis next cycle |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
-| 📊 Quinn | Quant | 2026-11-20 · S13-P02: Confirmed tolerances, 1.5, R3-2 fallback (sharpened), P2-1, P2-5 (+Change 2); count design D3 pre-registered, SHA-256 767a653567d611eeb25d4ca1b6d69f11521bc3e1599d9757173c740fe427246a |
+| 📊 Quinn | Quant | 2026-12-03 · S08-P06: Refusal choice: wait for the cap (no rule or knob changed; the 116 pass from 2026-12-15); R7-1's six counted as refusals, Gateway not ruled faulty; R7-1 sentence qualified; a forward refusal rule is due before any VH-05 report on real bars. VH05_PREREG Changes #7 e38bb75b (previous a760e7c3); run_vh05 pin and VH-07's re-pin of run_vh05.py (290f4af9); tests: the 116's wait date on the real file, R7-2's tie test (kills M9). PROPOSED until Juno reviews |
 | 📐 Rowan | Architect | 2026-11-28 · S14-P09: Fixed Juno's P2-1 and P2-3 in the kill runbook (sale timing, hand sale beside a stop, restore warning); Juno accepted. |
 | 🔧 Kai | Senior developer | 2026-12-01 · S13-P03: Built the decision writer (journal.DecisionWriter): PAPER, LIVE_READ_ONLY and LIVE append each decision to the mode's ledger before its review, a failed append stops the close before any send, and such a run needs its ledger (risk's own) to start; DEV and BACKTEST stay in memory. Scan scan_decision_records; halt_cancel lines for the kill switch's cancels (P3-3); file_ref task closed in a note. On wip/S13-P03, for Juno's check. |
 | 🧪 Vera | Tester | 2026-12-02 · S15-P01: Pinned Streamlit and altair by hash (requirements/ui.txt), fixed the dashboard test's write guard for bytecode, added pin and no-import tests, CI installs ui.txt. For Juno's check. |

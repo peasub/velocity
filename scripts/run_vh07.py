@@ -96,8 +96,10 @@ RULES_SHA256: dict[str, str] = {
     # the round lot behind the floor's dollar volume
     "velocity.data.volume": "de094eb3379a519f8d477edd7a492954540dbe3b455b02e2648fb67b2279ab52",
     "velocity_resources.stats.study_stats": "9742d2484fe264d45f386602d401d6a30344ff768c64a0e18816de82c6dc9ea5",  # holm
-    # VH-05's presence, refusal and thin-signal rules and its git guards
-    "scripts/run_vh05.py": "a20477136af4a81c78ba90309e9a73f28d96ae47e0894bd9f2797c6851b3a542",
+    # VH-05's presence, refusal and thin-signal rules and its git guards. Re-pinned 2026-12-03 by Quinn (S08-P06):
+    # only VH-05's pin of its own pre-registration changed (VH05_PREREG Changes #7, the refusal choice: wait for the
+    # cap, no rule changed); was a20477136af4a81c78ba90309e9a73f28d96ae47e0894bd9f2797c6851b3a542. Juno checks it.
+    "scripts/run_vh05.py": "290f4af9806a84fa19a2afd369fe5de369dfe03f32254518bbb70fcd0d013a87",
 }
 RULE_MODULES: dict[str, ModuleType] = {
     "velocity.studies.vh07": vh07, "velocity.studies.stats": study_tests, "velocity.studies.overfit": study_overfit,

@@ -81,17 +81,19 @@ RUNS_CSV = STUDIES / "VH05_RUNS.csv"
 PREREG = STUDIES / "VH05_PREREG.md"
 UNIVERSE = ROOT / "docs" / "research" / "BROAD_UNIVERSE_2026-10-12.csv"  # the broad store's universe (S08-P08)
 DB = Path.home() / "velocity-data" / "broad.duckdb"
-# The pre-registration with its sixth Changes entry (2026-11-16 #6: the 10-in-a-row stop read inside each exchange's
-# and each type's stocks too, the counts by group and the longest stretch in each report, the round-5 sentence
-# corrected; Juno's round 6, R6-1; backlog S08-P06 note). Pinned by Quinn with the entry; Juno's review of it is due
-# before any real report. The fifth entry's text (the refusal-fault stop), reviewed in Juno's round 6
-# (docs/reviews/S08-P06_RUNNER_REVIEW_ROUND6_2026-11-16.md: append-only, PASS WITH FIXES), was
+# The pre-registration with its seventh Changes entry (2026-12-03 #7: Quinn's choice on the 116 confirmed refusals,
+# wait for the cap with no rule changed; R7-1's six stocks counted as refusals; R7-1's sentence qualified; backlog
+# S08-P06 note). Pinned by Quinn with the entry; Juno's review of it is due before any real report. The sixth entry's
+# text (the 10-in-a-row stop inside each exchange's and each type's stocks), reviewed in Juno's round 7
+# (docs/reviews/S08-P06_RUNNER_REVIEW_ROUND7_2026-11-16.md: append-only, PASS), was
+# a760e7c37add2d9429ac32d2f86e3f05f2eecd1cd5de6eae30f010c41fdfeacc; the fifth's (round 6)
 # a5173429df3be38631a7375e8d46bd5ce417d3eb4f15b668799f7df6a2c3048e; the fourth's (round 5)
 # 443eadb12651b99dbd03366030dfa03cb62bea09e412d6ab79cf063b7ccdce65; the third's (round 4)
 # 3fb388dcfa67e64610e5d92bbf5530e8fa8c381992a06aea1185babc89e19eb0; the second's (round 2, R2-1)
 # 9a8ae1829f83d3a89a9646782a34e7acb9ca4cb0c6b3eda2a8cba201d53748c4.
-# A run under any other text stops: a new dated entry needs a new review and a new pin here.
-PREREG_SHA256 = "a760e7c37add2d9429ac32d2f86e3f05f2eecd1cd5de6eae30f010c41fdfeacc"
+# A run under any other text stops: a new dated entry needs a new review and a new pin here, and, since
+# scripts/run_vh07.py pins this file, a new pin there too.
+PREREG_SHA256 = "e38bb75b42e951f1f8fcfbd209c4cebcca8c66d324d3876c9cc892953b270ce5"
 # The rules as code: the files in place when Juno reviewed VH-05's code (rounds 1 to 3, 2026-11-04 to 2026-11-07); no
 # commit has touched any of them since (git log on a full clone, 2026-11-15). The SHA-256 of each module's file as
 # imported, so a copy elsewhere on the path is checked too. A change to any of them stops the runner until it is
