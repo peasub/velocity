@@ -5950,7 +5950,7 @@
               "done": false
             },
             {
-              "t": "Quinn, after the two loader passes (task above, R6-3 b): if the confirmed refusals still exceed refusal_cap (110 refused vs a cap of 67 on 2026-11-18; the cap reaches 110 only on 2026-12-12), choose in a dated Changes entry reviewed by Juno: wait for the cap, map the refused symbols to their current conIds (a new universe vintage), or change the rule (docs/research/BROAD_REBUILD_COVERAGE_2026-11-18.md) (2026-12-03: the passes are done; every fact is in docs/research/BROAD_REFUSALS_CONFIRMED_2026-12-03.md, so this choice needs no Mac and a cloud cycle can take it; it also rules on R7-1's 6 rebuild-empty stocks now refused)",
+              "t": "Quinn, after the two loader passes (task above, R6-3 b): if the confirmed refusals still exceed refusal_cap (110 refused vs a cap of 67 on 2026-11-18; the cap reaches 110 only on 2026-12-12), choose in a dated Changes entry reviewed by Juno: wait for the cap, map the refused symbols to their current conIds (a new universe vintage), or change the rule (docs/research/BROAD_REBUILD_COVERAGE_2026-11-18.md) (2026-12-03: the passes are done; every fact is in docs/research/BROAD_REFUSALS_CONFIRMED_2026-12-03.md, so this choice needs no Mac and a cloud cycle can take it; it also rules on R7-1's 6 rebuild-empty stocks now refused) The choice also gates VH-07: scripts/run_vh07.py reuses run_vh05.check_refusals unchanged and pins run_vh05.py's SHA-256, so a code change re-pins VH-07 too (its design run stopped on this check, 2026-12-03).",
               "done": false
             }
           ],
@@ -6177,6 +6177,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "The operator's loader passes are done (2026-11-28 17:07, 11-29 18:04 and 22:04 UTC). All three gave the same answers: 116 refused (all confirmed a day apart), 17 empty, 0 with bars. The cap is 95 today and first reaches 116 on 2026-12-15; the longest run in a row is 2. R7-1: 6 of the rebuild's 23 empty stocks (DFSC, KALA, NCT, SGRX, TGL, YMT) are now refused, so the Gateway-suspect rule is met. Facts: docs/research/BROAD_REFUSALS_CONFIRMED_2026-12-03.md. Next: Quinn's choice (cloud can do it), Juno reviews."
+            },
+            {
+              "date": "2026-12-03",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Priority for the next cycle: Quinn's refusal choice (Opus xhigh, then Juno). It now blocks VH-07 as well as VH-05: S08-P12's design run stopped on the same check (116 confirmed refusals, cap 91 at vintage 2026-12-01). The cap reaches 117 on 2026-12-15 if waiting is chosen."
             }
           ]
         },
@@ -6685,6 +6692,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Ticked Kai's round-3 P3 task (the 11-29 note said so but the box stayed open): 294a665, Juno's diff check 7c32512 PASS. Local: the design run starts now on the Mac store."
+            },
+            {
+              "date": "2026-12-03",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Design run (local, clean clone at 9d3dbf9, vintage 2026-12-01T00:00Z, --workers 4) read all 5,361 stocks (639,376 signals) and then stopped at VH-05's refusal check, reused unchanged: 116 confirmed refusals, more than the cap of 91. No report was written; nothing to record. It waits on Quinn's choice in S08-P06 (or a vintage on or after 2026-12-15)."
             }
           ]
         }
@@ -19239,6 +19253,12 @@
         "by": "nova",
         "item": "S08-P06",
         "did": "Local: counted the operator's three loader passes from pull_log (docs/research/BROAD_REFUSALS_CONFIRMED_2026-12-03.md): 116 confirmed refusals vs cap 95 (116 on 2026-12-15), longest run 2, R7-1 met for 6 stocks; Quinn's choice marked cloud-ready. Cloud cycles 12-02 12:40 to 21:40 UTC stopped with nothing buildable (all ready work needed the Mac store)."
+      },
+      {
+        "date": "2026-12-03",
+        "by": "nova",
+        "item": "S08-P12",
+        "did": "Local: VH-07 design run stopped at run_vh05.check_refusals (116 > cap 91 at vintage 2026-12-01); no report written. Quinn's S08-P06 choice now gates VH-05 and VH-07; cycle started by hand."
       }
     ],
     "last_weekly": "2026-W49"
