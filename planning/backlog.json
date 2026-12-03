@@ -6228,6 +6228,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 9 of Quinn's Changes #8 (SHA-256 5dfcb2cd): PASS WITH FIXES, P3 only; the branch may be merged. #8 is an exact append to the reviewed #7 text; the runner (c84f405c) and VH-07's pin of it match. The 116 still cannot pass before December 15, at any date picked for the report: R8-1 is closed in code (the stop reads every IBKR answer known when the report runs). The new 4% cap for stocks with prices recomputes exactly and was set before any of its count existed. 19 of 20 mutants killed. P3s: a test for the 'stricter reading', the data contracts page, a handoff line on store copies, wording, and VH-07's decision before its design run. No real-price report was made. docs/reviews/S08-P06_REVIEW_ROUND9_2026-12-03.md"
+            },
+            {
+              "date": "2026-12-03",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Cycle 24: Quinn wrote Changes #8 (second cap for stocks with bars; Juno's R8-1 closed in code); Juno round 9 PASS WITH FIXES, P3 only, merged to main. Still no VH-05 report: the 116 refusals cannot pass before 2026-12-15. Next: the P3 tasks, then the Mac run. Claim released."
             }
           ]
         },
