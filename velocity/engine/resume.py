@@ -101,7 +101,11 @@ def recorded_close(records: Iterable[Mapping[str, Any]], session: dt.date) -> Re
     session is recorded. An approval counts as the ledger counts it (``AppendLog.approval``): a VETOED review of its
     decision revokes the approvals recorded before it and the one it names, and ends every later one that is not of
     the protective stop alone (ADR-018 rule 4; Juno's S11-P07 review, round 3, R3-1). An approval an intent names is
-    ``intended`` whether or not a veto ended it later: the executor holds its intent either way."""
+    ``intended`` whether or not a veto ended it later: the executor holds its intent either way.
+
+    A send-time ``CONFIRM`` approval (``risk.confirm``, S13-P07) is no approval of the close of its own: it checks one
+    (``confirms``), so an intent that names it counts for the close's approval it confirms, and it is never listed as
+    unsent itself. A ``CONFIRM`` veto ends its decision's approvals as a ``REVIEW`` veto does (the ledger's rule)."""
     day = session.isoformat()
     decisions: dict[str, Mapping[str, Any]] = {}
     reviewed: set[str] = set()
@@ -109,6 +113,7 @@ def recorded_close(records: Iterable[Mapping[str, Any]], session: dt.date) -> Re
     approvals: list[RecordedApproval] = []  # every approval of the close, oldest first
     ended: set[str] = set()  # approval ids a veto revoked or ended
     named: set[str] = set()  # approval ids an order_intent names
+    confirms: dict[str, str] = {}  # a CONFIRM approval id -> the approval it checked
     for rec in records:
         kind = rec.get("kind")
         decision_id = _text(rec.get("decision_id"))
@@ -117,7 +122,11 @@ def recorded_close(records: Iterable[Mapping[str, Any]], session: dt.date) -> Re
             decisions[decision_id] = rec
         elif kind == "risk_review" and decision_id is not None and decision_id in decisions:
             reviewed.add(decision_id)
-            if rec.get("verdict") in APPROVING and approval_id is not None:
+            if rec.get("verdict") in APPROVING and approval_id is not None and rec.get("stage") == "CONFIRM":
+                base = _text(rec.get("confirms"))
+                if base is not None:
+                    confirms[approval_id] = base
+            elif rec.get("verdict") in APPROVING and approval_id is not None:
                 approvals.append(RecordedApproval(approval_id, decision_id, _text(rec.get("security_id")) or ""))
                 if decision_id in vetoed and not _protective_only(rec):
                     ended.add(approval_id)
@@ -127,6 +136,12 @@ def recorded_close(records: Iterable[Mapping[str, Any]], session: dt.date) -> Re
                 if approval_id is not None:
                     ended.add(approval_id)
         elif kind == "order_intent" and approval_id is not None:
+            named.add(approval_id)
+    for approval_id in list(named):  # a CONFIRM's intent counts for the approval it checked, through any chain
+        seen: set[str] = set()
+        while approval_id in confirms and approval_id not in seen:
+            seen.add(approval_id)
+            approval_id = confirms[approval_id]
             named.add(approval_id)
     if not decisions:
         return None

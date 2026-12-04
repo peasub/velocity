@@ -3,8 +3,9 @@
 - ``ExposureSource.exposure()``: risk's own view of the account: shares held, orders still working, cash, the sales
   executed on the session it reflects (``Sale``: risk counts settled cash from them itself, S12-P04, ADR-007 rule 2)
   and that session. Backtest: ``velocity.engine.runner.SimExposure`` over the simulator's portfolio and its sale
-  executions. Paper and live (S13): the broker's positions, open orders and today's executions, plus the ledger's
-  approved, not yet terminal intents.
+  executions. Paper and live: ``velocity.engine.live_exposure.LiveExposure`` (S13-P07): the broker's positions, every
+  client's open orders and today's executions, read fresh at each call, plus the ledger's approved, not yet terminal
+  intents, and IBKR's settled-cash figure.
 - ``ContractSource.contract(security_id)``: the contract facts the US-only and USD-only vetoes check (SC-2, SC-6),
   and the industry the PAPER industry cap groups by (S12-P04; requirements §7). Backtest: ``KnownContracts`` from the
   resolved universe; paper and live (S13): ``BrokerReader.contract(con_id)``.
@@ -59,6 +60,9 @@ class Exposure:
     working: Mapping[str, tuple[WorkingOrder, ...]]
     cash: Decimal
     sales: tuple[Sale, ...]
+    # IBKR's own settled-cash figure (S13-P07 task 3; ADR-007 rule 2's cross-check), None without a broker (the
+    # simulator): risk's settled-cash check takes the smaller of its own count and this figure
+    settled_cash: Decimal | None = None
 
     def __post_init__(self) -> None:
         if type(self.session) is not dt.date:
@@ -71,6 +75,9 @@ class Exposure:
             raise ValueError("working orders are WorkingOrder values")
         if type(self.cash) is not Decimal or not self.cash.is_finite():
             raise ValueError("cash is a finite Decimal (ADR-007)")
+        if self.settled_cash is not None and (type(self.settled_cash) is not Decimal
+                                              or not self.settled_cash.is_finite()):
+            raise ValueError("IBKR's settled cash is a finite Decimal, or None without a broker (ADR-007)")
         sales = tuple(self.sales)
         if not all(type(s) is Sale for s in sales):
             raise ValueError("an exposure's sales are Sale values")

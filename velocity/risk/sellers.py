@@ -113,6 +113,58 @@ def working_orders(orders: Iterable[BrokerOrder], *, security_id: str, con_id: i
     return tuple(out)
 
 
+def matched_intents(orders: Iterable[BrokerOrder], intents: Iterable[Intent]) -> set[str]:
+    """The intent ids of the ledger's orders that IBKR shows among ``orders`` (by ``orderRef``, else by the recorded
+    ``order_id`` and ``client_id``; an amend counts for the stop it names): the live exposure source adds every other
+    intent that is not terminal as still working (ARCHITECTURE §4.3; S13-P07 task 5)."""
+    by_ref, by_keys, _ = _index(intents)
+    found = (_match(o, by_ref, by_keys) for o in orders if type(o) is BrokerOrder)
+    return {m["intent_id"] for m in found if m is not None}
+
+
+def _read_match(row: Mapping[str, Any], by_ref: Mapping[str, Intent],
+                by_keys: Mapping[tuple[Any, Any], Intent | None]) -> Intent | None:
+    """The intent a read's order row is Velocity's: its ``intent_id``, its ``orderRef``, else the recorded keys."""
+    found = None
+    for ref in (row.get("intent_id"), row.get("order_ref")):
+        if type(ref) is str and ref and found is None:
+            found = by_ref.get(ref)
+    if found is None:
+        found = by_keys.get((row.get("order_id"), row.get("client_id")))
+    if found is not None and type(found.get("amends")) is str:
+        found = by_ref.get(found["amends"])
+    return found
+
+
+def read_stop_inputs(read: Mapping[str, Any], intents: Iterable[Intent],
+                     actions: Mapping[str, str]) -> dict[str, int]:
+    """Invariant S (a)'s inputs from one stored ``open_orders_read`` (``velocity.ledger.reads``; ARCHITECTURE §3.1,
+    Park 9), each the smaller or larger of what the record says and what its own lists give, whichever refuses more:
+    ``held_used`` (``agreement.held_used``, never above ``position.held``), ``protected`` (``sizing.protected``),
+    ``trim`` (the open and pending sells Velocity matches to a TRIM's exit intent; ``actions`` maps a decision id to
+    its action) and ``unmatched`` (``unmatched_sell_open``, never below the open and pending sells no intent matches).
+    A row that is a BUY is no seller; a side that is neither counts as one (fail closed). Raises ``ValueError`` for a
+    record without these numbers as whole shares."""
+    by_ref, by_keys, _ = _index(intents)
+    try:
+        held = min(read["agreement"]["held_used"], read["position"]["held"])
+        protected, recorded = read["sizing"]["protected"], read["unmatched_sell_open"]
+        rows = [o for o in read["orders"] if o.get("side") != "BUY"] + list(read["pending"])
+    except (KeyError, TypeError, AttributeError):
+        raise ValueError("the read names no agreement, position, sizing or order lists") from None
+    if not all(type(v) is int for v in (held, protected, recorded)) or not all(
+            isinstance(o, Mapping) and type(o.get("remaining")) is int and o["remaining"] >= 0 for o in rows):
+        raise ValueError("the read's quantities are whole shares")
+    trim = listed = 0
+    for row in rows:
+        intent = _read_match(row, by_ref, by_keys)
+        if intent is None:
+            listed += row["remaining"]
+        elif intent.get("purpose") == "EXIT" and actions.get(intent.get("decision_id")) == "TRIM":
+            trim += row["remaining"]
+    return {"held_used": held, "protected": protected, "trim": trim, "unmatched": max(recorded, listed)}
+
+
 def stop_quantity(*, held_used: int, protected: int, trim: int = 0, unmatched: int = 0) -> int:
     """Invariant S (a) (ADR-018 rule 3; ARCHITECTURE §5.2): ``max(0, min(protected − trim, held_used − trim −
     unmatched))``. ``held_used`` is the read's ``agreement.held_used``, ``protected`` its ``sizing.protected``,

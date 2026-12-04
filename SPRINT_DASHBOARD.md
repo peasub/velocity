@@ -28,7 +28,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 118 of 166 planned packages
-- **Activity** (finished steps in team.log): Nova 243 · Atlas 59 · Sage 10 · Quinn 47 · Rowan 49 · Kai 127 · Vera 27 · Juno 177 · Piper 15 · Finch 2 · Orion 4 · Iris 37 · Ari 43 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 243 · Atlas 59 · Sage 10 · Quinn 47 · Rowan 49 · Kai 128 · Vera 27 · Juno 177 · Piper 15 · Finch 2 · Orion 4 · Iris 37 · Ari 43 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (1):** S18-P01 (asked 2026-12-04)
 
@@ -41,7 +41,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |
 | 📐 Rowan | Architect | 2026-11-28 · S14-P09: Fixed Juno's P2-1 and P2-3 in the kill runbook (sale timing, hand sale beside a stop, restore warning); Juno accepted. |
-| 🔧 Kai | Senior developer | 2026-12-04 · S13-P14: Built S13-P14 (a5fcd39): a restart inside a recorded close resumes it, nothing sent twice; IbkrWriter.cancel contract; scan and bare-cancel fixes; 15 tests, 24 mutants killed. Model opus, effort xhigh. |
+| 🔧 Kai | Senior developer | 2026-12-04 · S13-P07: Session 2: risk.confirm (task 3), account check before every send (task 4), live ExposureSource (task 5), 81 new tests, self-review fixes; tasks 6 and 9 open. |
 | 🧪 Vera | Tester | 2026-12-04 · S12-P07: Mapped master prompt §53's 16 risk tests and the 6 adversarial cases to tests; added tests/velocity/test_risk_s12p07.py (213 passed, 2 strict xfail = finding F1: a lost or older halt file forgets halts on restart); fail-closed (RNA-B01) tests for raising checks, non-verdicts, unreadable inputs and 25 damaged halt files; F2 extreme spread partial (no quote data); F3 reader label for foreign orders. docs/reviews/GATE_F_EVIDENCE.md. To REVIEW for Juno. tests/velocity: 3882 passed, 11 skipped, 2 xfailed. No production code changed. |
 | ✅ Juno | Reviewer | 2026-12-04 · S14-P09: S14-P09 round 4 diff check: PASS WITH FIXES (P2-1..5); review file committed a433ecd. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
