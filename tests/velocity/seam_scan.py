@@ -21,8 +21,10 @@ VELOCITY_TOPS = ("velocity", "velocity_resources")
 
 # The import allowlist (round 2, N4). Velocity modules come only as `from <module> import <Name>`: a plain
 # `import velocity.x` binds `velocity`, and through it every loaded module (S11-P11 review, J1).
+# zoneinfo: rule P's check reads the New York date of its own time, to tell today's session and evening from the next
+# morning (S13-P07 task 6; velocity.risk.stop_price): a timezone rule, no market data, no clock
 ALLOWED_STDLIB = {"__future__", "dataclasses", "decimal", "enum", "typing", "types", "datetime", "contextvars",
-                  "hashlib", "itertools", "functools", "math", "statistics", "collections", "abc", "re"}
+                  "hashlib", "itertools", "functools", "math", "statistics", "collections", "abc", "re", "zoneinfo"}
 ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines itself, or an allowed submodule
     "velocity.orchestrator": None, "velocity.orchestrator.types": None,
     "velocity.risk": None, "velocity.risk.approval": None, "velocity.risk.stub": None, "velocity.risk.ceiling": None,
@@ -37,11 +39,18 @@ ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines i
     # one seller per position at send time (S13-P07; ADR-018 rule 3, Juno's S12-P02 review N3): pure rules over the open
     # orders and ledger intents given to it (no broker call, no file, no clock)
     "velocity.risk.sellers": None,
+    # stop price rule P at send time (S13-P07 task 6; ARCHITECTURE §5.2): pure rules over the reference and times given
+    # to it (no broker call, no file, no clock); the reader and the calendar come through risk's wired References
+    "velocity.risk.stop_price": None,
     # BrokerOrder: IBKR's open order as a frozen read record (S13-P04), which risk.sellers classifies; pure data with no
     # connection (velocity.broker.types imports no adapter: tests/velocity/test_broker_imports.py). AccountSnapshot:
     # the executor's fresh account read, which risk.account checks before every send (S13-P07 task 4; §3.1 check 1),
+    # pure data as well. DelayedPrice: IBKR's free delayed last trade (S13-P05), rule P's reference (S13-P07 task 6),
     # pure data as well
-    "velocity.broker.types": {"BrokerOrder", "AccountSnapshot"},
+    "velocity.broker.types": {"BrokerOrder", "AccountSnapshot", "DelayedPrice"},
+    # q_down, q_up: the tested decimal rounding to a tick (resources/README.md; V1's, ported and tested): rule P's clamp
+    # rounds down to the tick, its fallback up (S13-P07 task 6). Pure functions of their arguments
+    "velocity_resources.money.quantize": {"q_down", "q_up"},
     "velocity.features": None, "velocity.features.trend": None, "velocity.features.volatility": None,
     "velocity.features.strength": None, "velocity.features.registry": None, "velocity.features.research": None,
     "velocity.features.regime": None,
@@ -51,7 +60,8 @@ ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines i
     # risk's costlier reading of IBKR's $1 minimum (Juno's S12-P03 review, P1-1; pure, on a schedule). outlay: the one
     # formula for what a buy takes from cash, read by risk's settled-cash check and the entry rules' bound (S12-P04;
     # pure: shares and a Cost)
-    "velocity.engine.costs": {"Schedule", "cost", "minimum_always", "outlay"},
+    # tick: the quoting step at a price (Rule 612), rule P's min_tick (S13-P07 task 6; pure: a price in, a step out)
+    "velocity.engine.costs": {"Schedule", "cost", "minimum_always", "outlay", "tick"},
     "velocity.engine.view": {"MarketView", "ResearchView", "EventsView", "NoEarnings", "LookAheadError"},
     "velocity.data.bars": {"Bar", "as_utc"},
     # US_VENUES: risk's venue veto (S12-P02). MIN_PRICE, MIN_DOLLAR_VOLUME_20D: the liquidity floor's two knobs, read

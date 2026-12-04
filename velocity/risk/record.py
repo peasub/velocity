@@ -73,13 +73,16 @@ def confirm_record(base: Mapping[str, object], proposed: tuple[Leg, ...], verdic
     shape, for the approval it confirms (``base``, the recorded approving review) instead of a proposal. ``proposed``
     are the legs this send asks for (the base's, or for a stop sent on its own its protective leg at the price sent);
     each is listed with its approved quantity, 0 when vetoed. ``confirms`` names the base approval, ``send`` the kind
-    of send (``ENTRY``, ``EXIT``, ``STOP``) and ``read_id`` the open-orders read a stop was sized from."""
+    of send (``ENTRY``, ``EXIT``, ``STOP``) and ``read_id`` the open-orders read a stop was sized from. Each leg also
+    names ``approved_stop``, the stop price approved (None when vetoed): rule P may clamp a stop sent on its own below
+    the price asked (S13-P07 task 6), so the price proposed and the one approved can differ."""
     approved = list(verdict.legs) if isinstance(verdict, Approval) else []
     legs = []
     for index, leg in enumerate(proposed):
         legs.append({"leg": leg.leg, "side": leg.side.value, "kind": leg.kind.value, "tif": leg.tif.value,
                      "proposed": leg.quantity, "approved": approved[index].quantity if approved else 0,
-                     "limit": leg.limit, "stop": leg.stop, "trail": leg.trail})
+                     "limit": leg.limit, "stop": leg.stop, "trail": leg.trail,
+                     "approved_stop": approved[index].stop if approved else None})
     return {
         "schema": SCHEMA, "decision_id": base["decision_id"], "security_id": base["security_id"],
         "con_id": base.get("con_id"), "action": base.get("action"), "stage": CONFIRM,

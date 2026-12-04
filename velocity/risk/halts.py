@@ -206,6 +206,9 @@ class Row:
     # a STOP_ENTRIES row that also cancels the working entries in its scope: the loss halts, so no GTC entry approved
     # before the halt opens a trade after it (D18 rule 4: it "stops opening new trades"; Juno's S12-P05 review P2-5)
     entries_cancelled: bool = False
+    # the one releaser a RESOLVED row allows (Release.by), or None for any recorded evidence: CONNECTION_LOST ends only
+    # through the reconciliation after the link is back (S13-P07 task 9; Juno's S13-P05 review P2-2)
+    released_by: str | None = None
 
 
 TABLE: Mapping[Trigger, Row] = MappingProxyType({
@@ -224,8 +227,10 @@ TABLE: Mapping[Trigger, Row] = MappingProxyType({
     Trigger.UNEXPLAINED_QTY: Row(Policy.CANCEL_PENDING_ENTRIES, ACCOUNT, Ends.RESOLVED, True, "reconciliation (S14)",
                                  "ARCHITECTURE §5.3: a MISMATCH, never REDUCE; Telegram, urgent"),
     Trigger.CONNECTION_LOST: Row(Policy.CANCEL_PENDING_ENTRIES, ACCOUNT, Ends.RESOLVED, False,
-                                 "the broker adapter (S13)", "EX-4: no sends meanwhile; working entries cancelled once "
-                                                             "connected again; resting stops stay at IBKR"),
+                                 "the executor's link watch, once per outage (velocity.engine.link_halt; S13-P07)",
+                                 "EX-4, ADR-017 rule 9: no sends meanwhile; working entries cancelled once connected "
+                                 "again; resting stops stay at IBKR; ends only through the reconciliation after it",
+                                 released_by="reconciliation"),
     Trigger.STALE_INPUT: Row(Policy.STOP_ENTRIES, ACCOUNT, Ends.RESOLVED, False,
                              "an account-wide stale input (not wired yet: S12-P06's stale bars and research are vetoes "
                              "per entry), a broken ledger chain, a missing Telegram or Flex secret",
@@ -648,8 +653,9 @@ def _decode(doc: Mapping[str, Any] | None, mode: str) -> _Book:
 
 def _refused(book: _Book, sessions: Sessions | None) -> tuple[tuple[Release, str], ...]:
     """Every release the table does not allow, whoever wrote it, with why (Juno's S12-P05 review P2-1): it names a
-    halt; a daily halt is never released; a total halt and a kill command only by the operator; a pending result
-    only with its resolution, by the same source; it never ends before its halt began; and, with a calendar, never
+    halt; a daily halt is never released; a total halt and a kill command only by the operator; a lost connection only
+    by the reconciliation (``Row.released_by``; S13-P07); a pending result only with its resolution, by the same
+    source; it never ends before its halt began; and, with a calendar, never
     before the decision session in progress at its own recorded time (round 2, R2-P3-1: a release ``HaltBook``
     writes never does, so only a writer that skips it can, and it would loosen a check of that session, after a
     restart or before the engine observes the close), nor at a time the calendar cannot place. A read drops only
@@ -665,6 +671,8 @@ def _refused(book: _Book, sessions: Sessions | None) -> tuple[tuple[Release, str
             why = "a daily halt is never released"
         elif TABLE[halt.trigger].ends is Ends.OPERATOR and r.by != OPERATOR:
             why = f"only the operator releases {halt.trigger.value}"
+        elif TABLE[halt.trigger].released_by not in (None, r.by):
+            why = f"{halt.trigger.value} ends only through the {TABLE[halt.trigger].released_by}"
         elif halt.trigger is Trigger.UNKNOWN_RESULT and resolved.get(r.halt_id) != r.by:
             why = "a pending result is released only with its resolution"
         elif r.after < halt.session:
@@ -1136,6 +1144,8 @@ class HaltBook:
                 raise ValueError("a daily halt is never released: it ends after its own session")
             if row.ends is Ends.OPERATOR and by != OPERATOR:
                 raise ValueError(f"only the operator releases {halt.trigger.value} (requirements §7, RK-3)")
+            if row.released_by is not None and by != row.released_by:
+                raise ValueError(f"{halt.trigger.value} ends only through the {row.released_by} (ARCHITECTURE §3.2)")
             if halt.trigger is Trigger.UNKNOWN_RESULT:
                 raise ValueError("a pending result ends through resolve(), with its real result")
             in_progress = self._in_progress(at, book) or halt.session

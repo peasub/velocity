@@ -20,6 +20,7 @@ import pytest
 
 from test_risk_engine import (AAA, BBB, CAL, DAY, LIVE_ACCOUNT, LIVE_LIMITS, PAPER_ACCOUNT, PAPER_LIMITS, SESSIONS,
                               WHY, Account, buy, clock_at, codes, flat, last_review, risk, sell)
+from velocity.broker.types import DelayedPrice
 from velocity.engine.clock import Event, Phase
 from velocity.engine.fills import Kind, Side, TimeInForce
 from velocity.ledger import AppendLog, LedgerRefused
@@ -30,6 +31,7 @@ from velocity.risk.approval import Approval, Vetoed, verify
 from velocity.risk.halts import Policy
 from velocity.risk.limits import Limits
 from velocity.risk.sources import Exposure
+from velocity.risk.stop_price import References
 
 UTC = dt.timezone.utc
 CLOSE = CAL.close_utc(DAY)
@@ -49,9 +51,26 @@ class Swap:
         return self.value
 
 
+class Prices:
+    """IBKR's delayed last trades by con_id, as the reader gives them (``BrokerReader.delayed_price``); none by default,
+    so after a close rule P's reference is the session's close on risk's own bars (S13-P07 task 6)."""
+
+    def __init__(self, prices: dict[int, DelayedPrice | Exception] | None = None) -> None:
+        self.prices = prices or {}
+        self.asked: list[int] = []
+
+    def delayed_price(self, con_id: int) -> DelayedPrice | None:
+        self.asked.append(con_id)
+        found = self.prices.get(con_id)
+        if isinstance(found, Exception):
+            raise found
+        return found
+
+
 def paper(tmp_path: Path, exposure: Exposure, **kw: Any) -> tuple[Any, Swap, AppendLog]:
     source = Swap(exposure)
     log = AppendLog.open(tmp_path / "paper.jsonl")
+    kw.setdefault("references", References(Prices(), CAL))
     r = risk(tmp_path, mode="PAPER", limits=PAPER_LIMITS, account=Account(PAPER_ACCOUNT), exposure=source, ledger=log,
              **kw)
     return r, source, log
@@ -437,7 +456,8 @@ def test_new_entries_blocked_by_the_settings_veto_the_entry_at_send_time(tmp_pat
     stops still go."""
     r, approval, log = bought(tmp_path)
     blocked = risk(tmp_path, mode="PAPER", limits=PAPER_LIMITS, account=Account(PAPER_ACCOUNT),
-                   exposure=Swap(flat("300000")), ledger=log, entries_allowed=False)
+                   exposure=Swap(flat("300000")), ledger=log, entries_allowed=False,
+                   references=References(Prices(), CAL))
     assert codes(blocked.confirm(approval.approval_id, send="ENTRY")) == {"ENTRIES_BLOCKED"}
     log.append(READ_KIND, a_read(), now=CLOSE + dt.timedelta(minutes=1))
     assert type(blocked.confirm(approval.approval_id, send="STOP", read_id="R1", stop=D("19"))) is Approval

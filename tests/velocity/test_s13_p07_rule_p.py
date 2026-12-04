@@ -1,0 +1,278 @@
+"""S13-P07 task 6: stop price rule P at send time (ARCHITECTURE §5.2 rule P, §3.1 check 2, §3.2; ADR-018; review
+S04-P09 M2, N1, N5, R4, R6 c).
+
+A protective stop (a place, a re-place or an amend) goes in risk's always-allowed form: no halt blocks it, but its
+price must sit below a fresh reference by the margin and one tick, risk may only tighten it, and rule P's clamp inside
+the margin is the one bounded loosening. Known answers on the pure rules first, then through ``Risk.confirm``. Fakes
+and a temporary ledger only: nothing connects to anything, nothing is sent.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import tomllib
+from decimal import Decimal as D
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from test_risk_engine import CAL, DAY, clock_at, codes, last_review
+from test_s13_p07_confirm import AAA_CON, CLOSE, NEXT, Prices, a_read, alerts, bought, checks
+from velocity.broker.types import DelayedPrice
+from velocity.data.bars import make_bar
+from velocity.engine.clock import Event, Phase
+from velocity.ledger.reads import READ_KIND
+from velocity.risk import stop_price as P
+from velocity.risk.approval import Approval, Vetoed
+from velocity.risk.halts import Policy, Trigger
+from velocity.risk.stop_price import References
+
+ROOT = Path(__file__).resolve().parents[2]
+UTC = dt.timezone.utc
+OPEN = CAL.open_utc(NEXT)  # the session after DAY, in progress in the in-session tests
+SHUT = CAL.close_utc(NEXT)
+MIN = dt.timedelta(minutes=1)
+
+
+def trade(price: str, traded: dt.datetime | None, known: dt.datetime, con_id: int = AAA_CON) -> DelayedPrice:
+    return DelayedPrice(con_id, D(price), traded, known)
+
+
+def bar(session: dt.date, close: str, quality: str = "OK") -> Any:
+    return make_bar("NASDAQ:AAA", "AAA", session, close, close, close, close, 10**6, "IBKR:TRADES",
+                    CAL.close_utc(session) + 20 * MIN).with_quality(quality)
+
+
+# --------------------------------------------------------------------------------------------------- the pure rules
+
+
+def test_rule_ps_settings_are_the_architectures_values_and_any_registered_knob_matches() -> None:
+    """§5.2 "Rule P's knobs": 0.5 %, 8 %, 15 minutes, all PROPOSED. They join config/knobs.toml once Atlas and Juno
+    settle the knob budget (24 of 25 used); whenever one is registered, the registry and the code must agree."""
+    assert (P.MARGIN_PCT, P.FALLBACK_PCT, P.UNPROTECTED_ALERT_MINUTES) == (D("0.005"), D("0.08"), 15)
+    assert P.MAX_AGE == dt.timedelta(minutes=30)  # IBKR's ~15-minute delay plus the alert minutes (N5)
+    knobs = tomllib.loads((ROOT / "config" / "knobs.toml").read_text(encoding="utf-8"))["knobs"]
+    code = {"stop_reference_margin_pct": P.MARGIN_PCT, "stop_fallback_pct": P.FALLBACK_PCT,
+            "unprotected_alert_minutes": P.UNPROTECTED_ALERT_MINUTES}
+    for name, value in code.items():
+        if name in knobs:
+            assert D(str(knobs[name]["value"])) == D(str(value)) and knobs[name]["owner"] == "RISK", name
+
+
+@pytest.mark.parametrize("reference, ceiling", [
+    ("20", "19.89"),  # 20 × 0.995 − 0.01
+    ("100", "99.49"),
+    ("20.03", "19.91"),  # 19.91985 rounds DOWN to 19.91, never up to 19.92 (review S04-P09 round 3, R4)
+    ("0.50", "0.4974"),  # under $1 the tick is $0.0001 (Rule 612)
+    ("1.00", "0.985"),  # at $1 the tick is $0.01; the bound, under $1, sits on the $0.0001 grid
+])
+def test_the_ceiling_is_the_reference_less_the_margin_and_one_tick_rounded_down(reference: str, ceiling: str) -> None:
+    assert P.ceiling(D(reference)) == D(ceiling)
+
+
+def test_rule_ps_verdicts_on_known_prices() -> None:
+    ref = P.Reference(D("20"), P.TRADE, "IBKR:DELAYED", DAY, OPEN, OPEN)
+    assert (P.check(D("19.89"), ref).result, P.check(D("19.89"), ref).price) == (P.PASS, D("19.89"))
+    clamped = P.check(D("19.95"), ref)
+    assert (clamped.result, clamped.price, clamped.sends) == (P.CLAMPED, D("19.89"), True)
+    for through in ("20", "20.50"):  # the price has gone through: sold as the stop firing, never sent as a stop
+        verdict = P.check(D(through), ref)
+        assert (verdict.result, verdict.price, verdict.sends) == (P.THROUGH, None, False)
+    missing = P.check(D("19"), None, missing="no trade")
+    assert (missing.result, missing.why, missing.sends) == (P.NO_REFERENCE, "no trade", False)
+
+
+def test_an_amend_may_only_tighten_and_a_quantity_only_amend_needs_no_price() -> None:
+    """Risk may only tighten (§3.2); an amend that keeps the working price (a TRIM's amend down and back) sets no new
+    price, so it never waits for a reference; a raise P would clamp to the old stop or below leaves the old stop."""
+    ref = P.Reference(D("20"), P.TRADE, "IBKR:DELAYED", DAY, OPEN, OPEN)
+    assert P.check(D("19"), None, amend_from=D("19")).result == P.UNCHANGED
+    assert P.check(D("18.50"), ref, amend_from=D("19")).result == P.WOULD_LOOSEN
+    raised = P.check(D("19.95"), ref, amend_from=D("19.50"))
+    assert (raised.result, raised.price) == (P.CLAMPED, D("19.89"))  # clamped, still above the old stop
+    assert P.check(D("19.95"), ref, amend_from=D("19.89")).result == P.NOT_RAISED
+    assert P.check(D("19.70"), ref, amend_from=D("19.50")).result == P.PASS
+
+
+def test_the_fallback_is_the_reference_less_eight_percent_rounded_up_to_the_tick() -> None:
+    assert P.fallback(D("20")) == D("18.40") and P.fallback(D("20.03")) == D("18.43")  # 18.4276 up to the tick
+    assert P.check(P.fallback(D("20")), P.Reference(D("20"), P.TRADE, "x", DAY, OPEN, OPEN)).result == P.PASS
+
+
+@pytest.mark.parametrize("case, traded, at, fresh", [
+    ("16 minutes old in the session", OPEN + 45 * MIN, OPEN + 61 * MIN, True),
+    ("exactly the delay plus the alert minutes", OPEN + 45 * MIN, OPEN + 75 * MIN, True),
+    ("one second older", OPEN + 45 * MIN, OPEN + 75 * MIN + dt.timedelta(seconds=1), False),
+    ("no trade time: no age (N5)", None, OPEN + 61 * MIN, False),
+    ("a pre-market trade read after the open", OPEN - 10 * MIN, OPEN + 5 * MIN, False),
+    ("yesterday's last trade", CAL.close_utc(DAY) - MIN, OPEN + 5 * MIN, False),
+    ("stamped after the check", OPEN + 70 * MIN, OPEN + 61 * MIN, False),
+])
+def test_a_fresh_reference_in_the_session_is_a_regular_hours_trade_of_today_no_older_than_30_minutes(
+        case: str, traded: dt.datetime | None, at: dt.datetime, fresh: bool) -> None:
+    found = P.fresh_reference(at, CAL, trade=trade("20", traded, max(at, traded or at)), close=None)
+    assert isinstance(found, P.Reference) is fresh, (case, found)
+    if fresh:
+        assert (found.kind, found.source, found.session) == (P.TRADE, "IBKR:DELAYED", NEXT)  # type: ignore[union-attr]
+
+
+def test_after_the_close_the_sessions_own_close_is_the_reference_and_before_the_open_there_is_none() -> None:
+    evening = SHUT + 3 * dt.timedelta(hours=1)
+    found = P.fresh_reference(evening, CAL, trade=None, close=bar(NEXT, "21"))
+    assert isinstance(found, P.Reference) and (found.kind, found.price, found.traded_at) == (P.CLOSE, D("21"), SHUT)
+    # a close of another session, or one flagged by the data checks, is no reference; a fresh trade still is
+    assert isinstance(P.fresh_reference(evening, CAL, trade=None, close=bar(DAY, "21")), str)
+    assert isinstance(P.fresh_reference(evening, CAL, trade=None, close=bar(NEXT, "21", "SUSPECT")), str)
+    late = trade("20.5", SHUT - MIN, SHUT + 10 * MIN)
+    assert isinstance(P.fresh_reference(SHUT + 10 * MIN, CAL, trade=late, close=None), P.Reference)
+    # before the open (the next morning, a weekend): the previous close needs S13-P09's overnight checks, so none yet
+    morning = CAL.open_utc(CAL.next_session(NEXT)) - dt.timedelta(hours=2)
+    why = P.fresh_reference(morning, CAL, trade=late, close=bar(NEXT, "21"))
+    assert isinstance(why, str) and "before the open" in why
+    saturday = next(d for d in (NEXT + dt.timedelta(days=n) for n in range(1, 8)) if d.weekday() == 5)
+    noon = dt.datetime.combine(saturday, dt.time(16), tzinfo=UTC)
+    assert isinstance(P.fresh_reference(noon, CAL, trade=late, close=bar(NEXT, "21")), str)
+
+
+def test_the_escalation_repeats_every_unprotected_alert_window() -> None:
+    at = dt.datetime(2026, 9, 8, 14, 31, 20, tzinfo=UTC)
+    assert P.alert_slot(at) == dt.datetime(2026, 9, 8, 14, 30, tzinfo=UTC)
+    assert P.alert_slot(at + 13 * MIN) == P.alert_slot(at) != P.alert_slot(at + 14 * MIN)
+
+
+# --------------------------------------------------------------------------------------------------- through confirm
+
+
+def in_session(tmp_path: Path, prices: dict[int, Any] | None = None, **kw: Any) -> tuple[Any, Approval, Any, Prices]:
+    """A PAPER engine whose BUY of 10 AAA was approved at DAY's close, its clock now at NEXT's open (the OPEN event,
+    valid all session); IBKR's delayed prices as given."""
+    clock = clock_at(DAY)
+    source = Prices(prices)
+    r, approval, log = bought(tmp_path, clock=clock, references=References(source, CAL), **kw)
+    clock.advance(Event(OPEN, Phase.OPEN, NEXT))
+    return r, approval, log, source
+
+
+def send(r: Any, log: Any, approval: Approval, stop: str, *, at: dt.datetime, read_id: str = "R1",
+         **kw: Any) -> Approval | Vetoed:
+    log.append(READ_KIND, a_read(read_id, at=at), now=at + 5 * dt.timedelta(seconds=1))
+    return r.confirm(approval, send="STOP", read_id=read_id, stop=D(stop), **kw)
+
+
+def fresh(price: str = "20") -> dict[int, DelayedPrice]:
+    return {AAA_CON: trade(price, OPEN + 45 * MIN, OPEN + 61 * MIN)}
+
+
+def test_a_stop_below_the_ceiling_goes_as_asked_with_its_reference_recorded(tmp_path: Path) -> None:
+    r, approval, log, source = in_session(tmp_path, fresh())
+    confirmed = send(r, log, approval, "19.50", at=OPEN + 60 * MIN)
+    assert type(confirmed) is Approval and [g.stop for g in confirmed.legs] == [D("19.50")]
+    assert source.asked == [AAA_CON]  # risk read the price itself, for the read's con_id
+    rule = checks(r)["rule_p"]
+    assert (rule["result"], rule["asked"], rule["allows"], rule["ceiling"]) == ("PASS", "19.50", "19.50", "19.89")
+    assert rule["reference"]["kind"] == "TRADE" and rule["reference"]["age_seconds"] == 16 * 60
+    assert rule["reference"]["source"] == "IBKR:DELAYED" and rule["reference"]["min_tick"] == "0.01"
+
+
+def test_a_stop_inside_the_margin_is_clamped_down_to_the_ceiling_and_the_operator_told(tmp_path: Path) -> None:
+    """The one bounded loosening (§3.1; R6 c): asked at 19.95, sent at 19.89. The record keeps both prices, and a
+    later confirm of the clamped approval reads the approved price back from the ledger."""
+    r, approval, log, _ = in_session(tmp_path, fresh())
+    clamped = send(r, log, approval, "19.95", at=OPEN + 60 * MIN)
+    assert type(clamped) is Approval and [g.stop for g in clamped.legs] == [D("19.89")]
+    assert "STOP_CLAMPED" in codes(clamped)
+    (leg,) = last_review(r)["legs"]
+    assert (leg["stop"], leg["approved_stop"], leg["approved"]) == ("19.95", "19.89", 10)
+    assert [a for a in alerts(r) if a.startswith("stop-clamped:d-buy:")]
+    assert not [a for a in alerts(r) if a.startswith("stop-confirm-vetoed")]
+    again = send(r, log, clamped, "19.89", at=OPEN + 62 * MIN, read_id="R2")  # type: ignore[arg-type]
+    assert type(again) is Approval and [g.stop for g in again.legs] == [D("19.89")]
+
+
+def test_a_stop_the_price_has_gone_through_is_never_sent_as_a_stop(tmp_path: Path) -> None:
+    r, approval, log, _ = in_session(tmp_path, fresh("19.80"))
+    vetoed = send(r, log, approval, "19.80", at=OPEN + 60 * MIN)
+    assert type(vetoed) is Vetoed and codes(vetoed) == {"STOP_THROUGH"}
+    assert "sold as the stop firing" in vetoed.reasons[0].text
+    assert [a for a in alerts(r) if a.startswith("stop-confirm-vetoed:d-buy:")]  # urgent: the position waits
+
+
+@pytest.mark.parametrize("prices, why", [
+    ({AAA_CON: trade("20", OPEN + 20 * MIN, OPEN + 61 * MIN)}, "minutes old"),
+    ({AAA_CON: trade("20", None, OPEN + 61 * MIN)}, "no trade time"),
+    ({AAA_CON: ConnectionError("no link")}, "could not be read"),
+    ({AAA_CON: trade("20", OPEN + 45 * MIN, OPEN + 61 * MIN, con_id=99)}, "not IBKR's delayed last trade"),
+    ({}, "IBKR showed no delayed last trade"),
+])
+def test_no_fresh_reference_sends_nothing_on_a_guessed_price(tmp_path: Path, prices: dict[int, Any],
+                                                             why: str) -> None:
+    r, approval, log, _ = in_session(tmp_path, prices)
+    vetoed = send(r, log, approval, "19", at=OPEN + 60 * MIN)
+    assert type(vetoed) is Vetoed and codes(vetoed) == {"STOP_NO_REFERENCE"} and why in vetoed.reasons[0].text
+    assert checks(r)["rule_p"]["reference"] is None
+
+
+def test_without_reference_sources_wired_every_stop_waits(tmp_path: Path) -> None:
+    r, approval, log = bought(tmp_path, references=None)
+    vetoed = send(r, log, approval, "19", at=CLOSE + MIN)
+    assert codes(vetoed) == {"STOP_NO_REFERENCE"} and "no reference source wired" in vetoed.reasons[0].text
+
+
+def test_after_the_close_the_sessions_close_on_risks_own_bars_is_the_reference(tmp_path: Path) -> None:
+    """test_risk_engine's bars close AAA at 20 on DAY: 19.89 passes and 19.95 is clamped, with no delayed price from
+    IBKR at all."""
+    r, approval, log = bought(tmp_path)
+    assert type(send(r, log, approval, "19.89", at=CLOSE + MIN)) is Approval
+    rule = checks(r)["rule_p"]
+    assert (rule["result"], rule["reference"]["kind"], D(rule["reference"]["price"])) == ("PASS", "CLOSE", D("20"))
+    clamped = send(r, log, approval, "19.95", at=CLOSE + 2 * MIN, read_id="R2")
+    assert [g.stop for g in clamped.legs] == [D("19.89")]  # type: ignore[union-attr]
+
+
+def test_before_the_open_a_re_place_waits_for_the_first_regular_hours_trade(tmp_path: Path) -> None:
+    """§5.2 rule P: the previous close counts before the open only once nothing is shown to have changed overnight,
+    which S13-P09 checks; until then nothing goes before the open on yesterday's price."""
+    early = OPEN - 2 * dt.timedelta(hours=1)
+    last_night = {AAA_CON: trade("20", CLOSE - MIN, early)}  # IBKR's delayed last trade before the open: DAY's
+    r, approval, log = bought(tmp_path, references=References(Prices(last_night), CAL))
+    vetoed = send(r, log, approval, "19", at=early)  # the clock is still at DAY's CLOSE event
+    assert codes(vetoed) == {"STOP_NO_REFERENCE"} and "before the open" in vetoed.reasons[0].text
+
+
+def test_an_amend_that_keeps_its_price_goes_before_the_open_without_a_price(tmp_path: Path) -> None:
+    """A TRIM's amend down (Invariant S c) in the pre-open run: only the quantity changes, so it never waits."""
+    source = Prices(fresh())
+    r, approval, log = bought(tmp_path, references=References(source, CAL))
+    confirmed = send(r, log, approval, "19", at=OPEN - 2 * dt.timedelta(hours=1), amend_from=D("19"), trim=4)
+    assert type(confirmed) is Approval and [(g.quantity, g.stop) for g in confirmed.legs] == [(6, D("19"))]
+    assert source.asked == [] and checks(r)["rule_p"]["result"] == "UNCHANGED"
+
+
+def test_an_amend_never_lowers_the_working_stop_and_a_clamped_raise_must_beat_it(tmp_path: Path) -> None:
+    r, approval, log, _ = in_session(tmp_path, fresh())
+    assert codes(send(r, log, approval, "18.50", at=OPEN + 60 * MIN, amend_from=D("19"))) == {"STOP_WOULD_LOOSEN"}
+    assert codes(send(r, log, approval, "19.95", at=OPEN + 61 * MIN, read_id="R2", amend_from=D("19.89"))) == \
+        {"STOP_NOT_RAISED"}
+    raised = send(r, log, approval, "19.95", at=OPEN + 62 * MIN, read_id="R3", amend_from=D("19.50"))
+    assert [g.stop for g in raised.legs] == [D("19.89")] and "STOP_CLAMPED" in codes(raised)  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize("trigger", [Trigger.CONNECTION_LOST, Trigger.RECONCILIATION_MISMATCH, Trigger.STALE_INPUT])
+def test_no_halt_mismatch_or_disconnect_blocks_a_protective_stop(tmp_path: Path, trigger: Trigger) -> None:
+    """§3.2: a halt stops entries only; a stop still passes risk, which checks its quantity and price."""
+    r, approval, log, _ = in_session(tmp_path, fresh())
+    r.halts.trip(trigger, text="the test's halt", at=OPEN + MIN)
+    r.halts.kill(Policy.STOP_ENTRIES, words="stop entries", at=OPEN + 2 * MIN)
+    assert f"HALT_{trigger.value}" in {x.code for x in r.halt_state().entry_vetoes("NASDAQ:AAA")}
+    assert type(send(r, log, approval, "19.50", at=OPEN + 60 * MIN)) is Approval
+
+
+def test_the_unprotected_alert_repeats_every_window_while_the_stop_waits(tmp_path: Path) -> None:
+    """§5.2 rule P, "No fresh reference price": urgent at once and again every risk.unprotected_alert_minutes while
+    it lasts, not at every attempt (the check's time, not the event's, places each attempt)."""
+    r, approval, log, _ = in_session(tmp_path, {})
+    for n, minute in enumerate((61, 66, 74, 76)):
+        send(r, log, approval, "19", at=OPEN + minute * MIN, read_id=f"R{n}")
+    vetoed = sorted(a for a in alerts(r) if a.startswith("stop-confirm-vetoed:d-buy:"))
+    assert len(vetoed) == 2  # 10:31, 10:36 and 10:44 in one window; 10:46 in the next

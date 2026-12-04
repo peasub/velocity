@@ -147,11 +147,12 @@ settled-cash check takes the smaller of it and risk's own count; the simulator g
 
 **At send time** (S13-P07; ARCHITECTURE §3.1 checks 1 and 2): ``check_account`` runs check 1 on the executor's fresh
 account read, and ``confirm`` check 2 on an approval (an entry's bracket, an exit, or a stop sent on its own), recorded
-as a ``CONFIRM`` review before it is returned. See ``confirm``.
+as a ``CONFIRM`` review before it is returned; a stop's price passes rule P there (``velocity.risk.stop_price``), on a
+fresh reference risk reads itself through ``references``. See ``confirm``.
 
 Not here yet: the account-wide ``STALE_INPUT`` halt for stale data (the vetoes above are per entry), a cap for opening orders
-(S11-P08 finding 5: ``velocity.data.volume`` has no per-bar reader for the engine yet), rule P's stop price check at send
-time (S13-P07 task 6).
+(S11-P08 finding 5: ``velocity.data.volume`` has no per-bar reader for the engine yet), rule P's re-place after IBKR's
+cancel (finding the cause, adjusting the old price, the pre-open reference) and the sale as the stop firing (S13-P09).
 
 Bank holidays need no settlement calendar here (Juno's S12-P04 review, MF-3a): T+1 is counted in exchange sessions
 (ADR-007), and on the two weekdays a year the exchange opens and the banks do not (Columbus Day, Veterans Day) a sale
@@ -188,6 +189,9 @@ from velocity.risk.limits import LIVE_MODES, Limits, check_limits, paper_shaped
 from velocity.risk.record import KIND, REVIEW, confirm_record, review_record
 from velocity.risk.sellers import exit_vetoes, read_stop_inputs, stop_quantity
 from velocity.risk.sources import AccountSource, Contract, ContractSource, Exposure, ExposureSource, ReviewLedger
+from velocity.risk.stop_price import (CLAMPED, NO_REFERENCE, NOT_RAISED, THROUGH, WOULD_LOOSEN, Reference, References,
+                                      Verdict, alert_slot, as_check, fresh_reference, read_trade)
+from velocity.risk.stop_price import check as rule_p
 
 ZERO = Decimal("0")
 CENT = Decimal("0.01")
@@ -203,6 +207,9 @@ KILL_CODES = frozenset({"KILL_FLATTEN", "KILL_REDUCE"})  # the reason codes of t
 RECORDED_BY = "velocity.risk"  # the writer named in each halt_event risk records (velocity.risk.halt_history)
 SENDS = ("ENTRY", "EXIT", "STOP")  # what risk.confirm checks at send time (S13-P07): a bracket, an exit, a stop alone
 READ_KIND = "open_orders_read"  # velocity.ledger.reads.READ_KIND (a test keeps them equal; risk does not import it)
+# rule P's refusals of a stop at send time (S13-P07 task 6; velocity.risk.stop_price): a veto each, never a send
+RULE_P_VETOES = {THROUGH: "STOP_THROUGH", NO_REFERENCE: "STOP_NO_REFERENCE", WOULD_LOOSEN: "STOP_WOULD_LOOSEN",
+                 NOT_RAISED: "STOP_NOT_RAISED"}
 
 
 class AlertSink(Protocol):
@@ -256,14 +263,16 @@ def _price(value: object) -> Decimal | None:
 
 def _legs_of(review: Mapping[str, Any]) -> tuple[Leg, ...]:
     """An approving review's approved legs, as ``Leg`` values, from its stored record (prices are text there): the
-    legs ``risk.confirm`` checks (S13-P07). A leg approved for 0 shares, or one ``Leg`` refuses, raises ValueError."""
+    legs ``risk.confirm`` checks (S13-P07). A ``CONFIRM`` leg's stop is the one approved (``approved_stop``: rule P may
+    clamp it); a ``REVIEW`` leg's is the one proposed, which review never changes. A leg approved for 0 shares, or one
+    ``Leg`` refuses, raises ValueError."""
     out = []
     for g in review.get("legs") or ():
         if type(g.get("approved")) is not int or g["approved"] <= 0:
             raise ValueError(f"approval {review.get('approval_id')} lists a leg approved for {g.get('approved')!r} "
                              "shares: nothing to confirm")
         out.append(Leg(g["leg"], Side(g["side"]), Kind(g["kind"]), g["approved"], limit=_price(g.get("limit")),
-                       stop=_price(g.get("stop")), trail=_price(g.get("trail")),
+                       stop=_price(g.get("approved_stop", g.get("stop"))), trail=_price(g.get("trail")),
                        tif=TimeInForce(g["tif"]) if g.get("tif") else None))
     if not out:
         raise ValueError(f"approval {review.get('approval_id')} lists no legs: nothing to confirm")
@@ -297,7 +306,7 @@ class Risk:
                  account: AccountSource | None = None, allow_list: tuple[str, ...] = (),
                  entries_allowed: bool = True, fees: Schedule = Schedule(), halts: HaltBook | None = None,
                  alerts: AlertSink | None = None, money: HaltMoney | None = None,
-                 stale_days: int = STALE_DAYS) -> None:
+                 stale_days: int = STALE_DAYS, references: References | None = None) -> None:
         if mode not in MODES:
             raise ValueError(f"unknown mode {mode!r}: risk fails closed (SC-8)")
         if type(stale_days) is not int or stale_days < 1:  # the knob research.stale_days (1-60, velocity.config)
@@ -314,6 +323,9 @@ class Risk:
             raise ValueError("entries_allowed is True or False, and fees a Schedule")
         if type(market) is not MarketView or (research is not None and type(research) is not ResearchView):
             raise ValueError("risk reads the market and research through the clock-bound views (ARCHITECTURE §4.4)")
+        if references is not None and type(references) is not References:
+            raise ValueError("rule P's references are a References value: IBKR's delayed prices and the exchange "
+                             "calendar, wired at start (S13-P07 task 6)")
         if mode not in SIM_MODES and market.vintage is not None:  # Juno's S11-P09 review, J1
             raise ValueError(f"risk in {mode} reads bars known at each decision event: its market view takes no vintage, "
                              "which would show versions that arrived after the event (ARCHITECTURE §4.4)")
@@ -346,6 +358,7 @@ class Risk:
         self._allow_list = allow_list
         self._entries_allowed = entries_allowed
         self._stale_days = stale_days  # risk's own research window, never the provider's alone (S12-P06)
+        self._references = references  # rule P's reference at send time (S13-P07 task 6); none: every stop waits
         self._fees = minimum_always(fees)  # the costlier reading of IBKR's minimum (Juno's S12-P03 review, P1-1)
         # requirements §7's paper column on equity, the 0.5% planned loss and the 30% industry cap: PAPER, and a
         # paper-shaped simulation of it (Juno's S12-P03 review, P2-2; S12-P04)
@@ -504,7 +517,8 @@ class Risk:
         return account_at_send(self._mode, snapshot, self._allow_list, now=now, link=link)
 
     def confirm(self, approval: Approval | str, *, send: str, read_id: str | None = None,
-                stop: Decimal | None = None, trim: int = 0, joins_stop_group: bool = False) -> Approval | Vetoed:
+                stop: Decimal | None = None, trim: int = 0, joins_stop_group: bool = False,
+                amend_from: Decimal | None = None) -> Approval | Vetoed:
         """§3.1 check 2, ``risk.confirm``, at send time (S13-P07 task 3; ARCHITECTURE §4 "Planned", DATA_CONTRACTS §3
         stage ``CONFIRM``): a fresh approval for this send, or a veto, appended to the ledger as a ``CONFIRM``
         ``risk_review`` before it is returned (ADR-016 rule 3). ``approval`` is an approval risk issued, or the id of
@@ -528,9 +542,15 @@ class Risk:
           decision's veto does not (a veto is never final for protection, ADR-018 rule 4). Its quantity is Invariant S
           (a), ``sellers.stop_quantity``, from the ``open_orders_read`` named by ``read_id`` (Park 9): the shares held,
           less the TRIM (``trim``, or one the read shows working) and the sells Velocity cannot match, 0 when flat,
-          which is a veto (``STOP_FLAT``; R4-3). ``stop`` is the price sent; rule P's check (§5.2) is task 6's, not
-          built yet. The approval is the position's BUY approval; the new one approves the protective leg alone, as a
-          SELL STP GTC at ``stop``, valid for the session in progress.
+          which is a veto (``STOP_FLAT``; R4-3). ``stop`` is the price asked, checked by rule P (§5.2; S13-P07 task 6;
+          ``velocity.risk.stop_price``) against a fresh reference risk reads itself (``_rule_p``): at or below the
+          ceiling it goes as asked; inside the margin it is clamped down to the ceiling (``STOP_CLAMPED``, the one
+          bounded loosening, told to the operator); through the reference (``STOP_THROUGH``: sold as the stop firing,
+          S13-P09) or with no fresh reference (``STOP_NO_REFERENCE``) it is vetoed and escalated. ``amend_from`` names
+          an amend's working stop price (its ``from_stop``): an amend that keeps it is not held back by P, one below it
+          is ``STOP_WOULD_LOOSEN``, and a raise P would clamp to it or below is ``STOP_NOT_RAISED`` (the old stop
+          stays). The approval is the position's BUY approval; the new one approves the protective leg alone, as a
+          SELL STP GTC at the price rule P allows, valid for the session in progress.
 
         Every send passes the account (check 1 again, through risk's own account source) and contract checks. Risk
         may shrink or veto; it never enlarges an entry or an exit. Raises (nothing recorded, nothing sent) for an
@@ -542,8 +562,11 @@ class Risk:
             raise ValueError("trim is whole shares, at least 0, and joins_stop_group True or False")
         if send == "STOP" and (type(stop) is not Decimal or not stop.is_finite() or stop <= 0):
             raise ValueError("a stop sent on its own names its price, a finite Decimal above zero")
-        if send != "STOP" and (stop is not None or read_id is not None or trim):
-            raise ValueError("stop, read_id and trim belong to a stop sent on its own (send STOP)")
+        if amend_from is not None and (type(amend_from) is not Decimal or not amend_from.is_finite()
+                                       or amend_from <= 0):
+            raise ValueError("an amend's working stop price is a finite Decimal above zero")
+        if send != "STOP" and (stop is not None or read_id is not None or trim or amend_from is not None):
+            raise ValueError("stop, read_id, trim and amend_from belong to a stop sent on its own (send STOP)")
         created_at = self._market.now()
         session = self._market.last_closed_session()
         if session is None:
@@ -556,6 +579,8 @@ class Risk:
         checks: list[dict[str, object]] = []
         exposure: Exposure | None = None
         halt: HaltState | None = None
+        rule: Verdict | None = None
+        alert_at = created_at
         if send == "STOP":
             guard = next((g for g in legs if g.leg == "protective"), None)
             if action != "BUY" or guard is None:
@@ -571,6 +596,15 @@ class Risk:
             valid, reasons = session, (Reason("STOP_SIZED", "the protective stop sized to Invariant S (a) from the "
                                                             f"read {read_id} (ADR-018 rule 3; R4-3)"),)
             label, approved = "APPROVED", proposed
+            if not vetoes:  # the price, once the quantity and the contract stand (rule P, §5.2)
+                assert stop is not None  # a stop sent on its own names its price: checked above
+                rule, record, alert_at = self._rule_p(sid, read_con, read_id, stop, amend_from, created_at)
+                checks.append(record)
+                if rule.result in RULE_P_VETOES:
+                    vetoes.append(Reason(RULE_P_VETOES[rule.result], rule.why))
+                elif rule.result == CLAMPED:
+                    approved = (replace(proposed[0], stop=rule.price),)
+                    reasons += (Reason("STOP_CLAMPED", rule.why),)
         else:
             self._check_newest(base, send)
             proposed, valid = legs, base["valid_for_session"]
@@ -627,7 +661,11 @@ class Risk:
             halt_state=None if halt is None else {**halt.as_record(), "money": self._money.source},
             read_id=read_id, valid_for_session=valid, created_at=created_at))
         if isinstance(verdict, Vetoed):
-            self._alert_confirm(send, base, verdict, created_at)
+            self._alert_confirm(send, base, verdict, alert_at)
+        elif rule is not None and rule.result == CLAMPED:  # the one bounded loosening: the operator is told (§5.2)
+            self._alert(f"stop-clamped:{decision_id}:{alert_slot(alert_at).isoformat()}",
+                        f"the protective stop of {sid} was asked at {stop} and goes at {rule.price}: {rule.why}",
+                        False, alert_at)
         return verdict
 
     def _recorded_approval(self, approval: Approval | str) -> dict[str, Any]:
@@ -714,6 +752,36 @@ class Risk:
                                            "(ADR-018 rule 3; R4-3)")], check, mine
         return quantity, [], check, mine
 
+    def _rule_p(self, security_id: str, con_id: int | None, read_id: str | None, stop: Decimal,
+                amend_from: Decimal | None, now: dt.datetime) -> tuple[Verdict, dict[str, object], dt.datetime]:
+        """Rule P on a stop sent on its own (§5.2; S13-P07 task 6; ``velocity.risk.stop_price``): (the verdict, its
+        ``rule_p`` check, the check's time). The reference is read now from risk's own sources, never a caller's:
+        IBKR's delayed last trade (``References.prices``) and the newest closed session's bar on risk's market view.
+        The check's time is the latest of the engine clock's now, the send's read (``orders_as_of``) and the price's
+        arrival (``known_at``), each stamped at or before the check. An amend that keeps its working stop's price
+        reads nothing."""
+        read = next((r for r in self._ledger.records(READ_KIND) if r.get("read_id") == read_id), {})
+        at = max(now, _when(read.get("orders_as_of")) or now)
+        reference: Reference | None = None
+        missing = ""
+        if amend_from is None or stop > amend_from:  # a price to check: not an amend that keeps or lowers it
+            refs = self._references
+            if refs is None:
+                missing = ("risk has no reference source wired (References: IBKR's delayed prices and the exchange "
+                           "calendar; the live wiring gives them, S13-P08)")
+            else:
+                trade, problem = read_trade(refs.prices, con_id)
+                at = max(at, trade.known_at) if trade is not None else at
+                last = self._market.last_closed_session()
+                bars = self._bars(security_id, last, 0) if last is not None else None
+                found = fresh_reference(at, refs.sessions, trade=trade, close=bars[-1] if bars else None)
+                if isinstance(found, Reference):
+                    reference = found
+                else:
+                    missing = "; ".join(x for x in (found, problem) if x)
+        verdict = rule_p(stop, reference, amend_from=amend_from, missing=missing)
+        return verdict, as_check(verdict, reference, asked=stop, at=at, amend_from=amend_from), at
+
     @staticmethod
     def _d18(checks: list[dict[str, object]], quantity: int) -> tuple[int, list[Reason], dict[str, object]]:
         """The D18 test cap at send time in LIVE and LIVE_READ_ONLY (§3.1 check 2; ADR-002 rule 3), from its code
@@ -736,13 +804,16 @@ class Risk:
 
     def _alert_confirm(self, send: str, base: Mapping[str, Any], verdict: Vetoed, at: dt.datetime) -> None:
         """A vetoed stop leaves a position without the stop it needed: urgent, unless it was vetoed only because
-        Invariant S (a) is 0 (flat). A vetoed exit is told as review tells one (N2), unless only a sell already
-        working stopped it. A vetoed entry is not alerted (D19)."""
+        Invariant S (a) is 0 (flat). Its id carries the ``risk.unprotected_alert_minutes`` window of the check's time
+        (``stop_price.alert_slot``), so while the executor keeps trying the operator is told at once and again every
+        window, not at every attempt (§5.2 rule P, "No fresh reference price"). A vetoed exit is told as review tells
+        one (N2), unless only a sell already working stopped it. A vetoed entry is not alerted (D19)."""
         codes = sorted({r.code for r in verdict.reasons})
         if send == "STOP" and codes != ["STOP_FLAT"]:
-            self._alert(f"stop-confirm-vetoed:{base['decision_id']}:{at.isoformat()}",
-                        f"the protective stop of {base['security_id']} was vetoed at send time ({', '.join(codes)}): "
-                        "it is not sent. Check the position's stop in TWS (RK-4)", True, at)
+            self._alert(f"stop-confirm-vetoed:{base['decision_id']}:{alert_slot(at).isoformat()}",
+                        f"the protective stop of {base['security_id']} was vetoed at send time ({', '.join(codes)}: "
+                        f"{'; '.join(r.text for r in verdict.reasons)}): it is not sent. Check the position's stop in "
+                        "TWS (RK-4)", True, at)
         elif send == "EXIT" and set(codes) - QUIET_VETOES:
             self._alert(f"exit-confirm-vetoed:{base['decision_id']}", f"the {base.get('action')} of "
                         f"{base['security_id']} was vetoed at send time ({', '.join(codes)}): it is not sent; the "

@@ -1,5 +1,5 @@
 {
- "module_count": 94,
+ "module_count": 96,
  "modules": {
   "velocity": {
    "file": "velocity/__init__.py",
@@ -34,6 +34,7 @@
     "tests/velocity/test_broker_fake.py",
     "tests/velocity/test_broker_gateway.py",
     "tests/velocity/test_broker_reader.py",
+    "tests/velocity/test_s13_p07_connection_lost.py",
     "tests/velocity/test_s13_p07_live_exposure.py"
    ]
   },
@@ -88,6 +89,7 @@
    "imported_by": [
     "velocity.broker.fake",
     "velocity.broker.gateway",
+    "velocity.engine.link_halt",
     "velocity.reporting.login"
    ],
    "imports": [
@@ -96,7 +98,8 @@
    "tests": [
     "tests/velocity/test_broker_gateway.py",
     "tests/velocity/test_broker_ibkr.py",
-    "tests/velocity/test_s13_p07_account.py"
+    "tests/velocity/test_s13_p07_account.py",
+    "tests/velocity/test_s13_p07_connection_lost.py"
    ]
   },
   "velocity.broker.reader": {
@@ -125,7 +128,8 @@
     "velocity.broker.writer",
     "velocity.engine.live_exposure",
     "velocity.risk.account",
-    "velocity.risk.sellers"
+    "velocity.risk.sellers",
+    "velocity.risk.stop_price"
    ],
    "imports": [
     "velocity.data.bars",
@@ -141,7 +145,10 @@
     "tests/velocity/test_ledger.py",
     "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
     "tests/velocity/test_s13_p07_account.py",
+    "tests/velocity/test_s13_p07_confirm.py",
+    "tests/velocity/test_s13_p07_connection_lost.py",
     "tests/velocity/test_s13_p07_live_exposure.py",
+    "tests/velocity/test_s13_p07_rule_p.py",
     "tests/velocity/test_s13_p07_sellers.py",
     "tests/velocity/test_s13_p14.py",
     "tests/velocity/test_trader_review_s11p08.py"
@@ -267,6 +274,7 @@
     "velocity.engine.clock",
     "velocity.engine.fills",
     "velocity.engine.journal",
+    "velocity.engine.link_halt",
     "velocity.engine.outcome_writer",
     "velocity.engine.outcomes",
     "velocity.engine.runner",
@@ -287,6 +295,7 @@
     "velocity.research.requests",
     "velocity.risk.engine",
     "velocity.risk.halts",
+    "velocity.risk.stop_price",
     "velocity.studies.baselines",
     "velocity.studies.panel",
     "velocity.studies.vh",
@@ -323,6 +332,7 @@
     "tests/velocity/test_s05_p12.py",
     "tests/velocity/test_s11_p09.py",
     "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
+    "tests/velocity/test_s13_p07_rule_p.py",
     "tests/velocity/test_seam_hardening.py",
     "tests/velocity/test_sim_orders.py",
     "tests/velocity/test_sizing_s12p03.py",
@@ -617,6 +627,8 @@
     "tests/velocity/test_s11_p09.py",
     "tests/velocity/test_s11_p11.py",
     "tests/velocity/test_s13_p07_confirm.py",
+    "tests/velocity/test_s13_p07_connection_lost.py",
+    "tests/velocity/test_s13_p07_rule_p.py",
     "tests/velocity/test_s13_p14.py",
     "tests/velocity/test_seam_hardening.py",
     "tests/velocity/test_sim_orders.py",
@@ -634,6 +646,7 @@
     "velocity.ledger.outcome",
     "velocity.orchestrator.entry",
     "velocity.risk.engine",
+    "velocity.risk.stop_price",
     "velocity.studies.baselines",
     "velocity.studies.panel"
    ],
@@ -754,6 +767,19 @@
     "tests/velocity/test_research_record_o3.py",
     "tests/velocity/test_s11_p09.py",
     "tests/velocity/test_s13_p14.py"
+   ]
+  },
+  "velocity.engine.link_halt": {
+   "file": "velocity/engine/link_halt.py",
+   "imported_by": [],
+   "imports": [
+    "velocity.broker.link",
+    "velocity.data.bars",
+    "velocity.risk.engine",
+    "velocity.risk.halts"
+   ],
+   "tests": [
+    "tests/velocity/test_s13_p07_connection_lost.py"
    ]
   },
   "velocity.engine.live_exposure": {
@@ -1129,6 +1155,7 @@
     "tests/velocity/test_risk_seam.py",
     "tests/velocity/test_s11_p09.py",
     "tests/velocity/test_s13_p07_confirm.py",
+    "tests/velocity/test_s13_p07_connection_lost.py",
     "tests/velocity/test_s13_p07_stop_gate.py",
     "tests/velocity/test_s13_p14.py",
     "tests/velocity/test_sizing_s12p03.py"
@@ -1145,7 +1172,8 @@
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_kill_command_s14p09.py",
     "tests/velocity/test_risk_engine.py",
-    "tests/velocity/test_risk_s12p07.py"
+    "tests/velocity/test_risk_s12p07.py",
+    "tests/velocity/test_s13_p07_connection_lost.py"
    ]
   },
   "velocity.ledger.log": {
@@ -1209,7 +1237,8 @@
    ],
    "imports": [],
    "tests": [
-    "tests/velocity/test_s13_p07_confirm.py"
+    "tests/velocity/test_s13_p07_confirm.py",
+    "tests/velocity/test_s13_p07_rule_p.py"
    ]
   },
   "velocity.orchestrator": {
@@ -1660,7 +1689,8 @@
     "tests/velocity/test_ledger.py",
     "tests/velocity/test_risk_engine.py",
     "tests/velocity/test_s11_p11.py",
-    "tests/velocity/test_s13_p07_confirm.py"
+    "tests/velocity/test_s13_p07_confirm.py",
+    "tests/velocity/test_s13_p07_rule_p.py"
    ]
   },
   "velocity.risk.account": {
@@ -1719,6 +1749,7 @@
     "tests/velocity/test_s11_p11.py",
     "tests/velocity/test_s13_p07_confirm.py",
     "tests/velocity/test_s13_p07_live_exposure.py",
+    "tests/velocity/test_s13_p07_rule_p.py",
     "tests/velocity/test_s13_p07_sellers.py",
     "tests/velocity/test_seam_hardening.py",
     "tests/velocity/test_sim_orders.py",
@@ -1746,7 +1777,9 @@
   },
   "velocity.risk.engine": {
    "file": "velocity/risk/engine.py",
-   "imported_by": [],
+   "imported_by": [
+    "velocity.engine.link_halt"
+   ],
    "imports": [
     "velocity.data.bars",
     "velocity.data.universe",
@@ -1765,7 +1798,8 @@
     "velocity.risk.limits",
     "velocity.risk.record",
     "velocity.risk.sellers",
-    "velocity.risk.sources"
+    "velocity.risk.sources",
+    "velocity.risk.stop_price"
    ],
    "tests": [
     "tests/velocity/test_decision_writer_s13p03.py",
@@ -1799,6 +1833,7 @@
    "file": "velocity/risk/halts.py",
    "imported_by": [
     "velocity.engine.journal",
+    "velocity.engine.link_halt",
     "velocity.engine.runner",
     "velocity.risk.engine",
     "velocity.risk.halt_history"
@@ -1820,6 +1855,8 @@
     "tests/velocity/test_risk_engine.py",
     "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_s13_p07_confirm.py",
+    "tests/velocity/test_s13_p07_connection_lost.py",
+    "tests/velocity/test_s13_p07_rule_p.py",
     "tests/velocity/test_s13_p14.py"
    ]
   },
@@ -1896,6 +1933,22 @@
     "tests/velocity/test_risk_engine.py",
     "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_s13_p07_confirm.py"
+   ]
+  },
+  "velocity.risk.stop_price": {
+   "file": "velocity/risk/stop_price.py",
+   "imported_by": [
+    "velocity.risk.engine"
+   ],
+   "imports": [
+    "velocity.broker.types",
+    "velocity.data.bars",
+    "velocity.engine.costs"
+   ],
+   "tests": [
+    "tests/velocity/test_s13_p07_confirm.py",
+    "tests/velocity/test_s13_p07_connection_lost.py",
+    "tests/velocity/test_s13_p07_rule_p.py"
    ]
   },
   "velocity.risk.stub": {
