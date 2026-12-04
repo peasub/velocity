@@ -92,7 +92,10 @@ and the command tool, `test_kill_command_s14p09.py`.
 
 ## 5. Suites run (2026-12-04)
 
-- `.venv/bin/python -m pytest tests/velocity -q`: see the package's team.log line for the counts of this commit.
+- `.venv/bin/python -m pytest tests/velocity -q`: 3882 passed, 11 skipped, 2 xfailed (F1).
+- `.venv/bin/python -m pytest tests -q --ignore=tests/velocity`: 402 passed, 2 skipped.
+- `cd resources && ../.venv/bin/python -m pytest tests -q`: 292 passed, 1 skipped.
+- `scripts/trello_sync.py --check`: backlog OK.
 - `test_risk_s12p07.py` alone: 213 passed, 2 xfailed (F1).
 
 No production code was changed. Nothing here connects to IBKR or sends an order; every account id is a fake.
