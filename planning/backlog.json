@@ -14375,7 +14375,7 @@
         "department": "Trading desk"
       }
     ],
-    "last_daily": "2026-12-03",
+    "last_daily": "2026-12-04",
     "log": [
       {
         "date": "2026-10-12",
@@ -19396,6 +19396,36 @@
         "by": "juno",
         "item": "S08-P06",
         "did": "Round 9 of Changes #8 (5dfcb2cd; runner c84f405c): PASS WITH FIXES, P3 only. Exact append; pins match; the 116 still stop every report before 2026-12-15 at any vintage; second cap arithmetic recomputed; R8-1 closed in code; 19 of 20 mutants killed (M15, the stricter reading, survives: R9-1). R9-2 DATA_CONTRACTS, R9-3 wording and store copies, R9-4 VH-07 order."
+      },
+      {
+        "date": "2026-12-04",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "Stand-up: yesterday Quinn Changes #8 and Juno round 9 (PASS WITH FIXES, P3 only) on S08-P06; today pick the next ready package; blockers: S06-P12 (Drive checksums, Mac prices), VH-05 report waits for 2026-12-15."
+      },
+      {
+        "date": "2026-12-04",
+        "by": "nova",
+        "item": "S00-P12",
+        "did": "Blocker meeting: S06-P12 owner Kai+Quinn, next step a local session with Drive checksums and IBKR prices; Quinn over WIP (7) and Remy (2): next step Atlas moves cloud packages to other owners; no stale claims, no operator waits."
+      },
+      {
+        "date": "2026-12-04",
+        "by": "ari",
+        "item": "S00-P12",
+        "did": "Activation check: Kai gets S14-P01, Rowan S14-P09 leftovers or S15-P02, Remy S11-P08, Sage a training task tied to S13-P13; Atlas, Piper, Finch, Ellis a training task (read their role file lessons) until work is placed."
+      },
+      {
+        "date": "2026-12-04",
+        "by": "atlas",
+        "item": "S00-P12",
+        "did": "Board check: board and backlog match (report shows none differ); 18 packages ready for cloud, at least 3 with owners other than Quinn."
+      },
+      {
+        "date": "2026-12-04",
+        "by": "iris",
+        "item": "S00-P12",
+        "did": "Minutes: no decisions; actions: Atlas rebalance Quinn WIP, Remy S11-P08 review, local session VH-05 after 2026-12-15."
       }
     ],
     "last_weekly": "2026-W49"
