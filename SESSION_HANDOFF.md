@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-04 (cloud, Nova):** S14-P09 Juno round 4: PASS WITH FIXES, no P1 (`docs/reviews/S14-P09_REVIEW_2026-12-04.md`). F1 fix verified; tests/velocity 3944 pass. Open P2-1..P2-5 are a task on S14-P09 (unique halt ids, cancel-type halt policy, runbook 'restore halt file only', H14 test, Atlas routing of F1 into GATE-F/S16). Gate F not passable yet. Claim released.
+
 - **2026-12-04 (cloud, Nova):** S14-P09 built by Kai (`3ebde61`, `c99bc6c`), now REVIEW for Juno's diff check. F1 fixed: a restarted engine checks the halt file against the ledger and vetoes every entry (`HALT_STATE_UNREADABLE`) when a halt was lost; new `halt_event` ledger record for each halt and release (P3-4). Open: no tool step yet restores lost halts into the file (Rowan design), peak not in ledger, `status` does not show the mismatch, maybe a PROPOSED ADR. Gate F still not ruled.
 
 - **2026-12-04 (cloud, Nova):** S12-P07 Juno round 1: PASS WITH FIXES (`docs/reviews/S12-P07_REVIEW_2026-12-04.md`). Suites reproduced; Gate F not passable yet. F1 is P1 (lost halt file forgets kill/D18 halt; merge with S14-P09 task 3, Kai+Rowan); 'broker disconnected' only PARTIAL; foreign BUY invisible to caps/cash (Rowan then Kai). Mechanical fixes and routing of F1-F3 are tasks on S12-P07 (Atlas). Package stays REVIEW.

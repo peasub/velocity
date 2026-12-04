@@ -10913,6 +10913,10 @@
             {
               "t": "Juno round 2 (docs/reviews/S14-P09_REVIEW_2026-11-28.md): runbook text (Rowan): R2-P2-1 after a restore step 8 keeps the copy's lower peak so the total loss halt stays looser; R2-P2-2 an unfilled operator REDUCE is never proposed again, runbook says it waits; R2-P2-3 hand sale leaves other Velocity sells resting; P2-4 id-lookup line; R2-P3-1,2,4. Atlas with Ari: put 'only the operator runs kill/release, agents run only status' in AGENTS.md and TEAM.md. Kai: R2-P3-3 tests for surviving mutants K12 and K15. S17: R2-P3-5 TWS stop-to-market check task. [2026-11-28 cloud cycle 17: R2-P2-1, R2-P2-2, R2-P2-3, R2-P3-1, R2-P3-2 (tool rows, who runs), R2-P3-4 runbook text and ARCHITECTURE §5.2 REDUCE note done by Nova for Rowan; R2-P3-3 tests (K12, K15) added. Still open: the S13 executor task for R2-P2-2, the peak-record task for R2-P2-1 (Atlas), R2-P3-5 routing, the AGENTS.md/TEAM.md rule (Atlas, Ari); Juno diff check]",
               "done": false
+            },
+            {
+              "t": "Juno round 4 (docs/reviews/S14-P09_REVIEW_2026-12-04.md) P2s: P2-1 unique halt ids beyond the file + RELEASE names its halt (Kai+Rowan); P2-2 lost CANCEL_PENDING_ENTRIES/FLATTEN cancels nothing, alert names policy (Rowan decides, then Kai); P2-3 runbook: restore the halt file only, never ~/velocity-data whole (Rowan); P2-4 test that HALT events count in the ledger check, kills mutant H14 (Kai); P2-5 route: step restoring ledger halts into file, engine wiring of ledger_path+halt_path, F1 as dependency of GATE-F and S16 (Atlas); P3s: ARCHITECTURE 3.2 text, docstring, alert-urgency test E7",
+              "done": false
             }
           ],
           "acceptance": [
@@ -10951,6 +10955,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Juno round 3 (diff only, Opus xhigh): PASS WITH FIXES, no P1. K12/K15 tests are real (mutants caught). New P2 R3-P2-1 (runbook said S13 ends a suspected-split hold; it is S14-P04's operator_confirmation, so LIVE operators sell by hand) and R3-P3-1 fixed by Nova in KILL_COMMAND.md. Open for Atlas: R3-P3-2 (REDUCE retry/alert and peak record need a package), R3-P3-3, R3-P3-4, plan halves of R2-P2-1/2, J22 PendingCancel test. Review: docs/reviews/S14-P09_REVIEW_2026-11-28.md."
+            },
+            {
+              "date": "2026-12-04",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Juno round 4 (Opus xhigh): PASS WITH FIXES, no P0/P1. F1 code fix verified (both xfails pass); halt_event records and kill tool OK; no order/network/secret. Suites reproduced: tests/velocity 3944 pass. New P2-1..P2-5 (reused halt id can block entries for good; lost cancel-type halt cancels nothing; runbook must say restore halt file only; one missing test; routing for Atlas) added as a task. Gate F still not passable. Review: docs/reviews/S14-P09_REVIEW_2026-12-04.md."
             }
           ],
           "review_since": "2026-12-04"
@@ -14511,6 +14522,13 @@
       "from": "Claude",
       "needs_reply": false,
       "text": "Kai fixed the halt-file gap (F1): a restarted engine now checks the halt file against the ledger and blocks entries if a halt was lost. Each halt and release is now also written to the ledger. Suites pass. Open: a tool step to restore lost halts into the file (Rowan), and Juno's review. Nothing needed from you."
+    },
+    {
+      "date": "2026-12-04",
+      "by": "nova",
+      "from": "Claude",
+      "needs_reply": false,
+      "text": "Juno reviewed the halt-file fix: it works, but 5 follow-ups remain (a reused halt id can block entries for good, a runbook line, one missing test, routing). Gate F is still not passable. Nothing needed from you."
     }
   ],
   "breakthroughs": [
@@ -19981,6 +19999,18 @@
         "by": "nova",
         "item": "S12-P07",
         "did": "Claimed review for Juno (Opus xhigh), recorded verdict, tasks and session note; package stays REVIEW until fixes land; claim released."
+      },
+      {
+        "date": "2026-12-04",
+        "by": "juno",
+        "did": "S14-P09 round 4 diff check: PASS WITH FIXES (P2-1..5); review file committed a433ecd.",
+        "item": "S14-P09"
+      },
+      {
+        "date": "2026-12-04",
+        "by": "nova",
+        "did": "Cycle: claimed S14-P09 for Juno, review done, tasks routed to Kai/Rowan/Atlas, claim released.",
+        "item": "S14-P09"
       }
     ],
     "last_weekly": "2026-W49"
