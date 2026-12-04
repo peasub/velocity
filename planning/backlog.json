@@ -10371,18 +10371,18 @@
         {
           "id": "S13-P07",
           "title": "Send-time risk check and the ledger's stop gate (GATING: before S13 writes any intent)",
-          "status": "NOT STARTED",
+          "status": "IN PROGRESS",
           "owner": "Kai (senior developer) + Rowan (architect)",
           "estimate": "2 sessions",
           "goal": "Risk checks every order again at send time against IBKR's live view, and the ledger refuses a second stop while the first is in doubt, before any intent is written, paper included.",
           "tasks": [
             {
-              "t": "GATING (Juno S11-P07 round 4, R4-1, P2): the ledger refuses a re-place of a stop while the old one is UNKNOWN, CANCEL_PENDING or ERROR (`_check_stop`'s 'not in a final state' refusal), against the ARCHITECTURE.md §5.3 MISSING_AT_BROKER row and ADR-018 rules 1 and 4; settle how the open-orders read is recorded (Rowan and Juno) and fix before S13 writes any intent, PAPER included. Also S13 constraint: risk.confirm sizes an amend, a re-place and a first stop sent on its own to the shares held (0 when flat); the bracket's STP child is sized to its entry's quantity (R6-1); and an approval backing a re-place or amend is later than the stop's terminal event or latest amend (R4-3, R4-4)",
-              "done": false
+              "t": "GATING (Juno S11-P07 round 4, R4-1, P2): the ledger refuses a re-place of a stop while the old one is UNKNOWN, CANCEL_PENDING or ERROR (`_check_stop`'s 'not in a final state' refusal), against the ARCHITECTURE.md §5.3 MISSING_AT_BROKER row and ADR-018 rules 1 and 4; settle how the open-orders read is recorded (Rowan and Juno) and fix before S13 writes any intent, PAPER included. Also S13 constraint: risk.confirm sizes an amend, a re-place and a first stop sent on its own to the shares held (0 when flat); the bracket's STP child is sized to its entry's quantity (R6-1); and an approval backing a re-place or amend is later than the stop's terminal event or latest amend (R4-3, R4-4) [DONE 2026-12-04: Kai fba15b7; Juno review pending, after session 2]",
+              "done": true
             },
             {
-              "t": "One seller against the resting stop (Juno S12-P02 review N3): the live exposure source reports every working sell that is not the position's own protective stop as an exit leg, hand-placed sells included (ADR-018); confirm refuses to send an exit while a full-size stop still rests; one test each (docs/reviews/S12-P02_REVIEW_2026-10-28.md)",
-              "done": false
+              "t": "One seller against the resting stop (Juno S12-P02 review N3): the live exposure source reports every working sell that is not the position's own protective stop as an exit leg, hand-placed sells included (ADR-018); confirm refuses to send an exit while a full-size stop still rests; one test each (docs/reviews/S12-P02_REVIEW_2026-10-28.md) [DONE 2026-12-04: Kai fba15b7; Juno review pending, after session 2]",
+              "done": true
             },
             {
               "t": "risk.confirm(approval) (ARCHITECTURE §3.1 check 2; risk_review stage CONFIRM): halt state read now from S12-P05's halt source (missing or unreadable: entries vetoed, protective stops still allowed), exposure rebuilt now (§4.3), settled cash (risk's own count and IBKR's figure, the smaller wins), the D18 cap in LIVE as a code constant; risk may shrink or veto, never enlarge",
@@ -14529,6 +14529,13 @@
       "from": "Claude",
       "needs_reply": false,
       "text": "Juno reviewed the halt-file fix: it works, but 5 follow-ups remain (a reused halt id can block entries for good, a runbook line, one missing test, routing). Gate F is still not passable. Nothing needed from you."
+    },
+    {
+      "date": "2026-12-04",
+      "by": "nova",
+      "from": "Claude",
+      "needs_reply": false,
+      "text": "Kai built the first two parts of the send-time risk package (S13-P07): the ledger now refuses a second stop while the first is in doubt, and an exit is refused while a full-size stop rests. 82 new tests pass. Seven tasks remain for the next session, then Juno reviews. Nothing needed from you."
     }
   ],
   "breakthroughs": [
@@ -20011,6 +20018,18 @@
         "by": "nova",
         "did": "Cycle: claimed S14-P09 for Juno, review done, tasks routed to Kai/Rowan/Atlas, claim released.",
         "item": "S14-P09"
+      },
+      {
+        "date": "2026-12-04",
+        "by": "kai",
+        "item": "S13-P07",
+        "did": "tasks 1-2: ledger stop gate on open_orders_read, R4-4 ordering, stop_quantity, one-seller working_orders/exit_vetoes; 82 tests"
+      },
+      {
+        "date": "2026-12-04",
+        "by": "nova",
+        "item": "S13-P07",
+        "did": "Cycle: claimed S13-P07 for Kai (Opus xhigh), tasks 1-2 built (fba15b7) and merged to main, claim released; tasks 3-9 then Juno review remain."
       }
     ],
     "last_weekly": "2026-W49"

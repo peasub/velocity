@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-04 (cloud, Nova):** S13-P07 session 1: Kai built tasks 1-2 (`fba15b7`, on main): ledger refuses a re-place while the old stop is UNKNOWN/CANCEL_PENDING/ERROR unless it names a fresh `open_orders_read`; R4-4 approval ordering; `velocity/risk/sellers.py` (`stop_quantity`, `working_orders`, `exit_vetoes`). 82 new tests; tests/ 4428 pass. Open: tasks 3-9 (risk.confirm must call the new helpers; live exposure source; account check; stop price rule P; CONNECTION_LOST halt), Park 9 not enforced, PROPOSED choices (2-min READ_MAX_AGE knob question) for Rowan/Juno. Status IN PROGRESS; Juno reviews after session 2.
+
 - **2026-12-04 (cloud, Nova):** S14-P09 Juno round 4: PASS WITH FIXES, no P1 (`docs/reviews/S14-P09_REVIEW_2026-12-04.md`). F1 fix verified; tests/velocity 3944 pass. Open P2-1..P2-5 are a task on S14-P09 (unique halt ids, cancel-type halt policy, runbook 'restore halt file only', H14 test, Atlas routing of F1 into GATE-F/S16). Gate F not passable yet. Claim released.
 
 - **2026-12-04 (cloud, Nova):** S14-P09 built by Kai (`3ebde61`, `c99bc6c`), now REVIEW for Juno's diff check. F1 fixed: a restarted engine checks the halt file against the ledger and vetoes every entry (`HALT_STATE_UNREADABLE`) when a halt was lost; new `halt_event` ledger record for each halt and release (P3-4). Open: no tool step yet restores lost halts into the file (Rowan design), peak not in ledger, `status` does not show the mismatch, maybe a PROPOSED ADR. Gate F still not ruled.
