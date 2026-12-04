@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-04 (cloud, Nova):** S13-P06 Juno round 1 (Opus xhigh): PASS WITH FIXES, no P0/P1 (`docs/reviews/S13-P06_REVIEW_2026-12-04.md`). Open: P2-2 replay can undo a rename and P2-3 risk trusts symbol-resolved conIds (Kai, then round 2); P2-1 rename vetoes a held stock's stop and P2-4 wiring gaps (Atlas routes); Sage IBKR fact checks. Claim released; origin/wip/S13-P06 to delete.
+
 - **2026-12-04 (cloud, Nova):** S13-P06 built by Kai (Opus xhigh) on `wip/S13-P06`, merged to main: qualify() ISIN/CUSIP to one US contract, conId map, QualifiedContracts for risk; tests/ 4630 + resources 292 pass. Open: Sage/Mac IBKR fact checks, split/ISIN_CONFLICT task, Juno review (next cycle, Opus). Status IN PROGRESS; claim released.
 
 - **2026-12-04 (cloud, Nova):** S12-P07 round 2 (Juno, final): PASS WITH FIXES (`docs/reviews/S12-P07_REVIEW_R2_2026-12-04.md`). 215 tests pass. New P2: live reader labels a hand-placed TWS order entry/exit, so `Risk.cancels()` may cancel it; 'unknown broker order' PARTIAL (13 proven, 3 partial). Gate F not passable until F2/F3 built, `link_halt` reviewed and wired, F1 leftovers closed. Package stays REVIEW; claim released.

@@ -10372,6 +10372,26 @@
             {
               "t": "From S11-P03: From Juno's S06-P11 round 3 (observation, P2): Remy's PROPOSED tie-breaker 'the newest fresh run's ISIN equals IBKR's ISIN for the listing's conId' must mean the newest fresh run on the ticker and framework of any company key, named in the proposal, never the security's own newest run (that reading reopens X5) [Open, Kai 2026-12-04: goes with the split and ISIN_CONFLICT task above; nothing built on it yet]",
               "done": false
+            },
+            {
+              "t": "Juno round 1 (docs/reviews/S13-P06_REVIEW_2026-12-04.md) P2-2 (Kai): replaying an old universe file can undo an IBKR-answered rename when the old name had no conId (store.py:117-118); without reassert never add a name to a conId whose newest name came from IBKR; test that order",
+              "done": false
+            },
+            {
+              "t": "Juno round 1 P2-3 (Rowan decides, Kai builds): risk's live source trusts universe: backfill conIds; in PAPER/LIVE read only IBKR:ISIN:/IBKR:CUSIP: rows (recommended) or document why trusted; fix the sources.py:147-149 docstring either way",
+              "done": false
+            },
+            {
+              "t": "Juno round 1 P2-1 (Atlas routes to S14, S16 depends on it): an IBKR rename of a held stock makes risk veto everything for it, protective stop and exits included; decide whether protective/exit orders on the same conId are allowed; Sage checks whether IBKR keeps a resting stop through a symbol change",
+              "done": false
+            },
+            {
+              "t": "Juno round 1 P2-4 (Atlas routes wiring tasks to S13-P08/S17-P03): nothing calls qualify/record/with_market_rule/qualified_contracts/research_provider; say which identifier to qualify by (an ADR's research ISIN is the home listing's); a stock qualified after the close gets CONTRACT_UNKNOWN on its first close",
+              "done": false
+            },
+            {
+              "t": "Juno round 1 P3s (Kai): P3-1 error 200 raises under RaiseRequestErrors; P3-2 add a fixture where SMART is not first (mutant M27); P3-3 one meaning of known_at in DATA_CONTRACTS; P3-4 Rowan/Remy decide accepted stock types (ETF, ETN, UNIT, RIGHT); P3-5 Qualification.__post_init__ rejects any match refusal() refuses; P3-6 S13-P08 tick task uses tick_at and refuses on None; P3-7 delete origin/wip/S13-P06",
+              "done": false
             }
           ],
           "acceptance": [
@@ -10395,6 +10415,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Kai's self-review (code-review and simplify) fixed six findings before Juno's review (65 tests in tests/velocity/test_contracts_s13p06.py; tests/ 4630 and resources 292 pass). A CUSIP is compared only with a US or Canadian ISIN, so Medtronic and Garmin qualify by CUSIP. Only IBKR's own answer (record) may reassert a name, so replaying an old universe file never undoes a rename. The backfill skips and counts bad rows and the two conIds BROAD_UNIVERSE lists under two names, instead of stopping. A mapping's known_at is the time IBKR's answer arrived. A security can no longer get two conIds at once (con_id raises on a tie: CONTRACT_UNREADABLE). The send-time contract read stays one request (the market rule is read apart, with_market_rule), and one malformed report no longer stops the session's research provider. For Rowan and Juno (S14): a held stock IBKR renames is vetoed CONTRACT_MISMATCH, its stop included, until the rename is followed (ARCHITECTURE §4.2). The branch is wip/S13-P06, as Nova asked."
+            },
+            {
+              "date": "2026-12-04",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 1 (Opus xhigh): PASS WITH FIXES, no P0/P1. Refusal rules right and pinned (STK, USD, US venue only; Canadian, other, ambiguous refused in every mode); 34 mutants tried, 33 killed; tests/ 4630 and resources 292 pass. Open: P2-2 replay can undo a rename, P2-3 risk trusts symbol-resolved conIds, P2-1 rename vetoes a held stock's stop, P2-4 nothing calls the new code yet. Package stays IN PROGRESS; round 2 after Kai's fixes."
             }
           ]
         },
@@ -14628,6 +14655,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "S13-P06 built by Kai: ISIN/CUSIP maps to one US-listed contract, conId map, risk's live contract source (4630 tests pass). Still open: IBKR fact checks (Mac), split/ISIN-conflict rule, Juno's review (next cycle). Nothing needed from you."
+    },
+    {
+      "date": "2026-12-04",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "Juno reviewed the contract-matching package (S13-P06): it passes with fixes, nothing risky today because nothing uses it yet. Fixes and wiring tasks are added to the plan for Kai and Rowan. Nothing needed from you."
     }
   ],
   "breakthroughs": [
@@ -20146,6 +20180,18 @@
         "by": "kai",
         "item": "S13-P06",
         "did": "Self-review: code-review (6 fixes) and simplify (one contract rule for the writer, one lookup check); tests/ 4630 and resources 292 pass."
+      },
+      {
+        "date": "2026-12-04",
+        "by": "juno",
+        "item": "S13-P06",
+        "did": "Round 1 review (Opus xhigh): PASS WITH FIXES, no P0/P1; 34 mutants, 33 killed; fixes and wiring tasks added."
+      },
+      {
+        "date": "2026-12-04",
+        "by": "nova",
+        "item": "cycle",
+        "did": "Claimed S13-P06 for Juno, recorded her review and tasks, released the claim."
       }
     ],
     "last_weekly": "2026-W49"
