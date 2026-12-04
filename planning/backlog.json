@@ -9288,17 +9288,26 @@
         {
           "id": "S12-P07",
           "title": "All mandatory risk tests (master prompt §53) and Gate F evidence",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Vera (tester)",
           "estimate": "1 session",
           "goal": "Every risk test the master prompt requires, run in CI, and a short Gate F evidence note.",
           "tasks": [
-            "Map master prompt §53 to tests; fill every gap",
-            "Adversarial cases: typo in a risk key, D18 +$0.01, halt then restart, duplicate approval, short sale, Canadian contract",
-            "docs/reviews/GATE_F_EVIDENCE.md listing each requirement and its test",
+            {
+              "t": "Map master prompt §53 to tests; fill every gap",
+              "done": true
+            },
+            {
+              "t": "Adversarial cases: typo in a risk key, D18 +$0.01, halt then restart, duplicate approval, short sale, Canadian contract",
+              "done": true
+            },
+            {
+              "t": "docs/reviews/GATE_F_EVIDENCE.md listing each requirement and its test",
+              "done": true
+            },
             {
               "t": "Adversarial (Juno S12-P08 S4, Finch's wording): a risk check that raises, returns anything but a verdict, or cannot read its inputs, and a halt state that cannot be read or is malformed, are each a veto of every entry (never an approval); protective stops stay allowed (ARCHITECTURE §3.2). V1's RNA-B01 test is the model",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -9310,6 +9319,16 @@
             "S12-P04",
             "S12-P05",
             "S12-P06"
+          ],
+          "review_since": "2026-12-04",
+          "notes": [
+            {
+              "date": "2026-12-04",
+              "from": "Claude",
+              "by": "vera",
+              "needs_reply": false,
+              "text": "Gate F risk tests mapped and filled (on wip/S12-P07, for Juno's review). All 16 risk tests the master prompt requires now point to passing tests: 15 fully, and 'extreme spread' only partly, because risk sees daily prices and no bid/ask spread (finding F2, for Rowan). New file tests/velocity/test_risk_s12p07.py adds 213 tests: the six attack cases (a typo in a risk setting, $0.01 over the $300 budget, a halt then a restart, a duplicate approval, a short sale, a Canadian stock) and the fail-closed rule: a risk check that crashes or answers nonsense, an input it cannot read, or a damaged halt file each blocks every new buy, never approves one, and never cancels a protective stop. One defect found (F1, pinned by a test marked as a known failure): if the halt file is deleted, or restored from a copy older than a halt, a restarted engine forgets the halt, including your kill command. Proposed fix for Kai and Rowan: check the file against the ledger at start. No production code changed. Evidence: docs/reviews/GATE_F_EVIDENCE.md. Nothing needed from you."
+            }
           ]
         },
         {
@@ -19907,6 +19926,12 @@
         "by": "nova",
         "item": "S13-P02",
         "did": "Cloud cycle: claimed the review, ran Juno, closed the package, routed the P3s."
+      },
+      {
+        "date": "2026-12-04",
+        "by": "vera",
+        "item": "S12-P07",
+        "did": "Mapped master prompt §53's 16 risk tests and the 6 adversarial cases to tests; added tests/velocity/test_risk_s12p07.py (213 passed, 2 strict xfail = finding F1: a lost or older halt file forgets halts on restart); fail-closed (RNA-B01) tests for raising checks, non-verdicts, unreadable inputs and 25 damaged halt files; F2 extreme spread partial (no quote data); F3 reader label for foreign orders. docs/reviews/GATE_F_EVIDENCE.md. To REVIEW for Juno. tests/velocity: 3882 passed, 11 skipped, 2 xfailed. No production code changed."
       }
     ],
     "last_weekly": "2026-W49"

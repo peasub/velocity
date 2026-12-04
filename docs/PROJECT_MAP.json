@@ -186,6 +186,7 @@
     "tests/velocity/test_guards_s12p06.py",
     "tests/velocity/test_outcome_review_s11_p07.py",
     "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_sizing_s12p03.py"
    ]
   },
@@ -308,6 +309,7 @@
     "tests/velocity/test_outcomes_s11_p07.py",
     "tests/velocity/test_regime_features.py",
     "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_s05_p11.py",
     "tests/velocity/test_s05_p12.py",
     "tests/velocity/test_s11_p09.py",
@@ -497,6 +499,7 @@
     "tests/velocity/test_outcomes_s11_p07.py",
     "tests/velocity/test_regime_features.py",
     "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_run_vh05.py",
     "tests/velocity/test_s05_p11.py",
     "tests/velocity/test_s11_p09.py",
@@ -528,6 +531,7 @@
     "tests/velocity/test_botdata_s06_p11_review.py",
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_knobs.py",
+    "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_s05_p12.py",
     "tests/velocity/test_universe.py"
    ]
@@ -599,6 +603,7 @@
     "tests/velocity/test_regime_features.py",
     "tests/velocity/test_research_history.py",
     "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_risk_seam.py",
     "tests/velocity/test_s11_p09.py",
     "tests/velocity/test_s11_p11.py",
@@ -692,6 +697,7 @@
     "tests/velocity/test_outcome_writer_s11_p12.py",
     "tests/velocity/test_outcomes_s11_p07.py",
     "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_risk_seam.py",
     "tests/velocity/test_s11_p09.py",
     "tests/velocity/test_s11_p11.py",
@@ -865,6 +871,7 @@
     "tests/velocity/test_orchestrator_seam.py",
     "tests/velocity/test_outcomes_s11_p07.py",
     "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_risk_seam.py",
     "tests/velocity/test_s11_p09.py",
     "tests/velocity/test_s11_p11.py",
@@ -927,6 +934,7 @@
     "tests/velocity/test_research_history.py",
     "tests/velocity/test_research_record_o3.py",
     "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_risk_seam.py",
     "tests/velocity/test_s11_p09.py",
     "tests/velocity/test_s11_p11.py",
@@ -1084,6 +1092,7 @@
     "tests/velocity/test_outcomes_s11_p07.py",
     "tests/velocity/test_research_record_o3.py",
     "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_risk_seam.py",
     "tests/velocity/test_s11_p09.py",
     "tests/velocity/test_s13_p14.py",
@@ -1099,7 +1108,8 @@
    "tests": [
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_kill_command_s14p09.py",
-    "tests/velocity/test_risk_engine.py"
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_s12p07.py"
    ]
   },
   "velocity.ledger.log": {
@@ -1172,6 +1182,7 @@
     "tests/velocity/test_limits_s12p04.py",
     "tests/velocity/test_orchestrator_seam.py",
     "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_risk_seam.py",
     "tests/velocity/test_s11_p09.py",
     "tests/velocity/test_s11_p11.py",
@@ -1644,6 +1655,7 @@
     "tests/velocity/test_limits_s12p04.py",
     "tests/velocity/test_orchestrator_seam.py",
     "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_risk_seam.py",
     "tests/velocity/test_s11_p09.py",
     "tests/velocity/test_s11_p11.py",
@@ -1667,6 +1679,7 @@
     "tests/velocity/test_knobs.py",
     "tests/velocity/test_limits_s12p04.py",
     "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_sizing_s12p03.py"
    ]
   },
@@ -1699,6 +1712,7 @@
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_limits_s12p04.py",
     "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_risk_seam.py",
     "tests/velocity/test_s11_p09.py",
     "tests/velocity/test_sizing_s12p03.py"
@@ -1725,6 +1739,7 @@
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_kill_command_s14p09.py",
     "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_s13_p14.py"
    ]
   },
@@ -1744,6 +1759,7 @@
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_limits_s12p04.py",
     "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_s12p07.py",
     "tests/velocity/test_sizing_s12p03.py"
    ]
   },
@@ -1778,7 +1794,8 @@
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_limits_s12p04.py",
-    "tests/velocity/test_risk_engine.py"
+    "tests/velocity/test_risk_engine.py",
+    "tests/velocity/test_risk_s12p07.py"
    ]
   },
   "velocity.risk.stub": {
