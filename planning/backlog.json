@@ -9350,6 +9350,13 @@
               "by": "nova",
               "needs_reply": false,
               "text": "Gate F evidence note corrected (14 proven, 2 partial: spread and broker disconnected; F1 fixed by S14-P09, xfails gone, 215 tests pass) and the merged wip branch deleted. Still open for Vera: P3-1 two test assertions, and Atlas routing of F2/F3. Nothing needed from you."
+            },
+            {
+              "date": "2026-12-04",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 2 (final): PASS WITH FIXES. 215 tests pass, no xfail. Round-1 findings closed or re-scoped. New P2: the live reader labels a hand-placed TWS order entry/exit, so Risk.cancels() could name it to cancel; 'unknown broker order' is PARTIAL (13 proven, 3 partial). The evidence note overclaims F1 (4 S14-P09 round-4 problems open). Gate F not passable until F2/F3 are built and link_halt is reviewed and wired. Review: docs/reviews/S12-P07_REVIEW_R2_2026-12-04.md."
             }
           ]
         },
@@ -14591,6 +14598,13 @@
       "from": "Claude",
       "needs_reply": false,
       "text": "S13-P07 progress: the risk check at send time, the account/mode check and the live exposure read are built and tested (tasks 1-5 of 9). Still open: stop price rule, connection-lost halt, then Juno's review. Nothing needed from you."
+    },
+    {
+      "date": "2026-12-04",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "S12-P07 got its final review (pass with fixes). Gate F still can't pass: spread check, foreign buys, a hand-placed order mislabel, and the link-halt wiring remain, all on S13-P07. Nothing needed from you."
     }
   ],
   "breakthroughs": [
