@@ -17,12 +17,13 @@ from __future__ import annotations
 import datetime as dt
 from typing import Mapping
 
-from velocity.orchestrator.types import Proposal
+from velocity.orchestrator.types import Leg, Proposal
 from velocity.risk.approval import Approval, Vetoed
 
 SCHEMA = "velocity.risk_review.v1"
 KIND = "risk_review"
-REVIEW = "REVIEW"  # the stage at the close; CONFIRM, at send time, comes with S13
+REVIEW = "REVIEW"  # the stage at the close
+CONFIRM = "CONFIRM"  # the stage at send time (risk.confirm, S13-P07; ARCHITECTURE §3.1 check 2)
 RISK_ONLY = ("checks", "exposure_session", "halt_state")  # in risk's ledger record only: the loop does not see them
 
 
@@ -58,6 +59,34 @@ def review_record(proposal: Proposal, verdict: Approval | Vetoed, *, engine: str
         "verdict": verdict.verdict if isinstance(verdict, Approval) else "VETOED",
         "approval_id": verdict.approval_id if isinstance(verdict, Approval) else None,
         "valid_for_session": proposal.session, "mode": mode, "risk_hash": risk_hash, "risk_engine": engine,
+        "reasons": _reasons(verdict), "legs": legs, "checks": [dict(c) for c in checks],
+        "exposure_session": exposure_session, "halt_state": dict(halt_state) if halt_state is not None else None,
+        "created_at": created_at,
+    }
+
+
+def confirm_record(base: Mapping[str, object], proposed: tuple[Leg, ...], verdict: Approval | Vetoed, *, send: str,
+                   engine: str, mode: str, risk_hash: str | None, checks: list[Mapping[str, object]],
+                   exposure_session: dt.date | None, halt_state: Mapping[str, object] | None, read_id: str | None,
+                   valid_for_session: dt.date, created_at: dt.datetime) -> dict[str, object]:
+    """The ledger record of a send-time check (S13-P07; DATA_CONTRACTS §3, stage ``CONFIRM``): ``review_record``'s
+    shape, for the approval it confirms (``base``, the recorded approving review) instead of a proposal. ``proposed``
+    are the legs this send asks for (the base's, or for a stop sent on its own its protective leg at the price sent);
+    each is listed with its approved quantity, 0 when vetoed. ``confirms`` names the base approval, ``send`` the kind
+    of send (``ENTRY``, ``EXIT``, ``STOP``) and ``read_id`` the open-orders read a stop was sized from."""
+    approved = list(verdict.legs) if isinstance(verdict, Approval) else []
+    legs = []
+    for index, leg in enumerate(proposed):
+        legs.append({"leg": leg.leg, "side": leg.side.value, "kind": leg.kind.value, "tif": leg.tif.value,
+                     "proposed": leg.quantity, "approved": approved[index].quantity if approved else 0,
+                     "limit": leg.limit, "stop": leg.stop, "trail": leg.trail})
+    return {
+        "schema": SCHEMA, "decision_id": base["decision_id"], "security_id": base["security_id"],
+        "con_id": base.get("con_id"), "action": base.get("action"), "stage": CONFIRM,
+        "verdict": verdict.verdict if isinstance(verdict, Approval) else "VETOED",
+        "approval_id": verdict.approval_id if isinstance(verdict, Approval) else None,
+        "confirms": base.get("approval_id"), "send": send, "read_id": read_id,
+        "valid_for_session": valid_for_session, "mode": mode, "risk_hash": risk_hash, "risk_engine": engine,
         "reasons": _reasons(verdict), "legs": legs, "checks": [dict(c) for c in checks],
         "exposure_session": exposure_session, "halt_state": dict(halt_state) if halt_state is not None else None,
         "created_at": created_at,

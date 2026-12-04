@@ -141,9 +141,17 @@ and LIVE every halt, release and overdue pending result, every exit vetoed on a 
 selling kill on a security risk neither holds nor has an order in (Juno's S14-P09 review, P2-4), goes to the
 operator's alert outbox (D19; Juno's S12-P02 review, N2).
 
+**IBKR's settled cash** (S13-P07; ADR-007 rule 2's cross-check): in PAPER, LIVE_READ_ONLY and LIVE the exposure carries
+IBKR's own settled-cash figure (``Exposure.settled_cash``, from ``velocity.engine.live_exposure.LiveExposure``), and the
+settled-cash check takes the smaller of it and risk's own count; the simulator gives none.
+
+**At send time** (S13-P07; ARCHITECTURE §3.1 checks 1 and 2): ``check_account`` runs check 1 on the executor's fresh
+account read, and ``confirm`` check 2 on an approval (an entry's bracket, an exit, or a stop sent on its own), recorded
+as a ``CONFIRM`` review before it is returned. See ``confirm``.
+
 Not here yet: the account-wide ``STALE_INPUT`` halt for stale data (the vetoes above are per entry), a cap for opening orders
-(S11-P08 finding 5: ``velocity.data.volume`` has no per-bar reader for the engine yet), IBKR's own settled-cash figure
-beside risk's count (ADR-007 rule 2: S13 reads it in PAPER and LIVE and uses the smaller, the cross-check).
+(S11-P08 finding 5: ``velocity.data.volume`` has no per-bar reader for the engine yet), rule P's stop price check at send
+time (S13-P07 task 6).
 
 Bank holidays need no settlement calendar here (Juno's S12-P04 review, MF-3a): T+1 is counted in exchange sessions
 (ADR-007), and on the two weekdays a year the exchange opens and the banks do not (Columbus Day, Veterans Day) a sale
@@ -159,7 +167,7 @@ import datetime as dt
 import re
 from dataclasses import dataclass, replace
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
-from typing import Any, Callable, Protocol
+from typing import Any, Callable, Mapping, Protocol
 
 from velocity.data.bars import Bar
 from velocity.data.universe import US_VENUES, ticker_of
@@ -170,14 +178,15 @@ from velocity.orchestrator.types import Action, Leg, Proposal, Reason, WorkingOr
 from velocity.reporting.redact import mask_accounts
 from velocity.research.botdata import STALE_DAYS, stale_after
 from velocity.research.provider import competing_runs, competing_text, possible_replacements
-from velocity.risk.account import account_mismatch
-from velocity.risk.approval import MODES, SIM_MODES, Approval, Vetoed, issue, new_approval_id
-from velocity.risk.ceiling import SECTION_7_INDUSTRY_SHARE, SECTION_7_SHARES
+from velocity.risk.account import account_at_send, account_mismatch
+from velocity.risk.approval import MODES, SIM_MODES, Approval, Vetoed, issue, new_approval_id, verify
+from velocity.risk.ceiling import D18, SECTION_7_INDUSTRY_SHARE, SECTION_7_SHARES
 from velocity.risk.halt_history import EVENT_KIND, HaltHistory, event_key, event_record
 from velocity.risk.halts import (TABLE, Halt, HaltBook, HaltCancel, HaltMoney, HaltState, Policy, Trigger,
                                   is_sale_of, money_for, sale_id)
-from velocity.risk.limits import Limits, check_limits, paper_shaped
-from velocity.risk.record import KIND, REVIEW, review_record
+from velocity.risk.limits import LIVE_MODES, Limits, check_limits, paper_shaped
+from velocity.risk.record import KIND, REVIEW, confirm_record, review_record
+from velocity.risk.sellers import exit_vetoes, read_stop_inputs, stop_quantity
 from velocity.risk.sources import AccountSource, Contract, ContractSource, Exposure, ExposureSource, ReviewLedger
 
 ZERO = Decimal("0")
@@ -192,6 +201,8 @@ ALERT_MODES = ("PAPER", "LIVE")  # the modes that must alert the operator (D19; 
 QUIET_VETOES = frozenset({"SHORT_SALE", "ALREADY_REVIEWED", "DUPLICATE_ORDER"})
 KILL_CODES = frozenset({"KILL_FLATTEN", "KILL_REDUCE"})  # the reason codes of the kill switch's sales (kill_sales)
 RECORDED_BY = "velocity.risk"  # the writer named in each halt_event risk records (velocity.risk.halt_history)
+SENDS = ("ENTRY", "EXIT", "STOP")  # what risk.confirm checks at send time (S13-P07): a bracket, an exit, a stop alone
+READ_KIND = "open_orders_read"  # velocity.ledger.reads.READ_KIND (a test keeps them equal; risk does not import it)
 
 
 class AlertSink(Protocol):
@@ -226,6 +237,37 @@ def _label(contract: object, security_id: str) -> str | None:
         return None
     industry = contract.industry
     return industry.strip() if isinstance(industry, str) and industry.strip() else None
+
+
+def _when(text: object) -> dt.datetime | None:
+    """A stored time (ISO text with a UTC offset, as the ledger writes one) as a datetime; None if it is not one."""
+    if not isinstance(text, str):
+        return None
+    try:
+        value = dt.datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return value if value.utcoffset() == dt.timedelta(0) else None
+
+
+def _price(value: object) -> Decimal | None:
+    return None if value is None else Decimal(str(value))
+
+
+def _legs_of(review: Mapping[str, Any]) -> tuple[Leg, ...]:
+    """An approving review's approved legs, as ``Leg`` values, from its stored record (prices are text there): the
+    legs ``risk.confirm`` checks (S13-P07). A leg approved for 0 shares, or one ``Leg`` refuses, raises ValueError."""
+    out = []
+    for g in review.get("legs") or ():
+        if type(g.get("approved")) is not int or g["approved"] <= 0:
+            raise ValueError(f"approval {review.get('approval_id')} lists a leg approved for {g.get('approved')!r} "
+                             "shares: nothing to confirm")
+        out.append(Leg(g["leg"], Side(g["side"]), Kind(g["kind"]), g["approved"], limit=_price(g.get("limit")),
+                       stop=_price(g.get("stop")), trail=_price(g.get("trail")),
+                       tif=TimeInForce(g["tif"]) if g.get("tif") else None))
+    if not out:
+        raise ValueError(f"approval {review.get('approval_id')} lists no legs: nothing to confirm")
+    return tuple(out)
 
 
 def _most_within(budget: Decimal, high: int, spend: Callable[[int], Decimal]) -> int:
@@ -452,6 +494,259 @@ class Risk:
         return Reason("STALE_SESSION", f"the decision is for {p.session.isoformat()}, and the newest session the "
                                        f"calendar says has closed is {newest.isoformat() if newest else 'none'}: risk "
                                        "reviews a decision only at the newest close (S12-P06)")
+
+    # ------------------------------------------------------------------ send time (S13-P07; ARCHITECTURE §3.1)
+
+    def check_account(self, snapshot: object, *, link: object, now: dt.datetime) -> Reason | None:
+        """§3.1 check 1, before every send (S13-P07 task 4): ``risk.account.account_at_send`` on the executor's fresh
+        ``BrokerReader.account()`` read, with risk's own mode and allow-list, so the executor never holds the list.
+        None, or the refusal; the executor sends nothing on a refusal and records it in its journal."""
+        return account_at_send(self._mode, snapshot, self._allow_list, now=now, link=link)
+
+    def confirm(self, approval: Approval | str, *, send: str, read_id: str | None = None,
+                stop: Decimal | None = None, trim: int = 0, joins_stop_group: bool = False) -> Approval | Vetoed:
+        """§3.1 check 2, ``risk.confirm``, at send time (S13-P07 task 3; ARCHITECTURE §4 "Planned", DATA_CONTRACTS §3
+        stage ``CONFIRM``): a fresh approval for this send, or a veto, appended to the ledger as a ``CONFIRM``
+        ``risk_review`` before it is returned (ADR-016 rule 3). ``approval`` is an approval risk issued, or the id of
+        one the ledger holds (after a restart, or for a stop days after its BUY: DATA_CONTRACTS §3, "What completes
+        it"); the ledger's record is the one confirmed. ``send`` names the order:
+
+        - ``ENTRY``: the BUY's bracket, its entry and its STP child (sized to the entry's quantity, R6-1). The approval
+          must be the decision's newest, valid for the decision session in progress, and its decision never vetoed.
+          New entries blocked by the settings veto it (``ENTRIES_BLOCKED``, as at review); the decision's own inputs
+          (bars, SI2601 research) are not read again. The halt state is read now (``halt_state``; unreadable: vetoed,
+          ``HALT_STATE_UNREADABLE``), the exposure
+          rebuilt now from risk's own source (§4.3), and every sizing limit run again (``_size``), the settled cash as
+          the smaller of risk's own count and IBKR's figure (``Exposure.settled_cash``), counting only what the
+          exposure lists (every intent already written), never this close's other approvals. In LIVE and
+          LIVE_READ_ONLY the D18 test cap is checked again from its code constants (``ceiling.D18``; ADR-002).
+        - ``EXIT``: a TRIM's or an EXIT's exit legs. No halt blocks it. The one-seller check (``sellers.exit_vetoes``,
+          ``STOP_RESTS`` and ``SHORT_SALE``; Juno's S12-P02 review N3) and the stacking check run on the fresh exposure;
+          ``joins_stop_group`` is the executor's word that a full exit goes in the stop's OCA group (Invariant S b).
+        - ``STOP``: a protective stop sent on its own, an amend, a re-place or a first stop (after a veto, or a crash
+          between the entry and its child), in the always-allowed form (§3.1, §3.2): no halt blocks it, and the
+          decision's veto does not (a veto is never final for protection, ADR-018 rule 4). Its quantity is Invariant S
+          (a), ``sellers.stop_quantity``, from the ``open_orders_read`` named by ``read_id`` (Park 9): the shares held,
+          less the TRIM (``trim``, or one the read shows working) and the sells Velocity cannot match, 0 when flat,
+          which is a veto (``STOP_FLAT``; R4-3). ``stop`` is the price sent; rule P's check (§5.2) is task 6's, not
+          built yet. The approval is the position's BUY approval; the new one approves the protective leg alone, as a
+          SELL STP GTC at ``stop``, valid for the session in progress.
+
+        Every send passes the account (check 1 again, through risk's own account source) and contract checks. Risk
+        may shrink or veto; it never enlarges an entry or an exit. Raises (nothing recorded, nothing sent) for an
+        approval that ``verify`` refuses, one the ledger does not hold or holds otherwise, an approval that is not the
+        decision's newest for an entry or an exit, or arguments that do not fit the send."""
+        if send not in SENDS:
+            raise ValueError(f"send is one of {', '.join(SENDS)}")
+        if type(trim) is not int or trim < 0 or type(joins_stop_group) is not bool:
+            raise ValueError("trim is whole shares, at least 0, and joins_stop_group True or False")
+        if send == "STOP" and (type(stop) is not Decimal or not stop.is_finite() or stop <= 0):
+            raise ValueError("a stop sent on its own names its price, a finite Decimal above zero")
+        if send != "STOP" and (stop is not None or read_id is not None or trim):
+            raise ValueError("stop, read_id and trim belong to a stop sent on its own (send STOP)")
+        created_at = self._market.now()
+        session = self._market.last_closed_session()
+        if session is None:
+            raise LookupError("no session has closed yet: there is no decision session in progress")
+        base = self._recorded_approval(approval)
+        legs = _legs_of(base)
+        sid, decision_id, con_id = base["security_id"], base["decision_id"], base.get("con_id")
+        action = base.get("action")
+        vetoes: list[Reason] = []
+        checks: list[dict[str, object]] = []
+        exposure: Exposure | None = None
+        halt: HaltState | None = None
+        if send == "STOP":
+            guard = next((g for g in legs if g.leg == "protective"), None)
+            if action != "BUY" or guard is None:
+                raise ValueError(f"approval {base['approval_id']} is no BUY's approval with a protective leg: a stop "
+                                 "is confirmed from the approval of the BUY that opened its position")
+            vetoes += self._account_vetoes()
+            quantity, why, check, read_con = self._stop_size(read_id, sid, con_id, created_at, trim)
+            vetoes += why
+            vetoes += self._contract_vetoes_of(sid, read_con)
+            checks += [check] if check is not None else []
+            proposed = (Leg("protective", Side.SELL, Kind.STOP, quantity or guard.quantity, stop=stop,
+                            tif=TimeInForce.GTC),)
+            valid, reasons = session, (Reason("STOP_SIZED", "the protective stop sized to Invariant S (a) from the "
+                                                            f"read {read_id} (ADR-018 rule 3; R4-3)"),)
+            label, approved = "APPROVED", proposed
+        else:
+            self._check_newest(base, send)
+            proposed, valid = legs, base["valid_for_session"]
+            p = Proposal(decision_id, valid, sid, Action(action), (Reason("CONFIRM", "the send-time check"),),
+                         legs=legs, con_id=con_id)
+            if valid != session:
+                vetoes.append(Reason("APPROVAL_STALE", f"the approval is for {valid.isoformat()}, and the decision "
+                                                       f"session in progress is {session.isoformat()}: an approval "
+                                                       "from T backs a send only before T+1's close (§3.1)"))
+            if self._vetoed(decision_id):
+                vetoes.append(Reason("APPROVAL_REVOKED", f"decision {decision_id} has a VETOED review: a veto is final "
+                                                         "for its entries and exits (ADR-018 rule 4; R3-1)"))
+            self._begin(session)
+            exposure, why = self._exposure_at(session)
+            vetoes += why
+            vetoes += self._account_vetoes()
+            vetoes += self._contract_vetoes_of(sid, con_id)
+            quantity, shrink = None, []
+            if send == "ENTRY":
+                if not self._entries_allowed:  # read at start, as review reads it: a safety secret is missing
+                    vetoes.append(Reason("ENTRIES_BLOCKED", "new entries are blocked: a safety secret is missing "
+                                                            "(ADR-002 rule 7)"))
+                try:  # read now, not at T (§3.1 check 2); a source that cannot answer stops entries only (§3.2)
+                    halt = self.halt_state(session)
+                except Exception as exc:
+                    vetoes.append(Reason("HALT_STATE_UNREADABLE", f"the halt state could not be read now "
+                                                                  f"({type(exc).__name__}): no new entry (S12-P05)"))
+                if not vetoes and exposure is not None:
+                    quantity, shrink, checks, why = self._size(p, exposure, pending=())
+                    vetoes += why
+                    if not why and self._mode in LIVE_MODES:
+                        quantity, cap, check = self._d18(checks, quantity)
+                        checks.append(check)
+                        shrink += cap
+                        if quantity <= 0:
+                            vetoes += cap
+                if halt is not None:
+                    vetoes += halt.entry_vetoes(sid)
+            elif exposure is not None:
+                vetoes += exit_vetoes(exposure, sid, sum(g.quantity for g in legs), joins_stop_group=joins_stop_group)
+            vetoes += self._stacked(p, exposure, pending=())
+            if not vetoes:  # plain values: the entry and its stop shrink together, an exit never changes
+                approved, label, reasons = self._terms(p, quantity, shrink)
+        verdict: Approval | Vetoed
+        if vetoes:
+            verdict = Vetoed(decision_id, tuple(vetoes))
+        else:  # issued only here and in review(), each recorded before it is returned (Juno's S12-P02 review, N1)
+            verdict = issue(approval_id=self._new_id(decision_id), decision_id=decision_id, security_id=sid,
+                            legs=approved, verdict=label, mode=self._mode, reasons=reasons, risk_hash=self._risk_hash,
+                            valid_for_session=valid)
+        self._ledger.append(KIND, confirm_record(
+            base, proposed, verdict, send=send, engine=self.name, mode=self._mode, risk_hash=self._risk_hash,
+            checks=checks, exposure_session=exposure.session if exposure is not None else None,
+            halt_state=None if halt is None else {**halt.as_record(), "money": self._money.source},
+            read_id=read_id, valid_for_session=valid, created_at=created_at))
+        if isinstance(verdict, Vetoed):
+            self._alert_confirm(send, base, verdict, created_at)
+        return verdict
+
+    def _recorded_approval(self, approval: Approval | str) -> dict[str, Any]:
+        """The approving review the ledger holds for ``approval`` (verified first when it is an approval value);
+        raises when there is none, or when the ledger's record is not this approval (another ledger, or a change)."""
+        given = verify(approval) if not isinstance(approval, str) else None
+        approval_id = approval if isinstance(approval, str) else given.approval_id  # type: ignore[union-attr]
+        found = [r for r in self._ledger.records(KIND) if r.get("approval_id") == approval_id
+                 and r.get("verdict") in ("APPROVED", "SHRUNK")]
+        if len(found) != 1 or found[0].get("mode") != self._mode:
+            raise LookupError(f"approval {approval_id} is not recorded once in this {self._mode} ledger: nothing to "
+                              "confirm, nothing is sent")
+        rec = found[0]
+        if type(rec.get("valid_for_session")) is str:
+            rec["valid_for_session"] = dt.date.fromisoformat(rec["valid_for_session"])
+        if given is not None and (given.legs != _legs_of(rec) or given.decision_id != rec.get("decision_id")
+                                  or given.security_id != rec.get("security_id")
+                                  or given.valid_for_session != rec["valid_for_session"]):
+            raise LookupError(f"approval {approval_id} differs from the ledger's record of it: nothing is sent")
+        return rec
+
+    def _check_newest(self, base: Mapping[str, Any], send: str) -> None:
+        """An entry or an exit is confirmed from its decision's newest approval only, so a second confirm of an older
+        one can never enlarge what a CONFIRM shrank (§3.1: risk never enlarges). A stop's own CONFIRM (``send``
+        ``STOP``, its protective leg alone) is no newer approval of the entry or the exit."""
+        newest = [r for r in self._ledger.records(KIND) if r.get("decision_id") == base["decision_id"]
+                  and r.get("verdict") in ("APPROVED", "SHRUNK") and r.get("send") != "STOP"]
+        newest = newest[-1] if newest else {}  # a stop's own CONFIRM approves its protection only, never the entry
+        if newest.get("approval_id") != base["approval_id"]:
+            raise ValueError(f"approval {base['approval_id']} is not decision {base['decision_id']}'s newest "
+                             f"({newest.get('approval_id')} is): an {send.lower()} is confirmed from the newest only")
+        roles = {g.get("leg") for g in base.get("legs", ())}
+        if (send == "ENTRY") != (base.get("action") == "BUY") or (send == "ENTRY" and "entry" not in roles) or (
+                send == "EXIT" and roles != {"exit"}):
+            raise ValueError(f"approval {base['approval_id']} of a {base.get('action')} is no {send.lower()}")
+
+    def _vetoed(self, decision_id: str) -> bool:
+        return any(r.get("decision_id") == decision_id and r.get("verdict") == "VETOED"
+                   for r in self._ledger.records(KIND))
+
+    def _stop_size(self, read_id: str | None, security_id: str, con_id: int | None, at: dt.datetime,
+                   trim: int) -> tuple[int | None, list[Reason], dict[str, object] | None, int | None]:
+        """Invariant S (a) for a stop sent on its own, from the ``open_orders_read`` the executor took for this send
+        (Park 9; ARCHITECTURE §3.1): (quantity, vetoes, check, the read's con_id). The read is of risk's mode, the
+        security and its ``con_id``, the newest of that ``con_id``, named by no intent yet (one read backs one send),
+        taken during this event (at or after the engine clock's now) with the link ``CONNECTED`` at every request
+        and return; anything else sends nothing (a protective send is then escalated, §5.2 rule P)."""
+        if read_id is None:
+            return None, [Reason("NO_READ", "a stop sent on its own is sized from a fresh open_orders_read named in "
+                                            "read_id (ARCHITECTURE §3.1, Park 9)")], None, con_id
+        reads = list(self._ledger.records(READ_KIND))
+        read = next((r for r in reads if r.get("read_id") == read_id), None)
+        if read is None:
+            return None, [Reason("READ_UNKNOWN", f"read {read_id} is not in the ledger")], None, con_id
+        mine = read.get("con_id")
+        why: list[str] = []
+        if read.get("mode") != self._mode or read.get("security_id") != security_id or (
+                con_id is not None and mine != con_id):
+            why.append(f"it is of {read.get('mode')} {read.get('security_id')} (con_id {mine}), not this send's")
+        if [r.get("read_id") for r in reads if r.get("con_id") == mine][-1:] != [read_id]:
+            why.append("it is not the newest read of its con_id")
+        if any(i.get("read_id") == read_id for i in self._ledger.records("order_intent")):
+            why.append("it already backs an intent: one read backs one send")
+        taken = _when(read.get("orders_as_of"))
+        if taken is None or taken < at:
+            why.append(f"it was taken at {read.get('orders_as_of')}, before this event ({at.isoformat()})")
+        states = (read.get("link") or {}).get("states") or []
+        if not states or any(s != "CONNECTED" for s in states):
+            why.append("the link was not CONNECTED at every request and return")
+        if why:
+            return None, [Reason("READ_REFUSED", f"read {read_id} backs no send: {'; '.join(why)} (ARCHITECTURE §3.1, "
+                                                 "Park 9)")], None, mine if type(mine) is int else con_id
+        actions = {d.get("decision_id"): d.get("action") for d in self._ledger.records("decision")}
+        try:
+            inputs = read_stop_inputs(read, self._ledger.records("order_intent"), actions)
+            inputs["trim"] = max(trim, inputs["trim"])  # one exit at a time: the TRIM made room for, or the one seen
+            quantity = stop_quantity(**{k: max(0, v) for k, v in inputs.items()}) if inputs["held_used"] >= 0 else 0
+        except ValueError as exc:
+            return None, [Reason("READ_REFUSED", f"read {read_id} backs no send: {exc}")], None, mine
+        check: dict[str, object] = {"check": "invariant_s", "read_id": read_id, **inputs, "allows": quantity}
+        if quantity <= 0:
+            return 0, [Reason("STOP_FLAT", f"Invariant S (a) from read {read_id} is 0 (held {inputs['held_used']}, "
+                                           f"protected {inputs['protected']}): no stop, and an approved 0 backs none "
+                                           "(ADR-018 rule 3; R4-3)")], check, mine
+        return quantity, [], check, mine
+
+    @staticmethod
+    def _d18(checks: list[dict[str, object]], quantity: int) -> tuple[int, list[Reason], dict[str, object]]:
+        """The D18 test cap at send time in LIVE and LIVE_READ_ONLY (§3.1 check 2; ADR-002 rule 3), from its code
+        constants, never the settings: one position at most ``D18['max_position_usd']`` and all of them at most
+        ``D18['total_capital_usd']``, counting what the sizing counted (held, working and this entry)."""
+        by = {c["check"]: c for c in checks}
+        position, total = by["max_position_usd"], by["total_capital_usd"]
+        price = position["price"]
+        assert isinstance(price, Decimal)
+        allows = min(_floor((D18["max_position_usd"] - position["in_name"]) / price),  # type: ignore[operator]
+                     _floor((D18["total_capital_usd"] - total["invested"]) / price))  # type: ignore[operator]
+        check: dict[str, object] = {"check": "d18_test_cap", "position_limit": D18["max_position_usd"],
+                                    "total_limit": D18["total_capital_usd"], "in_name": position["in_name"],
+                                    "invested": total["invested"], "price": price, "allows": allows}
+        if allows >= quantity:
+            return quantity, [], check
+        return allows, [Reason("D18_TEST_CAP", f"D18's code ceiling, {D18['max_position_usd']} USD a position and "
+                                               f"{D18['total_capital_usd']} USD in all, allows {allows} shares "
+                                               "(ADR-012; ADR-002 rule 3)")], check
+
+    def _alert_confirm(self, send: str, base: Mapping[str, Any], verdict: Vetoed, at: dt.datetime) -> None:
+        """A vetoed stop leaves a position without the stop it needed: urgent, unless it was vetoed only because
+        Invariant S (a) is 0 (flat). A vetoed exit is told as review tells one (N2), unless only a sell already
+        working stopped it. A vetoed entry is not alerted (D19)."""
+        codes = sorted({r.code for r in verdict.reasons})
+        if send == "STOP" and codes != ["STOP_FLAT"]:
+            self._alert(f"stop-confirm-vetoed:{base['decision_id']}:{at.isoformat()}",
+                        f"the protective stop of {base['security_id']} was vetoed at send time ({', '.join(codes)}): "
+                        "it is not sent. Check the position's stop in TWS (RK-4)", True, at)
+        elif send == "EXIT" and set(codes) - QUIET_VETOES:
+            self._alert(f"exit-confirm-vetoed:{base['decision_id']}", f"the {base.get('action')} of "
+                        f"{base['security_id']} was vetoed at send time ({', '.join(codes)}): it is not sent; the "
+                        "position's resting stop still protects it", False, at)
 
     # ------------------------------------------------------------------ halts and the kill switch (S12-P05)
 
@@ -794,21 +1089,24 @@ class Risk:
         return [found] if found is not None else []
 
     def _contract_vetoes(self, p: Proposal) -> list[Reason]:
+        return self._contract_vetoes_of(p.security_id, p.con_id)
+
+    def _contract_vetoes_of(self, security_id: str, con_id: int | None) -> list[Reason]:
         try:
-            ticker_of(p.security_id)
+            ticker_of(security_id)
         except ValueError:
             return [Reason("NOT_US_LISTING", "the security id is not VENUE:TICKER on a US venue (SC-2, D1)")]
         try:
-            contract = self._contracts.contract(p.security_id)
+            contract = self._contracts.contract(security_id)
         except Exception as exc:
             return [Reason("CONTRACT_UNREADABLE", f"the contract could not be read ({type(exc).__name__})")]
         # the industry cap's label: the first read at this close, so one close never groups a security two ways
-        self._industries.setdefault(p.security_id, _label(contract, p.security_id))
+        self._industries.setdefault(security_id, _label(contract, security_id))
         if type(contract) is not Contract:
             return [Reason("CONTRACT_UNKNOWN", "no contract details for this security: nothing is sent unchecked "
                                                "(ARCHITECTURE §3.1 check 3)")]
         out = []
-        if contract.security_id != p.security_id or (p.con_id is not None and contract.con_id != p.con_id):
+        if contract.security_id != security_id or (con_id is not None and contract.con_id != con_id):
             out.append(Reason("CONTRACT_MISMATCH", "the contract found is not the one proposed"))
         if contract.sec_type != "STK":
             out.append(Reason("NOT_A_STOCK", f"a {contract.sec_type} contract: Velocity trades stocks only (SC-1)"))
@@ -837,20 +1135,23 @@ class Risk:
         execution cancels or resizes first (ADR-018, ARCHITECTURE §5.2)."""
         return [o for o in exposure.working.get(security_id, ()) if o.side != Side.BUY and o.leg != "protective"]
 
-    def _exits_approved(self, security_id: str) -> int:
-        return sum(1 for d in self._pending if d.security_id == security_id and d.exit_quantity > 0)
+    def _exits_approved(self, security_id: str, pending: tuple[_Pending, ...] | None = None) -> int:
+        pending = tuple(self._pending) if pending is None else pending
+        return sum(1 for d in pending if d.security_id == security_id and d.exit_quantity > 0)
 
-    def _stacked(self, p: Proposal, exposure: Exposure | None) -> list[Reason]:
+    def _stacked(self, p: Proposal, exposure: Exposure | None, pending: tuple[_Pending, ...] | None = None
+                 ) -> list[Reason]:
         """EX-2, ADR-018 rule 3 (S12-P06): no order stacked on another in a security. A TRIM or EXIT waits while a sell
         other than the position's protective stop works (``_sellers``), or an exit was approved earlier at this close
         (``DUPLICATE_ORDER``). A BUY carries its own protective stop, a sell order, so it waits while any order works in
         the security (an entry, the position's stop, an exit, or one whose side is neither) or any order was approved
         for it earlier at this close (``DUPLICATE_ORDER``), and while shares are held (``ALREADY_HELD``: no adds, the
         entry rules' own rule; Juno's S12-P06 review, P1-1): its stop would be a second sell order on one position.
-        Nothing when the exposure cannot be read: that is a veto already."""
+        Nothing when the exposure cannot be read: that is a veto already. ``pending`` as for ``_size``."""
         if exposure is None:
             return []
         sid = p.security_id
+        pending = tuple(self._pending) if pending is None else pending
         out: list[Reason] = []
         if p.action is Action.BUY:
             held = exposure.held(sid)
@@ -859,12 +1160,12 @@ class Risk:
                                                   "stop would be a second sell order on one position (one seller, "
                                                   "ADR-018 rule 3; S11-P04)"))
             working = list(exposure.working.get(sid, ()))
-            entries = sum(1 for d in self._pending if d.security_id == sid and d.entry_quantity > 0)
-            approved = [(entries, "entry"), (self._exits_approved(sid), "exit")]
+            entries = sum(1 for d in pending if d.security_id == sid and d.entry_quantity > 0)
+            approved = [(entries, "entry"), (self._exits_approved(sid, pending), "exit")]
             why = "one entry at a time, and its protective stop is a sell order, never one beside another"
         else:
             working = self._sellers(exposure, sid)
-            approved = [(self._exits_approved(sid), "exit")]
+            approved = [(self._exits_approved(sid, pending), "exit")]
             why = "one exit at a time beside the position's protective stop"
         found = [f"{o.order_id} ({o.leg} {getattr(o.kind, 'value', o.kind)} for {o.quantity})" for o in working]
         found += [f"{n} {what} approval(s) earlier at this close" for n, what in approved if n]
@@ -1079,9 +1380,13 @@ class Risk:
             return close
         return None  # a trailing buy has no price bound
 
-    def _size(self, p: Proposal, exposure: Exposure) -> tuple[int, list[Reason], list[dict[str, object]], list[Reason]]:
-        """The most shares every limit allows: (quantity, shrink reasons, checks, vetoes)."""
+    def _size(self, p: Proposal, exposure: Exposure, pending: tuple[_Pending, ...] | None = None
+              ) -> tuple[int, list[Reason], list[dict[str, object]], list[Reason]]:
+        """The most shares every limit allows: (quantity, shrink reasons, checks, vetoes). ``pending`` are the approvals
+        not yet in the exposure (this close's, at review; none at send time, ``confirm``, whose exposure lists every
+        intent already written)."""
         limits, sid = self._limits, p.security_id
+        pending = tuple(self._pending) if pending is None else pending
         entry = next(g for g in p.legs if g.leg == "entry")
         guard = next((g for g in p.legs if g.leg == "protective"), None)
         close = self._close(sid, p.session)
@@ -1116,7 +1421,7 @@ class Risk:
                                                      "be read: the limits cannot be checked")]
             marks[held] = mark
         working_value: dict[str, Decimal] = {}
-        committed = sum((d.outlay for d in self._pending), ZERO)  # cash the entries already working or approved take
+        committed = sum((d.outlay for d in pending), ZERO)  # cash the entries already working or approved take
         for security, orders in exposure.working.items():
             for o in orders:
                 if o.leg != "entry":
@@ -1127,7 +1432,7 @@ class Risk:
                                                          "by: the limits cannot be checked")]
                 working_value[security] = working_value.get(security, ZERO) + Decimal(o.quantity) * value
                 committed += self._outlay(o.quantity, value, p.session, o.kind is Kind.STOP)
-        for d in self._pending:
+        for d in pending:
             working_value[d.security_id] = working_value.get(d.security_id, ZERO) + d.entry_value
         held_value = {s: Decimal(q) * marks[s] for s, q in exposure.holdings.items()}
         exposed = {s: held_value.get(s, ZERO) + working_value.get(s, ZERO)  # by security: held, working, approved
@@ -1148,8 +1453,11 @@ class Risk:
         # reading than "from the session the buy trades on", which would count it one close sooner (ADR-007's "a sale
         # can delay the next entry by one session"). Entries working and approved at this close take their cash first.
         # A sale whose fees exceeded its value brought no cash to settle (its fees left at once): it counts as 0.
+        # In PAPER and LIVE IBKR's own settled-cash figure is the cross-check: the smaller wins (ADR-007 rule 2; S13-P07)
         unsettled = sum((max(s.proceeds, ZERO) for s in exposure.sales if s.session >= p.session), ZERO)
-        available = exposure.cash - unsettled - committed
+        own = exposure.cash - unsettled
+        ibkr = exposure.settled_cash
+        available = (own if ibkr is None else min(own, ibkr)) - committed
         by_cash = _most_within(available, entry.quantity, lambda q: self._outlay(q, price, p.session, stop_entry))
 
         loss_limit, equity_limit = limits.planned_loss_per_trade_usd, None
@@ -1215,9 +1523,11 @@ class Risk:
               "allows": by_loss}),
             ("SETTLED_CASH", f"a cash account spends only settled cash, costs included: {available} USD, after "
                              f"{unsettled} USD of sales not settled until the next session (T+1) and {committed} USD "
-                             "for entries working or approved at this close (ADR-007 rule 2)", by_cash,
+                             "for entries working or approved at this close"
+                             f"{'' if ibkr is None else f', IBKR settled {ibkr} USD (the smaller wins)'} (ADR-007 rule 2)",
+             by_cash,
              {"check": "settled_cash", "limit": available, "cash": exposure.cash, "unsettled": unsettled,
-              "committed": committed, "price": price,
+              "ibkr_settled": ibkr, "committed": committed, "price": price,
               "outlay": self._outlay(quantity, price, p.session, stop_entry) if quantity > 0 else ZERO,
               "allows": by_cash}),
             *([industry_check] if industry_check is not None else []),

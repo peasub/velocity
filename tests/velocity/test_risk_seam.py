@@ -286,12 +286,14 @@ def _issue_calls(tree: ast.AST) -> list[str]:
 
 
 def test_only_review_issues_an_approval_inside_velocity_risk() -> None:
-    """N1, the runtime half: in velocity/risk, subfolders included, every issue() call sits in a ``review`` method, so
-    no private method returns an approval that skipped the ledger. ``Risk._terms`` gives plain values, ``_verdict``
-    is gone, and Risk cannot be subclassed to override a check."""
+    """N1, the runtime half: in velocity/risk, subfolders included, every issue() call sits in a ``review`` method, or
+    in ``Risk.confirm``, the send-time check (S13-P07; ARCHITECTURE §3.1 check 2), which records its CONFIRM review
+    before it returns the approval, as review does; so no private method returns an approval that skipped the ledger.
+    ``Risk._terms`` gives plain values, ``_verdict`` is gone, and Risk cannot be subclassed to override a check."""
     calls = sorted((path.relative_to(ROOT).as_posix(), where) for path in (ROOT / "velocity" / "risk").rglob("*.py")
                    if path.name != "approval.py" for where in _issue_calls(ast.parse(path.read_text(encoding="utf-8"))))
-    assert calls == [("velocity/risk/engine.py", "review"), ("velocity/risk/stub.py", "review")]
+    assert calls == [("velocity/risk/engine.py", "confirm"), ("velocity/risk/engine.py", "review"),
+                     ("velocity/risk/stub.py", "review")]
     assert _issue_calls(ast.parse("from velocity.risk.approval import issue as mk\nclass R:\n    def _x(self):\n"
                                   "        return mk(), approval.issue()\n")) == ["_x", "_x"]  # the finder sees both
     assert not hasattr(Risk, "_verdict")
