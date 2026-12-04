@@ -5,9 +5,15 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+<<<<<<< HEAD
 - **2026-12-04:** Closed the small fixes from Juno's risk-test review (S12-P07): the seam test now checks the earlier approval and only accepts the intended errors; 215 tests pass. The two open risk gaps (no spread check, foreign buy orders) are now tasks on S13-P07. Gate F still waits on them. Nothing needed from you.
 - **2026-12-04:** Kai built the first two parts of the send-time risk package (S13-P07): the ledger now refuses a second stop while the first is in doubt, and an exit is refused while a full-size stop rests. 82 new tests pass. Seven tasks remain for the next session, then Juno reviews. Nothing needed from you.
 - **2026-12-04:** Juno reviewed the halt-file fix: it works, but 5 follow-ups remain (a reused halt id can block entries for good, a runbook line, one missing test, routing). Gate F is still not passable. Nothing needed from you.
+=======
+- **2026-12-04:** S13-P07 progress: the risk check at send time, the account/mode check and the live exposure read are built and tested (tasks 1-5 of 9). Still open: stop price rule, connection-lost halt, then Juno's review. Nothing needed from you.
+- **2026-12-04:** Juno reviewed the halt-file fix: it works, but 5 follow-ups remain (a reused halt id can block entries for good, a runbook line, one missing test, routing). Gate F is still not passable. Nothing needed from you.
+- **2026-12-04:** Kai fixed the halt-file gap (F1): a restarted engine now checks the halt file against the ledger and blocks entries if a halt was lost. Each halt and release is now also written to the ledger. Suites pass. Open: a tool step to restore lost halts into the file (Rowan), and Juno's review. Nothing needed from you.
+>>>>>>> 42d3ea0 (VEL-S13-P07: session 2 close (handoff, note, claim released))
 
 ## Breakthroughs
 
