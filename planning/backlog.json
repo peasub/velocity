@@ -1,7 +1,7 @@
 {
   "schema": "velocity.backlog.v1",
   "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
-  "updated": "2026-12-03",
+  "updated": "2026-12-04",
   "kickoff": "2026-10-12",
   "current_sprints": [
     "S00"
@@ -5966,7 +5966,7 @@
               "done": true
             },
             {
-              "t": "Quinn (Kai for the test): Juno's round 9 P3s, none needs a re-pin: R9-1 a test that the run-time reading keeps the vintage's pulls with bars (stocks with bars refused twice after the vintage, then re-pulled with bars: the past-vintage report stops, the default-vintage report is written); R9-2 docs/DATA_CONTRACTS.md:52 for Changes #8 (two caps, the run-time reading); R9-3 a handoff/runbook line 'report only from the live store, never from a copy made during a loader pass', and, in the next dated entry needed for another reason, 'allows both' qualified (a later confirmed fault blocks earlier vintages for good) and '2.1 to 2.4' read '2.1 to 2.3'; R9-4 reword the S08-P12 task so VH-07's adoption decision comes before its design run [2026-12-03 cycle 25: R9-1 test, R9-2 and R9-3's first half done on wip/S08-P06-c25; R9-3's wording fixes and R9-4 still open]",
+              "t": "Quinn (Kai for the test): Juno's round 9 P3s, none needs a re-pin: R9-1 a test that the run-time reading keeps the vintage's pulls with bars (stocks with bars refused twice after the vintage, then re-pulled with bars: the past-vintage report stops, the default-vintage report is written); R9-2 docs/DATA_CONTRACTS.md:52 for Changes #8 (two caps, the run-time reading); R9-3 a handoff/runbook line 'report only from the live store, never from a copy made during a loader pass', and, in the next dated entry needed for another reason, 'allows both' qualified (a later confirmed fault blocks earlier vintages for good) and '2.1 to 2.4' read '2.1 to 2.3'; R9-4 reword the S08-P12 task so VH-07's adoption decision comes before its design run [2026-12-03 cycle 25: R9-1 test, R9-2 and R9-3's first half done on wip/S08-P06-c25; R9-3's wording fixes and R9-4 still open] [2026-12-04: R9-4 done on wip/S08-P12-c26: the S08-P12 task now reads 'before VH-07's design run', and VH-07's decision came before it (VH07_PREREG Changes, third entry, which also records R9-3 a and c for VH-07); VH05_PREREG's own R9-3 wording still waits for its next entry needed for another reason]",
               "done": false
             }
           ],
@@ -6661,11 +6661,15 @@
               "done": true
             },
             {
-              "t": "Quinn: decide in a VH07_PREREG dated entry, before the verdict run, whether VH-07 adopts VH05_PREREG Changes #8's two rules (two refusal caps by bars; the stop on the answers known at run time, Juno's R8-1). scripts/run_vh07.py calls run_vh05.check_refusals without the stocks with bars and reads answers at its vintage only, so after a pass over every stock its single cap will likely stop VH-07 too, and a vintage inside a loader pass may pass it. Design and verdict on one set of pins",
+              "t": "Quinn: decide in a VH07_PREREG dated entry, before the verdict run, whether VH-07 adopts VH05_PREREG Changes #8's two rules (two refusal caps by bars; the stop on the answers known at run time, Juno's R8-1). scripts/run_vh07.py calls run_vh05.check_refusals without the stocks with bars and reads answers at its vintage only, so after a pass over every stock its single cap will likely stop VH-07 too, and a vintage inside a loader pass may pass it. Design and verdict on one set of pins [Juno's R9-4: before VH-07's design run, not only its verdict] [Done 2026-12-04 by Quinn (Opus 5.5) on wip/S08-P12-c26, before any VH-07 design or verdict result: VH-07 adopts both rules as VH-05's code reads them, VH07_PREREG Changes, third entry, SHA-256 cfb2a6c8..., previous 9daef03e...; R8-1 classed as stricter, the two caps as a bug fix under :86, with a fallback (R8-1 only) named if Juno rules otherwise; run_vh07.py refusal_stop and a run-time report line, 2 new tests (7 of 7 mutants killed); run_vh05.py and its pin (c84f405c...) unchanged. PROPOSED until Juno's review, task below]",
+              "done": true
+            },
+            {
+              "t": "Juno: review VH07_PREREG Changes, third entry (SHA-256 cfb2a6c8f270eb388e92f94141ce3fbcaa8bf2a3e2ab36e5e1d8fba2c07501cf, previous 9daef03e...c71c; VH-07 adopts VH05_PREREG Changes #8's two refusal caps by bars and the stop on the answers known at run time, Juno's R8-1), and rule on its :86 classification (R8-1 stricter; the two caps a bug fix, since a refused stock with bars moves no VH-07 number; fallback named: R8-1 only, single cap kept). Check the runner (run_vh07.py refusal_stop, answers_now_line, the new PREREG_SHA256; run_vh05.py pin unchanged at c84f405c...) and the two new tests in tests/velocity/test_run_vh07.py, on wip/S08-P12-c26, before VH-07's design run; the branch is merged into main only after this review",
               "done": false
             },
             {
-              "t": "Mac (local): the design run from a clean clone with --out-dir docs/studies, then the verdict run (--workers 4)",
+              "t": "Mac (local): the design run from a clean clone with --out-dir docs/studies, then the verdict run (--workers 4) [2026-12-04: only after Juno's review of VH07_PREREG Changes, third entry, and its merge into main, at a vintage dated 2026-12-15 or later (the 116 confirmed refusals); from the live store, never a copy made during a loader pass; design and verdict under one set of pins]",
               "done": false
             },
             {
@@ -6768,6 +6772,13 @@
               "by": "quinn",
               "needs_reply": false,
               "text": "scripts/run_vh07.py's pin of scripts/run_vh05.py moved again, to c84f405c... (was 290f4af9...), with VH-05's Changes #8. VH-07's own refusal reading is unchanged: one cap at its vintage. A design report made under the old pin cannot serve a verdict under the new one, so run the design and the verdict both before #8 is merged or both after; after is simpler. New task: whether VH-07 adopts #8's two rules, in its own dated entry before the verdict run. PROPOSED until Juno reviews."
+            },
+            {
+              "date": "2026-12-04",
+              "from": "Claude",
+              "by": "quinn",
+              "needs_reply": false,
+              "text": "VH-07 now uses the same IBKR-refusal rules as VH-05 (dated Changes entry 3 in docs/studies/VH07_PREREG.md; PROPOSED until Juno reviews). Stocks with no prices keep the original limit, so the 116 stocks IBKR no longer recognises still block any VH-07 run before December 15. Stocks with prices get VH-05's own 4% limit: in VH-07 a refusal of such a stock changes no number, and the old single limit would likely have stopped VH-07 for good after the next full price update, perhaps between its design and verdict runs. The check also reads every IBKR answer known when the run is made, so a date picked in the middle of a price update cannot hide refusals. Decided before any VH-07 result exists. Juno is asked to rule whether the two-limit part counts as a bug fix under the study's change rule; a stricter fallback is named in the entry. New SHA-256 cfb2a6c8f270eb388e92f94141ce3fbcaa8bf2a3e2ab36e5e1d8fba2c07501cf (previous 9daef03e854638ec2eb8b035c54b2547533d6079693e1b435f694f8187adc71c), pinned in scripts/run_vh07.py; scripts/run_vh05.py unchanged. Tests: 4,061 and 297 pass; 7 of 7 mutants of the new code killed. Model: Opus 5.5. Branch wip/S08-P12-c26: merge only after Juno's review, and no VH-07 design run before that. No price data was read."
             }
           ]
         }
@@ -19426,6 +19437,12 @@
         "by": "iris",
         "item": "S00-P12",
         "did": "Minutes: no decisions; actions: Atlas rebalance Quinn WIP, Remy S11-P08 review, local session VH-05 after 2026-12-15."
+      },
+      {
+        "date": "2026-12-04",
+        "by": "quinn",
+        "item": "S08-P12",
+        "did": "VH07_PREREG Changes third entry (SHA-256 cfb2a6c8...): VH-07 adopts VH05 #8's two refusal caps and the run-time stop; run_vh07.py refusal_stop with 2 new tests (7 of 7 mutants killed); PROPOSED until Juno's review."
       }
     ],
     "last_weekly": "2026-W49"

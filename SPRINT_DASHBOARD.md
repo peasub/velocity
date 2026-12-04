@@ -1,6 +1,6 @@
 # Velocity sprint dashboard
 
-Generated from `planning/backlog.json` (updated 2026-12-03) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
+Generated from `planning/backlog.json` (updated 2026-12-04) by `python scripts/trello_sync.py --dashboard`. Do not edit by hand.
 Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 114 of 168 planned packages
-- **Activity** (finished steps in team.log): Nova 239 · Atlas 57 · Sage 10 · Quinn 47 · Rowan 49 · Kai 126 · Vera 26 · Juno 174 · Piper 15 · Finch 2 · Orion 4 · Iris 37 · Ari 43 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 239 · Atlas 57 · Sage 10 · Quinn 48 · Rowan 49 · Kai 126 · Vera 26 · Juno 174 · Piper 15 · Finch 2 · Orion 4 · Iris 37 · Ari 43 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (0):** nothing
 
@@ -33,7 +33,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 | 🧭 Nova | Scrum master | 2026-12-04 · S00-P12: Blocker meeting: S06-P12 owner Kai+Quinn, next step a local session with Drive checksums and IBKR prices; Quinn over WIP (7) and Remy (2): next step Atlas moves cloud packages to other owners; no stale claims, no operator waits. |
 | 📅 Atlas | Project manager | 2026-12-04 · S00-P12: Board check: board and backlog match (report shows none differ); 18 packages ready for cloud, at least 3 with owners other than Quinn. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
-| 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |
+| 📊 Quinn | Quant | 2026-12-04 · S08-P12: VH07_PREREG Changes third entry (SHA-256 cfb2a6c8...): VH-07 adopts VH05 #8's two refusal caps and the run-time stop; run_vh07.py refusal_stop with 2 new tests (7 of 7 mutants killed); PROPOSED until Juno's review. |
 | 📐 Rowan | Architect | 2026-11-28 · S14-P09: Fixed Juno's P2-1 and P2-3 in the kill runbook (sale timing, hand sale beside a stop, restore warning); Juno accepted. |
 | 🔧 Kai | Senior developer | 2026-12-01 · S13-P03: Built the decision writer (journal.DecisionWriter): PAPER, LIVE_READ_ONLY and LIVE append each decision to the mode's ledger before its review, a failed append stops the close before any send, and such a run needs its ledger (risk's own) to start; DEV and BACKTEST stay in memory. Scan scan_decision_records; halt_cancel lines for the kill switch's cancels (P3-3); file_ref task closed in a note. On wip/S13-P03, for Juno's check. |
 | 🧪 Vera | Tester | 2026-12-02 · S15-P01: Pinned Streamlit and altair by hash (requirements/ui.txt), fixed the dashboard test's write guard for bytecode, added pin and no-import tests, CI installs ui.txt. For Juno's check. |
