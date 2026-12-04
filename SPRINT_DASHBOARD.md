@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-04:** S12-P07: Vera wrote 213 risk tests (all 16 required cases, the adversarial cases, and fail-closed on a broken risk check or halt file) plus the Gate F evidence note. It is now with Juno for review. Two gaps found: a deleted or old halt file lets a restarted LIVE engine approve an entry (F1, pinned by a test), and no bid/ask spread check exists (F2). Both go to Rowan and Kai before the paper stage. Nothing needed from you.
 - **2026-12-04:** S13-P02 is done. Juno re-checked the last design fixes and passed them, with five small wording points. Those go to S13-P09 (before it builds the cancel hold) and to the S16 readiness list. This unblocks S13-P07, S13-P08, S14-P03 and S14-P04. Nothing needed from you.
 - **2026-12-04:** Pushing for go-live. Cloud team now every hour. Atlas's fast track with your answers: paper on the iMac, 10 paper days, the $300 test as a plumbing check: paper about Jan 11, first $300 order about Feb 2 (estimates). Kai finished the restart-in-a-close fix; Juno is reviewing. I can now reach the iMac by a key you installed; IB Gateway is there but not running. Please change the paper password (it was typed in chat). AGENTS.md still needs your edit (see the brief).
-- **2026-12-03:** Cloud cycle 25: Quinn's small leftovers on VH-05 (Juno's R9-1 test, R9-2 contract line, R9-3 'report only from the live store' line) are done. R9-4 and the wording fixes wait for the next rule entry. Still no VH-05 report before 2026-12-15. Nothing needs you.
 
 ## Breakthroughs
 

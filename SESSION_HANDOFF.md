@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-04 (cloud, Nova):** S12-P07 built by Vera (213 risk tests, `docs/reviews/GATE_F_EVIDENCE.md`), now in REVIEW for Juno. Open: F1 (P2) a lost/old halt file lets a restarted LIVE engine approve an entry (strict xfail pins it; fix = check file against newest ledger `halt_state`, Kai/Rowan); F2 (P2) no bid/ask spread check; F3 (P3) S13 reader must not label foreign orders as exit.
+
 - **2026-12-04 (cloud, Nova):** S13-P02 DONE: Juno's round 7 diff check PASS (no P1/P2; `docs/reviews/S13-P02_REVIEW_R7_2026-12-04.md`). P3s R7-1/2/4/5 are a task on S13-P09 (Rowan text change, Kai two tests); R7-3 is an S16 readiness item. Unblocks S13-P07, S13-P08, S14-P03, S14-P04. Claim released.
 
 - **2026-12-04 (local, Nova):** Go-live push. The operator: "we need to depoly this project before end of this month. we need to go live i am tierd of waiting". The routine now runs hourly (MODEL_POLICY 'Push to go live'). Atlas's fast track `docs/planning/FAST_TRACK_2026-12.md` with the operator's Q1-Q4 answers (iMac, 10 paper days, the $300 test before Gate D as a plumbing check, the existing paper login): paper about 2027-01-11, the first $300 order about 2027-02-02 (INFERRED). ADR-012 2a amendment PROPOSED for Juno; AGENTS.md not yet changed (a team agent's edit was refused; the operator edits it or approves it). S13-P14 built by Kai (a5fcd39), Juno reviewing. SI2601 Ticker Repository note (`docs/research/SI2601_TICKER_REPOSITORY_2026-12-04.md`). The operator says V1 is retired and the iMac is available; they installed Velocity's own SSH key; first read-only iMac check done (S18-P01 note). IBKR paper login was typed in chat: never written anywhere; the operator was asked to change it.
