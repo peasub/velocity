@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-04:** Kai fixed the halt-file gap (F1): a restarted engine now checks the halt file against the ledger and blocks entries if a halt was lost. Each halt and release is now also written to the ledger. Suites pass. Open: a tool step to restore lost halts into the file (Rowan), and Juno's review. Nothing needed from you.
 - **2026-12-04:** S12-P07 reviewed by Juno: PASS WITH FIXES. The tests hold up, but Gate F is not passable yet. The halt-file gap (F1) is serious: a lost halt file lets a restarted LIVE engine forget your kill command. Fix is queued for Kai and Rowan; wording fixes are queued too. No capital at risk today (no engine wiring yet). Nothing needed from you.
 - **2026-12-04:** S12-P07: Vera wrote 213 risk tests (all 16 required cases, the adversarial cases, and fail-closed on a broken risk check or halt file) plus the Gate F evidence note. It is now with Juno for review. Two gaps found: a deleted or old halt file lets a restarted LIVE engine approve an entry (F1, pinned by a test), and no bid/ask spread check exists (F2). Both go to Rowan and Kai before the paper stage. Nothing needed from you.
-- **2026-12-04:** S13-P02 is done. Juno re-checked the last design fixes and passed them, with five small wording points. Those go to S13-P09 (before it builds the cancel hold) and to the S16 readiness list. This unblocks S13-P07, S13-P08, S14-P03 and S14-P04. Nothing needed from you.
 
 ## Breakthroughs
 
@@ -111,7 +111,7 @@ Claude asked on these cards and needs your answer. They lead the 'Your decisions
 | S12 Portfolio and independent risk | 2027-02-15 → 2027-02-28 | 4 Orchestrator & risk | IN PROGRESS | 7/8 done |
 | S18 Hardening and operations | 2027-03-29 → 2027-05-09 | 5 Prove it runs safely | IN PROGRESS | 0/9 done |
 | S13 IBKR adapter (live account, read-only first) | 2027-02-22 → 2027-03-14 | 5 Prove it runs safely | IN PROGRESS | 4/13 done |
-| S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | NOT STARTED | 0/9 done |
+| S14 Reconciliation and recovery | 2027-03-08 → 2027-03-21 | 5 Prove it runs safely | IN PROGRESS | 0/9 done |
 | S17 Paper trading on IBKR's paper account | 2027-03-22 → 2027-04-18 | 5 Prove it runs safely | NOT STARTED | 0/8 done |
 | S16 Small-dollar live test (replaces shadow) | 2027-04-19 → 2027-06-27 | 5 Prove it runs safely | NOT STARTED | epic |
 | S15 Operator dashboard | 2027-03-15 → 2027-03-28 | 5 Prove it runs safely | IN PROGRESS | 1/8 done |

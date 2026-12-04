@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-04 (cloud, Nova):** S14-P09 built by Kai (`3ebde61`, `c99bc6c`), now REVIEW for Juno's diff check. F1 fixed: a restarted engine checks the halt file against the ledger and vetoes every entry (`HALT_STATE_UNREADABLE`) when a halt was lost; new `halt_event` ledger record for each halt and release (P3-4). Open: no tool step yet restores lost halts into the file (Rowan design), peak not in ledger, `status` does not show the mismatch, maybe a PROPOSED ADR. Gate F still not ruled.
+
 - **2026-12-04 (cloud, Nova):** S12-P07 Juno round 1: PASS WITH FIXES (`docs/reviews/S12-P07_REVIEW_2026-12-04.md`). Suites reproduced; Gate F not passable yet. F1 is P1 (lost halt file forgets kill/D18 halt; merge with S14-P09 task 3, Kai+Rowan); 'broker disconnected' only PARTIAL; foreign BUY invisible to caps/cash (Rowan then Kai). Mechanical fixes and routing of F1-F3 are tasks on S12-P07 (Atlas). Package stays REVIEW.
 
 - **2026-12-04 (cloud, Nova):** S12-P07 built by Vera (213 risk tests, `docs/reviews/GATE_F_EVIDENCE.md`), now in REVIEW for Juno. Open: F1 (P2) a lost/old halt file lets a restarted LIVE engine approve an entry (strict xfail pins it; fix = check file against newest ledger `halt_state`, Kai/Rowan); F2 (P2) no bid/ask spread check; F3 (P3) S13 reader must not label foreign orders as exit.

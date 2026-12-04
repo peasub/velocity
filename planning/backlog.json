@@ -10860,7 +10860,7 @@
         {
           "id": "S14-P09",
           "title": "The operator's kill command: a local tool that records a stop or a release, and says when it is NOT recorded",
-          "status": "NOT STARTED",
+          "status": "REVIEW",
           "owner": "Kai (senior developer) + Rowan (architect)",
           "estimate": "1 session",
           "goal": "The operator can stop new entries, cancel pending entries or flatten from one local command in their own words, and is told plainly when it was NOT recorded, so the kill switch the paper run and the $300 test rely on exists outside the tests.",
@@ -10878,8 +10878,8 @@
               "done": true
             },
             {
-              "t": "Juno's S12-P05 review P3-4 (Kai + Rowan): a ledger record for each halt and each release (who, the operator's words, when), so the hash-chained ledger keeps the halt history the file can lose; DATA_CONTRACTS names the record",
-              "done": false
+              "t": "Juno's S12-P05 review P3-4 (Kai + Rowan): a ledger record for each halt and each release (who, the operator's words, when), so the hash-chained ledger keeps the halt history the file can lose; DATA_CONTRACTS names the record [DONE 2026-12-04: Kai 3ebde61, c99bc6c; F1 halt file checked against ledger; Juno diff check next]",
+              "done": true
             },
             {
               "t": "Juno's S12-P05 review P3-8 (Kai): a FLATTEN written between the engine's cancels and kill_sales at one close can leave a resting limit exit beside the sale; read one halt state per close for both steps, or skip a name whose FLATTEN cancel is still pending",
@@ -10952,7 +10952,8 @@
               "needs_reply": false,
               "text": "Juno round 3 (diff only, Opus xhigh): PASS WITH FIXES, no P1. K12/K15 tests are real (mutants caught). New P2 R3-P2-1 (runbook said S13 ends a suspected-split hold; it is S14-P04's operator_confirmation, so LIVE operators sell by hand) and R3-P3-1 fixed by Nova in KILL_COMMAND.md. Open for Atlas: R3-P3-2 (REDUCE retry/alert and peak record need a package), R3-P3-3, R3-P3-4, plan halves of R2-P2-1/2, J22 PendingCancel test. Review: docs/reviews/S14-P09_REVIEW_2026-11-28.md."
             }
-          ]
+          ],
+          "review_since": "2026-12-04"
         },
         {
           "id": "S14-P01",
@@ -14503,6 +14504,13 @@
       "from": "Claude",
       "needs_reply": false,
       "text": "S12-P07 reviewed by Juno: PASS WITH FIXES. The tests hold up, but Gate F is not passable yet. The halt-file gap (F1) is serious: a lost halt file lets a restarted LIVE engine forget your kill command. Fix is queued for Kai and Rowan; wording fixes are queued too. No capital at risk today (no engine wiring yet). Nothing needed from you."
+    },
+    {
+      "date": "2026-12-04",
+      "by": "nova",
+      "from": "Claude",
+      "needs_reply": false,
+      "text": "Kai fixed the halt-file gap (F1): a restarted engine now checks the halt file against the ledger and blocks entries if a halt was lost. Each halt and release is now also written to the ledger. Suites pass. Open: a tool step to restore lost halts into the file (Rowan), and Juno's review. Nothing needed from you."
     }
   ],
   "breakthroughs": [
