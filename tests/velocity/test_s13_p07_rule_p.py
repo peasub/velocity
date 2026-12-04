@@ -18,7 +18,8 @@ from typing import Any
 import pytest
 
 from test_risk_engine import CAL, DAY, clock_at, codes, last_review
-from test_s13_p07_confirm import AAA_CON, CLOSE, NEXT, Prices, a_read, alerts, bought, checks
+from test_risk_engine import AAA, buy, flat
+from test_s13_p07_confirm import AAA_CON, CLOSE, NEXT, Prices, a_read, alerts, bought, checks, paper, stop_leg
 from velocity.broker.types import DelayedPrice
 from velocity.data.bars import make_bar
 from velocity.engine.clock import Event, Phase
@@ -144,13 +145,20 @@ def test_the_escalation_repeats_every_unprotected_alert_window() -> None:
 # --------------------------------------------------------------------------------------------------- through confirm
 
 
-def in_session(tmp_path: Path, prices: dict[int, Any] | None = None, **kw: Any) -> tuple[Any, Approval, Any, Prices]:
-    """A PAPER engine whose BUY of 10 AAA was approved at DAY's close, its clock now at NEXT's open (the OPEN event,
-    valid all session); IBKR's delayed prices as given."""
+def position(tmp_path: Path, prices: dict[int, Any] | None = None, *, stop: str | None = None,
+             opened: bool = True) -> tuple[Any, Approval, Any, Prices]:
+    """A PAPER engine whose BUY of 10 AAA was approved at DAY's close; then, with ``stop``, risk's exposure shows the
+    10 held and their protective stop working at IBKR at that price (the amend's target); with ``opened``, its clock
+    at NEXT's open (the OPEN event, valid all session). IBKR's delayed prices as given."""
     clock = clock_at(DAY)
     source = Prices(prices)
-    r, approval, log = bought(tmp_path, clock=clock, references=References(source, CAL), **kw)
-    clock.advance(Event(OPEN, Phase.OPEN, NEXT))
+    r, exposure, log = paper(tmp_path, flat("300000"), clock=clock, references=References(source, CAL))
+    approval = r.review(buy(AAA, qty=10, limit="20", stop="19", decision="d-buy", con_id=AAA_CON))
+    assert type(approval) is Approval
+    if stop is not None:
+        exposure.value = flat("300000", holdings={AAA: 10}, working={AAA: (stop_leg(10, stop),)})
+    if opened:
+        clock.advance(Event(OPEN, Phase.OPEN, NEXT))
     return r, approval, log, source
 
 
@@ -165,7 +173,7 @@ def fresh(price: str = "20") -> dict[int, DelayedPrice]:
 
 
 def test_a_stop_below_the_ceiling_goes_as_asked_with_its_reference_recorded(tmp_path: Path) -> None:
-    r, approval, log, source = in_session(tmp_path, fresh())
+    r, approval, log, source = position(tmp_path, fresh())
     confirmed = send(r, log, approval, "19.50", at=OPEN + 60 * MIN)
     assert type(confirmed) is Approval and [g.stop for g in confirmed.legs] == [D("19.50")]
     assert source.asked == [AAA_CON]  # risk read the price itself, for the read's con_id
@@ -178,7 +186,7 @@ def test_a_stop_below_the_ceiling_goes_as_asked_with_its_reference_recorded(tmp_
 def test_a_stop_inside_the_margin_is_clamped_down_to_the_ceiling_and_the_operator_told(tmp_path: Path) -> None:
     """The one bounded loosening (§3.1; R6 c): asked at 19.95, sent at 19.89. The record keeps both prices, and a
     later confirm of the clamped approval reads the approved price back from the ledger."""
-    r, approval, log, _ = in_session(tmp_path, fresh())
+    r, approval, log, _ = position(tmp_path, fresh())
     clamped = send(r, log, approval, "19.95", at=OPEN + 60 * MIN)
     assert type(clamped) is Approval and [g.stop for g in clamped.legs] == [D("19.89")]
     assert "STOP_CLAMPED" in codes(clamped)
@@ -191,7 +199,7 @@ def test_a_stop_inside_the_margin_is_clamped_down_to_the_ceiling_and_the_operato
 
 
 def test_a_stop_the_price_has_gone_through_is_never_sent_as_a_stop(tmp_path: Path) -> None:
-    r, approval, log, _ = in_session(tmp_path, fresh("19.80"))
+    r, approval, log, _ = position(tmp_path, fresh("19.80"))
     vetoed = send(r, log, approval, "19.80", at=OPEN + 60 * MIN)
     assert type(vetoed) is Vetoed and codes(vetoed) == {"STOP_THROUGH"}
     assert "sold as the stop firing" in vetoed.reasons[0].text
@@ -207,7 +215,7 @@ def test_a_stop_the_price_has_gone_through_is_never_sent_as_a_stop(tmp_path: Pat
 ])
 def test_no_fresh_reference_sends_nothing_on_a_guessed_price(tmp_path: Path, prices: dict[int, Any],
                                                              why: str) -> None:
-    r, approval, log, _ = in_session(tmp_path, prices)
+    r, approval, log, _ = position(tmp_path, prices)
     vetoed = send(r, log, approval, "19", at=OPEN + 60 * MIN)
     assert type(vetoed) is Vetoed and codes(vetoed) == {"STOP_NO_REFERENCE"} and why in vetoed.reasons[0].text
     assert checks(r)["rule_p"]["reference"] is None
@@ -242,26 +250,62 @@ def test_before_the_open_a_re_place_waits_for_the_first_regular_hours_trade(tmp_
 
 def test_an_amend_that_keeps_its_price_goes_before_the_open_without_a_price(tmp_path: Path) -> None:
     """A TRIM's amend down (Invariant S c) in the pre-open run: only the quantity changes, so it never waits."""
-    source = Prices(fresh())
-    r, approval, log = bought(tmp_path, references=References(source, CAL))
+    r, approval, log, source = position(tmp_path, fresh(), stop="19", opened=False)
     confirmed = send(r, log, approval, "19", at=OPEN - 2 * dt.timedelta(hours=1), amend_from=D("19"), trim=4)
     assert type(confirmed) is Approval and [(g.quantity, g.stop) for g in confirmed.legs] == [(6, D("19"))]
     assert source.asked == [] and checks(r)["rule_p"]["result"] == "UNCHANGED"
 
 
 def test_an_amend_never_lowers_the_working_stop_and_a_clamped_raise_must_beat_it(tmp_path: Path) -> None:
-    r, approval, log, _ = in_session(tmp_path, fresh())
-    assert codes(send(r, log, approval, "18.50", at=OPEN + 60 * MIN, amend_from=D("19"))) == {"STOP_WOULD_LOOSEN"}
-    assert codes(send(r, log, approval, "19.95", at=OPEN + 61 * MIN, read_id="R2", amend_from=D("19.89"))) == \
-        {"STOP_NOT_RAISED"}
+    """An amend refused on its price leaves the working stop in place: the operator is told, not urgently."""
+    r, approval, log, _ = position(tmp_path, fresh(), stop="19.50")
+    assert codes(send(r, log, approval, "18.50", at=OPEN + 60 * MIN, amend_from=D("19.50"))) == {"STOP_WOULD_LOOSEN"}
+    assert [a for a in alerts(r) if a.startswith("stop-amend-vetoed:d-buy:")]
+    assert not [a for a in alerts(r) if a.startswith("stop-confirm-vetoed")]
     raised = send(r, log, approval, "19.95", at=OPEN + 62 * MIN, read_id="R3", amend_from=D("19.50"))
     assert [g.stop for g in raised.legs] == [D("19.89")] and "STOP_CLAMPED" in codes(raised)  # type: ignore[union-attr]
+    r2, approval2, log2, _ = position(tmp_path / "high", fresh(), stop="19.89")
+    assert codes(send(r2, log2, approval2, "19.95", at=OPEN + 61 * MIN, amend_from=D("19.89"))) == {"STOP_NOT_RAISED"}
+
+
+@pytest.mark.parametrize("working, amend_from, stop, code", [
+    ("19", "19.50", "19.50", "STOP_AMEND_UNSEEN"),  # the caller's working price is not the one IBKR shows
+    (None, "19.95", "19.95", "STOP_AMEND_UNSEEN"),  # a re-place passed off as an amend that keeps its price
+    ("19", None, "19.50", "STOP_WORKING"),  # a second stop beside the working one (Invariant S d)
+])
+def test_risk_judges_an_amend_against_the_stop_ibkr_shows_never_the_callers_word(
+        tmp_path: Path, working: str | None, amend_from: str | None, stop: str, code: str) -> None:
+    """Code review (S13-P07 session 3): rule P and "may only tighten" read the working stop from risk's own fresh
+    exposure, so an amend cannot skip the price check by naming its own price, and nothing is placed beside a stop."""
+    r, approval, log, _ = position(tmp_path, fresh(), stop=working)
+    vetoed = send(r, log, approval, stop, at=OPEN + 60 * MIN, amend_from=None if amend_from is None else D(amend_from))
+    assert type(vetoed) is Vetoed and codes(vetoed) == {code} and "rule_p" not in checks(r)
+    assert [a for a in alerts(r) if a.startswith("stop-confirm-vetoed:d-buy:")]  # urgent: IBKR's stop is not as known
+
+
+def test_a_calendar_that_cannot_place_the_check_is_no_reference(tmp_path: Path) -> None:
+    class Broken:
+        def is_session(self, day: dt.date) -> bool:
+            raise ValueError("outside the calendar")
+
+    r, exposure, log = paper(tmp_path, flat("300000"), references=References(Prices(fresh()), Broken()))  # type: ignore[arg-type]
+    approval = r.review(buy(AAA, qty=10, limit="20", stop="19", decision="d-buy", con_id=AAA_CON))
+    vetoed = send(r, log, approval, "19", at=CLOSE + MIN)  # type: ignore[arg-type]
+    assert codes(vetoed) == {"STOP_NO_REFERENCE"} and "calendar could not place" in vetoed.reasons[0].text
+
+
+def test_each_clamp_is_told_even_two_in_one_window(tmp_path: Path) -> None:
+    r, approval, log, source = position(tmp_path, fresh())
+    send(r, log, approval, "19.95", at=OPEN + 60 * MIN)
+    source.prices.update(fresh("20.50"))  # the price moved: a later clamp lands elsewhere
+    send(r, log, approval, "20.45", at=OPEN + 62 * MIN, read_id="R2")
+    assert len([a for a in alerts(r) if a.startswith("stop-clamped:d-buy:")]) == 2
 
 
 @pytest.mark.parametrize("trigger", [Trigger.CONNECTION_LOST, Trigger.RECONCILIATION_MISMATCH, Trigger.STALE_INPUT])
 def test_no_halt_mismatch_or_disconnect_blocks_a_protective_stop(tmp_path: Path, trigger: Trigger) -> None:
     """§3.2: a halt stops entries only; a stop still passes risk, which checks its quantity and price."""
-    r, approval, log, _ = in_session(tmp_path, fresh())
+    r, approval, log, _ = position(tmp_path, fresh())
     r.halts.trip(trigger, text="the test's halt", at=OPEN + MIN)
     r.halts.kill(Policy.STOP_ENTRIES, words="stop entries", at=OPEN + 2 * MIN)
     assert f"HALT_{trigger.value}" in {x.code for x in r.halt_state().entry_vetoes("NASDAQ:AAA")}
@@ -271,7 +315,7 @@ def test_no_halt_mismatch_or_disconnect_blocks_a_protective_stop(tmp_path: Path,
 def test_the_unprotected_alert_repeats_every_window_while_the_stop_waits(tmp_path: Path) -> None:
     """§5.2 rule P, "No fresh reference price": urgent at once and again every risk.unprotected_alert_minutes while
     it lasts, not at every attempt (the check's time, not the event's, places each attempt)."""
-    r, approval, log, _ = in_session(tmp_path, {})
+    r, approval, log, _ = position(tmp_path, {})
     for n, minute in enumerate((61, 66, 74, 76)):
         send(r, log, approval, "19", at=OPEN + minute * MIN, read_id=f"R{n}")
     vetoed = sorted(a for a in alerts(r) if a.startswith("stop-confirm-vetoed:d-buy:"))

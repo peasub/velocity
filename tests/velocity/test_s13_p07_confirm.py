@@ -335,7 +335,7 @@ def test_a_stop_alone_is_sized_to_the_shares_held_from_the_sends_read(tmp_path: 
         ("protective", Side.SELL, Kind.STOP, 6, D("19.25"), TimeInForce.GTC)
     rec = last_review(r)
     assert (rec["send"], rec["read_id"], rec["stage"], rec["exposure_session"], rec["halt_state"]) == \
-        ("STOP", "R1", "CONFIRM", None, None)
+        ("STOP", "R1", "CONFIRM", DAY.isoformat(), None)  # the exposure shows no stop working beside it (S13-P07)
     assert checks(r)["invariant_s"] == {"check": "invariant_s", "read_id": "R1", "held_used": 6, "protected": 6,
                                         "trim": 0, "unmatched": 0, "allows": 6}
 

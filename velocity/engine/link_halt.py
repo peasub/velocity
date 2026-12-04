@@ -7,10 +7,12 @@ the link and risk's halt book (S13-P08 wires it to the connection's monitor, ris
 - **It trips once per outage.** When the link stops being readable after it was connected in this process, it trips
   ``CONNECTION_LOST`` (CANCEL_PENDING_ENTRIES on the whole account) in risk's halt book, unless one that is not
   released is already there: a flap before the reconciliation, or a process restarted on a persisted halt, adds none.
-  The halt names the outage by ``down_since``, as the Gateway-down alert does (``velocity.reporting.login``). A link
-  that never connected in this process trips nothing: the start sequence (S14-P07) holds entries until its own
-  reconciliation is clean. Nothing is sent meanwhile: the link state stops every send (``velocity.broker.link``), and
-  resting stops keep protecting at IBKR.
+  The halt names the outage by ``down_since``, as the Gateway-down alert does (``velocity.reporting.login``). An
+  outage that began and ended between two ``observe`` calls (a 1100 and its 1102 seconds apart) shows only as a new
+  ``last_reconnect_at``: it trips the halt then, named by that reconnect, so no outage goes unseen. A link that never
+  connected in this process trips nothing: the start sequence (S14-P07) holds entries until its own reconciliation is
+  clean. Nothing is sent meanwhile: the link state stops every send (``velocity.broker.link``), and resting stops keep
+  protecting at IBKR.
 - **It cancels the pending entries once connected again.** At each ``observe`` with the link ``CONNECTED`` (after its
   fresh read), every working **entry** order that a ``CONNECTION_LOST`` halt binding the decision session in progress
   cancels (``Risk.cancels``, from risk's own fresh exposure: every client's open orders and the ledger's intents not
@@ -55,6 +57,7 @@ class LinkHalt:
     risk: Risk
     cancel: Callable[[HaltCancel], bool]
     _sent: set[tuple[str, str]] = field(default_factory=set)  # (halt id, order id): a cancel request left
+    _seen: dt.datetime | None = None  # the last reconnect this watch has seen, its outage accounted for
 
     def open_halts(self) -> tuple[Halt, ...]:
         """The ``CONNECTION_LOST`` halts in risk's book, read fresh, that no release has ended yet."""
@@ -66,15 +69,19 @@ class LinkHalt:
         """Act on the link's state at ``at`` (the wall time): trip the halt once per outage while the link is not
         readable; cancel the halt's working entries once it is ``CONNECTED``. Returns the cancels sent now."""
         at = as_utc(at, "at")
+        reconnect, seen = status.last_reconnect_at, self._seen
+        self._seen = reconnect
         if not status.readable:
-            if status.last_reconnect_at is not None and not self.open_halts():
-                since = status.down_since or at
-                self.risk.halts.trip(LOST, at=at, text=(
-                    f"the Gateway link stopped being readable at {since.isoformat()} ({status.state.value}): nothing "
-                    "is sent until it is CONNECTED again; working entries are cancelled then, and the halt ends only "
-                    "through the reconciliation after it (ADR-017 rule 9)"))
+            if reconnect is not None and not self.open_halts():
+                self._trip(f"the Gateway link stopped being readable at {(status.down_since or at).isoformat()} "
+                           f"({status.state.value})", at)
             return ()
+        if seen is not None and reconnect is not None and reconnect != seen and not self.open_halts():
+            self._trip(f"the Gateway link was lost and came back between {seen.isoformat()} and "  # between observes
+                       f"{reconnect.isoformat()}, unseen while it was down", at)
         if not status.sendable:  # reads only, until the fresh read: no cancel yet (ARCHITECTURE §5.1 rule 5)
+            return ()
+        if not any(h.trigger is LOST for h in self.risk.halt_state().halts):  # none binds: no broker read
             return ()
         sent: list[HaltCancel] = []
         for c in self.risk.cancels():
@@ -85,6 +92,11 @@ class LinkHalt:
                 self._sent |= keys
                 sent.append(c)
         return tuple(sent)
+
+    def _trip(self, what: str, at: dt.datetime) -> None:
+        self.risk.halts.trip(LOST, at=at, text=(
+            f"{what}: nothing is sent until it is CONNECTED again; working entries are cancelled then, and the halt "
+            "ends only through the reconciliation after it (ADR-017 rule 9)"))
 
     def reconciled(self, reconciliation: Mapping[str, Any], *, status: LinkStatus,
                    at: dt.datetime) -> tuple[Release, ...]:
@@ -100,6 +112,7 @@ class LinkHalt:
         if trigger not in ENDS_IT or reconciliation.get("result") != CLEAN or not status.sendable \
                 or status.fresh_read_at is None or not status.fresh_read_at <= as_of <= at:
             return ()
+        self._seen = status.last_reconnect_at  # this reconnect's outage is the one being ended
         words = f"reconciliation {rid} ({trigger}, {CLEAN}, as of {as_of.isoformat()})"
         return tuple(self.risk.halts.release(h.halt_id, by=RELEASER, words=words, at=at)  # type: ignore[arg-type]
                      for h in self.open_halts() if h.set_at <= as_of)

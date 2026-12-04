@@ -587,7 +587,7 @@ class Risk:
                 raise ValueError(f"approval {base['approval_id']} is no BUY's approval with a protective leg: a stop "
                                  "is confirmed from the approval of the BUY that opened its position")
             vetoes += self._account_vetoes()
-            quantity, why, check, read_con = self._stop_size(read_id, sid, con_id, created_at, trim)
+            quantity, why, check, read_con, read_at = self._stop_size(read_id, sid, con_id, created_at, trim)
             vetoes += why
             vetoes += self._contract_vetoes_of(sid, read_con)
             checks += [check] if check is not None else []
@@ -596,9 +596,12 @@ class Risk:
             valid, reasons = session, (Reason("STOP_SIZED", "the protective stop sized to Invariant S (a) from the "
                                                             f"read {read_id} (ADR-018 rule 3; R4-3)"),)
             label, approved = "APPROVED", proposed
-            if not vetoes:  # the price, once the quantity and the contract stand (rule P, §5.2)
-                assert stop is not None  # a stop sent on its own names its price: checked above
-                rule, record, alert_at = self._rule_p(sid, read_con, read_id, stop, amend_from, created_at)
+            if not vetoes:  # the stop IBKR shows working: an amend's own, or none beside a new one
+                exposure, why = self._working_stop(sid, session, amend_from)
+                vetoes += why
+            if not vetoes:  # the price, once the quantity, the contract and the working stop stand (rule P, §5.2)
+                assert stop is not None and read_at is not None  # checked above, and by _stop_size
+                rule, record, alert_at = self._rule_p(sid, read_con, stop, amend_from, max(created_at, read_at))
                 checks.append(record)
                 if rule.result in RULE_P_VETOES:
                     vetoes.append(Reason(RULE_P_VETOES[rule.result], rule.why))
@@ -661,9 +664,9 @@ class Risk:
             halt_state=None if halt is None else {**halt.as_record(), "money": self._money.source},
             read_id=read_id, valid_for_session=valid, created_at=created_at))
         if isinstance(verdict, Vetoed):
-            self._alert_confirm(send, base, verdict, alert_at)
+            self._alert_confirm(send, base, verdict, alert_at, amend_from)
         elif rule is not None and rule.result == CLAMPED:  # the one bounded loosening: the operator is told (§5.2)
-            self._alert(f"stop-clamped:{decision_id}:{alert_slot(alert_at).isoformat()}",
+            self._alert(f"stop-clamped:{decision_id}:{rule.price}:{alert_slot(alert_at).isoformat()}",
                         f"the protective stop of {sid} was asked at {stop} and goes at {rule.price}: {rule.why}",
                         False, alert_at)
         return verdict
@@ -707,19 +710,21 @@ class Risk:
                    for r in self._ledger.records(KIND))
 
     def _stop_size(self, read_id: str | None, security_id: str, con_id: int | None, at: dt.datetime,
-                   trim: int) -> tuple[int | None, list[Reason], dict[str, object] | None, int | None]:
+                   trim: int) -> tuple[int | None, list[Reason], dict[str, object] | None, int | None,
+                                       dt.datetime | None]:
         """Invariant S (a) for a stop sent on its own, from the ``open_orders_read`` the executor took for this send
-        (Park 9; ARCHITECTURE §3.1): (quantity, vetoes, check, the read's con_id). The read is of risk's mode, the
+        (Park 9; ARCHITECTURE §3.1): (quantity, vetoes, check, the read's con_id, the read's time when it backs the
+        send, for rule P's check time; else None). The read is of risk's mode, the
         security and its ``con_id``, the newest of that ``con_id``, named by no intent yet (one read backs one send),
         taken during this event (at or after the engine clock's now) with the link ``CONNECTED`` at every request
         and return; anything else sends nothing (a protective send is then escalated, §5.2 rule P)."""
         if read_id is None:
             return None, [Reason("NO_READ", "a stop sent on its own is sized from a fresh open_orders_read named in "
-                                            "read_id (ARCHITECTURE §3.1, Park 9)")], None, con_id
+                                            "read_id (ARCHITECTURE §3.1, Park 9)")], None, con_id, None
         reads = list(self._ledger.records(READ_KIND))
         read = next((r for r in reads if r.get("read_id") == read_id), None)
         if read is None:
-            return None, [Reason("READ_UNKNOWN", f"read {read_id} is not in the ledger")], None, con_id
+            return None, [Reason("READ_UNKNOWN", f"read {read_id} is not in the ledger")], None, con_id, None
         mine = read.get("con_id")
         why: list[str] = []
         if read.get("mode") != self._mode or read.get("security_id") != security_id or (
@@ -737,31 +742,53 @@ class Risk:
             why.append("the link was not CONNECTED at every request and return")
         if why:
             return None, [Reason("READ_REFUSED", f"read {read_id} backs no send: {'; '.join(why)} (ARCHITECTURE §3.1, "
-                                                 "Park 9)")], None, mine if type(mine) is int else con_id
+                                                 "Park 9)")], None, mine if type(mine) is int else con_id, None
         actions = {d.get("decision_id"): d.get("action") for d in self._ledger.records("decision")}
         try:
             inputs = read_stop_inputs(read, self._ledger.records("order_intent"), actions)
             inputs["trim"] = max(trim, inputs["trim"])  # one exit at a time: the TRIM made room for, or the one seen
             quantity = stop_quantity(**{k: max(0, v) for k, v in inputs.items()}) if inputs["held_used"] >= 0 else 0
         except ValueError as exc:
-            return None, [Reason("READ_REFUSED", f"read {read_id} backs no send: {exc}")], None, mine
+            return None, [Reason("READ_REFUSED", f"read {read_id} backs no send: {exc}")], None, mine, None
         check: dict[str, object] = {"check": "invariant_s", "read_id": read_id, **inputs, "allows": quantity}
         if quantity <= 0:
             return 0, [Reason("STOP_FLAT", f"Invariant S (a) from read {read_id} is 0 (held {inputs['held_used']}, "
                                            f"protected {inputs['protected']}): no stop, and an approved 0 backs none "
-                                           "(ADR-018 rule 3; R4-3)")], check, mine
-        return quantity, [], check, mine
+                                           "(ADR-018 rule 3; R4-3)")], check, mine, None
+        return quantity, [], check, mine, taken
 
-    def _rule_p(self, security_id: str, con_id: int | None, read_id: str | None, stop: Decimal,
-                amend_from: Decimal | None, now: dt.datetime) -> tuple[Verdict, dict[str, object], dt.datetime]:
+    def _working_stop(self, security_id: str, session: dt.date,
+                      amend_from: Decimal | None) -> tuple[Exposure | None, list[Reason]]:
+        """The position's stop as IBKR shows it, from risk's own fresh exposure (§4.3), never the caller's word: an
+        amend's ``amend_from`` must be the price of the one protective stop working there, so "may only tighten" and
+        an amend that keeps its price are judged against IBKR's stop (``STOP_AMEND_UNSEEN`` otherwise); a place, a
+        re-place or a first stop goes only while no protective stop works there, since a stop changes only by amend
+        and never beside a second one (``STOP_WORKING``; Invariant S d). An unreadable exposure is a veto. Returns the
+        exposure read (for the record) and the vetoes."""
+        exposure, why = self._exposure_at(session)
+        if exposure is None:
+            return None, why
+        stops = exposure.orders(security_id, "protective")
+        if amend_from is not None and (len(stops) != 1 or stops[0].stop != amend_from):
+            shown = ", ".join(str(o.stop) for o in stops) or "none"
+            return exposure, [Reason("STOP_AMEND_UNSEEN", f"the amend is computed from a working stop at "
+                                                          f"{amend_from}, and IBKR shows {shown} for {security_id}: "
+                                                          "risk judges an amend against the stop IBKR shows "
+                                                          "(ADR-018; ARCHITECTURE §4.2, AMEND_STALE)")]
+        if amend_from is None and stops:
+            return exposure, [Reason("STOP_WORKING", f"a protective stop of {security_id} already works at "
+                                                     f"{stops[0].stop}: it changes only by amend, never beside a "
+                                                     "second stop (Invariant S d)")]
+        return exposure, []
+
+    def _rule_p(self, security_id: str, con_id: int | None, stop: Decimal, amend_from: Decimal | None,
+                at: dt.datetime) -> tuple[Verdict, dict[str, object], dt.datetime]:
         """Rule P on a stop sent on its own (§5.2; S13-P07 task 6; ``velocity.risk.stop_price``): (the verdict, its
         ``rule_p`` check, the check's time). The reference is read now from risk's own sources, never a caller's:
         IBKR's delayed last trade (``References.prices``) and the newest closed session's bar on risk's market view.
-        The check's time is the latest of the engine clock's now, the send's read (``orders_as_of``) and the price's
-        arrival (``known_at``), each stamped at or before the check. An amend that keeps its working stop's price
-        reads nothing."""
-        read = next((r for r in self._ledger.records(READ_KIND) if r.get("read_id") == read_id), {})
-        at = max(now, _when(read.get("orders_as_of")) or now)
+        ``at`` is the later of the engine clock's now and the send's read (``orders_as_of``); the check's time is the
+        later of ``at`` and the price's arrival (``known_at``), each stamped at or before the check. An amend that
+        keeps or lowers its working stop's price reads nothing."""
         reference: Reference | None = None
         missing = ""
         if amend_from is None or stop > amend_from:  # a price to check: not an amend that keeps or lowers it
@@ -774,7 +801,10 @@ class Risk:
                 at = max(at, trade.known_at) if trade is not None else at
                 last = self._market.last_closed_session()
                 bars = self._bars(security_id, last, 0) if last is not None else None
-                found = fresh_reference(at, refs.sessions, trade=trade, close=bars[-1] if bars else None)
+                try:  # a calendar that cannot place the time is no reference: the stop waits, escalated
+                    found = fresh_reference(at, refs.sessions, trade=trade, close=bars[-1] if bars else None)
+                except Exception as exc:
+                    found = f"the exchange calendar could not place {at.isoformat()} ({type(exc).__name__})"
                 if isinstance(found, Reference):
                     reference = found
                 else:
@@ -802,15 +832,24 @@ class Risk:
                                                f"{D18['total_capital_usd']} USD in all, allows {allows} shares "
                                                "(ADR-012; ADR-002 rule 3)")], check
 
-    def _alert_confirm(self, send: str, base: Mapping[str, Any], verdict: Vetoed, at: dt.datetime) -> None:
+    def _alert_confirm(self, send: str, base: Mapping[str, Any], verdict: Vetoed, at: dt.datetime,
+                       amend_from: Decimal | None = None) -> None:
         """A vetoed stop leaves a position without the stop it needed: urgent, unless it was vetoed only because
         Invariant S (a) is 0 (flat). Its id carries the ``risk.unprotected_alert_minutes`` window of the check's time
         (``stop_price.alert_slot``), so while the executor keeps trying the operator is told at once and again every
-        window, not at every attempt (§5.2 rule P, "No fresh reference price"). A vetoed exit is told as review tells
-        one (N2), unless only a sell already working stopped it. A vetoed entry is not alerted (D19)."""
+        window, not at every attempt (§5.2 rule P, "No fresh reference price"). An amend refused only on its price
+        leaves the working stop IBKR shows in place (``_working_stop`` checked it): told, not urgent. A vetoed exit is
+        told as review tells one (N2), unless only a sell already working stopped it. A vetoed entry is not alerted
+        (D19)."""
         codes = sorted({r.code for r in verdict.reasons})
-        if send == "STOP" and codes != ["STOP_FLAT"]:
-            self._alert(f"stop-confirm-vetoed:{base['decision_id']}:{alert_slot(at).isoformat()}",
+        slot = alert_slot(at).isoformat()
+        if send == "STOP" and amend_from is not None and set(codes) <= set(RULE_P_VETOES.values()):
+            self._alert(f"stop-amend-vetoed:{base['decision_id']}:{slot}",
+                        f"the amend of {base['security_id']}'s stop was not sent ({', '.join(codes)}: "
+                        f"{'; '.join(r.text for r in verdict.reasons)}); the working stop at {amend_from} stays",
+                        False, at)
+        elif send == "STOP" and codes != ["STOP_FLAT"]:
+            self._alert(f"stop-confirm-vetoed:{base['decision_id']}:{slot}",
                         f"the protective stop of {base['security_id']} was vetoed at send time ({', '.join(codes)}: "
                         f"{'; '.join(r.text for r in verdict.reasons)}): it is not sent. Check the position's stop in "
                         "TWS (RK-4)", True, at)

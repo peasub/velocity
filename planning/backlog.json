@@ -10417,7 +10417,7 @@
             },
             {
               "t": "CONNECTION_LOST halt (Juno S13-P05 round 2, P2-2): trip the halt once per outage, cancel pending (not yet filled) entry orders once the link is back, and end the halt only through S14-P07's reconnect reconciliation; protective stops stay allowed. Fake-broker test: an entry working at IBKR across a logout and login is cancelled, not left working",
-              "done": false
+              "done": true
             },
             {
               "t": "From Juno's S12-P07 review (Gate F): F2 no bid/ask spread check reads a spread (Rowan designs the rule, Kai builds); F3 a foreign BUY (not Velocity's) must be visible to the caps and settled cash, and the S13 reader must never label a foreign order as an exit (Rowan, then Kai). F1 is closed by S14-P09. Gate F is not passable until F2/F3 are built or the operator-reserved choice is recorded",
@@ -10440,6 +10440,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Session 2 (Kai): tasks 3-5 built on wip/S13-P07, with 81 tests (fakes only, no network, no order). Task 3: Risk.confirm(approval, send=ENTRY|EXIT|STOP) records a CONFIRM review before it answers; an entry reads the halt state now (unreadable: vetoed), re-runs every sizing limit on a fresh exposure with IBKR's settled cash (the smaller wins) and, in LIVE, the D18 cap from its code constants; an exit runs the one-seller check (STOP_RESTS, SHORT_SALE); a stop alone is sized to Invariant S (a) from the send's open_orders_read, 0 when flat, and no halt or veto blocks it. Risk may shrink or veto, never enlarges. Task 4: Risk.check_account (account and mode before every send: kind, allow-list, unknown prefix, fresh read from this connection). Task 5: velocity.engine.live_exposure.LiveExposure (all clients' open orders, positions, today's sales, the ledger's non-terminal intents incl. UNKNOWN; stale or unreadable raises, a veto). Tasks 1-2 were session 1 (fba15b7). Self-review fixed three points (ENTRIES_BLOCKED at send; a stop's CONFIRM no longer hides the entry's approval; the restart report counts a CONFIRM's intent for the close's approval). Open: task 6 (rule P stop price, knobs), task 9 (CONNECTION_LOST halt), the executor wiring (S13-P08). For Rowan and Juno: a CONFIRM veto is final for its decision's entry or exit, even for a passing cause (the ledger's at-either-stage rule); the ledger still lets an intent use the larger REVIEW approval after a CONFIRM shrank it (newest-approval check is the executor's); a stop read has no wall-clock age bound outside the in-doubt case. PROPOSED: a stop's CONFIRM follows a split above the BUY's quantity; an unseen non-terminal stop counts as an exit leg; the 2-minute read bound; an unnamed con_id position holds entries back. Not yet checked by Juno."
+            },
+            {
+              "date": "2026-12-04",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Session 3 (Kai), wip/S13-P07: task 9 built (velocity.engine.link_halt.LinkHalt: CONNECTION_LOST trips once per outage, entries cancelled once CONNECTED after the fresh read, ended only by a CLEAN RECONNECT or STARTUP reconciliation; the book refuses any other release). Task 6 code built (velocity.risk.stop_price; Risk.confirm checks every stop's price against a fresh reference risk reads itself; clamp, STOP_THROUGH, STOP_NO_REFERENCE, amend may only tighten, checked against the stop IBKR shows). Task 6 stays open: the three rule P knobs are code constants, not registered, because the knob budget (24 of 25) waits for Atlas and Juno. For Rowan: an outage between a close and the next open (the Gateway's nightly restart) holds that session's entries, since a release binds the session in progress. Not yet checked by Juno."
             }
           ]
         },
@@ -20077,6 +20084,12 @@
         "by": "nova",
         "item": "S13-P07",
         "did": "Cycle: claimed S13-P07 for Kai (Opus xhigh), tasks 1-2 built (fba15b7) and merged to main, claim released; tasks 3-9 then Juno review remain."
+      },
+      {
+        "date": "2026-12-04",
+        "by": "kai",
+        "item": "S13-P07",
+        "did": "Session 3: rule P stop price at send time (task 6 code; knobs wait for the budget decision) and the CONNECTION_LOST halt (task 9 done), 52 new tests, code-review and simplify fixes."
       }
     ],
     "last_weekly": "2026-W49"

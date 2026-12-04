@@ -197,10 +197,9 @@ def check(stop: Decimal, reference: Reference | None, *, amend_from: Decimal | N
     """Rule P's verdict on ``stop`` (see the module text). ``reference`` None means no fresh reference, ``missing`` why;
     ``amend_from`` is an amend's working stop price, None for a place or a re-place."""
     if amend_from is not None and stop == amend_from:
-        top = ceiling(reference.price, margin) if reference is not None else None
-        return Verdict(UNCHANGED, stop, top, "the amend keeps the working stop's price: it sets no new price, so "
-                                             "rule P does not hold it back (a send that only changes a quantity "
-                                             "never waits)")
+        return Verdict(UNCHANGED, stop, None, "the amend keeps the working stop's price: it sets no new price, so "
+                                              "rule P does not hold it back (a send that only changes a quantity "
+                                              "never waits)")
     if amend_from is not None and stop < amend_from:
         return Verdict(WOULD_LOOSEN, None, None, f"{stop} is below the working stop at {amend_from}: risk may only "
                                                  "tighten a stop (ADR-018; ARCHITECTURE §3.2)")

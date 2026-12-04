@@ -182,3 +182,29 @@ def test_a_flap_before_the_reconciliation_adds_no_second_halt(tmp_path: Path) ->
     desk.observe(9)
     assert len(desk.lost()) == 1 and desk.status(1002) == "Cancelled"
 
+
+
+def test_an_outage_that_began_and_ended_between_two_observes_still_trips_once(tmp_path: Path) -> None:
+    """Code review (S13-P07 session 3): a 1100 and its 1102 seconds apart, both between two polls, show only as a new
+    reconnect; the halt trips then, and the entry is cancelled once the fresh read opens sends."""
+    desk = Desk(tmp_path)
+    assert desk.observe(0) == ()
+    desk.account.lose_link(desk.at(1))  # 1100
+    desk.account.restore_link(desk.at(1))  # 1102 a moment later: AWAITING_READ, readable
+    assert desk.observe(2) == ()  # reads only: no cancel yet, but the halt trips
+    (halt,) = desk.lost()
+    assert "unseen while it was down" in halt.text
+    desk.account.link.fresh_read(desk.reader.open_orders, desk.at(3))
+    assert [c.order_id for c in desk.observe(4)] == ["VEL-1"] and len(desk.lost()) == 1
+
+
+def test_a_reconciliation_before_the_next_observe_leaves_no_second_halt(tmp_path: Path) -> None:
+    desk = Desk(tmp_path)
+    desk.account.log_out(desk.at(1))
+    desk.observe(2)
+    desk.account.log_in(desk.at(10))
+    desk.account.link.fresh_read(desk.reader.open_orders, desk.at(11))
+    status = desk.account.link.status()
+    assert len(desk.watch.reconciled(reconciliation(desk.at(12)), status=status, at=desk.at(12))) == 1
+    desk.observe(13)  # the reconnect the release already accounted for is no new outage
+    assert len(desk.lost()) == 1
