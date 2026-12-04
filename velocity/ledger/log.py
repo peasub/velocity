@@ -70,7 +70,8 @@ together with the anchor.
   outside DEV and BACKTEST are no cheaper than the run's schedule (its ``config_loaded`` records). Floats, bool
   quantities, non-finite Decimals, naive or non-UTC times, time text without a UTC offset (any shape
   ``fromisoformat`` reads, and IBKR's local forms) and unknown types are refused, and the contracts' time fields
-  (``TIME_FIELDS``) must be UTC ``datetime``s (ADR-007, ADR-008; S11-P07 should-fix 9).
+  (``TIME_FIELDS``) must be UTC ``datetime``s (ADR-007, ADR-008; S11-P07 should-fix 9). A ``halt_event`` (one halt or
+  release of the halt file, S14-P09) must hold together with itself (``_check_halt_event``; DATA_CONTRACTS §3).
 - **No account number in clear** in any key or value, by the one rule ``velocity.reporting.redact`` masks them
   with; a value under an ``account…`` or ``acct…`` key must be masked (review F9; S11-P07 must-fix 4).
 - **Readers get copies:** ``append`` and ``records`` return deep copies, so a reader cannot change ledger state.
@@ -117,7 +118,16 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     # velocity.halt_cancel.v1 (S13-P03; Juno's S12-P05 review P3-3): a working order the kill switch cancelled, and why
     "halt_cancel": ("schema", "order_id", "decision_id", "security_id", "leg", "session", "halts", "mode",
                     "created_at"),
+    # velocity.halt_event.v1 (S14-P09; Juno's S12-P05 review P3-4): one halt or one release, who made it and when
+    "halt_event": ("schema", "event", "halt_id", "mode", "by", "words", "known_at", "recorded_by"),
 }
+HALT_EVENT_SCHEMA = "velocity.halt_event.v1"
+HALT_EVENT_FIELDS = {"HALT": ("trigger", "policy", "security_id", "since", "through", "quantity", "text"),
+                     "RELEASE": ("after",)}
+# velocity.risk.halts.Trigger and Policy (a test keeps them equal; the ledger does not import the risk engine)
+HALT_TRIGGERS = ("DAILY_LOSS", "TOTAL_LOSS", "UNKNOWN_RESULT", "RECONCILIATION_MISMATCH", "UNEXPLAINED_QTY",
+                 "CONNECTION_LOST", "STALE_INPUT", "KNOWN_QTY_DIFF", "PRICE_BREACH", "OPERATOR_KILL")
+HALT_POLICIES = ("STOP_ENTRIES", "CANCEL_PENDING_ENTRIES", "REDUCE", "FLATTEN")
 ACTIONS = frozenset({"NO_TRADE", "WATCH", "BUY", "HOLD", "TRIM", "EXIT"})
 ORDER_ACTIONS = frozenset({"BUY", "TRIM", "EXIT"})  # the actions whose proposals carry order legs
 VERDICTS = frozenset({"APPROVED", "SHRUNK", "VETOED"})
@@ -448,6 +458,54 @@ def _check_approval(plain: Mapping[str, Any], record: Mapping[str, Any]) -> None
                                 "(velocity.orchestrator.Leg)")
 
 
+def _blank(value: Any) -> bool:
+    return type(value) is not str or not value.strip()
+
+
+def _check_halt_event(record: Mapping[str, Any], plain: Mapping[str, Any]) -> None:
+    """S14-P09 (Juno's S12-P05 review P3-4; DATA_CONTRACTS §3 ``halt_event``): one halt or one release, as the halt
+    file holds it, so the hash-chained ledger keeps the halt history the file can lose (Vera's S12-P07 finding F1).
+    Types are checked on ``record`` as given (a session is a ``date``, never text), values on ``plain``."""
+    if plain["schema"] != HALT_EVENT_SCHEMA:
+        raise LedgerRefused(f"a halt_event record has the schema {HALT_EVENT_SCHEMA}")
+    event = plain["event"]
+    if event not in HALT_EVENT_FIELDS:
+        raise LedgerRefused("a halt_event is a HALT or a RELEASE")
+    missing = [k for k in HALT_EVENT_FIELDS[event] if k not in record]
+    if missing:
+        raise LedgerRefused(f"a {event} halt_event is missing {', '.join(missing)}")
+    if any(_blank(plain[k]) for k in ("halt_id", "by", "recorded_by")):
+        raise LedgerRefused("a halt_event names its halt, who made it (by) and what recorded it, each by non-blank "
+                            "text")
+    words = plain["words"]
+    if words is not None and _blank(words):
+        raise LedgerRefused("a halt_event's words (the operator's, or a release's evidence) are non-blank text or null")
+    if event == "RELEASE":
+        if type(record["after"]) is not dt.date or words is None:
+            raise LedgerRefused("a RELEASE halt_event names the last session the halt binds (after, a date) and the "
+                                "operator's words or the evidence")
+        return
+    if plain["trigger"] not in HALT_TRIGGERS or plain["policy"] not in HALT_POLICIES:
+        raise LedgerRefused(f"a HALT halt_event names its trigger ({', '.join(HALT_TRIGGERS)}) and its policy "
+                            f"({', '.join(HALT_POLICIES)})")
+    since, through = record["since"], record["through"]
+    if type(since) is not dt.date or (through is not None and (type(through) is not dt.date or through < since)):
+        raise LedgerRefused("a HALT halt_event names the first session it binds (since, a date) and, for a daily halt, "
+                            "its last one (through, a date no earlier), else null")
+    if plain["security_id"] is not None and _blank(plain["security_id"]):
+        raise LedgerRefused("a HALT halt_event's security_id is non-blank text, or null for the whole account")
+    quantity = record["quantity"]
+    if (plain["policy"] == "REDUCE") != (quantity is not None) or (
+            quantity is not None and (type(quantity) is not int or quantity < 1)):
+        raise LedgerRefused("a REDUCE halt_event names the whole shares it sells (at least 1), and only a REDUCE does")
+    if _blank(plain["text"]):
+        raise LedgerRefused("a HALT halt_event carries the halt's text")
+    kill = plain["trigger"] == "OPERATOR_KILL"
+    if kill != (plain["by"] == "operator") or kill != (words is not None):
+        raise LedgerRefused("only the operator's kill command is the operator's (by: operator), and it alone carries "
+                            "words, the operator's own; Velocity's own halts carry none")
+
+
 class AppendLog:
     """One ledger file, one writer. Use ``AppendLog.open(path)`` (it locks and verifies the chain before any append)
     and ``close()`` it, or use it as a context manager."""
@@ -622,6 +680,8 @@ class AppendLog:
                 raise LedgerRefused("every decision, NO_TRADE included, carries its reasons (OR-6)")
         if kind == "halt_cancel":
             self._check_cancel(record, plain)
+        if kind == "halt_event":
+            _check_halt_event(record, plain)
         if kind == "risk_review":
             self._check_review(record, plain)
         if kind == "order_intent":

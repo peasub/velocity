@@ -31,6 +31,9 @@ ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines i
     # the loss halts and the kill switch (S12-P05): pure rules over a store given to it (no file, no clock of its own;
     # the persisted store, velocity.ledger.halt_file, lives outside decision code)
     "velocity.risk.halts": None,
+    # the halt history in the mode's ledger and the halt file checked against it (S14-P09; Vera's S12-P07 finding F1):
+    # pure rules over the ledger records and the halts given to it (no file, no clock)
+    "velocity.risk.halt_history": None,
     "velocity.features": None, "velocity.features.trend": None, "velocity.features.volatility": None,
     "velocity.features.strength": None, "velocity.features.registry": None, "velocity.features.research": None,
     "velocity.features.regime": None,
@@ -64,7 +67,10 @@ ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines i
     # mask_accounts: the ledger's own account rule, applied to text only (a regex over its argument: no file, no clock,
     # no secret store), so an unmatched run's decision id is built as the record keeps it and stays unique (S11-P03;
     # Juno's round 8, R8-1)
-    "velocity.reporting.redact": {"mask_accounts"},
+    # redact: the one free-text rule, applied only to a halt_event's words and text (S14-P09; Juno's S12-P05 review
+    # P3-4: the operator's words redacted), so the ledger never keeps a secret or account number typed into a kill
+    # (regexes over its argument and the registered secret values: no file, no clock, no market data)
+    "velocity.reporting.redact": {"mask_accounts", "redact"},
     "velocity_resources.indicators": None, "velocity_resources.indicators.decimal_indicators": None,
 }
 # A file read is the plainest way around the views, so only these files may read one, each for a stated reason.

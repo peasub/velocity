@@ -40,6 +40,13 @@ order in (P2-4).
 Run it on the machine the engine runs on: the file is local, and DEV and BACKTEST have none. There is no default mode.
 Free text (the operator's words, every line printed) passes ``velocity.reporting.redact``: no secret, token or account
 number in clear is recorded or printed.
+
+**The ledger too** (S14-P09; Juno's S12-P05 review P3-4): once the file holds the command, the tool also appends it to
+the mode's ledger (``persistence.ledger_path`` in ``config/<mode>.toml``) as a ``halt_event``, so the hash-chained
+ledger keeps the halt history a deleted or older halt file loses, and a restarted engine checks the file against it
+(``velocity.risk.halt_history``). The file comes first: a ledger that cannot be written (the running engine holds it,
+one writer per file; it then records the command itself at its next check) prints a note and changes neither the file
+nor the exit code.
 """
 
 from __future__ import annotations
@@ -47,20 +54,25 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import sys
+import tomllib
 from pathlib import Path
 from typing import Callable, TextIO
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from velocity.config.loader import CONFIG_DIR  # noqa: E402
 from velocity.data.calendar import MarketCalendar  # noqa: E402
 from velocity.data.universe import ticker_of  # noqa: E402
+from velocity.ledger import AppendLog  # noqa: E402
 from velocity.ledger.halt_file import HALT_FOLDER, HALT_MODES, HaltFile, halt_path  # noqa: E402
 from velocity.reporting.redact import redact  # noqa: E402
+from velocity.risk.halt_history import EVENT_KIND, event_record  # noqa: E402
 from velocity.risk.halts import (KILL_NOT_KEPT, OPERATOR, RUNBOOK, Halt, HaltBook, HaltStateError,  # noqa: E402
                                  Policy, Release, Trigger)
 
 RECORDED, NOT_RECORDED, REFUSED = 0, 1, 2
+TOOL = "scripts/velocity_kill.py"  # the writer each halt_event of this tool names
 WHO = ("Only the operator runs kill and release; an agent or a script runs only status (Juno's S14-P09 review, P2-5). "
        "release asks for the halt id again on a terminal.")
 
@@ -195,6 +207,26 @@ def _advice(action: str) -> str:
     return f"Nothing was written. Repair the halt file if it cannot be read ({RUNBOOK})"
 
 
+def _ledger_path(mode: str) -> Path:
+    """The mode's ledger, as the engine opens it: ``persistence.ledger_path`` in ``config/<mode>.toml``."""
+    with open(CONFIG_DIR / f"{mode.lower()}.toml", "rb") as settings:
+        return Path(tomllib.load(settings)["persistence"]["ledger_path"]).expanduser()
+
+
+def _to_ledger(mode: str, record: Halt | Release, ledger: Callable[[str], Path]) -> str:
+    """Append ``record``'s ``halt_event`` to the mode's ledger, after the halt file holds it; never raises. Returns the
+    line to print: a ledger that cannot be written changes neither the file nor the exit code."""
+    path: Path | str = "the mode's ledger"
+    try:
+        path = ledger(mode)
+        with AppendLog.open(path, mode=mode) as log:
+            log.append(EVENT_KIND, event_record(record, mode=mode, recorded_by=TOOL))
+    except Exception as exc:
+        return (f"note: {path} did not record it as well ({type(exc).__name__}: {exc}). The halt file holds it and it "
+                "binds; a running engine holds the ledger and records it there at its next check")
+    return f"the ledger {path} records it too (halt_event), so a halt file lost later cannot hide it"
+
+
 def _what(record: Halt | Release) -> str:
     if isinstance(record, Halt):
         where = "the whole account" if record.security_id is None else record.security_id
@@ -205,9 +237,11 @@ def _what(record: Halt | Release) -> str:
 
 
 def main(argv: list[str] | None = None, *, folder: Path = HALT_FOLDER, now: Callable[[], dt.datetime] = _now,
-         out: TextIO = sys.stdout, confirm: Callable[[str], str | None] = _ask) -> int:
-    """Run the command; returns the exit code (the module docstring). ``folder``, ``now`` and ``confirm`` (a release's
-    halt id typed again, or None with no terminal) are for tests."""
+         out: TextIO = sys.stdout, confirm: Callable[[str], str | None] = _ask,
+         ledger: Callable[[str], Path] | None = None) -> int:
+    """Run the command; returns the exit code (the module docstring). ``folder``, ``now``, ``confirm`` (a release's
+    halt id typed again, or None with no terminal) and ``ledger`` (the mode's ledger path; by default the mode's
+    settings file names it) are for tests."""
     args = _parser().parse_args(argv)
     path = halt_path(args.mode, folder)
     try:
@@ -258,6 +292,7 @@ def main(argv: list[str] | None = None, *, folder: Path = HALT_FOLDER, now: Call
     if new:
         _say(out, f"note: {path} is new. Check that this is the machine and the mode the engine runs in: an engine "
                   "elsewhere does not read this file")
+    _say(out, _to_ledger(args.mode, record, ledger or _ledger_path))  # last: the file holds it, and it is said so
     return RECORDED
 
 

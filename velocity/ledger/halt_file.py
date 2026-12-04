@@ -7,7 +7,9 @@ One JSON document per mode (``velocity.halts.v1``, ``velocity.risk.halts``), kep
   of one.
 - **Fail closed:** a file that cannot be read (invalid JSON, NaN, duplicate keys, a symlink) raises from ``load``;
   the store then refuses to write over it, so the evidence stays. The halt book turns that into "no new entry" until
-  the operator repairs the file. A missing file is a new book.
+  the operator repairs the file. A missing file is a new book; in PAPER, LIVE_READ_ONLY and LIVE risk checks the book
+  against the mode's ledger at every read, so a deleted or older file that lacks a halt the ledger records blocks
+  every entry (``velocity.risk.halt_history``; Vera's S12-P07 finding F1, S14-P09).
 - **One writer at a time:** ``update`` holds an exclusive lock on ``<name>.lock`` while it reads, changes and writes
   (``velocity.research.jsonl.locked``), so the engine and an operator's command never interleave. Reads take no lock.
 - **One file per mode, at a path fixed in code** (``halt_path``; S14-P09, ARCHITECTURE §2): ``~/velocity-data/halts/``

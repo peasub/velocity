@@ -129,7 +129,12 @@ LIVE_READ_ONLY and LIVE from IBKR's executions and commission reports, whose rea
 figure is unknown and every entry there is vetoed (fail closed). The book trips the
 daily and total loss halts, and every review reads it fresh: each halt binding the session vetoes a BUY in its scope
 (``HALT_<TRIGGER>``; a store that cannot be read or kept, ``HALT_STATE_UNREADABLE``, vetoes every BUY). No halt ever
-vetoes an exit. ``halt_state()`` is the same fresh read for S13's send-time check. ``cancels()`` names the working
+vetoes an exit. In PAPER, LIVE_READ_ONLY and LIVE the halt file is checked against the mode's ledger at every read
+(``velocity.risk.halt_history``; Vera's S12-P07 finding F1): a halt any review's ``halt_state`` or a
+``halt_event`` names that may still bind, and that the file does not hold (a file deleted or put back from an older
+copy), is a problem too, so every BUY waits; and each halt and release the file holds is recorded in the ledger as a
+``halt_event`` (Juno's S12-P05 review P3-4). ``halt_state()`` is the same fresh read for S13's send-time check.
+``cancels()`` names the working
 entries a CANCEL_PENDING_ENTRIES or FLATTEN halt, or a daily or total loss halt, cancels (review P2-5), and
 ``kill_sales()`` the sales REDUCE and FLATTEN ask for, as proposals that risk then reviews like any other. In PAPER
 and LIVE every halt, release and overdue pending result, every exit vetoed on a held position, and the operator's
@@ -168,6 +173,7 @@ from velocity.research.provider import competing_runs, competing_text, possible_
 from velocity.risk.account import account_mismatch
 from velocity.risk.approval import MODES, SIM_MODES, Approval, Vetoed, issue, new_approval_id
 from velocity.risk.ceiling import SECTION_7_INDUSTRY_SHARE, SECTION_7_SHARES
+from velocity.risk.halt_history import EVENT_KIND, HaltHistory, event_key, event_record
 from velocity.risk.halts import (TABLE, Halt, HaltBook, HaltCancel, HaltMoney, HaltState, Policy, Trigger,
                                   is_sale_of, money_for, sale_id)
 from velocity.risk.limits import Limits, check_limits, paper_shaped
@@ -185,6 +191,7 @@ ALERT_MODES = ("PAPER", "LIVE")  # the modes that must alert the operator (D19; 
 # the kill switch's own sale is quiet only when it was reviewed before (Juno's S12-P06 review, P2-2)
 QUIET_VETOES = frozenset({"SHORT_SALE", "ALREADY_REVIEWED", "DUPLICATE_ORDER"})
 KILL_CODES = frozenset({"KILL_FLATTEN", "KILL_REDUCE"})  # the reason codes of the kill switch's sales (kill_sales)
+RECORDED_BY = "velocity.risk"  # the writer named in each halt_event risk records (velocity.risk.halt_history)
 
 
 class AlertSink(Protocol):
@@ -304,6 +311,10 @@ class Risk:
         earlier = list(ledger.records(KIND))
         self._used_ids = {r.get("approval_id") for r in earlier if r.get("approval_id")}
         self._reviewed = {r.get("decision_id") for r in earlier if r.get("stage") == STAGE}
+        # what the mode's ledger knows of the halts, which the halt file is checked against at every read, and the
+        # halt_event records it holds (S14-P09; Vera's S12-P07 finding F1, Juno's S12-P05 review P3-4)
+        self._history = None if mode in SIM_MODES else HaltHistory.read(earlier, ledger.records(EVENT_KIND))
+        self._recorded = set() if self._history is None else set(self._history.recorded)
         self._session: dt.date | None = None  # the close being reviewed: pending approvals and closes are per close
         self._pending: list[_Pending] = []
         self._newest: dict[str, Bar | None] = {}  # security -> its newest closed bar within 31 days, once per close
@@ -479,8 +490,34 @@ class Risk:
             if session is None:
                 raise LookupError("no session has closed yet: there is no decision session in progress")
         state = self._halts.state(session)
+        if self._history is not None:  # PAPER, LIVE_READ_ONLY and LIVE: the halt file against the ledger (F1)
+            if state.problem is None:  # the file read whole, so every halt and release the book holds is in it
+                self._record_history()
+            checked = self._history.check(state, self._halts.halts())
+            if checked is not state:  # its own alert: a store problem earlier in the session must not hide it
+                self._alert(f"halt-history:{session.isoformat()}", f"the halt state cannot be trusted "
+                            f"({checked.problem}): no new entries until it is repaired", True, self._market.now())
+            state = checked
         self._alert_halts(state)
         return state
+
+    def _record_history(self) -> None:
+        """Each halt and release the halt file holds that the ledger does not, as a ``halt_event``, after the file
+        holds it (S14-P09; Juno's S12-P05 review P3-4; ``velocity.risk.halt_history``). A write that fails is tried
+        again at the next read and alerts the operator once; it never stops a review, a cancel or a sale: the halt
+        file still binds, and each review's ``halt_state`` names every halt binding its session."""
+        for item in (*self._halts.halts(), *self._halts.releases()):
+            key = event_key(item)
+            if key in self._recorded:
+                continue
+            try:
+                self._ledger.append(EVENT_KIND, event_record(item, mode=self._mode, recorded_by=RECORDED_BY))
+            except Exception as exc:
+                self._alert(f"halt-history:{key[0]}:{item.halt_id}", f"the ledger did not record the {key[0]} of "
+                            f"{item.halt_id} ({type(exc).__name__}); the halt file holds it and it binds. Tried again "
+                            "at the next check", True, self._market.now())
+                return
+            self._recorded.add(key)
 
     def _halt_state(self, session: dt.date, exposure: Exposure | None) -> HaltState:
         if session not in self._observed:

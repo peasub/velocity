@@ -27,7 +27,8 @@ from seam_scan import ROOT
 from test_halts_s12p05 import (FlakyFile, Script, _append_release, _losing_book, backtest, bars_of, bracket, close,
                                file_book, observe, opening, sim_book, stop_order, verdicts)
 from test_risk_engine import (AAA, BBB, BIG, CAL, DAY, PAPER_ACCOUNT, PAPER_LIMITS, SESSIONS, SID, WHY, Account, Fixed,
-                              buy, codes, flat, risk)
+                              buy, clock_at, codes, flat, risk)
+from test_risk_s12p07 import live
 from velocity.engine.clock import timeline
 from velocity.engine.fills import Kind, Side, TimeInForce
 from velocity.engine.runner import run
@@ -43,6 +44,14 @@ _spec = importlib.util.spec_from_file_location("velocity_kill", ROOT / "scripts"
 assert _spec is not None and _spec.loader is not None
 vk = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(vk)
+CONFIGURED_LEDGER = vk._ledger_path  # the tool's own lookup, before the fixture below replaces it
+
+
+@pytest.fixture(autouse=True)
+def _ledger_in_tmp(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The tool's ledger (S14-P09, P3-4) is the mode's ``persistence.ledger_path``; here it is always a file under
+    ``tmp_path``, so no test writes a ledger in the real ``~/velocity-data``."""
+    monkeypatch.setattr(vk, "_ledger_path", lambda mode: tmp_path / "ledger" / mode.lower())
 
 
 def tool(folder: Path, *argv: str, at: dt.datetime = AT,
@@ -126,6 +135,7 @@ def test_the_tool_says_not_recorded_when_the_write_fails(tmp_path: Path, command
     else:
         assert "still binds" in said and "release again" in said and "TWS" not in said
     assert path.read_text(encoding="utf-8") == good
+    assert not (tmp_path / "ledger").exists()  # NOT recorded in the file: nothing reaches the ledger (P3-4)
 
 
 def test_the_tool_says_recorded_only_when_a_fresh_read_shows_the_record(tmp_path: Path,
@@ -611,3 +621,87 @@ def test_a_flatten_written_between_the_cancels_and_the_sales_never_leaves_a_seco
     assert [(f.session, f.quantity) for f in executor.fills if f.side is Side.SELL] == [(S[4], 12)]
     assert executor.portfolio.held(SID) == 0 and executor.working_orders() == {}
 
+
+
+# --------------------------------------------------------------------------- the ledger's halt_event (P3-4)
+
+LEDGER = Path("ledger") / "live"  # under tmp_path (the autouse fixture above)
+
+
+def halt_events(tmp_path: Path) -> list[dict[str, Any]]:
+    with AppendLog.open(tmp_path / LEDGER, mode="LIVE") as log:
+        return list(log.records("halt_event"))
+
+
+def test_the_tools_ledger_is_the_one_the_modes_settings_name() -> None:
+    """``persistence.ledger_path`` of ``config/<mode>.toml``, the file the engine opens (one ledger per mode)."""
+    for mode in HALT_MODES:
+        assert CONFIGURED_LEDGER(mode) == Path.home() / "velocity-data" / "ledger" / mode.lower()
+
+
+def test_a_recorded_kill_and_release_are_halt_events_in_the_ledger_too(tmp_path: Path) -> None:
+    """Juno's S12-P05 review P3-4: once the file holds the command, the ledger gets its ``halt_event``: the
+    operator's (``by``), in the operator's words with the fake account id masked, at the command's time, written by
+    the tool. The release follows the same way; the last line says so."""
+    total = total_of(losing(tmp_path))
+    code, said = tool(tmp_path, "--mode", "LIVE", "kill", "STOP_ENTRIES", "--words", "stop, account DU0000077")
+    assert code == 0 and said.startswith("recorded:") and said.splitlines()[-1].startswith("the ledger ")
+    code, said = tool(tmp_path, "--mode", "LIVE", "release", total.halt_id, "--words", "the operator: resume")
+    assert code == 0 and "records it too (halt_event)" in said
+    kill, release = halt_events(tmp_path)
+    assert (kill["event"], kill["trigger"], kill["policy"], kill["by"], kill["recorded_by"]) == (
+        "HALT", "OPERATOR_KILL", "STOP_ENTRIES", "operator", "scripts/velocity_kill.py")
+    assert kill["words"] == "stop, account DU*****77" and kill["known_at"] == AT.isoformat()
+    assert (release["event"], release["halt_id"], release["by"], release["words"]) == (
+        "RELEASE", total.halt_id, "operator", "the operator: resume")
+
+
+def test_the_halt_file_is_written_before_the_ledger(tmp_path: Path) -> None:
+    """The ledger never holds a command the file does not: the tool asks for the ledger only once a fresh read of the
+    file shows the kill."""
+    losing(tmp_path)
+    asked: list[bool] = []
+
+    def ledger_after_the_file(mode: str) -> Path:
+        book = HaltBook(mode, HaltFile(halt_path(mode, tmp_path)), sessions=CAL)
+        asked.append(any(h.trigger is Trigger.OPERATOR_KILL for h in book.halts()))
+        return tmp_path / LEDGER
+
+    out = io.StringIO()
+    argv = ["--mode", "LIVE", "kill", "FLATTEN", "--words", "the operator: flatten"]
+    assert vk.main(argv, folder=tmp_path, now=lambda: AT, out=out, ledger=ledger_after_the_file) == 0
+    assert asked == [True] and [e["policy"] for e in halt_events(tmp_path)] == ["FLATTEN"]
+
+
+def test_a_ledger_the_running_engine_holds_never_blocks_the_kill_and_the_engine_records_it(tmp_path: Path) -> None:
+    """One writer per ledger: while the engine runs it holds the ledger, so the tool cannot add to it. The kill is
+    still recorded in the file (exit 0) with a note, and the engine's risk records it in its own ledger at its next
+    read of the halt state."""
+    losing(tmp_path)
+    with AppendLog.open(tmp_path / LEDGER, mode="LIVE") as engine_ledger:
+        code, said = tool(tmp_path, "--mode", "LIVE", "kill", "STOP_ENTRIES", "--words", "the operator: stop")
+        assert code == 0 and said.startswith("recorded:") and "did not record it as well (LedgerRefused" in said
+        assert "records it there at its next check" in said and list(engine_ledger.records("halt_event")) == []
+        kill = next(h for h in HaltBook("LIVE", HaltFile(halt_path("LIVE", tmp_path)), sessions=CAL).halts()
+                    if h.trigger is Trigger.OPERATOR_KILL)
+        engine = live(tmp_path, clock=clock_at(S[7]), ledger=engine_ledger, exposure=Fixed(flat("245", day=S[7])),
+                      halts=HaltBook("LIVE", HaltFile(halt_path("LIVE", tmp_path)), sessions=CAL))
+        engine.halt_state(S[7])
+        recorded = [e for e in engine_ledger.records("halt_event") if e["halt_id"] == kill.halt_id]
+        assert [(e["event"], e["by"], e["recorded_by"]) for e in recorded] == [("HALT", "operator", "velocity.risk")]
+
+
+def test_a_ledger_of_another_mode_at_the_path_is_a_note_and_never_a_refusal(tmp_path: Path) -> None:
+    losing(tmp_path)
+    with AppendLog.open(tmp_path / LEDGER, mode="PAPER") as other:  # a wrong ledger_path: the PAPER ledger
+        other.append("config_loaded", {"mode": "PAPER", "config_hash": "c" * 64, "git_commit": "0" * 40})
+    code, said = tool(tmp_path, "--mode", "LIVE", "kill", "STOP_ENTRIES", "--words", "the operator: stop")
+    assert code == 0 and said.startswith("recorded:") and "holds PAPER records" in said
+    with AppendLog.open(tmp_path / LEDGER, mode="PAPER") as other:
+        assert list(other.records("halt_event")) == []
+
+
+def test_a_refused_command_reaches_neither_the_file_nor_the_ledger(tmp_path: Path) -> None:
+    losing(tmp_path)
+    code, said = tool(tmp_path, "--mode", "LIVE", "kill", "REDUCE", "--words", "the operator: sell some")
+    assert code == 2 and said.startswith("NOT recorded: refused") and not (tmp_path / "ledger").exists()

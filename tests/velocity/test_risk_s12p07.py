@@ -778,21 +778,21 @@ def test_a_total_loss_halt_binds_a_restarted_engine_on_the_next_sessions_too(tmp
     assert type(again.review(exit_of(AAA, 2, NEXT))) is Approval
 
 
-@pytest.mark.xfail(strict=True, reason="Finding F1 (Vera, S12-P07; GATE_F_EVIDENCE.md): a halt file that is gone at "
-                                       "a restart reads as a new book, so the operator's kill and the total halt are "
-                                       "forgotten, though the ledger's reviews still name them")
 @pytest.mark.parametrize("how", ["deleted", "restored from a copy older than the halt"])
 def test_a_halt_file_lost_between_two_runs_never_reads_as_no_halts(tmp_path: Path, how: str) -> None:
-    """The halt file is deleted, or put back from a copy taken before the halt (the runbook's repair), between two
-    runs. The ledger still holds the first run's veto, whose ``halt_state`` names the operator's kill. The restarted
-    engine must not approve an entry as if no halt had ever been recorded."""
+    """Finding F1 (Vera, S12-P07; Juno's S12-P07 review P1-1), fixed in S14-P09: the halt file is deleted, or put back
+    from a copy taken before the halt (the runbook's repair), between two runs. The ledger still holds the first run's
+    veto, whose ``halt_state`` names the operator's kill, and the kill's ``halt_event``. The restarted engine vetoes
+    every entry (``HALT_STATE_UNREADABLE``, naming the kill the file lacks) and still approves the exit."""
     path, ledger = tmp_path / "live.json", tmp_path / "ledger.jsonl"
-    exposure = Fixed(flat("300"))
+    exposure = Fixed(flat("300", holdings={AAA: 2}, working={AAA: (stop_order(AAA, 2, "18"),)}))
     with AppendLog.open(ledger) as log:
         first = live(tmp_path, halts=HaltBook("LIVE", HaltFile(path), sessions=CAL), exposure=exposure, ledger=log)
+        assert path.exists(), "the first run's opening figure is written before the kill (Juno's S12-P07 P2-4)"
         older = path.read_bytes()  # the opening mark only, before the kill
-        first.halts.kill(Policy.STOP_ENTRIES, words="the operator: stop everything", at=close(DAY) - HOUR)
+        kill = first.halts.kill(Policy.STOP_ENTRIES, words="the operator: stop everything", at=close(DAY) - HOUR)
         assert "HALT_OPERATOR_KILL" in codes(first.review(buy(BBB, qty=1, limit="50", stop="49.50")))
+        assert [e["halt_id"] for e in log.records("halt_event")] == [kill.halt_id]
     del first
     if how == "deleted":
         path.unlink()
@@ -800,8 +800,12 @@ def test_a_halt_file_lost_between_two_runs_never_reads_as_no_halts(tmp_path: Pat
         path.write_bytes(older)
     with AppendLog.open(ledger) as log:
         again = live(tmp_path, halts=HaltBook("LIVE", HaltFile(path), sessions=CAL), exposure=exposure, ledger=log)
-        verdict = again.review(buy(AAA, qty=1, limit="20", stop="19.80"))
-    assert type(verdict) is Vetoed
+        verdict = again.review(buy(BBB, qty=1, limit="50", stop="49.50"))
+        assert type(verdict) is Vetoed and codes(verdict) == {"HALT_STATE_UNREADABLE"}
+        assert kill.halt_id in verdict.reasons[0].text and "lacks 1 halt" in verdict.reasons[0].text
+        assert type(again.review(sell(AAA, 2))) is Approval
+        assert not again.halts.halts()  # nothing was made up: the file holds only what it held
+    assert approved_reviews(again, verdict.decision_id) == []
 
 
 # --- a duplicate approval

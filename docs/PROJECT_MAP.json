@@ -1,5 +1,5 @@
 {
- "module_count": 90,
+ "module_count": 91,
  "modules": {
   "velocity": {
    "file": "velocity/__init__.py",
@@ -1078,6 +1078,7 @@
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_entry_s11_p03_mask.py",
     "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_halt_history_s14p09.py",
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_kill_command_s14p09.py",
@@ -1106,6 +1107,7 @@
     "velocity.research.jsonl"
    ],
    "tests": [
+    "tests/velocity/test_halt_history_s14p09.py",
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_kill_command_s14p09.py",
     "tests/velocity/test_risk_engine.py",
@@ -1134,6 +1136,7 @@
     "tests/velocity/test_entry_s11_p03_followups.py",
     "tests/velocity/test_entry_s11_p03_mask.py",
     "tests/velocity/test_entry_s11_p03_t3.py",
+    "tests/velocity/test_halt_history_s14p09.py",
     "tests/velocity/test_held_outcomes_s11_p12.py",
     "tests/velocity/test_ledger.py",
     "tests/velocity/test_outcome_ledger_s11_p07.py",
@@ -1362,7 +1365,8 @@
     "velocity.reporting.notify",
     "velocity.research.provider",
     "velocity.research.requests",
-    "velocity.risk.engine"
+    "velocity.risk.engine",
+    "velocity.risk.halt_history"
    ],
    "imports": [],
    "tests": [
@@ -1650,6 +1654,7 @@
     "tests/velocity/test_entry_s11_p03_t3.py",
     "tests/velocity/test_exit_plan_s11_p04.py",
     "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_halt_history_s14p09.py",
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_ledger.py",
     "tests/velocity/test_limits_s12p04.py",
@@ -1699,6 +1704,7 @@
     "velocity.risk.account",
     "velocity.risk.approval",
     "velocity.risk.ceiling",
+    "velocity.risk.halt_history",
     "velocity.risk.halts",
     "velocity.risk.limits",
     "velocity.risk.record",
@@ -1718,12 +1724,26 @@
     "tests/velocity/test_sizing_s12p03.py"
    ]
   },
+  "velocity.risk.halt_history": {
+   "file": "velocity/risk/halt_history.py",
+   "imported_by": [
+    "velocity.risk.engine"
+   ],
+   "imports": [
+    "velocity.reporting.redact",
+    "velocity.risk.halts"
+   ],
+   "tests": [
+    "tests/velocity/test_halt_history_s14p09.py"
+   ]
+  },
   "velocity.risk.halts": {
    "file": "velocity/risk/halts.py",
    "imported_by": [
     "velocity.engine.journal",
     "velocity.engine.runner",
-    "velocity.risk.engine"
+    "velocity.risk.engine",
+    "velocity.risk.halt_history"
    ],
    "imports": [
     "velocity.data.bars",
@@ -1736,6 +1756,7 @@
    "tests": [
     "tests/velocity/test_decision_writer_s13p03.py",
     "tests/velocity/test_guards_s12p06.py",
+    "tests/velocity/test_halt_history_s14p09.py",
     "tests/velocity/test_halts_s12p05.py",
     "tests/velocity/test_kill_command_s14p09.py",
     "tests/velocity/test_risk_engine.py",
