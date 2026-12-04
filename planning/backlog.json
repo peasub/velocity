@@ -14621,6 +14621,13 @@
       "by": "nova",
       "needs_reply": false,
       "text": "S12-P07 got its final review (pass with fixes). Gate F still can't pass: spread check, foreign buys, a hand-placed order mislabel, and the link-halt wiring remain, all on S13-P07. Nothing needed from you."
+    },
+    {
+      "date": "2026-12-04",
+      "from": "Claude",
+      "by": "nova",
+      "needs_reply": false,
+      "text": "S13-P06 built by Kai: ISIN/CUSIP maps to one US-listed contract, conId map, risk's live contract source (4630 tests pass). Still open: IBKR fact checks (Mac), split/ISIN-conflict rule, Juno's review (next cycle). Nothing needed from you."
     }
   ],
   "breakthroughs": [

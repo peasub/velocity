@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-04 (cloud, Nova):** S13-P06 built by Kai (Opus xhigh) on `wip/S13-P06`, merged to main: qualify() ISIN/CUSIP to one US contract, conId map, QualifiedContracts for risk; tests/ 4630 + resources 292 pass. Open: Sage/Mac IBKR fact checks, split/ISIN_CONFLICT task, Juno review (next cycle, Opus). Status IN PROGRESS; claim released.
+
 - **2026-12-04 (cloud, Nova):** S12-P07 round 2 (Juno, final): PASS WITH FIXES (`docs/reviews/S12-P07_REVIEW_R2_2026-12-04.md`). 215 tests pass. New P2: live reader labels a hand-placed TWS order entry/exit, so `Risk.cancels()` may cancel it; 'unknown broker order' PARTIAL (13 proven, 3 partial). Gate F not passable until F2/F3 built, `link_halt` reviewed and wired, F1 leftovers closed. Package stays REVIEW; claim released.
 - **2026-12-04 (cloud, Nova):** S13-P07 session 3: Kai built the CONNECTION_LOST halt (`velocity/engine/link_halt.py`) and stop price rule P (`velocity/risk/stop_price.py`); tests/ + resources 4854 pass. Open: task 6's 3 knobs (budget 24/25: Atlas/Juno decide), task 7, F2/F3 (Rowan), S13-P08 wiring (`references`), Juno review. Status IN PROGRESS; claim released; `origin/wip/S13-P07` to delete (proxy 403).
 - **2026-12-04 (cloud, Nova):** S12-P07: Juno round-1 mechanical fixes closed (seam test asserts AAA's approval, narrowed errors; 215 pass, tests/ 4428 pass). F2 (no spread check) and F3 (foreign BUY invisible to caps/cash) routed as a task on S13-P07; F1 closed by S14-P09. Gate F not passable until F2/F3 are built. Open: delete `origin/wip/S12-P07` (proxy 403). Package stays REVIEW.
