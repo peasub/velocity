@@ -58,6 +58,19 @@ How to apply: Nova passes `model` and `effort` from this table on every Agent st
 
 **Push until the reset (2026-11-15 to 2026-11-18 05:00 UTC).** The weekly limit was reset early, and the operator said on 2026-11-15: "dont wait untill we had a extra reset to use are full 100% lets push till tuesday". Until 2026-11-18 05:00 UTC the routine runs **every hour** (cron `40 * * * *`, set by a local session) and rule 6 (late-week priority) is waived: take the next ready package every cycle. Unchanged: the floors in section 2, at most 2 agents at once, at most 2 packages per cycle (the routine's step 9), the review cap (rule 4), and stopping at once on a rate-limit rejection. At the reset a local session sets the cadence back to every 3 hours (`40 */3 * * *`), and the W47 weekly review decides the pacing for the new window (the budget ran out on day 3 of the last one). **Ended:** a local session set the routine back to every 3 hours (`40 */3 * * *`) at 2026-11-18 05:43 UTC; the next run was 06:40 UTC.
 
+**Push to go live (from 2026-12-04).**
+- **The operator's words** (local session, 2026-12-03 local time):
+  - "haha we cant wait till dec 15 we gotta use the token run keep runing do not stop";
+  - "keep pushing we need to depoly this project before end of this month. we need to go live i am tierd of waiting".
+- **The change.** A local session set the routine to **every hour** (cron `40 * * * *`) at 2026-12-04 04:05 UTC. Rule 6 (late-week priority) is waived. Every cycle takes the next ready package on the go-live critical path (`docs/planning/FAST_TRACK_2026-12.md`).
+- **Unchanged:**
+  - the floors in section 2;
+  - at most 2 agents at once and at most 2 packages per cycle;
+  - the review cap (rule 4);
+  - stopping at once on a rate-limit rejection.
+- **The risk** (INFERRED): hourly cycles plus local Opus work can use up the weekly budget before its reset (Wednesday 05:00 UTC). If that happens, work pauses until the reset.
+- **When it ends:** when the operator says so, or at the $300 test. The weekly review records how long the budget lasts.
+
 ## 4. Effort: the operator's decision (2026-11-05) and how it is applied
 The team asked: may routine jobs run at lower effort while money-path work stays at `xhigh`? The operator answered **split** on the S00-P28 card, 2026-11-05, and went further: "split.. use the best model and effort accoridng to the task pm think is best. double check the work with the ceo to make sure we are using the best resources". So the project manager picks, and the CEO checks.
 
