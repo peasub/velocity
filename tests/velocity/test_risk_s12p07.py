@@ -209,9 +209,9 @@ def test_a_risk_engine_that_raises_or_answers_no_verdict_sends_no_order_of_its_c
                 return [bracket(S[1], AAA, 5, "20.10", "19"), bracket(S[1], BBB, 5, "50.10", "48")]
             return []
 
-    with pytest.raises(Exception) as raised:
+    with pytest.raises((SeamError, TypeError, RuntimeError, ImportError, ValueError)):
         run(timeline(CAL, S[0], S[3]), clock, view, Script(), executor, faulty)
-    assert not isinstance(raised.value, AssertionError)
+    assert len(approved_reviews(inner, f"{S[1]}:{AAA}:buy")) == 1  # AAA was approved before the failure, never sent
     working = executor.working_orders()
     assert set(working) == {SID} and [o.leg for o in working[SID]] == ["protective"]  # the stop rests
     assert executor.portfolio.held(SID) == 10 and [f.security_id for f in executor.fills] == [SID]

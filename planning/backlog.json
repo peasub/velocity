@@ -9311,11 +9311,11 @@
             },
             {
               "t": "Juno round 1 (docs/reviews/S12-P07_REVIEW_2026-12-04.md) mechanical fixes: GATE_F_EVIDENCE 'Broker disconnected' to PARTIAL (14 PROVEN, 2 PARTIAL); xfail raises=AssertionError and setup not dependent on side effect; seam test asserts AAA approval and narrows pytest.raises; say '215 test items (213 pass, 2 strict xfail)'; delete origin/wip/S12-P07",
-              "done": false
+              "done": true
             },
             {
               "t": "Route F1 (Juno: P1, kill/halt forgotten after a lost halt file; merge with S14-P09 task 3, Kai+Rowan; acceptance: the xfail passes with marker removed; dependency of GATE-F and S16), F2 and F3 (foreign BUY invisible to caps and cash, Rowan then Kai) into backlog tasks and GATE-F (Atlas)",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
@@ -10417,6 +10417,10 @@
             },
             {
               "t": "CONNECTION_LOST halt (Juno S13-P05 round 2, P2-2): trip the halt once per outage, cancel pending (not yet filled) entry orders once the link is back, and end the halt only through S14-P07's reconnect reconciliation; protective stops stay allowed. Fake-broker test: an entry working at IBKR across a logout and login is cancelled, not left working",
+              "done": false
+            },
+            {
+              "t": "From Juno's S12-P07 review (Gate F): F2 no bid/ask spread check reads a spread (Rowan designs the rule, Kai builds); F3 a foreign BUY (not Velocity's) must be visible to the caps and settled cash, and the S13 reader must never label a foreign order as an exit (Rowan, then Kai). F1 is closed by S14-P09. Gate F is not passable until F2/F3 are built or the operator-reserved choice is recorded",
               "done": false
             }
           ],
@@ -14550,6 +14554,13 @@
       "from": "Claude",
       "needs_reply": false,
       "text": "Kai built the first two parts of the send-time risk package (S13-P07): the ledger now refuses a second stop while the first is in doubt, and an exit is refused while a full-size stop rests. 82 new tests pass. Seven tasks remain for the next session, then Juno reviews. Nothing needed from you."
+    },
+    {
+      "date": "2026-12-04",
+      "by": "nova",
+      "from": "Claude",
+      "needs_reply": false,
+      "text": "Closed the small fixes from Juno's risk-test review (S12-P07): the seam test now checks the earlier approval and only accepts the intended errors; 215 tests pass. The two open risk gaps (no spread check, foreign buy orders) are now tasks on S13-P07. Gate F still waits on them. Nothing needed from you."
     }
   ],
   "breakthroughs": [
