@@ -76,11 +76,15 @@ overfit_checks = _script("run_overfit_checks")  # the registered trials: their e
 
 STUDIES = ROOT / "docs" / "studies"
 PREREG = STUDIES / "VH07_PREREG.md"
-# The pre-registration as amended by its second Changes entry, checked by Juno's round 3 (PASS;
-# docs/reviews/S08-P12_REVIEW_ROUND3_2026-11-18.md) and recorded in the newest S08-P12 note. The registered text was
-# 2f82c0f752302ca491648ac60b883f6f9d5adb527408ab831f221adb4a3df035, the first entry's
-# 793be1d4a8ded6f92b95447fdccba1b68f96a61b79f677adb7d93c423282251e. A run under any other text stops.
-PREREG_SHA256 = "9daef03e854638ec2eb8b035c54b2547533d6079693e1b435f694f8187adc71c"
+# The pre-registration as amended by its third Changes entry (2026-12-04: VH-07 adopts VH05_PREREG Changes #8's two
+# caps and its stop on the answers known at run time; ``refusal_stop``), pinned by Quinn with the entry and recorded
+# in the newest S08-P12 note; Juno's review of it is due before VH-07's design run, and the entry's commit is merged
+# into main only after it. The second entry's text, checked by Juno's round 3 (PASS;
+# docs/reviews/S08-P12_REVIEW_ROUND3_2026-11-18.md), was
+# 9daef03e854638ec2eb8b035c54b2547533d6079693e1b435f694f8187adc71c; the first entry's
+# 793be1d4a8ded6f92b95447fdccba1b68f96a61b79f677adb7d93c423282251e; the registered text
+# 2f82c0f752302ca491648ac60b883f6f9d5adb527408ab831f221adb4a3df035. A run under any other text stops.
+PREREG_SHA256 = "cfb2a6c8f270eb388e92f94141ce3fbcaa8bf2a3e2ab36e5e1d8fba2c07501cf"
 # The rules as code: a change to any of them stops a verdict run (VH-05's F6 guard), and a design report from other
 # files cannot serve the verdict. First pinned at the build (2026-11-26); re-pinned on 2026-11-27 with the fixes for
 # Juno's runner review (docs/reviews/S08-P12_REVIEW_RUNNER_2026-11-26.md: P2-1, P3-1 to P3-7), for her diff-only
@@ -97,12 +101,13 @@ RULES_SHA256: dict[str, str] = {
     "velocity.data.volume": "de094eb3379a519f8d477edd7a492954540dbe3b455b02e2648fb67b2279ab52",
     "velocity_resources.stats.study_stats": "9742d2484fe264d45f386602d401d6a30344ff768c64a0e18816de82c6dc9ea5",  # holm
     # VH-05's presence, refusal and thin-signal rules and its git guards. Re-pinned 2026-12-03 by Quinn (S08-P06,
-    # VH05_PREREG Changes #8): VH-05 now reads its refusal cap in two parts and also on the answers known at run time,
-    # but only when ``check_refusals`` is given the stocks with bars; this runner does not give them, so VH-07 keeps
-    # the single cap at its vintage, unchanged. A design report made under the previous pin cannot serve a verdict under
-    # this one: VH-07's design and verdict runs come both before Changes #8 is merged or both after. Was
+    # VH05_PREREG Changes #8): VH-05 reads its refusal cap in two parts, by bars, when ``check_refusals`` is given the
+    # stocks with bars, and also on the answers known at run time. Since VH07_PREREG Changes, third entry (2026-12-04),
+    # this runner gives them and reads the run time's answers too (``refusal_stop``), with this file unchanged. A design
+    # report made under another pin cannot serve a verdict under this one. A change here that alters a rule VH-07 reads
+    # needs a VH07_PREREG dated entry first; a re-pin that alters none needs Juno's check. Was
     # 290f4af9806a84fa19a2afd369fe5de369dfe03f32254518bbb70fcd0d013a87 (Changes #7, pin only), and before it
-    # a20477136af4a81c78ba90309e9a73f28d96ae47e0894bd9f2797c6851b3a542. Juno checks it.
+    # a20477136af4a81c78ba90309e9a73f28d96ae47e0894bd9f2797c6851b3a542.
     "scripts/run_vh05.py": "c84f405c4f551531b227008fea7a9af2b35ade56daf441824149417bc3d5b478",
 }
 RULE_MODULES: dict[str, ModuleType] = {
@@ -456,6 +461,28 @@ def load_signals(db: Path, vintage: dt.datetime, start: dt.date, end: dt.date, e
     return Loaded(sig, have, pd.Series(pulled, dtype="datetime64[ns, UTC]"), coverage)
 
 
+def refusal_stop(db: Path, vintage: dt.datetime, now: dt.datetime, pulled: pd.Series, order: list[str],
+                 parts: Mapping[str, Mapping[str, list[str]]], have: set[str]) -> tuple[Any, Any, Any]:
+    """VH-05's refusal stop as VH-07 adopts it (VH07_PREREG Changes, third entry, 2026-12-04, taking VH05_PREREG
+    Changes, 2026-12-03 #8, as ``run_vh05.run_report`` reads it). The answers known at the vintage are read against
+    ``pulled``, each stock's newest pull with bars read at the vintage, and checked with ``have``, the universe stocks
+    with an OK bar read: the stocks with no bar keep the registered cap, those with bars have their own. Then the same
+    stop on every answer known at ``now``, on its UTC date, against the same ``pulled`` (a pull with bars after the
+    vintage supersedes nothing here; Juno's R8-1). The second reading only stops: presence reads the vintage's answers.
+    Returns the vintage's ``run_vh05.Answers`` and both ``run_vh05.RefusalCheck``s."""
+    listed = set(order)
+    told = rv5.read_answers(rv5.load_answers(db, vintage), pulled, listed)
+    check = rv5.check_refusals(told.credit, order, vintage, parts, have)
+    told_now = told if vintage == now else rv5.read_answers(rv5.load_answers(db, now), pulled, listed)
+    try:
+        check_now = rv5.check_refusals(told_now.credit, order, now, parts, have)
+    except SystemExit as exc:
+        raise SystemExit(f"on IBKR's answers known now ({now.isoformat()}), not only those known at the vintage "
+                         f"({vintage.isoformat()}; VH07_PREREG Changes, third entry, taking VH05_PREREG Changes, "
+                         f"2026-12-03 #8, Juno's R8-1): {exc}") from exc
+    return told, check, check_now
+
+
 def holiday(days: pd.Series) -> np.ndarray:
     """True inside FINRA's TAF holiday (no TAF on a sale)."""
     d = pd.to_datetime(days)
@@ -771,6 +798,20 @@ def presence_lines(present: int, listed: int, told: Any, gone: int, check: Any, 
             (f"; {rv5.refusal_text(check)}" if check is not None else ".")]
 
 
+def answers_now_line(check: Any, now: dt.datetime, vintage: dt.datetime) -> str:
+    """The report's words on the refusal stop read on the answers known at run time (``refusal_stop``); ``check``:
+    its ``run_vh05.RefusalCheck``, read with the stocks with bars."""
+    lead = (f"- **IBKR's answers known at run time** ({now.isoformat()}; VH07_PREREG Changes, third entry, taking "
+            f"VH05_PREREG Changes, 2026-12-03 #8, Juno's R8-1): the refusal stop also reads every answer known when "
+            f"the run is made, on its UTC date, against each stock's newest pull with bars read at the vintage, so a "
+            f"vintage inside a loader pass cannot hide the refusals the pass confirmed later. It only stops a run: "
+            f"presence reads the answers known at the vintage.")
+    if now == vintage:
+        return f"{lead} The vintage is the run time, so these are the answers above."
+    return (f"{lead} Confirmed refusals then: {check.split[0] + check.split[1]:,}, {check.split[0]:,} without a bar "
+            f"read (cap {check.cap:,}) and {check.split[1]:,} with bars (cap {check.cap_bars:,}).")
+
+
 def stopped_lines(a: vh07.Analysis, exc: BaseException) -> list[str]:
     """The words a verdict report ends with when a step after the verdict fails or is interrupted (Ctrl-C included),
     so the run is never repeated (Juno's runner review, P3-4). The report keeps the sections built before that step,
@@ -912,9 +953,9 @@ def run_study(*, period: str, db: Path, spy_db: Path, out_dir: Path, vintage: dt
     listed_order = rv5.universe_order(universe)
     listed = set(listed_order)
     loaded = load_signals(db, vintage, start, end, {pd.Timestamp(d) for d in days}, last, listed=listed, log=log)
-    told = rv5.read_answers(rv5.load_answers(db, vintage), loaded.pulled, listed)
-    check = rv5.check_refusals(told.credit, listed_order, vintage, rv5.universe_parts(universe))
     have = loaded.have & listed
+    told, check, check_now = refusal_stop(db, vintage, now, loaded.pulled, listed_order, rv5.universe_parts(universe),
+                                          have)
     gone = len(set(told.credit.index) - have)
     if verdict:
         rv5.presence(pd.DataFrame({"security_id": sorted(have)}), listed, set(told.credit.index))
@@ -935,12 +976,13 @@ def run_study(*, period: str, db: Path, spy_db: Path, out_dir: Path, vintage: dt
     last_i = int(index(pd.Series([pd.Timestamp(last)]))[0])
     lines = [title_line(period, start, end), "",
              f"Run {now:%Y-%m-%d %H:%M} UTC by `scripts/run_vh07.py` (`velocity/studies/vh07.py`). Pre-registration "
-             f"`docs/studies/VH07_PREREG.md`, SHA-256 `{prov.prereg_sha}` (with its two dated Changes entries); "
+             f"`docs/studies/VH07_PREREG.md`, SHA-256 `{prov.prereg_sha}` (with its dated Changes entries); "
              f"shared design `VH_COMMON.md`, SHA-256 `{sha256(STUDIES / 'VH_COMMON.md')}`. Research, not investment "
              f"advice.", "",
              code_line(prov),
              data_line(db, vintage, last, spy_db),
              *presence_lines(len(have), len(listed), told, gone, check, verdict),
+             answers_now_line(check_now, now, vintage),
              *signal_lines(loaded.sig, sig, weeks, last, cal, thin),
              books_line(books, shuffles, draws), ""]
     if g is not None:

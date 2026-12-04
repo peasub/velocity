@@ -8,6 +8,7 @@ import datetime as dt
 import hashlib
 import importlib.util
 import re
+import shutil
 import signal
 import sys
 import threading
@@ -23,6 +24,7 @@ import pytest
 duckdb = pytest.importorskip("duckdb")
 
 from velocity.data.calendar import MarketCalendar  # noqa: E402
+from velocity.data.store import UNKNOWN_CONTRACT, BarStore  # noqa: E402
 from velocity.studies import vh07  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -123,7 +125,7 @@ def design_report(studies: Path, series: Path, *, name: str = "VH07_RESULT_DESIG
     prov = rv.Provenance("0123abcd" * 5, dirty, rv.PREREG_SHA256, dict(rules or rv.RULES_SHA256), "3.12.3", "2.5.4")
     lines = [title or rv.title_line("design", *rv.PERIODS["design"]), "",
              f"Run 2026-12-01 10:00 UTC by `scripts/run_vh07.py` (`velocity/studies/vh07.py`). Pre-registration "
-             f"`docs/studies/VH07_PREREG.md`, SHA-256 `{prereg or rv.PREREG_SHA256}` (with its two dated Changes "
+             f"`docs/studies/VH07_PREREG.md`, SHA-256 `{prereg or rv.PREREG_SHA256}` (with its dated Changes "
              f"entries).", "",
              rv.code_line(prov), rv.data_line(Path(store), LOADED, dt.date(2026, 11, 20), Path("bars.duckdb")),
              books or rv.books_line(vh07.BOOKS, vh07.SHUFFLES, vh07.DRAWS), "",
@@ -304,6 +306,115 @@ def test_a_verdict_vintage_before_the_last_entry_s_exit_is_refused(tmp_path: Pat
     with pytest.raises(SystemExit, match="after now"):
         rv.run_study(period="verdict", db=db, spy_db=db, out_dir=studies, vintage=NOW + dt.timedelta(hours=1),
                      now=NOW, git=FakeGit(), studies=studies)
+
+
+# VH07_PREREG Changes, third entry (2026-12-04): VH-07 adopts VH05_PREREG Changes #8's two caps and its stop on the
+# answers known at run time. A universe file of 300 stocks, the first 24 with bars (pulled at LOADED), the other 276
+# without. Caps for 300 stocks on 2026-12-16 and 2026-12-17 (UTC): 6 for the stocks with no bar read (1% for each 30
+# days since 2026-10-12) and 13 for those with bars (4% for each 30 days since 2026-11-13); on 2026-12-10, 5 and 10.
+PASS_1, PASS_2, PASS_2_LATE = "2026-12-15T03:00Z", "2026-12-16T04:00Z", "2026-12-16T05:00Z"
+INSIDE_PASS_2 = dt.datetime(2026, 12, 16, 4, 30, tzinfo=UTC)
+AFTER_PASS_2 = dt.datetime(2026, 12, 16, 12, 0, tzinfo=UTC)
+BEFORE_PASS_1 = dt.datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+RUN = dt.datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
+REPULL = "2026-12-17T06:00Z"  # after the vintage inside pass 2, before the run
+WITH_BARS = (0, 1, 3, 4, 6, 7, 9, 10, 12, 13, 15, 16, 18, 19)  # 14 of the 24 with bars, at most 2 in a row
+WITHOUT_BARS = (30, 60, 90, 120, 150, 180, 210)  # 7 of the 276 without, scattered
+
+
+def refuse(db: Path, stocks: tuple[int, ...], *times: str) -> None:
+    """IBKR's refusals as the loader stores them (``BarStore.add_answer``): each of ``stocks`` refused at each time."""
+    store = BarStore(str(db))
+    for stock in stocks:
+        for at in times:
+            store.add_answer(f"NYSE:S{stock:03d}", None, UNKNOWN_CONTRACT, pd.Timestamp(at).to_pydatetime())
+    store.close()
+
+
+@pytest.mark.parametrize("with_bars, without, vintage, stop", [
+    (13, 6, AFTER_PASS_2, None),
+    (14, 0, AFTER_PASS_2, r"IBKR refused 14 of the universe file's stocks with bars on two pulls at least 1 day apart, "
+                          r"after their newest pull with bars, more than their cap of 13 \(4% "),
+    (0, 7, AFTER_PASS_2, r"IBKR refused 7 of the universe file's 300 stocks on two pulls at least 1 day apart, more "
+                         r"than the cap of 6 \(1% .*\(these 7 have no bar read;"),
+    (13, 6, BEFORE_PASS_1, None),  # none known at the vintage; the run date's caps (6, 13), not the vintage's (5, 10)
+])
+def test_vh07_reads_vh05_s_two_caps_by_bars_and_the_answers_known_at_run_time(
+        tmp_path: Path, with_bars: int, without: int, vintage: dt.datetime, stop: str | None) -> None:
+    """VH07_PREREG Changes, third entry. The stocks with no bar read keep the registered cap, the stocks with bars
+    have their own (VH05_PREREG Changes, 2026-12-03 #8); the same stop then reads the answers known at run time, on the
+    run's date. The single cap that VH-07 read before stops 19 refusals at 6."""
+    db = tmp_path / "answers.duckdb"
+    refuse(db, WITH_BARS[:with_bars] + WITHOUT_BARS[:without], PASS_1, PASS_2)
+    order = [f"NYSE:S{i:03d}" for i in range(300)]
+    have = set(order[:24])
+    pulled = pd.Series(pd.Timestamp(LOADED), index=sorted(have), dtype="datetime64[ns, UTC]")
+    parts = {"exchange": {"NYSE": order}, "type": {"COMMON": order}}
+    if stop:
+        with pytest.raises(SystemExit) as got:
+            rv.refusal_stop(db, vintage, RUN, pulled, order, parts, have)
+        assert re.search(stop, str(got.value)) and "answers known now" not in str(got.value)  # the vintage's reading
+        return
+    told, check, now = rv.refusal_stop(db, vintage, RUN, pulled, order, parts, have)
+    known = (without, with_bars) if vintage == AFTER_PASS_2 else (0, 0)
+    assert (check.cap, check.cap_bars, check.split) == ((6, 13) if vintage == AFTER_PASS_2 else (5, 10)) + (known,)
+    assert (now.cap, now.cap_bars, now.split) == (6, 13, (6, 13)) and len(told.credit) == sum(known)
+    assert rv.answers_now_line(now, RUN, vintage).endswith(
+        "Confirmed refusals then: 19, 6 without a bar read (cap 6) and 13 with bars (cap 13).")
+    credit = rv.rv5.read_answers(rv.rv5.load_answers(db, RUN), pulled, set(order)).credit
+    with pytest.raises(SystemExit, match=r"IBKR refused 19 of the universe file's 300 stocks .* than the cap of 6 "):
+        rv.rv5.check_refusals(credit, order, RUN, parts)  # the single cap, VH-07's reading before the entry
+
+
+def test_a_vintage_inside_a_loader_pass_cannot_hide_what_the_pass_confirms_later(design_store, tmp_path: Path,
+                                                                               monkeypatch) -> None:
+    """VH07_PREREG Changes, third entry (VH05_PREREG Changes, 2026-12-03 #8; Juno's R8-1 and R9-1), on a design run.
+    Pass 1 refuses 14 scattered stocks with bars and 6 without; pass 2 refuses the 6 and 12 of the 14 before the
+    vintage (04:30 UTC) and the last 2 after it. At the vintage, 6 without a bar and 12 with bars are confirmed: within
+    both caps (6 and 13), though over the single cap of 6. The answers known at the run time confirm all 14 with bars,
+    and the run stops before any outcome. The 14 are pulled again with bars after the vintage; the run-time reading
+    counts the refusals against the pulls with bars read at the vintage, so that later pull cancels none. At the run
+    time's own vintage it does, and the report is written, with presence read on the vintage's answers."""
+    db = tmp_path / "broad.duckdb"
+    shutil.copyfile(design_store[0], db)
+    con = duckdb.connect(str(db))
+    con.execute("SET TimeZone = 'UTC'")
+    con.execute("""INSERT INTO daily_bar (security_id, session, open, high, low, close, volume, quality, con_id,
+                                         known_at)
+                   SELECT security_id, session, open, high, low, close, volume, quality, con_id, ?
+                   FROM daily_bar WHERE security_id IN (SELECT * FROM UNNEST(?))""",
+                [pd.Timestamp(REPULL).to_pydatetime(), [f"NYSE:S{i:03d}" for i in WITH_BARS]])
+    con.close()
+    refuse(db, WITH_BARS + WITHOUT_BARS[:6], PASS_1)
+    refuse(db, WITH_BARS[:12] + WITHOUT_BARS[:6], PASS_2)
+    refuse(db, WITH_BARS[12:], PASS_2_LATE)
+    universe = universe_file(tmp_path, 24, extra=276)
+    out, series = tmp_path / "out", tmp_path / "series"
+
+    def run(vintage: dt.datetime) -> Path:
+        return rv.run_study(period="design", db=db, spy_db=db, out_dir=out, vintage=vintage, now=RUN, git=FakeGit(),
+                            universe=universe, span=(dt.date(2018, 1, 1), dt.date(2018, 6, 30)), books=8, shuffles=2,
+                            draws=3, series_dir=series, log=lambda _: None)
+
+    with monkeypatch.context() as m:
+        m.setattr(vh07, "analyse", lambda *a, **k: pytest.fail("an outcome was computed"))
+        with pytest.raises(SystemExit, match=r"on IBKR's answers known now \(2026-12-17T12:00:00\+00:00\), not only "
+                                             r"those known at the vintage \(2026-12-16T04:30:00\+00:00; VH07_PREREG "
+                                             r"Changes, third entry, taking VH05_PREREG Changes, 2026-12-03 #8, Juno's "
+                                             r"R8-1\): IBKR refused 14 of the universe file's stocks with bars .*more "
+                                             r"than their cap of 13 "):
+            run(INSIDE_PASS_2)
+    assert not out.exists() and not series.exists()
+    text = run(RUN).read_text(encoding="utf-8")
+    assert ("24 of the universe file's 300 stocks have an OK bar read; 6 more have none and IBKR refused them on two "
+            "pulls a day apart, so they leave the count") in text
+    assert ("6 confirmed refusals (stocks IBKR no longer knows), 0 refused once, 0 with an empty answer; 6 of them "
+            "without a bar read, within the cap of 6 (1% of the universe file for each 30 days since 2026-10-12), and "
+            "0 with bars, within the cap of 13 (4% of the universe file for each 30 days since 2026-11-13)") in text
+    assert ("- **IBKR's answers known at run time** (2026-12-17T12:00:00+00:00; VH07_PREREG Changes, third entry, "
+            "taking VH05_PREREG Changes, 2026-12-03 #8, Juno's R8-1): the refusal stop also reads every answer known "
+            "when the run is made") in text
+    assert "The vintage is the run time, so these are the answers above." in text
 
 
 # ------------------------------------------------------------------------------------------------ the runs

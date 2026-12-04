@@ -914,10 +914,10 @@ def test_the_116_without_bars_wait_for_2026_12_15_whatever_later_passes_refuse_a
     """VH05_PREREG Changes, 2026-12-03 #8, on the real file's order and groups. The 116 have no bar, so the fifth
     entry's cap bounds them: they stop the report at every date before 2026-12-15 (UTC), whatever later passes add
     among the stocks with bars, and pass from that date on. The stocks with bars have their own cap: 4% of the file for
-    each 30 days since 2026-11-13, 249 on 2026-12-17. VH-07's call, without the stocks with bars, keeps one cap for all
-    (the fifth entry's), unchanged. Juno's R8-1: about 81 of the 116 were confirmed at 2026-11-29 18:45 UTC, inside
-    loader pass 2, within that day's cap of 87; read on the answers known at any run date before 2026-12-15, the 116
-    stop."""
+    each 30 days since 2026-11-13, 249 on 2026-12-17. The call without the stocks with bars (VH-07's until VH07_PREREG
+    Changes, third entry) keeps one cap for all (the fifth entry's), unchanged. Juno's R8-1: about 81 of the 116 were
+    confirmed at 2026-11-29 18:45 UTC, inside loader pass 2, within that day's cap of 87; read on the answers known at
+    any run date before 2026-12-15, the 116 stop."""
     order, parts = rv.universe_order(REAL_UNIVERSE), rv.universe_parts(REAL_UNIVERSE)
     ids = sorted(f"{ex}:{sym}" for ex, syms in REFUSED_2026_12_03.items() for sym in syms.split())
     assert len(EMPTY_2026_12_03) == 17 and set(EMPTY_2026_12_03) <= set(order) and not set(EMPTY_2026_12_03) & set(ids)
@@ -945,7 +945,7 @@ def test_the_116_without_bars_wait_for_2026_12_15_whatever_later_passes_refuse_a
         rv.check_refusals(many, order, dec17, parts, have)
     with pytest.raises(SystemExit, match="IBKR refused 251 of the universe file's 5,495 stocks on two pulls at least 1 "
                                          r"day apart, more than the cap of 120 \(1% "):
-        rv.check_refusals(both, order, dec17, parts)  # VH-07's call: one cap for all, as before
+        rv.check_refusals(both, order, dec17, parts)  # without the stocks with bars: one cap for all, as before
     pass2 = credit.iloc[:81]  # R8-1: the vintage's view inside pass 2 passes its own day's cap ...
     assert rv.check_refusals(pass2, order, dt.datetime(2026, 11, 29, 18, 45, tzinfo=UTC), parts, have).cap == 87
     for run_date in (dt.datetime(2026, 12, 3, 12, tzinfo=UTC), dt.datetime(2026, 12, 14, 23, 59, tzinfo=UTC)):
