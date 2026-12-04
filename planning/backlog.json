@@ -9889,7 +9889,7 @@
         {
           "id": "S13-P02",
           "title": "Order-safety choices before the build (stop practice, R11, the parked review points)",
-          "status": "REVIEW",
+          "status": "DONE",
           "owner": "Remy (senior trader) + Quinn (quant) + Rowan (architect)",
           "estimate": "2 sessions",
           "goal": "Remy and Quinn decide how a stop the price has gone through is sold, and the parked order-safety points are closed in the design, before any S13 code builds them.",
@@ -9912,11 +9912,11 @@
             },
             {
               "t": "Documents only: ARCHITECTURE.md, DECISIONS.md (ADR-018) and DATA_CONTRACTS.md; no code. A choice that touches an operator-reserved subject (requirements §8) goes to the operator on a card with needs_reply, never assumed",
-              "done": false
+              "done": true
             },
             {
               "t": "Fix Juno round 2 (docs/reviews/S13-P02_REVIEW_2026-11-20.md, on branch wip/S13-P02, not merged to main): new P1s R2-1 (anchor bars as of P's close), R2-2 (1.5x reverse-split suspicion ends at the close), R2-3 (held_used sizing must not size Velocity's stop to shares it did not buy), R2-4 (pending rule blocks the main re-place after a missed cancel); P2 R2-5 (overnight resting fired-stop sale goes beyond ADR-017 rule 4's words: change line must not say 'unchanged'; needs_reply card before LIVE) and R2-6; P3 R2-7. Remy signs P1-2 and the overnight order, Quinn confirms tolerances, the 1.5 threshold, P2-1 and the D1 change (copy design block + dated change into docs/studies/S13-P02_STOPCHECK_PREREG.md, hash 58d08c5710127b102b1907edcfccc6f2a73b58406adf7e6a5b6d7602d280ef4e, before any run). Round 3 (Juno) rechecks the P1s only; then merge wip/S13-P02 to main",
-              "done": false
+              "done": true
             },
             {
               "t": "Operator decision before S16 (Atlas puts it on a needs_reply card on the readiness report): LIVE values of the seven stop knobs, and whether an unfilled fired-stop sale may rest overnight (ADR-017 rule 4 says exactly one SELL STP per position, no limits). Not assumed",
@@ -9979,9 +9979,15 @@
               "by": "atlas",
               "needs_reply": false,
               "text": "To REVIEW since 2026-11-21, the day Rowan's close (0058872) merged to main: what is left is Juno's diff check of that close (MODEL_POLICY §3 rule 4: a diff check, not a new round). It gates S13-P07, S13-P08, S14-P03 and S14-P04, so it now heads the cloud queue. Remy's open choices, Sage's IBKR facts and Quinn's R4-7 line moved to S13-P09; the stop-knob values for the operator moved to S16's readiness-report items (docs/planning/FAST_TRACK_2026-12.md)."
+            },
+            {
+              "date": "2026-12-04",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 7 diff check of Rowan's close (docs/reviews/S13-P02_REVIEW_R7_2026-12-04.md): PASS, no P1 or P2, no operator approval claimed. Tests pass (4,071 and 292). Five small P3s (R7-1 to R7-5) go to S13-P09 before it builds the cancel hold; one (R7-3) goes to S16's readiness items. No further round. Nothing needed from you."
             }
-          ],
-          "review_since": "2026-11-21"
+          ]
         },
         {
           "id": "S13-P03",
@@ -10494,6 +10500,10 @@
             },
             {
               "t": "From S13-P02's close (Atlas, 2026-12-04): before the cancel hold is built, Remy's open choices (R6-1's fail-closed pre-open send rule), Sage's IBKR facts (split behaviour of resting orders) and Quinn's dated line (R4-7) are settled; Kai's reverse doc check of S13-P02's design stays here",
+              "done": false
+            },
+            {
+              "t": "From Juno's R7 check of S13-P02 (docs/reviews/S13-P02_REVIEW_R7_2026-12-04.md), before the cancel hold and STOP_FIRED_UNSOLD are built: Rowan writes one dated text change for R7-1 (an unanswered pre-open MOO makes the replacement stop wait: six places overclaim), R7-2 (DATA_CONTRACTS l.273/278 need 'with shares held', plus 'or a foreign order'), R7-4 (word the pre-open-only rule by its reason; state both costs) and R7-5 wording; Kai adds the two tests (R7-1, R7-2); Juno diff-checks, no new round",
               "done": false
             }
           ],
@@ -11808,7 +11818,8 @@
         "From S12-P03 (Quinn), with the over-$150 rule: the cost-share threshold (fees and slippage as a share of the planned loss at D18 sizes) and the slippage sensitivity runs",
         "From S13-P02, with the readiness report: the LIVE values of the seven stop knobs, and whether an unfilled fired-stop sale may rest overnight, go to the operator on a needs_reply card",
         "Order and risk ADRs reviewed by Juno with no open must-fix before the first real order (ADR-012 item 2b)",
-        "The test proves the order path with real money, not an edge: Gate D stays the operator's NO-GO of 2026-11-15 and no longer holds this capped test (the operator's Q3 answer, 2026-12-04: \"Yes, test plumbing\"); nothing from it is reported as profit, and anything beyond the cap still needs Gate J and the operator's new written approval"
+        "The test proves the order path with real money, not an edge: Gate D stays the operator's NO-GO of 2026-11-15 and no longer holds this capped test (the operator's Q3 answer, 2026-12-04: \"Yes, test plumbing\"); nothing from it is reported as profit, and anything beyond the cap still needs Gate J and the operator's new written approval",
+        "Readiness-report item from Juno's R7-3 (S13-P02): the pre-open send leaves one rare LIVE oversell edge (IBKR cancels the stop after the pre-open send and Velocity is down before the auction); list it, pending S17's measured IBKR split-cancel timing or Remy's choice"
       ],
       "notes": [
         {
@@ -14437,6 +14448,13 @@
       "from": "Claude",
       "needs_reply": false,
       "text": "Pushing for go-live. Cloud team now every hour. Atlas's fast track with your answers: paper on the iMac, 10 paper days, the $300 test as a plumbing check: paper about Jan 11, first $300 order about Feb 2 (estimates). Kai finished the restart-in-a-close fix; Juno is reviewing. I can now reach the iMac by a key you installed; IB Gateway is there but not running. Please change the paper password (it was typed in chat). AGENTS.md still needs your edit (see the brief)."
+    },
+    {
+      "date": "2026-12-04",
+      "by": "nova",
+      "from": "Claude",
+      "needs_reply": false,
+      "text": "S13-P02 is done. Juno re-checked the last design fixes and passed them, with five small wording points. Those go to S13-P09 (before it builds the cancel hold) and to the S16 readiness list. This unblocks S13-P07, S13-P08, S14-P03 and S14-P04. Nothing needed from you."
     }
   ],
   "breakthroughs": [
@@ -19877,6 +19895,18 @@
         "by": "nova",
         "item": "S18-P01",
         "did": "Local session: routine to hourly (operator's words); SI2601 Ticker Repository note; Velocity SSH key installed on the iMac by the operator; first read-only iMac check; Juno started on S13-P14."
+      },
+      {
+        "date": "2026-12-04",
+        "by": "juno",
+        "item": "S13-P02",
+        "did": "Round 7 diff check of Rowan's close 0058872: PASS, no P1/P2; 5 P3s routed to S13-P09 and S16. Model opus, effort xhigh."
+      },
+      {
+        "date": "2026-12-04",
+        "by": "nova",
+        "item": "S13-P02",
+        "did": "Cloud cycle: claimed the review, ran Juno, closed the package, routed the P3s."
       }
     ],
     "last_weekly": "2026-W49"
