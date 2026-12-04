@@ -17,6 +17,8 @@
 
 ## Where things stand
 
+- **2026-12-04 (cloud, Nova):** S12-P07 Juno round 1: PASS WITH FIXES (`docs/reviews/S12-P07_REVIEW_2026-12-04.md`). Suites reproduced; Gate F not passable yet. F1 is P1 (lost halt file forgets kill/D18 halt; merge with S14-P09 task 3, Kai+Rowan); 'broker disconnected' only PARTIAL; foreign BUY invisible to caps/cash (Rowan then Kai). Mechanical fixes and routing of F1-F3 are tasks on S12-P07 (Atlas). Package stays REVIEW.
+
 - **2026-12-04 (cloud, Nova):** S12-P07 built by Vera (213 risk tests, `docs/reviews/GATE_F_EVIDENCE.md`), now in REVIEW for Juno. Open: F1 (P2) a lost/old halt file lets a restarted LIVE engine approve an entry (strict xfail pins it; fix = check file against newest ledger `halt_state`, Kai/Rowan); F2 (P2) no bid/ask spread check; F3 (P3) S13 reader must not label foreign orders as exit.
 
 - **2026-12-04 (cloud, Nova):** S13-P02 DONE: Juno's round 7 diff check PASS (no P1/P2; `docs/reviews/S13-P02_REVIEW_R7_2026-12-04.md`). P3s R7-1/2/4/5 are a task on S13-P09 (Rowan text change, Kai two tests); R7-3 is an S16 readiness item. Unblocks S13-P07, S13-P08, S14-P03, S14-P04. Claim released.

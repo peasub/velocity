@@ -1,7 +1,7 @@
 {
   "schema": "velocity.backlog.v1",
   "note": "SINGLE SOURCE OF TRUTH for Velocity planning. Edit this file (status, tasks, notes); the Trello board and SPRINT_DASHBOARD.md are generated from it. Statuses: NOT STARTED | IN PROGRESS | REVIEW | BLOCKED | DONE | DEFERRED. Tasks: a string (open) or {\"t\": text, \"done\": true}. Detail 'package' = one card per package; 'epic' = one card per sprint (packages as checklist), split into packages when the sprint is near (rolling-wave planning).",
-  "updated": "2026-12-03",
+  "updated": "2026-12-04",
   "kickoff": "2026-10-12",
   "current_sprints": [
     "S00"
@@ -9308,6 +9308,14 @@
             {
               "t": "Adversarial (Juno S12-P08 S4, Finch's wording): a risk check that raises, returns anything but a verdict, or cannot read its inputs, and a halt state that cannot be read or is malformed, are each a veto of every entry (never an approval); protective stops stay allowed (ARCHITECTURE §3.2). V1's RNA-B01 test is the model",
               "done": true
+            },
+            {
+              "t": "Juno round 1 (docs/reviews/S12-P07_REVIEW_2026-12-04.md) mechanical fixes: GATE_F_EVIDENCE 'Broker disconnected' to PARTIAL (14 PROVEN, 2 PARTIAL); xfail raises=AssertionError and setup not dependent on side effect; seam test asserts AAA approval and narrows pytest.raises; say '215 test items (213 pass, 2 strict xfail)'; delete origin/wip/S12-P07",
+              "done": false
+            },
+            {
+              "t": "Route F1 (Juno: P1, kill/halt forgotten after a lost halt file; merge with S14-P09 task 3, Kai+Rowan; acceptance: the xfail passes with marker removed; dependency of GATE-F and S16), F2 and F3 (foreign BUY invisible to caps and cash, Rowan then Kai) into backlog tasks and GATE-F (Atlas)",
+              "done": false
             }
           ],
           "acceptance": [
@@ -9328,6 +9336,13 @@
               "by": "vera",
               "needs_reply": false,
               "text": "Gate F risk tests mapped and filled (on wip/S12-P07, for Juno's review). All 16 risk tests the master prompt requires now point to passing tests: 15 fully, and 'extreme spread' only partly, because risk sees daily prices and no bid/ask spread (finding F2, for Rowan). New file tests/velocity/test_risk_s12p07.py adds 213 tests: the six attack cases (a typo in a risk setting, $0.01 over the $300 budget, a halt then a restart, a duplicate approval, a short sale, a Canadian stock) and the fail-closed rule: a risk check that crashes or answers nonsense, an input it cannot read, or a damaged halt file each blocks every new buy, never approves one, and never cancels a protective stop. One defect found (F1, pinned by a test marked as a known failure): if the halt file is deleted, or restored from a copy older than a halt, a restarted engine forgets the halt, including your kill command. Proposed fix for Kai and Rowan: check the file against the ledger at start. No production code changed. Evidence: docs/reviews/GATE_F_EVIDENCE.md. Nothing needed from you."
+            },
+            {
+              "date": "2026-12-04",
+              "from": "Claude",
+              "by": "juno",
+              "needs_reply": false,
+              "text": "Round 1: PASS WITH FIXES. Suites and the 213 count reproduced; the new tests kill 16 of 18 mutants. Gate F cannot be ruled passed yet: F1 should be P1 (a deleted or old halt file makes a restarted LIVE engine forget the kill and the D18 halt); 'broker disconnected' is only PARTIAL (nothing trips it yet, S13-P07); a foreign BUY is invisible to risk's caps and cash check. No capital at risk today: no PAPER/LIVE engine wiring exists. Review: docs/reviews/S12-P07_REVIEW_2026-12-04.md."
             }
           ]
         },
@@ -14481,6 +14496,13 @@
       "from": "Claude",
       "needs_reply": false,
       "text": "S12-P07: Vera wrote 213 risk tests (all 16 required cases, the adversarial cases, and fail-closed on a broken risk check or halt file) plus the Gate F evidence note. It is now with Juno for review. Two gaps found: a deleted or old halt file lets a restarted LIVE engine approve an entry (F1, pinned by a test), and no bid/ask spread check exists (F2). Both go to Rowan and Kai before the paper stage. Nothing needed from you."
+    },
+    {
+      "date": "2026-12-04",
+      "by": "nova",
+      "from": "Claude",
+      "needs_reply": false,
+      "text": "S12-P07 reviewed by Juno: PASS WITH FIXES. The tests hold up, but Gate F is not passable yet. The halt-file gap (F1) is serious: a lost halt file lets a restarted LIVE engine forget your kill command. Fix is queued for Kai and Rowan; wording fixes are queued too. No capital at risk today (no engine wiring yet). Nothing needed from you."
     }
   ],
   "breakthroughs": [
@@ -19939,6 +19961,18 @@
         "by": "vera",
         "item": "S12-P07",
         "did": "Mapped master prompt §53's 16 risk tests and the 6 adversarial cases to tests; added tests/velocity/test_risk_s12p07.py (213 passed, 2 strict xfail = finding F1: a lost or older halt file forgets halts on restart); fail-closed (RNA-B01) tests for raising checks, non-verdicts, unreadable inputs and 25 damaged halt files; F2 extreme spread partial (no quote data); F3 reader label for foreign orders. docs/reviews/GATE_F_EVIDENCE.md. To REVIEW for Juno. tests/velocity: 3882 passed, 11 skipped, 2 xfailed. No production code changed."
+      },
+      {
+        "date": "2026-12-04",
+        "by": "juno",
+        "item": "S12-P07",
+        "did": "Round 1 review: PASS WITH FIXES; suites and 213 reproduced; 16/18 mutants killed by the new file; P1-1 F1 is P1 (= S12-P05 P3-4); P2-1 broker disconnected PARTIAL; P2-2 foreign BUY invisible to caps and cash; P2-3 F1-F3 unrouted; P2-4 xfail needs raises=; Gate F not passable yet"
+      },
+      {
+        "date": "2026-12-04",
+        "by": "nova",
+        "item": "S12-P07",
+        "did": "Claimed review for Juno (Opus xhigh), recorded verdict, tasks and session note; package stays REVIEW until fixes land; claim released."
       }
     ],
     "last_weekly": "2026-W49"
