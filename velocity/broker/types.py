@@ -457,6 +457,14 @@ class DelayedPrice:
 ID_TYPES = ("ISIN", "CUSIP")  # the identifiers a stock is qualified by (S13-P06; IBKR's ``secIdType``)
 
 
+def lookup_id(id_type: object, id_value: object) -> str:
+    """The value a ``contracts_by_id`` lookup sends, stripped and upper case; a ValueError for an ``id_type`` outside
+    `ID_TYPES` or an empty value (the caller's argument). One check for `IbkrReader` and `FakeReader` (S13-P06)."""
+    if id_type not in ID_TYPES or not isinstance(id_value, str) or not id_value.strip():
+        raise ValueError(f"a lookup names one of {', '.join(ID_TYPES)} and its value")
+    return id_value.strip().upper()
+
+
 @dataclass(frozen=True)
 class PriceIncrement:
     """One band of IBKR's market rule (ib_async's ``PriceIncrement``; S13-P06): from ``low_edge`` up to the next band's
@@ -483,10 +491,11 @@ class ContractDetails:
     - ``category``: IBKR's ``category`` ("Aerospace/Defense"), the industry label risk's PAPER cap groups by
       (PROPOSED, `velocity.risk.sources.Contract`); None when IBKR gives none;
     - ``market_rule_id`` and ``price_increments``: IBKR's market rule for the ``SMART`` route Velocity sends to, and its
-      bands (lowest edge first), for S13-P08's tick rounding where the tick depends on the price. ``()`` means the rule
-      was not read: ``BrokerReader.contracts_by_id`` reads none, and ``contract(con_id)`` none when IBKR does not answer
-      in time. ``min_tick`` is IBKR's ``minTick``, by IBKR's API notes the smallest of the contract's ticks at any price
-      (UNVERIFIED, Sage), so it is never alone the tick at a price: `tick_at` is."""
+      bands (lowest edge first), for S13-P08's tick rounding where the tick depends on the price. ``()`` means the bands
+      were not read: the reader's ``contract`` and ``contracts_by_id`` read none (the send-time check stays one
+      request), `velocity.broker.contracts.with_market_rule` adds them, and a rule IBKR does not answer in time leaves
+      them ``()``. ``min_tick`` is IBKR's ``minTick``, by IBKR's API notes the smallest of the contract's ticks at any
+      price (UNVERIFIED, Sage), so it is never alone the tick at a price: `tick_at` is."""
 
     con_id: int
     symbol: str

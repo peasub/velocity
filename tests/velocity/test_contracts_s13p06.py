@@ -33,6 +33,7 @@ from velocity.broker.ibkr import IbkrReader
 from velocity.data.store import BarStore
 from velocity.engine.view import ResearchView
 from velocity.engine.wiring import qualified_contracts, research_provider
+from velocity.research.provider import FileResearchProvider, securities_from_universe
 from velocity.research.botdata import normalize_isin
 from velocity.risk.approval import Approval, Vetoed
 from velocity.risk.sources import Contract, QualifiedContracts
@@ -137,6 +138,21 @@ def test_a_contract_that_is_not_a_usd_stock_on_a_us_venue_is_refused(contract: t
 def test_a_cusip_lookup_refuses_a_contract_whose_isin_does_not_carry_it() -> None:
     other = dataclasses.replace(LHX, isin="US0378331005")
     assert q.qualify(reader(("CUSIP", LHX_CUSIP, [other])), "CUSIP", LHX_CUSIP).refused[0].code == q.ID_MISMATCH
+    canadian = dataclasses.replace(LHX, isin=SHOP_ISIN)  # a Canadian ISIN carries its CUSIP too: compared
+    assert q.qualify(reader(("CUSIP", LHX_CUSIP, [canadian])), "CUSIP", LHX_CUSIP).refused[0].code == q.ID_MISMATCH
+
+
+@pytest.mark.parametrize("cusip, isin, sid", [
+    ("G5960L103", "IE00BTN1Y115", "NYSE:MDT"),  # Medtronic: an Irish ISIN carries an Irish number, not the CUSIP
+    ("H2906T109", "CH0114405324", "NYSE:GRMN"),  # Garmin: a Swiss ISIN
+])
+def test_a_cusip_lookup_does_not_compare_another_countrys_isin(cusip: str, isin: str, sid: str) -> None:
+    """Kai's self-review: only a US or Canadian ISIN carries the CUSIP (ISO 6166), so a US-listed stock of a foreign
+    issuer still qualifies by CUSIP (made-up conIds)."""
+    venue, symbol = sid.split(":")
+    listing = details(5001, symbol, venue, isin=isin)
+    found = q.qualify(reader(("CUSIP", cusip, [listing])), "CUSIP", cusip)
+    assert found.qualified and found.details == listing
 
 
 def test_an_ambiguous_match_is_refused_never_picked() -> None:
@@ -231,8 +247,26 @@ def test_the_ibkr_lookup_asks_by_isin_for_stocks_at_any_venue_and_reads_no_marke
     assert (sent.secIdType, sent.secId, sent.secType, sent.exchange, sent.currency, sent.conId) == \
         ("ISIN", LHX_ISIN, "STK", "SMART", "", 0)  # no currency: Canadian and other listings are seen too
     assert found == [t.ContractDetails(LHX_CON, "LHX", "STK", "USD", "NYSE", D("0.01"), NOW, isin=LHX_ISIN,
-                                       long_name="LHX INC", stock_type="COMMON", category="Test category")]
-    assert ib.rule_calls == []  # a lookup reads no market rule
+                                       long_name="LHX INC", stock_type="COMMON", category="Test category",
+                                       market_rule_id=26)]
+    assert ib.rule_calls == []  # a lookup reads no market rule's bands
+
+
+def test_a_lookups_known_at_is_when_the_answer_arrived() -> None:
+    """Kai's self-review: the mapping's known_at is the time after the answer (the stricter time: a mapping is never
+    visible before Velocity had it), and the link must still be up then."""
+    times = iter([NOW, NOW + dt.timedelta(seconds=25)])
+    ib = FakeIB(by_id={("ISIN", LHX_ISIN): [ib_details(LHX_CON, "LHX", "NYSE", isins=(LHX_ISIN,))]})
+    r = IbkrReader(ib, now=lambda: next(times), session_start=lambda: OPEN, connected=lambda: True, api=API)
+    found = q.qualify(r, "ISIN", LHX_ISIN)
+    assert found.details is not None and found.details.as_of == NOW + dt.timedelta(seconds=25)
+    store = BarStore()
+    q.record(store, found)
+    assert store.con_id("NYSE:LHX", NOW + dt.timedelta(seconds=24)) is None
+    linked = iter([True, False])  # the link drops while IBKR answers
+    lost = IbkrReader(ib, now=lambda: NOW, session_start=lambda: OPEN, connected=lambda: next(linked), api=API)
+    with pytest.raises(ConnectionError):
+        lost.contracts_by_id("ISIN", LHX_ISIN)
 
 
 def test_qualification_through_the_ibkr_reader_keeps_the_us_listing_only() -> None:
@@ -256,15 +290,25 @@ def test_a_lookup_with_a_bad_argument_asks_nothing() -> None:
 
 @pytest.mark.parametrize("change", [
     dict(minTick=0.0),  # a tick Velocity cannot use
-    dict(isins=(LHX_ISIN, "US0378331005")),  # two ISINs for one contract
+    dict(isins=(LHX_ISIN, "US0378331005")),  # two ISINs for one contract: the ISIN is evidence in a lookup
     dict(contract=IbContract(conId=0, symbol="LHX", secType="STK", currency="USD", primaryExchange="NYSE")),
 ])
 def test_a_lookup_answer_velocity_cannot_represent_fails_the_whole_lookup(change: dict[str, Any]) -> None:
     fields = {"isins": (LHX_ISIN,), **change}
-    ib = FakeIB(by_id={("ISIN", LHX_ISIN): [ib_details(LHX_CON, "LHX", "NYSE", isins=fields.pop("isins")),
+    ib = FakeIB(by_id={("ISIN", LHX_ISIN): [ib_details(LHX_CON, "LHX", "NYSE", isins=(LHX_ISIN,)),
                                             ib_details(LHX_CON + 1, "LHX", "NYSE", **fields)]})
     with pytest.raises(t.BrokerDataError):
         ibkr_reader(ib).contracts_by_id("ISIN", LHX_ISIN)
+
+
+def test_the_send_time_read_is_one_request_and_never_blocked_by_an_auxiliary_field() -> None:
+    """Kai's self-review: ``contract(con_id)`` is the writer's and risk's send-time read, so it reads no market rule's
+    bands, and two ISINs read as none there instead of failing it."""
+    ib = FakeIB(details={LHX_CON: [ib_details(LHX_CON, "LHX", "NYSE", isins=(LHX_ISIN, "US0378331005"))]},
+                rules={26: [SimpleNamespace(lowEdge=0.0, increment=0.01)]})
+    got = ibkr_reader(ib).contract(LHX_CON)
+    assert got is not None and got.isin is None and got.market_rule_id == 26 and got.price_increments == ()
+    assert ib.rule_calls == [] and len(ib.asked) == 1
 
 
 def test_the_lookup_and_the_market_rule_fit_ib_async_s_own_classes() -> None:
@@ -283,9 +327,11 @@ def test_the_lookup_and_the_market_rule_fit_ib_async_s_own_classes() -> None:
     r = IbkrReader(ib, now=lambda: NOW, session_start=lambda: OPEN, connected=lambda: True, api=ib_async)
     found = q.qualify(r, "ISIN", LHX_ISIN)
     assert found.qualified and type(ib.asked[-1]) is ib_async.Contract and found.details is not None
-    assert dataclasses.replace(found.details, as_of=NOW) == LHX
+    assert found.details == dataclasses.replace(LHX, market_rule_id=26)
     got = r.contract(LHX_CON)
-    assert got is not None and got.tick_at(D("0.5")) == D("0.0001") and got.tick_at(D("50")) == D("0.01")
+    assert got is not None
+    ruled = q.with_market_rule(r, got)
+    assert ruled.tick_at(D("0.5")) == D("0.0001") and ruled.tick_at(D("50")) == D("0.01")
     assert list(inspect.signature(ib_async.IB.reqMarketRule).parameters) == ["self", "marketRuleId"]
 
 
@@ -293,50 +339,62 @@ def test_the_lookup_needs_the_link() -> None:
     ib = FakeIB(connected=False)
     with pytest.raises(ConnectionError):
         ibkr_reader(ib).contracts_by_id("ISIN", LHX_ISIN)
-    assert ib.asked == []
+    with pytest.raises(ConnectionError):
+        ibkr_reader(ib).market_rule(26)
+    assert ib.asked == [] and ib.rule_calls == []
 
 
 # --------------------------------------------------------------------------------------------- the market rule
 
 
-def test_contract_by_con_id_carries_the_smart_routes_market_rule() -> None:
-    """Rule 26 is read for SMART (the first pair), never ARCA's 239; its bands give the tick at a price."""
+def test_the_smart_routes_market_rule_gives_the_tick_at_a_price() -> None:
+    """Rule 26 is the SMART route's (the first pair), never ARCA's 239; ``with_market_rule`` reads its bands, which
+    give the tick at a price."""
     rule = [SimpleNamespace(lowEdge=1.0, increment=0.01), SimpleNamespace(lowEdge=0.0, increment=0.0001)]  # unsorted
     ib = FakeIB(details={LHX_CON: [ib_details(LHX_CON, "LHX", "NYSE", isins=(LHX_ISIN,))]}, rules={26: rule})
-    got = ibkr_reader(ib).contract(LHX_CON)
-    assert got is not None and ib.rule_calls == [26] and got.market_rule_id == 26
+    r = ibkr_reader(ib)
+    plain = r.contract(LHX_CON)
+    assert plain is not None and plain.market_rule_id == 26 and plain.tick_at(D("100")) is None
+    got = q.with_market_rule(r, plain)
+    assert ib.rule_calls == [26] and got.market_rule_id == 26
     assert got.price_increments == (t.PriceIncrement(D("0.0"), D("0.0001")), t.PriceIncrement(D("1.0"), D("0.01")))
     assert [got.tick_at(D(p)) for p in ("0.5", "0.9999", "1", "1.00", "250.37")] == \
         [D("0.0001"), D("0.0001"), D("0.01"), D("0.01"), D("0.01")]
     assert (got.isin, got.long_name, got.category, got.min_tick) == (LHX_ISIN, "LHX INC", "Test category", D("0.01"))
+    book = FakeAccount(contracts={LHX_CON: LHX}, market_rules={26: got.price_increments})
+    fake = FakeReader(book)
+    assert q.with_market_rule(fake, dataclasses.replace(LHX, market_rule_id=26)).price_increments == \
+        got.price_increments
+    assert fake.market_rule(99) == ()  # a rule IBKR does not answer
 
 
 @pytest.mark.parametrize("answer", [None, [], [SimpleNamespace(lowEdge=0.0, increment=0.0)],
                                     [SimpleNamespace(lowEdge=0.0, increment=0.01),
                                      SimpleNamespace(lowEdge=0.0, increment=0.0001)],
                                     [SimpleNamespace(lowEdge="x", increment=0.01)], [object()]])
-def test_a_market_rule_that_cannot_be_read_leaves_the_tick_unknown_not_the_contract(answer: Any) -> None:
+def test_a_market_rule_that_cannot_be_read_leaves_the_tick_unknown(answer: Any) -> None:
     """None is ib_async's answer when IBKR does not answer in its 1-second wait; a zero step, two bands at one edge, a
-    value that is not a number: the bands are ``()``, ``tick_at`` is None (S13-P08 rounds nothing), and the contract
-    still reads for the send-time check."""
+    value that is not a number: the bands are ``()`` and ``tick_at`` is None (S13-P08 rounds nothing)."""
     ib = FakeIB(details={LHX_CON: [ib_details(LHX_CON, "LHX", "NYSE")]}, rules={26: answer})
-    got = ibkr_reader(ib).contract(LHX_CON)
-    assert got is not None and got.market_rule_id == 26 and got.price_increments == ()
-    assert got.tick_at(D("100")) is None and got.security_id == "NYSE:LHX"
+    r = ibkr_reader(ib)
+    got = q.with_market_rule(r, r.contract(LHX_CON))  # type: ignore[arg-type]
+    assert got.market_rule_id == 26 and got.price_increments == () and got.tick_at(D("100")) is None
 
 
 @pytest.mark.parametrize("exchanges, rules", [
     ("NYSE,ARCA", "26,239"),  # SMART not listed
     ("SMART,NYSE", "26"),  # the lists do not pair
     ("SMART,NYSE", "x,26"),  # not a whole number
-    ("SMART", "²"),  # a digit that int() refuses
+    ("SMART", "\u00b2"),  # a digit that int() refuses
     ("", ""),  # IBKR gave none
 ])
 def test_no_market_rule_is_read_when_the_smart_route_has_none(exchanges: str, rules: str) -> None:
     ib = FakeIB(details={LHX_CON: [ib_details(LHX_CON, "LHX", "NYSE", validExchanges=exchanges,
                                               marketRuleIds=rules)]})
-    got = ibkr_reader(ib).contract(LHX_CON)
-    assert got is not None and got.market_rule_id is None and got.price_increments == () and ib.rule_calls == []
+    r = ibkr_reader(ib)
+    got = r.contract(LHX_CON)
+    assert got is not None and got.market_rule_id is None and q.with_market_rule(r, got) is got
+    assert ib.rule_calls == []
 
 
 def test_the_contract_details_record_checks_its_bands() -> None:
@@ -388,10 +446,21 @@ def test_following_a_ticker_change_through_the_map() -> None:
     assert store.current_security_id("NASDAQ:FB", t1) == "NASDAQ:FB"
     assert store.current_security_id("NYSE:NONE", t2) == "NYSE:NONE"  # no conId: its own name
     assert store.security_id(con, t1 - dt.timedelta(days=1)) is None
-    assert not store.add_mapping("NASDAQ:META", con, "again", t3)  # current both ways: not written
-    assert store.add_mapping("NASDAQ:FB", con, "a change back", t3)  # the old name again: a new row
+    assert not store.add_mapping("NASDAQ:META", con, "again", t3, reassert=True)  # current both ways: not written
+    assert not store.add_mapping("NASDAQ:FB", con, "universe:old.csv", t3)  # a replayed old file never undoes it
+    assert store.security_id(con, t3) == "NASDAQ:META"
+    assert store.add_mapping("NASDAQ:FB", con, "IBKR:ISIN:US30303M1027", t3, reassert=True)  # IBKR says FB again
     assert store.security_id(con, t3) == "NASDAQ:FB"
     assert store._db.execute("SELECT count(*) FROM security_map").fetchone() == (3,)
+
+
+def test_record_reasserts_ibkrs_answer_after_a_change_back() -> None:
+    """``contracts.record`` is IBKR's answer read now, so it reasserts; the backfill (no reassert) cannot."""
+    store, t1 = BarStore(), NOW - dt.timedelta(days=60)
+    store.add_mapping("NYSE:LHX", LHX_CON, "universe", t1)
+    store.add_mapping("NYSE:LHXW", LHX_CON, "IBKR:ISIN:x", t1 + dt.timedelta(days=1), reassert=True)
+    assert q.record(store, q.qualify(reader(("ISIN", LHX_ISIN, [LHX])), "ISIN", LHX_ISIN)) is True
+    assert store.security_id(LHX_CON, NOW) == "NYSE:LHX"
 
 
 def test_the_map_checks_values_where_they_enter() -> None:
@@ -404,12 +473,67 @@ def test_the_map_checks_values_where_they_enter() -> None:
         with pytest.raises(ValueError):
             store.add_mapping(sid, con, source, at)  # type: ignore[arg-type]
     assert store.add_mapping("NYSE:LHX", 2**63 - 1, "s", NOW)  # the largest BIGINT fits
-    with pytest.raises(ValueError, match="already has the name"):
+    with pytest.raises(ValueError, match="one name per conId"):
         store.add_mapping("NYSE:OTHER", 2**63 - 1, "s", NOW)  # a conId has one name at a time
-    store._db.execute("INSERT INTO security_map VALUES ('NYSE:TWIN', 5, 's', ?), ('NYSE:TWIN2', 5, 's', ?)",
-                      [NOW, NOW])  # as an older store might hold them
+    with pytest.raises(ValueError, match="one conId per name"):
+        store.add_mapping("NYSE:LHX", 7, "s", NOW)  # and a name one conId at a time
+    store._db.execute("INSERT INTO security_map VALUES ('NYSE:TWIN', 5, 's', ?), ('NYSE:TWIN2', 5, 's', ?), "
+                      "('NYSE:TWO', 8, 's', ?), ('NYSE:TWO', 9, 's', ?)", [NOW] * 4)  # as an older store might hold
     with pytest.raises(LookupError):
         store.security_id(5, NOW)  # never a pick
+    with pytest.raises(LookupError):
+        store.con_id("NYSE:TWO", NOW)  # never a pick either way
+    assert store.con_id("NYSE:TWO", NOW - dt.timedelta(seconds=1)) is None
+
+
+def run_backfill(tmp_path: Path, rows: list[dict[str, str]], db: Path, name: str = "u.csv") -> int:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("backfill_con_ids", ROOT / "scripts" / "backfill_con_ids.py")
+    script = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+    spec.loader.exec_module(script)  # type: ignore[union-attr]
+    path = tmp_path / name
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=["symbol", "status", "security_id", "con_id"])
+        writer.writeheader()
+        writer.writerows(rows)
+    return int(script.main([str(path), "--db", str(db)]))
+
+
+def test_the_backfill_skips_and_counts_a_bad_row(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Kai's S08-P08 lesson: one bad row never ends a batch job. A conId listed under two names (AXNX and MIMI in
+    BROAD_UNIVERSE_2026-10-12.csv) is skipped for both, never picked; a refused row is named and the exit code is 1."""
+    db = tmp_path / "bars.duckdb"
+    rows = [{"symbol": "AXNX", "status": "US", "security_id": "NASDAQ:AXNX", "con_id": "879861364"},
+            {"symbol": "BAD", "status": "US", "security_id": "TSE:BAD", "con_id": "11"},
+            {"symbol": "NUM", "status": "US", "security_id": "NYSE:NUM", "con_id": "x12"},
+            {"symbol": "LHX", "status": "US", "security_id": "NYSE:LHX", "con_id": str(LHX_CON)},
+            {"symbol": "MIMI", "status": "US", "security_id": "NASDAQ:MIMI", "con_id": "879861364"},
+            {"symbol": "GREY", "status": "CANADIAN_ONLY", "security_id": "", "con_id": ""}]
+    assert run_backfill(tmp_path, rows, db) == 1
+    out = capsys.readouterr().out
+    assert "recorded 1 new conId mappings" in out and "skipped 1 conId(s)" in out and "refused 2 row(s)" in out
+    store = BarStore(str(db))
+    assert store.con_id("NYSE:LHX", dt.datetime.now(UTC)) == LHX_CON
+    assert store.security_id(879861364, dt.datetime.now(UTC)) is None
+    store.close()
+    assert run_backfill(tmp_path, rows[3:4], db) == 0  # a re-run adds nothing
+    assert "recorded 0 new" in capsys.readouterr().out
+
+
+def test_a_replayed_universe_file_never_undoes_a_rename(tmp_path: Path) -> None:
+    """The review's case: FB from the backfill, META from IBKR's qualification, then the old file replayed."""
+    db, con = tmp_path / "bars.duckdb", 107113386
+    old = [{"symbol": "FB", "status": "US", "security_id": "NASDAQ:FB", "con_id": str(con)}]
+    assert run_backfill(tmp_path, old, db) == 0
+    store = BarStore(str(db))
+    meta = t.ContractDetails(con, "META", "STK", "USD", "NASDAQ", D("0.01"), dt.datetime.now(UTC))
+    assert q.record(store, q.Qualification("ISIN", "US30303M1027", q.QUALIFIED, "test", (meta,)))
+    store.close()
+    assert run_backfill(tmp_path, old, db) == 0
+    store = BarStore(str(db))
+    assert store.current_security_id("NASDAQ:FB", dt.datetime.now(UTC)) == "NASDAQ:META"
+    store.close()
 
 
 def test_the_map_is_written_only_by_appending() -> None:
@@ -448,6 +572,7 @@ def test_the_live_source_reads_a_qualified_contract_fresh() -> None:
     ("no link", {"CONTRACT_UNREADABLE"}),
     ("another conId answered", {"CONTRACT_UNREADABLE"}),
     ("the map gives no conId but text", {"CONTRACT_UNREADABLE"}),
+    ("the map gives two conIds at once", {"CONTRACT_UNREADABLE"}),
     ("a Canadian listing", {"CONTRACT_MISMATCH", "NOT_US_VENUE", "NOT_USD"}),
     ("the ticker changed", {"CONTRACT_MISMATCH"}),
 ])
@@ -467,6 +592,9 @@ def test_an_unknown_or_unreadable_contract_is_a_veto(tmp_path: Path, case: str, 
                                                                                                          con_id=7))
     elif case == "the map gives no conId but text":
         source = QualifiedContracts(con_id_of=lambda sid: str(LHX_CON), details_of=FakeReader(book).contract)  # type: ignore
+    elif case == "the map gives two conIds at once":
+        store._db.execute("INSERT INTO security_map VALUES ('NYSE:LHX', 7, 'old store', ?)",
+                          [NOW - dt.timedelta(days=30)])  # beside LHX's own row, at the same time
     elif case == "a Canadian listing":
         book.contracts[LHX_CON] = details(LHX_CON, "LHX", "TSE", "CAD")
     elif case == "the ticker changed":
@@ -518,3 +646,17 @@ def test_the_universe_file_gives_every_us_row_its_name(tmp_path: Path) -> None:
     view = ResearchView(research_provider(tmp_path, rows), clock_at())
     assert view.listing_name("NYSE:LHX") == "L3HARRIS TECHNOLOGIES INC"
     assert all(view.listing_name(r["security_id"]) == r["ibkr_name"] for r in rows if r["status"] == "US")
+
+
+def test_one_malformed_report_never_stops_the_sessions_provider(tmp_path: Path) -> None:
+    """Kai's self-review: a report whose company name is not text (or whose instrument is not an object) is rejected
+    by the provider, and it no longer crashes the mapping at the session's start."""
+    bad_name, bad_instrument = tlx(3, TELIX, TELIX_ISIN), tlx(4, TELIX, TELIX_ISIN)
+    bad_name["instrument"]["company_name"] = 123
+    feed(tmp_path, [tlx(1, TELIX, TELIX_ISIN), bad_name, bad_instrument])
+    universe = [{"symbol": "TLX", "status": "US", "security_id": "NASDAQ:TLX", "ibkr_name": TELIX_IBKR}]
+    view = ResearchView(research_provider(tmp_path, universe), clock_at(dt.date(2026, 10, 7)))
+    assert view.listing_name("NASDAQ:TLX") == TELIX_IBKR
+    reports = [r for r in FileResearchProvider(tmp_path).scan()]
+    broken = dataclasses.replace(reports[0], data={**reports[0].data, "instrument": "x"})
+    assert securities_from_universe(universe, [broken]) == {}  # no company named: no listing, no crash

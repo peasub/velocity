@@ -10,7 +10,7 @@ import datetime as dt
 from typing import Protocol
 
 from velocity.broker.types import (AccountSnapshot, BrokerOrder, BrokerPosition, ContractDetails, DelayedPrice,
-                                   Execution)
+                                   Execution, PriceIncrement)
 
 
 class BrokerReader(Protocol):
@@ -35,15 +35,21 @@ class BrokerReader(Protocol):
         ...
 
     def contract(self, con_id: int) -> ContractDetails | None:
-        """The contract for ``con_id``, or None when IBKR knows none (risk then vetoes, §3.1 check 3). It carries the
-        market rule for the ``SMART`` route when IBKR answers it (S13-P06, for S13-P08's tick rounding)."""
+        """The contract for ``con_id``, or None when IBKR knows none (risk then vetoes, §3.1 check 3). It names the
+        ``SMART`` route's market rule id, without the bands (`market_rule`; S13-P06)."""
         ...
 
     def contracts_by_id(self, id_type: str, id_value: str) -> list[ContractDetails]:
         """Every stock contract IBKR lists under an ISIN or a CUSIP (``id_type`` in ``types.ID_TYPES``), at any venue
         and in any currency, so that a Canadian listing or a second US one is seen and refused by the caller
-        (`velocity.broker.contracts.qualify`, S13-P06); an empty list when IBKR knows none. No market rule is read
-        (``price_increments`` is ``()``). An ``id_type`` outside ``ID_TYPES``, or an empty value, is a ValueError."""
+        (`velocity.broker.contracts.qualify`, S13-P06); an empty list when IBKR knows none. Each record's ``as_of`` is
+        when the answer arrived (a mapping's ``known_at``). An ``id_type`` outside ``ID_TYPES``, or an empty value, is
+        a ValueError."""
+        ...
+
+    def market_rule(self, rule_id: int) -> tuple[PriceIncrement, ...]:
+        """IBKR's market rule as price bands, lowest edge first, for S13-P08's tick rounding (S13-P06); ``()`` when
+        IBKR does not answer it or it cannot be read: the tick is then unknown, never guessed."""
         ...
 
     def delayed_price(self, con_id: int) -> DelayedPrice | None:

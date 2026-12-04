@@ -41,8 +41,8 @@ from velocity.broker.types import (
     ContractDetails,
     DelayedPrice,
     Execution,
-    ID_TYPES,
     OutsideApiWindow,
+    PriceIncrement,
     AMEND_TARGET_UNKNOWN,
     CLIENT_ID_MISMATCH,
     DUPLICATE_INTENT,
@@ -59,6 +59,7 @@ from velocity.broker.types import (
     Rejected,
     Side,
     Unknown,
+    lookup_id,
     utc,
 )
 
@@ -94,7 +95,7 @@ class FakeAccount:
     shut); `link` is the connection's link state (see the module text); `queued` holds the new orders the Gateway
     keeps during an 1100. `prices` are IBKR's delayed last trades by conId: (price, IBKR's trade time or None).
     `listed` is what IBKR lists under an ISIN or a CUSIP (S13-P06): ``(id_type, value) -> conIds``, each a key of
-    `contracts`."""
+    `contracts`; `market_rules` are IBKR's market rules by id (a rule missing is one IBKR does not answer)."""
 
     link_up: bool = True
     account_id: str = FAKE_PAPER_ACCOUNT
@@ -111,6 +112,7 @@ class FakeAccount:
     queued: list[OrderIntent] = field(default_factory=list)
     prices: dict[int, tuple[Decimal, dt.datetime | None]] = field(default_factory=dict)
     listed: dict[tuple[str, str], list[int]] = field(default_factory=dict)
+    market_rules: dict[int, tuple[PriceIncrement, ...]] = field(default_factory=dict)
     _last_order_id: dict[int, int] = field(default_factory=dict)
     _next_perm: int = 1000
 
@@ -307,12 +309,17 @@ class FakeReader:
         return self.book.contracts.get(con_id)
 
     def contracts_by_id(self, id_type: str, id_value: str) -> list[ContractDetails]:
-        """What `listed` gives for the ISIN or CUSIP (S13-P06), without the market rule, as `IbkrReader` reads it."""
-        if id_type not in ID_TYPES or not isinstance(id_value, str) or not id_value.strip():
-            raise ValueError(f"a lookup names one of {', '.join(ID_TYPES)} and its value")
+        """What `listed` gives for the ISIN or CUSIP (S13-P06), without the market rule's bands and stamped with the
+        read's time, as `IbkrReader` reads it."""
+        wanted = lookup_id(id_type, id_value)
         at = self._up()
         return [replace(self.book.contracts[c], as_of=at, price_increments=())
-                for c in self.book.listed.get((id_type, id_value.strip().upper()), [])]
+                for c in self.book.listed.get((id_type, wanted), [])]
+
+    def market_rule(self, rule_id: int) -> tuple[PriceIncrement, ...]:
+        """IBKR's market rule from `market_rules` (S13-P06); ``()`` for one IBKR does not answer."""
+        self._up()
+        return self.book.market_rules.get(rule_id, ())
 
     def delayed_price(self, con_id: int) -> DelayedPrice | None:
         """IBKR's delayed last trade from ``prices`` (S13-P05), labelled delayed, ``known_at`` the read's time."""

@@ -96,27 +96,34 @@ class BarStore:
         """Securities that already have at least one bar stored."""
         return {r[0] for r in self._db.execute("SELECT DISTINCT security_id FROM daily_bar").fetchall()}
 
-    def add_mapping(self, security_id: str, con_id: int, source: str, known_at: dt.datetime) -> bool:
+    def add_mapping(self, security_id: str, con_id: int, source: str, known_at: dt.datetime, *,
+                    reassert: bool = False) -> bool:
         """Record that ``security_id`` is IBKR contract ``con_id`` (ADR-009). Append-only: bars are never rewritten;
-        a later mapping (a ticker change) is a new row. Returns False when that mapping is already the current one both
-        ways: the security's newest conId is ``con_id`` and the conId's newest name in the map is ``security_id`` (so
-        a ticker that changes back is recorded again; S13-P06).
+        a later mapping (a ticker change) is a new row. Returns False when that mapping is already the current one:
+        the security's newest conId is ``con_id``. With ``reassert`` (IBKR's own answer, read now:
+        `velocity.broker.contracts.record`), it must also be the conId's newest name in the map, so a ticker that
+        changes back is recorded again (S13-P06). A replayed file (``scripts/backfill_con_ids.py``) never reasserts:
+        an old universe file cannot undo a rename IBKR answered later.
 
         Values are checked where they enter the store (S13-P06): a US security id (``VENUE:TICKER``, `ticker_of`), a
-        conId from 1 that fits BIGINT, a source text, a UTC-aware time; and a conId has one name at a time: a second
-        name at the same ``known_at`` is refused (ValueError), so `security_id` never has to pick."""
+        conId from 1 that fits BIGINT, a source text, a UTC-aware time. One name per conId and one conId per name at a
+        time: a second at the same ``known_at`` is refused (ValueError), so `con_id` and `security_id` never pick."""
         ticker_of(security_id)
         if isinstance(con_id, bool) or not isinstance(con_id, int) or not 1 <= con_id < BIGINT_LIMIT:
             raise ValueError(f"a conId is a whole number from 1 that fits BIGINT, not {con_id!r}")
         if not isinstance(source, str) or not source.strip():
             raise ValueError("a mapping names its source")
         known_at = as_utc(known_at, "known_at")
-        if self.con_id(security_id, known_at) == con_id and self.security_id(con_id, known_at) == security_id:
+        if self.con_id(security_id, known_at) == con_id and (
+                not reassert or self.security_id(con_id, known_at) == security_id):
             return False
-        clash = self._db.execute("SELECT security_id FROM security_map WHERE con_id = ? AND known_at = ? AND "
-                                 "security_id <> ?", [con_id, known_at, security_id]).fetchone()
+        clash = self._db.execute(
+            """SELECT security_id, con_id FROM security_map WHERE known_at = ?
+               AND ((con_id = ? AND security_id <> ?) OR (security_id = ? AND con_id <> ?))""",
+            [known_at, con_id, security_id, security_id, con_id]).fetchone()
         if clash:
-            raise ValueError(f"conId {con_id} already has the name {clash[0]} at {known_at.isoformat()}")
+            raise ValueError(f"{clash[0]} is already conId {clash[1]} at {known_at.isoformat()}: one name per conId "
+                             "and one conId per name at a time")
         self._db.execute("INSERT INTO security_map VALUES (?,?,?,?)", [security_id, con_id, source, known_at])
         return True
 
@@ -133,7 +140,7 @@ class BarStore:
     def security_id(self, con_id: int, as_of: dt.datetime) -> str | None:
         """The newest name the conId map gives ``con_id`` at ``as_of`` (to follow a ticker change, ADR-009), or None
         when it gives none. Two names recorded at the same newest time raise LookupError: never a pick (fails closed;
-        `add_mapping` refuses to write such a pair)."""
+        `add_mapping` refuses to write such a pair, which an older store may still hold)."""
         names = self.security_ids(con_id, as_of)
         if not names:
             return None
@@ -164,13 +171,20 @@ class BarStore:
         return [(r[0], _EPOCH + dt.timedelta(microseconds=r[1])) for r in rows]
 
     def con_id(self, security_id: str, as_of: dt.datetime) -> int | None:
-        """The IBKR contract id known for ``security_id`` at ``as_of``: the newest from the bars or the map."""
-        row = self._db.execute(
-            """SELECT con_id FROM (SELECT con_id, known_at FROM daily_bar WHERE security_id = ? AND con_id IS NOT NULL
-                   UNION ALL SELECT con_id, known_at FROM security_map WHERE security_id = ?)
-               WHERE known_at <= ? ORDER BY known_at DESC LIMIT 1""",
-            [security_id, security_id, as_utc(as_of, "as_of")]).fetchone()
-        return int(row[0]) if row else None
+        """The IBKR contract id known for ``security_id`` at ``as_of``: the newest from the bars or the map. Two
+        conIds at the same newest time raise LookupError: never a pick (S13-P06; risk's live contract source reads
+        this, and a raise there is its ``CONTRACT_UNREADABLE`` veto)."""
+        rows = self._db.execute(
+            """SELECT DISTINCT con_id FROM (
+                   SELECT con_id, known_at, max(known_at) OVER () AS newest FROM (
+                       SELECT con_id, known_at FROM daily_bar WHERE security_id = ? AND con_id IS NOT NULL
+                       UNION ALL SELECT con_id, known_at FROM security_map WHERE security_id = ?)
+                   WHERE known_at <= ?)
+               WHERE known_at = newest""",
+            [security_id, security_id, as_utc(as_of, "as_of")]).fetchall()
+        if len(rows) > 1:
+            raise LookupError(f"{security_id} has {len(rows)} conIds at one time: never a pick")
+        return int(rows[0][0]) if rows else None
 
     def close(self) -> None:
         self._db.close()

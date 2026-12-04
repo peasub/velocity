@@ -5,8 +5,9 @@ ADR-009, ADR-017 rule 3, D1; ARCHITECTURE §3.1 check 3, §4.2).
   `BrokerReader.contracts_by_id` for every stock contract IBKR lists under the ISIN or CUSIP, at any venue and in any
   currency, and accepts exactly one.
 - **Accepted** only as ``STK``, ``USD`` and on a US primary exchange (`US_VENUES`: NYSE, NASDAQ, AMEX, ARCA, BATS),
-  and, where IBKR lists the contract's ISIN, only when that is the ISIN asked for, or for a CUSIP the ISIN that carries
-  it (ISO 6166: a US or Canadian ISIN is the country code, the 9-character CUSIP and a check digit).
+  and, where IBKR lists the contract's ISIN, only when that is the ISIN asked for, or, for a CUSIP, when a US or
+  Canadian ISIN carries it (ISO 6166: such an ISIN is the country code, the 9-character CUSIP and a check digit; any
+  other country's ISIN carries its own national number and is not compared).
 - **Refused in every mode, paper included** (D1, ADR-017 rule 3): a Canadian venue, any other venue, another currency,
   another security type, and any lookup with no such contract or with more than one (``AMBIGUOUS``: never a pick). An
   identifier whose check digit fails is refused before IBKR is asked (``BAD_ID``). `refusal` is the one contract rule:
@@ -16,6 +17,8 @@ ADR-009, ADR-017 rule 3, D1; ARCHITECTURE §3.1 check 3, §4.2).
   ``BarStore.add_mapping`` under the readable name ``<primary exchange>:<symbol>``, with the time IBKR's answer arrived
   (``known_at``, the read's ``as_of``) and the identifier it came from (``source``, ``IBKR:ISIN:<isin>``). Append-only:
   nothing is updated or deleted, and a mapping that is already current is not written again.
+- **The market rule** (for S13-P08's tick rounding): `with_market_rule` adds the bands of the contract's rule
+  (``BrokerReader.market_rule``), kept apart from ``BrokerReader.contract`` so the send-time check stays one request.
 - A lookup that fails (no link, a value IBKR sends that Velocity cannot represent, a timeout) raises: an unreadable
   answer is neither a refusal nor a qualification. A batch over many stocks catches it per stock and counts it.
 
@@ -28,10 +31,10 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Protocol
 
-from velocity.broker.types import ID_TYPES, ContractDetails
+from velocity.broker.types import ID_TYPES, ContractDetails, PriceIncrement
 from velocity.data.universe import CANADIAN_VENUES, US_VENUES
 from velocity.research.botdata import normalize_isin
 
@@ -49,6 +52,7 @@ NOT_USD = "NOT_USD"  # SC-6: Velocity never converts currency
 ID_MISMATCH = "ID_MISMATCH"  # IBKR lists another ISIN for the contract than the one asked for (or than the CUSIP's)
 
 _CUSIP = re.compile(r"[0-9A-Z]{8}[0-9]")
+CUSIP_COUNTRIES = frozenset({"US", "CA"})  # ISO 6166: these ISINs are the country code, the CUSIP and a check digit
 
 
 def normalize_cusip(value: object) -> str | None:
@@ -94,12 +98,17 @@ def refusal(details: ContractDetails) -> str | None:
 
 
 def _id_refusal(details: ContractDetails, id_type: str, wanted: str) -> str | None:
-    """``ID_MISMATCH`` when IBKR lists an ISIN for the contract that is not the one asked for, or, for a CUSIP, one
-    that does not carry it; None when it agrees or IBKR lists none (IBKR's answer to the lookup then stands)."""
+    """``ID_MISMATCH`` when IBKR lists an ISIN for the contract that is not the one asked for, or, for a CUSIP, a US
+    or Canadian ISIN that does not carry it; None when it agrees or IBKR lists none (IBKR's answer to the lookup then
+    stands). Only a US or Canadian ISIN carries the CUSIP (ISO 6166); another country's carries its own national number
+    (Medtronic's IE00BTN1Y115 beside its CUSIP G5960L103), so for a CUSIP it is not compared (Kai's self-review)."""
     if details.isin is None:
         return None
-    listed = details.isin if id_type == "ISIN" else details.isin[2:11]
-    return None if listed == wanted else ID_MISMATCH
+    if id_type == "ISIN":
+        return None if details.isin == wanted else ID_MISMATCH
+    if details.isin[:2] not in CUSIP_COUNTRIES:
+        return None
+    return None if details.isin[2:11] == wanted else ID_MISMATCH
 
 
 @dataclass(frozen=True)
@@ -126,9 +135,9 @@ class Qualification:
     def __post_init__(self) -> None:
         if self.id_type not in ID_TYPES:
             raise ValueError(f"a lookup names one of {', '.join(ID_TYPES)}")
-        wanted = {QUALIFIED: lambda n: n == 1, AMBIGUOUS: lambda n: n > 1}.get(self.code, lambda n: n == 0)
-        if not wanted(len(self.matches)):
-            raise ValueError(f"{self.code} with {len(self.matches)} acceptable contracts")
+        n = len(self.matches)
+        if not (n == 1 if self.code == QUALIFIED else n > 1 if self.code == AMBIGUOUS else n == 0):
+            raise ValueError(f"{self.code} with {n} acceptable contracts")
 
     @property
     def qualified(self) -> bool:
@@ -187,14 +196,30 @@ def qualify(reader: ContractLookup, id_type: str, value: object) -> Qualificatio
 class ConIdMap(Protocol):
     """The append-only conId map (``BarStore.add_mapping``, DATA_CONTRACTS §1 ``security_map``)."""
 
-    def add_mapping(self, security_id: str, con_id: int, source: str, known_at: dt.datetime) -> bool: ...
+    def add_mapping(self, security_id: str, con_id: int, source: str, known_at: dt.datetime, *,
+                    reassert: bool = False) -> bool: ...
 
 
 def record(store: ConIdMap, qualification: Qualification) -> bool:
     """Append the qualified contract to the conId map (ADR-009): its ``<primary exchange>:<symbol>``, its conId, the
-    identifier it came from and the time IBKR's answer arrived. True when a row was written, False when that mapping is
-    already current. A refusal is never mapped (ValueError)."""
+    identifier it came from and the time IBKR's answer arrived. It reasserts (``add_mapping(reassert=True)``): IBKR's
+    answer read now is the newest word on the conId's name, so a ticker that changes back is recorded. True when a row
+    was written, False when that mapping is already current. A refusal is never mapped (ValueError)."""
     details = qualification.details
     if details is None:
         raise ValueError(f"{qualification.code}: only a qualified contract goes into the conId map")
-    return store.add_mapping(details.security_id, details.con_id, qualification.source, details.as_of)
+    return store.add_mapping(details.security_id, details.con_id, qualification.source, details.as_of, reassert=True)
+
+
+class MarketRules(Protocol):
+    def market_rule(self, rule_id: int) -> tuple[PriceIncrement, ...]: ...
+
+
+def with_market_rule(reader: MarketRules, details: ContractDetails) -> ContractDetails:
+    """``details`` with its market rule's bands read (``BrokerReader.market_rule``), for S13-P08's tick rounding
+    (`ContractDetails.tick_at`). A contract without a rule id comes back unchanged, and a rule IBKR does not answer
+    leaves the bands ``()``: the tick is then unknown and nothing is rounded on a guess. Kept apart from
+    ``BrokerReader.contract``, the send-time check's read, so that read stays one request (Kai's self-review)."""
+    if details.market_rule_id is None:
+        return details
+    return replace(details, price_increments=reader.market_rule(details.market_rule_id))

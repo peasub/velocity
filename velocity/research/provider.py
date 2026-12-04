@@ -392,7 +392,8 @@ def securities_from_universe(rows: Iterable[Mapping[str, str]], reports: Iterabl
     out: dict[str, str] = {}
     for report in reports:
         row = by_symbol.get(report.ticker)
-        name = (report.data.get("instrument") or {}).get("company_name") or ""
+        name = bd.section(report.data, "instrument").get("company_name")
+        name = name if isinstance(name, str) else ""  # a malformed file names no company: never a crash (S13-P06)
         if row and name and _same_name(name, row.get("ibkr_name", "")):
             out[_security_key(report)] = row["security_id"]
         else:  # every name left without a listing is logged (and listed if asked), never dropped silently

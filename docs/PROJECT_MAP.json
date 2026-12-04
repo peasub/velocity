@@ -26,7 +26,9 @@
   },
   "velocity.broker.contracts": {
    "file": "velocity/broker/contracts.py",
-   "imported_by": [],
+   "imported_by": [
+    "velocity.broker.ibkr"
+   ],
    "imports": [
     "velocity.broker.types",
     "velocity.data.universe",
@@ -87,9 +89,9 @@
     "velocity.broker.wiring"
    ],
    "imports": [
+    "velocity.broker.contracts",
     "velocity.broker.types",
     "velocity.config.loader",
-    "velocity.data.universe",
     "velocity.reporting.redact"
    ],
    "tests": [
@@ -555,7 +557,6 @@
    "file": "velocity/data/universe.py",
    "imported_by": [
     "velocity.broker.contracts",
-    "velocity.broker.ibkr",
     "velocity.data.store",
     "velocity.engine.view",
     "velocity.engine.wiring",
@@ -1659,6 +1660,7 @@
     "tests/velocity/test_botdata_s06_p07_review.py",
     "tests/velocity/test_botdata_s06_p11.py",
     "tests/velocity/test_botdata_s06_p11_review.py",
+    "tests/velocity/test_contracts_s13p06.py",
     "tests/velocity/test_drive_match.py",
     "tests/velocity/test_entry_s11_p03.py",
     "tests/velocity/test_entry_s11_p03_followups.py",

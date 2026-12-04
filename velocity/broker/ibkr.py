@@ -99,7 +99,6 @@ from velocity.broker.types import (
     CONTRACT_MISMATCH,
     DUPLICATE_INTENT,
     IBKR_ORDER_TYPES,
-    ID_TYPES,
     IS_AN_AMEND,
     MODE_MISMATCH,
     NOT_AN_AMEND,
@@ -128,12 +127,13 @@ from velocity.broker.types import (
     Unknown,
     client_id_ok,
     decimal_of,
+    lookup_id,
     opt_decimal,
     utc,
     whole_shares,
 )
+from velocity.broker.contracts import refusal
 from velocity.config.loader import Mode, is_loopback
-from velocity.data.universe import US_VENUES
 from velocity.reporting.redact import redact
 
 WORKING = frozenset({"PreSubmitted", "Submitted"})
@@ -315,21 +315,24 @@ def _bands(answer: Any) -> tuple[PriceIncrement, ...]:
         return ()
 
 
-def _details(details: Any, at: dt.datetime, rule: int | None = None,
-             bands: tuple[PriceIncrement, ...] = ()) -> ContractDetails:
+def _details(details: Any, at: dt.datetime, *, strict: bool) -> ContractDetails:
     """One of IBKR's contract details as the read record (S13-P06: with the ISIN from ``secIdList``, the listing
-    name, the stock type, the ``category`` and, when given, the market rule)."""
+    name, the stock type, the ``category`` and the ``SMART`` route's market rule id; no bands, `IbkrReader.market_rule`
+    reads those). Two different ISINs for one contract fail a ``strict`` read (a lookup by ISIN or CUSIP, where the ISIN
+    is evidence) and read as no ISIN otherwise (the send-time check by conId needs none, so an auxiliary field never
+    blocks it)."""
     c = details.contract
     isins = {str(t.value).strip().upper() for t in (getattr(details, "secIdList", None) or [])
              if getattr(t, "tag", None) == "ISIN" and str(getattr(t, "value", "") or "").strip()}
-    if len(isins) > 1:
+    if len(isins) > 1 and strict:
         raise BrokerDataError(f"conId {c.conId}: IBKR lists {len(isins)} ISINs")
     category = str(getattr(details, "category", "") or "").strip() or None
     return ContractDetails(int(c.conId), c.symbol, c.secType, c.currency, c.primaryExchange or "",
-                           decimal_of(details.minTick, "minTick"), at, isin=next(iter(isins), None),
+                           decimal_of(details.minTick, "minTick"), at,
+                           isin=next(iter(isins)) if len(isins) == 1 else None,
                            long_name=str(getattr(details, "longName", "") or ""),
                            stock_type=str(getattr(details, "stockType", "") or ""), category=category,
-                           market_rule_id=rule, price_increments=bands if rule is not None else ())
+                           market_rule_id=_route_rule(details))
 
 
 def _link(ib: Any, connected: Callable[[], bool]) -> bool:
@@ -449,9 +452,8 @@ class IbkrReader:
 
     @_reads
     def contract(self, con_id: int) -> ContractDetails | None:
-        """The contract for ``con_id``, with the market rule of the ``SMART`` route and its bands (S13-P06; one more
-        read, ``reqMarketRule``). A rule IBKR does not answer, or one that cannot be read, leaves the bands ``()``
-        (`_bands`); the contract still reads."""
+        """The contract for ``con_id``, in one request: the send-time check's read. It names the ``SMART`` route's
+        market rule id; the bands come from `market_rule` (S13-P06)."""
         at = self._up()
         found = self.ib.reqContractDetails(self.api.Contract(conId=con_id))
         if not found:
@@ -461,8 +463,7 @@ class IbkrReader:
         details, c = found[0], found[0].contract
         if int(c.conId) != con_id:
             raise BrokerDataError(f"asked for conId {con_id}, IBKR answered {c.conId}")
-        rule = _route_rule(details)
-        return _details(details, at, rule, _bands(self.ib.reqMarketRule(rule)) if rule is not None else ())
+        return _details(details, at, strict=False)
 
     def contracts_by_id(self, id_type: str, id_value: str) -> list[ContractDetails]:
         """Every stock contract IBKR lists under the ISIN or CUSIP (S13-P06), at any venue and in any currency: the
@@ -470,17 +471,28 @@ class IbkrReader:
         own "by ISIN" example does but for the currency (IBKR's sample sets USD; leaving it out lists the Canadian and
         other listings too, INFERRED from the symbol lookups of ``scripts/resolve_universe.py``, UNVERIFIED for an ISIN
         or a CUSIP from a Canadian account, Sage and the Mac). The caller's argument is checked here (ValueError); a
-        value IBKR sends that Velocity cannot represent fails the whole lookup (`BrokerDataError`)."""
-        if id_type not in ID_TYPES or not isinstance(id_value, str) or not id_value.strip():
-            raise ValueError(f"a lookup names one of {', '.join(ID_TYPES)} and its value")
-        return self._contracts_by_id(id_type, id_value.strip().upper())
+        value IBKR sends that Velocity cannot represent fails the whole lookup (`BrokerDataError`).
+
+        Each record's ``as_of`` is the time the answer arrived, taken after the request with the link still up: a
+        mapping's ``known_at`` comes from it (`velocity.broker.contracts.record`), and the later time is the stricter
+        one there (no look-ahead). The other reads stamp before the request, the stricter time for freshness (Park 9)."""
+        return self._contracts_by_id(id_type, lookup_id(id_type, id_value))
 
     @_reads
     def _contracts_by_id(self, id_type: str, id_value: str) -> list[ContractDetails]:
-        at = self._up()
+        self._up()
         found = self.ib.reqContractDetails(self.api.Contract(secType="STK", exchange="SMART", secIdType=id_type,
                                                              secId=id_value))
-        return [_details(details, at) for details in found]
+        arrived = self._up()  # still linked after the answer, else ConnectionError
+        return [_details(details, arrived, strict=True) for details in found]
+
+    @_reads
+    def market_rule(self, rule_id: int) -> tuple[PriceIncrement, ...]:
+        """IBKR's market rule ``rule_id`` as bands, lowest edge first (``reqMarketRule``; S13-P06, for S13-P08's tick
+        rounding through `velocity.broker.contracts.with_market_rule`). ``()`` when IBKR does not answer in ib_async's
+        1-second wait or a band cannot be read (`_bands`): the tick is then unknown, never guessed."""
+        self._up()
+        return _bands(self.ib.reqMarketRule(rule_id))
 
     @_reads
     def delayed_price(self, con_id: int) -> DelayedPrice | None:
@@ -632,9 +644,9 @@ class IbkrWriter:
             details = self.contract_of(intent.con_id)
         except Exception:
             return False
-        return (details is not None and details.con_id == intent.con_id and details.sec_type == "STK"
-                and details.currency == "USD" and details.primary_exchange in US_VENUES
-                and f"{details.primary_exchange}:{details.symbol}" == intent.security_id)  # risk's rule (review P3-8)
+        # the one contract rule (`contracts.refusal`: STK, USD, a US venue), and the intent's VENUE:TICKER (review P3-8)
+        return (details is not None and details.con_id == intent.con_id and refusal(details) is None
+                and details.security_id == intent.security_id)
 
     def _build(self, intent: OrderIntent) -> tuple[Any, Any]:
         """The ib_async contract and order for a new intent; ValueError for one it cannot build: GTD, a price off the

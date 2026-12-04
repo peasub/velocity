@@ -10388,6 +10388,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Kai built the code tasks on wip/S13-P06, tested with fakes only (no network, no order, no IBKR connection). velocity/broker/contracts.py: qualify() matches an ISIN or CUSIP to exactly one STK, USD, US-venue contract through the reader's new contracts_by_id lookup; a Canadian venue, another venue, another currency, another type and an ambiguous answer are refused in every mode, a bad check digit before IBKR is asked, and a failed lookup raises. record() appends the conId to security_map with its known_at. BarStore now follows a ticker change (security_id, current_security_id) and checks values where they enter the map. ContractDetails carries IBKR's ISIN, name, category and the SMART market rule (tick_at for S13-P08; None when not read). Risk's live ContractSource is QualifiedContracts (no conId or no contract: CONTRACT_UNKNOWN; failed read: CONTRACT_UNREADABLE). R4-4: engine.wiring.research_provider builds the session's provider with the universe file's names, and its view gives the name (the paper loop must call it, S13-P08/S17). Open: Sage's IBKR fact checks and a read-only lookup on the paper Gateway (Mac); the split and ISIN_CONFLICT tasks (Mac, a rule decision). Ready for Juno's review of the built part."
+            },
+            {
+              "date": "2026-12-04",
+              "from": "Claude",
+              "by": "kai",
+              "needs_reply": false,
+              "text": "Kai's self-review (code-review and simplify) fixed six findings before Juno's review (65 tests in tests/velocity/test_contracts_s13p06.py; tests/ 4630 and resources 292 pass). A CUSIP is compared only with a US or Canadian ISIN, so Medtronic and Garmin qualify by CUSIP. Only IBKR's own answer (record) may reassert a name, so replaying an old universe file never undoes a rename. The backfill skips and counts bad rows and the two conIds BROAD_UNIVERSE lists under two names, instead of stopping. A mapping's known_at is the time IBKR's answer arrived. A security can no longer get two conIds at once (con_id raises on a tie: CONTRACT_UNREADABLE). The send-time contract read stays one request (the market rule is read apart, with_market_rule), and one malformed report no longer stops the session's research provider. For Rowan and Juno (S14): a held stock IBKR renames is vetoed CONTRACT_MISMATCH, its stop included, until the rename is followed (ARCHITECTURE §4.2). The branch is wip/S13-P06, as Nova asked."
             }
           ]
         },
@@ -20125,7 +20132,13 @@
         "date": "2026-12-04",
         "by": "kai",
         "item": "S13-P06",
-        "did": "ISIN/CUSIP qualification to one US contract, conId map writes and ticker-change reads, market rule on ContractDetails, risk's live ContractSource, research provider wiring (R4-4); 56 new tests; IBKR fact checks and the ISIN_CONFLICT tasks left open."
+        "did": "ISIN/CUSIP qualification to one US contract, conId map writes and ticker-change reads, market rule on ContractDetails, risk's live ContractSource, research provider wiring (R4-4); 56 new tests at first; IBKR fact checks and the ISIN_CONFLICT tasks left open."
+      },
+      {
+        "date": "2026-12-04",
+        "by": "kai",
+        "item": "S13-P06",
+        "did": "Self-review: code-review (6 fixes) and simplify (one contract rule for the writer, one lookup check); tests/ 4630 and resources 292 pass."
       }
     ],
     "last_weekly": "2026-W49"

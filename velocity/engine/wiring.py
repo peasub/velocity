@@ -144,10 +144,11 @@ def research_provider(folder: Path, universe: Iterable[Mapping[str, str]], *,
     the IBKR listing name with the ISIN (Juno's S06-P11 review, should-fix 4).
 
     The runs are mapped from one scan at build time: a run first seen later has no ``security_id`` until the next
-    build, so it supports no entry (fails closed; a session builds its provider at each start). Each run left without
-    a listing is logged by ``securities_from_universe`` and listed in ``unmatched`` when one is given."""
+    build, so it supports no entry (fails closed; a session builds its provider at each start). Only usable runs are
+    mapped: a rejected one is never a candidate, so it is neither mapped nor named in ``unmatched``. Each run left
+    without a listing is logged by ``securities_from_universe`` and listed in ``unmatched`` when one is given."""
     rows = list(universe)
-    reports = FileResearchProvider(folder, published=published).scan()
+    reports = [r for r in FileResearchProvider(folder, published=published).scan() if r.ok]
     return FileResearchProvider(folder, stale_days=stale_days, published=published, requests=requests,
                                 securities=securities_from_universe(rows, reports, unmatched),
                                 listing_names=listing_names_from_universe(rows))
