@@ -9343,6 +9343,13 @@
               "by": "juno",
               "needs_reply": false,
               "text": "Round 1: PASS WITH FIXES. Suites and the 213 count reproduced; the new tests kill 16 of 18 mutants. Gate F cannot be ruled passed yet: F1 should be P1 (a deleted or old halt file makes a restarted LIVE engine forget the kill and the D18 halt); 'broker disconnected' is only PARTIAL (nothing trips it yet, S13-P07); a foreign BUY is invisible to risk's caps and cash check. No capital at risk today: no PAPER/LIVE engine wiring exists. Review: docs/reviews/S12-P07_REVIEW_2026-12-04.md."
+            },
+            {
+              "date": "2026-12-04",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "Gate F evidence note corrected (14 proven, 2 partial: spread and broker disconnected; F1 fixed by S14-P09, xfails gone, 215 tests pass) and the merged wip branch deleted. Still open for Vera: P3-1 two test assertions, and Atlas routing of F2/F3. Nothing needed from you."
             }
           ]
         },
