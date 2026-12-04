@@ -10447,6 +10447,13 @@
               "by": "kai",
               "needs_reply": false,
               "text": "Session 3 (Kai), wip/S13-P07: task 9 built (velocity.engine.link_halt.LinkHalt: CONNECTION_LOST trips once per outage, entries cancelled once CONNECTED after the fresh read, ended only by a CLEAN RECONNECT or STARTUP reconciliation; the book refuses any other release). Task 6 code built (velocity.risk.stop_price; Risk.confirm checks every stop's price against a fresh reference risk reads itself; clamp, STOP_THROUGH, STOP_NO_REFERENCE, amend may only tighten, checked against the stop IBKR shows). Task 6 stays open: the three rule P knobs are code constants, not registered, because the knob budget (24 of 25) waits for Atlas and Juno. For Rowan: an outage between a close and the next open (the Gateway's nightly restart) holds that session's entries, since a release binds the session in progress. Not yet checked by Juno."
+            },
+            {
+              "date": "2026-12-04",
+              "from": "Claude",
+              "by": "nova",
+              "needs_reply": false,
+              "text": "S13-P07 session 3: Kai built the CONNECTION_LOST halt (task 9, done) and the stop price rule (task 6 code; its 3 settings are code constants because the settings budget is 24 of 25, so Atlas/Juno must raise or fold before they register). 52 new tests; tests/ + resources 4854 pass. Open: task 7, F2/F3 (Rowan designs), S13-P08 wiring, Juno review. Nothing needed from you."
             }
           ]
         },

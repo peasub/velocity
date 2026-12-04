@@ -16,6 +16,8 @@
 5. Python is set up in `.venv`. VS Code picks it up from `.vscode/settings.json`, and the Testing panel runs both test suites.
 
 ## Where things stand
+
+- **2026-12-04 (cloud, Nova):** S13-P07 session 3: Kai built the CONNECTION_LOST halt (`velocity/engine/link_halt.py`) and stop price rule P (`velocity/risk/stop_price.py`); tests/ + resources 4854 pass. Open: task 6's 3 knobs (budget 24/25: Atlas/Juno decide), task 7, F2/F3 (Rowan), S13-P08 wiring (`references`), Juno review. Status IN PROGRESS; claim released; `origin/wip/S13-P07` to delete (proxy 403).
 - **2026-12-04 (cloud, Nova):** S12-P07: Juno round-1 mechanical fixes closed (seam test asserts AAA's approval, narrowed errors; 215 pass, tests/ 4428 pass). F2 (no spread check) and F3 (foreign BUY invisible to caps/cash) routed as a task on S13-P07; F1 closed by S14-P09. Gate F not passable until F2/F3 are built. Open: delete `origin/wip/S12-P07` (proxy 403). Package stays REVIEW.
 
 - **2026-12-04 (cloud, Nova):** S12-P07: Gate F evidence note corrected after Juno round 1 (14 proven, 2 partial; F1 fixed by S14-P09, 215 tests pass). Open: Vera's P3-1 two assertions, Atlas routing of F2/F3, delete `origin/wip/S12-P07` (proxy refused, 403). Claim released; package stays REVIEW.
