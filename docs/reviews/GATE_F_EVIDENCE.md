@@ -78,6 +78,11 @@ and the command tool, `test_kill_command_s14p09.py`.
   forms fail today). Proposed for Kai and Rowan: at start, read the newest `risk_review`'s `halt_state` from the
   mode's ledger, and treat any halt it names that the file does not hold (and no recorded release ends) as a problem
   (`HALT_STATE_UNREADABLE`) until the operator repairs the file. A design change on the money path, so not made here.
+  - *2026-12-04, Kai (S14-P09), code fix, PROPOSED until Juno's review:* risk checks the halt file against the mode's
+    ledger at every read (`velocity/risk/halt_history.py`): the halts every review's `halt_state` and every new
+    `halt_event` record name, less those ended or released per the ledger. A missing one is `HALT_STATE_UNREADABLE`,
+    every entry vetoed, exits approved. The strict xfail is removed: both cases pass, with tests in
+    `test_halt_history_s14p09.py` (DATA_CONTRACTS §3 `halt_event`). Gate F's ruling stays the reviewers'.
 - **F2 (P2, gap): extreme spread.** Risk reads daily bars and no quote, so no check sees a bid/ask spread. Today's
   bounds are tested: every PAPER and LIVE entry is a LIMIT valued at its limit, so a wide spread paid up to the limit
   stays inside the position cap and the planned loss; slippage is at least half a tick. Not bounded: the protective

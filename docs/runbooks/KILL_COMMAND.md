@@ -1,6 +1,6 @@
 # Runbook: the operator's kill command, and what to do when it says NOT recorded (S14-P09)
 
-**Status:** PROPOSED, until Juno's check. Kai wrote the first draft with the tool (2026-11-28). Rowan owns the runbook and revised it for Juno's S14-P09 review, P2-1 and P2-3 (2026-11-28), and for round 2, R2-P2-1 to R2-P2-3 and R2-P3-1, 2 and 4 (2026-11-28, cloud cycle 17).
+**Status:** PROPOSED, until Juno's check. Kai wrote the first draft with the tool (2026-11-28). Rowan owns the runbook and revised it for Juno's S14-P09 review, P2-1 and P2-3 (2026-11-28), and for round 2, R2-P2-1 to R2-P2-3 and R2-P3-1, 2 and 4 (2026-11-28, cloud cycle 17). Kai added the ledger's halt history and its check (Juno's S12-P05 review P3-4; Vera's S12-P07 finding F1) on 2026-12-04: PROPOSED until Rowan's and Juno's check.
 
 **When:**
 - you want Velocity to stop new entries, cancel its pending entries, sell part of one position, or get flat;
@@ -61,6 +61,8 @@ The tool prints one of three answers:
 | `NOT recorded: … release …` | 1 | the file did not keep your release | step 3 |
 | `NOT recorded: refused, nothing was written (…)` | 2 | the command itself was refused, for example a daily halt cannot be released, a REDUCE needs its stock, or the halt id is wrong, or on a terminal the halt id was not confirmed again | read the reason, run `status`, and send the corrected command |
 
+After `recorded`, a last line says whether the mode's ledger (`persistence.ledger_path` in `config/<mode>.toml`) records the command too, as a `halt_event`. `note: … did not record it as well` changes nothing about the command: the halt file holds it and it binds. While the engine runs it holds the ledger (one writer per file), so this note is normal then, and the engine records the command in its ledger itself at its next check.
+
 ## 2. A kill that is NOT recorded, or getting out sooner
 
 The engine does not see your command, or its sale would come too late for you. Act at IBKR yourself:
@@ -92,6 +94,7 @@ Nothing loosened: the halt still binds, so entries stay blocked. That is safe. T
 | "holds a release the table does not allow" | a hand edit or an older tool wrote a release the rules refuse: for example a daily halt released, a total halt released by someone other than you, a release dated before the session it was written in, or one at a time the calendar cannot place |
 | "lost or changed N of its records" | records the engine had seen were removed or changed (a mark made to look better included) |
 | "backdated releases" | a release written after the newest close that ends before it |
+| "the halt file lacks N halt(s) the ledger records as binding (ids)" | the file was deleted, or put back from a copy older than those halts. The ledger keeps every halt and release (`halt_event`), and the engine checks the file against it at every read (Vera's S12-P07 finding F1) |
 | "did not keep it" with "LockBusy", "OSError" or "not written" | the write failed (a busy lock, a full disk, a failed sync), and the file may be fine. Run `status`; if it shows no PROBLEM, send the command again |
 
 While any of these lasts, **every entry waits** (`HALT_STATE_UNREADABLE`); exits and stops do not. A read keeps every record except a refused or backdated release, so a FLATTEN already in the file still sells (Juno's S12-P05 round 3, R3-P3-1).
@@ -102,7 +105,8 @@ Steps:
 3. **Restore the last good copy** of the mode's file from your backup (Time Machine, or a copy you made), into `~/velocity-data/halts/`. Never delete the file to "start fresh".
    - **An older copy loosens the total loss halt** (Juno's S14-P09 review P2-3). It holds a lower peak, and no total loss halt that tripped after it was made. Steps 6 and 8 cover that.
 4. **Run `status`.** It must show no PROBLEM.
-5. **Send again every kill and release you gave after that copy was made.** The restored file does not have them. The hash-chained ledger does not hold the halt history yet (Juno's S12-P05 review P3-4, a follow-up of S14-P09), so check your own records and Velocity's alerts.
+5. **Send again every kill and release you gave after that copy was made.** The restored file does not have them. Check your own records and Velocity's alerts.
+   - **A copy that lacks a halt the ledger records as binding keeps every entry blocked**, whatever you send: the alert and the problem name the ids. A kill you send again is a new halt (a new id, or the lost one's id with other facts), so it does not clear it. Put back a newer copy that holds those halts. If none does, keep the engine stopped and ask Claude and Juno: a step that puts the ledger's halts back into the file is not built yet.
 6. **Before you start the engine, stop new entries:** `kill CANCEL_PENDING_ENTRIES --words "restored <file> from <date>; review"`, with the mode named as always. It must print `recorded`.
    - **Always send `CANCEL_PENDING_ENTRIES`** (never looser than `STOP_ENTRIES`; a total loss halt cancels working entries too), **and cancel any working Velocity entry in TWS by hand** while the engine is stopped. A cancel the restarted engine sends reaches a resting GTC entry only at its first event, which in the evening is the 09:30 OPEN event, after the auction (Juno's round 2, R2-P3-1).
 7. Start the engine. A close the restored copy lacks makes the next close a daily halt (a gap is unknown, so fail closed), which costs one session's entries.
@@ -118,6 +122,7 @@ If no good copy exists, keep the engine stopped and ask Claude and Juno before a
 
 ## Not built yet
 
-- A ledger record for each halt and release (Juno's S12-P05 review P3-4): until it exists, a restored older copy loses the halts, releases and peak after it, and steps 4.5 to 4.8 are how they come back.
+- A step that puts the halts the ledger records (`halt_event`, built 2026-12-04 for Juno's S12-P05 review P3-4) back into the halt file. Until it exists, a copy that lacks one blocks every entry until a copy that holds it is put back (step 5). The ledger does not keep the peak: an older copy still counts from its own lower peak (step 8).
+- `status` reads the halt file only, so it does not show that the file lacks a halt the ledger records. The engine's urgent alert does.
 - A dated copy of the halt file after each close: nothing makes one yet, and whether Time Machine covers `~/velocity-data` on the iMac is UNVERIFIED (Juno's S14-P09 review P2-3).
 - S13's `cancel()` must send nothing for an order already `CANCEL_PENDING`, and its reader must list such an order until IBKR confirms the cancel (Juno's S12-P05 round 3 and review P3-8). Until S13's executor and the engine's PAPER and LIVE wiring exist, nothing outside the tests reads the halt file.
