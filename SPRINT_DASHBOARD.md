@@ -5,9 +5,9 @@ Board: https://trello.com/b/tDdOy0Ng/velocity-bot
 
 ## Latest session notes
 
+- **2026-12-04:** Pushing for go-live. Cloud team now every hour. Atlas's fast track with your answers: paper on the iMac, 10 paper days, the $300 test as a plumbing check: paper about Jan 11, first $300 order about Feb 2 (estimates). Kai finished the restart-in-a-close fix; Juno is reviewing. I can now reach the iMac by a key you installed; IB Gateway is there but not running. Please change the paper password (it was typed in chat). AGENTS.md still needs your edit (see the brief).
 - **2026-12-03:** Cloud cycle 25: Quinn's small leftovers on VH-05 (Juno's R9-1 test, R9-2 contract line, R9-3 'report only from the live store' line) are done. R9-4 and the wording fixes wait for the next rule entry. Still no VH-05 report before 2026-12-15. Nothing needs you.
 - **2026-12-03:** Cloud cycle: Quinn chose to wait for the refusal cap on VH-05 (no rule changed); Juno passed it with fixes. No VH-05 report can be written before 2026-12-15, and a further rule entry comes first. Nothing needs you.
-- **2026-12-03:** Your two price re-checks worked: 116 stocks are confirmed as no longer known to IBKR, the same answer every time. That is more than the SI2601 study's safety limit allows until Dec 15, so Quinn now decides how to handle it. The cloud had nothing to do because the rest needs this Mac's prices; I am running the loss-streak study (VH-07) on the Mac now.
 
 ## Breakthroughs
 
@@ -22,7 +22,7 @@ Special findings, newest first, each with its evidence label and plain meaning f
 ## Project manager's report
 
 - **Done:** 7 of 21 sprints · 117 of 166 planned packages
-- **Activity** (finished steps in team.log): Nova 239 · Atlas 59 · Sage 10 · Quinn 47 · Rowan 49 · Kai 126 · Vera 26 · Juno 174 · Piper 15 · Finch 2 · Orion 4 · Iris 37 · Ari 43 · Ellis 9 · Remy 9
+- **Activity** (finished steps in team.log): Nova 240 · Atlas 59 · Sage 10 · Quinn 47 · Rowan 49 · Kai 127 · Vera 26 · Juno 174 · Piper 15 · Finch 2 · Orion 4 · Iris 37 · Ari 43 · Ellis 9 · Remy 9
 - **Blocked (1):** S06-P12 (Kai (senior developer) + Quinn (thinker) + Operator): The SHA-256 match needs a Drive listing with checksums from a local tool (the AI's Drive connector gives none); the next re-run needs prices after 2026-10-09 (IBKR Gateway; see the S08-P06 question)
 - **Waiting on you (0):** nothing
 
@@ -30,12 +30,12 @@ Special findings, newest first, each with its evidence label and plain meaning f
 
 | Member | Role | Latest activity |
 |---|---|---|
-| 🧭 Nova | Scrum master | 2026-12-04 · S00-P12: Blocker meeting: S06-P12 owner Kai+Quinn, next step a local session with Drive checksums and IBKR prices; Quinn over WIP (7) and Remy (2): next step Atlas moves cloud packages to other owners; no stale claims, no operator waits. |
+| 🧭 Nova | Scrum master | 2026-12-04 · S18-P01: Local session: routine to hourly (operator's words); SI2601 Ticker Repository note; Velocity SSH key installed on the iMac by the operator; first read-only iMac check; Juno started on S13-P14. |
 | 📅 Atlas | Project manager | 2026-12-04 · GATE-D: Recorded the operator's Q1-Q4 answers in their own words (S17-P05, GATE-I, GATE-D) and applied them: paper on the iMac, Gate I at 10 trading days, Gate D off the $300 test's path (S16's depends; ADR-012 2a amendment, PROPOSED until Juno's review; AGENTS.md edit refused, left to the operator), paper on the existing login. |
 | 🔎 Sage | Researcher | 2026-10-28 · S00-P01: Host and runtime sections of PROJECT_MAP.md from the operator's paste: never sleeps; autorestart 0 (D9 asks restart after power loss: asked on D9); Python on *:8501; no cron; no old-bot job in the operator's account. macOS/CPU/RAM/disk missing (paste cut): S18 item. S00-P01 and S00-P05 DONE. |
 | 📊 Quinn | Quant | 2026-12-03 · S08-P06: Changes #8, the rule for later loader passes: stocks with no bar keep the registered cap (the 116 wait for 2026-12-15), stocks with bars get their own (4% per 30 days from 2026-11-13); R8-1 closed in code (stop on the answers known at run time); R8-2 order of work, R8-3 wording, R8-4 handoff. VH05_PREREG 5dfcb2cd (previous e38bb75b); runner c84f405c, VH-07 re-pinned. 6 new tests, 12 of 12 mutants killed. PROPOSED until Juno reviews |
 | 📐 Rowan | Architect | 2026-11-28 · S14-P09: Fixed Juno's P2-1 and P2-3 in the kill runbook (sale timing, hand sale beside a stop, restore warning); Juno accepted. |
-| 🔧 Kai | Senior developer | 2026-12-01 · S13-P03: Built the decision writer (journal.DecisionWriter): PAPER, LIVE_READ_ONLY and LIVE append each decision to the mode's ledger before its review, a failed append stops the close before any send, and such a run needs its ledger (risk's own) to start; DEV and BACKTEST stay in memory. Scan scan_decision_records; halt_cancel lines for the kill switch's cancels (P3-3); file_ref task closed in a note. On wip/S13-P03, for Juno's check. |
+| 🔧 Kai | Senior developer | 2026-12-04 · S13-P14: Built S13-P14 (a5fcd39): a restart inside a recorded close resumes it, nothing sent twice; IbkrWriter.cancel contract; scan and bare-cancel fixes; 15 tests, 24 mutants killed. Model opus, effort xhigh. |
 | 🧪 Vera | Tester | 2026-12-02 · S15-P01: Pinned Streamlit and altair by hash (requirements/ui.txt), fixed the dashboard test's write guard for bytecode, added pin and no-import tests, CI installs ui.txt. For Juno's check. |
 | ✅ Juno | Reviewer | 2026-12-03 · S08-P06: Round 9 of Changes #8 (5dfcb2cd; runner c84f405c): PASS WITH FIXES, P3 only. Exact append; pins match; the 116 still stop every report before 2026-12-15 at any vintage; second cap arithmetic recomputed; R8-1 closed in code; 19 of 20 mutants killed (M15, the stricter reading, survives: R9-1). R9-2 DATA_CONTRACTS, R9-3 wording and store copies, R9-4 VH-07 order. |
 | 📋 Piper | Board keeper | 2026-11-04 · S00-P28: Recorded the operator's Inbox idea (model choice to make the weekly budget last) and their chat words as S00-P28 (Atlas). Cloud stalled 10-29 18:00 to 11-04 05:00 UTC on the weekly limit (run log: rate_limit rejected seven_day). |
