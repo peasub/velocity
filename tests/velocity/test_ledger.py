@@ -1295,6 +1295,13 @@ def test_a_stop_in_a_final_state_is_re_placed_once_by_a_new_order_that_names_it(
             with pytest.raises(LedgerRefused, match=f"stop VEL-2 is {state}, not in a final state"):
                 log.append("order_intent", replace, now=NOW)
         _event(log, "VEL-2", "REJECTED")
+        # Juno's round 4, R4-4: a3 was recorded before the REJECTED that ended the stop, so risk's check behind it
+        # never saw what ended it (S13-P07); the re-place takes an approval recorded after that event
+        with pytest.raises(LedgerRefused, match="approval a3 was recorded before seq .* the latest event or amend of "
+                                                "the stop VEL-2 it replaces"):
+            log.append("order_intent", replace, now=NOW)
+        approve(log, "a3b", "a4b", stage="CONFIRM", legs=STOP_ONLY)
+        replace = {**replace, "approval_id": "a3b"}
         cases = [
             ({"replaces": None}, "already has its protective stop VEL-2: .* in replaces once it is in a final state"),
             ({"replaces": "VEL-1"}, "replaces VEL-1 names no protective stop of decision d1"),  # the entry
@@ -1312,18 +1319,18 @@ def test_a_stop_in_a_final_state_is_re_placed_once_by_a_new_order_that_names_it(
                        now=NOW)
         log.append("order_intent", replace, now=NOW)  # VEL-3, the re-place
         with pytest.raises(LedgerRefused, match="stop VEL-2 was already replaced"):
-            log.append("order_intent", {**replace, "intent_id": "VEL-4", "approval_id": "a4"}, now=NOW)
+            log.append("order_intent", {**replace, "intent_id": "VEL-4", "approval_id": "a4b"}, now=NOW)
     with AppendLog.open(path) as log:  # the same after a reopen
         with pytest.raises(LedgerRefused, match="stop VEL-2 was already replaced"):
-            log.append("order_intent", {**replace, "intent_id": "VEL-4", "approval_id": "a4"}, now=NOW)
+            log.append("order_intent", {**replace, "intent_id": "VEL-4", "approval_id": "a4b"}, now=NOW)
         with pytest.raises(LedgerRefused, match="stop VEL-3 is not sent, not in a final state"):
-            log.append("order_intent", {**replace, "intent_id": "VEL-4", "approval_id": "a4", "replaces": "VEL-3"},
+            log.append("order_intent", {**replace, "intent_id": "VEL-4", "approval_id": "a4b", "replaces": "VEL-3"},
                        now=NOW)
         _event(log, "VEL-2", "ERROR")  # a late status for it (ARCHITECTURE §5.1): replaced, it is still no stop
         with pytest.raises(LedgerRefused, match="stop VEL-2 is replaced: a stop in a final state is re-placed"):
-            log.append("order_intent", {**STOP, "intent_id": "VEL-4", "approval_id": "a4", "amends": "VEL-2"},
+            log.append("order_intent", {**STOP, "intent_id": "VEL-4", "approval_id": "a4b", "amends": "VEL-2"},
                        now=NOW)
-        log.append("order_intent", {**STOP, "intent_id": "VEL-4", "approval_id": "a4", "amends": "VEL-3"}, now=NOW)
+        log.append("order_intent", {**STOP, "intent_id": "VEL-4", "approval_id": "a4b", "amends": "VEL-3"}, now=NOW)
         _event(log, "VEL-3", "CANCELLED")
         _event(log, "VEL-4", "CANCELLED")
         approve(log, "a6", "a7", stage="CONFIRM", legs=STOP_ONLY)
@@ -1560,14 +1567,17 @@ def test_an_amend_names_the_stop_order_never_another_amend(tmp_path: Path) -> No
         approve(log, "a1")
         log.append("order_intent", INTENT, now=NOW)  # VEL-1, the entry
         log.append("order_intent", {**STOP, "intent_id": "VEL-2"}, now=NOW)  # the stop
-        approve(log, "a2", "a3", "a4", "a5", stage="CONFIRM", legs=STOP_ONLY)
+        approve(log, "a2", stage="CONFIRM", legs=STOP_ONLY)
         log.append("order_intent", {**STOP, "intent_id": "VEL-3", "approval_id": "a2", "amends": "VEL-2"}, now=NOW)
+        approve(log, "a3", stage="CONFIRM", legs=STOP_ONLY)  # each approval after what last changed the stop (R4-4)
         ratchet = {**STOP, "intent_id": "VEL-4", "approval_id": "a3"}
         with pytest.raises(LedgerRefused, match="amends VEL-3 names an amend: an amend names the stop order it"):
             log.append("order_intent", {**ratchet, "amends": "VEL-3"}, now=NOW)
         log.append("order_intent", {**ratchet, "amends": "VEL-2"}, now=NOW)  # the second ratchet names the stop
         _event(log, "VEL-2", "CANCELLED")  # IBKR cancels the stop
+        approve(log, "a4", stage="CONFIRM", legs=STOP_ONLY)
         log.append("order_intent", {**STOP, "intent_id": "VEL-5", "approval_id": "a4", "replaces": "VEL-2"}, now=NOW)
+        approve(log, "a5", stage="CONFIRM", legs=STOP_ONLY)
     with AppendLog.open(path) as log:
         amend = {**STOP, "intent_id": "VEL-6", "approval_id": "a5"}
         for named in ("VEL-3", "VEL-4"):  # probe C3: the amends of the cancelled and replaced VEL-2

@@ -43,10 +43,18 @@ together with the anchor.
   its role's side (an entry a BUY, an exit and a stop a SELL) and a stop a STP or TRAIL. A position has one
   protective stop, its BUY decision's: the first stop takes any approval's protective leg; after it, a stop intent
   names the working stop it amends (``amends``) or, as a new order, the stop it replaces (``replaces``: one in a
-  final state, replaced once), under an approval recorded after that stop's. Both name a stop order, never an amend
-  (round 4, R4-2). A stop's shares are risk's to size (``risk.confirm``: an amend, a re-place or a
-  first stop sent on its own is sized to the shares held, 0 when flat; the bracket's STP child to its entry's
-  quantity; R4-3, R6-1).
+  final state, or in doubt on a fresh read, below; replaced once), under an approval recorded after that stop's and
+  after the latest event or amend that changed or ended it (round 4, R4-4: risk's check then saw a corporate
+  action's adjusted price and share count). Both name a stop order, never an amend (round 4, R4-2). A stop's shares
+  are risk's to size (``velocity.risk.sellers.stop_quantity`` for ``risk.confirm``: an amend, a re-place or a first
+  stop sent on its own is sized to the shares held, 0 when flat; the bracket's STP child to its entry's quantity;
+  R4-3, R6-1).
+- **A re-place beside a stop in doubt** (S13-P07, the gating item; Juno's S11-P07 review round 4, R4-1; ADR-018
+  rules 1 and 4): while the old stop is ``UNKNOWN``, ``CANCEL_PENDING`` or ``ERROR`` a re-place is taken only on a
+  fresh ``open_orders_read`` (``velocity.ledger.reads``) named in ``read_id`` that lifts the one-seller guard: the
+  intent's mode, security and ``con_id``, no Velocity sell intent or event there after it, no other intent naming
+  it, recorded before the re-place's approval, link ``CONNECTED`` and the settle period passed, no sell order
+  Velocity can match open or pending, and the re-place within Invariant S (a) from that read.
 - **A veto is final for its decision's entries and exits, never for its protection** (round 3, R3-1; ADR-018 rule
   4): a VETOED review, at either stage, revokes the approval it names and every approval of its decision recorded
   before it. A later approving review of that decision is refused unless every leg it approves is protective; such an
@@ -54,12 +62,12 @@ together with the anchor.
   and nothing else.
 - **Not checked here yet** (S13's executor): that the approval is valid for today's session, the intent's prices
   against the approved ones, the time in force of an intent that names none, and that the intent uses the
-  decision's newest approval (a send-time CONFIRM that shrank or re-priced the REVIEW). A re-place while the old
-  stop is not yet terminal, which ADR-018 rule 4's one-seller guard allows after a fresh read of open orders, is
-  refused until S13 records that read (ARCHITECTURE §2.2).
+  decision's newest approval (a send-time CONFIRM that shrank or re-priced the REVIEW); that every SELL outside DEV
+  and BACKTEST names its read (Park 9: an intent that names one is checked, above, but none is required yet).
 - **Never twice:** a ``decision_id`` already recorded, an ``order_intent`` with an ``intent_id`` already used, an
   ``exec_id`` seen before, a leg used twice by one approval, more shares of a role than a decision's approvals
-  allow, a second first stop, a stop replaced twice, or a second ``outcome`` (measured or censored) of a decision at
+  allow, a second first stop, a stop replaced twice, a ``read_id`` recorded twice or named by two intents, or a second
+  ``outcome`` (measured or censored) of a decision at
   one horizon that does not name the current one in ``supersedes`` raises ``LedgerRefused`` before anything is written.
   One-time ids are non-empty ``str``s and a leg is a ``str`` or an ``int`` (exact types: no Enum, Decimal or
   subclass), and every comparison runs on the plain values stored (review F8; S11-P07 must-fix 1).
@@ -95,6 +103,7 @@ from typing import Any, Iterator, Mapping
 
 from velocity.ledger.outcome import FIELDS as OUTCOME_FIELDS
 from velocity.ledger.outcome import OutcomeInvalid, check_outcome, run_schedule
+from velocity.ledger.reads import IN_DOUBT, READ_FIELDS, READ_KIND, ReadInvalid, check_read, lift_refusal, parse_time
 from velocity.reporting.redact import ACCOUNT_PATTERN as ACCOUNT_IN_CLEAR  # the pattern, for readers and tests
 from velocity.reporting.redact import account_numbers
 from velocity_resources.persistence.durable_json import full_fsync  # F_FULLFSYNC on macOS (should-fix 7)
@@ -120,6 +129,9 @@ REQUIRED: dict[str, tuple[str, ...]] = {
                     "created_at"),
     # velocity.halt_event.v1 (S14-P09; Juno's S12-P05 review P3-4): one halt or one release, who made it and when
     "halt_event": ("schema", "event", "halt_id", "mode", "by", "words", "known_at", "recorded_by"),
+    # velocity.open_orders_read.v1 (S13-P07; DATA_CONTRACTS §4): the read before a Velocity sell, and the read that
+    # lifts ADR-018 rule 4's one-seller guard beside a stop in doubt (velocity.ledger.reads)
+    READ_KIND: READ_FIELDS,
 }
 HALT_EVENT_SCHEMA = "velocity.halt_event.v1"
 HALT_EVENT_FIELDS = {"HALT": ("trigger", "policy", "security_id", "since", "through", "quantity", "text"),
@@ -142,6 +154,9 @@ STOP_TYPES = ("STP", "TRAIL")  # a protective leg's order types (velocity.orches
 # FILLED stays re-placeable on purpose: a stop smaller than the position (Invariant S) can fill with shares left to
 # protect, so dropping it would block protection; risk sizes the re-place to the shares held (round 4, R4-3).
 TERMINAL = ("FILLED", "CANCELLED", "REJECTED", "EXPIRED", "ABANDONED")  # ARCHITECTURE §5.1's terminal order states
+# the states that say IBKR acknowledged an order (a cancel is sent only from ACKNOWLEDGED or PARTIALLY_FILLED): such
+# a Velocity sell, not terminal, is pending in a read that neither shows it open nor completed nor ended (Park 10)
+ACKNOWLEDGED_STATES = ("SUBMITTED", "ACKNOWLEDGED", "PARTIALLY_FILLED", "CANCEL_PENDING")
 MODES = ("DEV", "BACKTEST", "PAPER", "LIVE_READ_ONLY", "LIVE")  # velocity.risk.approval.MODES (a test keeps them equal)
 SIM_MODES = ("DEV", "BACKTEST")
 
@@ -527,6 +542,12 @@ class AppendLog:
         self._legs: set[tuple[str, Any]] = set()  # (approval_id, leg index) consumed
         self._states: dict[str, Any] = {}  # intent_id -> the state of its latest order_event
         self._replaced: set[str] = set()  # stop intents a re-place named in ``replaces`` (R3-1)
+        self._approval_seq: dict[str, int] = {}  # approval_id -> the seq of its review (R4-4)
+        self._touched: dict[str, int] = {}  # intent_id -> the seq of its latest order_event or fill (R4-4)
+        self._amends_of: dict[str, list[str]] = {}  # stop intent_id -> the intents that amend it, oldest first
+        self._reads: dict[str, Mapping[str, Any]] = {}  # read_id -> its open_orders_read (S13-P07)
+        self._read_by: dict[str, str] = {}  # read_id -> the intent that names it: one read backs one send
+        self._newest_read: dict[Any, str] = {}  # con_id -> the read_id of its newest open_orders_read
         self._execs: set[str] = set()
         self._outcomes: dict[tuple[str, int], Mapping[str, Any]] = {}  # (decision_id, horizon) -> its current outcome
         self._measured: set[tuple[str, int]] = set()  # (decision_id, horizon) with a MEASURED outcome in its chain
@@ -538,6 +559,7 @@ class AppendLog:
 
     def _index(self, rec: Mapping[str, Any]) -> None:
         kind = rec.get("kind")
+        seq = rec["seq"] if type(rec.get("seq")) is int else 0  # 0, the oldest, for a record without one (fail closed)
         if kind == "decision":
             self._decisions[rec["decision_id"]] = rec  # stored records are never changed: readers get copies
         elif kind == "risk_review":
@@ -545,6 +567,7 @@ class AppendLog:
             if rec.get("verdict") in APPROVING and type(approval_id) is str and approval_id:
                 self._approvals[approval_id] = rec
                 self._approval_order[approval_id] = len(self._approval_order)
+                self._approval_seq[approval_id] = seq
                 if type(decision_id) is str:
                     self._approvals_of.setdefault(decision_id, []).append(rec)
             elif rec.get("verdict") == "VETOED":  # at either stage: revokes its decision's approvals so far, for good
@@ -562,11 +585,22 @@ class AppendLog:
             self._legs.add((rec["approval_id"], index if index is not None else ("as written", rec["leg"])))
             if type(rec.get("replaces")) is str:
                 self._replaced.add(rec["replaces"])
+            if type(rec.get("amends")) is str:
+                self._amends_of.setdefault(rec["amends"], []).append(rec["intent_id"])
+            if type(rec.get("read_id")) is str:
+                self._read_by[rec["read_id"]] = rec["intent_id"]
         elif kind == "order_event":
             if type(rec.get("intent_id")) is str:
                 self._states[rec["intent_id"]] = rec.get("state")
+                self._touched[rec["intent_id"]] = seq
         elif kind == "fill":
             self._execs.add(rec["exec_id"])
+            if type(rec.get("intent_id")) is str:
+                self._touched[rec["intent_id"]] = seq
+        elif kind == READ_KIND:
+            if type(rec.get("read_id")) is str:
+                self._reads[rec["read_id"]] = rec
+                self._newest_read[rec.get("con_id")] = rec["read_id"]
         elif kind == "outcome":  # the newest of a decision and horizon is its current one (it superseded the others)
             if type(rec.get("decision_id")) is str and type(rec.get("horizon")) is int:
                 self._outcomes[(rec["decision_id"], rec["horizon"])] = rec
@@ -682,10 +716,17 @@ class AppendLog:
             self._check_cancel(record, plain)
         if kind == "halt_event":
             _check_halt_event(record, plain)
+        if kind == READ_KIND:
+            try:
+                check_read(record, plain)
+            except ReadInvalid as exc:
+                raise LedgerRefused(f"open_orders_read: {exc}") from None
+            if plain["read_id"] in self._reads:
+                raise LedgerRefused(f"read_id {plain['read_id']} is already recorded: one read backs one send")
         if kind == "risk_review":
             self._check_review(record, plain)
         if kind == "order_intent":
-            self._check_intent(record, plain)
+            self._check_intent(record, plain, written_at)
         if kind == "order_event" and plain["intent_id"] not in self._intents:
             raise LedgerRefused(f"order_event for unknown intent {plain['intent_id']} (review note 13)")
         if kind == "outcome":
@@ -798,7 +839,7 @@ class AppendLog:
         if plain["mode"] not in SIM_MODES and _stub(plain):
             raise LedgerRefused("the approve-all stub's approval is never recorded outside DEV and BACKTEST")
 
-    def _check_intent(self, record: Mapping[str, Any], plain: Mapping[str, Any]) -> None:
+    def _check_intent(self, record: Mapping[str, Any], plain: Mapping[str, Any], written_at: dt.datetime) -> None:
         """An intent is bound to its exact approval (Juno's S11-P07 review, should-fix 5): an approval risk recorded
         for this decision, security and mode, not revoked, and not the stub's outside DEV and BACKTEST; after a veto
         of the decision, only a protective stop under a protective-only approval (round 3, R3-1); its leg one of the
@@ -837,6 +878,8 @@ class AppendLog:
             raise LedgerRefused(f"approval {approval_id} was issued in {approval.get('mode')}, not {plain['mode']}")
         if plain["mode"] not in SIM_MODES and _stub(approval):
             raise LedgerRefused("an approve-all stub approval never backs an intent outside DEV and BACKTEST")
+        if plain.get("read_id") is not None:
+            self._check_read_named(record, plain)
         index = _leg_index(approval, plain["leg"])
         if index is None:
             raise LedgerRefused(f"approval {approval_id} has no single leg {plain['leg']!r}: name a leg it approved, "
@@ -876,7 +919,7 @@ class AppendLog:
             raise LedgerRefused(f"{plain['quantity']} shares is more than approval {approval_id} approved for leg "
                                 f"{plain['leg']} ({approved})")
         if role == "protective":
-            self._check_stop(plain, approval_id)
+            self._check_stop(plain, approval_id, written_at)
         elif plain.get("amends") is not None or plain.get("replaces") is not None:
             raise LedgerRefused("only a protective stop names a stop it amends or replaces (amends, replaces; "
                                 "DATA_CONTRACTS §4)")
@@ -912,14 +955,117 @@ class AppendLog:
         return (approval["approval_id"] not in self._revoked and approval.get("security_id") == plain["security_id"]
                 and approval.get("mode") == plain["mode"] and (plain["mode"] in SIM_MODES or not _stub(approval)))
 
-    def _check_stop(self, plain: Mapping[str, Any], approval_id: str) -> None:
+    def _check_read_named(self, record: Mapping[str, Any], plain: Mapping[str, Any]) -> None:
+        """An intent that names a read in ``read_id`` names one recorded for its mode, security and ``con_id`` (an
+        intent that gives one), which no other intent names: one read backs one send (ARCHITECTURE §3.1; Park 9)."""
+        _one_time_id("order_intent", "read_id", record["read_id"])
+        read_id = plain["read_id"]
+        read = self._reads.get(read_id)
+        if read is None:
+            raise LedgerRefused(f"read_id {read_id} names no recorded open_orders_read")
+        if read_id in self._read_by:
+            raise LedgerRefused(f"read {read_id} already backs {self._read_by[read_id]}: one read backs one send "
+                                "(ARCHITECTURE §3.1)")
+        con_id = plain.get("con_id")
+        if read.get("mode") != plain["mode"] or read.get("security_id") != plain["security_id"] or (
+                con_id is not None and read.get("con_id") != con_id):
+            raise LedgerRefused(f"read {read_id} is of {read.get('mode')} {read.get('security_id')} (con_id "
+                                f"{read.get('con_id')}), not the intent's {plain['mode']} {plain['security_id']} (con_id "
+                                f"{con_id})")
+
+    def _sells_in(self, con_id: Any, security_id: Any) -> list[Mapping[str, Any]]:
+        """Velocity's sell intents in a ``con_id``: by the ``con_id`` they name, or by their security (an intent that
+        names no ``con_id`` still counts), so none is missed (fail closed)."""
+        return [r for r in self._intents.values() if r.get("side") == "SELL"
+                and (r.get("con_id") == con_id or r.get("security_id") == security_id)]
+
+    def _velocity_order(self, row: Mapping[str, Any]) -> bool:
+        """Whether the ledger can match an order a read lists: its ``orderRef`` is an intent id, or its ``order_id``
+        and ``client_id`` are an intent's recorded ones (ARCHITECTURE §5.1 rule 4's second key)."""
+        if row.get("order_ref") and row["order_ref"] in self._intents:
+            return True
+        keys = (row.get("order_id"), row.get("client_id"))
+        return None not in keys and any((r.get("order_id"), r.get("client_id")) == keys for r in self._intents.values())
+
+    def _check_in_doubt(self, plain: Mapping[str, Any], named: str, state: Any, approval_id: str,
+                        written_at: dt.datetime) -> None:
+        """S13-P07, the gating item (Juno's S11-P07 review round 4, R4-1; ADR-018 rules 1 and 4; ARCHITECTURE §2.2 and
+        §5.3 ``MISSING_AT_BROKER``): a re-place beside a stop in doubt (``UNKNOWN``, ``CANCEL_PENDING`` or ``ERROR``)
+        goes only on a fresh read that lifts the one-seller guard (DATA_CONTRACTS §3). The intent names its ``con_id``
+        and, in ``read_id``, an ``open_orders_read`` of its mode, security and ``con_id`` that no other intent names;
+        no Velocity sell intent or ``order_event`` in that ``con_id`` came after the read; the approval behind the
+        re-place was recorded after it (§3.1: risk's check 2 reads it); it is the newest read of its ``con_id``; a
+        Velocity sell order IBKR acknowledged that is not terminal here is shown completed or ended (else it is
+        pending, Park 10); and the read itself lifts the guard (``velocity.ledger.reads.lift_refusal``), no older
+        than ``READ_MAX_AGE`` when the intent is written, its settle period starting no earlier than the newest
+        event of a Velocity sell order there that is not terminal. Anything else is refused: the ledger fails closed,
+        as before."""
+        why = (f"stop {named} is {state}, not in a final state ({', '.join(TERMINAL)}): a re-place beside a stop in "
+               "doubt names, in read_id, a fresh open_orders_read that lifts the one-seller guard (ADR-018 rule 4; "
+               "DATA_CONTRACTS §3; round 4, R4-1)")
+        read_id, con_id = plain.get("read_id"), plain.get("con_id")
+        if read_id is None or type(con_id) is not int:
+            raise LedgerRefused(f"{why}; this one names {'no read' if read_id is None else 'no con_id'}")
+        read = self._reads[read_id]  # _check_read_named: recorded, unused, of the intent's mode, security and con_id
+        read_seq = read["seq"]
+        ids = {r["intent_id"] for r in self._sells_in(con_id, plain["security_id"])}
+        after = [r for r in self._records[read_seq:] if r.get("kind") in ("order_intent", "order_event", "fill")
+                 and r.get("intent_id") in ids]
+        if after:
+            raise LedgerRefused(f"{why}; read {read_id} is older than {after[0].get('kind')} seq {after[0].get('seq')} "
+                                f"of {after[0].get('intent_id')}, a Velocity sell in con_id {con_id}: that order may be "
+                                "at IBKR and not in the read (Juno's S13-P02 review, P2-4)")
+        if self._approval_seq[approval_id] <= read_seq:
+            raise LedgerRefused(f"{why}; approval {approval_id} was recorded before read {read_id}: risk's send-time "
+                                "check sizes the re-place from that read, so it comes after it (ARCHITECTURE §3.1)")
+        if self._newest_read.get(con_id) != read_id:
+            raise LedgerRefused(f"{why}; read {read_id} is not the newest open_orders_read of con_id {con_id} "
+                                f"({self._newest_read.get(con_id)} is): a re-place goes on the freshest view of IBKR")
+        # an amend is no order of its own (IBKR's orderRef stays the stop's, ARCHITECTURE §4.2): its events count for
+        # the stop it amends, never as a second order that IBKR could show
+        order_of = {i: a if type(a := self._intents[i].get("amends")) is str else i for i in ids}
+        open_orders = {o for o in order_of.values() if self._states.get(o) not in TERMINAL}
+        mine = [(order_of[r["intent_id"]], r) for r in self._records[:read_seq] if r.get("kind") in ("order_event", "fill")
+                and r.get("intent_id") in ids and order_of[r["intent_id"]] in open_orders]
+        # Park 10's pending, checked by the ledger itself: a Velocity sell order IBKR acknowledged, not terminal here,
+        # is pending unless the read shows it completed or ended (open, lift_refusal refuses it anyway). A stop already
+        # replaced was settled by the read that backed its re-place; should it work again, this read shows it open.
+        shown = ({row.get("intent_id") for row in read["completed"]} | {row.get("order_ref") for row in read["completed"]}
+                 | {row["intent_id"] for row in read["ended"]})
+        unshown = sorted({o for o, r in mine if r.get("state") in ACKNOWLEDGED_STATES and o not in self._replaced}
+                         - shown)
+        if unshown:
+            raise LedgerRefused(f"{why}; read {read_id} does not show what became of {', '.join(unshown)}, which IBKR "
+                                "acknowledged: not completed and not ended, so pending, and it may be the stop in doubt "
+                                "(Park 10; Juno's S13-P02 review P1-4, round 2, R2-4)")
+        events = [parse_time(r.get("known_at")) for _, r in mine]
+        floor = [t for t in events if t is not None]
+        if len(floor) < len(events):
+            raise LedgerRefused(f"{why}; an order_event or fill of a Velocity sell in con_id {con_id} has no readable "
+                                "known_at, so the settle period cannot be placed")
+        refusal = lift_refusal(read, quantity=plain["quantity"], settle_floor=max(floor) if floor else None,
+                               is_velocity=self._velocity_order, at=written_at)
+        if refusal is not None:
+            raise LedgerRefused(f"{why}; {refusal}")
+
+    def _changed_at(self, stop_id: str) -> int:
+        """The seq of the newest record that ended or changed a stop: its latest ``order_event`` or fill, and each
+        amend of it with that amend's latest ``order_event`` or fill (Juno's S11-P07 review round 4, R4-4)."""
+        seqs = [self._touched.get(stop_id, 0)]
+        for amend in self._amends_of.get(stop_id, ()):
+            seqs += [self._intents[amend].get("seq", 0), self._touched.get(amend, 0)]
+        return max(seqs)
+
+    def _check_stop(self, plain: Mapping[str, Any], approval_id: str, written_at: dt.datetime) -> None:
         """A position has one protective stop (ARCHITECTURE §4). The decision's first stop takes any approval's
         protective leg (after a veto, only once the decision has an entry intent; a stop's shares are risk's to size:
         an approved 0 backs no stop, round 4, R4-3). After it, a stop intent names an earlier stop order of the same
         decision, never an amend (round 4, R4-2), placed under an approval recorded before this one (a fresh check,
-        ARCHITECTURE §2.2): in ``amends`` the working stop it changes, never one replaced or in a final state (round 2,
-        R2-1), or in ``replaces`` the stop order it replaces as a new order, once that one is in a final state and
-        only once (ADR-018 rule 4; round 3, R3-1). ``place`` refuses an intent with ``amends``."""
+        ARCHITECTURE §2.2) and after the latest event or amend that changed or ended it (round 4, R4-4): in
+        ``amends`` the working stop it changes, never one replaced or in a final state (round 2, R2-1), or in
+        ``replaces`` the stop order it replaces as a new order, only once, once that one is in a final state (ADR-018
+        rule 4; round 3, R3-1) or, while it is in doubt, on a fresh read that lifts the one-seller guard
+        (``_check_in_doubt``; round 4, R4-1). ``place`` refuses an intent with ``amends``."""
         decision_id, amends, replaces = plain["decision_id"], plain.get("amends"), plain.get("replaces")
         if amends is not None and replaces is not None:
             raise LedgerRefused("a stop intent amends a working stop (amends) or replaces a stop in a final state "
@@ -952,14 +1098,21 @@ class AppendLog:
                 raise LedgerRefused(f"stop {named} is {'replaced' if named in self._replaced else state}: a stop in a "
                                     "final state is re-placed (replaces), never amended, so an amend changes the one "
                                     "working stop (ADR-018 rule 3)")
-            return
-        if named in self._replaced:
+        elif named in self._replaced:
             raise LedgerRefused(f"stop {named} was already replaced: each stop is re-placed once, so a position never "
                                 "has two (ADR-018 rule 3)")
-        if state not in TERMINAL:
+        elif state in IN_DOUBT:
+            self._check_in_doubt(plain, named, state, approval_id, written_at)
+        elif state not in TERMINAL:
             raise LedgerRefused(f"stop {named} is {state or 'not sent'}, not in a final state "
                                 f"({', '.join(TERMINAL)}): a working stop is amended, never re-placed beside itself "
                                 "(ADR-018 rules 3 and 4)")
+        changed = self._changed_at(named)
+        if self._approval_seq.get(approval_id, 0) <= changed:
+            raise LedgerRefused(f"approval {approval_id} was recorded before seq {changed}, the latest event or amend of "
+                                f"the stop {named} it {field}: an amend's or a re-place's approval is later than what "
+                                "last changed or ended the stop, so risk's check saw a corporate action's adjusted "
+                                "price and share count (ADR-018 rules 3 and 4; Juno's S11-P07 review round 4, R4-4)")
 
     def append(self, kind: str, record: Mapping[str, Any], *, now: dt.datetime | None = None) -> dict[str, Any]:
         """Write one record durably and return a copy with seq, prev_hash and hash. Act on it only after this

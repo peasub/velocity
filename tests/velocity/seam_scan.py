@@ -34,6 +34,12 @@ ALLOWED_VELOCITY = {  # module -> the names it may give; None: what it defines i
     # the halt history in the mode's ledger and the halt file checked against it (S14-P09; Vera's S12-P07 finding F1):
     # pure rules over the ledger records and the halts given to it (no file, no clock)
     "velocity.risk.halt_history": None,
+    # one seller per position at send time (S13-P07; ADR-018 rule 3, Juno's S12-P02 review N3): pure rules over the open
+    # orders and ledger intents given to it (no broker call, no file, no clock)
+    "velocity.risk.sellers": None,
+    # BrokerOrder: IBKR's open order as a frozen read record (S13-P04), which risk.sellers classifies; pure data with no
+    # connection (velocity.broker.types imports no adapter: tests/velocity/test_broker_imports.py)
+    "velocity.broker.types": {"BrokerOrder"},
     "velocity.features": None, "velocity.features.trend": None, "velocity.features.volatility": None,
     "velocity.features.strength": None, "velocity.features.registry": None, "velocity.features.research": None,
     "velocity.features.regime": None,
