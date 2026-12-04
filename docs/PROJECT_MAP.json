@@ -495,6 +495,7 @@
     "tests/velocity/test_regime_features.py",
     "tests/velocity/test_risk_engine.py",
     "tests/velocity/test_run_vh05.py",
+    "tests/velocity/test_run_vh07.py",
     "tests/velocity/test_s05_p11.py",
     "tests/velocity/test_s11_p09.py",
     "tests/velocity/test_s11p08_exit_legs_and_gap_target.py",
