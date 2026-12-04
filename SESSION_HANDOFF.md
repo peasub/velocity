@@ -16,6 +16,8 @@
 5. Python is set up in `.venv`. VS Code picks it up from `.vscode/settings.json`, and the Testing panel runs both test suites.
 
 ## Where things stand
+- **2026-12-04 (cloud, Nova):** S12-P07: Juno round-1 mechanical fixes closed (seam test asserts AAA's approval, narrowed errors; 215 pass, tests/ 4428 pass). F2 (no spread check) and F3 (foreign BUY invisible to caps/cash) routed as a task on S13-P07; F1 closed by S14-P09. Gate F not passable until F2/F3 are built. Open: delete `origin/wip/S12-P07` (proxy 403). Package stays REVIEW.
+
 - **2026-12-04 (cloud, Nova):** S12-P07: Gate F evidence note corrected after Juno round 1 (14 proven, 2 partial; F1 fixed by S14-P09, 215 tests pass). Open: Vera's P3-1 two assertions, Atlas routing of F2/F3, delete `origin/wip/S12-P07` (proxy refused, 403). Claim released; package stays REVIEW.
 
 - **2026-12-04 (cloud, Nova):** S13-P07 session 1: Kai built tasks 1-2 (`fba15b7`, on main): ledger refuses a re-place while the old stop is UNKNOWN/CANCEL_PENDING/ERROR unless it names a fresh `open_orders_read`; R4-4 approval ordering; `velocity/risk/sellers.py` (`stop_quantity`, `working_orders`, `exit_vetoes`). 82 new tests; tests/ 4428 pass. Open: tasks 3-9 (risk.confirm must call the new helpers; live exposure source; account check; stop price rule P; CONNECTION_LOST halt), Park 9 not enforced, PROPOSED choices (2-min READ_MAX_AGE knob question) for Rowan/Juno. Status IN PROGRESS; Juno reviews after session 2.
